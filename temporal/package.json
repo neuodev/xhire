@@ -1,0 +1,9 @@
+{
+	"name": "@xhire/temporal",
+	"private": true,
+	"scripts": {
+		"build": "go build -o temporal .",
+		"typecheck": "go vet ./...",
+		"test": "go test ./..."
+	}
+}

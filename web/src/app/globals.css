@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+	/* System fonts that render Arabic well on every platform, until we pick a brand face. */
+	--font-sans:
+		ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma,
+		sans-serif;
+}

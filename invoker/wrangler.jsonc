@@ -1,0 +1,69 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "xhire-temporal-invoker",
+	"main": "src/index.ts",
+	// Must not exceed the installed workerd runtime's date.
+	"compatibility_date": "2026-09-11",
+	"observability": { "enabled": true },
+
+	// Plain config; secrets (INVOKER_TOKEN, TEMPORAL_API_KEY) go through `wrangler secret put`.
+	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233, because
+	// the engine sends an API key and the Go SDK turns TLS on whenever one is set.
+	"vars": {
+		"TEMPORAL_ADDRESS": "temporal.example.com:443",
+		"TEMPORAL_TASK_QUEUE": "xhire"
+	},
+
+	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
+	// container class, so a new build ID means a new entry here plus a redeploy of
+	// this Worker. Retire an entry once its pinned workflows have drained.
+	//
+	// Names are derived by the invoker from the invoke request, so they must match. The
+	// WCI's Worker Deployment name is therefore "engine":
+	//   application -> <deployment>-<build>       e.g. engine-v1
+	//   class       -> PascalCase of the same     e.g. EngineV1
+	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1
+	//
+	// Images are immutable registry references, never Dockerfile paths: wrangler
+	// rebuilds a Dockerfile from the working tree on every deploy, which would make
+	// every version identical to HEAD. Temporal pins workflows to a build ID and
+	// expects that build's artifact never to change.
+	//
+	// Releasing a new version:
+	//   1. pnpm --filter @xhire/engine image:push   (with ENGINE_BUILD_ID=v2)
+	//   2. add its container + binding + a NEW migration tag below, and a row in
+	//      containerBindings (src/index.ts) and Env (src/types.ts)
+	//   3. wrangler deploy          (rebuilds nothing)
+	//   4. register the Temporal Worker Deployment Version with build ID v2
+	//   5. once v1's pinned workflows drain, drop its entries here
+	//
+	// Do not run `wrangler containers images delete` for a build that still has pinned
+	// workflows: reverting to a deleted image errors.
+	"containers": [
+		{
+			"name": "engine-v1",
+			"class_name": "EngineV1",
+			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine:v1",
+			// A static Go binary on distroless idles at a few MB; "lite" is the smallest
+			// instance type. Raise it only when an activity measurably needs more.
+			"instance_type": "lite",
+			"max_instances": 10
+		}
+	],
+
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "ENGINE_V1",
+				"class_name": "EngineV1"
+			}
+		]
+	},
+
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["EngineV1"]
+		}
+	]
+}

@@ -1,0 +1,371 @@
+# Local Temporal stack: the custom server from ./temporal (SQLite persistence, MinIO
+# archival, Worker Controller enabled), a one-shot namespace bootstrap, and the Web UI.
+# MinIO stands in for R2, which is S3-compatible and is the archival target on the VPS.
+#
+# Clients authenticate with a JWT (`Authorization: Bearer …`, which is what the SDKs and
+# CLI send for an API key). Before the first `docker compose up`:
+#   pnpm --filter @xhire/scripts build
+#   echo "TEMPORAL_API_KEY=$(pnpm -s --filter @xhire/scripts temporal-token)" > .env
+
+name: xhire
+
+services:
+  # S3-compatible archival target for closed workflows. Console at http://localhost:9001
+  # (minioadmin / minioadmin).
+  minio:
+    image: minio/minio:RELEASE.2025-04-08T15-41-24Z
+    container_name: xhire-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One bucket for all Temporal data; archived histories and visibility records live under
+  # the `archive/history` and `archive/visibility` prefixes.
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-08T15-39-49Z
+    container_name: xhire-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 minioadmin minioadmin &&
+        mc mb --ignore-existing local/temporal-data
+    restart: "no"
+
+  # Single process running every Temporal service role. Persistence is two SQLite files
+  # under /data, created on first boot, so there is no database container or migrate step.
+  # The healthcheck comes from the image's HEALTHCHECK.
+  temporal:
+    build: ./temporal
+    container_name: xhire-temporal
+    restart: unless-stopped
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      - DB=sqlite
+      # For the sqlite plugin these are file paths, not database names.
+      - DBNAME=/data/temporal.db
+      - VISIBILITY_DBNAME=/data/temporal_visibility.db
+      # Frontend only; temporal_config pins every other role to loopback. 127.0.0.1 would
+      # not be reachable through a published port or from other containers.
+      - BIND_ON_IP=0.0.0.0
+      # Ringpop cannot advertise 0.0.0.0; every role shares one process, so loopback is
+      # the correct membership address.
+      - TEMPORAL_BROADCAST_ADDRESS=127.0.0.1
+      # internal-frontend is not in the server's default set.
+      - TEMPORAL_SERVICES=frontend,internal-frontend,history,matching,worker
+      # AWS SDK credential chain, read by the s3store archival provider.
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=minioadmin
+      - AWS_SECRET_ACCESS_KEY=minioadmin
+      - ARCHIVE_S3_ENDPOINT=http://minio:9000
+      # Without this the server renders its embedded template, whose archival provider is
+      # filestore, so the s3 scheme never registers and `--history-uri s3://...` is rejected.
+      - TEMPORAL_SERVER_CONFIG_FILE_PATH=/etc/temporal/config/config_template.yaml
+    configs:
+      # mode: 0444 — compose otherwise drops the file at 0440 root:root, which the
+      # image's non-root `temporal` user cannot read.
+      - source: temporal_config
+        target: /etc/temporal/config/config_template.yaml
+        mode: 0444
+      - source: temporal_dynamicconfig
+        target: /etc/temporal/config/dynamicconfig/docker.yaml
+        mode: 0444
+      - source: temporal_jwks
+        target: /etc/temporal/config/jwks.json
+    ports:
+      - "7233:7233"
+      - "7243:7243"
+      # temporal-ui shares this container's network, so its port is published here.
+      # Loopback only: the UI has no login and acts with the server's own permissions.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - temporal_data:/data
+
+  # Creates the `default` namespace once the server is up; on later boots, re-applies the
+  # settings so editing them here takes effect.
+  #
+  # The archival URIs must not end in a slash: Temporal builds keys as
+  # `<uri-path>/<namespaceId>/...`, and MinIO rejects the resulting `//` with
+  # XMinioInvalidObjectName. A URI is immutable once set, so fixing a bad one means
+  # deleting and recreating the namespace.
+  temporal-init:
+    image: temporalio/admin-tools:1.32.0
+    container_name: xhire-temporal-init
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_API_KEY=${TEMPORAL_API_KEY:?set TEMPORAL_API_KEY in .env, see scripts/src/temporal-token.ts}
+      # The CLI turns TLS on whenever an API key is set; this server speaks plaintext.
+      - TEMPORAL_TLS=false
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if ! temporal operator namespace describe -n default >/dev/null 2>&1; then
+          action=create
+        else
+          action=update
+        fi
+        temporal operator namespace $$action -n default \
+          --retention 30d \
+          --history-archival-state enabled \
+          --history-uri s3://temporal-data/archive/history \
+          --visibility-archival-state enabled \
+          --visibility-uri s3://temporal-data/archive/visibility
+    restart: "no"
+
+  # The UI cannot send a token, so it joins the temporal container's network and talks to
+  # internal-frontend on loopback. If the temporal container restarts on its own, restart
+  # this one too; `docker compose up -d` does so whenever it recreates temporal.
+  temporal-ui:
+    image: temporalio/ui:2.54.1
+    container_name: xhire-temporal-ui
+    restart: unless-stopped
+    network_mode: "service:temporal"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=127.0.0.1:7236
+
+configs:
+  # Forked from common/config/config_template_embedded.yaml at go.temporal.io/server v1.32.0,
+  # trimmed to the sqlite branch. Differences from upstream, to re-apply when bumping the
+  # server version:
+  #   - `archival:` and `namespaceDefaults:` use s3store instead of filestore, so closed
+  #     workflows archive into MinIO. Credentials come from the AWS SDK env vars on the
+  #     temporal service.
+  #   - `global.authorization` turns on the built-in JWT authorizer and claim mapper.
+  #   - `services` adds internal-frontend and pins every role but frontend to loopback.
+  temporal_config:
+    content: |
+      # enable-template
+      log:
+          stdout: true
+          level: {{ default "info" (env "LOG_LEVEL") }}
+
+      persistence:
+          numHistoryShards: {{ default "4" (env "NUM_HISTORY_SHARDS") }}
+          defaultStore: default
+          visibilityStore: visibility
+          datastores:
+              default:
+                  sql:
+                      pluginName: {{ env "DB" | quote }}
+                      databaseName: {{ env "DBNAME" | quote }}
+                      connectAddr: "localhost"
+                      connectProtocol: "tcp"
+                      connectAttributes:
+                          mode: "rwc"
+                          cache: "private"
+                          setup: "true"
+                          journal_mode: "wal"
+                          synchronous: "2"
+                          busy_timeout: "10000"
+                      maxConns: 1
+                      maxIdleConns: 1
+              visibility:
+                  sql:
+                      pluginName: {{ env "DB" | quote }}
+                      databaseName: {{ env "VISIBILITY_DBNAME" | quote }}
+                      connectAddr: "localhost"
+                      connectProtocol: "tcp"
+                      connectAttributes:
+                          mode: "rwc"
+                          cache: "private"
+                          setup: "true"
+                          journal_mode: "wal"
+                          synchronous: "2"
+                          busy_timeout: "10000"
+                      maxConns: 1
+                      maxIdleConns: 1
+
+      global:
+          membership:
+              maxJoinDuration: 30s
+              broadcastAddress: {{ env "TEMPORAL_BROADCAST_ADDRESS" | quote }}
+          pprof:
+              port: 0
+          # Callers present `Authorization: Bearer <jwt>`, signed by the key in jwks.json
+          # (see scripts/src/temporal-token.ts). Permissions read `<namespace>:<role>`, with
+          # `temporal-system` meaning every namespace plus cluster APIs.
+          authorization:
+              jwtKeyProvider:
+                  keySourceURIs:
+                      - "file:///etc/temporal/config/jwks.json"
+                  refreshInterval: 1m
+              permissionsClaimName: permissions
+              authorizer: default
+              claimMapper: default
+
+      services:
+          frontend:
+              rpc:
+                  grpcPort: 7233
+                  membershipPort: 6933
+                  bindOnIP: {{ env "BIND_ON_IP" | quote }}
+                  httpPort: 7243
+          # Same API as frontend, but every caller is treated as the server itself, so no
+          # token is checked. Temporal's own worker switches to it once it is defined, and
+          # the Web UI reaches it by sharing this container's network. Loopback only, so
+          # nothing outside the container can use it.
+          internal-frontend:
+              rpc:
+                  grpcPort: 7236
+                  membershipPort: 6936
+                  bindOnIP: "127.0.0.1"
+                  httpPort: 7246
+          # These never check tokens, and all their callers are in this process.
+          matching:
+              rpc:
+                  grpcPort: 7235
+                  membershipPort: 6935
+                  bindOnIP: "127.0.0.1"
+          history:
+              rpc:
+                  grpcPort: 7234
+                  membershipPort: 6934
+                  bindOnIP: "127.0.0.1"
+          worker:
+              rpc:
+                  grpcPort: 7239
+                  membershipPort: 6939
+                  bindOnIP: "127.0.0.1"
+
+      clusterMetadata:
+          enableGlobalNamespace: false
+          failoverVersionIncrement: 10
+          masterClusterName: "active"
+          currentClusterName: "active"
+          clusterInformation:
+              active:
+                  enabled: true
+                  initialFailoverVersion: 1
+                  rpcName: "frontend"
+                  rpcAddress: "127.0.0.1:7233"
+                  httpAddress: "127.0.0.1:7243"
+
+      dcRedirectionPolicy:
+          policy: "noop"
+
+      # === FORK POINT — archival swapped to s3store =========================
+      archival:
+        history:
+          state: "enabled"
+          enableRead: true
+          provider:
+            s3store:
+              region: {{ env "AWS_REGION" | quote }}
+              endpoint: {{ env "ARCHIVE_S3_ENDPOINT" | quote }}
+              s3ForcePathStyle: true
+        visibility:
+          state: "enabled"
+          enableRead: true
+          provider:
+            s3store:
+              region: {{ env "AWS_REGION" | quote }}
+              endpoint: {{ env "ARCHIVE_S3_ENDPOINT" | quote }}
+              s3ForcePathStyle: true
+
+      namespaceDefaults:
+        archival:
+          history:
+            state: "enabled"
+            URI: "s3://temporal-data/archive/history"
+          visibility:
+            state: "enabled"
+            URI: "s3://temporal-data/archive/visibility"
+      # === /FORK POINT ======================================================
+
+      dynamicConfigClient:
+          filepath: "/etc/temporal/config/dynamicconfig/docker.yaml"
+          pollInterval: "60s"
+
+  # Public half of the signing key, created by the first run of
+  # `pnpm -s --filter @xhire/scripts temporal-token`.
+  temporal_jwks:
+    file: ./.temporal/jwks.json
+
+  # Startup fails if the file at dynamicConfigClient.filepath above is missing.
+  # Upstream key reference: https://docs.temporal.io/references/dynamic-configuration
+  temporal_dynamicconfig:
+    content: |
+      # 255 is what the upstream dev configs use. The production default (1000) is fine too;
+      # this only matters if you want local behaviour to match a real cell.
+      limit.maxIDLength:
+        - value: 255
+
+      # Worker versioning (v3). enableDeploymentVersions already defaults to true in 1.32, but
+      # the frontend read/write APIs do not, and the worker registers itself with a deployment
+      # name and build ID — without these it cannot.
+      frontend.workerVersioningDataAPIs:
+        - value: true
+      frontend.workerVersioningWorkflowAPIs:
+        - value: true
+      frontend.workerVersioningRuleAPIs:
+        - value: true
+      system.enableDeploymentVersions:
+        - value: true
+
+      # Search attributes are cached; without this, a newly registered attribute is invisible
+      # to reads for up to a minute, which is confusing when experimenting locally.
+      system.forceSearchAttributesCacheRefreshOnRead:
+        - value: true
+
+      # The Worker Controller. This is the whole reason the module builds a custom server
+      # binary, so the local stack has it on — it is off by default upstream.
+      workercontroller.enabled:
+        - value: true
+
+      # Only providers listed here may be named in a WCI spec. cloudflare-container is the one
+      # our fork of auto-scaled-workers adds.
+      workercontroller.compute_providers.enabled:
+        - value:
+            - cloudflare-container
+
+      workercontroller.scaling_algorithms.enabled:
+        - value:
+            - no-sync
+            - rate-based
+
+      # Read only when a cloudflare-container provider is actually constructed, so the path not
+      # existing costs nothing until you create a WCI that uses it. To use it, mount the file
+      # on the temporal service: `./credential.json:/etc/temporal/credential.json:ro`.
+      # Contents: {"type":"bearer","value":"<token>"} — the credential presented to the
+      # invoker's wake endpoint. It lives at a path, not inline, because dynamic config is
+      # plaintext on disk.
+      workercontroller.compute_providers.cloudflare.credential_path:
+        - value: /etc/temporal/credential.json
+
+volumes:
+  temporal_data:
+    driver: local
+  minio_data:
+    driver: local
+
+# A fixed name, instead of compose's generated `<project>_default`, so containers from other
+# compose projects can join it and reach the server at `temporal:7233`:
+#   networks:
+#     default:
+#       name: xhire
+#       external: true
+networks:
+  default:
+    name: xhire

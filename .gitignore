@@ -1,0 +1,55 @@
+# Compiled Go binaries. `go build` in a main package names the output after its
+# directory, so a local build leaves `temporal/temporal` and `engine/engine` behind.
+temporal/temporal
+engine/engine
+bin/
+
+# Go test and profiling output
+*.test
+*.out
+coverage.*
+
+# JS tooling
+node_modules/
+.turbo/
+dist/
+*.tsbuildinfo
+
+# Next.js and OpenNext build output
+web/.next/
+web/.open-next/
+web/next-env.d.ts
+
+# Wrangler local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Environment files. Commit a `.env.example` instead.
+.env
+.env.*
+!.env.example
+
+# Cloudflare wake credential, mounted from a secret store in production
+credential.json
+
+# Local Temporal signing key (scripts/src/temporal-token.ts)
+.temporal/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Scratch space
+tmp/
+*.tmp.*

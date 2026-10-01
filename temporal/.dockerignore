@@ -1,0 +1,15 @@
+# The Dockerfile does `COPY . .`, so anything visible here invalidates the build cache
+# when it changes. Keep this list in sync with what the Go build actually reads.
+
+# Host-built binary. `go build` names its output after the module directory, so a local
+# `pnpm build` leaves ./temporal sitting in the context.
+temporal
+
+# JS tooling. This package is a Go module; turbo only orchestrates it.
+node_modules
+.turbo
+package.json
+
+# Not build inputs.
+Dockerfile
+.dockerignore

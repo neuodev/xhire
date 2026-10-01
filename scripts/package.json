@@ -1,0 +1,15 @@
+{
+	"name": "@xhire/scripts",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc && tsc-alias",
+		"typecheck": "tsc --noEmit",
+		"temporal-token": "node dist/temporal-token.js"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.0",
+		"tsc-alias": "1.9.5",
+		"typescript": "7.0.2"
+	}
+}

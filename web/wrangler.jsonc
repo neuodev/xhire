@@ -1,0 +1,24 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "xhire-web",
+	// Written by `opennextjs-cloudflare build`.
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-09-11",
+	// nodejs_compat: Next's server runtime needs Node APIs. global_fetch_strictly_public:
+	// fetch() to our own hostname goes out to the internet instead of looping back.
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"observability": { "enabled": true },
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	// Lets OpenNext call back into this Worker (e.g. for cache revalidation).
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "xhire-web"
+		}
+	]
+	// D1 (primary database), R2 and KV bindings are added here as the features that need
+	// them land; run `pnpm cf-typegen` afterwards to refresh cloudflare-env.d.ts.
+}

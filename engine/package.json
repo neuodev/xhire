@@ -1,0 +1,11 @@
+{
+	"name": "@xhire/engine",
+	"private": true,
+	"scripts": {
+		"build": "go build -o engine .",
+		"typecheck": "go vet ./...",
+		"test": "go test ./...",
+		"image:build": "docker build -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$ENGINE_BUILD_ID .",
+		"image:push": "pnpm --dir ../invoker exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$ENGINE_BUILD_ID"
+	}
+}

@@ -1,0 +1,89 @@
+# Working agreements
+
+## Workspaces
+
+A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is also its
+commit scope.
+
+- `engine`: the backbone of the product, in Go. The long-running work (screening,
+  assessments, interviews, ranking, WhatsApp notifications) runs here as Temporal workflows
+  and activities, shipped as a Cloudflare container image.
+- `web`: Next.js on Cloudflare via OpenNext. The landing page and the dashboard, with its
+  own server-side logic (auth, CRUD on D1, validation), starting engine workflows and
+  reading their results.
+- `invoker`: Cloudflare Worker that starts engine containers when Temporal's Worker
+  Controller asks for one.
+- `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
+  `cloudflare-container` compute provider).
+- `scripts`: Node tooling, e.g. the Temporal token signer.
+- `common` (`packages/common`): utilities shared by the TypeScript workspaces.
+
+## Go: one edit at a time, explained
+
+The people on this project are not experienced Go programmers. When writing or changing Go:
+
+- Make one focused edit at a time. Do not batch unrelated Go changes into a single step.
+- After each edit, explain it in the conversation:
+  - **Syntax**: any construct a TypeScript developer would not recognise (pointers and `&`,
+    receivers, multiple return values, `defer`, goroutines and channels, `select`,
+    interfaces satisfied implicitly, struct embedding, `:=` vs `var`, zero values).
+  - **Methodology**: what the code does and how it fits the surrounding package.
+  - **Why this way**: the trade-off, and what the obvious alternative would have cost.
+  - **Idiomatic Go**: how an experienced Go developer would write it, and the convention
+    behind it (errors as values, small interfaces, accept interfaces and return structs,
+    `internal/` packages, table-driven tests, no getters/setters).
+- Prefer the standard library. Add a dependency only when the standard library clearly
+  falls short, and say why.
+- Code must pass `gofmt`, `go vet ./...` and `go test ./...` (`pnpm typecheck` and
+  `pnpm test` run these through turbo).
+
+## Editing files
+
+- Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`.
+  Bash is for running things: builds, tests, git, searches.
+
+## TypeScript
+
+- Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
+- A single-statement `if` goes on one line, without braces:
+  `if (!value) throw new Error("TEMPORAL_ADDRESS must be set");`
+- No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the
+  missing case explicitly, or return `null` and let the caller decide.
+- Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
+
+## Web
+
+- Every user-facing string exists in both `web/messages/ar.json` and `web/messages/en.json`.
+  Arabic is the default locale.
+- The locale never appears in the URL. It lives in the `locale` cookie, falling back to
+  `Accept-Language`, then Arabic (`web/src/i18n`).
+- Arabic is right-to-left: use logical Tailwind utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`,
+  `start-*`, `end-*`, `text-start`), never `ml-*`, `mr-*`, `left-*`, `right-*`, `text-left`.
+- Cookie names are lower kebab-case (`locale`, `onboarding-step`).
+
+## Dependencies
+
+- Pin exact versions (`"zod": "4.6.5"`, never `^` or `~`), so every upgrade is a deliberate
+  manifest change. `savePrefix: ""` makes `pnpm add` do this; hand edits must too.
+- Depend on other workspace packages with `"workspace:*"`.
+
+## Commits
+
+- [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`,
+  e.g. `feat(engine): score candidates after each interview`. Types: `feat`, `fix`, `docs`,
+  `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
+- Scope a change to its workspace when it stays inside one; omit the scope when it spans
+  several.
+- Summary in the imperative mood, lower case, no trailing period.
+- Mark breaking changes with `!` after the type/scope and a `BREAKING CHANGE:` footer.
+
+<!-- BEGIN:turborepo-agent-rules -->
+
+# This is NOT the Turborepo you know
+
+Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+
+Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+
+This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
+<!-- END:turborepo-agent-rules -->
