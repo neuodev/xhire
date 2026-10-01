@@ -62,6 +62,6 @@ A release is an immutable image per build ID. See `invoker/wrangler.jsonc` for t
 procedure.
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm --filter @xhire/engine image:build
-CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm --filter @xhire/engine image:push
+CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm engine image:build
+CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm engine image:push
 ```

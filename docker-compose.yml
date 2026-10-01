@@ -4,7 +4,7 @@
 #
 # Clients authenticate with a JWT (`Authorization: Bearer …`, which is what the SDKs and
 # CLI send for an API key). Before the first `docker compose up`:
-#   pnpm --filter @xhire/scripts build
+#   pnpm scripts build
 #   echo "TEMPORAL_API_KEY=$(pnpm -s --filter @xhire/scripts temporal-token)" > .env
 
 name: xhire

@@ -184,12 +184,19 @@ pnpm dev          # every workspace's dev task, through turbo
 pnpm typecheck    # tsc for TypeScript, go vet for Go
 pnpm test
 pnpm lint         # Biome; `pnpm format` to fix
+
+# One workspace: pnpm <workspace> <script> [-- args]. Dependencies are rebuilt first.
+pnpm web dev
+pnpm engine test
+pnpm web cf-typegen
 ```
 
 Local Temporal (server, UI at http://localhost:8080, MinIO standing in for R2):
 
 ```sh
-pnpm --filter @xhire/scripts build
+pnpm scripts build
+# Direct pnpm, not `pnpm scripts temporal-token`: turbo prefixes each output line, which
+# would corrupt the captured token.
 echo "TEMPORAL_API_KEY=$(pnpm -s --filter @xhire/scripts temporal-token)" > .env
 docker compose up -d
 ```

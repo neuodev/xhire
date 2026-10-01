@@ -18,6 +18,12 @@ commit scope.
 - `scripts`: Node tooling, e.g. the Temporal token signer.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
 
+Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev`
+or `pnpm engine test`. It goes through turbo, so the workspaces it depends on are rebuilt
+first. Arguments for the script go after `--`: `pnpm scripts temporal-token -- alice`.
+Every workspace script must therefore be declared as a task in `turbo.json`, and a new
+workspace needs its own entry in the root `package.json` scripts.
+
 ## Go: one edit at a time, explained
 
 The people on this project are not experienced Go programmers. When writing or changing Go:
@@ -50,6 +56,12 @@ The people on this project are not experienced Go programmers. When writing or c
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the
   missing case explicitly, or return `null` and let the caller decide.
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
+
+## Design
+
+- All UI must follow [DESIGN.md](DESIGN.md): its colours, typography, radii, spacing and
+  components, and its do's and don'ts. Use its tokens instead of ad-hoc values, and read it
+  before building or changing any screen.
 
 ## Web
 

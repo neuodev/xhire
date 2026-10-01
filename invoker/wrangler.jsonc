@@ -30,7 +30,7 @@
 	// expects that build's artifact never to change.
 	//
 	// Releasing a new version:
-	//   1. pnpm --filter @xhire/engine image:push   (with ENGINE_BUILD_ID=v2)
+	//   1. pnpm engine image:push   (with ENGINE_BUILD_ID=v2)
 	//   2. add its container + binding + a NEW migration tag below, and a row in
 	//      containerBindings (src/index.ts) and Env (src/types.ts)
 	//   3. wrangler deploy          (rebuilds nothing)

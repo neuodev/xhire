@@ -16,9 +16,30 @@
 			"cache": false,
 			"persistent": true
 		},
+		"preview": {
+			"dependsOn": ["^build"],
+			"cache": false,
+			"persistent": true
+		},
 		"deploy": {
 			"cache": false,
-			"dependsOn": ["typecheck", "test"]
+			"dependsOn": ["typecheck", "test"],
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
+		},
+		"cf-typegen": {
+			"cache": false
+		},
+		"temporal-token": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"image:build": {
+			"cache": false,
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "ENGINE_BUILD_ID"]
+		},
+		"image:push": {
+			"cache": false,
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "ENGINE_BUILD_ID"]
 		}
 	}
 }

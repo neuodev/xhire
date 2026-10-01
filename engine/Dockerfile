@@ -2,7 +2,7 @@
 #
 # The engine image (a Temporal worker) that Cloudflare Containers runs. Built from this
 # directory:
-# `pnpm --filter @xhire/engine image:build`.
+# `pnpm engine image:build`.
 #
 # Cloudflare only runs linux/amd64. The build stage runs natively on the host
 # ($BUILDPLATFORM) and cross-compiles, which Go does without QEMU; only the runtime stage
