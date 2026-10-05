@@ -1,0 +1,106 @@
+"use server";
+
+import { type OrgId, orNull, route } from "@xhire/common";
+import { type Missing, models } from "@xhire/db";
+import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import { z } from "zod";
+
+import { requireRecruiter } from "@/auth/recruiter";
+import { type JobForm, JobFormSchema, toJobForm } from "@/components/jobs/schema";
+import { toLocale } from "@/i18n/config";
+import { resolveSkill } from "@/server/drafting";
+import { type Connection, jobRoomConnection } from "@/server/livekit";
+
+// The job server actions. Every export of a "use server" file is a public endpoint the browser
+// can call, so each re-checks the recruiter and finds the job within their organization, and
+// nothing else (no internal helper) is exported from here.
+
+async function findDraft(jobId: string) {
+	const { orgId, userId } = await requireRecruiter();
+	const id = z.uuid().safeParse(jobId);
+	if (!id.success) notFound();
+	const job = await models.jobs.get(orgId, id.data);
+	if (job === null || job.status !== "draft") notFound();
+	return { orgId, userId, job };
+}
+
+// The place an address field names: the one picked from its suggestions; else the listed or
+// organization's place with exactly that name; else the text, added as the organization's own
+// place. Null when the field is empty.
+async function resolveLocation(orgId: OrgId, location: JobForm["location"]) {
+	if (location.picked !== null) return location.picked.id;
+	const text = orNull(location.text);
+	if (text === null) return null;
+	const found = await models.locations.find(orgId, text);
+	if (found !== null) return found.id;
+	return (await models.locations.add(orgId, text)).id;
+}
+
+// A skill on the form: a picked one by its id, typed text by the skill it means.
+async function resolveSkillEntry(orgId: OrgId, entry: JobForm["skills"][number]) {
+	if ("typed" in entry) return resolveSkill(orgId, entry.typed);
+	return entry.id;
+}
+
+// Starts a new job: an empty draft, which the recruiter fills in by hand or with our agent.
+export async function createJob(): Promise<void> {
+	const { orgId, userId } = await requireRecruiter();
+	const job = await models.jobs.create(orgId, userId);
+	redirect(route("job", { id: job.id }));
+}
+
+// The LiveKit connection for a draft's room.
+export async function connect(jobId: string): Promise<Connection> {
+	const { orgId, userId, job } = await findDraft(jobId);
+	// The agent opens the conversation in the language the recruiter is using the app in.
+	const locale = toLocale(await getLocale());
+	return jobRoomConnection(orgId, userId, job.id, locale);
+}
+
+// The draft as saved now, e.g. after our agent changed it.
+export async function getDraft(jobId: string): Promise<JobForm> {
+	const { orgId, job } = await findDraft(jobId);
+	const details = await models.jobs.details(orgId, job.id);
+	if (details === null) notFound();
+	return toJobForm(details, toLocale(await getLocale()));
+}
+
+// Saves the whole draft in one transaction. Typed skills and an address picked from no
+// suggestion are resolved first: matched to what we have, or added as the organization's own.
+export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm> {
+	const { orgId, userId, job } = await findDraft(jobId);
+	const form = JobFormSchema.parse(values);
+	const [locationId, skillIds] = await Promise.all([
+		resolveLocation(orgId, form.location),
+		Promise.all(form.skills.map((entry) => resolveSkillEntry(orgId, entry))),
+	]);
+
+	const saved = await models.jobs.saveDraft({
+		orgId,
+		createdBy: userId,
+		id: job.id,
+		draft: {
+			role: orNull(form.role),
+			description: orNull(form.description),
+			seniority: form.seniority,
+			employmentType: form.employmentType,
+			workplace: form.workplace,
+			locationId,
+			skillIds,
+		},
+	});
+	if (!saved) notFound();
+	return getDraft(job.id);
+}
+
+// Publishes a complete draft, or says what it still lacks; nothing changes in that case.
+export async function publishJob(
+	jobId: string,
+): Promise<{ published: true } | { published: false; missing: Missing[] }> {
+	const { orgId, job } = await findDraft(jobId);
+	const result = await models.jobs.publish(orgId, job.id);
+	if (result === null) notFound();
+	if (!result.published) return { published: false, missing: result.missing };
+	redirect(route("jobs"));
+}

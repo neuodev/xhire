@@ -1,0 +1,203 @@
+"use client";
+
+import { Combobox } from "@base-ui/react/combobox";
+import { cx } from "class-variance-authority";
+import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { control } from "@/components/common/input";
+import { Skeleton } from "@/components/common/skeleton";
+
+// An option, with an icon drawn beside its label in the list and, once chosen, in the field.
+export type Option = { value: string; label: string; icon?: LucideIcon };
+
+export type Placeholder = Omit<Option, "value">;
+
+type Props = {
+	id?: string;
+	value: string | null;
+	options: readonly Option[];
+	onChange(value: string | null): void;
+	// A sample choice shown faintly while nothing is chosen: its label, and its icon if it has one.
+	placeholder?: Placeholder;
+	// Offers a way back to "none chosen" once something is.
+	clearable?: boolean;
+	// Adds a search box, for a list too long to scan.
+	searchable?: boolean;
+	// The options are still arriving, e.g. from a search on the server.
+	loading?: boolean;
+	// Searches on the server instead of filtering the options here; always shows the search box.
+	onSearch?(query: string): void;
+	invalid?: boolean;
+	className?: string;
+	"aria-label"?: string;
+};
+
+// DESIGN.md's text-input that opens a floating list of options, with a search box when asked
+// for or searched on the server, a note when nothing matches, and skeleton rows while options
+// load. Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
+export function Select({
+	id,
+	value,
+	options,
+	onChange,
+	placeholder,
+	clearable,
+	searchable,
+	loading,
+	onSearch,
+	invalid,
+	className,
+	"aria-label": label,
+}: Props) {
+	return (
+		<Combobox.Root
+			items={options}
+			value={findOption(options, value)}
+			onValueChange={(option) => onChange(option === null ? null : option.value)}
+			itemToStringLabel={(option: Option) => option.label}
+			isItemEqualToValue={(item: Option, selected: Option) => item.value === selected.value}
+			filter={onSearch === undefined ? undefined : null}
+			onInputValueChange={(query) => onSearch?.(query)}
+		>
+			<div className={cx("relative", className)}>
+				<Combobox.Trigger
+					id={id}
+					aria-label={label}
+					aria-invalid={invalid === true}
+					className={control({
+						className: "group flex h-9 items-center gap-2 text-start data-placeholder:text-faint",
+					})}
+				>
+					<span
+						data-clearable={clearable === true}
+						className="flex min-w-0 flex-1 items-center gap-2 data-[clearable=true]:pe-7"
+					>
+						<Combobox.Value>
+							{(option: Option | null) => <Chosen option={option} placeholder={placeholder} />}
+						</Combobox.Value>
+					</span>
+					<ChevronDown className="size-4 shrink-0 text-mute" aria-hidden />
+				</Combobox.Trigger>
+				<Clear show={clearable === true} />
+			</div>
+			<Combobox.Portal>
+				<Combobox.Positioner align="start" sideOffset={4} className="z-50">
+					<Combobox.Popup className={menuPopup}>
+						<SearchBox show={searchable === true || onSearch !== undefined} />
+						<MenuLoading show={loading === true} />
+						<Empty show={loading !== true} />
+						<Combobox.List className={menuList}>
+							{(option: Option) => <Item key={option.value} option={option} />}
+						</Combobox.List>
+					</Combobox.Popup>
+				</Combobox.Positioner>
+			</Combobox.Portal>
+		</Combobox.Root>
+	);
+}
+
+// The option for a value, or null when none (or none of these) is chosen.
+function findOption(options: readonly Option[], value: string | null): Option | null {
+	const option = options.find((candidate) => candidate.value === value);
+	if (option === undefined) return null;
+	return option;
+}
+
+// What the field shows: the chosen option with its icon, or else the placeholder's, faint
+// like its text (the trigger's colour while nothing is chosen).
+function Chosen({ option, placeholder }: { option: Option | null; placeholder?: Placeholder }) {
+	const shown = option === null ? placeholder : option;
+	if (shown === undefined) return null;
+	return (
+		<>
+			<OptionIcon icon={shown.icon} />
+			<span className="truncate">{shown.label}</span>
+		</>
+	);
+}
+
+function OptionIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
+	if (Icon === undefined) return null;
+	return (
+		<Icon className="size-4 shrink-0 text-mute group-data-placeholder:text-faint" aria-hidden />
+	);
+}
+
+// Clears the choice; only there while something is chosen.
+function Clear({ show }: { show: boolean }) {
+	const t = useTranslations("select");
+	if (!show) return null;
+	return (
+		<Combobox.Clear
+			aria-label={t("clear")}
+			title={t("clear")}
+			className="absolute inset-y-0 end-8 my-auto flex size-6 items-center justify-center rounded-sm text-mute hover:bg-hairline-soft hover:text-ink"
+		>
+			<X className="size-3.5" aria-hidden />
+		</Combobox.Clear>
+	);
+}
+
+function SearchBox({ show }: { show: boolean }) {
+	const t = useTranslations("select");
+	if (!show) return null;
+	return (
+		<div className="flex items-center gap-2 border-b border-hairline px-3">
+			<Search className="size-4 shrink-0 text-mute" aria-hidden />
+			<Combobox.Input
+				placeholder={t("search")}
+				aria-label={t("search")}
+				className="h-9 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+			/>
+		</div>
+	);
+}
+
+// The floating menu of options, shared with other Combobox fields (e.g. LocationInput): a
+// DESIGN.md floating surface, as wide as its field.
+export const menuPopup =
+	"flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-48 flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none";
+export const menuList = "overflow-y-auto overscroll-contain p-1 empty:hidden";
+export const menuItem =
+	"grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-hairline-soft";
+
+// Option-shaped rows while the options arrive.
+export function MenuLoading({ show }: { show: boolean }) {
+	const t = useTranslations("select");
+	if (!show) return null;
+	return (
+		<Combobox.Status className="flex flex-col gap-1 p-1">
+			<span className="sr-only">{t("loading")}</span>
+			<Skeleton className="h-8 w-full" />
+			<Skeleton className="h-8 w-4/5" />
+			<Skeleton className="h-8 w-3/5" />
+		</Combobox.Status>
+	);
+}
+
+function Empty({ show }: { show: boolean }) {
+	const t = useTranslations("select");
+	if (!show) return null;
+	return (
+		<Combobox.Empty className="px-3 py-2 text-body-sm text-mute empty:hidden">
+			{t("empty")}
+		</Combobox.Empty>
+	);
+}
+
+function Item({ option }: { option: Option }) {
+	return (
+		<Combobox.Item value={option} className={menuItem}>
+			<Combobox.ItemIndicator className="col-start-1">
+				<Check className="size-4" aria-hidden />
+			</Combobox.ItemIndicator>
+			<span className="col-start-2 flex min-w-0 items-center gap-2">
+				<OptionIcon icon={option.icon} />
+				<span dir="auto" className="truncate text-start">
+					{option.label}
+				</span>
+			</span>
+		</Combobox.Item>
+	);
+}

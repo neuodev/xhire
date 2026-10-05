@@ -1,25 +1,60 @@
+import { DirectionProvider } from "@base-ui/react/direction-provider";
+import { arSA, enUS } from "@clerk/localizations";
+import { ClerkProvider } from "@clerk/nextjs";
+import { route } from "@xhire/common";
 import type { Metadata } from "next";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { clerkAppearance } from "@/auth/appearance";
 import { direction, isLocale } from "@/i18n/config";
 
 import "./globals.css";
+
+// Self-hosted at build time by next/font. globals.css orders them into --font-sans and
+// --font-mono by family name; the classes below only make sure their @font-face rules ship.
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+const plexArabic = IBM_Plex_Sans_Arabic({
+	subsets: ["arabic"],
+	weight: ["400", "500", "600"],
+	variable: "--font-plex-arabic",
+});
 
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("metadata");
 	return { title: t("title"), description: t("description") };
 }
 
+// Every page, in the visitor's language and its direction. Clerk's components speak that
+// language and wear the page's theme; Base UI's menus and popups position and navigate the
+// page's way.
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
 
 	return (
-		<html lang={locale} dir={dir}>
-			<body className="min-h-dvh bg-white font-sans text-neutral-900 antialiased">
-				<NextIntlClientProvider>{children}</NextIntlClientProvider>
+		<html
+			lang={locale}
+			dir={dir}
+			className={`${geist.variable} ${geistMono.variable} ${plexArabic.variable}`}
+		>
+			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
+				<ClerkProvider
+					localization={locale === "en" ? enUS : arSA}
+					appearance={clerkAppearance}
+					signInUrl={route("signIn")}
+					signUpUrl={route("signUp")}
+					signInFallbackRedirectUrl={route("jobs")}
+					signUpFallbackRedirectUrl={route("onboarding")}
+					afterSignOutUrl="/"
+				>
+					<NextIntlClientProvider>
+						<DirectionProvider direction={dir}>{children}</DirectionProvider>
+					</NextIntlClientProvider>
+				</ClerkProvider>
 			</body>
 		</html>
 	);

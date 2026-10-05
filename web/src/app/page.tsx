@@ -1,19 +1,37 @@
+import { Show, SignInButton } from "@clerk/nextjs";
+import { route } from "@xhire/common";
+import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { setLocale } from "@/i18n/actions";
 
+// The landing page. The language switch is a form posting to a server action, so it works
+// before hydration and without JavaScript.
 export default async function Home() {
 	const locale = await getLocale();
 	const t = await getTranslations("home");
 
 	return (
 		<main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center gap-6 px-6">
-			{/* A form posting to a server action: works before hydration and without JS. */}
-			<form action={setLocale.bind(null, locale === "ar" ? "en" : "ar")} className="self-end">
-				<button type="submit" className="text-sm text-neutral-500 hover:text-neutral-900">
-					{t("switchLocale")}
-				</button>
-			</form>
+			<div className="flex items-center justify-end gap-4 self-end">
+				<form action={setLocale.bind(null, locale === "ar" ? "en" : "ar")}>
+					<button type="submit" className="text-sm text-neutral-500 hover:text-neutral-900">
+						{t("switchLocale")}
+					</button>
+				</form>
+				<Show when="signed-out">
+					<SignInButton>
+						<button type="button" className="text-sm font-medium">
+							{t("signIn")}
+						</button>
+					</SignInButton>
+				</Show>
+				<Show when="signed-in">
+					<Link href={route("jobs")} className="text-sm font-medium">
+						{t("dashboard")}
+					</Link>
+				</Show>
+			</div>
 			<h1 className="text-4xl font-semibold leading-tight">{t("tagline")}</h1>
 			<p className="text-lg text-neutral-600">{t("description")}</p>
 			<span className="w-fit rounded-full bg-neutral-900 px-5 py-2.5 text-white">{t("cta")}</span>

@@ -1,12 +1,114 @@
 {
 	"metadata": {
-		"title": "xhire — AI-native hiring",
+		"title": "X-Hire — AI-native hiring",
 		"description": "Screen, assess and interview every applicant with AI, in Arabic and English."
 	},
 	"home": {
 		"tagline": "Hire the best candidate who applied, not the first one you had time to call.",
-		"description": "xhire screens every applicant, sends an assessment, and runs a live AI interview in Arabic or English — then keeps your shortlist ranked.",
+		"description": "X-Hire screens every applicant, sends an assessment, and runs a live AI interview in Arabic or English — then keeps your shortlist ranked.",
 		"cta": "Join the waitlist",
-		"switchLocale": "العربية"
+		"switchLocale": "العربية",
+		"signIn": "Sign in",
+		"dashboard": "Dashboard"
+	},
+	"sidebar": {
+		"navigation": "Main",
+		"jobs": "Jobs"
+	},
+	"dashboard": {
+		"title": "Jobs",
+		"empty": "No jobs yet. Create one by hand, or let our assistant draft it with you.",
+		"create": "Create a job",
+		"untitled": "Untitled draft",
+		"statuses": {
+			"draft": "Draft",
+			"open": "Open",
+			"closed": "Closed"
+		}
+	},
+	"assistant": {
+		"placeholder": "We're hiring a senior software engineer in Cairo",
+		"send": "Send",
+		"talk": "Talk",
+		"stopTalking": "Stop talking",
+		"connecting": "Connecting to the assistant…",
+		"thinking": "Thinking…",
+		"failed": "Couldn't reach the assistant. Refresh the page to try again."
+	},
+	"select": {
+		"search": "Search…",
+		"empty": "Nothing matches.",
+		"loading": "Loading…",
+		"clear": "Clear the choice"
+	},
+	"skills": {
+		"remove": "Remove {skill}"
+	},
+	"navbar": {
+		"breadcrumbs": "Breadcrumb"
+	},
+	"editor": {
+		"bold": "Bold",
+		"italic": "Italic",
+		"heading": "Heading",
+		"bulletList": "Bulleted list",
+		"orderedList": "Numbered list",
+		"link": "Link",
+		"linkPlaceholder": "https://x-hire.ai",
+		"applyLink": "Add the link",
+		"removeLink": "Remove the link"
+	},
+	"job": {
+		"assistant": "Assistant",
+		"form": {
+			"title": "Job details",
+			"basics": "Basics",
+			"save": "Save",
+			"publish": "Publish",
+			"required": "Required to publish.",
+			"conflict": "The assistant changed this while you were editing it.",
+			"useTheirs": "Use theirs",
+			"keepMine": "Keep mine",
+			"role": "Role",
+			"rolePlaceholder": "Senior Software Engineer",
+			"seniority": "Seniority",
+			"employmentType": "Employment type",
+			"workplace": "Workplace",
+			"location": "Address",
+			"locationPlaceholder": "Nasr City, Cairo",
+			"description": "Description",
+			"descriptionPlaceholder": "We build a payments platform used by millions in Egypt, and we're looking for an engineer to lead our backend team.",
+			"skills": "Skills",
+			"skillsPlaceholder": "React",
+			"seniorities": {
+				"intern": "Intern",
+				"junior": "Junior",
+				"mid": "Mid-level",
+				"senior": "Senior",
+				"lead": "Lead",
+				"principal": "Principal"
+			},
+			"employmentTypes": {
+				"full-time": "Full-time",
+				"part-time": "Part-time",
+				"contract": "Contract",
+				"internship": "Internship"
+			},
+			"workplaces": {
+				"on-site": "On-site",
+				"hybrid": "Hybrid",
+				"remote": "Remote"
+			}
+		}
+	},
+	"notFound": {
+		"eyebrow": "Error 404",
+		"title": "This page doesn't exist",
+		"description": "The link may be broken, or the page may have moved.",
+		"home": "Back to home"
+	},
+	"onboarding": {
+		"title": "Set up your company",
+		"description": "Create your company's workspace, or join one you've been invited to."
 	}
 }

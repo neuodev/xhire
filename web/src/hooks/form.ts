@@ -1,0 +1,150 @@
+"use client";
+
+import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
+import type { z } from "zod";
+
+// Form state validated by a zod schema: values, per-field errors (shown once the form has
+// been submitted), and the fields the user changed since the last sync. Values saved by
+// someone else meanwhile, such as our agent, arrive through merge(): untouched fields take
+// them, and a field the user changed keeps their value and records a conflict to resolve.
+
+type Config<Schema extends z.ZodObject> = {
+	schema: Schema;
+	defaults: z.infer<Schema>;
+	onSubmit: (values: z.infer<Schema>) => void | Promise<void>;
+};
+
+export type FieldErrors<T> = Partial<Record<keyof T, string>>;
+
+// The same value, compared by content: fields hold strings, enums and arrays of records.
+function isEqual(a: unknown, b: unknown): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
+	type Values = z.infer<Schema>;
+	type Field = keyof Values;
+
+	const { schema, onSubmit } = config;
+	const fields = useMemo(() => {
+		const shape = schema.shape;
+		return Object.keys(shape).filter((key): key is Extract<Field, string> => key in shape);
+	}, [schema]);
+
+	const [state, setState] = useState<Values>(config.defaults);
+	const [errors, setErrors] = useState<FieldErrors<Values>>({});
+	const [submitted, setSubmitted] = useState(false);
+	const [dirty, setDirty] = useState<ReadonlySet<Field>>(new Set());
+	const [conflicts, setConflicts] = useState<Partial<Values>>({});
+	// The values last known to be saved, which merge() compares the server's against.
+	const base = useRef<Values>(config.defaults);
+
+	const validate = useCallback(
+		(values: Values): FieldErrors<Values> => {
+			const result = schema.safeParse(values);
+			if (result.success) return {};
+			const found: FieldErrors<Values> = {};
+			for (const issue of result.error.issues) {
+				const field = fields.find((name) => name === issue.path.at(0));
+				if (field !== undefined && found[field] === undefined) found[field] = issue.message;
+			}
+			return found;
+		},
+		[schema, fields],
+	);
+
+	const set = useCallback(
+		<K extends Field>(field: K, value: Values[K]) => {
+			setState((current) => {
+				const next = { ...current, [field]: value };
+				if (submitted) setErrors(validate(next));
+				return next;
+			});
+			setDirty((current) => new Set(current).add(field));
+		},
+		[submitted, validate],
+	);
+
+	// Takes values just saved elsewhere. Untouched fields follow them; a touched field keeps
+	// the user's value, and becomes a conflict if the saved value changed under it.
+	const merge = useCallback(
+		(saved: Values) => {
+			setState((current) => {
+				const next = { ...current };
+				for (const field of fields) if (!dirty.has(field)) next[field] = saved[field];
+				return next;
+			});
+			setConflicts((current) => {
+				const next = { ...current };
+				for (const field of fields)
+					if (dirty.has(field) && !isEqual(saved[field], base.current[field]))
+						next[field] = saved[field];
+				return next;
+			});
+			base.current = saved;
+		},
+		[fields, dirty],
+	);
+
+	// Settles a conflict: "theirs" takes the saved value, "mine" keeps the user's.
+	const resolve = useCallback(
+		(field: Field, choice: "theirs" | "mine") => {
+			const theirs = conflicts[field];
+			if (choice === "theirs" && theirs !== undefined) {
+				setState((current) => ({ ...current, [field]: theirs }));
+				setDirty((current) => {
+					const next = new Set(current);
+					next.delete(field);
+					return next;
+				});
+			}
+			setConflicts((current) => {
+				const next = { ...current };
+				delete next[field];
+				return next;
+			});
+		},
+		[conflicts],
+	);
+
+	// True once the values were valid and submitted.
+	const submit = useCallback(async (): Promise<boolean> => {
+		setSubmitted(true);
+		const found = validate(state);
+		setErrors(found);
+		if (Object.keys(found).length > 0) return false;
+		await onSubmit(state);
+		base.current = state;
+		setDirty(new Set());
+		setConflicts({});
+		return true;
+	}, [onSubmit, state, validate]);
+
+	const handleSubmit = useCallback(
+		(event: FormEvent<HTMLFormElement>) => {
+			event.preventDefault();
+			void submit();
+		},
+		[submit],
+	);
+
+	// Errors found elsewhere, e.g. what publishing reports missing.
+	const fail = useCallback((found: FieldErrors<Values>) => {
+		setSubmitted(true);
+		setErrors(found);
+	}, []);
+
+	return {
+		state,
+		errors,
+		submitted,
+		dirty,
+		conflicts,
+		set,
+		merge,
+		resolve,
+		submit,
+		handleSubmit,
+		fail,
+	};
+}

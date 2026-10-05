@@ -2,7 +2,13 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  devIndicators: false,
+	turbopack: {
+		// `cloudflare:workers` exists only inside workerd, not in the Node server `next dev` runs.
+		resolveAlias: { "cloudflare:workers": "./src/server/workers.ts" },
+	},
+};
 
 // Points next-intl at src/i18n/request.ts, which loads the messages for each request.
 const withNextIntl = createNextIntlPlugin();

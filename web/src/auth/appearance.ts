@@ -1,0 +1,33 @@
+import type { ClerkProvider } from "@clerk/nextjs";
+import type { ComponentProps } from "react";
+
+// Clerk's components drawn with DESIGN.md's tokens. Every colour is one of the CSS variables
+// in globals.css, so Clerk switches between light and dark with the rest of the page.
+export const clerkAppearance = {
+	variables: {
+		colorBackground: "var(--canvas-elevated)",
+		colorForeground: "var(--ink)",
+		colorMuted: "var(--hairline-soft)",
+		colorMutedForeground: "var(--body)",
+		colorNeutral: "var(--ink)",
+		colorPrimary: "var(--primary)",
+		colorPrimaryForeground: "var(--on-primary)",
+		colorInput: "var(--canvas-elevated)",
+		colorInputForeground: "var(--ink)",
+		colorBorder: "var(--hairline)",
+		colorRing: "var(--link)",
+		colorDanger: "var(--error)",
+		colorWarning: "var(--warning)",
+		// DESIGN.md: success is the link blue.
+		colorSuccess: "var(--link)",
+		fontFamily: "inherit",
+		fontFamilyButtons: "inherit",
+		// rounded.sm, the app chrome radius.
+		borderRadius: "6px",
+	},
+	elements: {
+		// The user button lays its name out before its avatar (a reversed row); a plain row puts
+		// the avatar first, at the start of the line in Arabic and English alike.
+		userButtonBox: { flexDirection: "row" },
+	},
+} satisfies ComponentProps<typeof ClerkProvider>["appearance"];

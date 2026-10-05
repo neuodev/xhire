@@ -18,7 +18,17 @@
 			"binding": "WORKER_SELF_REFERENCE",
 			"service": "xhire-web"
 		}
+	],
+	// The primary database, used through @xhire/db. No database_id: wrangler provisions the
+	// database on the first deploy and writes the ID back. The migrations live with the models:
+	//   pnpm --filter @xhire/web exec wrangler d1 migrations apply xhire --local   (or --remote)
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "xhire",
+			"migrations_dir": "../packages/db/migrations"
+		}
 	]
-	// D1 (primary database), R2 and KV bindings are added here as the features that need
-	// them land; run `pnpm cf-typegen` afterwards to refresh cloudflare-env.d.ts.
+	// R2 and KV bindings are added here as the features that need them land; run
+	// `pnpm cf-typegen` afterwards to refresh cloudflare-env.d.ts.
 }

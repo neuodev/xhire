@@ -1,8 +1,207 @@
 @import "tailwindcss";
 
-@theme {
-	/* System fonts that render Arabic well on every platform, until we pick a brand face. */
+/*
+ * DESIGN.md's tokens. Colours are CSS variables that switch with the system theme; DESIGN.md
+ * defines light only, so dark follows Geist's own dark ladder. Use these utilities
+ * (bg-canvas, text-ink, border-hairline, rounded-sm, text-heading-lg...) rather than
+ * Tailwind's palette, so both themes come for free.
+ */
+:root {
+	--canvas: #fafafa;
+	--canvas-elevated: #ffffff;
+	--hairline: #ebebeb;
+	--hairline-soft: #f2f2f2;
+	--ink: #171717;
+	--body: #4d4d4d;
+	--mute: #8f8f8f;
+	--faint: #a1a1a1;
+	--primary: #171717;
+	--on-primary: #ffffff;
+	--link: #0070f3;
+	--error: #ee0000;
+	--warning: #f5a623;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--canvas: #0a0a0a;
+		--canvas-elevated: #111111;
+		--hairline: #2e2e2e;
+		--hairline-soft: #1a1a1a;
+		--ink: #ededed;
+		--body: #a1a1a1;
+		--mute: #8f8f8f;
+		--faint: #6e6e6e;
+		--primary: #ededed;
+		--on-primary: #0a0a0a;
+		--link: #52a8ff;
+		--error: #ff6166;
+		--warning: #f5a623;
+	}
+}
+
+@theme inline {
+	--color-canvas: var(--canvas);
+	--color-canvas-elevated: var(--canvas-elevated);
+	--color-hairline: var(--hairline);
+	--color-hairline-soft: var(--hairline-soft);
+	--color-ink: var(--ink);
+	--color-body: var(--body);
+	--color-mute: var(--mute);
+	--color-faint: var(--faint);
+	--color-primary: var(--primary);
+	--color-on-primary: var(--on-primary);
+	--color-link: var(--link);
+	--color-error: var(--error);
+	--color-warning: var(--warning);
+
+	/* Geist for Latin, IBM Plex Sans Arabic for Arabic (Geist has no Arabic glyphs), both
+	   loaded by next/font in layout.tsx. Written by family name rather than next/font's
+	   variables, because each variable carries a "… Fallback" face built on the local Arial,
+	   which has Arabic glyphs: placed before Plex, it would render all Arabic text. The
+	   metric-matched fallbacks come after, for while the fonts load. */
 	--font-sans:
-		ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma,
+		Geist, "IBM Plex Sans Arabic", "Geist Fallback", "IBM Plex Sans Arabic Fallback", Arial,
 		sans-serif;
+	--font-mono:
+		"Geist Mono", "IBM Plex Sans Arabic", "Geist Mono Fallback", ui-monospace, SFMono-Regular,
+		Menlo, monospace;
+}
+
+@theme {
+	--radius-sm: 6px;
+	--radius-md: 12px;
+	--radius-lg: 16px;
+	--radius-pill: 100px;
+}
+
+/*
+ * DESIGN.md's type scale. The negative tracking is English-only: letter-spacing pulls
+ * Arabic's joined letters apart.
+ */
+@utility text-display-xl {
+	font-size: 48px;
+	line-height: 48px;
+	font-weight: 600;
+	&:lang(en) {
+		letter-spacing: -2.4px;
+	}
+}
+
+@utility text-heading-lg {
+	font-size: 32px;
+	line-height: 40px;
+	font-weight: 600;
+	&:lang(en) {
+		letter-spacing: -1.28px;
+	}
+}
+
+@utility text-heading-md {
+	font-size: 20px;
+	line-height: 28px;
+	font-weight: 600;
+	&:lang(en) {
+		letter-spacing: -0.4px;
+	}
+}
+
+@utility text-label-sm {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 500;
+	&:lang(en) {
+		letter-spacing: -0.28px;
+	}
+}
+
+@utility text-mono-eyebrow {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 500;
+	text-transform: uppercase;
+}
+
+@utility text-body-lg {
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 400;
+}
+
+@utility text-body-md {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 400;
+}
+
+@utility text-body-sm {
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 400;
+}
+
+@utility text-button-lg {
+	font-size: 16px;
+	line-height: 20px;
+	font-weight: 500;
+}
+
+@utility text-button-md {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 500;
+}
+
+/*
+ * The rich-text editor's content (src/components/common/editor.tsx). Tailwind resets every
+ * element, so the Markdown structure is drawn back here with the design tokens. Lists use
+ * logical padding, so their markers sit at the start of the line in Arabic and English.
+ */
+.editor {
+	& > * + * {
+		margin-block-start: 8px;
+	}
+	& h2 {
+		font-size: 16px;
+		line-height: 24px;
+		font-weight: 600;
+	}
+	& h3 {
+		font-size: 14px;
+		line-height: 20px;
+		font-weight: 600;
+	}
+	& ul {
+		list-style: disc;
+		padding-inline-start: 20px;
+	}
+	& ol {
+		list-style: decimal;
+		padding-inline-start: 20px;
+	}
+	& strong {
+		font-weight: 600;
+	}
+	& a {
+		color: var(--link);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	/* Tiptap's placeholder, shown in the first empty paragraph. That paragraph is dir="auto"
+	   with no text, which resolves to left-to-right; it follows the page instead, so the
+	   placeholder sits and reads the page's way. */
+	:root[dir="rtl"] & p.is-editor-empty:first-child {
+		direction: rtl;
+	}
+	:root[dir="ltr"] & p.is-editor-empty:first-child {
+		direction: ltr;
+	}
+	& p.is-editor-empty:first-child::before {
+		content: attr(data-placeholder);
+		color: var(--faint);
+		float: inline-start;
+		height: 0;
+		pointer-events: none;
+	}
 }

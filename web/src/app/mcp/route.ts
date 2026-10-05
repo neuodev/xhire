@@ -1,0 +1,49 @@
+import { verifyClerkToken } from "@clerk/mcp-tools/next";
+import { auth } from "@clerk/nextjs/server";
+import type { AuthInfo } from "@modelcontextprotocol/server";
+import { route } from "@xhire/common";
+import { createMcpHandler, withMcpAuth } from "mcp-handler";
+
+import { PrincipalSchema } from "@/mcp/principal";
+import { registerTools } from "@/mcp/server";
+import { verifyAgentToken } from "@/mcp/token";
+
+// X-Hire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
+// to Claude or ChatGPT as a connector. Streamable HTTP, stateless: every request is verified
+// and gets a server holding only the tools its caller may use (src/mcp/server.ts).
+
+// Who is calling. Our agent presents web's own token (src/mcp/token.ts); a recruiter's MCP
+// client presents a Clerk OAuth token from the sign-in Claude opened for them. Anything else
+// is a 401 pointing at our protected-resource metadata, which is how a client knows to start
+// that sign-in.
+async function verify(_request: Request, token?: string): Promise<AuthInfo | undefined> {
+	if (token === undefined) return undefined;
+
+	const agent = await verifyAgentToken(token);
+	if (agent !== null) {
+		return { token, clientId: "x-hire-agent", scopes: [], extra: { kind: "agent", ...agent } };
+	}
+
+	const recruiter = verifyClerkToken(await auth({ acceptsToken: "oauth_token" }), token);
+	if (recruiter === undefined) return undefined;
+	return {
+		token,
+		clientId: recruiter.clientId,
+		scopes: recruiter.scopes,
+		extra: { kind: "recruiter", userId: recruiter.extra?.userId },
+	};
+}
+
+const handler = withMcpAuth(
+	(request) => {
+		const principal = PrincipalSchema.parse(request.auth?.extra);
+		const mcp = createMcpHandler((server) => registerTools(server, principal), {
+			serverInfo: { name: "x-hire", version: "0.1.0" },
+		});
+		return mcp(request);
+	},
+	verify,
+	{ required: true, resourceMetadataPath: route("mcpMetadata") },
+);
+
+export { handler as DELETE, handler as GET, handler as POST };
