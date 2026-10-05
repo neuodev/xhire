@@ -35,7 +35,7 @@ export default {
 			return new Response(detail, { status: 400 });
 		}
 
-		const { namespace, deployment, buildId, poolSize, validate } = parsed.data;
+		const { deployment, buildId, poolSize, validate } = parsed.data;
 
 		// A build ID with no container class is a configuration error, not a transient
 		// one: 404 maps to FailureNotFound so the WCI stops retrying it.
@@ -51,7 +51,7 @@ export default {
 		}
 
 		const stub = await getRandom(binding, poolSize);
-		await stub.startEngine({ namespace, deployment, buildId });
+		await stub.startEngine();
 
 		return new Response(null, { status: 202 });
 	},

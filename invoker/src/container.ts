@@ -1,19 +1,21 @@
 import { Container } from "@cloudflare/containers";
 
-import type { EngineStartConfig, Env } from "@/types";
+import type { Env } from "@/types";
 
 export class EngineContainer extends Container<Env> {
-	// The engine long-polls Temporal instead of serving HTTP, so nothing ever sends it
-	// a request and sleepAfter's timer is never renewed. It must therefore sit above
-	// the engine's own ENGINE_MAX_LIFETIME (9m) or Cloudflare would stop a container
-	// that is busy processing tasks. This is a backstop for a wedged process only;
-	// the engine is expected to exit on its own first.
+	// The engine long-polls Temporal instead of serving HTTP, so nothing ever sends it a
+	// request and sleepAfter's timer is never renewed: this is the container's lifetime.
+	// Cloudflare then sends SIGTERM, the engine drains in-flight tasks and exits, and the
+	// Worker Controller wakes a fresh one if tasks are still backing up.
 	sleepAfter = "15m";
 
 	// Called over RPC by the invoker. Returns as soon as the start is accepted: the
 	// compute provider treats a 2xx as "invocation accepted", not "engine running",
-	// so blocking on the 1-3s cold start would only burn the WCI's activity budget.
-	async startEngine(config: EngineStartConfig): Promise<void> {
+	// so blocking on the cold start would only burn the WCI's activity budget.
+	//
+	// The namespace, task queue and deployment are fixed in the engine's code, and the
+	// build ID is baked into its image (engine/build.json), which this class pins.
+	async startEngine(): Promise<void> {
 		const { status } = await this.getState();
 		if (status === "running" || status === "healthy") {
 			return;
@@ -22,12 +24,6 @@ export class EngineContainer extends Container<Env> {
 		await this.start({
 			envVars: {
 				TEMPORAL_ADDRESS: this.env.TEMPORAL_ADDRESS,
-				TEMPORAL_NAMESPACE: config.namespace,
-				TEMPORAL_TASK_QUEUE: this.env.TEMPORAL_TASK_QUEUE,
-				// Must match the Worker Deployment Version the WCI invoked us for, or
-				// the worker polls a version nobody is dispatching tasks to.
-				TEMPORAL_DEPLOYMENT_NAME: config.deployment,
-				TEMPORAL_BUILD_ID: config.buildId,
 				TEMPORAL_API_KEY: this.env.TEMPORAL_API_KEY,
 			},
 		});

@@ -7,11 +7,10 @@
 	"observability": { "enabled": true },
 
 	// Plain config; secrets (INVOKER_TOKEN, TEMPORAL_API_KEY) go through `wrangler secret put`.
-	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233, because
-	// the engine sends an API key and the Go SDK turns TLS on whenever one is set.
+	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
+	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
 	"vars": {
-		"TEMPORAL_ADDRESS": "temporal.example.com:443",
-		"TEMPORAL_TASK_QUEUE": "xhire"
+		"TEMPORAL_ADDRESS": "temporal.example.com:443"
 	},
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
@@ -30,7 +29,8 @@
 	// expects that build's artifact never to change.
 	//
 	// Releasing a new version:
-	//   1. pnpm engine image:push   (with ENGINE_BUILD_ID=v2)
+	//   1. add the build to engine/build.json (`latest`: v2), then
+	//      pnpm engine image:build && pnpm engine image:push
 	//   2. add its container + binding + a NEW migration tag below, and a row in
 	//      containerBindings (src/index.ts) and Env (src/types.ts)
 	//   3. wrangler deploy          (rebuilds nothing)
@@ -44,9 +44,10 @@
 			"name": "engine-v1",
 			"class_name": "EngineV1",
 			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine:v1",
-			// A static Go binary on distroless idles at a few MB; "lite" is the smallest
-			// instance type. Raise it only when an activity measurably needs more.
-			"instance_type": "lite",
+			// "basic" (1 GiB): Node plus the Temporal SDK's native core does not fit
+			// reliably in "lite" (256 MiB). Raise it only when an activity measurably needs
+			// more.
+			"instance_type": "basic",
 			"max_instances": 10
 		}
 	],

@@ -7,7 +7,6 @@ export interface Env {
 	INVOKER_TOKEN: string;
 
 	TEMPORAL_ADDRESS: string;
-	TEMPORAL_TASK_QUEUE: string;
 	// JWT the engine presents to Temporal (scripts/src/temporal-token.ts). Set with
 	// `wrangler secret put`.
 	TEMPORAL_API_KEY: string;
@@ -39,9 +38,3 @@ export const invokeRequestSchema = z
 	}));
 
 export type InvokeRequest = z.infer<typeof invokeRequestSchema>;
-
-export interface EngineStartConfig {
-	namespace: string;
-	deployment: string;
-	buildId: string;
-}
