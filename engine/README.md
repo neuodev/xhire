@@ -1,67 +1,61 @@
 # engine
 
-xhire's backend in Go. Every workflow and activity runs here, as a Temporal worker.
+X-Hire's backend: every workflow and activity, run by a Temporal worker in TypeScript.
 
 ```
-main.go                     wiring: config, Temporal client, worker, registrations
-internal/config/            environment variables -> Config
-workflows/                  deterministic orchestration (no I/O)
-activities/                 everything that talks to the world (LLMs, D1, R2, WAHA, LiveKit)
-Dockerfile                  static binary on distroless, linux/amd64 for Cloudflare
+src/worker.ts          connects to Temporal and runs the worker (Worker Versioning, PINNED)
+src/config.ts          the few environment settings: address, API key, TLS
+src/version.ts         the build ID, from build.json
+src/workflows/         deterministic orchestration (no I/O), bundled by webpack
+src/activities/        everything that talks to the world (LLMs, D1, R2, WAHA, LiveKit)
+scripts/bundle.ts      pre-bundles the workflows into dist/bundle.js at build time
+scripts/promote.ts     development only: makes the local build current (see below)
+build.json             the build ID (`latest`) and the history of releases
+Dockerfile             node:24-slim image for Cloudflare Containers, built from the repo root
 ```
+
+The namespace (`default`) and task queue (`main`) are fixed in `@xhire/common`, shared with
+web, which starts workflows; the deployment name (`engine`) is fixed in `src/version.ts`.
 
 ## Run locally
 
-Start the local Temporal stack first (see the root README), then:
+`./start.sh` at the root runs everything. To run the engine alone, start the local Temporal
+stack (see the root README), create `.env` from `.env.example`, then:
 
 ```sh
-export TEMPORAL_ADDRESS=localhost:7233
-export TEMPORAL_NAMESPACE=default
-export TEMPORAL_TASK_QUEUE=xhire
-export TEMPORAL_DEPLOYMENT_NAME=engine
-export TEMPORAL_BUILD_ID=dev
-export TEMPORAL_API_KEY="$(grep TEMPORAL_API_KEY ../.env | cut -d= -f2-)"
-export TEMPORAL_TLS=false          # the local server is plaintext
-export ENGINE_MAX_LIFETIME=1h      # default 9m, sized for Cloudflare
-
-go run .
+pnpm engine dev            # tsx watch, restarts on change
+pnpm engine dev:promote    # once per new build ID
 ```
 
-The engine uses Worker Versioning, so the server only dispatches to it once its version is
-current:
-
-```sh
-temporal worker deployment set-current-version \
-  --deployment-name engine --build-id dev --api-key "$TEMPORAL_API_KEY" --tls=false
-```
+The engine uses Worker Versioning, so Temporal dispatches to it only once its build is the
+deployment's current version, and the version exists only after the worker has polled.
+`dev:promote` waits for that and promotes it; in production the Worker Controller does.
 
 Smoke test:
 
 ```sh
-temporal workflow execute --type Ping --task-queue xhire --input '"local"' \
+temporal workflow execute --type ping --task-queue main --input '"local"' \
   --api-key "$TEMPORAL_API_KEY" --tls=false
 ```
 
 ## Test
 
 ```sh
-go test ./...
+pnpm engine test
 ```
 
-Workflow tests run in-process with Temporal's test suite; no server needed. To catch
-non-deterministic workflow code, also run Temporal's
-[workflowcheck](https://github.com/temporalio/sdk-go/tree/master/contrib/tools/workflowcheck):
-
-```sh
-go run go.temporal.io/sdk/contrib/tools/workflowcheck@latest ./...
-```
+Workflow tests run against Temporal's time-skipping test server, which the first run
+downloads; no Docker needed.
 
 ## Release
 
-A release is an immutable image per build ID. See `invoker/wrangler.jsonc` for the full
-procedure.
+A release is an immutable image per build ID. Add the build to `build.json` (newest first,
+with what it changes for in-flight workflows) and point `latest` at it, then:
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm engine image:build
-CLOUDFLARE_ACCOUNT_ID=... ENGINE_BUILD_ID=v2 pnpm engine image:push
+CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
+CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:push
 ```
+
+and follow the rest of the procedure in `invoker/wrangler.jsonc`. Bump the build ID whenever
+workflow code changes in a way that could break replay of a run started on the old build.

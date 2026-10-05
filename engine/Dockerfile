@@ -1,37 +1,42 @@
-# check=skip=FromPlatformFlagConstDisallowed
+# The engine image (a Temporal worker) that Cloudflare Containers runs. Built from the
+# repository root, so the workspace packages it imports (@xhire/common) are in context:
+#   CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
 #
-# The engine image (a Temporal worker) that Cloudflare Containers runs. Built from this
-# directory:
-# `pnpm engine image:build`.
-#
-# Cloudflare only runs linux/amd64. The build stage runs natively on the host
-# ($BUILDPLATFORM) and cross-compiles, which Go does without QEMU; only the runtime stage
-# is pinned to amd64.
+# node:24-slim (Debian), not Alpine: the Temporal SDK's native core needs glibc.
+# Cloudflare runs linux/amd64 only.
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
-
-WORKDIR /src
-
-# Split from the source copy so modules are only re-downloaded when the manifests change.
-COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
-
+# Only the engine and the workspace packages it depends on, split into manifests (json/)
+# and sources (full/) so dependencies install in a layer that sources do not invalidate.
+FROM --platform=linux/amd64 node:24-slim AS prune
+WORKDIR /app
 COPY . .
+RUN npx -y turbo@2.11.5 prune @xhire/engine --docker
 
-# CGO_ENABLED=0 gives a fully static binary, so the runtime image needs no libc.
-# -trimpath and -ldflags="-s -w" drop local paths and debug symbols: a smaller image
-# means a faster pull on a cold container start.
-ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -ldflags="-s -w" -o /out/engine .
+FROM --platform=linux/amd64 node:24-slim AS build
+WORKDIR /app
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+COPY --from=prune /app/out/json/ ./
+COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    pnpm install --frozen-lockfile --store-dir=/pnpm-store
+COPY --from=prune /app/out/full/ ./
+# Compiles @xhire/common and the engine, and pre-bundles the workflows (dist/bundle.js).
+RUN pnpm turbo run build --filter=@xhire/engine
 
-# distroless/static: CA certificates (for TLS to Temporal and LLM APIs), tzdata and a
-# non-root user, and nothing else — no shell, no package manager. Cold start is on the
-# critical path of every engine wake, so the image optimises for size.
-FROM --platform=linux/amd64 gcr.io/distroless/static-debian12:nonroot
+# Production dependencies only, plus the compiled output.
+FROM --platform=linux/amd64 node:24-slim
+WORKDIR /app
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
+RUN corepack enable
+COPY --from=prune /app/out/json/ ./
+COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    pnpm install --frozen-lockfile --prod --store-dir=/pnpm-store
+COPY --from=build /app/packages/common/dist packages/common/dist
+COPY --from=build /app/engine/dist engine/dist
+COPY --from=build /app/engine/build.json engine/build.json
 
-COPY --from=build /out/engine /engine
-
-USER nonroot:nonroot
-ENTRYPOINT ["/engine"]
+WORKDIR /app/engine
+USER node
+CMD ["node", "dist/worker.js"]

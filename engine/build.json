@@ -1,0 +1,10 @@
+{
+	"latest": "v1",
+	"builds": [
+		{
+			"date": "2026-10-02",
+			"desc": "The engine in TypeScript: the Ping workflow and activity, ported from Go.",
+			"buildId": "v1"
+		}
+	]
+}

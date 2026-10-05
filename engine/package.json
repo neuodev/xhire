@@ -1,11 +1,31 @@
 {
 	"name": "@xhire/engine",
 	"private": true,
+	"type": "module",
 	"scripts": {
-		"build": "go build -o engine .",
-		"typecheck": "go vet ./...",
-		"test": "go test ./...",
-		"image:build": "docker build -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$ENGINE_BUILD_ID .",
-		"image:push": "pnpm --dir ../invoker exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$ENGINE_BUILD_ID"
+		"build": "tsc && tsc-alias && tsx scripts/bundle.ts",
+		"dev": "tsx watch src/worker.ts",
+		"dev:promote": "tsx scripts/promote.ts",
+		"start": "node dist/worker.js",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"test": "vitest run",
+		"image:build": "docker build -f Dockerfile -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\") ..",
+		"image:push": "pnpm --dir ../invoker exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
+	},
+	"dependencies": {
+		"@temporalio/activity": "1.24.0",
+		"@temporalio/client": "1.24.0",
+		"@temporalio/worker": "1.24.0",
+		"@temporalio/workflow": "1.24.0",
+		"@xhire/common": "workspace:*",
+		"zod": "4.6.5"
+	},
+	"devDependencies": {
+		"@temporalio/testing": "1.24.0",
+		"@types/node": "24.19.0",
+		"tsc-alias": "1.9.5",
+		"tsx": "4.23.15",
+		"typescript": "7.0.2",
+		"vitest": "4.1.11"
 	}
 }
