@@ -1,0 +1,29 @@
+{
+	"name": "@xhire/agents",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc && tsc-alias",
+		"dev": "tsx src/main.ts dev",
+		"start": "node dist/main.js start",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@livekit/agents": "1.9.1",
+		"@livekit/agents-plugin-anthropic": "1.9.1",
+		"@livekit/agents-plugin-deepgram": "1.9.1",
+		"@livekit/agents-plugin-elevenlabs": "1.9.1",
+		"@livekit/agents-plugin-silero": "1.9.1",
+		"@livekit/rtc-node": "1.1.0",
+		"@modelcontextprotocol/client": "2.2.0",
+		"@xhire/common": "workspace:*",
+		"zod": "4.6.5"
+	},
+	"devDependencies": {
+		"@types/json-schema": "7.0.15",
+		"@types/node": "24.19.0",
+		"tsc-alias": "1.9.5",
+		"tsx": "4.23.15",
+		"typescript": "7.0.2"
+	}
+}
