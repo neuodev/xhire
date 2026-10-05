@@ -5,12 +5,14 @@
 A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is also its
 commit scope.
 
-- `engine`: the backbone of the product, in Go. The long-running work (screening,
+- `engine`: the backbone of the product, in TypeScript. The long-running work (screening,
   assessments, interviews, ranking, WhatsApp notifications) runs here as Temporal workflows
   and activities, shipped as a Cloudflare container image.
 - `web`: Next.js on Cloudflare via OpenNext. The landing page and the dashboard, with its
   own server-side logic (auth, CRUD on D1, validation), starting engine workflows and
   reading their results.
+- `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
+  job-creation agent first, the interviewer later. Runs on the VPS next to LiveKit.
 - `invoker`: Cloudflare Worker that starts engine containers when Temporal's Worker
   Controller asks for one.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
@@ -24,9 +26,20 @@ first. Arguments for the script go after `--`: `pnpm scripts temporal-token -- a
 Every workspace script must therefore be declared as a task in `turbo.json`, and a new
 workspace needs its own entry in the root `package.json` scripts.
 
+## Code style
+
+- Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string
+  values, SQL `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`,
+  `in-progress`; never `full_time` or `InProgress`).
+- File names are a single lower-case word; the folder carries the context
+  (`components/header.tsx`, `auth/appearance.ts`, `test/migrate.ts`; not
+  `app-header.tsx` or `clerk-appearance.ts`). The only exceptions are names a framework or
+  tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
+
 ## Go: one edit at a time, explained
 
-The people on this project are not experienced Go programmers. When writing or changing Go:
+Go is left only in `temporal` (the server build). The people on this project are not
+experienced Go programmers. When writing or changing Go:
 
 - Make one focused edit at a time. Do not batch unrelated Go changes into a single step.
 - After each edit, explain it in the conversation:
@@ -56,6 +69,27 @@ The people on this project are not experienced Go programmers. When writing or c
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the
   missing case explicitly, or return `null` and let the caller decide.
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
+- Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and
+  derive the type from it (`z.infer<typeof Schema>`), not the other way round.
+- Never index arrays with `[i]`; use `.at(i)` and handle the `undefined` it can return.
+- More than three parameters, or two or more with a boolean or number among them, become one
+  object parameter: `saveDraft({ orgId, createdBy, id, draft })`.
+- A ternary is only for a simple expression that fits on one line. Anything longer (nested,
+  multi-line, JSX branches, an `await` inside) becomes a small function or component with
+  early returns.
+
+## React
+
+- Compose declaratively: a component reads as its parts (`<Header />`, `<Messages />`,
+  `<Composer />`), and each part decides itself whether to render.
+- No `&&` or ternaries in JSX; branch with flat early-return `if`s.
+- A `.map` renders one component per item: `items.map((item) => <Item key={…} item={item} />)`,
+  never inline markup.
+- Shared UI (e.g. `Assistant`) takes what varies as props and embeds anywhere.
+- Loading is a skeleton (`components/common/skeleton.tsx`) in the shape of the content on its
+  way, never a spinner or "Loading…" text; keep that text for screen readers only (`sr-only`).
+- No `{/* … */}` comments in JSX. Explain markup in a comment above the component, or move
+  the commented part into a small component whose name says it.
 
 ## Design
 
@@ -72,6 +106,8 @@ The people on this project are not experienced Go programmers. When writing or c
 - Arabic is right-to-left: use logical Tailwind utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`,
   `start-*`, `end-*`, `text-start`), never `ml-*`, `mr-*`, `left-*`, `right-*`, `text-left`.
 - Cookie names are lower kebab-case (`locale`, `onboarding-step`).
+- A placeholder is a sample of what goes in the field, in its format (an email field shows an
+  email, a URL field a URL), never a prefixed example or an instruction.
 
 ## Dependencies
 
@@ -88,6 +124,7 @@ The people on this project are not experienced Go programmers. When writing or c
   several.
 - Summary in the imperative mood, lower case, no trailing period.
 - Mark breaking changes with `!` after the type/scope and a `BREAKING CHANGE:` footer.
+- Commit after every meaningful change, and push to `main` after every commit.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

@@ -14,11 +14,13 @@
 		"lint": "biome check .",
 		"format": "biome check --write .",
 		"web": "turbo run --filter=@xhire/web",
+		"agents": "turbo run --filter=@xhire/agents",
 		"engine": "turbo run --filter=@xhire/engine",
 		"invoker": "turbo run --filter=@xhire/invoker",
 		"temporal": "turbo run --filter=@xhire/temporal",
 		"scripts": "turbo run --filter=@xhire/scripts",
-		"common": "turbo run --filter=@xhire/common"
+		"common": "turbo run --filter=@xhire/common",
+		"db": "turbo run --filter=@xhire/db"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.14",

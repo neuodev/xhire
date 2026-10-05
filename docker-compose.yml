@@ -131,6 +131,26 @@ services:
           --visibility-uri s3://temporal-data/archive/visibility
     restart: "no"
 
+  # Real-time rooms for our agent: job creation now, live interviews later. Signalling on
+  # 7880 (ws://localhost:7880); media over one UDP port (7882) with TCP 7881 as fallback,
+  # instead of the usual 50000-60000 range, which Docker publishes slowly. Media candidates
+  # advertise 127.0.0.1, so clients on this machine (the browser, and the agent run with
+  # `pnpm agent dev`) connect; a client in another container would not, which is why the
+  # agent runs on the host in development. The VPS uses host networking instead.
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    container_name: xhire-livekit
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    configs:
+      - source: livekit_config
+        target: /etc/livekit.yaml
+        mode: 0444
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
   # The UI cannot send a token, so it joins the temporal container's network and talks to
   # internal-frontend on loopback. If the temporal container restarts on its own, restart
   # this one too; `docker compose up -d` does so whenever it recreates temporal.
@@ -146,6 +166,21 @@ services:
       - TEMPORAL_ADDRESS=127.0.0.1:7236
 
 configs:
+  # Local-only credentials, the same pair `livekit-server --dev` uses; web and the agent
+  # read them as LIVEKIT_API_KEY and LIVEKIT_API_SECRET.
+  livekit_config:
+    content: |
+      port: 7880
+      rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+          node_ip: 127.0.0.1
+      keys:
+          devkey: secret
+      logging:
+          level: info
+
   # Forked from common/config/config_template_embedded.yaml at go.temporal.io/server v1.32.0,
   # trimmed to the sqlite branch. Differences from upstream, to re-apply when bumping the
   # server version:

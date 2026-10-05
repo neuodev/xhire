@@ -29,17 +29,35 @@
 		"cf-typegen": {
 			"cache": false
 		},
+		"migrate:local": {
+			"cache": false
+		},
+		"nuke:local": {
+			"cache": false
+		},
 		"temporal-token": {
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"egypt": {
+			"dependsOn": ["^build"],
+			"cache": false
+		},
+		"skills": {
+			"dependsOn": ["^build"],
+			"cache": false
+		},
 		"image:build": {
 			"cache": false,
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "ENGINE_BUILD_ID"]
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]
 		},
 		"image:push": {
 			"cache": false,
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "ENGINE_BUILD_ID"]
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
+		},
+		"dev:promote": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }

@@ -77,7 +77,7 @@ flowchart TB
     subgraph CF[Cloudflare]
         WEB[web<br/>Next.js on OpenNext]
         INV[invoker<br/>Worker]
-        ENG[engine containers<br/>Go, Temporal worker]
+        ENG[engine containers<br/>TypeScript, Temporal worker]
         MCP[MCP server<br/>Worker]
         D1[(D1<br/>primary DB)]
         R2[(R2<br/>CVs, recordings,<br/>archives)]
@@ -103,7 +103,7 @@ flowchart TB
 | Component | Where | Notes |
 | --- | --- | --- |
 | `web` | Cloudflare Workers (OpenNext) | Landing page and dashboard, Arabic and English, RTL. Its own server-side logic (auth, D1, validation); starts engine workflows and reads their results. |
-| `engine` | Cloudflare Containers | Our Go backend. Every workflow and activity. Woken on demand, so idle costs nothing. |
+| `engine` | Cloudflare Containers | Our TypeScript backend. Every workflow and activity. Woken on demand, so idle costs nothing. |
 | `invoker` | Cloudflare Worker | Starts engine containers when Temporal's Worker Controller sees a backlog. |
 | `temporal` | VPS | Temporal server built with our fork of auto-scaled-workers (the `cloudflare-container` compute provider). |
 | Data | D1, R2, Workers KV | D1 is the primary database. R2 holds CVs, recordings and Temporal archives. |
@@ -111,14 +111,16 @@ flowchart TB
 | Real-time | VPS ([LiveKit](https://livekit.io)) | Interview rooms and recording (Egress to R2). |
 | Auth | Clerk | Phone number only. Candidates are org-less. |
 
-**Go first.** The engine is Go, like Temporal, LiveKit and Docker themselves: small static
-images, low memory and fast container starts, which is what Cloudflare Containers bills and
-waits on.
+**TypeScript throughout.** The engine was first written in Go for its small images and fast
+container starts. It moved to TypeScript so the whole product is one language, with the
+web app and the agent sharing types and packages; a larger image (Node and the Temporal
+SDK's native core) and slower cold starts are the accepted cost.
 
 **How engines wake.** Temporal's Worker Controller watches the task queue. On a backlog it
 POSTs to the `invoker`, which starts an engine container for the matching Worker Deployment
-Version. The engine polls, drains and exits after `ENGINE_MAX_LIFETIME` (9 minutes), so we
-never pay for idle containers. Workflows are pinned to the build that started them; see
+Version. The container runs until Cloudflare stops it (the invoker's `sleepAfter`, 15
+minutes), then the engine drains in-flight tasks and exits, so idle containers stop costing
+money. Workflows are pinned to the build that started them (`engine/build.json`); see
 `invoker/wrangler.jsonc` for releasing a new version.
 
 Research behind these choices (meeting agents, Arabic models and their cost, VPS sizing,
@@ -165,23 +167,26 @@ follows Eid.
 - **Temporal persistence on the VPS.** The local stack uses SQLite, as our reference setup
   did. Temporal supports SQLite for development only; production on the VPS should use
   Postgres. Decide in phase 0.
-- **The interview agent's language.** LiveKit's agent framework (turn detection,
-  interruptions, speech plugins) exists only in Python and Node, not Go. Recommended: a
-  small Python agent on the VPS that only holds the conversation, with everything else in
-  the Go engine. Decide before phase 4.
+- **The agent's language** is decided: Node, on LiveKit's agent framework (`agents-js`), on
+  the VPS. It starts with job creation and grows into the interviewer in phase 4.
 - **WhatsApp through WAHA** is an unofficial client, and numbers can be banned for
   unsolicited outbound messages. Message only opted-in users, and plan a move to the
   official WhatsApp Cloud API for outbound invitations.
-- **Final name and domain.**
+- **The domain.** The name is X-Hire (after the X-Team).
 
 ## Development
 
-Requirements: Node 24 (`.nvmrc`), pnpm 11, Go 1.27, Docker.
+Requirements: Node 24 (`.nvmrc`), pnpm 11, Docker, and Go 1.27 for the `temporal` server
+build.
+
+```sh
+./start.sh        # the whole stack: Docker services, local D1, every dev task
+```
 
 ```sh
 pnpm install
 pnpm dev          # every workspace's dev task, through turbo
-pnpm typecheck    # tsc for TypeScript, go vet for Go
+pnpm typecheck    # tsc for TypeScript, go vet for the temporal build
 pnpm test
 pnpm lint         # Biome; `pnpm format` to fix
 
@@ -191,7 +196,8 @@ pnpm engine test
 pnpm web cf-typegen
 ```
 
-Local Temporal (server, UI at http://localhost:8080, MinIO standing in for R2):
+Local Temporal (server, UI at http://localhost:8080, MinIO standing in for R2) and LiveKit
+(ws://localhost:7880), which `./start.sh` also does:
 
 ```sh
 pnpm scripts build
@@ -203,4 +209,4 @@ docker compose up -d
 
 Running the engine against it: see [engine/README.md](engine/README.md).
 
-Working agreements (commits, Go, i18n, dependencies) are in [AGENTS.md](AGENTS.md).
+Working agreements (commits, code style, i18n, dependencies) are in [AGENTS.md](AGENTS.md).

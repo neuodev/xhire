@@ -1,5 +1,6 @@
 packages:
   - "web"
+  - "agents"
   - "invoker"
   - "engine"
   - "temporal"
@@ -24,15 +25,21 @@ allowedDeprecatedVersions:
 # These packages place a native binary during postinstall: wrangler cannot run without the
 # workerd runtime, esbuild's JS API needs its platform binary, sharp backs Next.js image
 # optimisation during `next build`, and @swc/core and @parcel/watcher back Next's compiler
-# and file watcher.
+# and file watcher. Denied: protobufjs (via the Temporal SDK) only runs a version check,
+# @livekit/local-inference's install script is a no-op (its binaries come as per-platform
+# optional packages), and onnxruntime-node's only downloads CUDA binaries; the CPU ones that
+# Silero voice detection uses ship in the package.
 allowBuilds:
+  '@livekit/local-inference': false
   '@parcel/watcher': true
   '@swc/core': true
   esbuild: true
+  onnxruntime-node: false
+  protobufjs: false
   sharp: true
   workerd: true
 minimumReleaseAgeExclude:
-  - '@cloudflare/workers-types@5.20260930.1'
+  - '@cloudflare/workers-types@5.20260930.1 || 5.20261001.1'
   - '@eloqnt/config@0.1.1'
   - '@eloqnt/format-po@0.1.1'
   - '@next/env@16.3.7'
@@ -46,9 +53,21 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-x64-msvc@16.3.7'
   - '@opennextjs/cloudflare@1.20.7'
   - icu-minify@4.14.8
-  - miniflare@5.20260926.1-alpha
+  - miniflare@5.20260926.1-alpha || 5.20261001.0-alpha
   - next-intl-swc-plugin-extractor@4.14.8
   - next-intl@4.14.8
   - next@16.3.7
   - use-intl@4.14.8
-  - wrangler@4.144.0
+  - wrangler@4.144.0 || 4.146.0
+  - '@cloudflare/vitest-plugin@1.3.5'
+  - '@cloudflare/workerd-darwin-64@1.20261001.1'
+  - '@cloudflare/workerd-darwin-arm64@1.20261001.1'
+  - '@cloudflare/workerd-linux-64@1.20261001.1'
+  - '@cloudflare/workerd-linux-arm64@1.20261001.1'
+  - '@cloudflare/workerd-windows-64@1.20261001.1'
+  - workerd@1.20261001.1
+  - '@clerk/backend@3.22.0'
+  - '@clerk/localizations@4.21.2'
+  - '@clerk/nextjs@7.9.10'
+  - '@clerk/react@6.17.5'
+  - '@clerk/shared@4.38.0'

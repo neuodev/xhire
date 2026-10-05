@@ -1,7 +1,6 @@
-# Compiled Go binaries. `go build` in a main package names the output after its
-# directory, so a local build leaves `temporal/temporal` and `engine/engine` behind.
+# Compiled Go binary. `go build` in a main package names the output after its directory,
+# so a local build leaves `temporal/temporal` behind.
 temporal/temporal
-engine/engine
 bin/
 
 # Go test and profiling output
@@ -13,6 +12,7 @@ coverage.*
 node_modules/
 .turbo/
 dist/
+coverage/
 *.tsbuildinfo
 
 # Next.js and OpenNext build output
@@ -41,8 +41,10 @@ credential.json
 # Local Temporal signing key (scripts/src/temporal-token.ts)
 .temporal/
 
-# Editors and OS
+# Editors, agent tooling and OS
 .idea/
+.zed/
+.playwright-mcp/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
