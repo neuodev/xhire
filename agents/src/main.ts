@@ -13,6 +13,7 @@ import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { AGENT_NAME, AgentMetadataSchema, CHANGED_TOPIC, REFRESH_TOPIC } from "@xhire/common";
 
 import { config, speech } from "@/config";
+import { gatewayHeaders, gatewayUrl } from "@/gateway";
 import { connectMcp } from "@/mcp";
 import { TASKS } from "@/tasks";
 
@@ -27,13 +28,24 @@ async function createSession(): Promise<voice.AgentSession> {
 	const llm = new anthropic.LLM({ model: MODEL, apiKey: config.anthropicApiKey });
 	if (speech === null) return new voice.AgentSession({ llm });
 
+	// Speech streams over WebSockets through our Cloudflare AI Gateway. The plugins are patched
+	// to send its token (pnpm-workspace.yaml).
+	const { gateway } = speech;
 	return new voice.AgentSession({
 		llm,
-		stt: new deepgram.STT({ apiKey: speech.deepgramApiKey, model: "nova-3", language: "ar" }),
+		stt: new deepgram.STT({
+			apiKey: speech.deepgramApiKey,
+			model: "nova-3",
+			language: "ar",
+			baseUrl: gatewayUrl({ gateway, provider: "deepgram", protocol: "wss" }),
+			headers: gatewayHeaders(gateway),
+		}),
 		tts: new elevenlabs.TTS({
 			apiKey: speech.elevenApiKey,
 			voiceId: speech.elevenVoiceId,
 			model: "eleven_flash_v2_5",
+			baseURL: `${gatewayUrl({ gateway, provider: "elevenlabs", protocol: "https" })}/v1`,
+			headers: gatewayHeaders(gateway),
 		}),
 		vad: await silero.VAD.load(),
 	});

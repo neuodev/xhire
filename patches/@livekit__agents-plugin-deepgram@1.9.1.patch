@@ -1,0 +1,68 @@
+diff --git a/dist/stt.cjs b/dist/stt.cjs
+index b2c2568a88fcd15b4126e24017aef325c863d6c8..4d21254d7894268dd17bc43d32b345937f0fa17d 100644
+--- a/dist/stt.cjs
++++ b/dist/stt.cjs
+@@ -113,6 +113,7 @@ class STT extends import_agents.stt.STT {
+     const resp = await fetch(listenURL, {
+       method: "POST",
+       headers: {
++        ...this.#opts.headers,
+         Authorization: `Token ${this.#opts.apiKey}`,
+         Accept: "application/json",
+         "Content-Type": "audio/wav"
+@@ -254,7 +255,7 @@ class SpeechStream extends import_agents.stt.SpeechStream {
+       appendSearchParams(streamURL, params);
+       try {
+         ws = new import_ws.WebSocket(streamURL, {
+-          headers: { Authorization: `Token ${this.#opts.apiKey}` }
++          headers: { ...this.#opts.headers, Authorization: `Token ${this.#opts.apiKey}` }
+         });
+         await (0, import_agents.waitForWebSocketOpen)(ws, "Deepgram");
+       } catch (error) {
+diff --git a/dist/stt.d.cts b/dist/stt.d.cts
+index a1630d81103ecaed146d1897b264276878bd219f..f89fed5d4a94e4f337030f85ab18af75a0acb8ee 100644
+--- a/dist/stt.d.cts
++++ b/dist/stt.d.cts
+@@ -30,6 +30,8 @@ export interface STTOptions {
+     numerals: boolean;
+     mipOptOut: boolean;
+     baseUrl: string;
++    /** Extra headers on every request, e.g. an AI gateway's own authorization. */
++    headers?: Record<string, string>;
+ }
+ export declare class STT extends stt.STT {
+     #private;
+diff --git a/dist/stt.d.ts b/dist/stt.d.ts
+index a1630d81103ecaed146d1897b264276878bd219f..f89fed5d4a94e4f337030f85ab18af75a0acb8ee 100644
+--- a/dist/stt.d.ts
++++ b/dist/stt.d.ts
+@@ -30,6 +30,8 @@ export interface STTOptions {
+     numerals: boolean;
+     mipOptOut: boolean;
+     baseUrl: string;
++    /** Extra headers on every request, e.g. an AI gateway's own authorization. */
++    headers?: Record<string, string>;
+ }
+ export declare class STT extends stt.STT {
+     #private;
+diff --git a/dist/stt.js b/dist/stt.js
+index d757b695eb5e890ee933cfc1da7c0e675d1ec280..d7979afea5054029c2df8e677c417b726a24a557 100644
+--- a/dist/stt.js
++++ b/dist/stt.js
+@@ -104,6 +104,7 @@ class STT extends stt.STT {
+     const resp = await fetch(listenURL, {
+       method: "POST",
+       headers: {
++        ...this.#opts.headers,
+         Authorization: `Token ${this.#opts.apiKey}`,
+         Accept: "application/json",
+         "Content-Type": "audio/wav"
+@@ -245,7 +246,7 @@ class SpeechStream extends stt.SpeechStream {
+       appendSearchParams(streamURL, params);
+       try {
+         ws = new WebSocket(streamURL, {
+-          headers: { Authorization: `Token ${this.#opts.apiKey}` }
++          headers: { ...this.#opts.headers, Authorization: `Token ${this.#opts.apiKey}` }
+         });
+         await waitForWebSocketOpen(ws, "Deepgram");
+       } catch (error) {

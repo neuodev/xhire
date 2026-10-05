@@ -7,6 +7,10 @@ settings:
 overrides:
   '@node-minify/core>glob': 13.0.6
 
+patchedDependencies:
+  '@livekit/agents-plugin-deepgram@1.9.1': 7d251f782a8f1d1431e7dee664b5b6ac8758fb62c5cdfbd078d623afe8e7d049
+  '@livekit/agents-plugin-elevenlabs@1.9.1': a8e41e7c873ef00d37c50fe7cc2c44b455a7dcb7ba95c2e608596d678d9cdf4b
+
 importers:
 
   .:
@@ -28,10 +32,10 @@ importers:
         version: 1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-deepgram':
         specifier: 1.9.1
-        version: 1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+        version: 1.9.1(patch_hash=7d251f782a8f1d1431e7dee664b5b6ac8758fb62c5cdfbd078d623afe8e7d049)(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-elevenlabs':
         specifier: 1.9.1
-        version: 1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+        version: 1.9.1(patch_hash=a8e41e7c873ef00d37c50fe7cc2c44b455a7dcb7ba95c2e608596d678d9cdf4b)(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-silero':
         specifier: 1.9.1
         version: 1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
@@ -6971,7 +6975,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@livekit/agents-plugin-deepgram@1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+  '@livekit/agents-plugin-deepgram@1.9.1(patch_hash=7d251f782a8f1d1431e7dee664b5b6ac8758fb62c5cdfbd078d623afe8e7d049)(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
     dependencies:
       '@livekit/agents': 1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/rtc-node': 1.1.0
@@ -6980,7 +6984,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@livekit/agents-plugin-elevenlabs@1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+  '@livekit/agents-plugin-elevenlabs@1.9.1(patch_hash=a8e41e7c873ef00d37c50fe7cc2c44b455a7dcb7ba95c2e608596d678d9cdf4b)(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
     dependencies:
       '@livekit/agents': 1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/mutex': 1.1.1
