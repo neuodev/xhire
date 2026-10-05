@@ -1,0 +1,27 @@
+{
+	"compilerOptions": {
+		"target": "es2022",
+		"lib": ["es2022"],
+		"module": "es2022",
+		"moduleResolution": "bundler",
+		"rootDir": "./src",
+		"outDir": "./dist",
+		"declaration": true,
+		// Imports are written without extensions and tsc emits them as written, which Node
+		// cannot resolve; tsc-alias (below) rewrites them in dist.
+		"paths": {
+			"@/*": ["./src/*"]
+		},
+		// D1 only exists in the Workers runtime.
+		"types": ["@cloudflare/workers-types"],
+		"strict": true,
+		"skipLibCheck": true,
+		"isolatedModules": true,
+		"forceConsistentCasingInFileNames": true
+	},
+	"include": ["src/**/*.ts"],
+	// Turns `@/…` aliases and relative imports into full `./….js` paths.
+	"tsc-alias": {
+		"resolveFullPaths": true
+	}
+}

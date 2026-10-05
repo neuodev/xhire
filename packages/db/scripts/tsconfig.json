@@ -1,0 +1,14 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"noEmit": true,
+		// Node runs these files as they are, stripping the types: no aliases, nothing TypeScript
+		// would have to transform.
+		"types": ["node"],
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true
+	},
+	"include": ["./*.ts"]
+}

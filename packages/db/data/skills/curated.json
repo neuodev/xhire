@@ -1,0 +1,219 @@
+[
+	{ "name": "JavaScript", "iconUrl": "https://cdn.simpleicons.org/javascript" },
+	{ "name": "TypeScript", "iconUrl": "https://cdn.simpleicons.org/typescript" },
+	{ "name": "Python", "iconUrl": "https://cdn.simpleicons.org/python" },
+	{ "name": "Java", "iconUrl": "https://cdn.simpleicons.org/openjdk/_/f5f5f5" },
+	{ "name": "Go", "iconUrl": "https://cdn.simpleicons.org/go", "aliases": ["Golang"] },
+	{ "name": "Rust", "iconUrl": "https://cdn.simpleicons.org/rust/_/f5f5f5" },
+	{ "name": "C", "iconUrl": "https://cdn.simpleicons.org/c" },
+	{ "name": "C++", "iconUrl": "https://cdn.simpleicons.org/cplusplus", "aliases": ["cpp"] },
+	{ "name": "C#", "iconUrl": "https://cdn.simpleicons.org/dotnet", "aliases": ["csharp"] },
+	{ "name": "PHP", "iconUrl": "https://cdn.simpleicons.org/php" },
+	{ "name": "Ruby", "iconUrl": "https://cdn.simpleicons.org/ruby" },
+	{ "name": "Kotlin", "iconUrl": "https://cdn.simpleicons.org/kotlin" },
+	{ "name": "Swift", "iconUrl": "https://cdn.simpleicons.org/swift" },
+	{ "name": "Dart", "iconUrl": "https://cdn.simpleicons.org/dart" },
+	{ "name": "Scala", "iconUrl": "https://cdn.simpleicons.org/scala" },
+	{ "name": "Elixir", "iconUrl": "https://cdn.simpleicons.org/elixir" },
+	{ "name": "Haskell", "iconUrl": "https://cdn.simpleicons.org/haskell" },
+	{ "name": "R", "iconUrl": "https://cdn.simpleicons.org/r" },
+	{ "name": "Julia", "iconUrl": "https://cdn.simpleicons.org/julia" },
+	{ "name": "Lua", "iconUrl": "https://cdn.simpleicons.org/lua/_/f5f5f5" },
+	{ "name": "Perl", "iconUrl": "https://cdn.simpleicons.org/perl" },
+	{ "name": "Clojure", "iconUrl": "https://cdn.simpleicons.org/clojure" },
+	{ "name": "Erlang", "iconUrl": "https://cdn.simpleicons.org/erlang" },
+	{ "name": "Zig", "iconUrl": "https://cdn.simpleicons.org/zig" },
+	{ "name": "Solidity", "iconUrl": "https://cdn.simpleicons.org/solidity" },
+	{
+		"name": "Bash",
+		"iconUrl": "https://cdn.simpleicons.org/gnubash",
+		"aliases": ["shell scripting"]
+	},
+	{ "name": "SQL", "iconUrl": null },
+	{ "name": "GraphQL", "iconUrl": "https://cdn.simpleicons.org/graphql" },
+	{ "name": "HTML", "iconUrl": "https://cdn.simpleicons.org/html5" },
+	{ "name": "CSS", "iconUrl": "https://cdn.simpleicons.org/css" },
+	{ "name": "Sass", "iconUrl": "https://cdn.simpleicons.org/sass", "aliases": ["SCSS"] },
+
+	{ "name": "React", "iconUrl": "https://cdn.simpleicons.org/react" },
+	{ "name": "Next.js", "iconUrl": "https://cdn.simpleicons.org/nextdotjs/_/f5f5f5" },
+	{ "name": "Vue.js", "iconUrl": "https://cdn.simpleicons.org/vuedotjs", "aliases": ["Vue"] },
+	{ "name": "Nuxt.js", "iconUrl": "https://cdn.simpleicons.org/nuxt", "aliases": ["Nuxt"] },
+	{ "name": "Angular", "iconUrl": "https://cdn.simpleicons.org/angular/_/f5f5f5" },
+	{ "name": "Svelte", "iconUrl": "https://cdn.simpleicons.org/svelte", "aliases": ["SvelteKit"] },
+	{ "name": "SolidJS", "iconUrl": "https://cdn.simpleicons.org/solid" },
+	{ "name": "Astro", "iconUrl": "https://cdn.simpleicons.org/astro" },
+	{ "name": "Remix", "iconUrl": "https://cdn.simpleicons.org/remix/_/f5f5f5" },
+	{ "name": "htmx", "iconUrl": "https://cdn.simpleicons.org/htmx" },
+	{ "name": "jQuery", "iconUrl": "https://cdn.simpleicons.org/jquery" },
+	{
+		"name": "Tailwind CSS",
+		"iconUrl": "https://cdn.simpleicons.org/tailwindcss",
+		"aliases": ["Tailwind"]
+	},
+	{ "name": "Bootstrap", "iconUrl": "https://cdn.simpleicons.org/bootstrap" },
+	{ "name": "Redux", "iconUrl": "https://cdn.simpleicons.org/redux" },
+	{ "name": "Node.js", "iconUrl": "https://cdn.simpleicons.org/nodedotjs", "aliases": ["Node"] },
+	{ "name": "Deno", "iconUrl": "https://cdn.simpleicons.org/deno/_/f5f5f5" },
+	{ "name": "Bun", "iconUrl": "https://cdn.simpleicons.org/bun/_/f5f5f5" },
+	{
+		"name": "Express.js",
+		"iconUrl": "https://cdn.simpleicons.org/express/_/f5f5f5",
+		"aliases": ["Express"]
+	},
+	{ "name": "NestJS", "iconUrl": "https://cdn.simpleicons.org/nestjs" },
+	{ "name": "Fastify", "iconUrl": "https://cdn.simpleicons.org/fastify/_/f5f5f5" },
+	{ "name": "Koa", "iconUrl": "https://cdn.simpleicons.org/koa" },
+	{ "name": "Django", "iconUrl": "https://cdn.simpleicons.org/django/_/f5f5f5" },
+	{ "name": "Flask", "iconUrl": "https://cdn.simpleicons.org/flask" },
+	{ "name": "FastAPI", "iconUrl": "https://cdn.simpleicons.org/fastapi" },
+	{ "name": "Spring Boot", "iconUrl": "https://cdn.simpleicons.org/springboot" },
+	{ "name": "Hibernate", "iconUrl": "https://cdn.simpleicons.org/hibernate" },
+	{ "name": "Quarkus", "iconUrl": "https://cdn.simpleicons.org/quarkus" },
+	{ "name": "Laravel", "iconUrl": "https://cdn.simpleicons.org/laravel" },
+	{ "name": "Symfony", "iconUrl": "https://cdn.simpleicons.org/symfony/_/f5f5f5" },
+	{
+		"name": "Ruby on Rails",
+		"iconUrl": "https://cdn.simpleicons.org/rubyonrails",
+		"aliases": ["Rails"]
+	},
+	{
+		"name": "ASP.NET Core",
+		"iconUrl": "https://cdn.simpleicons.org/dotnet",
+		"aliases": [".NET", "dotnet"]
+	},
+	{ "name": "Gin", "iconUrl": "https://cdn.simpleicons.org/gin" },
+	{ "name": "Phoenix", "iconUrl": "https://cdn.simpleicons.org/phoenixframework" },
+	{ "name": "Ktor", "iconUrl": "https://cdn.simpleicons.org/ktor" },
+	{ "name": "Actix", "iconUrl": "https://cdn.simpleicons.org/actix/_/f5f5f5" },
+	{ "name": "Strapi", "iconUrl": "https://cdn.simpleicons.org/strapi" },
+	{ "name": "Flutter", "iconUrl": "https://cdn.simpleicons.org/flutter" },
+	{
+		"name": "React Native",
+		"iconUrl": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/react/react-original.svg"
+	},
+	{ "name": "SwiftUI", "iconUrl": "https://cdn.simpleicons.org/swift" },
+	{ "name": "Jetpack Compose", "iconUrl": "https://cdn.simpleicons.org/jetpackcompose" },
+	{ "name": "Electron", "iconUrl": "https://cdn.simpleicons.org/electron" },
+	{ "name": "Qt", "iconUrl": "https://cdn.simpleicons.org/qt" },
+
+	{
+		"name": "PostgreSQL",
+		"iconUrl": "https://cdn.simpleicons.org/postgresql",
+		"aliases": ["Postgres"]
+	},
+	{ "name": "MySQL", "iconUrl": "https://cdn.simpleicons.org/mysql" },
+	{ "name": "SQLite", "iconUrl": "https://cdn.simpleicons.org/sqlite" },
+	{
+		"name": "Microsoft SQL Server",
+		"iconUrl": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/microsoftsqlserver/microsoftsqlserver-original.svg",
+		"aliases": ["MSSQL", "SQL Server"]
+	},
+	{
+		"name": "Oracle Database",
+		"iconUrl": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/oracle/oracle-original.svg"
+	},
+	{ "name": "MongoDB", "iconUrl": "https://cdn.simpleicons.org/mongodb", "aliases": ["Mongo"] },
+	{ "name": "Redis", "iconUrl": "https://cdn.simpleicons.org/redis" },
+	{ "name": "Elasticsearch", "iconUrl": "https://cdn.simpleicons.org/elasticsearch" },
+	{
+		"name": "Apache Cassandra",
+		"iconUrl": "https://cdn.simpleicons.org/apachecassandra",
+		"aliases": ["Cassandra"]
+	},
+	{
+		"name": "AWS DynamoDB",
+		"iconUrl": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/dynamodb/dynamodb-original.svg",
+		"aliases": ["DynamoDB"]
+	},
+	{ "name": "Neo4j", "iconUrl": "https://cdn.simpleicons.org/neo4j" },
+	{ "name": "ClickHouse", "iconUrl": "https://cdn.simpleicons.org/clickhouse" },
+	{ "name": "Snowflake", "iconUrl": "https://cdn.simpleicons.org/snowflake" },
+	{ "name": "Firebase", "iconUrl": "https://cdn.simpleicons.org/firebase" },
+	{ "name": "Supabase", "iconUrl": "https://cdn.simpleicons.org/supabase" },
+	{ "name": "Prisma", "iconUrl": "https://cdn.simpleicons.org/prisma" },
+
+	{ "name": "Docker", "iconUrl": "https://cdn.simpleicons.org/docker" },
+	{ "name": "Kubernetes", "iconUrl": "https://cdn.simpleicons.org/kubernetes", "aliases": ["k8s"] },
+	{ "name": "Helm", "iconUrl": "https://cdn.simpleicons.org/helm/_/f5f5f5" },
+	{ "name": "ArgoCD", "iconUrl": "https://cdn.simpleicons.org/argo", "aliases": ["Argo CD"] },
+	{ "name": "Terraform", "iconUrl": "https://cdn.simpleicons.org/terraform" },
+	{ "name": "Ansible", "iconUrl": "https://cdn.simpleicons.org/ansible" },
+	{ "name": "Jenkins", "iconUrl": "https://cdn.simpleicons.org/jenkins" },
+	{ "name": "Git", "iconUrl": "https://cdn.simpleicons.org/git" },
+	{ "name": "Linux", "iconUrl": "https://cdn.simpleicons.org/linux" },
+	{ "name": "Nginx", "iconUrl": "https://cdn.simpleicons.org/nginx" },
+	{ "name": "Grafana", "iconUrl": "https://cdn.simpleicons.org/grafana" },
+	{ "name": "Prometheus", "iconUrl": "https://cdn.simpleicons.org/prometheus" },
+	{
+		"name": "Apache Kafka",
+		"iconUrl": "https://cdn.simpleicons.org/apachekafka/_/f5f5f5",
+		"aliases": ["Kafka"]
+	},
+	{ "name": "RabbitMQ", "iconUrl": "https://cdn.simpleicons.org/rabbitmq" },
+	{
+		"name": "Apache Spark",
+		"iconUrl": "https://cdn.simpleicons.org/apachespark",
+		"aliases": ["Spark"]
+	},
+	{
+		"name": "Apache Airflow",
+		"iconUrl": "https://cdn.simpleicons.org/apacheairflow",
+		"aliases": ["Airflow"]
+	},
+	{ "name": "dbt", "iconUrl": null },
+
+	{ "name": "TensorFlow", "iconUrl": "https://cdn.simpleicons.org/tensorflow" },
+	{ "name": "PyTorch", "iconUrl": "https://cdn.simpleicons.org/pytorch" },
+	{
+		"name": "scikit-learn",
+		"iconUrl": "https://cdn.simpleicons.org/scikitlearn",
+		"aliases": ["sklearn"]
+	},
+	{ "name": "pandas", "iconUrl": "https://cdn.simpleicons.org/pandas/_/f5f5f5" },
+	{ "name": "NumPy", "iconUrl": "https://cdn.simpleicons.org/numpy" },
+	{
+		"name": "Jupyter Notebook",
+		"iconUrl": "https://cdn.simpleicons.org/jupyter",
+		"aliases": ["Jupyter"]
+	},
+	{ "name": "Tableau", "iconUrl": null },
+	{ "name": "Power BI", "iconUrl": null },
+
+	{ "name": "Jest", "iconUrl": "https://cdn.simpleicons.org/jest" },
+	{ "name": "Vitest", "iconUrl": "https://cdn.simpleicons.org/vitest" },
+	{ "name": "Cypress", "iconUrl": "https://cdn.simpleicons.org/cypress" },
+	{
+		"name": "Playwright",
+		"iconUrl": "https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/playwright/playwright-original.svg"
+	},
+	{ "name": "Selenium", "iconUrl": "https://cdn.simpleicons.org/selenium" },
+	{ "name": "Storybook", "iconUrl": "https://cdn.simpleicons.org/storybook" },
+	{ "name": "Webpack", "iconUrl": "https://cdn.simpleicons.org/webpack" },
+	{ "name": "Vite", "iconUrl": "https://cdn.simpleicons.org/vite" },
+	{
+		"name": "Apache Maven",
+		"iconUrl": "https://cdn.simpleicons.org/apachemaven",
+		"aliases": ["Maven"]
+	},
+	{ "name": "Gradle", "iconUrl": "https://cdn.simpleicons.org/gradle" },
+	{ "name": "npm", "iconUrl": "https://cdn.simpleicons.org/npm" },
+	{ "name": "Yarn", "iconUrl": "https://cdn.simpleicons.org/yarn" },
+	{ "name": "pnpm", "iconUrl": "https://cdn.simpleicons.org/pnpm" },
+	{ "name": "Postman", "iconUrl": "https://cdn.simpleicons.org/postman" },
+	{ "name": "Figma", "iconUrl": "https://cdn.simpleicons.org/figma" },
+	{ "name": "Jira", "iconUrl": "https://cdn.simpleicons.org/jira" },
+	{ "name": "Unity", "iconUrl": "https://cdn.simpleicons.org/unity/171717/f5f5f5" },
+	{ "name": "Unreal Engine", "iconUrl": "https://cdn.simpleicons.org/unrealengine/_/f5f5f5" },
+	{ "name": "Godot", "iconUrl": "https://cdn.simpleicons.org/godotengine" },
+	{ "name": "Blender", "iconUrl": "https://cdn.simpleicons.org/blender" },
+
+	{ "name": "Distributed systems", "iconUrl": null },
+	{ "name": "System design", "iconUrl": null },
+	{ "name": "Microservices", "iconUrl": null },
+	{ "name": "REST APIs", "iconUrl": null, "aliases": ["REST", "RESTful APIs"] },
+	{ "name": "CI/CD", "iconUrl": null },
+	{ "name": "Data structures and algorithms", "iconUrl": null, "aliases": ["DSA", "Algorithms"] },
+	{ "name": "Machine learning", "iconUrl": null, "aliases": ["ML"] },
+	{ "name": "Unit testing", "iconUrl": null }
+]
