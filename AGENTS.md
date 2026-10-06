@@ -124,7 +124,7 @@ experienced Go programmers. When writing or changing Go:
   several.
 - Summary in the imperative mood, lower case, no trailing period.
 - Mark breaking changes with `!` after the type/scope and a `BREAKING CHANGE:` footer.
-- Commit after every meaningful change, and push to `main` after every commit.
+- Commit after every meaningful change. Never push; pushing is the user's call.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
