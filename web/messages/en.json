@@ -1,6 +1,6 @@
 {
 	"metadata": {
-		"title": "Xhire — AI-native hiring",
+		"title": "Xhire: AI-native hiring",
 		"description": "Screen, assess and interview every applicant with AI, in Arabic and English."
 	},
 	"logo": {
@@ -8,7 +8,7 @@
 	},
 	"home": {
 		"tagline": "Hire the best candidate who applied, not the first one you had time to call.",
-		"description": "Xhire screens every applicant, sends an assessment, and runs a live AI interview in Arabic or English — then keeps your shortlist ranked.",
+		"description": "Xhire screens every applicant, sends an assessment, and runs a live AI interview in Arabic or English, then keeps your shortlist ranked.",
 		"cta": "Join the waitlist",
 		"switchLocale": "العربية",
 		"signIn": "Sign in",
