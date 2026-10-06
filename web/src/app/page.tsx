@@ -3,6 +3,7 @@ import { route } from "@xhire/common";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { ButtonLink } from "@/components/common/button";
 import { Logo } from "@/components/logo";
 import { setLocale } from "@/i18n/actions";
 
@@ -38,7 +39,9 @@ export default async function Home() {
 			</header>
 			<h1 className="text-4xl font-semibold leading-tight">{t("tagline")}</h1>
 			<p className="text-lg text-neutral-600">{t("description")}</p>
-			<span className="w-fit rounded-full bg-neutral-900 px-5 py-2.5 text-white">{t("cta")}</span>
+			<ButtonLink href={route("signUp")} size="lg" className="w-fit">
+				{t("cta")}
+			</ButtonLink>
 		</main>
 	);
 }
