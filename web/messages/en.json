@@ -29,8 +29,6 @@
 	"assistant": {
 		"placeholder": "We're hiring a senior software engineer in Cairo",
 		"send": "Send",
-		"talk": "Talk",
-		"stopTalking": "Stop talking",
 		"connecting": "Connecting to the assistant…",
 		"thinking": "Thinking…",
 		"failed": "Couldn't reach the assistant. Refresh the page to try again."

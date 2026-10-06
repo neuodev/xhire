@@ -1,13 +1,8 @@
 "use client";
 
-import {
-	RoomAudioRenderer,
-	type UseSessionReturn,
-	useAgent,
-	useSessionMessages,
-} from "@livekit/components-react";
+import { type UseSessionReturn, useAgent, useSessionMessages } from "@livekit/components-react";
 import { cva, cx } from "class-variance-authority";
-import { Mic, MicOff, SendHorizontal, Sparkles } from "lucide-react";
+import { SendHorizontal, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, type FormEvent, use, useEffect, useRef, useState } from "react";
 
@@ -16,9 +11,7 @@ import { textDirection } from "@/components/common/input";
 import { Skeleton } from "@/components/common/skeleton";
 
 // A conversation with our agent, embeddable anywhere: give it a LiveKit session (whose
-// dispatch decides what the agent does) and a title. The user types, or turns the microphone
-// on and talks; spoken turns appear as transcripts too, and the agent's voice plays through
-// the room's audio.
+// dispatch decides what the agent does) and a title. The user and the agent chat by text.
 export function Assistant({ session, title }: { session: UseSessionReturn; title: string }) {
 	const agent = useAgent(session);
 
@@ -30,7 +23,6 @@ export function Assistant({ session, title }: { session: UseSessionReturn; title
 				<Connecting />
 				<Failed />
 				<Composer />
-				<RoomAudioRenderer room={session.room} />
 			</aside>
 		</AssistantContext>
 	);
@@ -177,7 +169,6 @@ function Composer() {
 
 	return (
 		<form onSubmit={submit} className="flex items-center gap-1 border-t border-hairline p-2">
-			<Microphone />
 			<input
 				value={text}
 				onChange={(event) => setText(event.target.value)}
@@ -198,42 +189,4 @@ function Composer() {
 			</Button>
 		</form>
 	);
-}
-
-// Off at first; the browser asks for permission the first time it turns on.
-function Microphone() {
-	const t = useTranslations("assistant");
-	const { session } = useAssistant();
-	const ready = useReady();
-	const [on, setOn] = useState(false);
-
-	async function toggle() {
-		await session.room.localParticipant.setMicrophoneEnabled(!on);
-		setOn(!on);
-	}
-
-	const label = microphoneLabel(on, t("talk"), t("stopTalking"));
-	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			disabled={!ready}
-			aria-pressed={on}
-			aria-label={label}
-			title={label}
-			onClick={toggle}
-		>
-			<MicrophoneIcon on={on} />
-		</Button>
-	);
-}
-
-function microphoneLabel(on: boolean, talk: string, stop: string): string {
-	if (on) return stop;
-	return talk;
-}
-
-function MicrophoneIcon({ on }: { on: boolean }) {
-	if (on) return <MicOff className="size-4" aria-hidden />;
-	return <Mic className="size-4" aria-hidden />;
 }

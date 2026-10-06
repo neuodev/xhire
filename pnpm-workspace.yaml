@@ -25,16 +25,14 @@ allowedDeprecatedVersions:
 # These packages place a native binary during postinstall: wrangler cannot run without the
 # workerd runtime, esbuild's JS API needs its platform binary, sharp backs Next.js image
 # optimisation during `next build`, and @swc/core and @parcel/watcher back Next's compiler
-# and file watcher. Denied: protobufjs (via the Temporal SDK) only runs a version check,
+# and file watcher. Denied: protobufjs (via the Temporal SDK) only runs a version check, and
 # @livekit/local-inference's install script is a no-op (its binaries come as per-platform
-# optional packages), and onnxruntime-node's only downloads CUDA binaries; the CPU ones that
-# Silero voice detection uses ship in the package.
+# optional packages).
 allowBuilds:
   '@livekit/local-inference': false
   '@parcel/watcher': true
   '@swc/core': true
   esbuild: true
-  onnxruntime-node: false
   protobufjs: false
   sharp: true
   workerd: true
@@ -71,10 +69,3 @@ minimumReleaseAgeExclude:
   - '@clerk/nextjs@7.9.10'
   - '@clerk/react@6.17.5'
   - '@clerk/shared@4.38.0'
-# LiveKit's Deepgram STT and ElevenLabs TTS take a `headers` option, sent with every request
-# and WebSocket, so the agents can reach both through our authenticated Cloudflare AI Gateway
-# (its `cf-aig-authorization` header). Re-create both patches when upgrading the plugins
-# (`pnpm patch <pkg>`), and drop them once the plugins accept extra headers themselves.
-patchedDependencies:
-  '@livekit/agents-plugin-deepgram@1.9.1': patches/@livekit__agents-plugin-deepgram@1.9.1.patch
-  '@livekit/agents-plugin-elevenlabs@1.9.1': patches/@livekit__agents-plugin-elevenlabs@1.9.1.patch

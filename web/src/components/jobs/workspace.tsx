@@ -13,7 +13,7 @@ import { Navbar } from "@/components/navbar";
 import { useForm } from "@/hooks/form";
 import { connect, getDraft, saveDraft } from "@/server/jobs";
 
-// One draft, edited two ways at once: by hand in the form, and by talking with our agent in
+// One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
 // the assistant beside it. The agent's saves flow into the form as they happen; the
 // recruiter's saves are announced to the agent, so both work from the same draft.
 export function Workspace({ jobId, initial }: { jobId: string; initial: Values }) {

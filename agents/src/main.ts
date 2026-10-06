@@ -4,51 +4,30 @@
 //
 //   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
 import { fileURLToPath } from "node:url";
-import { cli, defineAgent, type JobContext, ServerOptions, voice } from "@livekit/agents";
+import {
+	Agent,
+	AgentSession,
+	AgentSessionEventTypes,
+	cli,
+	defineAgent,
+	type JobContext,
+	ServerOptions,
+} from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
-import * as deepgram from "@livekit/agents-plugin-deepgram";
-import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
-import * as silero from "@livekit/agents-plugin-silero";
 import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { AGENT_NAME, AgentMetadataSchema, CHANGED_TOPIC, REFRESH_TOPIC } from "@xhire/common";
 
-import { config, speech } from "@/config";
-import { gatewayHeaders, gatewayUrl } from "@/gateway";
+import { config } from "@/config";
 import { connectMcp } from "@/mcp";
 import { TASKS } from "@/tasks";
 
-const MODEL = "claude-sonnet-5";
+const MODEL = "claude-sonnet-5-5";
 
-// The speech-to-text, LLM and text-to-speech pipeline. Without voice keys (src/config.ts) it
-// is the LLM alone, and the agent works by text. Turns end on Silero's voice detection:
-// LiveKit's turn detector does not support Arabic.
-async function createSession(): Promise<voice.AgentSession> {
-	// Claude Sonnet 5, on Anthropic's own API, so tool use and streaming work as Anthropic
-	// built them.
+// The agent works by text alone: the LLM, with no speech-to-text or text-to-speech. Claude
+// Sonnet 5.5, on Anthropic's own API, so tool use and streaming work as Anthropic built them.
+function createSession(): AgentSession {
 	const llm = new anthropic.LLM({ model: MODEL, apiKey: config.anthropicApiKey });
-	if (speech === null) return new voice.AgentSession({ llm });
-
-	// Speech streams over WebSockets through our Cloudflare AI Gateway. The plugins are patched
-	// to send its token (pnpm-workspace.yaml).
-	const { gateway } = speech;
-	return new voice.AgentSession({
-		llm,
-		stt: new deepgram.STT({
-			apiKey: speech.deepgramApiKey,
-			model: "nova-3",
-			language: "ar",
-			baseUrl: gatewayUrl({ gateway, provider: "deepgram", protocol: "wss" }),
-			headers: gatewayHeaders(gateway),
-		}),
-		tts: new elevenlabs.TTS({
-			apiKey: speech.elevenApiKey,
-			voiceId: speech.elevenVoiceId,
-			model: "eleven_flash_v2_5",
-			baseURL: `${gatewayUrl({ gateway, provider: "elevenlabs", protocol: "https" })}/v1`,
-			headers: gatewayHeaders(gateway),
-		}),
-		vad: await silero.VAD.load(),
-	});
+	return new AgentSession({ llm });
 }
 
 // Tells the recruiter's page that something it shows changed, so it reloads it.
@@ -68,18 +47,17 @@ export default defineAgent({
 		ctx.addShutdownCallback(() => mcp.close());
 		const { instructions, opening } = await TASKS[metadata.task].prepare(mcp, metadata);
 
-		// Typing always works; speaking and listening only when voice is configured. Replies are
-		// sent as text transcripts either way, so the recruiter's page shows the conversation.
-		const session = await createSession();
+		// Replies are sent as text transcripts, so the recruiter's page shows the conversation.
+		const session = createSession();
 		// The session closes itself after repeated model errors (e.g. Anthropic refuses the key),
 		// but agents-js keeps the job in the room, deaf to the chat. End the job with it, so the
 		// agent leaves the room and the recruiter's page shows that it failed.
-		session.on(voice.AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));
+		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));
 		await session.start({
-			agent: new voice.Agent({ instructions, tools: mcp.tools }),
+			agent: new Agent({ instructions, tools: mcp.tools }),
 			room: ctx.room,
-			inputOptions: { audioEnabled: speech !== null },
-			outputOptions: { audioEnabled: speech !== null },
+			inputOptions: { audioEnabled: false },
+			outputOptions: { audioEnabled: false },
 		});
 
 		session.generateReply({ instructions: opening });

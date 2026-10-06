@@ -8,7 +8,7 @@ import { z } from "zod";
 // Web decides which tools exist for the token (web/src/mcp/server.ts); the agent offers the
 // model exactly those.
 export type Mcp = {
-	// The server's tools, ready for a voice.Agent.
+	// The server's tools, ready for an Agent.
 	tools: llm.FunctionTool[];
 	// Calls a tool directly, outside the model, e.g. to load context before the conversation.
 	call(name: string, args?: Record<string, unknown>): Promise<string>;
