@@ -86,7 +86,12 @@
 		"removeLink": "Remove the link"
 	},
 	"posting": {
-		"closed": "This job is no longer accepting applications."
+		"closed": "This job is no longer accepting applications.",
+		"apply": {
+			"title": "Apply for this job",
+			"description": "Create your account, then fill in your application.",
+			"signUp": "Create an account to apply"
+		}
 	},
 	"job": {
 		"assistant": "Assistant",

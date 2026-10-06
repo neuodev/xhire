@@ -1,8 +1,12 @@
+import { auth } from "@clerk/nextjs/server";
+import { route } from "@xhire/common";
 import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { ButtonLink } from "@/components/common/button";
+import { Section } from "@/components/common/section";
 import { Summary } from "@/components/jobs/overview";
 
 // A published job's public page, at the short link its recruiter shares (xhire.net/<code>).
@@ -20,7 +24,9 @@ export default async function PostingPage({ params }: { params: Promise<{ code: 
 	return (
 		<main className="flex min-h-dvh flex-col">
 			<Closed show={job.status === "closed"} />
-			<Summary job={details} />
+			<Summary job={details}>
+				<Apply code={code} open={job.status === "open"} />
+			</Summary>
 		</main>
 	);
 }
@@ -35,5 +41,23 @@ async function Closed({ show }: { show: boolean }) {
 		>
 			{t("closed")}
 		</p>
+	);
+}
+
+// Applying starts with a talent account: a signed-out visitor is asked to create one, and comes
+// back here once it exists. The application form for signed-in talent comes next.
+async function Apply({ code, open }: { code: string; open: boolean }) {
+	const t = await getTranslations("posting.apply");
+	if (!open) return null;
+	const { userId } = await auth();
+	if (userId !== null) return null;
+
+	return (
+		<Section title={t("title")}>
+			<p className="text-body-md text-body">{t("description")}</p>
+			<ButtonLink href={route("join", { code })} size="lg" className="self-start">
+				{t("signUp")}
+			</ButtonLink>
+		</Section>
 	);
 }

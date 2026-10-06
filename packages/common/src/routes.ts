@@ -13,6 +13,8 @@ export const ROUTES = {
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	// A published job's public page, at its short code: the link recruiters share.
 	posting: "/:code",
+	// Where a candidate creates their talent account to apply, coming back to the job after.
+	join: "/:code/join",
 } as const;
 
 export type RouteName = keyof typeof ROUTES;
