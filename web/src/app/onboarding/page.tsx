@@ -18,8 +18,8 @@ export default async function OnboardingPage() {
 			</div>
 			<OrganizationList
 				hidePersonal
-				afterCreateOrganizationUrl={route("jobs")}
-				afterSelectOrganizationUrl={route("jobs")}
+				afterCreateOrganizationUrl={route("rJobs")}
+				afterSelectOrganizationUrl={route("rJobs")}
 			/>
 		</main>
 	);

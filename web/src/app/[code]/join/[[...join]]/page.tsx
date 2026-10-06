@@ -5,9 +5,9 @@ import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound, redirect } from "next/navigation";
 
-import { TALENT_METADATA } from "@/auth/talent";
+import { CANDIDATE_METADATA } from "@/auth/candidate";
 
-// A candidate's sign-up, from a job's public page: the account is created as talent and lands
+// A candidate's sign-up, from a job's public page: the account is created as a candidate and lands
 // back on the job, where the application form is. Someone already signed in, or a job that no
 // longer takes applications, goes straight back to the job.
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
@@ -26,7 +26,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
 			<SignUp
 				routing="path"
 				path={route("join", { code })}
-				unsafeMetadata={TALENT_METADATA}
+				unsafeMetadata={CANDIDATE_METADATA}
 				forceRedirectUrl={posting}
 				signInUrl={route("signIn", {}, { query: { redirect_url: posting } })}
 			/>

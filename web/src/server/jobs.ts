@@ -68,7 +68,7 @@ function toRow(job: ListedJob): JobRow {
 export async function createJob(): Promise<void> {
 	const { orgId, userId } = await requireRecruiter();
 	const job = await models.jobs.create(orgId, userId);
-	redirect(route("job", { id: job.id }));
+	redirect(route("rJob", { id: job.id }));
 }
 
 // The LiveKit connection for a draft's room.

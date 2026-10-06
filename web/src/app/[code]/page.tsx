@@ -4,10 +4,15 @@ import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
+import { isCandidate } from "@/auth/candidate";
 import { ButtonLink } from "@/components/common/button";
 import { Section } from "@/components/common/section";
-import { Summary } from "@/components/jobs/overview";
+import { jobTitle, Summary } from "@/components/jobs/overview";
+import { Navbar } from "@/components/navbar";
+import { Shell } from "@/components/shell";
+import { CandidateSidebar } from "@/components/sidebar";
 
 // A published job's public page, at the short link its recruiter shares (xhire.net/<code>).
 // Anyone can open it, signed in or not. A draft is not public yet, so its code finds nothing;
@@ -22,11 +27,29 @@ export default async function PostingPage({ params }: { params: Promise<{ code: 
 	if (details === null) notFound();
 
 	return (
-		<main className="flex min-h-dvh flex-col">
+		<Page role={details.role}>
 			<Closed show={job.status === "closed"} />
 			<Summary job={details} />
 			<Apply code={code} open={job.status === "open"} />
-		</main>
+		</Page>
+	);
+}
+
+// A candidate reads the job on their side, with their sidebar and menu, under the jobs they
+// browse. Anyone else (signed out, or a recruiter) reads it on its own.
+async function Page({ role, children }: { role: string | null; children: ReactNode }) {
+	if (!(await isCandidate())) return <main className="flex min-h-dvh flex-col">{children}</main>;
+
+	const t = await getTranslations();
+	const crumbs = [
+		{ label: t("openings.title"), href: route("cJobs") },
+		{ label: jobTitle(role, t("dashboard.untitled")) },
+	];
+	return (
+		<Shell sidebar={<CandidateSidebar />}>
+			<Navbar crumbs={crumbs} />
+			{children}
+		</Shell>
 	);
 }
 

@@ -6,20 +6,28 @@ export const ROUTES = {
 	signIn: "/sign-in",
 	signUp: "/sign-up",
 	onboarding: "/onboarding",
-	jobs: "/dash",
-	job: "/dash/jobs/:id",
-	settings: "/dash/settings",
+	// The recruiter's side, under /r: their organization's jobs, one job, and settings.
+	rJobs: "/r/jobs",
+	rJob: "/r/jobs/:id",
+	rSettings: "/r/settings",
+	// The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, and
+	// settings.
+	cJobs: "/c/jobs",
+	cApplications: "/c/applications",
+	cSettings: "/c/settings",
+	// A new candidate's profile, before their first application (?job=<code> to return to).
+	cOnboarding: "/c/onboarding",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	// A published job's public page, at its short code: the link recruiters share.
 	posting: "/:code",
-	// Where a candidate creates their talent account to apply, coming back to the job after.
+	// Where a candidate creates their account to apply, coming back to the job after.
 	join: "/:code/join",
 } as const;
 
 export type RouteName = keyof typeof ROUTES;
 
-// The parameter names in a pattern: "/dash/jobs/:id" gives "id".
+// The parameter names in a pattern: "/r/jobs/:id" gives "id".
 type ParamNames<Pattern extends string> = Pattern extends `${string}:${infer Name}/${infer Rest}`
 	? Name | ParamNames<`/${Rest}`>
 	: Pattern extends `${string}:${infer Name}`

@@ -59,7 +59,7 @@ export function JobDraft({ jobId, initial }: { jobId: string; initial: Values })
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
-			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("jobs") }, { label: title }]} />
+			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]} />
 			<div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem]">
 				<div className="min-h-0 overflow-y-auto">
 					<JobForm form={form} jobId={jobId} />

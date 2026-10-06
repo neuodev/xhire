@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					appearance={clerkAppearance}
 					signInUrl={route("signIn")}
 					signUpUrl={route("signUp")}
-					signInFallbackRedirectUrl={route("jobs")}
+					signInFallbackRedirectUrl={route("rJobs")}
 					signUpFallbackRedirectUrl={route("onboarding")}
 					afterSignOutUrl="/"
 				>

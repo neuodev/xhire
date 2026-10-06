@@ -1,0 +1,81 @@
+"use client";
+
+import { type ChosenSkill, type ListedJob, skillLabel } from "@xhire/db/schemas";
+import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
+
+import { SkillIcon } from "@/components/common/skills";
+import { toLocale } from "@/i18n/config";
+
+// The parts of a job's row in a list, shared by the recruiter's jobs and the candidate's.
+
+export function Title({ role }: { role: string | null }) {
+	const t = useTranslations("dashboard");
+	return (
+		<span className="truncate text-label-sm text-ink">
+			<bdi>{titleOf(role, t("untitled"))}</bdi>
+		</span>
+	);
+}
+
+function titleOf(role: string | null, untitled: string): string {
+	if (role === null) return untitled;
+	return role;
+}
+
+// Seniority · employment type · workplace, as far as the job has them; nothing for a draft
+// with none yet.
+export function Basics({ job }: { job: ListedJob }) {
+	const t = useTranslations("job.form");
+	const parts = [
+		job.seniority === null ? null : t(`seniorities.${job.seniority}`),
+		job.employmentType === null ? null : t(`employmentTypes.${job.employmentType}`),
+		job.workplace === null ? null : t(`workplaces.${job.workplace}`),
+	].filter((part) => part !== null);
+	if (parts.length === 0) return null;
+	return <span className="truncate text-body-sm text-mute">{parts.join(" · ")}</span>;
+}
+
+const SHOWN_SKILLS = 5;
+
+// The job's first few skills with their logos, and how many more it asks for.
+export function Skills({ skills }: { skills: ChosenSkill[] }) {
+	const t = useTranslations("dashboard");
+	const locale = toLocale(useLocale());
+	if (skills.length === 0) return null;
+	const hidden = skills.length - SHOWN_SKILLS;
+
+	return (
+		<span className="flex flex-wrap items-center gap-1.5">
+			{skills.slice(0, SHOWN_SKILLS).map((skill) => (
+				<Skill key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
+			))}
+			<More count={hidden} label={t("moreSkills", { count: hidden })} />
+		</span>
+	);
+}
+
+function Skill({ skill, label }: { skill: ChosenSkill; label: string }) {
+	return (
+		<span className="flex h-6 items-center gap-1.5 rounded-sm border border-hairline px-1.5 text-body-sm text-body">
+			<SkillIcon url={skill.iconUrl} />
+			<bdi>{label}</bdi>
+		</span>
+	);
+}
+
+function More({ count, label }: { count: number; label: string }) {
+	if (count <= 0) return null;
+	return <span className="text-body-sm text-mute">{label}</span>;
+}
+
+// How long ago the job went live, or for a draft was last edited, in the page's language.
+export function When({ job }: { job: ListedJob }) {
+	const format = useFormatter();
+	const now = useNow();
+	const at = job.publishedAt === null ? job.updatedAt : job.publishedAt;
+	return (
+		<time dateTime={new Date(at).toISOString()} className="shrink-0 text-body-sm text-mute">
+			{format.relativeTime(at, now)}
+		</time>
+	);
+}

@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { requireRecruiter } from "@/auth/recruiter";
 import { Button } from "@/components/common/button";
 import { Navbar } from "@/components/navbar";
 import { setLocale } from "@/i18n/actions";
@@ -11,11 +10,10 @@ import { type Locale, locales, toLocale } from "@/i18n/config";
 import { setTheme } from "@/theme/actions";
 import { THEME_COOKIE, type Theme, themes, toTheme } from "@/theme/config";
 
-// How the platform looks to the recruiter: its language and its theme. Each choice is a form
-// posting to a server action that sets its cookie, so it works before hydration and the page
-// comes back already switched.
-export default async function SettingsPage() {
-	await requireRecruiter();
+// How the platform looks to its user, recruiter or candidate: its language and its theme. Each
+// choice is a form posting to a server action that sets its cookie, so it works before
+// hydration and the page comes back already switched. The page guards its own access.
+export async function Preferences() {
 	const t = await getTranslations("settings");
 	const locale = toLocale(await getLocale());
 	const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);

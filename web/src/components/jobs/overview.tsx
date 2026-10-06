@@ -16,7 +16,7 @@ export async function Overview({ job }: { job: JobDetails }) {
 
 	return (
 		<>
-			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("jobs") }, { label: title }]} />
+			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]} />
 			<Summary job={job} />
 		</>
 	);
@@ -43,7 +43,7 @@ export async function Summary({ job }: { job: JobDetails }) {
 	);
 }
 
-function jobTitle(role: string | null, untitled: string): string {
+export function jobTitle(role: string | null, untitled: string): string {
 	if (role === null) return untitled;
 	return role;
 }

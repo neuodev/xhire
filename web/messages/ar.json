@@ -14,7 +14,20 @@
 	"sidebar": {
 		"navigation": "التنقل الرئيسي",
 		"jobs": "الوظائف",
-		"settings": "الإعدادات"
+		"openings": "الوظائف",
+		"applications": "طلباتي",
+		"settings": "الإعدادات",
+		"wordmark": "Xhire"
+	},
+	"openings": {
+		"title": "الوظائف",
+		"empty": "لا توجد وظائف متاحة الآن. عُد قريبًا.",
+		"loading": "جارٍ تحميل المزيد من الوظائف"
+	},
+	"applications": {
+		"title": "طلباتي",
+		"empty": "لم تتقدّم إلى أي وظيفة بعد.",
+		"browse": "تصفّح الوظائف"
 	},
 	"settings": {
 		"title": "الإعدادات",
