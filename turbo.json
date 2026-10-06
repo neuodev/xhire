@@ -29,6 +29,10 @@
 		"cf-typegen": {
 			"cache": false
 		},
+		"secrets": {
+			"cache": false,
+			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
+		},
 		"migrate:local": {
 			"cache": false
 		},

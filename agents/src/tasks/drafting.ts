@@ -8,8 +8,8 @@ import type { Task } from "@/tasks";
 
 const identity = section({
 	body: `
-		You are X-Hire's hiring agent, a calm and capable recruiting partner for recruiters in
-		Egypt and the Gulf. X-Hire screens every applicant, assesses them and interviews them
+		You are Xhire's hiring agent, a calm and capable recruiting partner for recruiters in
+		Egypt and the Gulf. Xhire screens every applicant, assesses them and interviews them
 		live, in Arabic and English. Right now you are helping a recruiter create a job by
 		talking with them, instead of making them fill in a long form.
 	`,

@@ -1,6 +1,9 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "xhire-web",
+	"name": "xhire",
+	// The account that holds the xhire.net zone.
+	"account_id": "71ff617ac9880739917258ea4cde751b",
+	"routes": [{ "pattern": "xhire.net", "custom_domain": true }],
 	// Written by `opennextjs-cloudflare build`.
 	"main": ".open-next/worker.js",
 	"compatibility_date": "2026-09-11",
@@ -16,11 +19,11 @@
 	"services": [
 		{
 			"binding": "WORKER_SELF_REFERENCE",
-			"service": "xhire-web"
+			"service": "xhire"
 		}
 	],
-	// The primary database, used through @xhire/db. No database_id: wrangler provisions the
-	// database on the first deploy and writes the ID back. The migrations live with the models:
+	// The primary database, used through @xhire/db. No database_id: wrangler looks the database
+	// up by name in the account. The migrations live with the models:
 	//   pnpm --filter @xhire/web exec wrangler d1 migrations apply xhire --local   (or --remote)
 	"d1_databases": [
 		{

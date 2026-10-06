@@ -8,8 +8,8 @@ import { z } from "zod";
 // verifies it here, so the secret never leaves web; the agent only carries it. It grants one
 // task on one job, nothing else. jose rather than jsonwebtoken: it runs on Web Crypto, which
 // Cloudflare Workers have natively.
-const ISSUER = "x-hire/web";
-const AUDIENCE = "x-hire/mcp";
+const ISSUER = "xhire/web";
+const AUDIENCE = "xhire/mcp";
 
 export const AgentClaimsSchema = z.strictObject({
 	task: z.enum(AGENT_TASKS),

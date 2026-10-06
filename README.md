@@ -172,7 +172,7 @@ follows Eid.
 - **WhatsApp through WAHA** is an unofficial client, and numbers can be banned for
   unsolicited outbound messages. Message only opted-in users, and plan a move to the
   official WhatsApp Cloud API for outbound invitations.
-- **The domain.** The name is X-Hire (after the X-Team).
+- **The domain** is decided: Xhire (after the X-Team), at [xhire.net](https://xhire.net).
 
 ## Development
 

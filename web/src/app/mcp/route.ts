@@ -8,7 +8,7 @@ import { PrincipalSchema } from "@/mcp/principal";
 import { registerTools } from "@/mcp/server";
 import { verifyAgentToken } from "@/mcp/token";
 
-// X-Hire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
+// Xhire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
 // to Claude or ChatGPT as a connector. Streamable HTTP, stateless: every request is verified
 // and gets a server holding only the tools its caller may use (src/mcp/server.ts).
 
@@ -21,7 +21,7 @@ async function verify(_request: Request, token?: string): Promise<AuthInfo | und
 
 	const agent = await verifyAgentToken(token);
 	if (agent !== null) {
-		return { token, clientId: "x-hire-agent", scopes: [], extra: { kind: "agent", ...agent } };
+		return { token, clientId: "xhire-agent", scopes: [], extra: { kind: "agent", ...agent } };
 	}
 
 	const recruiter = verifyClerkToken(await auth({ acceptsToken: "oauth_token" }), token);
@@ -38,7 +38,7 @@ const handler = withMcpAuth(
 	(request) => {
 		const principal = PrincipalSchema.parse(request.auth?.extra);
 		const mcp = createMcpHandler((server) => registerTools(server, principal), {
-			serverInfo: { name: "x-hire", version: "0.1.0" },
+			serverInfo: { name: "xhire", version: "0.1.0" },
 		});
 		return mcp(request);
 	},

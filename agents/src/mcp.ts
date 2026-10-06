@@ -28,7 +28,7 @@ export async function connectMcp(
 	// Called after a tool that changed something, e.g. to refresh the recruiter's page.
 	onWrite: () => Promise<void>,
 ): Promise<Mcp> {
-	const client = new Client({ name: "x-hire-agent", version: "0.1.0" });
+	const client = new Client({ name: "xhire-agent", version: "0.1.0" });
 	await client.connect(
 		new StreamableHTTPClientTransport(new URL(url), { authProvider: { token: async () => token } }),
 	);

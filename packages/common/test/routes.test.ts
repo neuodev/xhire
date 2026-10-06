@@ -13,8 +13,8 @@ describe("route", () => {
 	});
 
 	it("adds a query and an origin", () => {
-		expect(route("mcp", {}, { query: { a: "1" }, origin: "https://x-hire.ai" })).toBe(
-			"https://x-hire.ai/mcp?a=1",
+		expect(route("mcp", {}, { query: { a: "1" }, origin: "https://xhire.net" })).toBe(
+			"https://xhire.net/mcp?a=1",
 		);
 		expect(route("job", { id: "1" }, { query: {} })).toBe("/dash/jobs/1");
 	});

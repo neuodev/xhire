@@ -1,6 +1,6 @@
 # engine
 
-X-Hire's backend: every workflow and activity, run by a Temporal worker in TypeScript.
+Xhire's backend: every workflow and activity, run by a Temporal worker in TypeScript.
 
 ```
 src/worker.ts          connects to Temporal and runs the worker (Worker Versioning, PINNED)

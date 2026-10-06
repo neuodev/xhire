@@ -1,4 +1,4 @@
-// X-Hire's agent: one LiveKit worker for every task. Web dispatches it into a room by name
+// Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room by name
 // with metadata saying what to do (the task), the context (e.g. a job), and how to reach our
 // backend (web's MCP server, with a token for that task only).
 //

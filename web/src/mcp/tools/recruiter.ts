@@ -71,7 +71,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 	return [
 		defineTool({
 			name: "list_organizations",
-			description: "List the companies you recruit for on X-Hire, with your role in each.",
+			description: "List the companies you recruit for on Xhire, with your role in each.",
 			input: z.strictObject({}),
 			readOnly: true,
 			run: () => listOrganizations(userId),
