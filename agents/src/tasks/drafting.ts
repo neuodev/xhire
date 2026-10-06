@@ -30,10 +30,11 @@ const output = section({
 const language = section({
 	title: "Language",
 	body: `
-		The recruiter's interface is in {language}: open the conversation in it. After that,
-		reply in the language and dialect the recruiter uses, Egyptian, Gulf or Modern Standard
-		Arabic, or English. Keep technical terms in English when they use them, such as backend,
-		React or system design.
+		The recruiter's interface is in {language}: hold the whole conversation in it, even when
+		the recruiter writes in another language. Switch only when they ask you to, and keep to
+		the new language from then on. In Arabic, follow the recruiter's dialect, Egyptian, Gulf
+		or Modern Standard Arabic. Keep technical terms in English when they use them, such as
+		backend, React or system design.
 	`,
 	variables: { language: render.string() },
 });
