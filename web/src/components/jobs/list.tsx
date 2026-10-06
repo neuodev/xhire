@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { NextPage } from "@/components/jobs/paging";
 import { Basics, Skills, Title, When } from "@/components/jobs/row";
-import { CopyLink } from "@/components/jobs/share";
+import { CopyLink, NoLink } from "@/components/jobs/share";
 import { type JobRow, type JobRows, listJobs } from "@/server/jobs";
 
 // The organization's jobs, newest first, a page at a time: the first page comes rendered from
@@ -75,8 +75,8 @@ function StatusDot({ status }: { status: JobRow["status"] }) {
 const dot =
 	"size-2 rounded-full data-[status=closed]:bg-mute data-[status=draft]:border data-[status=draft]:border-faint data-[status=open]:bg-link data-[status=open]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--link)_20%,transparent)]";
 
-// A draft has no public page yet, so nothing to share; the space keeps the rows aligned.
+// A draft has no public page yet, so its button is there but disabled.
 function Share({ link }: { link: string | null }) {
-	if (link === null) return <span className="size-8 shrink-0" aria-hidden />;
+	if (link === null) return <NoLink />;
 	return <CopyLink link={link} />;
 }

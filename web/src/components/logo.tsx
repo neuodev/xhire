@@ -21,20 +21,20 @@ const LOCKUPS: Record<Locale, Asset> = {
 
 type ThemedProps = { asset: Asset; alt: string; className?: string; style?: CSSProperties };
 
-// A brand file in the theme's colour, black on light and white on dark: Next's theme detection.
+// A brand file in the page's theme, black on light and white on dark. The theme is <html>'s
+// data-theme: a fixed one from the settings, or "system", which follows the device. Tailwind's
+// plain dark: follows the device alone, so a dark device would draw white on a light page.
 function Themed({ asset, alt, className, style }: ThemedProps) {
 	return (
 		<>
-			<Image src={asset.light} alt={alt} className={cx("dark:hidden", className)} style={style} />
-			<Image
-				src={asset.dark}
-				alt={alt}
-				className={cx("hidden dark:block", className)}
-				style={style}
-			/>
+			<Image src={asset.light} alt={alt} className={cx(onLight, className)} style={style} />
+			<Image src={asset.dark} alt={alt} className={cx(onDark, className)} style={style} />
 		</>
 	);
 }
+
+const onLight = "in-data-[theme=dark]:hidden dark:in-data-[theme=system]:hidden";
+const onDark = "hidden in-data-[theme=dark]:block dark:in-data-[theme=system]:block";
 
 // The Converge mark alone; size it by its height.
 export function Mark({ className }: { className?: string }) {

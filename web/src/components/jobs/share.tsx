@@ -80,6 +80,19 @@ export function CopyLink({ link }: { link: string }) {
 	);
 }
 
+// A draft's place for the same button, disabled: it has no public link until it is published.
+// A disabled button takes no pointer, so the hint sits on its wrapper.
+export function NoLink() {
+	const t = useTranslations("job.share");
+	return (
+		<span title={t("noLink")} className="shrink-0">
+			<Button variant="ghost" size="icon" disabled aria-label={t("noLink")}>
+				<Link2 className="size-4" aria-hidden />
+			</Button>
+		</span>
+	);
+}
+
 function CopyIcon({ copied }: { copied: boolean }) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Copy className="size-4" aria-hidden />;
