@@ -11,9 +11,16 @@
 			"!**/worker-configuration.d.ts",
 			"!**/cloudflare-env.d.ts",
 			"!packages/db/data/egypt",
-			"!packages/db/data/skills/tech.json"
+			"!packages/db/data/skills/tech.json",
+			"!video/.agents"
 		]
 	},
+	"overrides": [
+		{
+			"includes": ["video/**"],
+			"javascript": { "formatter": { "attributePosition": "multiline" } }
+		}
+	],
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",

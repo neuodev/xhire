@@ -1,0 +1,24 @@
+import path from "node:path";
+import { Config } from "@remotion/cli/config";
+
+// Remotion's webpack ignores tsconfig paths, so `@/` and `@repo/` are resolved here too. The
+// CLI runs from this workspace, so the working directory is its root. Markdown is imported as
+// its text, so the theme reads DESIGN.md itself instead of a copy of its tokens.
+Config.overrideWebpackConfig((config) => {
+	if (!config.module?.rules) throw new Error("Remotion's webpack config has no module rules");
+	return {
+		...config,
+		resolve: {
+			...config.resolve,
+			alias: {
+				...config.resolve?.alias,
+				"@": path.join(process.cwd(), "src"),
+				"@repo": path.join(process.cwd(), ".."),
+			},
+		},
+		module: {
+			...config.module,
+			rules: [...config.module.rules, { test: /\.md$/, type: "asset/source" }],
+		},
+	};
+});

@@ -18,6 +18,9 @@ commit scope.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
   `cloudflare-container` compute provider).
 - `scripts`: Node tooling, e.g. the Temporal token signer.
+- `video`: our videos, made with Remotion in the DESIGN.md style, one folder each under
+  `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in
+  [video/AGENTS.md](video/AGENTS.md).
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
 
 Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev`

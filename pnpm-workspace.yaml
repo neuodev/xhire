@@ -5,6 +5,7 @@ packages:
   - "engine"
   - "temporal"
   - "scripts"
+  - "video"
   - "packages/*"
 # `pnpm add` saves exact versions instead of ^ ranges (see AGENTS.md).
 savePrefix: ""
