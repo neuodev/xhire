@@ -1,0 +1,125 @@
+"use client";
+
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Dialog } from "@base-ui/react/dialog";
+import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+
+import { menuItem, menuList } from "@/components/common/select";
+
+// A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
+// mounted components registered with useCommand, filtered as you type. Each command exists
+// only while the component that registered it is on screen, so the list fits the page.
+
+export type Command = { id: string; label: string; run(): void | Promise<void> };
+
+type Registry = { register(command: Command): () => void };
+
+const CommandsContext = createContext<Registry | null>(null);
+
+export function Commands({ children }: { children: ReactNode }) {
+	if (process.env.NODE_ENV !== "development") return children;
+	return <Palette>{children}</Palette>;
+}
+
+// Registers a command for as long as the calling component is mounted. Does nothing outside
+// development, where there is no palette.
+export function useCommand(command: Command): void {
+	const registry = use(CommandsContext);
+	// The latest run, so a command sees the component's current state without re-registering.
+	const latest = useRef(command.run);
+	latest.current = command.run;
+
+	const { id, label } = command;
+	useEffect(() => {
+		if (registry === null) return;
+		return registry.register({ id, label, run: () => latest.current() });
+	}, [registry, id, label]);
+}
+
+function Palette({ children }: { children: ReactNode }) {
+	const [open, setOpen] = useState(false);
+	const [commands, setCommands] = useState<Command[]>([]);
+	const [registry] = useState<Registry>(() => ({
+		register(command) {
+			setCommands((current) => [...current.filter(({ id }) => id !== command.id), command]);
+			return () => setCommands((current) => current.filter(({ id }) => id !== command.id));
+		},
+	}));
+
+	useEffect(() => {
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+			event.preventDefault();
+			setOpen((current) => !current);
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+
+	function run(command: Command) {
+		setOpen(false);
+		Promise.resolve(command.run()).catch((error: unknown) => {
+			console.error(`the command "${command.id}" failed`, error);
+		});
+	}
+
+	return (
+		<CommandsContext value={registry}>
+			{children}
+			<Dialog.Root open={open} onOpenChange={setOpen}>
+				<Dialog.Portal>
+					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
+					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
+						<Title />
+						<CommandList commands={commands} onRun={run} />
+					</Dialog.Popup>
+				</Dialog.Portal>
+			</Dialog.Root>
+		</CommandsContext>
+	);
+}
+
+function Title() {
+	const t = useTranslations("commands");
+	return <Dialog.Title className="sr-only">{t("title")}</Dialog.Title>;
+}
+
+function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: Command): void }) {
+	const t = useTranslations("commands");
+	return (
+		<Autocomplete.Root
+			items={commands}
+			itemToStringValue={(command: Command) => command.label}
+			inline
+			open
+			autoHighlight="always"
+		>
+			<div className="flex items-center gap-2 border-b border-hairline px-3">
+				<Search className="size-4 shrink-0 text-mute" aria-hidden />
+				<Autocomplete.Input
+					aria-label={t("search")}
+					placeholder={t("placeholder")}
+					className="h-11 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+				/>
+			</div>
+			<Autocomplete.Empty className="px-3 py-2 text-body-sm text-mute empty:hidden">
+				{t("empty")}
+			</Autocomplete.Empty>
+			<Autocomplete.List className={`max-h-80 ${menuList}`}>
+				{(command: Command) => <CommandItem key={command.id} command={command} onRun={onRun} />}
+			</Autocomplete.List>
+		</Autocomplete.Root>
+	);
+}
+
+function CommandItem({ command, onRun }: { command: Command; onRun(command: Command): void }) {
+	return (
+		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem}>
+			<span dir="auto" className="col-span-2 truncate text-start">
+				{command.label}
+			</span>
+		</Autocomplete.Item>
+	);
+}

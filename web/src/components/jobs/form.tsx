@@ -37,7 +37,7 @@ type Form = ReturnType<typeof useForm<typeof JobFormSchema>>;
 type Name = keyof Values;
 
 // The job, edited by hand. Our agent edits the same draft from the assistant beside it: its
-// changes appear here live (see Workspace), and Save tells it what the recruiter changed.
+// changes appear here live (see JobDraft), and Save tells it what the recruiter changed.
 export function JobForm({ form, jobId }: { form: Form; jobId: string }) {
 	const t = useTranslations("job.form");
 	const choices = useChoices();

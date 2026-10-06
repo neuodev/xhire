@@ -15,6 +15,13 @@
 		"navigation": "التنقل الرئيسي",
 		"jobs": "الوظائف"
 	},
+	"commands": {
+		"title": "الأوامر",
+		"search": "ابحث في الأوامر",
+		"placeholder": "املأ الوظيفة",
+		"empty": "لا توجد أوامر مطابقة.",
+		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer"
+	},
 	"dashboard": {
 		"title": "الوظائف",
 		"empty": "لا توجد وظائف بعد. أنشئ وظيفة بنفسك، أو دع المساعد يكتبها معك.",

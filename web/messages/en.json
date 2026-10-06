@@ -15,6 +15,13 @@
 		"navigation": "Main",
 		"jobs": "Jobs"
 	},
+	"commands": {
+		"title": "Commands",
+		"search": "Search commands",
+		"placeholder": "fill job",
+		"empty": "No matching commands.",
+		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job"
+	},
 	"dashboard": {
 		"title": "Jobs",
 		"empty": "No jobs yet. Create one by hand, or let our assistant draft it with you.",

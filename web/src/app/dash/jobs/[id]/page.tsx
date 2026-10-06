@@ -4,9 +4,9 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { JobDraft } from "@/components/jobs/draft";
 import { Overview } from "@/components/jobs/overview";
 import { toJobForm } from "@/components/jobs/schema";
-import { Workspace } from "@/components/jobs/workspace";
 import { toLocale } from "@/i18n/config";
 
 // A job: a draft opens in the form with our agent beside it; a published one, read-only.
@@ -19,5 +19,5 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 	if (job === null) notFound();
 	if (job.status !== "draft") return <Overview job={job} />;
 
-	return <Workspace jobId={job.id} initial={toJobForm(job, toLocale(await getLocale()))} />;
+	return <JobDraft jobId={job.id} initial={toJobForm(job, toLocale(await getLocale()))} />;
 }
