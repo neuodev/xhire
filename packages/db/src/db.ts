@@ -75,6 +75,25 @@ export type Tables = {
 		createdAt: number;
 	};
 	jobSkills: { jobId: string; skillId: string; position: number };
+	candidates: {
+		userId: string;
+		name: string;
+		phone: string;
+		locationId: string;
+		github: string | null;
+		linkedin: string | null;
+		portfolio: string | null;
+		createdAt: number;
+		updatedAt: number;
+	};
+	cvs: {
+		id: string;
+		userId: string;
+		key: string;
+		name: string;
+		size: number;
+		createdAt: number;
+	};
 };
 
 const camelCase = new CamelCasePlugin();

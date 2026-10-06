@@ -1,0 +1,89 @@
+import { newUserId } from "@test/fixtures";
+import { describe, expect, it } from "vitest";
+import { Candidates } from "@/models/candidates";
+import { Cvs } from "@/models/cvs";
+import { Locations } from "@/models/locations";
+import type { CandidateProfile } from "@/schemas/candidates";
+
+const candidates = new Candidates();
+const cvs = new Cvs();
+const locations = new Locations();
+
+async function profile(): Promise<CandidateProfile> {
+	const place = await locations.find(null, "Maadi");
+	if (place === null) throw new Error("Maadi should be seeded");
+	return {
+		name: "Sara Ali",
+		phone: "+201001234567",
+		locationId: place.id,
+		github: "sara-ali",
+		linkedin: "sara-ali",
+		portfolio: null,
+	};
+}
+
+// A CV under a fresh key, as each upload gets.
+function newCv() {
+	return { key: `cvs/${crypto.randomUUID()}.pdf`, name: "Sara Ali.pdf", size: 120_000 };
+}
+
+describe("Candidates.onboard", () => {
+	it("saves the profile and the first CV together", async () => {
+		const userId = newUserId();
+		const values = await profile();
+		const cv = newCv();
+
+		const saved = await candidates.onboard({ userId, profile: values, cv });
+
+		expect(saved).toMatchObject({ userId, ...values });
+		expect(saved.createdAt).toBe(saved.updatedAt);
+		expect(await candidates.get(userId)).toEqual(saved);
+		expect(await cvs.list(userId)).toMatchObject([{ userId, ...cv }]);
+	});
+
+	it("replaces the profile and adds the CV when onboarding again", async () => {
+		const userId = newUserId();
+		const values = await profile();
+		const first = await candidates.onboard({ userId, profile: values, cv: newCv() });
+
+		const again = await candidates.onboard({
+			userId,
+			profile: { ...values, name: "Sara M. Ali", github: null },
+			cv: newCv(),
+		});
+
+		expect(again).toMatchObject({ name: "Sara M. Ali", github: null, createdAt: first.createdAt });
+		expect(await cvs.list(userId)).toHaveLength(2);
+	});
+
+	it("saves nothing when the CV cannot be saved", async () => {
+		const userId = newUserId();
+		const cv = newCv();
+		await candidates.onboard({ userId: newUserId(), profile: await profile(), cv });
+
+		// The key is taken: the CV fails, and the profile with it.
+		await expect(candidates.onboard({ userId, profile: await profile(), cv })).rejects.toThrow();
+		expect(await candidates.get(userId)).toBeNull();
+	});
+
+	it("rejects a profile or CV that does not parse", async () => {
+		const values = await profile();
+
+		await expect(
+			candidates.onboard({
+				userId: newUserId(),
+				profile: { ...values, phone: "0100" },
+				cv: newCv(),
+			}),
+		).rejects.toThrow();
+		await expect(
+			candidates.onboard({ userId: newUserId(), profile: values, cv: { ...newCv(), size: 0 } }),
+		).rejects.toThrow();
+	});
+});
+
+describe("Candidates.get", () => {
+	it("returns null before onboarding", async () => {
+		expect(await candidates.get(newUserId())).toBeNull();
+	});
+});
