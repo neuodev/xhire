@@ -39,7 +39,8 @@
 		"empty": "No matching commands.",
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"theme": "Theme: {theme}",
-		"language": "Language: {language}"
+		"language": "Language: {language}",
+		"signOut": "Sign out"
 	},
 	"dashboard": {
 		"title": "Jobs",

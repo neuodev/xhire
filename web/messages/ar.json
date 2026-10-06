@@ -39,7 +39,8 @@
 		"empty": "لا توجد أوامر مطابقة.",
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"theme": "المظهر: {theme}",
-		"language": "اللغة: {language}"
+		"language": "اللغة: {language}",
+		"signOut": "تسجيل الخروج"
 	},
 	"dashboard": {
 		"title": "الوظائف",

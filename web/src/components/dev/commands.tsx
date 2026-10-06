@@ -2,15 +2,21 @@
 
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
+import { useAuth } from "@clerk/nextjs";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { menuItem, menuList } from "@/components/common/select";
+import { setLocale } from "@/i18n/actions";
+import { locales } from "@/i18n/config";
+import { setTheme } from "@/theme/actions";
+import { themes } from "@/theme/config";
 
 // A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
 // mounted components registered with useCommand, filtered as you type. Each command exists
-// only while the component that registered it is on screen, so the list fits the page.
+// only while the component that registered it is on screen, so the list fits the page. The
+// palette's own commands (theme, language, sign out) are there on every page.
 
 export type Command = { id: string; label: string; run(): void | Promise<void> };
 
@@ -41,6 +47,7 @@ export function useCommand(command: Command): void {
 function Palette({ children }: { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const [commands, setCommands] = useState<Command[]>([]);
+	const globals = useGlobalCommands();
 	const [registry] = useState<Registry>(() => ({
 		register(command) {
 			setCommands((current) => [...current.filter(({ id }) => id !== command.id), command]);
@@ -73,12 +80,35 @@ function Palette({ children }: { children: ReactNode }) {
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
 					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
 						<Title />
-						<CommandList commands={commands} onRun={run} />
+						<CommandList commands={[...commands, ...globals]} onRun={run} />
 					</Dialog.Popup>
 				</Dialog.Portal>
 			</Dialog.Root>
 		</CommandsContext>
 	);
+}
+
+// The commands of every page. Theme and language call the settings page's server actions,
+// which set their cookie and re-render the page already switched; sign out shows only when
+// someone is signed in.
+function useGlobalCommands(): Command[] {
+	const t = useTranslations();
+	const { isSignedIn, signOut } = useAuth();
+
+	const preferences: Command[] = [
+		...themes.map((theme) => ({
+			id: `theme-${theme}`,
+			label: t("commands.theme", { theme: t(`settings.themes.${theme}`) }),
+			run: () => setTheme(theme),
+		})),
+		...locales.map((locale) => ({
+			id: `language-${locale}`,
+			label: t("commands.language", { language: t(`settings.locales.${locale}`) }),
+			run: () => setLocale(locale),
+		})),
+	];
+	if (!isSignedIn) return preferences;
+	return [...preferences, { id: "sign-out", label: t("commands.signOut"), run: () => signOut() }];
 }
 
 function Title() {
