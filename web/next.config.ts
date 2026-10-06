@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
-  devIndicators: false,
+	devIndicators: false,
 	turbopack: {
 		// `cloudflare:workers` exists only inside workerd, not in the Node server `next dev` runs.
 		resolveAlias: { "cloudflare:workers": "./src/server/workers.ts" },
