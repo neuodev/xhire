@@ -22,8 +22,8 @@ function titleOf(role: string | null, untitled: string): string {
 	return role;
 }
 
-// Seniority · employment type · workplace, as far as the job has them; nothing for a draft
-// with none yet.
+// Seniority · employment type · workplace, as far as the job has them. A draft with none yet
+// says so, faintly, so its row keeps the shape of the others rather than collapsing to a title.
 export function Basics({ job }: { job: ListedJob }) {
 	const t = useTranslations("job.form");
 	const parts = [
@@ -31,8 +31,13 @@ export function Basics({ job }: { job: ListedJob }) {
 		job.employmentType === null ? null : t(`employmentTypes.${job.employmentType}`),
 		job.workplace === null ? null : t(`workplaces.${job.workplace}`),
 	].filter((part) => part !== null);
-	if (parts.length === 0) return null;
+	if (parts.length === 0) return <NoDetails />;
 	return <span className="truncate text-body-sm text-mute">{parts.join(" · ")}</span>;
+}
+
+function NoDetails() {
+	const t = useTranslations("dashboard");
+	return <span className="truncate text-body-sm text-faint">{t("noDetails")}</span>;
 }
 
 const SHOWN_SKILLS = 5;

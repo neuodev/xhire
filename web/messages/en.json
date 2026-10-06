@@ -62,6 +62,7 @@
 		"empty": "No jobs yet. Create one by hand, or let our assistant draft it with you.",
 		"create": "Create a job",
 		"untitled": "Untitled draft",
+		"noDetails": "No details yet",
 		"loading": "Loading more jobs",
 		"moreSkills": "+{count}",
 		"statuses": {
@@ -115,6 +116,7 @@
 			"description": "Share this link with candidates. You can copy it again anytime from the jobs list.",
 			"copied": "Copied",
 			"copyLink": "Copy link",
+			"noLink": "Publish the job to get its link",
 			"close": "Close"
 		},
 		"form": {
