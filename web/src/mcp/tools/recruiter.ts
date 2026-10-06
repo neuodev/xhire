@@ -78,20 +78,34 @@ export function recruiterTools(userId: UserId): Tool[] {
 		}),
 		defineTool({
 			name: "list_jobs",
-			description: "List an organization's jobs, newest first: drafts, open and closed ones.",
-			input: z.strictObject({ organizationId: OrganizationInput }),
+			description:
+				"List an organization's jobs, newest first: drafts, open and closed ones, a page at a time. Pass the result's `next` as `from` for the following page; it is null after the last.",
+			input: z.strictObject({
+				organizationId: OrganizationInput,
+				from: z
+					.uuid()
+					.nullable()
+					.default(null)
+					.describe("The `next` of the previous page; leave out for the first page."),
+			}),
 			readOnly: true,
-			run: async ({ organizationId }) => {
-				const jobs = await models.jobs.list(await resolveOrganization(userId, organizationId));
-				return jobs.map(({ id, role, status, seniority, createdAt, publishedAt, closedAt }) => ({
-					id,
-					role,
-					status,
-					seniority,
-					createdAt: isoDate(createdAt),
-					publishedAt: isoDate(publishedAt),
-					closedAt: isoDate(closedAt),
-				}));
+			run: async ({ organizationId, from }) => {
+				const orgId = await resolveOrganization(userId, organizationId);
+				const page = await models.jobs.list({ orgId, from, limit: 50 });
+				return {
+					jobs: page.jobs.map(
+						({ id, role, status, seniority, createdAt, publishedAt, closedAt }) => ({
+							id,
+							role,
+							status,
+							seniority,
+							createdAt: isoDate(createdAt),
+							publishedAt: isoDate(publishedAt),
+							closedAt: isoDate(closedAt),
+						}),
+					),
+					next: page.next,
+				};
 			},
 		}),
 		defineTool({

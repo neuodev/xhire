@@ -13,20 +13,41 @@
 	},
 	"sidebar": {
 		"navigation": "التنقل الرئيسي",
-		"jobs": "الوظائف"
+		"jobs": "الوظائف",
+		"settings": "الإعدادات"
+	},
+	"settings": {
+		"title": "الإعدادات",
+		"language": "اللغة",
+		"languageHint": "اللغة التي تخاطبك بها المنصة.",
+		"theme": "المظهر",
+		"themeHint": "النظام يتبع الوضع الفاتح أو الداكن لجهازك.",
+		"locales": {
+			"ar": "العربية",
+			"en": "English"
+		},
+		"themes": {
+			"system": "النظام",
+			"light": "فاتح",
+			"dark": "داكن"
+		}
 	},
 	"commands": {
 		"title": "الأوامر",
 		"search": "ابحث في الأوامر",
 		"placeholder": "املأ الوظيفة",
 		"empty": "لا توجد أوامر مطابقة.",
-		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer"
+		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
+		"theme": "المظهر: {theme}",
+		"language": "اللغة: {language}"
 	},
 	"dashboard": {
 		"title": "الوظائف",
 		"empty": "لا توجد وظائف بعد. أنشئ وظيفة بنفسك، أو دع المساعد يكتبها معك.",
 		"create": "أنشئ وظيفة",
 		"untitled": "مسودة بلا عنوان",
+		"loading": "جارٍ تحميل المزيد من الوظائف",
+		"moreSkills": "+{count}",
 		"statuses": {
 			"draft": "مسودة",
 			"open": "مفتوحة",
@@ -63,8 +84,18 @@
 		"applyLink": "أضف الرابط",
 		"removeLink": "احذف الرابط"
 	},
+	"posting": {
+		"closed": "لم تعد هذه الوظيفة تستقبل طلبات."
+	},
 	"job": {
 		"assistant": "المساعد",
+		"share": {
+			"title": "وظيفتك منشورة الآن",
+			"description": "شارك هذا الرابط مع المرشحين. يمكنك نسخه مرة أخرى في أي وقت من قائمة الوظائف.",
+			"copied": "تم النسخ",
+			"copyLink": "انسخ الرابط",
+			"close": "إغلاق"
+		},
 		"form": {
 			"title": "تفاصيل الوظيفة",
 			"basics": "الأساسيات",

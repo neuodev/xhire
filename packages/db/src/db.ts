@@ -48,6 +48,7 @@ export type Tables = {
 	jobs: {
 		id: string;
 		orgId: string;
+		code: string;
 		createdBy: string;
 		status: Generated<Job["status"]>;
 		role: string | null;

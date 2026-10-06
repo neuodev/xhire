@@ -8,8 +8,11 @@ export const ROUTES = {
 	onboarding: "/onboarding",
 	jobs: "/dash",
 	job: "/dash/jobs/:id",
+	settings: "/dash/settings",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
+	// A published job's public page, at its short code: the link recruiters share.
+	posting: "/:code",
 } as const;
 
 export type RouteName = keyof typeof ROUTES;

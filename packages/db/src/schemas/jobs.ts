@@ -9,9 +9,13 @@ export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "princi
 export const EMPLOYMENT_TYPES = ["full-time", "part-time", "contract", "internship"] as const;
 export const WORKPLACES = ["on-site", "hybrid", "remote"] as const;
 
+// A job's public code: seven base62 characters, as the jobs table checks.
+export const JOB_CODE = /^[0-9A-Za-z]{7}$/;
+
 export const JobSchema = z.strictObject({
 	id: z.uuid(),
 	orgId: OrgIdSchema,
+	code: z.string().regex(JOB_CODE),
 	createdBy: UserIdSchema,
 	status: z.enum(JOB_STATUSES),
 	role: z.string().nullable(),
@@ -35,6 +39,12 @@ export type JobDetails = Job & {
 	location: Location | null;
 	assessmentFocus: string | null;
 };
+
+// A job as the jobs list shows it: with its skills, in order.
+export type ListedJob = Job & { skills: ChosenSkill[] };
+
+// A page of the jobs list, and the id of the job the next page starts at; null after the last.
+export type JobPage = { jobs: ListedJob[]; next: string | null };
 
 // The fields our agent drafts. The rest are set by the lifecycle (publish, close).
 export const DRAFT_FIELDS = [

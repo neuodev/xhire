@@ -1,5 +1,5 @@
 import type { OrgId, UserId } from "@xhire/common";
-import type { Compilable, ExpressionBuilder } from "kysely";
+import { type Compilable, type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 
 import { batch, db, rowid, type Tables } from "@/db";
@@ -10,6 +10,7 @@ import {
 	type Draft,
 	type Job,
 	type JobDetails,
+	type JobPage,
 	type JobPatch,
 	JobSchema,
 	type Missing,
@@ -20,6 +21,21 @@ import { type Location, LocationSchema } from "@/schemas/locations";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
 const FocusSchema = z.strictObject({ focus: z.string() });
+
+// A skill row with the job it belongs to, as a page of jobs reads them.
+const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
+
+// The organization's jobs from `from` on, in list order (newest first, then by insertion):
+// those at or after it. Every job when from is null.
+function startingAt(orgId: OrgId, from: string | null) {
+	return (eb: ExpressionBuilder<Tables, "jobs">) => {
+		if (from === null) return eb.lit(true);
+		return sql<boolean>`(jobs.created_at, jobs.rowid) <= (
+			SELECT start.created_at, start.rowid FROM jobs AS start
+			WHERE start.id = ${from} AND start.org_id = ${orgId}
+		)`;
+	};
+}
 
 // One organization's job.
 type Scope = { orgId: OrgId; id: string };
@@ -36,12 +52,37 @@ function ownDraft(scope: Scope) {
 	return db.selectFrom("jobs").select("id").where(isOwnDraft(scope));
 }
 
-// The job's row, on its first write. An id taken by another organization's job stays theirs.
-function insertJob(scope: Scope, createdBy: UserId, now: number) {
+// The job's row, on its first write, with a public code no job has yet. An id taken by
+// another organization's job stays theirs.
+async function insertJob(scope: Scope, createdBy: UserId, now: number) {
+	const code = await freeCode();
 	return db
 		.insertInto("jobs")
-		.values({ ...scope, createdBy, createdAt: now, updatedAt: now })
+		.values({ ...scope, code, createdBy, createdAt: now, updatedAt: now })
 		.onConflict((conflict) => conflict.column("id").doNothing());
+}
+
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+// Seven random base62 characters: about 3.5 trillion codes. `byte % 62` favours the first
+// few characters slightly, which is fine for a link that is no secret.
+function randomCode(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(7));
+	return Array.from(bytes, (byte) => BASE62.charAt(byte % 62)).join("");
+}
+
+// A random code no job has, drawn again while it is taken. D1 cannot hold a transaction
+// across the check and the insert, so the unique index on jobs.code stays the guarantee; the
+// check makes the insert all but never hit it.
+async function freeCode(): Promise<string> {
+	const code = randomCode();
+	const taken = await db
+		.selectFrom("jobs")
+		.select("id")
+		.where("code", "=", code)
+		.executeTakeFirst();
+	if (taken === undefined) return code;
+	return freeCode();
 }
 
 // The statements replacing a draft's skills, in order, each guarded by ownDraft. A skill the
@@ -77,9 +118,8 @@ function replaceSkills(scope: Scope, skillIds: readonly string[]): Compilable[] 
 export class Jobs {
 	// An empty draft, which our agent then fills in with the recruiter.
 	async create(orgId: OrgId, createdBy: UserId): Promise<Job> {
-		const row = await insertJob({ orgId, id: crypto.randomUUID() }, createdBy, Date.now())
-			.returningAll()
-			.executeTakeFirst();
+		const insert = await insertJob({ orgId, id: crypto.randomUUID() }, createdBy, Date.now());
+		const row = await insert.returningAll().executeTakeFirst();
 		return JobSchema.parse(row);
 	}
 
@@ -89,7 +129,8 @@ export class Jobs {
 	// that is no longer a draft.
 	async ensure(orgId: OrgId, createdBy: UserId, id: string): Promise<boolean> {
 		const scope = { orgId, id };
-		await insertJob(scope, createdBy, Date.now()).execute();
+		const insert = await insertJob(scope, createdBy, Date.now());
+		await insert.execute();
 		return (await ownDraft(scope).executeTakeFirst()) !== undefined;
 	}
 
@@ -117,27 +158,64 @@ export class Jobs {
 		return { ...job, skills, location, assessmentFocus };
 	}
 
-	// An open job, from any organization: what the public job page shows.
-	async getOpen(id: string): Promise<Job | null> {
+	// The published job (open or closed) with this public code, from any organization: what its
+	// public page shows. Null for a draft, which candidates cannot see yet.
+	async getPublished(code: string): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
-			.where("id", "=", id)
-			.where("status", "=", "open")
+			.where("code", "=", code)
+			.where("status", "<>", "draft")
 			.executeTakeFirst();
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	// The organization's jobs, newest first.
-	async list(orgId: OrgId): Promise<Job[]> {
+	// A page of the organization's jobs, newest first, each with its skills: `limit` jobs
+	// starting at the job `from` (the first page when null), and where the next page starts,
+	// null after the last. Paging by a job rather than an offset keeps pages steady while jobs
+	// are created; a `from` the organization has no job with gives an empty page.
+	async list({
+		orgId,
+		from,
+		limit,
+	}: {
+		orgId: OrgId;
+		from: string | null;
+		limit: number;
+	}): Promise<JobPage> {
 		const rows = await db
 			.selectFrom("jobs")
 			.selectAll()
 			.where("orgId", "=", orgId)
+			.where(startingAt(orgId, from))
 			.orderBy("createdAt", "desc")
 			.orderBy(rowid, "desc")
+			.limit(limit + 1)
 			.execute();
-		return z.array(JobSchema).parse(rows);
+		const jobs = z.array(JobSchema).parse(rows);
+		const page = jobs.slice(0, limit);
+		const skills = await this.skillsOf(page.map((job) => job.id));
+		const next = jobs.at(limit);
+
+		return {
+			jobs: page.map((job) => ({
+				...job,
+				skills: skills.filter((skill) => skill.jobId === job.id).map(chosenSkill),
+			})),
+			next: next === undefined ? null : next.id,
+		};
+	}
+
+	// The skills of a page of jobs, each job's in order, in one query.
+	private async skillsOf(jobIds: string[]) {
+		if (jobIds.length === 0) return [];
+		const rows = await selectSkills()
+			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
+			.select("jobSkills.jobId")
+			.where("jobSkills.jobId", "in", jobIds)
+			.orderBy("jobSkills.position")
+			.execute();
+		return z.array(JobSkillSchema).parse(rows);
 	}
 
 	// Changes a draft's fields; fields the patch leaves out are kept. Null when the
@@ -166,7 +244,7 @@ export class Jobs {
 	}
 
 	// A job's skills, in the order the recruiter listed them. Takes only the job's id: the
-	// caller has already loaded the job through get() or getOpen(), which scope it.
+	// caller has already loaded the job through get() or getPublished(), which scope it.
 	async skills(jobId: string): Promise<ChosenSkill[]> {
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
@@ -219,7 +297,7 @@ export class Jobs {
 			.where(isOwnDraft(scope));
 
 		const queries: Compilable[] = [
-			insertJob(scope, createdBy, now),
+			await insertJob(scope, createdBy, now),
 			update,
 			...replaceSkills(scope, draft.skillIds),
 		];
