@@ -1,0 +1,23 @@
+# Brand
+
+The Converge mark: two chevrons meeting in the middle, the role and the candidate.
+
+Each folder holds one colour: `black` (#171717, for light backgrounds) and `white` (#ffffff,
+for dark ones).
+
+- `mark.svg`: the mark alone.
+- `horizontal.svg`: the mark beside "xhire", the default logo.
+- `stacked.svg`: the mark above "xhire", for square spaces.
+- `wordmark.svg`: "xhire" alone, where the mark already appears nearby.
+- `arabic.svg`: the mark beside "إكس هاير", on the right.
+- `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
+
+The SVGs are outlined, so none needs a font. The web app's icons live in `web/src/app`
+(`icon.svg`, `favicon.ico`, `apple-icon.png`) and the mark as a component in
+`web/src/components/logo.tsx`.
+
+## Rules
+
+- Keep clear space around the logo of at least half the mark's height.
+- Do not use the mark below 12px.
+- Never mirror, rotate, recolour or close the gap between the chevrons.
