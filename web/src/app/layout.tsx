@@ -4,12 +4,14 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { clerkAppearance } from "@/auth/appearance";
 import { direction, isLocale } from "@/i18n/config";
+import { THEME_COOKIE, toTheme } from "@/theme/config";
 
 import "./globals.css";
 
@@ -28,17 +30,19 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("title"), description: t("description") };
 }
 
-// Every page, in the visitor's language and its direction. Clerk's components speak that
-// language and wear the page's theme; Base UI's menus and popups position and navigate the
-// page's way.
+// Every page, in the visitor's language and its direction, and in their theme (data-theme;
+// globals.css follows the system's for "system"). Clerk's components speak that language and
+// wear the page's theme; Base UI's menus and popups position and navigate the page's way.
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
+	const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);
 
 	return (
 		<html
 			lang={locale}
 			dir={dir}
+			data-theme={theme}
 			className={`${geist.variable} ${geistMono.variable} ${plexArabic.variable}`}
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">

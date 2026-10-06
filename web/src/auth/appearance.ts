@@ -26,8 +26,9 @@ export const clerkAppearance = {
 		borderRadius: "6px",
 	},
 	elements: {
-		// The user button lays its name out before its avatar (a reversed row); a plain row puts
-		// the avatar first, at the start of the line in Arabic and English alike.
-		userButtonBox: { flexDirection: "row" },
+		// The user button's markup has its name before its avatar; a reversed row puts the avatar
+		// first, at the start of the line (the left in English, the right in Arabic), and the
+		// name after it.
+		userButtonBox: { flexDirection: "row-reverse" },
 	},
 } satisfies ComponentProps<typeof ClerkProvider>["appearance"];

@@ -67,6 +67,10 @@ CREATE INDEX assessments_org ON assessments (org_id);
 CREATE TABLE jobs (
 	id TEXT PRIMARY KEY,
 	org_id TEXT NOT NULL,
+	-- The job's public link, xhire.net/<code>, which the recruiter shares with candidates.
+	-- Seven random base62 characters, given when the job is created and kept for its whole
+	-- life, so a shared link never changes; what it shows follows the job's status.
+	code TEXT NOT NULL UNIQUE CHECK (length(code) = 7 AND code NOT GLOB '*[^0-9A-Za-z]*'),
 	-- The recruiter who drafted the job.
 	created_by TEXT NOT NULL,
 	status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'open', 'closed')),

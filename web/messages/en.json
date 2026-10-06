@@ -13,20 +13,41 @@
 	},
 	"sidebar": {
 		"navigation": "Main",
-		"jobs": "Jobs"
+		"jobs": "Jobs",
+		"settings": "Settings"
+	},
+	"settings": {
+		"title": "Settings",
+		"language": "Language",
+		"languageHint": "The language the platform speaks to you in.",
+		"theme": "Theme",
+		"themeHint": "System follows your device's light or dark mode.",
+		"locales": {
+			"ar": "العربية",
+			"en": "English"
+		},
+		"themes": {
+			"system": "System",
+			"light": "Light",
+			"dark": "Dark"
+		}
 	},
 	"commands": {
 		"title": "Commands",
 		"search": "Search commands",
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
-		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job"
+		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
+		"theme": "Theme: {theme}",
+		"language": "Language: {language}"
 	},
 	"dashboard": {
 		"title": "Jobs",
 		"empty": "No jobs yet. Create one by hand, or let our assistant draft it with you.",
 		"create": "Create a job",
 		"untitled": "Untitled draft",
+		"loading": "Loading more jobs",
+		"moreSkills": "+{count}",
 		"statuses": {
 			"draft": "Draft",
 			"open": "Open",
@@ -63,8 +84,18 @@
 		"applyLink": "Add the link",
 		"removeLink": "Remove the link"
 	},
+	"posting": {
+		"closed": "This job is no longer accepting applications."
+	},
 	"job": {
 		"assistant": "Assistant",
+		"share": {
+			"title": "Your job is live",
+			"description": "Share this link with candidates. You can copy it again anytime from the jobs list.",
+			"copied": "Copied",
+			"copyLink": "Copy link",
+			"close": "Close"
+		},
 		"form": {
 			"title": "Job details",
 			"basics": "Basics",

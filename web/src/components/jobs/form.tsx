@@ -1,5 +1,6 @@
 "use client";
 
+import { route } from "@xhire/common";
 import { EMPLOYMENT_TYPES, type Missing, SENIORITIES, WORKPLACES } from "@xhire/db/schemas";
 import {
 	ArrowLeftRight,
@@ -18,6 +19,7 @@ import {
 	Sprout,
 	Users,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useState } from "react";
 
@@ -30,6 +32,7 @@ import { Section } from "@/components/common/section";
 import { type Option, Select } from "@/components/common/select";
 import { SkillsInput } from "@/components/common/skills";
 import type { JobFormSchema, JobForm as Values } from "@/components/jobs/schema";
+import { Published } from "@/components/jobs/share";
 import type { useForm } from "@/hooks/form";
 import { publishJob } from "@/server/jobs";
 
@@ -95,19 +98,22 @@ const MISSING_FIELDS: Record<Missing, Name> = {
 	skills: "skills",
 };
 
-// Save keeps the draft; Publish saves it, then opens it to candidates or marks what it lacks.
+// Save keeps the draft; Publish saves it, then opens it to candidates and shows the link to
+// share, or marks what it lacks. Closing the link goes back to the jobs list.
 function Actions({ jobId }: { jobId: string }) {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
+	const router = useRouter();
 	const [busy, setBusy] = useState(false);
+	const [link, setLink] = useState<string | null>(null);
 
 	async function publish() {
 		setBusy(true);
 		const saved = await form.submit();
 		if (!saved) return setBusy(false);
 		const result = await publishJob(jobId);
+		if (result.published) return setLink(result.link);
 		setBusy(false);
-		if (result.published) return;
 		form.fail(
 			Object.fromEntries(result.missing.map((missing) => [MISSING_FIELDS[missing], t("required")])),
 		);
@@ -123,6 +129,7 @@ function Actions({ jobId }: { jobId: string }) {
 				<Globe className="size-4" aria-hidden />
 				{t("publish")}
 			</Button>
+			<Published link={link} onClose={() => router.push(route("jobs"))} />
 		</div>
 	);
 }

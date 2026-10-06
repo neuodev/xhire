@@ -1,43 +1,35 @@
 @import "tailwindcss";
 
 /*
- * DESIGN.md's tokens. Colours are CSS variables that switch with the system theme; DESIGN.md
- * defines light only, so dark follows Geist's own dark ladder. Use these utilities
- * (bg-canvas, text-ink, border-hairline, rounded-sm, text-heading-lg...) rather than
- * Tailwind's palette, so both themes come for free.
+ * DESIGN.md's tokens. Every colour is light-dark(light, dark): the side drawn follows the
+ * page's color-scheme, which is the system's unless the recruiter fixed one in the settings
+ * (data-theme on <html>, from the theme cookie). DESIGN.md defines light only, so dark follows
+ * Geist's own dark ladder. Use these utilities (bg-canvas, text-ink, border-hairline,
+ * rounded-sm, text-heading-lg...) rather than Tailwind's palette, so both themes come for free.
  */
 :root {
-	--canvas: #fafafa;
-	--canvas-elevated: #ffffff;
-	--hairline: #ebebeb;
-	--hairline-soft: #f2f2f2;
-	--ink: #171717;
-	--body: #4d4d4d;
+	color-scheme: light dark;
+	--canvas: light-dark(#fafafa, #0a0a0a);
+	--canvas-elevated: light-dark(#ffffff, #111111);
+	--hairline: light-dark(#ebebeb, #2e2e2e);
+	--hairline-soft: light-dark(#f2f2f2, #1a1a1a);
+	--ink: light-dark(#171717, #ededed);
+	--body: light-dark(#4d4d4d, #a1a1a1);
 	--mute: #8f8f8f;
-	--faint: #a1a1a1;
-	--primary: #171717;
-	--on-primary: #ffffff;
-	--link: #0070f3;
-	--error: #ee0000;
+	--faint: light-dark(#a1a1a1, #6e6e6e);
+	--primary: light-dark(#171717, #ededed);
+	--on-primary: light-dark(#ffffff, #0a0a0a);
+	--link: light-dark(#0070f3, #52a8ff);
+	--error: light-dark(#ee0000, #ff6166);
 	--warning: #f5a623;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--canvas: #0a0a0a;
-		--canvas-elevated: #111111;
-		--hairline: #2e2e2e;
-		--hairline-soft: #1a1a1a;
-		--ink: #ededed;
-		--body: #a1a1a1;
-		--mute: #8f8f8f;
-		--faint: #6e6e6e;
-		--primary: #ededed;
-		--on-primary: #0a0a0a;
-		--link: #52a8ff;
-		--error: #ff6166;
-		--warning: #f5a623;
-	}
+:root[data-theme="light"] {
+	color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
 }
 
 @theme inline {
@@ -83,6 +75,13 @@
 	* {
 		scrollbar-width: thin;
 		scrollbar-color: var(--hairline) transparent;
+	}
+
+	/* Tailwind v4 leaves buttons with the default cursor; every clickable control shows the
+	   pointer, except while disabled. */
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]) {
+		cursor: pointer;
 	}
 }
 

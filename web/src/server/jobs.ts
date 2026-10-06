@@ -1,7 +1,7 @@
 "use server";
 
 import { type OrgId, orNull, route } from "@xhire/common";
-import { type Missing, models } from "@xhire/db";
+import { type ListedJob, type Missing, models } from "@xhire/db";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { requireRecruiter } from "@/auth/recruiter";
 import { type JobForm, JobFormSchema, toJobForm } from "@/components/jobs/schema";
 import { toLocale } from "@/i18n/config";
 import { resolveSkill } from "@/server/drafting";
+import { jobLink } from "@/server/links";
 import { type Connection, jobRoomConnection } from "@/server/livekit";
 
 // The job server actions. Every export of a "use server" file is a public endpoint the browser
@@ -41,6 +42,26 @@ async function resolveLocation(orgId: OrgId, location: JobForm["location"]) {
 async function resolveSkillEntry(orgId: OrgId, entry: JobForm["skills"][number]) {
 	if ("typed" in entry) return resolveSkill(orgId, entry.typed);
 	return entry.id;
+}
+
+// A job as the jobs list shows it: with its skills, and its public link once published.
+export type JobRow = ListedJob & { link: string | null };
+
+// A page of the jobs list, and where the next page starts; null after the last.
+export type JobRows = { jobs: JobRow[]; next: string | null };
+
+// A page of the recruiter's jobs, newest first: the first when `from` is null, else the page
+// starting at that job (the previous page's `next`).
+export async function listJobs(from: string | null): Promise<JobRows> {
+	const { orgId } = await requireRecruiter();
+	const start = z.uuid().nullable().parse(from);
+	const page = await models.jobs.list({ orgId, from: start, limit: 20 });
+	return { jobs: page.jobs.map(toRow), next: page.next };
+}
+
+function toRow(job: ListedJob): JobRow {
+	if (job.status === "draft") return { ...job, link: null };
+	return { ...job, link: jobLink(job.code) };
 }
 
 // Starts a new job: an empty draft, which the recruiter fills in by hand or with our agent.
@@ -94,13 +115,14 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 	return getDraft(job.id);
 }
 
-// Publishes a complete draft, or says what it still lacks; nothing changes in that case.
+// Publishes a complete draft and returns its public link to share, or says what it still
+// lacks; nothing changes in that case.
 export async function publishJob(
 	jobId: string,
-): Promise<{ published: true } | { published: false; missing: Missing[] }> {
+): Promise<{ published: true; link: string } | { published: false; missing: Missing[] }> {
 	const { orgId, job } = await findDraft(jobId);
 	const result = await models.jobs.publish(orgId, job.id);
 	if (result === null) notFound();
 	if (!result.published) return { published: false, missing: result.missing };
-	redirect(route("jobs"));
+	return { published: true, link: jobLink(result.job.code) };
 }

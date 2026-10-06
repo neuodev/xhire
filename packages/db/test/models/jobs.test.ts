@@ -1,13 +1,19 @@
 import { newOrgId, newUserId } from "@test/fixtures";
 import type { OrgId } from "@xhire/common";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Skills } from "@/models/skills";
-import type { Draft, Job } from "@/schemas/jobs";
+import type { Draft, Job, JobPage } from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
 import type { Skill } from "@/schemas/skills";
+
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 const jobs = new Jobs();
 const assessments = new Assessments();
@@ -76,7 +82,37 @@ describe("Jobs.create, get and list", () => {
 			publishedAt: null,
 			closedAt: null,
 		});
+		expect(job.code).toMatch(/^[0-9A-Za-z]{7}$/);
 		expect(await jobs.get(orgId, job.id)).toEqual(job);
+	});
+
+	it("gives every job its own code", async () => {
+		const orgId = newOrgId();
+		const created = await Promise.all(
+			Array.from({ length: 20 }, () => jobs.create(orgId, newUserId())),
+		);
+
+		expect(new Set(created.map((job) => job.code)).size).toBe(20);
+	});
+
+	it("draws another code when the first is taken", async () => {
+		const orgId = newOrgId();
+		const taken = await jobs.create(orgId, newUserId());
+		// The first code drawn is the taken one: its 7 random bytes spell it. Other draws
+		// (the job's UUID) stay random.
+		const bytes = Array.from(taken.code, (char) => BASE62.indexOf(char));
+		const random = crypto.getRandomValues.bind(crypto);
+		let drawn = false;
+		vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+			if (drawn || !(array instanceof Uint8Array) || array.length !== 7) return random(array);
+			drawn = true;
+			array.set(bytes);
+			return array;
+		});
+
+		const job = await jobs.create(orgId, newUserId());
+
+		expect(job.code).not.toBe(taken.code);
 	});
 
 	it("scopes jobs to their organization", async () => {
@@ -84,15 +120,68 @@ describe("Jobs.create, get and list", () => {
 
 		expect(await jobs.get(newOrgId(), job.id)).toBeNull();
 	});
+});
 
-	it("lists the organization's jobs, newest first", async () => {
+describe("Jobs.list", () => {
+	// The ids of a page's jobs, in order.
+	function ids(page: JobPage): string[] {
+		return page.jobs.map((job) => job.id);
+	}
+
+	it("pages through the organization's jobs, newest first", async () => {
+		const orgId = newOrgId();
+		const [first, second, third] = [
+			await jobs.create(orgId, newUserId()),
+			await jobs.create(orgId, newUserId()),
+			await jobs.create(orgId, newUserId()),
+		];
+		await jobs.create(newOrgId(), newUserId());
+
+		const page = await jobs.list({ orgId, from: null, limit: 2 });
+		expect(ids(page)).toEqual([third.id, second.id]);
+		expect(page.next).toBe(first.id);
+
+		const last = await jobs.list({ orgId, from: page.next, limit: 2 });
+		expect(ids(last)).toEqual([first.id]);
+		expect(last.next).toBeNull();
+	});
+
+	it("keeps its pages when jobs are created between them", async () => {
 		const orgId = newOrgId();
 		const first = await jobs.create(orgId, newUserId());
 		const second = await jobs.create(orgId, newUserId());
-		await jobs.create(newOrgId(), newUserId());
+		const page = await jobs.list({ orgId, from: null, limit: 1 });
 
-		const listed = await jobs.list(orgId);
-		expect(listed.map((job) => job.id)).toEqual([second.id, first.id]);
+		await jobs.create(orgId, newUserId());
+
+		expect(ids(page)).toEqual([second.id]);
+		expect(ids(await jobs.list({ orgId, from: page.next, limit: 1 }))).toEqual([first.id]);
+	});
+
+	it("lists each job's skills in order", async () => {
+		const orgId = newOrgId();
+		const job = await completeDraft(orgId);
+		const empty = await jobs.create(orgId, newUserId());
+
+		const page = await jobs.list({ orgId, from: null, limit: 10 });
+
+		expect(page.jobs).toMatchObject([
+			{ id: empty.id, skills: [] },
+			{ id: job.id, skills: [{ id: react.id }, { id: typescript.id }] },
+		]);
+	});
+
+	it("gives an empty page for an organization with no jobs, or another's job to start at", async () => {
+		const theirs = await jobs.create(newOrgId(), newUserId());
+
+		expect(await jobs.list({ orgId: newOrgId(), from: null, limit: 10 })).toEqual({
+			jobs: [],
+			next: null,
+		});
+		expect(await jobs.list({ orgId: newOrgId(), from: theirs.id, limit: 10 })).toEqual({
+			jobs: [],
+			next: null,
+		});
 	});
 });
 
@@ -280,12 +369,15 @@ describe("Jobs.publish", () => {
 	it("opens a complete draft to candidates, with no assessment needed", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
-		expect(await jobs.getOpen(job.id)).toBeNull();
+		expect(await jobs.getPublished(job.code)).toBeNull();
 
 		const result = await jobs.publish(orgId, job.id);
 
-		expect(result).toMatchObject({ published: true, job: { status: "open", assessmentId: null } });
-		const open = await jobs.getOpen(job.id);
+		expect(result).toMatchObject({
+			published: true,
+			job: { status: "open", code: job.code, assessmentId: null },
+		});
+		const open = await jobs.getPublished(job.code);
 		expect(open?.publishedAt).toBeTypeOf("number");
 	});
 
@@ -472,8 +564,9 @@ describe("Jobs.close", () => {
 		await jobs.publish(orgId, job.id);
 		const closed = await jobs.close(orgId, job.id);
 
-		expect(closed).toMatchObject({ status: "closed" });
+		expect(closed).toMatchObject({ status: "closed", code: job.code });
 		expect(closed?.closedAt).toBeTypeOf("number");
-		expect(await jobs.getOpen(job.id)).toBeNull();
+		// Its link still leads to it, to say it is closed.
+		expect(await jobs.getPublished(job.code)).toMatchObject({ status: "closed" });
 	});
 });

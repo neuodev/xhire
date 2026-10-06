@@ -2,7 +2,7 @@
 
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
-import { Briefcase, type LucideIcon } from "lucide-react";
+import { Briefcase, type LucideIcon, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -30,6 +30,7 @@ export function Sidebar() {
 			</div>
 			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 p-3">
 				<NavLink to="jobs" current={["jobs", "job"]} icon={Briefcase} label={t("jobs")} />
+				<NavLink to="settings" current={["settings"]} icon={Settings} label={t("settings")} />
 			</nav>
 			<div className="border-t border-hairline p-3">
 				<UserButton showName />

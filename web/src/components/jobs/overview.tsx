@@ -8,7 +8,8 @@ import { SkillIcon } from "@/components/common/skills";
 import { Navbar } from "@/components/navbar";
 import { toLocale } from "@/i18n/config";
 
-// A published job (open or closed), read-only: its fields are frozen once candidates can see it.
+// A published job (open or closed) in the dashboard, read-only: its fields are frozen once
+// candidates can see it.
 export async function Overview({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
@@ -16,20 +17,29 @@ export async function Overview({ job }: { job: JobDetails }) {
 	return (
 		<>
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("jobs") }, { label: title }]} />
-			<div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
-				<header className="flex items-center justify-between gap-4">
-					<h1 dir="auto" className="text-heading-lg text-ink">
-						{title}
-					</h1>
-					<span className="text-mono-eyebrow text-mute">
-						{t(`dashboard.statuses.${job.status}`)}
-					</span>
-				</header>
-				<Basics job={job} />
-				<Description description={job.description} />
-				<Skills skills={job.skills} />
-			</div>
+			<Summary job={job} />
 		</>
+	);
+}
+
+// The job as candidates and recruiters read it: its title and status, basics, description and
+// skills. Shared by the dashboard and the job's public page.
+export async function Summary({ job }: { job: JobDetails }) {
+	const t = await getTranslations();
+	const title = jobTitle(job.role, t("dashboard.untitled"));
+
+	return (
+		<div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 py-8">
+			<header className="flex items-center justify-between gap-4">
+				<h1 className="text-heading-lg text-ink">
+					<bdi>{title}</bdi>
+				</h1>
+				<span className="text-mono-eyebrow text-mute">{t(`dashboard.statuses.${job.status}`)}</span>
+			</header>
+			<Basics job={job} />
+			<Description description={job.description} />
+			<Skills skills={job.skills} />
+		</div>
 	);
 }
 
@@ -83,8 +93,8 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 	return (
 		<div className="flex flex-col gap-1">
 			<dt className="text-body-sm text-mute">{label}</dt>
-			<dd dir="auto" className="text-body-md text-ink">
-				{value}
+			<dd className="text-body-md text-ink">
+				<bdi>{value}</bdi>
 			</dd>
 		</div>
 	);
