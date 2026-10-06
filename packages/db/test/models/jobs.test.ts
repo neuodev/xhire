@@ -185,6 +185,54 @@ describe("Jobs.list", () => {
 	});
 });
 
+describe("Jobs.listOpen", () => {
+	// A complete draft, published.
+	async function opened(orgId: OrgId): Promise<Job> {
+		const job = await completeDraft(orgId);
+		const result = await jobs.publish(orgId, job.id);
+		if (result?.published !== true) throw new Error("the draft should have been published");
+		return result.job;
+	}
+
+	function ids(page: JobPage): string[] {
+		return page.jobs.map((job) => job.id);
+	}
+
+	// Other tests publish jobs too, so each test starts its pages at its own latest job.
+	it("pages through every organization's open jobs, latest published first", async () => {
+		const first = await opened(newOrgId());
+		const second = await opened(newOrgId());
+		const third = await opened(newOrgId());
+
+		const page = await jobs.listOpen({ from: third.id, limit: 2 });
+		expect(ids(page)).toEqual([third.id, second.id]);
+		expect(page.next).toBe(first.id);
+		expect(page.jobs.at(0)?.skills).toMatchObject([{ id: react.id }, { id: typescript.id }]);
+
+		expect(ids(await jobs.listOpen({ from: null, limit: 1 }))).toEqual([third.id]);
+	});
+
+	it("leaves out drafts and closed jobs", async () => {
+		const orgId = newOrgId();
+		const draft = await completeDraft(orgId);
+		const closed = await opened(orgId);
+		await jobs.close(orgId, closed.id);
+		const open = await opened(orgId);
+
+		const page = await jobs.listOpen({ from: open.id, limit: 1000 });
+
+		expect(ids(page)).toContain(open.id);
+		expect(ids(page)).not.toContain(closed.id);
+		expect(ids(page)).not.toContain(draft.id);
+	});
+
+	it("gives an empty page from a job never published", async () => {
+		const draft = await jobs.create(newOrgId(), newUserId());
+
+		expect(await jobs.listOpen({ from: draft.id, limit: 10 })).toEqual({ jobs: [], next: null });
+	});
+});
+
 describe("Jobs.ensure", () => {
 	it("creates an empty draft with the id on first use, and keeps it after", async () => {
 		const orgId = newOrgId();
