@@ -76,6 +76,17 @@
 }
 
 /*
+ * Scrollbars are a thin hairline on a clear track, so a scrolling pane reads like the rest of
+ * the chrome rather than the system's wide default (e.g. macOS set to always show them).
+ */
+@layer base {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--hairline) transparent;
+	}
+}
+
+/*
  * DESIGN.md's type scale. The negative tracking is English-only: letter-spacing pulls
  * Arabic's joined letters apart.
  */
