@@ -30,5 +30,14 @@ export const clerkAppearance = {
 		// first, at the start of the line (the left in English, the right in Arabic), and the
 		// name after it.
 		userButtonBox: { flexDirection: "row-reverse" },
+		// Clerk draws these with shades it derives from the colours above, which come out nearly
+		// invisible on our tokens, and its own selectors outrank plain overrides, hence `!`.
+		// "Continue with Google" is DESIGN.md's secondary button: the elevated surface with a
+		// hairline and ink text; the fields, and each box of a verification code, a hairline box.
+		socialButtonsBlockButton:
+			"border! border-hairline! bg-canvas-elevated! shadow-none! hover:bg-hairline-soft!",
+		socialButtonsBlockButtonText: "text-ink!",
+		formFieldInput: "border! border-hairline! shadow-none!",
+		otpCodeFieldInput: "border! border-hairline! shadow-none! text-ink!",
 	},
 } satisfies ComponentProps<typeof ClerkProvider>["appearance"];
