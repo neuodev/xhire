@@ -86,6 +86,26 @@ export function Editor({ value, onChange, label, placeholder, invalid }: Props) 
 	);
 }
 
+// Markdown as the editor shows it, read-only: a published job's description.
+export function Viewer({ value, label }: { value: string; label: string }) {
+	const editor = useEditor({
+		extensions: [
+			StarterKit.configure({
+				heading: { levels: [2, 3] },
+				link: { HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } },
+			}),
+			Markdown,
+		],
+		content: value,
+		contentType: "markdown",
+		textDirection: "auto",
+		editable: false,
+		immediatelyRender: false,
+		editorProps: { attributes: { "aria-label": label, class: "editor text-body-md text-ink" } },
+	});
+	return <EditorContent editor={editor} />;
+}
+
 function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 	const t = useTranslations("editor");
 	const active = useEditorState({
