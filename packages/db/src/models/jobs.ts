@@ -37,6 +37,18 @@ function startingAt(orgId: OrgId, from: string | null) {
 	};
 }
 
+// The open jobs from `from` on, in the openings' order (latest published first, then by
+// insertion): those at or after it. Every open job when from is null. A `from` that has closed
+// since keeps its place, so the next page still follows on.
+function publishedFrom(from: string | null) {
+	return (eb: ExpressionBuilder<Tables, "jobs">) => {
+		if (from === null) return eb.lit(true);
+		return sql<boolean>`(jobs.published_at, jobs.rowid) <= (
+			SELECT start.published_at, start.rowid FROM jobs AS start WHERE start.id = ${from}
+		)`;
+	};
+}
+
 // One organization's job.
 type Scope = { orgId: OrgId; id: string };
 
@@ -192,7 +204,28 @@ export class Jobs {
 			.orderBy(rowid, "desc")
 			.limit(limit + 1)
 			.execute();
-		const jobs = z.array(JobSchema).parse(rows);
+		return this.toPage(z.array(JobSchema).parse(rows), limit);
+	}
+
+	// A page of the jobs open to candidates, from every organization, latest published first,
+	// each with its skills: what candidates browse to apply. Paged like list(); a `from` that
+	// was never published gives an empty page.
+	async listOpen({ from, limit }: { from: string | null; limit: number }): Promise<JobPage> {
+		const rows = await db
+			.selectFrom("jobs")
+			.selectAll()
+			.where("status", "=", "open")
+			.where(publishedFrom(from))
+			.orderBy("publishedAt", "desc")
+			.orderBy(rowid, "desc")
+			.limit(limit + 1)
+			.execute();
+		return this.toPage(z.array(JobSchema).parse(rows), limit);
+	}
+
+	// The first `limit` of the jobs read for a page, with their skills, and the job the next
+	// page starts at: the one read past the limit, if any.
+	private async toPage(jobs: Job[], limit: number): Promise<JobPage> {
 		const page = jobs.slice(0, limit);
 		const skills = await this.skillsOf(page.map((job) => job.id));
 		const next = jobs.at(limit);

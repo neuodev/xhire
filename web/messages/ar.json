@@ -14,7 +14,20 @@
 	"sidebar": {
 		"navigation": "التنقل الرئيسي",
 		"jobs": "الوظائف",
-		"settings": "الإعدادات"
+		"openings": "الوظائف",
+		"applications": "طلباتي",
+		"settings": "الإعدادات",
+		"wordmark": "Xhire"
+	},
+	"openings": {
+		"title": "الوظائف",
+		"empty": "لا توجد وظائف متاحة الآن. عُد قريبًا.",
+		"loading": "جارٍ تحميل المزيد من الوظائف"
+	},
+	"applications": {
+		"title": "طلباتي",
+		"empty": "لم تتقدّم إلى أي وظيفة بعد.",
+		"browse": "تصفّح الوظائف"
 	},
 	"settings": {
 		"title": "الإعدادات",
@@ -39,7 +52,8 @@
 		"empty": "لا توجد أوامر مطابقة.",
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"theme": "المظهر: {theme}",
-		"language": "اللغة: {language}"
+		"language": "اللغة: {language}",
+		"signOut": "تسجيل الخروج"
 	},
 	"dashboard": {
 		"title": "الوظائف",
@@ -85,7 +99,12 @@
 		"removeLink": "احذف الرابط"
 	},
 	"posting": {
-		"closed": "لم تعد هذه الوظيفة تستقبل طلبات."
+		"closed": "لم تعد هذه الوظيفة تستقبل طلبات.",
+		"apply": {
+			"title": "قدّم على هذه الوظيفة",
+			"description": "أنشئ حسابك، ثم املأ طلبك.",
+			"signUp": "أنشئ حسابًا للتقديم"
+		}
 	},
 	"job": {
 		"assistant": "المساعد",

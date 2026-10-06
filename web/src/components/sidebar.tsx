@@ -2,40 +2,96 @@
 
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
-import { Briefcase, type LucideIcon, Settings } from "lucide-react";
+import { Briefcase, FileText, type LucideIcon, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
-// The dashboard's navigation, at the start of the line: the right in Arabic, the left in
-// English. The company switcher heads it, level with the page's navbar, and the user's menu
+// The recruiter's navigation. The company switcher heads it: everything below is that
+// company's.
+export function RecruiterSidebar() {
+	const t = useTranslations("sidebar");
+
+	return (
+		<Frame head={<Switcher />}>
+			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
+			<NavLink to="rSettings" current={["rSettings"]} icon={Settings} label={t("settings")} />
+		</Frame>
+	);
+}
+
+// The candidate's navigation. Candidates belong to no company, so our wordmark heads it. A job's
+// public page counts as browsing the jobs.
+export function CandidateSidebar() {
+	const t = useTranslations("sidebar");
+
+	return (
+		<Frame head={<Wordmark />}>
+			<NavLink to="cJobs" current={["cJobs", "posting"]} icon={Search} label={t("openings")} />
+			<NavLink
+				to="cApplications"
+				current={["cApplications"]}
+				icon={FileText}
+				label={t("applications")}
+			/>
+			<NavLink to="cSettings" current={["cSettings"]} icon={Settings} label={t("settings")} />
+		</Frame>
+	);
+}
+
+// Either side's sidebar, at the start of the line: the right in Arabic, the left in English. Its
+// head is level with the page's navbar, so the two hairlines meet as one, and the user's menu
 // (profile, sign out) sits at its foot.
-export function Sidebar() {
+function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	const t = useTranslations("sidebar");
 
 	return (
 		<aside className="hidden w-60 shrink-0 flex-col border-e border-hairline bg-canvas md:flex">
-			<div className="flex h-14 shrink-0 items-center border-b border-hairline px-3">
-				<OrganizationSwitcher
-					hidePersonal
-					afterCreateOrganizationUrl={route("jobs")}
-					afterSelectOrganizationUrl={route("jobs")}
-					appearance={{
-						elements: {
-							rootBox: "w-full",
-							organizationSwitcherTrigger: "w-full justify-between",
-						},
-					}}
-				/>
-			</div>
+			<div className="flex h-14 shrink-0 items-center border-b border-hairline px-3">{head}</div>
 			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 p-3">
-				<NavLink to="jobs" current={["jobs", "job"]} icon={Briefcase} label={t("jobs")} />
-				<NavLink to="settings" current={["settings"]} icon={Settings} label={t("settings")} />
+				{children}
 			</nav>
 			<div className="border-t border-hairline p-3">
-				<UserButton showName />
+				<UserButton showName appearance={userButtonAppearance} />
 			</div>
 		</aside>
+	);
+}
+
+// The user's button fills the sidebar's width and no more: a long name, or the email shown
+// before a candidate has given one, ends in an ellipsis rather than running into the page.
+const userButtonAppearance = {
+	elements: {
+		rootBox: "w-full! min-w-0!",
+		userButtonTrigger: "w-full! min-w-0! justify-start!",
+		userButtonBox: "min-w-0! gap-2!",
+		userButtonOuterIdentifier: "min-w-0! truncate! ps-0!",
+	},
+};
+
+function Switcher() {
+	return (
+		<OrganizationSwitcher
+			hidePersonal
+			afterCreateOrganizationUrl={route("rJobs")}
+			afterSelectOrganizationUrl={route("rJobs")}
+			appearance={{
+				elements: {
+					rootBox: "w-full",
+					organizationSwitcherTrigger: "w-full justify-between",
+				},
+			}}
+		/>
+	);
+}
+
+function Wordmark() {
+	const t = useTranslations("sidebar");
+	return (
+		<Link href={route("cJobs")} className="px-2 text-heading-md text-ink">
+			{t("wordmark")}
+		</Link>
 	);
 }
 

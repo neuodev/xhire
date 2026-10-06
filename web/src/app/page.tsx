@@ -27,7 +27,7 @@ export default async function Home() {
 					</SignInButton>
 				</Show>
 				<Show when="signed-in">
-					<Link href={route("jobs")} className="text-sm font-medium">
+					<Link href={route("rJobs")} className="text-sm font-medium">
 						{t("dashboard")}
 					</Link>
 				</Show>

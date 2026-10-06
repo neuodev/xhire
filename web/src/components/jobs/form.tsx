@@ -129,7 +129,7 @@ function Actions({ jobId }: { jobId: string }) {
 				<Globe className="size-4" aria-hidden />
 				{t("publish")}
 			</Button>
-			<Published link={link} onClose={() => router.push(route("jobs"))} />
+			<Published link={link} onClose={() => router.push(route("rJobs"))} />
 		</div>
 	);
 }

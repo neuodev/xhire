@@ -10,6 +10,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { clerkAppearance } from "@/auth/appearance";
+import { Commands } from "@/components/dev/commands";
 import { direction, isLocale } from "@/i18n/config";
 import { THEME_COOKIE, toTheme } from "@/theme/config";
 
@@ -33,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Every page, in the visitor's language and its direction, and in their theme (data-theme;
 // globals.css follows the system's for "system"). Clerk's components speak that language and
 // wear the page's theme; Base UI's menus and popups position and navigate the page's way.
+// In development, every page has the command palette (⌘K).
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
@@ -51,12 +53,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					appearance={clerkAppearance}
 					signInUrl={route("signIn")}
 					signUpUrl={route("signUp")}
-					signInFallbackRedirectUrl={route("jobs")}
+					signInFallbackRedirectUrl={route("rJobs")}
 					signUpFallbackRedirectUrl={route("onboarding")}
 					afterSignOutUrl="/"
 				>
 					<NextIntlClientProvider>
-						<DirectionProvider direction={dir}>{children}</DirectionProvider>
+						<DirectionProvider direction={dir}>
+							<Commands>{children}</Commands>
+						</DirectionProvider>
 					</NextIntlClientProvider>
 				</ClerkProvider>
 			</body>

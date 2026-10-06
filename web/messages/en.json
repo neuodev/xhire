@@ -14,7 +14,20 @@
 	"sidebar": {
 		"navigation": "Main",
 		"jobs": "Jobs",
-		"settings": "Settings"
+		"openings": "Jobs",
+		"applications": "My applications",
+		"settings": "Settings",
+		"wordmark": "Xhire"
+	},
+	"openings": {
+		"title": "Jobs",
+		"empty": "No open jobs right now. Check back soon.",
+		"loading": "Loading more jobs"
+	},
+	"applications": {
+		"title": "My applications",
+		"empty": "You haven't applied to any jobs yet.",
+		"browse": "Browse jobs"
 	},
 	"settings": {
 		"title": "Settings",
@@ -39,7 +52,8 @@
 		"empty": "No matching commands.",
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"theme": "Theme: {theme}",
-		"language": "Language: {language}"
+		"language": "Language: {language}",
+		"signOut": "Sign out"
 	},
 	"dashboard": {
 		"title": "Jobs",
@@ -85,7 +99,12 @@
 		"removeLink": "Remove the link"
 	},
 	"posting": {
-		"closed": "This job is no longer accepting applications."
+		"closed": "This job is no longer accepting applications.",
+		"apply": {
+			"title": "Apply for this job",
+			"description": "Create your account, then fill in your application.",
+			"signUp": "Create an account to apply"
+		}
 	},
 	"job": {
 		"assistant": "Assistant",
