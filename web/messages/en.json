@@ -169,5 +169,13 @@
 	"onboarding": {
 		"title": "Set up your company",
 		"description": "Create your company's workspace, or join one you've been invited to."
+	},
+	"clerk": {
+		"emailPlaceholder": "ahmed@company.com",
+		"passwordPlaceholder": "••••••••",
+		"firstNamePlaceholder": "Ahmed",
+		"lastNamePlaceholder": "Mahmoud",
+		"usernamePlaceholder": "ahmed",
+		"phonePlaceholder": "+20 100 123 4567"
 	}
 }
