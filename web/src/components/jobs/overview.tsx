@@ -1,7 +1,6 @@
 import { type Locale, route } from "@xhire/common";
 import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 
 import { Viewer } from "@/components/common/editor";
 import { Section } from "@/components/common/section";
@@ -24,8 +23,8 @@ export async function Overview({ job }: { job: JobDetails }) {
 }
 
 // The job as candidates and recruiters read it: its title and status, basics, description and
-// skills. Shared by the dashboard and the job's public page, which adds its apply section below.
-export async function Summary({ job, children }: { job: JobDetails; children?: ReactNode }) {
+// skills. Shared by the dashboard and the job's public page.
+export async function Summary({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
 
@@ -40,7 +39,6 @@ export async function Summary({ job, children }: { job: JobDetails; children?: R
 			<Basics job={job} />
 			<Description description={job.description} />
 			<Skills skills={job.skills} />
-			{children}
 		</div>
 	);
 }

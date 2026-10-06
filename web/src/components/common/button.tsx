@@ -2,14 +2,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-// DESIGN.md's buttons. The size picks the shape, so the two never mix within one context:
-//   lg — the marketing pill (button-primary / button-secondary): landing and public pages.
-//   md — the 6px app button (button-primary-sm / button-ghost-sm): dashboard and nav.
-//   icon — a square app button holding only an icon; give it an aria-label.
+// DESIGN.md's buttons, every one fully rounded. The size picks the scale:
+//   lg — the marketing pill (button-primary / button-secondary): landing and hero CTAs.
+//   md — the app button (button-primary-sm / button-ghost-sm): dashboard, nav and cards.
+//   icon — a circular button holding only an icon; give it an aria-label.
 // The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
 // ghost no fill until hovered (toolbars, panel controls).
 export const buttonVariants = cva(
-	"inline-flex items-center justify-center gap-2 whitespace-nowrap transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
+	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
 	{
 		variants: {
 			variant: {
@@ -19,9 +19,9 @@ export const buttonVariants = cva(
 					"text-body hover:bg-hairline-soft hover:text-ink aria-pressed:bg-hairline-soft aria-pressed:text-ink",
 			},
 			size: {
-				lg: "h-11 rounded-pill px-3.5 text-button-lg",
-				md: "h-8 rounded-sm px-2.5 text-button-md",
-				icon: "size-8 rounded-sm",
+				lg: "h-11 px-3.5 text-button-lg",
+				md: "h-8 px-3 text-button-md",
+				icon: "size-8",
 			},
 		},
 		defaultVariants: { variant: "primary", size: "md" },

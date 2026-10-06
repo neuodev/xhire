@@ -24,9 +24,8 @@ export default async function PostingPage({ params }: { params: Promise<{ code: 
 	return (
 		<main className="flex min-h-dvh flex-col">
 			<Closed show={job.status === "closed"} />
-			<Summary job={details}>
-				<Apply code={code} open={job.status === "open"} />
-			</Summary>
+			<Summary job={details} />
+			<Apply code={code} open={job.status === "open"} />
 		</main>
 	);
 }
@@ -44,20 +43,23 @@ async function Closed({ show }: { show: boolean }) {
 	);
 }
 
-// Applying starts with a talent account: a signed-out visitor is asked to create one, and comes
-// back here once it exists. The application form for signed-in talent comes next.
+// Applying starts with a candidate account: a signed-out visitor is asked to create one, and
+// comes back here once it exists. The application form for signed-in candidates comes next.
 async function Apply({ code, open }: { code: string; open: boolean }) {
 	const t = await getTranslations("posting.apply");
 	if (!open) return null;
 	const { userId } = await auth();
 	if (userId !== null) return null;
 
+	// Summary's column, continuing below it: its bottom padding is the gap between sections.
 	return (
-		<Section title={t("title")}>
-			<p className="text-body-md text-body">{t("description")}</p>
-			<ButtonLink href={route("join", { code })} size="lg" className="self-start">
-				{t("signUp")}
-			</ButtonLink>
-		</Section>
+		<div className="mx-auto w-full max-w-5xl px-8 pb-8">
+			<Section title={t("title")}>
+				<p className="text-body-md text-body">{t("description")}</p>
+				<ButtonLink href={route("join", { code })} className="self-start">
+					{t("signUp")}
+				</ButtonLink>
+			</Section>
+		</div>
 	);
 }
