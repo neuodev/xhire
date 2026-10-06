@@ -8,8 +8,10 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-// The recruiter's navigation. The company switcher heads it: everything below is that
-// company's.
+import { Logo, Mark } from "@/components/logo";
+
+// The recruiter's navigation. Our mark and the company switcher head it: everything below is
+// that company's.
 export function RecruiterSidebar() {
 	const t = useTranslations("sidebar");
 
@@ -21,13 +23,13 @@ export function RecruiterSidebar() {
 	);
 }
 
-// The candidate's navigation. Candidates belong to no company, so our wordmark heads it. A job's
+// The candidate's navigation. Candidates belong to no company, so our logo heads it. A job's
 // public page counts as browsing the jobs.
 export function CandidateSidebar() {
 	const t = useTranslations("sidebar");
 
 	return (
-		<Frame head={<Wordmark />}>
+		<Frame head={<Brand />}>
 			<NavLink to="cJobs" current={["cJobs", "posting"]} icon={Search} label={t("openings")} />
 			<NavLink
 				to="cApplications"
@@ -70,27 +72,31 @@ const userButtonAppearance = {
 	},
 };
 
+// Our mark, then the company switcher filling the rest of the head.
 function Switcher() {
 	return (
-		<OrganizationSwitcher
-			hidePersonal
-			afterCreateOrganizationUrl={route("rJobs")}
-			afterSelectOrganizationUrl={route("rJobs")}
-			appearance={{
-				elements: {
-					rootBox: "w-full",
-					organizationSwitcherTrigger: "w-full justify-between",
-				},
-			}}
-		/>
+		<span className="flex min-w-0 flex-1 items-center gap-2">
+			<Mark className="h-4" />
+			<OrganizationSwitcher
+				hidePersonal
+				afterCreateOrganizationUrl={route("rJobs")}
+				afterSelectOrganizationUrl={route("rJobs")}
+				appearance={{
+					elements: {
+						rootBox: "min-w-0 flex-1",
+						organizationSwitcherTrigger: "w-full justify-between",
+					},
+				}}
+			/>
+		</span>
 	);
 }
 
-function Wordmark() {
-	const t = useTranslations("sidebar");
+// Our logo in the page's language, leading back to the jobs.
+function Brand() {
 	return (
-		<Link href={route("cJobs")} className="px-2 text-heading-md text-ink">
-			{t("wordmark")}
+		<Link href={route("cJobs")} className="px-2 text-base">
+			<Logo />
 		</Link>
 	);
 }

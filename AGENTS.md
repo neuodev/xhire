@@ -99,6 +99,8 @@ experienced Go programmers. When writing or changing Go:
 - All UI must follow [DESIGN.md](DESIGN.md): its colours, typography, radii, spacing and
   components, and its do's and don'ts. Use its tokens instead of ad-hoc values, and read it
   before building or changing any screen.
+- The logo lives in [brand/](brand/README.md). In the web app, use `Logo` and `Mark` from
+  `web/src/components/logo.tsx`, never a hand-drawn copy.
 
 ## Web
 
