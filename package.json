@@ -20,7 +20,8 @@
 		"temporal": "turbo run --filter=@xhire/temporal",
 		"scripts": "turbo run --filter=@xhire/scripts",
 		"common": "turbo run --filter=@xhire/common",
-		"db": "turbo run --filter=@xhire/db"
+		"db": "turbo run --filter=@xhire/db",
+		"video": "turbo run --filter=@xhire/video"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.14",
