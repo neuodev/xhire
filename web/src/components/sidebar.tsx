@@ -8,10 +8,10 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Logo, Mark } from "@/components/logo";
+import { Logo } from "@/components/logo";
 
-// The recruiter's navigation. Our mark and the company switcher head it: everything below is
-// that company's.
+// The recruiter's navigation. The company switcher heads it: everything below is that
+// company's.
 export function RecruiterSidebar() {
 	const t = useTranslations("sidebar");
 
@@ -72,23 +72,19 @@ const userButtonAppearance = {
 	},
 };
 
-// Our mark, then the company switcher filling the rest of the head.
 function Switcher() {
 	return (
-		<span className="flex min-w-0 flex-1 items-center gap-2">
-			<Mark className="h-4" />
-			<OrganizationSwitcher
-				hidePersonal
-				afterCreateOrganizationUrl={route("rJobs")}
-				afterSelectOrganizationUrl={route("rJobs")}
-				appearance={{
-					elements: {
-						rootBox: "min-w-0 flex-1",
-						organizationSwitcherTrigger: "w-full justify-between",
-					},
-				}}
-			/>
-		</span>
+		<OrganizationSwitcher
+			hidePersonal
+			afterCreateOrganizationUrl={route("rJobs")}
+			afterSelectOrganizationUrl={route("rJobs")}
+			appearance={{
+				elements: {
+					rootBox: "w-full",
+					organizationSwitcherTrigger: "w-full justify-between",
+				},
+			}}
+		/>
 	);
 }
 
