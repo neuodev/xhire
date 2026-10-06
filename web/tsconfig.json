@@ -17,7 +17,8 @@
 		"types": ["node"],
 		"plugins": [{ "name": "next" }],
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./src/*"],
+			"@brand/*": ["../brand/*"]
 		}
 	},
 	"include": [

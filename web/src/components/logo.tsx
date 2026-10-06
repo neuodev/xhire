@@ -1,0 +1,58 @@
+import arabicBlack from "@brand/black/arabic.svg";
+import horizontalBlack from "@brand/black/horizontal.svg";
+import markBlack from "@brand/black/mark.svg";
+import arabicWhite from "@brand/white/arabic.svg";
+import horizontalWhite from "@brand/white/horizontal.svg";
+import markWhite from "@brand/white/mark.svg";
+import { cx } from "class-variance-authority";
+import Image, { type StaticImageData } from "next/image";
+import { useLocale, useTranslations } from "next-intl";
+import type { CSSProperties } from "react";
+
+import { type Locale, toLocale } from "@/i18n/config";
+
+type Asset = { light: StaticImageData; dark: StaticImageData };
+
+const MARK: Asset = { light: markBlack, dark: markWhite };
+const LOCKUPS: Record<Locale, Asset> = {
+	en: { light: horizontalBlack, dark: horizontalWhite },
+	ar: { light: arabicBlack, dark: arabicWhite },
+};
+
+type ThemedProps = { asset: Asset; alt: string; className?: string; style?: CSSProperties };
+
+// A brand file in the theme's colour, black on light and white on dark: Next's theme detection.
+function Themed({ asset, alt, className, style }: ThemedProps) {
+	return (
+		<>
+			<Image src={asset.light} alt={alt} className={cx("dark:hidden", className)} style={style} />
+			<Image
+				src={asset.dark}
+				alt={alt}
+				className={cx("hidden dark:block", className)}
+				style={style}
+			/>
+		</>
+	);
+}
+
+// The Converge mark alone; size it by its height.
+export function Mark({ className }: { className?: string }) {
+	return <Themed asset={MARK} alt="" className={cx("w-auto", className)} />;
+}
+
+// The logo in the page's language, scaled by the font size. The mark is 100 units tall in every
+// lockup, so 0.0072em a unit keeps it at 0.72em.
+export function Logo({ className }: { className?: string }) {
+	const t = useTranslations("logo");
+	const asset = LOCKUPS[toLocale(useLocale())];
+
+	return (
+		<Themed
+			asset={asset}
+			alt={t("name")}
+			className={cx("w-auto", className)}
+			style={{ height: `${asset.light.height * 0.0072}em` }}
+		/>
+	);
+}
