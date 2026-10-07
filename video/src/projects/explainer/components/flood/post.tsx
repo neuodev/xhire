@@ -87,7 +87,7 @@ function Header() {
 			>
 				<Img
 					src={staticFile("explainer/ahmed.png")}
-					alt="أحمد"
+					alt="أحمد غيط"
 					style={{
 						width: PHOTO,
 						height: PHOTO,
@@ -97,8 +97,8 @@ function Header() {
 					}}
 				/>
 				<div>
-					<div style={{ ...arabic("label-sm"), color: color("ink") }}>أحمد</div>
-					<div style={{ ...arabic("body-sm"), color: color("mute") }}>مؤسس</div>
+					<div style={{ ...arabic("label-sm"), color: color("ink") }}>أحمد غيط</div>
+					<div style={{ ...arabic("body-sm"), color: color("mute") }}>شريك مؤسس، إكس هاير</div>
 				</div>
 			</div>
 			<Linkedin />
