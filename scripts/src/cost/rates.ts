@@ -42,6 +42,23 @@ export type ClaudeModel = keyof typeof claude;
 // Fraction of the price left after the Batch API discount.
 export const batchMultiplier = 0.5;
 
+// Clef, Cloudflare's decision models on Workers AI, in USD per million input tokens.
+// Clef writes no text: it reads a state (here, a candidate's cleaned-up CV and profiles)
+// and up to 64 typed questions (yes/no, multiple choice, a score on a scale), and returns
+// a probability for each answer. It bills input tokens only; no source lists an output
+// price. Its context holds 64K tokens.
+// - clef: the larger, more accurate model (Qwen 27B base).
+// - clef-flash: the smaller, faster one (Qwen 9B base).
+// Workers AI's free daily allowance is shared across the account; we ignore it.
+// Sources: dev.classmethod.jp/en/articles/cloudflare-clef-overview, llmreference.com,
+// checked 2026-10-07. Confirm on Cloudflare's Workers AI pricing page.
+export const clef = {
+	clef: { input: 0.24 },
+	"clef-flash": { input: 0.09 },
+};
+
+export type ClefModel = keyof typeof clef;
+
 // Cloudflare Containers, where the engine runs. Billed per 10 ms while an instance is up:
 // memory for as long as it runs, CPU only while it is busy.
 // Source: developers.cloudflare.com/containers/pricing, checked 2026-09-30.

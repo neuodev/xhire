@@ -1,13 +1,16 @@
 // The arithmetic behind every stage. A stage is a list of line items; each helper below
-// turns one kind of spend (a model call, a per-use fee, container time) into a line item
+// turns one kind of spend (a Claude call or agent, a Clef request, a per-use fee, container
+// time) into a line item
 // costing the expected USD for ONE candidate. Stages only declare inputs; all the maths
 // lives here, so a formula is written once and reads the same for every stage.
 
 import {
 	batchMultiplier,
 	type ClaudeModel,
+	type ClefModel,
 	type ContainerInstance,
 	claude,
+	clef,
 	cloudflareContainers,
 	currency,
 } from "@/cost/rates";
@@ -95,18 +98,116 @@ export function llm(call: {
 	};
 }
 
-// A fixed fee per use (a data lookup, an API call), paid `share` times per candidate.
+// A Claude agent working in a loop: each turn it calls one tool (list a folder, read a
+// file), we run the tool and send back its result, and after `turns` such turns it writes
+// its final answer.
+//
+// The API keeps no memory between turns, so every turn re-sends the whole conversation so
+// far. Prompt caching makes that affordable: what an earlier turn already sent is read
+// from the cache at a tenth of the price, and only the newest part (the last tool call and
+// its result) is written to it, at 1.25× the input price. The cost therefore grows with
+// the square of the number of turns: turn 15 re-reads everything turns 1–14 sent.
+//
+// turn 1:        write the prompt                           → model calls a tool
+// turn n (≥ 2):  read everything before the previous turn,
+//                write the previous tool call and its result → model calls a tool
+// final turn:    same as turn n                             → model writes its answer
+//
+// cost = (written × cacheWrite + read × cacheRead + output × output) / 1,000,000
+//        × (1 + retryOverhead)
+// The Batch API does not fit here: we answer each tool call before the next turn starts.
+export function agent(call: {
+	name: string;
+	why: string;
+	model: ClaudeModel;
+	// Instructions, tool definitions and the job: sent once, at the start.
+	promptTokens: number;
+	// Tool calls before the final answer.
+	turns: number;
+	// What the model writes each turn: a little thinking and one tool call.
+	outputPerTurn: number;
+	// What one tool returns: a file, a folder listing, a commit list.
+	toolResultTokens: number;
+	// The final answer, including the thinking before it.
+	finalOutputTokens: number;
+	retryOverhead: number;
+}): LineItem {
+	const price = claude[call.model];
+	let context = 0;
+	let written = 0;
+	let read = 0;
+	let output = 0;
+	for (let turn = 1; turn <= call.turns + 1; turn++) {
+		const newTokens = turn === 1 ? call.promptTokens : call.outputPerTurn + call.toolResultTokens;
+		read += context;
+		written += newTokens;
+		context += newTokens;
+		const isFinal = turn === call.turns + 1;
+		output += isFinal ? call.finalOutputTokens : call.outputPerTurn;
+	}
+	const listUsd =
+		(written * price.cacheWrite + read * price.cacheRead + output * price.output) / MILLION;
+
+	return {
+		name: call.name,
+		why: call.why,
+		detail: [
+			call.model,
+			`${call.turns} tool turns`,
+			`${kilo(written)} written + ${kilo(read)} read from cache`,
+			`${kilo(output)} out`,
+		].join(" · "),
+		usd: listUsd * (1 + call.retryOverhead),
+	};
+}
+
+// One Clef request: a state (the text Clef judges) and the questions it answers about it.
+// Clef bills input tokens only, so the answers are free.
+//
+// cost = (state + questions × tokensPerQuestion) × input price / 1,000,000
+//        × (1 + retryOverhead)
+export function decide(call: {
+	name: string;
+	why: string;
+	model: ClefModel;
+	stateTokens: number;
+	questions: number;
+	// One question with its answer options or scale, e.g. "Years of backend experience,
+	// on a scale of 1 to 5, where 1 is …".
+	tokensPerQuestion: number;
+	retryOverhead: number;
+}): LineItem {
+	const inputTokens = call.stateTokens + call.questions * call.tokensPerQuestion;
+	if (call.questions > CLEF_MAX_QUESTIONS)
+		throw new Error(`${call.name}: Clef takes at most ${CLEF_MAX_QUESTIONS} questions per request`);
+	if (inputTokens > CLEF_CONTEXT_TOKENS)
+		throw new Error(
+			`${call.name}: ${inputTokens} tokens exceed Clef's ${CLEF_CONTEXT_TOKENS}-token context`,
+		);
+
+	return {
+		name: call.name,
+		why: call.why,
+		detail: `${call.model} · ${kilo(call.stateTokens)} state + ${call.questions} questions = ${kilo(inputTokens)} in`,
+		usd: ((inputTokens * clef[call.model].input) / MILLION) * (1 + call.retryOverhead),
+	};
+}
+
+const CLEF_MAX_QUESTIONS = 64;
+const CLEF_CONTEXT_TOKENS = 64_000;
+
+// A fixed fee per use (a data lookup, an API call), paid `usesPerCandidate` times.
 export function fee(item: {
 	name: string;
 	why: string;
 	usdPerUse: number;
-	share: number;
+	usesPerCandidate: number;
 }): LineItem {
 	return {
 		name: item.name,
 		why: item.why,
-		detail: `$${item.usdPerUse} per use × ${item.share}`,
-		usd: item.usdPerUse * item.share,
+		detail: `$${item.usdPerUse} per use × ${item.usesPerCandidate}`,
+		usd: item.usdPerUse * item.usesPerCandidate,
 	};
 }
 
