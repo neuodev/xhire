@@ -18,7 +18,7 @@ lives in `web/messages/ar.json` and `web/messages/en.json`.
 |         | Arabic                                                                                                         | English                                                                                                                  |
 | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Slogan  | انشر الوظيفة دلوقتي وعيّن في نفس الأسبوع                                                                       | Post today. Hire this week.                                                                                              |
-| Tagline | إكس هاير بيفرز المتقدمين ويختبرهم ويعمل معاهم مقابلة عمل أول ما يقدّموا، عشان تعيّن الأحسن، مش أول واحد ينفع. | Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough. |
+| Tagline | إكس هاير بيفرز، ويختبر، ويعمل إنترفيو مع كل المتقدمين، عشان تعيّن الأحسن، مش أول واحد ينفع.                     | Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough. |
 
 They are `home.slogan` and `home.tagline`, and the page title and description repeat them.
 They are the only lines that speak fully in Egyptian Arabic (see below).
