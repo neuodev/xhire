@@ -1,0 +1,75 @@
+// The river runs right to left along one centre line, from where the applicants pour in to
+// where the shortlist starts.
+export const RIVER = { right: 1780, left: 620, middle: 500 };
+
+export type Gate = { id: string; count: number; label: string; x: number; half: number };
+
+// The four stages, right to left: where each one sits and the river's half height there.
+export const GATES: Gate[] = [
+	{ id: "applied", count: 300, label: "متقدم", x: 1600, half: 220 },
+	{ id: "task", count: 80, label: "task", x: 1280, half: 130 },
+	{ id: "interview", count: 50, label: "interview", x: 960, half: 80 },
+	{ id: "best", count: 5, label: "الأحسن", x: 680, half: 36 },
+];
+
+// One row of numbers above the river and one row of labels under it, the same for every gate.
+// The widest river (y 280 to 720) fits between them.
+export const NUMBERS = { top: 160, height: 80 };
+export const LABELS = { top: 776, height: 40 };
+
+// Each label is centred on its gate in a box this wide.
+export const GATE_WIDTH = 320;
+
+function smooth(value: number): number {
+	const t = Math.min(1, Math.max(0, value));
+	return t * t * (3 - 2 * t);
+}
+
+// The river's half height at `x`: flat at each gate, easing down between them.
+export function half(x: number): number {
+	const first = GATES.at(0);
+	const last = GATES.at(-1);
+	if (!first || !last) throw new Error("The river needs its gates");
+	if (x >= first.x) return first.half;
+	for (const [order, gate] of GATES.entries()) {
+		const next = GATES.at(order + 1);
+		if (!next) break;
+		if (x <= gate.x && x >= next.x) {
+			const t = (gate.x - x) / (gate.x - next.x);
+			return gate.half + (next.half - gate.half) * smooth((t - 0.2) / 0.6);
+		}
+	}
+	return last.half;
+}
+
+const STEP = 10;
+
+const xs = Array.from(
+	{ length: Math.floor((RIVER.right - RIVER.left) / STEP) + 1 },
+	(_, step) => RIVER.right - step * STEP,
+);
+
+function edge(sign: number): string[] {
+	return xs.map((x) => `${x} ${(RIVER.middle + sign * half(x)).toFixed(1)}`);
+}
+
+const upper = edge(-1);
+const lower = edge(1);
+
+// The river's two banks, each drawn right to left, and the water between them.
+export const TOP_BANK = `M${upper.join(" L")}`;
+export const BOTTOM_BANK = `M${lower.join(" L")}`;
+export const WATER = `M${upper.join(" L")} L${[...lower].reverse().join(" L")} Z`;
+
+// The shortlist where the river ends: five rows of the same size, centred on the river.
+export const STACK = { left: 140, width: 440, height: 100, gap: 16, top: 218 };
+
+export type Person = { id: string; name: string; rank: number; shade: 0 | 1 | 2 };
+
+export const SHORTLIST: Person[] = [
+	{ id: "mariam", name: "مريم حسن", rank: 1, shade: 2 },
+	{ id: "omar", name: "عمر خالد", rank: 2, shade: 1 },
+	{ id: "sara", name: "سارة عادل", rank: 3, shade: 0 },
+	{ id: "youssef", name: "يوسف طارق", rank: 4, shade: 2 },
+	{ id: "nada", name: "ندى سامي", rank: 5, shade: 1 },
+];
