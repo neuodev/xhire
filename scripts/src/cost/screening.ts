@@ -22,7 +22,7 @@
 // report recomputes. Token counts are in tokens (~0.75 English words each).
 
 import { container, decide, fee, llm, type Stage } from "@/cost/calc";
-import { market } from "@/cost/market";
+import { techShare } from "@/cost/market";
 import { type ClaudeModel, type ClefModel, github, linkedin } from "@/cost/rates";
 
 // Which model does what. Swap in "claude-haiku-5-5" for a cheaper reviewer, or
@@ -120,7 +120,7 @@ const engine = {
 // Derived values: nothing to tune below this line, only the parameters above combined.
 
 // Candidates to tech roles: the share of jobs that are tech, from market.ts.
-const withGithub = market.techShare;
+const withGithub = techShare;
 const reposReviewed = Math.min(repos.maxReposReviewed, repos.listed);
 const cvTokens = material.cvPages * material.tokensPerCvPage;
 const treeTokens = repo.filesInTree * repo.tokensPerPath;
