@@ -82,6 +82,31 @@ describe("Candidates.onboard", () => {
 	});
 });
 
+describe("Candidates.update", () => {
+	it("replaces an onboarded candidate's profile", async () => {
+		const userId = newUserId();
+		const values = await profile();
+		const first = await candidates.onboard({ userId, profile: values, cv: newCv() });
+
+		const updated = await candidates.update(userId, {
+			...values,
+			phone: "+971501234567",
+			portfolio: "https://sara.dev",
+		});
+
+		expect(updated).toMatchObject({
+			phone: "+971501234567",
+			portfolio: "https://sara.dev",
+			createdAt: first.createdAt,
+		});
+		expect(await candidates.get(userId)).toEqual(updated);
+	});
+
+	it("returns null before onboarding", async () => {
+		expect(await candidates.update(newUserId(), await profile())).toBeNull();
+	});
+});
+
 describe("Candidates.get", () => {
 	it("returns null before onboarding", async () => {
 		expect(await candidates.get(newUserId())).toBeNull();

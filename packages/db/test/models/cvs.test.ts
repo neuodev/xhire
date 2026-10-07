@@ -58,6 +58,38 @@ describe("Cvs.add", () => {
 	});
 });
 
+describe("Cvs.remove", () => {
+	it("removes a CV and returns it, but never the candidate's last", async () => {
+		const userId = await onboarded();
+		const added = await cvs.add({
+			userId,
+			key: `cvs/${userId}/second.pdf`,
+			file: { name: "Second.pdf", size: 10 },
+		});
+
+		expect(await cvs.remove(userId, added.id)).toEqual(added);
+		const [last] = await cvs.list(userId);
+		if (last === undefined) throw new Error("onboarding should add a CV");
+		expect(await cvs.remove(userId, last.id)).toBeNull();
+		expect(await cvs.list(userId)).toEqual([last]);
+	});
+
+	it("returns null for an unknown id or someone else's CV", async () => {
+		const userId = await onboarded();
+		await cvs.add({
+			userId,
+			key: `cvs/${userId}/second.pdf`,
+			file: { name: "Second.pdf", size: 10 },
+		});
+		const [theirs] = await cvs.list(userId);
+		if (theirs === undefined) throw new Error("the candidate should have CVs");
+
+		expect(await cvs.remove(await onboarded(), theirs.id)).toBeNull();
+		expect(await cvs.remove(userId, crypto.randomUUID())).toBeNull();
+		expect(await cvs.list(userId)).toHaveLength(2);
+	});
+});
+
 describe("Cvs.get", () => {
 	it("returns the candidate's own CV only", async () => {
 		const userId = await onboarded();

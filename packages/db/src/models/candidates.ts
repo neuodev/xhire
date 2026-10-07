@@ -49,4 +49,16 @@ export class Candidates {
 		]);
 		return CandidateSchema.parse(saved?.rows.at(0));
 	}
+
+	// Replaces an onboarded candidate's profile, from their settings; null before onboarding.
+	async update(userId: UserId, profile: CandidateProfile): Promise<Candidate | null> {
+		const values = CandidateProfileSchema.parse(profile);
+		const row = await db
+			.updateTable("candidates")
+			.set({ ...values, updatedAt: Date.now() })
+			.where("userId", "=", userId)
+			.returningAll()
+			.executeTakeFirst();
+		return row === undefined ? null : CandidateSchema.parse(row);
+	}
 }

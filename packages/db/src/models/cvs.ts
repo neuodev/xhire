@@ -38,4 +38,26 @@ export class Cvs {
 			.executeTakeFirstOrThrow();
 		return CvSchema.parse(row);
 	}
+
+	// Removes one of the candidate's CVs and returns it, so its file can go too. Null for an
+	// unknown id, someone else's, or their last CV: a candidate always keeps one to apply with.
+	async remove(userId: UserId, id: string): Promise<Cv | null> {
+		const row = await db
+			.deleteFrom("cvs")
+			.where("id", "=", id)
+			.where("userId", "=", userId)
+			.where((eb) =>
+				eb(
+					eb
+						.selectFrom("cvs as others")
+						.select(eb.fn.countAll().as("count"))
+						.where("others.userId", "=", userId),
+					">",
+					1,
+				),
+			)
+			.returningAll()
+			.executeTakeFirst();
+		return row === undefined ? null : CvSchema.parse(row);
+	}
 }
