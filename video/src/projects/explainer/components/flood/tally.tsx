@@ -5,7 +5,7 @@ import { clamp, ease, glide } from "@/projects/explainer/components/motion";
 import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
 
-// Where "+٣٠٠" sits in the post once it has settled (its centre, measured in Studio), and where
+// Where "+300" sits in the post once it has settled (its centre, measured in Studio), and where
 // it stands alone: the centre of the content area, twice the size.
 const FROM = { x: 1620, y: 666, scale: 1 };
 const TO = { x: 960, y: 485, scale: 2 };
@@ -17,7 +17,7 @@ const PLUS = 64;
 const GLIDE = 20;
 const LEAVE = 10;
 
-// "بس المشكلة ماكانتش في العدد": the post and its pile clear away and only "+٣٠٠" stays,
+// "بس المشكلة ماكانتش في العدد": the post and its pile clear away and only "+300" stays,
 // gliding to the centre. On "المشكلة في الحسبة" it shrinks and fades, leaving its place to the
 // headline. It takes over from the post's own count on the same frame, at the same spot.
 export function Tally() {

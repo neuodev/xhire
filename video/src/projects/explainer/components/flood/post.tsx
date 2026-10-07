@@ -198,7 +198,7 @@ function Applicants() {
 	);
 }
 
-// The count hides on the frame the centred "+٣٠٠" (tally.tsx) takes over from it.
+// The count hides on the frame the centred "+300" (tally.tsx) takes over from it.
 function handedOver(frame: number): number {
 	if (frame >= beats.back) return 0;
 	return 1;

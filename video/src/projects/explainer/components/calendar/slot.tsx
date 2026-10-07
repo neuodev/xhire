@@ -60,7 +60,7 @@ function Bar() {
 	);
 }
 
-// The Xhire mark and "٥٠ interview، الساعة ٢".
+// The Xhire mark and "50 interview، الساعة 2".
 function Title() {
 	const frame = useCurrentFrame();
 	const enter = progress({ frame, at: beats.land - 6, frames: 8 });

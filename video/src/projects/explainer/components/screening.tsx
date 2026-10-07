@@ -14,7 +14,7 @@ const FADE = 6;
 
 // "فبنينا Xhire": the turning point. CVs stream in from the right, pass under the Xhire lens fed
 // by GitHub, LinkedIn and the portfolio, and come out on the left as tidy profiles while the
-// count under the lens reaches all ٣٠٠.
+// count under the lens reaches all 300.
 export function Screening() {
 	return (
 		<Stage>

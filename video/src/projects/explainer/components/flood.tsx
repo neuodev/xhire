@@ -9,7 +9,7 @@ import { clamp, glide } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 
 // "We needed a senior software engineer": Ahmed's LinkedIn post draws 300 applicants and a
-// pile of CVs. On "the problem wasn't the number" only "+٣٠٠" stays, then it gives way to
+// pile of CVs. On "the problem wasn't the number" only "+300" stays, then it gives way to
 // "the problem was in the math".
 export function Flood() {
 	return (
