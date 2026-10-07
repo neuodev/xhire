@@ -7,12 +7,13 @@ import { PROFILE_ERRORS, type ProfileSchema } from "@/components/candidates/sche
 import { Field } from "@/components/common/field";
 import { Input } from "@/components/common/input";
 import { LocationInput } from "@/components/common/location";
+import { PhoneInput } from "@/components/common/phone";
 import { Section } from "@/components/common/section";
 import type { useForm } from "@/hooks/form";
 import { searchPlaces } from "@/server/candidates";
 
 export type ProfileFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
-type TextName = "name" | "phone" | "github" | "linkedin" | "portfolio";
+type TextName = "name" | "github" | "linkedin" | "portfolio";
 
 // A candidate's profile, as fields: who they are and where they live, then their work online.
 // Onboarding and settings each wrap these in their own form, with their own save.
@@ -23,7 +24,7 @@ export function ProfileFields({ form }: { form: ProfileFormState }) {
 			<Section title={t("about")}>
 				<TextField name="name" autoComplete="name" />
 				<div className="grid gap-4 md:grid-cols-2">
-					<TextField name="phone" type="tel" autoComplete="tel" ltr />
+					<PhoneField />
 					<PlaceField />
 				</div>
 			</Section>
@@ -54,7 +55,7 @@ export function useErrorMessage() {
 	};
 }
 
-// A text field. Phone numbers, usernames and URLs read left to right in Arabic too.
+// A text field. Usernames and URLs read left to right in Arabic too.
 function TextField({
 	name,
 	type = "text",
@@ -62,7 +63,7 @@ function TextField({
 	ltr,
 }: {
 	name: TextName;
-	type?: "text" | "tel" | "url";
+	type?: "text" | "url";
 	autoComplete?: string;
 	ltr?: boolean;
 }) {
@@ -96,6 +97,25 @@ function Hint({ name }: { name: TextName }) {
 	const t = useTranslations("profile.hints");
 	if (name !== "github" && name !== "linkedin") return null;
 	return <p className="text-body-sm text-mute">{t(name)}</p>;
+}
+
+// Their phone number, grouped as it is typed.
+function PhoneField() {
+	const t = useTranslations("profile");
+	const form = useProfileForm();
+	const message = useErrorMessage();
+	return (
+		<Field id="phone" label={t("fields.phone")} error={message(form.errors.phone)}>
+			<PhoneInput
+				id="phone"
+				autoComplete="tel-national"
+				value={form.state.phone}
+				onChange={(phone) => form.set("phone", phone)}
+				placeholder={t("placeholders.phone")}
+				aria-invalid={form.errors.phone !== undefined}
+			/>
+		</Field>
+	);
 }
 
 // Where they live, from our list of Egypt's places, as on a job's address.

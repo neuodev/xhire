@@ -85,12 +85,18 @@ export function toProfileForm({
 }): ProfileForm {
 	return {
 		name: candidate.name,
-		phone: candidate.phone,
+		phone: toLocalPhone(candidate.phone),
 		location: { text: locationLabel(place, locale), picked: place },
 		github: toText(candidate.github),
 		linkedin: toText(candidate.linkedin),
 		portfolio: toText(candidate.portfolio),
 	};
+}
+
+// A saved phone as its field takes it, written locally: +201001234567 becomes 01001234567.
+function toLocalPhone(phone: string): string {
+	if (!phone.startsWith("+20")) return phone;
+	return `0${phone.slice(3)}`;
 }
 
 function toText(value: string | null): string {
