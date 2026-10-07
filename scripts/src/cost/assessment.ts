@@ -3,15 +3,18 @@
 // needs Arabic: code and reviews are in English.
 //
 // How it runs, per candidate:
-//   1. A Claude agent explores the repository file by file through the GitHub API and
-//      writes a review: does it solve the task, how is it structured, how is it tested,
-//      what is missing. We never run the candidate's code.
-//   2. Clef reads the task and the review and answers the rubric's questions.
+//   1. Download the repository (one GitHub API request) and pack it into one text: the
+//      file tree, every source file, the commit log. Lockfiles, generated code and
+//      binaries are left out. We never run the candidate's code.
+//   2. One Claude call reads the packed repository against the brief and writes a review:
+//      does it solve the task, how is it structured, how is it tested, what is missing.
+//      Nobody waits on it, so it goes through the Batch API at half price.
+//   3. Clef reads the brief and the review and answers the rubric's questions.
 //
 // Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
 // report recomputes. Token counts are in tokens (~0.75 English words each).
 
-import { agent, container, decide, fee, type Stage } from "@/cost/calc";
+import { container, decide, fee, llm, type Stage } from "@/cost/calc";
 import { type ClaudeModel, type ClefModel, github } from "@/cost/rates";
 
 // Which model does what. Swap in "claude-haiku-5-5" for a cheaper reviewer, or
@@ -26,22 +29,28 @@ const task = {
 	briefTokens: 1_000,
 };
 
-// The agent reviewing the repository. A take-home repository is small (~20–40 source
-// files), so the agent can read most of it.
+// The submitted repository, packed into one text. A take-home is small.
+const repository = {
+	// Source and test files, after leaving out lockfiles, generated code and binaries.
+	files: 30,
+	// Per file: ~75 lines of code.
+	tokensPerFile: 1_000,
+	// The file tree and the commit log (messages and dates, no diffs).
+	treeAndCommitsTokens: 1_500,
+};
+
+// The review call.
 const reviewer = {
-	// How to review code, the review's format, the tool definitions and the brief.
-	promptTokens: 5_000,
-	// Tool calls before it writes the review: list folders, read files and tests, read the
-	// commits.
-	turns: 20,
-	// Each turn: a few lines of thinking and one tool call.
-	outputPerTurn: 300,
-	// Each tool result: one source file or a folder listing, long files cut.
-	toolResultTokens: 2_000,
-	// The review, which Clef reads in step 2.
+	// How to review code and the review's format. Identical for every candidate of a task,
+	// so cached, together with the brief.
+	instructionsTokens: 3_000,
+	// Candidates of the same task that share one cache write. The Batch API only caches on
+	// a best-effort basis, so this stays modest.
+	candidatesPerCacheWrite: 10,
+	// The review, which Clef reads in step 3.
 	reviewTokens: 1_500,
-	// The thinking before it writes the review.
-	reviewThinkingTokens: 2_000,
+	// The thinking before it writes the review: the whole repository in one pass.
+	thinkingTokens: 3_000,
 };
 
 // Clef scoring the review.
@@ -55,15 +64,18 @@ const scoring = {
 // Share of calls we send twice: malformed output, timeouts, provider errors.
 const retryOverhead = 0.1;
 
-// The engine's container time per candidate: mostly waiting on the agent's turns.
+// The engine's container time per candidate: download, pack, submit the batch, then
+// collect the result later. It sleeps while the batch runs.
 const engine = {
-	seconds: 150,
-	busyShare: 0.2,
+	seconds: 20,
+	busyShare: 0.5,
 };
 
 // ---------------------------------------------------------------------------------------
 // Derived values: nothing to tune below this line, only the parameters above combined.
 
+const repositoryTokens =
+	repository.files * repository.tokensPerFile + repository.treeAndCommitsTokens;
 const scoringStateTokens = task.briefTokens + reviewer.reviewTokens;
 
 export const assessment: Stage = {
@@ -71,20 +83,22 @@ export const assessment: Stage = {
 	items: [
 		fee({
 			name: "GitHub API",
-			why: "Serve the agent's tool calls: listings, files, commits.",
+			why: "Download the repository as one archive.",
 			usdPerUse: github.usdPerRequest,
-			usesPerCandidate: reviewer.turns,
+			usesPerCandidate: 1,
 		}),
-		agent({
-			name: "Code reviewer",
-			why: "Explore the repository and write a review of the submission.",
+		llm({
+			name: "Code review",
+			why: "Read the whole repository against the brief and write a review.",
 			model: models.reviewer,
-			promptTokens: reviewer.promptTokens,
-			turns: reviewer.turns,
-			outputPerTurn: reviewer.outputPerTurn,
-			toolResultTokens: reviewer.toolResultTokens,
-			finalOutputTokens: reviewer.reviewTokens + reviewer.reviewThinkingTokens,
+			cachedPrefixTokens: reviewer.instructionsTokens + task.briefTokens,
+			candidatesPerCacheWrite: reviewer.candidatesPerCacheWrite,
+			inputTokens: repositoryTokens,
+			outputTokens: reviewer.reviewTokens,
+			thinkingTokens: reviewer.thinkingTokens,
+			batch: true,
 			retryOverhead,
+			share: 1,
 		}),
 		decide({
 			name: "Clef scoring",
@@ -97,7 +111,7 @@ export const assessment: Stage = {
 		}),
 		container({
 			name: "Engine",
-			why: "Run the assessment workflow.",
+			why: "Download and pack the repository, submit the batch, collect the review.",
 			instance: "basic",
 			seconds: engine.seconds,
 			busyShare: engine.busyShare,
