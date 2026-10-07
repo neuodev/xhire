@@ -4,11 +4,12 @@
 //
 // Usage: pnpm scripts cost
 
+import { assessment } from "@/cost/assessment";
 import { type LineItem, priceEgp, type Stage, toEgp } from "@/cost/calc";
 import { currency } from "@/cost/rates";
 import { screening } from "@/cost/screening";
 
-const stages: Stage[] = [screening];
+const stages: Stage[] = [screening, assessment];
 
 // Column widths of the report's table; the last column runs free.
 const WIDTHS = [22, 9, 8, 7];
