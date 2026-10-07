@@ -5,7 +5,8 @@
 	"scripts": {
 		"build": "tsc && tsc-alias",
 		"typecheck": "tsc --noEmit",
-		"temporal-token": "node dist/temporal-token.js"
+		"temporal-token": "node dist/temporal-token.js",
+		"cost": "node dist/cost.js"
 	},
 	"devDependencies": {
 		"@types/node": "24.19.0",
