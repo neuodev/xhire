@@ -48,6 +48,8 @@ credential.json
 .idea/
 .zed/
 .playwright-mcp/
+.claude/launch.json
+.claude/worktrees/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json

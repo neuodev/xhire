@@ -20,8 +20,14 @@
 	--primary: light-dark(#171717, #ededed);
 	--on-primary: light-dark(#ffffff, #0a0a0a);
 	--link: light-dark(#0070f3, #52a8ff);
+	--link-soft: light-dark(#d3e5ff, #0d2847);
 	--error: light-dark(#ee0000, #ff6166);
 	--warning: #f5a623;
+	/* The mesh gradient's stops: decoration only, the same in both themes. */
+	--develop: #007cf0;
+	--cyan: #50e3c2;
+	--violet: #7928ca;
+	--pink: #ff0080;
 }
 
 :root[data-theme="light"] {
@@ -44,8 +50,13 @@
 	--color-primary: var(--primary);
 	--color-on-primary: var(--on-primary);
 	--color-link: var(--link);
+	--color-link-soft: var(--link-soft);
 	--color-error: var(--error);
 	--color-warning: var(--warning);
+	--color-develop: var(--develop);
+	--color-cyan: var(--cyan);
+	--color-violet: var(--violet);
+	--color-pink: var(--pink);
 
 	/* Geist for Latin, IBM Plex Sans Arabic for Arabic (Geist has no Arabic glyphs), both
 	   loaded by next/font in layout.tsx. Written by family name rather than next/font's
@@ -65,6 +76,31 @@
 	--radius-md: 12px;
 	--radius-lg: 16px;
 	--radius-pill: 100px;
+
+	/* DESIGN.md's elevation: a whisper for raised cards, a layered float for what hovers. */
+	--shadow-whisper: 0 1px 1px rgba(0, 0, 0, 0.04);
+	--shadow-float: 0 2px 2px rgba(0, 0, 0, 0.04), 0 8px 16px -4px rgba(0, 0, 0, 0.08);
+
+	/* The landing page's mesh blobs, each wandering a little and back. */
+	--animate-drift: drift 14s ease-in-out infinite alternate;
+	@keyframes drift {
+		to {
+			transform: translate(40px, 24px) scale(1.08);
+		}
+	}
+
+	/* A ring widening and fading from a button, inviting the click. */
+	--animate-beckon: beckon 2.4s ease-out infinite;
+	@keyframes beckon {
+		from {
+			transform: scale(0.9);
+			opacity: 1;
+		}
+		to {
+			transform: scale(1.35);
+			opacity: 0;
+		}
+	}
 }
 
 /*
