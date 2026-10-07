@@ -1,0 +1,74 @@
+// Vendor prices and the exchange rate: the only numbers here that come from outside.
+//
+// Every price is in US dollars, as the vendor bills it. The report converts to Egyptian
+// pounds at the very end. Re-check each `source` before relying on a figure: vendor
+// prices move fast. A price marked `assumed` was not published; it is our best guess.
+
+// Currency. We pay vendors in USD with an Egyptian card, so each dollar costs us the
+// exchange rate plus whatever the bank adds on foreign-currency payments.
+export const currency = {
+	// EGP per USD. Checked 2026-10-07.
+	usdToEgp: 53,
+	// Bank surcharge on paying a USD invoice with an EGP card, as a fraction (0.05 = 5%).
+	// Assumed: varies by bank and card; ask ours.
+	cardFxFee: 0.05,
+};
+
+// Claude models, in USD per million tokens (MTok).
+//
+// - input: tokens we send that are not read from the prompt cache.
+// - cacheWrite: tokens written into the cache the first time a prefix is sent (5-minute cache).
+// - cacheRead: tokens served from the cache on later calls with the same prefix.
+// - output: tokens the model writes. Thinking tokens are billed as output too.
+//
+// The Batch API (`batch: true` on a call) halves every one of these rates, in exchange for
+// results arriving within minutes to hours instead of seconds.
+//
+// Source: Anthropic API pricing, as listed on 2026-10-06.
+export const claude = {
+	"claude-haiku-5-5": {
+		input: 0.1,
+		// Assumed: Anthropic's usual 1.25x input for cache writes and 0.1x for reads.
+		cacheWrite: 0.125,
+		cacheRead: 0.01,
+		output: 0.5,
+	},
+	"claude-sonnet-5-5": { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
+	"claude-opus-5-5": { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
+};
+
+export type ClaudeModel = keyof typeof claude;
+
+// Fraction of the price left after the Batch API discount.
+export const batchMultiplier = 0.5;
+
+// Cloudflare Containers, where the engine runs. Billed per 10 ms while an instance is up:
+// memory for as long as it runs, CPU only while it is busy.
+// Source: developers.cloudflare.com/containers/pricing, checked 2026-09-30.
+export const cloudflareContainers = {
+	usdPerGibSecond: 0.0000025,
+	usdPerVcpuSecond: 0.00002,
+	// Instance types we might run the engine on.
+	instances: {
+		lite: { vcpu: 1 / 16, memoryGib: 0.25 },
+		basic: { vcpu: 1 / 4, memoryGib: 1 },
+		"standard-1": { vcpu: 1 / 2, memoryGib: 4 },
+	},
+};
+
+export type ContainerInstance = keyof typeof cloudflareContainers.instances;
+
+// Reading a candidate's public LinkedIn profile. LinkedIn has no public profile API for
+// this, so it goes through a third-party data provider. Published prices run from about
+// $0.0025 (bulk datasets) to $0.10 (some Apify actors) per profile; most land at
+// $0.01–0.06. We take the middle of that band until we pick a provider.
+// Sources: socialcrawl.dev/blog/best-linkedin-data-apis-2026, apify.com, checked 2026-10-07.
+export const linkedin = {
+	usdPerProfile: 0.02,
+};
+
+// GitHub's REST API is free: 5,000 requests an hour per authenticated token, far more
+// than screening needs.
+export const github = {
+	usdPerRequest: 0,
+};
