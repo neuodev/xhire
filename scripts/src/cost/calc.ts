@@ -1,8 +1,8 @@
 // The arithmetic behind every stage and job. A stage is a list of line items; each helper
-// below turns one kind of spend (a Claude call, a Clef request, a per-use fee, container
-// time) into a line item costing the expected USD for ONE candidate. Stages and the job
-// only declare inputs; all the maths lives here, so a formula is written once and reads
-// the same everywhere.
+// below turns one kind of spend (a Claude call or live conversation, a Clef request, a
+// per-unit fee, container time) into a line item costing the expected USD for ONE
+// candidate. Stages and the job only declare inputs; all the maths lives here, so a
+// formula is written once and reads the same everywhere.
 
 import {
 	batchMultiplier,
@@ -99,6 +99,64 @@ export function llm(call: {
 	};
 }
 
+// A live conversation with Claude: the candidate speaks, Claude answers, `turns` times.
+//
+// The API keeps no memory between turns, so every turn re-sends the whole conversation so
+// far. Prompt caching makes that affordable: what earlier turns sent is read from the
+// cache at a tenth of the price, and only the newest part (Claude's last answer and the
+// candidate's reply to it) is written to the cache, at 1.25× the input price. The cost
+// therefore grows with the square of the number of turns: turn 50 re-reads turns 1–49.
+//
+// turn 1:        write the prompt and what the candidate said  → Claude answers
+// turn n (≥ 2):  read everything before the previous turn,
+//                write Claude's last answer and the candidate's reply → Claude answers
+//
+// cost = (written × cacheWrite + read × cacheRead + (answers + thinking) × output)
+//        / 1,000,000 × (1 + retryOverhead)
+// Thinking is not sent back on later turns, so it is billed once, as output.
+// The Batch API does not fit here: the candidate is waiting for each answer.
+export function conversation(call: {
+	name: string;
+	why: string;
+	model: ClaudeModel;
+	// Who Claude is, the job, the candidate, the interview plan: sent once, at the start.
+	promptTokens: number;
+	turns: number;
+	// What the candidate says each turn, as transcribed.
+	candidateTokensPerTurn: number;
+	// What Claude says back each turn.
+	answerTokensPerTurn: number;
+	thinkingTokensPerTurn: number;
+	retryOverhead: number;
+}): LineItem {
+	const price = claude[call.model];
+	let context = 0;
+	let written = 0;
+	let read = 0;
+	for (let turn = 1; turn <= call.turns; turn++) {
+		const before = turn === 1 ? call.promptTokens : call.answerTokensPerTurn;
+		const newTokens = before + call.candidateTokensPerTurn;
+		read += context;
+		written += newTokens;
+		context += newTokens;
+	}
+	const output = call.turns * (call.answerTokensPerTurn + call.thinkingTokensPerTurn);
+	const listUsd =
+		(written * price.cacheWrite + read * price.cacheRead + output * price.output) / MILLION;
+
+	return {
+		name: call.name,
+		why: call.why,
+		detail: [
+			call.model,
+			`${call.turns} turns`,
+			`${kilo(written)} written + ${kilo(read)} read from cache`,
+			`${kilo(output)} out`,
+		].join(" · "),
+		usd: listUsd * (1 + call.retryOverhead),
+	};
+}
+
 // One Clef request, made `requestsPerCandidate` times: a state (the text Clef judges) and
 // the questions it answers about it. Clef bills input tokens only, so the answers are free.
 //
@@ -144,17 +202,20 @@ export function decide(call: {
 const CLEF_MAX_QUESTIONS = 64;
 const CLEF_CONTEXT_TOKENS = 64_000;
 
-// A fixed fee per use (a data lookup, an API call), paid `usesPerCandidate` times.
+// A fixed price per unit (a profile, a request, a minute of audio), paid for
+// `usesPerCandidate` units.
 export function fee(item: {
 	name: string;
 	why: string;
 	usdPerUse: number;
+	// What one use is, for the report: "profile", "minute".
+	unit: string;
 	usesPerCandidate: number;
 }): LineItem {
 	return {
 		name: item.name,
 		why: item.why,
-		detail: `$${item.usdPerUse} per use × ${times(item.usesPerCandidate)}`,
+		detail: `$${times(item.usdPerUse, 5)} per ${item.unit} × ${times(item.usesPerCandidate)}`,
 		usd: item.usdPerUse * item.usesPerCandidate,
 	};
 }
@@ -265,9 +326,9 @@ export function jobEconomics({
 	};
 }
 
-// A count per candidate, at most two decimals: 0.75, 10.65.
-function times(count: number): string {
-	return String(Number(count.toFixed(2)));
+// A number with at most `decimals` decimals, trailing zeros dropped: 0.75, 10.65.
+function times(count: number, decimals = 2): string {
+	return String(Number(count.toFixed(decimals)));
 }
 
 function kilo(tokens: number): string {

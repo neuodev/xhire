@@ -100,3 +100,34 @@ export const monthly = {
 	// Cloudflare Workers Paid plan, which Containers need.
 	cloudflareUsd: 5,
 };
+
+// Speech-to-text: Deepgram Nova-3, streaming, in USD per minute of audio we send it. It
+// transcribes 17 Arabic variants, Egyptian and Gulf among them. Arabic streams on the
+// multilingual model; published rates for it run from $0.0058 to $0.0092 a minute, so we
+// take the higher list price. Keyterm prompting, which helps it catch the English tech
+// terms candidates mix into Arabic, costs extra.
+// Sources: soniox.com/pricing/stt/soniox-vs-deepgram (Sept 2026), costbench.com,
+// happyrobot.ai/hub/deepgram-pricing, checked 2026-10-08. Confirm on deepgram.com/pricing.
+export const deepgram = {
+	usdPerMinute: 0.0092,
+	keytermUsdPerMinute: 0.0013,
+};
+
+// Text-to-speech: ElevenLabs, in USD per 1,000 characters of text it speaks. Both models
+// speak Arabic, and its voice library has Egyptian-accent voices.
+// - flash-v2-5: ~75 ms to first audio, for live conversation.
+// - multilingual-v2: richer voice, too slow for live turns.
+// Sources: developer.puter.com/tutorials/elevenlabs-api-pricing, llmreference.com,
+// checked 2026-10-08. Confirm on elevenlabs.io/pricing/api.
+export const elevenlabs = {
+	"flash-v2-5": { usdPer1000Characters: 0.05 },
+	"multilingual-v2": { usdPer1000Characters: 0.1 },
+};
+
+export type ElevenlabsModel = keyof typeof elevenlabs;
+
+// Cloudflare R2, where interview recordings live: USD per GB stored per month.
+// Source: developers.cloudflare.com/r2/pricing (standard storage).
+export const r2 = {
+	usdPerGbMonth: 0.015,
+};
