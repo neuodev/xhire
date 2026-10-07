@@ -22,7 +22,7 @@ export const panel = {
 	height: INSET * 2 + SLOTS * cell.height + (SLOTS - 1) * cell.gap,
 };
 
-// "٧ أسابيع" and the bracket under it, spanning every panel.
+// "7 أسابيع" and the bracket under it, spanning every panel.
 export const span = { left: 120, width: 1680, labelTop: 264, bracketTop: 368, bracketHeight: 32 };
 
 // The single slot everything gathers into, centred on the row of weeks.

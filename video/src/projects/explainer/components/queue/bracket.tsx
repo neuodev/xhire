@@ -22,7 +22,7 @@ const COUNT_LINE = 80;
 const CONTENT = { left: 120, right: 1800 };
 
 // Once the month is up, a bracket under the 28 the team reached, drawn from the front, with
-// "٢٨" beneath it. It rides with the queue.
+// "28" beneath it. It rides with the queue.
 export function Bracket() {
 	const frame = useCurrentFrame();
 	const at = beat.lastInterview + 3;
@@ -88,12 +88,12 @@ function Share({ x, y, at }: { x: number; y: number; at: number }) {
 				translate: `0 ${(1 - shown) * -8}px`,
 			}}
 		>
-			{`أقل من ${numeral(10)}٪ من ${numeral(QUEUE.total)}`}
+			{`أقل من ${numeral(10)}% من ${numeral(QUEUE.total)}`}
 		</div>
 	);
 }
 
-// The middle of the bracket's part inside the content area, so "٢٨" stays in view while the
+// The middle of the bracket's part inside the content area, so "28" stays in view while the
 // camera closes in on the one picked, and leaves with the bracket on the glide back.
 function labelX({ start, end }: { start: number; end: number }): number {
 	const left = Math.max(end, CONTENT.left);
@@ -101,7 +101,7 @@ function labelX({ start, end }: { start: number; end: number }): number {
 	return (left + right) / 2;
 }
 
-// "٢٨", centred under the bracket.
+// "28", centred under the bracket.
 function Count({ x, y, at }: { x: number; y: number; at: number }) {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at, frames: 10 });

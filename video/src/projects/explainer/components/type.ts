@@ -7,12 +7,8 @@ export function arabic(name: string): CSSProperties {
 	return { ...text(name), letterSpacing: 0, direction: "rtl" };
 }
 
-const INDIC = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-
-// A whole number in Arabic-Indic digits, as every number on screen is written: 300 is "٣٠٠".
+// A whole number in Western digits, as every number on screen is written, Arabic text
+// included: 300 is "300".
 export function numeral(value: number): string {
-	return String(Math.round(value))
-		.split("")
-		.map((digit) => INDIC.at(Number(digit)) ?? digit)
-		.join("");
+	return String(Math.round(value));
 }

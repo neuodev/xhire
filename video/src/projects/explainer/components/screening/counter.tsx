@@ -6,7 +6,7 @@ import { arabic, numeral } from "@/projects/explainer/components/type";
 import { LucideCheck } from "@/shared/icons";
 import { color, space } from "@/shared/theme";
 
-// Under the lens, the applicants read so far counting up to all ٣٠٠, with a blue check once
+// Under the lens, the applicants read so far counting up to all 300, with a blue check once
 // every one is done.
 export function Counter() {
 	const frame = useCurrentFrame();
@@ -38,7 +38,7 @@ export function Counter() {
 	);
 }
 
-// "٣٠٠ من ٣٠٠": the running count in ink, the total in grey, the check beside it on the left.
+// "300 من 300": the running count in ink, the total in grey, the check beside it on the left.
 function Count({ read, frame }: { read: number; frame: number }) {
 	return (
 		<div
@@ -68,7 +68,7 @@ function Running({ read }: { read: number }) {
 	);
 }
 
-// A small blue check that draws itself once all ٣٠٠ are read.
+// A small blue check that draws itself once all 300 are read.
 function Check({ frame }: { frame: number }) {
 	const shown = progress({ frame, at: beats.done, frames: 10 });
 	if (shown <= 0) return null;
