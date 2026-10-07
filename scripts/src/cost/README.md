@@ -11,9 +11,10 @@ pnpm scripts cost
 
 | File | Holds | Edit it when |
 | --- | --- | --- |
-| `rates.ts` | Vendor prices (USD) and the exchange rate, each with its source and date | A vendor changes prices or the pound moves |
+| `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date | A vendor changes prices or the pound moves |
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `assessment.ts` | Stage 2: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
+| `job.ts` | A whole job: applicants per job (100–250), the share who reach each stage, jobs per month | Our funnel or volume assumptions change, or a stage is added |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
 | `../cost.ts` | Prints the report | A new stage is added to the list |
 
@@ -29,6 +30,9 @@ The interview stage is coming, in its own file.
    - `decide()`: a Clef request, billed on input tokens only.
 3. The stage total converts to EGP at `usdToEgp × (1 + cardFxFee)`.
 4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpToEgp`.
+5. A job multiplies each stage's cost and price by the candidates who reach it
+   (`applicants × share`), adds its slice of the fixed monthly bills, and subtracts cost
+   from revenue for profit. See `jobEconomics()` in `calc.ts`.
 
 ## Reading tokens
 

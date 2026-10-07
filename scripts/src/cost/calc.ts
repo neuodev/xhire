@@ -1,8 +1,8 @@
-// The arithmetic behind every stage. A stage is a list of line items; each helper below
-// turns one kind of spend (a Claude call or agent, a Clef request, a per-use fee, container
-// time) into a line item
-// costing the expected USD for ONE candidate. Stages only declare inputs; all the maths
-// lives here, so a formula is written once and reads the same for every stage.
+// The arithmetic behind every stage and job. A stage is a list of line items; each helper
+// below turns one kind of spend (a Claude call, a Clef request, a per-use fee, container
+// time) into a line item costing the expected USD for ONE candidate. Stages and the job
+// only declare inputs; all the maths lives here, so a formula is written once and reads
+// the same everywhere.
 
 import {
 	batchMultiplier,
@@ -13,6 +13,7 @@ import {
 	clef,
 	cloudflareContainers,
 	currency,
+	monthly,
 } from "@/cost/rates";
 
 export type LineItem = {
@@ -188,6 +189,72 @@ export function toEgp(usd: number): number {
 export function priceEgp({ costEgp, pricing }: { costEgp: number; pricing: Pricing }): number {
 	const exact = costEgp / (1 - pricing.grossMargin);
 	return Math.ceil(exact / pricing.roundUpToEgp) * pricing.roundUpToEgp;
+}
+
+// A stage's cost per candidate, in EGP.
+export function stageCostEgp(stage: Stage): number {
+	return toEgp(stage.items.reduce((sum, item) => sum + item.usd, 0));
+}
+
+// What we charge per candidate for a stage, in EGP.
+export function stagePriceEgp(stage: Stage): number {
+	return priceEgp({ costEgp: stageCostEgp(stage), pricing: stage.pricing });
+}
+
+// The stages a job's applicants go through, each with the share of applicants who reach
+// it: every applicant is screened (1), the shortlist is assessed (0.2), and so on.
+export type Funnel = { stage: Stage; share: number }[];
+
+export type JobEconomics = {
+	applicants: number;
+	stages: { name: string; candidates: number; costEgp: number; revenueEgp: number }[];
+	overheadEgp: number;
+	costEgp: number;
+	revenueEgp: number;
+	profitEgp: number;
+	// Profit as a share of revenue.
+	margin: number;
+};
+
+// One job with `applicants` applicants, in EGP:
+//
+// candidates at a stage = applicants × the stage's share
+// stage cost            = candidates × the stage's cost per candidate
+// stage revenue         = candidates × the stage's price per candidate
+// overhead              = fixed monthly bills ÷ jobs per month
+// profit                = revenue − stage costs − overhead
+// margin                = profit ÷ revenue
+export function jobEconomics({
+	applicants,
+	funnel,
+	jobsPerMonth,
+}: {
+	applicants: number;
+	funnel: Funnel;
+	jobsPerMonth: number;
+}): JobEconomics {
+	const stages = funnel.map(({ stage, share }) => {
+		const candidates = applicants * share;
+		return {
+			name: stage.name,
+			candidates,
+			costEgp: candidates * stageCostEgp(stage),
+			revenueEgp: candidates * stagePriceEgp(stage),
+		};
+	});
+	const overheadEgp = toEgp(monthly.vpsUsd + monthly.cloudflareUsd) / jobsPerMonth;
+	const costEgp = stages.reduce((sum, stage) => sum + stage.costEgp, overheadEgp);
+	const revenueEgp = stages.reduce((sum, stage) => sum + stage.revenueEgp, 0);
+	const profitEgp = revenueEgp - costEgp;
+	return {
+		applicants,
+		stages,
+		overheadEgp,
+		costEgp,
+		revenueEgp,
+		profitEgp,
+		margin: revenueEgp === 0 ? 0 : profitEgp / revenueEgp,
+	};
 }
 
 function kilo(tokens: number): string {

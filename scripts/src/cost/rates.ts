@@ -89,3 +89,14 @@ export const linkedin = {
 export const github = {
 	usdPerRequest: 0,
 };
+
+// Fixed monthly bills, paid whatever the volume. The per-job estimate spreads them across
+// the jobs we run each month.
+export const monthly = {
+	// Hostinger KVM 8 VPS (8 vCPU, 32 GB) in Germany or France: LiveKit, the real-time
+	// agents, Temporal, WhatsApp. $25.99 on the 24-month promotion, $49.99 on renewal; we
+	// budget the renewal. Source: docs/research.md, checked 2026-09-30.
+	vpsUsd: 49.99,
+	// Cloudflare Workers Paid plan, which Containers need.
+	cloudflareUsd: 5,
+};
