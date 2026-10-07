@@ -98,7 +98,7 @@ export const assessment: Stage = {
 			thinkingTokens: reviewer.thinkingTokens,
 			batch: true,
 			retryOverhead,
-			share: 1,
+			callsPerCandidate: 1,
 		}),
 		decide({
 			name: "Clef scoring",
@@ -108,6 +108,7 @@ export const assessment: Stage = {
 			questions: scoring.questions,
 			tokensPerQuestion: scoring.tokensPerQuestion,
 			retryOverhead,
+			requestsPerCandidate: 1,
 		}),
 		container({
 			name: "Engine",
