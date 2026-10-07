@@ -28,6 +28,7 @@ export const PROFILE_ERRORS = [
 	"url",
 	"cvType",
 	"cvSize",
+	"cvDuplicate",
 ] as const;
 
 export type ProfileError = (typeof PROFILE_ERRORS)[number];

@@ -1,9 +1,10 @@
-import { newUserId } from "@test/fixtures";
+import { newSha256, newUserId } from "@test/fixtures";
 import type { UserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
 import { Locations } from "@/models/locations";
+import type { Cv } from "@/schemas/cvs";
 
 const candidates = new Candidates();
 const cvs = new Cvs();
@@ -24,48 +25,93 @@ async function onboarded(): Promise<UserId> {
 			linkedin: null,
 			portfolio: null,
 		},
-		cv: { key: `cvs/${userId}/first.pdf`, name: "Omar.pdf", size: 1000 },
+		cv: { key: `cvs/${userId}/first.pdf`, name: "Omar.pdf", size: 1000, sha256: newSha256() },
 	});
 	return userId;
+}
+
+// Adds a different file to the candidate's CVs; it must be added.
+async function addCv(userId: UserId, name: string): Promise<Cv> {
+	const added = await cvs.add({
+		userId,
+		key: `cvs/${userId}/${crypto.randomUUID()}.pdf`,
+		file: { name, size: 2000, sha256: newSha256() },
+	});
+	if (added === null) throw new Error("a new file should be added");
+	return added;
 }
 
 describe("Cvs.add", () => {
 	it("adds a CV to the candidate's list, newest first", async () => {
 		const userId = await onboarded();
+		const sha256 = newSha256();
 
 		const added = await cvs.add({
 			userId,
 			key: `cvs/${userId}/backend.pdf`,
-			file: { name: "Omar - Backend.pdf", size: 2000 },
+			file: { name: "Omar - Backend.pdf", size: 2000, sha256 },
 		});
 
-		expect(added).toMatchObject({ userId, name: "Omar - Backend.pdf", size: 2000 });
+		expect(added).toMatchObject({ userId, name: "Omar - Backend.pdf", size: 2000, sha256 });
 		expect((await cvs.list(userId)).map((cv) => cv.name)).toEqual([
 			"Omar - Backend.pdf",
 			"Omar.pdf",
 		]);
 	});
 
-	it("rejects a file over 5 MB, and a CV for someone not onboarded", async () => {
+	it("adds no copy of a file the candidate already has under the same name", async () => {
 		const userId = await onboarded();
+		const sha256 = newSha256();
+		const file = { name: "Omar - Backend.pdf", size: 2000, sha256 };
+		await cvs.add({ userId, key: `cvs/${userId}/one.pdf`, file });
+
+		const copy = await cvs.add({ userId, key: `cvs/${userId}/two.pdf`, file });
+
+		expect(copy).toBeNull();
+		expect(await cvs.list(userId)).toHaveLength(2);
+		// Another candidate's copy of the same file is theirs to keep.
+		expect(
+			await cvs.add({ userId: await onboarded(), key: `cvs/other/${sha256}.pdf`, file }),
+		).toMatchObject({ sha256 });
+	});
+
+	it("adds the same file under a new name, as a renamed CV", async () => {
+		const userId = await onboarded();
+		const sha256 = newSha256();
+		await cvs.add({
+			userId,
+			key: `cvs/${userId}/one.pdf`,
+			file: { name: "cv-final.pdf", size: 2000, sha256 },
+		});
+
+		const renamed = await cvs.add({
+			userId,
+			key: `cvs/${userId}/two.pdf`,
+			file: { name: "omar-hassan-backend.pdf", size: 2000, sha256 },
+		});
+
+		expect(renamed).toMatchObject({ name: "omar-hassan-backend.pdf", sha256 });
+		expect(await cvs.list(userId)).toHaveLength(3);
+	});
+
+	it("rejects a file over 5 MB, a bad hash, and a CV for someone not onboarded", async () => {
+		const userId = await onboarded();
+		const file = { name: "x.pdf", size: 10, sha256: newSha256() };
 
 		await expect(
-			cvs.add({ userId, key: "cvs/big.pdf", file: { name: "big.pdf", size: 6 * 1024 * 1024 } }),
+			cvs.add({ userId, key: "cvs/big.pdf", file: { ...file, size: 6 * 1024 * 1024 } }),
 		).rejects.toThrow();
 		await expect(
-			cvs.add({ userId: newUserId(), key: "cvs/x.pdf", file: { name: "x.pdf", size: 10 } }),
+			cvs.add({ userId, key: "cvs/hash.pdf", file: { ...file, sha256: "ABC" } }),
 		).rejects.toThrow();
+		await expect(cvs.add({ userId: newUserId(), key: "cvs/x.pdf", file })).rejects.toThrow();
 	});
 });
 
 describe("Cvs.remove", () => {
 	it("removes a CV and returns it, but never the candidate's last", async () => {
 		const userId = await onboarded();
-		const added = await cvs.add({
-			userId,
-			key: `cvs/${userId}/second.pdf`,
-			file: { name: "Second.pdf", size: 10 },
-		});
+		const added = await addCv(userId, "Second.pdf");
 
 		expect(await cvs.remove(userId, added.id)).toEqual(added);
 		const [last] = await cvs.list(userId);
@@ -76,13 +122,7 @@ describe("Cvs.remove", () => {
 
 	it("returns null for an unknown id or someone else's CV", async () => {
 		const userId = await onboarded();
-		await cvs.add({
-			userId,
-			key: `cvs/${userId}/second.pdf`,
-			file: { name: "Second.pdf", size: 10 },
-		});
-		const [theirs] = await cvs.list(userId);
-		if (theirs === undefined) throw new Error("the candidate should have CVs");
+		const theirs = await addCv(userId, "Second.pdf");
 
 		expect(await cvs.remove(await onboarded(), theirs.id)).toBeNull();
 		expect(await cvs.remove(userId, crypto.randomUUID())).toBeNull();

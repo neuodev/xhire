@@ -92,6 +92,7 @@ export type Tables = {
 		key: string;
 		name: string;
 		size: number;
+		sha256: string | null;
 		createdAt: number;
 	};
 };

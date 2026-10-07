@@ -1,4 +1,4 @@
-import { newUserId } from "@test/fixtures";
+import { newSha256, newUserId } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
@@ -22,9 +22,14 @@ async function profile(): Promise<CandidateProfile> {
 	};
 }
 
-// A CV under a fresh key, as each upload gets.
+// A different file under a fresh key, as each upload gets.
 function newCv() {
-	return { key: `cvs/${crypto.randomUUID()}.pdf`, name: "Sara Ali.pdf", size: 120_000 };
+	return {
+		key: `cvs/${crypto.randomUUID()}.pdf`,
+		name: "Sara Ali.pdf",
+		size: 120_000,
+		sha256: newSha256(),
+	};
 }
 
 describe("Candidates.onboard", () => {
@@ -35,10 +40,11 @@ describe("Candidates.onboard", () => {
 
 		const saved = await candidates.onboard({ userId, profile: values, cv });
 
-		expect(saved).toMatchObject({ userId, ...values });
-		expect(saved.createdAt).toBe(saved.updatedAt);
-		expect(await candidates.get(userId)).toEqual(saved);
-		expect(await cvs.list(userId)).toMatchObject([{ userId, ...cv }]);
+		expect(saved.candidate).toMatchObject({ userId, ...values });
+		expect(saved.candidate.createdAt).toBe(saved.candidate.updatedAt);
+		expect(saved.cv).toMatchObject({ userId, ...cv });
+		expect(await candidates.get(userId)).toEqual(saved.candidate);
+		expect(await cvs.list(userId)).toEqual([saved.cv]);
 	});
 
 	it("replaces the profile and adds the CV when onboarding again", async () => {
@@ -52,8 +58,27 @@ describe("Candidates.onboard", () => {
 			cv: newCv(),
 		});
 
-		expect(again).toMatchObject({ name: "Sara M. Ali", github: null, createdAt: first.createdAt });
+		expect(again.candidate).toMatchObject({
+			name: "Sara M. Ali",
+			github: null,
+			createdAt: first.candidate.createdAt,
+		});
 		expect(await cvs.list(userId)).toHaveLength(2);
+	});
+
+	it("adds no copy of a file the candidate already has", async () => {
+		const userId = newUserId();
+		const cv = newCv();
+		await candidates.onboard({ userId, profile: await profile(), cv });
+
+		const again = await candidates.onboard({
+			userId,
+			profile: await profile(),
+			cv: { ...cv, key: `cvs/${crypto.randomUUID()}.pdf` },
+		});
+
+		expect(again.cv).toBeNull();
+		expect(await cvs.list(userId)).toHaveLength(1);
 	});
 
 	it("saves nothing when the CV cannot be saved", async () => {
@@ -79,6 +104,9 @@ describe("Candidates.onboard", () => {
 		await expect(
 			candidates.onboard({ userId: newUserId(), profile: values, cv: { ...newCv(), size: 0 } }),
 		).rejects.toThrow();
+		await expect(
+			candidates.onboard({ userId: newUserId(), profile: values, cv: { ...newCv(), sha256: "x" } }),
+		).rejects.toThrow();
 	});
 });
 
@@ -97,7 +125,7 @@ describe("Candidates.update", () => {
 		expect(updated).toMatchObject({
 			phone: "+971501234567",
 			portfolio: "https://sara.dev",
-			createdAt: first.createdAt,
+			createdAt: first.candidate.createdAt,
 		});
 		expect(await candidates.get(userId)).toEqual(updated);
 	});

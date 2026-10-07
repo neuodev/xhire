@@ -162,7 +162,8 @@
 			"linkedin": "This isn't a LinkedIn username or profile link.",
 			"url": "Enter a link starting with https://.",
 			"cvType": "Upload your CV as a PDF.",
-			"cvSize": "Your CV must be 5 MB or less."
+			"cvSize": "Your CV must be 5 MB or less.",
+			"cvDuplicate": "This CV is already in your list."
 		}
 	},
 	"job": {

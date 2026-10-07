@@ -4,6 +4,7 @@ import { orNull, route, safe, safeAsync, type UserId } from "@xhire/common";
 import {
 	type CandidateProfile,
 	type ChosenLocation,
+	type Cv,
 	chosenLocation,
 	JOB_CODE,
 	models,
@@ -53,8 +54,12 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	const problem = await checkCv(submission.cv);
 	if (problem !== null) return { cv: problem };
 
+	// Onboarding again with a CV they already have adds no copy, and is no error.
 	const profile = toProfile(values, locationId);
-	await storeCv(userId, submission.cv, (cv) => models.candidates.onboard({ userId, profile, cv }));
+	await storeCv(userId, submission.cv, async (cv) => {
+		const saved = await models.candidates.onboard({ userId, profile, cv });
+		return saved.cv;
+	});
 	redirect(await nextPage(submission.job));
 }
 
@@ -71,17 +76,18 @@ export async function updateProfile(form: unknown): Promise<ProfileErrors> {
 	return {};
 }
 
-// Adds a CV to the candidate's list, from their settings. Returns what is wrong with the file,
-// or null once it is added.
+// Adds a CV to the candidate's list, from their settings. Returns what is wrong with the file
+// (including that they already have it), or null once it is added.
 export async function addCv(data: FormData): Promise<ProfileError | null> {
 	const { userId } = await requireCandidate();
 	const cv = z.instanceof(File).parse(data.get("cv"));
 	const problem = await checkCv(cv);
 	if (problem !== null) return problem;
 
-	await storeCv(userId, cv, ({ key, name, size }) =>
-		models.cvs.add({ userId, key, file: { name, size } }),
+	const added = await storeCv(userId, cv, ({ key, ...file }) =>
+		models.cvs.add({ userId, key, file }),
 	);
+	if (added === null) return "cvDuplicate";
 	revalidatePath(route("cSettings"));
 	return null;
 }
@@ -135,22 +141,38 @@ async function checkCv(cv: File): Promise<ProfileError | null> {
 	return null;
 }
 
-type StoredCv = { key: string; name: string; size: number };
+type StoredCv = { key: string; name: string; size: number; sha256: string };
 
-// Stores the CV in the bucket under cvs/<user id>/, then saves its row with `save`. If the row
-// cannot be saved, the stored file goes too, so no file is left that nothing points to.
-async function storeCv<T>(userId: UserId, cv: File, save: (stored: StoredCv) => Promise<T>) {
+// Stores the CV in the bucket under cvs/<user id>/, hashed, then saves its row with `save`,
+// which returns null when the candidate already has the file. The stored copy goes again when
+// the row is not saved, failing or a duplicate, so no file is left that nothing points to. Each
+// upload gets its own key, never the hash: deleting a duplicate's copy must not touch the file
+// it duplicates.
+async function storeCv(
+	userId: UserId,
+	cv: File,
+	save: (stored: StoredCv) => Promise<Cv | null>,
+): Promise<Cv | null> {
+	const bytes = await cv.arrayBuffer();
 	const key = `cvs/${userId}/${crypto.randomUUID()}.pdf`;
-	await bucket().put(key, await cv.arrayBuffer(), {
-		httpMetadata: { contentType: "application/pdf" },
-	});
+	await bucket().put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
 
-	const saved = await safeAsync(() => save({ key, name: cv.name, size: cv.size }));
+	const saved = await safeAsync(async () =>
+		save({ key, name: cv.name, size: cv.size, sha256: await sha256(bytes) }),
+	);
 	if (saved.errored()) {
 		await bucket().delete(key);
 		throw saved.error();
 	}
-	return saved.unwrap();
+	const added = saved.unwrap();
+	if (added === null) await bucket().delete(key);
+	return added;
+}
+
+// A file's SHA-256, in lower-case hex.
+async function sha256(bytes: ArrayBuffer): Promise<string> {
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+	return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 // The job the candidate was applying to when they signed up, if it is still published; else
