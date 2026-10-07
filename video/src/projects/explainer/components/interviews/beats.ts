@@ -13,8 +13,8 @@ export const beats = {
 	// "بالعربي": the question's language shows.
 	arabic: at("بالعربي").from - 2,
 	// "أو بالإنجليزي": the same call switches to English and asks again.
-	english: at("بالإنجليزي").from - 2,
-	answered: at("بالإنجليزي").to + 8,
+	english: at("بالانجليزي").from - 2,
+	answered: at("بالانجليزي").to + 8,
 	// "ومش واحد ورا التاني": the call shrinks to the centre and becomes one small call.
 	shrink: at("ومش").from - 2,
 	small: at("ورا").from,

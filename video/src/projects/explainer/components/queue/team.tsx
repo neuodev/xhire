@@ -12,7 +12,7 @@ import { arabic } from "@/projects/explainer/components/type";
 import { LucideUser } from "@/shared/icons";
 import { border, color, radius, space } from "@/shared/theme";
 
-// The two people doing the interviews, at the front of the line. The chip rides with the
+// The four people doing the interviews, at the front of the line. The chip rides with the
 // queue's front, so it leaves when the camera travels back.
 export function Team() {
 	const frame = useCurrentFrame();
@@ -45,22 +45,31 @@ export function Team() {
 	);
 }
 
-// Two ink circles, one per teammate, stepping in on "اتنين".
+// The four people on the team, one after another.
+const MEMBERS = [0, 1, 2, 3];
+
+// Frames between two teammates stepping in.
+const STAGGER = 4;
+
+// Four ink circles, one per teammate, stepping in on "4".
 function Members() {
 	return (
 		<div style={{ display: "flex" }}>
-			<Member at={beat.team} />
-			<Member
-				at={beat.team + 5}
-				overlap
-			/>
+			{MEMBERS.map((order) => (
+				<Member
+					key={order}
+					order={order}
+				/>
+			))}
 		</div>
 	);
 }
 
-function Member({ at, overlap = false }: { at: number; overlap?: boolean }) {
+function Member({ order }: { order: number }) {
 	const frame = useCurrentFrame();
-	const shown = progress({ frame, at, frames: 8 });
+	const shown = progress({ frame, at: beat.team + order * STAGGER, frames: 8 });
+	const overlap = order > 0;
+	// Each circle tucks under the one before it, so four fit beside the queue's front.
 
 	return (
 		<div
@@ -68,7 +77,7 @@ function Member({ at, overlap = false }: { at: number; overlap?: boolean }) {
 				boxSizing: "border-box",
 				width: TEAM.member,
 				height: TEAM.member,
-				marginInlineStart: overlap ? -12 : 0,
+				marginInlineStart: overlap ? -20 : 0,
 				borderRadius: "50%",
 				border: `2px solid ${color("canvas-elevated")}`,
 				background: color("ink"),

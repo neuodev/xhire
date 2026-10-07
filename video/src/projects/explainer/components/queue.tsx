@@ -10,8 +10,9 @@ import { Tag } from "@/projects/explainer/components/queue/tag";
 import { Team } from "@/projects/explainer/components/queue/team";
 import { Stage } from "@/projects/explainer/components/stage";
 
-// Two people, 7 interviews a week: a month in, they have met 28 of 300 and picked the last
-// one, while the best one waits far back in the line, never called.
+// Hours lost reading every CV, then four people, 7 one-hour interviews a week: over a month
+// they meet 28 of 300 and pick the last one, while the best one waits far back in the line,
+// never called.
 export function Queue() {
 	return (
 		<Stage>

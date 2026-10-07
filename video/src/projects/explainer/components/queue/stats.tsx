@@ -1,5 +1,5 @@
-import { useCurrentFrame } from "remotion";
-import { progress } from "@/projects/explainer/components/motion";
+import { interpolate, useCurrentFrame } from "remotion";
+import { clamp, progress } from "@/projects/explainer/components/motion";
 import {
 	beat,
 	dim,
@@ -7,6 +7,7 @@ import {
 	HOURS_EACH,
 	INTERVIEWS,
 	interviewAt,
+	REVIEW_HOURS,
 	ROW,
 } from "@/projects/explainer/components/queue/layout";
 import { arabic, numeral } from "@/projects/explainer/components/type";
@@ -14,12 +15,14 @@ import { border, color, radius } from "@/shared/theme";
 
 const indices = Array.from({ length: INTERVIEWS }, (_, index) => index);
 
-// The team's hours, two for every interview held so far: the total that closes the month's
-// row on the left, at the weeks' height.
+// The team's hours: first the CVs, read while Ahmed says so, then an hour for every interview
+// held. The total closes the month's row on the left, at the weeks' height.
 export function Stats() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beat.enter + 4, frames: 12 });
+	const reviewed = interpolate(frame, [beat.review.from, beat.review.to], [0, REVIEW_HOURS], clamp);
 	const held = indices.filter((index) => frame >= interviewAt(index)).length;
+	const hours = Math.round(reviewed) + held * HOURS_EACH;
 
 	return (
 		<div
@@ -42,7 +45,7 @@ export function Stats() {
 			}}
 		>
 			<span style={{ ...arabic("heading-lg"), color: color("ink") }}>
-				{`${numeral(held * HOURS_EACH)} ساعة`}
+				{`${numeral(hours)} ساعة`}
 			</span>
 			<span style={{ ...arabic("body-sm"), color: color("mute") }}>وقت الفريق</span>
 		</div>

@@ -27,7 +27,7 @@ const weeks: Week[] = Array.from({ length: WEEKS }, (_, week) => ({
 	})),
 }));
 
-// A month of the team's calendar: "شهر" over four weeks, right to left, each a line of 7
+// The team's calendar: "أكتر من شهر" over four weeks, right to left, each a line of 7
 // interviews that fill as Ahmed counts them.
 export function Strip() {
 	const frame = useCurrentFrame();
@@ -44,7 +44,7 @@ export function Strip() {
 
 type Entering = { opacity: number; translate: string };
 
-// "شهر", aligned to the row's right edge, where an Arabic reader starts.
+// "أكتر من شهر", aligned to the row's right edge, where an Arabic reader starts.
 function Eyebrow({ style }: { style: Entering }) {
 	return (
 		<div
@@ -59,7 +59,7 @@ function Eyebrow({ style }: { style: Entering }) {
 				color: color("mute"),
 			}}
 		>
-			شهر
+			أكتر من شهر
 		</div>
 	);
 }
@@ -122,7 +122,7 @@ function Panel({ week }: { week: Week }) {
 	);
 }
 
-// An empty slot, and the two-hour interview that fills it.
+// An empty slot, and the one-hour interview that fills it.
 function Block({ slot }: { slot: Slot }) {
 	return (
 		<div

@@ -9,8 +9,8 @@ function at(text: string): number {
 // The scene's beats, each landing just before Ahmed's word.
 export const beats = {
 	lens: at("XHire") - 2,
-	stream: at("بيقرأ") - 2,
-	count: at("بيقرأ"),
+	stream: at("بيقرا") - 2,
+	count: at("بيقرا"),
 	done: at("portfolio") - 2,
 };
 

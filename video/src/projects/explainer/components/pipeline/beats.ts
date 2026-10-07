@@ -15,7 +15,7 @@ export const beats = {
 	draw: 22,
 	cards: 6,
 	// "أحسن حد": the first of the five lifts.
-	best: at("أحسن").from - 2,
+	best: at("احسن").from - 2,
 	// After "تكلمه": the river and the shortlist step away, the end card opens.
 	away: gone,
 	bloom: gone + 2,

@@ -38,12 +38,13 @@ export type Submission = { file: string; name: string; at: number } & (
 );
 
 // The candidates' submissions, front of the queue first. The rhythm is steady, with a short
-// pause after the first flagged card so the next one never meets it falling.
+// pause after the first flagged card so the next one never meets it falling. "ويكشف" and "AI"
+// are close, so only one card passes between the two flagged ones.
 export const submissions: Submission[] = [
-	{ file: "solve.ts", name: "منى خالد", at: exposed - 22, verdict: "genuine" },
-	{ file: "main.go", name: "عمر سامي", at: exposed - 11, verdict: "genuine" },
+	{ file: "solve.ts", name: "منى خالد", at: exposed - 33, verdict: "genuine" },
+	{ file: "main.go", name: "عمر سامي", at: exposed - 22, verdict: "genuine" },
+	{ file: "index.ts", name: "سارة نبيل", at: exposed - 11, verdict: "genuine" },
 	{ file: "app.py", name: "ياسين علي", at: exposed, verdict: "ai", tilt: -7 },
-	{ file: "index.ts", name: "سارة نبيل", at: exposed + 14, verdict: "genuine" },
 	{ file: "server.go", name: "كريم حسن", at: caught - 9, verdict: "genuine" },
 	{ file: "graph.py", name: "نور طارق", at: caught, verdict: "ai", tilt: 6 },
 ];
