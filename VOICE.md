@@ -1,0 +1,97 @@
+# Voice
+
+How xhire speaks, in Arabic and English. Arabic is the default locale, so it is written first
+and English is adapted from it. Neither is translated word for word from the other. The copy
+lives in `web/messages/ar.json` and `web/messages/en.json`.
+
+## Positioning
+
+- **What we are:** the AI hiring agent for recruiters in Egypt and the Gulf.
+- **What we promise:** speed. A job posted today is filled this week.
+- **What speed buys:** the best candidate, not the first one who is good enough. Companies
+  settle because hiring is slow; we take away the reason to settle.
+- **Where we sit:** after the job boards, not against them. They bring the applicants; we
+  tell the recruiter who to hire.
+
+## Brand lines
+
+|         | Arabic                                                                                                         | English                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Slogan  | انشر الوظيفة دلوقتي وعيّن في نفس الأسبوع                                                                       | Post today. Hire this week.                                                                                              |
+| Tagline | إكس هاير بيفرز المتقدمين ويختبرهم ويعمل معاهم مقابلة عمل أول ما يقدّموا، عشان تعيّن الأحسن، مش أول واحد ينفع. | Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough. |
+
+They are `home.slogan` and `home.tagline`, and the page title and description repeat them.
+They are the only lines that speak fully in Egyptian Arabic (see below).
+
+## Principles
+
+1. **Say what we do, not how it feels.** Name the action and the time ("interviews applicants
+   the moment they apply"), never an adjective ("smarter", "faster", "seamless", "the future of
+   hiring"). Anyone can claim an adjective.
+2. **Speed always comes with quality.** We are fast so the recruiter gets the best, not so
+   they hire carelessly.
+3. **Short and direct.** One idea per sentence. Confidence comes from the claim, not from
+   exclamation marks.
+4. **One reader, one voice.** Address the reader as one person (أنت, "you"). When the product
+   speaks it is "we" (لم نتمكن من الوصول إلى المساعد). Our agent is "the assistant" (المساعد).
+
+## Arabic
+
+### The 80/20 rule
+
+Product copy is about 80% simple modern standard Arabic and 20% Egyptian. The standard
+Arabic reads cleanly in Cairo, Riyadh and Dubai alike; the Egyptian makes it sound like a
+person rather than a government form.
+
+The Egyptian goes where a person would naturally speak:
+
+- **Placeholders** that sample what a recruiter types: «محتاجين مهندس برمجيات أول في القاهرة».
+- **Warm moments**, such as empty states and nudges: «خلّي المساعد يكتبها معك», «ارجع لنا
+  قريبًا», «وتقدر تنسخه مرة ثانية».
+- **Everyday words** where the standard one sounds stiff: «قدّم على», «رقم الموبايل», «من
+  المكتب».
+
+Labels, buttons, errors and settings stay in standard Arabic.
+
+Light markers (خلّي، تقدر، محتاجين، موبايل) are fine anywhere in product copy. Heavy ones
+(مفيش، عشان، دلوقتي، لسه، بتاع، ده، دي، مش) belong to the brand lines alone.
+
+### Stiff to natural
+
+| Avoid                                    | Write                                              | Why                                                 |
+| ---------------------------------------- | -------------------------------------------------- | --------------------------------------------------- |
+| حفظ، نشر، إرسال (on a button)            | احفظ، انشر، أرسل                                   | A button is a command.                              |
+| أدخل                                     | اكتب                                               | It is what the reader actually does in a field.     |
+| أفلت سيرتك الذاتية هنا                   | اسحب سيرتك الذاتية إلى هنا                         | «أفلت» is a translation of "drop".                  |
+| أبقِ نسختي                               | احتفظ بنسختي                                       | Nobody says «أبقِ».                                 |
+| تعذّر الوصول…، حاول مرة أخرى            | لم نتمكن من الوصول…، جرّب مرة ثانية               | We own the failure, in words people use.            |
+| يجب ألا يزيد حجم سيرتك الذاتية عن 5 ميجابايت | سيرتك الذاتية أكبر من 5 ميجابايت. اختر ملفًا أصغر. | Say what is wrong, then what to do.                 |
+| لم تعد هذه الوظيفة تستقبل طلبات           | انتهى التقديم على هذه الوظيفة                      | Shorter, and the way people say it.                 |
+| رقم الهاتف، من المقر                     | رقم الموبايل، من المكتب                            | The everyday word.                                  |
+| قابِل (the verb, for an interview)       | مقابلة عمل                                         | The verb reads as meeting someone socially.         |
+| وظّف أفضل مرشح…، وليس أول من…            | Rewrite the idea in Arabic                         | «وليس» contrasts are a sign of a word-for-word translation. |
+
+### Mechanics
+
+- The name is إكس هاير in Arabic copy and Xhire in English.
+- Mark vowels only where a word could be misread: عيّن (not عين, "eye"), مَن (not مِن).
+- Use Arabic punctuation (، ؛) and «» for quotes.
+- Numbers use Western digits (5, 404), as across the product.
+- A Latin run that must read left to right inside Arabic (a phone number) starts with a
+  left-to-right mark (`‎`).
+- Product and format names stay in Latin script: GitHub, LinkedIn, PDF, React.
+
+## English
+
+- Adapt the Arabic idea; don't translate the Arabic sentence. «انشر الوظيفة دلوقتي وعيّن في
+  نفس الأسبوع» became "Post today. Hire this week.", not "Post the job now and hire in the same
+  week".
+- Plain words, sentence case, no exclamation marks.
+
+## Before you ship a string
+
+- It exists in both `ar.json` and `en.json`.
+- Read the Arabic aloud: would a recruiter in Cairo say it, and would one in Riyadh read it
+  without stumbling?
+- No heavy Egyptian marker outside the brand lines.
+- It names an action or a time, not an adjective.

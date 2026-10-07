@@ -106,6 +106,8 @@ experienced Go programmers. When writing or changing Go:
 
 - Every user-facing string exists in both `web/messages/ar.json` and `web/messages/en.json`.
   Arabic is the default locale.
+- All copy follows [VOICE.md](VOICE.md): our positioning, the 80/20 Arabic rule and its
+  word list. Read it before writing or changing any string.
 - The locale never appears in the URL. It lives in the `locale` cookie, falling back to
   `Accept-Language`, then Arabic (`web/src/i18n`).
 - Arabic is right-to-left: use logical Tailwind utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`,
