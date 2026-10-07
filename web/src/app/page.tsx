@@ -37,8 +37,8 @@ export default async function Home() {
 					</Show>
 				</div>
 			</header>
-			<h1 className="text-4xl font-semibold leading-tight">{t("tagline")}</h1>
-			<p className="text-lg text-neutral-600">{t("description")}</p>
+			<h1 className="text-4xl font-semibold leading-tight">{t("slogan")}</h1>
+			<p className="text-lg text-neutral-600">{t("tagline")}</p>
 			<ButtonLink href={route("signUp")} size="lg" className="w-fit">
 				{t("cta")}
 			</ButtonLink>
