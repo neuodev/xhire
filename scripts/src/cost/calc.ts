@@ -202,12 +202,19 @@ export function stagePriceEgp(stage: Stage): number {
 }
 
 // The stages a job's applicants go through, each with the share of applicants who reach
-// it: every applicant is screened (1), the shortlist is assessed (0.2), and so on.
-export type Funnel = { stage: Stage; share: number }[];
+// it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
+// those candidates in the report ("Screened", "Assessed").
+export type Funnel = { stage: Stage; share: number; reached: string }[];
 
 export type JobEconomics = {
 	applicants: number;
-	stages: { name: string; candidates: number; costEgp: number; revenueEgp: number }[];
+	stages: {
+		name: string;
+		reached: string;
+		candidates: number;
+		costEgp: number;
+		revenueEgp: number;
+	}[];
 	overheadEgp: number;
 	costEgp: number;
 	revenueEgp: number;
@@ -233,10 +240,11 @@ export function jobEconomics({
 	funnel: Funnel;
 	jobsPerMonth: number;
 }): JobEconomics {
-	const stages = funnel.map(({ stage, share }) => {
+	const stages = funnel.map(({ stage, share, reached }) => {
 		const candidates = applicants * share;
 		return {
 			name: stage.name,
+			reached,
 			candidates,
 			costEgp: candidates * stageCostEgp(stage),
 			revenueEgp: candidates * stagePriceEgp(stage),
