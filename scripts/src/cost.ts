@@ -4,7 +4,7 @@
 // rate, each stage has its own file of parameters, job.ts holds the funnel and the
 // applicant counts, and market.ts the market.
 //
-// Usage: pnpm scripts cost
+// Usage: pnpm scripts cost --log-prefix=none
 
 import { assessment } from "@/cost/assessment";
 import {
@@ -25,6 +25,9 @@ import { screening } from "@/cost/screening";
 
 const stages: Stage[] = [screening, assessment, interview];
 
+// Notes under the tables wrap at this many characters.
+const NOTE_WIDTH = 88;
+
 console.log(
 	`1 USD = ${currency.usdToEgp} EGP + ${currency.cardFxFee * 100}% card fee = ${toEgp(1).toFixed(2)} EGP\n`,
 );
@@ -35,8 +38,7 @@ const jobs = applicantsPerJob.map((applicants) =>
 );
 printJobs(jobs);
 printSavings(jobs);
-printPeriod({ jobs, label: "month", months: 1 });
-printPeriod({ jobs, label: "year", months: 12 });
+printGoal(jobs);
 
 function printStage(stage: Stage) {
 	const totalUsd = stage.items.reduce((sum, item) => sum + item.usd, 0);
@@ -45,23 +47,23 @@ function printStage(stage: Stage) {
 
 	console.log(`${stage.name}: cost per candidate`);
 	table({
-		header: ["Item", "USD", "EGP", "Share", "What went in"],
+		header: ["Item", "USD", "EGP", "Share"],
 		rows: [
-			...stage.items.map((item) => [
-				item.name,
-				item.usd.toFixed(4),
-				toEgp(item.usd).toFixed(2),
-				percent(totalUsd === 0 ? 0 : item.usd / totalUsd),
-				item.detail,
+			...stage.items.flatMap((item) => [
+				[
+					item.name,
+					item.usd.toFixed(4),
+					toEgp(item.usd).toFixed(2),
+					percent(totalUsd === 0 ? 0 : item.usd / totalUsd),
+				],
+				[`  ${item.detail}`],
 			]),
-			["Total", totalUsd.toFixed(4), costEgp.toFixed(2), "100%", ""],
+			["Total", totalUsd.toFixed(4), costEgp.toFixed(2), "100%"],
 		],
-		leftAligned: [0, 4],
 	});
-	console.log(
-		`\nPrice: ${price} EGP per candidate, keeping ${percent(stage.pricing.grossMargin)} gross margin` +
-			` (cost is ${percent(costEgp / price)} of it).\n`,
-	);
+	note([
+		`Price: ${price} EGP per candidate, keeping ${percent(stage.pricing.grossMargin)} gross margin (cost is ${percent(costEgp / price)} of it).`,
+	]);
 }
 
 function printMarket() {
@@ -73,43 +75,39 @@ function printMarket() {
 			["Market", whole(jobsPostedPerMonth)],
 			[`Our goal: ${percent(goalShare)}`, whole(jobsPerMonth)],
 		],
-		leftAligned: [0],
 	});
 	console.log("");
 }
 
+// One column per applicant count, one row per number.
 function printJobs(jobs: JobEconomics[]) {
 	const overheadUsd = monthly.vpsUsd + monthly.cloudflareUsd;
 	console.log(`Per job, in EGP (${stageNames()})`);
 	table({
-		header: [
-			"Applicants",
-			...funnel.map(({ reached }) => reached),
-			...funnel.map(({ stage }) => stage.name),
-			"Overhead",
-			"Total cost",
-			"Revenue",
-			"Profit",
-			"Margin",
+		header: applicantsHeader(jobs),
+		rows: [
+			...funnel.map(({ reached }, index) => [
+				reached,
+				...jobs.map((job) => whole(stageAt({ job, index }).candidates)),
+			]),
+			[],
+			...funnel.map(({ stage }, index) => [
+				`${stage.name} cost`,
+				...jobs.map((job) => whole(stageAt({ job, index }).costEgp)),
+			]),
+			["Overhead", ...jobs.map((job) => whole(job.overheadEgp))],
+			["Total cost", ...jobs.map((job) => whole(job.costEgp))],
+			[],
+			["Revenue", ...jobs.map((job) => whole(job.revenueEgp))],
+			["Profit", ...jobs.map((job) => whole(job.profitEgp))],
+			["Margin", ...jobs.map((job) => percent(job.margin))],
 		],
-		rows: jobs.map((job) => [
-			String(job.applicants),
-			...job.stages.map((stage) => whole(stage.candidates)),
-			...job.stages.map((stage) => whole(stage.costEgp)),
-			whole(job.overheadEgp),
-			whole(job.costEgp),
-			whole(job.revenueEgp),
-			whole(job.profitEgp),
-			percent(job.margin),
-		]),
-		leftAligned: [],
 	});
-	console.log(
-		`\n${funnel.map(({ reached }) => reached).join(", ")}: candidates who reach the stage` +
-			` (${funnel.map(({ stage, share }) => `${stage.name} ${percent(share)}`).join(", ")}).` +
-			`\n${funnel.map(({ stage }) => stage.name).join(", ")}: what those candidates cost us.` +
-			`\nOverhead: the fixed bills, $${overheadUsd} a month, split across ${whole(jobsPerMonth)} jobs.\n`,
-	);
+	note([
+		`${funnel.map(({ reached }) => reached).join(", ")}: candidates who reach the stage (${funnel.map(({ stage, share }) => `${stage.name} ${percent(share)}`).join(", ")}).`,
+		"Stage costs: what those candidates cost us.",
+		`Overhead: the fixed bills, $${overheadUsd} a month, split across ${whole(jobsPerMonth)} jobs.`,
+	]);
 }
 
 // What a company saves per job by hiring through us: its people's time, minus our price.
@@ -118,63 +116,86 @@ function printSavings(jobs: JobEconomics[]) {
 		(people[who].monthlySalaryEgp * employment.employerCostMultiplier) /
 		employment.workingHoursPerMonth;
 	const label = (count: number) => `${count} interviewer${count === 1 ? "" : "s"}`;
+	const savingsFor = (job: JobEconomics, interviewers: number) =>
+		companySavings({ applicants: job.applicants, interviewers, tasks, people, employment });
 
 	console.log("Per job: what the company saves, in EGP");
 	table({
-		header: [
-			"Applicants",
-			"Recruiter hours",
-			...interviewerCounts.map((count) => `Senior hours, ${label(count)}`),
-			...interviewerCounts.map((count) => `Saved, ${label(count)}`),
-			"Our price",
-			...interviewerCounts.map((count) => `Net saved, ${label(count)}`),
+		header: applicantsHeader(jobs),
+		rows: [
+			["Recruiter hours", ...jobs.map((job) => whole(savingsFor(job, 1).recruiterHours))],
+			...interviewerCounts.map((count) => [
+				`Senior hours, ${label(count)}`,
+				...jobs.map((job) => whole(savingsFor(job, count).seniorHours)),
+			]),
+			[],
+			...interviewerCounts.map((count) => [
+				`Saved, ${label(count)}`,
+				...jobs.map((job) => whole(savingsFor(job, count).savedEgp)),
+			]),
+			["Our price", ...jobs.map((job) => whole(job.revenueEgp))],
+			...interviewerCounts.map((count) => [
+				`Net saved, ${label(count)}`,
+				...jobs.map((job) => whole(savingsFor(job, count).savedEgp - job.revenueEgp)),
+			]),
 		],
-		rows: jobs.map((job) => {
-			const savings = interviewerCounts.map((interviewers) =>
-				companySavings({ applicants: job.applicants, interviewers, tasks, people, employment }),
-			);
-			return [
-				String(job.applicants),
-				...savings.slice(0, 1).map((saving) => whole(saving.recruiterHours)),
-				...savings.map((saving) => whole(saving.seniorHours)),
-				...savings.map((saving) => whole(saving.savedEgp)),
-				whole(job.revenueEgp),
-				...savings.map((saving) => whole(saving.savedEgp - job.revenueEgp)),
-			];
-		}),
-		leftAligned: [],
 	});
-	console.log(
-		`\nSaved: the hours the company's people would spend on ${tasks.map((task) => task.name).join(", ")},` +
-			` at ${whole(hourly("recruiter"))} EGP an hour for a recruiter and ${whole(hourly("senior"))} for a senior.` +
-			"\nOur price: what the company pays us for the job. Net saved: saved minus our price.\n",
-	);
+	note([
+		`Saved: the hours the company's people would spend on ${tasks.map((task) => task.name).join(", ")}, at ${whole(hourly("recruiter"))} EGP an hour for a recruiter and ${whole(hourly("senior"))} for a senior.`,
+		"Our price: what the company pays us for the job. Net saved: saved minus our price.",
+	]);
 }
 
-// What the jobs we run at our goal earn over `months` months: a job's numbers × jobs per
-// month × months.
-function printPeriod({
-	jobs,
-	label,
-	months,
-}: {
-	jobs: JobEconomics[];
-	label: string;
-	months: number;
-}) {
-	const jobsInPeriod = jobsPerMonth * months;
-	console.log(`Per ${label} at our goal, ${whole(jobsInPeriod)} jobs, in EGP (${stageNames()})`);
+// What the jobs we run at our goal earn in a month and in a year: a job's numbers × jobs
+// per month (× 12).
+function printGoal(jobs: JobEconomics[]) {
+	const periods = [
+		{ label: "a month", months: 1 },
+		{ label: "a year", months: 12 },
+	];
+	console.log(`At our goal, ${whole(jobsPerMonth)} jobs a month, in EGP (${stageNames()})`);
 	table({
-		header: ["Applicants per job", "Revenue", "Total cost", "Profit"],
-		rows: jobs.map((job) => [
-			String(job.applicants),
-			whole(job.revenueEgp * jobsInPeriod),
-			whole(job.costEgp * jobsInPeriod),
-			whole(job.profitEgp * jobsInPeriod),
+		header: applicantsHeader(jobs),
+		rows: periods.flatMap(({ label, months }) => [
+			[`Revenue ${label}`, ...jobs.map((job) => whole(job.revenueEgp * jobsPerMonth * months))],
+			[`Total cost ${label}`, ...jobs.map((job) => whole(job.costEgp * jobsPerMonth * months))],
+			[`Profit ${label}`, ...jobs.map((job) => whole(job.profitEgp * jobsPerMonth * months))],
+			[],
 		]),
-		leftAligned: [],
 	});
+}
+
+function applicantsHeader(jobs: JobEconomics[]): string[] {
+	return ["Applicants per job", ...jobs.map((job) => String(job.applicants))];
+}
+
+// A job's numbers for the funnel stage at `index`.
+function stageAt({ job, index }: { job: JobEconomics; index: number }) {
+	const stage = job.stages.at(index);
+	if (!stage) throw new Error(`job has no stage at ${index}`);
+	return stage;
+}
+
+// Prints notes under a table, each wrapped at 88 characters, then a blank line.
+function note(lines: string[]) {
 	console.log("");
+	for (const line of lines) console.log(wrap(line));
+	console.log("");
+}
+
+function wrap(text: string): string {
+	const lines: string[] = [];
+	let line = "";
+	for (const word of text.split(" ")) {
+		if (line && line.length + word.length + 1 > NOTE_WIDTH) {
+			lines.push(line);
+			line = word;
+			continue;
+		}
+		line = line ? `${line} ${word}` : word;
+	}
+	lines.push(line);
+	return lines.join("\n");
 }
 
 // The stages a job's numbers include: "Screening + Assessment review + Interview".
@@ -182,26 +203,24 @@ function stageNames(): string {
 	return funnel.map(({ stage }) => stage.name).join(" + ");
 }
 
-// Prints a table: each column as wide as its widest cell, numbers right-aligned, the
-// columns listed in `leftAligned` (text) left-aligned.
-function table({
-	header,
-	rows,
-	leftAligned,
-}: {
-	header: string[];
-	rows: string[][];
-	leftAligned: number[];
-}) {
+// Prints a table: each column as wide as its widest cell, the first column (labels)
+// left-aligned, the rest (numbers) right-aligned. A row with a single cell is a line of
+// text under the row above; an empty row is a blank line between groups.
+function table({ header, rows }: { header: string[]; rows: string[][] }) {
 	const all = [header, ...rows];
+	const columns = all.filter((cells) => cells.length > 1);
 	const widths = header.map((_, column) =>
-		Math.max(...all.map((cells) => cellLength({ cells, column }))),
+		Math.max(...columns.map((cells) => cellLength({ cells, column }))),
 	);
 	for (const cells of all) {
+		if (cells.length <= 1) {
+			console.log(cells.join(""));
+			continue;
+		}
 		const line = cells.map((cell, column) => {
 			const width = widths.at(column);
 			if (width === undefined) return cell;
-			if (leftAligned.includes(column)) return cell.padEnd(width);
+			if (column === 0) return cell.padEnd(width);
 			return cell.padStart(width);
 		});
 		console.log(line.join("   ").trimEnd());
