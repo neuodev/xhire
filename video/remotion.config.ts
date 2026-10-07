@@ -3,7 +3,9 @@ import { Config } from "@remotion/cli/config";
 
 // Remotion's webpack ignores tsconfig paths, so `@/` and `@repo/` are resolved here too. The
 // CLI runs from this workspace, so the working directory is its root. Markdown is imported as
-// its text, so the theme reads DESIGN.md itself instead of a copy of its tokens.
+// its text, so the theme reads DESIGN.md itself instead of a copy of its tokens. The logos in
+// brand/ sit outside this workspace, where the bundler can't serve them as files, so they come
+// inline as data URLs.
 Config.overrideWebpackConfig((config) => {
 	if (!config.module?.rules) throw new Error("Remotion's webpack config has no module rules");
 	return {
@@ -18,7 +20,15 @@ Config.overrideWebpackConfig((config) => {
 		},
 		module: {
 			...config.module,
-			rules: [...config.module.rules, { test: /\.md$/, type: "asset/source" }],
+			rules: [
+				...config.module.rules,
+				{ test: /\.md$/, type: "asset/source" },
+				{
+					test: /\.svg$/,
+					include: path.join(process.cwd(), "..", "brand"),
+					type: "asset/inline",
+				},
+			],
 		},
 	};
 });
