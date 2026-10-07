@@ -13,7 +13,7 @@ pnpm scripts cost
 | --- | --- | --- |
 | `rates.ts` | Vendor prices (USD) and the exchange rate, each with its source and date | A vendor changes prices or the pound moves |
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, agent turns, rubric questions, models), then its line items | Our screening design or our assumptions change |
-| `assessment.ts` | Stage 2: the take-home task, the sandbox that runs the candidate's code, the reviewing agent and the rubric, then its line items | Our assessment design or our assumptions change |
+| `assessment.ts` | Stage 2: the take-home task, the agent reviewing the submitted repository, and the rubric, then its line items | Our assessment design or our assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Claude agent's tool loop, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
 | `../cost.ts` | Prints the report | A new stage is added to the list |
 
