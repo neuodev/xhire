@@ -4,15 +4,126 @@
 		"description": "Screen, assess and interview every applicant with AI, in Arabic and English."
 	},
 	"logo": {
-		"name": "xhire"
+		"name": "xhire",
+		"home": "Xhire home"
 	},
 	"home": {
 		"slogan": "Post today. Hire this week.",
 		"tagline": "Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough.",
 		"cta": "Join the waitlist",
+		"announce": "Join the waitlist for {discount} off",
+		"watch": "Watch the video",
 		"switchLocale": "العربية",
 		"signIn": "Sign in",
 		"dashboard": "Dashboard"
+	},
+	"film": {
+		"label": "Xhire explained",
+		"dialect": "In Egyptian Arabic",
+		"play": "Play the video",
+		"pause": "Pause the video",
+		"mute": "Mute",
+		"unmute": "Unmute",
+		"seek": "Position",
+		"fullscreen": "Full screen"
+	},
+	"journey": {
+		"eyebrow": "How it works",
+		"title": "From posting to offer in a week",
+		"description": "What Xhire does with every applicant, from the moment they apply.",
+		"step": "Step {number}",
+		"steps": {
+			"post": {
+				"title": "Post the job and share the link",
+				"body": "Every job gets a short link. Share it on LinkedIn, WhatsApp or your careers page."
+			},
+			"apply": {
+				"title": "We start the moment they apply",
+				"body": "No waiting for the posting to close. Every applicant starts right away, all 300 of them."
+			},
+			"screen": {
+				"title": "We read every CV",
+				"body": "We read each applicant's CV and check their GitHub and LinkedIn as soon as they apply. Whoever fits moves on to the task."
+			},
+			"task": {
+				"title": "A task from the job itself",
+				"body": "Each candidate solves a technical task from the real work, and we flag who copied it from AI."
+			},
+			"interview": {
+				"title": "An interview with every candidate",
+				"body": "The assistant runs a voice interview with each one, in Arabic or English, at a time they pick. Fifty can run at once."
+			},
+			"shortlist": {
+				"title": "The best five, ranked with reasons",
+				"body": "Your shortlist arrives the same week you post, each candidate with the reason for their rank. Send the first one the offer."
+			}
+		},
+		"job": {
+			"title": "Senior Backend Engineer",
+			"details": "Cairo, full-time",
+			"open": "Open",
+			"copied": "Link copied",
+			"site": "Careers page"
+		},
+		"applicants": "applicants",
+		"task": "Technical task",
+		"review": "review",
+		"submitted": "Submitted",
+		"flagged": "AI",
+		"voice": "Voice interview",
+		"questions": {
+			"ar": "حدّثني عن آخر مشروع عملت عليه.",
+			"en": "Walk me through the last project you shipped."
+		},
+		"shortlist": "Shortlist",
+		"best": "Best",
+		"offer": "Send Mariam the offer",
+		"sent": "Offer sent to Mariam",
+		"meter": {
+			"applied": "applied",
+			"task": "on the task",
+			"interview": "interviewed",
+			"best": "best"
+		},
+		"people": {
+			"mariam": {
+				"name": "Mariam Hassan",
+				"reason": "Best task solution and clearest interview answers"
+			},
+			"sara": { "name": "Sara Adel", "reason": "Strongest projects on GitHub" },
+			"youssef": { "name": "Youssef Tarek", "reason": "Long experience with Node.js" },
+			"nada": { "name": "Nada Samy", "reason": "Strong system design answers" },
+			"karim": { "name": "Karim Fouad", "reason": "Fastest problem solver" }
+		}
+	},
+	"pricing": {
+		"eyebrow": "Pricing",
+		"title": "Pay per candidate, per stage",
+		"description": "Set how many apply, take the task and get interviewed, and see the price before you post.",
+		"stages": {
+			"applied": { "count": "applied", "control": "Applicants", "line": "CV screening" },
+			"task": { "count": "take the task", "control": "Technical task", "line": "Technical task" },
+			"interview": { "count": "interviewed", "control": "Interview", "line": "Interview" },
+			"shortlist": { "count": "shortlisted", "control": "Shortlist", "line": "Shortlist" }
+		},
+		"each": "EGP {price} per candidate",
+		"fewer": "Fewer: {stage}",
+		"more": "More: {stage}",
+		"free": "Free",
+		"currency": "EGP",
+		"full": "Full price",
+		"yours": "Your waitlist price",
+		"save": "You save EGP {amount}",
+		"fine": "For everyone who joins the waitlist before launch."
+	},
+	"footer": {
+		"about": "The AI hiring agent for recruiters in Egypt and the Gulf.",
+		"product": "Product",
+		"account": "Account",
+		"rights": "© {year} Xhire. All rights reserved."
+	},
+	"closing": {
+		"description": "Join the waitlist and get {discount} off at launch."
 	},
 	"sidebar": {
 		"navigation": "Main",

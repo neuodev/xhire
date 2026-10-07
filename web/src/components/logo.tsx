@@ -36,9 +36,11 @@ function Themed({ asset, alt, className, style }: ThemedProps) {
 const onLight = "in-data-[theme=dark]:hidden dark:in-data-[theme=system]:hidden";
 const onDark = "hidden in-data-[theme=dark]:block dark:in-data-[theme=system]:block";
 
-// The Converge mark alone; size it by its height.
-export function Mark({ className }: { className?: string }) {
-	return <Themed asset={MARK} alt="" className={cx("w-auto", className)} />;
+// The Converge mark alone; size it by its height. `inverted` is for an ink fill (bg-primary):
+// white on a light page, black on a dark one.
+export function Mark({ className, inverted = false }: { className?: string; inverted?: boolean }) {
+	const asset = inverted ? { light: MARK.dark, dark: MARK.light } : MARK;
+	return <Themed asset={asset} alt="" className={cx("w-auto", className)} />;
 }
 
 // The logo in the page's language, scaled by the font size. The mark is 100 units tall in every
