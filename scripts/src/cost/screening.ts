@@ -155,12 +155,14 @@ export const screening: Stage = {
 			name: "LinkedIn profile",
 			why: "Buy the public profile from a data provider.",
 			usdPerUse: linkedin.usdPerProfile,
+			unit: "profile",
 			usesPerCandidate: 1,
 		}),
 		fee({
 			name: "GitHub API",
 			why: "List repositories, read READMEs, trees, commits and files.",
 			usdPerUse: github.usdPerRequest,
+			unit: "request",
 			usesPerCandidate: withGithub * githubRequests,
 		}),
 		decide({

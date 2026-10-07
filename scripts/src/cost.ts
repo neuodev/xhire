@@ -15,12 +15,13 @@ import {
 	stagePriceEgp,
 	toEgp,
 } from "@/cost/calc";
+import { interview } from "@/cost/interview";
 import { applicantsPerJob, funnel } from "@/cost/job";
 import { boards, goalShare, jobsPerMonth, jobsPostedPerMonth } from "@/cost/market";
 import { currency, monthly } from "@/cost/rates";
 import { screening } from "@/cost/screening";
 
-const stages: Stage[] = [screening, assessment];
+const stages: Stage[] = [screening, assessment, interview];
 
 console.log(
 	`1 USD = ${currency.usdToEgp} EGP + ${currency.cardFxFee * 100}% card fee = ${toEgp(1).toFixed(2)} EGP\n`,

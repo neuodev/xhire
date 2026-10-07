@@ -8,6 +8,7 @@
 
 import { assessment } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
+import { interview } from "@/cost/interview";
 import { screening } from "@/cost/screening";
 
 // Applicants per job: we expect 100–250 on average. The report shows each of these.
@@ -19,6 +20,6 @@ export const funnel: Funnel = [
 	{ stage: screening, share: 1, reached: "Screened" },
 	// The company invites the best fifth of them to the take-home assessment.
 	{ stage: assessment, share: 0.2, reached: "Assessed" },
-	// The interview joins here once its stage is estimated, e.g.
-	// { stage: interview, share: 0.05, reached: "Interviewed" },
+	// The company interviews the best quarter of those: 5% of applicants.
+	{ stage: interview, share: 0.05, reached: "Interviewed" },
 ];

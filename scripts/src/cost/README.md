@@ -16,12 +16,11 @@ pnpm scripts cost --log-prefix=none
 | `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date | A vendor changes prices or the pound moves |
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `assessment.ts` | Stage 2: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
+| `interview.ts` | Stage 3: the one-hour Arabic voice interview (talk time, pace, turns, Arabic tokens), the speech vendors, recording and servers, the plan and the report | Our interview design, vendors or assumptions change |
 | `job.ts` | A whole job: applicants per job (100–250) and the share who reach each stage | Our funnel assumptions change, or a stage is added |
 | `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), our goal share of them (25%), and the share that are tech | Our market assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
 | `../cost.ts` | Prints the report | A new stage is added to the list |
-
-The interview stage is coming, in its own file.
 
 ## How a number is built
 
@@ -30,7 +29,10 @@ The interview stage is coming, in its own file.
    counting how many times it runs (once per repository, say).
 2. Each kind of item has its formula written above its helper in `calc.ts`:
    - `llm()`: a Claude call, billed by token type (cached, fresh, output).
+   - `conversation()`: a live Claude conversation. Every turn re-sends the conversation so
+     far, so its cost grows with the square of the number of turns.
    - `decide()`: a Clef request, billed on input tokens only.
+   - `fee()`: a price per unit: a profile, a minute of audio, 1,000 characters spoken.
 3. The stage total converts to EGP at `usdToEgp × (1 + cardFxFee)`.
 4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpToEgp`.
 5. A job multiplies each stage's cost and price by the candidates who reach it

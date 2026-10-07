@@ -89,6 +89,7 @@ export const assessment: Stage = {
 			name: "GitHub API",
 			why: "Download the repository as one archive.",
 			usdPerUse: github.usdPerRequest,
+			unit: "request",
 			usesPerCandidate: 1,
 		}),
 		llm({
