@@ -105,8 +105,56 @@
 		"closed": "This job is no longer accepting applications.",
 		"apply": {
 			"title": "Apply for this job",
-			"description": "Create your account, then fill in your application.",
-			"signUp": "Create an account to apply"
+			"signUp": {
+				"description": "Create your account, then fill in your application.",
+				"action": "Create an account to apply"
+			},
+			"onboard": {
+				"description": "Finish your profile, then fill in your application.",
+				"action": "Finish your profile"
+			}
+		}
+	},
+	"candidateOnboarding": {
+		"title": "Set up your profile",
+		"description": "Tell us who you are once. Every job you apply to uses this profile.",
+		"about": "About you",
+		"links": "Your work",
+		"cv": "CV",
+		"upload": "Drop your CV here, or click to choose it",
+		"submit": "Save and continue",
+		"fields": {
+			"name": "Full name",
+			"phone": "Phone number",
+			"location": "City",
+			"github": "GitHub",
+			"linkedin": "LinkedIn",
+			"portfolio": "Portfolio",
+			"cv": "CV"
+		},
+		"placeholders": {
+			"name": "Sara Ali",
+			"phone": "+20 100 123 4567",
+			"location": "Nasr City, Cairo",
+			"github": "sara-ali",
+			"linkedin": "sara-ali",
+			"portfolio": "https://behance.net/sara-ali"
+		},
+		"hints": {
+			"github": "Your username or your profile's link.",
+			"linkedin": "Your username or your profile's link.",
+			"cv": "A PDF, up to 5 MB. You can add more CVs later and pick one for each job."
+		},
+		"errors": {
+			"required": "Fill this in.",
+			"tooLong": "This is too long.",
+			"phone": "Enter a phone number with its country code, like +20 100 123 4567.",
+			"place": "Pick a place from the list.",
+			"github": "This isn't a GitHub username or profile link.",
+			"linkedin": "This isn't a LinkedIn username or profile link.",
+			"url": "Enter a link starting with https://.",
+			"cvType": "Upload your CV as a PDF.",
+			"cvSize": "Your CV must be 5 MB or less."
 		}
 	},
 	"job": {

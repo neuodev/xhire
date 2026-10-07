@@ -31,7 +31,15 @@
 			"database_name": "xhire",
 			"migrations_dir": "../packages/db/migrations"
 		}
+	],
+	// Our files, private and served only through the app, each kind under its own prefix:
+	// cvs/<user id>/<cv id>.pdf for candidates' CVs.
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "xhire"
+		}
 	]
-	// R2 and KV bindings are added here as the features that need them land; run
-	// `pnpm cf-typegen` afterwards to refresh cloudflare-env.d.ts.
+	// KV bindings are added here as the features that need them land; run `pnpm cf-typegen`
+	// afterwards to refresh cloudflare-env.d.ts.
 }

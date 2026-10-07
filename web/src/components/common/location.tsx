@@ -9,7 +9,6 @@ import { control, textDirection } from "@/components/common/input";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
-import { searchLocations } from "@/server/locations";
 
 // What the field holds: the text as typed, and the place picked from the suggestions, until
 // the text is edited again. Saving resolves text with no place picked (see saveDraft).
@@ -19,16 +18,18 @@ type Props = {
 	id?: string;
 	value: LocationValue;
 	onChange(value: LocationValue): void;
+	// Where suggestions come from: a recruiter's places, or a candidate's.
+	search(query: string): Promise<ChosenLocation[]>;
 	placeholder?: string;
 	invalid?: boolean;
 };
 
 // A text input for a place, in Arabic or English. Typing (or clicking it) opens suggestions
-// from our list of Egypt's places and the organization's own; picking one links it exactly,
-// and anything else stays the text typed.
-export function LocationInput({ id, value, onChange, placeholder, invalid }: Props) {
+// from our list of Egypt's places (and, for a recruiter, their organization's own); picking one
+// links it exactly, and anything else stays the text typed.
+export function LocationInput({ id, value, onChange, search: find, placeholder, invalid }: Props) {
 	const locale = toLocale(useLocale());
-	const { results, loading, search } = useSearch(searchLocations);
+	const { results, loading, search } = useSearch(find);
 
 	function pick(picked: ChosenLocation | null) {
 		if (picked === null) return;

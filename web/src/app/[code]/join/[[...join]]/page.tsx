@@ -7,9 +7,10 @@ import { notFound, redirect } from "next/navigation";
 
 import { CANDIDATE_METADATA } from "@/auth/candidate";
 
-// A candidate's sign-up, from a job's public page: the account is created as a candidate and lands
-// back on the job, where the application form is. Someone already signed in, or a job that no
-// longer takes applications, goes straight back to the job.
+// A candidate's sign-up, from a job's public page: the account is created as a candidate, who
+// then makes their profile (onboarding) and comes back to the job. Signing in instead comes
+// straight back to the job. Someone already signed in, or a job that no longer takes
+// applications, goes straight back to the job.
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
 	const { code } = await params;
 	if (!JOB_CODE.test(code)) notFound();
@@ -27,7 +28,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
 				routing="path"
 				path={route("join", { code })}
 				unsafeMetadata={CANDIDATE_METADATA}
-				forceRedirectUrl={posting}
+				forceRedirectUrl={route("cOnboarding", {}, { query: { job: code } })}
 				signInUrl={route("signIn", {}, { query: { redirect_url: posting } })}
 			/>
 		</main>
