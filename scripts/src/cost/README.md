@@ -37,7 +37,7 @@ The interview stage is coming, in its own file.
    (`applicants × share`), adds its slice of the fixed monthly bills, and subtracts cost
    from revenue for profit. See `jobEconomics()` in `calc.ts`.
 6. A month is a job's numbers times the jobs we run: the jobs posted on LinkedIn and
-   Wuzzuf, added up, times our goal share.
+   Wuzzuf, added up, times our goal share. A year is twelve such months.
 
 ## Reading tokens
 
