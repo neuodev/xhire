@@ -1,6 +1,7 @@
 // What a job costs: a price per candidate at each stage, in EGP. The shortlist is free, since it
-// is what the three stages produce rather than more work.
-export const PRICE = { applied: 50, task: 100, interview: 150 } as const;
+// is what the three stages produce rather than more work. These are the prices `pnpm scripts
+// cost` prints for screening, assessment review and interview; change them together.
+export const PRICE = { applied: 8, task: 12, interview: 320 } as const;
 
 // Off the whole bill, for everyone who joins the waitlist before launch.
 export const WAITLIST_DISCOUNT = 0.2;
