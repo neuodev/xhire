@@ -77,7 +77,7 @@ function printMarket() {
 
 function printJobs(jobs: JobEconomics[]) {
 	const overheadUsd = monthly.vpsUsd + monthly.cloudflareUsd;
-	console.log("Per job, in EGP");
+	console.log(`Per job, in EGP (${stageNames()})`);
 	table({
 		header: [
 			"Applicants",
@@ -121,7 +121,7 @@ function printPeriod({
 	months: number;
 }) {
 	const jobsInPeriod = jobsPerMonth * months;
-	console.log(`Per ${label} at our goal, ${whole(jobsInPeriod)} jobs, in EGP`);
+	console.log(`Per ${label} at our goal, ${whole(jobsInPeriod)} jobs, in EGP (${stageNames()})`);
 	table({
 		header: ["Applicants per job", "Revenue", "Total cost", "Profit"],
 		rows: jobs.map((job) => [
@@ -133,6 +133,11 @@ function printPeriod({
 		leftAligned: [],
 	});
 	console.log("");
+}
+
+// The stages a job's numbers include: "Screening + Assessment review + Interview".
+function stageNames(): string {
+	return funnel.map(({ stage }) => stage.name).join(" + ");
 }
 
 // Prints a table: each column as wide as its widest cell, numbers right-aligned, the
