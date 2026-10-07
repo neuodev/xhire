@@ -105,8 +105,65 @@
 		"closed": "لم تعد هذه الوظيفة تستقبل طلبات.",
 		"apply": {
 			"title": "قدّم على هذه الوظيفة",
-			"description": "أنشئ حسابك، ثم املأ طلبك.",
-			"signUp": "أنشئ حسابًا للتقديم"
+			"signUp": {
+				"description": "أنشئ حسابك، ثم املأ طلبك.",
+				"action": "أنشئ حسابًا للتقديم"
+			},
+			"onboard": {
+				"description": "أكمل ملفك، ثم املأ طلبك.",
+				"action": "أكمل ملفك"
+			}
+		}
+	},
+	"candidateOnboarding": {
+		"title": "أنشئ ملفك",
+		"description": "عرّفنا بنفسك مرة واحدة. كل وظيفة تتقدم إليها تستخدم هذا الملف.",
+		"submit": "احفظ وتابع"
+	},
+	"profile": {
+		"about": "عنك",
+		"links": "أعمالك",
+		"cv": "السيرة الذاتية",
+		"cvs": "السير الذاتية",
+		"upload": "أفلت سيرتك الذاتية هنا، أو اضغط لاختيارها",
+		"save": "احفظ",
+		"saved": "تم الحفظ.",
+		"cvDetails": "{size} · أضيفت {date}",
+		"removeCv": "احذف {name}",
+		"keepOne": "احتفظ بسيرة ذاتية واحدة على الأقل للتقديم بها.",
+		"fields": {
+			"name": "الاسم بالكامل",
+			"phone": "رقم الهاتف",
+			"location": "المدينة",
+			"github": "GitHub",
+			"linkedin": "LinkedIn",
+			"portfolio": "معرض الأعمال",
+			"cv": "السيرة الذاتية"
+		},
+		"placeholders": {
+			"name": "سارة علي",
+			"phone": "010 0123 4567",
+			"location": "مدينة نصر، القاهرة",
+			"github": "sara-ali",
+			"linkedin": "sara-ali",
+			"portfolio": "https://behance.net/sara-ali"
+		},
+		"hints": {
+			"github": "اسم المستخدم أو رابط ملفك.",
+			"linkedin": "اسم المستخدم أو رابط ملفك.",
+			"cv": "ملف PDF حتى 5 ميجابايت."
+		},
+		"errors": {
+			"required": "املأ هذا الحقل.",
+			"tooLong": "هذا أطول من اللازم.",
+			"phone": "أدخل رقم هاتفك المحمول، مثل ‎010 0123 4567.",
+			"place": "اختر مكانًا من القائمة.",
+			"github": "هذا ليس اسم مستخدم أو رابط ملف على GitHub.",
+			"linkedin": "هذا ليس اسم مستخدم أو رابط ملف على LinkedIn.",
+			"url": "أدخل رابطًا يبدأ بـ https://.",
+			"cvType": "ارفع سيرتك الذاتية بصيغة PDF.",
+			"cvSize": "يجب ألا يزيد حجم سيرتك الذاتية عن 5 ميجابايت.",
+			"cvDuplicate": "هذه السيرة الذاتية موجودة بالفعل في قائمتك."
 		}
 	},
 	"job": {
@@ -169,5 +226,13 @@
 	"onboarding": {
 		"title": "جهّز مساحة شركتك",
 		"description": "أنشئ مساحة عمل لشركتك، أو انضم إلى مساحة دُعيت إليها."
+	},
+	"clerk": {
+		"emailPlaceholder": "ahmed@company.com",
+		"passwordPlaceholder": "••••••••",
+		"firstNamePlaceholder": "أحمد",
+		"lastNamePlaceholder": "محمود",
+		"usernamePlaceholder": "ahmed",
+		"phonePlaceholder": "+20 100 123 4567"
 	}
 }

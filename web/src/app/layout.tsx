@@ -1,5 +1,4 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { arSA, enUS } from "@clerk/localizations";
 import { ClerkProvider } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
@@ -10,6 +9,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { clerkAppearance } from "@/auth/appearance";
+import { clerkLocalization } from "@/auth/localization";
 import { Commands } from "@/components/dev/commands";
 import { direction, isLocale } from "@/i18n/config";
 import { THEME_COOKIE, toTheme } from "@/theme/config";
@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
 				<ClerkProvider
-					localization={locale === "en" ? enUS : arSA}
+					localization={await clerkLocalization(locale)}
 					appearance={clerkAppearance}
 					signInUrl={route("signIn")}
 					signUpUrl={route("signUp")}

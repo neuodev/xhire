@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { route } from "@xhire/common";
+import { asUserId, route } from "@xhire/common";
 import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound } from "next/navigation";
@@ -66,23 +66,37 @@ async function Closed({ show }: { show: boolean }) {
 	);
 }
 
-// Applying starts with a candidate account: a signed-out visitor is asked to create one, and
-// comes back here once it exists. The application form for signed-in candidates comes next.
+// Applying starts with a candidate account and profile: a signed-out visitor is asked to create
+// the account, and a candidate who has not made their profile yet to make it; both come back
+// here after. The application form for candidates with a profile comes next.
 async function Apply({ code, open }: { code: string; open: boolean }) {
 	const t = await getTranslations("posting.apply");
 	if (!open) return null;
-	const { userId } = await auth();
-	if (userId !== null) return null;
+	const step = await nextStep(code);
+	if (step === null) return null;
 
 	// Summary's column, continuing below it: its bottom padding is the gap between sections.
 	return (
 		<div className="mx-auto w-full max-w-5xl px-8 pb-8">
 			<Section title={t("title")}>
-				<p className="text-body-md text-body">{t("description")}</p>
-				<ButtonLink href={route("join", { code })} className="self-start">
-					{t("signUp")}
+				<p className="text-body-md text-body">{t(`${step.name}.description`)}</p>
+				<ButtonLink href={step.href} className="self-start">
+					{t(`${step.name}.action`)}
 				</ButtonLink>
 			</Section>
 		</div>
 	);
+}
+
+type Step = { name: "signUp" | "onboard"; href: string };
+
+// What the visitor has to do before they can apply here: sign up, or make their profile. Null
+// when there is nothing (a candidate with a profile) or they cannot apply (a recruiter).
+async function nextStep(code: string): Promise<Step | null> {
+	const { userId } = await auth();
+	if (userId === null) return { name: "signUp", href: route("join", { code }) };
+	const user = asUserId(userId);
+	if (user === null || !(await isCandidate())) return null;
+	if ((await models.candidates.get(user)) !== null) return null;
+	return { name: "onboard", href: route("cOnboarding", {}, { query: { job: code } }) };
 }

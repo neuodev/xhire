@@ -9,10 +9,13 @@ import { allNames, typedName } from "@/schemas/names";
 // How many places a search returns: enough to pick from, few enough to scan.
 const SEARCH_LIMIT = 10;
 
-// What an organization can use: our seeded list, and the places it added itself.
-export function availableTo(orgId: OrgId) {
-	return (eb: ExpressionBuilder<Tables & { parent: Tables["locations"] }, "locations">) =>
-		eb.or([eb("locations.orgId", "is", null), eb("locations.orgId", "=", orgId)]);
+// What an organization can use: our seeded list, and the places it added itself. Without an
+// organization (a candidate), our seeded list only.
+export function availableTo(orgId: OrgId | null) {
+	return (eb: ExpressionBuilder<Tables & { parent: Tables["locations"] }, "locations">) => {
+		if (orgId === null) return eb("locations.orgId", "is", null);
+		return eb.or([eb("locations.orgId", "is", null), eb("locations.orgId", "=", orgId)]);
+	};
 }
 
 // Locations as LocationSchema reads them: each with its governorate's name.
@@ -34,8 +37,9 @@ export function selectLocations() {
 }
 
 export class Locations {
-	// A place the organization can use; null for an unknown id or another's custom place.
-	async get(orgId: OrgId, id: string): Promise<Location | null> {
+	// A place the organization can use (a listed one, with orgId null); null for an unknown id
+	// or another's custom place.
+	async get(orgId: OrgId | null, id: string): Promise<Location | null> {
 		const row = await selectLocations()
 			.where("locations.id", "=", id)
 			.where(availableTo(orgId))
@@ -46,8 +50,9 @@ export class Locations {
 	// The places matching what the user typed, best first: districts and the organization's own
 	// places before governorates, since a job is usually somewhere more precise than a whole
 	// governorate; then a match at the start of a name, at the start of a word, anywhere. With
-	// nothing typed, the places the organization's jobs use (see recent()).
-	async search(orgId: OrgId, query: string): Promise<Location[]> {
+	// nothing typed, the places the organization's jobs use (see recent()). With orgId null (a
+	// candidate), our list only.
+	async search(orgId: OrgId | null, query: string): Promise<Location[]> {
 		const text = searchable(query);
 		if (text === "") return this.recent(orgId);
 
@@ -64,8 +69,10 @@ export class Locations {
 	}
 
 	// The places the organization's jobs are based in, most recently worked on first: what a
-	// recruiter most likely picks again. None for an organization with no located jobs yet.
-	async recent(orgId: OrgId): Promise<Location[]> {
+	// recruiter most likely picks again. None for an organization with no located jobs yet, or
+	// without an organization.
+	async recent(orgId: OrgId | null): Promise<Location[]> {
+		if (orgId === null) return [];
 		const rows = await selectLocations()
 			.innerJoin("jobs", "jobs.locationId", "locations.id")
 			.where("jobs.orgId", "=", orgId)
@@ -78,7 +85,7 @@ export class Locations {
 
 	// The place this text names exactly, in either language or by one of its aliases; null when
 	// none, or several, do.
-	async find(orgId: OrgId, text: string): Promise<Location | null> {
+	async find(orgId: OrgId | null, text: string): Promise<Location | null> {
 		const wanted = searchable(text);
 		const matches = (await this.search(orgId, text)).filter((location) =>
 			allNames(location).some((name) => searchable(name) === wanted),

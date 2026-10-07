@@ -4,7 +4,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/common/button";
-import { Navbar } from "@/components/navbar";
 import { setLocale } from "@/i18n/actions";
 import { type Locale, locales, toLocale } from "@/i18n/config";
 import { setTheme } from "@/theme/actions";
@@ -12,31 +11,25 @@ import { THEME_COOKIE, type Theme, themes, toTheme } from "@/theme/config";
 
 // How the platform looks to its user, recruiter or candidate: its language and its theme. Each
 // choice is a form posting to a server action that sets its cookie, so it works before
-// hydration and the page comes back already switched. The page guards its own access.
+// hydration and the page comes back already switched.
 export async function Preferences() {
 	const t = await getTranslations("settings");
 	const locale = toLocale(await getLocale());
 	const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);
 
 	return (
-		<>
-			<Navbar crumbs={[{ label: t("title") }]} />
-			<section className="mx-auto flex max-w-5xl flex-col gap-6 px-8 py-8">
-				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-				<ul className="flex flex-col divide-y divide-hairline rounded-md border border-hairline bg-canvas-elevated">
-					<Setting label={t("language")} hint={t("languageHint")}>
-						{locales.map((option) => (
-							<LocaleChoice key={option} locale={option} current={option === locale} />
-						))}
-					</Setting>
-					<Setting label={t("theme")} hint={t("themeHint")}>
-						{themes.map((option) => (
-							<ThemeChoice key={option} theme={option} current={option === theme} />
-						))}
-					</Setting>
-				</ul>
-			</section>
-		</>
+		<ul className="flex flex-col divide-y divide-hairline rounded-md border border-hairline bg-canvas-elevated">
+			<Setting label={t("language")} hint={t("languageHint")}>
+				{locales.map((option) => (
+					<LocaleChoice key={option} locale={option} current={option === locale} />
+				))}
+			</Setting>
+			<Setting label={t("theme")} hint={t("themeHint")}>
+				{themes.map((option) => (
+					<ThemeChoice key={option} theme={option} current={option === theme} />
+				))}
+			</Setting>
+		</ul>
 	);
 }
 

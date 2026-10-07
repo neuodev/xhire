@@ -1,0 +1,185 @@
+"use server";
+
+import { orNull, route, safe, safeAsync, type UserId } from "@xhire/common";
+import {
+	type CandidateProfile,
+	type ChosenLocation,
+	type Cv,
+	chosenLocation,
+	JOB_CODE,
+	models,
+} from "@xhire/db";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
+import {
+	cvError,
+	type ProfileError,
+	type ProfileErrors,
+	ProfileSchema,
+	type ProfileValues,
+} from "@/components/candidates/schema";
+import { bucket } from "@/server/bucket";
+
+// The candidate's server actions. Every export of a "use server" file is a public endpoint the
+// browser can call, so each re-checks the candidate, and nothing else is exported from here.
+
+// The places matching what the candidate typed, best first: our list of Egypt's places.
+export async function searchPlaces(query: string): Promise<ChosenLocation[]> {
+	await requireCandidateAccount();
+	const places = await models.locations.search(null, z.string().max(200).parse(query));
+	return places.map(chosenLocation);
+}
+
+// What the onboarding form sends: its values as JSON, the CV, and the job to return to.
+const OnboardingSchema = z.strictObject({
+	values: z.string(),
+	cv: z.instanceof(File),
+	job: z.string(),
+});
+
+// Saves a new candidate's profile and first CV, then takes them back to the job they came from
+// (or to the jobs to browse). Returns what is wrong when the form does not check out.
+export async function onboard(data: FormData): Promise<ProfileErrors> {
+	const { userId } = await requireCandidateAccount();
+	const submission = OnboardingSchema.parse(Object.fromEntries(data));
+	const json = safe(() => JSON.parse(submission.values));
+	if (json.errored()) throw new Error("The onboarding form sent values that are not JSON");
+	const values = parseProfile(json.unwrap());
+
+	const locationId = await resolvePlace(values.location);
+	if (locationId === null) return { location: "place" };
+	const problem = await checkCv(submission.cv);
+	if (problem !== null) return { cv: problem };
+
+	// Onboarding again with a CV they already have adds no copy, and is no error.
+	const profile = toProfile(values, locationId);
+	await storeCv(userId, submission.cv, async (cv) => {
+		const saved = await models.candidates.onboard({ userId, profile, cv });
+		return saved.cv;
+	});
+	redirect(await nextPage(submission.job));
+}
+
+// Saves the candidate's edited profile, from their settings. Returns what is wrong, or nothing
+// once it is saved.
+export async function updateProfile(form: unknown): Promise<ProfileErrors> {
+	const { userId } = await requireCandidate();
+	const values = parseProfile(form);
+	const locationId = await resolvePlace(values.location);
+	if (locationId === null) return { location: "place" };
+
+	await models.candidates.update(userId, toProfile(values, locationId));
+	revalidatePath(route("cSettings"));
+	return {};
+}
+
+// Adds a CV to the candidate's list, from their settings. Returns what is wrong with the file
+// (including that they already have it), or null once it is added.
+export async function addCv(data: FormData): Promise<ProfileError | null> {
+	const { userId } = await requireCandidate();
+	const cv = z.instanceof(File).parse(data.get("cv"));
+	const problem = await checkCv(cv);
+	if (problem !== null) return problem;
+
+	const added = await storeCv(userId, cv, ({ key, ...file }) =>
+		models.cvs.add({ userId, key, file }),
+	);
+	if (added === null) return "cvDuplicate";
+	revalidatePath(route("cSettings"));
+	return null;
+}
+
+// Removes one of the candidate's CVs, and its file, unless it is their last.
+export async function removeCv(id: string): Promise<void> {
+	const { userId } = await requireCandidate();
+	const removed = await models.cvs.remove(userId, z.uuid().parse(id));
+	if (removed === null) return;
+	await bucket().delete(removed.key);
+	revalidatePath(route("cSettings"));
+}
+
+// The profile's values as the form sent them, which the form checks before sending.
+function parseProfile(form: unknown): ProfileValues {
+	const parsed = ProfileSchema.safeParse(form);
+	if (!parsed.success) throw new Error("The profile form sent values it should have rejected");
+	return parsed.data;
+}
+
+function toProfile(values: ProfileValues, locationId: string): CandidateProfile {
+	return {
+		name: values.name,
+		phone: values.phone,
+		locationId,
+		github: orNull(values.github),
+		linkedin: orNull(values.linkedin),
+		portfolio: orNull(values.portfolio),
+	};
+}
+
+// The listed place the address field names: the one picked from its suggestions, else the one
+// with exactly the typed name. Null when neither is one of ours: a candidate cannot add places.
+async function resolvePlace(location: ProfileValues["location"]): Promise<string | null> {
+	const place = await findPlace(location);
+	if (place === null) return null;
+	return place.id;
+}
+
+function findPlace(location: ProfileValues["location"]) {
+	if (location.picked !== null) return models.locations.get(null, location.picked.id);
+	return models.locations.find(null, location.text);
+}
+
+// What is wrong with the CV: not a PDF (by its type and its first bytes), or over 5 MB.
+async function checkCv(cv: File): Promise<ProfileError | null> {
+	const problem = cvError(cv);
+	if (problem !== null) return problem;
+	const head = new TextDecoder().decode(await cv.slice(0, 5).arrayBuffer());
+	if (head !== "%PDF-") return "cvType";
+	return null;
+}
+
+type StoredCv = { key: string; name: string; size: number; sha256: string };
+
+// Stores the CV in the bucket under cvs/<user id>/, hashed, then saves its row with `save`,
+// which returns null when the candidate already has the file. The stored copy goes again when
+// the row is not saved, failing or a duplicate, so no file is left that nothing points to. Each
+// upload gets its own key, never the hash: deleting a duplicate's copy must not touch the file
+// it duplicates.
+async function storeCv(
+	userId: UserId,
+	cv: File,
+	save: (stored: StoredCv) => Promise<Cv | null>,
+): Promise<Cv | null> {
+	const bytes = await cv.arrayBuffer();
+	const key = `cvs/${userId}/${crypto.randomUUID()}.pdf`;
+	await bucket().put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
+
+	const saved = await safeAsync(async () =>
+		save({ key, name: cv.name, size: cv.size, sha256: await sha256(bytes) }),
+	);
+	if (saved.errored()) {
+		await bucket().delete(key);
+		throw saved.error();
+	}
+	const added = saved.unwrap();
+	if (added === null) await bucket().delete(key);
+	return added;
+}
+
+// A file's SHA-256, in lower-case hex.
+async function sha256(bytes: ArrayBuffer): Promise<string> {
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+	return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// The job the candidate was applying to when they signed up, if it is still published; else
+// the jobs to browse.
+async function nextPage(code: string): Promise<string> {
+	if (!JOB_CODE.test(code)) return route("cJobs");
+	const job = await models.jobs.getPublished(code);
+	if (job === null) return route("cJobs");
+	return route("posting", { code });
+}

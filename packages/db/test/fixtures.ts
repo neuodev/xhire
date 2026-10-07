@@ -13,6 +13,12 @@ export function newOrgId(): OrgId {
 	return OrgIdSchema.parse(clerkId("org_"));
 }
 
+// A SHA-256 in hex, as an uploaded file's: a different file every call.
+export function newSha256(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(32));
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function newUserId(): UserId {
 	return UserIdSchema.parse(clerkId("user_"));
 }

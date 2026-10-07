@@ -149,6 +149,18 @@ describe("Locations.get", () => {
 		expect(await locations.get(orgId, cairo?.id ?? "")).toEqual(cairo);
 	});
 
+	it("gives a candidate, with no organization, listed places only", async () => {
+		const own = await locations.add(newOrgId(), "Head office");
+		const [maadi] = await locations.search(null, "Maadi");
+
+		expect(maadi).toMatchObject({ name: { en: "Maadi" } });
+		expect(await locations.get(null, maadi?.id ?? "")).toEqual(maadi);
+		expect(await locations.get(null, own.id)).toBeNull();
+		expect(await locations.search(null, "Head office")).toEqual([]);
+		expect(await locations.search(null, "")).toEqual([]);
+		expect(await locations.find(null, "maadi")).toEqual(maadi);
+	});
+
 	it("returns null for an unknown id and another organization's place", async () => {
 		const theirs = await locations.add(newOrgId(), "Their office");
 

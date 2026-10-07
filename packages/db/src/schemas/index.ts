@@ -2,6 +2,8 @@
 // Client components import these from `@xhire/db/schemas`; the models (`@xhire/db`) reach the
 // database, which only exists on the server.
 export * from "@/schemas/assessments";
+export * from "@/schemas/candidates";
+export * from "@/schemas/cvs";
 export * from "@/schemas/jobs";
 export * from "@/schemas/locations";
 export * from "@/schemas/skills";
