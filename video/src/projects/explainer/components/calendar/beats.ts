@@ -2,7 +2,7 @@ import { INTERVIEWS } from "@/projects/explainer/components/calendar/layout";
 import { scenes, word } from "@/projects/explainer/timeline";
 
 const scene = "calendar";
-const seven = word({ scene, text: "سبع" });
+const seven = word({ scene, text: "7" });
 const became = word({ scene, text: "بقى" });
 const one = word({ scene, text: "واحد" });
 
@@ -12,10 +12,10 @@ export const FLIGHT = 8;
 
 // The scene's beats, in local frames, set by Ahmed's words.
 export const beats = {
-	// The weeks fill while he says "اللي كان هياخد مننا", done just before "سبع".
+	// The weeks fill while he says "اللي كان هياخد مننا", done just before "7".
 	fillFrom: 2,
 	fillTo: seven.from - 3,
-	// "سبع": the label and its bracket.
+	// "7": the label and its bracket.
 	label: seven.from - 2,
 	// "بقى": the blocks start gathering.
 	gather: became.from - 3,

@@ -28,7 +28,7 @@ export function Code() {
 	return (
 		<Reveal
 			from={beat.reveal.task}
-			until={beat.reveal.project}
+			until={beat.reveal.interview}
 		>
 			<Card
 				lifted

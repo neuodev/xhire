@@ -7,7 +7,7 @@ import { Weeks } from "@/projects/explainer/components/calendar/weeks";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 
-// "سبع أسابيع، بقى ميعاد واحد": seven weeks of interviews collapse into one slot.
+// "7 اسابيع، بقى ميعاد واحد": seven weeks of interviews collapse into one slot.
 export function Calendar() {
 	const frame = useCurrentFrame();
 	const opacity = interpolate(frame, [beats.fade, beats.end], [1, 0], clamp);

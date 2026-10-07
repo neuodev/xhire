@@ -5,7 +5,7 @@ import { clamp, progress } from "@/projects/explainer/components/motion";
 import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
 
-// "٧ أسابيع" over a thin bracket spanning all seven weeks, on "سبع"; both clear on "بقى".
+// "٧ أسابيع" over a thin bracket spanning all seven weeks, on "7"; both clear on "بقى".
 export function Span() {
 	const frame = useCurrentFrame();
 	const enter = progress({ frame, at: beats.label, frames: 10 });

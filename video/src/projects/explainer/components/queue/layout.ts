@@ -9,23 +9,24 @@ function at(text: string) {
 // When things happen, in frames from the scene's first frame, each on Ahmed's word.
 export const beat = {
 	enter: 0,
-	// "اتنين من الفريق": the two people of the team step in.
-	team: at("اتنين").from - 2,
+	// "ضيعنا وقت كتير نراجع CVs وجيتهاب ناس مش مناسبين اصلا": the team's hours climb while
+	// every CV is read.
+	review: { from: at("ضيعنا").from, to: at("اصلا").to },
+	// "وبعدها 4 من الفريق": the four people of the team step in.
+	team: at("4").from - 2,
 	teamLabel: at("الفريق").from - 2,
-	// "7 إنترفيوز في الإسبوع": week one, one interview at a time.
+	// "7 انترفيوز في الاسبوع": week one, one interview at a time.
 	firstInterview: at("7").from,
-	// "بعد شهر": the other three weeks go by fast.
-	month: at("بعد").from,
-	// "أقل من 10%"
-	less: at("أقل").from - 3,
-	// The 28th interview lands near the end of "10%".
-	lastInterview: at("10%").from + 9,
+	// "وفضلنا كدة اكتر من شهر": the other three weeks go by fast.
+	month: at("وفضلنا").from,
+	// The 28th interview lands near the end of "10٪".
+	lastInterview: at("10٪").from + 9,
 	// "واخترنا": the last one reached steps out of the line.
 	chose: at("واخترنا").from - 2,
 	// "على القد"
 	barely: at("على").from - 2,
-	// "وأحسن واحد": the long glide back to the best one.
-	best: at("وأحسن").from - 3,
+	// "واحسن واحد": the long glide back to the best one.
+	best: at("واحسن").from - 3,
 	// The ring draws as the glide settles, by the end of "واحد".
 	bestRing: at("واحد").to - 6,
 	end: scenes.queue.duration,
@@ -34,14 +35,15 @@ export const beat = {
 // Frames the whole scene takes to fade to the plain canvas at its end.
 export const FADE_OUT = 6;
 
-// The interviews: two people, 7 a week, 4 weeks.
+// The interviews: four people, 7 a week, an hour each, over the month.
 export const PER_WEEK = 7;
 export const WEEKS = 4;
 export const INTERVIEWS = PER_WEEK * WEEKS;
-export const HOURS_EACH = 2;
+export const HOURS_EACH = 1;
 
-// Frames between two interviews in the first week, said out loud.
-const WEEKLY_STEP = 13;
+// Frames between two interviews in the first week, said out loud: at most 13, and tighter
+// when the month starts sooner, so week one is full before the quick run.
+const WEEKLY_STEP = Math.min(13, Math.floor((beat.month - beat.firstInterview) / PER_WEEK));
 
 // The frame interview `index` (0 first) is held: week one in step with the words, the rest
 // of the month in a quick run.
@@ -67,10 +69,10 @@ export const QUEUE = {
 	y: 600,
 	avatar: 88,
 	spacing: 104,
-	front: 1480,
+	front: 1420,
 	// How far the camera pulls back once the month is up: the most that still fits all 28
 	// between the team chip and x 120.
-	wide: 0.47,
+	wide: 0.45,
 	// The close-up on the one picked, centred.
 	chosenX: 960,
 	chosenScale: 1.05,
@@ -82,6 +84,10 @@ export const QUEUE = {
 	// How far the chosen one steps up out of the line.
 	lift: 32,
 };
+
+// Reading every applicant's CV first: 5 minutes each, as in the cost model's CV screening
+// (scripts/src/cost/savings.ts).
+export const REVIEW_HOURS = (QUEUE.total * 5) / 60;
 
 // The last one reached, who is picked.
 export const CHOSEN = INTERVIEWS - 1;
@@ -119,7 +125,7 @@ const opening: View = { anchor: QUEUE.front, focus: 0, scale: 1 };
 
 // The camera's moves, each a glide from wherever the last one left it.
 const shots: Shot[] = [
-	// "بعد شهر": pull back until the team and all 28 fit.
+	// "وفضلنا كدة اكتر من شهر": pull back until the team and all 28 fit.
 	{ at: beat.month - 3, frames: 29, view: { anchor: QUEUE.front, focus: 0, scale: QUEUE.wide } },
 	// "واخترنا": back in on the one picked.
 	{
@@ -131,7 +137,7 @@ const shots: Shot[] = [
 			scale: QUEUE.chosenScale,
 		},
 	},
-	// "وأحسن واحد": far back along the line to the best one.
+	// "واحسن واحد": far back along the line to the best one.
 	{
 		at: beat.best,
 		frames: 21,

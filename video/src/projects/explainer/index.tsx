@@ -26,49 +26,49 @@ function Scenes() {
 	return (
 		<Series>
 			<Series.Sequence
-				durationInFrames={310}
+				durationInFrames={327}
 				name="Flood"
 			>
 				<Flood />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={425}
+				durationInFrames={613}
 				name="Queue"
 			>
 				<Queue />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={220}
+				durationInFrames={185}
 				name="Cheaters"
 			>
 				<Cheaters />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={217}
+				durationInFrames={224}
 				name="Screening"
 			>
 				<Screening />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={124}
+				durationInFrames={147}
 				name="Assessment"
 			>
 				<Assessment />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={225}
+				durationInFrames={241}
 				name="Interviews"
 			>
 				<Interviews />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={105}
+				durationInFrames={131}
 				name="Calendar"
 			>
 				<Calendar />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={252}
+				durationInFrames={250}
 				name="Pipeline"
 			>
 				<Pipeline />

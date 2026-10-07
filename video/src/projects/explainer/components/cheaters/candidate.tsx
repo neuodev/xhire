@@ -10,7 +10,6 @@ import { color, radius, space, text } from "@/shared/theme";
 
 const ROWS = [
 	{ id: "task", label: "الـ task", tick: beat.tick.task, flip: beat.flip.task },
-	{ id: "project", label: "الـ project", tick: beat.tick.project, flip: beat.flip.project },
 	{
 		id: "interview",
 		label: "الـ interview",
@@ -21,7 +20,7 @@ const ROWS = [
 
 type Row = (typeof ROWS)[number];
 
-// The perfect candidate: name, role, three ticked checks and a photo. It turns red when the
+// The perfect candidate: name, role, two ticked checks and a photo. It turns red when the
 // photo peels off, then shrinks into the right column as the index of the reveals.
 export function Candidate() {
 	const frame = useCurrentFrame();
@@ -136,7 +135,7 @@ function Checks() {
 	);
 }
 
-// One of the three things the candidate passed: ticked in at first, flipped to a red X when
+// One of the two things the candidate passed: ticked in at first, flipped to a red X when
 // its reveal lands.
 function Check({ row }: { row: Row }) {
 	const frame = useCurrentFrame();

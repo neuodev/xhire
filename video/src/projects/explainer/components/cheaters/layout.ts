@@ -15,6 +15,3 @@ export const panel = { width: 320, height: 360, fold: 300, avatar: 240 };
 
 // The left area where one reveal shows at a time, and how far a reveal slides in or out.
 export const area = { left: 220, top: 140, width: 920, height: 720, shift: 64 };
-
-// The repo's contribution grid: one week per column, one day per row.
-export const grid = { columns: 20, rows: 7, cell: 30, gap: 8, commit: { column: 19, row: 3 } };

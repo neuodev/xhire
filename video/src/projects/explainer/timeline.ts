@@ -6,20 +6,20 @@ export const FPS = 30;
 // Each scene's first frame and length in the film, cut in the silences between Ahmed's lines.
 // index.tsx repeats the lengths as literals for Studio; keep both in step.
 export const scenes = {
-	flood: { from: 0, duration: 310 },
-	queue: { from: 310, duration: 425 },
-	cheaters: { from: 735, duration: 220 },
-	screening: { from: 955, duration: 217 },
-	assessment: { from: 1172, duration: 124 },
-	interviews: { from: 1296, duration: 225 },
-	calendar: { from: 1521, duration: 105 },
-	pipeline: { from: 1626, duration: 252 },
+	flood: { from: 0, duration: 327 },
+	queue: { from: 327, duration: 613 },
+	cheaters: { from: 940, duration: 185 },
+	screening: { from: 1125, duration: 224 },
+	assessment: { from: 1349, duration: 147 },
+	interviews: { from: 1496, duration: 241 },
+	calendar: { from: 1737, duration: 131 },
+	pipeline: { from: 1868, duration: 250 },
 };
 
 export type Scene = keyof typeof scenes;
 
-// The voice-over runs 61.08 s; the end card holds 1.5 s past it so xhire.net can be read.
-export const duration = 1878;
+// The voice-over runs 69.08 s; the end card holds 1.5 s past it so xhire.net can be read.
+export const duration = 2118;
 
 const TranscriptSchema = z.array(
 	z.strictObject({ word: z.string(), start: z.number(), end: z.number() }),
