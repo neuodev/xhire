@@ -89,7 +89,7 @@ export function llm(call: {
 		`${kilo(call.outputTokens)} out + ${kilo(call.thinkingTokens)} thinking`,
 	];
 	if (call.batch) parts.push("batch");
-	if (call.callsPerCandidate !== 1) parts.push(`× ${call.callsPerCandidate}`);
+	if (call.callsPerCandidate !== 1) parts.push(`× ${times(call.callsPerCandidate)}`);
 
 	return {
 		name: call.name,
@@ -129,7 +129,7 @@ export function decide(call: {
 		call.model,
 		`${kilo(call.stateTokens)} state + ${call.questions} questions = ${kilo(inputTokens)} in`,
 	];
-	if (call.requestsPerCandidate !== 1) parts.push(`× ${call.requestsPerCandidate}`);
+	if (call.requestsPerCandidate !== 1) parts.push(`× ${times(call.requestsPerCandidate)}`);
 	const usdPerRequest =
 		((inputTokens * clef[call.model].input) / MILLION) * (1 + call.retryOverhead);
 
@@ -154,7 +154,7 @@ export function fee(item: {
 	return {
 		name: item.name,
 		why: item.why,
-		detail: `$${item.usdPerUse} per use × ${item.usesPerCandidate}`,
+		detail: `$${item.usdPerUse} per use × ${times(item.usesPerCandidate)}`,
 		usd: item.usdPerUse * item.usesPerCandidate,
 	};
 }
@@ -263,6 +263,11 @@ export function jobEconomics({
 		profitEgp,
 		margin: revenueEgp === 0 ? 0 : profitEgp / revenueEgp,
 	};
+}
+
+// A count per candidate, at most two decimals: 0.75, 10.65.
+function times(count: number): string {
+	return String(Number(count.toFixed(2)));
 }
 
 function kilo(tokens: number): string {

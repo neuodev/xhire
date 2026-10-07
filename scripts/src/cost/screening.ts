@@ -1,9 +1,11 @@
-// Stage 1: screening. We read a candidate's CV, LinkedIn and GitHub and score them against
-// the job. Nothing here needs Arabic: every candidate writes in English.
+// Stage 1: screening. We read a candidate's CV, LinkedIn and, for tech roles, GitHub, and
+// score them against the job. Nothing here needs Arabic: every candidate writes in
+// English.
 //
 // How it runs, per candidate:
 //   1. Clean up the CV and the LinkedIn profile into plain text: no PDF, no layout, no
 //      boilerplate. Our own code, so free apart from engine time.
+//   Steps 2–4 run only for candidates to tech roles, the only ones with a GitHub to read.
 //   2. Clef picks the repositories worth reading: it sees a one-paragraph summary of each
 //      public repository and answers "is this relevant to the job?" for each. We keep the
 //      top `maxReposReviewed`.
@@ -13,13 +15,14 @@
 //      what it does, how well it is built, what it says about the candidate. Nobody waits
 //      on it, so it goes through the Batch API at half price. This is the only place we
 //      use Claude.
-//   5. Clef reads the CV, LinkedIn and digests against the job and answers the rubric's
+//   5. Clef reads the CV, LinkedIn and any digests against the job and answers the rubric's
 //      questions (scores, yes/no knockouts).
 //
 // Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
 // report recomputes. Token counts are in tokens (~0.75 English words each).
 
 import { container, decide, fee, llm, type Stage } from "@/cost/calc";
+import { market } from "@/cost/market";
 import { type ClaudeModel, type ClefModel, github, linkedin } from "@/cost/rates";
 
 // Which model does what. Swap in "claude-haiku-5-5" for a cheaper reviewer, or
@@ -35,8 +38,8 @@ const job = {
 	descriptionTokens: 1_500,
 };
 
-// The candidate's material after our cleanup. Every candidate gives us a CV, a LinkedIn
-// and a GitHub.
+// The candidate's material after our cleanup. Every candidate gives us a CV and a
+// LinkedIn; candidates to tech roles also give us a GitHub.
 const material = {
 	// Pages in a typical CV.
 	cvPages: 2,
@@ -46,7 +49,7 @@ const material = {
 	linkedinProfileTokens: 1_200,
 };
 
-// The candidate's GitHub.
+// A tech candidate's GitHub.
 const repos = {
 	// Public repositories they own, forks left out. Clef asks one question per repository,
 	// so at most 64.
@@ -116,6 +119,8 @@ const engine = {
 // ---------------------------------------------------------------------------------------
 // Derived values: nothing to tune below this line, only the parameters above combined.
 
+// Candidates to tech roles: the share of jobs that are tech, from market.ts.
+const withGithub = market.techShare;
 const reposReviewed = Math.min(repos.maxReposReviewed, repos.listed);
 const cvTokens = material.cvPages * material.tokensPerCvPage;
 const treeTokens = repo.filesInTree * repo.tokensPerPath;
@@ -131,14 +136,16 @@ const repoReviewInput =
 	repo.commitsTokens +
 	treeTokens +
 	repo.filesReadPerRepo * repo.tokensPerFile;
-// Step 5 reads the whole candidate.
+// Step 5 reads the whole candidate: on average, a tech candidate's digests weighed by how
+// many candidates are tech.
 const scoringState =
 	job.descriptionTokens +
 	cvTokens +
 	material.linkedinProfileTokens +
-	reposReviewed * repoReview.digestTokens;
+	withGithub * reposReviewed * repoReview.digestTokens;
 
-// List the repositories, open each README, then per kept repository: tree, commits, files.
+// For a tech candidate: list the repositories, open each README, then per kept
+// repository: tree, commits, files.
 const githubRequests = 1 + repos.listed + reposReviewed * (2 + repo.filesReadPerRepo);
 
 export const screening: Stage = {
@@ -154,7 +161,7 @@ export const screening: Stage = {
 			name: "GitHub API",
 			why: "List repositories, read READMEs, trees, commits and files.",
 			usdPerUse: github.usdPerRequest,
-			usesPerCandidate: githubRequests,
+			usesPerCandidate: withGithub * githubRequests,
 		}),
 		decide({
 			name: "Clef: pick repos",
@@ -164,7 +171,7 @@ export const screening: Stage = {
 			questions: repos.listed,
 			tokensPerQuestion: questions.tokensPerRepoQuestion,
 			retryOverhead,
-			requestsPerCandidate: 1,
+			requestsPerCandidate: withGithub,
 		}),
 		decide({
 			name: "Clef: pick files",
@@ -174,7 +181,7 @@ export const screening: Stage = {
 			questions: repo.filesInTree,
 			tokensPerQuestion: questions.tokensPerFileQuestion,
 			retryOverhead,
-			requestsPerCandidate: reposReviewed,
+			requestsPerCandidate: withGithub * reposReviewed,
 		}),
 		llm({
 			name: "Repo digest",
@@ -187,11 +194,11 @@ export const screening: Stage = {
 			thinkingTokens: repoReview.thinkingTokens,
 			batch: true,
 			retryOverhead,
-			callsPerCandidate: reposReviewed,
+			callsPerCandidate: withGithub * reposReviewed,
 		}),
 		decide({
 			name: "Clef scoring",
-			why: "Score the CV, LinkedIn and repo digests against the job's rubric.",
+			why: "Score the CV, LinkedIn and any repo digests against the job's rubric.",
 			model: models.scoring,
 			stateTokens: scoringState,
 			questions: questions.rubric,

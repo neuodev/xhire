@@ -1,8 +1,8 @@
 // Prints what each hiring stage costs us per candidate and what we would charge for it,
 // then what a whole job costs and earns, and what the market gives us a month, in USD and
 // EGP. The assumptions live in src/cost/: rates.ts holds vendor prices and the exchange
-// rate, each stage has its own file of parameters, and job.ts holds the funnel, the
-// applicant counts and the market.
+// rate, each stage has its own file of parameters, job.ts holds the funnel and the
+// applicant counts, and market.ts the market.
 //
 // Usage: pnpm scripts cost
 
@@ -15,13 +15,8 @@ import {
 	stagePriceEgp,
 	toEgp,
 } from "@/cost/calc";
-import {
-	applicantsPerJob,
-	funnel,
-	jobsPerMonth,
-	market,
-	serviceableJobsPerMonth,
-} from "@/cost/job";
+import { applicantsPerJob, funnel } from "@/cost/job";
+import { jobsPerMonth, market } from "@/cost/market";
 import { currency, monthly } from "@/cost/rates";
 import { screening } from "@/cost/screening";
 
@@ -69,11 +64,11 @@ function printMarket() {
 	table({
 		header: ["", "Jobs", "What they are"],
 		rows: [
-			["TAM", whole(market.jobsPostedPerMonth), "Every job posted in Egypt"],
+			["TAM", whole(market.jobsPostedPerMonth), "Every job posted in Egypt, all sectors"],
 			[
 				"SAM",
-				whole(serviceableJobsPerMonth),
-				`Software development roles: ${percent(market.techShare)} tech × ${percent(market.softwareShare)} software`,
+				whole(market.onlineJobsPerMonth),
+				"Jobs posted on online boards (Wuzzuf's volume), all sectors",
 			],
 			[
 				"SOM",
