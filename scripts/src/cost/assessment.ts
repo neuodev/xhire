@@ -2,6 +2,10 @@
 // GitHub repository; we review it and score it against the task's rubric. Nothing here
 // needs Arabic: code and reviews are in English.
 //
+// This is the tech take-home. Non-tech roles will get their own kind of task (a written
+// case, say), which we have not designed yet; until then we estimate every assessment as
+// this one. A written case is shorter than a repository, so this errs high.
+//
 // How it runs, per candidate:
 //   1. Download the repository (one GitHub API request) and pack it into one text: the
 //      file tree, every source file, the commit log. Lockfiles, generated code and
