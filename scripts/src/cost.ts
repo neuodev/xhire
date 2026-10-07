@@ -1,7 +1,8 @@
 // Prints what each hiring stage costs us per candidate and what we would charge for it,
-// then what a whole job costs and earns, in USD and EGP. The assumptions live in
-// src/cost/: rates.ts holds vendor prices and the exchange rate, each stage has its own
-// file of parameters, and job.ts holds the funnel and the applicant counts.
+// then what a whole job costs and earns, and what the market gives us a month, in USD and
+// EGP. The assumptions live in src/cost/: rates.ts holds vendor prices and the exchange
+// rate, each stage has its own file of parameters, and job.ts holds the funnel, the
+// applicant counts and the market.
 //
 // Usage: pnpm scripts cost
 
@@ -9,27 +10,33 @@ import { assessment } from "@/cost/assessment";
 import {
 	type JobEconomics,
 	jobEconomics,
-	type LineItem,
 	type Stage,
 	stageCostEgp,
 	stagePriceEgp,
 	toEgp,
 } from "@/cost/calc";
-import { applicantsPerJob, funnel, jobsPerMonth } from "@/cost/job";
+import {
+	applicantsPerJob,
+	funnel,
+	jobsPerMonth,
+	market,
+	serviceableJobsPerMonth,
+} from "@/cost/job";
 import { currency, monthly } from "@/cost/rates";
 import { screening } from "@/cost/screening";
 
 const stages: Stage[] = [screening, assessment];
 
-// Column widths of the reports' tables; a column past the last width runs free.
-const STAGE_WIDTHS = [22, 9, 8, 7];
-const JOB_WIDTHS = [10, ...funnel.map(() => 17), 8, 8, 8, 8, 6];
-
 console.log(
 	`1 USD = ${currency.usdToEgp} EGP + ${currency.cardFxFee * 100}% card fee = ${toEgp(1).toFixed(2)} EGP\n`,
 );
 for (const stage of stages) printStage(stage);
-printJobs();
+printMarket();
+const jobs = applicantsPerJob.map((applicants) =>
+	jobEconomics({ applicants, funnel, jobsPerMonth }),
+);
+printJobs(jobs);
+printMonth(jobs);
 
 function printStage(stage: Stage) {
 	const totalUsd = stage.items.reduce((sum, item) => sum + item.usd, 0);
@@ -37,85 +44,134 @@ function printStage(stage: Stage) {
 	const price = stagePriceEgp(stage);
 
 	console.log(`${stage.name}: cost per candidate`);
-	console.log(
-		row({ cells: ["Item", "USD", "EGP", "Share", "What went in"], widths: STAGE_WIDTHS }),
-	);
-	for (const item of stage.items) console.log(itemRow({ item, totalUsd }));
-	console.log(
-		row({
-			cells: ["Total", totalUsd.toFixed(4), costEgp.toFixed(2), "100%", ""],
-			widths: STAGE_WIDTHS,
-		}),
-	);
-	console.log(
-		`\nPrice: ${price} EGP per candidate, keeping ${stage.pricing.grossMargin * 100}% gross margin` +
-			` (cost is ${((costEgp / price) * 100).toFixed(0)}% of it).\n`,
-	);
-}
-
-function itemRow({ item, totalUsd }: { item: LineItem; totalUsd: number }): string {
-	const share = totalUsd === 0 ? 0 : (item.usd / totalUsd) * 100;
-	return row({
-		cells: [
-			item.name,
-			item.usd.toFixed(4),
-			toEgp(item.usd).toFixed(2),
-			`${share.toFixed(0)}%`,
-			item.detail,
+	table({
+		header: ["Item", "USD", "EGP", "Share", "What went in"],
+		rows: [
+			...stage.items.map((item) => [
+				item.name,
+				item.usd.toFixed(4),
+				toEgp(item.usd).toFixed(2),
+				percent(totalUsd === 0 ? 0 : item.usd / totalUsd),
+				item.detail,
+			]),
+			["Total", totalUsd.toFixed(4), costEgp.toFixed(2), "100%", ""],
 		],
-		widths: STAGE_WIDTHS,
+		leftAligned: [0, 4],
 	});
+	console.log(
+		`\nPrice: ${price} EGP per candidate, keeping ${percent(stage.pricing.grossMargin)} gross margin` +
+			` (cost is ${percent(costEgp / price)} of it).\n`,
+	);
 }
 
-function printJobs() {
-	const overheadUsd = monthly.vpsUsd + monthly.cloudflareUsd;
-	console.log("Per job: cost and profit, in EGP");
-	console.log(
-		`Funnel: ${funnel.map(({ stage, share }) => `${stage.name} ${share * 100}%`).join(", ")}.` +
-			` Overhead: $${overheadUsd} a month ÷ ${jobsPerMonth} jobs.`,
-	);
-	console.log(
-		row({
-			cells: [
-				"Applicants",
-				...funnel.map(({ stage }) => stage.name),
-				"Overhead",
-				"Cost",
-				"Revenue",
-				"Profit",
-				"Margin",
+function printMarket() {
+	console.log("Market: jobs posted per month");
+	table({
+		header: ["", "Jobs", "What they are"],
+		rows: [
+			["TAM", whole(market.jobsPostedPerMonth), "Every job posted in Egypt"],
+			[
+				"SAM",
+				whole(serviceableJobsPerMonth),
+				`Software development roles: ${percent(market.techShare)} tech × ${percent(market.softwareShare)} software`,
 			],
-			widths: JOB_WIDTHS,
-		}),
-	);
-	for (const applicants of applicantsPerJob) {
-		console.log(jobRow(jobEconomics({ applicants, funnel, jobsPerMonth })));
-	}
-	console.log("\nStage columns: candidates who reach the stage, and what they cost us.\n");
-}
-
-function jobRow(job: JobEconomics): string {
-	return row({
-		cells: [
-			String(job.applicants),
-			...job.stages.map((stage) => `${stage.candidates.toFixed(0)}: ${stage.costEgp.toFixed(0)}`),
-			job.overheadEgp.toFixed(0),
-			job.costEgp.toFixed(0),
-			job.revenueEgp.toFixed(0),
-			job.profitEgp.toFixed(0),
-			`${(job.margin * 100).toFixed(0)}%`,
+			[
+				"SOM",
+				whole(jobsPerMonth),
+				`The ${percent(market.captureShare)} of SAM we win; they share the fixed monthly bills`,
+			],
 		],
-		widths: JOB_WIDTHS,
+		leftAligned: [0, 2],
 	});
+	console.log("");
 }
 
-function row({ cells, widths }: { cells: string[]; widths: number[] }): string {
-	return cells
-		.map((cell, index) => {
-			const width = widths.at(index);
+function printJobs(jobs: JobEconomics[]) {
+	const overheadUsd = monthly.vpsUsd + monthly.cloudflareUsd;
+	console.log("Per job, in EGP");
+	table({
+		header: [
+			"Applicants",
+			...funnel.map(({ reached }) => reached),
+			...funnel.map(({ stage }) => stage.name),
+			"Overhead",
+			"Total cost",
+			"Revenue",
+			"Profit",
+			"Margin",
+		],
+		rows: jobs.map((job) => [
+			String(job.applicants),
+			...job.stages.map((stage) => whole(stage.candidates)),
+			...job.stages.map((stage) => whole(stage.costEgp)),
+			whole(job.overheadEgp),
+			whole(job.costEgp),
+			whole(job.revenueEgp),
+			whole(job.profitEgp),
+			percent(job.margin),
+		]),
+		leftAligned: [],
+	});
+	console.log(
+		`\n${funnel.map(({ reached }) => reached).join(", ")}: candidates who reach the stage` +
+			` (${funnel.map(({ stage, share }) => `${stage.name} ${percent(share)}`).join(", ")}).` +
+			`\n${funnel.map(({ stage }) => stage.name).join(", ")}: what those candidates cost us.` +
+			`\nOverhead: the fixed bills, $${overheadUsd} a month, split across ${whole(jobsPerMonth)} jobs.\n`,
+	);
+}
+
+function printMonth(jobs: JobEconomics[]) {
+	console.log(`Per month, at ${whole(jobsPerMonth)} jobs (SOM), in EGP`);
+	table({
+		header: ["Applicants per job", "Revenue", "Total cost", "Profit"],
+		rows: jobs.map((job) => [
+			String(job.applicants),
+			whole(job.revenueEgp * jobsPerMonth),
+			whole(job.costEgp * jobsPerMonth),
+			whole(job.profitEgp * jobsPerMonth),
+		]),
+		leftAligned: [],
+	});
+	console.log("");
+}
+
+// Prints a table: each column as wide as its widest cell, numbers right-aligned, the
+// columns listed in `leftAligned` (text) left-aligned.
+function table({
+	header,
+	rows,
+	leftAligned,
+}: {
+	header: string[];
+	rows: string[][];
+	leftAligned: number[];
+}) {
+	const all = [header, ...rows];
+	const widths = header.map((_, column) =>
+		Math.max(...all.map((cells) => cellLength({ cells, column }))),
+	);
+	for (const cells of all) {
+		const line = cells.map((cell, column) => {
+			const width = widths.at(column);
 			if (width === undefined) return cell;
-			if (index === 0) return cell.padEnd(width);
-			return `${cell.padStart(width)}  `;
-		})
-		.join("");
+			if (leftAligned.includes(column)) return cell.padEnd(width);
+			return cell.padStart(width);
+		});
+		console.log(line.join("   ").trimEnd());
+	}
+}
+
+function cellLength({ cells, column }: { cells: string[]; column: number }): number {
+	const cell = cells.at(column);
+	if (cell === undefined) return 0;
+	return cell.length;
+}
+
+// A whole number with thousands separators: 1,234.
+function whole(value: number): string {
+	return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+}
+
+function percent(share: number): string {
+	return `${(share * 100).toFixed(0)}%`;
 }
