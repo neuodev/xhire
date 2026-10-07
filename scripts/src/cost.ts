@@ -31,7 +31,8 @@ const jobs = applicantsPerJob.map((applicants) =>
 	jobEconomics({ applicants, funnel, jobsPerMonth }),
 );
 printJobs(jobs);
-printMonth(jobs);
+printPeriod({ jobs, label: "month", months: 1 });
+printPeriod({ jobs, label: "year", months: 12 });
 
 function printStage(stage: Stage) {
 	const totalUsd = stage.items.reduce((sum, item) => sum + item.usd, 0);
@@ -107,15 +108,26 @@ function printJobs(jobs: JobEconomics[]) {
 	);
 }
 
-function printMonth(jobs: JobEconomics[]) {
-	console.log(`Per month at our goal, ${whole(jobsPerMonth)} jobs, in EGP`);
+// What the jobs we run at our goal earn over `months` months: a job's numbers × jobs per
+// month × months.
+function printPeriod({
+	jobs,
+	label,
+	months,
+}: {
+	jobs: JobEconomics[];
+	label: string;
+	months: number;
+}) {
+	const jobsInPeriod = jobsPerMonth * months;
+	console.log(`Per ${label} at our goal, ${whole(jobsInPeriod)} jobs, in EGP`);
 	table({
 		header: ["Applicants per job", "Revenue", "Total cost", "Profit"],
 		rows: jobs.map((job) => [
 			String(job.applicants),
-			whole(job.revenueEgp * jobsPerMonth),
-			whole(job.costEgp * jobsPerMonth),
-			whole(job.profitEgp * jobsPerMonth),
+			whole(job.revenueEgp * jobsInPeriod),
+			whole(job.costEgp * jobsInPeriod),
+			whole(job.profitEgp * jobsInPeriod),
 		]),
 		leftAligned: [],
 	});
