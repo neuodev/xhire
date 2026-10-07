@@ -8,6 +8,7 @@
 
 import { assessment } from "@/cost/assessment";
 import {
+	companySavings,
 	type JobEconomics,
 	jobEconomics,
 	type Stage,
@@ -19,6 +20,7 @@ import { interview } from "@/cost/interview";
 import { applicantsPerJob, funnel } from "@/cost/job";
 import { boards, goalShare, jobsPerMonth, jobsPostedPerMonth } from "@/cost/market";
 import { currency, monthly } from "@/cost/rates";
+import { employment, interviewerCounts, people, tasks } from "@/cost/savings";
 import { screening } from "@/cost/screening";
 
 const stages: Stage[] = [screening, assessment, interview];
@@ -32,6 +34,7 @@ const jobs = applicantsPerJob.map((applicants) =>
 	jobEconomics({ applicants, funnel, jobsPerMonth }),
 );
 printJobs(jobs);
+printSavings(jobs);
 printPeriod({ jobs, label: "month", months: 1 });
 printPeriod({ jobs, label: "year", months: 12 });
 
@@ -106,6 +109,45 @@ function printJobs(jobs: JobEconomics[]) {
 			` (${funnel.map(({ stage, share }) => `${stage.name} ${percent(share)}`).join(", ")}).` +
 			`\n${funnel.map(({ stage }) => stage.name).join(", ")}: what those candidates cost us.` +
 			`\nOverhead: the fixed bills, $${overheadUsd} a month, split across ${whole(jobsPerMonth)} jobs.\n`,
+	);
+}
+
+// What a company saves per job by hiring through us: its people's time, minus our price.
+function printSavings(jobs: JobEconomics[]) {
+	const hourly = (who: "recruiter" | "senior") =>
+		(people[who].monthlySalaryEgp * employment.employerCostMultiplier) /
+		employment.workingHoursPerMonth;
+	const label = (count: number) => `${count} interviewer${count === 1 ? "" : "s"}`;
+
+	console.log("Per job: what the company saves, in EGP");
+	table({
+		header: [
+			"Applicants",
+			"Recruiter hours",
+			...interviewerCounts.map((count) => `Senior hours, ${label(count)}`),
+			...interviewerCounts.map((count) => `Saved, ${label(count)}`),
+			"Our price",
+			...interviewerCounts.map((count) => `Net saved, ${label(count)}`),
+		],
+		rows: jobs.map((job) => {
+			const savings = interviewerCounts.map((interviewers) =>
+				companySavings({ applicants: job.applicants, interviewers, tasks, people, employment }),
+			);
+			return [
+				String(job.applicants),
+				...savings.slice(0, 1).map((saving) => whole(saving.recruiterHours)),
+				...savings.map((saving) => whole(saving.seniorHours)),
+				...savings.map((saving) => whole(saving.savedEgp)),
+				whole(job.revenueEgp),
+				...savings.map((saving) => whole(saving.savedEgp - job.revenueEgp)),
+			];
+		}),
+		leftAligned: [],
+	});
+	console.log(
+		`\nSaved: the hours the company's people would spend on ${tasks.map((task) => task.name).join(", ")},` +
+			` at ${whole(hourly("recruiter"))} EGP an hour for a recruiter and ${whole(hourly("senior"))} for a senior.` +
+			"\nOur price: what the company pays us for the job. Net saved: saved minus our price.\n",
 	);
 }
 

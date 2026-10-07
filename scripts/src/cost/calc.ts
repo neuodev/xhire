@@ -331,6 +331,64 @@ function times(count: number, decimals = 2): string {
 	return String(Number(count.toFixed(decimals)));
 }
 
+// One piece of hiring work a company's people would do without us.
+export type Task = {
+	name: string;
+	who: "recruiter" | "senior";
+	// Minutes per candidate it applies to.
+	minutes: number;
+	// The share of a job's applicants it applies to.
+	share: number;
+	// Done by each senior in the interview, not once.
+	perInterviewer: boolean;
+};
+
+export type CompanySavings = {
+	recruiterHours: number;
+	seniorHours: number;
+	savedEgp: number;
+};
+
+// What a company saves on one job with `applicants` applicants, `interviewers` seniors in
+// each interview:
+//
+// hours for a task = minutes × applicants × share (× interviewers if per interviewer) ÷ 60
+// hourly cost      = monthly salary × employer cost multiplier ÷ working hours a month
+// saved            = recruiter hours × recruiter's hourly cost
+//                    + senior hours × senior's hourly cost
+export function companySavings({
+	applicants,
+	interviewers,
+	tasks,
+	people,
+	employment,
+}: {
+	applicants: number;
+	interviewers: number;
+	tasks: Task[];
+	people: Record<Task["who"], { monthlySalaryEgp: number }>;
+	employment: { employerCostMultiplier: number; workingHoursPerMonth: number };
+}): CompanySavings {
+	const hoursFor = (who: Task["who"]) =>
+		tasks
+			.filter((task) => task.who === who)
+			.reduce((sum, task) => {
+				const heads = task.perInterviewer ? interviewers : 1;
+				return sum + (task.minutes * applicants * task.share * heads) / 60;
+			}, 0);
+	const hourlyEgp = (who: Task["who"]) =>
+		(people[who].monthlySalaryEgp * employment.employerCostMultiplier) /
+		employment.workingHoursPerMonth;
+
+	const recruiterHours = hoursFor("recruiter");
+	const seniorHours = hoursFor("senior");
+	return {
+		recruiterHours,
+		seniorHours,
+		savedEgp: recruiterHours * hourlyEgp("recruiter") + seniorHours * hourlyEgp("senior"),
+	};
+}
+
 function kilo(tokens: number): string {
 	return `${(tokens / 1000).toFixed(1)}k`;
 }

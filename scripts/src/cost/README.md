@@ -18,6 +18,7 @@ pnpm scripts cost --log-prefix=none
 | `assessment.ts` | Stage 2: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
 | `interview.ts` | Stage 3: the one-hour Arabic voice interview (talk time, pace, turns, Arabic tokens), the speech vendors, recording and servers, the plan and the report | Our interview design, vendors or assumptions change |
 | `job.ts` | A whole job: applicants per job (100–250) and the share who reach each stage | Our funnel assumptions change, or a stage is added |
+| `savings.ts` | What a company saves per job: its people's salaries, and the hiring work we take over (minutes, who, for which candidates) | Our view of the company's process or salaries changes |
 | `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), our goal share of them (25%), and the share that are tech | Our market assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
 | `../cost.ts` | Prints the report | A new stage is added to the list |
@@ -38,7 +39,9 @@ pnpm scripts cost --log-prefix=none
 5. A job multiplies each stage's cost and price by the candidates who reach it
    (`applicants × share`), adds its slice of the fixed monthly bills, and subtracts cost
    from revenue for profit. See `jobEconomics()` in `calc.ts`.
-6. A month is a job's numbers times the jobs we run: the jobs posted on LinkedIn and
+6. A company's saving per job is the hours its recruiters and seniors would spend on that
+   work, at their hourly cost, minus our price. See `companySavings()` in `calc.ts`.
+7. A month is a job's numbers times the jobs we run: the jobs posted on LinkedIn and
    Wuzzuf, added up, times our goal share. A year is twelve such months.
 
 ## Reading tokens
