@@ -16,7 +16,7 @@ import {
 	toEgp,
 } from "@/cost/calc";
 import { applicantsPerJob, funnel } from "@/cost/job";
-import { jobsPerMonth, market } from "@/cost/market";
+import { boards, captureShare, jobsPerMonth, jobsPostedPerMonth } from "@/cost/market";
 import { currency, monthly } from "@/cost/rates";
 import { screening } from "@/cost/screening";
 
@@ -60,23 +60,15 @@ function printStage(stage: Stage) {
 }
 
 function printMarket() {
-	console.log("Market: jobs posted per month");
+	console.log("Market: jobs posted in Egypt per month");
 	table({
-		header: ["", "Jobs", "What they are"],
+		header: ["", "Jobs"],
 		rows: [
-			["TAM", whole(market.jobsPostedPerMonth), "Every job posted in Egypt, all sectors"],
-			[
-				"SAM",
-				whole(market.onlineJobsPerMonth),
-				"Jobs posted on online boards (Wuzzuf's volume), all sectors",
-			],
-			[
-				"SOM",
-				whole(jobsPerMonth),
-				`The ${percent(market.captureShare)} of SAM we win; they share the fixed monthly bills`,
-			],
+			...boards.map((board) => [board.name, whole(board.jobsPerMonth)]),
+			["Market", whole(jobsPostedPerMonth)],
+			[`We win ${percent(captureShare)}`, whole(jobsPerMonth)],
 		],
-		leftAligned: [0, 2],
+		leftAligned: [0],
 	});
 	console.log("");
 }
@@ -116,7 +108,7 @@ function printJobs(jobs: JobEconomics[]) {
 }
 
 function printMonth(jobs: JobEconomics[]) {
-	console.log(`Per month, at ${whole(jobsPerMonth)} jobs (SOM), in EGP`);
+	console.log(`Per month, at ${whole(jobsPerMonth)} jobs, in EGP`);
 	table({
 		header: ["Applicants per job", "Revenue", "Total cost", "Profit"],
 		rows: jobs.map((job) => [

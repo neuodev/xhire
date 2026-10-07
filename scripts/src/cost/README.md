@@ -17,7 +17,7 @@ pnpm scripts cost --log-prefix=none
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `assessment.ts` | Stage 2: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
 | `job.ts` | A whole job: applicants per job (100–250) and the share who reach each stage | Our funnel assumptions change, or a stage is added |
-| `market.ts` | The market across all sectors (TAM → SAM → SOM), which sets our jobs per month, and the share of jobs that are tech | Our market assumptions change |
+| `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), the share we win, and the share that are tech | Our market assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
 | `../cost.ts` | Prints the report | A new stage is added to the list |
 
@@ -36,8 +36,8 @@ The interview stage is coming, in its own file.
 5. A job multiplies each stage's cost and price by the candidates who reach it
    (`applicants × share`), adds its slice of the fixed monthly bills, and subtracts cost
    from revenue for profit. See `jobEconomics()` in `calc.ts`.
-6. A month is a job's numbers times the jobs we run: the jobs posted in Egypt (TAM),
-   narrowed to those posted on online boards (SAM), times the share we win (SOM).
+6. A month is a job's numbers times the jobs we run: the jobs posted on LinkedIn and
+   Wuzzuf, added up, times the share we win.
 
 ## Reading tokens
 
