@@ -17,6 +17,8 @@ export const ROUTES = {
 	cSettings: "/c/settings",
 	// A new candidate's profile, before their first application (?job=<code> to return to).
 	cOnboarding: "/c/onboarding",
+	// One of the candidate's CVs, the PDF itself, for them to open.
+	cCv: "/c/cvs/:id",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	// A published job's public page, at its short code: the link recruiters share.

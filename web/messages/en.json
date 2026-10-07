@@ -118,11 +118,19 @@
 	"candidateOnboarding": {
 		"title": "Set up your profile",
 		"description": "Tell us who you are once. Every job you apply to uses this profile.",
+		"submit": "Save and continue"
+	},
+	"profile": {
 		"about": "About you",
 		"links": "Your work",
 		"cv": "CV",
+		"cvs": "CVs",
 		"upload": "Drop your CV here, or click to choose it",
-		"submit": "Save and continue",
+		"save": "Save",
+		"saved": "Saved.",
+		"cvDetails": "{size} · Added {date}",
+		"removeCv": "Remove {name}",
+		"keepOne": "Keep at least one CV to apply with.",
 		"fields": {
 			"name": "Full name",
 			"phone": "Phone number",
@@ -143,7 +151,7 @@
 		"hints": {
 			"github": "Your username or your profile's link.",
 			"linkedin": "Your username or your profile's link.",
-			"cv": "A PDF, up to 5 MB. You can add more CVs later and pick one for each job."
+			"cv": "A PDF, up to 5 MB."
 		},
 		"errors": {
 			"required": "Fill this in.",
