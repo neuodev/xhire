@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	GITHUB_USERNAME,
+	httpsUrl,
 	LINKEDIN_USERNAME,
 	PHONE,
 	toGithubUsername,
@@ -29,6 +30,22 @@ describe("toUrl", () => {
 		expect(toUrl("https://sara.dev")).toBe("https://sara.dev");
 		expect(toUrl("http://sara.dev")).toBe("http://sara.dev");
 		expect(toUrl("  ")).toBe("");
+	});
+
+	it("keeps a link with a mistyped scheme as typed, for the URL check to reject", () => {
+		expect(toUrl("htttps://ahmedghait.com")).toBe("htttps://ahmedghait.com");
+		expect(httpsUrl().safeParse(toUrl("htttps://ahmedghait.com")).success).toBe(false);
+	});
+});
+
+describe("httpsUrl", () => {
+	it("takes an https URL on a real domain only", () => {
+		expect(httpsUrl().safeParse("https://behance.net/sara").success).toBe(true);
+		expect(httpsUrl().safeParse("https://sara.dev").success).toBe(true);
+		expect(httpsUrl().safeParse("http://sara.dev").success).toBe(false);
+		// What prefixing a typo used to make: the typo as the host.
+		expect(httpsUrl().safeParse("https://htttps://ahmedghait.com").success).toBe(false);
+		expect(httpsUrl().safeParse(toUrl("https:/ahmedghait.com")).success).toBe(false);
 	});
 });
 

@@ -1,9 +1,14 @@
+import type { Locale } from "@xhire/common";
 import {
+	type Candidate,
+	type ChosenLocation,
 	ChosenLocationSchema,
 	CV_MAX_BYTES,
 	CV_TYPE,
 	GITHUB_USERNAME,
+	httpsUrl,
 	LINKEDIN_USERNAME,
+	locationLabel,
 	PHONE,
 	toGithubUsername,
 	toLinkedinUsername,
@@ -12,8 +17,8 @@ import {
 } from "@xhire/db/schemas";
 import { z } from "zod";
 
-// What can be wrong with a field, as the key of its message (candidateOnboarding.errors.*).
-export const ONBOARDING_ERRORS = [
+// What can be wrong with a field, as the key of its message (profile.errors.*).
+export const PROFILE_ERRORS = [
 	"required",
 	"tooLong",
 	"phone",
@@ -25,9 +30,9 @@ export const ONBOARDING_ERRORS = [
 	"cvSize",
 ] as const;
 
-export type OnboardingError = (typeof ONBOARDING_ERRORS)[number];
+export type ProfileError = (typeof PROFILE_ERRORS)[number];
 
-const error = (key: OnboardingError) => ({ message: key });
+const error = (key: ProfileError) => ({ message: key });
 
 // An optional text field: empty, or what `check` accepts once `normalize` has read it.
 function optional(normalize: (typed: string) => string, check: z.ZodType<string, string>) {
@@ -37,9 +42,10 @@ function optional(normalize: (typed: string) => string, check: z.ZodType<string,
 		.pipe(z.union([z.literal(""), check]));
 }
 
-// The onboarding form's values, as typed. Validating normalizes them as the server stores
-// them: a phone in E.164, GitHub and LinkedIn as usernames, the portfolio as an https URL.
-export const OnboardingSchema = z.strictObject({
+// A candidate's profile as its form holds it, made at onboarding and edited in settings.
+// Validating normalizes the values as the server stores them: a phone in E.164, GitHub and
+// LinkedIn as usernames, the portfolio as an https URL.
+export const ProfileSchema = z.strictObject({
 	name: z.string().trim().min(1, error("required")).max(200, error("tooLong")),
 	phone: z
 		.string()
@@ -51,13 +57,13 @@ export const OnboardingSchema = z.strictObject({
 		.refine((place) => place.picked !== null || place.text.trim() !== "", error("required")),
 	github: optional(toGithubUsername, z.string().regex(GITHUB_USERNAME, error("github"))),
 	linkedin: optional(toLinkedinUsername, z.string().regex(LINKEDIN_USERNAME, error("linkedin"))),
-	portfolio: optional(toUrl, z.url({ protocol: /^https$/, ...error("url") }).max(500)),
+	portfolio: optional(toUrl, httpsUrl(error("url"))),
 });
 
-export type OnboardingForm = z.input<typeof OnboardingSchema>;
-export type OnboardingValues = z.output<typeof OnboardingSchema>;
+export type ProfileForm = z.input<typeof ProfileSchema>;
+export type ProfileValues = z.output<typeof ProfileSchema>;
 
-export const EMPTY_ONBOARDING: OnboardingForm = {
+export const EMPTY_PROFILE: ProfileForm = {
 	name: "",
 	phone: "",
 	location: { text: "", picked: null },
@@ -66,13 +72,38 @@ export const EMPTY_ONBOARDING: OnboardingForm = {
 	portfolio: "",
 };
 
+// A saved profile as its form shows it, with its place in the candidate's language.
+export function toProfileForm({
+	candidate,
+	place,
+	locale,
+}: {
+	candidate: Candidate;
+	place: ChosenLocation;
+	locale: Locale;
+}): ProfileForm {
+	return {
+		name: candidate.name,
+		phone: candidate.phone,
+		location: { text: locationLabel(place, locale), picked: place },
+		github: toText(candidate.github),
+		linkedin: toText(candidate.linkedin),
+		portfolio: toText(candidate.portfolio),
+	};
+}
+
+function toText(value: string | null): string {
+	if (value === null) return "";
+	return value;
+}
+
 // What is wrong with a CV file, or null when it is a PDF of up to 5 MB. Its content is checked
 // again on the server, where the file is read.
-export function cvError(file: { type: string; size: number }): OnboardingError | null {
+export function cvError(file: { type: string; size: number }): ProfileError | null {
 	if (file.type !== CV_TYPE) return "cvType";
 	if (file.size > CV_MAX_BYTES) return "cvSize";
 	return null;
 }
 
 // Each field's problem after a submission that failed: the form's fields, and the CV.
-export type OnboardingErrors = Partial<Record<keyof OnboardingForm | "cv", OnboardingError>>;
+export type ProfileErrors = Partial<Record<keyof ProfileForm | "cv", ProfileError>>;

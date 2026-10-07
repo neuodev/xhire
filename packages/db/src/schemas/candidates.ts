@@ -19,12 +19,22 @@ export function toPhone(typed: string): string {
 	return compact;
 }
 
+// A host name with at least one dot: "behance.net", never a bare word such as "htttps".
+export const DOMAIN = /^([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,}$/i;
+
 // A link as people paste it, as an https URL: "behance.net/sara" reads as
-// "https://behance.net/sara". Empty stays empty.
+// "https://behance.net/sara". Empty stays empty, and anything already starting with a scheme
+// (even a mistyped one, "htttps://") stays as typed, for the URL check to judge: prefixing it
+// would turn the typo into a host.
 export function toUrl(typed: string): string {
 	const trimmed = typed.trim();
-	if (trimmed === "" || /^https?:\/\//i.test(trimmed)) return trimmed;
+	if (trimmed === "" || /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) return trimmed;
 	return `https://${trimmed}`;
+}
+
+// An https URL on a real domain, as a portfolio link.
+export function httpsUrl(params?: { message: string }) {
+	return z.url({ protocol: /^https$/, hostname: DOMAIN, ...params }).max(500);
 }
 
 // A GitHub username as people give it: the name, @name, or their profile's URL.
@@ -56,10 +66,7 @@ export const CandidateProfileSchema = z.strictObject({
 	locationId: z.uuid(),
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
-	portfolio: z
-		.url({ protocol: /^https$/ })
-		.max(500)
-		.nullable(),
+	portfolio: httpsUrl().nullable(),
 });
 
 export type CandidateProfile = z.infer<typeof CandidateProfileSchema>;
