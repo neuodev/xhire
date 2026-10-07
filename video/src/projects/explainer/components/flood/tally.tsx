@@ -7,7 +7,7 @@ import { color } from "@/shared/theme";
 
 // Where "+300" sits in the post once it has settled (its centre, measured in Studio), and where
 // it stands alone: the centre of the content area, twice the size.
-const FROM = { x: 1620, y: 666, scale: 1 };
+const FROM = { x: 1588, y: 666, scale: 1 };
 const TO = { x: 960, y: 485, scale: 2 };
 
 // The plus's room, as in the post's count, so the two line up when one takes over.
