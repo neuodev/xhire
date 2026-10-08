@@ -244,8 +244,8 @@ function Line({ stage, count }: { stage: (typeof PAID)[number]; count: number })
 	);
 }
 
-// An amount in pounds: the currency follows the number in Arabic and leads it in English. A
-// struck amount is the one the discount replaces.
+// An amount in pounds, the currency after the number in both languages. A large amount (the
+// total) sits at the start of its line; a struck one is the one the discount replaces.
 function Money({
 	value,
 	large = false,
@@ -259,7 +259,7 @@ function Money({
 
 	return (
 		<span
-			className={cx("inline-flex items-baseline gap-1.5 ltr:flex-row-reverse", large ? "my-1" : "")}
+			className={cx("inline-flex items-baseline gap-1.5", large ? "my-1 self-start" : "")}
 		>
 			<span
 				className={cx(
