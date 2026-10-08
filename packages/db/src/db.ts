@@ -83,9 +83,11 @@ export type Tables = {
 		github: string | null;
 		linkedin: string | null;
 		portfolio: string | null;
+		experienceYears: number | null;
 		createdAt: number;
 		updatedAt: number;
 	};
+	candidateSkills: { userId: string; skillId: string; position: number };
 	cvs: {
 		id: string;
 		userId: string;
