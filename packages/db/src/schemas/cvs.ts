@@ -26,6 +26,9 @@ export const CvSchema = z.strictObject({
 	// Null only for a CV uploaded before CVs were hashed.
 	sha256: z.string().regex(SHA256).nullable(),
 	createdAt: z.number().int(),
+	// When the candidate removed it from their list; null while it is on it (see
+	// migrations/0011_applications.sql).
+	removedAt: z.number().int().nullable(),
 });
 
 export type Cv = z.infer<typeof CvSchema>;
