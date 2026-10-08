@@ -156,7 +156,7 @@
 		"navigation": "Main",
 		"jobs": "Jobs",
 		"openings": "Jobs",
-		"applications": "My applications",
+		"applications": "Applications",
 		"profile": "Profile",
 		"settings": "Settings"
 	},
@@ -166,7 +166,7 @@
 		"loading": "Loading more jobs"
 	},
 	"applications": {
-		"title": "My applications",
+		"title": "Applications",
 		"empty": "You haven't applied to any jobs yet.",
 		"browse": "Browse jobs"
 	},
