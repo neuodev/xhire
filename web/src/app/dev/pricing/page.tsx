@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Pricing } from "@/components/dev/pricing";
+import { Simulator } from "@/components/dev/pricing/simulator";
 
 export const metadata: Metadata = { title: "Pricing simulator" };
 
@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: "Pricing simulator" };
 // Ours alone, so it exists only under `next dev`; everywhere else it is a 404.
 export default function Page() {
 	if (process.env.NODE_ENV !== "development") notFound();
-	return <Pricing />;
+	return <Simulator />;
 }

@@ -300,6 +300,9 @@ export type JobEconomics = {
 	margin: number;
 };
 
+// One stage of a job: its candidates, margin, price and totals.
+export type JobStage = JobEconomics["stages"][number];
+
 // One job with `applicants` applicants, in EGP, each stage priced at its own gross margin
 // (`grossMargins`, one per funnel stage, in the funnel's order):
 //
