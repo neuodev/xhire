@@ -41,8 +41,9 @@ export function Timeline({ sent }: { sent: Sent }) {
 	);
 }
 
-// One stage: its marker on the line joining the stages, its name and standing, and what happens
-// in it. The line runs down from each marker but the last's.
+// One stage: its marker on the line joining the stages (which alone tells done, current and
+// next apart), its name, and what happens in it. The line runs down from each marker but the
+// last's.
 function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sent: Sent }) {
 	const t = useTranslations("application");
 	const format = useFormatter();
@@ -65,20 +66,12 @@ function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sen
 			/>
 			<Marker standing={standing} />
 			<div className="flex min-w-0 flex-col gap-1">
-				<div className="flex flex-wrap items-center gap-2">
-					<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
-					<span data-standing={standing} className={badge}>
-						{t(`standings.${standing}`)}
-					</span>
-				</div>
+				<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
 				<p className="text-body-sm text-body">{body}</p>
 			</div>
 		</li>
 	);
 }
-
-const badge =
-	"rounded-pill px-2 py-0.5 text-body-sm text-mute data-[standing=current]:bg-link-soft data-[standing=current]:text-link";
 
 // A stage's marker: checked once done, filled while current, hollow while ahead.
 function Marker({ standing }: { standing: Standing }) {
