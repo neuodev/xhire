@@ -31,6 +31,10 @@ workspace needs its own entry in the root `package.json` scripts.
 
 ## Code style
 
+- Write clean, readable, maintainable code. Document it so that someone new to the codebase
+  can understand what it does and decide what to change. Include examples for every edge
+  case and calculation.
+- Prefer declarative code to imperative code.
 - Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string
   values, SQL `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`,
   `in-progress`; never `full_time` or `InProgress`).
