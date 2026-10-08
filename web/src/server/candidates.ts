@@ -4,8 +4,10 @@ import { orNull, route, safe, safeAsync, type UserId } from "@xhire/common";
 import {
 	type CandidateProfile,
 	type ChosenLocation,
+	type ChosenSkill,
 	type Cv,
 	chosenLocation,
+	chosenSkill,
 	JOB_CODE,
 	models,
 } from "@xhire/db";
@@ -20,6 +22,7 @@ import {
 	type ProfileErrors,
 	ProfileSchema,
 	type ProfileValues,
+	toYears,
 } from "@/components/candidates/schema";
 import { bucket } from "@/server/bucket";
 
@@ -31,6 +34,14 @@ export async function searchPlaces(query: string): Promise<ChosenLocation[]> {
 	await requireCandidateAccount();
 	const places = await models.locations.search(null, z.string().max(200).parse(query));
 	return places.map(chosenLocation);
+}
+
+// The skills matching what the candidate typed, best first: our catalogue only. With nothing
+// typed, the skills open jobs ask for most.
+export async function searchCandidateSkills(query: string): Promise<ChosenSkill[]> {
+	await requireCandidateAccount();
+	const skills = await models.skills.search(null, z.string().max(200).parse(query));
+	return skills.map(chosenSkill);
 }
 
 // What the onboarding form sends: its values as JSON, the CV, and the job to return to.
@@ -51,32 +62,36 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 
 	const locationId = await resolvePlace(values.location);
 	if (locationId === null) return { location: "place" };
+	const skillIds = await resolveSkills(values.skills);
+	if (skillIds === null) return { skills: "skill" };
 	const problem = await checkCv(submission.cv);
 	if (problem !== null) return { cv: problem };
 
 	// Onboarding again with a CV they already have adds no copy, and is no error.
 	const profile = toProfile(values, locationId);
 	await storeCv(userId, submission.cv, async (cv) => {
-		const saved = await models.candidates.onboard({ userId, profile, cv });
+		const saved = await models.candidates.onboard({ userId, profile, skillIds, cv });
 		return saved.cv;
 	});
 	redirect(await nextPage(submission.job));
 }
 
-// Saves the candidate's edited profile, from their settings. Returns what is wrong, or nothing
-// once it is saved.
+// Saves the candidate's edited profile and skills, from their profile page. Returns what is
+// wrong, or nothing once it is saved.
 export async function updateProfile(form: unknown): Promise<ProfileErrors> {
 	const { userId } = await requireCandidate();
 	const values = parseProfile(form);
 	const locationId = await resolvePlace(values.location);
 	if (locationId === null) return { location: "place" };
+	const skillIds = await resolveSkills(values.skills);
+	if (skillIds === null) return { skills: "skill" };
 
-	await models.candidates.update(userId, toProfile(values, locationId));
-	revalidatePath(route("cSettings"));
+	await models.candidates.update({ userId, profile: toProfile(values, locationId), skillIds });
+	revalidatePath(route("cProfile"));
 	return {};
 }
 
-// Adds a CV to the candidate's list, from their settings. Returns what is wrong with the file
+// Adds a CV to the candidate's list, from their profile page. Returns what is wrong with the file
 // (including that they already have it), or null once it is added.
 export async function addCv(data: FormData): Promise<ProfileError | null> {
 	const { userId } = await requireCandidate();
@@ -88,7 +103,7 @@ export async function addCv(data: FormData): Promise<ProfileError | null> {
 		models.cvs.add({ userId, key, file }),
 	);
 	if (added === null) return "cvDuplicate";
-	revalidatePath(route("cSettings"));
+	revalidatePath(route("cProfile"));
 	return null;
 }
 
@@ -98,7 +113,7 @@ export async function removeCv(id: string): Promise<void> {
 	const removed = await models.cvs.remove(userId, z.uuid().parse(id));
 	if (removed === null) return;
 	await bucket().delete(removed.key);
-	revalidatePath(route("cSettings"));
+	revalidatePath(route("cProfile"));
 }
 
 // The profile's values as the form sent them, which the form checks before sending.
@@ -116,6 +131,7 @@ function toProfile(values: ProfileValues, locationId: string): CandidateProfile 
 		github: orNull(values.github),
 		linkedin: orNull(values.linkedin),
 		portfolio: orNull(values.portfolio),
+		experienceYears: toYears(values.experience),
 	};
 }
 
@@ -130,6 +146,23 @@ async function resolvePlace(location: ProfileValues["location"]): Promise<string
 function findPlace(location: ProfileValues["location"]) {
 	if (location.picked !== null) return models.locations.get(null, location.picked.id);
 	return models.locations.find(null, location.text);
+}
+
+// The catalogue skills the skills field names, in its order: a picked one by its id, typed
+// text by the skill it names exactly (see Skills.find), so "golang" typed and entered is Go.
+// Null when any typed text names none of ours, or several: a candidate cannot add skills. A
+// picked id outside our catalogue is dropped when saving (see Candidates.update).
+async function resolveSkills(entries: ProfileValues["skills"]): Promise<string[] | null> {
+	const ids = await Promise.all(entries.map(resolveSkill));
+	if (ids.some((id) => id === null)) return null;
+	return ids.filter((id) => id !== null);
+}
+
+async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<string | null> {
+	if (!("typed" in entry)) return entry.id;
+	const skill = await models.skills.find(null, entry.typed);
+	if (skill === null) return null;
+	return skill.id;
 }
 
 // What is wrong with the CV: not a PDF (by its type and its first bytes), or over 5 MB.

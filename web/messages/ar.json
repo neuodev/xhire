@@ -154,6 +154,7 @@
 		"jobs": "الوظائف",
 		"openings": "الوظائف",
 		"applications": "طلباتي",
+		"profile": "الملف الشخصي",
 		"settings": "الإعدادات"
 	},
 	"openings": {
@@ -256,7 +257,9 @@
 		"submit": "احفظ وتابع"
 	},
 	"profile": {
+		"title": "الملف الشخصي",
 		"about": "عنك",
+		"experience": "خبرتك",
 		"links": "أعمالك",
 		"cv": "السيرة الذاتية",
 		"cvs": "السير الذاتية",
@@ -273,6 +276,8 @@
 			"github": "GitHub",
 			"linkedin": "LinkedIn",
 			"portfolio": "معرض الأعمال",
+			"experience": "سنوات الخبرة",
+			"skills": "المهارات",
 			"cv": "السيرة الذاتية"
 		},
 		"placeholders": {
@@ -281,11 +286,15 @@
 			"location": "مدينة نصر، القاهرة",
 			"github": "sara-ali",
 			"linkedin": "sara-ali",
-			"portfolio": "https://behance.net/sara-ali"
+			"portfolio": "https://behance.net/sara-ali",
+			"experience": "4",
+			"skills": "React"
 		},
 		"hints": {
 			"github": "اسم المستخدم أو رابط ملفك.",
 			"linkedin": "اسم المستخدم أو رابط ملفك.",
+			"experience": "عدد السنوات الكاملة في مجالك. اكتب 0 إذا كنت في بداية طريقك.",
+			"skills": "اختر من الاقتراحات، الأقوى أولًا. على أساسها نرشّحك للوظائف.",
 			"cv": "ملف PDF حتى 5 ميجابايت."
 		},
 		"errors": {
@@ -296,6 +305,9 @@
 			"github": "هذا ليس اسم مستخدم أو رابط ملف على GitHub.",
 			"linkedin": "هذا ليس اسم مستخدم أو رابط ملف على LinkedIn.",
 			"url": "اكتب رابطًا يبدأ بـ https://.",
+			"years": "اكتب عدد سنوات صحيحًا من 0 إلى 50.",
+			"skill": "اختر كل مهارة من الاقتراحات.",
+			"tooManySkills": "اكتفِ بـ 30 مهارة، الأقوى لديك.",
 			"cvType": "ارفع سيرتك الذاتية بصيغة PDF.",
 			"cvSize": "سيرتك الذاتية أكبر من 5 ميجابايت. اختر ملفًا أصغر.",
 			"cvDuplicate": "رفعت هذه السيرة الذاتية من قبل."

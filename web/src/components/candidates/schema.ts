@@ -1,14 +1,18 @@
-import type { Locale } from "@xhire/common";
+import { type Locale, westernDigits } from "@xhire/common";
 import {
 	type Candidate,
 	type ChosenLocation,
 	ChosenLocationSchema,
+	type ChosenSkill,
+	ChosenSkillSchema,
 	CV_MAX_BYTES,
 	CV_TYPE,
 	GITHUB_USERNAME,
 	httpsUrl,
 	LINKEDIN_USERNAME,
 	locationLabel,
+	MAX_CANDIDATE_SKILLS,
+	MAX_EXPERIENCE_YEARS,
 	PHONE,
 	toGithubUsername,
 	toLinkedinUsername,
@@ -26,6 +30,9 @@ export const PROFILE_ERRORS = [
 	"github",
 	"linkedin",
 	"url",
+	"years",
+	"skill",
+	"tooManySkills",
 	"cvType",
 	"cvSize",
 	"cvDuplicate",
@@ -43,9 +50,33 @@ function optional(normalize: (typed: string) => string, check: z.ZodType<string,
 		.pipe(z.union([z.literal(""), check]));
 }
 
-// A candidate's profile as its form holds it, made at onboarding and edited in settings.
-// Validating normalizes the values as the server stores them: a phone in E.164, GitHub and
-// LinkedIn as usernames, the portfolio as an https URL.
+// Years of experience as typed: whole years from 0 to MAX_EXPERIENCE_YEARS, in Western or
+// Arabic digits, kept as text like every field of the form (the server reads the number with
+// toYears). "4" and "٤" give "4", " 04 " gives "04" (4 years), "0" is someone just starting
+// out. Empty is "required"; "3.5", "three" and "51" are "years".
+const ExperienceSchema = z
+	.string()
+	.transform((typed) => westernDigits(typed).trim())
+	.pipe(
+		z
+			.string()
+			.min(1, error("required"))
+			.regex(/^\d+$/, error("years"))
+			.refine((digits) => toYears(digits) <= MAX_EXPERIENCE_YEARS, error("years")),
+	);
+
+// The years a validated experience field holds: "04" is 4.
+export function toYears(digits: string): number {
+	return Number(digits);
+}
+
+// A skill as the skills field holds it: one picked from the suggestions, or text typed in,
+// which saving matches to our catalogue (see updateProfile).
+const SkillEntrySchema = z.union([ChosenSkillSchema, z.strictObject({ typed: z.string().min(1) })]);
+
+// A candidate's profile as its form holds it, made at onboarding and edited on their profile
+// page. Validating normalizes the values as the server stores them: a phone in E.164, GitHub and
+// LinkedIn as usernames, the portfolio as an https URL, the years of experience as a number.
 export const ProfileSchema = z.strictObject({
 	name: z.string().trim().min(1, error("required")).max(200, error("tooLong")),
 	phone: z
@@ -59,6 +90,12 @@ export const ProfileSchema = z.strictObject({
 	github: optional(toGithubUsername, z.string().regex(GITHUB_USERNAME, error("github"))),
 	linkedin: optional(toLinkedinUsername, z.string().regex(LINKEDIN_USERNAME, error("linkedin"))),
 	portfolio: optional(toUrl, httpsUrl(error("url"))),
+	experience: ExperienceSchema,
+	// Strongest first: at least one, at most MAX_CANDIDATE_SKILLS.
+	skills: z
+		.array(SkillEntrySchema)
+		.min(1, error("required"))
+		.max(MAX_CANDIDATE_SKILLS, error("tooManySkills")),
 });
 
 export type ProfileForm = z.input<typeof ProfileSchema>;
@@ -71,16 +108,21 @@ export const EMPTY_PROFILE: ProfileForm = {
 	github: "",
 	linkedin: "",
 	portfolio: "",
+	experience: "",
+	skills: [],
 };
 
-// A saved profile as its form shows it, with its place in the candidate's language.
+// A saved profile as its form shows it, with its place in the candidate's language. A
+// candidate who onboarded before we asked for their experience sees the field empty, to fill in.
 export function toProfileForm({
 	candidate,
 	place,
+	skills,
 	locale,
 }: {
 	candidate: Candidate;
 	place: ChosenLocation;
+	skills: ChosenSkill[];
 	locale: Locale;
 }): ProfileForm {
 	return {
@@ -90,7 +132,15 @@ export function toProfileForm({
 		github: toText(candidate.github),
 		linkedin: toText(candidate.linkedin),
 		portfolio: toText(candidate.portfolio),
+		experience: toYearsText(candidate.experienceYears),
+		skills,
 	};
+}
+
+// Saved years as their field shows them: 4 reads "4", and none yet reads empty.
+function toYearsText(years: number | null): string {
+	if (years === null) return "";
+	return String(years);
 }
 
 // A saved phone as its field takes it, written locally: +201001234567 becomes 01001234567.
