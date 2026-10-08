@@ -1,4 +1,6 @@
-import { Composition, Folder } from "remotion";
+import { Composition, Folder, Still } from "remotion";
+import { Cover } from "@/projects/cover";
+import { FRAME } from "@/projects/cover/components/layout";
 import { Explainer } from "@/projects/explainer";
 import { Assessment } from "@/projects/explainer/components/assessment";
 import { Calendar } from "@/projects/explainer/components/calendar";
@@ -15,6 +17,21 @@ const frame = { fps: 30, width: 1920, height: 1080 };
 // Registers every composition, one <Folder> per project: the film first, then each of its
 // scenes on its own. Studio finds this file by its name, hence the capital R.
 export function Root() {
+	return (
+		<>
+			<Explainers />
+			<Folder name="cover">
+				<Still
+					id="cover"
+					component={Cover}
+					{...FRAME}
+				/>
+			</Folder>
+		</>
+	);
+}
+
+function Explainers() {
 	return (
 		<Folder name="explainer">
 			<Composition
