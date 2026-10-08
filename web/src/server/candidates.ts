@@ -16,6 +16,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
+import { saveIdentity } from "@/auth/identity";
 import {
 	cvError,
 	type ProfileError,
@@ -66,6 +67,10 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	if (skillIds === null) return { skills: "skill" };
 	const problem = await checkCv(submission.cv);
 	if (problem !== null) return { cv: problem };
+	// Last of the checks, since it saves the name and phone to Clerk when the phone is free.
+	if ((await saveIdentity({ userId, ...identityOf(values) })) !== null) {
+		return { phone: "phoneTaken" };
+	}
 
 	// Onboarding again with a CV they already have adds no copy, and is no error.
 	const profile = toProfile(values, locationId);
@@ -76,8 +81,9 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	redirect(await nextPage(submission.job));
 }
 
-// Saves the candidate's edited profile and skills, from their profile page. Returns what is
-// wrong, or nothing once it is saved.
+// Saves the candidate's edited profile, from their profile page: their name and phone to their
+// Clerk account, the rest and their skills to ours. Returns what is wrong, or nothing once it is
+// saved.
 export async function updateProfile(form: unknown): Promise<ProfileErrors> {
 	const { userId } = await requireCandidate();
 	const values = parseProfile(form);
@@ -85,6 +91,9 @@ export async function updateProfile(form: unknown): Promise<ProfileErrors> {
 	if (locationId === null) return { location: "place" };
 	const skillIds = await resolveSkills(values.skills);
 	if (skillIds === null) return { skills: "skill" };
+	if ((await saveIdentity({ userId, ...identityOf(values) })) !== null) {
+		return { phone: "phoneTaken" };
+	}
 
 	await models.candidates.update({ userId, profile: toProfile(values, locationId), skillIds });
 	revalidatePath(route("cProfile"));
@@ -123,10 +132,14 @@ function parseProfile(form: unknown): ProfileValues {
 	return parsed.data;
 }
 
+// What of the profile goes to the candidate's Clerk account.
+function identityOf({ firstName, lastName, phone }: ProfileValues) {
+	return { firstName, lastName, phone };
+}
+
+// What of the profile goes to our database.
 function toProfile(values: ProfileValues, locationId: string): CandidateProfile {
 	return {
-		name: values.name,
-		phone: values.phone,
 		locationId,
 		github: orNull(values.github),
 		linkedin: orNull(values.linkedin),

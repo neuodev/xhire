@@ -5,15 +5,16 @@ import { type FormEvent, useState } from "react";
 
 import { CvDrop, pickedProblem } from "@/components/candidates/cv";
 import { ProfileFields } from "@/components/candidates/profile";
-import { EMPTY_PROFILE, type ProfileError, ProfileSchema } from "@/components/candidates/schema";
+import { type ProfileError, type ProfileForm, ProfileSchema } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
 import { Section } from "@/components/common/section";
 import { useForm } from "@/hooks/form";
 import { onboard } from "@/server/candidates";
 
-// A new candidate's profile: who they are, where they live, their links and their first CV.
-// Submitting saves it all and takes them back to the job they signed up from.
-export function OnboardingForm({ job }: { job: string }) {
+// A new candidate's profile: who they are, where they live, their links and their first CV,
+// starting from what their Clerk account already holds (see toNewProfileForm). Submitting saves
+// it all and takes them back to the job they signed up from.
+export function OnboardingForm({ job, defaults }: { job: string; defaults: ProfileForm }) {
 	const t = useTranslations();
 	const [cv, setCv] = useState<File | null>(null);
 	const [cvProblem, setCvProblem] = useState<ProfileError | undefined>(undefined);
@@ -21,7 +22,7 @@ export function OnboardingForm({ job }: { job: string }) {
 
 	const form = useForm({
 		schema: ProfileSchema,
-		defaults: EMPTY_PROFILE,
+		defaults,
 		onSubmit: async (values) => {
 			if (cv === null) return;
 			setBusy(true);

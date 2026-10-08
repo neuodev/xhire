@@ -2,6 +2,7 @@ import { chosenLocation, models } from "@xhire/db";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";
+import { readIdentity } from "@/auth/identity";
 import { CvList, ProfileEditor } from "@/components/candidates/editor";
 import { toProfileForm } from "@/components/candidates/schema";
 import { Navbar } from "@/components/navbar";
@@ -14,7 +15,8 @@ import { toLocale } from "@/i18n/config";
 export default async function ProfilePage() {
 	const { userId } = await requireCandidate();
 	const t = await getTranslations("profile");
-	const [candidate, skills, cvs] = await Promise.all([
+	const [identity, candidate, skills, cvs] = await Promise.all([
+		readIdentity(userId),
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
 		models.cvs.list(userId),
@@ -25,6 +27,7 @@ export default async function ProfilePage() {
 	if (place === null) throw new Error(`The place of ${userId} is not on our list`);
 
 	const defaults = toProfileForm({
+		identity,
 		candidate,
 		place: chosenLocation(place),
 		skills,

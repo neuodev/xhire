@@ -21,11 +21,14 @@ import {
 } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import type { Identity } from "@/auth/identity";
+
 // What can be wrong with a field, as the key of its message (profile.errors.*).
 export const PROFILE_ERRORS = [
 	"required",
 	"tooLong",
 	"phone",
+	"phoneTaken",
 	"place",
 	"github",
 	"linkedin",
@@ -74,11 +77,16 @@ export function toYears(digits: string): number {
 // which saving matches to our catalogue (see updateProfile).
 const SkillEntrySchema = z.union([ChosenSkillSchema, z.strictObject({ typed: z.string().min(1) })]);
 
+// A name as Clerk keeps it: trimmed, and no longer than its limit.
+const NameSchema = z.string().trim().min(1, error("required")).max(100, error("tooLong"));
+
 // A candidate's profile as its form holds it, made at onboarding and edited on their profile
-// page. Validating normalizes the values as the server stores them: a phone in E.164, GitHub and
-// LinkedIn as usernames, the portfolio as an https URL, the years of experience as a number.
+// page. Their name and phone are saved to their Clerk account, the rest to our database (see
+// auth/identity.ts). Validating normalizes the values as they are stored: a phone in E.164,
+// GitHub and LinkedIn as usernames, the portfolio as an https URL.
 export const ProfileSchema = z.strictObject({
-	name: z.string().trim().min(1, error("required")).max(200, error("tooLong")),
+	firstName: NameSchema,
+	lastName: NameSchema,
 	phone: z
 		.string()
 		.transform(toPhone)
@@ -101,33 +109,38 @@ export const ProfileSchema = z.strictObject({
 export type ProfileForm = z.input<typeof ProfileSchema>;
 export type ProfileValues = z.output<typeof ProfileSchema>;
 
-export const EMPTY_PROFILE: ProfileForm = {
-	name: "",
-	phone: "",
-	location: { text: "", picked: null },
-	github: "",
-	linkedin: "",
-	portfolio: "",
-	experience: "",
-	skills: [],
-};
+// A new candidate's profile: blank, but for the name and phone their Clerk account may already
+// hold (Clerk's sign-up can ask for the name).
+export function toNewProfileForm(identity: Identity): ProfileForm {
+	return {
+		...identityFields(identity),
+		location: { text: "", picked: null },
+		github: "",
+		linkedin: "",
+		portfolio: "",
+		experience: "",
+		skills: [],
+	};
+}
 
-// A saved profile as its form shows it, with its place in the candidate's language. A
-// candidate who onboarded before we asked for their experience sees the field empty, to fill in.
+// A saved profile as its form shows it, with its place in the candidate's language. What is
+// missing shows empty, to fill in: the experience of a candidate who onboarded before we asked
+// for it, or a name or phone their Clerk account lacks.
 export function toProfileForm({
+	identity,
 	candidate,
 	place,
 	skills,
 	locale,
 }: {
+	identity: Identity;
 	candidate: Candidate;
 	place: ChosenLocation;
 	skills: ChosenSkill[];
 	locale: Locale;
 }): ProfileForm {
 	return {
-		name: candidate.name,
-		phone: toLocalPhone(candidate.phone),
+		...identityFields(identity),
 		location: { text: locationLabel(place, locale), picked: place },
 		github: toText(candidate.github),
 		linkedin: toText(candidate.linkedin),
@@ -143,8 +156,19 @@ function toYearsText(years: number | null): string {
 	return String(years);
 }
 
-// A saved phone as its field takes it, written locally: +201001234567 becomes 01001234567.
-function toLocalPhone(phone: string): string {
+// The name and phone fields, from the candidate's Clerk account.
+function identityFields(identity: Identity): Pick<ProfileForm, "firstName" | "lastName" | "phone"> {
+	return {
+		firstName: toText(identity.firstName),
+		lastName: toText(identity.lastName),
+		phone: toLocalPhone(identity.phone),
+	};
+}
+
+// A saved phone as its field takes it, written locally: +201001234567 becomes 01001234567, a
+// number outside Egypt stays as saved (+971501234567), and none reads empty.
+function toLocalPhone(phone: string | null): string {
+	if (phone === null) return "";
 	if (!phone.startsWith("+20")) return phone;
 	return `0${phone.slice(3)}`;
 }

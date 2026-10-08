@@ -283,8 +283,21 @@
 		"cvDetails": "{size} · Added {date}",
 		"removeCv": "Remove {name}",
 		"keepOne": "Keep at least one CV to apply with.",
+		"photo": {
+			"alt": "Your photo",
+			"change": "Change photo",
+			"remove": "Remove photo",
+			"hint": "A JPG, PNG or WebP image, up to 10 MB. It saves right away.",
+			"loading": "Loading your photo",
+			"errors": {
+				"type": "Upload a JPG, PNG or WebP image.",
+				"size": "Your photo is larger than 10 MB. Choose a smaller one.",
+				"failed": "We couldn't save your photo. Try again."
+			}
+		},
 		"fields": {
-			"name": "Full name",
+			"firstName": "First name",
+			"lastName": "Last name",
 			"phone": "Phone number",
 			"location": "City",
 			"github": "GitHub",
@@ -295,7 +308,8 @@
 			"cv": "CV"
 		},
 		"placeholders": {
-			"name": "Sara Ali",
+			"firstName": "Sara",
+			"lastName": "Ali",
 			"phone": "010 0123 4567",
 			"location": "Nasr City, Cairo",
 			"github": "sara-ali",
@@ -315,6 +329,7 @@
 			"required": "Fill this in.",
 			"tooLong": "This is too long.",
 			"phone": "Enter your mobile number, like 010 0123 4567.",
+			"phoneTaken": "This number is on another account. Enter a different one.",
 			"place": "Pick a place from the list.",
 			"github": "This isn't a GitHub username or profile link.",
 			"linkedin": "This isn't a LinkedIn username or profile link.",

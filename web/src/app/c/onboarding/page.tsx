@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { requireCandidateAccount } from "@/auth/candidate";
+import { readIdentity } from "@/auth/identity";
 import { OnboardingForm } from "@/components/candidates/onboarding";
+import { toNewProfileForm } from "@/components/candidates/schema";
 import { Logo } from "@/components/logo";
 
 // Where a new candidate lands right after signing up: their profile and first CV, before any
@@ -21,6 +23,7 @@ export default async function CandidateOnboardingPage({
 	const job = jobCode((await searchParams).job);
 	if ((await models.candidates.get(userId)) !== null) redirect(returnTo(job));
 	const t = await getTranslations("candidateOnboarding");
+	const defaults = toNewProfileForm(await readIdentity(userId));
 
 	return (
 		<main className="flex min-h-dvh flex-col items-center gap-8 px-6 py-12">
@@ -31,7 +34,7 @@ export default async function CandidateOnboardingPage({
 				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
 				<p className="text-body-md text-body">{t("description")}</p>
 			</header>
-			<OnboardingForm job={job} />
+			<OnboardingForm job={job} defaults={defaults} />
 		</main>
 	);
 }
