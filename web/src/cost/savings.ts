@@ -9,7 +9,7 @@
 // /dev/pricing recomputes.
 
 import type { Task } from "@/cost/calc";
-import type { Call, Shares } from "@/cost/job";
+import type { Shares } from "@/cost/job";
 import { techShare } from "@/cost/market";
 
 // The company's people who do the hiring work, by gross monthly salary in EGP. Published
@@ -36,19 +36,14 @@ export const employment = {
 // Seniors in each tech interview. The simulator offers each count.
 export const interviewerCounts = [1, 2];
 
-// A recruiter's own screening call, without ours: 15 minutes with each shortlisted
-// candidate.
-const recruiterCallMinutes = 15;
-
 // The hiring work we take over, per candidate it applies to, when `shares` of a job's
-// applicants reach each stage. `share` is the share of a job's applicants a task applies
-// to. With our screening call (`call`), the recruiter's calls it replaces are the ones to
-// everyone we call, as long as ours; without it, a 15-minute call to each shortlisted
-// candidate.
-export function tasksFor({ shares, call }: { shares: Shares; call: Call }): Task[] {
-	const phoned = call.on ? shares.called : shares.assessed;
-	const callMinutes = call.on ? call.minutes : recruiterCallMinutes;
-
+// applicants reach each stage and our screening call runs `callMinutes`. `share` is the
+// share of a job's applicants a task applies to; the recruiter would phone everyone we call,
+// for as long as we do.
+//
+//   100 applicants, shares { called: 0.4, … }, a 15-minute call
+//   → the recruiter's screening calls: 40 calls × (15 + 5 minutes of notes) = 800 minutes
+export function tasksFor({ shares, callMinutes }: { shares: Shares; callMinutes: number }): Task[] {
 	return [
 		{
 			name: "CV screening",
@@ -80,7 +75,7 @@ export function tasksFor({ shares, call }: { shares: Shares; call: Call }): Task
 			who: "recruiter",
 			// The call, plus 5 minutes of notes.
 			minutes: callMinutes + 5,
-			share: phoned,
+			share: shares.called,
 			perInterviewer: false,
 		},
 		{
@@ -88,7 +83,7 @@ export function tasksFor({ shares, call }: { shares: Shares; call: Call }): Task
 			who: "recruiter",
 			// Find a slot for each screening call, send the invite, reschedule.
 			minutes: 10,
-			share: phoned,
+			share: shares.called,
 			perInterviewer: false,
 		},
 		{

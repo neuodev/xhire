@@ -1,8 +1,13 @@
-// Stage 2, when a job has one: the screening call. A short live voice call, 15 to 30
-// minutes, in which the candidate walks through their experience and answers questions on
-// it. It sits between screening and the assessment: only candidates who pass it get the
-// take-home. The interview's agent holds it (interview.ts), so it costs the same per
-// minute; it differs in what the agent knows going in and how much the report says.
+// Stage 2: the screening call. A short live voice call in which the candidate walks through
+// their experience and answers questions on it. It sits between screening and the
+// assessment: only candidates who pass it get the take-home.
+//
+// The interview's agent holds it (interview.ts builds both with `voiceCall`), so a minute of
+// it costs what a minute of the interview does. It differs in what the agent knows going in
+// (no assessment yet), how much the report says, and how many rubric questions Clef answers.
+//
+//   15 minutes ≈ 23.58 EGP per candidate; 30 minutes ≈ 44 EGP (speech and voice scale with
+//   the minutes, the plan and the report barely move)
 //
 // Every number below is an assumption: edit it here, and the simulator at
 // /dev/pricing recomputes. Token counts are in tokens.
@@ -10,8 +15,9 @@
 import type { Stage } from "@/cost/calc";
 import { voiceCall } from "@/cost/interview";
 
-// How long a call runs. The simulator lets you pick within this range.
-export const callMinutes = { least: 15, most: 30 };
+// How long a call runs: `usual` is what we plan for; the simulator tries the rest of the
+// range.
+export const callMinutes = { least: 15, usual: 15, most: 30 };
 
 // A screening call of `minutes` minutes.
 export function screeningCall(minutes: number): Stage {

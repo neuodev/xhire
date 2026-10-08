@@ -1,6 +1,6 @@
-// Stage 3: assessment review (after the screening call, when a job has one). The candidate solves our take-home task and submits a small
-// GitHub repository; we review it and score it against the task's rubric. Nothing here
-// needs Arabic: code and reviews are in English.
+// Stage 3: assessment review, for those who passed the screening call. The candidate solves
+// our take-home task and submits a small GitHub repository; we review it and score it
+// against the task's rubric. Nothing here needs Arabic: code and reviews are in English.
 //
 // This is the tech take-home. Non-tech roles will get their own kind of task (a written
 // case, say), which we have not designed yet; until then we estimate every assessment as

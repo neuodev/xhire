@@ -2,6 +2,11 @@
 // what the company saves on it, and what the jobs we would run make in a month. The
 // simulator at /dev/pricing runs it on every change of its controls; the costs underneath
 // are the model's, unchanged.
+//
+//   simulate({ grossMargins: [0.73, 0.6, 0.71, 0.56], applicants: 100,
+//              shares: { called: 0.4, assessed: 0.2, interviewed: 0.05 },
+//              callMinutes: 15, interviewers: 1, goalShare: 0.25 })
+//   → job.revenueEgp = 100 × 8 + 40 × 60 + 20 × 12 + 5 × 220 = 4,540 EGP, and the rest
 
 import {
 	type CompanySavings,
@@ -10,7 +15,7 @@ import {
 	type JobEconomics,
 	jobEconomics,
 } from "@/cost/calc";
-import { type Call, funnelFor, type Shares } from "@/cost/job";
+import { funnelFor, type Shares } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
 import { employment, people, tasksFor } from "@/cost/savings";
 
@@ -20,8 +25,8 @@ export type Scenario = {
 	applicants: number;
 	// The share of applicants who reach the screening call, the assessment and the interview.
 	shares: Shares;
-	// Whether the job has a screening call, and how long it runs.
-	call: Call;
+	// How long the screening call runs, in minutes.
+	callMinutes: number;
 	// Seniors in each interview, for what the company saves.
 	interviewers: number;
 	// Our share of the jobs posted each month: 0.25 runs a quarter of them.
@@ -42,14 +47,14 @@ export function simulate({
 	grossMargins,
 	applicants,
 	shares,
-	call,
+	callMinutes,
 	interviewers,
 	goalShare,
 }: Scenario): Outcome {
 	const jobsPerMonth = jobsPostedPerMonth * goalShare;
-	const funnel = funnelFor({ shares, call });
+	const funnel = funnelFor({ shares, minutes: callMinutes });
 	const job = jobEconomics({ applicants, funnel, jobsPerMonth, grossMargins });
-	const tasks = tasksFor({ shares, call });
+	const tasks = tasksFor({ shares, callMinutes });
 	const savings = companySavings({ applicants, interviewers, tasks, people, employment });
 	return { funnel, job, savings, netSavedEgp: savings.savedEgp - job.revenueEgp, jobsPerMonth };
 }

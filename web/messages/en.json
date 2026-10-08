@@ -99,9 +99,10 @@
 	"pricing": {
 		"eyebrow": "Pricing",
 		"title": "Pay per candidate, per stage",
-		"description": "Set how many apply, take the task and get interviewed, and see the price before you post.",
+		"description": "Set how many apply, get a screening call, take the task and get interviewed, and see the price before you post.",
 		"stages": {
 			"applied": { "count": "applied", "control": "Applicants", "line": "Candidate screening" },
+			"call": { "count": "get a call", "control": "Screening call", "line": "Screening call" },
 			"task": { "count": "take the task", "control": "Technical task", "line": "Technical task" },
 			"interview": { "count": "interviewed", "control": "Interview", "line": "Interview" },
 			"shortlist": { "count": "shortlisted", "control": "Shortlist", "line": "Shortlist" }

@@ -61,17 +61,15 @@ function ComparisonRow({ row, columns }: { row: Row; columns: Column[] }) {
 	);
 }
 
-// A price per candidate for each stage the job has, then the job's and the month's totals.
+// A price per candidate for each stage, then the job's and the month's totals.
+//
+//   "Interview, per candidate" reads stage 3 of each column: 140, 195, 320 and 220 EGP
+//   across All 30%, All 50%, All 70% and Your mix
 function rowsFor(outcome: Outcome): Row[] {
-	const stageRows = outcome.job.stages.flatMap((stage, index) => {
-		if (!stage.active) return [];
-		return [
-			{
-				label: `${stage.name}, per candidate`,
-				value: (column: Outcome) => egp(stageAt(column, index).pricePerCandidateEgp),
-			},
-		];
-	});
+	const stageRows = outcome.job.stages.map((stage, index) => ({
+		label: `${stage.name}, per candidate`,
+		value: (column: Outcome) => egp(stageAt(column, index).pricePerCandidateEgp),
+	}));
 	return [...stageRows, ...TOTAL_ROWS];
 }
 

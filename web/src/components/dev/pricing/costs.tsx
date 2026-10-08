@@ -4,22 +4,24 @@ import { Bar } from "@/components/dev/pricing/parts";
 import { type LineItem, type Stage, stageCostEgp, toEgp } from "@/cost/calc";
 import type { Outcome } from "@/cost/simulate";
 
-// What one candidate costs us at each stage the job has, item by item, straight from the
-// model: what the item is for, how its number was built, and its share of the stage. The
-// screening call's items follow the length set in the controls.
+// What one candidate costs us at each stage, item by item, straight from the model: what the
+// item is for, how its number was built, and its share of the stage. The screening call's
+// items follow the length set in the controls.
 export function Costs({ outcome }: { outcome: Outcome }) {
 	return (
 		<div className="flex flex-col gap-6">
-			{outcome.funnel.map(({ stage, active }) => (
-				<StageCosts key={stage.name} stage={stage} active={active} />
+			{outcome.funnel.map(({ stage }) => (
+				<StageCosts key={stage.name} stage={stage} />
 			))}
 		</div>
 	);
 }
 
-function StageCosts({ stage, active }: { stage: Stage; active: boolean }) {
-	if (!active) return null;
-
+// A stage's items, each with its share of the stage's cost.
+//
+//   Screening call: 23.58 EGP per candidate
+//   Speech-to-text   8.76 EGP, 37%   ($0.0105 a minute × 15 minutes, at 55.65 EGP a dollar)
+function StageCosts({ stage }: { stage: Stage }) {
 	const totalEgp = stageCostEgp(stage);
 	return (
 		<Section title={`${stage.name}: ${exactEgp(totalEgp)} per candidate`}>
