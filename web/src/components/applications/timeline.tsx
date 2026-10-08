@@ -23,14 +23,17 @@ function standing(stage: Stage): Standing {
 	return "next";
 }
 
+// What the first stage tells of the application: when it was sent, and with which CV.
+type Sent = { appliedAt: number; cvName: string };
+
 // Where the candidate's application to a job stands: each stage with what happens in it, the
-// ones done checked, the current one marked. `appliedAt` dates the first.
-export function Timeline({ appliedAt }: { appliedAt: number }) {
+// ones done checked, the current one marked.
+export function Timeline({ sent }: { sent: Sent }) {
 	const t = useTranslations("application");
 	return (
 		<ol aria-label={t("title")} className="flex flex-col">
 			{STAGES.map((stage) => (
-				<Step key={stage} stage={stage} standing={standing(stage)} appliedAt={appliedAt} />
+				<Step key={stage} stage={stage} standing={standing(stage)} sent={sent} />
 			))}
 		</ol>
 	);
@@ -38,19 +41,13 @@ export function Timeline({ appliedAt }: { appliedAt: number }) {
 
 // One stage: its marker on the line joining the stages, its name and standing, and what happens
 // in it. The line runs down from each marker but the last's.
-function Step({
-	stage,
-	standing,
-	appliedAt,
-}: {
-	stage: Stage;
-	standing: Standing;
-	appliedAt: number;
-}) {
+function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sent: Sent }) {
 	const t = useTranslations("application");
 	const format = useFormatter();
+	// Only the first stage's text uses these: "You applied on Oct 8, 2026 with cv.pdf."
 	const body = t(`stages.${stage}.body`, {
-		date: format.dateTime(appliedAt, { dateStyle: "medium" }),
+		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
+		cv: sent.cvName,
 	});
 
 	return (

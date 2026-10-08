@@ -175,7 +175,8 @@
 	"applications": {
 		"title": "الطلبات",
 		"empty": "لم تقدّم على أي وظيفة بعد.",
-		"browse": "تصفّح الوظائف"
+		"browse": "تصفّح الوظائف",
+		"appliedOn": "قدّمت في {date}"
 	},
 	"settings": {
 		"title": "الإعدادات",
@@ -253,6 +254,10 @@
 	},
 	"posting": {
 		"closed": "انتهى التقديم على هذه الوظيفة.",
+		"applied": {
+			"description": "قدّمت على هذه الوظيفة في {date}.",
+			"action": "اعرض طلبك"
+		},
 		"apply": {
 			"title": "قدّم على هذه الوظيفة",
 			"signUp": {
@@ -273,6 +278,8 @@
 	},
 	"application": {
 		"title": "طلبك",
+		"where": "أين وصل طلبك",
+		"viewJob": "اعرض الوظيفة",
 		"standings": {
 			"done": "تم",
 			"current": "جارٍ الآن",
@@ -281,7 +288,7 @@
 		"stages": {
 			"applied": {
 				"title": "تقدّمت",
-				"body": "قدّمت على الوظيفة في {date}."
+				"body": "قدّمت على الوظيفة في {date} بسيرتك الذاتية {cv}."
 			},
 			"screening": {
 				"title": "فرز الطلب",

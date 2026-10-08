@@ -14,6 +14,8 @@ export const ROUTES = {
 	// profile (who they are, their experience and skills, their CVs), and settings.
 	cJobs: "/c/jobs",
 	cApplications: "/c/applications",
+	// One of the candidate's applications: where it stands.
+	cApplication: "/c/applications/:id",
 	cProfile: "/c/profile",
 	cSettings: "/c/settings",
 	// A new candidate's profile, before their first application (?job=<code> to return to).

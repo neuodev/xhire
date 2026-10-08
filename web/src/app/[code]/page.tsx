@@ -3,12 +3,11 @@ import { asUserId, route } from "@xhire/common";
 import { type Cv, models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { isCandidate } from "@/auth/candidate";
 import { ApplyForm } from "@/components/applications/form";
-import { Timeline } from "@/components/applications/timeline";
 import { ButtonLink } from "@/components/common/button";
 import { Section } from "@/components/common/section";
 import { jobTitle, Summary } from "@/components/jobs/overview";
@@ -71,7 +70,7 @@ async function Closed({ show }: { show: boolean }) {
 type JobRef = { code: string; id: string; open: boolean };
 
 // The application, below the job: where the visitor is on the way to applying (see applyStep),
-// or, once they applied, where their application stands. Nothing for a recruiter.
+// or, once they applied, the way to their application's page. Nothing for a recruiter.
 async function Apply({ job }: { job: JobRef }) {
 	const t = await getTranslations();
 	const step = await applyStep(job);
@@ -91,11 +90,11 @@ async function Apply({ job }: { job: JobRef }) {
 //   - "signUp": signed out; they create a candidate account, and come back here after;
 //   - "onboard": a candidate without a profile yet; they make it, and come back here after;
 //   - "apply": a candidate with a profile; they pick the CV to send, from their list;
-//   - "applied": they applied; their application's timeline.
+//   - "applied": they applied; when, and the link to where their application stands.
 type Step =
 	| { name: "signUp" | "onboard"; href: string }
 	| { name: "apply"; cvs: Cv[] }
-	| { name: "applied"; appliedAt: number };
+	| { name: "applied"; id: string; appliedAt: number };
 
 // The visitor's step for this job. A closed job takes no new applications, so only "applied"
 // shows on it: a candidate who applied still follows their application there. Null for a
@@ -111,7 +110,9 @@ async function applyStep(job: JobRef): Promise<Step | null> {
 		return whileOpen(job, { name: "onboard", href });
 	}
 	const application = await models.applications.get(user, job.id);
-	if (application !== null) return { name: "applied", appliedAt: application.createdAt };
+	if (application !== null) {
+		return { name: "applied", id: application.id, appliedAt: application.createdAt };
+	}
 	return whileOpen(job, { name: "apply", cvs: await models.cvs.list(user) });
 }
 
@@ -127,9 +128,25 @@ function sectionTitle(step: Step): "application.title" | "posting.apply.title" {
 }
 
 function StepBody({ step, code }: { step: Step; code: string }) {
-	if (step.name === "applied") return <Timeline appliedAt={step.appliedAt} />;
+	if (step.name === "applied") return <Applied id={step.id} appliedAt={step.appliedAt} />;
 	if (step.name === "apply") return <ApplyForm code={code} cvs={step.cvs} />;
 	return <Invite step={step} />;
+}
+
+// That the candidate applied, and when, with the way to their application's page.
+async function Applied({ id, appliedAt }: { id: string; appliedAt: number }) {
+	const t = await getTranslations("posting.applied");
+	const format = await getFormatter();
+	return (
+		<>
+			<p className="text-body-md text-body">
+				{t("description", { date: format.dateTime(appliedAt, { dateStyle: "medium" }) })}
+			</p>
+			<ButtonLink href={route("cApplication", { id })} className="self-start">
+				{t("action")}
+			</ButtonLink>
+		</>
+	);
 }
 
 // What a visitor does before they can apply: create their account, or make their profile.

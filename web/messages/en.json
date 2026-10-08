@@ -178,7 +178,8 @@
 	"applications": {
 		"title": "Applications",
 		"empty": "You haven't applied to any jobs yet.",
-		"browse": "Browse jobs"
+		"browse": "Browse jobs",
+		"appliedOn": "Applied {date}"
 	},
 	"settings": {
 		"title": "Settings",
@@ -256,6 +257,10 @@
 	},
 	"posting": {
 		"closed": "This job is no longer accepting applications.",
+		"applied": {
+			"description": "You applied on {date}.",
+			"action": "View your application"
+		},
 		"apply": {
 			"title": "Apply for this job",
 			"signUp": {
@@ -276,6 +281,8 @@
 	},
 	"application": {
 		"title": "Your application",
+		"where": "Where your application stands",
+		"viewJob": "View the job",
 		"standings": {
 			"done": "Done",
 			"current": "In progress",
@@ -284,7 +291,7 @@
 		"stages": {
 			"applied": {
 				"title": "Applied",
-				"body": "You applied on {date}."
+				"body": "You applied on {date} with {cv}."
 			},
 			"screening": {
 				"title": "Screening",

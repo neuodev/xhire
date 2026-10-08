@@ -3,6 +3,7 @@
 import { route } from "@xhire/common";
 import { type Cv, JOB_CODE, models } from "@xhire/db";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
@@ -19,10 +20,10 @@ export type ApplyProblem = "closed" | "cvGone";
 
 const ApplySchema = z.strictObject({ code: z.string().regex(JOB_CODE), cvId: z.uuid() });
 
-// Applies the candidate to the job at `code` with one of their CVs, and shows the job's page
-// again, now with their application. Null once they applied, including when they had already
-// (the first application stays, with the CV it was sent with).
-export async function apply(input: { code: string; cvId: string }): Promise<ApplyProblem | null> {
+// Applies the candidate to the job at `code` with one of their CVs, and takes them to their
+// application's page. Having applied already takes them there too: the first application
+// stays, with the CV it was sent with. Otherwise, why it did not go through.
+export async function apply(input: { code: string; cvId: string }): Promise<ApplyProblem> {
 	const { userId } = await requireCandidate();
 	const { code, cvId } = ApplySchema.parse(input);
 	const job = await models.jobs.getPublished(code);
@@ -31,7 +32,8 @@ export async function apply(input: { code: string; cvId: string }): Promise<Appl
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId });
 	if (application === null) return "cvGone";
 	revalidatePath(route("posting", { code }));
-	return null;
+	revalidatePath(route("cApplications"));
+	redirect(route("cApplication", { id: application.id }));
 }
 
 // A CV uploaded from the apply form, to send with the application: added to the candidate's
