@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
-import { Mark } from "@/projects/explainer/components/brand";
 import { Card } from "@/projects/explainer/components/card";
 import { beats } from "@/projects/explainer/components/interviews/beats";
 import {
@@ -14,9 +13,10 @@ import {
 } from "@/projects/explainer/components/interviews/layout";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
+import { Mark } from "@/shared/brand";
 import { LucideLanguages, LucideMic, LucidePhoneOff, LucideVideo } from "@/shared/icons";
 import { border, color, radius, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // The size the call shrinks to: as wide as the small call that takes over from it.
 const SMALL = (MINI.width * ALONE) / CALL.width;

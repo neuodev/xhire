@@ -4,9 +4,9 @@ import { Card } from "@/projects/explainer/components/card";
 import { beats } from "@/projects/explainer/components/flood/beats";
 import { APPLICANTS, POST } from "@/projects/explainer/components/flood/layout";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { LogosLinkedinIcon } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // The plus that turns 300 into "more than 300": its glyph and the gap before the number.
 const PLUS = 64;

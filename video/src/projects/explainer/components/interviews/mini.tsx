@@ -1,9 +1,9 @@
 import { random } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
-import { Mark } from "@/projects/explainer/components/brand";
 import { float } from "@/projects/explainer/components/card";
 import { MINI } from "@/projects/explainer/components/interviews/layout";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
+import { Mark } from "@/shared/brand";
 import { border, color, radius } from "@/shared/theme";
 
 const SHADES = [0, 1, 2] satisfies Array<0 | 1 | 2>;

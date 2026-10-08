@@ -9,8 +9,8 @@ import {
 	place,
 	QUEUE,
 } from "@/projects/explainer/components/queue/layout";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color, space } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // Space between the avatars' bottom and the bracket, and the height of its end ticks.
 const GAP = 16;

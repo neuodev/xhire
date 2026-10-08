@@ -4,9 +4,9 @@ import { card } from "@/projects/explainer/components/cheaters/layout";
 import { Peel } from "@/projects/explainer/components/cheaters/peel";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
 import { LucideCheck, LucideX } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 const ROWS = [
 	{ id: "task", label: "الـ task", tick: beat.tick.task, flip: beat.flip.task },

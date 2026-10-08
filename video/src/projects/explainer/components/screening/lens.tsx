@@ -1,9 +1,9 @@
 import { interpolate, useCurrentFrame } from "remotion";
-import { Mark } from "@/projects/explainer/components/brand";
 import { float } from "@/projects/explainer/components/card";
 import { clamp, progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/screening/beats";
 import { LENS, RING } from "@/projects/explainer/components/screening/layout";
+import { Mark } from "@/shared/brand";
 import { border, color } from "@/shared/theme";
 
 // The Xhire mark inside a lifted white circle, settling in on "XHire". Every CV passes under it.

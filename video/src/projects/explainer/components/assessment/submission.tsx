@@ -5,9 +5,9 @@ import { place, span } from "@/projects/explainer/components/assessment/path";
 import { STEPS, type Submission, sent } from "@/projects/explainer/components/assessment/timing";
 import { Card } from "@/projects/explainer/components/card";
 import { ease } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
 import { LucideCheck, LucideFileCode, LucideSparkles } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 type SubmissionProps = { submission: Submission; index: number };
 

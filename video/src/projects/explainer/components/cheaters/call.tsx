@@ -6,7 +6,6 @@ import { Chip } from "@/projects/explainer/components/cheaters/chip";
 import { Reveal } from "@/projects/explainer/components/cheaters/reveal";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { progress } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
 import {
 	LucideEyeOff,
 	LucideMic,
@@ -16,6 +15,7 @@ import {
 } from "@/shared/icons";
 import type { IconProps } from "@/shared/icons/icon";
 import { border, color, radius, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // The answer, word by word: the hidden AI writes it, the candidate reads it out just after.
 const ANSWER = ["هحط", "cache", "قدام", "الـ", "database"];

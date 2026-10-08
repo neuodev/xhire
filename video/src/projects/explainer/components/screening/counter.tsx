@@ -2,9 +2,9 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { clamp, progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/screening/beats";
 import { COUNTER, LENS } from "@/projects/explainer/components/screening/layout";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { LucideCheck } from "@/shared/icons";
 import { color, space } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // Under the lens, the applicants read so far counting up to all 300, with a blue check once
 // every one is done.

@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
 import { useCurrentFrame } from "remotion";
 import { progress } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
 import type { IconProps } from "@/shared/icons/icon";
 import { color, radius, space } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 type ChipProps = { icon: ComponentType<IconProps>; label: string; at: number };
 
