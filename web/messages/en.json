@@ -101,12 +101,38 @@
 		"title": "Pay per candidate, per stage",
 		"description": "Set how many apply, get a screening call, take the task and get interviewed, and see the price before you post.",
 		"stages": {
-			"applied": { "count": "applied", "control": "Applicants", "line": "Candidate screening" },
-			"call": { "count": "get a call", "control": "Screening call", "line": "Screening call" },
-			"task": { "count": "take the task", "control": "Technical task", "line": "Technical task" },
-			"interview": { "count": "interviewed", "control": "Interview", "line": "Interview" },
-			"shortlist": { "count": "shortlisted", "control": "Shortlist", "line": "Shortlist" }
+			"applied": {
+				"count": "applied",
+				"control": "Screening applicants",
+				"line": "Candidate screening",
+				"about": "We read every applicant's CV, LinkedIn and, for tech roles, GitHub, and score each one against the job."
+			},
+			"call": {
+				"count": "get a call",
+				"control": "Screening call",
+				"line": "Screening call",
+				"about": "A 15-minute voice call: the candidate walks through their experience and answers questions on it. Only those who pass take the task."
+			},
+			"task": {
+				"count": "take the task",
+				"control": "Technical task",
+				"line": "Technical task",
+				"about": "The candidate solves a take-home task. We review their work and score it against the task's criteria."
+			},
+			"interview": {
+				"count": "interviewed",
+				"control": "Interview",
+				"line": "Interview",
+				"about": "A one-hour voice interview, technical and behavioural, with a written report and the evidence for each criterion."
+			},
+			"shortlist": {
+				"count": "shortlisted",
+				"control": "Shortlist",
+				"line": "Shortlist",
+				"about": "The best candidates, ranked, each with the reason for their rank. Included at no cost."
+			}
 		},
+		"about": "About: {stage}",
 		"each": "{price} EGP per candidate",
 		"fewer": "Fewer: {stage}",
 		"more": "More: {stage}",
