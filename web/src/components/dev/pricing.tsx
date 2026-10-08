@@ -7,15 +7,15 @@ import { Button } from "@/components/common/button";
 import { Section } from "@/components/common/section";
 import { Slider } from "@/components/landing/slider";
 import { type LineItem, type Stage, stageCostEgp, toEgp } from "@/cost/calc";
-import { applicantsPerJob, funnel, grossMargins } from "@/cost/job";
+import { applicantsPerJob, funnel, grossMargins, type Shares, shares } from "@/cost/job";
 import { goalShare, jobsPostedPerMonth } from "@/cost/market";
 import { currency } from "@/cost/rates";
 import { interviewerCounts } from "@/cost/savings";
 import { type Outcome, type Scenario, simulate } from "@/cost/simulate";
 
 // The pricing simulator at /dev/pricing (development only). The controls on the side set a
-// gross margin per stage, the applicants per job, the seniors per interview and our share of
-// the market; the page recomputes the job, the company's saving and our month from the cost
+// gross margin per stage, the applicants per job, how many of them are assessed and
+// interviewed, the seniors per interview and our share of the market; the page recomputes the job, the company's saving and our month from the cost
 // model as they move, and sets the scenario beside the model's preset margins. Ours alone,
 // so English only and left to right whatever the locale.
 
@@ -26,6 +26,7 @@ const MOST_APPLICANTS = 500;
 const START: Scenario = {
 	grossMargins: funnel.map(() => last(grossMargins, "gross margin")),
 	applicants: first(applicantsPerJob, "applicant count"),
+	shares,
 	interviewers: first(interviewerCounts, "interviewer count"),
 	goalShare,
 };
@@ -93,6 +94,11 @@ function Controls({
 				onChange={(margins) => set({ grossMargins: margins })}
 			/>
 			<Applicants value={scenario.applicants} onChange={(applicants) => set({ applicants })} />
+			<Reach
+				applicants={scenario.applicants}
+				shares={scenario.shares}
+				onChange={(next) => set({ shares: next })}
+			/>
 			<Interviewers
 				value={scenario.interviewers}
 				onChange={(interviewers) => set({ interviewers })}
@@ -213,6 +219,75 @@ function Applicants({ value, onChange }: { value: number; onChange(value: number
 				))}
 			</div>
 		</Group>
+	);
+}
+
+// How many of a job's applicants are assessed, and how many of those interviewed, set as
+// counts and kept as shares, so they scale when the applicants change. Lowering the
+// assessed below the interviewed brings the interviewed down with it.
+function Reach({
+	applicants,
+	shares: current,
+	onChange,
+}: {
+	applicants: number;
+	shares: Shares;
+	onChange(shares: Shares): void;
+}) {
+	const assessed = Math.round(applicants * current.assessed);
+	const interviewed = Math.round(applicants * current.interviewed);
+	const setAssessed = (count: number) =>
+		onChange({
+			assessed: count / applicants,
+			interviewed: Math.min(interviewed, count) / applicants,
+		});
+
+	return (
+		<Group
+			title="Who goes on"
+			note={`Expected per job of ${whole(applicants)} applicants. The model expects ${percent(shares.assessed)} assessed and ${percent(shares.interviewed)} interviewed.`}
+		>
+			<Count
+				label={`Assessed: ${whole(assessed)}`}
+				note={`${share(assessed, applicants)} of applicants`}
+				value={assessed}
+				max={applicants}
+				scale={applicants}
+				onChange={setAssessed}
+			/>
+			<Count
+				label={`Interviewed: ${whole(interviewed)}`}
+				note={`${share(interviewed, assessed)} of those assessed, ${share(interviewed, applicants)} of applicants`}
+				value={interviewed}
+				max={assessed}
+				scale={applicants}
+				onChange={(count) => onChange({ ...current, interviewed: count / applicants })}
+			/>
+		</Group>
+	);
+}
+
+function Count({
+	label,
+	note,
+	value,
+	max,
+	scale,
+	onChange,
+}: {
+	label: string;
+	note: string;
+	value: number;
+	max: number;
+	scale: number;
+	onChange(value: number): void;
+}) {
+	return (
+		<div className="flex flex-col gap-1">
+			<span className="text-label-sm text-ink tabular-nums">{label}</span>
+			<Slider label={label} value={value} min={0} max={max} scale={scale} onChange={onChange} />
+			<p className="text-body-sm text-mute tabular-nums">{note}</p>
+		</div>
 	);
 }
 

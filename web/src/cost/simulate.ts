@@ -4,14 +4,16 @@
 // are the model's, unchanged.
 
 import { type CompanySavings, companySavings, type JobEconomics, jobEconomics } from "@/cost/calc";
-import { funnel } from "@/cost/job";
+import { funnelFor, type Shares } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
-import { employment, people, tasks } from "@/cost/savings";
+import { employment, people, tasksFor } from "@/cost/savings";
 
 export type Scenario = {
 	// One per funnel stage, in the funnel's order: 0.7 keeps 70% of the price.
 	grossMargins: number[];
 	applicants: number;
+	// The share of applicants who reach the assessment and the interview.
+	shares: Shares;
 	// Seniors in each interview, for what the company saves.
 	interviewers: number;
 	// Our share of the jobs posted each month: 0.25 runs a quarter of them.
@@ -26,9 +28,17 @@ export type Outcome = {
 	jobsPerMonth: number;
 };
 
-export function simulate({ grossMargins, applicants, interviewers, goalShare }: Scenario): Outcome {
+export function simulate({
+	grossMargins,
+	applicants,
+	shares,
+	interviewers,
+	goalShare,
+}: Scenario): Outcome {
 	const jobsPerMonth = jobsPostedPerMonth * goalShare;
+	const funnel = funnelFor(shares);
 	const job = jobEconomics({ applicants, funnel, jobsPerMonth, grossMargins });
+	const tasks = tasksFor(shares);
 	const savings = companySavings({ applicants, interviewers, tasks, people, employment });
 	return { job, savings, netSavedEgp: savings.savedEgp - job.revenueEgp, jobsPerMonth };
 }

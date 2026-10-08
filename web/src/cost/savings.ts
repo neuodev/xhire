@@ -9,7 +9,7 @@
 // /dev/pricing recomputes.
 
 import type { Task } from "@/cost/calc";
-import { shares } from "@/cost/job";
+import type { Shares } from "@/cost/job";
 import { techShare } from "@/cost/market";
 
 // The company's people who do the hiring work, by gross monthly salary in EGP. Published
@@ -33,76 +33,79 @@ export const employment = {
 	workingHoursPerMonth: 176,
 };
 
-// Seniors in each tech interview. The report shows each count.
+// Seniors in each tech interview. The simulator offers each count.
 export const interviewerCounts = [1, 2];
 
-// The hiring work we take over, per candidate it applies to. `share` is the share of a
-// job's applicants it applies to.
-export const tasks: Task[] = [
-	{
-		name: "CV screening",
-		who: "recruiter",
-		// Read the CV and LinkedIn, decide.
-		minutes: 5,
-		share: 1,
-		perInterviewer: false,
-	},
-	{
-		name: "GitHub review",
-		who: "senior",
-		// Open the candidate's repositories and judge their code. Only tech candidates on
-		// the shortlist get this far.
-		minutes: 15,
-		share: shares.assessed * techShare,
-		perInterviewer: false,
-	},
-	{
-		name: "Applicant messages",
-		who: "recruiter",
-		// Acknowledge, update, reject: every applicant hears back.
-		minutes: 3,
-		share: 1,
-		perInterviewer: false,
-	},
-	{
-		name: "Screening call",
-		who: "recruiter",
-		// A 15-minute call with each shortlisted candidate, plus 5 minutes of notes.
-		minutes: 20,
-		share: shares.assessed,
-		perInterviewer: false,
-	},
-	{
-		name: "Scheduling calls",
-		who: "recruiter",
-		// Find a slot for each screening call, send the invite, reschedule.
-		minutes: 10,
-		share: shares.assessed,
-		perInterviewer: false,
-	},
-	{
-		name: "Assessment review",
-		who: "senior",
-		// Read the take-home, judge it, write feedback.
-		minutes: 45,
-		share: shares.assessed,
-		perInterviewer: false,
-	},
-	{
-		name: "Scheduling interviews",
-		who: "recruiter",
-		// Line up the candidate and the seniors' calendars.
-		minutes: 15,
-		share: shares.interviewed,
-		perInterviewer: false,
-	},
-	{
-		name: "Tech interview",
-		who: "senior",
-		// The one-hour interview, plus 15 minutes to prepare and write feedback, for each
-		// senior in the room.
-		minutes: 75,
-		share: shares.interviewed,
-		perInterviewer: true,
-	},
-];
+// The hiring work we take over, per candidate it applies to, when `shares` of a job's
+// applicants reach the assessment and the interview. `share` is the share of a job's
+// applicants a task applies to.
+export function tasksFor(shares: Shares): Task[] {
+	return [
+		{
+			name: "CV screening",
+			who: "recruiter",
+			// Read the CV and LinkedIn, decide.
+			minutes: 5,
+			share: 1,
+			perInterviewer: false,
+		},
+		{
+			name: "GitHub review",
+			who: "senior",
+			// Open the candidate's repositories and judge their code. Only tech candidates on
+			// the shortlist get this far.
+			minutes: 15,
+			share: shares.assessed * techShare,
+			perInterviewer: false,
+		},
+		{
+			name: "Applicant messages",
+			who: "recruiter",
+			// Acknowledge, update, reject: every applicant hears back.
+			minutes: 3,
+			share: 1,
+			perInterviewer: false,
+		},
+		{
+			name: "Screening call",
+			who: "recruiter",
+			// A 15-minute call with each shortlisted candidate, plus 5 minutes of notes.
+			minutes: 20,
+			share: shares.assessed,
+			perInterviewer: false,
+		},
+		{
+			name: "Scheduling calls",
+			who: "recruiter",
+			// Find a slot for each screening call, send the invite, reschedule.
+			minutes: 10,
+			share: shares.assessed,
+			perInterviewer: false,
+		},
+		{
+			name: "Assessment review",
+			who: "senior",
+			// Read the take-home, judge it, write feedback.
+			minutes: 45,
+			share: shares.assessed,
+			perInterviewer: false,
+		},
+		{
+			name: "Scheduling interviews",
+			who: "recruiter",
+			// Line up the candidate and the seniors' calendars.
+			minutes: 15,
+			share: shares.interviewed,
+			perInterviewer: false,
+		},
+		{
+			name: "Tech interview",
+			who: "senior",
+			// The one-hour interview, plus 15 minutes to prepare and write feedback, for each
+			// senior in the room.
+			minutes: 75,
+			share: shares.interviewed,
+			perInterviewer: true,
+		},
+	];
+}
