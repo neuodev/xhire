@@ -13,7 +13,7 @@ export type Counts = Record<Stage, number>;
 
 // Where the sliders start (the film's job) and how far they go.
 export const START: Counts = { applied: 300, task: 80, interview: 50, shortlist: 5 };
-export const MOST_APPLICANTS = 1000;
+export const MOST_APPLICANTS = 500;
 export const MOST_SHORTLISTED = 20;
 
 type Limit = { min: number; max: number; scale: number };
