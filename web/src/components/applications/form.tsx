@@ -19,7 +19,7 @@ type Props = {
 
 // The application to a job: the CV to send, picked from the candidate's list (their newest to
 // start with), or uploaded here, which adds it to their list and picks it; then "Apply". Once it
-// goes through, the job's page renders again with the application's timeline in its place.
+// goes through, the candidate lands on their application's page (see apply).
 export function ApplyForm({ code, cvs: initial }: Props) {
 	const t = useTranslations("posting.apply");
 	const [cvs, setCvs] = useState(initial);

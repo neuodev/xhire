@@ -33,7 +33,7 @@ export function CandidateSidebar() {
 			<NavLink to="cJobs" current={["cJobs", "posting"]} icon={Search} label={t("openings")} />
 			<NavLink
 				to="cApplications"
-				current={["cApplications"]}
+				current={["cApplications", "cApplication"]}
 				icon={FileText}
 				label={t("applications")}
 			/>

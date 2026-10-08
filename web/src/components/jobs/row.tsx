@@ -24,7 +24,11 @@ function titleOf(role: string | null, untitled: string): string {
 
 // Seniority · employment type · workplace, as far as the job has them. A draft with none yet
 // says so, faintly, so its row keeps the shape of the others rather than collapsing to a title.
-export function Basics({ job }: { job: ListedJob }) {
+export function Basics({
+	job,
+}: {
+	job: Pick<ListedJob, "seniority" | "employmentType" | "workplace">;
+}) {
 	const t = useTranslations("job.form");
 	const parts = [
 		job.seniority === null ? null : t(`seniorities.${job.seniority}`),
