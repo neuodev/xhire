@@ -1,5 +1,6 @@
 "use client";
 
+import { westernDigits } from "@xhire/common";
 import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useState } from "react";
@@ -21,9 +22,8 @@ export function Stepper({ label, value, min, max, step, onChange }: Props) {
 	const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(next))));
 
 	function type(text: string) {
-		// Arabic-Indic digits, as an Arabic keyboard types them, become the Western ones shown.
-		const western = text.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
-		const clean = western.replace(/\D/g, "");
+		// Digits as an Arabic keyboard types them become the Western ones shown.
+		const clean = westernDigits(text).replace(/\D/g, "");
 		setDraft(clean);
 		const number = Number(clean);
 		if (clean !== "" && number >= min && number <= max) onChange(number);
