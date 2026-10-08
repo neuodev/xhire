@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { ButtonLink } from "@/components/common/button";
+import { Hint } from "@/components/common/hint";
 import { Heading } from "@/components/landing/heading";
 import {
 	amount,
@@ -128,8 +129,8 @@ function Count({ stage, value }: { stage: Stage; value: number }) {
 	);
 }
 
-// A stage's control: its name and price per candidate, its exact count to type or step, and a
-// slider for the big moves.
+// A stage's control: its name, with a hint on what happens at the stage, and its price per
+// candidate; its exact count to type or step; and a slider for the big moves.
 function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; onChange: Change }) {
 	const t = useTranslations("pricing");
 	const { min, max } = limits(counts)[stage];
@@ -141,7 +142,10 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 		<div className="flex flex-col gap-1">
 			<div className="flex items-center justify-between gap-3">
 				<span className="flex min-w-0 flex-col">
-					<span className="text-label-sm text-ink">{label}</span>
+					<span className="flex items-center gap-1">
+						<span className="text-label-sm text-ink">{label}</span>
+						<Hint label={t("about", { stage: label })}>{t(`stages.${stage}.about`)}</Hint>
+					</span>
 					<span className="text-body-sm text-mute">
 						<Price stage={stage} />
 					</span>
