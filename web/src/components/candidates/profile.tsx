@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { createContext, use } from "react";
 
+import { Photo } from "@/components/candidates/photo";
 import { PROFILE_ERRORS, type ProfileSchema } from "@/components/candidates/schema";
 import { Field } from "@/components/common/field";
 import { Input } from "@/components/common/input";
@@ -14,17 +15,21 @@ import type { useForm } from "@/hooks/form";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
 export type ProfileFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
-type TextName = "name" | "github" | "linkedin" | "portfolio";
+type TextName = "firstName" | "lastName" | "github" | "linkedin" | "portfolio";
 
-// A candidate's profile, as fields: who they are and where they live, their experience and
-// skills, then their work online. Onboarding and the profile page each wrap these in their own
-// form, with their own save.
+// A candidate's profile, as fields: their photo, who they are and where they live, their
+// experience and skills, then their work online. Onboarding and the profile page each wrap these
+// in their own form, with their own save. The photo saves on its own, straight to Clerk.
 export function ProfileFields({ form }: { form: ProfileFormState }) {
 	const t = useTranslations("profile");
 	return (
 		<FormContext value={form}>
 			<Section title={t("about")}>
-				<TextField name="name" autoComplete="name" />
+				<Photo />
+				<div className="grid gap-4 md:grid-cols-2">
+					<TextField name="firstName" autoComplete="given-name" />
+					<TextField name="lastName" autoComplete="family-name" />
+				</div>
 				<div className="grid gap-4 md:grid-cols-2">
 					<PhoneField />
 					<PlaceField />
