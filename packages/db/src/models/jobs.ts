@@ -14,6 +14,8 @@ import {
 	type JobPatch,
 	JobSchema,
 	type Missing,
+	type OpeningFilters,
+	OpeningFiltersSchema,
 	PUBLISH_FIELDS,
 	type PublishResult,
 } from "@/schemas/jobs";
@@ -47,6 +49,48 @@ function publishedFrom(from: string | null) {
 			SELECT start.published_at, start.rowid FROM jobs AS start WHERE start.id = ${from}
 		)`;
 	};
+}
+
+// The open jobs a candidate's filters keep (see OpeningFiltersSchema): a job has one of the
+// values chosen in each filter set, and an empty filter adds no condition, so NO_FILTERS keeps
+// every job.
+function matching(filters: OpeningFilters) {
+	return (eb: ExpressionBuilder<Tables, "jobs">) => {
+		const { seniorities, employmentTypes, workplaces, locationIds, skillIds } = filters;
+		const conditions = [
+			seniorities.length === 0 ? null : eb("jobs.seniority", "in", seniorities),
+			employmentTypes.length === 0 ? null : eb("jobs.employmentType", "in", employmentTypes),
+			workplaces.length === 0 ? null : eb("jobs.workplace", "in", workplaces),
+			locationIds.length === 0 ? null : inAnyPlace(eb, locationIds),
+			skillIds.length === 0 ? null : asksForAny(eb, skillIds),
+		];
+		return eb.and(conditions.filter((condition) => condition !== null));
+	};
+}
+
+// Whether the job is at one of these places, or in a district of one that is a governorate.
+function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly string[]) {
+	return eb.or([
+		eb("jobs.locationId", "in", locationIds),
+		eb.exists(
+			eb
+				.selectFrom("locations")
+				.select("locations.id")
+				.whereRef("locations.id", "=", "jobs.locationId")
+				.where("locations.parentId", "in", locationIds),
+		),
+	]);
+}
+
+// Whether the job asks for at least one of these skills.
+function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly string[]) {
+	return eb.exists(
+		eb
+			.selectFrom("jobSkills")
+			.select("jobSkills.jobId")
+			.whereRef("jobSkills.jobId", "=", "jobs.id")
+			.where("jobSkills.skillId", "in", skillIds),
+	);
 }
 
 // One organization's job.
@@ -208,13 +252,23 @@ export class Jobs {
 	}
 
 	// A page of the jobs open to candidates, from every organization, latest published first,
-	// each with its skills: what candidates browse to apply. Paged like list(); a `from` that
-	// was never published gives an empty page.
-	async listOpen({ from, limit }: { from: string | null; limit: number }): Promise<JobPage> {
+	// each with its skills: what candidates browse to apply, narrowed by their filters. Paged
+	// like list(), with the same filters for every page; a `from` that was never published gives
+	// an empty page.
+	async listOpen({
+		from,
+		limit,
+		filters,
+	}: {
+		from: string | null;
+		limit: number;
+		filters: OpeningFilters;
+	}): Promise<JobPage> {
 		const rows = await db
 			.selectFrom("jobs")
 			.selectAll()
 			.where("status", "=", "open")
+			.where(matching(OpeningFiltersSchema.parse(filters)))
 			.where(publishedFrom(from))
 			.orderBy("publishedAt", "desc")
 			.orderBy(rowid, "desc")
