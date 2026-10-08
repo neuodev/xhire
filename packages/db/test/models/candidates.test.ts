@@ -16,8 +16,6 @@ async function profile(): Promise<CandidateProfile> {
 	const place = await locations.find(null, "Maadi");
 	if (place === null) throw new Error("Maadi should be seeded");
 	return {
-		name: "Sara Ali",
-		phone: "+201001234567",
 		locationId: place.id,
 		github: "sara-ali",
 		linkedin: "sara-ali",
@@ -87,13 +85,13 @@ describe("Candidates.onboard", () => {
 
 		const again = await candidates.onboard({
 			userId,
-			profile: { ...values, name: "Sara M. Ali", github: null },
+			profile: { ...values, linkedin: "sara-m-ali", github: null },
 			skillIds: [go.id],
 			cv: newCv(),
 		});
 
 		expect(again.candidate).toMatchObject({
-			name: "Sara M. Ali",
+			linkedin: "sara-m-ali",
 			github: null,
 			createdAt: first.candidate.createdAt,
 		});
@@ -141,7 +139,7 @@ describe("Candidates.onboard", () => {
 				...changes,
 			});
 
-		await expect(onboard({ profile: { ...values, phone: "0100" } })).rejects.toThrow();
+		await expect(onboard({ profile: { ...values, locationId: "maadi" } })).rejects.toThrow();
 		// 51 years is more than a career; half a year is not a whole one.
 		await expect(onboard({ profile: { ...values, experienceYears: 51 } })).rejects.toThrow();
 		await expect(onboard({ profile: { ...values, experienceYears: 0.5 } })).rejects.toThrow();
@@ -169,7 +167,7 @@ describe("Candidates.update", () => {
 			userId,
 			profile: {
 				...values,
-				phone: "+971501234567",
+				github: "sara-dev",
 				portfolio: "https://sara.dev",
 				experienceYears: 0,
 			},
@@ -177,7 +175,7 @@ describe("Candidates.update", () => {
 		});
 
 		expect(updated).toMatchObject({
-			phone: "+971501234567",
+			github: "sara-dev",
 			portfolio: "https://sara.dev",
 			experienceYears: 0,
 			createdAt: first.candidate.createdAt,

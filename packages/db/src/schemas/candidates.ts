@@ -65,10 +65,9 @@ export const MAX_EXPERIENCE_YEARS = 50;
 // The most skills a candidate can list: their strongest, not everything they once touched.
 export const MAX_CANDIDATE_SKILLS = 30;
 
-// What a candidate tells us about themselves, as saved.
+// What a candidate tells us about themselves, as saved here. Their name and phone are in their
+// Clerk account instead (see migrations/0009_candidate_identity.sql).
 export const CandidateProfileSchema = z.strictObject({
-	name: z.string().trim().min(1).max(200),
-	phone: z.string().regex(PHONE),
 	locationId: z.uuid(),
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
