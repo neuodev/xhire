@@ -8,9 +8,10 @@ import {
 	isAllAt,
 	LIMITS,
 	mostOf,
+	REACHED,
 	type Reached,
+	stageBefore,
 	withAllMargins,
-	withCall,
 	withCount,
 	withMargin,
 	withSetting,
@@ -24,11 +25,12 @@ import { interviewerCounts } from "@/cost/savings";
 import type { Outcome, Scenario } from "@/cost/simulate";
 
 // The side panel: every control of the scenario, one group each, top to bottom in the order
-// a job runs (price, applicants, the call, who goes on) and then the market.
+// a job runs (price, applicants, the call's length, who goes on) and then the market.
 //
 // Every group takes the same three props: the scenario, what the model makes of it
 // (`outcome`, for the prices shown next to the margins) and `onChange`, called with the
-// whole new scenario. Each builds that scenario with a function from scenario.ts.
+// whole new scenario. Each builds that scenario with a function from scenario.ts, so no
+// rule lives here.
 
 type Props = {
 	scenario: Scenario;
@@ -42,7 +44,7 @@ export function Controls(props: Props) {
 		<aside className="flex flex-col gap-6 rounded-md border border-hairline bg-canvas-elevated p-5 lg:sticky lg:top-6">
 			<Margins {...props} />
 			<Applicants {...props} />
-			<ScreeningCall {...props} />
+			<CallLength {...props} />
 			<Reach {...props} />
 			<Interviewers {...props} />
 			<MarketShare {...props} />
@@ -52,7 +54,7 @@ export function Controls(props: Props) {
 
 // --- Gross margin -----------------------------------------------------------------------
 
-// A preset for every stage at once, then a slider per stage the job has.
+// A preset for every stage at once, then a slider per stage.
 function Margins({ scenario, outcome, onChange }: Props) {
 	return (
 		<Group title="Gross margin" note="The share of our price we keep after paying vendors.">
@@ -78,9 +80,10 @@ function Margins({ scenario, outcome, onChange }: Props) {
 }
 
 // One stage's margin, with what a candidate costs us there and what we would charge.
+//
+//   Interview: 56%
+//   Costs 95.91 EGP, priced at 220 EGP per candidate
 function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: number): void }) {
-	if (!stage.active) return null;
-
 	return (
 		<Setting
 			label={`${stage.name}: ${percent(stage.grossMargin)}`}
@@ -88,7 +91,7 @@ function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: nu
 			note={`Costs ${exactEgp(stage.costPerCandidateEgp)}, priced at ${egp(stage.pricePerCandidateEgp)} per candidate`}
 			min={0}
 			max={LIMITS.mostMarginPercent}
-			onChange={(value) => onChange(value / 100)}
+			onChange={(percentValue) => onChange(percentValue / 100)}
 		/>
 	);
 }
@@ -127,143 +130,106 @@ function Applicants({ scenario, onChange }: Props) {
 
 // --- Screening call ---------------------------------------------------------------------
 
-// Whether the job has a short call before the assessment, and, when it does, how long.
-function ScreeningCall({ scenario, onChange }: Props) {
-	const { call } = scenario;
-
+// How long the screening call runs. A longer call costs more per candidate (speech and voice
+// are billed by the minute), so its price moves at the same margin.
+function CallLength({ scenario, onChange }: Props) {
 	return (
 		<Group
 			title="Screening call"
 			note="A short call on the candidate's experience. Only those who pass it get the assessment."
 		>
-			<div className="flex flex-wrap gap-2">
-				<Choice
-					label="Off"
-					pressed={!call.on}
-					onPick={() => onChange(withCall(scenario, { ...call, on: false }))}
-				/>
-				<Choice
-					label="On"
-					pressed={call.on}
-					onPick={() => onChange(withCall(scenario, { ...call, on: true }))}
-				/>
-			</div>
-			<CallLength scenario={scenario} onChange={onChange} />
+			<Setting
+				label={`${scenario.callMinutes} minutes`}
+				value={scenario.callMinutes}
+				note={`From ${callMinutes.least} to ${callMinutes.most} minutes.`}
+				min={callMinutes.least}
+				max={callMinutes.most}
+				onChange={(minutes) => onChange(withSetting(scenario, { callMinutes: minutes }))}
+			/>
 		</Group>
 	);
 }
 
-function CallLength({ scenario, onChange }: Pick<Props, "scenario" | "onChange">) {
-	const { call } = scenario;
-	if (!call.on) return null;
-
-	return (
-		<Setting
-			label={`${call.minutes} minutes`}
-			value={call.minutes}
-			note={`From ${callMinutes.least} to ${callMinutes.most} minutes.`}
-			min={callMinutes.least}
-			max={callMinutes.most}
-			onChange={(minutes) => onChange(withCall(scenario, { ...call, minutes }))}
-		/>
-	);
-}
-
 // --- Who goes on ------------------------------------------------------------------------
+
+// Each reached stage's label, and the word for its candidates in the next stage's note.
+const REACHED_WORDS: Record<Reached, { label: string; word: string }> = {
+	called: { label: "Called", word: "called" },
+	assessed: { label: "Assessed", word: "assessed" },
+	interviewed: { label: "Interviewed", word: "interviewed" },
+};
 
 // How many applicants reach each stage after screening. Each stage holds at most the one
 // before it; scenario.ts brings the later ones down when an earlier one drops below them.
 function Reach({ scenario, onChange }: Props) {
 	const counts = countsOf(scenario);
 	const most = mostOf(scenario);
-	const { applicants, call } = scenario;
-	const rows: ReachRow[] = [
-		{ stage: "called", label: "Called", shown: call.on, before: null },
-		{
-			stage: "assessed",
-			label: "Assessed",
-			shown: true,
-			before: call.on ? { word: "called", stage: "called" } : null,
-		},
-		{
-			stage: "interviewed",
-			label: "Interviewed",
-			shown: true,
-			before: { word: "assessed", stage: "assessed" },
-		},
-	];
 
 	return (
 		<Group
 			title="Who goes on"
-			note={`Expected per job of ${whole(applicants)} applicants. The model expects ${percent(shares.called)} called (with a screening call), ${percent(shares.assessed)} assessed and ${percent(shares.interviewed)} interviewed.`}
+			note={`Expected per job of ${whole(scenario.applicants)} applicants. The model expects ${percent(shares.called)} called, ${percent(shares.assessed)} assessed and ${percent(shares.interviewed)} interviewed.`}
 		>
-			{rows.map((row) => (
+			{REACHED.map((stage) => (
 				<ReachCount
-					key={row.stage}
-					row={row}
+					key={stage}
+					stage={stage}
 					counts={counts}
 					most={most}
-					applicants={applicants}
-					onChange={(count) => onChange(withCount(scenario, row.stage, count))}
+					applicants={scenario.applicants}
+					onChange={(count) => onChange(withCount(scenario, stage, count))}
 				/>
 			))}
 		</Group>
 	);
 }
 
-// One stage's count: whether it shows (the call only while on), and the stage before it,
-// if any besides the applicants, for its note ("50% of those called").
-type ReachRow = {
-	stage: Reached;
-	label: string;
-	shown: boolean;
-	before: { word: string; stage: Reached } | null;
-};
-
 function ReachCount({
-	row,
+	stage,
 	counts,
 	most,
 	applicants,
 	onChange,
 }: {
-	row: ReachRow;
+	stage: Reached;
 	counts: Counts;
 	most: Counts;
 	applicants: number;
 	onChange(count: number): void;
 }) {
-	if (!row.shown) return null;
-
-	const count = counts[row.stage];
+	const count = counts[stage];
 	return (
 		<Setting
-			label={`${row.label}: ${whole(count)}`}
+			label={`${REACHED_WORDS[stage].label}: ${whole(count)}`}
 			value={count}
-			note={reachNote({ count, row, counts, applicants })}
+			note={reachNote({ stage, counts, applicants })}
 			min={0}
-			max={most[row.stage]}
+			max={most[stage]}
 			onChange={onChange}
 		/>
 	);
 }
 
-// "20% of applicants", or "50% of those called, 20% of applicants".
+// A stage's count as a share of the stage before it (when that is not the applicants) and of
+// all applicants.
+//
+//   called 40 of 100      → "40% of applicants"
+//   assessed 20, called 40 → "50% of those called, 20% of applicants"
+//   interviewed 0, assessed 0 → "– of those assessed, 0% of applicants" (nothing to divide by)
 function reachNote({
-	count,
-	row,
+	stage,
 	counts,
 	applicants,
 }: {
-	count: number;
-	row: ReachRow;
+	stage: Reached;
 	counts: Counts;
 	applicants: number;
 }): string {
-	const ofApplicants = `${share(count, applicants)} of applicants`;
-	if (!row.before) return ofApplicants;
-	return `${share(count, counts[row.before.stage])} of those ${row.before.word}, ${ofApplicants}`;
+	const ofApplicants = `${share(counts[stage], applicants)} of applicants`;
+	const before = stageBefore(stage);
+	if (!before) return ofApplicants;
+	const ofBefore = `${share(counts[stage], counts[before])} of those ${REACHED_WORDS[before].word}`;
+	return `${ofBefore}, ${ofApplicants}`;
 }
 
 // --- Interviewers and market ------------------------------------------------------------
@@ -288,8 +254,10 @@ function Interviewers({ scenario, onChange }: Props) {
 	);
 }
 
-// Our share of the jobs posted each month: how many jobs share the fixed bills, and how
-// many the month's totals count.
+// Our share of the jobs posted each month: how many jobs share the fixed bills, and how many
+// the month's totals count.
+//
+//   10,700 jobs posted a month at 25% → 2,675 jobs
 function MarketShare({ scenario, outcome, onChange }: Props) {
 	return (
 		<Group
@@ -301,7 +269,9 @@ function MarketShare({ scenario, outcome, onChange }: Props) {
 				value={Math.round(scenario.goalShare * 100)}
 				min={1}
 				max={100}
-				onChange={(value) => onChange(withSetting(scenario, { goalShare: value / 100 }))}
+				onChange={(percentValue) =>
+					onChange(withSetting(scenario, { goalShare: percentValue / 100 }))
+				}
 			/>
 		</Group>
 	);

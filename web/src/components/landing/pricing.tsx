@@ -12,6 +12,8 @@ import {
 	type Counts,
 	fullPrice,
 	limits,
+	PAID,
+	type PaidStage,
 	PRICE,
 	STAGES,
 	START,
@@ -32,8 +34,6 @@ import { Discount } from "@/components/landing/tags";
 import { useClock } from "@/hooks/clock";
 import { useDirection } from "@/hooks/direction";
 import { useVisible } from "@/hooks/visible";
-
-const PAID = ["applied", "task", "interview"] as const;
 
 type Change = (stage: Stage, value: number) => void;
 
@@ -227,7 +227,7 @@ function Bill({ counts }: { counts: Counts }) {
 	);
 }
 
-function Line({ stage, count }: { stage: (typeof PAID)[number]; count: number }) {
+function Line({ stage, count }: { stage: PaidStage; count: number }) {
 	const t = useTranslations("pricing.stages");
 
 	return (

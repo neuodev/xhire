@@ -1,5 +1,5 @@
 import { clamp, ease, pick, seeded, smooth } from "@/components/landing/motion";
-import { type Counts, MOST_APPLICANTS, type Stage } from "@/components/landing/prices";
+import { type Counts, MOST_APPLICANTS, STAGES, type Stage } from "@/components/landing/prices";
 
 // The pricing river: the film's closing image (video/src/projects/explainer/components/pipeline/
 // particles.ts) drawn live and reshaped by the sliders. Applicants pour in from the start side;
@@ -10,11 +10,13 @@ import { type Counts, MOST_APPLICANTS, type Stage } from "@/components/landing/p
 export const RIVER_HEIGHT = 200;
 const MIDDLE = RIVER_HEIGHT / 2;
 
-// Each stage's gate, then the river's end, as a share of the width from the start side.
+// Each stage's gate, then the river's end, as a share of the width from the start side: five
+// gates a fifth of the river apart, each with room for its count above it.
 export const GATES: Record<Stage, number> = {
-	applied: 0.1,
-	task: 0.36,
-	interview: 0.62,
+	applied: 0.08,
+	call: 0.28,
+	task: 0.48,
+	interview: 0.68,
 	shortlist: 0.88,
 };
 const END = 0.97;
@@ -57,19 +59,21 @@ const SHORTLIST = Array.from({ length: 20 }, (_, order) => ({
 	sway: seeded(order * 13.1) * Math.PI * 2,
 }));
 
+// The river at each gate, in stage order. Its width there follows the stage's count; the
+// share that swims on past it is the next stage's count (the shortlist, last, passes itself).
+//
+//   counts { applied: 300, call: 120, task: 80, … }, at the call's gate:
+//   half = 6 + 88 × √(120 / 500) ≈ 49 px, reach = 80 / 300 ≈ 0.27
 function levelsOf({ counts, width }: { counts: Counts; width: number }): Level[] {
 	const half = (count: number) => 6 + 88 * Math.sqrt(count / MOST_APPLICANTS);
-	const gates: { stage: Stage; passing: number }[] = [
-		{ stage: "applied", passing: counts.task },
-		{ stage: "task", passing: counts.interview },
-		{ stage: "interview", passing: counts.shortlist },
-		{ stage: "shortlist", passing: counts.shortlist },
-	];
-	return gates.map(({ stage, passing }) => ({
-		at: GATES[stage] * width,
-		half: half(counts[stage]),
-		reach: passing / counts.applied,
-	}));
+	return STAGES.map((stage, index) => {
+		const next = STAGES.at(index + 1) ?? stage;
+		return {
+			at: GATES[stage] * width,
+			half: half(counts[stage]),
+			reach: counts[next] / counts.applied,
+		};
+	});
 }
 
 // How much of a gate's label and control to show while the river draws itself in.
@@ -236,11 +240,17 @@ export function createRiver() {
 	};
 }
 
-// How many gates a dot gets past: those nearest the middle go furthest.
+// How many gates a dot gets past: those nearest the middle (lowest rank) go furthest. It is
+// the number of stages between applying and the shortlist whose share of applicants is above
+// the dot's rank; the shortlist swims through on its own, in blue.
+//
+//   counts { applied: 300, call: 120, task: 80, interview: 50 }: shares 0.4, 0.27, 0.17
+//   rank 0.10 → 3: called, takes the task, interviewed; leaves before the shortlist
+//   rank 0.20 → 2: called, takes the task; leaves before the interview
+//   rank 0.90 → 0: leaves before the call
 function fateOf({ rank, counts }: { rank: number; counts: Counts }): number {
-	if (rank < counts.interview / counts.applied) return 2;
-	if (rank < counts.task / counts.applied) return 1;
-	return 0;
+	const between = STAGES.slice(1, -1);
+	return between.filter((stage) => rank < counts[stage] / counts.applied).length;
 }
 
 type Dot = {

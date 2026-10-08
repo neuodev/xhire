@@ -1,15 +1,16 @@
 // The simulator's state and every rule for changing it.
 //
 // The page holds one `Scenario` (defined in cost/simulate.ts): a gross margin per stage, the
-// applicants per job, the share of them who reach each later stage, the screening call, the
-// seniors per interview and our share of the market. The components never edit a scenario
-// by hand; they call the functions below, so each rule (a stage never holds more candidates
-// than the one before it, for one) is written once, here. Every function returns a new
-// scenario and leaves the one it was given as it was.
+// applicants per job, the share of them who reach each later stage, how long the screening
+// call runs, the seniors per interview and our share of the market. The components never
+// edit a scenario by hand; they call the functions below, so each rule (a stage never holds
+// more candidates than the one before it, for one) is written once, here. Every function
+// returns a new scenario and leaves the one it was given as it was.
 
 import { PRICE } from "@/components/landing/prices";
 import { marginFor } from "@/cost/calc";
-import { applicantsPerJob, type Call, call, funnel, shares } from "@/cost/job";
+import { callMinutes } from "@/cost/call";
+import { applicantsPerJob, funnel, shares } from "@/cost/job";
 import { goalShare } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario } from "@/cost/simulate";
@@ -24,17 +25,20 @@ export const LIMITS = {
 	applicantsStep: 10,
 };
 
-// The price per candidate each stage opens at, in EGP, by the word for who reaches it: what
-// the landing charges today (landing/prices.ts), and the screening call we are trying out.
+// The price per candidate each stage opens at, in EGP: what the landing charges today
+// (landing/prices.ts), keyed by the word for who reaches the stage (cost/job.ts).
 const STARTING_PRICES: Record<string, number> = {
 	Screened: PRICE.applied,
-	Called: 60,
+	Called: PRICE.call,
 	Assessed: PRICE.task,
 	Interviewed: PRICE.interview,
 };
 
-// The scenario the page opens on: the model's own assumptions, every stage at the margin
-// that gives its starting price, the smallest applicant count and one senior per interview.
+// The scenario the page opens on: the model's own assumptions, each stage at the margin that
+// gives the landing's price, the smallest applicant count and one senior per interview.
+//
+//   the interview costs 95.91 EGP and the landing charges 220 EGP
+//   → marginFor gives 56%, and 95.91 ÷ (1 − 0.56) = 217.98, rounded up to 220 EGP
 export const START: Scenario = {
 	grossMargins: funnel.map(({ stage, reached }) => {
 		const priceEgp = STARTING_PRICES[reached];
@@ -43,7 +47,7 @@ export const START: Scenario = {
 	}),
 	applicants: first(applicantsPerJob, "applicant count"),
 	shares,
-	call,
+	callMinutes: callMinutes.usual,
 	interviewers: first(interviewerCounts, "interviewer count"),
 	goalShare,
 };
@@ -51,16 +55,24 @@ export const START: Scenario = {
 // --- Margins ---------------------------------------------------------------------------
 
 // Every stage at `margin`: the preset buttons.
+//
+//   withAllMargins(scenario, 0.5).grossMargins → [0.5, 0.5, 0.5, 0.5]
 export function withAllMargins(scenario: Scenario, margin: number): Scenario {
 	return { ...scenario, grossMargins: scenario.grossMargins.map(() => margin) };
 }
 
 // Whether every stage is at `margin`, so its preset button shows as pressed.
+//
+//   grossMargins [0.7, 0.7, 0.7, 0.7] → isAllAt(…, 0.7) is true, isAllAt(…, 0.5) false
+//   grossMargins [0.73, 0.6, 0.71, 0.56] → false for every preset
 export function isAllAt(scenario: Scenario, margin: number): boolean {
 	return scenario.grossMargins.every((current) => current === margin);
 }
 
 // The stage at `index` (in funnel order) at `margin`; the others as they were.
+//
+//   withMargin({ grossMargins: [0.73, 0.6, 0.71, 0.56] }, 3, 0.7).grossMargins
+//   → [0.73, 0.6, 0.71, 0.7]
 export function withMargin(scenario: Scenario, index: number, margin: number): Scenario {
 	return {
 		...scenario,
@@ -70,80 +82,93 @@ export function withMargin(scenario: Scenario, index: number, margin: number): S
 
 // --- Settings nothing else depends on ---------------------------------------------------
 
-// The applicants, the seniors per interview or our market share. Changing the applicants
-// keeps the shares, so every later stage's count grows or shrinks with them.
+// The applicants, the call's length, the seniors per interview or our market share.
+// Changing the applicants keeps the shares, so every later stage's count follows them:
+//
+//   100 applicants, 40 called (a share of 0.4) → 250 applicants: 100 called
 export function withSetting(
 	scenario: Scenario,
-	change: Partial<Pick<Scenario, "applicants" | "interviewers" | "goalShare">>,
+	change: Partial<Pick<Scenario, "applicants" | "callMinutes" | "interviewers" | "goalShare">>,
 ): Scenario {
 	return { ...scenario, ...change };
-}
-
-// --- The screening call -----------------------------------------------------------------
-
-// The call turned on or off, or set to a new length. Only those who pass the call are
-// assessed, so turning it on calls at least everyone already assessed.
-export function withCall(scenario: Scenario, next: Call): Scenario {
-	const { called, assessed } = scenario.shares;
-	return {
-		...scenario,
-		call: next,
-		shares: { ...scenario.shares, called: Math.max(called, assessed) },
-	};
 }
 
 // --- Candidates at each stage -----------------------------------------------------------
 
 // The stages after screening whose candidates can be set, in funnel order. Every applicant
-// is screened, so screening has no count of its own.
-export type Reached = "called" | "assessed" | "interviewed";
+// is screened, so screening has no count of its own; it is the stage before `called`.
+export const REACHED = ["called", "assessed", "interviewed"] as const;
+export type Reached = (typeof REACHED)[number];
 
 export type Counts = Record<Reached, number>;
 
 // The expected candidates at each stage, as whole people.
+//
+//   100 applicants at { called: 0.4, assessed: 0.2, interviewed: 0.05 }
+//   → { called: 40, assessed: 20, interviewed: 5 }
+//   150 applicants at the same shares → { called: 60, assessed: 30, interviewed: 8 }
+//   (7.5 interviewed rounds to 8; the model itself still counts 7.5)
 export function countsOf(scenario: Scenario): Counts {
-	const at = (share: number) => Math.round(scenario.applicants * share);
-	return {
-		called: at(scenario.shares.called),
-		assessed: at(scenario.shares.assessed),
-		interviewed: at(scenario.shares.interviewed),
-	};
+	return byStage((stage) => Math.round(scenario.applicants * scenario.shares[stage]));
 }
 
-// The most candidates each stage can take: everyone who reached the stage before it.
-// Without a screening call, the assessed come straight from the applicants.
+// The most candidates each stage can take: everyone who reached the stage before it, or
+// every applicant for the first.
+//
+//   100 applicants, 40 called, 20 assessed → { called: 100, assessed: 40, interviewed: 20 }
 export function mostOf(scenario: Scenario): Counts {
 	const counts = countsOf(scenario);
-	return {
-		called: scenario.applicants,
-		assessed: scenario.call.on ? counts.called : scenario.applicants,
-		interviewed: counts.assessed,
-	};
+	return byStage((stage) => {
+		const before = stageBefore(stage);
+		if (!before) return scenario.applicants;
+		return counts[before];
+	});
 }
 
-// `count` candidates at `stage`. A later stage that would now hold more than this one is
-// brought down to it. Counts are kept as shares of the applicants, so they scale when the
-// applicants change.
+// The reached stage just before `stage`, or null for the first one (whose candidates come
+// from the applicants).
+//
+//   stageBefore("assessed") → "called"
+//   stageBefore("called")   → null
+export function stageBefore(stage: Reached): Reached | null {
+	const index = REACHED.indexOf(stage);
+	// `.at(-1)` would wrap round to the last stage, so the first one is checked first.
+	if (index === 0) return null;
+	return REACHED.at(index - 1) ?? null;
+}
+
+// `count` candidates at `stage`. The stages before it stay as they were; a stage after it
+// that would now hold more is brought down to it. Counts are kept as shares of the
+// applicants, so they scale when the applicants change.
+//
+//   100 applicants, { called: 40, assessed: 20, interviewed: 5 }
+//   withCount(…, "called", 10)   → { called: 10, assessed: 10, interviewed: 5 }
+//   withCount(…, "called", 0)    → { called: 0, assessed: 0, interviewed: 0 }
+//   withCount(…, "assessed", 30) → { called: 40, assessed: 30, interviewed: 5 }
+//                                  (raising one never raises the ones after it)
 export function withCount(scenario: Scenario, stage: Reached, count: number): Scenario {
 	const share = count / scenario.applicants;
-	const { called, assessed, interviewed } = scenario.shares;
-
-	if (stage === "called") {
-		const next = {
-			called: share,
-			assessed: Math.min(assessed, share),
-			interviewed: Math.min(interviewed, share),
-		};
-		return { ...scenario, shares: next };
-	}
-	if (stage === "assessed") {
-		const next = { called, assessed: share, interviewed: Math.min(interviewed, share) };
-		return { ...scenario, shares: next };
-	}
-	return { ...scenario, shares: { called, assessed, interviewed: share } };
+	const target = REACHED.indexOf(stage);
+	const next = byStage((each) => {
+		const current = scenario.shares[each];
+		const order = REACHED.indexOf(each);
+		if (order < target) return current;
+		if (order === target) return share;
+		return Math.min(current, share);
+	});
+	return { ...scenario, shares: next };
 }
 
 // --- Helpers ----------------------------------------------------------------------------
+
+// A value for every reached stage, in order: a count or a share.
+function byStage(valueFor: (stage: Reached) => number): Counts {
+	return {
+		called: valueFor("called"),
+		assessed: valueFor("assessed"),
+		interviewed: valueFor("interviewed"),
+	};
+}
 
 function first<T>(list: T[], what: string): T {
 	const value = list.at(0);

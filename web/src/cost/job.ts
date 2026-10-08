@@ -1,7 +1,10 @@
-// One job, end to end: what it costs us and what it earns, for the range of applicant
-// counts we expect. How many jobs a month we run is in market.ts. A company pays
-// per candidate per stage, so a job's revenue is the stage prices times the candidates
-// who reach each stage.
+// One job, end to end: the stages its applicants go through and how many reach each. A
+// company pays per candidate per stage, so a job's revenue is each stage's price times the
+// candidates who reach it. How many jobs a month we run is in market.ts.
+//
+// A job's stages, in order, each holding at most the candidates of the one before it:
+//
+//   screening (every applicant) → screening call → assessment → interview
 //
 // Every number below is an assumption: edit it here, and the simulator at
 // /dev/pricing recomputes.
@@ -12,53 +15,41 @@ import { callMinutes, screeningCall } from "@/cost/call";
 import { interview } from "@/cost/interview";
 import { screening } from "@/cost/screening";
 
-// Applicants per job: we expect 100–250 on average. The report shows each of these.
+// Applicants per job: we expect 100–250 on average. The simulator offers each as a preset.
 export const applicantsPerJob = [100, 150, 200, 250];
 
 // The gross margins we compare: the share of our price we keep after paying vendors, the
-// same for every stage. The simulator prices every stage, job and month at each of these,
-// and offers them as presets for its sliders.
+// same for every stage. The simulator sets every stage beside each of these.
 export const grossMargins = [0.3, 0.5, 0.7];
 
-// The share of a job's applicants who reach each stage after screening, all out of every
-// applicant: called ≥ assessed ≥ interviewed. `called` counts only while the job has a
-// screening call. savings.ts uses the same shares for the work the company would do by hand.
+// The share of a job's applicants who reach each stage after screening, each out of ALL
+// applicants (not out of the stage before), so called ≥ assessed ≥ interviewed. savings.ts
+// uses the same shares for the work the company would do by hand.
+//
+//   100 applicants at { called: 0.4, assessed: 0.2, interviewed: 0.05 }
+//   → 40 get the screening call, 20 of them the assessment, 5 of those the interview
 export type Shares = { called: number; assessed: number; interviewed: number };
 
 // What we expect; the simulator lets you change each.
 export const shares: Shares = {
-	// With a screening call, the best two fifths of applicants get one.
+	// The best two fifths of applicants get the screening call.
 	called: 0.4,
-	// The company invites the best fifth of applicants to the take-home assessment: half
-	// of those called, when there is a call.
+	// Half of those called pass it and get the take-home assessment: a fifth of applicants.
 	assessed: 0.2,
-	// It interviews the best quarter of those: 5% of applicants.
+	// The company interviews the best quarter of those: 5% of applicants.
 	interviewed: 0.05,
 };
 
-// Whether a job has a screening call before the assessment, and how long it runs.
-export type Call = { on: boolean; minutes: number };
-
-// Today's jobs have none; the simulator turns it on to try it.
-export const call: Call = { on: false, minutes: callMinutes.least };
-
-// The stages a job's applicants go through, and the word for those who reach each. The
-// screening call is always listed, so every job has the same stages in the same order; a
-// job without one has it inactive and sends nobody to it.
-export function funnelFor({ shares, call }: { shares: Shares; call: Call }): Funnel {
+// The stages a job's applicants go through, with the share of applicants who reach each and
+// the word for them, for a screening call of `minutes` minutes (its cost grows with them).
+export function funnelFor({ shares, minutes }: { shares: Shares; minutes: number }): Funnel {
 	return [
-		// Every applicant is screened.
-		{ stage: screening, share: 1, reached: "Screened", active: true },
-		{
-			stage: screeningCall(call.minutes),
-			share: call.on ? shares.called : 0,
-			reached: "Called",
-			active: call.on,
-		},
-		{ stage: assessment, share: shares.assessed, reached: "Assessed", active: true },
-		{ stage: interview, share: shares.interviewed, reached: "Interviewed", active: true },
+		{ stage: screening, share: 1, reached: "Screened" },
+		{ stage: screeningCall(minutes), share: shares.called, reached: "Called" },
+		{ stage: assessment, share: shares.assessed, reached: "Assessed" },
+		{ stage: interview, share: shares.interviewed, reached: "Interviewed" },
 	];
 }
 
-// The funnel we expect.
-export const funnel = funnelFor({ shares, call });
+// The funnel we expect, with the call at its usual length.
+export const funnel = funnelFor({ shares, minutes: callMinutes.usual });
