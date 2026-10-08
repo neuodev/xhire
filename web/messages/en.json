@@ -330,7 +330,6 @@
 			"required": "Fill this in.",
 			"tooLong": "This is too long.",
 			"phone": "Enter your mobile number, like 010 0123 4567.",
-			"phoneTaken": "This number is on another account. Enter a different one.",
 			"place": "Pick a place from the list.",
 			"github": "This isn't a GitHub username or profile link.",
 			"linkedin": "This isn't a LinkedIn username or profile link.",

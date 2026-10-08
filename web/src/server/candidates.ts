@@ -16,7 +16,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
-import { saveIdentity, saveName, savePhone } from "@/auth/identity";
+import { saveName } from "@/auth/identity";
 import {
 	cvError,
 	FIELD_SCHEMAS,
@@ -68,10 +68,8 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	if (skillIds === null) return { skills: "skill" };
 	const problem = await checkCv(submission.cv);
 	if (problem !== null) return { cv: problem };
-	// Last of the checks, since it saves the name and phone to Clerk when the phone is free.
-	if ((await saveIdentity({ userId, ...identityOf(values) })) !== null) {
-		return { phone: "phoneTaken" };
-	}
+	// Only once every check passed: a failed onboarding leaves the Clerk account as it was.
+	await saveName(userId, { firstName: values.firstName, lastName: values.lastName });
 
 	// Onboarding again with a CV they already have adds no copy, and is no error.
 	const profile = toProfile(values, locationId);
@@ -83,7 +81,7 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 }
 
 // Saves one field of the candidate's profile, as their profile page saves each on its own (see
-// useAutosave): the name and phone to their Clerk account, the rest to ours. Returns what is
+// useAutosave): the name to their Clerk account, the rest to ours. Returns what is
 // wrong with the value, or null once it is saved.
 export async function saveProfileField(
 	field: unknown,
@@ -102,14 +100,13 @@ function saveField<K extends ProfileField>(userId: UserId, field: K, value: unkn
 type ProfileField = keyof ProfileValues;
 
 // Where each field of the profile is saved, given its value as ProfileSchema reads it. A save
-// resolves to what is wrong (a place or skill not on our lists, a phone another account has), or
-// null once saved.
+// resolves to what is wrong (a place or skill not on our lists), or null once saved.
 const SAVERS: {
 	[K in ProfileField]: (userId: UserId, value: ProfileValues[K]) => Promise<ProfileError | null>;
 } = {
 	firstName: (userId, firstName) => saveName(userId, { firstName }),
 	lastName: (userId, lastName) => saveName(userId, { lastName }),
-	phone: savePhone,
+	phone: (userId, phone) => patch(userId, { phone }),
 	location: async (userId, location) => {
 		const locationId = await resolvePlace(location);
 		if (locationId === null) return "place";
@@ -165,14 +162,10 @@ function parseProfile(form: unknown): ProfileValues {
 	return parsed.data;
 }
 
-// What of the profile goes to the candidate's Clerk account.
-function identityOf({ firstName, lastName, phone }: ProfileValues) {
-	return { firstName, lastName, phone };
-}
-
-// What of the profile goes to our database.
+// What of the profile goes to our database: all but the name, which goes to Clerk.
 function toProfile(values: ProfileValues, locationId: string): CandidateProfile {
 	return {
+		phone: values.phone,
 		locationId,
 		github: orNull(values.github),
 		linkedin: orNull(values.linkedin),

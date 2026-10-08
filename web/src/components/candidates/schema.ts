@@ -28,7 +28,6 @@ export const PROFILE_ERRORS = [
 	"required",
 	"tooLong",
 	"phone",
-	"phoneTaken",
 	"place",
 	"github",
 	"linkedin",
@@ -83,7 +82,7 @@ const SkillEntrySchema = z.union([ChosenSkillSchema, z.strictObject({ typed: z.s
 const NameSchema = z.string().trim().min(1, error("required")).max(100, error("tooLong"));
 
 // A candidate's profile as its form holds it, made at onboarding and edited on their profile
-// page. Their name and phone are saved to their Clerk account, the rest to our database (see
+// page. Their name is saved to their Clerk account, the rest to our database (see
 // auth/identity.ts). Validating normalizes the values as they are stored: a phone in E.164,
 // GitHub and LinkedIn as usernames, the portfolio as an https URL.
 export const ProfileSchema = z.strictObject({
@@ -118,11 +117,12 @@ export const FIELD_SCHEMAS: {
 	[K in keyof ProfileForm]: z.ZodType<ProfileValues[K], ProfileForm[K]>;
 } = ProfileSchema.shape;
 
-// A new candidate's profile: blank, but for the name and phone their Clerk account may already
-// hold (Clerk's sign-up can ask for the name).
+// A new candidate's profile: blank, but for the name their Clerk account may already hold
+// (Clerk's sign-up can ask for it).
 export function toNewProfileForm(identity: Identity): ProfileForm {
 	return {
-		...identityFields(identity),
+		...nameFields(identity),
+		phone: "",
 		location: { text: "", picked: null },
 		github: "",
 		linkedin: "",
@@ -134,7 +134,8 @@ export function toNewProfileForm(identity: Identity): ProfileForm {
 
 // A saved profile as its form shows it, with its place in the candidate's language. What is
 // missing shows empty, to fill in: the experience of a candidate who onboarded before we asked
-// for it, or a name or phone their Clerk account lacks.
+// for it, the phone of one whose phone migration 0009 dropped, or a name their Clerk account
+// lacks.
 export function toProfileForm({
 	identity,
 	candidate,
@@ -149,7 +150,8 @@ export function toProfileForm({
 	locale: Locale;
 }): ProfileForm {
 	return {
-		...identityFields(identity),
+		...nameFields(identity),
+		phone: toLocalPhone(candidate.phone),
 		location: { text: locationLabel(place, locale), picked: place },
 		github: toText(candidate.github),
 		linkedin: toText(candidate.linkedin),
@@ -165,13 +167,9 @@ function toYearsText(years: number | null): string {
 	return String(years);
 }
 
-// The name and phone fields, from the candidate's Clerk account.
-function identityFields(identity: Identity): Pick<ProfileForm, "firstName" | "lastName" | "phone"> {
-	return {
-		firstName: toText(identity.firstName),
-		lastName: toText(identity.lastName),
-		phone: toLocalPhone(identity.phone),
-	};
+// The name fields, from the candidate's Clerk account.
+function nameFields(identity: Identity): Pick<ProfileForm, "firstName" | "lastName"> {
+	return { firstName: toText(identity.firstName), lastName: toText(identity.lastName) };
 }
 
 // A saved phone as its field takes it, written locally: +201001234567 becomes 01001234567, a

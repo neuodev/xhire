@@ -18,6 +18,7 @@ async function onboarded(): Promise<UserId> {
 	await candidates.onboard({
 		userId,
 		profile: {
+			phone: "+201001234567",
 			locationId: place.id,
 			github: null,
 			linkedin: null,

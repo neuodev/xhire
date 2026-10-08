@@ -77,6 +77,7 @@ export type Tables = {
 	jobSkills: { jobId: string; skillId: string; position: number };
 	candidates: {
 		userId: string;
+		phone: string | null;
 		locationId: string;
 		github: string | null;
 		linkedin: string | null;

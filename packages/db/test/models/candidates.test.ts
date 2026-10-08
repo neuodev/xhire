@@ -16,6 +16,7 @@ async function profile(): Promise<CandidateProfile> {
 	const place = await locations.find(null, "Maadi");
 	if (place === null) throw new Error("Maadi should be seeded");
 	return {
+		phone: "+201001234567",
 		locationId: place.id,
 		github: "sara-ali",
 		linkedin: "sara-ali",
@@ -139,6 +140,7 @@ describe("Candidates.onboard", () => {
 				...changes,
 			});
 
+		await expect(onboard({ profile: { ...values, phone: "0100" } })).rejects.toThrow();
 		await expect(onboard({ profile: { ...values, locationId: "maadi" } })).rejects.toThrow();
 		// 51 years is more than a career; half a year is not a whole one.
 		await expect(onboard({ profile: { ...values, experienceYears: 51 } })).rejects.toThrow();
@@ -158,10 +160,15 @@ describe("Candidates.patch", () => {
 		const values = await profile();
 		const first = await candidates.onboard({ userId, profile: values, skillIds: [], cv: newCv() });
 
-		const patched = await candidates.patch(userId, { github: null, experienceYears: 0 });
+		const patched = await candidates.patch(userId, {
+			phone: "+971501234567",
+			github: null,
+			experienceYears: 0,
+		});
 
 		expect(patched).toMatchObject({
 			...values,
+			phone: "+971501234567",
 			github: null,
 			experienceYears: 0,
 			createdAt: first.candidate.createdAt,
