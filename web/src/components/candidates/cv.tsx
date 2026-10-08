@@ -1,9 +1,11 @@
 "use client";
 
+import { route } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
+import { cx } from "class-variance-authority";
 import { FileText, Upload } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { type ChangeEvent, type DragEvent, useState } from "react";
+import { type ChangeEvent, type DragEvent, useEffect, useState } from "react";
 
 import { useErrorMessage } from "@/components/candidates/profile";
 import { cvError, type ProfileError } from "@/components/candidates/schema";
@@ -119,12 +121,43 @@ function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOpt
 	return { value: bytes / MEGABYTE, options: { ...unit, unit: "megabyte" } };
 }
 
+const link = "truncate hover:underline focus-visible:outline-2 focus-visible:outline-link";
+
+// A stored CV's name, opening its PDF in a new tab (see the cCv route): wherever a CV is named,
+// on the profile, the apply form or an application. Opens the CVs a candidate removed from their
+// list too, since an application may still name one.
+export function CvLink({ id, name, className }: { id: string; name: string; className?: string }) {
+	return (
+		<a href={route("cCv", { id })} target="_blank" rel="noopener" className={cx(link, className)}>
+			<bdi>{name}</bdi>
+		</a>
+	);
+}
+
+// The file picked to upload, before it is: its name, opening the browser's own copy of it in a
+// new tab, so the candidate can check it is the right one.
 function Picked({ file }: { file: File | null }) {
-	if (file === null) return null;
+	const url = useObjectUrl(file);
+	if (file === null || url === null) return null;
 	return (
 		<span className="flex min-w-0 items-center gap-1.5 text-body-sm text-body">
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
-			<bdi className="truncate">{file.name}</bdi>
+			<a href={url} target="_blank" rel="noopener" className={link}>
+				<bdi>{file.name}</bdi>
+			</a>
 		</span>
 	);
+}
+
+// A URL the browser serves the file at, for as long as the file is the one picked: a new file,
+// or none, lets the previous URL go, so the browser frees the copy it held. Null without a file.
+function useObjectUrl(file: File | null): string | null {
+	const [url, setUrl] = useState<string | null>(null);
+	useEffect(() => {
+		if (file === null) return setUrl(null);
+		const created = URL.createObjectURL(file);
+		setUrl(created);
+		return () => URL.revokeObjectURL(created);
+	}, [file]);
+	return url;
 }

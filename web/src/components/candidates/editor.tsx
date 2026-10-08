@@ -1,12 +1,11 @@
 "use client";
 
-import { route } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { FileText, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { CvDetails, CvDrop, pickedProblem } from "@/components/candidates/cv";
+import { CvDetails, CvDrop, CvLink, pickedProblem } from "@/components/candidates/cv";
 import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
 import { FIELD_SCHEMAS, type ProfileError, type ProfileForm } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
@@ -95,14 +94,7 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 		<li className="flex items-center gap-3 px-4 py-3">
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
 			<div className="flex min-w-0 flex-1 flex-col">
-				<a
-					href={route("cCv", { id: cv.id })}
-					target="_blank"
-					rel="noopener"
-					className="truncate text-body-md text-ink hover:underline"
-				>
-					<bdi>{cv.name}</bdi>
-				</a>
+				<CvLink id={cv.id} name={cv.name} className="text-body-md text-ink" />
 				<CvDetails cv={cv} />
 			</div>
 			<Button

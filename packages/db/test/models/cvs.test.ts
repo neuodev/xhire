@@ -157,6 +157,18 @@ describe("Cvs.remove", () => {
 	});
 });
 
+describe("Cvs.stored", () => {
+	it("returns the candidate's own CV, removed or not, never someone else's", async () => {
+		const userId = await onboarded();
+		const added = await addCv(userId, "Second.pdf");
+		const removed = await cvs.remove(userId, added.id);
+
+		expect(await cvs.stored(userId, added.id)).toEqual(removed);
+		expect(await cvs.stored(await onboarded(), added.id)).toBeNull();
+		expect(await cvs.stored(userId, crypto.randomUUID())).toBeNull();
+	});
+});
+
 describe("Cvs.get", () => {
 	it("returns the candidate's own CV only", async () => {
 		const userId = await onboarded();

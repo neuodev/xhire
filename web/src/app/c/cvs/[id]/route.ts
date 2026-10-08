@@ -5,13 +5,14 @@ import { requireCandidate } from "@/auth/candidate";
 import { bucket } from "@/server/bucket";
 
 // One of the signed-in candidate's CVs, the PDF from our bucket, shown in the browser under the
-// name they uploaded it with. Anyone else's CV, or one that is gone, is not found.
+// name they uploaded it with. A CV they removed from their list still opens, since an
+// application they sent it with names it. Anyone else's CV is not found.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
 	const id = z.uuid().safeParse((await params).id);
 	if (!id.success) return notFound();
 
-	const cv = await models.cvs.get(userId, id.data);
+	const cv = await models.cvs.stored(userId, id.data);
 	if (cv === null) return notFound();
 	const file = await bucket().get(cv.key);
 	if (file === null) return notFound();
