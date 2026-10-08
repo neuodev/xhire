@@ -132,6 +132,48 @@ describe("Applications.apply", () => {
 	});
 });
 
+describe("Applications.list and view", () => {
+	it("lists the candidate's applications with their jobs and CVs, latest first", async () => {
+		const { userId, cv } = await candidate();
+		const [first, second] = [await job(newOrgId()), await job(newOrgId())];
+		const applied = await applications.apply({ userId, jobId: first.id, cvId: cv.id });
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		await applications.apply({ userId, jobId: second.id, cvId: cv.id });
+
+		const list = await applications.list(userId);
+
+		expect(list.map((application) => application.jobId)).toEqual([second.id, first.id]);
+		expect(list.at(1)).toMatchObject({
+			...applied,
+			cvName: "Sara.pdf",
+			job: {
+				id: first.id,
+				code: first.code,
+				status: "open",
+				role: "Frontend Engineer",
+				seniority: "mid",
+				employmentType: "full-time",
+				workplace: "hybrid",
+			},
+		});
+		expect(await applications.list((await candidate()).userId)).toEqual([]);
+	});
+
+	it("views one of the candidate's applications, never someone else's", async () => {
+		const { userId, cv } = await candidate();
+		const open = await job(newOrgId());
+		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id });
+		if (applied === null) throw new Error("the candidate should have applied");
+
+		expect(await applications.view(userId, applied.id)).toMatchObject({
+			id: applied.id,
+			job: { code: open.code },
+		});
+		expect(await applications.view((await candidate()).userId, applied.id)).toBeNull();
+		expect(await applications.view(userId, crypto.randomUUID())).toBeNull();
+	});
+});
+
 describe("Applications.get", () => {
 	it("returns null before the candidate applies", async () => {
 		const { userId } = await candidate();

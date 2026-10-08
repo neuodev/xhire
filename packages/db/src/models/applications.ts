@@ -2,9 +2,77 @@ import type { UserId } from "@xhire/common";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { type Application, ApplicationSchema } from "@/schemas/applications";
+import {
+	type Application,
+	ApplicationSchema,
+	type ApplicationView,
+	ApplicationViewSchema,
+} from "@/schemas/applications";
+
+// Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
+// once toView() has gathered the job's columns.
+function selectViews() {
+	return db
+		.selectFrom("applications")
+		.innerJoin("jobs", "jobs.id", "applications.jobId")
+		.innerJoin("cvs", "cvs.id", "applications.cvId")
+		.select([
+			"applications.id",
+			"applications.jobId",
+			"applications.userId",
+			"applications.cvId",
+			"applications.createdAt",
+			"cvs.name as cvName",
+			"jobs.code as jobCode",
+			"jobs.status as jobStatus",
+			"jobs.role as jobRole",
+			"jobs.seniority as jobSeniority",
+			"jobs.employmentType as jobEmploymentType",
+			"jobs.workplace as jobWorkplace",
+		]);
+}
+
+type ViewRow = Awaited<ReturnType<ReturnType<typeof selectViews>["executeTakeFirstOrThrow"]>>;
+
+// A row of selectViews() as an ApplicationView: the job's columns gathered into `job`.
+function toView(row: ViewRow): ApplicationView {
+	const { jobCode, jobStatus, jobRole, jobSeniority, jobEmploymentType, jobWorkplace, ...rest } =
+		row;
+	return ApplicationViewSchema.parse({
+		...rest,
+		job: {
+			id: row.jobId,
+			code: jobCode,
+			status: jobStatus,
+			role: jobRole,
+			seniority: jobSeniority,
+			employmentType: jobEmploymentType,
+			workplace: jobWorkplace,
+		},
+	});
+}
 
 export class Applications {
+	// The candidate's applications with their jobs, latest first: their applications page.
+	async list(userId: UserId): Promise<ApplicationView[]> {
+		const rows = await selectViews()
+			.where("applications.userId", "=", userId)
+			.orderBy("applications.createdAt", "desc")
+			.orderBy("applications.id")
+			.execute();
+		return rows.map(toView);
+	}
+
+	// One of the candidate's applications with its job: its own page. Null for an unknown id or
+	// someone else's.
+	async view(userId: UserId, id: string): Promise<ApplicationView | null> {
+		const row = await selectViews()
+			.where("applications.id", "=", id)
+			.where("applications.userId", "=", userId)
+			.executeTakeFirst();
+		return row === undefined ? null : toView(row);
+	}
+
 	// The candidate's application to the job; null while they have not applied.
 	async get(userId: UserId, jobId: string): Promise<Application | null> {
 		const row = await db
