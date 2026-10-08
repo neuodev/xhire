@@ -6,6 +6,8 @@ export const ROUTES = {
 	signIn: "/sign-in",
 	signUp: "/sign-up",
 	onboarding: "/onboarding",
+	// Where the waitlist lands before launch.
+	comingSoon: "/coming-soon",
 	// The recruiter's side, under /r: their organization's jobs, one job, and settings.
 	rJobs: "/r/jobs",
 	rJob: "/r/jobs/:id",

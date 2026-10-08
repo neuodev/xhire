@@ -361,6 +361,11 @@
 		"description": "The link may be broken, or the page may have moved.",
 		"home": "Back to home"
 	},
+	"comingSoon": {
+		"title": "You're on the waitlist",
+		"description": "We'll let you know on launch day. You start with {discount} off.",
+		"home": "Back to home"
+	},
 	"onboarding": {
 		"title": "Set up your company",
 		"description": "Create your company's workspace, or join one you've been invited to."

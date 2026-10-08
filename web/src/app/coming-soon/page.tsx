@@ -1,0 +1,47 @@
+import { auth } from "@clerk/nextjs/server";
+import { route } from "@xhire/common";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+
+import { isCandidate } from "@/auth/candidate";
+import { ButtonLink } from "@/components/common/button";
+import { DISCOUNT_LABEL } from "@/components/landing/prices";
+import { Logo, Trace } from "@/components/logo";
+
+export async function generateMetadata(): Promise<Metadata> {
+	const t = await getTranslations("comingSoon");
+	return { title: t("title") };
+}
+
+// Where recruiters land after signing up or in, until launch: the mark, their place on the
+// waitlist, and the way home. Signed-out visitors go to sign-in; candidates, to their jobs.
+export default async function ComingSoon() {
+	await auth.protect();
+	if (await isCandidate()) redirect(route("cJobs"));
+	const t = await getTranslations("comingSoon");
+	const logo = await getTranslations("logo");
+
+	return (
+		<div className="flex min-h-dvh flex-col">
+			<header className="mx-auto flex h-16 w-full max-w-6xl items-center border-b border-hairline px-6">
+				<Link href={route("home")} aria-label={logo("home")}>
+					<Logo className="text-xl" />
+				</Link>
+			</header>
+			<main className="flex flex-1 flex-col items-center justify-center px-6 pt-16 pb-24 text-center">
+				<Trace className="mb-10 h-26" />
+				<h1 className="text-heading-lg text-ink sm:text-display-xl sm:leading-[1.2]">
+					{t("title")}
+				</h1>
+				<p className="mt-4 max-w-md text-body-lg text-body">
+					{t("description", { discount: DISCOUNT_LABEL })}
+				</p>
+				<ButtonLink href={route("home")} variant="secondary" size="lg" className="mt-8">
+					{t("home")}
+				</ButtonLink>
+			</main>
+		</div>
+	);
+}

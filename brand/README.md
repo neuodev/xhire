@@ -10,6 +10,8 @@ for dark ones).
 - `stacked.svg`: the mark above "xhire", for square spaces.
 - `wordmark.svg`: "xhire" alone, where the mark already appears nearby.
 - `arabic.svg`: the mark beside "إكس هاير", on the right.
+- `trace.svg`: the mark drawing itself on a 4s loop, for the coming-soon page; the still
+  mark under reduced motion.
 - `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
 
 The SVGs are outlined, so none needs a font. The web app's icons live in `web/src/app`
