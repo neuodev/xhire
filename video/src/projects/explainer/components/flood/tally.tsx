@@ -2,8 +2,8 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { beats } from "@/projects/explainer/components/flood/beats";
 import { APPLICANTS } from "@/projects/explainer/components/flood/layout";
 import { clamp, ease, glide } from "@/projects/explainer/components/motion";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // Where "+300" sits in the post once it has settled (its centre, measured in Studio), and where
 // it stands alone: the centre of the content area, twice the size.

@@ -5,9 +5,9 @@ import { clamp, progress } from "@/projects/explainer/components/motion";
 import { arrival } from "@/projects/explainer/components/screening/beats";
 import { COLUMN, LENS, ROW } from "@/projects/explainer/components/screening/layout";
 import { PEOPLE, type Person } from "@/projects/explainer/components/screening/people";
-import { arabic } from "@/projects/explainer/components/type";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // Frames the column takes to step down for a new row.
 const PUSH = 10;

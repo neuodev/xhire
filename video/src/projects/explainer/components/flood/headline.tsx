@@ -1,8 +1,8 @@
 import { useCurrentFrame } from "remotion";
 import { beats } from "@/projects/explainer/components/flood/beats";
 import { progress } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // "المشكلة في الحسبة" alone on the canvas, centred in the content area, with "الحسبة" marked
 // in red as Ahmed says it.

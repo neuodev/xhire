@@ -10,8 +10,8 @@ import {
 	REVIEW_HOURS,
 	ROW,
 } from "@/projects/explainer/components/queue/layout";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { border, color, radius } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 const indices = Array.from({ length: INTERVIEWS }, (_, index) => index);
 

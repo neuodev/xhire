@@ -2,8 +2,8 @@ import { Easing, interpolate, useCurrentFrame } from "remotion";
 import { GATE, LANE, SCAN } from "@/projects/explainer/components/assessment/layout";
 import { span } from "@/projects/explainer/components/assessment/path";
 import { STEPS, type Submission } from "@/projects/explainer/components/assessment/timing";
-import { Mark } from "@/projects/explainer/components/brand";
 import { clamp, ease } from "@/projects/explainer/components/motion";
+import { Mark } from "@/shared/brand";
 import { border, color, radius } from "@/shared/theme";
 
 const top = LANE - GATE.height / 2;

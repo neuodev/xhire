@@ -6,7 +6,6 @@ import {
 	useCurrentFrame,
 	useVideoConfig,
 } from "remotion";
-import { Mark } from "@/projects/explainer/components/brand";
 import { beats } from "@/projects/explainer/components/interviews/beats";
 import { handover } from "@/projects/explainer/components/interviews/call";
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/projects/explainer/components/interviews/layout";
 import { MiniCall } from "@/projects/explainer/components/interviews/mini";
 import { clamp, glide } from "@/projects/explainer/components/motion";
+import { Mark } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
 // The small call rises from the centre to its place in the hub over these frames.

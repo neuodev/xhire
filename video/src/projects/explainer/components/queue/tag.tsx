@@ -1,8 +1,8 @@
 import { useCurrentFrame } from "remotion";
 import { progress } from "@/projects/explainer/components/motion";
 import { beat, CHOSEN, camera, place, QUEUE } from "@/projects/explainer/components/queue/layout";
-import { arabic } from "@/projects/explainer/components/type";
 import { color, radius, space } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // The two verdicts over the line: amber "على القد" over the one picked, then blue "أحسن واحد"
 // over the best one, far back. The caption leaves "على القد" to its tag.

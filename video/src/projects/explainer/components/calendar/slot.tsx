@@ -1,11 +1,11 @@
 import { interpolate, useCurrentFrame } from "remotion";
-import { Mark } from "@/projects/explainer/components/brand";
 import { beats, FLIGHT } from "@/projects/explainer/components/calendar/beats";
 import { slot } from "@/projects/explainer/components/calendar/layout";
 import { Card } from "@/projects/explainer/components/card";
 import { clamp, progress } from "@/projects/explainer/components/motion";
-import { arabic, numeral } from "@/projects/explainer/components/type";
+import { Mark } from "@/shared/brand";
 import { color, radius, space } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // The one calendar slot every interview gathers into: it opens on "بقى", its blue bar fills as
 // the blocks pour in, and its title reads by "واحد".

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill } from "remotion";
-import { arabic } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // The canvas every scene sits on: near-white, right to left, Arabic body type.
 export function Stage({ children }: { children?: ReactNode }) {

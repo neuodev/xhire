@@ -1,9 +1,9 @@
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { ArabicLogo } from "@/projects/explainer/components/brand";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/pipeline/beats";
-import { arabic } from "@/projects/explainer/components/type";
+import { ArabicLogo } from "@/shared/brand";
 import { color, radius, space, text } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 const LOGO = 120;
 const BUTTON = 88;

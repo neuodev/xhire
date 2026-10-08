@@ -18,8 +18,8 @@ import {
 	type Particle,
 	spotAt,
 } from "@/projects/explainer/components/pipeline/particles";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 // The left edge of what is drawn so far: the river draws in from the right.
 function revealed(frame: number): number {

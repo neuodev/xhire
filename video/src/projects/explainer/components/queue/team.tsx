@@ -8,9 +8,9 @@ import {
 	QUEUE,
 	TEAM,
 } from "@/projects/explainer/components/queue/layout";
-import { arabic } from "@/projects/explainer/components/type";
 import { LucideUser } from "@/shared/icons";
 import { border, color, radius, space } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // The four people doing the interviews, at the front of the line. The chip rides with the
 // queue's front, so it leaves when the camera travels back.

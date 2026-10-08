@@ -1,9 +1,9 @@
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { type Cue, cues, type Part } from "@/projects/explainer/captions";
-import { ArabicLogo } from "@/projects/explainer/components/brand";
 import { clamp } from "@/projects/explainer/components/motion";
-import { arabic } from "@/projects/explainer/components/type";
+import { ArabicLogo } from "@/shared/brand";
 import { color } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 // Frames a line takes to fade in and out.
 const FADE = 4;

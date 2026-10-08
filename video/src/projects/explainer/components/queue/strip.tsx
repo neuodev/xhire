@@ -12,9 +12,9 @@ import {
 	WEEK,
 	WEEKS,
 } from "@/projects/explainer/components/queue/layout";
-import { arabic } from "@/projects/explainer/components/type";
 import { LucideClock } from "@/shared/icons";
 import { border, color, radius } from "@/shared/theme";
+import { arabic } from "@/shared/type";
 
 type Slot = { id: string; index: number };
 type Week = { id: string; slots: Slot[] };

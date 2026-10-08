@@ -4,8 +4,8 @@ import { Card, float } from "@/projects/explainer/components/card";
 import { progress } from "@/projects/explainer/components/motion";
 import { beats, leaving } from "@/projects/explainer/components/pipeline/beats";
 import { type Person, SHORTLIST, STACK } from "@/projects/explainer/components/pipeline/layout";
-import { arabic, numeral } from "@/projects/explainer/components/type";
 import { color, radius, space } from "@/shared/theme";
+import { arabic, numeral } from "@/shared/type";
 
 const AVATAR = 64;
 
