@@ -95,6 +95,14 @@ export type Tables = {
 		size: number;
 		sha256: string | null;
 		createdAt: number;
+		removedAt: Generated<number | null>;
+	};
+	applications: {
+		id: string;
+		jobId: string;
+		userId: string;
+		cvId: string;
+		createdAt: number;
 	};
 };
 

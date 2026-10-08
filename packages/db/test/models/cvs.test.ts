@@ -76,6 +76,21 @@ describe("Cvs.add", () => {
 		).toMatchObject({ sha256 });
 	});
 
+	it("brings back a removed CV when its file is uploaded again under its name", async () => {
+		const userId = await onboarded();
+		const sha256 = newSha256();
+		const file = { name: "Omar - Backend.pdf", size: 2000, sha256 };
+		const first = await cvs.add({ userId, key: `cvs/${userId}/one.pdf`, file });
+		if (first === null) throw new Error("a new file should be added");
+		await cvs.remove(userId, first.id);
+
+		const back = await cvs.add({ userId, key: `cvs/${userId}/two.pdf`, file });
+
+		// The same CV, with the file it was first stored under: the new key is left to delete.
+		expect(back).toMatchObject({ id: first.id, key: `cvs/${userId}/one.pdf`, removedAt: null });
+		expect((await cvs.list(userId)).at(0)?.id).toBe(first.id);
+	});
+
 	it("adds the same file under a new name, as a renamed CV", async () => {
 		const userId = await onboarded();
 		const sha256 = newSha256();
@@ -110,15 +125,26 @@ describe("Cvs.add", () => {
 });
 
 describe("Cvs.remove", () => {
-	it("removes a CV and returns it, but never the candidate's last", async () => {
+	it("takes a CV off the list and returns it, but never the candidate's last", async () => {
 		const userId = await onboarded();
 		const added = await addCv(userId, "Second.pdf");
 
-		expect(await cvs.remove(userId, added.id)).toEqual(added);
+		const removed = await cvs.remove(userId, added.id);
+		expect(removed).toMatchObject({ ...added, removedAt: expect.any(Number) });
+		expect(await cvs.get(userId, added.id)).toBeNull();
 		const [last] = await cvs.list(userId);
 		if (last === undefined) throw new Error("onboarding should add a CV");
 		expect(await cvs.remove(userId, last.id)).toBeNull();
 		expect(await cvs.list(userId)).toEqual([last]);
+	});
+
+	it("returns null for a CV already removed", async () => {
+		const userId = await onboarded();
+		const added = await addCv(userId, "Second.pdf");
+		await addCv(userId, "Third.pdf");
+		await cvs.remove(userId, added.id);
+
+		expect(await cvs.remove(userId, added.id)).toBeNull();
 	});
 
 	it("returns null for an unknown id or someone else's CV", async () => {
