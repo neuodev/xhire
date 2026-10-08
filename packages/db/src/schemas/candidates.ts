@@ -59,6 +59,12 @@ export function toLinkedinUsername(typed: string): string {
 	return decoded.unwrap();
 }
 
+// The most years of experience a candidate can give: a whole career, and no more.
+export const MAX_EXPERIENCE_YEARS = 50;
+
+// The most skills a candidate can list: their strongest, not everything they once touched.
+export const MAX_CANDIDATE_SKILLS = 30;
+
 // What a candidate tells us about themselves, as saved.
 export const CandidateProfileSchema = z.strictObject({
 	name: z.string().trim().min(1).max(200),
@@ -67,6 +73,9 @@ export const CandidateProfileSchema = z.strictObject({
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
 	portfolio: httpsUrl().nullable(),
+	// Whole years, 0 for someone starting out. Null only for a candidate who onboarded before we
+	// asked, until they next save their profile.
+	experienceYears: z.number().int().min(0).max(MAX_EXPERIENCE_YEARS).nullable(),
 });
 
 export type CandidateProfile = z.infer<typeof CandidateProfileSchema>;

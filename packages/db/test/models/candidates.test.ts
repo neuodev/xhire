@@ -1,13 +1,16 @@
-import { newSha256, newUserId } from "@test/fixtures";
+import { newOrgId, newSha256, newUserId } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
 import { Locations } from "@/models/locations";
+import { Skills } from "@/models/skills";
 import type { CandidateProfile } from "@/schemas/candidates";
+import type { Skill } from "@/schemas/skills";
 
 const candidates = new Candidates();
 const cvs = new Cvs();
 const locations = new Locations();
+const skills = new Skills();
 
 async function profile(): Promise<CandidateProfile> {
 	const place = await locations.find(null, "Maadi");
@@ -19,8 +22,22 @@ async function profile(): Promise<CandidateProfile> {
 		github: "sara-ali",
 		linkedin: "sara-ali",
 		portfolio: null,
+		experienceYears: 4,
 	};
 }
+
+// A skill from our catalogue.
+async function catalogued(name: string): Promise<Skill> {
+	const skill = await skills.find(null, name);
+	if (skill === null) throw new Error(`${name} should be in the catalogue`);
+	return skill;
+}
+
+const [react, typescript, go] = await Promise.all([
+	catalogued("React"),
+	catalogued("TypeScript"),
+	catalogued("Go"),
+]);
 
 // A different file under a fresh key, as each upload gets.
 function newCv() {
@@ -32,29 +49,46 @@ function newCv() {
 	};
 }
 
+// The ids of the candidate's skills, in order.
+async function skillIds(userId: ReturnType<typeof newUserId>): Promise<string[]> {
+	return (await candidates.skills(userId)).map((skill) => skill.id);
+}
+
 describe("Candidates.onboard", () => {
-	it("saves the profile and the first CV together", async () => {
+	it("saves the profile, the skills and the first CV together", async () => {
 		const userId = newUserId();
 		const values = await profile();
 		const cv = newCv();
 
-		const saved = await candidates.onboard({ userId, profile: values, cv });
+		const saved = await candidates.onboard({
+			userId,
+			profile: values,
+			skillIds: [react.id, typescript.id],
+			cv,
+		});
 
 		expect(saved.candidate).toMatchObject({ userId, ...values });
 		expect(saved.candidate.createdAt).toBe(saved.candidate.updatedAt);
 		expect(saved.cv).toMatchObject({ userId, ...cv });
 		expect(await candidates.get(userId)).toEqual(saved.candidate);
 		expect(await cvs.list(userId)).toEqual([saved.cv]);
+		expect(await skillIds(userId)).toEqual([react.id, typescript.id]);
 	});
 
-	it("replaces the profile and adds the CV when onboarding again", async () => {
+	it("replaces the profile and skills and adds the CV when onboarding again", async () => {
 		const userId = newUserId();
 		const values = await profile();
-		const first = await candidates.onboard({ userId, profile: values, cv: newCv() });
+		const first = await candidates.onboard({
+			userId,
+			profile: values,
+			skillIds: [react.id],
+			cv: newCv(),
+		});
 
 		const again = await candidates.onboard({
 			userId,
 			profile: { ...values, name: "Sara M. Ali", github: null },
+			skillIds: [go.id],
 			cv: newCv(),
 		});
 
@@ -64,16 +98,18 @@ describe("Candidates.onboard", () => {
 			createdAt: first.candidate.createdAt,
 		});
 		expect(await cvs.list(userId)).toHaveLength(2);
+		expect(await skillIds(userId)).toEqual([go.id]);
 	});
 
 	it("adds no copy of a file the candidate already has", async () => {
 		const userId = newUserId();
 		const cv = newCv();
-		await candidates.onboard({ userId, profile: await profile(), cv });
+		await candidates.onboard({ userId, profile: await profile(), skillIds: [], cv });
 
 		const again = await candidates.onboard({
 			userId,
 			profile: await profile(),
+			skillIds: [],
 			cv: { ...cv, key: `cvs/${crypto.randomUUID()}.pdf` },
 		});
 
@@ -84,54 +120,105 @@ describe("Candidates.onboard", () => {
 	it("saves nothing when the CV cannot be saved", async () => {
 		const userId = newUserId();
 		const cv = newCv();
-		await candidates.onboard({ userId: newUserId(), profile: await profile(), cv });
+		await candidates.onboard({ userId: newUserId(), profile: await profile(), skillIds: [], cv });
 
-		// The key is taken: the CV fails, and the profile with it.
-		await expect(candidates.onboard({ userId, profile: await profile(), cv })).rejects.toThrow();
+		// The key is taken: the CV fails, and the profile and skills with it.
+		await expect(
+			candidates.onboard({ userId, profile: await profile(), skillIds: [react.id], cv }),
+		).rejects.toThrow();
 		expect(await candidates.get(userId)).toBeNull();
+		expect(await candidates.skills(userId)).toEqual([]);
 	});
 
-	it("rejects a profile or CV that does not parse", async () => {
+	it("rejects a profile, skills or CV that do not parse", async () => {
 		const values = await profile();
-
-		await expect(
+		const onboard = (changes: Partial<Parameters<Candidates["onboard"]>[0]>) =>
 			candidates.onboard({
 				userId: newUserId(),
-				profile: { ...values, phone: "0100" },
+				profile: values,
+				skillIds: [],
 				cv: newCv(),
-			}),
-		).rejects.toThrow();
+				...changes,
+			});
+
+		await expect(onboard({ profile: { ...values, phone: "0100" } })).rejects.toThrow();
+		// 51 years is more than a career; half a year is not a whole one.
+		await expect(onboard({ profile: { ...values, experienceYears: 51 } })).rejects.toThrow();
+		await expect(onboard({ profile: { ...values, experienceYears: 0.5 } })).rejects.toThrow();
+		await expect(onboard({ skillIds: ["react"] })).rejects.toThrow();
 		await expect(
-			candidates.onboard({ userId: newUserId(), profile: values, cv: { ...newCv(), size: 0 } }),
+			onboard({ skillIds: Array.from({ length: 31 }, () => crypto.randomUUID()) }),
 		).rejects.toThrow();
-		await expect(
-			candidates.onboard({ userId: newUserId(), profile: values, cv: { ...newCv(), sha256: "x" } }),
-		).rejects.toThrow();
+		await expect(onboard({ cv: { ...newCv(), size: 0 } })).rejects.toThrow();
+		await expect(onboard({ cv: { ...newCv(), sha256: "x" } })).rejects.toThrow();
 	});
 });
 
 describe("Candidates.update", () => {
-	it("replaces an onboarded candidate's profile", async () => {
+	it("replaces an onboarded candidate's profile and skills", async () => {
 		const userId = newUserId();
 		const values = await profile();
-		const first = await candidates.onboard({ userId, profile: values, cv: newCv() });
+		const first = await candidates.onboard({
+			userId,
+			profile: values,
+			skillIds: [react.id],
+			cv: newCv(),
+		});
 
-		const updated = await candidates.update(userId, {
-			...values,
-			phone: "+971501234567",
-			portfolio: "https://sara.dev",
+		const updated = await candidates.update({
+			userId,
+			profile: {
+				...values,
+				phone: "+971501234567",
+				portfolio: "https://sara.dev",
+				experienceYears: 0,
+			},
+			skillIds: [go.id, typescript.id],
 		});
 
 		expect(updated).toMatchObject({
 			phone: "+971501234567",
 			portfolio: "https://sara.dev",
+			experienceYears: 0,
 			createdAt: first.candidate.createdAt,
 		});
 		expect(await candidates.get(userId)).toEqual(updated);
+		expect(await skillIds(userId)).toEqual([go.id, typescript.id]);
 	});
 
-	it("returns null before onboarding", async () => {
-		expect(await candidates.update(newUserId(), await profile())).toBeNull();
+	it("keeps each skill once, at its first place", async () => {
+		const userId = newUserId();
+		const values = await profile();
+		await candidates.onboard({ userId, profile: values, skillIds: [], cv: newCv() });
+
+		await candidates.update({ userId, profile: values, skillIds: [react.id, go.id, react.id] });
+
+		expect(await skillIds(userId)).toEqual([react.id, go.id]);
+	});
+
+	it("leaves out an organization's own skill and an unknown id", async () => {
+		const userId = newUserId();
+		const values = await profile();
+		await candidates.onboard({ userId, profile: values, skillIds: [], cv: newCv() });
+		const own = await skills.add(newOrgId(), "Zamalek internal tooling");
+
+		await candidates.update({
+			userId,
+			profile: values,
+			skillIds: [own.id, crypto.randomUUID(), go.id],
+		});
+
+		// Go keeps the place it was given: positions only order the list.
+		expect(await skillIds(userId)).toEqual([go.id]);
+	});
+
+	it("returns null, and saves no skills, before onboarding", async () => {
+		const userId = newUserId();
+
+		expect(
+			await candidates.update({ userId, profile: await profile(), skillIds: [react.id] }),
+		).toBeNull();
+		expect(await candidates.skills(userId)).toEqual([]);
 	});
 });
 

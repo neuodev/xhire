@@ -9,10 +9,13 @@ import { type Skill, SkillSchema } from "@/schemas/skills";
 // How many skills a search returns: enough to pick from, few enough to scan.
 const SEARCH_LIMIT = 10;
 
-// What an organization can use: our catalogue, and the skills it added itself.
-export function availableTo(orgId: OrgId) {
-	return (eb: ExpressionBuilder<Tables, "skills">) =>
-		eb.or([eb("skills.orgId", "is", null), eb("skills.orgId", "=", orgId)]);
+// What an organization can use: our catalogue, and the skills it added itself. Without an
+// organization (a candidate), our catalogue only.
+export function availableTo(orgId: OrgId | null) {
+	return (eb: ExpressionBuilder<Tables, "skills">) => {
+		if (orgId === null) return eb("skills.orgId", "is", null);
+		return eb.or([eb("skills.orgId", "is", null), eb("skills.orgId", "=", orgId)]);
+	};
 }
 
 // Skills as SkillSchema reads them.
@@ -42,10 +45,11 @@ export class Skills {
 	// The skills matching what the user typed, best first: a match at the start of a name, then
 	// at the start of a word, then anywhere; the shortest name first among equals, so "React"
 	// comes before "React Native". With nothing typed, the skills the organization's jobs ask
-	// for (see recent()).
-	async search(orgId: OrgId, query: string): Promise<Skill[]> {
+	// for (see recent()). With orgId null (a candidate), our catalogue only, and with nothing
+	// typed, the skills open jobs ask for most (see inDemand()).
+	async search(orgId: OrgId | null, query: string): Promise<Skill[]> {
 		const text = searchable(query);
-		if (text === "") return this.recent(orgId);
+		if (text === "") return this.suggested(orgId);
 
 		const rows = await selectSkills()
 			.where(availableTo(orgId))
@@ -56,6 +60,13 @@ export class Skills {
 			.limit(SEARCH_LIMIT)
 			.execute();
 		return z.array(SkillSchema).parse(rows);
+	}
+
+	// What to offer before anything is typed: the organization's recent skills to a recruiter,
+	// the skills in demand to a candidate.
+	private suggested(orgId: OrgId | null): Promise<Skill[]> {
+		if (orgId === null) return this.inDemand();
+		return this.recent(orgId);
 	}
 
 	// The skills the organization's jobs ask for, most recently worked on first: what a
@@ -72,9 +83,27 @@ export class Skills {
 		return z.array(SkillSchema).parse(rows);
 	}
 
+	// The catalogue skills the most open jobs ask for, the most asked first, then by name: what
+	// a candidate most likely has, and what is worth listing. With React on three open jobs and
+	// Go on one, React comes first; a skill only drafts or closed jobs ask for is left out. None
+	// while no open job asks for a skill.
+	async inDemand(): Promise<Skill[]> {
+		const rows = await selectSkills()
+			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
+			.innerJoin("jobs", "jobs.id", "jobSkills.jobId")
+			.where("jobs.status", "=", "open")
+			.where(availableTo(null))
+			.groupBy("skills.id")
+			.orderBy(sql`count(*)`, "desc")
+			.orderBy("skills.search")
+			.limit(SEARCH_LIMIT)
+			.execute();
+		return z.array(SkillSchema).parse(rows);
+	}
+
 	// The skill this text names exactly, by its name or one of its aliases; null when none, or
-	// several, do.
-	async find(orgId: OrgId, text: string): Promise<Skill | null> {
+	// several, do. With orgId null (a candidate), our catalogue only.
+	async find(orgId: OrgId | null, text: string): Promise<Skill | null> {
 		const wanted = searchable(text);
 		const matches = (await this.search(orgId, text)).filter((skill) =>
 			allNames(skill).some((name) => searchable(name) === wanted),

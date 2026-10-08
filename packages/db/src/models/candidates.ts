@@ -1,13 +1,54 @@
 import type { UserId } from "@xhire/common";
+import type { Compilable } from "kysely";
+import { z } from "zod";
 
 import { batch, db } from "@/db";
+import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
 import {
 	type Candidate,
 	type CandidateProfile,
 	CandidateProfileSchema,
 	CandidateSchema,
+	MAX_CANDIDATE_SKILLS,
 } from "@/schemas/candidates";
 import { type Cv, type CvFile, CvFileSchema, CvSchema } from "@/schemas/cvs";
+import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
+
+// The skills a candidate lists, by id, strongest first: at most MAX_CANDIDATE_SKILLS.
+const SkillIdsSchema = z.array(z.uuid()).max(MAX_CANDIDATE_SKILLS);
+
+// Whether the candidate has a profile: guards the skill rows, which need one to point to.
+function onboarded(userId: UserId) {
+	return db.selectFrom("candidates").select("userId").where("userId", "=", userId);
+}
+
+// The statements replacing a candidate's skills, in order. A skill outside our catalogue (an
+// organization's own, or an unknown id) is left out, and the same skill twice keeps its first
+// place: ["React", "Go", "React"] saves React at 0 and Go at 1. Nothing is inserted for a user
+// with no profile, so the rows never dangle.
+function replaceSkills(userId: UserId, skillIds: readonly string[]): Compilable[] {
+	return [
+		db.deleteFrom("candidateSkills").where("userId", "=", userId),
+		...skillIds.map((skillId, position) =>
+			db
+				.insertInto("candidateSkills")
+				.columns(["userId", "skillId", "position"])
+				.expression(
+					db
+						.selectFrom("skills")
+						.select((eb) => [
+							eb.val(userId).as("userId"),
+							"skills.id",
+							eb.val(position).as("position"),
+						])
+						.where("skills.id", "=", skillId)
+						.where(skillAvailableTo(null))
+						.where((eb) => eb.exists(onboarded(userId))),
+				)
+				.onConflict((conflict) => conflict.columns(["userId", "skillId"]).doNothing()),
+		),
+	];
+}
 
 export class Candidates {
 	// The candidate's profile; null until they finish onboarding.
@@ -20,19 +61,33 @@ export class Candidates {
 		return row === undefined ? null : CandidateSchema.parse(row);
 	}
 
-	// Onboarding: the candidate's profile and their first CV, already in the bucket under `key`,
-	// saved together or not at all. Onboarding again replaces the profile and adds the CV, unless
-	// they already have that file under that name: then `cv` is null, and `key` is left to delete.
+	// The candidate's skills, in the order they listed them; none before onboarding.
+	async skills(userId: UserId): Promise<ChosenSkill[]> {
+		const rows = await selectSkills()
+			.innerJoin("candidateSkills", "candidateSkills.skillId", "skills.id")
+			.where("candidateSkills.userId", "=", userId)
+			.orderBy("candidateSkills.position")
+			.execute();
+		return z.array(SkillSchema).parse(rows).map(chosenSkill);
+	}
+
+	// Onboarding: the candidate's profile, their skills and their first CV, already in the bucket
+	// under `key`, saved together or not at all. Onboarding again replaces the profile and the
+	// skills and adds the CV, unless they already have that file under that name: then `cv` is
+	// null, and `key` is left to delete.
 	async onboard({
 		userId,
 		profile,
+		skillIds,
 		cv,
 	}: {
 		userId: UserId;
 		profile: CandidateProfile;
+		skillIds: readonly string[];
 		cv: CvFile & { key: string };
 	}): Promise<{ candidate: Candidate; cv: Cv | null }> {
 		const values = CandidateProfileSchema.parse(profile);
+		const skills = SkillIdsSchema.parse(skillIds);
 		const file = CvFileSchema.parse({ name: cv.name, size: cv.size, sha256: cv.sha256 });
 		const now = Date.now();
 
@@ -49,6 +104,7 @@ export class Candidates {
 				.values({ id: crypto.randomUUID(), userId, key: cv.key, ...file, createdAt: now })
 				.onConflict((conflict) => conflict.columns(["userId", "sha256", "name"]).doNothing())
 				.returningAll(),
+			...replaceSkills(userId, skills),
 		]);
 		const row = added?.rows.at(0);
 		return {
@@ -57,15 +113,29 @@ export class Candidates {
 		};
 	}
 
-	// Replaces an onboarded candidate's profile, from their settings; null before onboarding.
-	async update(userId: UserId, profile: CandidateProfile): Promise<Candidate | null> {
+	// Replaces an onboarded candidate's profile and skills together, from their profile page;
+	// null (and nothing saved) before onboarding.
+	async update({
+		userId,
+		profile,
+		skillIds,
+	}: {
+		userId: UserId;
+		profile: CandidateProfile;
+		skillIds: readonly string[];
+	}): Promise<Candidate | null> {
 		const values = CandidateProfileSchema.parse(profile);
-		const row = await db
-			.updateTable("candidates")
-			.set({ ...values, updatedAt: Date.now() })
-			.where("userId", "=", userId)
-			.returningAll()
-			.executeTakeFirst();
+		const skills = SkillIdsSchema.parse(skillIds);
+
+		const [updated] = await batch([
+			db
+				.updateTable("candidates")
+				.set({ ...values, updatedAt: Date.now() })
+				.where("userId", "=", userId)
+				.returningAll(),
+			...replaceSkills(userId, skills),
+		]);
+		const row = updated?.rows.at(0);
 		return row === undefined ? null : CandidateSchema.parse(row);
 	}
 }

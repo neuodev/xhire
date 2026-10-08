@@ -67,7 +67,38 @@ describe("Skills.search", () => {
 	});
 });
 
+describe("Skills.search for a candidate (no organization)", () => {
+	it("searches our catalogue only, never an organization's own skills", async () => {
+		await skills.add(newOrgId(), "Zamalek Candidate Pipelines");
+
+		expect(await skills.search(null, "zamalek candidate")).toEqual([]);
+		expect((await skills.search(null, "reactjs")).at(0)).toMatchObject({ name: { en: "React" } });
+	});
+
+	it("offers the catalogue skills open jobs ask for when nothing is typed", async () => {
+		const orgId = newOrgId();
+		const own = await skills.add(orgId, "Heliopolis in-house framework");
+		const zig = await skills.find(null, "Zig");
+		if (zig === null) throw new Error("Zig should be in the catalogue");
+		// A draft asking for Zig and the organization's own skill: neither is in demand yet.
+		const draft = await jobs.create(orgId, newUserId());
+		await jobs.setSkills(orgId, draft.id, [zig.id, own.id]);
+
+		const offered = await skills.search(null, "");
+
+		expect(offered.every((skill) => skill.orgId === null)).toBe(true);
+		expect(offered.map((skill) => skill.id)).not.toContain(own.id);
+	});
+});
+
 describe("Skills.find", () => {
+	it("finds a catalogue skill for a candidate, but not an organization's own", async () => {
+		await skills.add(newOrgId(), "Garden City Toolkit");
+
+		expect(await skills.find(null, "golang")).toMatchObject({ name: { en: "Go" } });
+		expect(await skills.find(null, "Garden City Toolkit")).toBeNull();
+	});
+
 	it("finds the skill a text names exactly, by name or alias", async () => {
 		expect(await skills.find(newOrgId(), "react")).toMatchObject({ name: { en: "React" } });
 		expect(await skills.find(newOrgId(), "Golang")).toMatchObject({ name: { en: "Go" } });
