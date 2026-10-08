@@ -261,6 +261,14 @@ export function priceEgp({
 	return Math.ceil(exact / pricing.roundUpToEgp) * pricing.roundUpToEgp;
 }
 
+// The whole-percent gross margin that prices `stage` at `priceEgp` per candidate, or as close
+// under it as whole percents and rounding allow; never below 0, for a price under cost. The
+// simulator opens on today's prices this way, since its sliders set margins.
+export function marginFor({ stage, priceEgp }: { stage: Stage; priceEgp: number }): number {
+	const exact = 1 - stageCostEgp(stage) / priceEgp;
+	return Math.max(0, Math.floor(exact * 100) / 100);
+}
+
 // A stage's cost per candidate, in EGP.
 export function stageCostEgp(stage: Stage): number {
 	return toEgp(stage.items.reduce((sum, item) => sum + item.usd, 0));
