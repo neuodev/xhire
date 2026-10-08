@@ -283,11 +283,6 @@
 		"title": "Your application",
 		"where": "Where your application stands",
 		"viewJob": "View the job",
-		"standings": {
-			"done": "Done",
-			"current": "In progress",
-			"next": "Coming up"
-		},
 		"stages": {
 			"applied": {
 				"title": "Applied",

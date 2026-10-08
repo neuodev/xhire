@@ -280,11 +280,6 @@
 		"title": "طلبك",
 		"where": "أين وصل طلبك",
 		"viewJob": "اعرض الوظيفة",
-		"standings": {
-			"done": "تم",
-			"current": "جارٍ الآن",
-			"next": "لاحقًا"
-		},
 		"stages": {
 			"applied": {
 				"title": "تقدّمت",
