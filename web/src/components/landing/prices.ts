@@ -1,8 +1,9 @@
 // What a job costs: a price per candidate at each stage, in EGP. The shortlist is free, since it
 // is what the three stages produce rather than more work. These are the cost model's prices
-// (src/cost) at a 70% gross margin for screening, assessment review and interview, as the
-// pricing simulator at /dev/pricing shows them; change them together.
-export const PRICE = { applied: 8, task: 12, interview: 320 } as const;
+// (src/cost), as the pricing simulator at /dev/pricing shows them: screening and assessment
+// review at a 70% gross margin, the interview at 56% (220 EGP on a 95.91 EGP cost) to keep
+// the dearest stage within reach. Change them together.
+export const PRICE = { applied: 8, task: 12, interview: 220 } as const;
 
 // Off the whole bill, for everyone who joins the waitlist before launch.
 export const WAITLIST_DISCOUNT = 0.2;
