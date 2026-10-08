@@ -5,7 +5,14 @@ import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Skills } from "@/models/skills";
-import type { Draft, Job, JobPage } from "@/schemas/jobs";
+import {
+	type Draft,
+	type Job,
+	type JobPage,
+	type JobPatch,
+	NO_FILTERS,
+	type OpeningFilters,
+} from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
 import type { Skill } from "@/schemas/skills";
 
@@ -204,12 +211,14 @@ describe("Jobs.listOpen", () => {
 		const second = await opened(newOrgId());
 		const third = await opened(newOrgId());
 
-		const page = await jobs.listOpen({ from: third.id, limit: 2 });
+		const page = await jobs.listOpen({ from: third.id, limit: 2, filters: NO_FILTERS });
 		expect(ids(page)).toEqual([third.id, second.id]);
 		expect(page.next).toBe(first.id);
 		expect(page.jobs.at(0)?.skills).toMatchObject([{ id: react.id }, { id: typescript.id }]);
 
-		expect(ids(await jobs.listOpen({ from: null, limit: 1 }))).toEqual([third.id]);
+		expect(ids(await jobs.listOpen({ from: null, limit: 1, filters: NO_FILTERS }))).toEqual([
+			third.id,
+		]);
 	});
 
 	it("leaves out drafts and closed jobs", async () => {
@@ -219,7 +228,7 @@ describe("Jobs.listOpen", () => {
 		await jobs.close(orgId, closed.id);
 		const open = await opened(orgId);
 
-		const page = await jobs.listOpen({ from: open.id, limit: 1000 });
+		const page = await jobs.listOpen({ from: open.id, limit: 1000, filters: NO_FILTERS });
 
 		expect(ids(page)).toContain(open.id);
 		expect(ids(page)).not.toContain(closed.id);
@@ -229,7 +238,128 @@ describe("Jobs.listOpen", () => {
 	it("gives an empty page from a job never published", async () => {
 		const draft = await jobs.create(newOrgId(), newUserId());
 
-		expect(await jobs.listOpen({ from: draft.id, limit: 10 })).toEqual({ jobs: [], next: null });
+		expect(await jobs.listOpen({ from: draft.id, limit: 10, filters: NO_FILTERS })).toEqual({
+			jobs: [],
+			next: null,
+		});
+	});
+});
+
+describe("Jobs.listOpen with filters", () => {
+	// A complete draft with these changes and skills, published.
+	async function openedWith(patch: JobPatch, skillIds: string[]): Promise<Job> {
+		const orgId = newOrgId();
+		const draft = await completeDraft(orgId);
+		await jobs.update(orgId, draft.id, patch);
+		await jobs.setSkills(orgId, draft.id, skillIds);
+		const result = await jobs.publish(orgId, draft.id);
+		if (result?.published !== true) throw new Error("the draft should have been published");
+		return result.job;
+	}
+
+	// Three jobs to filter, published in this order: a remote senior Go job in Nasr City (a
+	// district of Cairo), an on-site mid React job in Smouha (Alexandria), and a junior React and
+	// TypeScript contract in Cairo itself.
+	async function publishThree() {
+		const [nasrCity, cairo, smouha] = await Promise.all([
+			seededPlace("Nasr City"),
+			seededPlace("Cairo"),
+			seededPlace("Smouha"),
+		]);
+		const remoteSeniorGo = await openedWith(
+			{ seniority: "senior", workplace: "remote", locationId: nasrCity.id },
+			[go.id],
+		);
+		const onSiteMidReact = await openedWith(
+			{ seniority: "mid", workplace: "on-site", locationId: smouha.id },
+			[react.id],
+		);
+		const contractJunior = await openedWith(
+			{ seniority: "junior", employmentType: "contract", locationId: cairo.id },
+			[react.id, typescript.id],
+		);
+		return {
+			places: { nasrCity, cairo, smouha },
+			jobs: { remoteSeniorGo, onSiteMidReact, contractJunior },
+		};
+	}
+
+	// Published once, for every test below.
+	const published = publishThree();
+	type Published = Awaited<typeof published>;
+	type Name = keyof Published["jobs"];
+
+	// Which of the three jobs the filters keep, by name, in the openings' order (latest first).
+	// The filters may use the three jobs' places. Other tests publish jobs too, so the listing
+	// starts at the latest of the three and is checked only for them.
+	async function kept(
+		filtersFor: (places: Published["places"]) => Partial<OpeningFilters>,
+	): Promise<Name[]> {
+		const { places, jobs: ours } = await published;
+		const names = Object.fromEntries(Object.entries(ours).map(([name, job]) => [job.id, name]));
+		const page = await jobs.listOpen({
+			from: ours.contractJunior.id,
+			limit: 1000,
+			filters: { ...NO_FILTERS, ...filtersFor(places) },
+		});
+		return page.jobs.map((job) => names[job.id]).filter((name): name is Name => name !== undefined);
+	}
+
+	it("keeps every job with no filters", async () => {
+		expect(await kept(() => ({}))).toEqual(["contractJunior", "onSiteMidReact", "remoteSeniorGo"]);
+	});
+
+	it("keeps the jobs with any of the values chosen in a filter", async () => {
+		expect(await kept(() => ({ seniorities: ["senior"] }))).toEqual(["remoteSeniorGo"]);
+		expect(await kept(() => ({ seniorities: ["mid", "senior"] }))).toEqual([
+			"onSiteMidReact",
+			"remoteSeniorGo",
+		]);
+		expect(await kept(() => ({ employmentTypes: ["contract", "internship"] }))).toEqual([
+			"contractJunior",
+		]);
+		expect(await kept(() => ({ workplaces: ["remote", "on-site"] }))).toEqual([
+			"onSiteMidReact",
+			"remoteSeniorGo",
+		]);
+	});
+
+	it("keeps the jobs asking for any of the skills chosen", async () => {
+		expect(await kept(() => ({ skillIds: [go.id] }))).toEqual(["remoteSeniorGo"]);
+		expect(await kept(() => ({ skillIds: [react.id] }))).toEqual([
+			"contractJunior",
+			"onSiteMidReact",
+		]);
+		expect(await kept(() => ({ skillIds: [go.id, typescript.id] }))).toEqual([
+			"contractJunior",
+			"remoteSeniorGo",
+		]);
+	});
+
+	it("keeps a governorate's jobs and its districts', and a district's own", async () => {
+		// Cairo keeps the job in Cairo itself and the one in Nasr City, a district of Cairo.
+		expect(await kept(({ cairo }) => ({ locationIds: [cairo.id] }))).toEqual([
+			"contractJunior",
+			"remoteSeniorGo",
+		]);
+		expect(await kept(({ nasrCity }) => ({ locationIds: [nasrCity.id] }))).toEqual([
+			"remoteSeniorGo",
+		]);
+		expect(
+			await kept(({ nasrCity, smouha }) => ({ locationIds: [nasrCity.id, smouha.id] })),
+		).toEqual(["onSiteMidReact", "remoteSeniorGo"]);
+	});
+
+	it("keeps only the jobs every filter set holds for", async () => {
+		expect(await kept(() => ({ skillIds: [react.id], seniorities: ["mid"] }))).toEqual([
+			"onSiteMidReact",
+		]);
+		expect(await kept(() => ({ skillIds: [go.id], workplaces: ["on-site"] }))).toEqual([]);
+	});
+
+	it("rejects filters that do not parse", async () => {
+		const filters = { ...NO_FILTERS, skillIds: ["react"] };
+		await expect(jobs.listOpen({ from: null, limit: 1, filters })).rejects.toThrow();
 	});
 });
 

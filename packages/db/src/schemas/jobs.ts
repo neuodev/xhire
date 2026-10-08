@@ -46,6 +46,35 @@ export type ListedJob = Job & { skills: ChosenSkill[] };
 // A page of the jobs list, and the id of the job the next page starts at; null after the last.
 export type JobPage = { jobs: ListedJob[]; next: string | null };
 
+// The most places, and the most skills, a candidate can filter the open jobs by at once.
+export const MAX_FILTER_PLACES = 10;
+export const MAX_FILTER_SKILLS = 10;
+
+// What a candidate narrows the open jobs to. Within a filter any value chosen will do; across
+// filters every one set must hold; an empty filter leaves that side open. So
+// { seniorities: ["mid", "senior"], workplaces: ["remote"], skillIds: [react, go] } keeps the
+// remote jobs for a mid or senior asking for React or Go, at any employment type, anywhere. A
+// place keeps the jobs there and, for a governorate, in its districts: Cairo keeps a job in
+// Nasr City.
+export const OpeningFiltersSchema = z.strictObject({
+	seniorities: z.array(z.enum(SENIORITIES)),
+	employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)),
+	workplaces: z.array(z.enum(WORKPLACES)),
+	locationIds: z.array(z.uuid()).max(MAX_FILTER_PLACES),
+	skillIds: z.array(z.uuid()).max(MAX_FILTER_SKILLS),
+});
+
+export type OpeningFilters = z.infer<typeof OpeningFiltersSchema>;
+
+// Every open job.
+export const NO_FILTERS: OpeningFilters = {
+	seniorities: [],
+	employmentTypes: [],
+	workplaces: [],
+	locationIds: [],
+	skillIds: [],
+};
+
 // The fields our agent drafts. The rest are set by the lifecycle (publish, close).
 export const DRAFT_FIELDS = [
 	"role",
