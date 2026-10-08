@@ -132,7 +132,7 @@ function Count({ stage, value }: { stage: Stage; value: number }) {
 // slider for the big moves.
 function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; onChange: Change }) {
 	const t = useTranslations("pricing");
-	const { min, max, scale } = limits(counts)[stage];
+	const { min, max } = limits(counts)[stage];
 	const label = t(`stages.${stage}.control`);
 	const step = stage === "applied" ? 10 : 1;
 	const set = (value: number) => onChange(stage, value);
@@ -160,7 +160,6 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 				value={counts[stage]}
 				min={min}
 				max={max}
-				scale={scale}
 				step={step}
 				tone={stage === "shortlist" ? "link" : "ink"}
 				onChange={set}
@@ -258,9 +257,7 @@ function Money({
 	const t = useTranslations("pricing");
 
 	return (
-		<span
-			className={cx("inline-flex items-baseline gap-1.5", large ? "my-1 self-start" : "")}
-		>
+		<span className={cx("inline-flex items-baseline gap-1.5", large ? "my-1 self-start" : "")}>
 			<span
 				className={cx(
 					"font-mono text-ink",
