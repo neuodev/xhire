@@ -294,7 +294,7 @@
 			},
 			"call": {
 				"title": "Screening call",
-				"body": "A 15-minute live call with our assistant about your experience."
+				"body": "A 15-minute live call with our assistant about your experience and how you work."
 			},
 			"task": {
 				"title": "Technical task",
@@ -302,7 +302,7 @@
 			},
 			"interview": {
 				"title": "Interview",
-				"body": "A one-hour voice interview, technical and behavioural."
+				"body": "A one-hour live technical interview with our assistant."
 			}
 		}
 	},
