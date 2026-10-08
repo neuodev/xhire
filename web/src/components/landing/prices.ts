@@ -18,20 +18,16 @@ export const START: Counts = { applied: 300, task: 80, interview: 50, shortlist:
 export const MOST_APPLICANTS = 500;
 export const MOST_SHORTLISTED = 20;
 
-type Limit = { min: number; max: number; scale: number };
+type Limit = { min: number; max: number };
 
-// Each stage takes at most the candidates who got through the one before it (`max`), on a
-// scale of its own that never changes, so a slider only moves when its own count does.
+// Each stage takes at most the candidates who got through the one before it (`max`). Its
+// slider spans exactly that, so moving an earlier stage rescales the later ones.
 export function limits(counts: Counts): Record<Stage, Limit> {
 	return {
-		applied: { min: 20, max: MOST_APPLICANTS, scale: MOST_APPLICANTS },
-		task: { min: 1, max: counts.applied, scale: MOST_APPLICANTS },
-		interview: { min: 1, max: counts.task, scale: MOST_APPLICANTS },
-		shortlist: {
-			min: 1,
-			max: Math.min(counts.interview, MOST_SHORTLISTED),
-			scale: MOST_SHORTLISTED,
-		},
+		applied: { min: 20, max: MOST_APPLICANTS },
+		task: { min: 1, max: counts.applied },
+		interview: { min: 1, max: counts.task },
+		shortlist: { min: 1, max: Math.min(counts.interview, MOST_SHORTLISTED) },
 	};
 }
 

@@ -185,7 +185,6 @@ function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: nu
 				value={Math.round(stage.grossMargin * 100)}
 				min={0}
 				max={MOST_MARGIN}
-				scale={MOST_MARGIN}
 				onChange={(value) => onChange(value / 100)}
 			/>
 			<p className="text-body-sm text-mute tabular-nums">
@@ -204,7 +203,6 @@ function Applicants({ value, onChange }: { value: number; onChange(value: number
 				value={value}
 				min={FEWEST_APPLICANTS}
 				max={MOST_APPLICANTS}
-				scale={MOST_APPLICANTS}
 				step={10}
 				onChange={onChange}
 			/>
@@ -252,7 +250,6 @@ function Reach({
 				note={`${share(assessed, applicants)} of applicants`}
 				value={assessed}
 				max={applicants}
-				scale={applicants}
 				onChange={setAssessed}
 			/>
 			<Count
@@ -260,7 +257,6 @@ function Reach({
 				note={`${share(interviewed, assessed)} of those assessed, ${share(interviewed, applicants)} of applicants`}
 				value={interviewed}
 				max={assessed}
-				scale={applicants}
 				onChange={(count) => onChange({ ...current, interviewed: count / applicants })}
 			/>
 		</Group>
@@ -272,20 +268,18 @@ function Count({
 	note,
 	value,
 	max,
-	scale,
 	onChange,
 }: {
 	label: string;
 	note: string;
 	value: number;
 	max: number;
-	scale: number;
 	onChange(value: number): void;
 }) {
 	return (
 		<div className="flex flex-col gap-1">
 			<span className="text-label-sm text-ink tabular-nums">{label}</span>
-			<Slider label={label} value={value} min={0} max={max} scale={scale} onChange={onChange} />
+			<Slider label={label} value={value} min={0} max={max} onChange={onChange} />
 			<p className="text-body-sm text-mute tabular-nums">{note}</p>
 		</div>
 	);
@@ -330,7 +324,6 @@ function MarketShare({
 				value={Math.round(value * 100)}
 				min={1}
 				max={100}
-				scale={100}
 				onChange={(next) => onChange(next / 100)}
 			/>
 		</Group>

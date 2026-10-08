@@ -154,7 +154,6 @@ function Player({ requests }: { requests: number }) {
 					value={time.at}
 					min={0}
 					max={time.length}
-					scale={time.length}
 					step={0.1}
 					onChange={seek}
 				/>
