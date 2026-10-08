@@ -5,8 +5,8 @@
 // time saved  = for each task: minutes × candidates it applies to (× interviewers)
 // value saved = hours saved × the hourly cost of who does the task
 //
-// Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
-// report recomputes.
+// Every number below is an assumption: edit it here, and the simulator at
+// /dev/pricing recomputes.
 
 import type { Task } from "@/cost/calc";
 import { shares } from "@/cost/job";

@@ -86,7 +86,7 @@ export const QUEUE = {
 };
 
 // Reading every applicant's CV first: 5 minutes each, as in the cost model's CV screening
-// (scripts/src/cost/savings.ts).
+// (web/src/cost/savings.ts).
 export const REVIEW_HOURS = (QUEUE.total * 5) / 60;
 
 // The last one reached, who is picked.

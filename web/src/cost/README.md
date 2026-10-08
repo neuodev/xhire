@@ -3,11 +3,10 @@
 What each hiring stage costs us per candidate, and what we charge for it, in EGP. We charge
 companies per candidate per stage.
 
-```bash
-pnpm scripts cost --log-prefix=none
-```
-
-(`--log-prefix=none` drops turbo's `@xhire/scripts:cost:` in front of every line.)
+The pricing simulator shows it: run `pnpm web dev` and open `/dev/pricing`. The page exists
+only in development (`next dev`); everywhere else it is a 404. Edit an assumption here and
+the page reloads with it; the page's own controls (gross margin per stage, applicants,
+interviewers, our share of the market) only try out prices, they change nothing here.
 
 ## Files
 
@@ -17,11 +16,11 @@ pnpm scripts cost --log-prefix=none
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `assessment.ts` | Stage 2: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
 | `interview.ts` | Stage 3: the one-hour Arabic voice interview (talk time, pace, turns, Arabic tokens), the speech vendors, recording and servers, the plan and the report | Our interview design, vendors or assumptions change |
-| `job.ts` | A whole job: applicants per job (100–250) and the share who reach each stage | Our funnel assumptions change, or a stage is added |
+| `job.ts` | A whole job: applicants per job (100–250), the share who reach each stage, and the gross margins the simulator offers as presets (30%, 50%, 70%) | Our funnel assumptions change, or a stage is added |
 | `savings.ts` | What a company saves per job: its people's salaries, and the hiring work we take over (minutes, who, for which candidates) | Our view of the company's process or salaries changes |
 | `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), our goal share of them (25%), and the share that are tech | Our market assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
-| `../cost.ts` | Prints the report | A new stage is added to the list |
+| `components/dev/pricing.tsx` | The simulator at `/dev/pricing` | A new stage or number to show |
 
 ## How a number is built
 
@@ -35,7 +34,9 @@ pnpm scripts cost --log-prefix=none
    - `decide()`: a Clef request, billed on input tokens only.
    - `fee()`: a price per unit: a profile, a minute of audio, 1,000 characters spoken.
 3. The stage total converts to EGP at `usdToEgp × (1 + cardFxFee)`.
-4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpToEgp`.
+4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpToEgp`. The simulator
+   compares every stage at each of `grossMargins` in `job.ts` (30%, 50%, 70%) side by
+   side, next to the margins set on its sliders.
 5. A job multiplies each stage's cost and price by the candidates who reach it
    (`applicants × share`), adds its slice of the fixed monthly bills, and subtracts cost
    from revenue for profit. See `jobEconomics()` in `calc.ts`.

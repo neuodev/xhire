@@ -12,8 +12,8 @@
 //      the candidate showed, with evidence, per criterion. Batch API again.
 //   4. Clef reads the job and the report and answers the rubric's questions.
 //
-// Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
-// report recomputes. Token counts are in tokens.
+// Every number below is an assumption: edit it here, and the simulator at
+// /dev/pricing recomputes. Token counts are in tokens.
 
 import { container, conversation, decide, fee, llm, type Stage } from "@/cost/calc";
 import {
@@ -240,7 +240,6 @@ export const interview: Stage = {
 		}),
 	],
 	pricing: {
-		grossMargin: 0.7,
 		roundUpToEgp: 5,
 	},
 };

@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { Pricing } from "@/components/dev/pricing";
+
+export const metadata: Metadata = { title: "Pricing simulator" };
+
+// The pricing simulator: the cost model in src/cost, with controls to try prices against it.
+// Ours alone, so it exists only under `next dev`; everywhere else it is a 404.
+export default function Page() {
+	if (process.env.NODE_ENV !== "development") notFound();
+	return <Pricing />;
+}

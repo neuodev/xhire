@@ -15,8 +15,8 @@
 //      Nobody waits on it, so it goes through the Batch API at half price.
 //   3. Clef reads the brief and the review and answers the rubric's questions.
 //
-// Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
-// report recomputes. Token counts are in tokens (~0.75 English words each).
+// Every number below is an assumption: edit it here, and the simulator at
+// /dev/pricing recomputes. Token counts are in tokens (~0.75 English words each).
 
 import { container, decide, fee, llm, type Stage } from "@/cost/calc";
 import { type ClaudeModel, type ClefModel, github } from "@/cost/rates";
@@ -124,7 +124,6 @@ export const assessment: Stage = {
 		}),
 	],
 	pricing: {
-		grossMargin: 0.7,
 		roundUpToEgp: 1,
 	},
 };

@@ -43,10 +43,6 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
-		"cost": {
-			"dependsOn": ["build"],
-			"cache": false
-		},
 		"egypt": {
 			"dependsOn": ["^build"],
 			"cache": false
