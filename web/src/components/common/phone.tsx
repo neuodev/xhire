@@ -9,6 +9,8 @@ type Props = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defa
 	value: string;
 	// The number's digits, without its spaces.
 	onChange: (value: string) => void;
+	// For a field that saves itself: true shows a spinner at the end of the number (see Input).
+	saving?: boolean;
 };
 
 // An Egyptian mobile number as it is written locally, grouped as it is typed: 010 0123 4567.

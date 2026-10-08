@@ -113,29 +113,23 @@ export class Candidates {
 		};
 	}
 
-	// Replaces an onboarded candidate's profile and skills together, from their profile page;
-	// null (and nothing saved) before onboarding.
-	async update({
-		userId,
-		profile,
-		skillIds,
-	}: {
-		userId: UserId;
-		profile: CandidateProfile;
-		skillIds: readonly string[];
-	}): Promise<Candidate | null> {
-		const values = CandidateProfileSchema.parse(profile);
-		const skills = SkillIdsSchema.parse(skillIds);
-
-		const [updated] = await batch([
-			db
-				.updateTable("candidates")
-				.set({ ...values, updatedAt: Date.now() })
-				.where("userId", "=", userId)
-				.returningAll(),
-			...replaceSkills(userId, skills),
-		]);
-		const row = updated?.rows.at(0);
+	// Changes some of an onboarded candidate's profile, as their profile page saves it field by
+	// field; what the patch leaves out is kept: { github: null } clears their GitHub and nothing
+	// else. Null (and nothing saved) before onboarding.
+	async patch(userId: UserId, patch: Partial<CandidateProfile>): Promise<Candidate | null> {
+		const values = CandidateProfileSchema.partial().parse(patch);
+		const row = await db
+			.updateTable("candidates")
+			.set({ ...values, updatedAt: Date.now() })
+			.where("userId", "=", userId)
+			.returningAll()
+			.executeTakeFirst();
 		return row === undefined ? null : CandidateSchema.parse(row);
+	}
+
+	// Replaces an onboarded candidate's skills, in order (see replaceSkills); none are saved
+	// before onboarding.
+	async setSkills(userId: UserId, skillIds: readonly string[]): Promise<void> {
+		await batch(replaceSkills(userId, SkillIdsSchema.parse(skillIds)));
 	}
 }

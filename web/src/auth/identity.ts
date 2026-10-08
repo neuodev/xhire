@@ -58,8 +58,19 @@ export async function saveIdentity({
 	return null;
 }
 
-// Adds the phone, unverified, unless the account has it already; then removes every other number.
-async function savePhone(userId: UserId, phone: string): Promise<IdentityProblem | null> {
+// Saves one part of the candidate's name, as their profile page saves it field by field:
+// { firstName: "Sara" } keeps their last name as it is.
+export async function saveName(
+	userId: UserId,
+	name: { firstName: string } | { lastName: string },
+): Promise<null> {
+	await (await clerkClient()).users.updateUser(userId, name);
+	return null;
+}
+
+// Saves the candidate's phone on its own. It is added unverified, unless the account has it
+// already, and every other number is removed; "phoneTaken" when another account has it.
+export async function savePhone(userId: UserId, phone: string): Promise<IdentityProblem | null> {
 	const clerk = await clerkClient();
 	const user = await clerk.users.getUser(userId);
 	const others = user.phoneNumbers.filter((saved) => saved.phoneNumber !== phone);

@@ -7,53 +7,46 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CvDrop, pickedProblem } from "@/components/candidates/cv";
-import { ProfileFields } from "@/components/candidates/profile";
-import { type ProfileError, type ProfileForm, ProfileSchema } from "@/components/candidates/schema";
+import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
+import { FIELD_SCHEMAS, type ProfileError, type ProfileForm } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
 import { Section } from "@/components/common/section";
-import { useForm } from "@/hooks/form";
-import { addCv, removeCv, updateProfile } from "@/server/candidates";
+import { type FieldState, useAutosave } from "@/hooks/autosave";
+import { addCv, removeCv, saveProfileField } from "@/server/candidates";
 
-// The candidate's profile on their profile page: the fields they filled in at onboarding, saved
-// together. "Saved" shows once it is, until they change something again (the form's dirty set).
+// The candidate's profile on their profile page: the fields they filled in at onboarding, each
+// saving itself a moment after it changes (see useAutosave), with no form and no Save button.
 export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
-	const t = useTranslations("profile");
-	const [busy, setBusy] = useState(false);
-	const [saved, setSaved] = useState(false);
-
-	const form = useForm({
-		schema: ProfileSchema,
-		defaults,
-		onSubmit: async (values) => {
-			setBusy(true);
-			const errors = await updateProfile(values);
-			setBusy(false);
-			form.fail(errors);
-			setSaved(Object.keys(errors).length === 0);
-		},
-	});
-
+	const fields: ProfileFieldStates = {
+		firstName: useProfileField("firstName", defaults.firstName),
+		lastName: useProfileField("lastName", defaults.lastName),
+		phone: useProfileField("phone", defaults.phone),
+		location: useProfileField("location", defaults.location),
+		experience: useProfileField("experience", defaults.experience),
+		skills: useProfileField("skills", defaults.skills),
+		github: useProfileField("github", defaults.github),
+		linkedin: useProfileField("linkedin", defaults.linkedin),
+		portfolio: useProfileField("portfolio", defaults.portfolio),
+	};
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-6">
-			<ProfileFields form={form} />
-			<div className="flex items-center justify-end gap-3">
-				<Saved show={saved && form.dirty.size === 0} />
-				<Button type="submit" disabled={busy}>
-					{t("save")}
-				</Button>
-			</div>
-		</form>
+		<div className="flex flex-col gap-6">
+			<ProfileFields fields={fields} />
+		</div>
 	);
 }
 
-function Saved({ show }: { show: boolean }) {
-	const t = useTranslations("profile");
-	if (!show) return null;
-	return (
-		<p role="status" className="text-body-sm text-mute">
-			{t("saved")}
-		</p>
-	);
+// One profile field saving itself: checked by its part of ProfileSchema (FIELD_SCHEMAS), saved
+// by saveProfileField.
+function useProfileField<K extends keyof ProfileForm>(
+	field: K,
+	initial: ProfileForm[K],
+): FieldState<ProfileForm[K]> {
+	return useAutosave({
+		initial,
+		schema: FIELD_SCHEMAS[field],
+		save: (value) => saveProfileField(field, value),
+		failed: "saveFailed",
+	});
 }
 
 // The candidate's CVs, newest first, each opening in a new tab and removable while another

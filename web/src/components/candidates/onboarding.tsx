@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
 import { CvDrop, pickedProblem } from "@/components/candidates/cv";
-import { ProfileFields } from "@/components/candidates/profile";
+import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
 import { type ProfileError, type ProfileForm, ProfileSchema } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
 import { Section } from "@/components/common/section";
+import type { FieldState } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { onboard } from "@/server/candidates";
 
@@ -50,7 +51,7 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 
 	return (
 		<form onSubmit={submit} noValidate className="flex w-full max-w-2xl flex-col gap-6">
-			<ProfileFields form={form} />
+			<ProfileFields fields={bindAll(form)} />
 			<Section title={t("profile.cv")}>
 				<CvDrop file={cv} problem={cvProblem} onPick={pick} />
 			</Section>
@@ -59,4 +60,34 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 			</Button>
 		</form>
 	);
+}
+
+type OnboardingFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
+
+// Every field, bound to the one form onboarding submits. Nothing saves before the submit, so no
+// field is ever saving on its own.
+function bindAll(form: OnboardingFormState): ProfileFieldStates {
+	return {
+		firstName: bind(form, "firstName"),
+		lastName: bind(form, "lastName"),
+		phone: bind(form, "phone"),
+		location: bind(form, "location"),
+		experience: bind(form, "experience"),
+		skills: bind(form, "skills"),
+		github: bind(form, "github"),
+		linkedin: bind(form, "linkedin"),
+		portfolio: bind(form, "portfolio"),
+	};
+}
+
+function bind<K extends keyof ProfileForm>(
+	form: OnboardingFormState,
+	field: K,
+): FieldState<ProfileForm[K]> {
+	return {
+		value: form.state[field],
+		onChange: (value) => form.set(field, value),
+		error: form.errors[field],
+		saving: false,
+	};
 }

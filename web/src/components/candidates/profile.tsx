@@ -1,59 +1,53 @@
 "use client";
 
+import type { ChosenLocation } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
-import { createContext, use } from "react";
 
 import { Photo } from "@/components/candidates/photo";
-import { PROFILE_ERRORS, type ProfileSchema } from "@/components/candidates/schema";
+import { PROFILE_ERRORS, type ProfileForm } from "@/components/candidates/schema";
 import { Field } from "@/components/common/field";
 import { Input } from "@/components/common/input";
 import { LocationInput } from "@/components/common/location";
 import { PhoneInput } from "@/components/common/phone";
 import { Section } from "@/components/common/section";
 import { SkillsInput } from "@/components/common/skills";
-import type { useForm } from "@/hooks/form";
+import type { FieldState } from "@/hooks/autosave";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
-export type ProfileFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
+// Every field of the profile, each with its state. Onboarding binds them all to one form, saved
+// at once (see OnboardingForm); the profile page gives each its own autosave (see ProfileEditor).
+export type ProfileFieldStates = { [K in keyof ProfileForm]: FieldState<ProfileForm[K]> };
+
 type TextName = "firstName" | "lastName" | "github" | "linkedin" | "portfolio";
 
 // A candidate's profile, as fields: their photo, who they are and where they live, their
-// experience and skills, then their work online. Onboarding and the profile page each wrap these
-// in their own form, with their own save. The photo saves on its own, straight to Clerk.
-export function ProfileFields({ form }: { form: ProfileFormState }) {
+// experience and skills, then their work online. The photo saves on its own, straight to Clerk.
+export function ProfileFields({ fields }: { fields: ProfileFieldStates }) {
 	const t = useTranslations("profile");
 	return (
-		<FormContext value={form}>
+		<>
 			<Section title={t("about")}>
 				<Photo />
 				<div className="grid gap-4 md:grid-cols-2">
-					<TextField name="firstName" autoComplete="given-name" />
-					<TextField name="lastName" autoComplete="family-name" />
+					<TextField name="firstName" state={fields.firstName} autoComplete="given-name" />
+					<TextField name="lastName" state={fields.lastName} autoComplete="family-name" />
 				</div>
 				<div className="grid gap-4 md:grid-cols-2">
-					<PhoneField />
-					<PlaceField />
+					<PhoneField state={fields.phone} />
+					<PlaceField state={fields.location} />
 				</div>
 			</Section>
 			<Section title={t("experience")}>
-				<ExperienceField />
-				<SkillsField />
+				<ExperienceField state={fields.experience} />
+				<SkillsField state={fields.skills} />
 			</Section>
 			<Section title={t("links")}>
-				<TextField name="github" ltr />
-				<TextField name="linkedin" ltr />
-				<TextField name="portfolio" type="url" ltr />
+				<TextField name="github" state={fields.github} ltr />
+				<TextField name="linkedin" state={fields.linkedin} ltr />
+				<TextField name="portfolio" state={fields.portfolio} type="url" ltr />
 			</Section>
-		</FormContext>
+		</>
 	);
-}
-
-const FormContext = createContext<ProfileFormState | null>(null);
-
-function useProfileForm(): ProfileFormState {
-	const form = use(FormContext);
-	if (form === null) throw new Error("useProfileForm must be used inside <ProfileFields>");
-	return form;
 }
 
 // A field's error, as its message in the page's language.
@@ -69,29 +63,31 @@ export function useErrorMessage() {
 // A text field. Usernames and URLs read left to right in Arabic too.
 function TextField({
 	name,
+	state,
 	type = "text",
 	autoComplete,
 	ltr,
 }: {
 	name: TextName;
+	state: FieldState<string>;
 	type?: "text" | "url";
 	autoComplete?: string;
 	ltr?: boolean;
 }) {
 	const t = useTranslations("profile");
-	const form = useProfileForm();
 	const message = useErrorMessage();
 	return (
-		<Field id={name} label={t(`fields.${name}`)} error={message(form.errors[name])}>
+		<Field id={name} label={t(`fields.${name}`)} error={message(state.error)}>
 			<Input
 				id={name}
 				type={type}
 				dir={direction(ltr)}
 				autoComplete={autoComplete}
-				value={form.state[name]}
-				onChange={(event) => form.set(name, event.target.value)}
+				value={state.value}
+				onChange={(event) => state.onChange(event.target.value)}
 				placeholder={t(`placeholders.${name}`)}
-				aria-invalid={form.errors[name] !== undefined}
+				aria-invalid={state.error !== undefined}
+				saving={state.saving}
 			/>
 			<Hint name={name} />
 		</Field>
@@ -111,19 +107,19 @@ function Hint({ name }: { name: TextName }) {
 }
 
 // Their phone number, grouped as it is typed.
-function PhoneField() {
+function PhoneField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
-	const form = useProfileForm();
 	const message = useErrorMessage();
 	return (
-		<Field id="phone" label={t("fields.phone")} error={message(form.errors.phone)}>
+		<Field id="phone" label={t("fields.phone")} error={message(state.error)}>
 			<PhoneInput
 				id="phone"
 				autoComplete="tel-national"
-				value={form.state.phone}
-				onChange={(phone) => form.set("phone", phone)}
+				value={state.value}
+				onChange={state.onChange}
 				placeholder={t("placeholders.phone")}
-				aria-invalid={form.errors.phone !== undefined}
+				aria-invalid={state.error !== undefined}
+				saving={state.saving}
 			/>
 		</Field>
 	);
@@ -132,21 +128,22 @@ function PhoneField() {
 // How many years they have worked in their field, in whole years. Typed as text with a numeric
 // keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
 // and the field never steps on a scroll. Narrow: it holds two digits.
-function ExperienceField() {
+function ExperienceField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
-	const form = useProfileForm();
 	const message = useErrorMessage();
 	return (
-		<Field id="experience" label={t("fields.experience")} error={message(form.errors.experience)}>
-			<Input
-				id="experience"
-				inputMode="numeric"
-				value={form.state.experience}
-				onChange={(event) => form.set("experience", event.target.value)}
-				placeholder={t("placeholders.experience")}
-				aria-invalid={form.errors.experience !== undefined}
-				className="max-w-32"
-			/>
+		<Field id="experience" label={t("fields.experience")} error={message(state.error)}>
+			<div className="max-w-32">
+				<Input
+					id="experience"
+					inputMode="numeric"
+					value={state.value}
+					onChange={(event) => state.onChange(event.target.value)}
+					placeholder={t("placeholders.experience")}
+					aria-invalid={state.error !== undefined}
+					saving={state.saving}
+				/>
+			</div>
 			<p className="text-body-sm text-mute">{t("hints.experience")}</p>
 		</Field>
 	);
@@ -154,19 +151,19 @@ function ExperienceField() {
 
 // What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
 // skills jobs ask for, so the two can be matched.
-function SkillsField() {
+function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 	const t = useTranslations("profile");
-	const form = useProfileForm();
 	const message = useErrorMessage();
 	return (
-		<Field id="skills" label={t("fields.skills")} error={message(form.errors.skills)}>
+		<Field id="skills" label={t("fields.skills")} error={message(state.error)}>
 			<SkillsInput
 				id="skills"
-				value={form.state.skills}
-				onChange={(skills) => form.set("skills", skills)}
+				value={state.value}
+				onChange={state.onChange}
 				search={searchCandidateSkills}
 				placeholder={t("placeholders.skills")}
-				invalid={form.errors.skills !== undefined}
+				invalid={state.error !== undefined}
+				saving={state.saving}
 			/>
 			<p className="text-body-sm text-mute">{t("hints.skills")}</p>
 		</Field>
@@ -174,19 +171,23 @@ function SkillsField() {
 }
 
 // Where they live, from our list of Egypt's places, as on a job's address.
-function PlaceField() {
+function PlaceField({
+	state,
+}: {
+	state: FieldState<{ text: string; picked: ChosenLocation | null }>;
+}) {
 	const t = useTranslations("profile");
-	const form = useProfileForm();
 	const message = useErrorMessage();
 	return (
-		<Field id="location" label={t("fields.location")} error={message(form.errors.location)}>
+		<Field id="location" label={t("fields.location")} error={message(state.error)}>
 			<LocationInput
 				id="location"
-				value={form.state.location}
-				onChange={(location) => form.set("location", location)}
+				value={state.value}
+				onChange={state.onChange}
 				search={searchPlaces}
 				placeholder={t("placeholders.location")}
-				invalid={form.errors.location !== undefined}
+				invalid={state.error !== undefined}
+				saving={state.saving}
 			/>
 		</Field>
 	);
