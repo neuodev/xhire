@@ -21,7 +21,7 @@ interviewers, our share of the market) only try out prices, they change nothing 
 | `savings.ts` | What a company saves per job: its people's salaries, and the hiring work we take over (minutes, who, for which candidates) | Our view of the company's process or salaries changes |
 | `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), our goal share of them (25%), and the share that are tech | Our market assumptions change |
 | `calc.ts` | The formulas: a Claude call, a Clef request, a per-use fee, container time, EGP conversion, price | Rarely: only when a new kind of spend appears |
-| `components/dev/pricing.tsx` | The simulator at `/dev/pricing` | A new stage or number to show |
+| `components/dev/pricing/` | The simulator at `/dev/pricing`, with its own README | A new control or number to show |
 
 ## How a number is built
 
