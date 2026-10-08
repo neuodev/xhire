@@ -1,6 +1,6 @@
 import { Composition, Folder, Still } from "remotion";
 import { Cover } from "@/projects/cover";
-import { FRAME } from "@/projects/cover/components/layout";
+import { CoverPropsSchema, LAYOUTS, WIDTH } from "@/projects/cover/components/layout";
 import { Explainer } from "@/projects/explainer";
 import { Assessment } from "@/projects/explainer/components/assessment";
 import { Calendar } from "@/projects/explainer/components/calendar";
@@ -22,9 +22,20 @@ export function Root() {
 			<Explainers />
 			<Folder name="cover">
 				<Still
-					id="cover"
+					id="cover-profile"
 					component={Cover}
-					{...FRAME}
+					schema={CoverPropsSchema}
+					defaultProps={{ format: "profile" }}
+					width={WIDTH}
+					height={LAYOUTS.profile.height}
+				/>
+				<Still
+					id="cover-company"
+					component={Cover}
+					schema={CoverPropsSchema}
+					defaultProps={{ format: "company" }}
+					width={WIDTH}
+					height={LAYOUTS.company.height}
 				/>
 			</Folder>
 		</>
