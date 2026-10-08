@@ -1,11 +1,10 @@
 "use server";
 
-import { orNull, route, safe, safeAsync, type UserId } from "@xhire/common";
+import { orNull, route, safe, type UserId } from "@xhire/common";
 import {
 	type CandidateProfile,
 	type ChosenLocation,
 	type ChosenSkill,
-	type Cv,
 	chosenLocation,
 	chosenSkill,
 	JOB_CODE,
@@ -18,7 +17,6 @@ import { z } from "zod";
 import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
 import { saveName } from "@/auth/identity";
 import {
-	cvError,
 	FIELD_SCHEMAS,
 	type ProfileError,
 	type ProfileErrors,
@@ -26,7 +24,7 @@ import {
 	type ProfileValues,
 	toYears,
 } from "@/components/candidates/schema";
-import { bucket } from "@/server/bucket";
+import { checkCv, storeCv } from "@/server/uploads";
 
 // The candidate's server actions. Every export of a "use server" file is a public endpoint the
 // browser can call, so each re-checks the candidate, and nothing else is exported from here.
@@ -146,12 +144,12 @@ export async function addCv(data: FormData): Promise<ProfileError | null> {
 	return null;
 }
 
-// Removes one of the candidate's CVs, and its file, unless it is their last.
+// Takes one of the candidate's CVs off their list, unless it is their last. Its file stays, for
+// any application that sent it (see Cvs.remove).
 export async function removeCv(id: string): Promise<void> {
 	const { userId } = await requireCandidate();
 	const removed = await models.cvs.remove(userId, z.uuid().parse(id));
 	if (removed === null) return;
-	await bucket().delete(removed.key);
 	revalidatePath(route("cProfile"));
 }
 
@@ -202,49 +200,6 @@ async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<str
 	const skill = await models.skills.find(null, entry.typed);
 	if (skill === null) return null;
 	return skill.id;
-}
-
-// What is wrong with the CV: not a PDF (by its type and its first bytes), or over 5 MB.
-async function checkCv(cv: File): Promise<ProfileError | null> {
-	const problem = cvError(cv);
-	if (problem !== null) return problem;
-	const head = new TextDecoder().decode(await cv.slice(0, 5).arrayBuffer());
-	if (head !== "%PDF-") return "cvType";
-	return null;
-}
-
-type StoredCv = { key: string; name: string; size: number; sha256: string };
-
-// Stores the CV in the bucket under cvs/<user id>/, hashed, then saves its row with `save`,
-// which returns null when the candidate already has the file. The stored copy goes again when
-// the row is not saved, failing or a duplicate, so no file is left that nothing points to. Each
-// upload gets its own key, never the hash: deleting a duplicate's copy must not touch the file
-// it duplicates.
-async function storeCv(
-	userId: UserId,
-	cv: File,
-	save: (stored: StoredCv) => Promise<Cv | null>,
-): Promise<Cv | null> {
-	const bytes = await cv.arrayBuffer();
-	const key = `cvs/${userId}/${crypto.randomUUID()}.pdf`;
-	await bucket().put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
-
-	const saved = await safeAsync(async () =>
-		save({ key, name: cv.name, size: cv.size, sha256: await sha256(bytes) }),
-	);
-	if (saved.errored()) {
-		await bucket().delete(key);
-		throw saved.error();
-	}
-	const added = saved.unwrap();
-	if (added === null) await bucket().delete(key);
-	return added;
-}
-
-// A file's SHA-256, in lower-case hex.
-async function sha256(bytes: ArrayBuffer): Promise<string> {
-	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-	return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 // The job the candidate was applying to when they signed up, if it is still published; else
