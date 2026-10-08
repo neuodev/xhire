@@ -106,14 +106,14 @@
 			"interview": { "count": "interviewed", "control": "Interview", "line": "Interview" },
 			"shortlist": { "count": "shortlisted", "control": "Shortlist", "line": "Shortlist" }
 		},
-		"each": "EGP {price} per candidate",
+		"each": "{price} EGP per candidate",
 		"fewer": "Fewer: {stage}",
 		"more": "More: {stage}",
 		"free": "Free",
 		"currency": "EGP",
 		"full": "Full price",
 		"yours": "Your waitlist price",
-		"save": "You save EGP {amount}",
+		"save": "You save {amount} EGP",
 		"fine": "For everyone who joins the waitlist before launch."
 	},
 	"footer": {
