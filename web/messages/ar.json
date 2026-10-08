@@ -160,7 +160,17 @@
 	"openings": {
 		"title": "الوظائف",
 		"empty": "لا توجد وظائف متاحة حاليًا. ارجع لنا قريبًا.",
-		"loading": "جارٍ تحميل المزيد من الوظائف"
+		"noMatches": "لا توجد وظائف متاحة بهذه الفلاتر. جرّب فلاتر أقل.",
+		"loading": "جارٍ تحميل المزيد من الوظائف",
+		"filters": {
+			"label": "فلاتر الوظائف",
+			"seniority": "المستوى",
+			"employmentType": "نوع الدوام",
+			"workplace": "مكان العمل",
+			"place": "المدينة",
+			"skills": "المهارات",
+			"clear": "امسح الفلاتر"
+		}
 	},
 	"applications": {
 		"title": "الطلبات",
@@ -218,7 +228,8 @@
 		"search": "ابحث…",
 		"empty": "لا نتائج مطابقة.",
 		"loading": "جارٍ التحميل…",
-		"clear": "امسح الاختيار"
+		"clear": "امسح الاختيار",
+		"more": "+{count}"
 	},
 	"skills": {
 		"remove": "احذف {skill}"
@@ -335,7 +346,7 @@
 			"role": "المسمى الوظيفي",
 			"rolePlaceholder": "مهندس برمجيات أول",
 			"seniority": "المستوى",
-			"employmentType": "نوع التوظيف",
+			"employmentType": "نوع الدوام",
 			"workplace": "مكان العمل",
 			"location": "العنوان",
 			"locationPlaceholder": "مدينة نصر، القاهرة",

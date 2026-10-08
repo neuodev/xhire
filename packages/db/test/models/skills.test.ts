@@ -150,6 +150,15 @@ describe("Skills.get", () => {
 		expect(await skills.get(orgId, theirs.id)).toBeNull();
 		expect(await skills.get(orgId, crypto.randomUUID())).toBeNull();
 	});
+
+	it("returns a catalogue skill to a candidate, never an organization's own", async () => {
+		const own = await skills.add(newOrgId(), "Head office tooling");
+		const react = await skills.find(null, "React");
+		if (react === null) throw new Error("React should be in the catalogue");
+
+		expect(await skills.get(null, react.id)).toEqual(react);
+		expect(await skills.get(null, own.id)).toBeNull();
+	});
 });
 
 describe("chosenSkill", () => {

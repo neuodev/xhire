@@ -88,7 +88,7 @@ export function Select({
 						<MenuLoading show={loading === true} />
 						<Empty show={loading !== true} />
 						<Combobox.List className={menuList}>
-							{(option: Option) => <Item key={option.value} option={option} />}
+							{(option: Option) => <OptionItem key={option.value} option={option} />}
 						</Combobox.List>
 					</Combobox.Popup>
 				</Combobox.Positioner>
@@ -139,7 +139,8 @@ function Clear({ show }: { show: boolean }) {
 	);
 }
 
-function SearchBox({ show }: { show: boolean }) {
+// The search box at the top of the menu, shared with MultiSelect.
+export function SearchBox({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (
@@ -186,7 +187,8 @@ function Empty({ show }: { show: boolean }) {
 	);
 }
 
-function Item({ option }: { option: Option }) {
+// One option in the menu, checked while chosen; shared with MultiSelect.
+export function OptionItem({ option }: { option: Option }) {
 	return (
 		<Combobox.Item value={option} className={menuItem}>
 			<Combobox.ItemIndicator className="col-start-1">

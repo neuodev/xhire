@@ -33,8 +33,9 @@ export function selectSkills() {
 }
 
 export class Skills {
-	// A skill the organization can use; null for an unknown id or another's custom skill.
-	async get(orgId: OrgId, id: string): Promise<Skill | null> {
+	// A skill the organization can use; null for an unknown id or another's custom skill. With
+	// orgId null (a candidate), a skill from our catalogue only.
+	async get(orgId: OrgId | null, id: string): Promise<Skill | null> {
 		const row = await selectSkills()
 			.where("skills.id", "=", id)
 			.where(availableTo(orgId))
