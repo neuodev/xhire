@@ -234,6 +234,9 @@
 		"clear": "Clear the choice",
 		"more": "+{count}"
 	},
+	"autosave": {
+		"saving": "Saving…"
+	},
 	"skills": {
 		"remove": "Remove {skill}"
 	},
@@ -278,8 +281,6 @@
 		"cv": "CV",
 		"cvs": "CVs",
 		"upload": "Drop your CV here, or click to choose it",
-		"save": "Save",
-		"saved": "Saved.",
 		"cvDetails": "{size} · Added {date}",
 		"removeCv": "Remove {name}",
 		"keepOne": "Keep at least one CV to apply with.",
@@ -339,7 +340,8 @@
 			"tooManySkills": "List up to 30 skills, your strongest.",
 			"cvType": "Upload your CV as a PDF.",
 			"cvSize": "Your CV must be 5 MB or less.",
-			"cvDuplicate": "This CV is already in your list."
+			"cvDuplicate": "This CV is already in your list.",
+			"saveFailed": "We couldn't save this. Check your connection; it saves again when you change it."
 		}
 	},
 	"job": {

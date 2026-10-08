@@ -1,6 +1,8 @@
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
+import { SavingSpinner, textSide } from "@/components/common/saving";
+
 // DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
 // control drawn as one (inputs, text areas, the select's trigger).
 export const control = cva(
@@ -15,14 +17,33 @@ export function textDirection(value: ComponentProps<"input">["value"]): "auto" |
 	return "auto";
 }
 
-export function Input({ className, ...props }: ComponentProps<"input">) {
-	return (
+type InputProps = ComponentProps<"input"> & {
+	// For an input whose value saves itself: true shows a spinner at the end of its text while it
+	// saves. Left out, the input has no room for one.
+	saving?: boolean;
+};
+
+export function Input({ className, saving, ...props }: InputProps) {
+	const input = (
 		<input
 			dir={textDirection(props.value)}
-			className={control({ className: ["h-9", className] })}
+			className={control({ className: ["h-9", roomForSpinner(saving), className] })}
 			{...props}
 		/>
 	);
+	if (saving === undefined) return input;
+	return (
+		<span className="relative block" dir={textSide(props.dir, props.value)}>
+			{input}
+			<SavingSpinner show={saving} />
+		</span>
+	);
+}
+
+// Room at the end of an input for its saving spinner, when it has one.
+export function roomForSpinner(saving: boolean | undefined): string | null {
+	if (saving === undefined) return null;
+	return "pe-9";
 }
 
 export function TextArea({ className, ...props }: ComponentProps<"textarea">) {

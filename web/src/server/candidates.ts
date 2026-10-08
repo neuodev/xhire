@@ -16,9 +16,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
-import { saveIdentity } from "@/auth/identity";
+import { saveIdentity, saveName, savePhone } from "@/auth/identity";
 import {
 	cvError,
+	FIELD_SCHEMAS,
 	type ProfileError,
 	type ProfileErrors,
 	ProfileSchema,
@@ -81,23 +82,55 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	redirect(await nextPage(submission.job));
 }
 
-// Saves the candidate's edited profile, from their profile page: their name and phone to their
-// Clerk account, the rest and their skills to ours. Returns what is wrong, or nothing once it is
-// saved.
-export async function updateProfile(form: unknown): Promise<ProfileErrors> {
+// Saves one field of the candidate's profile, as their profile page saves each on its own (see
+// useAutosave): the name and phone to their Clerk account, the rest to ours. Returns what is
+// wrong with the value, or null once it is saved.
+export async function saveProfileField(
+	field: unknown,
+	value: unknown,
+): Promise<ProfileError | null> {
 	const { userId } = await requireCandidate();
-	const values = parseProfile(form);
-	const locationId = await resolvePlace(values.location);
-	if (locationId === null) return { location: "place" };
-	const skillIds = await resolveSkills(values.skills);
-	if (skillIds === null) return { skills: "skill" };
-	if ((await saveIdentity({ userId, ...identityOf(values) })) !== null) {
-		return { phone: "phoneTaken" };
-	}
+	return saveField(userId, ProfileSchema.keyof().parse(field), value);
+}
 
-	await models.candidates.update({ userId, profile: toProfile(values, locationId), skillIds });
-	revalidatePath(route("cProfile"));
-	return {};
+function saveField<K extends ProfileField>(userId: UserId, field: K, value: unknown) {
+	const parsed = FIELD_SCHEMAS[field].safeParse(value);
+	if (!parsed.success) throw new Error(`The profile page sent a ${field} it should have rejected`);
+	return SAVERS[field](userId, parsed.data);
+}
+
+type ProfileField = keyof ProfileValues;
+
+// Where each field of the profile is saved, given its value as ProfileSchema reads it. A save
+// resolves to what is wrong (a place or skill not on our lists, a phone another account has), or
+// null once saved.
+const SAVERS: {
+	[K in ProfileField]: (userId: UserId, value: ProfileValues[K]) => Promise<ProfileError | null>;
+} = {
+	firstName: (userId, firstName) => saveName(userId, { firstName }),
+	lastName: (userId, lastName) => saveName(userId, { lastName }),
+	phone: savePhone,
+	location: async (userId, location) => {
+		const locationId = await resolvePlace(location);
+		if (locationId === null) return "place";
+		return patch(userId, { locationId });
+	},
+	github: (userId, github) => patch(userId, { github: orNull(github) }),
+	linkedin: (userId, linkedin) => patch(userId, { linkedin: orNull(linkedin) }),
+	portfolio: (userId, portfolio) => patch(userId, { portfolio: orNull(portfolio) }),
+	experience: (userId, experience) => patch(userId, { experienceYears: toYears(experience) }),
+	skills: async (userId, entries) => {
+		const skillIds = await resolveSkills(entries);
+		if (skillIds === null) return "skill";
+		await models.candidates.setSkills(userId, skillIds);
+		return null;
+	},
+};
+
+// Saves part of the profile to our database.
+async function patch(userId: UserId, profile: Partial<CandidateProfile>): Promise<null> {
+	await models.candidates.patch(userId, profile);
+	return null;
 }
 
 // Adds a CV to the candidate's list, from their profile page. Returns what is wrong with the file

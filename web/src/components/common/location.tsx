@@ -5,7 +5,8 @@ import { type ChosenLocation, locationLabel } from "@xhire/db/schemas";
 import { MapPin } from "lucide-react";
 import { useLocale } from "next-intl";
 
-import { control, textDirection } from "@/components/common/input";
+import { control, roomForSpinner, textDirection } from "@/components/common/input";
+import { SavingSpinner, textSide } from "@/components/common/saving";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
@@ -22,12 +23,22 @@ type Props = {
 	search(query: string): Promise<ChosenLocation[]>;
 	placeholder?: string;
 	invalid?: boolean;
+	// For a field that saves itself: true shows a spinner at the end of the text (see Input).
+	saving?: boolean;
 };
 
 // A text input for a place, in Arabic or English. Typing (or clicking it) opens suggestions
 // from our list of Egypt's places (and, for a recruiter, their organization's own); picking one
 // links it exactly, and anything else stays the text typed.
-export function LocationInput({ id, value, onChange, search: find, placeholder, invalid }: Props) {
+export function LocationInput({
+	id,
+	value,
+	onChange,
+	search: find,
+	placeholder,
+	invalid,
+	saving,
+}: Props) {
 	const locale = toLocale(useLocale());
 	const { results, loading, search } = useSearch(find);
 
@@ -55,13 +66,16 @@ export function LocationInput({ id, value, onChange, search: find, placeholder, 
 			filter={null}
 			openOnInputClick
 		>
-			<Combobox.Input
-				id={id}
-				placeholder={placeholder}
-				dir={textDirection(value.text)}
-				aria-invalid={invalid === true}
-				className={control({ className: "h-9" })}
-			/>
+			<span className="relative block" dir={textSide(undefined, value.text)}>
+				<Combobox.Input
+					id={id}
+					placeholder={placeholder}
+					dir={textDirection(value.text)}
+					aria-invalid={invalid === true}
+					className={control({ className: ["h-9", roomForSpinner(saving)] })}
+				/>
+				<SavingSpinner show={saving === true} />
+			</span>
 			<Combobox.Portal>
 				<Combobox.Positioner
 					align="start"

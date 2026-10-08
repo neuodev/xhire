@@ -8,7 +8,8 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { control } from "@/components/common/input";
+import { control, roomForSpinner, textDirection } from "@/components/common/input";
+import { SavingSpinner, textSide } from "@/components/common/saving";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
@@ -27,19 +28,28 @@ type Props = {
 	search(query: string): Promise<ChosenSkill[]>;
 	placeholder?: string;
 	invalid?: boolean;
+	// For a field that saves itself: true shows a spinner at the end of the input (see Input).
+	saving?: boolean;
 };
 
-// A list of skills, a job's or a candidate's, as removable chips in a field that suggests
-// skills as it is typed in. Enter adds the highlighted suggestion, or the text as it is;
-// Backspace in an empty field removes the last skill.
-export function SkillsInput({ id, value, onChange, search: find, placeholder, invalid }: Props) {
+// A list of skills, a job's or a candidate's: an input that suggests skills as it is typed in,
+// and below it the skills added so far, in order, each a chip with its logo that removes it.
+// Enter adds the highlighted suggestion, or the text as it is, and empties the input for the
+// next one.
+export function SkillsInput({
+	id,
+	value,
+	onChange,
+	search: find,
+	placeholder,
+	invalid,
+	saving,
+}: Props) {
 	const t = useTranslations("skills");
 	const locale = toLocale(useLocale());
 	const [text, setText] = useState("");
 	const { results, loading, search } = useSearch(find);
 	const highlighted = useRef<ChosenSkill | undefined>(undefined);
-	// The hint shows only while the list is empty; after that, the chips explain the field.
-	const hint = value.length === 0 ? placeholder : undefined;
 
 	function add(entry: SkillEntry) {
 		setText("");
@@ -59,7 +69,6 @@ export function SkillsInput({ id, value, onChange, search: find, placeholder, in
 	}
 
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-		if (event.key === "Backspace" && text === "") return removeLast();
 		if (event.key !== "Enter") return;
 		// Enter in the field never submits the form around it.
 		event.preventDefault();
@@ -67,70 +76,85 @@ export function SkillsInput({ id, value, onChange, search: find, placeholder, in
 		add({ typed: text.trim() });
 	}
 
-	function removeLast() {
-		const last = value.at(-1);
-		if (last !== undefined) remove(last);
-	}
-
 	return (
-		<Combobox.Root
-			items={results}
-			value={null}
-			onValueChange={(skill: ChosenSkill | null) => {
-				if (skill !== null) add(skill);
-			}}
-			inputValue={text}
-			onInputValueChange={type}
-			onItemHighlighted={(skill: ChosenSkill | undefined) => {
-				highlighted.current = skill;
-			}}
-			itemToStringLabel={(skill: ChosenSkill) => skillLabel(skill, locale)}
-			isItemEqualToValue={(item: ChosenSkill, other: ChosenSkill) => item.id === other.id}
-			filter={null}
-			openOnInputClick
-		>
-			<div
-				data-invalid={invalid === true}
-				className={control({
-					className:
-						"flex min-h-9 flex-wrap items-center gap-1.5 py-1.5 focus-within:outline-2 focus-within:outline-link data-[invalid=true]:border-error",
-				})}
+		<div className="flex flex-col gap-2">
+			<Combobox.Root
+				items={results}
+				value={null}
+				onValueChange={(skill: ChosenSkill | null) => {
+					if (skill !== null) add(skill);
+				}}
+				inputValue={text}
+				onInputValueChange={type}
+				onItemHighlighted={(skill: ChosenSkill | undefined) => {
+					highlighted.current = skill;
+				}}
+				itemToStringLabel={(skill: ChosenSkill) => skillLabel(skill, locale)}
+				isItemEqualToValue={(item: ChosenSkill, other: ChosenSkill) => item.id === other.id}
+				filter={null}
+				openOnInputClick
 			>
-				{value.map((entry) => (
-					<Chip
-						key={entryKey(entry)}
-						entry={entry}
-						label={entryLabel(entry, locale)}
-						removeLabel={t("remove", { skill: entryLabel(entry, locale) })}
-						onRemove={() => remove(entry)}
+				<span className="relative block" dir={textSide(undefined, text)}>
+					<Combobox.Input
+						id={id}
+						placeholder={placeholder}
+						dir={textDirection(text)}
+						onKeyDown={onKeyDown}
+						aria-invalid={invalid === true}
+						className={control({ className: ["h-9", roomForSpinner(saving)] })}
 					/>
-				))}
-				<Combobox.Input
-					id={id}
-					placeholder={hint}
-					onKeyDown={onKeyDown}
-					aria-invalid={invalid === true}
-					className="h-6 min-w-24 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+					<SavingSpinner show={saving === true} />
+				</span>
+				<Combobox.Portal>
+					<Combobox.Positioner
+						align="start"
+						sideOffset={4}
+						data-loading={loading}
+						className="z-50 data-empty:data-[loading=false]:hidden"
+					>
+						<Combobox.Popup className={menuPopup}>
+							<MenuLoading show={loading} />
+							<Combobox.List className={menuList}>
+								{(skill: ChosenSkill) => (
+									<Suggestion key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
+								)}
+							</Combobox.List>
+						</Combobox.Popup>
+					</Combobox.Positioner>
+				</Combobox.Portal>
+			</Combobox.Root>
+			<Chips
+				entries={value}
+				label={(entry) => entryLabel(entry, locale)}
+				removeLabel={(entry) => t("remove", { skill: entryLabel(entry, locale) })}
+				onRemove={remove}
+			/>
+		</div>
+	);
+}
+
+type ChipsProps = {
+	entries: readonly SkillEntry[];
+	label(entry: SkillEntry): string;
+	removeLabel(entry: SkillEntry): string;
+	onRemove(entry: SkillEntry): void;
+};
+
+// The skills added so far, below the input, in the order they were added; nothing while none is.
+function Chips({ entries, label, removeLabel, onRemove }: ChipsProps) {
+	if (entries.length === 0) return null;
+	return (
+		<ul className="flex flex-wrap gap-1.5">
+			{entries.map((entry) => (
+				<Chip
+					key={entryKey(entry)}
+					entry={entry}
+					label={label(entry)}
+					removeLabel={removeLabel(entry)}
+					onRemove={() => onRemove(entry)}
 				/>
-			</div>
-			<Combobox.Portal>
-				<Combobox.Positioner
-					align="start"
-					sideOffset={4}
-					data-loading={loading}
-					className="z-50 data-empty:data-[loading=false]:hidden"
-				>
-					<Combobox.Popup className={menuPopup}>
-						<MenuLoading show={loading} />
-						<Combobox.List className={menuList}>
-							{(skill: ChosenSkill) => (
-								<Suggestion key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
-							)}
-						</Combobox.List>
-					</Combobox.Popup>
-				</Combobox.Positioner>
-			</Combobox.Portal>
-		</Combobox.Root>
+			))}
+		</ul>
 	);
 }
 
@@ -155,7 +179,7 @@ type ChipProps = { entry: SkillEntry; label: string; removeLabel: string; onRemo
 
 function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 	return (
-		<span className="flex h-6 items-center gap-1.5 rounded-sm bg-hairline-soft ps-1.5 text-body-sm text-ink">
+		<li className="flex h-7 items-center gap-1.5 rounded-sm border border-hairline bg-canvas-elevated ps-2 text-body-sm text-ink">
 			<SkillIcon url={entryIcon(entry)} />
 			<span dir="auto">{label}</span>
 			<button
@@ -163,11 +187,11 @@ function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 				aria-label={removeLabel}
 				title={removeLabel}
 				onClick={onRemove}
-				className="flex size-6 items-center justify-center rounded-sm text-mute hover:text-ink"
+				className="flex size-7 items-center justify-center rounded-sm text-mute hover:text-ink"
 			>
 				<X className="size-3" aria-hidden />
 			</button>
-		</span>
+		</li>
 	);
 }
 

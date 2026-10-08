@@ -39,6 +39,8 @@ export const PROFILE_ERRORS = [
 	"cvType",
 	"cvSize",
 	"cvDuplicate",
+	// Saving a field failed outright: the network, or the server (see useAutosave).
+	"saveFailed",
 ] as const;
 
 export type ProfileError = (typeof PROFILE_ERRORS)[number];
@@ -108,6 +110,13 @@ export const ProfileSchema = z.strictObject({
 
 export type ProfileForm = z.input<typeof ProfileSchema>;
 export type ProfileValues = z.output<typeof ProfileSchema>;
+
+// Each field's part of ProfileSchema on its own, for a field that checks and saves itself (see
+// useAutosave and saveProfileField). Typed per field, so FIELD_SCHEMAS.phone reads a phone and
+// FIELD_SCHEMAS.skills a list of skills, where ProfileSchema.shape[field] would mix them.
+export const FIELD_SCHEMAS: {
+	[K in keyof ProfileForm]: z.ZodType<ProfileValues[K], ProfileForm[K]>;
+} = ProfileSchema.shape;
 
 // A new candidate's profile: blank, but for the name and phone their Clerk account may already
 // hold (Clerk's sign-up can ask for the name).
