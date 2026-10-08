@@ -1,4 +1,4 @@
-// Stage 2: assessment review. The candidate solves our take-home task and submits a small
+// Stage 3: assessment review (after the screening call, when a job has one). The candidate solves our take-home task and submits a small
 // GitHub repository; we review it and score it against the task's rubric. Nothing here
 // needs Arabic: code and reviews are in English.
 //

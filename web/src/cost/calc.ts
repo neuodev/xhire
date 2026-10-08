@@ -273,14 +273,18 @@ export function stagePriceEgp({ stage, grossMargin }: { stage: Stage; grossMargi
 
 // The stages a job's applicants go through, each with the share of applicants who reach
 // it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
-// those candidates in the simulator ("Screened", "Assessed").
-export type Funnel = { stage: Stage; share: number; reached: string }[];
+// those candidates in the simulator ("Screened", "Assessed"). A stage the job does not
+// have (a screening call that is off) stays listed, inactive, with a share of 0, so every
+// job has the same stages in the same order.
+export type Funnel = { stage: Stage; share: number; reached: string; active: boolean }[];
 
 export type JobEconomics = {
 	applicants: number;
 	stages: {
 		name: string;
 		reached: string;
+		// Whether the job has this stage.
+		active: boolean;
 		candidates: number;
 		grossMargin: number;
 		costPerCandidateEgp: number;
@@ -316,7 +320,7 @@ export function jobEconomics({
 	jobsPerMonth: number;
 	grossMargins: number[];
 }): JobEconomics {
-	const stages = funnel.map(({ stage, share, reached }, index) => {
+	const stages = funnel.map(({ stage, share, reached, active }, index) => {
 		const grossMargin = grossMargins.at(index);
 		if (grossMargin === undefined) throw new Error(`${stage.name} has no gross margin`);
 		const candidates = applicants * share;
@@ -325,6 +329,7 @@ export function jobEconomics({
 		return {
 			name: stage.name,
 			reached,
+			active,
 			candidates,
 			grossMargin,
 			costPerCandidateEgp,

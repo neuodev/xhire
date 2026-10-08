@@ -9,7 +9,7 @@
 // /dev/pricing recomputes.
 
 import type { Task } from "@/cost/calc";
-import type { Shares } from "@/cost/job";
+import type { Call, Shares } from "@/cost/job";
 import { techShare } from "@/cost/market";
 
 // The company's people who do the hiring work, by gross monthly salary in EGP. Published
@@ -36,10 +36,19 @@ export const employment = {
 // Seniors in each tech interview. The simulator offers each count.
 export const interviewerCounts = [1, 2];
 
+// A recruiter's own screening call, without ours: 15 minutes with each shortlisted
+// candidate.
+const recruiterCallMinutes = 15;
+
 // The hiring work we take over, per candidate it applies to, when `shares` of a job's
-// applicants reach the assessment and the interview. `share` is the share of a job's
-// applicants a task applies to.
-export function tasksFor(shares: Shares): Task[] {
+// applicants reach each stage. `share` is the share of a job's applicants a task applies
+// to. With our screening call (`call`), the recruiter's calls it replaces are the ones to
+// everyone we call, as long as ours; without it, a 15-minute call to each shortlisted
+// candidate.
+export function tasksFor({ shares, call }: { shares: Shares; call: Call }): Task[] {
+	const phoned = call.on ? shares.called : shares.assessed;
+	const callMinutes = call.on ? call.minutes : recruiterCallMinutes;
+
 	return [
 		{
 			name: "CV screening",
@@ -69,9 +78,9 @@ export function tasksFor(shares: Shares): Task[] {
 		{
 			name: "Screening call",
 			who: "recruiter",
-			// A 15-minute call with each shortlisted candidate, plus 5 minutes of notes.
-			minutes: 20,
-			share: shares.assessed,
+			// The call, plus 5 minutes of notes.
+			minutes: callMinutes + 5,
+			share: phoned,
 			perInterviewer: false,
 		},
 		{
@@ -79,7 +88,7 @@ export function tasksFor(shares: Shares): Task[] {
 			who: "recruiter",
 			// Find a slot for each screening call, send the invite, reschedule.
 			minutes: 10,
-			share: shares.assessed,
+			share: phoned,
 			perInterviewer: false,
 		},
 		{
