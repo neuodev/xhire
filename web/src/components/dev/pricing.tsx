@@ -7,17 +7,29 @@ import { Button } from "@/components/common/button";
 import { Section } from "@/components/common/section";
 import { Slider } from "@/components/landing/slider";
 import { type LineItem, type Stage, stageCostEgp, toEgp } from "@/cost/calc";
-import { applicantsPerJob, funnel, grossMargins, type Shares, shares } from "@/cost/job";
+import { callMinutes } from "@/cost/call";
+import {
+	applicantsPerJob,
+	type Call,
+	call,
+	funnel,
+	grossMargins,
+	type Shares,
+	shares,
+} from "@/cost/job";
 import { goalShare, jobsPostedPerMonth } from "@/cost/market";
 import { currency } from "@/cost/rates";
 import { interviewerCounts } from "@/cost/savings";
 import { type Outcome, type Scenario, simulate } from "@/cost/simulate";
 
 // The pricing simulator at /dev/pricing (development only). The controls on the side set a
-// gross margin per stage, the applicants per job, how many of them are assessed and
-// interviewed, the seniors per interview and our share of the market; the page recomputes the job, the company's saving and our month from the cost
-// model as they move, and sets the scenario beside the model's preset margins. Ours alone,
-// so English only and left to right whatever the locale.
+// gross margin per stage, the applicants per job, whether a short screening call comes
+// before the assessment and how long it runs, how many applicants are called, assessed and
+// interviewed, the seniors per interview and our share of the market. The page recomputes
+// the job, the company's saving and our month from the cost model as they move, and sets
+// the scenario beside the model's preset margins. A stage the job does not have (the call,
+// while off) stays out of view. Ours alone, so English only and left to right whatever the
+// locale.
 
 const MOST_MARGIN = 90;
 const FEWEST_APPLICANTS = 20;
@@ -27,6 +39,7 @@ const START: Scenario = {
 	grossMargins: funnel.map(() => last(grossMargins, "gross margin")),
 	applicants: first(applicantsPerJob, "applicant count"),
 	shares,
+	call,
 	interviewers: first(interviewerCounts, "interviewer count"),
 	goalShare,
 };
@@ -52,7 +65,7 @@ export function Pricing() {
 						<Comparison scenario={scenario} outcome={outcome} />
 						<Breakdown outcome={outcome} />
 						<Savings outcome={outcome} />
-						<Costs />
+						<Costs outcome={outcome} />
 					</div>
 				</div>
 			</div>
@@ -85,6 +98,15 @@ function Controls({
 	onChange(scenario: Scenario): void;
 }) {
 	const set = (change: Partial<Scenario>) => onChange({ ...scenario, ...change });
+	// Turning the call on calls at least everyone who is assessed: only they pass it.
+	const setCall = (next: Call) =>
+		set({
+			call: next,
+			shares: {
+				...scenario.shares,
+				called: Math.max(scenario.shares.called, scenario.shares.assessed),
+			},
+		});
 
 	return (
 		<aside className="flex flex-col gap-6 rounded-md border border-hairline bg-canvas-elevated p-5 lg:sticky lg:top-6">
@@ -94,9 +116,11 @@ function Controls({
 				onChange={(margins) => set({ grossMargins: margins })}
 			/>
 			<Applicants value={scenario.applicants} onChange={(applicants) => set({ applicants })} />
+			<ScreeningCall value={scenario.call} onChange={setCall} />
 			<Reach
 				applicants={scenario.applicants}
 				shares={scenario.shares}
+				call={scenario.call}
 				onChange={(next) => set({ shares: next })}
 			/>
 			<Interviewers
@@ -174,6 +198,8 @@ function Margins({
 }
 
 function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: number): void }) {
+	if (!stage.active) return null;
+
 	return (
 		<div className="flex flex-col gap-1">
 			<div className="flex items-baseline justify-between gap-3">
@@ -220,22 +246,67 @@ function Applicants({ value, onChange }: { value: number; onChange(value: number
 	);
 }
 
-// How many of a job's applicants are assessed, and how many of those interviewed, set as
-// counts and kept as shares, so they scale when the applicants change. Lowering the
-// assessed below the interviewed brings the interviewed down with it.
+// Whether the job has a short screening call before the assessment, and how long it runs.
+function ScreeningCall({ value, onChange }: { value: Call; onChange(call: Call): void }) {
+	return (
+		<Group
+			title="Screening call"
+			note="A short call on the candidate's experience. Only those who pass it get the assessment."
+		>
+			<div className="flex flex-wrap gap-2">
+				<Choice label="Off" pressed={!value.on} onPick={() => onChange({ ...value, on: false })} />
+				<Choice label="On" pressed={value.on} onPick={() => onChange({ ...value, on: true })} />
+			</div>
+			<CallLength value={value} onChange={onChange} />
+		</Group>
+	);
+}
+
+function CallLength({ value, onChange }: { value: Call; onChange(call: Call): void }) {
+	if (!value.on) return null;
+
+	return (
+		<div className="flex flex-col gap-1">
+			<span className="text-label-sm text-ink tabular-nums">{`${value.minutes} minutes`}</span>
+			<Slider
+				label="Screening call length in minutes"
+				value={value.minutes}
+				min={callMinutes.least}
+				max={callMinutes.most}
+				onChange={(minutes) => onChange({ ...value, minutes })}
+			/>
+		</div>
+	);
+}
+
+// How many of a job's applicants are called (with a screening call), assessed and
+// interviewed, set as counts and kept as shares, so they scale when the applicants change.
+// Each takes at most the one before it; lowering one brings the later ones down with it.
 function Reach({
 	applicants,
 	shares: current,
+	call: { on },
 	onChange,
 }: {
 	applicants: number;
 	shares: Shares;
+	call: Call;
 	onChange(shares: Shares): void;
 }) {
+	const called = Math.round(applicants * current.called);
 	const assessed = Math.round(applicants * current.assessed);
 	const interviewed = Math.round(applicants * current.interviewed);
+	// Without a call, the assessed come straight from the applicants.
+	const assessable = on ? called : applicants;
+	const setCalled = (count: number) =>
+		onChange({
+			called: count / applicants,
+			assessed: Math.min(assessed, count) / applicants,
+			interviewed: Math.min(interviewed, count) / applicants,
+		});
 	const setAssessed = (count: number) =>
 		onChange({
+			...current,
 			assessed: count / applicants,
 			interviewed: Math.min(interviewed, count) / applicants,
 		});
@@ -243,13 +314,14 @@ function Reach({
 	return (
 		<Group
 			title="Who goes on"
-			note={`Expected per job of ${whole(applicants)} applicants. The model expects ${percent(shares.assessed)} assessed and ${percent(shares.interviewed)} interviewed.`}
+			note={`Expected per job of ${whole(applicants)} applicants. The model expects ${percent(shares.called)} called (with a screening call), ${percent(shares.assessed)} assessed and ${percent(shares.interviewed)} interviewed.`}
 		>
+			<Called on={on} called={called} applicants={applicants} onChange={setCalled} />
 			<Count
 				label={`Assessed: ${whole(assessed)}`}
-				note={`${share(assessed, applicants)} of applicants`}
+				note={assessedNote({ on, assessed, called, applicants })}
 				value={assessed}
-				max={applicants}
+				max={assessable}
 				onChange={setAssessed}
 			/>
 			<Count
@@ -261,6 +333,47 @@ function Reach({
 			/>
 		</Group>
 	);
+}
+
+// How many applicants get the screening call, while the job has one.
+function Called({
+	on,
+	called,
+	applicants,
+	onChange,
+}: {
+	on: boolean;
+	called: number;
+	applicants: number;
+	onChange(count: number): void;
+}) {
+	if (!on) return null;
+
+	return (
+		<Count
+			label={`Called: ${whole(called)}`}
+			note={`${share(called, applicants)} of applicants`}
+			value={called}
+			max={applicants}
+			onChange={onChange}
+		/>
+	);
+}
+
+function assessedNote({
+	on,
+	assessed,
+	called,
+	applicants,
+}: {
+	on: boolean;
+	assessed: number;
+	called: number;
+	applicants: number;
+}): string {
+	const ofApplicants = `${share(assessed, applicants)} of applicants`;
+	if (!on) return ofApplicants;
+	return `${share(assessed, called)} of those called, ${ofApplicants}`;
 }
 
 function Count({
@@ -378,11 +491,22 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 type Column = { title: string; outcome: Outcome };
 type Row = { label: string; value(outcome: Outcome): string };
 
-const ROWS: Row[] = [
-	...funnel.map(({ stage }, index) => ({
-		label: `${stage.name}, per candidate`,
-		value: (outcome: Outcome) => egp(stageAt(outcome, index).pricePerCandidateEgp),
-	})),
+// The comparison's rows: a price per candidate for each stage the job has, then the job's
+// and the month's totals.
+function rowsFor(outcome: Outcome): Row[] {
+	const stageRows = outcome.job.stages.flatMap((stage, index) => {
+		if (!stage.active) return [];
+		return [
+			{
+				label: `${stage.name}, per candidate`,
+				value: (column: Outcome) => egp(stageAt(column, index).pricePerCandidateEgp),
+			},
+		];
+	});
+	return [...stageRows, ...TOTAL_ROWS];
+}
+
+const TOTAL_ROWS: Row[] = [
 	{ label: "Price per job", value: (outcome) => egp(outcome.job.revenueEgp) },
 	{ label: "Profit per job", value: (outcome) => egp(outcome.job.profitEgp) },
 	{ label: "Profit margin", value: (outcome) => percent(outcome.job.margin) },
@@ -430,7 +554,7 @@ function Comparison({ scenario, outcome }: { scenario: Scenario; outcome: Outcom
 						</tr>
 					</thead>
 					<tbody>
-						{ROWS.map((row) => (
+						{rowsFor(outcome).map((row) => (
 							<ComparisonRow key={row.label} row={row} columns={columns} />
 						))}
 					</tbody>
@@ -495,6 +619,8 @@ function Breakdown({ outcome }: { outcome: Outcome }) {
 }
 
 function BreakdownRow({ stage }: { stage: JobStage }) {
+	if (!stage.active) return null;
+
 	return (
 		<tr className="border-b border-hairline-soft">
 			<th className="py-2 pe-4 text-start font-normal text-body">{stage.name}</th>
@@ -564,18 +690,21 @@ function Bar({ part, whole: total }: { part: number; whole: number }) {
 	);
 }
 
-// What each stage costs us per candidate, item by item, straight from the model.
-function Costs() {
+// What each stage the job has costs us per candidate, item by item, straight from the model
+// (the screening call at the length set).
+function Costs({ outcome }: { outcome: Outcome }) {
 	return (
 		<div className="flex flex-col gap-6">
-			{funnel.map(({ stage }) => (
-				<StageCosts key={stage.name} stage={stage} />
+			{outcome.funnel.map(({ stage, active }) => (
+				<StageCosts key={stage.name} stage={stage} active={active} />
 			))}
 		</div>
 	);
 }
 
-function StageCosts({ stage }: { stage: Stage }) {
+function StageCosts({ stage, active }: { stage: Stage; active: boolean }) {
+	if (!active) return null;
+
 	const totalEgp = stageCostEgp(stage);
 	return (
 		<Section title={`${stage.name}: ${exactEgp(totalEgp)} per candidate`}>
