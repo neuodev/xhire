@@ -7,7 +7,9 @@
 // than the one before it, for one) is written once, here. Every function returns a new
 // scenario and leaves the one it was given as it was.
 
-import { applicantsPerJob, type Call, call, funnel, grossMargins, shares } from "@/cost/job";
+import { PRICE } from "@/components/landing/prices";
+import { marginFor } from "@/cost/calc";
+import { applicantsPerJob, type Call, call, funnel, shares } from "@/cost/job";
 import { goalShare } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario } from "@/cost/simulate";
@@ -22,10 +24,23 @@ export const LIMITS = {
 	applicantsStep: 10,
 };
 
-// The scenario the page opens on: the model's own assumptions, every stage at the highest
-// preset margin, the smallest applicant count and one senior per interview.
+// The price per candidate each stage opens at, in EGP, by the word for who reaches it: what
+// the landing charges today (landing/prices.ts), and the screening call we are trying out.
+const STARTING_PRICES: Record<string, number> = {
+	Screened: PRICE.applied,
+	Called: 60,
+	Assessed: PRICE.task,
+	Interviewed: PRICE.interview,
+};
+
+// The scenario the page opens on: the model's own assumptions, every stage at the margin
+// that gives its starting price, the smallest applicant count and one senior per interview.
 export const START: Scenario = {
-	grossMargins: funnel.map(() => last(grossMargins, "gross margin")),
+	grossMargins: funnel.map(({ stage, reached }) => {
+		const priceEgp = STARTING_PRICES[reached];
+		if (priceEgp === undefined) throw new Error(`${stage.name} has no starting price`);
+		return marginFor({ stage, priceEgp });
+	}),
 	applicants: first(applicantsPerJob, "applicant count"),
 	shares,
 	call,
@@ -132,12 +147,6 @@ export function withCount(scenario: Scenario, stage: Reached, count: number): Sc
 
 function first<T>(list: T[], what: string): T {
 	const value = list.at(0);
-	if (value === undefined) throw new Error(`the cost model lists no ${what}`);
-	return value;
-}
-
-function last<T>(list: T[], what: string): T {
-	const value = list.at(-1);
 	if (value === undefined) throw new Error(`the cost model lists no ${what}`);
 	return value;
 }
