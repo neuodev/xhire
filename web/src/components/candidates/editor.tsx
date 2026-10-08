@@ -3,10 +3,10 @@
 import { route } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { FileText, Trash2 } from "lucide-react";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { CvDrop, pickedProblem } from "@/components/candidates/cv";
+import { CvDetails, CvDrop, pickedProblem } from "@/components/candidates/cv";
 import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
 import { FIELD_SCHEMAS, type ProfileError, type ProfileForm } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
@@ -83,8 +83,6 @@ export function CvList({ cvs }: { cvs: Cv[] }) {
 // One CV: its name, opening the PDF; its size and when it was added; and removing it.
 function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	const t = useTranslations("profile");
-	const format = useFormatter();
-	const locale = useLocale();
 	const [busy, setBusy] = useState(false);
 
 	async function remove() {
@@ -92,12 +90,6 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 		await removeCv(cv.id);
 		setBusy(false);
 	}
-
-	const size = fileSize(cv.size);
-	const details = t("cvDetails", {
-		size: new Intl.NumberFormat(locale, size.options).format(size.value),
-		date: format.dateTime(cv.createdAt, { dateStyle: "medium" }),
-	});
 
 	return (
 		<li className="flex items-center gap-3 px-4 py-3">
@@ -111,7 +103,7 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 				>
 					<bdi>{cv.name}</bdi>
 				</a>
-				<span className="text-body-sm text-mute">{details}</span>
+				<CvDetails cv={cv} />
 			</div>
 			<Button
 				variant="ghost"
@@ -125,23 +117,6 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 			</Button>
 		</li>
 	);
-}
-
-const MEGABYTE = 1024 * 1024;
-
-// A file's size for Intl to format in the page's language: in kilobytes below a megabyte (so a
-// small PDF is not "0 MB"), else in megabytes to one decimal.
-function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOptions } {
-	const unit: Intl.NumberFormatOptions = {
-		style: "unit",
-		unitDisplay: "short",
-		maximumFractionDigits: 1,
-	};
-	if (bytes < MEGABYTE) {
-		const kilobytes = Math.max(1, Math.round(bytes / 1024));
-		return { value: kilobytes, options: { ...unit, unit: "kilobyte" } };
-	}
-	return { value: bytes / MEGABYTE, options: { ...unit, unit: "megabyte" } };
 }
 
 // Why the last CV cannot go: there must be one to apply with.

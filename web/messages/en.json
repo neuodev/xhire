@@ -265,6 +265,42 @@
 			"onboard": {
 				"description": "Finish your profile, then fill in your application.",
 				"action": "Finish your profile"
+			},
+			"pickCv": "The CV to send",
+			"submit": "Apply",
+			"errors": {
+				"closed": "This job is no longer accepting applications.",
+				"cvGone": "This CV is no longer in your list. Pick another one."
+			}
+		}
+	},
+	"application": {
+		"title": "Your application",
+		"standings": {
+			"done": "Done",
+			"current": "In progress",
+			"next": "Coming up"
+		},
+		"stages": {
+			"applied": {
+				"title": "Applied",
+				"body": "You applied on {date}."
+			},
+			"screening": {
+				"title": "Screening",
+				"body": "We read your CV, LinkedIn and GitHub against what the job asks for."
+			},
+			"call": {
+				"title": "Screening call",
+				"body": "A 15-minute voice call about your experience, at a time you pick."
+			},
+			"task": {
+				"title": "Technical task",
+				"body": "A task from the job's real work, solved in your own time."
+			},
+			"interview": {
+				"title": "Interview",
+				"body": "A one-hour voice interview, technical and behavioural."
 			}
 		}
 	},

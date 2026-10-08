@@ -1,7 +1,8 @@
 "use client";
 
+import type { Cv } from "@xhire/db/schemas";
 import { FileText, Upload } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type ChangeEvent, type DragEvent, useState } from "react";
 
 import { useErrorMessage } from "@/components/candidates/profile";
@@ -85,6 +86,37 @@ export function pickedProblem(file: File | null): ProfileError | undefined {
 function firstFile(files: FileList | null): File | null {
 	if (files === null) return null;
 	return files.item(0);
+}
+
+// A CV's size and when it was added, in the page's language: "120 kB · Added 8 Oct 2026".
+export function CvDetails({ cv }: { cv: Pick<Cv, "size" | "createdAt"> }) {
+	const t = useTranslations("profile");
+	const format = useFormatter();
+	const locale = useLocale();
+	const size = fileSize(cv.size);
+	const details = t("cvDetails", {
+		size: new Intl.NumberFormat(locale, size.options).format(size.value),
+		date: format.dateTime(cv.createdAt, { dateStyle: "medium" }),
+	});
+	return <span className="text-body-sm text-mute">{details}</span>;
+}
+
+const MEGABYTE = 1024 * 1024;
+
+// A file's size for Intl to format in the page's language: in kilobytes below a megabyte, at
+// least 1 so a tiny PDF is not "0 kB" (300 bytes reads "1 kB", 120,000 bytes "117 kB"); from a
+// megabyte on, in megabytes to one decimal (2,500,000 bytes reads "2.4 MB").
+function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOptions } {
+	const unit: Intl.NumberFormatOptions = {
+		style: "unit",
+		unitDisplay: "short",
+		maximumFractionDigits: 1,
+	};
+	if (bytes < MEGABYTE) {
+		const kilobytes = Math.max(1, Math.round(bytes / 1024));
+		return { value: kilobytes, options: { ...unit, unit: "kilobyte" } };
+	}
+	return { value: bytes / MEGABYTE, options: { ...unit, unit: "megabyte" } };
 }
 
 function Picked({ file }: { file: File | null }) {
