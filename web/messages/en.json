@@ -101,7 +101,7 @@
 		"title": "Pay per candidate, per stage",
 		"description": "Set how many apply, take the task and get interviewed, and see the price before you post.",
 		"stages": {
-			"applied": { "count": "applied", "control": "Applicants", "line": "CV screening" },
+			"applied": { "count": "applied", "control": "Applicants", "line": "Candidate screening" },
 			"task": { "count": "take the task", "control": "Technical task", "line": "Technical task" },
 			"interview": { "count": "interviewed", "control": "Interview", "line": "Interview" },
 			"shortlist": { "count": "shortlisted", "control": "Shortlist", "line": "Shortlist" }
