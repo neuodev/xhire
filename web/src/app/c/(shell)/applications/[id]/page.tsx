@@ -37,7 +37,13 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 				<Header title={title} application={application} />
 				<Closed show={application.job.status === "closed"} />
 				<Section title={t("application.where")}>
-					<Timeline sent={{ appliedAt: application.createdAt, cvName: application.cvName }} />
+					<Timeline
+						sent={{
+							appliedAt: application.createdAt,
+							cvId: application.cvId,
+							cvName: application.cvName,
+						}}
+					/>
 				</Section>
 			</section>
 		</>

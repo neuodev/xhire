@@ -32,6 +32,18 @@ export class Cvs {
 		return row === undefined ? null : CvSchema.parse(row);
 	}
 
+	// One of the candidate's CVs, on their list or removed from it: to open its file, as an
+	// application they sent it with still names it. Null for an unknown id or someone else's.
+	async stored(userId: UserId, id: string): Promise<Cv | null> {
+		const row = await db
+			.selectFrom("cvs")
+			.selectAll()
+			.where("id", "=", id)
+			.where("userId", "=", userId)
+			.executeTakeFirst();
+		return row === undefined ? null : CvSchema.parse(row);
+	}
+
 	// Adds a CV, already in the bucket under `key`, to an onboarded candidate's list. A new name
 	// makes it a new CV. The same file under the same name (by its hash) adds nothing:
 	//   - on their list already: null, and `key` is left to delete;

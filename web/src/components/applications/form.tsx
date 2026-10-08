@@ -5,7 +5,7 @@ import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
-import { CvDetails, CvDrop, pickedProblem } from "@/components/candidates/cv";
+import { CvDetails, CvDrop, CvLink, pickedProblem } from "@/components/candidates/cv";
 import type { ProfileError } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
 import { type ApplyProblem, apply, uploadCv } from "@/server/applications";
@@ -82,7 +82,7 @@ function firstId(cvs: Cv[]): string | null {
 }
 
 // One CV to send: a radio button with its name, size and when it was added. The whole row picks
-// it, and the picked one is outlined.
+// it, and the picked one is outlined; its name also opens the PDF in a new tab.
 function CvChoice({ cv, chosen, onChoose }: { cv: Cv; chosen: boolean; onChoose(): void }) {
 	return (
 		<label className="flex cursor-pointer items-center gap-3 rounded-sm border border-hairline px-4 py-3 has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-link">
@@ -96,7 +96,7 @@ function CvChoice({ cv, chosen, onChoose }: { cv: Cv; chosen: boolean; onChoose(
 			/>
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
 			<span className="flex min-w-0 flex-1 flex-col">
-				<bdi className="truncate text-body-md text-ink">{cv.name}</bdi>
+				<CvLink id={cv.id} name={cv.name} className="self-start text-body-md text-ink" />
 				<CvDetails cv={cv} />
 			</span>
 		</label>

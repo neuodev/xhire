@@ -1,6 +1,8 @@
 import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
+import { CvLink } from "@/components/candidates/cv";
+
 // The stages an application goes through, in order, as the landing page tells them: sent, then
 // screening, the screening call, the technical task and the interview.
 const STAGES = ["applied", "screening", "call", "task", "interview"] as const;
@@ -24,7 +26,7 @@ function standing(stage: Stage): Standing {
 }
 
 // What the first stage tells of the application: when it was sent, and with which CV.
-type Sent = { appliedAt: number; cvName: string };
+type Sent = { appliedAt: number; cvId: string; cvName: string };
 
 // Where the candidate's application to a job stands: each stage with what happens in it, the
 // ones done checked, the current one marked.
@@ -44,10 +46,12 @@ export function Timeline({ sent }: { sent: Sent }) {
 function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sent: Sent }) {
 	const t = useTranslations("application");
 	const format = useFormatter();
-	// Only the first stage's text uses these: "You applied on Oct 8, 2026 with cv.pdf."
-	const body = t(`stages.${stage}.body`, {
+	// Only the first stage's text uses these: "You applied on Oct 8, 2026 with cv.pdf.", the
+	// CV's name (its <cv> tag) opening the PDF.
+	const body = t.rich(`stages.${stage}.body`, {
 		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
-		cv: sent.cvName,
+		name: sent.cvName,
+		cv: () => <CvLink id={sent.cvId} name={sent.cvName} className="text-ink underline" />,
 	});
 
 	return (

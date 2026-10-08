@@ -291,7 +291,7 @@
 		"stages": {
 			"applied": {
 				"title": "Applied",
-				"body": "You applied on {date} with {cv}."
+				"body": "You applied on {date} with <cv>{name}</cv>."
 			},
 			"screening": {
 				"title": "Screening",
