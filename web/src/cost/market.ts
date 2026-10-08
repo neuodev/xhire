@@ -4,8 +4,8 @@
 // market         = the jobs posted on each job board, added up
 // jobs per month = market × our goal share
 //
-// Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
-// report recomputes.
+// Every number below is an assumption: edit it here, and the simulator at
+// /dev/pricing recomputes.
 
 // Jobs posted in Egypt per month, by job board, all sectors.
 export const boards = [

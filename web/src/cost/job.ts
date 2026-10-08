@@ -3,8 +3,8 @@
 // per candidate per stage, so a job's revenue is the stage prices times the candidates
 // who reach each stage.
 //
-// Every number below is an assumption: edit it here, run `pnpm scripts cost`, and the
-// report recomputes.
+// Every number below is an assumption: edit it here, and the simulator at
+// /dev/pricing recomputes.
 
 import { assessment } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
@@ -13,6 +13,11 @@ import { screening } from "@/cost/screening";
 
 // Applicants per job: we expect 100–250 on average. The report shows each of these.
 export const applicantsPerJob = [100, 150, 200, 250];
+
+// The gross margins we compare: the share of our price we keep after paying vendors, the
+// same for every stage. The simulator prices every stage, job and month at each of these,
+// and offers them as presets for its sliders.
+export const grossMargins = [0.3, 0.5, 0.7];
 
 // The share of a job's applicants who reach each stage after screening. savings.ts uses
 // the same shares for the work the company would do by hand.

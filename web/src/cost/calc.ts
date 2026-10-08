@@ -20,16 +20,15 @@ export type LineItem = {
 	name: string;
 	// One sentence on what this spend is for.
 	why: string;
-	// What went into the number, for the report.
+	// What went into the number, for the simulator.
 	detail: string;
 	// Expected cost for one candidate, in USD.
 	usd: number;
 };
 
+// How a stage's price is rounded. The gross margin is not part of it: the simulator prices
+// every stage at each of job.ts's `grossMargins`.
 export type Pricing = {
-	// The share of our price we keep after paying vendors: 0.7 means the cost is 30% of
-	// the price.
-	grossMargin: number;
 	// Round the price up to a multiple of this many EGP, so it reads as a clean number.
 	roundUpToEgp: number;
 };
@@ -208,7 +207,7 @@ export function fee(item: {
 	name: string;
 	why: string;
 	usdPerUse: number;
-	// What one use is, for the report: "profile", "minute".
+	// What one use is, for the simulator: "profile", "minute".
 	unit: string;
 	usesPerCandidate: number;
 }): LineItem {
@@ -246,9 +245,19 @@ export function toEgp(usd: number): number {
 	return usd * currency.usdToEgp * (1 + currency.cardFxFee);
 }
 
-// The price that keeps `grossMargin` of it after paying `costEgp`, rounded up.
-export function priceEgp({ costEgp, pricing }: { costEgp: number; pricing: Pricing }): number {
-	const exact = costEgp / (1 - pricing.grossMargin);
+// The price that keeps `grossMargin` of it after paying `costEgp`, rounded up. The gross
+// margin is the share of our price we keep after paying vendors: 0.7 means the cost is
+// 30% of the price.
+export function priceEgp({
+	costEgp,
+	grossMargin,
+	pricing,
+}: {
+	costEgp: number;
+	grossMargin: number;
+	pricing: Pricing;
+}): number {
+	const exact = costEgp / (1 - grossMargin);
 	return Math.ceil(exact / pricing.roundUpToEgp) * pricing.roundUpToEgp;
 }
 
@@ -257,14 +266,14 @@ export function stageCostEgp(stage: Stage): number {
 	return toEgp(stage.items.reduce((sum, item) => sum + item.usd, 0));
 }
 
-// What we charge per candidate for a stage, in EGP.
-export function stagePriceEgp(stage: Stage): number {
-	return priceEgp({ costEgp: stageCostEgp(stage), pricing: stage.pricing });
+// What we charge per candidate for a stage at `grossMargin`, in EGP.
+export function stagePriceEgp({ stage, grossMargin }: { stage: Stage; grossMargin: number }) {
+	return priceEgp({ costEgp: stageCostEgp(stage), grossMargin, pricing: stage.pricing });
 }
 
 // The stages a job's applicants go through, each with the share of applicants who reach
 // it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
-// those candidates in the report ("Screened", "Assessed").
+// those candidates in the simulator ("Screened", "Assessed").
 export type Funnel = { stage: Stage; share: number; reached: string }[];
 
 export type JobEconomics = {
@@ -273,6 +282,9 @@ export type JobEconomics = {
 		name: string;
 		reached: string;
 		candidates: number;
+		grossMargin: number;
+		costPerCandidateEgp: number;
+		pricePerCandidateEgp: number;
 		costEgp: number;
 		revenueEgp: number;
 	}[];
@@ -280,15 +292,16 @@ export type JobEconomics = {
 	costEgp: number;
 	revenueEgp: number;
 	profitEgp: number;
-	// Profit as a share of revenue.
+	// Profit as a share of revenue: a little under the gross margins, after overhead.
 	margin: number;
 };
 
-// One job with `applicants` applicants, in EGP:
+// One job with `applicants` applicants, in EGP, each stage priced at its own gross margin
+// (`grossMargins`, one per funnel stage, in the funnel's order):
 //
 // candidates at a stage = applicants × the stage's share
 // stage cost            = candidates × the stage's cost per candidate
-// stage revenue         = candidates × the stage's price per candidate
+// stage revenue         = candidates × the stage's price per candidate at its margin
 // overhead              = fixed monthly bills ÷ jobs per month
 // profit                = revenue − stage costs − overhead
 // margin                = profit ÷ revenue
@@ -296,19 +309,28 @@ export function jobEconomics({
 	applicants,
 	funnel,
 	jobsPerMonth,
+	grossMargins,
 }: {
 	applicants: number;
 	funnel: Funnel;
 	jobsPerMonth: number;
+	grossMargins: number[];
 }): JobEconomics {
-	const stages = funnel.map(({ stage, share, reached }) => {
+	const stages = funnel.map(({ stage, share, reached }, index) => {
+		const grossMargin = grossMargins.at(index);
+		if (grossMargin === undefined) throw new Error(`${stage.name} has no gross margin`);
 		const candidates = applicants * share;
+		const costPerCandidateEgp = stageCostEgp(stage);
+		const pricePerCandidateEgp = stagePriceEgp({ stage, grossMargin });
 		return {
 			name: stage.name,
 			reached,
 			candidates,
-			costEgp: candidates * stageCostEgp(stage),
-			revenueEgp: candidates * stagePriceEgp(stage),
+			grossMargin,
+			costPerCandidateEgp,
+			pricePerCandidateEgp,
+			costEgp: candidates * costPerCandidateEgp,
+			revenueEgp: candidates * pricePerCandidateEgp,
 		};
 	});
 	const overheadEgp = toEgp(monthly.vpsUsd + monthly.cloudflareUsd) / jobsPerMonth;
