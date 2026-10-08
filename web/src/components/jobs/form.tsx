@@ -36,6 +36,7 @@ import { Published } from "@/components/jobs/share";
 import type { useForm } from "@/hooks/form";
 import { publishJob } from "@/server/jobs";
 import { searchLocations } from "@/server/locations";
+import { searchSkills } from "@/server/skills";
 
 type Form = ReturnType<typeof useForm<typeof JobFormSchema>>;
 type Name = keyof Values;
@@ -310,6 +311,7 @@ function SkillsField() {
 				id="skills"
 				value={form.state.skills}
 				onChange={(skills) => form.set("skills", skills)}
+				search={searchSkills}
 				placeholder={t("skillsPlaceholder")}
 				invalid={form.errors.skills !== undefined}
 			/>

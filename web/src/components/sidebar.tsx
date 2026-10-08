@@ -2,7 +2,7 @@
 
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
-import { Briefcase, FileText, type LucideIcon, Search, Settings } from "lucide-react";
+import { Briefcase, FileText, type LucideIcon, Search, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -37,6 +37,7 @@ export function CandidateSidebar() {
 				icon={FileText}
 				label={t("applications")}
 			/>
+			<NavLink to="cProfile" current={["cProfile"]} icon={UserRound} label={t("profile")} />
 			<NavLink to="cSettings" current={["cSettings"]} icon={Settings} label={t("settings")} />
 		</Frame>
 	);

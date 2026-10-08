@@ -157,6 +157,7 @@
 		"jobs": "Jobs",
 		"openings": "Jobs",
 		"applications": "My applications",
+		"profile": "Profile",
 		"settings": "Settings"
 	},
 	"openings": {
@@ -259,7 +260,9 @@
 		"submit": "Save and continue"
 	},
 	"profile": {
+		"title": "Profile",
 		"about": "About you",
+		"experience": "Your experience",
 		"links": "Your work",
 		"cv": "CV",
 		"cvs": "CVs",
@@ -276,6 +279,8 @@
 			"github": "GitHub",
 			"linkedin": "LinkedIn",
 			"portfolio": "Portfolio",
+			"experience": "Years of experience",
+			"skills": "Skills",
 			"cv": "CV"
 		},
 		"placeholders": {
@@ -284,11 +289,15 @@
 			"location": "Nasr City, Cairo",
 			"github": "sara-ali",
 			"linkedin": "sara-ali",
-			"portfolio": "https://behance.net/sara-ali"
+			"portfolio": "https://behance.net/sara-ali",
+			"experience": "4",
+			"skills": "React"
 		},
 		"hints": {
 			"github": "Your username or your profile's link.",
 			"linkedin": "Your username or your profile's link.",
+			"experience": "Whole years in your field. Enter 0 if you're just starting out.",
+			"skills": "Pick from the suggestions, strongest first. We match you to jobs on these.",
 			"cv": "A PDF, up to 5 MB."
 		},
 		"errors": {
@@ -299,6 +308,9 @@
 			"github": "This isn't a GitHub username or profile link.",
 			"linkedin": "This isn't a LinkedIn username or profile link.",
 			"url": "Enter a link starting with https://.",
+			"years": "Enter a whole number of years, from 0 to 50.",
+			"skill": "Pick each skill from the suggestions.",
+			"tooManySkills": "List up to 30 skills, your strongest.",
 			"cvType": "Upload your CV as a PDF.",
 			"cvSize": "Your CV must be 5 MB or less.",
 			"cvDuplicate": "This CV is already in your list."

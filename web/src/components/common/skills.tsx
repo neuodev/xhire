@@ -12,28 +12,31 @@ import { control } from "@/components/common/input";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
-import { searchSkills } from "@/server/skills";
 
 // A skill on the list: one from the suggestions, or text typed and added with Enter, which
-// saving matches to the catalogue or adds as the organization's own (see saveDraft).
+// saving matches to the catalogue (or, for a job, adds as the organization's own; see saveDraft
+// and the candidate's updateProfile).
 export type SkillEntry = ChosenSkill | { typed: string };
 
 type Props = {
 	id?: string;
 	value: readonly SkillEntry[];
 	onChange(value: SkillEntry[]): void;
+	// Where suggestions come from: a job's from our catalogue and the organization's own
+	// (searchSkills), a candidate's from our catalogue only (searchCandidateSkills).
+	search(query: string): Promise<ChosenSkill[]>;
 	placeholder?: string;
 	invalid?: boolean;
 };
 
-// The skills a job needs, as removable chips in a field that suggests skills from our
-// catalogue and the organization's own as it is typed in. Enter adds the highlighted
-// suggestion, or the text as it is; Backspace in an empty field removes the last skill.
-export function SkillsInput({ id, value, onChange, placeholder, invalid }: Props) {
+// A list of skills, a job's or a candidate's, as removable chips in a field that suggests
+// skills as it is typed in. Enter adds the highlighted suggestion, or the text as it is;
+// Backspace in an empty field removes the last skill.
+export function SkillsInput({ id, value, onChange, search: find, placeholder, invalid }: Props) {
 	const t = useTranslations("skills");
 	const locale = toLocale(useLocale());
 	const [text, setText] = useState("");
-	const { results, loading, search } = useSearch(searchSkills);
+	const { results, loading, search } = useSearch(find);
 	const highlighted = useRef<ChosenSkill | undefined>(undefined);
 	// The hint shows only while the list is empty; after that, the chips explain the field.
 	const hint = value.length === 0 ? placeholder : undefined;
@@ -58,7 +61,7 @@ export function SkillsInput({ id, value, onChange, placeholder, invalid }: Props
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
 		if (event.key === "Backspace" && text === "") return removeLast();
 		if (event.key !== "Enter") return;
-		// Enter in the field never submits the job form.
+		// Enter in the field never submits the form around it.
 		event.preventDefault();
 		if (highlighted.current !== undefined || text.trim() === "") return;
 		add({ typed: text.trim() });

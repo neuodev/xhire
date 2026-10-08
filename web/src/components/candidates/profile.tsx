@@ -9,14 +9,16 @@ import { Input } from "@/components/common/input";
 import { LocationInput } from "@/components/common/location";
 import { PhoneInput } from "@/components/common/phone";
 import { Section } from "@/components/common/section";
+import { SkillsInput } from "@/components/common/skills";
 import type { useForm } from "@/hooks/form";
-import { searchPlaces } from "@/server/candidates";
+import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
 export type ProfileFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
 type TextName = "name" | "github" | "linkedin" | "portfolio";
 
-// A candidate's profile, as fields: who they are and where they live, then their work online.
-// Onboarding and settings each wrap these in their own form, with their own save.
+// A candidate's profile, as fields: who they are and where they live, their experience and
+// skills, then their work online. Onboarding and the profile page each wrap these in their own
+// form, with their own save.
 export function ProfileFields({ form }: { form: ProfileFormState }) {
 	const t = useTranslations("profile");
 	return (
@@ -27,6 +29,10 @@ export function ProfileFields({ form }: { form: ProfileFormState }) {
 					<PhoneField />
 					<PlaceField />
 				</div>
+			</Section>
+			<Section title={t("experience")}>
+				<ExperienceField />
+				<SkillsField />
 			</Section>
 			<Section title={t("links")}>
 				<TextField name="github" ltr />
@@ -114,6 +120,50 @@ function PhoneField() {
 				placeholder={t("placeholders.phone")}
 				aria-invalid={form.errors.phone !== undefined}
 			/>
+		</Field>
+	);
+}
+
+// How many years they have worked in their field, in whole years. Typed as text with a numeric
+// keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
+// and the field never steps on a scroll. Narrow: it holds two digits.
+function ExperienceField() {
+	const t = useTranslations("profile");
+	const form = useProfileForm();
+	const message = useErrorMessage();
+	return (
+		<Field id="experience" label={t("fields.experience")} error={message(form.errors.experience)}>
+			<Input
+				id="experience"
+				inputMode="numeric"
+				value={form.state.experience}
+				onChange={(event) => form.set("experience", event.target.value)}
+				placeholder={t("placeholders.experience")}
+				aria-invalid={form.errors.experience !== undefined}
+				className="max-w-32"
+			/>
+			<p className="text-body-sm text-mute">{t("hints.experience")}</p>
+		</Field>
+	);
+}
+
+// What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
+// skills jobs ask for, so the two can be matched.
+function SkillsField() {
+	const t = useTranslations("profile");
+	const form = useProfileForm();
+	const message = useErrorMessage();
+	return (
+		<Field id="skills" label={t("fields.skills")} error={message(form.errors.skills)}>
+			<SkillsInput
+				id="skills"
+				value={form.state.skills}
+				onChange={(skills) => form.set("skills", skills)}
+				search={searchCandidateSkills}
+				placeholder={t("placeholders.skills")}
+				invalid={form.errors.skills !== undefined}
+			/>
+			<p className="text-body-sm text-mute">{t("hints.skills")}</p>
 		</Field>
 	);
 }

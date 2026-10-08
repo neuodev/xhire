@@ -14,9 +14,9 @@ import { Section } from "@/components/common/section";
 import { useForm } from "@/hooks/form";
 import { addCv, removeCv, updateProfile } from "@/server/candidates";
 
-// The candidate's profile in their settings: the fields they filled in at onboarding, saved
+// The candidate's profile on their profile page: the fields they filled in at onboarding, saved
 // together. "Saved" shows once it is, until they change something again (the form's dirty set).
-export function ProfileSettings({ defaults }: { defaults: ProfileForm }) {
+export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 	const t = useTranslations("profile");
 	const [busy, setBusy] = useState(false);
 	const [saved, setSaved] = useState(false);
@@ -58,7 +58,7 @@ function Saved({ show }: { show: boolean }) {
 
 // The candidate's CVs, newest first, each opening in a new tab and removable while another
 // remains; and a drop zone adding one as soon as it is picked.
-export function CvSettings({ cvs }: { cvs: Cv[] }) {
+export function CvList({ cvs }: { cvs: Cv[] }) {
 	const t = useTranslations("profile");
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
 	const [busy, setBusy] = useState(false);
