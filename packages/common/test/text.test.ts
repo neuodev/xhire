@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { isArabic, orNull, searchable } from "@/text";
+import { isArabic, orNull, searchable, westernDigits } from "@/text";
+
+describe("westernDigits", () => {
+	it("turns Arabic-Indic and Persian digits into Western ones", () => {
+		expect(westernDigits("٠١٢٣٤٥٦٧٨٩")).toBe("0123456789");
+		expect(westernDigits("۰۱۲۳۴۵۶۷۸۹")).toBe("0123456789");
+	});
+
+	it("leaves everything else as it is", () => {
+		expect(westernDigits("١٢ سنة")).toBe("12 سنة");
+		expect(westernDigits(" 3.5 years ")).toBe(" 3.5 years ");
+	});
+});
 
 describe("orNull", () => {
 	it("turns empty and blank text into null", () => {

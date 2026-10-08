@@ -23,6 +23,15 @@ export function searchable(text: string): string {
 		.trim();
 }
 
+// Text with the digits an Arabic keyboard types made Western, the only digits the product
+// shows and stores: "٧" (Arabic-Indic) and "۷" (Persian, Extended Arabic-Indic) both become
+// "7", so "١٢ سنة" reads "12 سنة". Everything else is left as it is.
+export function westernDigits(text: string): string {
+	return text
+		.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+		.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
+}
+
 // Whether text is written in Arabic: it has an Arabic letter.
 export function isArabic(text: string): boolean {
 	return /\p{Script=Arabic}/u.test(text);

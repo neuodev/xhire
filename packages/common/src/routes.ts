@@ -10,10 +10,11 @@ export const ROUTES = {
 	rJobs: "/r/jobs",
 	rJob: "/r/jobs/:id",
 	rSettings: "/r/settings",
-	// The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, and
-	// settings.
+	// The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, their
+	// profile (who they are, their experience and skills, their CVs), and settings.
 	cJobs: "/c/jobs",
 	cApplications: "/c/applications",
+	cProfile: "/c/profile",
 	cSettings: "/c/settings",
 	// A new candidate's profile, before their first application (?job=<code> to return to).
 	cOnboarding: "/c/onboarding",
