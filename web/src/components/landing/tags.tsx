@@ -1,3 +1,4 @@
+import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
@@ -14,12 +15,15 @@ export function Open() {
 	);
 }
 
-// The waitlist discount, as "-20%".
-export function Discount() {
+// The waitlist discount, as "-20%": blue on the page, white on a dark button.
+export function Discount({ inverted = false }: { inverted?: boolean }) {
 	return (
 		<span
 			dir="ltr"
-			className="rounded-pill bg-link-soft px-2 py-0.5 font-mono text-body-sm text-link"
+			className={cx(
+				"rounded-pill px-2 py-0.5 font-mono text-body-sm",
+				inverted ? "bg-canvas-elevated text-ink" : "bg-link-soft text-link",
+			)}
 		>
 			-{DISCOUNT_LABEL}
 		</span>

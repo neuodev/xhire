@@ -1,20 +1,25 @@
 import { route } from "@xhire/common";
+import { Mail } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { ButtonLink } from "@/components/common/button";
+import { SECTIONS } from "@/components/landing/header";
+import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
+
+const SUPPORT = "support@xhire.net";
 
 type Item = { href: string; label: string };
 
-// DESIGN.md's footer: the logo home over what we are, the page's own sections, the ways in,
-// and the year.
+// DESIGN.md's footer: what we are and a way to see it, the page's sections, the ways in and how
+// to reach us, over a bar with the year and the language.
 export async function Footer() {
 	const t = await getTranslations();
-	const product: Item[] = [
-		{ href: "#how", label: t("journey.eyebrow") },
-		{ href: "#pricing", label: t("pricing.eyebrow") },
-		{ href: "#video", label: t("home.watch") },
-	];
+	const product: Item[] = SECTIONS.map((id) => ({
+		href: `#${id}`,
+		label: t(`home.sections.${id}`),
+	}));
 	const account: Item[] = [
 		{ href: route("signUp"), label: t("home.cta") },
 		{ href: route("signIn"), label: t("home.signIn") },
@@ -22,23 +27,28 @@ export async function Footer() {
 
 	return (
 		<footer className="border-t border-hairline">
-			<div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 pt-14 pb-10 sm:flex-row sm:justify-between">
-				<div className="flex flex-col gap-3">
-					<Link href={route("home")} aria-label={t("logo.home")} className="w-fit">
+			<div className="mx-auto grid max-w-6xl gap-10 px-6 pt-16 pb-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+				<div className="flex flex-col items-start gap-4">
+					<Link href={route("home")} aria-label={t("logo.home")}>
 						<Logo className="text-xl" />
 					</Link>
 					<p className="max-w-xs text-body-md text-body">{t("footer.about")}</p>
+					<ButtonLink href="#demo" variant="secondary">
+						{t("home.sections.demo")}
+					</ButtonLink>
 				</div>
-				<div className="flex gap-16">
-					<Column title={t("footer.product")} items={product} />
-					<Column title={t("footer.account")} items={account} />
-				</div>
+				<Column title={t("footer.product")} items={product} />
+				<Column title={t("footer.account")} items={account} />
+				<Contact />
 			</div>
-			<div className="mx-auto flex max-w-6xl justify-between gap-4 border-t border-hairline px-6 py-6 text-body-sm text-mute">
+			<div className="mx-auto flex max-w-6xl items-center justify-between gap-4 border-t border-hairline px-6 py-4 text-body-sm text-mute">
 				<span>{t("footer.rights", { year: new Date().getFullYear() })}</span>
-				<span dir="ltr" className="font-mono">
-					xhire.net
-				</span>
+				<div className="flex items-center gap-2">
+					<Language />
+					<span dir="ltr" className="font-mono">
+						xhire.net
+					</span>
+				</div>
 			</div>
 		</footer>
 	);
@@ -54,5 +64,27 @@ function Column({ title, items }: { title: string; items: Item[] }) {
 				</Link>
 			))}
 		</nav>
+	);
+}
+
+// A real inbox to write to, and the call to book.
+async function Contact() {
+	const t = await getTranslations();
+
+	return (
+		<div className="flex flex-col gap-3">
+			<span className="text-label-sm text-ink">{t("footer.contact")}</span>
+			<a
+				href={`mailto:${SUPPORT}`}
+				dir="ltr"
+				className="flex w-fit items-center gap-2 text-body-md text-body hover:text-ink"
+			>
+				<Mail className="size-4 text-mute" aria-hidden />
+				{SUPPORT}
+			</a>
+			<Link href="#demo" className="text-body-md text-body hover:text-ink">
+				{t("footer.call")}
+			</Link>
+		</div>
 	);
 }

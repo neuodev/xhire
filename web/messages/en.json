@@ -161,6 +161,8 @@
 		"about": "The best candidate for every job, within a week.",
 		"product": "Product",
 		"account": "Account",
+		"contact": "Contact",
+		"call": "Talk to the team",
 		"rights": "© {year} Xhire. All rights reserved."
 	},
 	"booking": {
@@ -174,9 +176,6 @@
 		"none": "No free times this month.",
 		"failed": "We couldn't load the free times.",
 		"open": "Book on Cal.com"
-	},
-	"closing": {
-		"description": "Join the waitlist and get {discount} off at launch."
 	},
 	"sidebar": {
 		"navigation": "Main",
