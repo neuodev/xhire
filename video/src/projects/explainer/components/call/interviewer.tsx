@@ -153,7 +153,7 @@ function Disc() {
 		>
 			<Mark
 				height={mark}
-				white
+				inverted
 			/>
 		</div>
 	);
