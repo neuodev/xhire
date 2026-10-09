@@ -1,11 +1,11 @@
-import type { ComponentType } from "react";
-import { useCurrentFrame } from "remotion";
+import type { ComponentType, ReactNode } from "react";
+import { interpolate, useCurrentFrame } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import { Card } from "@/projects/explainer/components/card";
 import { Chip } from "@/projects/explainer/components/cheaters/chip";
 import { Reveal } from "@/projects/explainer/components/cheaters/reveal";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
-import { progress } from "@/projects/explainer/components/motion";
+import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import {
 	LucideEyeOff,
 	LucideMic,
@@ -35,9 +35,10 @@ const CONTROLS = [
 ];
 
 // Two panels side by side under a header row: the hidden screen on the left, the call on the
-// right. Centred in the reveal area, the whole view spans x 200..1160 and y 228..772, clear of
-// the index card on the right.
-const view = { width: 960, height: 544, head: 56, panel: 460, gap: 40, pad: 24 };
+// right, centred in the reveal area (x 480..1440, y 216..784). The header holds a 56 px row
+// for each panel's label (the "hidden" chip is 56 px tall) and 24 px of air above the panels,
+// so the chip never touches its card: head 56 + 24 = 80.
+const view = { width: 960, height: 568, head: 80, label: 56, panel: 460, gap: 40, pad: 24 };
 
 // Inside the call: the candidate's tile, their avatar, the subtitle strip and the buttons.
 const tile = { width: 412, height: 340, avatar: 160, subtitle: 396, control: 72 };
@@ -46,7 +47,7 @@ const tile = { width: 412, height: 340, avatar: 160, subtitle: 396, control: 72 
 const hidden = { bar: 16, ai: 168 };
 
 // The dashed arrow, in view coordinates: from the end of the AI's line to the subtitle's edge.
-const arrow = { fromX: 436, fromY: 328, toX: 532, toY: 368 };
+const arrow = { fromX: 436, fromY: 352, toX: 532, toY: 392 };
 
 const BARS = [
 	{ id: "top", top: space("sm"), width: 300 },
@@ -63,12 +64,26 @@ export function Call() {
 	return (
 		<Reveal from={beat.reveal.interview}>
 			<div style={{ position: "relative", width: view.width, height: view.height }}>
-				<Seen />
-				<Interview />
+				<Centred>
+					<Seen />
+					<Interview />
+				</Centred>
 				<Hidden />
 				<Arrow />
 			</div>
 		</Reveal>
+	);
+}
+
+// While the call is alone it sits in the middle of the view; as the hidden screen slides in on
+// the left, it glides over to make room, settled before the AI starts typing and the arrow draws. Half the view's spare width: (460 + 40) / 2 = 250 px.
+function Centred({ children }: { children: ReactNode }) {
+	const frame = useCurrentFrame();
+	const aside = interpolate(frame, [HIDDEN - 4, HIDDEN + 6], [0, 1], { ...clamp, easing: glide });
+	const shift = ((view.panel + view.gap) / 2) * (1 - aside);
+
+	return (
+		<div style={{ position: "absolute", inset: 0, translate: `${-shift}px 0px` }}>{children}</div>
 	);
 }
 
@@ -80,7 +95,7 @@ function Seen() {
 				...arabic("label-sm"),
 				position: "absolute",
 				left: view.panel + view.gap,
-				height: view.head,
+				height: view.label,
 				display: "flex",
 				alignItems: "center",
 				top: 0,
@@ -226,7 +241,16 @@ function Hidden() {
 				translate: `${(shown - 1) * 48}px 0px`,
 			}}
 		>
-			<div style={{ position: "absolute", left: 0, top: 0 }}>
+			<div
+				style={{
+					position: "absolute",
+					insetInlineStart: 0,
+					top: 0,
+					height: view.label,
+					display: "flex",
+					alignItems: "center",
+				}}
+			>
 				<Chip
 					icon={LucideEyeOff}
 					label="مخفي عن الشاشة"

@@ -187,7 +187,6 @@ function Applicants() {
 					marginBlock: space("xxs"),
 					color: color("ink"),
 					fontVariantNumeric: "tabular-nums",
-					opacity: handedOver(frame),
 				}}
 			>
 				<Plus />
@@ -196,12 +195,6 @@ function Applicants() {
 			<Bar count={count} />
 		</div>
 	);
-}
-
-// The count hides on the frame the centred "+300" (tally.tsx) takes over from it.
-function handedOver(frame: number): number {
-	if (frame >= beats.back) return 0;
-	return 1;
 }
 
 // The line under the count, growing with it.

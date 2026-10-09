@@ -4,6 +4,11 @@
 // The lens holding the Xhire mark: its centre and diameter.
 export const LENS = { x: 1120, y: 420, size: 300 };
 
+// Where the lens is introduced on "فبنينا إكس هاير": the mark drawing itself, centred in the
+// frame above the captions at twice its working size (192 px tall), so the name lands as the
+// brand's own moment before the lens gets to work.
+export const HERO = { x: 960, y: 420, scale: 2 };
+
 // The progress ring just outside the lens.
 export const RING = { gap: 12, stroke: 4 };
 

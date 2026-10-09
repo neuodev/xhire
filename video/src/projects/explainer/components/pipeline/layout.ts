@@ -4,11 +4,14 @@ export const RIVER = { right: 1780, left: 620, middle: 500 };
 
 export type Gate = { id: string; count: number; label: string; x: number; half: number };
 
-// The four stages, right to left: where each one sits and the river's half height there.
+// The five stages, right to left: where each one sits and the river's half height there. The
+// counts are the film's job: 300 applied, 120 got the screening call, 80 took the task, 50 were
+// interviewed, and the best 5 (the landing's pricing keeps the same ratios on a smaller job).
 export const GATES: Gate[] = [
-	{ id: "applied", count: 300, label: "متقدم", x: 1600, half: 220 },
-	{ id: "task", count: 80, label: "task", x: 1280, half: 130 },
-	{ id: "interview", count: 50, label: "interview", x: 960, half: 80 },
+	{ id: "applied", count: 300, label: "متقدم", x: 1640, half: 220 },
+	{ id: "call", count: 120, label: "مكالمة أولية", x: 1385, half: 160 },
+	{ id: "task", count: 80, label: "الاختبار", x: 1130, half: 118 },
+	{ id: "interview", count: 50, label: "المقابلة", x: 875, half: 80 },
 	{ id: "best", count: 5, label: "الأحسن", x: 680, half: 36 },
 ];
 
@@ -17,8 +20,9 @@ export const GATES: Gate[] = [
 export const NUMBERS = { top: 160, height: 80 };
 export const LABELS = { top: 776, height: 40 };
 
-// Each label is centred on its gate in a box this wide.
-export const GATE_WIDTH = 320;
+// Each label is centred on its gate in a box this wide, narrower than the 195 px between the
+// last two gates so neighbouring labels never meet.
+export const GATE_WIDTH = 190;
 
 function smooth(value: number): number {
 	const t = Math.min(1, Math.max(0, value));

@@ -1,20 +1,18 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { Call } from "@/projects/explainer/components/cheaters/call";
-import { Candidate } from "@/projects/explainer/components/cheaters/candidate";
 import { Code } from "@/projects/explainer/components/cheaters/code";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 
-// "واللي قابلناهم؟ كتير منهم كان الـ AI بيجاوب عنهم": the perfect candidate's photo peels off
-// with nobody behind it, then the task and the interview are shown for what they were, one at
-// a time, while the card keeps score on the right.
+// "والـ technical task؟ راجع محلول بالـ AI. وفي الـ interview؟ الـ AI بيجاوب، وهو بيقرا": the
+// candidate's task comes back written by AI, then the interview shows the hidden screen the
+// answers are read from, one at a time.
 export function Cheaters() {
 	return (
 		<Stage>
 			<Fade>
-				<Candidate />
 				<Code />
 				<Call />
 			</Fade>

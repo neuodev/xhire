@@ -5,7 +5,7 @@ import { place, span } from "@/projects/explainer/components/assessment/path";
 import { STEPS, type Submission, sent } from "@/projects/explainer/components/assessment/timing";
 import { Card } from "@/projects/explainer/components/card";
 import { ease } from "@/projects/explainer/components/motion";
-import { LucideCheck, LucideFileCode, LucideSparkles } from "@/shared/icons";
+import { LucideCheck, LucideFileCode } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
@@ -86,9 +86,9 @@ function Details({ submission }: { submission: Submission }) {
 
 type MarkProps = { submission: Submission; progress: number };
 
-// The red outline that marks work made with AI.
+// The red outline that marks poor work.
 function Outline({ submission, progress }: MarkProps) {
-	if (submission.verdict !== "ai" || progress <= 0) return null;
+	if (submission.verdict !== "poor" || progress <= 0) return null;
 
 	return (
 		<div
@@ -103,7 +103,8 @@ function Outline({ submission, progress }: MarkProps) {
 	);
 }
 
-// The verdict at the card's end: a blue check for genuine work, a red AI chip otherwise.
+// The verdict at the card's end: a blue check for genuine work, a red low-quality chip otherwise.
+// Using AI is not the fault: poor work is, so the chip names the quality.
 function Verdict({ submission, progress }: MarkProps) {
 	if (progress <= 0) return null;
 
@@ -116,7 +117,7 @@ function Verdict({ submission, progress }: MarkProps) {
 		scale: String(0.7 + 0.3 * progress),
 	} satisfies CSSProperties;
 
-	if (submission.verdict === "ai") return <Flag style={style} />;
+	if (submission.verdict === "poor") return <Flag style={style} />;
 	return <Check style={style} />;
 }
 
@@ -145,7 +146,7 @@ function Check({ style }: BadgeProps) {
 	);
 }
 
-// A red chip reading "AI".
+// A red chip reading "جودة رديئة" (low quality).
 function Flag({ style }: BadgeProps) {
 	return (
 		<div
@@ -153,7 +154,7 @@ function Flag({ style }: BadgeProps) {
 				...style,
 				height: 48,
 				boxSizing: "border-box",
-				padding: `0 ${space("xs")}px`,
+				padding: `0 ${space("sm")}px`,
 				borderRadius: radius("pill"),
 				background: `${color("error")}14`,
 				color: color("error"),
@@ -162,11 +163,7 @@ function Flag({ style }: BadgeProps) {
 				gap: space("xxs"),
 			}}
 		>
-			<LucideSparkles
-				size={24}
-				color={color("error")}
-			/>
-			<span style={{ ...text("label-sm"), direction: "ltr" }}>AI</span>
+			<span style={{ ...arabic("label-sm"), whiteSpace: "nowrap" }}>جودة رديئة</span>
 		</div>
 	);
 }

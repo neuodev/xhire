@@ -1,7 +1,8 @@
 import { color } from "@/shared/theme";
 
-// What a ring around a person means: red went wrong, amber barely okay, blue the good one.
-export type Ring = "error" | "warning" | "link";
+// What a ring around a person means: red went wrong, amber barely okay, blue the good one, ink
+// seen with no verdict yet (the team met them).
+export type Ring = "error" | "warning" | "link" | "ink";
 
 type AvatarProps = {
 	size: number;

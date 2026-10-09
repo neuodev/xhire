@@ -129,9 +129,12 @@ function Call({ pop }: { pop: Pop }) {
 // of the middle ring as the hub forms.
 function Lead() {
 	const frame = useCurrentFrame();
-	if (!LEAD || frame < handover.from) return null;
+	if (!LEAD || frame < handover.in.from) return null;
 
-	const shown = interpolate(frame, [handover.from, handover.to], [0, 1], clamp);
+	const shown = interpolate(frame, [handover.in.from, handover.in.to], [0, 1], {
+		...clamp,
+		easing: glide,
+	});
 	const risen = interpolate(frame, [rise.from, rise.to], [0, 1], { ...clamp, easing: glide });
 
 	return (
@@ -141,7 +144,7 @@ function Lead() {
 				left: CENTRE.x + LEAD.x * risen - MINI.width / 2,
 				top: CENTRE.y + LEAD.y * risen - MINI.height / 2,
 				opacity: shown,
-				scale: String(interpolate(risen, [0, 1], [ALONE, 1])),
+				scale: String(interpolate(risen, [0, 1], [ALONE, 1]) * (0.92 + 0.08 * shown)),
 			}}
 		>
 			<MiniCall seed={LEAD.id} />

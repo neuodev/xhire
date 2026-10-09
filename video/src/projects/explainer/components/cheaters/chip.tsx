@@ -5,12 +5,23 @@ import type { IconProps } from "@/shared/icons/icon";
 import { color, radius, space } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
-type ChipProps = { icon: ComponentType<IconProps>; label: string; at: number };
+// What a chip says about the evidence: "error" names what is wrong with it, in red; "neutral"
+// states a plain fact without judging it, in grey (that the code was written with AI is not
+// the fault; its poor quality is).
+type Tone = "error" | "neutral";
 
-// A small red pill naming what is wrong with a piece of evidence; it settles in at `at`.
-export function Chip({ icon: Icon, label, at }: ChipProps) {
+type ChipProps = { icon: ComponentType<IconProps>; label: string; at: number; tone?: Tone };
+
+const TONES: Record<Tone, { fill: string; text: string; icon: string }> = {
+	error: { fill: `${color("error")}14`, text: color("error-deep"), icon: color("error") },
+	neutral: { fill: color("hairline-soft"), text: color("body"), icon: color("mute") },
+};
+
+// A small pill naming a fact about a piece of evidence; it settles in at `at`.
+export function Chip({ icon: Icon, label, at, tone = "error" }: ChipProps) {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at, frames: 8 });
+	const look = TONES[tone];
 
 	return (
 		<div
@@ -21,8 +32,8 @@ export function Chip({ icon: Icon, label, at }: ChipProps) {
 				gap: space("xxs"),
 				padding: `${space("xxs")}px ${space("xs")}px`,
 				borderRadius: radius("pill"),
-				background: `${color("error")}14`,
-				color: color("error-deep"),
+				background: look.fill,
+				color: look.text,
 				whiteSpace: "nowrap",
 				opacity: shown,
 				scale: 0.9 + 0.1 * shown,
@@ -30,7 +41,7 @@ export function Chip({ icon: Icon, label, at }: ChipProps) {
 		>
 			<Icon
 				size={28}
-				color={color("error")}
+				color={look.icon}
 			/>
 			<span>{label}</span>
 		</div>

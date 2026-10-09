@@ -46,7 +46,7 @@ function queued({ frame, index }: { frame: number; index: number }) {
 }
 
 // The card's trip: queue, gate, then straight on into the column for genuine work, or a fall
-// for work made with AI.
+// for poor work.
 export function place({ frame, submission, index }: Where): Placement {
 	const { at } = submission;
 	const deck = queued({ frame, index });
@@ -55,7 +55,7 @@ export function place({ frame, submission, index }: Where): Placement {
 	const y = deck.y + (LANE - deck.y) * travel;
 	const leave = at + STEPS.hold;
 
-	if (submission.verdict === "ai") {
+	if (submission.verdict === "poor") {
 		const fall = span({
 			frame,
 			from: leave,
