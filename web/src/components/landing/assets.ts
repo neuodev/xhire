@@ -1,5 +1,3 @@
-// The explainer film in the public xhire-assets R2 bucket. Upload each render under a new name.
-export const FILM = {
-	src: "https://assets.xhire.net/explainer-2026-10-09.mp4",
-	length: "1:09",
-} as const;
+// The explainer video in the public xhire-assets R2 bucket, at video/<render>/<locale>-<theme>.mp4
+// (theme l or d). A new render goes under the next number.
+export const VIDEO = { src: "https://assets.xhire.net/video/1/ar-l.mp4", length: "1:09" } as const;

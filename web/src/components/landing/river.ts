@@ -1,7 +1,7 @@
 import { clamp, ease, pick, seeded, smooth } from "@/components/landing/motion";
 import { type Counts, MOST_APPLICANTS, STAGES, type Stage } from "@/components/landing/prices";
 
-// The pricing river: the film's closing image (video/src/projects/explainer/components/pipeline/
+// The pricing river: the video's closing image (video/src/projects/explainer/components/pipeline/
 // particles.ts) drawn live and reshaped by the sliders. Applicants pour in from the start side;
 // at each gate the river narrows, and those it leaves behind carry on through the bank, drift
 // out and fade. The shortlist swims through in blue from the start, slowing as it arrives.

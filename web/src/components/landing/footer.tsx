@@ -13,7 +13,7 @@ export async function Footer() {
 	const product: Item[] = [
 		{ href: "#how", label: t("journey.eyebrow") },
 		{ href: "#pricing", label: t("pricing.eyebrow") },
-		{ href: "#film", label: t("home.watch") },
+		{ href: "#video", label: t("home.watch") },
 	];
 	const account: Item[] = [
 		{ href: route("signUp"), label: t("home.cta") },
