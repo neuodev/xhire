@@ -1,42 +1,79 @@
 import { Show, SignInButton } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import Link from "next/link";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 
+import { Button, ButtonLink } from "@/components/common/button";
+import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
-import { setLocale } from "@/i18n/actions";
 
-// The landing page's top bar: the logo, the language switch and the way in. The switch is a
-// form posting to a server action, so it works before hydration and without JavaScript.
+// The page's sections, in the order they appear, each linked by its id (here and in the footer).
+export const SECTIONS = ["video", "how", "pricing"] as const;
+
+// The landing page's top bar, in Vercel's shape: it stays at the top while the page scrolls
+// under its blur. Three columns keep the section links centred whatever the width of the logo
+// and the buttons beside them: the logo at the start, the links in the middle, and at the end
+// the language switch and the way in. On phones the links hide, leaving the logo and the way in.
 export async function Header() {
-	const locale = await getLocale();
-	const t = await getTranslations("home");
 	const logo = await getTranslations("logo");
 
 	return (
-		<header className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 border-b border-hairline px-6">
-			<Link href={route("home")} aria-label={logo("home")}>
-				<Logo className="text-xl" />
-			</Link>
-			<nav className="flex items-center gap-4 text-body-md">
-				<form action={setLocale.bind(null, locale === "ar" ? "en" : "ar")}>
-					<button type="submit" className="text-body hover:text-ink">
-						{t("switchLocale")}
-					</button>
-				</form>
-				<Show when="signed-out">
-					<SignInButton>
-						<button type="button" className="font-medium text-ink">
-							{t("signIn")}
-						</button>
-					</SignInButton>
-				</Show>
-				<Show when="signed-in">
-					<Link href={route("rJobs")} className="font-medium text-ink">
-						{t("dashboard")}
-					</Link>
-				</Show>
-			</nav>
+		<header className="sticky top-0 z-50 border-b border-hairline bg-canvas/80 backdrop-blur-md backdrop-saturate-150">
+			<div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-6">
+				<Link href={route("home")} aria-label={logo("home")} className="justify-self-start">
+					<Logo className="text-xl" />
+				</Link>
+				<Sections />
+				<div className="flex items-center gap-2 justify-self-end">
+					<Language />
+					<Entry />
+				</div>
+			</div>
 		</header>
+	);
+}
+
+async function Sections() {
+	const t = await getTranslations("home.sections");
+
+	return (
+		<nav className="hidden items-center gap-1 md:flex">
+			{SECTIONS.map((section) => (
+				<Section key={section} id={section} label={t(section)} />
+			))}
+		</nav>
+	);
+}
+
+function Section({ id, label }: { id: string; label: string }) {
+	return (
+		<a
+			href={`#${id}`}
+			className="rounded-pill px-3 py-1.5 text-body-md text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+		>
+			{label}
+		</a>
+	);
+}
+
+// Signed out: sign in, and the waitlist as the one dark button (it hides on phones, where the
+// hero's own button is a thumb away). Signed in: straight to the dashboard.
+async function Entry() {
+	const t = await getTranslations("home");
+
+	return (
+		<>
+			<Show when="signed-out">
+				<SignInButton>
+					<Button variant="secondary">{t("signIn")}</Button>
+				</SignInButton>
+				<ButtonLink href={route("signUp")} className="hidden sm:inline-flex">
+					{t("cta")}
+				</ButtonLink>
+			</Show>
+			<Show when="signed-in">
+				<ButtonLink href={route("rJobs")}>{t("dashboard")}</ButtonLink>
+			</Show>
+		</>
 	);
 }
