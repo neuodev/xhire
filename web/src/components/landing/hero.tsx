@@ -3,7 +3,6 @@ import { ArrowRight, Play } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { ButtonLink } from "@/components/common/button";
-import { VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
 import { Discount } from "@/components/landing/tags";
@@ -37,7 +36,6 @@ export async function Hero() {
 						<Play className="size-3.5 fill-current" aria-hidden />
 					</span>
 					{t("watch")}
-					<span className="font-mono text-body-md text-mute">{VIDEO.length}</span>
 				</ButtonLink>
 			</div>
 		</section>

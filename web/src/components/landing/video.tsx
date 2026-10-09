@@ -1,5 +1,6 @@
 "use client";
 
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { safePromise } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
@@ -66,21 +67,21 @@ function Cover({ onStart }: { onStart(): void }) {
 			<span className="relative grid size-16 place-items-center rounded-full bg-primary text-on-primary shadow-float transition-transform duration-300 group-hover:scale-105 before:absolute before:-inset-2.5 before:animate-beckon before:rounded-full before:border before:border-ink/20 sm:size-22">
 				<Play className="ms-1 size-6 fill-current sm:size-7" aria-hidden />
 			</span>
-			<span className="absolute end-4 bottom-4 flex gap-2 text-body-sm text-body sm:end-5 sm:bottom-5">
-				<span className="rounded-pill border border-hairline bg-canvas-elevated/90 px-3 py-1">
-					{t("dialect")}
-				</span>
-				<span className="rounded-pill border border-hairline bg-canvas-elevated/90 px-3 py-1 font-mono">
-					{VIDEO.length}
-				</span>
+			<span className="absolute end-4 bottom-4 rounded-pill border border-hairline bg-canvas-elevated/90 px-3 py-1 font-mono text-body-sm text-body sm:end-5 sm:bottom-5">
+				{VIDEO.length}
 			</span>
 		</button>
 	);
 }
 
 // The video, under a pill of controls that steps aside only once it is actually playing and
-// returns on hover, focus or pause. If the browser refuses to play, or the file fails, the
-// controls stay in view to try again.
+// returns on hover, focus or pause; if the browser refuses to play, or the file fails, they
+// stay to try again. Three details:
+//   - The pill is opaque, since the captions are burned into the footage right under it.
+//   - The seek bar gets its own left-to-right provider: Base UI ignores `dir`, and on the
+//     Arabic page its thumb would sit a thumb's width past the fill.
+//   - Behind the footage is the film's own light canvas, in both themes, so a frame a pixel
+//     off 16:9, or full screen, shows no bars.
 function Player({ requests }: { requests: number }) {
 	const t = useTranslations("video");
 	const frame = useRef<HTMLDivElement>(null);
@@ -121,7 +122,7 @@ function Player({ requests }: { requests: number }) {
 	}
 
 	return (
-		<div ref={frame} className="group relative size-full bg-black">
+		<div ref={frame} className="group relative size-full bg-[#fafafa]">
 			<Footage
 				ref={video}
 				onClick={toggle}
@@ -134,7 +135,7 @@ function Player({ requests }: { requests: number }) {
 			<div
 				dir="ltr"
 				className={cx(
-					"absolute inset-x-4 bottom-4 flex h-12 items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated/85 px-2 shadow-float backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100",
+					"absolute inset-x-4 bottom-4 flex h-12 items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated px-2 shadow-float transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100",
 					playing ? "opacity-0" : "opacity-100",
 				)}
 			>
@@ -149,14 +150,17 @@ function Player({ requests }: { requests: number }) {
 				<span className="min-w-24 font-mono text-body-md text-body">
 					{clock(time.at)} / {clock(time.length)}
 				</span>
-				<Slider
-					label={t("seek")}
-					value={time.at}
-					min={0}
-					max={time.length}
-					step={0.1}
-					onChange={seek}
-				/>
+				<DirectionProvider direction="ltr">
+					<Slider
+						label={t("seek")}
+						value={time.at}
+						min={0}
+						max={time.length}
+						step={0.1}
+						look="scrubber"
+						onChange={seek}
+					/>
+				</DirectionProvider>
 				<Button
 					variant="ghost"
 					size="icon"
