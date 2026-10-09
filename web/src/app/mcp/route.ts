@@ -5,7 +5,7 @@ import { route } from "@xhire/common";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 
 import { PrincipalSchema } from "@/mcp/principal";
-import { registerTools } from "@/mcp/server";
+import { listTools, registerTools } from "@/mcp/server";
 import { verifyAgentToken } from "@/mcp/token";
 
 // Xhire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
@@ -35,9 +35,12 @@ async function verify(_request: Request, token?: string): Promise<AuthInfo | und
 }
 
 const handler = withMcpAuth(
-	(request) => {
+	async (request) => {
 		const principal = PrincipalSchema.parse(request.auth?.extra);
-		const mcp = createMcpHandler((server) => registerTools(server, principal), {
+		// Listed first: which tools a caller has can take a call to Clerk (see listTools), and the
+		// server is set up synchronously.
+		const tools = await listTools(principal);
+		const mcp = createMcpHandler((server) => registerTools(server, tools), {
 			serverInfo: { name: "xhire", version: "0.1.0" },
 		});
 		return mcp(request);
