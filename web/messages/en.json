@@ -19,7 +19,8 @@
 		"sections": {
 			"video": "Video",
 			"how": "How it works",
-			"pricing": "Pricing"
+			"pricing": "Pricing",
+			"demo": "Book a demo"
 		}
 	},
 	"video": {
@@ -161,6 +162,18 @@
 		"product": "Product",
 		"account": "Account",
 		"rights": "© {year} Xhire. All rights reserved."
+	},
+	"booking": {
+		"eyebrow": "Book a demo",
+		"title": "See Xhire on your job",
+		"lengths": "Call length",
+		"minutes": "min",
+		"previous": "Previous month",
+		"next": "Next month",
+		"loading": "Loading free times",
+		"none": "No free times this month.",
+		"failed": "We couldn't load the free times.",
+		"open": "Book on Cal.com"
 	},
 	"closing": {
 		"description": "Join the waitlist and get {discount} off at launch."

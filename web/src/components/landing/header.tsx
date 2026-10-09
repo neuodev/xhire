@@ -8,7 +8,7 @@ import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
 
 // The page's sections, in the order they appear, each linked by its id (here and in the footer).
-export const SECTIONS = ["video", "how", "pricing"] as const;
+export const SECTIONS = ["video", "how", "pricing", "demo"] as const;
 
 // The landing page's top bar, in Vercel's shape: it stays at the top while the page scrolls
 // under its blur. Three columns keep the section links centred whatever the width of the logo
