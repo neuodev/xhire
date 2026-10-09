@@ -1,8 +1,17 @@
 import { cx } from "class-variance-authority";
 
 // A person, drawn the way the video draws them: head and shoulders in a soft circle. Size it with
-// `className`; `chosen` tints it blue, for the candidates who came out best.
-export function Avatar({ className, chosen = false }: { className?: string; chosen?: boolean }) {
+// `className`; `chosen` tints it blue, for the candidates who came out best, and `dark` draws
+// them a shade deeper, so a crowd of them reads as different people.
+export function Avatar({
+	className,
+	chosen = false,
+	dark = false,
+}: {
+	className?: string;
+	chosen?: boolean;
+	dark?: boolean;
+}) {
 	return (
 		<svg
 			aria-hidden
@@ -13,10 +22,16 @@ export function Avatar({ className, chosen = false }: { className?: string; chos
 				className,
 			)}
 		>
-			<g className={chosen ? "fill-link/50" : "fill-faint/60"}>
+			<g className={figure({ chosen, dark })}>
 				<circle cx={20} cy={16} r={7} />
 				<path d="M6 40a14 12 0 0 1 28 0z" />
 			</g>
 		</svg>
 	);
+}
+
+function figure({ chosen, dark }: { chosen: boolean; dark: boolean }): string {
+	if (chosen) return "fill-link/50";
+	if (dark) return "fill-body/80";
+	return "fill-faint/60";
 }
