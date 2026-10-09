@@ -135,6 +135,9 @@ experienced Go programmers. When writing or changing Go:
   several.
 - Summary in the imperative mood, lower case, no trailing period.
 - Mark breaking changes with `!` after the type/scope and a `BREAKING CHANGE:` footer.
+- Never commit to `main`. Before the first commit of a change, create a branch for it off
+  `main` (`git switch -c feat/waitlist-onboarding`), named `<type>/<short-kebab-summary>` after
+  the change's commit type, and commit there.
 - Commit after every meaningful change. Never push; pushing is the user's call.
 
 <!-- BEGIN:turborepo-agent-rules -->
