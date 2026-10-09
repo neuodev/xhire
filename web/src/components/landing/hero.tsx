@@ -3,13 +3,13 @@ import { ArrowRight, Play } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { ButtonLink } from "@/components/common/button";
-import { FILM } from "@/components/landing/assets";
+import { VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
 import { Discount } from "@/components/landing/tags";
 
-// The promise, the waitlist discount above it, and the two ways in: join, or watch the film
-// first. The mesh behind it is the film's end card, so the page opens where the film ends.
+// The promise, the waitlist discount above it, and the two ways in: join, or watch the video
+// first. The mesh behind it is the video's end card, so the page opens where the video ends.
 export async function Hero() {
 	const t = await getTranslations("home");
 
@@ -32,12 +32,12 @@ export async function Hero() {
 				<ButtonLink href={route("signUp")} size="lg">
 					{t("cta")}
 				</ButtonLink>
-				<ButtonLink href="#film" variant="secondary" size="lg" className="ps-1.5">
+				<ButtonLink href="#video" variant="secondary" size="lg" className="ps-1.5">
 					<span className="grid size-8 place-items-center rounded-full bg-primary text-on-primary">
 						<Play className="size-3.5 fill-current" aria-hidden />
 					</span>
 					{t("watch")}
-					<span className="font-mono text-body-md text-mute">{FILM.length}</span>
+					<span className="font-mono text-body-md text-mute">{VIDEO.length}</span>
 				</ButtonLink>
 			</div>
 		</section>

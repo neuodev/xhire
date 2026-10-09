@@ -1,5 +1,5 @@
-// The film's motion (video/src/projects/explainer/components/motion.ts), so the page moves the
-// way the film does, plus the small maths its animations share.
+// The video's motion (video/src/projects/explainer/components/motion.ts), so the page moves the
+// way the video does, plus the small maths its animations share.
 
 type Curve = (t: number) => number;
 

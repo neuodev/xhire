@@ -7,22 +7,22 @@ import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { FILM } from "@/components/landing/assets";
+import { VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
 import { Slider } from "@/components/landing/slider";
 import { Logo } from "@/components/logo";
 
-// The film in a lifted card. Until the visitor presses play it is only a cover, so the page
+// The video in a lifted card. Until the visitor presses play it is only a cover, so the page
 // fetches none of it. Every press counts as a request to play, the cover's or any link to
-// #film (the hero's "watch"), so pressing the link again plays the film again.
-export function Film() {
-	const t = useTranslations("film");
+// #video (the hero's "watch"), so pressing the link again plays the video again.
+export function Video() {
+	const t = useTranslations("video");
 	const [requests, setRequests] = useState(0);
 	const request = () => setRequests((count) => count + 1);
 
 	useEffect(() => {
 		const watch = (event: MouseEvent) => {
-			const link = event.target instanceof Element && event.target.closest('a[href="#film"]');
+			const link = event.target instanceof Element && event.target.closest('a[href="#video"]');
 			if (link) setRequests((count) => count + 1);
 		};
 		document.addEventListener("click", watch);
@@ -30,7 +30,7 @@ export function Film() {
 	}, []);
 
 	return (
-		<section id="film" aria-label={t("label")} className="scroll-mt-24 px-6 pb-32">
+		<section id="video" aria-label={t("label")} className="scroll-mt-24 px-6 pb-32">
 			<div className="relative isolate mx-auto max-w-5xl">
 				<div
 					aria-hidden
@@ -52,7 +52,7 @@ function Screen({ requests, onStart }: { requests: number; onStart(): void }) {
 // What the card shows before play: the end card's logo and bloom, and a play button that
 // beckons.
 function Cover({ onStart }: { onStart(): void }) {
-	const t = useTranslations("film");
+	const t = useTranslations("video");
 
 	return (
 		<button
@@ -71,25 +71,25 @@ function Cover({ onStart }: { onStart(): void }) {
 					{t("dialect")}
 				</span>
 				<span className="rounded-pill border border-hairline bg-canvas-elevated/90 px-3 py-1 font-mono">
-					{FILM.length}
+					{VIDEO.length}
 				</span>
 			</span>
 		</button>
 	);
 }
 
-// The film, under a pill of controls that steps aside only once it is actually playing and
+// The video, under a pill of controls that steps aside only once it is actually playing and
 // returns on hover, focus or pause. If the browser refuses to play, or the file fails, the
 // controls stay in view to try again.
 function Player({ requests }: { requests: number }) {
-	const t = useTranslations("film");
+	const t = useTranslations("video");
 	const frame = useRef<HTMLDivElement>(null);
 	const video = useRef<HTMLVideoElement>(null);
 	const [playing, setPlaying] = useState(false);
 	const [muted, setMuted] = useState(false);
 	const [time, setTime] = useState({ at: 0, length: 0 });
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each new request plays the film.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each new request plays the video.
 	useEffect(() => {
 		void play(video.current);
 	}, [requests]);
@@ -178,12 +178,12 @@ function Player({ requests }: { requests: number }) {
 	);
 }
 
-// The video itself. It has no caption track, since the captions are burned into the film.
+// The video itself. It has no caption track, since the captions are burned in.
 function Footage(props: ComponentProps<"video">) {
-	return <video src={FILM.src} playsInline className="size-full" {...props} />;
+	return <video src={VIDEO.src} playsInline className="size-full" {...props} />;
 }
 
-// Plays the film. A refusal (no sound allowed yet, or a missing file) is expected, not an
+// Plays the video. A refusal (no sound allowed yet, or a missing file) is expected, not an
 // error: the video simply stays paused, and its pause state keeps the controls in view.
 async function play(element: HTMLVideoElement | null) {
 	if (element) await safePromise(element.play());

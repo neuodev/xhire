@@ -38,7 +38,7 @@ import { useVisible } from "@/hooks/visible";
 
 type Change = (stage: Stage, value: number) => void;
 
-// What a job costs, told with the film's river, on one screen: the visitor sets how many
+// What a job costs, told with the video's river, on one screen: the visitor sets how many
 // candidates reach each stage, watches the river take that shape, and reads the price beside
 // it, before and after the waitlist discount.
 export function Pricing() {
