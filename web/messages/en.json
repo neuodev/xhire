@@ -11,7 +11,7 @@
 		"slogan": "Post today. Hire this week.",
 		"tagline": "Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough.",
 		"cta": "Join the waitlist",
-		"announce": "Join the waitlist for {discount} off",
+		"announce": "{discount} off for the waitlist",
 		"watch": "Watch the video",
 		"switchLocale": "العربية",
 		"signIn": "Sign in",
@@ -64,7 +64,7 @@
 			},
 			"shortlist": {
 				"title": "The best five, ranked with reasons",
-				"body": "Your shortlist arrives the same week you post, each candidate with the reason for their rank. Send the first one the offer."
+				"body": "Your shortlist arrives the same week, with a reason for each rank. Send the first the offer."
 			}
 		},
 		"job": {
@@ -113,7 +113,7 @@
 	"pricing": {
 		"eyebrow": "Pricing",
 		"title": "Pay per candidate, per stage",
-		"description": "Set how many apply, get a screening call, take the task and get interviewed, and see the price before you post.",
+		"description": "Set the numbers for each stage, and see the price before you post.",
 		"stages": {
 			"applied": {
 				"count": "applied",
@@ -125,25 +125,25 @@
 				"count": "get a call",
 				"control": "Screening call",
 				"line": "Screening call",
-				"about": "A 15-minute voice call: the candidate walks through their experience and answers questions on it. Only those who pass take the task."
+				"about": "A 15-minute call about the candidate's experience. Those who pass take the task."
 			},
 			"task": {
 				"count": "take the task",
 				"control": "Technical task",
 				"line": "Technical task",
-				"about": "The candidate solves a take-home task. We review their work and score it against the task's criteria."
+				"about": "The candidate solves a take-home task, and we score it against the task's criteria."
 			},
 			"interview": {
 				"count": "interviewed",
 				"control": "Interview",
 				"line": "Interview",
-				"about": "A one-hour voice interview, technical and behavioural, with a written report and the evidence for each criterion."
+				"about": "A one-hour voice interview, technical and behavioural, with a report and evidence for each score."
 			},
 			"shortlist": {
 				"count": "shortlisted",
 				"control": "Shortlist",
 				"line": "Shortlist",
-				"about": "The best candidates, ranked, each with the reason for their rank. Included at no cost."
+				"about": "The best candidates, ranked with reasons. Free."
 			}
 		},
 		"about": "About: {stage}",
@@ -155,10 +155,10 @@
 		"full": "Full price",
 		"yours": "Your waitlist price",
 		"save": "You save {amount} EGP",
-		"fine": "For everyone who joins the waitlist before launch."
+		"fine": "For everyone who joins before launch."
 	},
 	"footer": {
-		"about": "The best candidate for every job, within a week.",
+		"about": "The best candidate for every job, in a week.",
 		"product": "Product",
 		"account": "Account",
 		"contact": "Contact",
