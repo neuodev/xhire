@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { menuItem, menuList } from "@/components/common/select";
+import { isDev } from "@/env";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
 import { setTheme } from "@/theme/actions";
@@ -25,7 +26,7 @@ type Registry = { register(command: Command): () => void };
 const CommandsContext = createContext<Registry | null>(null);
 
 export function Commands({ children }: { children: ReactNode }) {
-	if (process.env.NODE_ENV !== "development") return children;
+	if (!isDev()) return children;
 	return <Palette>{children}</Palette>;
 }
 

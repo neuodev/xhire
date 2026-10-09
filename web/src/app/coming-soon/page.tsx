@@ -1,11 +1,11 @@
-import { auth } from "@clerk/nextjs/server";
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { isCandidate } from "@/auth/candidate";
+import { hasEarlyAccess } from "@/auth/access";
+import { requireMember } from "@/auth/recruiter";
 import { ButtonLink } from "@/components/common/button";
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
 import { Logo, Trace } from "@/components/logo";
@@ -15,11 +15,14 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("title") };
 }
 
-// Where recruiters land after signing up or in, until launch: the mark, their place on the
-// waitlist, and the way home. Signed-out visitors go to sign-in; candidates, to their jobs.
+// Where recruiters wait once their company is set up, until launch: the mark, their place on
+// the waitlist, and the way home. Every recruiter page sends them here unless they have early
+// access (see auth/access.ts), and this page sends those who do on to their jobs. Signed-out visitors
+// go to sign-in, candidates to their jobs, and recruiters who have not set up their company yet
+// to onboarding (see requireMember).
 export default async function ComingSoon() {
-	await auth.protect();
-	if (await isCandidate()) redirect(route("cJobs"));
+	const { userId } = await requireMember();
+	if (await hasEarlyAccess(userId)) redirect(route("rJobs"));
 	const t = await getTranslations("comingSoon");
 	const logo = await getTranslations("logo");
 

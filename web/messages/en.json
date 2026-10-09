@@ -445,7 +445,30 @@
 	},
 	"onboarding": {
 		"title": "Set up your company",
-		"description": "Create your company's workspace, or join one you've been invited to."
+		"description": "Tell us about your company. We'll set up its workspace for you.",
+		"submit": "Save and continue",
+		"fields": {
+			"name": "Company name",
+			"website": "Website",
+			"size": "Company size"
+		},
+		"placeholders": {
+			"name": "Nile Labs",
+			"website": "https://nilelabs.com"
+		},
+		"sizes": {
+			"1-10": "1 to 10 employees",
+			"11-50": "11 to 50 employees",
+			"51-200": "51 to 200 employees",
+			"201-1000": "201 to 1,000 employees",
+			"1000-plus": "Over 1,000 employees"
+		},
+		"errors": {
+			"required": "Fill this in.",
+			"tooLong": "This is too long.",
+			"url": "Enter your website's address, like nilelabs.com.",
+			"failed": "We couldn't set up your company. Try again."
+		}
 	},
 	"clerk": {
 		"emailPlaceholder": "ahmed@company.com",

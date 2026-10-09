@@ -35,6 +35,12 @@ export async function generateMetadata(): Promise<Metadata> {
 // globals.css follows the system's for "system"). Clerk's components speak that language and
 // wear the page's theme; Base UI's menus and popups position and navigate the page's way.
 // In development, every page has the command palette (⌘K).
+//
+// Signing up lands a recruiter on onboarding, to set up their company. Signing in lands every
+// user on the recruiter's jobs, which send each where they belong (see requireRecruiter): a
+// candidate to their side, a recruiter without a company to onboarding, and, until launch,
+// one with a company but no early access to the coming-soon page (see auth/access.ts).
+// Candidates sign up from a job, and go back to it.
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
@@ -53,8 +59,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					appearance={clerkAppearance}
 					signInUrl={route("signIn")}
 					signUpUrl={route("signUp")}
-					signInFallbackRedirectUrl={route("comingSoon")}
-					signUpFallbackRedirectUrl={route("comingSoon")}
+					signInFallbackRedirectUrl={route("rJobs")}
+					signUpFallbackRedirectUrl={route("onboarding")}
 					afterSignOutUrl="/"
 				>
 					<NextIntlClientProvider>
