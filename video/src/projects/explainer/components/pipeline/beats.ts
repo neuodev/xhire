@@ -15,16 +15,18 @@ export const beats = {
 	draw: 22,
 	cards: 6,
 	// "أحسن حد": the first of the five lifts.
-	best: at("احسن").from - 2,
+	best: at("أحسن").from - 2,
 	// After "تكلمه": the river and the shortlist step away, the end card opens.
 	away: gone,
 	bloom: gone + 2,
 	// Once the river has cleared, so the logo never sits over it.
 	logo: gone + 10,
-	// "سجل": the button rises in and the logo makes room for it.
+	// "سجل": the button rises in under the logo.
 	button: at("سجل").from - 2,
-	// "xhire.net": the address, under the button.
-	address: at("xhire.net").from - 2,
+	// "إكس هاير دوت نت": the address, under the button.
+	address: at("إكس").from - 2,
+	// "وخد خصم عشرين في المية": the discount tag opens inside the button.
+	discount: at("خصم").from - 2,
 };
 
 // How far the river and the shortlist have stepped away: 0 still there, 1 gone.

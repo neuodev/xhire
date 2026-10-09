@@ -3,13 +3,17 @@ import { Cover } from "@/projects/cover";
 import { CoverPropsSchema, LAYOUTS, WIDTH } from "@/projects/cover/components/layout";
 import { Explainer } from "@/projects/explainer";
 import { Assessment } from "@/projects/explainer/components/assessment";
-import { Calendar } from "@/projects/explainer/components/calendar";
+import { Call } from "@/projects/explainer/components/call";
+import { Calls } from "@/projects/explainer/components/calls";
 import { Cheaters } from "@/projects/explainer/components/cheaters";
 import { Flood } from "@/projects/explainer/components/flood";
 import { Interviews } from "@/projects/explainer/components/interviews";
+import { Picked } from "@/projects/explainer/components/picked";
 import { Pipeline } from "@/projects/explainer/components/pipeline";
-import { Queue } from "@/projects/explainer/components/queue";
+import { Saved } from "@/projects/explainer/components/saved";
 import { Screening } from "@/projects/explainer/components/screening";
+import { Sea } from "@/projects/explainer/components/sea";
+import { Team } from "@/projects/explainer/components/team";
 import { duration, scenes } from "@/projects/explainer/timeline";
 
 const frame = { fps: 30, width: 1920, height: 1080 };
@@ -58,9 +62,15 @@ function Explainers() {
 				{...frame}
 			/>
 			<Composition
-				id="explainer-queue"
-				component={Queue}
-				durationInFrames={scenes.queue.duration}
+				id="explainer-sea"
+				component={Sea}
+				durationInFrames={scenes.sea.duration}
+				{...frame}
+			/>
+			<Composition
+				id="explainer-calls"
+				component={Calls}
+				durationInFrames={scenes.calls.duration}
 				{...frame}
 			/>
 			<Composition
@@ -70,9 +80,27 @@ function Explainers() {
 				{...frame}
 			/>
 			<Composition
+				id="explainer-team"
+				component={Team}
+				durationInFrames={scenes.team.duration}
+				{...frame}
+			/>
+			<Composition
+				id="explainer-picked"
+				component={Picked}
+				durationInFrames={scenes.picked.duration}
+				{...frame}
+			/>
+			<Composition
 				id="explainer-screening"
 				component={Screening}
 				durationInFrames={scenes.screening.duration}
+				{...frame}
+			/>
+			<Composition
+				id="explainer-call"
+				component={Call}
+				durationInFrames={scenes.call.duration}
 				{...frame}
 			/>
 			<Composition
@@ -88,9 +116,9 @@ function Explainers() {
 				{...frame}
 			/>
 			<Composition
-				id="explainer-calendar"
-				component={Calendar}
-				durationInFrames={scenes.calendar.duration}
+				id="explainer-saved"
+				component={Saved}
+				durationInFrames={scenes.saved.duration}
 				{...frame}
 			/>
 			<Composition

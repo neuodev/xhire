@@ -6,9 +6,12 @@ import { GATES, half, RIVER } from "@/projects/explainer/components/pipeline/lay
 // drift outward, slow and fade. The five who make it are blue from the start, among the crowd.
 
 // How many dots enter over one loop, and how many get past each gate, tuned so that at any
-// moment the river holds about 300, 80 and 50 dots, and the end about 5 blue ones.
+// moment the river narrows like 300, 120, 80 and 50, and the end holds about 5 blue ones.
 const STREAM = 1620;
-const PASSED = [705, 600, 24];
+const PASSED = [800, 705, 600, 24];
+
+// The fate of the five who make it: past every gate.
+export const BEST = PASSED.length;
 const WIDEST = 0.92;
 
 // One full pass of the stream, in frames, and the stream's speed in px per frame.
@@ -31,7 +34,7 @@ export type Particle = {
 	lane: number;
 	// For the five: where they swim in the wide part, before they gather to the middle.
 	wide: number;
-	// Gates passed: 0 to 2 for the ones left behind, 3 for the five.
+	// Gates passed: 0 to 3 for the ones left behind, BEST (4) for the five.
 	fate: number;
 	phase: number;
 	size: number;
@@ -80,7 +83,7 @@ function fateOf(rank: number): number {
 export const PARTICLES: Particle[] = lanes.map((lane, rank) => {
 	const id = `particle-${rank}`;
 	const fate = fateOf(rank);
-	const leaving = fate < 3;
+	const leaving = fate < BEST;
 	return {
 		id,
 		lane,
@@ -112,8 +115,8 @@ function spread(x: number): number {
 
 function laneAt({ particle, x }: { particle: Particle; x: number }): number {
 	const kept = particle.fate > 0 ? (particle.lane / spread(x)) * WIDEST : particle.lane;
-	if (particle.fate < 3) return kept;
-	const gathered = smooth((gate(0).x - x) / (gate(0).x - gate(2).x));
+	if (particle.fate < BEST) return kept;
+	const gathered = smooth((gate(0).x - x) / (gate(0).x - gate(3).x));
 	return particle.wide * (1 - gathered) + kept * gathered;
 }
 
@@ -130,7 +133,7 @@ export function spotAt({ particle, frame }: { particle: Particle; frame: number 
 	const flowing = SOURCE - SPEED * time;
 	const entering = Math.min(1, (SOURCE - flowing) / 40);
 
-	if (particle.fate === 3) {
+	if (particle.fate === BEST) {
 		const slowFrom = (SOURCE - SLOW.x) / SPEED;
 		const x = time > slowFrom ? SLOW.x - ((time - slowFrom) * SPEED) / SLOW.factor : flowing;
 		if (x < END) return null;

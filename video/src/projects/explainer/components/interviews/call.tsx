@@ -21,8 +21,13 @@ import { arabic } from "@/shared/type";
 // The size the call shrinks to: as wide as the small call that takes over from it.
 const SMALL = (MINI.width * ALONE) / CALL.width;
 
-// The frames the small call takes over in, as the big one fades.
-export const handover = { from: beats.small - 1, to: beats.small + 7 };
+// The hand-over, one after the other so the two never show at once (their insides differ, and
+// a cross-fade read as a double image): the big call fades out over the last frames of its
+// shrink, then the small call fades in where it was.
+export const handover = {
+	out: { from: beats.small - 3, to: beats.small + 1 },
+	in: { from: beats.small + 1, to: beats.small + 7 },
+};
 
 const TILE = { width: (CALL.width - CALL.pad * 2 - CALL.gap) / 2, height: CALL.tiles.height };
 
@@ -30,14 +35,14 @@ const TILE = { width: (CALL.width - CALL.pad * 2 - CALL.gap) / 2, height: CALL.t
 // in English, then shrinks to the centre and hands over to the small call.
 export function Call() {
 	const frame = useCurrentFrame();
-	if (frame >= handover.to) return null;
+	if (frame >= handover.out.to) return null;
 
 	const enter = progress({ frame, at: 0, frames: 10 });
 	const shrink = interpolate(frame, [beats.shrink, beats.small + 3], [1, SMALL], {
 		...clamp,
 		easing: glide,
 	});
-	const leave = interpolate(frame, [handover.from, handover.to], [1, 0], clamp);
+	const leave = interpolate(frame, [handover.out.from, handover.out.to], [1, 0], clamp);
 
 	return (
 		<div

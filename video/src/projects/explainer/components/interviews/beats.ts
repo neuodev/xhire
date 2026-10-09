@@ -6,15 +6,15 @@ function at(text: string) {
 
 // The frames the scene moves on, each a few frames ahead of the word it lands on.
 export const beats = {
-	// "وبعدها بيعمل live interview مع اللي عدى": the call is on from the cut; the interviewer
-	// asks its question while Ahmed names the interview.
+	// "وبعدها live interview": the call is on from the cut; the interviewer asks its question
+	// while Ahmed names the interview.
 	asks: at("live").from - 2,
-	asked: at("عدى").to,
+	asked: at("interview").to,
 	// "بالعربي": the question's language shows.
 	arabic: at("بالعربي").from - 2,
 	// "أو بالإنجليزي": the same call switches to English and asks again.
-	english: at("بالانجليزي").from - 2,
-	answered: at("بالانجليزي").to + 8,
+	english: at("بالإنجليزي").from - 2,
+	answered: at("بالإنجليزي").to + 8,
 	// "ومش واحد ورا التاني": the call shrinks to the centre and becomes one small call.
 	shrink: at("ومش").from - 2,
 	small: at("ورا").from,

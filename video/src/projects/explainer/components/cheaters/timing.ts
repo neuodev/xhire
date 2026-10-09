@@ -4,28 +4,20 @@ function say({ text, nth }: { text: string; nth?: number }) {
 	return word({ scene: "cheaters", text, nth });
 }
 
-const who = say({ text: "واللي" });
-const met = say({ text: "قابلناهم" });
-const many = say({ text: "كتير" });
+const task = say({ text: "task" });
+const solved = say({ text: "محلول" });
+const ai = say({ text: "AI" });
+const interview = say({ text: "interview" });
 const answering = say({ text: "بيجاوب" });
-const them = say({ text: "عنهم" });
-const task = say({ text: "التاسك" });
-const interview = say({ text: "الانترفيو" });
 
 // The scene's beats, in frames from its first frame, each landing on Ahmed's words.
 export const beat = {
-	// The card's two checks tick in on "واللي قابلناهم".
-	tick: { task: who.from, interview: met.from },
-	// The photo's corner folds back from "كتير", then the sticker lifts off before "عنهم".
-	fold: { from: many.from, to: answering.from - 2 },
-	lift: { from: answering.from - 2, to: them.from },
-	// The card turns red as the peel completes.
-	alarm: them.from - 2,
-	// The card shrinks into the right column once the line ends.
-	shrink: { from: them.to + 1, to: task.from - 3 },
-	// Each reveal slides in just before its word.
-	reveal: { task: task.from - 3, interview: interview.from - 3 },
-	// The matching check on the card flips to a red X on the word itself.
-	flip: { task: task.from, interview: interview.from },
+	// Each reveal slides in just before its question: "والـ technical task؟", "وفي الـ interview؟".
+	reveal: { task: task.from - 8, interview: interview.from - 8 },
+	// The proof lands on the answer: on "محلول" a grey chip says the code was written with AI, a
+	// plain fact; on "AI" its filler comments are marked red and a red chip names the real fault,
+	// poor quality. "الـ AI بيجاوب" opens the hidden screen.
+	flip: { task: solved.from, interview: answering.from - 4 },
+	poor: ai.from,
 	end: scenes.cheaters.duration,
 };

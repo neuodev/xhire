@@ -1,13 +1,12 @@
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { Gate, ScanLine } from "@/projects/explainer/components/assessment/gate";
-import { TaskLabel } from "@/projects/explainer/components/assessment/label";
+import { Gate, ScanLine, Tab } from "@/projects/explainer/components/assessment/gate";
 import { SubmissionCard } from "@/projects/explainer/components/assessment/submission";
 import { fade, submissions } from "@/projects/explainer/components/assessment/timing";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 
-// The shortlisted candidates' task submissions queue on the right and pass Xhire's gate one by
-// one. Genuine work gets a blue check and stacks in a column on the left; work solved with AI
+// The shortlisted candidates' task submissions queue on the right and pass through Xhire's gate
+// one by one, the gate lighting up with each verdict. Genuine work gets a blue check and stacks in a column on the left; poor work, like AI output passed off unchecked,
 // is flagged red and drops out.
 export function Assessment() {
 	const frame = useCurrentFrame();
@@ -16,10 +15,10 @@ export function Assessment() {
 	return (
 		<Stage>
 			<AbsoluteFill style={{ opacity }}>
+				<Gate />
 				<Submissions />
 				<ScanLines />
-				<Gate />
-				<TaskLabel />
+				<Tab />
 			</AbsoluteFill>
 		</Stage>
 	);

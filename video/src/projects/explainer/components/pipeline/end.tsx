@@ -10,12 +10,16 @@ const BUTTON = 88;
 const ADDRESS = 56;
 const GAP = { button: space("xl"), address: space("md") };
 
-// How far the logo starts below its place: centred alone, it rises to make room for the
-// button and the address under it.
-const DROP = (GAP.button + BUTTON + GAP.address + ADDRESS) / 2;
+// The discount tag sits inside the button, inset on every side by `INSET`: 88 - 2 x 12 = 64
+// tall. It opens to at most `REACH` px, just wider than its own (about 216 px with its gap), so
+// it shows whole and its opening is not cut short.
+const INSET = 12;
+const DISCOUNT = BUTTON - 2 * INSET;
+const REACH = 240;
 
-// The end card: the mesh bloom opens behind the Arabic logo, then the waitlist button and the
-// address. It holds to the last frame.
+// The end card, three lines only: the mesh bloom opens behind the Arabic logo, then the
+// waitlist button, which opens a discount tag inside itself on "خصم", and the address under
+// it. It holds to the last frame.
 export function End() {
 	const frame = useCurrentFrame();
 	if (frame < beats.bloom) return null;
@@ -49,22 +53,22 @@ type Field = {
 	alpha: number;
 };
 
-// DESIGN.md's mesh gradient: soft, overlapping fields of the brand accents around the logo,
-// each fading to nothing at its edge, so the bloom never shows a border.
+// DESIGN.md's mesh gradient: soft fields of the brand accents in one band behind the card,
+// cyan to blue to violet to pink from left to right, so neighbours blend into each other
+// cleanly. Amber is left out: laid over cyan and pink it mixes to a muddy brown.
 const FIELDS: Field[] = [
+	{ id: "cyan", token: "cyan", x: 600, y: 560, width: 760, height: 460, alpha: 0.32 },
 	{
 		id: "blue",
 		token: "gradient-develop-start",
 		x: 820,
-		y: 470,
-		width: 840,
-		height: 520,
-		alpha: 0.26,
+		y: 500,
+		width: 820,
+		height: 500,
+		alpha: 0.22,
 	},
-	{ id: "cyan", token: "cyan", x: 640, y: 590, width: 720, height: 460, alpha: 0.34 },
-	{ id: "violet", token: "violet", x: 1100, y: 480, width: 800, height: 500, alpha: 0.22 },
-	{ id: "pink", token: "pink", x: 1290, y: 600, width: 680, height: 440, alpha: 0.18 },
-	{ id: "amber", token: "warning", x: 980, y: 690, width: 840, height: 400, alpha: 0.26 },
+	{ id: "violet", token: "violet", x: 1100, y: 520, width: 820, height: 500, alpha: 0.2 },
+	{ id: "pink", token: "pink", x: 1320, y: 580, width: 720, height: 440, alpha: 0.16 },
 ];
 
 const CENTRE = { x: 960, y: 540 };
@@ -146,14 +150,11 @@ function Glow({ field, open }: { field: Field; open: number }) {
 	);
 }
 
-// The Arabic logo: in at the centre, then up to make room as the button arrives.
+// The Arabic logo, in its final place from the start: the card's lines fill in under it, so
+// nothing on the card ever moves into anything else.
 function Logo() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.logo, frames: 16 });
-	const rise = interpolate(frame, [beats.button, beats.button + 20], [0, 1], {
-		...clamp,
-		easing: glide,
-	});
 
 	return (
 		<ArabicLogo
@@ -161,16 +162,18 @@ function Logo() {
 			style={{
 				opacity: shown,
 				scale: 0.96 + 0.04 * shown,
-				translate: `0 ${DROP * (1 - rise)}px`,
 			}}
 		/>
 	);
 }
 
-// The call to action, DESIGN.md's primary pill, rising in on "سجل".
+// The call to action, DESIGN.md's primary pill, rising in on "سجل", once the logo is in place.
+// On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
+// up rather than one more line.
 function Button() {
 	const frame = useCurrentFrame();
-	const shown = progress({ frame, at: beats.button, frames: 16 });
+	const shown = progress({ frame, at: beats.button, frames: 14 });
+	const offer = progress({ frame, at: beats.discount, frames: 16 });
 
 	return (
 		<div
@@ -178,7 +181,9 @@ function Button() {
 				...arabic("button-lg"),
 				marginTop: GAP.button,
 				height: BUTTON,
-				paddingInline: space("2xl"),
+				boxSizing: "border-box",
+				paddingInlineStart: space("2xl"),
+				paddingInlineEnd: space("2xl") + (INSET - space("2xl")) * offer,
 				display: "flex",
 				alignItems: "center",
 				borderRadius: radius("pill"),
@@ -190,11 +195,12 @@ function Button() {
 			}}
 		>
 			سجّل في الـ waitlist
+			<Discount offer={offer} />
 		</div>
 	);
 }
 
-// The address, under the button, on "xhire.net".
+// The address, under the button, on "إكس هاير دوت نت".
 function Address() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.address, frames: 14 });
@@ -212,6 +218,42 @@ function Address() {
 			}}
 		>
 			xhire.net
+		</div>
+	);
+}
+
+// The waitlist discount, a white tag at the button's end with ink type: the button inverted, so
+// the offer stands out inside it while the card stays ink on white, as DESIGN.md keeps every
+// control (its only colour is the mesh behind). It opens from nothing by widening its clip, so the button grows
+// evenly about the centre and nothing else on the card moves.
+function Discount({ offer }: { offer: number }) {
+	return (
+		<div
+			style={{
+				maxWidth: REACH * offer,
+				overflow: "hidden",
+				opacity: offer,
+			}}
+		>
+			<div
+				style={{
+					...arabic("button-lg"),
+					marginInlineStart: space("sm"),
+					height: DISCOUNT,
+					paddingInline: space("md"),
+					display: "flex",
+					alignItems: "center",
+					borderRadius: radius("pill"),
+					background: color("canvas-elevated"),
+					color: color("ink"),
+					fontWeight: 500,
+					whiteSpace: "nowrap",
+					// A flex row drops the space between its text and the number, so the gap keeps it.
+					gap: space("xxs"),
+				}}
+			>
+				خصم<span style={{ direction: "ltr", unicodeBidi: "isolate" }}>20%</span>
+			</div>
 		</div>
 	);
 }

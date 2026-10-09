@@ -14,6 +14,7 @@ import {
 	WATER,
 } from "@/projects/explainer/components/pipeline/layout";
 import {
+	BEST,
 	PARTICLES,
 	type Particle,
 	spotAt,
@@ -136,7 +137,7 @@ function Applicant({ particle }: { particle: Particle }) {
 	const frame = useCurrentFrame();
 	const spot = spotAt({ particle, frame });
 	if (!spot || spot.opacity <= 0) return null;
-	const best = particle.fate === 3;
+	const best = particle.fate === BEST;
 
 	return (
 		<circle

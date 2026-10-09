@@ -1,46 +1,77 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { float } from "@/projects/explainer/components/card";
-import { clamp, progress } from "@/projects/explainer/components/motion";
+import { clamp, glide } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/screening/beats";
-import { LENS, RING } from "@/projects/explainer/components/screening/layout";
-import { Mark } from "@/shared/brand";
+import { HERO, LENS, RING } from "@/projects/explainer/components/screening/layout";
+import { Trace } from "@/projects/explainer/components/trace";
 import { border, color } from "@/shared/theme";
 
-// The Xhire mark inside a lifted white circle, settling in on "XHire". Every CV passes under it.
+// Frames the lens takes to move from the middle of the frame to its place.
+const SETTLE = 14;
+
+// The mark's height inside the lens, as the still mark it used to hold.
+const MARK = 96;
+
+// The Xhire mark inside a lifted white circle. The mark draws itself large and centred on bare
+// canvas on "فبنينا إكس هاير"; then the circle comes up behind it as it glides to its place and
+// working size, before the first CV reaches it. Every CV passes under it.
+// Example: halfway through the move its centre is at (1040, 420) and its scale 1.25.
 export function Lens() {
 	const frame = useCurrentFrame();
-	const shown = progress({ frame, at: beats.lens, frames: 14 });
+	const settle = interpolate(frame, [beats.settle, beats.settle + SETTLE], [0, 1], {
+		...clamp,
+		easing: glide,
+	});
+	const mix = (from: number, to: number) => from + (to - from) * settle;
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: LENS.x - LENS.size / 2,
-				top: LENS.y - LENS.size / 2,
+				left: mix(HERO.x, LENS.x) - LENS.size / 2,
+				top: mix(HERO.y, LENS.y) - LENS.size / 2,
 				width: LENS.size,
 				height: LENS.size,
-				opacity: shown,
-				scale: 0.9 + 0.1 * shown,
+				scale: mix(HERO.scale, 1),
 			}}
 		>
+			<Circle settle={settle} />
 			<div
 				style={{
-					width: "100%",
-					height: "100%",
-					boxSizing: "border-box",
-					borderRadius: "50%",
-					background: color("canvas-elevated"),
-					border,
-					boxShadow: float,
+					position: "absolute",
+					inset: 0,
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
 				}}
 			>
-				<Mark height={96} />
+				<Trace
+					frame={frame}
+					at={beats.lens}
+					height={MARK}
+				/>
 			</div>
 			<Ring frame={frame} />
 		</div>
+	);
+}
+
+// The lens's lifted white circle, coming up behind the mark (fill, hairline and shadow
+// together) as the mark moves into its place.
+function Circle({ settle }: { settle: number }) {
+	return (
+		<div
+			style={{
+				position: "absolute",
+				inset: 0,
+				boxSizing: "border-box",
+				borderRadius: "50%",
+				background: color("canvas-elevated"),
+				border,
+				boxShadow: float,
+				opacity: settle,
+			}}
+		/>
 	);
 }
 

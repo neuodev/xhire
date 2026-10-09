@@ -5,12 +5,13 @@ import { area } from "@/projects/explainer/components/cheaters/layout";
 import { Reveal } from "@/projects/explainer/components/cheaters/reveal";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { progress } from "@/projects/explainer/components/motion";
-import { LucideFileCode, LucideSparkles } from "@/shared/icons";
+import { Highlighted } from "@/projects/explainer/components/syntax";
+import { LucideFileCode, LucideSparkles, LucideX } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
 // The take-home answer: generic code, a comment on every other line. `mark` orders the red
 // marks on the comment lines.
-const LINES = [
+export const LINES = [
 	{ id: "intro", text: "// This function solves the problem efficiently", mark: 0 },
 	{ id: "approach", text: "// It uses the best approach for performance", mark: 1 },
 	{ id: "signature", text: "function solve(input: string[]): string[] {" },
@@ -72,10 +73,26 @@ function Header() {
 				/>
 				<div style={{ ...text("code"), color: color("ink") }}>solution.ts</div>
 			</div>
+			<Verdicts />
+		</div>
+	);
+}
+
+// What the review found, from the right: written with AI (grey, not a fault in itself), then
+// the fault, poor quality (red).
+function Verdicts() {
+	return (
+		<div style={{ display: "flex", alignItems: "center", gap: space("xs"), direction: "rtl" }}>
 			<Chip
 				icon={LucideSparkles}
 				label="مكتوب بالـ AI"
 				at={beat.flip.task + 2}
+				tone="neutral"
+			/>
+			<Chip
+				icon={LucideX}
+				label="جودة رديئة"
+				at={beat.poor}
 			/>
 		</div>
 	);
@@ -94,7 +111,7 @@ function CodeLine({ line }: { line: Line }) {
 			}}
 		>
 			<Marker mark={line.mark} />
-			<span style={{ position: "relative" }}>{line.text}</span>
+			<Highlighted line={line.text} />
 		</div>
 	);
 }
@@ -102,7 +119,7 @@ function CodeLine({ line }: { line: Line }) {
 function Marker({ mark }: { mark?: number }) {
 	const frame = useCurrentFrame();
 	if (mark === undefined) return null;
-	const shown = progress({ frame, at: beat.flip.task + mark * 2, frames: 6 });
+	const shown = progress({ frame, at: beat.poor + mark * 2, frames: 6 });
 
 	return (
 		<div
