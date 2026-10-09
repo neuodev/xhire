@@ -6,6 +6,7 @@ import { type ComponentType, type RefObject, useEffect, useRef, useState } from 
 import { Meter } from "@/components/landing/meter";
 import { clamp, crossfade, ease } from "@/components/landing/motion";
 import { Apply } from "@/components/landing/scenes/apply";
+import { Call } from "@/components/landing/scenes/call";
 import { Interview } from "@/components/landing/scenes/interview";
 import { Post } from "@/components/landing/scenes/post";
 import { JOB_CODE, type SceneProps, useFlow } from "@/components/landing/scenes/scene";
@@ -26,6 +27,7 @@ const SCENES: { id: string; Scene: ComponentType<SceneProps> }[] = [
 	{ id: "post", Scene: Post },
 	{ id: "apply", Scene: Apply },
 	{ id: "screen", Scene: Screen },
+	{ id: "call", Scene: Call },
 	{ id: "task", Scene: Task },
 	{ id: "interview", Scene: Interview },
 	{ id: "shortlist", Scene: Shortlist },

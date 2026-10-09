@@ -1,7 +1,7 @@
 "use client";
 
 import { cx } from "class-variance-authority";
-import { Check, Sparkles } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { clamp, ease, phase, seeded } from "@/components/landing/motion";
@@ -39,14 +39,15 @@ const TOKEN_STYLE = { comment: "text-mute", keyword: "text-violet", string: "tex
 const LENGTH = CODE.flat().reduce((total, [, text]) => total + text.length, 0);
 
 // The submissions run through the review line on a loop; those who don't reach the interview
-// are the ones caught copying.
+// are the weak ones.
 const SUBMISSION = { width: 132, gap: 150, count: 7, speed: 70, top: 274 };
 const GATE = 280;
 const CAUGHT_RATE = 1 - START.interview / START.task;
 const ORDERS = Array.from({ length: SUBMISSION.count }, (_, order) => order);
 
-// Step 4: the task types itself out, then every submission crosses the review line: the ones
-// solved for real carry on blue, the ones copied from AI are stamped and drop out.
+// Step 5: the task types itself out, then every submission crosses the review line: the strong
+// ones carry on blue, the weak ones (handed in without understanding, AI or not) are stamped and
+// drop out.
 export function Task({ p, time }: SceneProps) {
 	const t = useTranslations("journey");
 	const shown = Math.round(LENGTH * clamp(p / 0.36));
@@ -151,14 +152,15 @@ function Submission({ order, p, time }: { order: number; p: number; time: number
 	);
 }
 
-// Red once caught, blue once through, plain until reviewed.
+// Red once caught, blue once through, plain until reviewed. Always opaque, so the review line
+// passes behind a card, never through it.
 function outline({ flagged, passed }: { flagged: boolean; passed: boolean }): string {
-	if (flagged) return "border-error bg-error/5 ring-1 ring-error";
+	if (flagged) return "border-error bg-canvas-elevated ring-1 ring-error";
 	if (passed) return "border-link bg-canvas-elevated ring-1 ring-link";
 	return "border-hairline bg-canvas-elevated shadow-whisper";
 }
 
-// What the review decided, pinned to the card's corner.
+// What the review decided, pinned to the card's corner: solid, so it reads over the card's edge.
 function Stamp({ done, caught, shown }: { done: boolean; caught: boolean; shown: number }) {
 	const t = useTranslations("journey");
 	if (!done) return null;
@@ -167,10 +169,10 @@ function Stamp({ done, caught, shown }: { done: boolean; caught: boolean; shown:
 	if (caught) {
 		return (
 			<span
-				className="absolute -top-3 -left-2 flex h-6 items-center gap-1 rounded-pill bg-error/10 px-2 text-body-sm font-medium text-error shadow-float"
+				className="absolute -top-3 -left-2 flex h-6 items-center gap-1 rounded-pill bg-error px-2 text-body-sm font-medium text-on-primary shadow-float"
 				style={style}
 			>
-				<Sparkles className="size-3" aria-hidden />
+				<X className="size-3" strokeWidth={3} aria-hidden />
 				{t("flagged")}
 			</span>
 		);

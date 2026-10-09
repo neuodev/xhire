@@ -51,6 +51,12 @@ export function crossfade({ index, at, count }: { index: number; at: number; cou
 	return { shown: Math.min(entered, left), rise: 1 - entered - (1 - left) };
 }
 
+// How far a voice's bar `order` reaches above its resting 6px at `time`, from 0 to 20 px: two
+// waves out of step, so the bars move like speech rather than in unison.
+export function voice({ order, time }: { order: number; time: number }): number {
+	return Math.abs(Math.sin(time * 7 + order * 0.7) * Math.sin(time * 2.3 + order)) * 20;
+}
+
 // The same number in [0, 1) for the same seed, so every visitor sees the same crowd.
 export function seeded(seed: number): number {
 	const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;

@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { ease, phase, seeded, smooth } from "@/components/landing/motion";
+import { ease, phase, seeded, smooth, voice } from "@/components/landing/motion";
 import { type SceneProps, useFlow } from "@/components/landing/scenes/scene";
 import { Mark } from "@/components/logo";
 
@@ -134,6 +134,7 @@ function Heard({ p, time }: SceneProps) {
 }
 
 function Bar({ order, time }: { order: number; time: number }) {
-	const height = 6 + Math.abs(Math.sin(time * 7 + order * 0.7) * Math.sin(time * 2.3 + order)) * 20;
-	return <i className="w-[3px] rounded-full bg-ink" style={{ height }} />;
+	return (
+		<i className="w-[3px] rounded-full bg-ink" style={{ height: 6 + voice({ order, time }) }} />
+	);
 }

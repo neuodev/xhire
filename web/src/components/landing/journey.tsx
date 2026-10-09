@@ -10,7 +10,7 @@ import { useClock } from "@/hooks/clock";
 import { useScrollProgress } from "@/hooks/scroll";
 import { useVisible } from "@/hooks/visible";
 
-const STEPS = ["post", "apply", "screen", "task", "interview", "shortlist"] as const;
+const STEPS = ["post", "apply", "screen", "call", "task", "interview", "shortlist"] as const;
 type Step = (typeof STEPS)[number];
 
 // How a job goes from its link to an offer, told by scrolling: the stage stays pinned while
@@ -26,7 +26,7 @@ export function Journey() {
 	return (
 		<section id="how" aria-label={t("title")} className="scroll-mt-16">
 			<Heading eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
-			<div ref={track} className="relative h-[640vh]">
+			<div ref={track} className="relative h-[750vh]">
 				<div className="sticky top-0 mx-auto grid h-dvh max-w-6xl content-center items-center gap-8 px-6 lg:grid-cols-[1fr_600px] lg:gap-18">
 					<Story at={at} track={track} />
 					<Stage at={at} time={time} />

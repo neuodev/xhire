@@ -47,11 +47,15 @@
 			},
 			"screen": {
 				"title": "We read every CV",
-				"body": "We read each applicant's CV and check their GitHub and LinkedIn as soon as they apply. Whoever fits moves on to the task."
+				"body": "We check each CV, GitHub and LinkedIn. Whoever fits moves on to the screening call."
+			},
+			"call": {
+				"title": "A screening call about their experience",
+				"body": "The assistant calls each candidate for 15 minutes about their CV. Whoever passes moves on to the task."
 			},
 			"task": {
 				"title": "A task from the job itself",
-				"body": "Each candidate solves a task from the real work, and we judge the quality of the solution, whether they wrote it or AI helped."
+				"body": "Each candidate solves a task from the real work. We judge the solution and their grasp of it, even if AI helped."
 			},
 			"interview": {
 				"title": "An interview with every candidate",
@@ -63,7 +67,7 @@
 			}
 		},
 		"job": {
-			"title": "Senior Backend Engineer",
+			"title": "Senior Software Engineer",
 			"details": "Cairo, full-time",
 			"open": "Open",
 			"copied": "Link copied",
@@ -79,12 +83,17 @@
 			"ar": "حدّثني عن آخر مشروع عملت عليه.",
 			"en": "Walk me through the last project you shipped."
 		},
+		"call": {
+			"label": "Screening call",
+			"called": "called"
+		},
 		"shortlist": "Shortlist",
 		"best": "Best",
 		"offer": "Send Mariam the offer",
 		"sent": "Offer sent to Mariam",
 		"meter": {
 			"applied": "applied",
+			"call": "called",
 			"task": "on the task",
 			"interview": "interviewed",
 			"best": "best"
