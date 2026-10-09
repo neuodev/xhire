@@ -47,7 +47,7 @@
 			},
 			"task": {
 				"title": "A task from the job itself",
-				"body": "Each candidate solves a technical task from the real work, and we flag who copied it from AI."
+				"body": "Each candidate solves a task from the real work, and we judge the quality of the solution, whether they wrote it or AI helped."
 			},
 			"interview": {
 				"title": "An interview with every candidate",
@@ -69,7 +69,7 @@
 		"task": "Technical task",
 		"review": "review",
 		"submitted": "Submitted",
-		"flagged": "AI",
+		"flagged": "Weak solution",
 		"voice": "Voice interview",
 		"questions": {
 			"ar": "حدّثني عن آخر مشروع عملت عليه.",
@@ -144,7 +144,7 @@
 		"fine": "For everyone who joins the waitlist before launch."
 	},
 	"footer": {
-		"about": "The AI hiring agent for recruiters in Egypt and the Gulf.",
+		"about": "The best candidate for every job, within a week.",
 		"product": "Product",
 		"account": "Account",
 		"rights": "© {year} Xhire. All rights reserved."
