@@ -15,7 +15,12 @@
 		"watch": "شاهد الفيديو",
 		"switchLocale": "English",
 		"signIn": "تسجيل الدخول",
-		"dashboard": "لوحة التحكم"
+		"dashboard": "لوحة التحكم",
+		"sections": {
+			"video": "الفيديو",
+			"how": "إزاي بيشتغل",
+			"pricing": "الأسعار"
+		}
 	},
 	"video": {
 		"label": "فيديو عن إكس هاير",
@@ -28,7 +33,7 @@
 		"fullscreen": "ملء الشاشة"
 	},
 	"journey": {
-		"eyebrow": "كيف يعمل",
+		"eyebrow": "إزاي بيشتغل",
 		"title": "من النشر إلى التعيين في أسبوع",
 		"description": "هذا ما يفعله إكس هاير مع كل متقدم، من أول لحظة.",
 		"step": "الخطوة {number}",

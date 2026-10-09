@@ -48,7 +48,10 @@ export function Pricing() {
 		setCounts((current) => settle({ ...current, [stage]: value }));
 
 	return (
-		<section id="pricing" className="flex min-h-dvh flex-col justify-center gap-10 px-6 py-10">
+		<section
+			id="pricing"
+			className="scroll-mt-16 flex min-h-dvh flex-col justify-center gap-10 px-6 py-10"
+		>
 			<Heading eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
 			<div className="mx-auto grid w-full max-w-6xl gap-6 rounded-lg border border-hairline bg-canvas-elevated p-5 shadow-float sm:p-6 lg:grid-cols-[1fr_340px] lg:gap-8">
 				<div className="flex min-w-0 flex-col gap-5">

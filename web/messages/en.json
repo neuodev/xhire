@@ -15,7 +15,12 @@
 		"watch": "Watch the video",
 		"switchLocale": "العربية",
 		"signIn": "Sign in",
-		"dashboard": "Dashboard"
+		"dashboard": "Dashboard",
+		"sections": {
+			"video": "Video",
+			"how": "How it works",
+			"pricing": "Pricing"
+		}
 	},
 	"video": {
 		"label": "Xhire explained",
