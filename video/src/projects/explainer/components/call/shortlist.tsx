@@ -210,7 +210,7 @@ function Disc() {
 		>
 			<Mark
 				height={MINI.mark}
-				white
+				inverted
 			/>
 		</div>
 	);

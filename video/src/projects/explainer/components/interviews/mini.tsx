@@ -91,7 +91,7 @@ function Interviewer({ seed }: { seed: string }) {
 			>
 				<Mark
 					height={MINI.mark}
-					white
+					inverted
 				/>
 			</div>
 			<Wave

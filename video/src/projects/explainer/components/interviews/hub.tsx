@@ -89,7 +89,7 @@ function Centre() {
 		>
 			<Mark
 				height={HUB.mark}
-				white
+				inverted
 			/>
 		</div>
 	);

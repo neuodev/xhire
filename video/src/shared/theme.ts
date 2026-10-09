@@ -49,8 +49,41 @@ function lookup<T>({ group, name, kind }: Lookup<T>): T {
 	return group[name];
 }
 
+// Which theme the videos are drawn in, picked when Studio starts or a render runs:
+//   REMOTION_THEME=dark pnpm video dev
+// Remotion hands REMOTION_-prefixed environment variables to the bundle. Unset, it is light,
+// DESIGN.md's own palette.
+const ThemeSchema = z.enum(["light", "dark"]);
+export const theme = ThemeSchema.parse(process.env.REMOTION_THEME ?? "light");
+
+// The dark side of every colour that changes. DESIGN.md defines light only, so these follow
+// Geist's dark ladder, the same values as the website's dark theme (web/src/app/globals.css);
+// the tokens the website does not have take the matching Geist dark step. The brand accents
+// (cyan, violet, pink, magenta, warning and the gradient stops) read on both grounds and stay.
+// Example: color("ink") is #171717 in light and #ededed in dark.
+const DARK: Record<string, string> = {
+	canvas: "#0a0a0a",
+	"canvas-elevated": "#111111",
+	hairline: "#2e2e2e",
+	"hairline-soft": "#1a1a1a",
+	ink: "#ededed",
+	body: "#a1a1a1",
+	faint: "#6e6e6e",
+	primary: "#ededed",
+	"on-primary": "#0a0a0a",
+	link: "#52a8ff",
+	"link-soft": "#0d2847",
+	"link-deep": "#9ccbff",
+	error: "#ff6166",
+	"error-deep": "#ff9592",
+	"warning-soft": "#2e1e05",
+	"warning-deep": "#ffb224",
+};
+
 export function color(name: string): string {
-	return lookup({ group: tokens.colors, name, kind: "color" });
+	const light = lookup({ group: tokens.colors, name, kind: "color" });
+	if (theme === "light" || !Object.hasOwn(DARK, name)) return light;
+	return DARK[name];
 }
 
 export function space(name: string): number {

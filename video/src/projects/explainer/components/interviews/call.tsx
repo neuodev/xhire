@@ -182,7 +182,7 @@ function Interviewer() {
 			>
 				<Mark
 					height={INTERVIEWER.mark}
-					white
+					inverted
 				/>
 			</div>
 			<Wave
