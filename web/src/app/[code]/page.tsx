@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { asUserId, route } from "@xhire/common";
+import { asUserId, kebab, route } from "@xhire/common";
 import { type Cv, models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound } from "next/navigation";
@@ -142,7 +142,11 @@ async function Applied({ id, appliedAt }: { id: string; appliedAt: number }) {
 			<p className="text-body-md text-body">
 				{t("description", { date: format.dateTime(appliedAt, { dateStyle: "medium" }) })}
 			</p>
-			<ButtonLink href={route("cApplication", { id })} className="self-start">
+			<ButtonLink
+				href={route("cApplication", { id })}
+				track="open-application"
+				className="self-start"
+			>
 				{t("action")}
 			</ButtonLink>
 		</>
@@ -155,7 +159,7 @@ async function Invite({ step }: { step: { name: "signUp" | "onboard"; href: stri
 	return (
 		<>
 			<p className="text-body-md text-body">{t(`${step.name}.description`)}</p>
-			<ButtonLink href={step.href} className="self-start">
+			<ButtonLink href={step.href} track={`apply-${kebab(step.name)}`} className="self-start">
 				{t(`${step.name}.action`)}
 			</ButtonLink>
 		</>

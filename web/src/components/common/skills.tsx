@@ -186,6 +186,7 @@ function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 				type="button"
 				aria-label={removeLabel}
 				title={removeLabel}
+				data-track="remove-skill"
 				onClick={onRemove}
 				className="flex size-7 items-center justify-center rounded-sm text-mute hover:text-ink"
 			>

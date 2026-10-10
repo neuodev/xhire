@@ -124,7 +124,7 @@ function Clear({ chosen, onClear }: { chosen: ChosenFilters; onClear(): void }) 
 	const t = useTranslations("openings.filters");
 	if (!isFiltered(toFilters(chosen))) return null;
 	return (
-		<Button variant="ghost" onClick={onClear}>
+		<Button variant="ghost" track="clear-filters" onClick={onClear}>
 			<X className="size-3.5" aria-hidden />
 			{t("clear")}
 		</Button>

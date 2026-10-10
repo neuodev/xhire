@@ -101,6 +101,7 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 				variant="ghost"
 				size="icon"
 				onClick={remove}
+				track="remove-cv"
 				disabled={busy || !removable}
 				aria-label={t("removeCv", { name: cv.name })}
 				title={removeTitle(removable, t("keepOne"), t("removeCv", { name: cv.name }))}

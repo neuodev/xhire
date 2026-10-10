@@ -57,7 +57,13 @@ function Elsewhere({ message }: { message: string }) {
 	return (
 		<div className="flex flex-col items-start gap-3">
 			<p className="text-body-md text-body">{message}</p>
-			<ButtonLink href={CAL.page} target="_blank" rel="noopener" variant="secondary">
+			<ButtonLink
+				href={CAL.page}
+				target="_blank"
+				rel="noopener"
+				variant="secondary"
+				track="open-cal"
+			>
 				{t("open")}
 			</ButtonLink>
 		</div>
@@ -87,6 +93,7 @@ function Time({ slot, length, timeZone }: { slot: string; length: number; timeZo
 				href={bookingLink({ slot, length })}
 				target="_blank"
 				rel="noopener"
+				data-track="pick-time"
 				className="flex h-10 items-center justify-center rounded-md border border-hairline text-label-sm text-ink transition-colors hover:border-ink"
 			>
 				{time.format(new Date(slot))}

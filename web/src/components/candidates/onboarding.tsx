@@ -55,7 +55,7 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 			<Section title={t("profile.cv")}>
 				<CvDrop file={cv} problem={cvProblem} onPick={pick} />
 			</Section>
-			<Button type="submit" size="lg" disabled={busy} className="self-end">
+			<Button type="submit" size="lg" track="save-profile" disabled={busy} className="self-end">
 				{t("candidateOnboarding.submit")}
 			</Button>
 		</form>

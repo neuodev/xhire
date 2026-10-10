@@ -12,7 +12,7 @@ export default async function NotFound() {
 			<p className="text-mono-eyebrow text-mute">{t("eyebrow")}</p>
 			<h1 className="text-heading-lg text-ink md:text-display-xl">{t("title")}</h1>
 			<p className="text-body-lg text-body">{t("description")}</p>
-			<ButtonLink href={route("home")} size="lg">
+			<ButtonLink href={route("home")} size="lg" track="home">
 				{t("home")}
 			</ButtonLink>
 		</main>

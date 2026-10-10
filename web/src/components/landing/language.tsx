@@ -12,7 +12,13 @@ export async function Language() {
 
 	return (
 		<form action={setLocale.bind(null, next)}>
-			<Button type="submit" variant="ghost" aria-label={t("switchLocale")} className="font-mono">
+			<Button
+				type="submit"
+				variant="ghost"
+				track="switch-language"
+				aria-label={t("switchLocale")}
+				className="font-mono"
+			>
 				{next}
 			</Button>
 		</form>

@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useState } from "react";
 
 type Props = {
+	// What is counted, as a stable id: analytics reports − and + as fewer-<id> and more-<id>.
+	id: string;
 	label: string;
 	value: number;
 	min: number;
@@ -16,7 +18,7 @@ type Props = {
 
 // A count set exactly: typed in, or stepped with − and +. What is being typed stays as typed
 // until it is a number within range, so a half-typed value never makes the river jump.
-export function Stepper({ label, value, min, max, step, onChange }: Props) {
+export function Stepper({ id, label, value, min, max, step, onChange }: Props) {
 	const t = useTranslations("pricing");
 	const [draft, setDraft] = useState<string | null>(null);
 	const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(next))));
@@ -55,6 +57,7 @@ export function Stepper({ label, value, min, max, step, onChange }: Props) {
 			<button
 				type="button"
 				aria-label={t("fewer", { stage: label })}
+				data-track={`fewer-${id}`}
 				disabled={value <= min}
 				onClick={() => set(value - step)}
 				className="grid size-9 place-items-center rounded-full text-body hover:text-ink disabled:opacity-30"
@@ -74,6 +77,7 @@ export function Stepper({ label, value, min, max, step, onChange }: Props) {
 			<button
 				type="button"
 				aria-label={t("more", { stage: label })}
+				data-track={`more-${id}`}
 				disabled={value >= max}
 				onClick={() => set(value + step)}
 				className="grid size-9 place-items-center rounded-full text-body hover:text-ink disabled:opacity-30"

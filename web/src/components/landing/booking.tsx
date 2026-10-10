@@ -27,7 +27,14 @@ async function Calendar() {
 	if (event) return <Booker event={event} />;
 
 	return (
-		<ButtonLink href={CAL.page} target="_blank" rel="noopener" size="lg" className="self-center">
+		<ButtonLink
+			href={CAL.page}
+			target="_blank"
+			rel="noopener"
+			size="lg"
+			track="open-cal"
+			className="self-center"
+		>
 			{t("open")}
 		</ButtonLink>
 	);

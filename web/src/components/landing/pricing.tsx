@@ -147,13 +147,16 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 				<span className="flex min-w-0 flex-col">
 					<span className="flex items-center gap-1">
 						<span className="text-label-sm text-ink">{label}</span>
-						<Hint label={t("about", { stage: label })}>{t(`stages.${stage}.about`)}</Hint>
+						<Hint label={t("about", { stage: label })} track={`about-${stage}`}>
+							{t(`stages.${stage}.about`)}
+						</Hint>
 					</span>
 					<span className="text-body-sm text-mute">
 						<Price stage={stage} />
 					</span>
 				</span>
 				<Stepper
+					id={stage}
 					label={label}
 					value={counts[stage]}
 					min={min}
@@ -205,7 +208,7 @@ function Total({ counts }: { counts: Counts }) {
 				</span>
 			</p>
 			<Bill counts={counts} />
-			<ButtonLink href={route("signUp")} size="lg" className="mt-5 w-full">
+			<ButtonLink href={route("signUp")} size="lg" className="mt-5 w-full" track="join-waitlist">
 				{t("home.cta")}
 			</ButtonLink>
 			<p className="mt-2 text-center text-body-sm text-mute">{t("pricing.fine")}</p>

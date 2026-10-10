@@ -8,7 +8,7 @@ import { Logo } from "@/components/logo";
 export default function AuthLayout({ children }: { children: ReactNode }) {
 	return (
 		<main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-6">
-			<Link href={route("home")}>
+			<Link href={route("home")} data-track="home">
 				<Logo className="text-2xl" />
 			</Link>
 			{children}

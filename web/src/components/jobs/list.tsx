@@ -42,6 +42,7 @@ function JobItem({ job }: { job: JobRow }) {
 		<li className="flex items-center gap-2 border-b border-hairline pe-4 transition-colors last:border-b-0 hover:bg-hairline-soft">
 			<Link
 				href={route("rJob", { id: job.id })}
+				data-track="open-job"
 				className="flex min-w-0 flex-1 items-center gap-4 py-4 ps-6"
 			>
 				<span className="flex min-w-0 flex-1 flex-col gap-1.5">

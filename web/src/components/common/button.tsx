@@ -28,16 +28,25 @@ export const buttonVariants = cva(
 	},
 );
 
-type ButtonStyle = VariantProps<typeof buttonVariants>;
+// `track` is the stable id analytics reports a click under (join-waitlist), as data-track.
+type ButtonStyle = VariantProps<typeof buttonVariants> & { track?: string };
 
 export function Button({
 	variant,
 	size,
 	className,
+	track,
 	type = "button",
 	...props
 }: ButtonStyle & ComponentProps<"button">) {
-	return <button type={type} className={buttonVariants({ variant, size, className })} {...props} />;
+	return (
+		<button
+			type={type}
+			data-track={track}
+			className={buttonVariants({ variant, size, className })}
+			{...props}
+		/>
+	);
 }
 
 // A link styled as a button, for navigation; Button is for actions.
@@ -45,7 +54,10 @@ export function ButtonLink({
 	variant,
 	size,
 	className,
+	track,
 	...props
 }: ButtonStyle & ComponentProps<typeof Link>) {
-	return <Link className={buttonVariants({ variant, size, className })} {...props} />;
+	return (
+		<Link data-track={track} className={buttonVariants({ variant, size, className })} {...props} />
+	);
 }

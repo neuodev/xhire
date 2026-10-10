@@ -11,14 +11,24 @@ import type { ReactNode } from "react";
 //
 //   <Hint label="About: Screening call">A 15-minute voice call …</Hint>
 //
-// `label` names the button for screen readers; `children` is the explanation.
-export function Hint({ label, children }: { label: string; children: ReactNode }) {
+// `label` names the button for screen readers; `children` is the explanation; `track` is the
+// id analytics reports opening it under.
+export function Hint({
+	label,
+	track,
+	children,
+}: {
+	label: string;
+	track?: string;
+	children: ReactNode;
+}) {
 	return (
 		<Popover.Root>
 			<Popover.Trigger
 				openOnHover
 				delay={150}
 				aria-label={label}
+				data-track={track}
 				className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-mute transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-link"
 			>
 				<Info className="size-3.5" aria-hidden />

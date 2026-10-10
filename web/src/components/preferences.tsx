@@ -62,7 +62,13 @@ async function LocaleChoice({ locale, current }: { locale: Locale; current: bool
 	const t = await getTranslations("settings.locales");
 	return (
 		<form action={setLocale.bind(null, locale)}>
-			<Button type="submit" variant="ghost" aria-pressed={current} lang={locale}>
+			<Button
+				type="submit"
+				variant="ghost"
+				track={`language-${locale}`}
+				aria-pressed={current}
+				lang={locale}
+			>
 				{t(locale)}
 			</Button>
 		</form>
@@ -76,7 +82,7 @@ async function ThemeChoice({ theme, current }: { theme: Theme; current: boolean 
 	const Icon = THEME_ICONS[theme];
 	return (
 		<form action={setTheme.bind(null, theme)}>
-			<Button type="submit" variant="ghost" aria-pressed={current}>
+			<Button type="submit" variant="ghost" track={`theme-${theme}`} aria-pressed={current}>
 				<Icon className="size-4" aria-hidden />
 				{t(theme)}
 			</Button>

@@ -97,6 +97,7 @@ function Opening({ job }: { job: ListedJob }) {
 		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">
 			<Link
 				href={route("posting", { code: job.code })}
+				data-track="open-opening"
 				className="flex items-center gap-4 px-6 py-4"
 			>
 				<span className="flex min-w-0 flex-1 flex-col gap-1.5">

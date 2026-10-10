@@ -67,7 +67,13 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 			</fieldset>
 			<CvDrop file={null} problem={uploadProblem} onPick={upload} disabled={busy} />
 			<Problem problem={problem} />
-			<Button type="submit" size="lg" disabled={busy || chosen === null} className="self-start">
+			<Button
+				type="submit"
+				size="lg"
+				track="apply"
+				disabled={busy || chosen === null}
+				className="self-start"
+			>
 				{t("submit")}
 			</Button>
 		</form>

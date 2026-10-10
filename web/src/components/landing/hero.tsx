@@ -13,10 +13,14 @@ export async function Hero() {
 	const t = await getTranslations("home");
 
 	return (
-		<section className="relative isolate flex flex-col items-center overflow-hidden px-6 pt-24 pb-20 text-center sm:pt-28">
+		<section
+			id="hero"
+			className="relative isolate flex flex-col items-center overflow-hidden px-6 pt-24 pb-20 text-center sm:pt-28"
+		>
 			<Mesh className="inset-x-0 top-10 mx-auto h-[520px] max-w-[1100px]" />
 			<a
 				href="#pricing"
+				data-track="see-discount"
 				className="flex h-9 items-center gap-2.5 rounded-pill border border-hairline bg-canvas-elevated/80 ps-1.5 pe-3.5 text-body-md text-body shadow-whisper backdrop-blur hover:text-ink"
 			>
 				<Discount />
@@ -28,10 +32,16 @@ export async function Hero() {
 			</h1>
 			<p className="mt-6 max-w-2xl text-body-lg text-body sm:text-lg">{t("tagline")}</p>
 			<div className="mt-9 flex flex-wrap justify-center gap-3">
-				<ButtonLink href={route("signUp")} size="lg">
+				<ButtonLink href={route("signUp")} size="lg" track="join-waitlist">
 					{t("cta")}
 				</ButtonLink>
-				<ButtonLink href="#video" variant="secondary" size="lg" className="ps-1.5">
+				<ButtonLink
+					href="#video"
+					variant="secondary"
+					size="lg"
+					className="ps-1.5"
+					track="watch-video"
+				>
 					<span className="grid size-8 place-items-center rounded-full bg-primary text-on-primary">
 						<Play className="size-3.5 fill-current" aria-hidden />
 					</span>

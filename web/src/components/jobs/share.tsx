@@ -29,7 +29,7 @@ export function Published({ link, onClose }: { link: string | null; onClose(): v
 						<Dialog.Close
 							aria-label={t("close")}
 							title={t("close")}
-							render={<Button variant="ghost" size="icon" className="-me-2" />}
+							render={<Button variant="ghost" size="icon" track="close-share" className="-me-2" />}
 						>
 							<X className="size-4" aria-hidden />
 						</Dialog.Close>
@@ -59,7 +59,7 @@ function LinkField({ link }: { link: string | null }) {
 			>
 				{link.replace(/^https?:\/\//, "")}
 			</p>
-			<Button className="w-full" onClick={() => copy(link)}>
+			<Button className="w-full" track="copy-link" onClick={() => copy(link)}>
 				<CopyIcon copied={copied} />
 				{t(copied ? "copied" : "copyLink")}
 			</Button>
@@ -74,7 +74,14 @@ export function CopyLink({ link }: { link: string }) {
 	const label = t(copied ? "copied" : "copyLink");
 
 	return (
-		<Button variant="ghost" size="icon" aria-label={label} title={label} onClick={() => copy(link)}>
+		<Button
+			variant="ghost"
+			size="icon"
+			track="copy-link"
+			aria-label={label}
+			title={label}
+			onClick={() => copy(link)}
+		>
 			<LinkIcon copied={copied} />
 		</Button>
 	);

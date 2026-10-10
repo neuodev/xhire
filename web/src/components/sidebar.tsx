@@ -1,7 +1,7 @@
 "use client";
 
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
-import { matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
+import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import { Briefcase, FileText, type LucideIcon, Search, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -92,7 +92,7 @@ function Switcher() {
 // Our logo in the page's language, leading back to the jobs.
 function Brand() {
 	return (
-		<Link href={route("cJobs")} className="px-2 text-base">
+		<Link href={route("cJobs")} data-track="home" className="px-2 text-base">
 			<Logo />
 		</Link>
 	);
@@ -113,6 +113,7 @@ function NavLink({ to, current, icon: Icon, label }: NavLinkProps) {
 	return (
 		<Link
 			href={route(to)}
+			data-track={kebab(to)}
 			aria-current={active ? "page" : undefined}
 			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
 		>
