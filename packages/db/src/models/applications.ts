@@ -7,6 +7,8 @@ import {
 	ApplicationSchema,
 	type ApplicationView,
 	ApplicationViewSchema,
+	type Salary,
+	SalarySchema,
 } from "@/schemas/applications";
 
 // Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
@@ -21,6 +23,8 @@ function selectViews() {
 			"applications.jobId",
 			"applications.userId",
 			"applications.cvId",
+			"applications.salaryMin",
+			"applications.salaryMax",
 			"applications.createdAt",
 			"cvs.name as cvName",
 			"jobs.code as jobCode",
@@ -84,23 +88,24 @@ export class Applications {
 		return row === undefined ? null : ApplicationSchema.parse(row);
 	}
 
-	// Applies the candidate to the job with a CV on their list. Only an open job takes
-	// applications, and only with a CV of the candidate's own they have not removed: anything
-	// else (a closed job, a draft, someone else's CV) applies nothing and gives null. Applying
-	// again changes nothing and gives the application they already made, with the CV they first
-	// sent.
+	// Applies the candidate to an open job with a CV still on their list and the salary they ask
+	// for. Anything else (a draft, a closed job, someone else's CV) gives null; an invalid salary
+	// throws (see SalarySchema). Applying again changes nothing and gives the first application.
 	async apply({
 		userId,
 		jobId,
 		cvId,
+		salary,
 	}: {
 		userId: UserId;
 		jobId: string;
 		cvId: string;
+		salary: Salary;
 	}): Promise<Application | null> {
+		const { salaryMin, salaryMax } = SalarySchema.parse(salary);
 		await db
 			.insertInto("applications")
-			.columns(["id", "jobId", "userId", "cvId", "createdAt"])
+			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt"])
 			.expression(
 				db
 					.selectFrom("jobs")
@@ -115,6 +120,8 @@ export class Applications {
 						"jobs.id as jobId",
 						eb.val(userId).as("userId"),
 						"cvs.id as cvId",
+						eb.val(salaryMin).as("salaryMin"),
+						eb.val(salaryMax).as("salaryMax"),
 						eb.val(Date.now()).as("createdAt"),
 					])
 					.where("jobs.id", "=", z.uuid().parse(jobId))

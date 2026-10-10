@@ -1,7 +1,7 @@
 "use server";
 
 import { route } from "@xhire/common";
-import { type Cv, JOB_CODE, models } from "@xhire/db";
+import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,18 +18,27 @@ import { checkCv, type StoredCv, storeCv } from "@/server/uploads";
 // CV picked is no longer on the candidate's list ("cvGone"; removed from another tab, say).
 export type ApplyProblem = "closed" | "cvGone";
 
-const ApplySchema = z.strictObject({ code: z.string().regex(JOB_CODE), cvId: z.uuid() });
+// Checked again here, since anyone can call this action without the form.
+const ApplySchema = z.strictObject({
+	code: z.string().regex(JOB_CODE),
+	cvId: z.uuid(),
+	salary: SalarySchema,
+});
 
-// Applies the candidate to the job at `code` with one of their CVs, and takes them to their
-// application's page. Having applied already takes them there too: the first application
-// stays, with the CV it was sent with. Otherwise, why it did not go through.
-export async function apply(input: { code: string; cvId: string }): Promise<ApplyProblem> {
+// Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
+// and takes them to their application's page. Having applied already takes them there too, the
+// first application unchanged. Otherwise, why it did not go through.
+export async function apply(input: {
+	code: string;
+	cvId: string;
+	salary: Salary;
+}): Promise<ApplyProblem> {
 	const { userId } = await requireCandidate();
-	const { code, cvId } = ApplySchema.parse(input);
+	const { code, cvId, salary } = ApplySchema.parse(input);
 	const job = await models.jobs.getPublished(code);
 	if (job === null || job.status !== "open") return "closed";
 
-	const application = await models.applications.apply({ userId, jobId: job.id, cvId });
+	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
 	if (application === null) return "cvGone";
 	revalidatePath(route("posting", { code }));
 	revalidatePath(route("cApplications"));

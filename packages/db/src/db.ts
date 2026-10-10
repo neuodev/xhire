@@ -102,6 +102,8 @@ export type Tables = {
 		jobId: string;
 		userId: string;
 		cvId: string;
+		salaryMin: number;
+		salaryMax: number;
 		createdAt: number;
 	};
 };
