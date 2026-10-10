@@ -1,10 +1,12 @@
 import { route } from "@xhire/common";
-import { type ApplicationView, models } from "@xhire/db";
+import { type ApplicationView, models, type Salary } from "@xhire/db";
 import { notFound } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
+import { useSalaryText } from "@/components/applications/salary";
 import { Timeline } from "@/components/applications/timeline";
 import { ButtonLink } from "@/components/common/button";
 import { Section } from "@/components/common/section";
@@ -50,7 +52,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	);
 }
 
-// The job applied to: its title, its basics beneath, and the link to its page.
+// The job applied to: its title, its basics, the salary asked for, and the link to its page.
 async function Header({ title, application }: { title: string; application: ApplicationView }) {
 	const t = await getTranslations("application");
 	return (
@@ -60,6 +62,9 @@ async function Header({ title, application }: { title: string; application: Appl
 					<bdi>{title}</bdi>
 				</h1>
 				<Basics job={application.job} />
+				<AskedSalary
+					salary={{ salaryMin: application.salaryMin, salaryMax: application.salaryMax }}
+				/>
 			</div>
 			<ButtonLink
 				href={route("posting", { code: application.job.code })}
@@ -70,6 +75,13 @@ async function Header({ title, application }: { title: string; application: Appl
 			</ButtonLink>
 		</header>
 	);
+}
+
+// The salary asked for, read-only: "Your expected salary: 20,000–30,000 EGP / month".
+function AskedSalary({ salary }: { salary: Salary }) {
+	const t = useTranslations("application.salary");
+	const text = useSalaryText(salary);
+	return <p className="text-body-sm text-body">{t("asked", { salary: text })}</p>;
 }
 
 // The job has stopped taking applications; the ones it took still go on.

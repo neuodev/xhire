@@ -297,6 +297,24 @@
 				"action": "Finish your profile"
 			},
 			"pickCv": "The CV to send",
+			"salary": {
+				"label": "Expected monthly salary",
+				"hint": "You can't change it after you apply.",
+				"currency": "EGP",
+				"min": {
+					"label": "From",
+					"placeholder": "20000"
+				},
+				"max": {
+					"label": "To",
+					"placeholder": "30000"
+				},
+				"errors": {
+					"required": "Enter both amounts.",
+					"amount": "Enter an amount without fractions, up to {max}.",
+					"order": "“To” is lower than “From”. Enter a higher amount."
+				}
+			},
 			"submit": "Apply",
 			"errors": {
 				"closed": "This job is no longer accepting applications.",
@@ -308,6 +326,11 @@
 		"title": "Your application",
 		"where": "Where your application stands",
 		"viewJob": "View the job",
+		"salary": {
+			"asked": "Your expected salary: {salary}",
+			"range": "{min}–{max} EGP / month",
+			"exact": "{amount} EGP / month"
+		},
 		"stages": {
 			"applied": {
 				"title": "Applied",
