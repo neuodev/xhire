@@ -21,7 +21,7 @@ export default async function DashboardPage() {
 				<header className="flex items-center justify-between gap-4">
 					<h1 className="text-heading-lg text-ink">{t("title")}</h1>
 					<form action={createJob}>
-						<Button type="submit">
+						<Button type="submit" track="create-job">
 							<Plus className="size-4" aria-hidden />
 							{t("create")}
 						</Button>

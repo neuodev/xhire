@@ -66,6 +66,7 @@ function Bar({
 			<div className="flex gap-1">
 				<Arrow
 					label={t("previous")}
+					track="previous-month"
 					disabled={month <= place.month}
 					onClick={() => onMonth(shift({ month, by: -1 }))}
 				>
@@ -73,6 +74,7 @@ function Bar({
 				</Arrow>
 				<Arrow
 					label={t("next")}
+					track="next-month"
 					disabled={month >= shift({ month: place.month, by: AHEAD })}
 					onClick={() => onMonth(shift({ month, by: 1 }))}
 				>
@@ -85,11 +87,13 @@ function Bar({
 
 function Arrow({
 	label,
+	track,
 	disabled,
 	onClick,
 	children,
 }: {
 	label: string;
+	track: string;
 	disabled: boolean;
 	onClick(): void;
 	children: ReactNode;
@@ -98,6 +102,7 @@ function Arrow({
 		<button
 			type="button"
 			aria-label={label}
+			data-track={track}
 			disabled={disabled}
 			onClick={onClick}
 			className="grid size-8 place-items-center rounded-pill text-body hover:bg-hairline-soft hover:text-ink disabled:opacity-30"
@@ -201,6 +206,7 @@ function Day({
 			type="button"
 			disabled={tone !== "free" && tone !== "chosen"}
 			aria-pressed={tone === "chosen"}
+			data-track="pick-day"
 			onClick={() => onDay(date)}
 			className={cx(
 				"relative grid aspect-square place-items-center rounded-md text-body-md transition-colors",

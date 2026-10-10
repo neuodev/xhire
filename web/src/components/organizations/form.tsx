@@ -58,7 +58,7 @@ export function OrganizationForm() {
 			<WebsiteField form={form} />
 			<SizeField form={form} />
 			<Failed show={failed} />
-			<Button type="submit" size="lg" disabled={busy} className="mt-2">
+			<Button type="submit" size="lg" track="create-company" disabled={busy} className="mt-2">
 				{t("submit")}
 			</Button>
 		</form>

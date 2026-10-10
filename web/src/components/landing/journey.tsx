@@ -70,6 +70,7 @@ function Tick({ index, at, onJump }: { index: number; at: number; onJump(index: 
 			type="button"
 			onClick={() => onJump(index)}
 			aria-label={t("step", { number: index + 1 })}
+			data-track={`step-${index + 1}`}
 			className="py-2"
 		>
 			<span className="block h-1 w-8 overflow-hidden rounded-full bg-hairline">

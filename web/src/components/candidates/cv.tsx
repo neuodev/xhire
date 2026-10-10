@@ -128,7 +128,13 @@ const link = "truncate hover:underline focus-visible:outline-2 focus-visible:out
 // list too, since an application may still name one.
 export function CvLink({ id, name, className }: { id: string; name: string; className?: string }) {
 	return (
-		<a href={route("cCv", { id })} target="_blank" rel="noopener" className={cx(link, className)}>
+		<a
+			href={route("cCv", { id })}
+			target="_blank"
+			rel="noopener"
+			data-track="open-cv"
+			className={cx(link, className)}
+		>
 			<bdi>{name}</bdi>
 		</a>
 	);
@@ -142,7 +148,7 @@ function Picked({ file }: { file: File | null }) {
 	return (
 		<span className="flex min-w-0 items-center gap-1.5 text-body-sm text-body">
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
-			<a href={url} target="_blank" rel="noopener" className={link}>
+			<a href={url} target="_blank" rel="noopener" data-track="open-picked-cv" className={link}>
 				<bdi>{file.name}</bdi>
 			</a>
 		</span>

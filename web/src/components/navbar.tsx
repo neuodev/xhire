@@ -42,7 +42,7 @@ function CrumbLabel({ crumb, last }: { crumb: Crumb; last: boolean }) {
 			</span>
 		);
 	return (
-		<Link href={crumb.href} className="truncate text-body hover:text-ink">
+		<Link href={crumb.href} data-track="breadcrumb" className="truncate text-body hover:text-ink">
 			{crumb.label}
 		</Link>
 	);

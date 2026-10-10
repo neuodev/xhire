@@ -27,7 +27,7 @@ export default async function CandidateOnboardingPage({
 
 	return (
 		<main className="flex min-h-dvh flex-col items-center gap-8 px-6 py-12">
-			<Link href={route("home")}>
+			<Link href={route("home")} data-track="home">
 				<Logo className="text-2xl" />
 			</Link>
 			<header className="flex max-w-2xl flex-col gap-2 text-center">

@@ -1,0 +1,84 @@
+import type { Config, OverridedMixpanel } from "mixpanel-browser";
+
+// Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
+// nothing loads and every call below does nothing. Next inlines the token at build time, so a
+// production build takes it from .env.production, and `next dev` from .env.development.local:
+// local development is tracked only when a dev token is set there.
+const TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
+// The project's data residency, e.g. https://api-eu.mixpanel.com. Unset is Mixpanel's US host.
+const HOST = process.env.NEXT_PUBLIC_MIXPANEL_HOST;
+
+// Every event and its properties. Names and values are lower kebab-case; a label is a stable
+// id, never translated text, so both languages count as one.
+type Events = {
+	// `page` is the route's pattern (/r/jobs/:id), so every job counts as one page.
+	"page-viewed": { page: string };
+	// The first time a section is half on screen in a session.
+	"section-viewed": { section: string; page: string };
+	"video-played": { section: "video" };
+	"video-progress": { section: "video"; percent: 25 | 50 | 75 };
+	"video-completed": { section: "video" };
+	// `labelled` is false when the element had no data-track and the label is its text.
+	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
+};
+
+// Session replay records every session for now, while traffic is low. Mixpanel masks every
+// input and all text by default, and blocks images, video and audio; only content marked
+// data-public (the landing page) shows its text.
+const CONFIG: Partial<Config> = {
+	...(HOST && { api_host: HOST }),
+	track_pageview: false,
+	record_sessions_percent: 100,
+	record_mask_all_inputs: true,
+	record_mask_all_text: true,
+	record_unmask_text_selector: "[data-public]",
+};
+
+let loading: Promise<OverridedMixpanel> | null = null;
+
+// Mixpanel, loaded and started on first use so it stays out of the page's first bundle. Null
+// when tracking is off.
+function mixpanel(): Promise<OverridedMixpanel> | null {
+	if (!TOKEN) return null;
+	loading ??= import("mixpanel-browser").then(({ default: client }) => {
+		client.init(TOKEN, CONFIG);
+		return client;
+	});
+	return loading;
+}
+
+// Properties sent with every event, kept to restore after forget().
+const supers: Record<string, string> = {};
+
+export function track<Event extends keyof Events>(event: Event, properties: Events[Event]): void {
+	void mixpanel()?.then((client) => client.track(event, properties));
+}
+
+export function register(properties: Record<string, string>): void {
+	Object.assign(supers, properties);
+	void mixpanel()?.then((client) => client.register(properties));
+}
+
+// Ties this browser's events to a signed-in user, with their role on their profile.
+export function identify(userId: string, role: "recruiter" | "candidate"): void {
+	void mixpanel()?.then((client) => {
+		client.identify(userId);
+		client.people.set({ role });
+	});
+}
+
+// Forgets a user Mixpanel still remembers once no one is signed in, so the next visitor on this
+// browser starts anonymous. Mixpanel keeps the identity across visits, so this also covers a
+// session that expired or a sign-out in another tab.
+export function forget(): void {
+	void mixpanel()?.then((client) => {
+		if (!client.get_property("$user_id")) return;
+		client.reset();
+		client.register(supers);
+	});
+}
+
+export function isTracking(): boolean {
+	return Boolean(TOKEN);
+}

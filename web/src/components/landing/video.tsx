@@ -7,6 +7,7 @@ import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
+import { track } from "@/analytics/client";
 import { Button } from "@/components/common/button";
 import { VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
@@ -60,6 +61,7 @@ function Cover({ onStart }: { onStart(): void }) {
 			type="button"
 			onClick={onStart}
 			aria-label={t("play")}
+			data-track="play-video"
 			className="group relative isolate flex size-full flex-col items-center justify-center gap-6 sm:gap-8"
 		>
 			<Mesh className="inset-[18%]" />
@@ -89,6 +91,7 @@ function Player({ requests }: { requests: number }) {
 	const [playing, setPlaying] = useState(false);
 	const [muted, setMuted] = useState(false);
 	const [time, setTime] = useState({ at: 0, length: 0 });
+	const report = useReport();
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each new request plays the video.
 	useEffect(() => {
@@ -126,10 +129,15 @@ function Player({ requests }: { requests: number }) {
 			<Footage
 				ref={video}
 				onClick={toggle}
+				onPlay={report.played}
 				onPlaying={() => setPlaying(true)}
 				onPause={() => setPlaying(false)}
+				onEnded={report.ended}
 				onError={() => setPlaying(false)}
-				onTimeUpdate={sync}
+				onTimeUpdate={(event) => {
+					sync();
+					report.progressed(event.currentTarget);
+				}}
 				onLoadedMetadata={sync}
 			/>
 			<div
@@ -144,6 +152,7 @@ function Player({ requests }: { requests: number }) {
 					size="icon"
 					onClick={toggle}
 					aria-label={t(playing ? "pause" : "play")}
+					track="toggle-play"
 				>
 					<PlayIcon playing={playing} />
 				</Button>
@@ -166,6 +175,7 @@ function Player({ requests }: { requests: number }) {
 					size="icon"
 					onClick={mute}
 					aria-label={t(muted ? "unmute" : "mute")}
+					track="toggle-sound"
 				>
 					<SoundIcon muted={muted} />
 				</Button>
@@ -174,12 +184,43 @@ function Player({ requests }: { requests: number }) {
 					size="icon"
 					onClick={() => void frame.current?.requestFullscreen()}
 					aria-label={t("fullscreen")}
+					track="fullscreen"
 				>
 					<Maximize className="size-4" aria-hidden />
 				</Button>
 			</div>
 		</div>
 	);
+}
+
+const MARKS = [25, 50, 75] as const;
+
+// Reports each watch of the video: its start, every mark it passes (25, 50 and 75%), and its
+// end. Each counts once per watch through: resuming after a pause is not a new play, and
+// seeking back past a mark does not count it again, until the video ends.
+function useReport() {
+	const started = useRef(false);
+	const reached = useRef(new Set<number>());
+
+	return {
+		played() {
+			if (started.current) return;
+			started.current = true;
+			track("video-played", { section: "video" });
+		},
+		progressed(element: HTMLVideoElement) {
+			const percent = (element.currentTime / element.duration) * 100;
+			for (const mark of MARKS.filter((mark) => percent >= mark && !reached.current.has(mark))) {
+				reached.current.add(mark);
+				track("video-progress", { section: "video", percent: mark });
+			}
+		},
+		ended() {
+			started.current = false;
+			reached.current.clear();
+			track("video-completed", { section: "video" });
+		},
+	};
 }
 
 // The video itself. It has no caption track, since the captions are burned in.

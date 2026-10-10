@@ -181,6 +181,7 @@ function Composer() {
 			<Button
 				type="submit"
 				size="icon"
+				track="send-message"
 				disabled={!ready || isSending || text.trim() === ""}
 				aria-label={t("send")}
 				title={t("send")}

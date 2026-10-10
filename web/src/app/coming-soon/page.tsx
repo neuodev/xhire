@@ -29,7 +29,7 @@ export default async function ComingSoon() {
 	return (
 		<div className="flex min-h-dvh flex-col">
 			<header className="mx-auto flex h-16 w-full max-w-6xl items-center border-b border-hairline px-6">
-				<Link href={route("home")} aria-label={logo("home")}>
+				<Link href={route("home")} aria-label={logo("home")} data-track="home">
 					<Logo className="text-xl" />
 				</Link>
 			</header>
@@ -41,7 +41,13 @@ export default async function ComingSoon() {
 				<p className="mt-4 max-w-md text-body-lg text-body">
 					{t("description", { discount: DISCOUNT_LABEL })}
 				</p>
-				<ButtonLink href={route("home")} variant="secondary" size="lg" className="mt-8">
+				<ButtonLink
+					href={route("home")}
+					variant="secondary"
+					size="lg"
+					track="home"
+					className="mt-8"
+				>
 					{t("home")}
 				</ButtonLink>
 			</main>

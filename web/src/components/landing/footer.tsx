@@ -10,7 +10,7 @@ import { Logo } from "@/components/logo";
 
 const SUPPORT = "support@xhire.net";
 
-type Item = { href: string; label: string };
+type Item = { href: string; label: string; track: string };
 
 // DESIGN.md's footer: what we are and a way to see it, the page's sections, the ways in and how
 // to reach us, over a bar with the year and the language.
@@ -19,21 +19,22 @@ export async function Footer() {
 	const product: Item[] = SECTIONS.map((id) => ({
 		href: `#${id}`,
 		label: t(`home.sections.${id}`),
+		track: id,
 	}));
 	const account: Item[] = [
-		{ href: route("signUp"), label: t("home.cta") },
-		{ href: route("signIn"), label: t("home.signIn") },
+		{ href: route("signUp"), label: t("home.cta"), track: "join-waitlist" },
+		{ href: route("signIn"), label: t("home.signIn"), track: "sign-in" },
 	];
 
 	return (
 		<footer className="border-t border-hairline">
 			<div className="mx-auto grid max-w-6xl gap-10 px-6 pt-16 pb-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
 				<div className="flex flex-col items-start gap-4">
-					<Link href={route("home")} aria-label={t("logo.home")}>
+					<Link href={route("home")} aria-label={t("logo.home")} data-track="home">
 						<Logo className="text-xl" />
 					</Link>
 					<p className="max-w-xs text-body-md text-body">{t("footer.about")}</p>
-					<ButtonLink href="#demo" variant="secondary">
+					<ButtonLink href="#demo" variant="secondary" track="book-demo">
 						{t("home.sections.demo")}
 					</ButtonLink>
 				</div>
@@ -59,11 +60,21 @@ function Column({ title, items }: { title: string; items: Item[] }) {
 		<nav aria-label={title} className="flex flex-col gap-3">
 			<span className="text-label-sm text-ink">{title}</span>
 			{items.map((item) => (
-				<Link key={item.href} href={item.href} className="text-body-md text-body hover:text-ink">
-					{item.label}
-				</Link>
+				<ItemLink key={item.href} item={item} />
 			))}
 		</nav>
+	);
+}
+
+function ItemLink({ item }: { item: Item }) {
+	return (
+		<Link
+			href={item.href}
+			data-track={item.track}
+			className="text-body-md text-body hover:text-ink"
+		>
+			{item.label}
+		</Link>
 	);
 }
 
@@ -77,12 +88,13 @@ async function Contact() {
 			<a
 				href={`mailto:${SUPPORT}`}
 				dir="ltr"
+				data-track="email-support"
 				className="flex w-fit items-center gap-2 text-body-md text-body hover:text-ink"
 			>
 				<Mail className="size-4 text-mute" aria-hidden />
 				{SUPPORT}
 			</a>
-			<Link href="#demo" className="text-body-md text-body hover:text-ink">
+			<Link href="#demo" data-track="book-demo" className="text-body-md text-body hover:text-ink">
 				{t("footer.call")}
 			</Link>
 		</div>

@@ -67,6 +67,7 @@ function Lengths({
 					key={minutes}
 					type="button"
 					aria-pressed={minutes === length}
+					data-track={`length-${minutes}`}
 					onClick={() => onLength(minutes)}
 					className="rounded-sm px-2.5 py-1 font-mono text-body-sm text-body hover:text-ink aria-pressed:bg-hairline-soft aria-pressed:text-ink"
 				>

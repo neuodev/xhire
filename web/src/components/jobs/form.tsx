@@ -123,11 +123,11 @@ function Actions({ jobId }: { jobId: string }) {
 
 	return (
 		<div className="flex gap-2">
-			<Button type="submit" variant="secondary" disabled={busy}>
+			<Button type="submit" variant="secondary" track="save-job" disabled={busy}>
 				<Save className="size-4" aria-hidden />
 				{t("save")}
 			</Button>
-			<Button disabled={busy} onClick={publish}>
+			<Button track="publish-job" disabled={busy} onClick={publish}>
 				<Globe className="size-4" aria-hidden />
 				{t("publish")}
 			</Button>
@@ -170,10 +170,10 @@ function Conflict({ name }: { name: Name }) {
 	return (
 		<div role="status" className="flex flex-wrap items-center gap-2 text-body-sm text-body">
 			<span>{t("conflict")}</span>
-			<Button variant="ghost" onClick={() => form.resolve(name, "theirs")}>
+			<Button variant="ghost" track="use-theirs" onClick={() => form.resolve(name, "theirs")}>
 				{t("useTheirs")}
 			</Button>
-			<Button variant="ghost" onClick={() => form.resolve(name, "mine")}>
+			<Button variant="ghost" track="keep-mine" onClick={() => form.resolve(name, "mine")}>
 				{t("keepMine")}
 			</Button>
 		</div>

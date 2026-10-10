@@ -10,6 +10,7 @@ import {
 	useEditorState,
 } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { kebab } from "@xhire/common";
 import {
 	Bold,
 	Heading2,
@@ -147,6 +148,7 @@ function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 				<ToolbarButton
 					key={action.name}
 					label={t(action.name)}
+					track={`format-${kebab(action.name)}`}
 					icon={action.icon}
 					pressed={active[action.name]}
 					onClick={action.run}
@@ -157,13 +159,20 @@ function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 	);
 }
 
-type ToolbarButtonProps = { label: string; icon: LucideIcon; pressed: boolean; onClick(): void };
+type ToolbarButtonProps = {
+	label: string;
+	track: string;
+	icon: LucideIcon;
+	pressed: boolean;
+	onClick(): void;
+};
 
-function ToolbarButton({ label, icon: Icon, pressed, onClick }: ToolbarButtonProps) {
+function ToolbarButton({ label, track, icon: Icon, pressed, onClick }: ToolbarButtonProps) {
 	return (
 		<Button
 			variant="ghost"
 			size="icon"
+			track={track}
 			aria-label={label}
 			title={label}
 			aria-pressed={pressed}
@@ -206,6 +215,7 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 					<Button
 						variant="ghost"
 						size="icon"
+						track="format-link"
 						aria-label={t("link")}
 						title={t("link")}
 						aria-pressed={active}
@@ -226,7 +236,12 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 								dir="ltr"
 								className="w-64"
 							/>
-							<Button type="submit" variant="secondary" disabled={normalizeUrl(href) === null}>
+							<Button
+								type="submit"
+								variant="secondary"
+								track="apply-link"
+								disabled={normalizeUrl(href) === null}
+							>
 								{t("applyLink")}
 							</Button>
 							<RemoveLink show={active} onClick={remove} />
@@ -245,6 +260,7 @@ function RemoveLink({ show, onClick }: { show: boolean; onClick(): void }) {
 		<Button
 			variant="ghost"
 			size="icon"
+			track="remove-link"
 			aria-label={t("removeLink")}
 			title={t("removeLink")}
 			onClick={onClick}

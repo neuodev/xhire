@@ -20,7 +20,12 @@ export async function Header() {
 	return (
 		<header className="sticky top-0 z-50 border-b border-hairline bg-canvas/80 backdrop-blur-md backdrop-saturate-150">
 			<div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-6">
-				<Link href={route("home")} aria-label={logo("home")} className="justify-self-start">
+				<Link
+					href={route("home")}
+					aria-label={logo("home")}
+					data-track="home"
+					className="justify-self-start"
+				>
 					<Logo className="text-xl" />
 				</Link>
 				<Sections />
@@ -49,6 +54,7 @@ function Section({ id, label }: { id: string; label: string }) {
 	return (
 		<a
 			href={`#${id}`}
+			data-track={id}
 			className="rounded-pill px-3 py-1.5 text-body-md text-body transition-colors hover:bg-hairline-soft hover:text-ink"
 		>
 			{label}
@@ -65,14 +71,18 @@ async function Entry() {
 		<>
 			<Show when="signed-out">
 				<SignInButton>
-					<Button variant="secondary">{t("signIn")}</Button>
+					<Button variant="secondary" track="sign-in">
+						{t("signIn")}
+					</Button>
 				</SignInButton>
-				<ButtonLink href={route("signUp")} className="hidden sm:inline-flex">
+				<ButtonLink href={route("signUp")} track="join-waitlist" className="hidden sm:inline-flex">
 					{t("cta")}
 				</ButtonLink>
 			</Show>
 			<Show when="signed-in">
-				<ButtonLink href={route("rJobs")}>{t("dashboard")}</ButtonLink>
+				<ButtonLink href={route("rJobs")} track="open-dashboard">
+					{t("dashboard")}
+				</ButtonLink>
 			</Show>
 		</>
 	);

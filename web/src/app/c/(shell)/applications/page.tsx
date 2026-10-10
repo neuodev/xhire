@@ -39,7 +39,9 @@ async function Empty() {
 	return (
 		<div className="flex flex-col items-start gap-4 rounded-md border border-hairline bg-canvas-elevated p-6">
 			<p className="text-body-lg text-body">{t("empty")}</p>
-			<ButtonLink href={route("cJobs")}>{t("browse")}</ButtonLink>
+			<ButtonLink href={route("cJobs")} track="browse-jobs">
+				{t("browse")}
+			</ButtonLink>
 		</div>
 	);
 }

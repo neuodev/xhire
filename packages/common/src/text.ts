@@ -32,6 +32,11 @@ export function westernDigits(text: string): string {
 		.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }
 
+// A camelCase name in our enums' kebab-case: bulletList → bullet-list, rJobs → r-jobs.
+export function kebab(name: string): string {
+	return name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
 // Whether text is written in Arabic: it has an Arabic letter.
 export function isArabic(text: string): boolean {
 	return /\p{Script=Arabic}/u.test(text);

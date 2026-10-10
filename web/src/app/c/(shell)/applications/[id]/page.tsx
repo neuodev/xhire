@@ -61,7 +61,11 @@ async function Header({ title, application }: { title: string; application: Appl
 				</h1>
 				<Basics job={application.job} />
 			</div>
-			<ButtonLink href={route("posting", { code: application.job.code })} variant="secondary">
+			<ButtonLink
+				href={route("posting", { code: application.job.code })}
+				variant="secondary"
+				track="view-job"
+			>
 				{t("viewJob")}
 			</ButtonLink>
 		</header>

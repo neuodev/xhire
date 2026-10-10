@@ -79,7 +79,12 @@ export function Photo() {
 						className="hidden"
 						aria-label={t("change")}
 					/>
-					<Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+					<Button
+						variant="secondary"
+						track="change-photo"
+						disabled={busy}
+						onClick={() => input.current?.click()}
+					>
 						{t("change")}
 					</Button>
 					<Remove show={account.hasImage} disabled={busy} onRemove={() => void save(null)} />
@@ -102,7 +107,7 @@ function Remove({
 	const t = useTranslations("profile.photo");
 	if (!show) return null;
 	return (
-		<Button variant="ghost" disabled={disabled} onClick={onRemove}>
+		<Button variant="ghost" track="remove-photo" disabled={disabled} onClick={onRemove}>
 			{t("remove")}
 		</Button>
 	);
