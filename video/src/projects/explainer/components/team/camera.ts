@@ -4,6 +4,7 @@ import { HEADED } from "@/projects/explainer/components/week/heading";
 import { CARD, COLUMNS, type Place } from "@/projects/explainer/components/week/layout";
 import { shownHeight, shownWidth } from "@/projects/explainer/components/week/week";
 import { type Format, FRAMES, SAFE, SAFE_CENTRE } from "@/projects/explainer/format";
+import { type Language, localized } from "@/projects/explainer/language";
 
 // Landscape: the frame above the captions' strip, which starts at y 900.
 const ABOVE = 900;
@@ -38,47 +39,56 @@ type Grid = {
 	area: { top: number; bottom: number };
 };
 
-// The four places, in TEAM's order read right to left: أحمد top right, سارة top left, عمر
-// bottom right, ندى bottom left. Each row is a heading (72) over a card, and the two rows sit
-// `gap.row` apart, centred between `area.top` and `area.bottom`.
-function gridOf({ format, scale, gap, area }: Grid & { format: Format }): Place[] {
+// The four places, in TEAM's order as the language reads: in Arabic, right to left, أحمد top
+// right, سارة top left, عمر bottom right, ندى bottom left; in English, left to right, Ahmed top
+// left, Sara top right, Omar bottom left, Nada bottom right. Each row is a heading (72) over a
+// card, and the two rows sit `gap.row` apart, centred between `area.top` and `area.bottom`.
+function gridOf({ format, scale, gap, area, language }: Grid & GridOf): Place[] {
 	const width = shownWidth({ columns: COLUMNS[format], gutter: 0 }) * scale;
 	const height = shownHeight(0) * scale;
 	const left = (FRAMES[format].width - 2 * width - gap.column) / 2;
 	const right = left + width + gap.column;
+	const first = language === "ar" ? right : left;
+	const second = language === "ar" ? left : right;
 	const top = (area.top + area.bottom - 2 * (HEADED + height) - gap.row) / 2 + HEADED;
 	const bottom = top + height + gap.row + HEADED;
 	return [
-		{ x: right, y: top, scale },
-		{ x: left, y: top, scale },
-		{ x: right, y: bottom, scale },
-		{ x: left, y: bottom, scale },
+		{ x: first, y: top, scale },
+		{ x: second, y: top, scale },
+		{ x: first, y: bottom, scale },
+		{ x: second, y: bottom, scale },
 	];
 }
 
-const GRID: Record<Format, Place[]> = {
-	// At 0.47 each card is 1568 x 0.47 = 737 by 688 x 0.47 = 323.4. The columns sit 64 px
-	// apart at x (1920 - 2 x 737 - 64) / 2 = 191 and 992; a row is 395.4 tall, two of them
-	// 48 px apart start at (900 - 838.7) / 2 = 30.6, so the cards' tops are 102.6 and 546, and
-	// the lowest ends at 869.4.
-	landscape: gridOf({
-		format: "landscape",
-		scale: 0.47,
-		gap: { column: 64, row: 48 },
-		area: { top: 0, bottom: ABOVE },
+type GridOf = { format: Format; language: Language };
+
+const GRID = localized(
+	(language): Record<Format, Place[]> => ({
+		// At 0.47 each card is 1568 x 0.47 = 737 by 688 x 0.47 = 323.4. The columns sit 64 px
+		// apart at x (1920 - 2 x 737 - 64) / 2 = 191 and 992; a row is 395.4 tall, two of them
+		// 48 px apart start at (900 - 838.7) / 2 = 30.6, so the cards' tops are 102.6 and 546, and
+		// the lowest ends at 869.4.
+		landscape: gridOf({
+			format: "landscape",
+			language,
+			scale: 0.47,
+			gap: { column: 64, row: 48 },
+			area: { top: 0, bottom: ABOVE },
+		}),
+		// At 0.5244 each card is 656 x 0.5244 = 344 by 688 x 0.5244 = 360.8, the 2-day cards side
+		// by side 48 px apart: x (1080 - 2 x 344 - 48) / 2 = 172 and 564, so the grid ends at 908,
+		// 32 px inside the safe zone either side. A row is 432.8 tall, two of them 40 px apart start
+		// at 260 + (980 - 905.6) / 2 = 297.2, so the cards' tops are 370 and 842.8 and the lowest
+		// ends at 1203.6, still clear of 1240 while its 16 px entrance rise plays.
+		portrait: gridOf({
+			format: "portrait",
+			language,
+			scale: 0.5244,
+			gap: { column: 48, row: 40 },
+			area: { top: SAFE.top, bottom: SAFE.bottom },
+		}),
 	}),
-	// At 0.5244 each card is 656 x 0.5244 = 344 by 688 x 0.5244 = 360.8, the 2-day cards side
-	// by side 48 px apart: x (1080 - 2 x 344 - 48) / 2 = 172 and 564, so the grid ends at 908,
-	// 32 px inside the safe zone either side. A row is 432.8 tall, two of them 40 px apart start
-	// at 260 + (980 - 905.6) / 2 = 297.2, so the cards' tops are 370 and 842.8 and the lowest
-	// ends at 1203.6, still clear of 1240 while its 16 px entrance rise plays.
-	portrait: gridOf({
-		format: "portrait",
-		scale: 0.5244,
-		gap: { column: 48, row: 40 },
-		area: { top: SAFE.top, bottom: SAFE.bottom },
-	}),
-};
+);
 
 // A person's quarter of the grid.
 export function seat({ format, person }: { format: Format; person: number }): Place {

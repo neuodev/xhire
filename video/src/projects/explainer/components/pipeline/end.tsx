@@ -2,9 +2,9 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/pipeline/beats";
 import { type Format, FRAMES, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
-import { ArabicLogo } from "@/shared/brand";
+import { currentLanguage, pick, prose } from "@/projects/explainer/language";
+import { ArabicLogo, Logo as Wordmark } from "@/shared/brand";
 import { color, radius, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 const LOGO = 120;
 const BUTTON = 88;
@@ -190,24 +190,32 @@ function Glow({ field, centre, open, grow }: GlowProps) {
 	);
 }
 
-// The Arabic logo, in its final place from the start: the card's lines fill in under it, so
-// nothing on the card ever moves into anything else.
+// The logo in the film's language (the Arabic one, or the default "xhire" one in English), in
+// its final place from the start: the card's lines fill in under it, so nothing on the card
+// ever moves into anything else.
 function Logo() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.logo, frames: 16 });
+	const style = { opacity: shown, scale: 0.96 + 0.04 * shown };
 
+	if (currentLanguage() === "en") {
+		return (
+			<Wordmark
+				height={LOGO}
+				style={style}
+			/>
+		);
+	}
 	return (
 		<ArabicLogo
 			height={LOGO}
-			style={{
-				opacity: shown,
-				scale: 0.96 + 0.04 * shown,
-			}}
+			style={style}
 		/>
 	);
 }
 
-// The call to action, DESIGN.md's primary pill, rising in on "سجل", once the logo is in place.
+// The call to action, DESIGN.md's primary pill, rising in on "سجل" ("Join"), once the logo is
+// in place.
 // On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
 // up rather than one more line. Its start padding narrows with it, so the label sits as far
 // from its edge as the tag's words sit from theirs: the tag's inset plus its own padding,
@@ -222,7 +230,7 @@ function Button() {
 	return (
 		<div
 			style={{
-				...arabic("button-lg"),
+				...prose("button-lg"),
 				marginTop: GAP.button,
 				height: BUTTON,
 				boxSizing: "border-box",
@@ -238,7 +246,7 @@ function Button() {
 				translate: `0 ${(1 - shown) * 24}px`,
 			}}
 		>
-			سجّل في الـ waitlist
+			{pick({ ar: "سجّل في الـ waitlist", en: "Join the waitlist" })}
 			<Discount offer={offer} />
 		</div>
 	);
@@ -266,6 +274,17 @@ function Address() {
 	);
 }
 
+// The discount's words: "خصم 20%", the number kept left to right inside the Arabic, or
+// "20% off".
+function Offer() {
+	if (currentLanguage() === "en") return <span>20% off</span>;
+	return (
+		<>
+			خصم<span style={{ direction: "ltr", unicodeBidi: "isolate" }}>20%</span>
+		</>
+	);
+}
+
 // The waitlist discount, a white tag at the button's end with ink type: the button inverted, so
 // the offer stands out inside it while the card stays ink on white, as DESIGN.md keeps every
 // control (its only colour is the mesh behind). It opens from nothing by widening its clip, so the button grows
@@ -281,7 +300,7 @@ function Discount({ offer }: { offer: number }) {
 		>
 			<div
 				style={{
-					...arabic("button-lg"),
+					...prose("button-lg"),
 					marginInlineStart: space("sm"),
 					height: DISCOUNT,
 					paddingInline: space("md"),
@@ -296,7 +315,7 @@ function Discount({ offer }: { offer: number }) {
 					gap: space("xxs"),
 				}}
 			>
-				خصم<span style={{ direction: "ltr", unicodeBidi: "isolate" }}>20%</span>
+				<Offer />
 			</div>
 		</div>
 	);

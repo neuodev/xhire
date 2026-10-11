@@ -10,11 +10,12 @@ import type { VersionProps } from "@/projects/explainer/format";
 // "والـ technical task؟ راجع محلول بالـ AI. وفي الـ interview؟ الـ AI بيجاوب، وهو بيقرا": the
 // candidate's task comes back written by AI, then the interview shows the hidden screen the
 // answers are read from, one at a time.
-export function Cheaters({ format, theme }: VersionProps) {
+export function Cheaters({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Code />

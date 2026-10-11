@@ -10,6 +10,13 @@ import {
 } from "@/projects/explainer/components/line/layout";
 import { clamp } from "@/projects/explainer/components/motion";
 import type { Format } from "@/projects/explainer/format";
+import {
+	across,
+	currentLanguage,
+	type Language,
+	leftOf,
+	localized,
+} from "@/projects/explainer/language";
 
 // The calls scene in two shapes.
 //   landscape: read right to left, the call card on the right and the line of 300 queuing for
@@ -31,7 +38,7 @@ type Layout = {
 	wave: { y: number; height: number };
 	clock: { bottom: number };
 	// The count of those called, over the card: its number's type and where it lines up.
-	count: { type: "heading-md" | "heading-lg"; align: "flex-end" | "center" };
+	count: { type: "heading-md" | "heading-lg"; align: "flex-start" | "flex-end" | "center" };
 };
 
 // Landscape, unchanged from the first cut: the card 170 px above the line's centre line.
@@ -45,26 +52,38 @@ const LANDSCAPE_CARD: Box = { x: 1430, y: LINE.y - 170, width: 380, height: 480 
 //   line   1018 to 1210 (two rows of 88 px avatars, 104 px apart, centres at 1062 and 1166)
 const PORTRAIT_CARD: Box = { x: 540 - 210, y: 434, width: 420, height: 520 };
 
-export const LAYOUT: Record<Format, Layout> = {
-	landscape: {
-		card: LANDSCAPE_CARD,
+// Landscape mirrored for English: the card on the left (x 110 to 490), the line queuing from
+// its right edge, and the count lined up with the card's left edge, where the reader starts.
+function landscape(language: Language): Layout {
+	const card = {
+		...LANDSCAPE_CARD,
+		x: leftOf({ language, left: LANDSCAPE_CARD.x, size: LANDSCAPE_CARD.width, width: 1920 }),
+	};
+	return {
+		card,
 		header: 88,
-		seat: { x: LANDSCAPE_CARD.x + LANDSCAPE_CARD.width / 2, y: LINE.y, radius: 56, avatar: 104 },
+		seat: { x: card.x + card.width / 2, y: LINE.y, radius: 56, avatar: 104 },
 		wave: { y: LINE.y + 120, height: 56 },
-		clock: { bottom: LANDSCAPE_CARD.y + LANDSCAPE_CARD.height - 40 },
-		count: { type: "heading-md", align: "flex-end" },
-	},
-	// The card's insides kept in landscape's proportions, scaled by 520 / 480: the seat 186 px
-	// down (620), the voice 132 px under it (752), the clock 44 px off the bottom (910).
-	portrait: {
-		card: PORTRAIT_CARD,
-		header: 88,
-		seat: { x: 540, y: PORTRAIT_CARD.y + 186, radius: 60, avatar: 112 },
-		wave: { y: PORTRAIT_CARD.y + 186 + 132, height: 60 },
-		clock: { bottom: PORTRAIT_CARD.y + PORTRAIT_CARD.height - 44 },
-		count: { type: "heading-lg", align: "center" },
-	},
-};
+		clock: { bottom: card.y + card.height - 40 },
+		count: { type: "heading-md", align: language === "ar" ? "flex-end" : "flex-start" },
+	};
+}
+
+export const LAYOUT = localized(
+	(language): Record<Format, Layout> => ({
+		landscape: landscape(language),
+		// The card's insides kept in landscape's proportions, scaled by 520 / 480: the seat 186 px
+		// down (620), the voice 132 px under it (752), the clock 44 px off the bottom (910).
+		portrait: {
+			card: PORTRAIT_CARD,
+			header: 88,
+			seat: { x: 540, y: PORTRAIT_CARD.y + 186, radius: 60, avatar: 112 },
+			wave: { y: PORTRAIT_CARD.y + 186 + 132, height: 60 },
+			clock: { bottom: PORTRAIT_CARD.y + PORTRAIT_CARD.height - 44 },
+			count: { type: "heading-lg", align: "center" },
+		},
+	}),
+);
 
 // Landscape: the line holds still with its front 140 px left of the card, at x 1290.
 export const view: View = { anchor: LANDSCAPE_CARD.x - 140, focus: 0, scale: 1 };
@@ -98,8 +117,11 @@ export function standing({ format, position }: { format: Format; position: numbe
 	// Past the last place, on along the second row, which runs left to right.
 	const beyond = Math.max(position - LAST, 0) * WINDING.pitch;
 
+	// English mirrors the rows across the frame: the front at the left end of the top row.
+	const x = across({ language: currentLanguage(), x: WOUND.left + point.x + beyond, width: 1080 });
+
 	return {
-		spot: { x: WOUND.left + point.x + beyond, size: LINE.avatar },
+		spot: { x, size: LINE.avatar },
 		y: WOUND.top + point.y,
 		shown: interpolate(position, [LAST - 4, LAST, GONE], [1, 0.2, 0], clamp),
 	};

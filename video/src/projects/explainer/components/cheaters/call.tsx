@@ -8,6 +8,14 @@ import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { type Format, useFormat } from "@/projects/explainer/format";
 import {
+	currentLanguage,
+	type Language,
+	localized,
+	pick,
+	prose,
+	translated,
+} from "@/projects/explainer/language";
+import {
 	LucideEyeOff,
 	LucideMic,
 	LucidePhoneOff,
@@ -16,18 +24,26 @@ import {
 } from "@/shared/icons";
 import type { IconProps } from "@/shared/icons/icon";
 import { border, color, radius, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // The answer, word by word: the hidden AI writes it, the candidate reads it out just after.
-const ANSWER = ["هحط", "cache", "قدام", "الـ", "database"];
+// The English one is short enough for the subtitle's single line.
+const ANSWER = translated({
+	ar: ["هحط", "cache", "قدام", "الـ", "database"],
+	en: ["Add", "a", "cache", "layer"],
+});
 
 // Frames between two words, and how far the spoken subtitle trails the AI's writing.
 const PACE = 3;
 const LAG = 6;
 
 // When the hidden screen slides in, and when the AI starts typing once it has settled.
-const HIDDEN = beat.flip.interview;
-const TYPING = HIDDEN + 6;
+function hidden(): number {
+	return beat.flip.interview;
+}
+
+function typing(): number {
+	return hidden() + 6;
+}
 
 const CONTROLS = [
 	{ id: "mic", icon: LucideMic },
@@ -78,36 +94,57 @@ type View = {
 // 536 to 936. Alone, the call sits half the hidden part lower, (32 + 400) / 2 = 216 px. The
 // hidden screen rises only 16 px as it fades in, so it never dips past the safe zone's floor:
 // 282 + 936 + 16 = 1234, under 1240.
-const VIEW: Record<Format, View> = {
-	landscape: {
-		width: 960,
-		height: 568,
-		head: 80,
-		label: 56,
-		pad: 24,
+//
+// English mirrors landscape: the call on the left (x 0), the hidden screen on the right
+// (x 500), which slides in from the right while the call glides left.
+const LANDSCAPE: Record<
+	Language,
+	Pick<View, "seen" | "interview" | "hidden" | "alone" | "slide">
+> = {
+	ar: {
 		seen: { left: 500, top: 0, width: 460, height: 56 },
 		interview: { left: 500, top: 80, width: 460, height: 488 },
 		hidden: { left: 0, top: 0, width: 460, height: 568 },
 		alone: { x: -250, y: 0 },
 		slide: { x: -48, y: 0 },
-		tile: { width: 412, height: 340, avatar: 160, top: space("xl"), subtitle: 396 },
-		ai: 168,
 	},
-	portrait: {
-		width: 760,
-		height: 936,
-		head: 80,
-		label: 56,
-		pad: 24,
-		seen: { left: 0, top: 0, width: 760, height: 56 },
-		interview: { left: 0, top: 80, width: 760, height: 424 },
-		hidden: { left: 0, top: 536, width: 760, height: 400 },
-		alone: { x: 0, y: 216 },
-		slide: { x: 0, y: 16 },
-		tile: { width: 712, height: 280, avatar: 160, top: space("sm"), subtitle: 560 },
-		ai: 86,
+	en: {
+		seen: { left: 0, top: 0, width: 460, height: 56 },
+		interview: { left: 0, top: 80, width: 460, height: 488 },
+		hidden: { left: 500, top: 0, width: 460, height: 568 },
+		alone: { x: 250, y: 0 },
+		slide: { x: 48, y: 0 },
 	},
 };
+
+const VIEW = localized(
+	(language): Record<Format, View> => ({
+		landscape: {
+			width: 960,
+			height: 568,
+			head: 80,
+			label: 56,
+			pad: 24,
+			...LANDSCAPE[language],
+			tile: { width: 412, height: 340, avatar: 160, top: space("xl"), subtitle: 396 },
+			ai: 168,
+		},
+		portrait: {
+			width: 760,
+			height: 936,
+			head: 80,
+			label: 56,
+			pad: 24,
+			seen: { left: 0, top: 0, width: 760, height: 56 },
+			interview: { left: 0, top: 80, width: 760, height: 424 },
+			hidden: { left: 0, top: 536, width: 760, height: 400 },
+			alone: { x: 0, y: 216 },
+			slide: { x: 0, y: 16 },
+			tile: { width: 712, height: 280, avatar: 160, top: space("sm"), subtitle: 560 },
+			ai: 86,
+		},
+	}),
+);
 
 function useView(): View {
 	return VIEW[useFormat()];
@@ -150,7 +187,10 @@ export function Call() {
 function Centred({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 	const { alone } = useView();
-	const aside = interpolate(frame, [HIDDEN - 4, HIDDEN + 6], [0, 1], { ...clamp, easing: glide });
+	const aside = interpolate(frame, [hidden() - 4, hidden() + 6], [0, 1], {
+		...clamp,
+		easing: glide,
+	});
 
 	return (
 		<div
@@ -172,7 +212,7 @@ function Seen() {
 	return (
 		<div
 			style={{
-				...arabic("label-sm"),
+				...prose("label-sm"),
 				position: "absolute",
 				...seen,
 				display: "flex",
@@ -180,7 +220,7 @@ function Seen() {
 				color: color("mute"),
 			}}
 		>
-			اللي إنت شايفه
+			{pick({ ar: "اللي إنت شايفه", en: "What you see" })}
 		</div>
 	);
 }
@@ -242,7 +282,7 @@ function Subtitle() {
 	return (
 		<div
 			style={{
-				...arabic("body-md"),
+				...prose("body-md"),
 				position: "absolute",
 				left: (tile.width - tile.subtitle) / 2,
 				bottom: space("sm"),
@@ -256,7 +296,7 @@ function Subtitle() {
 				whiteSpace: "nowrap",
 			}}
 		>
-			<Words start={TYPING + LAG} />
+			<Words start={typing() + LAG} />
 		</div>
 	);
 }
@@ -310,7 +350,7 @@ function Control({ icon: Icon }: { icon: ComponentType<IconProps> }) {
 function Hidden() {
 	const frame = useCurrentFrame();
 	const view = useView();
-	const shown = progress({ frame, at: HIDDEN, frames: 8 });
+	const shown = progress({ frame, at: hidden(), frames: 8 });
 
 	return (
 		<div
@@ -333,8 +373,8 @@ function Hidden() {
 			>
 				<Chip
 					icon={LucideEyeOff}
-					label="مخفي عن الشاشة"
-					at={HIDDEN + 4}
+					label={pick({ ar: "مخفي عن الشاشة", en: "Hidden from you" })}
+					at={hidden() + 4}
 				/>
 			</div>
 			<Card
@@ -413,12 +453,12 @@ function Assistant() {
 			</div>
 			<div
 				style={{
-					...arabic("body-md"),
+					...prose("body-md"),
 					marginTop: space("xs"),
 					whiteSpace: "nowrap",
 				}}
 			>
-				<Words start={TYPING} />
+				<Words start={typing()} />
 			</div>
 		</div>
 	);
@@ -430,7 +470,7 @@ function Arrow() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
 	const { width, height } = VIEW[format];
-	const drawn = progress({ frame, at: TYPING, frames: LAG + 2 });
+	const drawn = progress({ frame, at: typing(), frames: LAG + 2 });
 	const Path = ARROWS[format];
 
 	return (
@@ -440,9 +480,18 @@ function Arrow() {
 			style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}
 			aria-hidden
 		>
-			<Path drawn={drawn} />
+			<g transform={mirror({ format, width })}>
+				<Path drawn={drawn} />
+			</g>
 		</svg>
 	);
+}
+
+// English mirrors the landscape arrow with the panels, so it runs from the AI panel on the
+// right to the subtitle on its left. The arrow is lines only, so a mirror draws it exactly.
+function mirror({ format, width }: { format: Format; width: number }): string {
+	if (format === "portrait" || currentLanguage() === "ar") return "";
+	return `translate(${width} 0) scale(-1 1)`;
 }
 
 // The arrow's ends, in view px.

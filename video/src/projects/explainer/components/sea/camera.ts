@@ -3,6 +3,7 @@ import { clamp, glide } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/sea/beats";
 import { CAST, HEAPS } from "@/projects/explainer/components/sea/layout";
 import type { Format } from "@/projects/explainer/format";
+import { localized } from "@/projects/explainer/language";
 
 // The camera over the heap. All the way out it shows the heap as laid out (scale 1, no turn).
 // All the way in it is `zoom` times closer, turned so the focus bundle stands straight, with
@@ -52,7 +53,10 @@ function rig(format: Format): Rig {
 	return { zoom, turn, pivot };
 }
 
-const RIGS: Record<Format, Rig> = { landscape: rig("landscape"), portrait: rig("portrait") };
+// Built per language, like the cast it frames.
+const RIGS = localized(
+	(): Record<Format, Rig> => ({ landscape: rig("landscape"), portrait: rig("portrait") }),
+);
 
 export type Camera = { scale: number; turn: number; format: Format };
 

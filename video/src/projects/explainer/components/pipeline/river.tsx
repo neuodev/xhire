@@ -12,8 +12,10 @@ import {
 	LABELS,
 	NAMES,
 	NUMBERS,
+	onScreen,
 	project,
 	RIVER,
+	STAGES,
 	TALL,
 } from "@/projects/explainer/components/pipeline/layout";
 import {
@@ -23,8 +25,9 @@ import {
 	spotAt,
 } from "@/projects/explainer/components/pipeline/particles";
 import { FRAMES, useFormat } from "@/projects/explainer/format";
+import { pick, prose } from "@/projects/explainer/language";
 import { color, space } from "@/shared/theme";
-import { arabic, numeral } from "@/shared/type";
+import { numeral } from "@/shared/type";
 
 // The left edge of what is drawn so far: the river draws in from the right.
 function revealed(frame: number): number {
@@ -69,10 +72,14 @@ export function River() {
 }
 
 // The river itself: the dashed stage guides behind it, the white water, the dots and the banks.
+// It is drawn the Arabic way, falling right to left (top to bottom in portrait, its column on
+// the right); English mirrors the drawing across the frame. It holds shapes only, so a mirror
+// draws it exactly, the reveal's clip included.
 function Water() {
 	const format = useFormat();
 	const { width, height } = FRAMES[format];
 	const banks = BANKS[format];
+	const mirror = pick({ ar: "", en: `translate(${width} 0) scale(-1 1)` });
 
 	return (
 		<svg
@@ -82,30 +89,44 @@ function Water() {
 			style={{ position: "absolute", inset: 0 }}
 			aria-hidden
 		>
-			<defs>
-				<Reveal />
-			</defs>
-			<g clipPath="url(#pipeline-reveal)">
-				{GATES.map((gate) => (
-					<Guide
-						key={gate.id}
-						gate={gate}
-					/>
-				))}
-				<path
-					d={banks.water}
-					fill={color("canvas-elevated")}
+			<g transform={mirror}>
+				<defs>
+					<Reveal />
+				</defs>
+				<Drawn
+					gates={GATES}
+					banks={banks}
 				/>
-				{PARTICLES.map((particle) => (
-					<Applicant
-						key={particle.id}
-						particle={particle}
-					/>
-				))}
-				<Bank d={banks.first} />
-				<Bank d={banks.second} />
 			</g>
 		</svg>
+	);
+}
+
+type DrawnProps = { gates: Gate[]; banks: { first: string; second: string; water: string } };
+
+// What the reveal has drawn so far.
+function Drawn({ gates, banks }: DrawnProps) {
+	return (
+		<g clipPath="url(#pipeline-reveal)">
+			{gates.map((gate) => (
+				<Guide
+					key={gate.id}
+					gate={gate}
+				/>
+			))}
+			<path
+				d={banks.water}
+				fill={color("canvas-elevated")}
+			/>
+			{PARTICLES.map((particle) => (
+				<Applicant
+					key={particle.id}
+					particle={particle}
+				/>
+			))}
+			<Bank d={banks.first} />
+			<Bank d={banks.second} />
+		</g>
 	);
 }
 
@@ -206,7 +227,7 @@ function Step({ gate }: { gate: Gate }) {
 	const shown = progress({ frame, at: reaches(gate.x), frames: 12 });
 	const box = {
 		position: "absolute",
-		left: gate.x - GATE_WIDTH / 2,
+		left: onScreen({ x: gate.x, format }) - GATE_WIDTH / 2,
 		width: GATE_WIDTH,
 		textAlign: "center",
 		opacity: shown,
@@ -218,7 +239,7 @@ function Step({ gate }: { gate: Gate }) {
 		<>
 			<div
 				style={{
-					...arabic("heading-lg"),
+					...prose("heading-lg"),
 					...box,
 					top: NUMBERS.top,
 					lineHeight: `${NUMBERS.height}px`,
@@ -229,20 +250,21 @@ function Step({ gate }: { gate: Gate }) {
 			</div>
 			<div
 				style={{
-					...arabic("body-md"),
+					...prose("body-md"),
 					...box,
 					top: LABELS.top,
 					lineHeight: `${LABELS.height}px`,
 					color: color("mute"),
 				}}
 			>
-				{gate.label}
+				{STAGES[gate.id]}
 			</div>
 		</>
 	);
 }
 
-// Portrait's label for a stage, in the column right of the river and centred on the gate:
+// Portrait's label for a stage, in the column beside the river (right of it in Arabic, left
+// in English) and centred on the gate:
 // the count over the stage's name (layout.ts, NAMES), both flush with the column's river side
 // so the guides all end the same distance from them. It comes in as the river reaches the
 // gate. The shortlist's count is blue, like the five dots that make it.
@@ -260,7 +282,7 @@ function Row({ gate }: { gate: Gate }) {
 		<div
 			style={{
 				position: "absolute",
-				left: COLUMN.right - COLUMN.width,
+				left: onScreen({ x: COLUMN.right, format }) - pick({ ar: COLUMN.width, en: 0 }),
 				width: COLUMN.width,
 				top: y - COLUMN.height / 2,
 				height: COLUMN.height,
@@ -272,10 +294,10 @@ function Row({ gate }: { gate: Gate }) {
 				translate: `0 ${(1 - shown) * 12}px`,
 			}}
 		>
-			<div style={{ ...arabic("heading-lg"), lineHeight: "64px", color: color(tone) }}>
+			<div style={{ ...prose("heading-lg"), lineHeight: "64px", color: color(tone) }}>
 				{numeral(gate.count)}
 			</div>
-			<div style={{ ...arabic("body-lg"), lineHeight: "40px", color: color("mute") }}>{name}</div>
+			<div style={{ ...prose("body-lg"), lineHeight: "40px", color: color("mute") }}>{name}</div>
 		</div>
 	);
 }

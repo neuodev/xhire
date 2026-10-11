@@ -5,8 +5,8 @@ import { BEST, beats, PICKED } from "@/projects/explainer/components/picked/beat
 import { landed, TAG } from "@/projects/explainer/components/picked/camera";
 import { located, type Shown } from "@/projects/explainer/components/picked/layout";
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { pick, prose } from "@/projects/explainer/language";
 import { color, radius, space } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // Where a tag sits on its person: above in landscape's single row. In portrait's wound rows
 // neighbours stand all round, so the one picked wears theirs as a badge over the foot of their
@@ -29,14 +29,14 @@ export function Tags() {
 				until={beats.best}
 				side={{ landscape: "above", portrait: "badge" }}
 				tone={{ fill: "warning-soft", ink: "warning-deep" }}
-				label="على القد"
+				label={pick({ ar: "على القد", en: "Barely" })}
 			/>
 			<Verdict
 				position={BEST}
 				at={best}
 				side={{ landscape: "above", portrait: "below" }}
 				tone={{ fill: "link-soft", ink: "link-deep" }}
-				label="أحسن واحد"
+				label={pick({ ar: "أحسن واحد", en: "The best one" })}
 			/>
 		</>
 	);
@@ -68,7 +68,7 @@ function Verdict({ position, at, until, side, tone, label }: VerdictProps) {
 	return (
 		<div
 			style={{
-				...arabic("heading-md"),
+				...prose("heading-md"),
 				position: "absolute",
 				left: box.left,
 				top: box.top,

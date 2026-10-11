@@ -11,9 +11,9 @@ import {
 } from "@/projects/explainer/components/call/people";
 import { Card } from "@/projects/explainer/components/card";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
+import { pick, prose } from "@/projects/explainer/language";
 import { LucideCheck } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // The CV opens this many frames after "بيعمله", just after the call beside it.
 const OPENS = 12;
@@ -77,7 +77,7 @@ function Header() {
 				ring="link"
 			/>
 			<div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-				<div style={{ ...arabic("heading-md"), color: color("ink") }}>{person.name}</div>
+				<div style={{ ...prose("heading-md"), color: color("ink") }}>{person.name}</div>
 				<div style={{ ...text("body-md"), direction: "ltr", color: color("mute") }}>
 					{person.role}
 				</div>
@@ -110,8 +110,10 @@ function verdict({ frame, claim }: { frame: number; claim: Claim }): number {
 	return progress({ frame, at: claim.asked + TRAVEL, frames: 6 });
 }
 
-// One claim: shaded while the call asks about it, its text on the right and its status badge
-// on the left, with what the call found beside the badge when the claim is inflated.
+// One claim: shaded while the call asks about it, its text at the start and its status badge
+// at the end (text right and badge left in Arabic, the other way in English), with what the
+// call found beside the badge when the claim is inflated. The claims are English, so the line
+// stays left to right and English reverses its order instead.
 function Line({ claim, index }: { claim: Claim; index: number }) {
 	const frame = useCurrentFrame();
 	const { cv } = useLayout();
@@ -130,6 +132,7 @@ function Line({ claim, index }: { claim: Claim; index: number }) {
 				padding: `0 ${PAD / 2}px`,
 				display: "flex",
 				direction: "ltr",
+				flexDirection: pick({ ar: "row", en: "row-reverse" }),
 				alignItems: "center",
 				gap: space("xs"),
 				borderRadius: radius("sm"),
@@ -149,7 +152,7 @@ function Line({ claim, index }: { claim: Claim; index: number }) {
 					...text("body-lg"),
 					fontWeight: 500,
 					flex: 1,
-					textAlign: "right",
+					textAlign: pick({ ar: "right", en: "left" }),
 					color: done > 0.5 ? color("ink") : color("body"),
 				}}
 			>
@@ -265,7 +268,7 @@ function Found({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 				whiteSpace: "nowrap",
 				opacity: done,
 				scale: String(interpolate(done, [0, 1], [0.9, 1], { ...clamp, easing: glide })),
-				transformOrigin: "left center",
+				transformOrigin: pick({ ar: "left center", en: "right center" }),
 			}}
 		>
 			{FOUND}

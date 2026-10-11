@@ -9,11 +9,12 @@ import type { VersionProps } from "@/projects/explainer/format";
 
 // "We needed a senior software engineer": Ahmed's LinkedIn post draws more than 300 applicants
 // and a pile of CVs, which the next scene opens into a sea.
-export function Flood({ format, theme }: VersionProps) {
+export function Flood({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Pile />

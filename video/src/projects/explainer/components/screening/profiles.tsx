@@ -5,9 +5,9 @@ import { clamp, progress } from "@/projects/explainer/components/motion";
 import { arrival, PUSH } from "@/projects/explainer/components/screening/beats";
 import { ROW, useLayout } from "@/projects/explainer/components/screening/layout";
 import { PEOPLE, type Person } from "@/projects/explainer/components/screening/people";
+import { prose } from "@/projects/explainer/language";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // Frames after the push starts before the new row leaves the lens, so it never meets the
 // row stepping down.
@@ -83,11 +83,11 @@ function Profile({ person, order }: { person: Person; order: number }) {
 	);
 }
 
-// The applicant's name in Arabic over their role in English.
+// The applicant's name in the film's language over their role in English.
 function Identity({ person }: { person: Person }) {
 	return (
 		<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-			<div style={{ ...arabic("label-sm"), color: color("ink") }}>{person.name}</div>
+			<div style={{ ...prose("label-sm"), color: color("ink") }}>{person.name}</div>
 			<div style={{ ...text("body-sm"), direction: "ltr", color: color("mute") }}>
 				{person.role}
 			</div>

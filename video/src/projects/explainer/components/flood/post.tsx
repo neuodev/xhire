@@ -5,9 +5,10 @@ import { beats } from "@/projects/explainer/components/flood/beats";
 import { APPLICANTS, POST, POST_HEIGHT } from "@/projects/explainer/components/flood/layout";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { type Format, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
+import { pick, prose, translated } from "@/projects/explainer/language";
 import { LogosLinkedinIcon } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
-import { arabic, numeral } from "@/shared/type";
+import { numeral } from "@/shared/type";
 
 // The plus that turns 300 into "more than 300": its glyph and the gap before the number.
 const PLUS = 64;
@@ -68,13 +69,12 @@ const OFFSET: Record<Format, Offset> = {
 };
 
 // Landscape: alone, the post is centred in the frame, and centred in the content area at its
-// shorter height; it glides right to its place as its count opens.
-const CENTRED = { x: 960 - POST.landscape.width / 2 - POST.landscape.left, y: 110 };
-
+// shorter height; it glides to its place as its count opens: right in Arabic, left in English.
 function landscapeOffset({ aside }: { aside: number }) {
+	const centred = { x: 960 - POST.landscape.width / 2 - POST.landscape.left, y: 110 };
 	return {
-		x: interpolate(aside, [0, 1], [CENTRED.x, 0], clamp),
-		y: interpolate(aside, [0, 1], [CENTRED.y, 0], clamp),
+		x: interpolate(aside, [0, 1], [centred.x, 0], clamp),
+		y: interpolate(aside, [0, 1], [centred.y, 0], clamp),
 	};
 }
 
@@ -116,6 +116,12 @@ function titleHeight(frame: number): number {
 	return (TITLE.gap + TITLE.line) * first + TITLE.line * second;
 }
 
+// Who posted the job, as LinkedIn shows them.
+const POSTER = translated({
+	ar: { name: "أحمد غيط", role: "شريك مؤسس، إكس هاير" },
+	en: { name: "Ahmed Ghait", role: "Co-founder, Xhire" },
+});
+
 // Ahmed as the poster, with LinkedIn's glyph at the other end once the post is live. Its gap to
 // the title is the title's own in portrait (TITLE), so it opens with the first line.
 function Header() {
@@ -139,7 +145,7 @@ function Header() {
 			>
 				<Img
 					src={staticFile("explainer/ahmed.png")}
-					alt="أحمد غيط"
+					alt={POSTER.name}
 					style={{
 						width: PHOTO,
 						height: PHOTO,
@@ -149,8 +155,8 @@ function Header() {
 					}}
 				/>
 				<div>
-					<div style={{ ...arabic("label-sm"), color: color("ink") }}>أحمد غيط</div>
-					<div style={{ ...arabic("body-sm"), color: color("mute") }}>شريك مؤسس، إكس هاير</div>
+					<div style={{ ...prose("label-sm"), color: color("ink") }}>{POSTER.name}</div>
+					<div style={{ ...prose("body-sm"), color: color("mute") }}>{POSTER.role}</div>
 				</div>
 			</div>
 			<Linkedin />
@@ -192,7 +198,7 @@ function Lines() {
 			style={{
 				...text("heading-lg"),
 				direction: "ltr",
-				textAlign: "right",
+				textAlign: pick({ ar: "right", en: "left" }),
 				color: color("ink"),
 			}}
 		>
@@ -245,10 +251,12 @@ function Applicants() {
 
 	return (
 		<div style={{ opacity: progress({ frame, at: beats.applicants, frames: 8 }) }}>
-			<div style={{ ...arabic("label-sm"), color: color("mute") }}>المتقدمين</div>
+			<div style={{ ...prose("label-sm"), color: color("mute") }}>
+				{pick({ ar: "المتقدمين", en: "Applicants" })}
+			</div>
 			<div
 				style={{
-					...arabic("display-xl"),
+					...prose("display-xl"),
 					display: "flex",
 					marginBlock: space("xxs"),
 					color: color("ink"),
@@ -277,7 +285,8 @@ function Bar({ count }: { count: number }) {
 	);
 }
 
-// "+" before the number, on its right where an Arabic reader starts: it opens its own room,
+// "+" before the number, where the reader starts (on its right in Arabic, its left in
+// English): it opens its own room,
 // moving the number along, once the count passes 300.
 function Plus() {
 	const frame = useCurrentFrame();

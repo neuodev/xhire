@@ -3,6 +3,7 @@ import { Avatar } from "@/projects/explainer/components/avatar";
 import { float } from "@/projects/explainer/components/card";
 import { MINI } from "@/projects/explainer/components/interviews/layout";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
+import { reading } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { border, color, radius } from "@/shared/theme";
 
@@ -13,8 +14,9 @@ const PANEL = {
 	height: MINI.height - MINI.pad * 2,
 };
 
-// One live call, small: the candidate on the right, the Xhire interviewer on the left with its
-// voice moving. Drawn at its own size (150 by 96); the caller places and scales it.
+// One live call, small: the candidate first (on the right in Arabic, the left in English), the
+// Xhire interviewer beside them with its voice moving. Drawn at its own size (150 by 96); the
+// caller places and scales it.
 export function MiniCall({ seed }: { seed: string }) {
 	return (
 		<div
@@ -25,7 +27,7 @@ export function MiniCall({ seed }: { seed: string }) {
 				boxSizing: "border-box",
 				display: "flex",
 				flexDirection: "row",
-				direction: "rtl",
+				direction: reading(),
 				gap: MINI.gap,
 				background: color("canvas-elevated"),
 				border: border(),

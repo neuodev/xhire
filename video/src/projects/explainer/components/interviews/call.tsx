@@ -14,6 +14,7 @@ import {
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { localized, pick, prose, reading } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { LucideLanguages, LucideMic, LucidePhoneOff, LucideVideo } from "@/shared/icons";
 import { border, color, radius, space, text } from "@/shared/theme";
@@ -28,10 +29,10 @@ function small(format: Format): number {
 // The hand-over, one after the other so the two never show at once (their insides differ, and
 // a cross-fade read as a double image): the big call fades out over the last frames of its
 // shrink, then the small call fades in where it was.
-export const handover = {
+export const handover = localized(() => ({
 	out: { from: beats.small - 3, to: beats.small + 1 },
 	in: { from: beats.small + 1, to: beats.small + 7 },
-};
+}));
 
 // One person's tile: half the row inside the padding. Example: (1160 - 48 - 24) / 2 = 544 wide
 // in landscape, (768 - 48 - 24) / 2 = 348 in portrait.
@@ -84,8 +85,8 @@ export function Call() {
 	);
 }
 
-// The two people in the call, side by side: the candidate on the right, the interviewer on
-// the left.
+// The two people in the call, side by side, the candidate first: the candidate on the right
+// and the interviewer on the left in Arabic, the other way in English.
 function Tiles() {
 	const call = CALLS[useFormat()];
 
@@ -99,7 +100,7 @@ function Tiles() {
 				height: call.tiles.height,
 				display: "flex",
 				flexDirection: "row",
-				direction: "rtl",
+				direction: reading(),
 				gap: call.gap,
 			}}
 		>
@@ -131,7 +132,7 @@ function Candidate() {
 			/>
 			<div
 				style={{
-					...arabic("label-sm"),
+					...prose("label-sm"),
 					position: "absolute",
 					insetInlineStart: space("sm"),
 					bottom: space("sm"),
@@ -142,7 +143,7 @@ function Candidate() {
 					color: color("ink"),
 				}}
 			>
-				سارة
+				{pick({ ar: "سارة", en: "Sara" })}
 			</div>
 		</div>
 	);
@@ -232,7 +233,7 @@ function Subtitle() {
 				height: call.subtitle.height,
 				display: "flex",
 				flexDirection: call.subtitle.stacked ? "column" : "row",
-				direction: "rtl",
+				direction: reading(),
 				alignItems: "center",
 				justifyContent: "center",
 				gap: space("xs"),
@@ -287,10 +288,11 @@ function Language({ english }: { english: boolean }) {
 	);
 }
 
-// The language's own name, each in its own script.
+// The language's name: each in its own script in the Arabic film, both in English in the
+// English one.
 function LanguageName({ english }: { english: boolean }) {
 	if (english) return <span style={{ ...text("label-sm"), direction: "ltr" }}>English</span>;
-	return <span style={arabic("label-sm")}>عربي</span>;
+	return <span style={prose("label-sm")}>{pick({ ar: "عربي", en: "Arabic" })}</span>;
 }
 
 // What the interviewer asks, about the candidate's own project.
@@ -323,7 +325,7 @@ function Controls() {
 				height: call.controls.height,
 				display: "flex",
 				flexDirection: "row",
-				direction: "rtl",
+				direction: reading(),
 				alignItems: "center",
 				justifyContent: "center",
 				gap: space("xs"),

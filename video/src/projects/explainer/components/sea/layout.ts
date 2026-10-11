@@ -1,6 +1,7 @@
 import { random } from "remotion";
 import { beats } from "@/projects/explainer/components/sea/beats";
 import { type Format, FRAMES, SAFE_CENTRE } from "@/projects/explainer/format";
+import { localized, translated } from "@/projects/explainer/language";
 
 // One applicant's bundle, in its own units: px on screen at the bundle's natural size.
 // The CV sits on the right (x 60 to 420), its GitHub card above its portfolio card on the left
@@ -9,20 +10,37 @@ import { type Format, FRAMES, SAFE_CENTRE } from "@/projects/explainer/format";
 export const BUNDLE = { page: 14, pages: 3 };
 
 // How a bundle's three parts are arranged, as an SVG transform on each, from the drawing above.
-//   landscape  as drawn: GitHub over portfolio on the left, the CV on the right.
+//   landscape  as drawn: GitHub over portfolio on the left, the CV on the right. English reads
+//              the CV first from the left: the CV moves 480 left (x -420 to -60, its pages
+//              fanning to -18) and GitHub and the portfolio 440 right (x 20 to 460), so the
+//              bundle still spans about x -420 to 462.
 //   portrait   stacked in the order Ahmed names them, centred on x 0, 24 px apart: the CV on top
 //              (its first page x -180 to 180, y -463 to 17, its pages fanning up to y -505),
 //              then GitHub (x -220 to 220, y 41 to 261), then the portfolio (y 285 to 505).
 //              So the CV moves by (-180 - 60, -463 + 240) = (-240, -223), GitHub by
 //              (-220 + 420, 41 + 240) = (200, 281) and the portfolio by (200, 285 - 20) = (200, 265).
-export const PARTS: Record<Format, { cv: string; github: string; portfolio: string }> = {
-	landscape: { cv: "translate(0 0)", github: "translate(0 0)", portfolio: "translate(0 0)" },
-	portrait: {
-		cv: "translate(-240 -223)",
-		github: "translate(200 281)",
-		portfolio: "translate(200 265)",
-	},
+type Parts = { cv: string; github: string; portfolio: string };
+
+const STACKED: Parts = {
+	cv: "translate(-240 -223)",
+	github: "translate(200 281)",
+	portfolio: "translate(200 265)",
 };
+
+export const PARTS = translated<Record<Format, Parts>>({
+	ar: {
+		landscape: { cv: "translate(0 0)", github: "translate(0 0)", portfolio: "translate(0 0)" },
+		portrait: STACKED,
+	},
+	en: {
+		landscape: {
+			cv: "translate(-480 0)",
+			github: "translate(440 0)",
+			portfolio: "translate(440 0)",
+		},
+		portrait: STACKED,
+	},
+});
 
 // The rectangle every part of a bundle stays within, in its own units, and the farthest its
 // corner lies from its centre, used to tell whether any of a bundle can be on screen.
@@ -241,7 +259,7 @@ function cast(format: Format): Cast {
 	};
 }
 
-export const CAST: Record<Format, Cast> = {
-	landscape: cast("landscape"),
-	portrait: cast("portrait"),
-};
+// Built per language, as the rise follows the language's "CVs" (beats.ts).
+export const CAST = localized(
+	(): Record<Format, Cast> => ({ landscape: cast("landscape"), portrait: cast("portrait") }),
+);

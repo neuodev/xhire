@@ -5,12 +5,14 @@ import { clamp } from "@/projects/explainer/components/motion";
 import type { Final, Hire, Shade, Work } from "@/projects/explainer/components/week/data";
 import {
 	type Box,
+	cardX,
 	FACE,
 	SIDE_GAP,
 	SPLIT,
 	slot,
 	useColumns,
 } from "@/projects/explainer/components/week/layout";
+import { pick } from "@/projects/explainer/language";
 import { color, radius, text } from "@/shared/theme";
 
 // How each kind of event looks on a frame, every value 0 to 1.
@@ -138,12 +140,15 @@ type EventProps = {
 	children: ReactNode;
 };
 
+// Drawn at its Arabic box, mirrored on the card in English (cardX).
 function Event({ box, fill, edge, shown, rise, children }: EventProps) {
+	const columns = useColumns();
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: box.x,
+				left: cardX({ columns, x: box.x, width: box.width }),
 				top: box.y,
 				width: box.width,
 				height: box.height,
@@ -161,14 +166,14 @@ function Event({ box, fill, edge, shown, rise, children }: EventProps) {
 	);
 }
 
-// The colour bar along an event's start (right) edge. A declined event loses it, as in Google
-// Calendar.
+// The colour bar along an event's start edge (right in Arabic, left in English). A declined
+// event loses it, as in Google Calendar.
 function Stripe({ tint, opacity = 1 }: { tint: string; opacity?: number }) {
 	return (
 		<div
 			style={{
 				position: "absolute",
-				right: 8,
+				[start()]: 8,
 				top: 8,
 				bottom: 8,
 				width: 4,
@@ -180,7 +185,16 @@ function Stripe({ tint, opacity = 1 }: { tint: string; opacity?: number }) {
 	);
 }
 
-// The title, right-aligned at the start edge. A one-hour event centres it (68 px tall, 32 of
+// The event's start and end sides, as CSS sides.
+function start(): "right" | "left" {
+	return pick({ ar: "right", en: "left" });
+}
+
+function end(): "right" | "left" {
+	return pick({ ar: "left", en: "right" });
+}
+
+// The title, aligned at the start edge. A one-hour event centres it (68 px tall, 32 of
 // text); a longer one keeps it 12 px from its top, as Google Calendar does.
 // `inset` clears the stripe; an event without one sits closer to its edge.
 function Lines({
@@ -202,11 +216,11 @@ function Lines({
 				...text("body-sm"),
 				fontWeight: 500,
 				position: "absolute",
-				right: inset - LINE,
+				[start()]: inset - LINE,
 				top: Math.min(12, (box.height - TITLE) / 2 - LINE),
 				display: "flex",
 				flexDirection: "column",
-				alignItems: "flex-end",
+				alignItems: pick({ ar: "flex-end", en: "flex-start" }),
 				direction: "ltr",
 				whiteSpace: "nowrap",
 				color: tint,
@@ -218,8 +232,8 @@ function Lines({
 	);
 }
 
-// A work title that greys and gets a line drawn through it, from its start (right) edge, as
-// the work is declined.
+// A work title that greys and gets a line drawn through it, from its start edge, as the work
+// is declined.
 function Struck({ title, declined }: { title: string; declined: number }) {
 	return (
 		<span
@@ -238,14 +252,15 @@ function Struck({ title, declined }: { title: string; declined: number }) {
 					height: LINE,
 					background: color("mute"),
 					transform: `scaleX(${declined})`,
-					transformOrigin: "right",
+					transformOrigin: start(),
 				}}
 			/>
 		</span>
 	);
 }
 
-// The candidate's face at the event's end (left), centred on its height.
+// The candidate's face at the event's end (left in Arabic, right in English), centred on its
+// height.
 function Face({ shade, ring }: { shade: Shade; ring?: number }) {
 	const tone = ring === undefined ? undefined : "link";
 
@@ -253,7 +268,7 @@ function Face({ shade, ring }: { shade: Shade; ring?: number }) {
 		<div
 			style={{
 				position: "absolute",
-				left: 12 - LINE,
+				[end()]: 12 - LINE,
 				top: "50%",
 				translate: `0 ${-FACE / 2}px`,
 				display: "flex",

@@ -1,21 +1,48 @@
-import type { Format } from "@/projects/explainer/format";
+import { type Format, FRAMES } from "@/projects/explainer/format";
+import { across, currentLanguage, translated } from "@/projects/explainer/language";
 
 // The river runs right to left along one centre line, from where the applicants pour in to
 // where the shortlist starts.
 export const RIVER = { right: 1780, left: 620, middle: 500 };
 
-export type Gate = { id: string; count: number; label: string; x: number; half: number };
+export type Gate = { id: string; count: number; x: number; half: number };
 
 // The five stages, right to left: where each one sits and the river's half height there. The
 // counts are the film's job: 300 applied, 120 got the screening call, 80 took the task, 50 were
 // interviewed, and the best 5 (the landing's pricing keeps the same ratios on a smaller job).
+// The river is drawn this way in both languages; English mirrors it on screen (river.tsx).
 export const GATES: Gate[] = [
-	{ id: "applied", count: 300, label: "متقدم", x: 1640, half: 220 },
-	{ id: "call", count: 120, label: "مكالمة أولية", x: 1385, half: 160 },
-	{ id: "task", count: 80, label: "الاختبار", x: 1130, half: 118 },
-	{ id: "interview", count: 50, label: "المقابلة", x: 875, half: 80 },
-	{ id: "best", count: 5, label: "الأحسن", x: 680, half: 36 },
+	{ id: "applied", count: 300, x: 1640, half: 220 },
+	{ id: "call", count: 120, x: 1385, half: 160 },
+	{ id: "task", count: 80, x: 1130, half: 118 },
+	{ id: "interview", count: 50, x: 875, half: 80 },
+	{ id: "best", count: 5, x: 680, half: 36 },
 ];
+
+// Each stage's name under it in landscape, short enough for its 190 px box.
+export const STAGES = translated<Record<string, string>>({
+	ar: {
+		applied: "متقدم",
+		call: "مكالمة أولية",
+		task: "الاختبار",
+		interview: "المقابلة",
+		best: "الأحسن",
+	},
+	en: {
+		applied: "Applied",
+		call: "Screening",
+		task: "Task",
+		interview: "Interview",
+		best: "The best",
+	},
+});
+
+// Where a point drawn in the river's coordinates lands on screen in `format`, in the language
+// being drawn: English mirrors the whole river across the frame, so it runs left to right.
+// Example: the applied gate (x 1640) is at x 280 in English landscape.
+export function onScreen({ x, format }: { x: number; format: Format }): number {
+	return across({ language: currentLanguage(), x, width: FRAMES[format].width });
+}
 
 // One row of numbers above the river and one row of labels under it, the same for every gate.
 // The widest river (y 280 to 720) fits between them.
@@ -122,13 +149,23 @@ export const BANKS: Record<Format, { first: string; second: string; water: strin
 // over a 40 px name), so the closest gates, 125 px apart, keep 21 px between labels.
 export const COLUMN = { right: 940, width: 210, height: 104 };
 
-export const NAMES: Record<string, string> = {
-	applied: "متقدم",
-	call: "مكالمة أولية",
-	task: "الاختبار العملي",
-	interview: "مقابلة العمل",
-	best: "القائمة النهائية",
-};
+// English mirrors the column to the river's left, flush with the safe zone's left edge.
+export const NAMES = translated<Record<string, string>>({
+	ar: {
+		applied: "متقدم",
+		call: "مكالمة أولية",
+		task: "الاختبار العملي",
+		interview: "مقابلة العمل",
+		best: "القائمة النهائية",
+	},
+	en: {
+		applied: "Applied",
+		call: "Screening",
+		task: "Task",
+		interview: "Interview",
+		best: "Shortlist",
+	},
+});
 
 // The shortlist where the river ends: five rows of the same size, centred on the river.
 export const STACK = { left: 140, width: 440, height: 100, gap: 16, top: 218 };
@@ -141,10 +178,19 @@ export const PODIUM = { centre: 500, top: 1084, size: 104, gap: 32 };
 
 export type Person = { id: string; name: string; rank: number; shade: 0 | 1 | 2 };
 
-export const SHORTLIST: Person[] = [
-	{ id: "mariam", name: "مريم حسن", rank: 1, shade: 2 },
-	{ id: "omar", name: "عمر خالد", rank: 2, shade: 1 },
-	{ id: "sara", name: "سارة عادل", rank: 3, shade: 0 },
-	{ id: "youssef", name: "يوسف طارق", rank: 4, shade: 2 },
-	{ id: "nada", name: "ندى سامي", rank: 5, shade: 1 },
-];
+export const SHORTLIST = translated<Person[]>({
+	ar: [
+		{ id: "mariam", name: "مريم حسن", rank: 1, shade: 2 },
+		{ id: "omar", name: "عمر خالد", rank: 2, shade: 1 },
+		{ id: "sara", name: "سارة عادل", rank: 3, shade: 0 },
+		{ id: "youssef", name: "يوسف طارق", rank: 4, shade: 2 },
+		{ id: "nada", name: "ندى سامي", rank: 5, shade: 1 },
+	],
+	en: [
+		{ id: "mariam", name: "Mariam Hassan", rank: 1, shade: 2 },
+		{ id: "omar", name: "Omar Khaled", rank: 2, shade: 1 },
+		{ id: "sara", name: "Sara Adel", rank: 3, shade: 0 },
+		{ id: "youssef", name: "Youssef Tarek", rank: 4, shade: 2 },
+		{ id: "nada", name: "Nada Samy", rank: 5, shade: 1 },
+	],
+});

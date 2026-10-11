@@ -2,13 +2,13 @@ import type { CSSProperties } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { beats } from "@/projects/explainer/components/call/beats";
 import { DISC, PAD, useLayout, WAVE } from "@/projects/explainer/components/call/layout";
-import { QUESTION } from "@/projects/explainer/components/call/people";
+import { question } from "@/projects/explainer/components/call/people";
 import { Card } from "@/projects/explainer/components/card";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, progress } from "@/projects/explainer/components/motion";
+import { prose } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // The call card opens this many frames after "بيعمله", once the column has started closing up.
 const OPENS = 8;
@@ -207,15 +207,16 @@ function Voice() {
 	);
 }
 
-// What Xhire is asking about the second claim, in Arabic under its voice: one line in
-// landscape, two in the narrow portrait card ("الفريق كان فيه" over "كام واحد؟").
+// What Xhire is asking about the second claim, in the film's language under its voice: one line
+// in landscape, two in the narrow portrait card ("الفريق كان فيه" over "كام واحد؟", "How big
+// was" over "the team?").
 function Question() {
 	const frame = useCurrentFrame();
 	const { call } = useLayout();
 	const opacity = progress({ frame, at: beats.ask, frames: 6 });
 	if (opacity <= 0) return null;
 
-	const lines = split({ question: QUESTION, after: call.question.breakAfter });
+	const lines = split({ question: question(), after: call.question.breakAfter });
 	const height = lines.length * 48;
 
 	return (
@@ -227,7 +228,7 @@ function Question() {
 					width: call.width - PAD * 2,
 					height,
 				}),
-				...arabic("body-lg"),
+				...prose("body-lg"),
 				flexDirection: "column",
 				color: color("body"),
 				whiteSpace: "nowrap",

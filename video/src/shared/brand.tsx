@@ -1,6 +1,8 @@
 import blackArabicSource from "@repo/brand/black/arabic.svg";
+import blackHorizontalSource from "@repo/brand/black/horizontal.svg";
 import blackMarkSource from "@repo/brand/black/mark.svg";
 import whiteArabicSource from "@repo/brand/white/arabic.svg";
+import whiteHorizontalSource from "@repo/brand/white/horizontal.svg";
 import whiteMarkSource from "@repo/brand/white/mark.svg";
 import type { CSSProperties } from "react";
 import { Img } from "remotion";
@@ -11,6 +13,10 @@ import { currentTheme } from "@/shared/theme";
 // recoloured). Remotion's bundler serves each SVG as a file and hands back its URL. Each comes
 // in black for light grounds and white for dark ones, so the theme picks the file.
 const source = {
+	horizontal: {
+		black: z.string().parse(blackHorizontalSource),
+		white: z.string().parse(whiteHorizontalSource),
+	},
 	arabic: {
 		black: z.string().parse(blackArabicSource),
 		white: z.string().parse(whiteArabicSource),
@@ -23,6 +29,7 @@ const source = {
 
 // Each file's width over its height, from its viewBox.
 const ratio = {
+	horizontal: 448.438 / 102.901,
 	arabic: 661.563 / 137.297,
 	mark: 82.463 / 75.284,
 };
@@ -45,6 +52,17 @@ export function Mark({ height, inverted = false, style }: LogoProps & { inverted
 			src={source.mark[tone]}
 			alt=""
 			style={{ height, width: height * ratio.mark, display: "block", ...style }}
+		/>
+	);
+}
+
+// The mark beside "xhire", the default logo: for English captions and end cards.
+export function Logo({ height, style }: LogoProps) {
+	return (
+		<Img
+			src={source.horizontal[onCanvas()]}
+			alt="xhire"
+			style={{ height, width: height * ratio.horizontal, display: "block", ...style }}
 		/>
 	);
 }

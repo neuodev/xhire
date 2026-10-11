@@ -1,17 +1,28 @@
 // What is on the team's calendars this week: their own work, the hiring events that land on
 // it, and the best five once Xhire has done the rest: a job offer and the shortlist.
 
+import { translated } from "@/projects/explainer/language";
+
 export type Shade = 0 | 1 | 2;
 
 export type Person = { name: string; shade: Shade };
 
-// The four who stopped their work, first أحمد, in the order the 2 x 2 grid reads right to left.
-export const TEAM: Person[] = [
-	{ name: "أحمد", shade: 2 },
-	{ name: "سارة", shade: 0 },
-	{ name: "عمر", shade: 1 },
-	{ name: "ندى", shade: 0 },
-];
+// The four who stopped their work, first أحمد, in the order the 2 x 2 grid reads (right to
+// left in Arabic, left to right in English).
+export const TEAM = translated<Person[]>({
+	ar: [
+		{ name: "أحمد", shade: 2 },
+		{ name: "سارة", shade: 0 },
+		{ name: "عمر", shade: 1 },
+		{ name: "ندى", shade: 0 },
+	],
+	en: [
+		{ name: "Ahmed", shade: 2 },
+		{ name: "Sara", shade: 0 },
+		{ name: "Omar", shade: 1 },
+		{ name: "Nada", shade: 0 },
+	],
+});
 
 export type Work = { id: string; day: number; from: number; to: number; title: string };
 

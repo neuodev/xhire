@@ -18,11 +18,12 @@ const FADE = 6;
 // by GitHub, LinkedIn and the portfolio, and come out on the left as tidy profiles while the
 // count under the lens reaches all 300. In portrait the same flow runs top to bottom
 // (layout.ts).
-export function Screening({ format, theme }: VersionProps) {
+export function Screening({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Camera>

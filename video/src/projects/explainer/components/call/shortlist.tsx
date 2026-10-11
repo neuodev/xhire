@@ -7,10 +7,10 @@ import { ENTRIES, type Entry, FOCUS } from "@/projects/explainer/components/call
 import { Card } from "@/projects/explainer/components/card";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
+import { prose } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // Frames the grey rows take to leave, and the three that stay take to close up after them.
 const LEAVE = 6;
@@ -136,11 +136,12 @@ function Focus({ slot }: { slot: number | null }) {
 	);
 }
 
-// The applicant's name in Arabic over their role in English, as in the screening scene.
+// The applicant's name in the film's language over their role in English, as in the screening
+// scene.
 function Identity({ entry }: { entry: Entry }) {
 	return (
 		<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-			<div style={{ ...arabic("label-sm"), color: color("ink") }}>{entry.person.name}</div>
+			<div style={{ ...prose("label-sm"), color: color("ink") }}>{entry.person.name}</div>
 			<div style={{ ...text("body-sm"), direction: "ltr", color: color("mute") }}>
 				{entry.person.role}
 			</div>

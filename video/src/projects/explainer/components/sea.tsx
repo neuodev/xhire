@@ -10,11 +10,12 @@ import type { VersionProps } from "@/projects/explainer/format";
 // "بحر من CVs، وGitHub، وportfolios... وكله لازم يتراجع": the 300 applicants rise into a heap
 // that fills the frame; the camera dives into one of them as its CV, GitHub and portfolio are
 // named, then pulls back out to the whole heap, none of it reviewed yet.
-export function Sea({ format, theme }: VersionProps) {
+export function Sea({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Heap />

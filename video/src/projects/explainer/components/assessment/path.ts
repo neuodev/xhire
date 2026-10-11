@@ -7,6 +7,7 @@ import {
 } from "@/projects/explainer/components/assessment/timing";
 import { clamp, ease, glide } from "@/projects/explainer/components/motion";
 import { type Format, SAFE_CENTRE } from "@/projects/explainer/format";
+import { localized } from "@/projects/explainer/language";
 
 type Span = { frame: number; from: number; to: number; easing: EasingFunction };
 
@@ -130,10 +131,13 @@ function plan(format: Format): Map<string, Move[]> {
 	return moves;
 }
 
-const rooms: Record<Format, Map<string, Move[]>> = {
-	landscape: plan("landscape"),
-	portrait: plan("portrait"),
-};
+// Built per language, as the cards' timings follow the voice (timing.ts).
+const rooms = localized(
+	(): Record<Format, Map<string, Move[]>> => ({
+		landscape: plan("landscape"),
+		portrait: plan("portrait"),
+	}),
+);
 
 // The camera smooths over this many frames either side, so it eases into each move a little
 // ahead of the cards and out of it a little after.

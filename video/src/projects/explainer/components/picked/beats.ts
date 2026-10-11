@@ -1,28 +1,33 @@
-import { scenes, word } from "@/projects/explainer/timeline";
+import { localized } from "@/projects/explainer/language";
+import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-function at(text: string) {
-	return word({ scene: "picked", text });
-}
+// When things happen, in frames from the scene's first frame, each on the voice's word. English
+// says "And" and "one" twice here; `nth` picks the one meant.
+export const beats = localized((language) => {
+	const at = (said: Said, nth = 1) => word({ scene: "picked", said, language, nth });
+	const second = language === "ar" ? 1 : 2;
 
-// When things happen, in frames from the scene's first frame, each on Ahmed's word.
-export const beats = {
-	// The whole line fades in at once from the cut, already standing still.
-	enter: 0,
-	// "وفي الآخر؟": thin ink rings sweep over the few at the front the team met, front first.
-	seen: at("وفي").from - 2,
-	// "اخترنا أوّل حد ينفع": the last of them steps up out of the line and the camera closes in.
-	chose: at("اخترنا").from - 2,
-	// "ينفع": their ring turns amber, under 3 s in.
-	will: at("ينفع").from - 2,
-	// "على القد": the amber tag over them says it.
-	barely: at("على").from - 2,
-	// "وأحسن واحد؟": the long glide back along the line to the best one.
-	best: at("وأحسن").from - 3,
-	// Their blue ring draws as the glide settles, by the end of "واحد", and holds through
-	// "يمكن محدش كلّمه أصلًا".
-	bestRing: at("واحد").to - 6,
-	end: scenes.picked.duration,
-};
+	return {
+		// The whole line fades in at once from the cut, already standing still.
+		enter: 0,
+		// "وفي الآخر؟" ("And in the end?"): thin ink rings sweep over the few at the front the
+		// team met, front first.
+		seen: at({ ar: "وفي", en: "And" }).from - 2,
+		// "اخترنا أوّل حد ينفع" ("we hired the first one"): the last of them steps up out of the
+		// line and the camera closes in.
+		chose: at({ ar: "اخترنا", en: "we" }).from - 2,
+		// "ينفع" ("good enough"): their ring turns amber, under 3 s in.
+		will: at({ ar: "ينفع", en: "good" }).from - 2,
+		// "على القد" ("Barely"): the amber tag over them says it.
+		barely: at({ ar: "على", en: "Barely" }).from - 2,
+		// "وأحسن واحد؟" ("And the best one?"): the long glide back along the line to the best one.
+		best: at({ ar: "وأحسن", en: "And" }, second).from - 3,
+		// Their blue ring draws as the glide settles, by the end of "واحد" ("one"), and holds
+		// through "يمكن محدش كلّمه أصلًا".
+		bestRing: at({ ar: "واحد", en: "one" }, second).to - 6,
+		end: scenesFor(language).picked.duration,
+	};
+});
 
 // How many at the front of the line the team met before giving up, and the frames between
 // their rings as the sweep runs back. No number is shown: the rings alone say "only these few".

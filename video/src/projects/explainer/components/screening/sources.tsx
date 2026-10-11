@@ -10,6 +10,7 @@ import {
 	type Source,
 	useLayout,
 } from "@/projects/explainer/components/screening/layout";
+import { pick } from "@/projects/explainer/language";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
@@ -204,13 +205,18 @@ function Github() {
 	);
 }
 
-// The portfolio has no logo, so its node carries a small label on its left.
+// The portfolio has no logo, so its node carries a small label on its outer side: its left in
+// Arabic, where the arc ends on the left, and its right in English, where it ends on the right.
 function Label({ source }: { source: Source }) {
 	const { width } = useVideoConfig();
 	const { nodes } = useLayout();
 	if (source !== "portfolio") return null;
 
 	const node = nodes[source];
+	const side = pick({
+		ar: { right: width - (node.x - NODE.size / 2 - space("xs")) },
+		en: { left: node.x + NODE.size / 2 + space("xs") },
+	});
 
 	return (
 		<div
@@ -219,7 +225,7 @@ function Label({ source }: { source: Source }) {
 				direction: "ltr",
 				color: color("body"),
 				position: "absolute",
-				right: width - (node.x - NODE.size / 2 - space("xs")),
+				...side,
 				top: node.y - NODE.size / 2,
 				height: NODE.size,
 				display: "flex",

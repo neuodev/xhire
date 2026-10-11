@@ -1,21 +1,23 @@
 import { interpolate } from "remotion";
 import { FADE_OUT } from "@/projects/explainer/components/line/fade";
 import { clamp, glide } from "@/projects/explainer/components/motion";
-import { scenes, word } from "@/projects/explainer/timeline";
+import { localized } from "@/projects/explainer/language";
+import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-function at(text: string, nth = 1) {
-	return word({ scene: "calls", text, nth });
-}
+// When things happen, in frames from the scene's first frame, each on the voice's word.
+export const beats = localized((language) => {
+	const at = (said: Said, nth = 1) => word({ scene: "calls", said, language, nth }).from;
+	const one = { ar: "واحد", en: "one" };
 
-// When things happen, in frames from the scene's first frame, each on Ahmed's word.
-export const beats = {
-	// "وبعدها": the call card and the count come in beside the line.
-	card: at("وبعدها").from - 4,
-	// Each call starts as its person leaves the line: the first on "screening", then one on
-	// each "واحد". They come quicker and quicker, one by one.
-	calls: [at("screening").from - 4, at("واحد").from - 4, at("واحد", 2).from - 4],
-	end: scenes.calls.duration,
-};
+	return {
+		// "وبعدها", "Then came": the call card and the count come in beside the line.
+		card: at({ ar: "وبعدها", en: "Then" }) - 4,
+		// Each call starts as its person leaves the line: the first on "screening", then one on
+		// each "واحد" ("one by one"). They come quicker and quicker, one by one.
+		calls: [at({ ar: "screening", en: "screening" }) - 4, at(one) - 4, at(one, 2) - 4],
+		end: scenesFor(language).calls.duration,
+	};
+});
 
 // Frames from leaving the line to sitting in the card, and from the call's end to gone.
 export const GO = 8;
@@ -43,7 +45,7 @@ function callOf({ start, index }: { start: number; index: number }): Call {
 	return { index, start, seated, over, out: over };
 }
 
-export const calls: Call[] = beats.calls.map((start, index) => callOf({ start, index }));
+export const calls = localized(() => beats.calls.map((start, index) => callOf({ start, index })));
 
 // How far the call has run, 0 to 1, at an even pace: the clock reads 15:00 at 1.
 export function elapsed({ call, frame }: { call: Call; frame: number }): number {

@@ -1,4 +1,5 @@
-import { type Format, useFormat } from "@/projects/explainer/format";
+import { type Format, FRAMES, useFormat } from "@/projects/explainer/format";
+import { localized, pick } from "@/projects/explainer/language";
 
 // Where the call scene's parts sit, in each format.
 //
@@ -100,7 +101,7 @@ const portraitCall: Layout["call"] = {
 	question: { y: 356, breakAfter: 3 },
 };
 
-export const LAYOUT: Record<Format, Layout> = {
+const ARABIC: Record<Format, Layout> = {
 	landscape: {
 		column: { left: 140, centred: 960, before: 450, after: 450 },
 		call: landscapeCall,
@@ -155,6 +156,38 @@ export const LAYOUT: Record<Format, Layout> = {
 	},
 };
 
+// English mirrors both formats across the frame, so the shortlist stays where the English
+// screening scene left its profiles (on the right): landscape reads the CV (x 140 to 716), the
+// call (764 to 1212), then the shortlist (1260 to 1780); portrait puts the call on the right
+// (692 to 940) and the shortlist on its left (140 to 660), the CV still across the full width.
+function mirrored({ layout, width }: { layout: Layout; width: number }): Layout {
+	const left = ({ x, size }: { x: number; size: number }) => width - x - size;
+	return {
+		...layout,
+		column: {
+			...layout.column,
+			left: left({ x: layout.column.left, size: SHORTLIST.width }),
+			centred: width - layout.column.centred,
+		},
+		call: { ...layout.call, left: left({ x: layout.call.left, size: layout.call.width }) },
+		cv: { ...layout.cv, left: left({ x: layout.cv.left, size: layout.cv.width }) },
+		link: {
+			left: left({ x: layout.link.left, size: layout.link.width }),
+			width: layout.link.width,
+			origin: layout.link.origin === "left" ? "right" : "left",
+		},
+		voice: { ...layout.voice, x: width - layout.voice.x },
+	};
+}
+
+export const LAYOUT = localized((language): Record<Format, Layout> => {
+	if (language === "ar") return ARABIC;
+	return {
+		landscape: mirrored({ layout: ARABIC.landscape, width: FRAMES.landscape.width }),
+		portrait: mirrored({ layout: ARABIC.portrait, width: FRAMES.portrait.width }),
+	};
+});
+
 export function useLayout(): Layout {
 	return LAYOUT[useFormat()];
 }
@@ -174,14 +207,15 @@ export function rowTop({
 	return centre - height / 2 + slot * SHORTLIST.pitch;
 }
 
-// The centre of claim `index`'s badge in the frame. In landscape the first is at (1252, 438);
-// in portrait at (188, 966).
+// The centre of claim `index`'s badge in the frame, at the claim's end: its left in Arabic, its
+// right in English. In Arabic landscape the first is at (1252, 438); in portrait at (188, 966).
 export function badge({ cv, index }: { cv: Layout["cv"]; index: number }): {
 	x: number;
 	y: number;
 } {
+	const inset = PAD + CV_PARTS.badge / 2;
 	return {
-		x: cv.left + PAD + CV_PARTS.badge / 2,
+		x: pick({ ar: cv.left + inset, en: cv.left + cv.width - inset }),
 		y: cv.top + cv.claim.first + index * cv.claim.pitch,
 	};
 }

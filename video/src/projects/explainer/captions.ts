@@ -1,5 +1,6 @@
 import type { Format } from "@/projects/explainer/format";
-import { FPS, words } from "@/projects/explainer/timeline";
+import type { Language } from "@/projects/explainer/language";
+import { FPS, wordsOf } from "@/projects/explainer/timeline";
 
 export type Logo = "xhire";
 export type Part = string | { logo: Logo };
@@ -12,7 +13,7 @@ export type Part = string | { logo: Logo };
 // zone's 800 px (captions.tsx).
 type Line = { say: string; show: Part[] | null; halves?: [Line, Line] };
 
-const lines: Line[] = [
+const arabic: Line[] = [
 	{
 		say: "كنا محتاجين senior software engineer",
 		show: ["كنا محتاجين senior software engineer"],
@@ -69,6 +70,139 @@ const lines: Line[] = [
 	{ say: "وخد خصم عشرين في المية", show: null },
 ];
 
+// The same lines in English. Lines longer than a landscape caption holds comfortably are cut
+// into two lines for every format ("…about their experience", "…on someone who isn't a fit").
+const english: Line[] = [
+	{
+		say: "We needed a senior software engineer",
+		show: ["We needed a senior software engineer"],
+		halves: [
+			{ say: "We needed a senior", show: ["We needed a senior"] },
+			{ say: "software engineer", show: ["software engineer"] },
+		],
+	},
+	{ say: "We posted the job on LinkedIn", show: ["We posted the job on LinkedIn"] },
+	{ say: "and over 300 people applied", show: ["and over 300 people applied"] },
+	{
+		say: "A sea of CVs GitHub profiles and portfolios",
+		show: ["A sea of CVs, GitHub profiles, and portfolios"],
+		halves: [
+			{ say: "A sea of CVs", show: ["A sea of CVs,"] },
+			{ say: "GitHub profiles and portfolios", show: ["GitHub profiles, and portfolios"] },
+		],
+	},
+	{ say: "And everyone had to be reviewed", show: ["And every one had to be reviewed"] },
+	{
+		say: "Then came the screening calls one by one",
+		show: ["Then came the screening calls, one by one"],
+		halves: [
+			{ say: "Then came the screening calls", show: ["Then came the screening calls,"] },
+			{ say: "one by one", show: ["one by one"] },
+		],
+	},
+	{ say: "The technical task", show: ["The technical task?"] },
+	{ say: "Solved by AI", show: ["Solved by AI"] },
+	{ say: "The interview", show: ["The interview?"] },
+	{
+		say: "The AI answers and they just read it out",
+		show: ["The AI answers, and they just read it out"],
+		halves: [
+			{ say: "The AI answers", show: ["The AI answers,"] },
+			{ say: "and they just read it out", show: ["and they just read it out"] },
+		],
+	},
+	{
+		say: "Four people on our team stopped their work",
+		show: ["Four people on our team stopped their work"],
+		halves: [
+			{ say: "Four people on our team", show: ["Four people on our team"] },
+			{ say: "stopped their work", show: ["stopped their work"] },
+		],
+	},
+	{
+		say: "To interview people who were never a fit",
+		show: ["to interview people who were never a fit"],
+		halves: [
+			{ say: "To interview people", show: ["to interview people"] },
+			{ say: "who were never a fit", show: ["who were never a fit"] },
+		],
+	},
+	{ say: "And in the end", show: ["And in the end?"] },
+	{
+		say: "we hired the first one who was good enough",
+		show: ["We hired the first one who was good enough"],
+		halves: [
+			{ say: "we hired the first one", show: ["We hired the first one"] },
+			{ say: "who was good enough", show: ["who was good enough"] },
+		],
+	},
+	{ say: "Barely", show: null },
+	{ say: "And the best one", show: ["And the best one?"] },
+	{ say: "Maybe nobody ever called them", show: ["Maybe nobody ever called them"] },
+	{ say: "So we built Xhire", show: ["So we built ", { logo: "xhire" }] },
+	{ say: "It reads every CV", show: ["It reads every CV"] },
+	{ say: "checks GitHub and LinkedIn", show: ["checks GitHub and LinkedIn"] },
+	{ say: "and reviews every portfolio", show: ["and reviews every portfolio"] },
+	{
+		say: "Whoever deserves it gets a screening call",
+		show: ["Whoever deserves it gets a screening call"],
+		halves: [
+			{ say: "Whoever deserves it", show: ["Whoever deserves it"] },
+			{ say: "gets a screening call", show: ["gets a screening call"] },
+		],
+	},
+	{ say: "about their experience", show: ["about their experience"] },
+	{
+		say: "Whoever passes gets a technical task",
+		show: ["Whoever passes gets a technical task"],
+		halves: [
+			{ say: "Whoever passes", show: ["Whoever passes"] },
+			{ say: "gets a technical task", show: ["gets a technical task"] },
+		],
+	},
+	{
+		say: "And it catches it if AI solved it",
+		show: ["and it catches it if AI solved it"],
+		halves: [
+			{ say: "And it catches it", show: ["and it catches it"] },
+			{ say: "if AI solved it", show: ["if AI solved it"] },
+		],
+	},
+	{ say: "Then a live interview", show: ["Then a live interview"] },
+	{ say: "in Arabic or English", show: ["in Arabic or English"] },
+	{ say: "And not one after another", show: ["And not one after another"] },
+	{
+		say: "All of them At the same time",
+		show: ["all of them, at the same time"],
+		halves: [
+			{ say: "All of them", show: ["all of them,"] },
+			{ say: "At the same time", show: ["at the same time"] },
+		],
+	},
+	{ say: "Without your team losing an hour", show: ["Without your team losing an hour"] },
+	{ say: "on someone who isn't a fit", show: ["on someone who isn't a fit"] },
+	{
+		say: "So you hire the best person who applied",
+		show: ["So you hire the best person who applied"],
+		halves: [
+			{ say: "So you hire", show: ["So you hire"] },
+			{ say: "the best person who applied", show: ["the best person who applied"] },
+		],
+	},
+	{
+		say: "Not the first one you got around to calling",
+		show: ["not the first one you got around to calling"],
+		halves: [
+			{ say: "Not the first one", show: ["not the first one"] },
+			{ say: "you got around to calling", show: ["you got around to calling"] },
+		],
+	},
+	{ say: "Join the waitlist at xhire.net", show: null },
+	{ say: "and get 20% off", show: null },
+];
+
+const LINES: Record<Language, Line[]> = { ar: arabic, en: english };
+
 // Frames a line shows before its first word, and holds after its last one at most.
 const LEAD = 2;
 const HOLD = 12;
@@ -77,19 +211,23 @@ export type Cue = { show: Part[]; from: number; to: number };
 
 type Timed = { show: Part[] | null; start: number; end: number };
 
-// The lines a format shows: portrait takes each split line as its two halves.
+type Version = { format: Format; language: Language };
+
+// The lines a version shows: portrait takes each split line as its two halves.
 // Example: "من غير ما فريقك يضيّع وقته على حد مش مناسب" (9 words) is one landscape line and
 // two portrait ones, "من غير ما فريقك يضيّع وقته" then "على حد مش مناسب".
-function linesFor(format: Format): Line[] {
+function linesFor({ format, language }: Version): Line[] {
+	const lines = LINES[language];
 	if (format === "landscape") return lines;
 	return lines.flatMap((line) => line.halves ?? [line]);
 }
 
 // Walks the transcript once, line by line, so a line that drifts from the voice fails loudly
 // instead of showing at the wrong time.
-function timeLines(format: Format): Timed[] {
+function timeLines(version: Version): Timed[] {
+	const words = wordsOf(version.language);
 	let cursor = 0;
-	return linesFor(format).map((line) => {
+	return linesFor(version).map((line) => {
 		const said = line.say.split(" ");
 		const covered = words.slice(cursor, cursor + said.length);
 		const first = covered.at(0);
@@ -103,10 +241,10 @@ function timeLines(format: Format): Timed[] {
 	});
 }
 
-// Every visible line of a format in film frames. A line holds until just before the next one
+// Every visible line of a version in film frames. A line holds until just before the next one
 // starts.
-function cuesFor(format: Format): Cue[] {
-	return timeLines(format).flatMap((line, index, all) => {
+function cuesFor(version: Version): Cue[] {
+	return timeLines(version).flatMap((line, index, all) => {
 		if (!line.show) return [];
 		const next = all.at(index + 1);
 		const from = Math.round(line.start * FPS) - LEAD;
@@ -116,7 +254,13 @@ function cuesFor(format: Format): Cue[] {
 	});
 }
 
-export const cues: Record<Format, Cue[]> = {
-	landscape: cuesFor("landscape"),
-	portrait: cuesFor("portrait"),
+export const cues: Record<Language, Record<Format, Cue[]>> = {
+	ar: {
+		landscape: cuesFor({ format: "landscape", language: "ar" }),
+		portrait: cuesFor({ format: "portrait", language: "ar" }),
+	},
+	en: {
+		landscape: cuesFor({ format: "landscape", language: "en" }),
+		portrait: cuesFor({ format: "portrait", language: "en" }),
+	},
 };

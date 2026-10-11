@@ -23,6 +23,7 @@ import {
 	BAR,
 	CARD,
 	type Columns,
+	cardX,
 	columnX,
 	FIRST,
 	GUTTER,
@@ -32,6 +33,7 @@ import {
 	type Place,
 	useColumns,
 } from "@/projects/explainer/components/week/layout";
+import { currentLanguage, pick } from "@/projects/explainer/language";
 import { border, color, radius, space, text } from "@/shared/theme";
 
 // What a scene decides on each frame: how every event looks, and how much of the small type
@@ -95,7 +97,13 @@ export function Week({
 				width={width}
 				height={height}
 			>
-				<div style={{ position: "absolute", inset: 0, translate: `0px ${height - CARD.height}px` }}>
+				<div
+					style={{
+						position: "absolute",
+						inset: 0,
+						translate: `${folded({ columns, gutter })}px ${height - CARD.height}px`,
+					}}
+				>
 					<Inside
 						schedule={schedule}
 						finals={finals}
@@ -111,6 +119,14 @@ export function Week({
 // 1568 with none, in portrait 768 and 656.
 export function shownWidth({ columns, gutter }: { columns: Columns; gutter: number }): number {
 	return columns.width - GUTTER * (1 - gutter);
+}
+
+// How far the card's insides shift left as the gutter folds away. The Arabic gutter is on the
+// right, past the shown width, so the clip alone hides it; the English one is on the left, so
+// the days move over it. Example: with the gutter half folded, English shifts by -56.
+function folded({ columns, gutter }: { columns: Columns; gutter: number }): number {
+	if (currentLanguage() === "ar") return 0;
+	return -(columns.width - shownWidth({ columns, gutter }));
 }
 
 // The card's height with `bar` of its top bar showing: 784 in full, 688 with none.
@@ -239,11 +255,13 @@ function Grid() {
 }
 
 function Rule({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+	const columns = useColumns();
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: x,
+				left: cardX({ columns, x, width }),
 				top: y,
 				width,
 				height,
@@ -253,28 +271,29 @@ function Rule({ x, y, width, height }: { x: number; y: number; width: number; he
 	);
 }
 
-// The top bar, from the right: Today, the arrows, the month. The far left is left free for the
-// calendar owner's name (see label.tsx), drawn outside the card so it stays readable.
+// The top bar, from the start (the right in Arabic, the left in English): Today, the arrows,
+// the month. The far end is left free for the calendar owner's name (see label.tsx), drawn
+// outside the card so it stays readable. The arrows read back then forward either way: "‹ ›".
 function Bar({ fine }: { fine: number }) {
 	return (
 		<div
 			style={{
 				position: "absolute",
-				right: space("xl"),
+				[pick({ ar: "right", en: "left" })]: space("xl"),
 				top: 0,
 				height: BAR,
 				display: "flex",
 				alignItems: "center",
 				gap: space("md"),
-				direction: "rtl",
+				direction: pick({ ar: "rtl", en: "ltr" }),
 				// Gone by the time the bar has half folded, so its type is never cut by the fold.
 				opacity: Math.max(0, 2 * fine - 1),
 			}}
 		>
 			<Today />
-			<div style={{ display: "flex", color: color("body") }}>
-				<LucideChevronRight size={32} />
+			<div style={{ display: "flex", direction: "ltr", color: color("body") }}>
 				<LucideChevronLeft size={32} />
+				<LucideChevronRight size={32} />
 			</div>
 			<div style={{ ...text("heading-md"), direction: "ltr" }}>October 2026</div>
 		</div>
@@ -312,7 +331,7 @@ function Days() {
 					key={name}
 					style={{
 						position: "absolute",
-						left: columnX({ columns, day }),
+						left: cardX({ columns, x: columnX({ columns, day }), width: columns.column }),
 						top: BAR,
 						width: columns.column,
 						height: HEAD - BAR,
@@ -332,9 +351,15 @@ function Days() {
 
 // The hour labels in the gutter, each centred on its line: 10 AM to 4 PM (9 AM sits on the
 // header's line and 5 PM on the card's foot, so neither is labelled, as in Google Calendar).
+// Each sits `space("md")` from the grid: past its right edge in Arabic, before its left edge in
+// English, where it ends there.
 function Hours({ fine }: { fine: number }) {
 	const { area } = useColumns();
 	const labelled = Array.from({ length: LAST - FIRST - 1 }, (_, index) => FIRST + 1 + index);
+	const side = pick({
+		ar: { left: area + space("md"), translate: "0 0" },
+		en: { left: GUTTER - space("md"), translate: "-100% 0" },
+	});
 
 	return (
 		<>
@@ -344,7 +369,7 @@ function Hours({ fine }: { fine: number }) {
 					style={{
 						...text("body-sm"),
 						position: "absolute",
-						left: area + space("md"),
+						...side,
 						top: hourY(hour) - 16,
 						color: color("mute"),
 						direction: "ltr",

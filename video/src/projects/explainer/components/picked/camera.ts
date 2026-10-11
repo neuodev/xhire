@@ -8,7 +8,8 @@ import {
 } from "@/projects/explainer/components/line/layout";
 import { clamp, glide } from "@/projects/explainer/components/motion";
 import { BEST, beats, PICKED } from "@/projects/explainer/components/picked/beats";
-import { SAFE, SAFE_CENTRE } from "@/projects/explainer/format";
+import { FRAMES, SAFE, SAFE_CENTRE } from "@/projects/explainer/format";
+import { currentLanguage, localized, across as mirror } from "@/projects/explainer/language";
 import { space } from "@/shared/theme";
 
 // One camera move: from frame `at`, over `frames`, a glide from wherever the last move left
@@ -21,13 +22,14 @@ type Shot<V> = { at: number; frames: number; view: V };
 // the team met from x 1600 to 1600 - 11 x 104 x 0.62 = 890 and the rest running off the left.
 const opening: View = { anchor: 1600, focus: 0, scale: 0.62 };
 
-const shots: Shot<View>[] = [
+// Views are written for Arabic; English mirrors the line itself (line/layout.ts).
+const shots = localized((): Shot<View>[] => [
 	// "اخترنا": in on the one picked, centred, with the others the team met still on the right.
 	{ at: beats.chose, frames: 24, view: { anchor: 960, focus: PICKED * LINE.spacing, scale: 1.1 } },
 	// "وأحسن واحد": far back along the line to the best one, just left of centre so the three
 	// behind them and the line's end show.
 	{ at: beats.best, frames: 24, view: { anchor: 900, focus: BEST * LINE.spacing, scale: 1.15 } },
-];
+]);
 
 // How far a move has come at `frame`, 0 to 1, slow in and slow out.
 function along({ shot, frame }: { shot: { at: number; frames: number }; frame: number }) {
@@ -198,12 +200,18 @@ export function lens(frame: number): Lens {
 	return travelling(frame);
 }
 
-// Where someone stands on screen under the portrait camera, and how big they are drawn.
+// Where someone stands on screen under the portrait camera, and how big they are drawn. Lenses
+// are written for Arabic, the front at the top right; English mirrors the result across the
+// frame, so its front is at the top left.
 export function through({ view, position }: { view: Lens; position: number }) {
 	const spot = spotOf(position);
 
 	return {
-		x: view.x.anchor + (spot.x - view.x.focus) * view.scale,
+		x: mirror({
+			language: currentLanguage(),
+			x: view.x.anchor + (spot.x - view.x.focus) * view.scale,
+			width: FRAMES.portrait.width,
+		}),
 		y: view.y.anchor + (spot.y - view.y.focus) * view.scale,
 		size: LINE.avatar * view.scale,
 	};
