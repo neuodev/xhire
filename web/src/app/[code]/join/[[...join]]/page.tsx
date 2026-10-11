@@ -5,7 +5,7 @@ import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { notFound, redirect } from "next/navigation";
 
-import { CANDIDATE_METADATA } from "@/auth/candidate";
+import { CANDIDATE_METADATA } from "@/auth/metadata";
 
 // A candidate's sign-up, from a job's public page: the account is created as a candidate, who
 // then makes their profile (onboarding) and comes back to the job. Signing in instead comes
