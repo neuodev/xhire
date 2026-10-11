@@ -52,6 +52,17 @@ function replaceSkills(userId: UserId, skillIds: readonly string[]): Compilable[
 	];
 }
 
+// A candidate's skills, in the order they listed them (strongest first); none before onboarding.
+// Their own profile reads them, and so does a recruiter they applied to.
+export async function listedSkills(userId: UserId): Promise<ChosenSkill[]> {
+	const rows = await selectSkills()
+		.innerJoin("candidateSkills", "candidateSkills.skillId", "skills.id")
+		.where("candidateSkills.userId", "=", userId)
+		.orderBy("candidateSkills.position")
+		.execute();
+	return z.array(SkillSchema).parse(rows).map(chosenSkill);
+}
+
 export class Candidates {
 	/** The candidate's profile; null until they finish onboarding. */
 	async get(userId: UserId): Promise<Candidate | null> {
@@ -65,12 +76,7 @@ export class Candidates {
 
 	/** The candidate's skills, in the order they listed them; none before onboarding. */
 	async skills(userId: UserId): Promise<ChosenSkill[]> {
-		const rows = await selectSkills()
-			.innerJoin("candidateSkills", "candidateSkills.skillId", "skills.id")
-			.where("candidateSkills.userId", "=", userId)
-			.orderBy("candidateSkills.position")
-			.execute();
-		return z.array(SkillSchema).parse(rows).map(chosenSkill);
+		return listedSkills(userId);
 	}
 
 	/**

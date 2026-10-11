@@ -15,22 +15,32 @@ const jobs = new Jobs();
 const locations = new Locations();
 const skills = new Skills();
 
-/** An onboarded candidate and the CV they onboarded with. */
-export async function candidate(): Promise<{ userId: UserId; cv: Cv }> {
-	const place = await locations.find(null, "Maadi");
-	if (place === null) throw new Error("Maadi should be seeded");
+/** What a test can change about a candidate; the rest stays as candidate() sets it. */
+export type Profile = { experienceYears?: number | null; skillIds?: string[]; place?: string };
+
+/**
+ * An onboarded candidate and the CV they onboarded with: in Maadi, with 3 years of experience
+ * and no skills, unless asked otherwise.
+ */
+export async function candidate({
+	experienceYears = 3,
+	skillIds = [],
+	place: placeName = "Maadi",
+}: Profile = {}): Promise<{ userId: UserId; cv: Cv }> {
+	const place = await locations.find(null, placeName);
+	if (place === null) throw new Error(`${placeName} should be seeded`);
 	const userId = newUserId();
 	const saved = await candidates.onboard({
 		userId,
 		profile: {
 			phone: "+201001234567",
 			locationId: place.id,
-			github: null,
+			github: "sara-ahmed",
 			linkedin: null,
 			portfolio: null,
-			experienceYears: 3,
+			experienceYears,
 		},
-		skillIds: [],
+		skillIds,
 		cv: { key: `cvs/${userId}/first.pdf`, name: "Sara.pdf", size: 1000, sha256: newSha256() },
 	});
 	if (saved.cv === null) throw new Error("onboarding should add the CV");

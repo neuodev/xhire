@@ -1,11 +1,12 @@
 import { newOrgId, newSha256 } from "@test/fixtures";
-import { candidate, job } from "@test/seed";
+import { candidate, job, type Profile } from "@test/seed";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
+import { Skills } from "@/models/skills";
 import { MAX_MONTHLY_SALARY, type Salary } from "@/schemas/applications";
 
 /** The salary these tests apply with, unless they say otherwise. */
@@ -14,6 +15,8 @@ const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 const applications = new Applications();
 const cvs = new Cvs();
 const jobs = new Jobs();
+const skills = new Skills();
+
 describe("Applications.apply", () => {
 	it("applies the candidate to an open job with one of their CVs", async () => {
 		const { userId, cv } = await candidate();
@@ -176,6 +179,165 @@ describe("Applications.list and view", () => {
 		});
 		expect(await applications.view((await candidate()).userId, applied.id)).toBeNull();
 		expect(await applications.view(userId, crypto.randomUUID())).toBeNull();
+	});
+});
+
+// Applies a fresh candidate to the job, with the salary given, and returns the application. The
+// pause keeps every application's time apart, so "newest first" has one answer.
+async function applicant(
+	jobId: string,
+	{ range = salary, ...profile }: Profile & { range?: Salary } = {},
+) {
+	const { userId, cv } = await candidate(profile);
+	const applied = await applications.apply({ userId, jobId, cvId: cv.id, salary: range });
+	if (applied === null) throw new Error("the candidate should have applied");
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	return { ...applied, cv };
+}
+
+describe("Applications.listForJob and countForJob", () => {
+	it("lists the job's applicants, latest first, with where they live and their experience", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const first = await applicant(open.id, { experienceYears: 5 });
+		const second = await applicant(open.id, { experienceYears: 2, place: "Red Sea" });
+		await applicant((await job(newOrgId())).id);
+
+		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "newest" });
+
+		expect(list.map(({ id }) => id)).toEqual([second.id, first.id]);
+		expect(list.at(0)?.location).toMatchObject({ name: { en: "Red Sea" }, parent: null });
+		expect(list.at(1)).toEqual({
+			id: first.id,
+			jobId: open.id,
+			userId: first.userId,
+			...salary,
+			createdAt: first.createdAt,
+			experienceYears: 5,
+			location: {
+				id: expect.any(String),
+				name: { ar: expect.any(String), en: "Maadi" },
+				parent: { name: { ar: expect.any(String), en: "Cairo" } },
+			},
+		});
+		expect(await applications.countForJob(orgId, open.id)).toBe(2);
+	});
+
+	it("sorts by experience, the most first and a candidate who gave none last", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const none = await applicant(open.id, { experienceYears: null });
+		const junior = await applicant(open.id, { experienceYears: 2 });
+		const senior = await applicant(open.id, { experienceYears: 5 });
+
+		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "experience" });
+
+		expect(list.map(({ id }) => id)).toEqual([senior.id, junior.id, none.id]);
+	});
+
+	it("sorts by salary, the lowest minimum first, then the lowest maximum, then the latest", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const high = await applicant(open.id, { range: { salaryMin: 30000, salaryMax: 40000 } });
+		const wide = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 20000 } });
+		const narrow = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 15000 } });
+		const same = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 15000 } });
+
+		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "salary" });
+
+		expect(list.map(({ id }) => id)).toEqual([same.id, narrow.id, wide.id, high.id]);
+	});
+
+	it("gives nothing for a job with no applicants yet", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+
+		expect(await applications.listForJob({ orgId, jobId: open.id, sort: "newest" })).toEqual([]);
+		expect(await applications.countForJob(orgId, open.id)).toBe(0);
+	});
+
+	it("gives another organization nothing, even with the job's id", async () => {
+		const open = await job(newOrgId());
+		await applicant(open.id);
+		const other = newOrgId();
+
+		expect(await applications.listForJob({ orgId: other, jobId: open.id, sort: "newest" })).toEqual(
+			[],
+		);
+		expect(await applications.countForJob(other, open.id)).toBe(0);
+	});
+});
+
+describe("Applications.viewForOrg and cvForOrg", () => {
+	it("views an applicant with their contacts, skills strongest first, and the CV they sent", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const [react, typescript] = await Promise.all([
+			skills.find(null, "React"),
+			skills.find(null, "TypeScript"),
+		]);
+		if (react === null || typescript === null) throw new Error("skills should be seeded");
+		const { userId, cv } = await candidate({ skillIds: [typescript.id, react.id] });
+		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		if (applied === null) throw new Error("the candidate should have applied");
+		const ref = { orgId, jobId: open.id, id: applied.id };
+
+		const viewed = await applications.viewForOrg(ref);
+
+		expect(viewed).toMatchObject({
+			id: applied.id,
+			jobId: open.id,
+			userId,
+			...salary,
+			experienceYears: 3,
+			phone: "+201001234567",
+			github: "sara-ahmed",
+			linkedin: null,
+			portfolio: null,
+			cvId: cv.id,
+			cvName: "Sara.pdf",
+		});
+		expect(viewed?.skills.map(({ id }) => id)).toEqual([typescript.id, react.id]);
+		expect(await applications.cvForOrg(ref)).toEqual(cv);
+	});
+
+	it("still opens the CV sent after the candidate removes it from their list", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const applied = await applicant(open.id);
+		await cvs.add({
+			userId: applied.userId,
+			key: `cvs/${applied.userId}/second.pdf`,
+			file: { name: "Sara - Frontend.pdf", size: 1000, sha256: newSha256() },
+		});
+		await cvs.remove(applied.userId, applied.cv.id);
+		const ref = { orgId, jobId: open.id, id: applied.id };
+
+		expect(await applications.viewForOrg(ref)).toMatchObject({
+			cvId: applied.cv.id,
+			cvName: "Sara.pdf",
+		});
+		expect(await applications.cvForOrg(ref)).toMatchObject({
+			id: applied.cv.id,
+			key: applied.cv.key,
+			removedAt: expect.any(Number),
+		});
+	});
+
+	it("gives nothing to another organization, under another job, or for an unknown id", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const applied = await applicant(open.id);
+		const refs = [
+			{ orgId: newOrgId(), jobId: open.id, id: applied.id },
+			{ orgId, jobId: (await job(orgId)).id, id: applied.id },
+			{ orgId, jobId: open.id, id: crypto.randomUUID() },
+		];
+
+		for (const ref of refs) {
+			expect(await applications.viewForOrg(ref)).toBeNull();
+			expect(await applications.cvForOrg(ref)).toBeNull();
+		}
 	});
 });
 

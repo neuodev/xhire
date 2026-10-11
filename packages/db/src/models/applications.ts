@@ -1,8 +1,14 @@
-import type { UserId } from "@xhire/common";
+import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { db } from "@/db";
+import { listedSkills } from "@/models/candidates";
 import {
+	type Applicant,
+	type ApplicantDetails,
+	ApplicantDetailsSchema,
+	ApplicantSchema,
+	type ApplicantSort,
 	type Application,
 	ApplicationSchema,
 	type ApplicationView,
@@ -10,6 +16,8 @@ import {
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
+import { type Cv, CvSchema } from "@/schemas/cvs";
+import { json, NameSchema } from "@/schemas/names";
 
 /**
  * Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
@@ -58,7 +66,151 @@ function toView(row: ViewRow): ApplicationView {
 	});
 }
 
+/**
+ * Applications to the organization's jobs, with their candidate's profile and place. Every
+ * recruiter read starts here: matching the job's organization keeps other organizations out,
+ * whatever id is asked for.
+ */
+function selectApplicants(orgId: OrgId) {
+	return db
+		.selectFrom("applications")
+		.innerJoin("jobs", "jobs.id", "applications.jobId")
+		.innerJoin("candidates", "candidates.userId", "applications.userId")
+		.innerJoin("locations", "locations.id", "candidates.locationId")
+		.leftJoin("locations as parent", "parent.id", "locations.parentId")
+		.where("jobs.orgId", "=", orgId)
+		.select([
+			"applications.id",
+			"applications.jobId",
+			"applications.userId",
+			"applications.salaryMin",
+			"applications.salaryMax",
+			"applications.createdAt",
+			"candidates.experienceYears",
+			"locations.id as locationId",
+			"locations.name as locationName",
+			"parent.name as parentName",
+		]);
+}
+
+type ApplicantQuery = ReturnType<typeof selectApplicants>;
+
+/** An application as a recruiter's URL names it: within an organization's job. */
+type ApplicationRef = { orgId: OrgId; jobId: string; id: string };
+
+/** The place columns as a ChosenLocation ("Maadi" with its parent "Cairo"). Names are JSON text. */
+const PlaceSchema = z
+	.strictObject({
+		locationId: z.uuid(),
+		locationName: json(NameSchema),
+		parentName: json(NameSchema).nullable(),
+	})
+	.transform(({ locationId, locationName, parentName }) => ({
+		id: locationId,
+		name: locationName,
+		parent: parentName === null ? null : { name: parentName },
+	}));
+
+/** A row with its place columns gathered into `location`. */
+function withLocation<Row extends z.input<typeof PlaceSchema>>(row: Row) {
+	const { locationId, locationName, parentName, ...rest } = row;
+	return { ...rest, location: PlaceSchema.parse({ locationId, locationName, parentName }) };
+}
+
+/**
+ * The recruiter's chosen order; ties fall to the latest application (see listForJob).
+ * With A (5 years, asks 20,000), B (2 years, 12,000) and C (no years, 30,000):
+ *   experience: A, B, C (no years last)
+ *   salary: B, A, C (lowest minimum, then lowest maximum)
+ */
+function sortedBy(query: ApplicantQuery, sort: ApplicantSort): ApplicantQuery {
+	switch (sort) {
+		case "newest":
+			return query;
+		case "experience":
+			return query.orderBy("candidates.experienceYears", (order) => order.desc().nullsLast());
+		case "salary":
+			return query.orderBy("applications.salaryMin").orderBy("applications.salaryMax");
+	}
+}
+
 export class Applications {
+	/**
+	 * The applicants to one of the organization's jobs, in the order asked for. None for another
+	 * organization's job.
+	 */
+	async listForJob({
+		orgId,
+		jobId,
+		sort,
+	}: {
+		orgId: OrgId;
+		jobId: string;
+		sort: ApplicantSort;
+	}): Promise<Applicant[]> {
+		const query = selectApplicants(orgId).where("applications.jobId", "=", jobId);
+		const rows = await sortedBy(query, sort)
+			.orderBy("applications.createdAt", "desc")
+			.orderBy("applications.id")
+			.execute();
+		return rows.map((row) => ApplicantSchema.parse(withLocation(row)));
+	}
+
+	/**
+	 * How many applied to one of the organization's jobs, for its tab. 0 for another
+	 * organization's job.
+	 */
+	async countForJob(orgId: OrgId, jobId: string): Promise<number> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.select((eb) => eb.fn.countAll<number>().as("count"))
+			.where("jobs.orgId", "=", orgId)
+			.where("applications.jobId", "=", jobId)
+			.executeTakeFirstOrThrow();
+		return z.number().int().parse(row.count);
+	}
+
+	/**
+	 * One applicant to one of the organization's jobs, with everything their page shows. Null for
+	 * an unknown id, another job, or another organization's job.
+	 */
+	async viewForOrg({ orgId, jobId, id }: ApplicationRef): Promise<ApplicantDetails | null> {
+		const row = await selectApplicants(orgId)
+			.where("applications.jobId", "=", jobId)
+			.innerJoin("cvs", "cvs.id", "applications.cvId")
+			.select([
+				"candidates.phone",
+				"candidates.github",
+				"candidates.linkedin",
+				"candidates.portfolio",
+				"cvs.id as cvId",
+				"cvs.name as cvName",
+			])
+			.where("applications.id", "=", id)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		const skills = await listedSkills(UserIdSchema.parse(row.userId));
+		return ApplicantDetailsSchema.parse({ ...withLocation(row), skills });
+	}
+
+	/**
+	 * The CV sent with an application to one of the organization's jobs, even one the candidate
+	 * later removed. Null for an unknown id, another job, or another organization's job.
+	 */
+	async cvForOrg({ orgId, jobId, id }: ApplicationRef): Promise<Cv | null> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("cvs", "cvs.id", "applications.cvId")
+			.selectAll("cvs")
+			.where("jobs.orgId", "=", orgId)
+			.where("applications.jobId", "=", jobId)
+			.where("applications.id", "=", id)
+			.executeTakeFirst();
+		return row === undefined ? null : CvSchema.parse(row);
+	}
+
 	/** The candidate's applications with their jobs, latest first: their applications page. */
 	async list(userId: UserId): Promise<ApplicationView[]> {
 		const rows = await selectViews()
