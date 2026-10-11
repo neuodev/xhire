@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
 import { Button } from "@/components/common/button";
+import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { useCopy } from "@/hooks/copy";
 
 /**
@@ -20,12 +21,8 @@ export function Published({ link, onClose }: { link: string | null; onClose(): v
 	return (
 		<Dialog.Root open={link !== null} onOpenChange={(open) => open || onClose()}>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-				<Dialog.Popup
-					ref={popup}
-					initialFocus={popup}
-					className="fixed inset-x-0 top-[20vh] z-50 mx-auto flex w-full max-w-md flex-col gap-5 rounded-md border border-hairline bg-canvas-elevated p-6 text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none"
-				>
+				<Dialog.Backdrop className={dialogBackdrop} />
+				<Dialog.Popup ref={popup} initialFocus={popup} className={dialogPopup}>
 					<header className="flex items-center justify-between gap-4">
 						<Dialog.Title className="text-heading-md text-ink">{t("title")}</Dialog.Title>
 						<Dialog.Close

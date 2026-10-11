@@ -136,3 +136,12 @@ export async function publishJob(
 	if (!result.published) return { published: false, missing: result.missing };
 	return { published: true, link: jobLink(result.job.code) };
 }
+
+// Closes an open job and shows it again. Any other job is not found.
+export async function closeJob(jobId: string): Promise<void> {
+	const { orgId } = await requireRecruiter();
+	const id = z.uuid().safeParse(jobId);
+	if (!id.success) notFound();
+	if ((await models.jobs.close(orgId, id.data)) === null) notFound();
+	redirect(route("rJob", { id: id.data }));
+}
