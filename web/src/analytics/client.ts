@@ -3,9 +3,10 @@ import type { Config, OverridedMixpanel } from "mixpanel-browser";
 import type { Role } from "@/auth/metadata";
 
 // Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
-// nothing loads and every call below does nothing. Next inlines the token at build time, so a
-// production build takes it from .env.production, and `next dev` from .env.development.local:
-// local development is tracked only when a dev token is set there.
+// nothing loads and every call below does nothing. Next inlines the token at build time, so the
+// production build takes it from the deploy workflow's environment (.github/workflows/deploy.yml),
+// and `next dev` from .env.development.local: local development is tracked only when a dev token
+// is set there.
 const TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
 // The project's data residency, e.g. https://api-eu.mixpanel.com. Unset is Mixpanel's US host.
