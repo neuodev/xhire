@@ -59,7 +59,7 @@ export function Select({
 			onValueChange={(option) => onChange(option === null ? null : option.value)}
 			itemToStringLabel={(option: Option) => option.label}
 			isItemEqualToValue={(item: Option, selected: Option) => item.value === selected.value}
-			filter={onSearch === undefined ? undefined : null}
+			filter={filters(searchable, onSearch)}
 			onInputValueChange={(query) => onSearch?.(query)}
 		>
 			<div className={cx("relative", className)}>
@@ -97,6 +97,15 @@ export function Select({
 			</Combobox.Portal>
 		</Combobox.Root>
 	);
+}
+
+/**
+ * Filtering only by what is typed in our own search box: null turns Base UI's off. Without
+ * a box it would filter by the chosen option's label, and reopening would hide the others.
+ */
+function filters(searchable: boolean | undefined, onSearch: Props["onSearch"]): undefined | null {
+	if (searchable === true && onSearch === undefined) return undefined;
+	return null;
 }
 
 /** The option for a value, or null when none (or none of these) is chosen. */
