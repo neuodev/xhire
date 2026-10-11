@@ -420,6 +420,7 @@
 			"github": "This isn't a GitHub username or profile link.",
 			"linkedin": "This isn't a LinkedIn username or profile link.",
 			"url": "Enter a link starting with https://.",
+			"portfolio": "Add LinkedIn and GitHub in their own fields.",
 			"years": "Enter a whole number of years, from 0 to 50.",
 			"skill": "Pick each skill from the suggestions.",
 			"tooManySkills": "List up to 30 skills, your strongest.",
