@@ -9,6 +9,7 @@ import { watchClicks } from "@/analytics/clicks";
 import { forget, identify, isTracking, register, track } from "@/analytics/client";
 import { pageOf } from "@/analytics/page";
 import { watchSections } from "@/analytics/sections";
+import { roleOf } from "@/auth/metadata";
 
 // Tracks every page from the root layout: views, sections, clicks, the language and who is
 // signed in. Renders nothing, and does nothing without a Mixpanel token.
@@ -34,12 +35,12 @@ function Tracker() {
 }
 
 // Identifies whoever signs in by their Clerk id, and forgets any remembered user while no one
-// is signed in. Candidates carry their role in Clerk's metadata; every other user is a
-// recruiter.
+// is signed in. The role is exactly the one Clerk's metadata names, or null when it names none:
+// a user is never assumed to be a recruiter.
 function useIdentity() {
 	const { isLoaded, user } = useUser();
 	const id = user?.id;
-	const role = user?.unsafeMetadata.role === "candidate" ? "candidate" : "recruiter";
+	const role = roleOf(user?.unsafeMetadata);
 
 	useEffect(() => {
 		if (!isLoaded) return;

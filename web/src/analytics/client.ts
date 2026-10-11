@@ -1,5 +1,7 @@
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
+import type { Role } from "@/auth/metadata";
+
 // Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
 // nothing loads and every call below does nothing. Next inlines the token at build time, so a
 // production build takes it from .env.production, and `next dev` from .env.development.local:
@@ -60,11 +62,12 @@ export function register(properties: Record<string, string>): void {
 	void mixpanel()?.then((client) => client.register(properties));
 }
 
-// Ties this browser's events to a signed-in user, with their role on their profile.
-export function identify(userId: string, role: "recruiter" | "candidate"): void {
+// Ties this browser's events to a signed-in user. Their role goes on their profile only when
+// their account names one (a candidate); a user with none (a recruiter) gets no role at all.
+export function identify(userId: string, role: Role | null): void {
 	void mixpanel()?.then((client) => {
 		client.identify(userId);
-		client.people.set({ role });
+		if (role !== null) client.people.set({ role });
 	});
 }
 

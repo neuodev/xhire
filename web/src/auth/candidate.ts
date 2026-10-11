@@ -2,16 +2,11 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { asUserId, route, type UserId } from "@xhire/common";
 import { models } from "@xhire/db";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
-// What a candidate's Clerk account carries from the moment it exists. The candidate sign-up
-// hands it to Clerk, which creates the user with it in the same step, so no candidate account is
-// ever without its role. Candidates never belong to an organization; recruiters are told apart
-// by theirs.
-export const CANDIDATE_METADATA = { role: "candidate" } as const;
+import { roleOf } from "@/auth/metadata";
 
-const CandidateMetadataSchema = z.strictObject({ role: z.literal(CANDIDATE_METADATA.role) });
-
+// Candidates never belong to an organization; recruiters are told apart by theirs. A candidate's
+// account carries its role in Clerk's metadata (CANDIDATE_METADATA).
 export type Candidate = { userId: UserId };
 
 // Whether the signed-in user is a candidate. The role is read from Clerk's user rather than the
@@ -19,7 +14,7 @@ export type Candidate = { userId: UserId };
 export async function isCandidate(): Promise<boolean> {
 	const user = await currentUser();
 	if (user === null) return false;
-	return CandidateMetadataSchema.safeParse(user.unsafeMetadata).success;
+	return roleOf(user.unsafeMetadata) === "candidate";
 }
 
 // The signed-in candidate's account, profile or not: for onboarding, where the profile is made.
