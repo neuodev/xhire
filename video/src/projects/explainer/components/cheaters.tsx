@@ -5,13 +5,17 @@ import { Code } from "@/projects/explainer/components/cheaters/code";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
+import type { VersionProps } from "@/projects/explainer/format";
 
 // "والـ technical task؟ راجع محلول بالـ AI. وفي الـ interview؟ الـ AI بيجاوب، وهو بيقرا": the
 // candidate's task comes back written by AI, then the interview shows the hidden screen the
 // answers are read from, one at a time.
-export function Cheaters() {
+export function Cheaters({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<Code />
 				<Call />

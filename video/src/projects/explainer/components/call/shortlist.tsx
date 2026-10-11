@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import { beats } from "@/projects/explainer/components/call/beats";
-import { MINI, rowTop, SHORTLIST } from "@/projects/explainer/components/call/layout";
+import { MINI, rowTop, SHORTLIST, useLayout } from "@/projects/explainer/components/call/layout";
 import { ENTRIES, type Entry, FOCUS } from "@/projects/explainer/components/call/people";
 import { Card } from "@/projects/explainer/components/card";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
@@ -34,6 +34,7 @@ export function Shortlist() {
 // first so the ones that stay pass over them while closing up.
 function Row({ entry, order }: { entry: Entry; order: number }) {
 	const frame = useCurrentFrame();
+	const { column } = useLayout();
 	const enter = progress({ frame, at: beats.enter + order, frames: 8 });
 	const opacity = enter * fate({ frame, slot: entry.slot });
 	if (opacity <= 0) return null;
@@ -42,8 +43,8 @@ function Row({ entry, order }: { entry: Entry; order: number }) {
 		<Card
 			style={{
 				position: "absolute",
-				left: SHORTLIST.x + slide(frame),
-				top: top({ frame, order, slot: entry.slot }) + 16 * (1 - enter),
+				left: column.left + slide({ frame, column }),
+				top: top({ frame, order, slot: entry.slot, column }) + 16 * (1 - enter),
 				width: SHORTLIST.width,
 				height: SHORTLIST.height,
 				boxSizing: "border-box",
@@ -67,10 +68,13 @@ function Row({ entry, order }: { entry: Entry; order: number }) {
 	);
 }
 
-// How far right of its place the column sits: centred in the frame (560 px right, so its
-// middle is at x 960) until it glides left to make room for the call.
-function slide(frame: number): number {
-	const centred = 960 - SHORTLIST.width / 2 - SHORTLIST.x;
+type Column = { left: number; centred: number; before: number; after: number };
+
+// How far from its place the column sits: centred in the frame until it glides aside to make
+// room for the call. Landscape: 560 px right (its middle at x 960), gliding left. Portrait:
+// 140 px left (its middle at x 540), gliding right.
+function slide({ frame, column }: { frame: number; column: Column }): number {
+	const centred = column.centred - SHORTLIST.width / 2 - column.left;
 	return interpolate(frame, [beats.slide, beats.slide + 14], [centred, 0], {
 		...clamp,
 		easing: glide,
@@ -87,11 +91,23 @@ function fate({ frame, slot }: { frame: number; slot: number | null }): number {
 }
 
 // A row's top: its place among five, then, for the ones that stay, their slot among three.
-// خالد goes from 158 to 278, مصطفى stays at 398 and يوسف rises from 638 to 518.
-function top({ frame, order, slot }: { frame: number; order: number; slot: number | null }) {
-	const before = rowTop({ slot: order, count: ENTRIES.length });
+// Landscape: خالد goes from 158 to 278, مصطفى stays at 398 and يوسف rises from 638 to 518.
+// Portrait, where the three also rise to sit beside the call: خالد goes from 458 to 352,
+// مصطفى from 698 to 472 and يوسف from 938 to 592.
+function top({
+	frame,
+	order,
+	slot,
+	column,
+}: {
+	frame: number;
+	order: number;
+	slot: number | null;
+	column: Column;
+}) {
+	const before = rowTop({ slot: order, count: ENTRIES.length, centre: column.before });
 	if (slot === null) return before;
-	const after = rowTop({ slot, count: 3 });
+	const after = rowTop({ slot, count: 3, centre: column.after });
 	const start = beats.focus;
 	return interpolate(frame, [start, start + CLOSE], [before, after], { ...clamp, easing: glide });
 }

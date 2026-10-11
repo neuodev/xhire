@@ -3,11 +3,16 @@ import { Card } from "@/projects/explainer/components/card";
 import { progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/sea/beats";
 import { APPLICANTS } from "@/projects/explainer/components/sea/layout";
+import { type Format, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
 import { color, space } from "@/shared/theme";
 import { arabic, numeral } from "@/shared/type";
 
-// The card's centre: the middle of the frame above the caption strip.
-const CENTRE = { x: 960, y: 450 };
+// The card's centre: in landscape the middle of the frame above the caption strip, in portrait
+// the middle of the safe zone.
+const CENTRE: Record<Format, { x: number; y: number }> = {
+	landscape: { x: 960, y: 450 },
+	portrait: SAFE_CENTRE,
+};
 
 // How far the card rises as it lifts in, in px.
 const LIFT = 24;
@@ -16,6 +21,7 @@ const LIFT = 24;
 // same count the screening scene later takes to "300 من 300".
 export function Counter() {
 	const frame = useCurrentFrame();
+	const centre = CENTRE[useFormat()];
 	const shown = progress({ frame, at: beats.count, frames: 12 });
 	if (shown <= 0) return null;
 
@@ -23,8 +29,8 @@ export function Counter() {
 		<div
 			style={{
 				position: "absolute",
-				left: CENTRE.x,
-				top: CENTRE.y,
+				left: centre.x,
+				top: centre.y,
 				translate: `-50% calc(-50% + ${LIFT * (1 - shown)}px)`,
 				opacity: shown,
 			}}

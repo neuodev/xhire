@@ -5,7 +5,7 @@ import whiteMarkSource from "@repo/brand/white/mark.svg";
 import type { CSSProperties } from "react";
 import { Img } from "remotion";
 import { z } from "zod";
-import { theme } from "@/shared/theme";
+import { currentTheme } from "@/shared/theme";
 
 // The logos from brand/, drawn from the files themselves (never redrawn, mirrored or
 // recoloured). Remotion's bundler serves each SVG as a file and hands back its URL. Each comes
@@ -28,14 +28,17 @@ const ratio = {
 };
 
 // The logo's colour on the canvas: black in light, white in dark.
-const onCanvas = theme === "dark" ? "white" : "black";
+function onCanvas(): "black" | "white" {
+	if (currentTheme() === "dark") return "white";
+	return "black";
+}
 
 type LogoProps = { height: number; style?: CSSProperties };
 
 // The Converge mark alone, in the canvas's logo colour; `inverted` for a mark on an ink tile,
 // which flips with the theme too (white on near-black in light, black on near-white in dark).
 export function Mark({ height, inverted = false, style }: LogoProps & { inverted?: boolean }) {
-	const tone = inverted === (onCanvas === "black") ? "white" : "black";
+	const tone = inverted === (onCanvas() === "black") ? "white" : "black";
 
 	return (
 		<Img
@@ -50,7 +53,7 @@ export function Mark({ height, inverted = false, style }: LogoProps & { inverted
 export function ArabicLogo({ height, style }: LogoProps) {
 	return (
 		<Img
-			src={source.arabic[onCanvas]}
+			src={source.arabic[onCanvas()]}
 			alt="إكس هاير"
 			style={{ height, width: height * ratio.arabic, display: "block", ...style }}
 		/>

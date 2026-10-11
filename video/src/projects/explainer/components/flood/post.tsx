@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { Easing, Img, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { Card } from "@/projects/explainer/components/card";
 import { beats } from "@/projects/explainer/components/flood/beats";
-import { APPLICANTS, POST } from "@/projects/explainer/components/flood/layout";
+import { APPLICANTS, POST, POST_HEIGHT } from "@/projects/explainer/components/flood/layout";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
+import { type Format, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
 import { LogosLinkedinIcon } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 import { arabic, numeral } from "@/shared/type";
@@ -15,29 +16,30 @@ const PLUS = 64;
 const PHOTO = 72;
 
 // Ahmed's job post on LinkedIn: who posted it, the role, and how many have applied. It opens
-// alone at the centre of the frame, then, as the applicants start, grows its count and glides
-// right to make room for the pile.
+// alone in the middle, then, as the applicants start, grows its count and moves to make room
+// for the pile: right in landscape, up in portrait.
 export function Post() {
 	const frame = useCurrentFrame();
+	const format = useFormat();
+	const post = POST[format];
 	const enter = progress({ frame, at: 0, frames: 10 });
 	const aside = interpolate(frame, [beats.aside, beats.aside + ASIDE_FRAMES], [0, 1], {
 		...clamp,
 		easing: glide,
 	});
-	const x = interpolate(aside, [0, 1], [CENTRED.x, 0], clamp);
-	const y = interpolate(aside, [0, 1], [CENTRED.y, 0], clamp) + (1 - enter) * 24;
+	const away = OFFSET[format]({ frame, aside, title: titleHeight(frame) });
 
 	return (
 		<Card
 			lifted
 			style={{
 				position: "absolute",
-				left: POST.left,
-				top: POST.top,
-				width: POST.width,
+				left: post.left,
+				top: post.top,
+				width: post.width,
 				boxSizing: "border-box",
 				opacity: enter,
-				translate: `${x}px ${y}px`,
+				translate: `${away.x}px ${away.y + (1 - enter) * 24}px`,
 			}}
 		>
 			<Header />
@@ -50,13 +52,49 @@ export function Post() {
 // Frames the post takes to glide aside and grow its count.
 const ASIDE_FRAMES = 20;
 
-// How far the post sits from its final place while it is alone: centred in the frame, and
-// centred in the content area at its shorter height.
-const CENTRED = { x: 960 - POST.width / 2 - POST.left, y: 110 };
-
 // The count's room under the title, which opens as the post moves aside, so the post never
 // shows an empty block before there's anything to count.
-const COUNT_HEIGHT = 230;
+const COUNT_HEIGHT = POST_HEIGHT.count;
+
+type Moment = { frame: number; aside: number; title: number };
+
+type Offset = (moment: Moment) => { x: number; y: number };
+
+// How far the post sits from where it settles (POST), at a frame, `aside` being how far its
+// count has opened (0 to 1) and `title` how tall its title is so far (portrait only).
+const OFFSET: Record<Format, Offset> = {
+	landscape: landscapeOffset,
+	portrait: portraitOffset,
+};
+
+// Landscape: alone, the post is centred in the frame, and centred in the content area at its
+// shorter height; it glides right to its place as its count opens.
+const CENTRED = { x: 960 - POST.landscape.width / 2 - POST.landscape.left, y: 110 };
+
+function landscapeOffset({ aside }: { aside: number }) {
+	return {
+		x: interpolate(aside, [0, 1], [CENTRED.x, 0], clamp),
+		y: interpolate(aside, [0, 1], [CENTRED.y, 0], clamp),
+	};
+}
+
+// Frames the portrait post takes to rise to the top of the safe zone, from the first count.
+const RISE_FRAMES = 24;
+
+// Portrait: the post stays centred in the safe zone while it is alone, as its title's lines
+// open and as its count opens, then rises to its place at the top as the CVs start to pile up
+// under it, so the post and the pile stay centred together. Its top when centred is 750 minus
+// half its height: 750 - 172 / 2 = 664 with only its header, 750 - 364 / 2 = 568 with the
+// whole title, 750 - 594 / 2 = 453 with the count open; it rises from there to 300.
+function portraitOffset({ frame, aside, title }: Moment) {
+	const height = POST_HEIGHT.header + title + POST_HEIGHT.count * aside;
+	const centred = SAFE_CENTRE.y - height / 2;
+	const rise = interpolate(frame, [beats.count, beats.count + RISE_FRAMES], [0, 1], {
+		...clamp,
+		easing: glide,
+	});
+	return { x: 0, y: (centred - POST.portrait.top) * (1 - rise) };
+}
 
 function Count({ grown }: { grown: number }) {
 	return (
@@ -67,15 +105,29 @@ function Count({ grown }: { grown: number }) {
 	);
 }
 
-// Ahmed as the poster, with LinkedIn's glyph at the other end once the post is live.
+// The room under the header for the title, in portrait, where each line opens as its first word
+// arrives, so the post never shows empty lines: 32 px of air and the first line's 80 on
+// "senior", the second line's 80 on "engineer". 0 before "senior", 192 from "engineer" on.
+const TITLE = { gap: space("md"), line: 80, frames: 8 };
+
+function titleHeight(frame: number): number {
+	const first = progress({ frame, at: beats.title.senior, frames: TITLE.frames });
+	const second = progress({ frame, at: beats.title.engineer, frames: TITLE.frames });
+	return (TITLE.gap + TITLE.line) * first + TITLE.line * second;
+}
+
+// Ahmed as the poster, with LinkedIn's glyph at the other end once the post is live. Its gap to
+// the title is the title's own in portrait (TITLE), so it opens with the first line.
 function Header() {
+	const gap = { landscape: space("md"), portrait: 0 }[useFormat()];
+
 	return (
 		<div
 			style={{
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "space-between",
-				marginBottom: space("md"),
+				marginBottom: gap,
 			}}
 		>
 			<div
@@ -119,8 +171,22 @@ function Linkedin() {
 	);
 }
 
-// The role, a word at a time as Ahmed says it. The lines are fixed, so nothing reflows.
+// The role, a word at a time as Ahmed says it. The lines are fixed, so nothing reflows. In
+// portrait they sit in a room that opens line by line (TITLE).
 function Title() {
+	const frame = useCurrentFrame();
+	if (useFormat() === "landscape") return <Lines />;
+
+	return (
+		<div style={{ height: titleHeight(frame), overflow: "hidden" }}>
+			<div style={{ paddingTop: TITLE.gap }}>
+				<Lines />
+			</div>
+		</div>
+	);
+}
+
+function Lines() {
 	return (
 		<div
 			style={{

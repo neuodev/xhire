@@ -1,3 +1,5 @@
+import type { Format } from "@/projects/explainer/format";
+
 // The river runs right to left along one centre line, from where the applicants pour in to
 // where the shortlist starts.
 export const RIVER = { right: 1780, left: 620, middle: 500 };
@@ -65,8 +67,77 @@ export const TOP_BANK = `M${upper.join(" L")}`;
 export const BOTTOM_BANK = `M${lower.join(" L")}`;
 export const WATER = `M${upper.join(" L")} L${[...lower].reverse().join(" L")} Z`;
 
+// Portrait: the same river, stood on end and made the scene's subject, falling from the top
+// of the safe zone to the best five's faces under it. Every point is worked out in the
+// landscape river's own coordinates (particles.ts and the banks above stay as they are) and
+// then placed on screen by project():
+//
+//   along the river  x 1780 (source) to 620 (end)  ->  y 300 to 1040, ALONG px per river px
+//   across the river y 280 to 720 (middle 500)     ->  x 302 to 698, ACROSS px per river px
+//
+// so the river is 740 px tall and at most 396 px wide, with its middle on x 500. Each gate's
+// count and name stand right of it, in one column flush with the safe zone's right edge
+// (x 940). The gates land on y 389, 552, 715, 877 and 1002. Example: the call's gate, x 1385,
+// lands on y = 300 + (1780 - 1385) x 740 / 1160 = 552.
+export const TALL = { top: 300, middle: 500, along: 740 / 1160, across: 0.9 };
+
+// Portrait draws the dots this much larger, so the stream reads on a phone.
+export const DOT = { landscape: 1, portrait: 1.3 };
+
+export type Point = { x: number; y: number };
+
+// Where a point of the river sits on screen in `format`. Landscape draws the river as it is.
+export function project({ point, format }: { point: Point; format: Format }): Point {
+	if (format === "landscape") return point;
+	return {
+		x: TALL.middle + (point.y - RIVER.middle) * TALL.across,
+		y: TALL.top + (RIVER.right - point.x) * TALL.along,
+	};
+}
+
+function tallEdge(sign: number): string[] {
+	return xs.map((x) => {
+		const spot = project({ point: { x, y: RIVER.middle + sign * half(x) }, format: "portrait" });
+		return `${spot.x.toFixed(1)} ${spot.y.toFixed(1)}`;
+	});
+}
+
+const left = tallEdge(-1);
+const right = tallEdge(1);
+
+// The banks and the water of the standing river, as WATER and the banks above for landscape.
+export const BANKS: Record<Format, { first: string; second: string; water: string }> = {
+	landscape: { first: TOP_BANK, second: BOTTOM_BANK, water: WATER },
+	portrait: {
+		first: `M${left.join(" L")}`,
+		second: `M${right.join(" L")}`,
+		water: `M${left.join(" L")} L${[...right].reverse().join(" L")} Z`,
+	},
+};
+
+// Portrait's label for each gate: its count over its name, right-aligned to the safe zone's
+// right edge and centred on the gate. The names are the landing page's
+// (web/messages/ar.json, pricing.stages). The column is as wide as the room beside the
+// river at the widest gate: 940 - (500 + 198 + 32) = 210. A label is 104 tall (a 64 px count
+// over a 40 px name), so the closest gates, 125 px apart, keep 21 px between labels.
+export const COLUMN = { right: 940, width: 210, height: 104 };
+
+export const NAMES: Record<string, string> = {
+	applied: "متقدم",
+	call: "مكالمة أولية",
+	task: "الاختبار العملي",
+	interview: "مقابلة العمل",
+	best: "القائمة النهائية",
+};
+
 // The shortlist where the river ends: five rows of the same size, centred on the river.
 export const STACK = { left: 140, width: 440, height: 100, gap: 16, top: 218 };
+
+// Portrait's best five: faces in one row under the river's end, the first in the middle where
+// the river ends and the rest out to both sides, 104 px each, 32 apart: 5 x 104 + 4 x 32 = 648
+// wide, x 176 to 824 around the river's middle (500), from y 1084 to 1188. The first lifts and
+// grows by a tenth on "أحسن", reaching 114 px, still clear of its neighbours.
+export const PODIUM = { centre: 500, top: 1084, size: 104, gap: 32 };
 
 export type Person = { id: string; name: string; rank: number; shade: 0 | 1 | 2 };
 

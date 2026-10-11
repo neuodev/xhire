@@ -1,6 +1,7 @@
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/pipeline/beats";
+import { type Format, FRAMES, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
 import { ArabicLogo } from "@/shared/brand";
 import { color, radius, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
@@ -22,6 +23,7 @@ const REACH = 240;
 // it. It holds to the last frame.
 export function End() {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	if (frame < beats.bloom) return null;
 
 	return (
@@ -33,6 +35,8 @@ export function End() {
 					flexDirection: "column",
 					alignItems: "center",
 					justifyContent: "center",
+					translate: `0 ${CENTRES[format].y - FRAMES[format].height / 2}px`,
+					scale: CARD[format],
 				}}
 			>
 				<Logo />
@@ -71,11 +75,43 @@ const FIELDS: Field[] = [
 	{ id: "pink", token: "pink", x: 1320, y: 580, width: 720, height: 440, alpha: 0.16 },
 ];
 
-const CENTRE = { x: 960, y: 540 };
+// Where the card and its bloom centre: the frame's middle in landscape, the safe zone's in
+// portrait (x 540, y 750, so the card lifts 210 px above the frame's middle, clear of the
+// apps' captions and buttons).
+const CENTRES: Record<Format, { x: number; y: number }> = {
+	landscape: { x: 960, y: 540 },
+	portrait: SAFE_CENTRE,
+};
+const CENTRE = CENTRES.landscape;
+
+// How large the card is drawn. Portrait grows it by a fifth so it fills more of the narrow
+// frame: the logo, 588 px wide, becomes 706, inside the safe zone's 800 with 47 px to spare
+// on each side. The bloom grows with it (Glow).
+const CARD: Record<Format, number> = { landscape: 1, portrait: 1.2 };
+
+// Portrait pulls the band of fields in towards the middle (NARROW) and slims each field
+// (SLIM), keeping their heights, so the four colours still sit side by side behind the card.
+// Example: the cyan field, 760 wide at x 600, becomes 760 x 0.7 = 532 wide at
+// x 540 + (600 - 960) x 0.5 = 360.
+const NARROW = 0.5;
+const SLIM = 0.7;
+
+function placed({ field, format }: { field: Field; format: Format }): Field {
+	if (format === "landscape") return field;
+	const centre = CENTRES.portrait;
+	return {
+		...field,
+		x: centre.x + (field.x - CENTRE.x) * NARROW,
+		y: centre.y + (field.y - CENTRE.y),
+		width: field.width * SLIM,
+	};
+}
 
 // The bloom opens slowly: the fields spread out from the centre and come up together.
 function Bloom() {
 	const frame = useCurrentFrame();
+	const format = useFormat();
+	const { width, height } = FRAMES[format];
 	const open = interpolate(frame, [beats.bloom, beats.bloom + 70], [0, 1], {
 		...clamp,
 		easing: glide,
@@ -83,9 +119,9 @@ function Bloom() {
 
 	return (
 		<svg
-			width={1920}
-			height={1080}
-			viewBox="0 0 1920 1080"
+			width={width}
+			height={height}
+			viewBox={`0 0 ${width} ${height}`}
 			style={{ position: "absolute", inset: 0 }}
 			aria-hidden
 		>
@@ -100,8 +136,10 @@ function Bloom() {
 			{FIELDS.map((field) => (
 				<Glow
 					key={field.id}
-					field={field}
+					field={placed({ field, format })}
+					centre={CENTRES[format]}
 					open={open}
+					grow={CARD[format]}
 				/>
 			))}
 		</svg>
@@ -134,14 +172,16 @@ function Fade({ field }: { field: Field }) {
 }
 
 // One field of the bloom, drifting out from the centre as it opens.
-function Glow({ field, open }: { field: Field; open: number }) {
-	const spread = 0.5 + 0.5 * open;
-	const size = 0.7 + 0.3 * open;
+type GlowProps = { field: Field; centre: { x: number; y: number }; open: number; grow: number };
+
+function Glow({ field, centre, open, grow }: GlowProps) {
+	const spread = (0.5 + 0.5 * open) * grow;
+	const size = (0.7 + 0.3 * open) * grow;
 
 	return (
 		<ellipse
-			cx={CENTRE.x + (field.x - CENTRE.x) * spread}
-			cy={CENTRE.y + (field.y - CENTRE.y) * spread}
+			cx={centre.x + (field.x - centre.x) * spread}
+			cy={centre.y + (field.y - centre.y) * spread}
 			rx={(field.width / 2) * size}
 			ry={(field.height / 2) * size}
 			fill={`url(#pipeline-bloom-${field.id})`}
@@ -169,7 +209,11 @@ function Logo() {
 
 // The call to action, DESIGN.md's primary pill, rising in on "سجل", once the logo is in place.
 // On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
-// up rather than one more line.
+// up rather than one more line. Its start padding narrows with it, so the label sits as far
+// from its edge as the tag's words sit from theirs: the tag's inset plus its own padding,
+// 12 + 32 = 44 px, down from 80, so the button stays balanced around its two words.
+const BALANCED = INSET + space("md");
+
 function Button() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.button, frames: 14 });
@@ -182,7 +226,7 @@ function Button() {
 				marginTop: GAP.button,
 				height: BUTTON,
 				boxSizing: "border-box",
-				paddingInlineStart: space("2xl"),
+				paddingInlineStart: space("2xl") + (BALANCED - space("2xl")) * offer,
 				paddingInlineEnd: space("2xl") + (INSET - space("2xl")) * offer,
 				display: "flex",
 				alignItems: "center",

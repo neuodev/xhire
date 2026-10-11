@@ -1,3 +1,4 @@
+import { useVideoConfig } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import type { Person } from "@/projects/explainer/components/week/data";
 import type { Place } from "@/projects/explainer/components/week/layout";
@@ -15,14 +16,16 @@ type HeadingProps = { person: Person; place: Place; width: number; opacity?: num
 // Whose week it is: their face and name above the card, flush with its start (right) edge, as
 // Arabic reads. Drawn in the frame at one size, so all four names match whatever the card's
 // scale. `width` is the card's shown width at full size.
-// Example: a 1568 px card at x 191 and scale 0.47 ends at 191 + 737 = 928, so the heading's
-// right edge is 1920 - 928 = 992 from the frame's right.
+// Example: a 1568 px card at x 191 and scale 0.47 ends at 191 + 737 = 928, so on a 1920 px
+// wide frame the heading's right edge is 1920 - 928 = 992 from the frame's right.
 export function Heading({ person, place, width, opacity = 1 }: HeadingProps) {
+	const frame = useVideoConfig();
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				right: 1920 - (place.x + width * place.scale),
+				right: frame.width - (place.x + width * place.scale),
 				top: place.y - HEADED,
 				height: HEADING.height,
 				display: "flex",

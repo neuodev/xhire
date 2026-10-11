@@ -2,7 +2,7 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { float } from "@/projects/explainer/components/card";
 import { clamp, glide } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/screening/beats";
-import { HERO, LENS, RING } from "@/projects/explainer/components/screening/layout";
+import { LENS_SIZE, RING, useLayout } from "@/projects/explainer/components/screening/layout";
 import { Trace } from "@/projects/explainer/components/trace";
 import { border, color } from "@/shared/theme";
 
@@ -15,9 +15,11 @@ const MARK = 96;
 // The Xhire mark inside a lifted white circle. The mark draws itself large and centred on bare
 // canvas on "فبنينا إكس هاير"; then the circle comes up behind it as it glides to its place and
 // working size, before the first CV reaches it. Every CV passes under it.
-// Example: halfway through the move its centre is at (1040, 420) and its scale 1.25.
+// Example: halfway through the move its centre is at (1040, 420) and its scale 1.25 in
+// landscape; in portrait at (540, 652), since it starts right above where it ends.
 export function Lens() {
 	const frame = useCurrentFrame();
+	const { hero, lens } = useLayout();
 	const settle = interpolate(frame, [beats.settle, beats.settle + SETTLE], [0, 1], {
 		...clamp,
 		easing: glide,
@@ -28,11 +30,11 @@ export function Lens() {
 		<div
 			style={{
 				position: "absolute",
-				left: mix(HERO.x, LENS.x) - LENS.size / 2,
-				top: mix(HERO.y, LENS.y) - LENS.size / 2,
-				width: LENS.size,
-				height: LENS.size,
-				scale: mix(HERO.scale, 1),
+				left: mix(hero.x, lens.x) - LENS_SIZE / 2,
+				top: mix(hero.y, lens.y) - LENS_SIZE / 2,
+				width: LENS_SIZE,
+				height: LENS_SIZE,
+				scale: mix(hero.scale, 1),
 			}}
 		>
 			<Circle settle={settle} />
@@ -67,8 +69,8 @@ function Circle({ settle }: { settle: number }) {
 				boxSizing: "border-box",
 				borderRadius: "50%",
 				background: color("canvas-elevated"),
-				border,
-				boxShadow: float,
+				border: border(),
+				boxShadow: float(),
 				opacity: settle,
 			}}
 		/>
@@ -80,7 +82,7 @@ function Ring({ frame }: { frame: number }) {
 	const read = interpolate(frame, [beats.count, beats.done], [0, 1], clamp);
 	if (read <= 0) return null;
 
-	const outer = LENS.size / 2 + RING.gap + RING.stroke;
+	const outer = LENS_SIZE / 2 + RING.gap + RING.stroke;
 	const size = outer * 2;
 
 	return (
@@ -88,7 +90,7 @@ function Ring({ frame }: { frame: number }) {
 			width={size}
 			height={size}
 			viewBox={`0 0 ${size} ${size}`}
-			style={{ position: "absolute", left: LENS.size / 2 - outer, top: LENS.size / 2 - outer }}
+			style={{ position: "absolute", left: LENS_SIZE / 2 - outer, top: LENS_SIZE / 2 - outer }}
 			aria-hidden
 		>
 			<circle

@@ -1,17 +1,19 @@
+import type { CSSProperties } from "react";
 import { useCurrentFrame } from "remotion";
 import { Card } from "@/projects/explainer/components/card";
 import { Chip } from "@/projects/explainer/components/cheaters/chip";
-import { area } from "@/projects/explainer/components/cheaters/layout";
+import { CODE_WIDTH } from "@/projects/explainer/components/cheaters/layout";
 import { Reveal } from "@/projects/explainer/components/cheaters/reveal";
 import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { progress } from "@/projects/explainer/components/motion";
 import { Highlighted } from "@/projects/explainer/components/syntax";
+import { type Format, useFormat } from "@/projects/explainer/format";
 import { LucideFileCode, LucideSparkles, LucideX } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
 // The take-home answer: generic code, a comment on every other line. `mark` orders the red
 // marks on the comment lines.
-export const LINES = [
+const WIDE = [
 	{ id: "intro", text: "// This function solves the problem efficiently", mark: 0 },
 	{ id: "approach", text: "// It uses the best approach for performance", mark: 1 },
 	{ id: "signature", text: "function solve(input: string[]): string[] {" },
@@ -22,10 +24,33 @@ export const LINES = [
 	{ id: "close", text: "}" },
 ];
 
-type Line = (typeof LINES)[number];
+type Line = { id: string; text: string; mark?: number };
+
+// The same answer for the portrait card, whose lines hold at most 41 characters: its 760 px
+// less 2 x 32 px of padding is 696 px, and a Geist Mono character at the code size (28 px) is
+// 0.6 em, 16.8 px wide. The two long comments wrap onto a second comment line, keeping their
+// mark, and the signature breaks the way Prettier breaks a long one.
+const NARROW: Line[] = [
+	{ id: "intro", text: "// This function solves the", mark: 0 },
+	{ id: "intro-end", text: "// problem efficiently", mark: 0 },
+	{ id: "approach", text: "// It uses the best approach", mark: 1 },
+	{ id: "approach-end", text: "// for performance", mark: 1 },
+	{ id: "signature", text: "function solve(" },
+	{ id: "parameter", text: "  input: string[]," },
+	{ id: "result", text: "): string[] {" },
+	{ id: "init-note", text: "  // Initialize the result array", mark: 2 },
+	{ id: "init", text: "  const result: string[] = [];" },
+	{ id: "return-note", text: "  // Return the final result", mark: 3 },
+	{ id: "return", text: "  return result;" },
+	{ id: "close", text: "}" },
+];
+
+const LINES: Record<Format, Line[]> = { landscape: WIDE, portrait: NARROW };
 
 // On "task": the candidate's solution, its tell-tale comments marked as written by AI.
 export function Code() {
+	const format = useFormat();
+
 	return (
 		<Reveal
 			from={beat.reveal.task}
@@ -34,7 +59,7 @@ export function Code() {
 			<Card
 				lifted
 				style={{
-					width: area.width,
+					width: CODE_WIDTH[format],
 					boxSizing: "border-box",
 					padding: 0,
 					overflow: "hidden",
@@ -43,7 +68,7 @@ export function Code() {
 			>
 				<Header />
 				<div style={{ padding: `${space("md")}px 0px` }}>
-					{LINES.map((line) => (
+					{LINES[format].map((line) => (
 						<CodeLine
 							key={line.id}
 							line={line}
@@ -55,15 +80,22 @@ export function Code() {
 	);
 }
 
+// The file's name and what the review found: on one row in landscape; in portrait, where the
+// two do not fit side by side (about 233 + 16 + 500 px in 696), the findings go on a second
+// row under the name, on the right where landscape has them (Findings).
+const HEADER: Record<Format, CSSProperties> = {
+	landscape: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+	portrait: { flexDirection: "column", alignItems: "stretch" },
+};
+
 function Header() {
 	return (
 		<div
 			style={{
 				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between",
+				...HEADER[useFormat()],
 				padding: `${space("sm")}px ${space("md")}px`,
-				borderBottom: border,
+				borderBottom: border(),
 			}}
 		>
 			<div style={{ display: "flex", alignItems: "center", gap: space("xs") }}>
@@ -73,7 +105,25 @@ function Header() {
 				/>
 				<div style={{ ...text("code"), color: color("ink") }}>solution.ts</div>
 			</div>
-			<Verdicts />
+			<Findings />
+		</div>
+	);
+}
+
+// The findings' row in portrait opens just before the first chip settles in, so the header
+// never shows an empty row and the card makes room first: 16 px of air and the 56 px chips.
+const ROW = { gap: space("xs"), height: 56, frames: 8 };
+
+function Findings() {
+	const frame = useCurrentFrame();
+	if (useFormat() === "landscape") return <Verdicts />;
+	const open = progress({ frame, at: beat.flip.task + 2 - ROW.frames, frames: ROW.frames });
+
+	return (
+		<div style={{ height: open * (ROW.gap + ROW.height), overflow: "hidden" }}>
+			<div style={{ paddingTop: ROW.gap }}>
+				<Verdicts />
+			</div>
 		</div>
 	);
 }

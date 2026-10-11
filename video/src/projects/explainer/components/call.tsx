@@ -7,15 +7,19 @@ import { Resume } from "@/projects/explainer/components/call/resume";
 import { Shortlist } from "@/projects/explainer/components/call/shortlist";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
+import type { VersionProps } from "@/projects/explainer/format";
 import { scenes } from "@/projects/explainer/timeline";
 
 // "واللي يستاهل، بيعمله screening call عن خبرته": the profiles the screening made line up; on
 // "يستاهل" only the deserving ones are ringed blue and the rest grey out. Each of the three
 // starts a small call with Xhire, and the middle one's call opens beside his CV: Xhire asks
 // about each claim, the first holds up and the second turns out inflated.
-export function Call() {
+export function Call({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<Shortlist />
 				<Interviewer />

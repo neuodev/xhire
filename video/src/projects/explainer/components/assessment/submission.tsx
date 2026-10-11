@@ -5,6 +5,7 @@ import { place, span } from "@/projects/explainer/components/assessment/path";
 import { STEPS, type Submission, sent } from "@/projects/explainer/components/assessment/timing";
 import { Card } from "@/projects/explainer/components/card";
 import { ease } from "@/projects/explainer/components/motion";
+import { useFormat } from "@/projects/explainer/format";
 import { LucideCheck, LucideFileCode } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
@@ -14,7 +15,8 @@ type SubmissionProps = { submission: Submission; index: number };
 // One candidate's task submission on its trip through the gate.
 export function SubmissionCard({ submission, index }: SubmissionProps) {
 	const frame = useCurrentFrame();
-	const { x, y, rotate, opacity } = place({ frame, submission, index });
+	const format = useFormat();
+	const { x, y, rotate, opacity } = place({ frame, submission, index, format });
 	const verdict = span({
 		frame,
 		from: submission.at + 1,

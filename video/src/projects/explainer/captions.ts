@@ -1,3 +1,4 @@
+import type { Format } from "@/projects/explainer/format";
 import { FPS, words } from "@/projects/explainer/timeline";
 
 export type Logo = "xhire";
@@ -6,10 +7,20 @@ export type Part = string | { logo: Logo };
 // One caption line: `say` is the transcript's words it covers, in order, which ties the line
 // to the voice; `show` is what the viewer reads, with Xhire as its logo and other brands by
 // name. `show: null` keeps the line silent where the frame already shows the same words.
-type Line = { say: string; show: Part[] | null };
+// `halves` splits a line too long for the narrow portrait frame into two, each tied to its own
+// words, so portrait lines stay at six words or fewer and fit one 48 px line in the safe
+// zone's 800 px (captions.tsx).
+type Line = { say: string; show: Part[] | null; halves?: [Line, Line] };
 
 const lines: Line[] = [
-	{ say: "كنا محتاجين senior software engineer", show: ["كنا محتاجين senior software engineer"] },
+	{
+		say: "كنا محتاجين senior software engineer",
+		show: ["كنا محتاجين senior software engineer"],
+		halves: [
+			{ say: "كنا محتاجين", show: ["كنا محتاجين"] },
+			{ say: "senior software engineer", show: ["senior software engineer"] },
+		],
+	},
 	{ say: "نزلنا الإعلان على LinkedIn", show: ["نزّلنا الإعلان على LinkedIn"] },
 	{ say: "والمتقدمين عدوا التلتمية", show: ["والمتقدمين عدّوا الـ 300"] },
 	{ say: "CVs وGitHub وportfolios", show: ["CVs، وGitHub، وportfolios"] },
@@ -33,6 +44,10 @@ const lines: Line[] = [
 	{
 		say: "واللي يستاهل بيعمله screening call عن خبرته",
 		show: ["واللي يستاهل، بيعمله screening call عن خبرته"],
+		halves: [
+			{ say: "واللي يستاهل", show: ["واللي يستاهل،"] },
+			{ say: "بيعمله screening call عن خبرته", show: ["بيعمله screening call عن خبرته"] },
+		],
 	},
 	{ say: "واللي يعديها بيبعتله technical task", show: ["واللي يعدّيها، بيبعتله technical task"] },
 	{ say: "ويكشف لو اتحل بالـ AI", show: ["ويكشف لو اتحل بالـ AI"] },
@@ -43,6 +58,10 @@ const lines: Line[] = [
 	{
 		say: "من غير ما فريقك يضيع وقته على حد مش مناسب",
 		show: ["من غير ما فريقك يضيّع وقته على حد مش مناسب"],
+		halves: [
+			{ say: "من غير ما فريقك يضيع وقته", show: ["من غير ما فريقك يضيّع وقته"] },
+			{ say: "على حد مش مناسب", show: ["على حد مش مناسب"] },
+		],
 	},
 	{ say: "عشان توظف أحسن حد اتقدم", show: ["عشان توظّف أحسن حد اتقدّم"] },
 	{ say: "مش أول حد لحقت تكلمه", show: ["مش أول حد لحقت تكلّمه"] },
@@ -58,11 +77,19 @@ export type Cue = { show: Part[]; from: number; to: number };
 
 type Timed = { show: Part[] | null; start: number; end: number };
 
+// The lines a format shows: portrait takes each split line as its two halves.
+// Example: "من غير ما فريقك يضيّع وقته على حد مش مناسب" (9 words) is one landscape line and
+// two portrait ones, "من غير ما فريقك يضيّع وقته" then "على حد مش مناسب".
+function linesFor(format: Format): Line[] {
+	if (format === "landscape") return lines;
+	return lines.flatMap((line) => line.halves ?? [line]);
+}
+
 // Walks the transcript once, line by line, so a line that drifts from the voice fails loudly
 // instead of showing at the wrong time.
-function timeLines(): Timed[] {
+function timeLines(format: Format): Timed[] {
 	let cursor = 0;
-	return lines.map((line) => {
+	return linesFor(format).map((line) => {
 		const said = line.say.split(" ");
 		const covered = words.slice(cursor, cursor + said.length);
 		const first = covered.at(0);
@@ -76,12 +103,20 @@ function timeLines(): Timed[] {
 	});
 }
 
-// Every visible line in film frames. A line holds until just before the next one starts.
-export const cues: Cue[] = timeLines().flatMap((line, index, all) => {
-	if (!line.show) return [];
-	const next = all.at(index + 1);
-	const from = Math.round(line.start * FPS) - LEAD;
-	const end = Math.round(line.end * FPS) + HOLD;
-	const to = next ? Math.min(end, Math.round(next.start * FPS) - LEAD - 1) : end;
-	return [{ show: line.show, from, to }];
-});
+// Every visible line of a format in film frames. A line holds until just before the next one
+// starts.
+function cuesFor(format: Format): Cue[] {
+	return timeLines(format).flatMap((line, index, all) => {
+		if (!line.show) return [];
+		const next = all.at(index + 1);
+		const from = Math.round(line.start * FPS) - LEAD;
+		const end = Math.round(line.end * FPS) + HOLD;
+		const to = next ? Math.min(end, Math.round(next.start * FPS) - LEAD - 1) : end;
+		return [{ show: line.show, from, to }];
+	});
+}
+
+export const cues: Record<Format, Cue[]> = {
+	landscape: cuesFor("landscape"),
+	portrait: cuesFor("portrait"),
+};

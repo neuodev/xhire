@@ -1,5 +1,5 @@
 import design from "@repo/DESIGN.md";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { parse } from "yaml";
 import { z } from "zod";
 import { fontFamily } from "@/shared/fonts";
@@ -49,12 +49,31 @@ function lookup<T>({ group, name, kind }: Lookup<T>): T {
 	return group[name];
 }
 
-// Which theme the videos are drawn in, picked when Studio starts or a render runs:
-//   REMOTION_THEME=dark pnpm video dev
-// Remotion hands REMOTION_-prefixed environment variables to the bundle. Unset, it is light,
-// DESIGN.md's own palette.
-const ThemeSchema = z.enum(["light", "dark"]);
-export const theme = ThemeSchema.parse(process.env.REMOTION_THEME ?? "light");
+// Every video comes in a light theme (DESIGN.md's own palette) and a dark one. Each
+// composition takes `theme` as a prop and wraps itself in <Themed theme={theme}>, so Studio can
+// show both side by side and switch either from its props panel.
+export const ThemeSchema = z.enum(["light", "dark"]);
+
+export type Theme = z.infer<typeof ThemeSchema>;
+
+// The theme color() draws in. <Themed> sets it while the composition renders, before any part
+// below it asks for a colour. A module value rather than a React context, so color() keeps
+// working anywhere: in plain helpers, style objects and SVG attributes. That holds because
+// Studio and each render tab draw one composition at a time.
+let active: Theme = "light";
+
+export function currentTheme(): Theme {
+	return active;
+}
+
+// Draws everything inside in `theme`. Put it at the top of a composition's component, around a
+// child component: colours read in the same component's JSX are computed before <Themed> runs.
+//   <Themed theme={theme}><Canvas /></Themed>               right: Canvas reads its colours later
+//   <Themed theme={theme}><div style={{ color: color("ink") }} /></Themed>   wrong: read too early
+export function Themed({ theme, children }: { theme: Theme; children?: ReactNode }) {
+	active = theme;
+	return children;
+}
 
 // The dark side of every colour that changes. DESIGN.md defines light only, so these follow
 // Geist's dark ladder, the same values as the website's dark theme (web/src/app/globals.css);
@@ -82,7 +101,7 @@ const DARK: Record<string, string> = {
 
 export function color(name: string): string {
 	const light = lookup({ group: tokens.colors, name, kind: "color" });
-	if (theme === "light" || !Object.hasOwn(DARK, name)) return light;
+	if (active === "light" || !Object.hasOwn(DARK, name)) return light;
 	return DARK[name];
 }
 
@@ -108,5 +127,7 @@ export function text(name: string): CSSProperties {
 	};
 }
 
-// The 1px hairline every card and input is drawn with.
-export const border = `${SCALE}px solid ${color("hairline")}`;
+// The 1px hairline every card and input is drawn with, in the current theme.
+export function border(): string {
+	return `${SCALE}px solid ${color("hairline")}`;
+}

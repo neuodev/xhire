@@ -1,4 +1,5 @@
-import { type Source, STREAM } from "@/projects/explainer/components/screening/layout";
+import { progress } from "@/projects/explainer/components/motion";
+import { ROOM, type Source, STREAM } from "@/projects/explainer/components/screening/layout";
 import { word } from "@/projects/explainer/timeline";
 
 // Where a word starts, in frames from the scene's first frame.
@@ -34,4 +35,17 @@ export function entry(order: number): number {
 // The frame that CV reaches the lens centre, and its profile starts on its way out.
 export function arrival(order: number): number {
 	return entry(order) + STREAM.travel;
+}
+
+// Frames the profile column takes to step down for a new row.
+export const PUSH = 10;
+
+// How many of the first ROOM profile rows have had room made for them, eased: 0 until the first
+// CV reaches the lens, 1 once the column has stepped down for it, ROOM from the second on. The
+// portrait count steps down by this many rows, and the camera rises by half as much.
+// Example: halfway through the first push it is about 0.9 (the ease is fast out).
+export function room(frame: number): number {
+	return Array.from({ length: ROOM }, (_, order) =>
+		progress({ frame, at: arrival(order), frames: PUSH }),
+	).reduce((sum, step) => sum + step, 0);
 }

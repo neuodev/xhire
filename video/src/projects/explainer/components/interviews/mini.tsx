@@ -28,9 +28,9 @@ export function MiniCall({ seed }: { seed: string }) {
 				direction: "rtl",
 				gap: MINI.gap,
 				background: color("canvas-elevated"),
-				border,
+				border: border(),
 				borderRadius: radius("sm"),
-				boxShadow: float,
+				boxShadow: float(),
 			}}
 		>
 			<Candidate seed={seed} />
@@ -74,7 +74,7 @@ function Interviewer({ seed }: { seed: string }) {
 				alignItems: "center",
 				justifyContent: "center",
 				gap: MINI.gap,
-				border,
+				border: border(),
 				borderRadius: radius("sm") / 2,
 			}}
 		>

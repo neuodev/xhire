@@ -22,6 +22,8 @@ export const beats = {
 	aside: at("والمتقدمين").from - 12,
 	count: at("والمتقدمين").from,
 	full: flood.from + 6,
-	plus: flood.to - 2,
+	// "عدّوا التلتمية" is "passed 300": the plus opens the moment the count lands on 300, while
+	// "التلتمية" is still being said (frames 175 to 185 of the word's 169 to 192).
+	plus: flood.from + 6,
 	end: scenes.flood.duration,
 };

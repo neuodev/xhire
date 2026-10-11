@@ -2,15 +2,13 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import { Card } from "@/projects/explainer/components/card";
 import { clamp, progress } from "@/projects/explainer/components/motion";
-import { arrival } from "@/projects/explainer/components/screening/beats";
-import { COLUMN, LENS, ROW } from "@/projects/explainer/components/screening/layout";
+import { arrival, PUSH } from "@/projects/explainer/components/screening/beats";
+import { ROW, useLayout } from "@/projects/explainer/components/screening/layout";
 import { PEOPLE, type Person } from "@/projects/explainer/components/screening/people";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
-// Frames the column takes to step down for a new row.
-const PUSH = 10;
 // Frames after the push starts before the new row leaves the lens, so it never meets the
 // row stepping down.
 const DELAY = 4;
@@ -38,28 +36,33 @@ function depth({ frame, order }: { frame: number; order: number }): number {
 	);
 }
 
-// One profile row: it slides out of the lens to the left, growing to full size, then steps down
-// the column as newer rows arrive.
+// One profile row: it comes out of the lens growing to full size (to the left in landscape,
+// down in portrait), then steps down the column as newer rows arrive.
 function Profile({ person, order }: { person: Person; order: number }) {
 	const frame = useCurrentFrame();
+	const { lens, row, column } = useLayout();
 	const start = arrival(order) + DELAY;
 	if (frame < start) return null;
 
-	const top = COLUMN.top + depth({ frame, order }) * COLUMN.pitch;
-	const faded = interpolate(top + ROW.height, [COLUMN.fadeFrom, COLUMN.fadeTo], [1, 0], clamp);
+	const slot = column.top + depth({ frame, order }) * column.pitch;
+	const faded = interpolate(slot + ROW.height, [column.fadeFrom, column.fadeTo], [1, 0], clamp);
 	if (faded <= 0) return null;
 
 	const travelled = progress({ frame, at: start, frames: FLIGHT });
-	const centre = interpolate(travelled, [0, 1], [LENS.x, COLUMN.x + ROW.width / 2]);
+	const centre = interpolate(travelled, [0, 1], [lens.x, column.x + row.width / 2]);
+	// How far above its slot the row starts: level with the lens centre. That is 0 in landscape,
+	// where the newest slot is already level with the lens; in portrait 606 - 52 - 804 = -250.
+	const rise = lens.y - ROW.height / 2 - column.top;
+	const top = slot + rise * (1 - travelled);
 	const opacity = faded * interpolate(frame, [start, start + 6], [0, 1], clamp);
 
 	return (
 		<Card
 			style={{
 				position: "absolute",
-				left: centre - ROW.width / 2,
+				left: centre - row.width / 2,
 				top,
-				width: ROW.width,
+				width: row.width,
 				height: ROW.height,
 				boxSizing: "border-box",
 				padding: `0 ${space("md")}px`,
@@ -67,7 +70,7 @@ function Profile({ person, order }: { person: Person; order: number }) {
 				alignItems: "center",
 				gap: space("sm"),
 				opacity,
-				scale: 0.5 + 0.5 * travelled,
+				scale: row.scale + (1 - row.scale) * travelled,
 			}}
 		>
 			<Avatar

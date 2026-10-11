@@ -1,19 +1,24 @@
 import type { ReactNode } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
-import { area } from "@/projects/explainer/components/cheaters/layout";
+import { AREA } from "@/projects/explainer/components/cheaters/layout";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
+import { useFormat } from "@/projects/explainer/format";
 
 type RevealProps = { from: number; until?: number; children: ReactNode };
 
-// One piece of evidence in the left area: it slides in from the right at `from` and carries on
-// to the left as the next one arrives at `until`, so the reveals read right to left.
+// One piece of evidence in the reveal area: it slides in at `from` and carries on out as the
+// next one arrives at `until`. In landscape it comes from the right and leaves to the left, so
+// the reveals read right to left; in portrait it rises from below and leaves at the top.
 export function Reveal({ from, until, children }: RevealProps) {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	if (frame < from) return null;
 	if (until !== undefined && frame >= until + 3) return null;
 
+	const area = AREA[format];
 	const enter = progress({ frame, at: from, frames: 7 });
 	const leave = leaving({ frame, until });
+	const slide = (1 - enter) * area.shift - leave * area.shift;
 
 	return (
 		<div
@@ -27,7 +32,7 @@ export function Reveal({ from, until, children }: RevealProps) {
 				alignItems: "center",
 				justifyContent: "center",
 				opacity: enter * (1 - leave),
-				translate: `${(1 - enter) * area.shift - leave * area.shift}px 0px`,
+				translate: { landscape: `${slide}px 0px`, portrait: `0px ${slide}px` }[format],
 			}}
 		>
 			{children}

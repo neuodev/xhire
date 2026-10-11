@@ -7,13 +7,17 @@ import { Stage } from "@/projects/explainer/components/stage";
 import { clashOf, type Hire, scheduleOf, TEAM } from "@/projects/explainer/components/week/data";
 import { Label } from "@/projects/explainer/components/week/label";
 import { type Looks, Week } from "@/projects/explainer/components/week/week";
+import { useFormat, type VersionProps } from "@/projects/explainer/format";
 
 // "من غير ما فريقك يضيع وقته على حد مش مناسب": the mirror of the team scene, and one idea only,
 // the team's time. The same week comes back, now the whole team's; its red interviews lift off
 // one by one, the work they pushed aside slides back, and the clean week holds still.
-export function Saved() {
+export function Saved({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<TeamWeek />
 			</Fade>
@@ -32,7 +36,8 @@ function lifting(hire: Hire): number {
 function TeamWeek() {
 	const frame = useCurrentFrame();
 	const enter = progress({ frame, at: 0, frames: 10 });
-	const place = { ...WEEK, y: WEEK.y + 16 * (1 - enter) };
+	const still = WEEK[useFormat()];
+	const place = { ...still, y: still.y + 16 * (1 - enter) };
 
 	const looks: Looks = {
 		fine: 1,

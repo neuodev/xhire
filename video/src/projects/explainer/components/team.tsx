@@ -3,7 +3,7 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 import { beat } from "@/projects/explainer/components/team/beats";
-import { between, FULL, seat } from "@/projects/explainer/components/team/camera";
+import { ahmed, entrance, teammate } from "@/projects/explainer/components/team/camera";
 import {
 	clashOf,
 	type Hire,
@@ -14,17 +14,19 @@ import {
 	type Work,
 } from "@/projects/explainer/components/week/data";
 import { Heading } from "@/projects/explainer/components/week/heading";
+import { useColumns } from "@/projects/explainer/components/week/layout";
 import { type Looks, shownWidth, Week } from "@/projects/explainer/components/week/week";
-
-// How long the camera takes to pull back from أحمد's week to the four.
-const PULL = 22;
+import { useFormat, type VersionProps } from "@/projects/explainer/format";
 
 // "أربعة من الفريق وقّفوا شغلهم، عشان يقابلوا ناس مش مناسبين": أحمد's week fills with
 // interviews and screening calls that push his work aside and get it declined; the camera pulls
 // back to four weeks just like it, and every candidate they met turns red.
-export function Team() {
+export function Team({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<Teammate person={1} />
 				<Teammate person={2} />
@@ -58,9 +60,12 @@ function redAt({ person, hire }: { person: number; hire: Hire }): number {
 function Ahmed() {
 	const frame = useCurrentFrame();
 	const schedule = scheduleFor(0);
+	const format = useFormat();
+	const columns = useColumns();
 	const enter = progress({ frame, at: 0, frames: 10 });
-	const k = interpolate(frame, [beat.pull, beat.pull + PULL], [0, 1], { ...clamp, easing: glide });
-	const place = between({ from: FULL, to: seat(0), k });
+	// The small type goes once the card is under about three quarters of its size.
+	const fine = 1 - progress({ frame, at: beat.pull + 6, frames: 8 });
+	const place = ahmed({ format, t: frame - beat.pull, fine });
 	const shifted = { ...place, y: place.y + 16 * (1 - enter) };
 
 	const work = (entry: Work) => {
@@ -76,8 +81,7 @@ function Ahmed() {
 	};
 
 	const looks: Looks = {
-		// The small type goes once the card is under about three quarters of its size.
-		fine: 1 - progress({ frame, at: beat.pull + 6, frames: 8 }),
+		fine,
 		work,
 		hire: (hire) => ({
 			shown: progress({ frame, at: landing(hire) + 4, frames: 8 }),
@@ -99,7 +103,7 @@ function Ahmed() {
 			<Heading
 				person={personOf(0)}
 				place={shifted}
-				width={shownWidth(looks.fine)}
+				width={shownWidth({ columns, gutter: fine })}
 				opacity={progress({ frame, at: 4, frames: 10 })}
 			/>
 		</>
@@ -109,9 +113,11 @@ function Ahmed() {
 // سارة, عمر or ندى: already overrun when they come in, as the camera settles.
 function Teammate({ person }: { person: number }) {
 	const frame = useCurrentFrame();
+	const format = useFormat();
+	const columns = useColumns();
 	const schedule = scheduleFor(person);
-	const place = seat(person);
-	const enter = progress({ frame, at: beat.pull + 16 + 3 * (person - 1), frames: 10 });
+	const place = teammate({ format, person, t: frame - beat.pull });
+	const enter = progress({ frame, at: beat.pull + entrance({ format, person }), frames: 10 });
 	const shifted = { ...place, y: place.y + 16 * (1 - enter) };
 
 	const looks: Looks = {
@@ -140,7 +146,7 @@ function Teammate({ person }: { person: number }) {
 			<Heading
 				person={personOf(person)}
 				place={shifted}
-				width={shownWidth(0)}
+				width={shownWidth({ columns, gutter: 0 })}
 				opacity={enter}
 			/>
 		</>

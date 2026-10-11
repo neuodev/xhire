@@ -1,12 +1,14 @@
 import { memo, type ReactNode } from "react";
 import { random } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
-import { BUNDLE, type Look } from "@/projects/explainer/components/sea/layout";
+import { BUNDLE, type Look, PARTS } from "@/projects/explainer/components/sea/layout";
+import { useFormat } from "@/projects/explainer/format";
 import { LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, radius, text } from "@/shared/theme";
 
 // One applicant as their CV, GitHub card and portfolio card, drawn in SVG in the bundle's own
-// units (see layout.ts): x -420 to 462, y -282 to 240 around its centre.
+// units (see layout.ts): x -420 to 462, y -282 to 240 around its centre as drawn here, which
+// PARTS rearranges for portrait.
 
 // The GitHub activity grid: 20 weeks by 5 days of 14 px squares, 19 px apart, at x -388, y -140.
 export const GRID = { x: -388, y: -140, cols: 20, rows: 5, square: 14, pitch: 19 };
@@ -125,22 +127,79 @@ function Pages({ count, fan }: { count: number; fan: number }) {
 	);
 }
 
-type Line = { key: string; y: number; width: number; fill: string };
+type Bar = { key: string; x: number; y: number; width: number; height: number; fill: string };
 
-// Eight lines of experience under the name; the first and the fifth are section headings. A
-// line is 180 to 272 px wide, so it ends by x 376, 44 px inside the page like its start.
-function lines(seed: string): Line[] {
-	return Array.from({ length: 8 }, (_, index) => {
-		const heading = index === 0 || index === 4;
-		return {
-			key: `${index}`,
-			y: -100 + index * 40,
-			width: heading
-				? 110 + random(`${seed}-line-${index}`) * 60
-				: 180 + random(`${seed}-line-${index}`) * 92,
-			fill: color(heading ? "faint" : "hairline"),
-		};
-	});
+// A CV's first page, as bars standing in for its text (x 104 to 376 inside the page's 60 to 420,
+// 44 px in from each side): the name in ink and the role under it beside the photo, a hairline
+// rule, then two sections, each a heading and three lines of varied length, and a row of three
+// skill pills. From the top: name at y -196, role -164, rule -124; the first section's heading
+// at -96 and its lines 28 apart from -64; the second's heading at 32 and lines from 64; the
+// pills at 160 to 188, 52 px above the page's foot. A line is 160 to 272 px wide, so it ends by
+// x 376; a heading 90 to 130.
+const SECTIONS = [
+	{ id: "experience", heading: -96 },
+	{ id: "education", heading: 32 },
+];
+
+const LINE = { first: 32, pitch: 28, count: 3, height: 10 };
+
+const PILLS = [
+	{ id: "a", width: 64 },
+	{ id: "b", width: 84 },
+	{ id: "c", width: 56 },
+];
+
+const PILL = { y: 160, height: 28, gap: 12 };
+
+function sections(seed: string): Bar[] {
+	return SECTIONS.flatMap((section) => [
+		{
+			key: section.id,
+			x: 104,
+			y: section.heading,
+			width: 90 + random(`${seed}-${section.id}`) * 40,
+			height: 12,
+			fill: color("mute"),
+		},
+		...Array.from({ length: LINE.count }, (_, index) => ({
+			key: `${section.id}-${index}`,
+			x: 104,
+			y: section.heading + LINE.first + index * LINE.pitch,
+			width: 160 + random(`${seed}-${section.id}-${index}`) * 112,
+			height: LINE.height,
+			fill: color("hairline"),
+		})),
+	]);
+}
+
+// The skill pills, left to right from x 104: 64, 84 and 56 px wide, 12 px apart.
+function pills(): Bar[] {
+	return PILLS.map((pill, index) => ({
+		key: pill.id,
+		x: 104 + PILLS.slice(0, index).reduce((sum, before) => sum + before.width + PILL.gap, 0),
+		y: PILL.y,
+		width: pill.width,
+		height: PILL.height,
+		fill: color("link-soft"),
+	}));
+}
+
+function Bars({ bars }: { bars: Bar[] }) {
+	return (
+		<>
+			{bars.map((bar) => (
+				<rect
+					key={bar.key}
+					x={bar.x}
+					y={bar.y}
+					width={bar.width}
+					height={bar.height}
+					rx={bar.height / 2}
+					fill={bar.fill}
+				/>
+			))}
+		</>
+	);
 }
 
 // Whether a bundle is drawn far away, where its text and icons are a few px tall. There each
@@ -149,7 +208,7 @@ function lines(seed: string): Line[] {
 // which matters with 300 bundles on screen.
 type Far = { far: boolean };
 
-// The first page of the CV: photo on the right, name and title, then the lines.
+// The first page of the CV: photo on the right, name and role beside it, then its sections.
 function Resume({ look, far }: { look: Look } & Far) {
 	return (
 		<>
@@ -163,33 +222,29 @@ function Resume({ look, far }: { look: Look } & Far) {
 				shade={look.shade}
 				far={far}
 			/>
-			<rect
-				x={104}
-				y={-192}
-				width={130 + random(`${look.seed}-title`) * 70}
-				height={16}
-				rx={8}
-				fill={color("ink")}
+			<Bars
+				bars={[
+					{
+						key: "name",
+						x: 104,
+						y: -196,
+						width: 120 + random(`${look.seed}-title`) * 60,
+						height: 20,
+						fill: color("ink"),
+					},
+					{
+						key: "role",
+						x: 104,
+						y: -164,
+						width: 90 + random(`${look.seed}-role`) * 50,
+						height: 12,
+						fill: color("mute"),
+					},
+					{ key: "rule", x: 104, y: -124, width: 272, height: 2, fill: color("hairline") },
+					...sections(look.seed),
+					...pills(),
+				]}
 			/>
-			<rect
-				x={104}
-				y={-164}
-				width={90 + random(`${look.seed}-role`) * 50}
-				height={12}
-				rx={6}
-				fill={color("faint")}
-			/>
-			{lines(look.seed).map((line) => (
-				<rect
-					key={line.key}
-					x={104}
-					y={line.y}
-					width={line.width}
-					height={12}
-					rx={6}
-					fill={line.fill}
-				/>
-			))}
 		</>
 	);
 }
@@ -378,36 +433,45 @@ function full(): number {
 	return 1;
 }
 
-// Any applicant of the heap, complete and still. Memoised: its drawing changes only when it
-// crosses from far to near, so a frame only moves the group around it.
+// Any applicant of the heap, complete and still, its parts arranged for the format (PARTS in
+// layout.ts). Memoised: its drawing changes only when it crosses from far to near, so a frame
+// only moves the group around it.
 export const Bundle = memo(function Bundle({ look, far }: { look: Look } & Far) {
+	const parts = PARTS[useFormat()];
+
 	return (
 		<>
-			<Pages
-				count={look.pages}
-				fan={1}
-			/>
-			<Resume
-				look={look}
-				far={far}
-			/>
-			<Github
-				look={look}
-				far={far}
-			>
-				<rect
-					x={GRID.x}
-					y={GRID.y}
-					width={GRID.cols * GRID.pitch}
-					height={GRID.rows * GRID.pitch}
-					fill={`url(#${patternId(look.activity)})`}
+			<g transform={parts.cv}>
+				<Pages
+					count={look.pages}
+					fan={1}
 				/>
-			</Github>
-			<Portfolio
-				look={look}
-				shown={full}
-				far={far}
-			/>
+				<Resume
+					look={look}
+					far={far}
+				/>
+			</g>
+			<g transform={parts.github}>
+				<Github
+					look={look}
+					far={far}
+				>
+					<rect
+						x={GRID.x}
+						y={GRID.y}
+						width={GRID.cols * GRID.pitch}
+						height={GRID.rows * GRID.pitch}
+						fill={`url(#${patternId(look.activity)})`}
+					/>
+				</Github>
+			</g>
+			<g transform={parts.portfolio}>
+				<Portfolio
+					look={look}
+					shown={full}
+					far={far}
+				/>
+			</g>
 		</>
 	);
 });
@@ -424,33 +488,41 @@ export type Alive = {
 // The applicant the camera dives into: the same drawing, but each part comes alive on its word.
 // Its activity squares are its own shapes, so each column can fill in on its own.
 export function Live({ look, alive }: { look: Look; alive: Alive }) {
+	const parts = PARTS[useFormat()];
+
 	return (
 		<>
-			<Pages
-				count={look.pages}
-				fan={alive.fan}
-			/>
-			<Resume
-				look={look}
-				far={false}
-			/>
-			<Github
-				look={look}
-				far={false}
-			>
-				{days(look.seed).map((day) => (
-					<Square
-						key={day.key}
-						day={day}
-						opacity={alive.week(day.col)}
-					/>
-				))}
-			</Github>
-			<Portfolio
-				look={look}
-				shown={alive.thumb}
-				far={false}
-			/>
+			<g transform={parts.cv}>
+				<Pages
+					count={look.pages}
+					fan={alive.fan}
+				/>
+				<Resume
+					look={look}
+					far={false}
+				/>
+			</g>
+			<g transform={parts.github}>
+				<Github
+					look={look}
+					far={false}
+				>
+					{days(look.seed).map((day) => (
+						<Square
+							key={day.key}
+							day={day}
+							opacity={alive.week(day.col)}
+						/>
+					))}
+				</Github>
+			</g>
+			<g transform={parts.portfolio}>
+				<Portfolio
+					look={look}
+					shown={alive.thumb}
+					far={false}
+				/>
+			</g>
 		</>
 	);
 }

@@ -1,5 +1,5 @@
 import { Easing, interpolate, interpolateColors, useCurrentFrame } from "remotion";
-import { CARD, GATE, LANE, SCAN } from "@/projects/explainer/components/assessment/layout";
+import { CARD, GATE, LANES, SCAN } from "@/projects/explainer/components/assessment/layout";
 import { span } from "@/projects/explainer/components/assessment/path";
 import {
 	STEPS,
@@ -7,17 +7,21 @@ import {
 	submissions,
 } from "@/projects/explainer/components/assessment/timing";
 import { clamp, ease } from "@/projects/explainer/components/motion";
+import { type Format, useFormat } from "@/projects/explainer/format";
 import { Mark } from "@/shared/brand";
 import { color, radius, space } from "@/shared/theme";
 
-// The gate's frame: the card's size with `GATE.pad` of air on every side, 464 x 192, centred
-// on the lane.
-const frame = {
-	width: CARD.width + 2 * GATE.pad,
-	height: CARD.height + 2 * GATE.pad,
-	left: GATE.x - CARD.width / 2 - GATE.pad,
-	top: LANE - CARD.height / 2 - GATE.pad,
-};
+// The gate's frame: the card's size with `GATE.pad` of air on every side, 504 x 192, centred
+// on the gate's place in the format's lane.
+function frameOf(format: Format) {
+	const { gate } = LANES[format];
+	return {
+		width: CARD.width + 2 * GATE.pad,
+		height: CARD.height + 2 * GATE.pad,
+		left: gate.x - CARD.width / 2 - GATE.pad,
+		top: gate.y - CARD.height / 2 - GATE.pad,
+	};
+}
 
 // The four corners, each an L of two strokes on the frame's outline, its outer corner rounded
 // as the frame's would be.
@@ -36,6 +40,7 @@ type Corner = (typeof CORNERS)[number];
 // the frame, and both settle back. It rises in as the scene opens.
 export function Gate() {
 	const now = useCurrentFrame();
+	const frame = frameOf(useFormat());
 	const enter = span({ frame: now, from: 0, to: 10, easing: ease });
 	const { tone, lit } = verdictAt(now);
 	const edge = interpolateColors(lit, [0, 1], [color("ink"), tone]);
@@ -115,13 +120,15 @@ function verdictAt(now: number): { tone: string; lit: number } {
 // knows whose check this is. Drawn over the cards, so a passing card never hides it.
 export function Tab() {
 	const now = useCurrentFrame();
+	const format = useFormat();
+	const frame = frameOf(format);
 	const enter = span({ frame: now, from: 0, to: 10, easing: ease });
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: GATE.x,
+				left: LANES[format].gate.x,
 				top: frame.top,
 				translate: `-50% ${-50 + (1 - enter) * 24}%`,
 				height: GATE.tab,
@@ -144,6 +151,7 @@ export function Tab() {
 // A thin blue line sweeping across the card in the gate, right to left, as it settles.
 export function ScanLine({ submission }: { submission: Submission }) {
 	const now = useCurrentFrame();
+	const { gate } = LANES[useFormat()];
 	const end = submission.at + 1;
 	const start = end - STEPS.scan;
 	if (now < start || now > end) return null;
@@ -155,8 +163,8 @@ export function ScanLine({ submission }: { submission: Submission }) {
 		<div
 			style={{
 				position: "absolute",
-				left: GATE.x + SCAN.reach - 2 - 2 * SCAN.reach * sweep,
-				top: LANE - SCAN.height / 2,
+				left: gate.x + SCAN.reach - 2 - 2 * SCAN.reach * sweep,
+				top: gate.y - SCAN.height / 2,
 				width: 4,
 				height: SCAN.height,
 				borderRadius: radius("pill"),
