@@ -1,7 +1,10 @@
 import { UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
+import { CandidateProfileSchema } from "@/schemas/candidates";
 import { JobSchema } from "@/schemas/jobs";
+import { ChosenLocationSchema } from "@/schemas/locations";
+import { ChosenSkillSchema } from "@/schemas/skills";
 
 /** The most a candidate can ask for, in EGP a month: refuses a typo such as an extra zero. */
 export const MAX_MONTHLY_SALARY = 1_000_000;
@@ -66,3 +69,29 @@ export const ApplicationViewSchema = z.strictObject({
 });
 
 export type ApplicationView = z.infer<typeof ApplicationViewSchema>;
+
+// Orders for a job's applicants: latest, most experienced or lowest salary first.
+export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;
+
+export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
+
+// A row of a job's applicants list. Name, email and photo come from Clerk.
+export const ApplicantSchema = z.strictObject({
+	...ApplicationSchema.omit({ cvId: true }).shape,
+	location: ChosenLocationSchema,
+	experienceYears: CandidateProfileSchema.shape.experienceYears,
+});
+
+export type Applicant = z.infer<typeof ApplicantSchema>;
+
+// An applicant's page: the row, contacts, links, skills (strongest first) and the CV sent.
+export const ApplicantDetailsSchema = z.strictObject({
+	...ApplicantSchema.shape,
+	...CandidateProfileSchema.pick({ phone: true, github: true, linkedin: true, portfolio: true })
+		.shape,
+	skills: z.array(ChosenSkillSchema),
+	cvId: z.uuid(),
+	cvName: z.string().min(1),
+});
+
+export type ApplicantDetails = z.infer<typeof ApplicantDetailsSchema>;
