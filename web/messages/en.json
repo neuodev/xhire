@@ -439,6 +439,12 @@
 			"noLink": "Publish the job to get its link",
 			"close": "Close"
 		},
+		"close": {
+			"button": "Close job",
+			"title": "Close this job?",
+			"description": "Candidates can't apply anymore, and you can't reopen it. Its applications stay.",
+			"cancel": "Cancel"
+		},
 		"form": {
 			"title": "Job details",
 			"basics": "Basics",

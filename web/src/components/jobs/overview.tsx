@@ -5,12 +5,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Viewer } from "@/components/common/editor";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
+import { CloseJob } from "@/components/jobs/close";
 import { Navbar } from "@/components/navbar";
 import { toLocale } from "@/i18n/config";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it.
+ * candidates can see it. An open one can be closed.
  */
 export async function Overview({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
@@ -18,10 +19,18 @@ export async function Overview({ job }: { job: JobDetails }) {
 
 	return (
 		<>
-			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]} />
+			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
+				<Close job={job} />
+			</Navbar>
 			<Summary job={job} />
 		</>
 	);
+}
+
+/** The button that closes the job, shown only while it is open. */
+function Close({ job }: { job: JobDetails }) {
+	if (job.status !== "open") return null;
+	return <CloseJob jobId={job.id} />;
 }
 
 /**
