@@ -4,15 +4,17 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { safePromise } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Button } from "@/components/common/button";
-import { VIDEO } from "@/components/landing/assets";
+import { type Scheme, VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
 import { Slider } from "@/components/landing/slider";
 import { Logo } from "@/components/logo";
+import { toLocale } from "@/i18n/config";
+import { toTheme } from "@/theme/config";
 
 // The video in a lifted card. Until the visitor presses play it is only a cover, so the page
 // fetches none of it. Every press counts as a request to play, the cover's or any link to
@@ -55,6 +57,7 @@ function Screen({ requests, onStart }: { requests: number; onStart(): void }) {
 // beckons.
 function Cover({ onStart }: { onStart(): void }) {
 	const t = useTranslations("video");
+	const locale = toLocale(useLocale());
 
 	return (
 		<button
@@ -70,7 +73,7 @@ function Cover({ onStart }: { onStart(): void }) {
 				<Play className="ms-1 size-6 fill-current sm:size-7" aria-hidden />
 			</span>
 			<span className="absolute end-4 bottom-4 rounded-pill border border-hairline bg-canvas-elevated/90 px-3 py-1 font-mono text-body-sm text-body sm:end-5 sm:bottom-5">
-				{VIDEO.length}
+				{VIDEO.length[locale]}
 			</span>
 		</button>
 	);
@@ -78,16 +81,20 @@ function Cover({ onStart }: { onStart(): void }) {
 
 // The video, under a pill of controls that steps aside only once it is actually playing and
 // returns on hover, focus or pause; if the browser refuses to play, or the file fails, they
-// stay to try again. Three details:
+// stay to try again. Four details:
+//   - The render follows the page's language and, at play, its theme; it keeps playing if
+//     either changes.
 //   - The pill is opaque, since the captions are burned into the footage right under it.
 //   - The seek bar gets its own left-to-right provider: Base UI ignores `dir`, and on the
 //     Arabic page its thumb would sit a thumb's width past the fill.
-//   - Behind the footage is the film's own light canvas, in both themes, so a frame a pixel
-//     off 16:9, or full screen, shows no bars.
+//   - Behind the footage is the page's canvas, the render's own, so a frame a pixel off 16:9,
+//     or full screen, shows no bars.
 function Player({ requests }: { requests: number }) {
 	const t = useTranslations("video");
+	const locale = toLocale(useLocale());
 	const frame = useRef<HTMLDivElement>(null);
 	const video = useRef<HTMLVideoElement>(null);
+	const [src] = useState(() => VIDEO.src(locale, scheme()));
 	const [playing, setPlaying] = useState(false);
 	const [muted, setMuted] = useState(false);
 	const [time, setTime] = useState({ at: 0, length: 0 });
@@ -125,9 +132,10 @@ function Player({ requests }: { requests: number }) {
 	}
 
 	return (
-		<div ref={frame} className="group relative size-full bg-[#fafafa]">
+		<div ref={frame} className="group relative size-full bg-canvas">
 			<Footage
 				ref={video}
+				src={src}
 				onClick={toggle}
 				onPlay={report.played}
 				onPlaying={() => setPlaying(true)}
@@ -225,7 +233,16 @@ function useReport() {
 
 // The video itself. It has no caption track, since the captions are burned in.
 function Footage(props: ComponentProps<"video">) {
-	return <video src={VIDEO.src} playsInline className="size-full" {...props} />;
+	return <video playsInline className="size-full" {...props} />;
+}
+
+// The page's theme as drawn: <html>'s data-theme, or the device's under "system". Client only,
+// since Player mounts after a press.
+function scheme(): Scheme {
+	const theme = toTheme(document.documentElement.dataset.theme);
+	if (theme !== "system") return theme;
+	if (matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
+	return "light";
 }
 
 // Plays the video. A refusal (no sound allowed yet, or a missing file) is expected, not an
