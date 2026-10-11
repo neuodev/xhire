@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { useVideoConfig } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import type { Person } from "@/projects/explainer/components/week/data";
-import { HEADED, HEADING } from "@/projects/explainer/components/week/heading";
+import { flush, HEADED, HEADING } from "@/projects/explainer/components/week/heading";
 import { BAR, type Place, toFrame, useColumns } from "@/projects/explainer/components/week/layout";
 import { useFormat } from "@/projects/explainer/format";
+import { currentLanguage, prose } from "@/projects/explainer/language";
 import { color, space } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // The face in the label, and how far each extra face tucks under the one before.
 const FACE = 48;
@@ -31,9 +31,13 @@ export function Label(props: LabelProps) {
 }
 
 // Drawn in the frame rather than inside the scaled card, so the name stays readable when the
-// card is a quarter of the frame: full size on a full card, 0.8 on a half-size one.
+// card is a quarter of the frame: full size on a full card, 0.8 on a half-size one. In English
+// the bar's far end is its right, so the label ends `space("xl")` in from the card's right edge.
 function InBar({ people, name, place, opacity = 1 }: LabelProps) {
-	const anchor = toFrame({ place, point: { x: space("xl"), y: BAR / 2 } });
+	const { width } = useColumns();
+	const english = currentLanguage() === "en";
+	const x = english ? width - space("xl") : space("xl");
+	const anchor = toFrame({ place, point: { x, y: BAR / 2 } });
 	const size = 0.6 + 0.4 * place.scale;
 
 	return (
@@ -45,8 +49,8 @@ function InBar({ people, name, place, opacity = 1 }: LabelProps) {
 				display: "flex",
 				alignItems: "center",
 				gap: space("sm"),
-				transform: `translateY(-50%) scale(${size})`,
-				transformOrigin: "0 50%",
+				transform: `translate(${english ? "-100%" : "0"}, -50%) scale(${size})`,
+				transformOrigin: english ? "100% 50%" : "0 50%",
 				opacity,
 			}}
 		>
@@ -70,7 +74,7 @@ function Above({ people, name, place, opacity = 1 }: LabelProps) {
 		<div
 			style={{
 				position: "absolute",
-				right: frame.width - (place.x + width * place.scale),
+				...flush({ place, width, frame: frame.width }),
 				top: place.y - HEADED,
 				height: HEADING.height,
 				display: "flex",
@@ -90,7 +94,7 @@ function Above({ people, name, place, opacity = 1 }: LabelProps) {
 
 function Name({ children }: { children: ReactNode }) {
 	return (
-		<div style={{ ...arabic("heading-md"), color: color("ink"), whiteSpace: "nowrap" }}>
+		<div style={{ ...prose("heading-md"), color: color("ink"), whiteSpace: "nowrap" }}>
 			{children}
 		</div>
 	);

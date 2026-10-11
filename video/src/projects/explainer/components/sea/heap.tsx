@@ -17,6 +17,7 @@ import {
 } from "@/projects/explainer/components/sea/camera";
 import { CAST, HEAPS, REACH, type Spot } from "@/projects/explainer/components/sea/layout";
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { pick } from "@/projects/explainer/language";
 import { color } from "@/shared/theme";
 
 // How far the rest of the heap fades back while the camera is in close, so the one applicant
@@ -148,29 +149,29 @@ function Lift({ strength, format }: { strength: number; format: Format }) {
 }
 
 // The applicant the camera dives into, in its own spot of the heap, drawn last so nothing lies
-// on it. Its CV pages slide out on "CVs", its GitHub activity fills in week by week from the
-// right on "GitHub", its three projects appear from the right on "portfolios".
+// on it. Its CV pages slide out on "CVs", its GitHub activity fills in week by week on
+// "GitHub", its three projects appear on "portfolios", each from where the reader starts: the
+// right in Arabic, the left in English.
 function Focus({ frame, view }: { frame: number; view: Camera }) {
 	const { focus } = CAST[view.format];
 	const at = rising({ spot: focus, frame });
 	if (!at) return null;
+	// How many places from the reader's first a column or a project is.
+	// Example: in Arabic week col 19 (the rightmost) is 0th, col 0 is 19th; in English col 0 is 0th.
+	const order = ({ index, count }: { index: number; count: number }) =>
+		pick({ ar: count - 1 - index, en: index });
 
 	const alive: Alive = {
 		fan: progress({ frame, at: beats.pages, frames: 16 }),
-		// The rightmost week (col 19) starts first and each one to its left 0.75 frames later,
-		// so the 20 weeks fill over 14 frames and 4 more to settle.
-		week: (col) =>
-			interpolate(
-				frame,
-				[
-					beats.github + (GRID.cols - 1 - col) * 0.75,
-					beats.github + (GRID.cols - 1 - col) * 0.75 + 4,
-				],
-				[0, 1],
-				clamp,
-			),
-		// The rightmost project first, the other two 3 frames apart.
-		thumb: (index) => progress({ frame, at: beats.portfolios + (2 - index) * 3, frames: 12 }),
+		// The first week starts first and each one after it 0.75 frames later, so the 20 weeks
+		// fill over 14 frames and 4 more to settle.
+		week: (col) => {
+			const start = beats.github + order({ index: col, count: GRID.cols }) * 0.75;
+			return interpolate(frame, [start, start + 4], [0, 1], clamp);
+		},
+		// The first project first, the other two 3 frames apart.
+		thumb: (index) =>
+			progress({ frame, at: beats.portfolios + order({ index, count: 3 }) * 3, frames: 12 }),
 	};
 
 	return (

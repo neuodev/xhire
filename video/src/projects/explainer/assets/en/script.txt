@@ -1,0 +1,20 @@
+We needed a senior software engineer. [short pause]
+We posted the job on LinkedIn, and over three hundred people applied.
+A sea of CVs, GitHub profiles, and portfolios... [short pause] and every one had to be reviewed.
+Then came the screening calls, one by one.
+The technical task? [sighs] Solved by AI.
+The interview? The AI answers, and they just read it out.
+Four people on our team stopped their work, to interview people who were never a fit.
+And in the end? We hired the first one who was good enough. Barely.
+And the best one? Maybe nobody ever called them.
+
+[short pause] So we built X hire.
+It reads every CV, checks GitHub and LinkedIn, and reviews every portfolio.
+Whoever deserves it gets a screening call about their experience.
+Whoever passes gets a technical task, and it catches it if AI solved it.
+Then a live interview, in Arabic or English.
+And not one after another: [short pause] all of them at the same time.
+Without your team losing an hour on someone who isn't a fit.
+
+So you hire the best person who applied, not the first one you got around to calling.
+Join the waitlist at X hire dot net, and get twenty percent off.

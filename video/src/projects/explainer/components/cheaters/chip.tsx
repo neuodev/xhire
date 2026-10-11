@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
 import { useCurrentFrame } from "remotion";
 import { progress } from "@/projects/explainer/components/motion";
+import { prose } from "@/projects/explainer/language";
 import type { IconProps } from "@/shared/icons/icon";
 import { color, radius, space } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // What a chip says about the evidence: "error" names what is wrong with it, in red; "neutral"
 // states a plain fact without judging it, in grey (that the code was written with AI is not
@@ -26,7 +26,7 @@ export function Chip({ icon: Icon, label, at, tone = "error" }: ChipProps) {
 	return (
 		<div
 			style={{
-				...arabic("label-sm"),
+				...prose("label-sm"),
 				display: "inline-flex",
 				alignItems: "center",
 				gap: space("xxs"),

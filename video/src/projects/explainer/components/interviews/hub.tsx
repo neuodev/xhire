@@ -19,11 +19,12 @@ import {
 import { MiniCall } from "@/projects/explainer/components/interviews/mini";
 import { clamp, glide } from "@/projects/explainer/components/motion";
 import { type Format, FRAMES, useFormat } from "@/projects/explainer/format";
+import { localized } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
 // The small call rises from the centre to its place in the hub over these frames.
-const rise = { from: beats.hub - 2, to: beats.hub + 10 };
+const rise = localized(() => ({ from: beats.hub - 2, to: beats.hub + 10 }));
 
 // Every other call pops in this soon after the one before it, from the centre outwards, so
 // the hub is whole about 16 frames after it starts, well before "كلهم".
@@ -41,7 +42,9 @@ function pops(format: Format): Pop[] {
 		.map((slot, order) => ({ slot, at: beats.hub + 2 + order * STAGGER }));
 }
 
-const POPS: Record<Format, Pop[]> = { landscape: pops("landscape"), portrait: pops("portrait") };
+const POPS = localized(
+	(): Record<Format, Pop[]> => ({ landscape: pops("landscape"), portrait: pops("portrait") }),
+);
 
 // A dot of activity takes this many frames to run out along a spoke.
 const PULSE = 24;
@@ -67,11 +70,13 @@ function usePop(at: number): number {
 }
 
 // The centre grows in once the small call has risen clear of it.
-const CENTRED = beats.hub + 5;
+function centred(): number {
+	return beats.hub + 5;
+}
 
 // The Xhire interviewer at the centre, an ink circle with the white mark.
 function Centre() {
-	const shown = usePop(CENTRED);
+	const shown = usePop(centred());
 	const format = useFormat();
 	if (shown <= 0) return null;
 
@@ -201,7 +206,7 @@ function Spokes() {
 				<Spoke
 					key={pop.slot.id}
 					slot={pop.slot}
-					at={Math.max(pop.at - 2, CENTRED)}
+					at={Math.max(pop.at - 2, centred())}
 				/>
 			))}
 		</svg>

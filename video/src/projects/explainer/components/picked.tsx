@@ -11,11 +11,12 @@ import type { VersionProps } from "@/projects/explainer/format";
 // who would do, steps up, barely okay. Then the camera glides far back along the line to the
 // best one, near its end, whom nobody ever called: in portrait it pulls back to the whole line
 // first, the two of them marked (marks.tsx), then goes in.
-export function Picked({ format, theme }: VersionProps) {
+export function Picked({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade end={beats.end}>
 				<Line />

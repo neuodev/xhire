@@ -1,9 +1,10 @@
 import { random } from "remotion";
 import { progress } from "@/projects/explainer/components/motion";
+import { across, currentLanguage } from "@/projects/explainer/language";
 
 // The line of 300 applicants that the calls and picked scenes share: the same people, in the
 // same order and shades, standing in one row. Position 0 is the front of the line, on the
-// right; the line runs left, off the frame.
+// right; the line runs left, off the frame. English mirrors it (place below).
 export const LINE = {
 	total: 300,
 	// The row's centre line on screen, mid-frame and clear of the captions under y 900.
@@ -43,9 +44,17 @@ export type Place = { x: number; size: number };
 
 // Where one applicant's centre sits on screen, and how big they are drawn. `position` may be
 // fractional while someone moves up a place: 2.5 is halfway between the third and fourth spot.
+// Views are written for Arabic, the front on the right; English mirrors the result across the
+// frame, so its front is on the left and the line runs right.
+// Example: with { anchor: 1500, focus: 0, scale: 1 } the front stands at x 1500 in Arabic and
+// x 420 in English.
 export function place({ view, position }: { view: View; position: number }): Place {
 	return {
-		x: view.anchor - (position * LINE.spacing - view.focus) * view.scale,
+		x: across({
+			language: currentLanguage(),
+			x: view.anchor - (position * LINE.spacing - view.focus) * view.scale,
+			width: FRAME_WIDTH,
+		}),
 		size: LINE.avatar * view.scale,
 	};
 }

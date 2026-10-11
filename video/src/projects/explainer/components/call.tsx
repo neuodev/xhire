@@ -14,11 +14,12 @@ import { scenes } from "@/projects/explainer/timeline";
 // "يستاهل" only the deserving ones are ringed blue and the rest grey out. Each of the three
 // starts a small call with Xhire, and the middle one's call opens beside his CV: Xhire asks
 // about each claim, the first holds up and the second turns out inflated.
-export function Call({ format, theme }: VersionProps) {
+export function Call({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Shortlist />

@@ -8,6 +8,7 @@ import { beat } from "@/projects/explainer/components/cheaters/timing";
 import { progress } from "@/projects/explainer/components/motion";
 import { Highlighted } from "@/projects/explainer/components/syntax";
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { pick } from "@/projects/explainer/language";
 import { LucideFileCode, LucideSparkles, LucideX } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
@@ -128,20 +129,27 @@ function Findings() {
 	);
 }
 
-// What the review found, from the right: written with AI (grey, not a fault in itself), then
-// the fault, poor quality (red).
+// What the review found, from where the reader starts (the right in Arabic, the left in
+// English): written with AI (grey, not a fault in itself), then the fault, poor quality (red).
 function Verdicts() {
 	return (
-		<div style={{ display: "flex", alignItems: "center", gap: space("xs"), direction: "rtl" }}>
+		<div
+			style={{
+				display: "flex",
+				alignItems: "center",
+				gap: space("xs"),
+				direction: pick({ ar: "rtl", en: "ltr" }),
+			}}
+		>
 			<Chip
 				icon={LucideSparkles}
-				label="مكتوب بالـ AI"
+				label={pick({ ar: "مكتوب بالـ AI", en: "Written with AI" })}
 				at={beat.flip.task + 2}
 				tone="neutral"
 			/>
 			<Chip
 				icon={LucideX}
-				label="جودة رديئة"
+				label={pick({ ar: "جودة رديئة", en: "Poor quality" })}
 				at={beat.poor}
 			/>
 		</div>

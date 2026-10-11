@@ -3,9 +3,9 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { type Cue, cues, type Part } from "@/projects/explainer/captions";
 import { clamp } from "@/projects/explainer/components/motion";
 import { type Format, SAFE } from "@/projects/explainer/format";
-import { ArabicLogo } from "@/shared/brand";
+import { currentLanguage, prose } from "@/projects/explainer/language";
+import { ArabicLogo, Logo } from "@/shared/brand";
 import { color } from "@/shared/theme";
-import { arabic } from "@/shared/type";
 
 // Frames a line takes to fade in and out.
 const FADE = 4;
@@ -22,7 +22,9 @@ export const CAPTION = { y: SAFE.bottom + 60 };
 // just under the visuals in portrait. A shared track over the whole film.
 export function Captions({ format }: { format: Format }) {
 	const frame = useCurrentFrame();
-	const cue = cues[format].find((candidate) => frame >= candidate.from && frame < candidate.to);
+	const cue = cues[currentLanguage()][format].find(
+		(candidate) => frame >= candidate.from && frame < candidate.to,
+	);
 	if (!cue) return null;
 
 	return (
@@ -75,7 +77,7 @@ function Line({ cue, frame, format }: LineProps) {
 	return (
 		<div
 			style={{
-				...arabic("heading-md"),
+				...prose("heading-md"),
 				...SET[format],
 				color: color("ink"),
 				opacity,
@@ -98,15 +100,24 @@ function keyOf(part: Part): string {
 	return part.logo;
 }
 
-// Text, or Xhire as its logo: in ink so the line stays one colour, sized to the text (a fifth
-// larger in portrait, with it) and sitting in the line like a word.
+// Text, or Xhire as its logo in the caption's language: in ink so the line stays one colour,
+// sized to the text (a fifth larger in portrait, with it) and sitting in the line like a word.
 function Piece({ part, format }: { part: Part; format: Format }) {
 	if (typeof part === "string") return <span>{part}</span>;
 	const grow = format === "portrait" ? 1.2 : 1;
+	const style = { display: "inline-block", verticalAlign: "middle" };
+	if (currentLanguage() === "en") {
+		return (
+			<Logo
+				height={34 * grow}
+				style={style}
+			/>
+		);
+	}
 	return (
 		<ArabicLogo
 			height={38 * grow}
-			style={{ display: "inline-block", verticalAlign: "middle" }}
+			style={style}
 		/>
 	);
 }

@@ -10,11 +10,12 @@ import type { VersionProps } from "@/projects/explainer/format";
 // "وبعدها بيعمل live interview مع اللي عدى، بالعربي أو بالإنجليزي، ومش واحد ورا التاني،
 // كلهم في نفس الوقت": one video call with the Xhire interviewer shrinks into a small call,
 // which becomes one of dozens of live calls around the interviewer at once.
-export function Interviews({ format, theme }: VersionProps) {
+export function Interviews({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<FadeOut>
 				<Call />

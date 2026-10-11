@@ -1,31 +1,46 @@
 import { progress } from "@/projects/explainer/components/motion";
 import { ROOM, type Source, STREAM } from "@/projects/explainer/components/screening/layout";
-import { word } from "@/projects/explainer/timeline";
+import { type Language, localized } from "@/projects/explainer/language";
+import { type Said, word } from "@/projects/explainer/timeline";
 
-// Where a word starts, in frames from the scene's first frame.
-function at(text: string): number {
-	return word({ scene: "screening", text }).from;
+type Starts = (said: Said) => number;
+
+// Where a word starts in `language`, in frames from the scene's first frame.
+function starts(language: Language): Starts {
+	return (said) => word({ scene: "screening", said, language }).from;
 }
 
-// The scene's beats, each landing just before Ahmed's word.
-export const beats = {
-	// "فبنينا إكس هاير": the mark draws itself large in the middle of the frame, as on the
-	// coming-soon page, finished (trace.tsx's 42 frames) a little before "بيقرا"; then the lens's
-	// white circle comes up behind it as it moves into its place and shrinks to its working
-	// size, settled just as Ahmed says "بيقرا" and the CVs start.
-	lens: at("فبنينا") - 2,
-	settle: at("بيقرا") - 16,
-	stream: at("بيقرا") - 2,
-	count: at("بيقرا"),
-	done: at("portfolio") - 2,
-};
+const reads = { ar: "بيقرا", en: "reads" };
+const portfolio = { ar: "portfolio", en: "portfolio" };
+
+// The scene's beats, each landing just before the voice's word.
+export const beats = localized((language) => {
+	const at = starts(language);
+
+	return {
+		// "فبنينا إكس هاير" ("So we built Xhire"): the mark draws itself large in the middle of the
+		// frame, as on the coming-soon page, finished (trace.tsx's 42 frames) a little before
+		// "بيقرا" ("reads"); then the lens's white circle comes up behind it as it moves into its
+		// place and shrinks to its working size, settled just as the voice says "بيقرا" and the
+		// CVs start.
+		lens: at({ ar: "فبنينا", en: "So" }) - 2,
+		settle: at(reads) - 16,
+		stream: at(reads) - 2,
+		count: at(reads),
+		done: at(portfolio) - 2,
+	};
+});
 
 // When each source node appears.
-export const appear: Record<Source, number> = {
-	github: at("GitHub") - 2,
-	linkedin: at("وLinkedIn") - 2,
-	portfolio: at("portfolio") - 2,
-};
+export const appear = localized((language): Record<Source, number> => {
+	const at = starts(language);
+
+	return {
+		github: at({ ar: "GitHub", en: "GitHub" }) - 2,
+		linkedin: at({ ar: "وLinkedIn", en: "LinkedIn" }) - 2,
+		portfolio: at(portfolio) - 2,
+	};
+});
 
 // The frame the CV in position `order` enters from the right edge.
 export function entry(order: number): number {

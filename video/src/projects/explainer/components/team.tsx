@@ -21,11 +21,12 @@ import { useFormat, type VersionProps } from "@/projects/explainer/format";
 // "أربعة من الفريق وقّفوا شغلهم، عشان يقابلوا ناس مش مناسبين": أحمد's week fills with
 // interviews and screening calls that push his work aside and get it declined; the camera pulls
 // back to four weeks just like it, and every candidate they met turns red.
-export function Team({ format, theme }: VersionProps) {
+export function Team({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<Teammate person={1} />

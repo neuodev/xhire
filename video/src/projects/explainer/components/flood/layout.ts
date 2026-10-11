@@ -1,13 +1,21 @@
 import { random } from "remotion";
-import { type Format, SAFE_CENTRE } from "@/projects/explainer/format";
+import { type Format, FRAMES, SAFE_CENTRE } from "@/projects/explainer/format";
+import { leftOf, localized } from "@/projects/explainer/language";
 
 // The job post, a lifted card, where it settles once the applicants arrive.
-//   landscape  on the right, centred in the content area (y 90 to 880), the pile on its left.
+//   landscape  on the right, centred in the content area (y 90 to 880), the pile on its left;
+//              mirrored in English: on the left (x 160), the pile on its right.
 //   portrait   across the top of the safe zone (x 180 to 900, from y 300), the pile under it.
-export const POST: Record<Format, { left: number; top: number; width: number }> = {
-	landscape: { left: 1040, top: 190, width: 720 },
-	portrait: { left: SAFE_CENTRE.x - 360, top: 300, width: 720 },
-};
+export const POST = localized(
+	(language): Record<Format, { left: number; top: number; width: number }> => ({
+		landscape: {
+			left: leftOf({ language, left: 1040, size: 720, width: FRAMES.landscape.width }),
+			top: 190,
+			width: 720,
+		},
+		portrait: { left: SAFE_CENTRE.x - 360, top: 300, width: 720 },
+	}),
+);
 
 // The post's height in portrait, in px. Its padding (48 + 48), header (72) and border (2 + 2)
 // make 172; the title adds up to 192 as its lines open (the 32 px gap under the header and two
@@ -188,7 +196,24 @@ function spotsFor(format: Format): Spot[] {
 		}));
 }
 
-export const SPOTS: Record<Format, Spot[]> = {
-	landscape: spotsFor("landscape"),
-	portrait: spotsFor("portrait"),
-};
+// A spot mirrored across a frame `width` wide, for English, which reads left to right.
+// Example: in landscape a CV resting at x 252 (by the frame's left side, far from the post)
+// rests at x 1668 in English.
+function mirrored({ spot, width }: { spot: Spot; width: number }): Spot {
+	return {
+		...spot,
+		x: width - spot.x,
+		tilt: -spot.tilt,
+		from: { x: width - spot.from.x, y: spot.from.y },
+	};
+}
+
+// Every CV's spot in each format, in the language being drawn.
+export const SPOTS = localized((language): Record<Format, Spot[]> => {
+	const place = (format: Format) => {
+		const spots = spotsFor(format);
+		if (language === "ar") return spots;
+		return spots.map((spot) => mirrored({ spot, width: FRAMES[format].width }));
+	};
+	return { landscape: place("landscape"), portrait: place("portrait") };
+});

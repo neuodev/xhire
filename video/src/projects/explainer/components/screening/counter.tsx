@@ -2,9 +2,10 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { clamp, progress } from "@/projects/explainer/components/motion";
 import { beats, room } from "@/projects/explainer/components/screening/beats";
 import { COUNTER, useLayout } from "@/projects/explainer/components/screening/layout";
+import { pick, prose } from "@/projects/explainer/language";
 import { LucideCheck } from "@/shared/icons";
 import { color, space } from "@/shared/theme";
-import { arabic, numeral } from "@/shared/type";
+import { numeral } from "@/shared/type";
 
 // Under the lens, the applicants read so far counting up to all 300, with a blue check once
 // every one is done.
@@ -36,17 +37,20 @@ export function Counter() {
 				read={read}
 				frame={frame}
 			/>
-			<div style={{ ...arabic("body-lg"), color: color("mute") }}>متقدم</div>
+			<div style={{ ...prose("body-lg"), color: color("mute") }}>
+				{pick({ ar: "متقدم", en: "applicants" })}
+			</div>
 		</div>
 	);
 }
 
-// "300 من 300": the running count in ink, the total in grey, the check beside it on the left.
+// "300 من 300", "300 of 300": the running count in ink, the total in grey, the check beside it
+// where the line ends (its left in Arabic, its right in English).
 function Count({ read, frame }: { read: number; frame: number }) {
 	return (
 		<div
 			style={{
-				...arabic("display-xl"),
+				...prose("display-xl"),
 				position: "relative",
 				display: "flex",
 				alignItems: "center",
@@ -54,7 +58,7 @@ function Count({ read, frame }: { read: number; frame: number }) {
 			}}
 		>
 			<Running read={read} />
-			<span style={{ color: color("mute") }}>من</span>
+			<span style={{ color: color("mute") }}>{pick({ ar: "من", en: "of" })}</span>
 			<span style={{ color: color("mute") }}>{numeral(COUNTER.total)}</span>
 			<Check frame={frame} />
 		</div>
@@ -80,9 +84,11 @@ function Check({ frame }: { frame: number }) {
 		<div
 			style={{
 				position: "absolute",
-				right: "100%",
+				...pick({
+					ar: { right: "100%", marginRight: space("sm") },
+					en: { left: "100%", marginLeft: space("sm") },
+				}),
 				top: "50%",
-				marginRight: space("sm"),
 				width: COUNTER.check,
 				height: COUNTER.check,
 				translate: `0 -${COUNTER.check / 2}px`,

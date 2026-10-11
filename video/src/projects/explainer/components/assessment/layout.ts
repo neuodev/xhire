@@ -1,4 +1,5 @@
-import type { Format } from "@/projects/explainer/format";
+import { type Format, FRAMES } from "@/projects/explainer/format";
+import { localized } from "@/projects/explainer/language";
 
 // Where the scene's parts sit, in px, for each format. Submissions travel one lane from the
 // queue, through the gate, to the column of passed work:
@@ -37,7 +38,26 @@ type Lane = {
 // The gate's own height here is nominal: the camera moves the whole lane to centre it.
 const PORTRAIT_GATE = { x: 540, y: 750 };
 
-export const LANES: Record<Format, Lane> = {
+// English mirrors both lanes across the frame: in landscape the queue sits on the left (its
+// front at x 370, the cards behind stepping up and to the left), cards enter from the left
+// edge, pass the gate at 950 and land in the column on the right (1600); in portrait the poor
+// card falls out to the right.
+function mirrored({ lane, width }: { lane: Lane; width: number }): Lane {
+	return {
+		gate: { ...lane.gate, x: width - lane.gate.x },
+		deck: {
+			x: width - lane.deck.x,
+			y: lane.deck.y,
+			step: { ...lane.deck.step, x: -lane.deck.step.x },
+		},
+		entry: { ...lane.entry, x: -lane.entry.x },
+		land: { ...lane.land, x: width - lane.land.x },
+		column: lane.column,
+		fall: { ...lane.fall, x: -lane.fall.x },
+	};
+}
+
+const ARABIC: Record<Format, Lane> = {
 	landscape: {
 		gate: { x: 970, y: 440 },
 		deck: { x: 1550, y: 440, step: { x: 10, y: -10 } },
@@ -60,6 +80,14 @@ export const LANES: Record<Format, Lane> = {
 		fall: { x: -150, y: 60 },
 	},
 };
+
+export const LANES = localized((language): Record<Format, Lane> => {
+	if (language === "ar") return ARABIC;
+	return {
+		landscape: mirrored({ lane: ARABIC.landscape, width: FRAMES.landscape.width }),
+		portrait: mirrored({ lane: ARABIC.portrait, width: FRAMES.portrait.width }),
+	};
+});
 
 // The gate: the air round a card inside its frame, the length and stroke of each corner
 // bracket, its tab's height, and how many frames the frame stays lit after a verdict.

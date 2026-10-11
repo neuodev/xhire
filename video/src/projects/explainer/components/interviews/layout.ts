@@ -1,4 +1,5 @@
 import { type Format, SAFE_CENTRE } from "@/projects/explainer/format";
+import { translated } from "@/projects/explainer/language";
 
 type Point = { x: number; y: number };
 
@@ -234,4 +235,19 @@ const PORTRAIT: Crowd = {
 	pulses: TALL.filter((slot) => Math.abs(slot.x) > STEP.x && Math.abs(slot.y) <= STEP.y),
 };
 
-export const CROWDS: Record<Format, Crowd> = { landscape: LANDSCAPE, portrait: PORTRAIT };
+// English mirrors the hub across its centre, so its calls fill in from the left side to the
+// right and the portrait lead rises to the call above it on the left. Mirrored calls keep the
+// same gaps, so every check above still holds.
+function mirrored(crowd: Crowd): Crowd {
+	const flip = (slot: Slot): Slot => ({ ...slot, x: -slot.x });
+	return {
+		slots: crowd.slots.map(flip),
+		lead: crowd.lead && flip(crowd.lead),
+		pulses: crowd.pulses.map(flip),
+	};
+}
+
+export const CROWDS = translated<Record<Format, Crowd>>({
+	ar: { landscape: LANDSCAPE, portrait: PORTRAIT },
+	en: { landscape: mirrored(LANDSCAPE), portrait: mirrored(PORTRAIT) },
+});

@@ -16,7 +16,7 @@ import { Screening } from "@/projects/explainer/components/screening";
 import { Sea } from "@/projects/explainer/components/sea";
 import { Team } from "@/projects/explainer/components/team";
 import { FRAMES, type VersionProps, VersionPropsSchema } from "@/projects/explainer/format";
-import { duration, FPS, type Scene, scenes } from "@/projects/explainer/timeline";
+import { DURATION, FPS, type Scene, scenesFor } from "@/projects/explainer/timeline";
 import { versions } from "@/projects/explainer/versions";
 
 // Registers every composition, one <Folder> per project: the film first, then each of its
@@ -70,16 +70,17 @@ const parts: { scene: Scene; component: ComponentType<VersionProps> }[] = [
 
 // One version of the explainer (versions.ts): its film, then each scene on its own, all named
 // after the version's id (explainer-portrait, explainer-portrait-flood…).
-function Explainers({ id, format, theme }: { id: string } & VersionProps) {
+function Explainers({ id, format, theme, language }: { id: string } & VersionProps) {
 	const frame = { fps: FPS, ...FRAMES[format] };
+	const scenes = scenesFor(language);
 	return (
 		<Folder name={id}>
 			<Composition
 				id={id}
 				component={Explainer}
 				schema={VersionPropsSchema}
-				defaultProps={{ format, theme }}
-				durationInFrames={duration}
+				defaultProps={{ format, theme, language }}
+				durationInFrames={DURATION[language]}
 				{...frame}
 			/>
 			{parts.map((part) => (
@@ -88,7 +89,7 @@ function Explainers({ id, format, theme }: { id: string } & VersionProps) {
 					id={`${id}-${part.scene}`}
 					component={part.component}
 					schema={VersionPropsSchema}
-					defaultProps={{ format, theme }}
+					defaultProps={{ format, theme, language }}
 					durationInFrames={scenes[part.scene].duration}
 					{...frame}
 				/>

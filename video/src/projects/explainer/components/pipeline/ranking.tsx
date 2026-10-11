@@ -5,9 +5,10 @@ import { progress } from "@/projects/explainer/components/motion";
 import { beats, leaving } from "@/projects/explainer/components/pipeline/beats";
 import { type Person, SHORTLIST, STACK } from "@/projects/explainer/components/pipeline/layout";
 import { Podium } from "@/projects/explainer/components/pipeline/podium";
-import { useFormat } from "@/projects/explainer/format";
+import { FRAMES, useFormat } from "@/projects/explainer/format";
+import { currentLanguage, leftOf, pick, prose } from "@/projects/explainer/language";
 import { color, radius, space } from "@/shared/theme";
-import { arabic, numeral } from "@/shared/type";
+import { numeral } from "@/shared/type";
 
 const AVATAR = 64;
 
@@ -33,7 +34,8 @@ export function Ranking() {
 	);
 }
 
-// One of the five: it slides out of the river, the fifth first and the first last.
+// One of the five: it slides out of the river, the fifth first and the first last. The stack
+// sits where the river ends: on its left in Arabic (x 140), on its right in English (x 1340).
 function Row({ person }: { person: Person }) {
 	const frame = useCurrentFrame();
 	const enter = progress({
@@ -50,12 +52,17 @@ function Row({ person }: { person: Person }) {
 		<div
 			style={{
 				position: "absolute",
-				left: STACK.left,
+				left: leftOf({
+					language: currentLanguage(),
+					left: STACK.left,
+					size: STACK.width,
+					width: FRAMES.landscape.width,
+				}),
 				top: STACK.top + (person.rank - 1) * (STACK.height + STACK.gap),
 				width: STACK.width,
 				height: STACK.height,
 				opacity: enter * (1 - 0.45 * back),
-				translate: `${(1 - enter) * 48}px ${-12 * raise}px`,
+				translate: `${pick({ ar: 1, en: -1 }) * (1 - enter) * 48}px ${-12 * raise}px`,
 				scale: 1 + 0.03 * raise,
 			}}
 		>
@@ -77,7 +84,17 @@ function Row({ person }: { person: Person }) {
 					ring="link"
 					ringProgress={raise}
 				/>
-				<div style={{ ...arabic("body-lg"), flex: 1, fontWeight: 500, color: color("ink") }}>
+				<div
+					style={{
+						...prose("body-lg"),
+						flex: 1,
+						fontWeight: 500,
+						color: color("ink"),
+						// "Mariam Hassan" is 231 px; beside the rank it has 228, so it may run 3 px
+						// into the gap rather than break onto a second line.
+						whiteSpace: "nowrap",
+					}}
+				>
 					{person.name}
 				</div>
 				<Rank
@@ -113,7 +130,7 @@ function Rank({ person, shown }: { person: Person; shown: number }) {
 	return (
 		<div
 			style={{
-				...arabic("label-sm"),
+				...prose("label-sm"),
 				width: 48,
 				height: 48,
 				borderRadius: radius("pill"),

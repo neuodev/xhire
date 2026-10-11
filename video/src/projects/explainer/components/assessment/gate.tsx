@@ -8,6 +8,7 @@ import {
 } from "@/projects/explainer/components/assessment/timing";
 import { clamp, ease } from "@/projects/explainer/components/motion";
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { pick } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color, radius, space } from "@/shared/theme";
 
@@ -148,7 +149,8 @@ export function Tab() {
 	);
 }
 
-// A thin blue line sweeping across the card in the gate, right to left, as it settles.
+// A thin blue line sweeping across the card in the gate as it settles, the way the lane runs:
+// right to left in Arabic, left to right in English.
 export function ScanLine({ submission }: { submission: Submission }) {
 	const now = useCurrentFrame();
 	const { gate } = LANES[useFormat()];
@@ -163,7 +165,7 @@ export function ScanLine({ submission }: { submission: Submission }) {
 		<div
 			style={{
 				position: "absolute",
-				left: gate.x + SCAN.reach - 2 - 2 * SCAN.reach * sweep,
+				left: gate.x - 2 + pick({ ar: 1, en: -1 }) * SCAN.reach * (1 - 2 * sweep),
 				top: gate.y - SCAN.height / 2,
 				width: 4,
 				height: SCAN.height,

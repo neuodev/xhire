@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { z } from "zod";
+import { LanguageSchema } from "@/projects/explainer/language";
 import { ThemeSchema } from "@/shared/theme";
 
 // The explainer comes in two shapes from the same scenes, animation and timing:
@@ -11,8 +12,12 @@ export const FormatSchema = z.enum(["landscape", "portrait"]);
 
 export type Format = z.infer<typeof FormatSchema>;
 
-// The props of the film and of each scene: which shape and which theme to draw.
-export const VersionPropsSchema = z.strictObject({ format: FormatSchema, theme: ThemeSchema });
+// The props of the film and of each scene: which shape, theme and language to draw.
+export const VersionPropsSchema = z.strictObject({
+	format: FormatSchema,
+	theme: ThemeSchema,
+	language: LanguageSchema,
+});
 
 export type VersionProps = z.infer<typeof VersionPropsSchema>;
 

@@ -13,25 +13,31 @@ import { useFormat, type VersionProps } from "@/projects/explainer/format";
 // column; poor work, like AI output passed off unchecked, is flagged red and drops out. In
 // landscape the lane runs right to left, the column on the left; in portrait it runs top to
 // bottom, the column under the gate, and the camera follows the work down.
-export function Assessment({ format, theme }: VersionProps) {
-	const frame = useCurrentFrame();
-	const opacity = interpolate(frame, [fade.from, fade.to], [1, 0], clamp);
-
+export function Assessment({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
-			<AbsoluteFill style={{ opacity }}>
+			<Fade>
 				<Camera>
 					<Gate />
 					<Submissions />
 					<ScanLines />
 					<Tab />
 				</Camera>
-			</AbsoluteFill>
+			</Fade>
 		</Stage>
 	);
+}
+
+// The scene's content fading to the plain canvas over its last frames. Its own component, so
+// the fade's frames are read once Stage has set the language they depend on.
+function Fade({ children }: { children: ReactNode }) {
+	const frame = useCurrentFrame();
+	const opacity = interpolate(frame, [fade.from, fade.to], [1, 0], clamp);
+	return <AbsoluteFill style={{ opacity }}>{children}</AbsoluteFill>;
 }
 
 // Moves the whole lane up or down so what is on screen stays centred (path.ts). Landscape has

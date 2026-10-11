@@ -8,15 +8,17 @@ import { clashOf, type Hire, scheduleOf, TEAM } from "@/projects/explainer/compo
 import { Label } from "@/projects/explainer/components/week/label";
 import { type Looks, Week } from "@/projects/explainer/components/week/week";
 import { useFormat, type VersionProps } from "@/projects/explainer/format";
+import { pick } from "@/projects/explainer/language";
 
 // "من غير ما فريقك يضيع وقته على حد مش مناسب": the mirror of the team scene, and one idea only,
 // the team's time. The same week comes back, now the whole team's; its red interviews lift off
 // one by one, the work they pushed aside slides back, and the clean week holds still.
-export function Saved({ format, theme }: VersionProps) {
+export function Saved({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
 			format={format}
 			theme={theme}
+			language={language}
 		>
 			<Fade>
 				<TeamWeek />
@@ -69,7 +71,7 @@ function TeamWeek() {
 			/>
 			<Label
 				people={TEAM}
-				name="الفريق"
+				name={pick({ ar: "الفريق", en: "The team" })}
 				place={place}
 				opacity={enter}
 			/>

@@ -4,8 +4,9 @@ import { progress } from "@/projects/explainer/components/motion";
 import { beats } from "@/projects/explainer/components/sea/beats";
 import { APPLICANTS } from "@/projects/explainer/components/sea/layout";
 import { type Format, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
+import { pick, prose } from "@/projects/explainer/language";
 import { color, space } from "@/shared/theme";
-import { arabic, numeral } from "@/shared/type";
+import { numeral } from "@/shared/type";
 
 // The card's centre: in landscape the middle of the frame above the caption strip, in portrait
 // the middle of the safe zone.
@@ -46,24 +47,26 @@ export function Counter() {
 				}}
 			>
 				<Count />
-				<div style={{ ...arabic("body-lg"), color: color("mute") }}>تمت مراجعتهم</div>
+				<div style={{ ...prose("body-lg"), color: color("mute") }}>
+					{pick({ ar: "تمت مراجعتهم", en: "reviewed" })}
+				</div>
 			</Card>
 		</div>
 	);
 }
 
-// "0 من 300": none reviewed in ink, the total in grey.
+// "0 من 300", "0 of 300": none reviewed in ink, the total in grey.
 function Count() {
 	return (
 		<div
 			style={{
-				...arabic("display-xl"),
+				...prose("display-xl"),
 				display: "flex",
 				gap: space("sm"),
 			}}
 		>
 			<span style={{ color: color("ink") }}>{numeral(0)}</span>
-			<span style={{ color: color("mute") }}>من</span>
+			<span style={{ color: color("mute") }}>{pick({ ar: "من", en: "of" })}</span>
 			<span style={{ color: color("mute") }}>{numeral(APPLICANTS)}</span>
 		</div>
 	);

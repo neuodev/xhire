@@ -1,4 +1,5 @@
 import { type Format, useFormat } from "@/projects/explainer/format";
+import { currentLanguage, leftOf } from "@/projects/explainer/language";
 
 // The geometry of one week in Google Calendar's week view, drawn right to left as it reads in
 // Arabic: the hour gutter on the right, Sunday the first column from the right. Every size is
@@ -62,9 +63,19 @@ export type Box = { x: number; y: number; width: number; height: number };
 export type Place = { x: number; y: number; scale: number };
 
 // A day's column from the left of the card. Sunday (0) is the rightmost: at 1254.4 in
-// landscape, at 328 in portrait.
+// landscape, at 328 in portrait. Every position on the card is written this way, for Arabic;
+// cardX mirrors it for English.
 export function columnX({ columns, day }: { columns: Columns; day: number }): number {
 	return columns.area - (day + 1) * columns.column;
+}
+
+// The left edge of something `width` wide whose Arabic left edge on the card is `x`. English
+// draws the card left to right, as Google Calendar does there: the hour gutter on the left and
+// Sunday the first column after it.
+// Example: in landscape Sunday's column (x 1254.4, 313.6 wide) sits at 1680 - 1254.4 - 313.6 =
+// 112 in English, just right of the gutter.
+export function cardX({ columns, x, width }: { columns: Columns; x: number; width: number }) {
+	return leftOf({ language: currentLanguage(), left: x, size: width, width: columns.width });
 }
 
 // The top of an hour's row: 9 AM is 208, 10 AM 280.

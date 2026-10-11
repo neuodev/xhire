@@ -1,4 +1,5 @@
-import { type Format, useFormat } from "@/projects/explainer/format";
+import { type Format, FRAMES, useFormat } from "@/projects/explainer/format";
+import { localized } from "@/projects/explainer/language";
 
 // Where the screening scene's parts sit, in each format.
 //
@@ -78,7 +79,27 @@ type Layout = {
 	camera: boolean;
 };
 
-export const LAYOUT: Record<Format, Layout> = {
+// English reads left to right, so everything placed by its x mirrors across the frame: in
+// landscape the CVs come in from the left edge, the lens sits at x 800, the profiles leave to
+// the right (their column from x 1260) and GitHub, named first, sits left of the lens; in
+// portrait the CVs slide in from the left and GitHub takes the arc's left end.
+function mirrored({ layout, width }: { layout: Layout; width: number }): Layout {
+	const flip = <P extends Point>(point: P): P => ({ ...point, x: width - point.x });
+	return {
+		...layout,
+		lens: flip(layout.lens),
+		hero: flip(layout.hero),
+		nodes: {
+			github: flip(layout.nodes.github),
+			linkedin: flip(layout.nodes.linkedin),
+			portfolio: flip(layout.nodes.portfolio),
+		},
+		cv: { ...layout.cv, enter: width - layout.cv.enter },
+		column: { ...layout.column, x: width - layout.column.x - layout.row.width },
+	};
+}
+
+const ARABIC: Record<Format, Layout> = {
 	landscape: {
 		lens: { x: 1120, y: 420 },
 		// Centred in the frame above the captions, so the name lands as the brand's own moment
@@ -124,6 +145,14 @@ export const LAYOUT: Record<Format, Layout> = {
 		camera: true,
 	},
 };
+
+export const LAYOUT = localized((language): Record<Format, Layout> => {
+	if (language === "ar") return ARABIC;
+	return {
+		landscape: mirrored({ layout: ARABIC.landscape, width: FRAMES.landscape.width }),
+		portrait: mirrored({ layout: ARABIC.portrait, width: FRAMES.portrait.width }),
+	};
+});
 
 export function useLayout(): Layout {
 	return LAYOUT[useFormat()];

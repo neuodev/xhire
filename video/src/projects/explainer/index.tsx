@@ -13,145 +13,113 @@ import { Screening } from "@/projects/explainer/components/screening";
 import { Sea } from "@/projects/explainer/components/sea";
 import { Team } from "@/projects/explainer/components/team";
 import type { VersionProps } from "@/projects/explainer/format";
+import { Localized, pick } from "@/projects/explainer/language";
+import { scenes } from "@/projects/explainer/timeline";
 import { Themed } from "@/shared/theme";
 
 // The film: Ahmed's hire that went wrong, then Xhire doing the same work for every applicant
-// at once, wide or tall (format.ts). Scene lengths match timeline.ts. The voice and the
-// captions run over all of it as shared tracks.
-export function Explainer({ format, theme }: VersionProps) {
+// at once, wide or tall (format.ts), in Arabic or English (language.ts). Each language has
+// its own scene lengths (timeline.ts), so the sequences read them from there rather than as
+// literals. The voice and the captions run over all of it as shared tracks.
+export function Explainer(version: VersionProps) {
 	return (
-		<Themed theme={theme}>
-			<Film
-				format={format}
-				theme={theme}
-			/>
+		<Themed theme={version.theme}>
+			<Localized language={version.language}>
+				<Film {...version} />
+			</Localized>
 		</Themed>
 	);
 }
 
-function Film({ format, theme }: VersionProps) {
+function Film(version: VersionProps) {
 	return (
 		<AbsoluteFill>
-			<Scenes
-				format={format}
-				theme={theme}
-			/>
-			<Captions format={format} />
-			<Html5Audio src={staticFile("explainer/voice.wav")} />
+			<Scenes {...version} />
+			<Captions format={version.format} />
+			<Html5Audio src={staticFile(voice())} />
 		</AbsoluteFill>
 	);
 }
 
-function Scenes({ format, theme }: VersionProps) {
+// Each language's voice-over, in public/.
+function voice(): string {
+	return pick<string>({ ar: "explainer/voice.wav", en: "explainer/en/voice.wav" });
+}
+
+function Scenes(version: VersionProps) {
 	return (
 		<Series>
 			<Series.Sequence
-				durationInFrames={201}
+				durationInFrames={scenes.flood.duration}
 				name="Flood"
 			>
-				<Flood
-					format={format}
-					theme={theme}
-				/>
+				<Flood {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={150}
+				durationInFrames={scenes.sea.duration}
 				name="Sea"
 			>
-				<Sea
-					format={format}
-					theme={theme}
-				/>
+				<Sea {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={101}
+				durationInFrames={scenes.calls.duration}
 				name="Calls"
 			>
-				<Calls
-					format={format}
-					theme={theme}
-				/>
+				<Calls {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={220}
+				durationInFrames={scenes.cheaters.duration}
 				name="Cheaters"
 			>
-				<Cheaters
-					format={format}
-					theme={theme}
-				/>
+				<Cheaters {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={122}
+				durationInFrames={scenes.team.duration}
 				name="Team"
 			>
-				<Team
-					format={format}
-					theme={theme}
-				/>
+				<Team {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={226}
+				durationInFrames={scenes.picked.duration}
 				name="Picked"
 			>
-				<Picked
-					format={format}
-					theme={theme}
-				/>
+				<Picked {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={224}
+				durationInFrames={scenes.screening.duration}
 				name="Screening"
 			>
-				<Screening
-					format={format}
-					theme={theme}
-				/>
+				<Screening {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={94}
+				durationInFrames={scenes.call.duration}
 				name="Call"
 			>
-				<Call
-					format={format}
-					theme={theme}
-				/>
+				<Call {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={150}
+				durationInFrames={scenes.assessment.duration}
 				name="Assessment"
 			>
-				<Assessment
-					format={format}
-					theme={theme}
-				/>
+				<Assessment {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={198}
+				durationInFrames={scenes.interviews.duration}
 				name="Interviews"
 			>
-				<Interviews
-					format={format}
-					theme={theme}
-				/>
+				<Interviews {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={113}
+				durationInFrames={scenes.saved.duration}
 				name="Saved"
 			>
-				<Saved
-					format={format}
-					theme={theme}
-				/>
+				<Saved {...version} />
 			</Series.Sequence>
 			<Series.Sequence
-				durationInFrames={293}
+				durationInFrames={scenes.pipeline.duration}
 				name="Pipeline"
 			>
-				<Pipeline
-					format={format}
-					theme={theme}
-				/>
+				<Pipeline {...version} />
 			</Series.Sequence>
 		</Series>
 	);
