@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isArabic, orNull, searchable, westernDigits } from "@/text";
+import { isArabic, kebab, orNull, searchable, westernDigits } from "@/text";
 
 describe("westernDigits", () => {
 	it("turns Arabic-Indic and Persian digits into Western ones", () => {
@@ -11,6 +11,17 @@ describe("westernDigits", () => {
 	it("leaves everything else as it is", () => {
 		expect(westernDigits("١٢ سنة")).toBe("12 سنة");
 		expect(westernDigits(" 3.5 years ")).toBe(" 3.5 years ");
+	});
+});
+
+describe("kebab", () => {
+	it("turns camelCase names into kebab-case", () => {
+		expect(kebab("bulletList")).toBe("bullet-list");
+		expect(kebab("rJobs")).toBe("r-jobs");
+	});
+
+	it("leaves a lower-case name as it is", () => {
+		expect(kebab("bold")).toBe("bold");
 	});
 });
 
