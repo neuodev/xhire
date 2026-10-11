@@ -26,10 +26,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Also inlined into the client bundle at build time, so the build needs it too.
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-      # Mixpanel's project token and data-residency host, read only at build time
-      # (web/src/analytics/client.ts). An empty host is Mixpanel's US one.
+      # Mixpanel's project token, read only at build time (web/src/analytics/client.ts).
       NEXT_PUBLIC_MIXPANEL_TOKEN: ${{ vars.NEXT_PUBLIC_MIXPANEL_TOKEN }}
-      NEXT_PUBLIC_MIXPANEL_HOST: ${{ vars.NEXT_PUBLIC_MIXPANEL_HOST }}
     steps:
       - uses: actions/checkout@v7
 

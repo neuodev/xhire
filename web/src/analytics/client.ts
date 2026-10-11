@@ -6,11 +6,8 @@ import type { Role } from "@/auth/metadata";
 // nothing loads and every call below does nothing. Next inlines the token at build time, so the
 // production build takes it from the deploy workflow's environment (.github/workflows/deploy.yml),
 // and `next dev` from .env.development.local: local development is tracked only when a dev token
-// is set there.
+// is set there. The project is in Mixpanel's US data residency, its default host.
 const TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
-
-// The project's data residency, e.g. https://api-eu.mixpanel.com. Unset is Mixpanel's US host.
-const HOST = process.env.NEXT_PUBLIC_MIXPANEL_HOST;
 
 // Every event and its properties. Names and values are lower kebab-case; a label is a stable
 // id, never translated text, so both languages count as one.
@@ -30,7 +27,6 @@ type Events = {
 // input and all text by default, and blocks images, video and audio; only content marked
 // data-public (the landing page) shows its text.
 const CONFIG: Partial<Config> = {
-	...(HOST && { api_host: HOST }),
 	track_pageview: false,
 	record_sessions_percent: 100,
 	record_mask_all_inputs: true,
