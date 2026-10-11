@@ -5,21 +5,25 @@ import { Card } from "@/projects/explainer/components/card";
 import { beats } from "@/projects/explainer/components/interviews/beats";
 import {
 	ALONE,
-	CALL,
-	CENTRE,
+	CALLS,
+	CENTRES,
 	FACE,
 	INTERVIEWER,
 	MINI,
 } from "@/projects/explainer/components/interviews/layout";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
+import { type Format, useFormat } from "@/projects/explainer/format";
 import { Mark } from "@/shared/brand";
 import { LucideLanguages, LucideMic, LucidePhoneOff, LucideVideo } from "@/shared/icons";
 import { border, color, radius, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
 // The size the call shrinks to: as wide as the small call that takes over from it.
-const SMALL = (MINI.width * ALONE) / CALL.width;
+// Example: 300 / 1160 = 0.26 in landscape, 300 / 768 = 0.39 in portrait.
+function small(format: Format): number {
+	return (MINI.width * ALONE) / CALLS[format].width;
+}
 
 // The hand-over, one after the other so the two never show at once (their insides differ, and
 // a cross-fade read as a double image): the big call fades out over the last frames of its
@@ -29,16 +33,24 @@ export const handover = {
 	in: { from: beats.small + 1, to: beats.small + 7 },
 };
 
-const TILE = { width: (CALL.width - CALL.pad * 2 - CALL.gap) / 2, height: CALL.tiles.height };
+// One person's tile: half the row inside the padding. Example: (1160 - 48 - 24) / 2 = 544 wide
+// in landscape, (768 - 48 - 24) / 2 = 348 in portrait.
+function useTile() {
+	const call = CALLS[useFormat()];
+	return { width: (call.width - call.pad * 2 - call.gap) / 2, height: call.tiles.height };
+}
 
 // The one video call with the Xhire interviewer: it is on from the cut, asks in Arabic, then
 // in English, then shrinks to the centre and hands over to the small call.
 export function Call() {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	if (frame >= handover.out.to) return null;
 
+	const call = CALLS[format];
+	const centre = CENTRES[format];
 	const enter = progress({ frame, at: 0, frames: 10 });
-	const shrink = interpolate(frame, [beats.shrink, beats.small + 3], [1, SMALL], {
+	const shrink = interpolate(frame, [beats.shrink, beats.small + 3], [1, small(format)], {
 		...clamp,
 		easing: glide,
 	});
@@ -48,8 +60,8 @@ export function Call() {
 		<div
 			style={{
 				position: "absolute",
-				left: CENTRE.x - CALL.width / 2,
-				top: CENTRE.y - CALL.height / 2,
+				left: centre.x - call.width / 2,
+				top: centre.y - call.height / 2,
 				opacity: enter * leave,
 				scale: String(shrink * interpolate(enter, [0, 1], [0.97, 1])),
 			}}
@@ -58,8 +70,8 @@ export function Call() {
 				lifted
 				style={{
 					position: "relative",
-					width: CALL.width,
-					height: CALL.height,
+					width: call.width,
+					height: call.height,
 					padding: 0,
 					boxSizing: "border-box",
 				}}
@@ -75,18 +87,20 @@ export function Call() {
 // The two people in the call, side by side: the candidate on the right, the interviewer on
 // the left.
 function Tiles() {
+	const call = CALLS[useFormat()];
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				top: CALL.pad,
-				left: CALL.pad,
-				right: CALL.pad,
-				height: CALL.tiles.height,
+				top: call.pad,
+				left: call.pad,
+				right: call.pad,
+				height: call.tiles.height,
 				display: "flex",
 				flexDirection: "row",
 				direction: "rtl",
-				gap: CALL.gap,
+				gap: call.gap,
 			}}
 		>
 			<Candidate />
@@ -97,10 +111,12 @@ function Tiles() {
 
 // The candidate: a face on the soft grey, with her name in the corner.
 function Candidate() {
+	const tile = useTile();
+
 	return (
 		<div
 			style={{
-				...TILE,
+				...tile,
 				position: "relative",
 				display: "flex",
 				alignItems: "center",
@@ -121,7 +137,7 @@ function Candidate() {
 					bottom: space("sm"),
 					padding: `${space("xxs") / 2}px ${space("xs")}px`,
 					background: color("canvas-elevated"),
-					border,
+					border: border(),
 					borderRadius: radius("pill"),
 					color: color("ink"),
 				}}
@@ -153,11 +169,12 @@ function voice(frame: number): number {
 // it speaks.
 function Interviewer() {
 	const frame = useCurrentFrame();
+	const tile = useTile();
 
 	return (
 		<div
 			style={{
-				...TILE,
+				...tile,
 				boxSizing: "border-box",
 				display: "flex",
 				flexDirection: "column",
@@ -165,7 +182,7 @@ function Interviewer() {
 				justifyContent: "center",
 				gap: space("md"),
 				background: color("canvas-elevated"),
-				border,
+				border: border(),
 				borderRadius: radius("sm"),
 			}}
 		>
@@ -198,22 +215,23 @@ function Interviewer() {
 	);
 }
 
-// The interviewer's question as a subtitle, with its language beside it from "بالعربي". On
-// "بالإنجليزي" both switch to English.
+// The interviewer's question as a subtitle, with its language beside it (above it in
+// portrait) from "بالعربي". On "بالإنجليزي" both switch to English.
 function Subtitle() {
 	const frame = useCurrentFrame();
+	const call = CALLS[useFormat()];
 	const english = frame >= beats.english + 2;
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				top: CALL.subtitle.top,
-				left: CALL.pad,
-				right: CALL.pad,
-				height: CALL.subtitle.height,
+				top: call.subtitle.top,
+				left: call.pad,
+				right: call.pad,
+				height: call.subtitle.height,
 				display: "flex",
-				flexDirection: "row",
+				flexDirection: call.subtitle.stacked ? "column" : "row",
 				direction: "rtl",
 				alignItems: "center",
 				justifyContent: "center",
@@ -241,6 +259,7 @@ function subtitle(frame: number): number {
 // shows on "بالعربي".
 function Language({ english }: { english: boolean }) {
 	const frame = useCurrentFrame();
+	const call = CALLS[useFormat()];
 	const shown = english ? 1 : progress({ frame, at: beats.arabic, frames: 8 });
 
 	return (
@@ -250,10 +269,10 @@ function Language({ english }: { english: boolean }) {
 				flexDirection: "row",
 				alignItems: "center",
 				gap: space("xxs"),
-				height: CALL.subtitle.height - space("xxs"),
+				height: call.subtitle.chip,
 				padding: `0 ${space("xs")}px`,
 				boxSizing: "border-box",
-				border,
+				border: border(),
 				borderRadius: radius("pill"),
 				color: color("body"),
 				opacity: shown,
@@ -292,14 +311,16 @@ function Question({ english }: { english: boolean }) {
 
 // The call's controls: microphone and camera as hairline circles, and an ink pill to leave.
 function Controls() {
+	const call = CALLS[useFormat()];
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				top: CALL.controls.top,
-				left: CALL.pad,
-				right: CALL.pad,
-				height: CALL.controls.height,
+				top: call.controls.top,
+				left: call.pad,
+				right: call.pad,
+				height: call.controls.height,
 				display: "flex",
 				flexDirection: "row",
 				direction: "rtl",
@@ -327,16 +348,18 @@ function Controls() {
 
 // A round control button.
 function Round({ children }: { children: ReactNode }) {
+	const { height } = CALLS[useFormat()].controls;
+
 	return (
 		<div
 			style={{
-				width: CALL.controls.height,
-				height: CALL.controls.height,
+				width: height,
+				height,
 				boxSizing: "border-box",
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				border,
+				border: border(),
 				borderRadius: "50%",
 				background: color("canvas-elevated"),
 			}}
@@ -348,11 +371,13 @@ function Round({ children }: { children: ReactNode }) {
 
 // Leaving the call: ink, not red, since nothing has gone wrong.
 function Leave() {
+	const { height } = CALLS[useFormat()].controls;
+
 	return (
 		<div
 			style={{
-				width: CALL.controls.height * 1.75,
-				height: CALL.controls.height,
+				width: height * 1.75,
+				height,
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",

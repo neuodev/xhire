@@ -5,13 +5,17 @@ import { Call } from "@/projects/explainer/components/interviews/call";
 import { Hub } from "@/projects/explainer/components/interviews/hub";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
+import type { VersionProps } from "@/projects/explainer/format";
 
 // "وبعدها بيعمل live interview مع اللي عدى، بالعربي أو بالإنجليزي، ومش واحد ورا التاني،
 // كلهم في نفس الوقت": one video call with the Xhire interviewer shrinks into a small call,
 // which becomes one of dozens of live calls around the interviewer at once.
-export function Interviews() {
+export function Interviews({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<FadeOut>
 				<Call />
 				<Hub />

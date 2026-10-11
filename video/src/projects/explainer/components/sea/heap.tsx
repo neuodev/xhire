@@ -15,13 +15,9 @@ import {
 	project,
 	transform,
 } from "@/projects/explainer/components/sea/camera";
-import { focus, others, REACH, SIZE, type Spot } from "@/projects/explainer/components/sea/layout";
+import { CAST, HEAPS, REACH, type Spot } from "@/projects/explainer/components/sea/layout";
+import { type Format, useFormat } from "@/projects/explainer/format";
 import { color } from "@/shared/theme";
-
-// The caption strip starts at y 900: the heap fades out over the 60 px above it, so cards sink
-// into the canvas there instead of being cut on a hard line.
-const FLOOR = { fade: 840, end: 900 };
-const FLOOR_MASK = `linear-gradient(to bottom, black ${FLOOR.fade}px, transparent ${FLOOR.end}px)`;
 
 // How far the rest of the heap fades back while the camera is in close, so the one applicant
 // stands out against the others without hiding them: at 0.4 they keep 60% of their ink.
@@ -30,21 +26,23 @@ const RECEDE = 0.4;
 // The sea: 300 applicants rising into a heap, the camera diving into one and pulling back out.
 export function Heap() {
 	const frame = useCurrentFrame();
-	const view = camera(frame);
+	const format = useFormat();
+	const view = camera({ frame, format });
+	const { width, height } = HEAPS[format].frame;
 
 	return (
 		<svg
-			width={1920}
-			height={1080}
-			viewBox="0 0 1920 1080"
+			width={width}
+			height={height}
+			viewBox={`0 0 ${width} ${height}`}
 			direction="ltr"
-			style={{ position: "absolute", inset: 0, maskImage: FLOOR_MASK }}
+			style={{ position: "absolute", inset: 0, maskImage: HEAPS[format].mask }}
 			aria-hidden
 		>
 			<Patterns />
 			<g transform={transform(view)}>
 				<g opacity={1 - RECEDE * depth(view)}>
-					{others.map((spot) => (
+					{CAST[format].others.map((spot) => (
 						<Placed
 							key={spot.id}
 							spot={spot}
@@ -72,27 +70,28 @@ function rising({ spot, frame }: { spot: Spot; frame: number }): Rising | null {
 	return { x: spot.x, y: spot.from + (spot.y - spot.from) * settled, tilt: spot.tilt * settled };
 }
 
-// Whether any of a bundle can be in the frame above the caption strip: its centre's distance
-// from the frame is checked against its reach on screen. At the camera's closest that keeps
-// only the dozen or so bundles around the focus.
+// Whether any of a bundle can be in the frame (above the caption strip in landscape): its
+// centre's distance from the frame is checked against its reach on screen. At the camera's
+// closest that keeps only the dozen or so bundles around the focus.
 function visible({ at, view }: { at: Rising; view: Camera }): boolean {
+	const heap = HEAPS[view.format];
 	const centre = project({ point: at, view });
-	const reach = REACH * SIZE * view.scale;
+	const reach = REACH[view.format] * heap.size * view.scale;
 	return (
 		centre.x > -reach &&
-		centre.x < 1920 + reach &&
+		centre.x < heap.frame.width + reach &&
 		centre.y > -reach &&
-		centre.y < FLOOR.end + reach
+		centre.y < heap.bottom + reach
 	);
 }
 
-// The camera scale from which bundles are drawn in full: at 1.5 a bundle is 212 px wide and
-// its names 6 px tall, about where a bar and a word stop looking alike. The switch falls in the
-// fastest part of the dive and the pull back.
-const NEAR = 1.5;
+// The on-screen size from which bundles are drawn in full: a bundle at 0.24 of its natural size
+// (in landscape 0.16 x 1.5, 212 px wide) has names 6 px tall, about where a bar and a word stop
+// looking alike. The switch falls in the fastest part of the dive and the pull back.
+const NEAR = 0.24;
 
-function place(at: Rising): string {
-	return `translate(${at.x} ${at.y}) rotate(${at.tilt}) scale(${SIZE})`;
+function place({ at, format }: { at: Rising; format: Format }): string {
+	return `translate(${at.x} ${at.y}) rotate(${at.tilt}) scale(${HEAPS[format].size})`;
 }
 
 function Placed({ spot, frame, view }: { spot: Spot; frame: number; view: Camera }) {
@@ -100,27 +99,34 @@ function Placed({ spot, frame, view }: { spot: Spot; frame: number; view: Camera
 	if (!at || !visible({ at, view })) return null;
 
 	return (
-		<g transform={place(at)}>
+		<g transform={place({ at, format: view.format })}>
 			<Bundle
 				look={spot.look}
-				far={view.scale < NEAR}
+				far={HEAPS[view.format].size * view.scale < NEAR}
 			/>
 		</g>
 	);
 }
 
+// The region the focus's shadow is drawn in, in the bundle's own units: its extent (layout.ts)
+// and room for the deeper shadow, which falls 16 below and blurs 16 each way.
+//   landscape  x -480 to 540, y -340 to 320 around the extent x -420 to 462, y -282 to 240.
+//   portrait   x -280 to 282, y -565 to 585 around the extent x -220 to 222, y -505 to 505.
+const SHADE: Record<Format, { x: number; y: number; width: number; height: number }> = {
+	landscape: { x: -480, y: -340, width: 1020, height: 660 },
+	portrait: { x: -280, y: -565, width: 562, height: 1150 },
+};
+
 // DESIGN.md's floating shadow, lifting the focus off the heap while the camera is in close.
-// In the bundle's units, each 1.25 screen px once the camera is all the way in.
-function Lift({ strength }: { strength: number }) {
+// In the bundle's units, each 1.25 screen px once the camera is all the way in (0.9 in
+// portrait).
+function Lift({ strength, format }: { strength: number; format: Format }) {
 	return (
 		<defs>
 			<filter
 				id="sea-lift"
 				filterUnits="userSpaceOnUse"
-				x={-480}
-				y={-340}
-				width={1020}
-				height={660}
+				{...SHADE[format]}
 			>
 				<feDropShadow
 					dx={0}
@@ -145,6 +151,7 @@ function Lift({ strength }: { strength: number }) {
 // on it. Its CV pages slide out on "CVs", its GitHub activity fills in week by week from the
 // right on "GitHub", its three projects appear from the right on "portfolios".
 function Focus({ frame, view }: { frame: number; view: Camera }) {
+	const { focus } = CAST[view.format];
 	const at = rising({ spot: focus, frame });
 	if (!at) return null;
 
@@ -167,8 +174,11 @@ function Focus({ frame, view }: { frame: number; view: Camera }) {
 	};
 
 	return (
-		<g transform={place(at)}>
-			<Lift strength={depth(view)} />
+		<g transform={place({ at, format: view.format })}>
+			<Lift
+				strength={depth(view)}
+				format={view.format}
+			/>
 			<g filter="url(#sea-lift)">
 				<Live
 					look={focus.look}

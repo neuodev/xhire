@@ -12,94 +12,146 @@ import { Saved } from "@/projects/explainer/components/saved";
 import { Screening } from "@/projects/explainer/components/screening";
 import { Sea } from "@/projects/explainer/components/sea";
 import { Team } from "@/projects/explainer/components/team";
+import type { VersionProps } from "@/projects/explainer/format";
+import { Themed } from "@/shared/theme";
 
 // The film: Ahmed's hire that went wrong, then Xhire doing the same work for every applicant
-// at once. Scene lengths match timeline.ts. The voice and the captions run over all of it as
-// shared tracks.
-export function Explainer() {
+// at once, wide or tall (format.ts). Scene lengths match timeline.ts. The voice and the
+// captions run over all of it as shared tracks.
+export function Explainer({ format, theme }: VersionProps) {
+	return (
+		<Themed theme={theme}>
+			<Film
+				format={format}
+				theme={theme}
+			/>
+		</Themed>
+	);
+}
+
+function Film({ format, theme }: VersionProps) {
 	return (
 		<AbsoluteFill>
-			<Scenes />
-			<Captions />
+			<Scenes
+				format={format}
+				theme={theme}
+			/>
+			<Captions format={format} />
 			<Html5Audio src={staticFile("explainer/voice.wav")} />
 		</AbsoluteFill>
 	);
 }
 
-function Scenes() {
+function Scenes({ format, theme }: VersionProps) {
 	return (
 		<Series>
 			<Series.Sequence
 				durationInFrames={201}
 				name="Flood"
 			>
-				<Flood />
+				<Flood
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={150}
 				name="Sea"
 			>
-				<Sea />
+				<Sea
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={101}
 				name="Calls"
 			>
-				<Calls />
+				<Calls
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={220}
 				name="Cheaters"
 			>
-				<Cheaters />
+				<Cheaters
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={122}
 				name="Team"
 			>
-				<Team />
+				<Team
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={226}
 				name="Picked"
 			>
-				<Picked />
+				<Picked
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={224}
 				name="Screening"
 			>
-				<Screening />
+				<Screening
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={94}
 				name="Call"
 			>
-				<Call />
+				<Call
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={150}
 				name="Assessment"
 			>
-				<Assessment />
+				<Assessment
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={198}
 				name="Interviews"
 			>
-				<Interviews />
+				<Interviews
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={113}
 				name="Saved"
 			>
-				<Saved />
+				<Saved
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 			<Series.Sequence
 				durationInFrames={293}
 				name="Pipeline"
 			>
-				<Pipeline />
+				<Pipeline
+					format={format}
+					theme={theme}
+				/>
 			</Series.Sequence>
 		</Series>
 	);

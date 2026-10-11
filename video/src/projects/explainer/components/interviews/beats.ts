@@ -15,11 +15,14 @@ export const beats = {
 	// "أو بالإنجليزي": the same call switches to English and asks again.
 	english: at("بالإنجليزي").from - 2,
 	answered: at("بالإنجليزي").to + 8,
-	// "ومش واحد ورا التاني": the call shrinks to the centre and becomes one small call.
+	// "ومش واحد": the call shrinks to the centre and becomes one small call (in by frame 134).
 	shrink: at("ومش").from - 2,
-	small: at("ورا").from,
-	// "كلهم في نفس الوقت": it takes its place in a hub of calls, all live, all in by "الوقت".
-	hub: at("كلهم").from - 2,
-	full: at("الوقت").from,
+	small: at("واحد").from + 2,
+	// "ورا التاني": it takes its place in a hub of calls popping in around it, so the hub is
+	// whole (about 16 frames later) before "كلهم في نفس الوقت" and holds on screen to the cut:
+	// from frame 135 to 198, rather than the last 35 frames.
+	hub: at("التاني").from - 2,
+	// "كلهم": every call is live, activity running out along the spokes.
+	full: at("كلهم").from,
 	end: scenes.interviews.duration,
 };

@@ -4,17 +4,22 @@ import { Card, float } from "@/projects/explainer/components/card";
 import { progress } from "@/projects/explainer/components/motion";
 import { beats, leaving } from "@/projects/explainer/components/pipeline/beats";
 import { type Person, SHORTLIST, STACK } from "@/projects/explainer/components/pipeline/layout";
+import { Podium } from "@/projects/explainer/components/pipeline/podium";
+import { useFormat } from "@/projects/explainer/format";
 import { color, radius, space } from "@/shared/theme";
 import { arabic, numeral } from "@/shared/type";
 
 const AVATAR = 64;
 
 // The best five where the river ends, ranked. On "أحسن" the first lifts off with a blue ring
-// and its rank, and the other four step back.
+// and its rank, and the other four step back. Landscape lists them by name beside the river's
+// end; portrait lines up their faces under it (podium.tsx).
 export function Ranking() {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	const gone = leaving(frame);
 	if (gone >= 1) return null;
+	if (format === "portrait") return <Podium gone={gone} />;
 
 	return (
 		<AbsoluteFill style={{ opacity: 1 - gone, scale: 1 - 0.06 * gone }}>
@@ -94,7 +99,7 @@ function Shadow({ strength }: { strength: number }) {
 				position: "absolute",
 				inset: 0,
 				borderRadius: radius("md"),
-				boxShadow: float,
+				boxShadow: float(),
 				opacity: strength,
 			}}
 		/>

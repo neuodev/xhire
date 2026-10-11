@@ -5,12 +5,16 @@ import { Pile } from "@/projects/explainer/components/flood/pile";
 import { Post } from "@/projects/explainer/components/flood/post";
 import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
+import type { VersionProps } from "@/projects/explainer/format";
 
 // "We needed a senior software engineer": Ahmed's LinkedIn post draws more than 300 applicants
 // and a pile of CVs, which the next scene opens into a sea.
-export function Flood() {
+export function Flood({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<Pile />
 				<Post />

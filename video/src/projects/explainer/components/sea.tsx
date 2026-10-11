@@ -5,13 +5,17 @@ import { beats } from "@/projects/explainer/components/sea/beats";
 import { Counter } from "@/projects/explainer/components/sea/counter";
 import { Heap } from "@/projects/explainer/components/sea/heap";
 import { Stage } from "@/projects/explainer/components/stage";
+import type { VersionProps } from "@/projects/explainer/format";
 
 // "بحر من CVs، وGitHub، وportfolios... وكله لازم يتراجع": the 300 applicants rise into a heap
 // that fills the frame; the camera dives into one of them as its CV, GitHub and portfolio are
 // named, then pulls back out to the whole heap, none of it reviewed yet.
-export function Sea() {
+export function Sea({ format, theme }: VersionProps) {
 	return (
-		<Stage>
+		<Stage
+			format={format}
+			theme={theme}
+		>
 			<Fade>
 				<Heap />
 				<Counter />

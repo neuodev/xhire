@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { Composition, Folder, Still } from "remotion";
 import { Cover } from "@/projects/cover";
 import { CoverPropsSchema, LAYOUTS, WIDTH } from "@/projects/cover/components/layout";
@@ -14,22 +15,27 @@ import { Saved } from "@/projects/explainer/components/saved";
 import { Screening } from "@/projects/explainer/components/screening";
 import { Sea } from "@/projects/explainer/components/sea";
 import { Team } from "@/projects/explainer/components/team";
-import { duration, scenes } from "@/projects/explainer/timeline";
-
-const frame = { fps: 30, width: 1920, height: 1080 };
+import { FRAMES, type VersionProps, VersionPropsSchema } from "@/projects/explainer/format";
+import { duration, FPS, type Scene, scenes } from "@/projects/explainer/timeline";
+import { versions } from "@/projects/explainer/versions";
 
 // Registers every composition, one <Folder> per project: the film first, then each of its
 // scenes on its own. Studio finds this file by its name, hence the capital R.
 export function Root() {
 	return (
 		<>
-			<Explainers />
+			{versions.map((version) => (
+				<Explainers
+					key={version.id}
+					{...version}
+				/>
+			))}
 			<Folder name="cover">
 				<Still
 					id="cover-profile"
 					component={Cover}
 					schema={CoverPropsSchema}
-					defaultProps={{ format: "profile" }}
+					defaultProps={{ format: "profile", theme: "light" }}
 					width={WIDTH}
 					height={LAYOUTS.profile.height}
 				/>
@@ -37,7 +43,7 @@ export function Root() {
 					id="cover-company"
 					component={Cover}
 					schema={CoverPropsSchema}
-					defaultProps={{ format: "company" }}
+					defaultProps={{ format: "company", theme: "light" }}
 					width={WIDTH}
 					height={LAYOUTS.company.height}
 				/>
@@ -46,87 +52,47 @@ export function Root() {
 	);
 }
 
-function Explainers() {
+// Every scene of the film in order, with its component.
+const parts: { scene: Scene; component: ComponentType<VersionProps> }[] = [
+	{ scene: "flood", component: Flood },
+	{ scene: "sea", component: Sea },
+	{ scene: "calls", component: Calls },
+	{ scene: "cheaters", component: Cheaters },
+	{ scene: "team", component: Team },
+	{ scene: "picked", component: Picked },
+	{ scene: "screening", component: Screening },
+	{ scene: "call", component: Call },
+	{ scene: "assessment", component: Assessment },
+	{ scene: "interviews", component: Interviews },
+	{ scene: "saved", component: Saved },
+	{ scene: "pipeline", component: Pipeline },
+];
+
+// One version of the explainer (versions.ts): its film, then each scene on its own, all named
+// after the version's id (explainer-portrait, explainer-portrait-flood…).
+function Explainers({ id, format, theme }: { id: string } & VersionProps) {
+	const frame = { fps: FPS, ...FRAMES[format] };
 	return (
-		<Folder name="explainer">
+		<Folder name={id}>
 			<Composition
-				id="explainer"
+				id={id}
 				component={Explainer}
+				schema={VersionPropsSchema}
+				defaultProps={{ format, theme }}
 				durationInFrames={duration}
 				{...frame}
 			/>
-			<Composition
-				id="explainer-flood"
-				component={Flood}
-				durationInFrames={scenes.flood.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-sea"
-				component={Sea}
-				durationInFrames={scenes.sea.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-calls"
-				component={Calls}
-				durationInFrames={scenes.calls.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-cheaters"
-				component={Cheaters}
-				durationInFrames={scenes.cheaters.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-team"
-				component={Team}
-				durationInFrames={scenes.team.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-picked"
-				component={Picked}
-				durationInFrames={scenes.picked.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-screening"
-				component={Screening}
-				durationInFrames={scenes.screening.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-call"
-				component={Call}
-				durationInFrames={scenes.call.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-assessment"
-				component={Assessment}
-				durationInFrames={scenes.assessment.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-interviews"
-				component={Interviews}
-				durationInFrames={scenes.interviews.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-saved"
-				component={Saved}
-				durationInFrames={scenes.saved.duration}
-				{...frame}
-			/>
-			<Composition
-				id="explainer-pipeline"
-				component={Pipeline}
-				durationInFrames={scenes.pipeline.duration}
-				{...frame}
-			/>
+			{parts.map((part) => (
+				<Composition
+					key={part.scene}
+					id={`${id}-${part.scene}`}
+					component={part.component}
+					schema={VersionPropsSchema}
+					defaultProps={{ format, theme }}
+					durationInFrames={scenes[part.scene].duration}
+					{...frame}
+				/>
+			))}
 		</Folder>
 	);
 }

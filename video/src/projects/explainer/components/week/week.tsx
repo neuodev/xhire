@@ -20,18 +20,17 @@ import {
 	type WorkLook,
 } from "@/projects/explainer/components/week/events";
 import {
-	AREA,
 	BAR,
 	CARD,
-	COLUMN,
+	type Columns,
 	columnX,
-	DAYS,
 	FIRST,
 	GUTTER,
 	HEAD,
 	hourY,
 	LAST,
 	type Place,
+	useColumns,
 } from "@/projects/explainer/components/week/layout";
 import { border, color, radius, space, text } from "@/shared/theme";
 
@@ -74,7 +73,8 @@ export function Week({
 	gutter = 1,
 	bar = 1,
 }: WeekProps) {
-	const width = shownWidth(gutter);
+	const columns = useColumns();
+	const width = shownWidth({ columns, gutter });
 	const height = shownHeight(bar);
 
 	return (
@@ -107,9 +107,10 @@ export function Week({
 	);
 }
 
-// The card's width with `gutter` of its hour gutter showing: 1680 in full, 1568 with none.
-export function shownWidth(gutter: number): number {
-	return CARD.width - GUTTER * (1 - gutter);
+// The card's width with `gutter` of its hour gutter showing: in landscape 1680 in full and
+// 1568 with none, in portrait 768 and 656.
+export function shownWidth({ columns, gutter }: { columns: Columns; gutter: number }): number {
+	return columns.width - GUTTER * (1 - gutter);
 }
 
 // The card's height with `bar` of its top bar showing: 784 in full, 688 with none.
@@ -140,14 +141,18 @@ function Clip({ width, height, children }: { width: number; height: number; chil
 type InsideProps = { schedule: Schedule; finals: Final[]; looks: Looks };
 
 // Everything drawn on the card, in the card's own full-size coordinates.
+// Only the days the format shows carry events: a portrait card stops at Monday.
 function Inside({ schedule, finals, looks }: InsideProps) {
+	const { days } = useColumns();
+	const shows = ({ day }: { day: number }) => day < days;
+
 	return (
 		<>
 			<Grid />
 			<Bar fine={looks.fine} />
 			<Days />
 			<Hours fine={looks.fine} />
-			{schedule.work.map((work) => (
+			{schedule.work.filter(shows).map((work) => (
 				<WorkEvent
 					key={work.id}
 					work={work}
@@ -155,7 +160,7 @@ function Inside({ schedule, finals, looks }: InsideProps) {
 					fine={looks.fine}
 				/>
 			))}
-			{schedule.hires.map((hire) => (
+			{schedule.hires.filter(shows).map((hire) => (
 				<HireEvent
 					key={hire.id}
 					hire={hire}
@@ -163,7 +168,7 @@ function Inside({ schedule, finals, looks }: InsideProps) {
 					fine={looks.fine}
 				/>
 			))}
-			{finals.map((final) => (
+			{finals.filter(shows).map((final) => (
 				<FinalEvent
 					key={final.id}
 					final={final}
@@ -183,9 +188,9 @@ function Sheet() {
 				position: "absolute",
 				inset: 0,
 				background: color("canvas-elevated"),
-				border,
+				border: border(),
 				borderRadius: radius("md"),
-				boxShadow: float,
+				boxShadow: float(),
 			}}
 		/>
 	);
@@ -193,15 +198,16 @@ function Sheet() {
 
 // The hairlines: under the top bar, one per hour, one between days, and the gutter's edge.
 function Grid() {
+	const columns = useColumns();
 	const rows = Array.from({ length: LAST - FIRST }, (_, index) => FIRST + index);
-	const columns = Array.from({ length: DAYS - 1 }, (_, index) => columnX(index));
+	const lines = Array.from({ length: columns.days - 1 }, (_, day) => columnX({ columns, day }));
 
 	return (
 		<>
 			<Rule
 				x={0}
 				y={BAR}
-				width={CARD.width}
+				width={columns.width}
 				height={2}
 			/>
 			{rows.map((hour) => (
@@ -209,11 +215,11 @@ function Grid() {
 					key={hour}
 					x={0}
 					y={hourY(hour)}
-					width={hour === FIRST ? CARD.width : AREA}
+					width={hour === FIRST ? columns.width : columns.area}
 					height={2}
 				/>
 			))}
-			{columns.map((x) => (
+			{lines.map((x) => (
 				<Rule
 					key={x}
 					x={x}
@@ -223,7 +229,7 @@ function Grid() {
 				/>
 			))}
 			<Rule
-				x={AREA}
+				x={columns.area}
 				y={HEAD}
 				width={2}
 				height={CARD.height - HEAD}
@@ -285,7 +291,7 @@ function Today() {
 				padding: `0 ${space("lg")}px`,
 				display: "flex",
 				alignItems: "center",
-				border,
+				border: border(),
 				borderRadius: radius("pill"),
 			}}
 		>
@@ -297,16 +303,18 @@ function Today() {
 // Each day's name over its date, centred on its column. Kept at every scale: on a half-size
 // card the dates still read, so the four weeks read as the same week.
 function Days() {
+	const columns = useColumns();
+
 	return (
 		<>
-			{NAMES.map((name, day) => (
+			{NAMES.slice(0, columns.days).map((name, day) => (
 				<div
 					key={name}
 					style={{
 						position: "absolute",
-						left: columnX(day),
+						left: columnX({ columns, day }),
 						top: BAR,
-						width: COLUMN,
+						width: columns.column,
 						height: HEAD - BAR,
 						display: "flex",
 						flexDirection: "column",
@@ -325,6 +333,7 @@ function Days() {
 // The hour labels in the gutter, each centred on its line: 10 AM to 4 PM (9 AM sits on the
 // header's line and 5 PM on the card's foot, so neither is labelled, as in Google Calendar).
 function Hours({ fine }: { fine: number }) {
+	const { area } = useColumns();
 	const labelled = Array.from({ length: LAST - FIRST - 1 }, (_, index) => FIRST + 1 + index);
 
 	return (
@@ -335,7 +344,7 @@ function Hours({ fine }: { fine: number }) {
 					style={{
 						...text("body-sm"),
 						position: "absolute",
-						left: AREA + space("md"),
+						left: area + space("md"),
 						top: hourY(hour) - 16,
 						color: color("mute"),
 						direction: "ltr",

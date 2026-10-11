@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ThemeSchema } from "@/shared/theme";
 
 // LinkedIn has two cover shapes, and the cover is drawn in both from the same parts:
 //
@@ -13,7 +14,7 @@ import { z } from "zod";
 export const FormatSchema = z.enum(["profile", "company"]);
 export type Format = z.infer<typeof FormatSchema>;
 
-export const CoverPropsSchema = z.strictObject({ format: FormatSchema });
+export const CoverPropsSchema = z.strictObject({ format: FormatSchema, theme: ThemeSchema });
 export type CoverProps = z.infer<typeof CoverPropsSchema>;
 
 export const WIDTH = 1584;

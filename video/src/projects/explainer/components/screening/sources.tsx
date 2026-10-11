@@ -4,18 +4,17 @@ import { clamp, progress } from "@/projects/explainer/components/motion";
 import { appear } from "@/projects/explainer/components/screening/beats";
 import {
 	DOT,
-	LENS,
 	NODE,
-	NODES,
 	REACH,
 	SOURCES,
 	type Source,
+	useLayout,
 } from "@/projects/explainer/components/screening/layout";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
 // Frames a node takes to settle in, and its connector to draw once it has.
-const SETTLE = 12;
+export const SETTLE = 12;
 const DRAW = 10;
 
 // The frame a source's connector starts drawing, and the frame it reaches the lens.
@@ -27,11 +26,12 @@ function connected(source: Source): number {
 	return drawing(source) + DRAW;
 }
 
+type Point = { x: number; y: number };
+
 // A connector's ends: from the node's edge to the ring around the lens.
-function wire(source: Source) {
-	const node = NODES[source];
-	const dx = LENS.x - node.x;
-	const dy = LENS.y - node.y;
+function wire({ node, lens }: { node: Point; lens: Point }) {
+	const dx = lens.x - node.x;
+	const dy = lens.y - node.y;
 	const length = Math.hypot(dx, dy);
 	const from = NODE.size / 2;
 	const to = length - REACH;
@@ -67,10 +67,11 @@ export function Connectors() {
 // One connector, drawn from the node towards the lens once the node has settled.
 function Connector({ source }: { source: Source }) {
 	const frame = useCurrentFrame();
+	const { nodes, lens } = useLayout();
 	const drawn = progress({ frame, at: drawing(source), frames: DRAW });
 	if (drawn <= 0) return null;
 
-	const { x1, y1, x2, y2 } = wire(source);
+	const { x1, y1, x2, y2 } = wire({ node: nodes[source], lens });
 
 	return (
 		<g>
@@ -117,7 +118,8 @@ function Dots({ source, frame }: { source: Source; frame: number }) {
 function Dot({ source, born, frame }: { source: Source; born: number; frame: number }) {
 	const along = interpolate(frame, [born, born + DOT.travel], [0, 1], clamp);
 	const opacity = interpolate(along, [0, 0.2, 0.8, 1], [0, 1, 1, 0], clamp);
-	const { x1, y1, x2, y2 } = wire(source);
+	const { nodes, lens } = useLayout();
+	const { x1, y1, x2, y2 } = wire({ node: nodes[source], lens });
 
 	return (
 		<circle
@@ -143,10 +145,11 @@ export function Sources() {
 // A lifted white circle holding the source's logo.
 function Node({ source }: { source: Source }) {
 	const frame = useCurrentFrame();
+	const { nodes } = useLayout();
 	const shown = progress({ frame, at: appear[source], frames: SETTLE });
 	if (shown <= 0) return null;
 
-	const node = NODES[source];
+	const node = nodes[source];
 
 	return (
 		<div style={{ opacity: shown }}>
@@ -160,8 +163,8 @@ function Node({ source }: { source: Source }) {
 					boxSizing: "border-box",
 					borderRadius: "50%",
 					background: color("canvas-elevated"),
-					border,
-					boxShadow: float,
+					border: border(),
+					boxShadow: float(),
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
@@ -204,9 +207,10 @@ function Github() {
 // The portfolio has no logo, so its node carries a small label on its left.
 function Label({ source }: { source: Source }) {
 	const { width } = useVideoConfig();
+	const { nodes } = useLayout();
 	if (source !== "portfolio") return null;
 
-	const node = NODES[source];
+	const node = nodes[source];
 
 	return (
 		<div

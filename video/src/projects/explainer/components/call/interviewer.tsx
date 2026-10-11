@@ -1,22 +1,24 @@
 import type { CSSProperties } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { beats } from "@/projects/explainer/components/call/beats";
-import { CALL, CARD, CENTRE_Y, SHORTLIST } from "@/projects/explainer/components/call/layout";
+import { DISC, PAD, useLayout, WAVE } from "@/projects/explainer/components/call/layout";
 import { QUESTION } from "@/projects/explainer/components/call/people";
 import { Card } from "@/projects/explainer/components/card";
 import { Wave } from "@/projects/explainer/components/interviews/wave";
 import { clamp, progress } from "@/projects/explainer/components/motion";
 import { Mark } from "@/shared/brand";
-import { color, text } from "@/shared/theme";
+import { color, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
 // The call card opens this many frames after "بيعمله", once the column has started closing up.
 const OPENS = 8;
 
 // The call we follow, opened beside its row: the Xhire interviewer, its voice, a timer, and
-// the question it is asking about the CV on its right.
+// the question it is asking about the CV beside it (right of it in landscape, under it in
+// portrait).
 export function Interviewer() {
 	const frame = useCurrentFrame();
+	const { call } = useLayout();
 	const shown = progress({ frame, at: beats.focus + OPENS, frames: 10 });
 	if (shown <= 0) return null;
 
@@ -27,10 +29,10 @@ export function Interviewer() {
 				lifted
 				style={{
 					position: "absolute",
-					left: CALL.left,
-					top: CARD.top + 16 * (1 - shown),
-					width: CALL.width,
-					height: CARD.height,
+					left: call.left,
+					top: call.top + 16 * (1 - shown),
+					width: call.width,
+					height: call.height,
 					padding: 0,
 					boxSizing: "border-box",
 					opacity: shown,
@@ -46,41 +48,51 @@ export function Interviewer() {
 	);
 }
 
-// A short blue line from the focused row to its call, so the call reads as hers.
+// A short blue line from the focused row to its call, so the call reads as hers. It grows from
+// the row's edge, level with the rows' centre once they have closed up.
 function Link({ shown }: { shown: number }) {
-	const left = SHORTLIST.x + SHORTLIST.width;
+	const { link, column } = useLayout();
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left,
-				top: CENTRE_Y - 1,
-				width: CALL.left - left,
+				left: link.left,
+				top: column.after - 1,
+				width: link.width,
 				height: 2,
 				background: color("link"),
-				transformOrigin: "left",
+				transformOrigin: link.origin,
 				scale: `${shown} 1`,
 			}}
 		/>
 	);
 }
 
-// "Screening call" on the left and the call's running time on the right, centred above the
-// divider.
+// "Screening call" and the call's running time, centred above the divider: side by side in
+// landscape, stacked in the narrow portrait card. There "Screening call" (14 mono characters,
+// about 202 px) needs more than the 184 px between the card's paddings, so the stacked header
+// keeps only half of them: 248 - 2 x 16 = 216.
 function Header() {
+	const { call } = useLayout();
+	const stacked = call.header === "stack";
+	const inset = stacked ? PAD / 2 : PAD;
+
 	return (
 		<div
 			style={{
 				position: "absolute",
 				top: 0,
-				left: CARD.pad,
-				right: CARD.pad,
-				height: CARD.divider,
+				left: inset,
+				right: inset,
+				whiteSpace: "nowrap",
+				height: call.divider,
 				display: "flex",
+				flexDirection: stacked ? "column" : "row",
 				direction: "ltr",
 				alignItems: "center",
-				justifyContent: "space-between",
+				justifyContent: stacked ? "center" : "space-between",
+				gap: stacked ? space("xs") : 0,
 				...text("mono-eyebrow"),
 				color: color("mute"),
 			}}
@@ -103,13 +115,15 @@ function Timer() {
 }
 
 function Divider() {
+	const { call } = useLayout();
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				top: CARD.divider - 1,
-				left: CARD.pad,
-				right: CARD.pad,
+				top: call.divider - 1,
+				left: PAD,
+				right: PAD,
 				height: 2,
 				background: color("hairline"),
 			}}
@@ -119,17 +133,19 @@ function Divider() {
 
 // A box centred on the card's middle at height `y` from its top.
 function centred({
+	card,
 	y,
 	width,
 	height,
 }: {
+	card: number;
 	y: number;
 	width: number;
 	height: number;
 }): CSSProperties {
 	return {
 		position: "absolute",
-		left: (CALL.width - width) / 2,
+		left: (card - width) / 2,
 		top: y - height / 2,
 		width,
 		height,
@@ -141,18 +157,18 @@ function centred({
 
 // The Xhire interviewer: the white mark on an ink circle.
 function Disc() {
-	const { size, mark, y } = CALL.disc;
+	const { call } = useLayout();
 
 	return (
 		<div
 			style={{
-				...centred({ y, width: size, height: size }),
+				...centred({ card: call.width, y: call.disc, width: DISC.size, height: DISC.size }),
 				borderRadius: "50%",
 				background: color("ink"),
 			}}
 		>
 			<Mark
-				height={mark}
+				height={DISC.mark}
 				inverted
 			/>
 		</div>
@@ -172,16 +188,18 @@ function level(frame: number): number {
 
 function Voice() {
 	const frame = useCurrentFrame();
-	const { bars, bar, gap, height, y } = CALL.wave;
+	const { call } = useLayout();
 
 	return (
-		<div style={centred({ y, width: CALL.width, height })}>
+		<div
+			style={centred({ card: call.width, y: call.wave, width: call.width, height: WAVE.height })}
+		>
 			<Wave
 				seed="call"
-				bars={bars}
-				width={bar}
-				gap={gap}
-				height={height}
+				bars={WAVE.bars}
+				width={WAVE.bar}
+				gap={WAVE.gap}
+				height={WAVE.height}
 				color={color("link")}
 				level={level(frame)}
 			/>
@@ -189,23 +207,51 @@ function Voice() {
 	);
 }
 
-// What Xhire is asking about the second claim, in Arabic under its voice.
+// What Xhire is asking about the second claim, in Arabic under its voice: one line in
+// landscape, two in the narrow portrait card ("الفريق كان فيه" over "كام واحد؟").
 function Question() {
 	const frame = useCurrentFrame();
+	const { call } = useLayout();
 	const opacity = progress({ frame, at: beats.ask, frames: 6 });
 	if (opacity <= 0) return null;
+
+	const lines = split({ question: QUESTION, after: call.question.breakAfter });
+	const height = lines.length * 48;
 
 	return (
 		<div
 			style={{
-				...centred({ y: CALL.question.y, width: CALL.width - CARD.pad * 2, height: 48 }),
+				...centred({
+					card: call.width,
+					y: call.question.y,
+					width: call.width - PAD * 2,
+					height,
+				}),
 				...arabic("body-lg"),
+				flexDirection: "column",
 				color: color("body"),
 				whiteSpace: "nowrap",
 				opacity,
 			}}
 		>
-			{QUESTION}
+			{lines.map((line) => (
+				<Line
+					key={line}
+					line={line}
+				/>
+			))}
 		</div>
 	);
+}
+
+function Line({ line }: { line: string }) {
+	return <span>{line}</span>;
+}
+
+// The question's lines: whole, or broken after its first `after` words.
+// Example: "الفريق كان فيه كام واحد؟" after 3 gives "الفريق كان فيه" and "كام واحد؟".
+function split({ question, after }: { question: string; after: number | null }): string[] {
+	if (after === null) return [question];
+	const words = question.split(" ");
+	return [words.slice(0, after).join(" "), words.slice(after).join(" ")];
 }

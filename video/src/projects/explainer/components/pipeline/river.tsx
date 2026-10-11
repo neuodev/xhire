@@ -3,15 +3,18 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { progress } from "@/projects/explainer/components/motion";
 import { beats, leaving } from "@/projects/explainer/components/pipeline/beats";
 import {
-	BOTTOM_BANK,
+	BANKS,
+	COLUMN,
+	DOT,
 	GATE_WIDTH,
 	GATES,
 	type Gate,
 	LABELS,
+	NAMES,
 	NUMBERS,
+	project,
 	RIVER,
-	TOP_BANK,
-	WATER,
+	TALL,
 } from "@/projects/explainer/components/pipeline/layout";
 import {
 	BEST,
@@ -19,7 +22,8 @@ import {
 	type Particle,
 	spotAt,
 } from "@/projects/explainer/components/pipeline/particles";
-import { color } from "@/shared/theme";
+import { FRAMES, useFormat } from "@/projects/explainer/format";
+import { color, space } from "@/shared/theme";
 import { arabic, numeral } from "@/shared/type";
 
 // The left edge of what is drawn so far: the river draws in from the right.
@@ -37,8 +41,9 @@ function reaches(x: number): number {
 	return found;
 }
 
-// The pipeline as a river: the applicants pour in on the right and it narrows, stage by stage,
-// to the best five on the left. Each stage shows how many are left and what they went through.
+// The pipeline as a river: the applicants pour in on the right (portrait: at the top) and it
+// narrows, stage by stage, to the best five on the left (portrait: at the bottom). Each stage
+// shows how many are left and what they went through.
 export function River() {
 	const frame = useCurrentFrame();
 	const gone = leaving(frame);
@@ -53,32 +58,32 @@ export function River() {
 					gate={gate}
 				/>
 			))}
+			{GATES.map((gate) => (
+				<Row
+					key={gate.id}
+					gate={gate}
+				/>
+			))}
 		</AbsoluteFill>
 	);
 }
 
 // The river itself: the dashed stage guides behind it, the white water, the dots and the banks.
 function Water() {
-	const frame = useCurrentFrame();
-	const edge = revealed(frame);
+	const format = useFormat();
+	const { width, height } = FRAMES[format];
+	const banks = BANKS[format];
 
 	return (
 		<svg
-			width={1920}
-			height={1080}
-			viewBox="0 0 1920 1080"
+			width={width}
+			height={height}
+			viewBox={`0 0 ${width} ${height}`}
 			style={{ position: "absolute", inset: 0 }}
 			aria-hidden
 		>
 			<defs>
-				<clipPath id="pipeline-reveal">
-					<rect
-						x={edge}
-						y={0}
-						width={Math.max(0, 1920 - edge)}
-						height={1080}
-					/>
-				</clipPath>
+				<Reveal />
 			</defs>
 			<g clipPath="url(#pipeline-reveal)">
 				{GATES.map((gate) => (
@@ -88,7 +93,7 @@ function Water() {
 					/>
 				))}
 				<path
-					d={WATER}
+					d={banks.water}
 					fill={color("canvas-elevated")}
 				/>
 				{PARTICLES.map((particle) => (
@@ -97,10 +102,29 @@ function Water() {
 						particle={particle}
 					/>
 				))}
-				<Bank d={TOP_BANK} />
-				<Bank d={BOTTOM_BANK} />
+				<Bank d={banks.first} />
+				<Bank d={banks.second} />
 			</g>
 		</svg>
+	);
+}
+
+// What is drawn so far, as a clip: everything left of the drawing's edge in landscape, and
+// everything above it in portrait, where the river falls from the top.
+function Reveal() {
+	const frame = useCurrentFrame();
+	const format = useFormat();
+	const { width, height } = FRAMES[format];
+	const edge = revealed(frame);
+	const below = project({ point: { x: edge, y: RIVER.middle }, format }).y;
+	const wide = { x: edge, y: 0, width: Math.max(0, width - edge), height };
+	const tall = { x: 0, y: 0, width, height: Math.max(0, below) };
+	const shape = format === "landscape" ? wide : tall;
+
+	return (
+		<clipPath id="pipeline-reveal">
+			<rect {...shape} />
+		</clipPath>
 	);
 }
 
@@ -117,8 +141,12 @@ function Bank({ d }: { d: string }) {
 	);
 }
 
-// A dashed line from a stage's number to its label. The water hides it where it crosses.
+// A dashed line from a stage's number to its label. The water hides it where it crosses. In
+// portrait it runs across, from the river's middle to its row in the column.
 function Guide({ gate }: { gate: Gate }) {
+	const format = useFormat();
+	if (format === "portrait") return <TallGuide gate={gate} />;
+
 	return (
 		<line
 			x1={gate.x}
@@ -132,18 +160,36 @@ function Guide({ gate }: { gate: Gate }) {
 	);
 }
 
+function TallGuide({ gate }: { gate: Gate }) {
+	const y = project({ point: { x: gate.x, y: RIVER.middle }, format: "portrait" }).y;
+
+	return (
+		<line
+			x1={TALL.middle}
+			x2={COLUMN.right - COLUMN.width - space("xs")}
+			y1={y}
+			y2={y}
+			stroke={color("faint")}
+			strokeWidth={2}
+			strokeDasharray="6 10"
+		/>
+	);
+}
+
 // One applicant in the stream (particles.ts). The five who make it are blue the whole way.
 function Applicant({ particle }: { particle: Particle }) {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	const spot = spotAt({ particle, frame });
 	if (!spot || spot.opacity <= 0) return null;
 	const best = particle.fate === BEST;
+	const shown = project({ point: spot, format });
 
 	return (
 		<circle
-			cx={spot.x}
-			cy={spot.y}
-			r={best ? BEST_SIZE : particle.size}
+			cx={shown.x}
+			cy={shown.y}
+			r={(best ? BEST_SIZE : particle.size) * DOT[format]}
 			fill={best ? color("link") : color(particle.tone)}
 			opacity={spot.opacity}
 		/>
@@ -156,6 +202,7 @@ const BEST_SIZE = 3.4;
 // A stage's count above the river and its name under it, in as the river reaches it.
 function Step({ gate }: { gate: Gate }) {
 	const frame = useCurrentFrame();
+	const format = useFormat();
 	const shown = progress({ frame, at: reaches(gate.x), frames: 12 });
 	const box = {
 		position: "absolute",
@@ -165,6 +212,7 @@ function Step({ gate }: { gate: Gate }) {
 		opacity: shown,
 		translate: `0 ${(1 - shown) * 12}px`,
 	} satisfies CSSProperties;
+	if (format === "portrait") return null;
 
 	return (
 		<>
@@ -191,5 +239,43 @@ function Step({ gate }: { gate: Gate }) {
 				{gate.label}
 			</div>
 		</>
+	);
+}
+
+// Portrait's label for a stage, in the column right of the river and centred on the gate:
+// the count over the stage's name (layout.ts, NAMES), both flush with the column's river side
+// so the guides all end the same distance from them. It comes in as the river reaches the
+// gate. The shortlist's count is blue, like the five dots that make it.
+function Row({ gate }: { gate: Gate }) {
+	const frame = useCurrentFrame();
+	const format = useFormat();
+	if (format === "landscape") return null;
+	const shown = progress({ frame, at: reaches(gate.x), frames: 12 });
+	const y = project({ point: { x: gate.x, y: RIVER.middle }, format }).y;
+	const name = NAMES[gate.id];
+	if (!name) throw new Error(`No portrait name for the ${gate.id} gate`);
+	const tone = gate.id === "best" ? "link" : "ink";
+
+	return (
+		<div
+			style={{
+				position: "absolute",
+				left: COLUMN.right - COLUMN.width,
+				width: COLUMN.width,
+				top: y - COLUMN.height / 2,
+				height: COLUMN.height,
+				display: "flex",
+				flexDirection: "column",
+				justifyContent: "center",
+				textAlign: "end",
+				opacity: shown,
+				translate: `0 ${(1 - shown) * 12}px`,
+			}}
+		>
+			<div style={{ ...arabic("heading-lg"), lineHeight: "64px", color: color(tone) }}>
+				{numeral(gate.count)}
+			</div>
+			<div style={{ ...arabic("body-lg"), lineHeight: "40px", color: color("mute") }}>{name}</div>
+		</div>
 	);
 }

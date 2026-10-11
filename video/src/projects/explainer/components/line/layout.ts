@@ -50,6 +50,43 @@ export function place({ view, position }: { view: View; position: number }): Pla
 	};
 }
 
+// A point in px.
+export type Point = { x: number; y: number };
+
+// Portrait: the line too long for a row, so it winds back and forth in rows like an airport
+// queue. The front row runs right to left from the front (position 0 at its right end), the
+// next row back left to right, and so on. Each row turns into the next straight down, so
+// someone moving up a place at a turn steps up a row instead of jumping across.
+// `pitch` is the distance between neighbours' centres, across and down: LINE.spacing (104) for
+// plain avatars, more where rings go round them so the rings never touch.
+// The point is in px at scale 1, from the left column's centre and the front row's centre.
+// Example: 6 columns wide at pitch 104, position 0 is at x 520 (5 x 104), y 0; position 5 at
+// x 0, y 0; position 6 at x 0, y 104; position 5.5, halfway round the turn, at x 0, y 52;
+// position 11 at x 520, y 104.
+export type Winding = { columns: number; pitch: number };
+
+export function wound({ position, winding }: { position: number; winding: Winding }): Point {
+	const before = slot({ index: Math.floor(position), winding });
+	const after = slot({ index: Math.ceil(position), winding });
+	const between = position - Math.floor(position);
+
+	return {
+		x: before.x + (after.x - before.x) * between,
+		y: before.y + (after.y - before.y) * between,
+	};
+}
+
+// One whole place in the wound queue. Even rows count their columns from the right, odd rows
+// from the left.
+// Example: 6 columns wide at pitch 104, index 8 is row 1, third from the left: x 208, y 104.
+function slot({ index, winding }: { index: number; winding: Winding }): Point {
+	const { columns, pitch } = winding;
+	const row = Math.floor(index / columns);
+	const along = index % columns;
+	const column = row % 2 === 0 ? columns - 1 - along : along;
+	return { x: column * pitch, y: row * pitch };
+}
+
 // Whether any part of an avatar at `spot` is inside the frame.
 export function onScreen({ x, size }: Place): boolean {
 	return x + size > 0 && x - size < FRAME_WIDTH;

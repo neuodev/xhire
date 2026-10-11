@@ -3,7 +3,14 @@ import { interpolate, interpolateColors } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import { clamp } from "@/projects/explainer/components/motion";
 import type { Final, Hire, Shade, Work } from "@/projects/explainer/components/week/data";
-import { type Box, FACE, SIDE_GAP, SPLIT, slot } from "@/projects/explainer/components/week/layout";
+import {
+	type Box,
+	FACE,
+	SIDE_GAP,
+	SPLIT,
+	slot,
+	useColumns,
+} from "@/projects/explainer/components/week/layout";
 import { color, radius, text } from "@/shared/theme";
 
 // How each kind of event looks on a frame, every value 0 to 1.
@@ -27,7 +34,7 @@ const TITLE = 32;
 // hiring event lands on it, it narrows to the end side; when the person stops it, it turns
 // hollow and its title is struck through.
 export function WorkEvent({ work, look, fine }: { work: Work; look: WorkLook; fine: number }) {
-	const box = slot(work);
+	const box = slot({ columns: useColumns(), ...work });
 	const width = interpolate(look.aside, [0, 1], [box.width, box.width - SPLIT - SIDE_GAP], clamp);
 	const declined = look.declined;
 	// On a small card (`fine` 0) a declined event is gone altogether, so the hiring event that
@@ -64,7 +71,7 @@ export function WorkEvent({ work, look, fine }: { work: Work; look: WorkLook; fi
 // busy hour, or the whole column in a free one, and turns red when the candidate is unfit. On
 // a small card the work it pushed aside is gone, so it widens to the whole column.
 export function HireEvent({ hire, look, fine }: { hire: Hire; look: HireLook; fine: number }) {
-	const box = slot({ day: hire.day, from: hire.from, to: hire.from + 1 });
+	const box = slot({ columns: useColumns(), day: hire.day, from: hire.from, to: hire.from + 1 });
 	const width = hire.over ? interpolate(fine, [0, 1], [box.width, SPLIT]) : box.width;
 	const fill = interpolateColors(look.red, [0, 1], [color("ink"), color("error")]);
 
@@ -93,7 +100,7 @@ export function HireEvent({ hire, look, fine }: { hire: Hire; look: HireLook; fi
 // round the candidate's face. The team hires one person, so only the best (rank 1) gets the job
 // offer, in solid blue; the other four are the shortlist behind them, in soft blue.
 export function FinalEvent({ final, look, fine }: { final: Final; look: FinalLook; fine: number }) {
-	const box = slot({ day: final.day, from: final.from, to: final.from + 1 });
+	const box = slot({ columns: useColumns(), day: final.day, from: final.from, to: final.from + 1 });
 	const offer = final.rank === 1;
 	const ink = offer ? color("on-primary") : color("link-deep");
 

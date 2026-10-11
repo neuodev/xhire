@@ -1,7 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { Avatar } from "@/projects/explainer/components/avatar";
 import { beats, TRAVEL } from "@/projects/explainer/components/call/beats";
-import { CARD, CV } from "@/projects/explainer/components/call/layout";
+import { CV_PARTS, PAD, useLayout } from "@/projects/explainer/components/call/layout";
 import {
 	CLAIMS,
 	type Claim,
@@ -18,10 +18,11 @@ import { arabic } from "@/shared/type";
 // The CV opens this many frames after "بيعمله", just after the call beside it.
 const OPENS = 12;
 
-// The focused candidate's CV, right of the call: who they are, then their claims. Each claim
+// The focused candidate's CV, right of the call (under it in portrait): who they are, then their claims. Each claim
 // the call reaches turns blue if it holds up, or amber with what the call found if it does not.
 export function Resume() {
 	const frame = useCurrentFrame();
+	const { cv } = useLayout();
 	const shown = progress({ frame, at: beats.focus + OPENS, frames: 10 });
 	if (shown <= 0) return null;
 
@@ -30,10 +31,10 @@ export function Resume() {
 			lifted
 			style={{
 				position: "absolute",
-				left: CV.left,
-				top: CARD.top + 16 * (1 - shown),
-				width: CV.width,
-				height: CARD.height,
+				left: cv.left,
+				top: cv.top + 16 * (1 - shown),
+				width: cv.width,
+				height: cv.height,
 				padding: 0,
 				boxSizing: "border-box",
 				opacity: shown,
@@ -55,22 +56,23 @@ export function Resume() {
 // The candidate's face, name and role, centred above the divider (on the right, in Arabic).
 function Header() {
 	const person = candidate();
+	const { cv } = useLayout();
 
 	return (
 		<div
 			style={{
 				position: "absolute",
 				top: 0,
-				left: CARD.pad,
-				right: CARD.pad,
-				height: CARD.divider,
+				left: PAD,
+				right: PAD,
+				height: cv.divider,
 				display: "flex",
 				alignItems: "center",
 				gap: space("sm"),
 			}}
 		>
 			<Avatar
-				size={CV.avatar}
+				size={CV_PARTS.avatar}
 				shade={person.shade}
 				ring="link"
 			/>
@@ -85,13 +87,15 @@ function Header() {
 }
 
 function Divider() {
+	const { cv } = useLayout();
+
 	return (
 		<div
 			style={{
 				position: "absolute",
-				top: CARD.divider - 1,
-				left: CARD.pad,
-				right: CARD.pad,
+				top: cv.divider - 1,
+				left: PAD,
+				right: PAD,
 				height: 2,
 				background: color("hairline"),
 			}}
@@ -110,19 +114,20 @@ function verdict({ frame, claim }: { frame: number; claim: Claim }): number {
 // on the left, with what the call found beside the badge when the claim is inflated.
 function Line({ claim, index }: { claim: Claim; index: number }) {
 	const frame = useCurrentFrame();
+	const { cv } = useLayout();
 	const done = verdict({ frame, claim });
-	const centre = CV.claim.first + index * CV.claim.pitch;
+	const centre = cv.claim.first + index * cv.claim.pitch;
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: CARD.pad / 2,
-				right: CARD.pad / 2,
-				top: centre - CV.claim.height / 2,
-				height: CV.claim.height,
+				left: PAD / 2,
+				right: PAD / 2,
+				top: centre - cv.claim.height / 2,
+				height: cv.claim.height,
 				boxSizing: "border-box",
-				padding: `0 ${CARD.pad / 2}px`,
+				padding: `0 ${PAD / 2}px`,
 				display: "flex",
 				direction: "ltr",
 				alignItems: "center",
@@ -187,8 +192,8 @@ function Badge({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 		<div
 			style={{
 				position: "relative",
-				width: CV.badge,
-				height: CV.badge,
+				width: CV_PARTS.badge,
+				height: CV_PARTS.badge,
 				flexShrink: 0,
 				boxSizing: "border-box",
 				borderRadius: "50%",

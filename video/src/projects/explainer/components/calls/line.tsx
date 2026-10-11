@@ -1,15 +1,9 @@
 import { useCurrentFrame } from "remotion";
 import { advance, calls } from "@/projects/explainer/components/calls/beats";
-import { DRAWN, view } from "@/projects/explainer/components/calls/layout";
-import {
-	type Applicant,
-	applicants,
-	arrival,
-	LINE,
-	onScreen,
-	place,
-} from "@/projects/explainer/components/line/layout";
+import { DRAWN, seen, standing } from "@/projects/explainer/components/calls/layout";
+import { type Applicant, applicants, arrival } from "@/projects/explainer/components/line/layout";
 import { Person } from "@/projects/explainer/components/line/person";
+import { useFormat } from "@/projects/explainer/format";
 
 // The frame the line starts coming in, front first.
 const ENTER = 2;
@@ -39,21 +33,25 @@ function called({ frame, applicant }: { frame: number; applicant: Applicant }): 
 	return frame >= call.start;
 }
 
-// One person in line, one place further up for every call ahead of them.
+// One person in line, one place further up for every call ahead of them. In portrait the tail
+// of the wound line shows faintly, so they sit inside a layer at that strength.
 function Waiting({ applicant }: { applicant: Applicant }) {
 	const frame = useCurrentFrame();
-	const spot = place({
-		view,
+	const format = useFormat();
+	const where = standing({
+		format,
 		position: applicant.position - advance({ frame, position: applicant.position }),
 	});
-	if (!onScreen(spot)) return null;
+	if (!seen(where)) return null;
 
 	return (
-		<Person
-			spot={spot}
-			y={LINE.y}
-			shade={applicant.shade}
-			shown={arrival({ frame, at: ENTER, position: applicant.position })}
-		/>
+		<div style={{ opacity: where.shown }}>
+			<Person
+				spot={where.spot}
+				y={where.y}
+				shade={applicant.shade}
+				shown={arrival({ frame, at: ENTER, position: applicant.position })}
+			/>
+		</div>
 	);
 }

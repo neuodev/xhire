@@ -1,7 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { clamp, progress } from "@/projects/explainer/components/motion";
-import { beats } from "@/projects/explainer/components/screening/beats";
-import { COUNTER, LENS } from "@/projects/explainer/components/screening/layout";
+import { beats, room } from "@/projects/explainer/components/screening/beats";
+import { COUNTER, useLayout } from "@/projects/explainer/components/screening/layout";
 import { LucideCheck } from "@/shared/icons";
 import { color, space } from "@/shared/theme";
 import { arabic, numeral } from "@/shared/type";
@@ -10,18 +10,21 @@ import { arabic, numeral } from "@/shared/type";
 // every one is done.
 export function Counter() {
 	const frame = useCurrentFrame();
+	const { lens, counter } = useLayout();
 	const shown = progress({ frame, at: beats.stream, frames: 10 });
 	if (shown <= 0) return null;
 
 	const read = Math.floor(interpolate(frame, [beats.count, beats.done], [0, COUNTER.total], clamp));
+	// In portrait the count sits under the profile rows, stepping down as each comes in.
+	const top = counter.top + room(frame) * counter.step;
 
 	return (
 		<div
 			style={{
 				position: "absolute",
-				left: LENS.x - COUNTER.width / 2,
-				top: COUNTER.top,
-				width: COUNTER.width,
+				left: lens.x - counter.width / 2,
+				top,
+				width: counter.width,
 				display: "flex",
 				flexDirection: "column",
 				alignItems: "center",
