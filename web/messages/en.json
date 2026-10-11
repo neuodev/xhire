@@ -206,6 +206,46 @@
 		"browse": "Browse jobs",
 		"appliedOn": "Applied {date}"
 	},
+	"applicants": {
+		"tabs": {
+			"label": "Job",
+			"overview": "Overview",
+			"applicants": "Applicants"
+		},
+		"sort": {
+			"label": "Sort by",
+			"newest": "Newest",
+			"experience": "Experience",
+			"salary": "Salary"
+		},
+		"search": {
+			"label": "Search by name",
+			"placeholder": "Sara Ahmed"
+		},
+		"columns": {
+			"name": "Name",
+			"location": "Location",
+			"experience": "Experience",
+			"salary": "Salary (EGP/month)",
+			"applied": "Applied"
+		},
+		"years": "{count, plural, one {{years} yr} other {{years} yrs}}",
+		"experience": "{count, plural, one {{years} year of experience} other {{years} years of experience}}",
+		"appliedOn": "Applied on {date}",
+		"noMatch": "No applicants match \"{query}\".",
+		"empty": {
+			"title": "No applicants yet",
+			"body": "Share the job's link to get applicants.",
+			"closed": "No one applied before the job closed."
+		},
+		"unnamed": "No name",
+		"loading": "Loading applicants",
+		"loadingOne": "Loading the applicant",
+		"back": "Back to applicants",
+		"portfolio": "Portfolio",
+		"cv": "CV",
+		"download": "Download"
+	},
 	"settings": {
 		"title": "Settings",
 		"language": "Language",

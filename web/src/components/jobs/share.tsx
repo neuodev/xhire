@@ -47,7 +47,7 @@ export function Published({ link, onClose }: { link: string | null; onClose(): v
  * The link as text, centered and without its scheme (xhire.net/aB3x9Kq), above the button
  * copying it whole.
  */
-function LinkField({ link }: { link: string | null }) {
+export function LinkField({ link }: { link: string | null }) {
 	const t = useTranslations("job.share");
 	const { copied, copy } = useCopy();
 	if (link === null) return null;
