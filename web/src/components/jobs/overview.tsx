@@ -2,6 +2,7 @@ import { type Locale, route } from "@xhire/common";
 import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { JobTabs } from "@/components/applicants/tabs";
 import { Viewer } from "@/components/common/editor";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
@@ -11,9 +12,9 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it. An open one can be closed.
+ * candidates can see it. Its tabs lead to its applicants, and an open one can be closed.
  */
-export async function Overview({ job }: { job: JobDetails }) {
+export async function Overview({ job, applicants }: { job: JobDetails; applicants: number }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
 
@@ -22,6 +23,7 @@ export async function Overview({ job }: { job: JobDetails }) {
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
 				<Close job={job} />
 			</Navbar>
+			<JobTabs jobId={job.id} count={applicants} current="overview" />
 			<Summary job={job} />
 		</>
 	);
@@ -47,7 +49,7 @@ export async function Summary({ job }: { job: JobDetails }) {
 				<h1 className="text-heading-lg text-ink">
 					<bdi>{title}</bdi>
 				</h1>
-				<span className="text-mono-eyebrow text-mute">{t(`dashboard.statuses.${job.status}`)}</span>
+				<span className="text-label-sm text-mute">{t(`dashboard.statuses.${job.status}`)}</span>
 			</header>
 			<Basics job={job} />
 			<Description description={job.description} />
@@ -123,7 +125,7 @@ async function Description({ description }: { description: string | null }) {
 	);
 }
 
-async function Skills({ skills }: { skills: ChosenSkill[] }) {
+export async function Skills({ skills }: { skills: ChosenSkill[] }) {
 	const t = await getTranslations("job.form");
 	const locale = toLocale(await getLocale());
 	if (skills.length === 0) return null;

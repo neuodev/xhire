@@ -203,6 +203,46 @@
 		"browse": "تصفّح الوظائف",
 		"appliedOn": "قدّمت في {date}"
 	},
+	"applicants": {
+		"tabs": {
+			"label": "الوظيفة",
+			"overview": "نظرة عامة",
+			"applicants": "المتقدمون"
+		},
+		"sort": {
+			"label": "رتّب حسب",
+			"newest": "الأحدث",
+			"experience": "الخبرة",
+			"salary": "الراتب"
+		},
+		"search": {
+			"label": "ابحث بالاسم",
+			"placeholder": "سارة أحمد"
+		},
+		"columns": {
+			"name": "الاسم",
+			"location": "المدينة",
+			"experience": "الخبرة",
+			"salary": "الراتب (ج.م شهريًا)",
+			"applied": "تاريخ التقديم"
+		},
+		"years": "{count, plural, one {سنة} two {سنتان} few {{years} سنوات} other {{years} سنة}}",
+		"experience": "{count, plural, one {سنة خبرة} two {سنتا خبرة} few {{years} سنوات خبرة} other {{years} سنة خبرة}}",
+		"appliedOn": "قدّم في {date}",
+		"noMatch": "لا أحد من المتقدمين يطابق «{query}».",
+		"empty": {
+			"title": "لا يوجد متقدمون بعد",
+			"body": "شارك رابط الوظيفة ليصلك المتقدمون.",
+			"closed": "لم يتقدم أحد قبل إغلاق الوظيفة."
+		},
+		"unnamed": "بدون اسم",
+		"loading": "جارٍ تحميل المتقدمين",
+		"loadingOne": "جارٍ تحميل بيانات المتقدم",
+		"back": "العودة إلى المتقدمين",
+		"portfolio": "معرض الأعمال",
+		"cv": "السيرة الذاتية",
+		"download": "نزّل"
+	},
 	"settings": {
 		"title": "الإعدادات",
 		"language": "اللغة",
