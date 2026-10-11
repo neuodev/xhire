@@ -32,6 +32,7 @@ export const PROFILE_ERRORS = [
 	"github",
 	"linkedin",
 	"url",
+	"portfolio",
 	"years",
 	"skill",
 	"tooManySkills",
@@ -76,6 +77,9 @@ export function toYears(digits: string): number {
 	return Number(digits);
 }
 
+/** GitHub and LinkedIn have their own fields: "sara.github.io" passes, "github.com/sara" doesn't. */
+const PROFILE_LINK = /^https:\/\/([^/]+\.)?(github|linkedin)\.com(\/|$)/i;
+
 /**
  * A skill as the skills field holds it: one picked from the suggestions, or text typed in,
  * which saving matches to our catalogue (see updateProfile).
@@ -104,7 +108,10 @@ export const ProfileSchema = z.strictObject({
 		.refine((place) => place.picked !== null || place.text.trim() !== "", error("required")),
 	github: optional(toGithubUsername, z.string().regex(GITHUB_USERNAME, error("github"))),
 	linkedin: optional(toLinkedinUsername, z.string().regex(LINKEDIN_USERNAME, error("linkedin"))),
-	portfolio: optional(toUrl, httpsUrl(error("url"))),
+	portfolio: optional(
+		toUrl,
+		httpsUrl(error("url")).refine((url) => !PROFILE_LINK.test(url), error("portfolio")),
+	),
 	experience: ExperienceSchema,
 	/** Strongest first: at least one, at most MAX_CANDIDATE_SKILLS. */
 	skills: z
