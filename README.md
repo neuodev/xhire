@@ -1,8 +1,8 @@
-# xhire
+# Xhire
 
 > Working name, until we secure a proper domain.
 
-AI-native hiring for recruiters in the MENA region. A recruiter posts a job; xhire screens
+AI-native hiring for recruiters in the MENA region. A recruiter posts a job; Xhire screens
 every applicant, sends an assessment, runs a live AI interview in Arabic or English, and
 keeps the shortlist ranked, so the recruiter always knows who the best candidate they could
 hire *right now* is.
@@ -42,7 +42,7 @@ flowchart LR
     G -.-> R
 ```
 
-1. **Job creation.** The recruiter opens xhire and creates a job. Instead of a long form,
+1. **Job creation.** The recruiter opens Xhire and creates a job. Instead of a long form,
    they chat with our agent, which drafts the description, requirements, seniority,
    assessment focus and interview rubric with them.
 2. **Job link.** Each job gets a unique public link. The recruiter posts it wherever they

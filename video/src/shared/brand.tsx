@@ -61,7 +61,7 @@ export function Logo({ height, style }: LogoProps) {
 	return (
 		<Img
 			src={source.horizontal[onCanvas()]}
-			alt="xhire"
+			alt="Xhire"
 			style={{ height, width: height * ratio.horizontal, display: "block", ...style }}
 		/>
 	);

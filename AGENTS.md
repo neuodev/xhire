@@ -142,7 +142,7 @@ experienced Go programmers. When writing or changing Go:
 - Never commit to `main`. Before the first commit of a change, create a branch for it off
   `main` (`git switch -c feat/waitlist-onboarding`), named `<type>/<short-kebab-summary>` after
   the change's commit type, and commit there.
-- Commit after every meaningful change. Never push; pushing is the user's call.
+- Never push; pushing is the user's call.
 - Never push to `main`; changes reach it only through a merged pull request.
 
 <!-- BEGIN:turborepo-agent-rules -->
