@@ -7,7 +7,7 @@ import * as activities from "@/activities";
 import { BUILD_ID } from "@/version";
 import type { ping } from "@/workflows";
 
-const WORKFLOWS = fileURLToPath(new URL("../src/workflows/index.ts", import.meta.url));
+const WORKFLOWS = fileURLToPath(new URL("../../src/workflows/index.ts", import.meta.url));
 
 /**
  * An in-process Temporal test server with a skippable clock; no real server needed. The

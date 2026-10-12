@@ -42,6 +42,9 @@ workspace needs its own entry in the root `package.json` scripts.
   method, type, constant and field gets its comment as JSDoc directly above it, and a file's
   overview is a JSDoc block at its top. A `//` comment is only for a note inside a body about
   the lines that follow.
+- Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
+  `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
+  shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
 - Prefer declarative code to imperative code.
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named
   constant whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never
