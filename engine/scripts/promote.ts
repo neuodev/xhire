@@ -14,10 +14,11 @@ import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 const NOT_FOUND = 5;
 const DEADLINE = Date.now() + 60_000;
 
+const temporal = config.temporal();
 const connection = await Connection.connect({
-	address: config.address,
-	apiKey: config.apiKey,
-	tls: config.tls,
+	address: temporal.address,
+	apiKey: temporal.apiKey,
+	tls: temporal.tls,
 });
 
 async function registered(): Promise<boolean> {

@@ -13,6 +13,7 @@ import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import * as activities from "@/activities";
 import { config } from "@/config";
+import { connectDb } from "@/database";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 
 // `pnpm engine build` pre-bundles the workflows (scripts/bundle.ts), so a cold container
@@ -20,10 +21,14 @@ import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 const BUNDLE = fileURLToPath(new URL("./bundle.js", import.meta.url));
 const WORKFLOWS = fileURLToPath(new URL("./workflows/index.ts", import.meta.url));
 
+// Activities query D1 through @xhire/db; plugged in before the worker takes any task.
+connectDb();
+
+const temporal = config.temporal();
 const connection = await NativeConnection.connect({
-	address: config.address,
-	apiKey: config.apiKey,
-	tls: config.tls,
+	address: temporal.address,
+	apiKey: temporal.apiKey,
+	tls: temporal.tls,
 });
 
 const worker = await Worker.create({

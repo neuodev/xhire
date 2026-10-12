@@ -72,6 +72,9 @@ importers:
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
+      '@xhire/db':
+        specifier: workspace:*
+        version: link:../packages/db
       '@xhire/workflows':
         specifier: workspace:*
         version: link:../packages/workflows

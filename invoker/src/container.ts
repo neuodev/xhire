@@ -25,6 +25,10 @@ export class EngineContainer extends Container<Env> {
 			envVars: {
 				TEMPORAL_ADDRESS: this.env.TEMPORAL_ADDRESS,
 				TEMPORAL_API_KEY: this.env.TEMPORAL_API_KEY,
+				CLOUDFLARE_ACCOUNT_ID: this.env.CLOUDFLARE_ACCOUNT_ID,
+				D1_DATABASE_ID: this.env.D1_DATABASE_ID,
+				CLOUDFLARE_API_TOKEN: this.env.CLOUDFLARE_API_TOKEN,
+				APIFY_TOKEN: this.env.APIFY_TOKEN,
 			},
 		});
 	}
