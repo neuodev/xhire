@@ -10,11 +10,12 @@ import { type Renderer, render } from "@/prompt/render";
 // Markdown headings follow LiveKit's prompting guide for voice agents: `# Output rules`,
 // `# Tools`, ..., opening with an untitled "You are..." identity (a section with no title).
 
-type Variables = Record<string, Renderer<unknown, unknown>>;
-type Inputs<V extends Variables | undefined> = V extends Variables
+// A renderer per placeholder; the input type they make (shared with clef/builder.ts).
+export type Variables = Record<string, Renderer<unknown, unknown>>;
+export type Inputs<V extends Variables | undefined> = V extends Variables
 	? { [K in keyof V]: V[K] extends Renderer<infer T, unknown> ? T : never }
 	: Record<never, never>;
-type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
+export type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
 	value: infer I,
 ) => void
 	? I
