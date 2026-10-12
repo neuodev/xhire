@@ -1,7 +1,7 @@
 "use server";
 
 import { route } from "@xhire/common";
-import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db";
+import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,25 +9,37 @@ import { z } from "zod";
 import { requireCandidate } from "@/auth/candidate";
 import type { ProfileError } from "@/components/candidates/schema";
 import { checkCv, type StoredCv, storeCv } from "@/server/uploads";
+import { workflows } from "@/server/workflows";
 
-// The candidate's server actions for applying to a job. Every export of a "use server" file is a
-// public endpoint the browser can call, so each re-checks the candidate, and nothing else is
-// exported from here.
+/**
+ * The candidate's server actions for applying to a job. Every export of a "use server" file is a
+ * public endpoint the browser can call, so each re-checks the candidate, and nothing else is
+ * exported from here.
+ */
 
-// Why an application did not go through: the job stopped taking applications ("closed"), or the
-// CV picked is no longer on the candidate's list ("cvGone"; removed from another tab, say).
+/**
+ * Why an application did not go through: the job stopped taking applications ("closed"), or the
+ * CV picked is no longer on the candidate's list ("cvGone"; removed from another tab, say).
+ */
 export type ApplyProblem = "closed" | "cvGone";
 
-// Checked again here, since anyone can call this action without the form.
+/** Checked again here, since anyone can call this action without the form. */
 const ApplySchema = z.strictObject({
 	code: z.string().regex(JOB_CODE),
 	cvId: z.uuid(),
 	salary: SalarySchema,
 });
 
-// Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
-// and takes them to their application's page. Having applied already takes them there too, the
-// first application unchanged. Otherwise, why it did not go through.
+/**
+ * Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
+ * tells the engine's application workflow (which starts screening it), and takes them to their
+ * application's page. Having applied already takes them there too, the first application
+ * unchanged. Otherwise, why it did not go through.
+ *
+ * The application is saved before the workflow hears of it. Should Temporal fail, the action
+ * throws and the candidate applies again: the application is the same one, and the workflow
+ * hears of it this time, or ignores an `applied` it already had.
+ */
 export async function apply(input: {
 	code: string;
 	cvId: string;
@@ -40,14 +52,17 @@ export async function apply(input: {
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
 	if (application === null) return "cvGone";
+	await workflows().application.signal(application.id, { kind: "applied" });
 	revalidatePath(route("posting", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));
 }
 
-// A CV uploaded from the apply form, to send with the application: added to the candidate's
-// list, or, when they already have that file under that name, the one on their list. Either way
-// it is the CV the form selects. Otherwise, what is wrong with the file.
+/**
+ * A CV uploaded from the apply form, to send with the application: added to the candidate's
+ * list, or, when they already have that file under that name, the one on their list. Either way
+ * it is the CV the form selects. Otherwise, what is wrong with the file.
+ */
 export async function uploadCv(data: FormData): Promise<{ cv: Cv } | { problem: ProfileError }> {
 	const { userId } = await requireCandidate();
 	const file = z.instanceof(File).parse(data.get("cv"));
@@ -60,8 +75,10 @@ export async function uploadCv(data: FormData): Promise<{ cv: Cv } | { problem: 
 	return { cv };
 }
 
-// The CV stored, added to the candidate's list; or, when they already have that file under that
-// name, the one on their list.
+/**
+ * The CV stored, added to the candidate's list; or, when they already have that file under that
+ * name, the one on their list.
+ */
 async function addOrFind(userId: Cv["userId"], { key, ...file }: StoredCv): Promise<Cv | null> {
 	const added = await models.cvs.add({ userId, key, file });
 	if (added !== null) return added;

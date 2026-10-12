@@ -9,9 +9,11 @@ import { Img } from "remotion";
 import { z } from "zod";
 import { currentTheme } from "@/shared/theme";
 
-// The logos from brand/, drawn from the files themselves (never redrawn, mirrored or
-// recoloured). Remotion's bundler serves each SVG as a file and hands back its URL. Each comes
-// in black for light grounds and white for dark ones, so the theme picks the file.
+/**
+ * The logos from brand/, drawn from the files themselves (never redrawn, mirrored or
+ * recoloured). Remotion's bundler serves each SVG as a file and hands back its URL. Each comes
+ * in black for light grounds and white for dark ones, so the theme picks the file.
+ */
 const source = {
 	horizontal: {
 		black: z.string().parse(blackHorizontalSource),
@@ -27,14 +29,14 @@ const source = {
 	},
 };
 
-// Each file's width over its height, from its viewBox.
+/** Each file's width over its height, from its viewBox. */
 const ratio = {
 	horizontal: 448.438 / 102.901,
 	arabic: 661.563 / 137.297,
 	mark: 82.463 / 75.284,
 };
 
-// The logo's colour on the canvas: black in light, white in dark.
+/** The logo's colour on the canvas: black in light, white in dark. */
 function onCanvas(): "black" | "white" {
 	if (currentTheme() === "dark") return "white";
 	return "black";
@@ -42,8 +44,10 @@ function onCanvas(): "black" | "white" {
 
 type LogoProps = { height: number; style?: CSSProperties };
 
-// The Converge mark alone, in the canvas's logo colour; `inverted` for a mark on an ink tile,
-// which flips with the theme too (white on near-black in light, black on near-white in dark).
+/**
+ * The Converge mark alone, in the canvas's logo colour; `inverted` for a mark on an ink tile,
+ * which flips with the theme too (white on near-black in light, black on near-white in dark).
+ */
 export function Mark({ height, inverted = false, style }: LogoProps & { inverted?: boolean }) {
 	const tone = inverted === (onCanvas() === "black") ? "white" : "black";
 
@@ -56,7 +60,7 @@ export function Mark({ height, inverted = false, style }: LogoProps & { inverted
 	);
 }
 
-// The mark beside "xhire", the default logo: for English captions and end cards.
+/** The mark beside "xhire", the default logo: for English captions and end cards. */
 export function Logo({ height, style }: LogoProps) {
 	return (
 		<Img
@@ -67,7 +71,7 @@ export function Logo({ height, style }: LogoProps) {
 	);
 }
 
-// The mark beside "إكس هاير", for the captions and the end card.
+/** The mark beside "إكس هاير", for the captions and the end card. */
 export function ArabicLogo({ height, style }: LogoProps) {
 	return (
 		<Img

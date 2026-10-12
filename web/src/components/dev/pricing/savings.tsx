@@ -3,8 +3,10 @@ import { egp, whole } from "@/components/dev/pricing/format";
 import { Bar } from "@/components/dev/pricing/parts";
 import type { Outcome } from "@/cost/simulate";
 
-// What the company's own people would cost for the same job (cost/savings.ts lists the
-// work), what it pays us instead, and the bar of how much of the saving we take.
+/**
+ * What the company's own people would cost for the same job (cost/savings.ts lists the
+ * work), what it pays us instead, and the bar of how much of the saving we take.
+ */
 export function Savings({ outcome }: { outcome: Outcome }) {
 	const { job, savings, netSavedEgp } = outcome;
 	const lines = [

@@ -2,7 +2,7 @@ import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
 import { asOrgId, type OrgId, type UserId } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { defineTool, type Tool } from "@/mcp/tool";
@@ -18,13 +18,15 @@ import {
 	updateJob,
 } from "@/server/drafting";
 
-// v0: what a recruiter can do from Claude, ChatGPT or any MCP client, as themselves and
-// inside their own organizations: read and draft jobs, publish and close them. Candidate
-// actions (approve, reject, advance) come in phase 5.
+/**
+ * v0: what a recruiter can do from Claude, ChatGPT or any MCP client, as themselves and
+ * inside their own organizations: read and draft jobs, publish and close them. Candidate
+ * actions (approve, reject, advance) come in phase 5.
+ */
 
 type Organization = { id: OrgId; name: string; role: string };
 
-// The companies the recruiter belongs to, from Clerk, where memberships live.
+/** The companies the recruiter belongs to, from Clerk, where memberships live. */
 async function listOrganizations(userId: UserId): Promise<Organization[]> {
 	const clerk = await clerkClient();
 	const { data } = await clerk.users.getOrganizationMembershipList({ userId, limit: 100 });
@@ -34,9 +36,11 @@ async function listOrganizations(userId: UserId): Promise<Organization[]> {
 	});
 }
 
-// Clerk's OAuth tokens name the user, not an organization. Most recruiters belong to one,
-// which is then implied; with several, the model must say which, and the choice is checked
-// against the memberships.
+/**
+ * Clerk's OAuth tokens name the user, not an organization. Most recruiters belong to one,
+ * which is then implied; with several, the model must say which, and the choice is checked
+ * against the memberships.
+ */
 async function resolveOrganization(userId: UserId, requested: string | undefined): Promise<OrgId> {
 	const memberships = await listOrganizations(userId);
 	if (requested !== undefined) {

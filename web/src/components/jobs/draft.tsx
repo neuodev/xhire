@@ -17,9 +17,11 @@ import { useForm } from "@/hooks/form";
 import { connect, getDraft, saveDraft } from "@/server/jobs";
 import { searchSkills } from "@/server/skills";
 
-// One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
-// the assistant beside it. The agent's saves flow into the form as they happen; the
-// recruiter's saves are announced to the agent, so both work from the same draft.
+/**
+ * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
+ * the assistant beside it. The agent's saves flow into the form as they happen; the
+ * recruiter's saves are announced to the agent, so both work from the same draft.
+ */
 export function JobDraft({ jobId, initial }: { jobId: string; initial: Values }) {
 	const t = useTranslations();
 	const session = useJobSession(jobId);
@@ -72,14 +74,16 @@ export function JobDraft({ jobId, initial }: { jobId: string; initial: Values })
 	);
 }
 
-// The job's role as it stands in the form, or what an untitled draft is called.
+/** The job's role as it stands in the form, or what an untitled draft is called. */
 function jobTitle(role: string, untitled: string): string {
 	if (role.trim() === "") return untitled;
 	return role;
 }
 
-// Puts every field of a sample job into the form, unsaved, as if the recruiter filled it in:
-// each skill picked from the suggestions, logo and all.
+/**
+ * Puts every field of a sample job into the form, unsaved, as if the recruiter filled it in:
+ * each skill picked from the suggestions, logo and all.
+ */
 async function fill(
 	form: ReturnType<typeof useForm<typeof JobFormSchema>>,
 	sample: SampleJob,
@@ -94,8 +98,10 @@ async function fill(
 	form.set("skills", skills);
 }
 
-// The catalogue skill with exactly this English name, as the suggestions offer it; the name
-// as typed text when the catalogue has none.
+/**
+ * The catalogue skill with exactly this English name, as the suggestions offer it; the name
+ * as typed text when the catalogue has none.
+ */
 async function pickSkill(name: string): Promise<Values["skills"][number]> {
 	const found = await searchSkills(name);
 	const match = found.find((skill) => searchable(skillLabel(skill, "en")) === searchable(name));
@@ -103,8 +109,10 @@ async function pickSkill(name: string): Promise<Values["skills"][number]> {
 	return match;
 }
 
-// The draft's LiveKit room, joined for as long as the page is open. Joining dispatches our
-// agent, which the token carries.
+/**
+ * The draft's LiveKit room, joined for as long as the page is open. Joining dispatches our
+ * agent, which the token carries.
+ */
 function useJobSession(jobId: string): UseSessionReturn {
 	const tokenSource = useMemo(() => TokenSource.literal(() => connect(jobId)), [jobId]);
 	const session = useSession(tokenSource);
@@ -122,8 +130,10 @@ function useJobSession(jobId: string): UseSessionReturn {
 	return session;
 }
 
-// Tells the agent the recruiter saved changes, so it re-reads them. Best effort: without the
-// agent in the room there is no one to tell.
+/**
+ * Tells the agent the recruiter saved changes, so it re-reads them. Best effort: without the
+ * agent in the room there is no one to tell.
+ */
 async function announceChange(session: UseSessionReturn): Promise<void> {
 	await safePromise(
 		session.room.localParticipant.publishData(new TextEncoder().encode("changed"), {

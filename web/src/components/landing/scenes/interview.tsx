@@ -12,10 +12,10 @@ const RINGS = [
 	{ radius: 116, count: 16 },
 	{ radius: 162, count: 24 },
 ];
-// The five who come out best, by their order from the hub out.
+/** The five who come out best, by their order from the hub out. */
 const BEST = new Set([2, 13, 21, 34, 45]);
 
-// Fifty calls in three rings around the assistant, nearest first, so they light up outward.
+/** Fifty calls in three rings around the assistant, nearest first, so they light up outward. */
 const CALLS = RINGS.flatMap(({ radius, count }, ring) =>
 	Array.from({ length: count }, (_, slot) => {
 		const angle = (slot / count) * Math.PI * 2 + ring * 0.35 - Math.PI / 2;
@@ -29,8 +29,10 @@ type Call = (typeof CALLS)[number];
 
 const BARS = Array.from({ length: 14 }, (_, order) => order);
 
-// Step 5: the assistant takes call after call at once, one of them heard up front, until all
-// fifty are done and the best five stand out in blue.
+/**
+ * Step 5: the assistant takes call after call at once, one of them heard up front, until all
+ * fifty are done and the best five stand out in blue.
+ */
 export function Interview({ p, time }: SceneProps) {
 	const live = Math.round(CALLS.length * ease(phase({ value: p, at: 0, length: 0.5 })));
 	const picked = smooth((p - 0.6) / 0.14);
@@ -50,8 +52,10 @@ export function Interview({ p, time }: SceneProps) {
 	);
 }
 
-// A call: a spoke from the assistant and the candidate on it, ringing while they speak, faded
-// or lifted in blue once the five are picked.
+/**
+ * A call: a spoke from the assistant and the candidate on it, ringing while they speak, faded
+ * or lifted in blue once the five are picked.
+ */
 function Caller({
 	call,
 	live,
@@ -99,7 +103,7 @@ function Caller({
 	);
 }
 
-// The call heard up front: the assistant asking, in Arabic then English, over its voice.
+/** The call heard up front: the assistant asking, in Arabic then English, over its voice. */
 function Heard({ p, time }: SceneProps) {
 	const t = useTranslations("journey");
 	const { dir } = useFlow();

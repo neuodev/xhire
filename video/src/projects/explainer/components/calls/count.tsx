@@ -7,9 +7,11 @@ import { useFormat } from "@/projects/explainer/format";
 import { color, space, text } from "@/shared/theme";
 import { numeral } from "@/shared/type";
 
-// How many of the 300 have been called, over the card (on its right edge in landscape, centred
-// and larger in portrait): "0 / 300" until the first call, one more as each person leaves the
-// line. It shows with the card.
+/**
+ * How many of the 300 have been called, over the card (on its right edge in landscape, centred
+ * and larger in portrait): "0 / 300" until the first call, one more as each person leaves the
+ * line. It shows with the card.
+ */
 export function Count() {
 	const frame = useCurrentFrame();
 	const { card, count } = LAYOUT[useFormat()];

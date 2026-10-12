@@ -8,8 +8,10 @@ import { SkillIcon } from "@/components/common/skills";
 import { Navbar } from "@/components/navbar";
 import { toLocale } from "@/i18n/config";
 
-// A published job (open or closed) in the dashboard, read-only: its fields are frozen once
-// candidates can see it.
+/**
+ * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
+ * candidates can see it.
+ */
 export async function Overview({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
@@ -22,8 +24,10 @@ export async function Overview({ job }: { job: JobDetails }) {
 	);
 }
 
-// The job as candidates and recruiters read it: its title and status, basics, description and
-// skills. Shared by the dashboard and the job's public page.
+/**
+ * The job as candidates and recruiters read it: its title and status, basics, description and
+ * skills. Shared by the dashboard and the job's public page.
+ */
 export async function Summary({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
@@ -73,7 +77,7 @@ async function Basics({ job }: { job: JobDetails }) {
 	);
 }
 
-// A fixed-set value's label, or null when it was never set.
+/** A fixed-set value's label, or null when it was never set. */
 function choiceLabel<T extends string>(
 	value: T | null,
 	label: (value: T) => string,
@@ -87,7 +91,7 @@ function placeLabel(location: JobDetails["location"], locale: Locale): string | 
 	return locationLabel(location, locale);
 }
 
-// One labelled value; a field left empty (a remote job's address) is not shown.
+/** One labelled value; a field left empty (a remote job's address) is not shown. */
 function Fact({ label, value }: { label: string; value: string | null }) {
 	if (value === null) return null;
 	return (

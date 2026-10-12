@@ -11,25 +11,29 @@ import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
 
-// What the field holds: the text as typed, and the place picked from the suggestions, until
-// the text is edited again. Saving resolves text with no place picked (see saveDraft).
+/**
+ * What the field holds: the text as typed, and the place picked from the suggestions, until
+ * the text is edited again. Saving resolves text with no place picked (see saveDraft).
+ */
 export type LocationValue = { text: string; picked: ChosenLocation | null };
 
 type Props = {
 	id?: string;
 	value: LocationValue;
 	onChange(value: LocationValue): void;
-	// Where suggestions come from: a recruiter's places, or a candidate's.
+	/** Where suggestions come from: a recruiter's places, or a candidate's. */
 	search(query: string): Promise<ChosenLocation[]>;
 	placeholder?: string;
 	invalid?: boolean;
-	// For a field that saves itself: true shows a spinner at the end of the text (see Input).
+	/** For a field that saves itself: true shows a spinner at the end of the text (see Input). */
 	saving?: boolean;
 };
 
-// A text input for a place, in Arabic or English. Typing (or clicking it) opens suggestions
-// from our list of Egypt's places (and, for a recruiter, their organization's own); picking one
-// links it exactly, and anything else stays the text typed.
+/**
+ * A text input for a place, in Arabic or English. Typing (or clicking it) opens suggestions
+ * from our list of Egypt's places (and, for a recruiter, their organization's own); picking one
+ * links it exactly, and anything else stays the text typed.
+ */
 export function LocationInput({
 	id,
 	value,

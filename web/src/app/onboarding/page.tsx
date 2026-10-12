@@ -10,17 +10,19 @@ import { firstOrganization } from "@/auth/recruiter";
 import { Logo } from "@/components/logo";
 import { OrganizationForm } from "@/components/organizations/form";
 
-// Where a recruiter lands right after joining the waitlist: they tell us about their company,
-// and we create its workspace for them (see OrganizationForm). Then they go on to their jobs,
-// which until launch send everyone without early access to the coming-soon page.
-//
-// Who else can end up here, and where they go:
-//   signed out                              sign-in
-//   a candidate                             their jobs
-//   a recruiter with an active organization their jobs (or the coming-soon page)
-//   a recruiter who belongs to one that is
-//   not active in this browser (invited, or
-//   set up elsewhere)                       Clerk's list, to pick it
+/**
+ * Where a recruiter lands right after joining the waitlist: they tell us about their company,
+ * and we create its workspace for them (see OrganizationForm). Then they go on to their jobs,
+ * which until launch send everyone without early access to the coming-soon page.
+ *
+ * Who else can end up here, and where they go:
+ *   signed out                              sign-in
+ *   a candidate                             their jobs
+ *   a recruiter with an active organization their jobs (or the coming-soon page)
+ *   a recruiter who belongs to one that is
+ *   not active in this browser (invited, or
+ *   set up elsewhere)                       Clerk's list, to pick it
+ */
 export default async function OnboardingPage() {
 	const { userId, orgId } = await auth.protect();
 	if (await isCandidate()) redirect(route("cJobs"));
@@ -43,7 +45,7 @@ export default async function OnboardingPage() {
 	);
 }
 
-// The form for a new company, or Clerk's list for a recruiter who already belongs to one.
+/** The form for a new company, or Clerk's list for a recruiter who already belongs to one. */
 async function Company({ userId }: { userId: UserId }) {
 	if ((await firstOrganization(userId)) === null) return <OrganizationForm />;
 	return (

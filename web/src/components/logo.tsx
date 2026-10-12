@@ -24,9 +24,11 @@ const LOCKUPS: Record<Locale, Asset> = {
 
 type ThemedProps = { asset: Asset; alt: string; className?: string; style?: CSSProperties };
 
-// A brand file in the page's theme, black on light and white on dark. The theme is <html>'s
-// data-theme: a fixed one from the settings, or "system", which follows the device. Tailwind's
-// plain dark: follows the device alone, so a dark device would draw white on a light page.
+/**
+ * A brand file in the page's theme, black on light and white on dark. The theme is <html>'s
+ * data-theme: a fixed one from the settings, or "system", which follows the device. Tailwind's
+ * plain dark: follows the device alone, so a dark device would draw white on a light page.
+ */
 function Themed({ asset, alt, className, style }: ThemedProps) {
 	return (
 		<>
@@ -39,21 +41,27 @@ function Themed({ asset, alt, className, style }: ThemedProps) {
 const onLight = "in-data-[theme=dark]:hidden dark:in-data-[theme=system]:hidden";
 const onDark = "hidden in-data-[theme=dark]:block dark:in-data-[theme=system]:block";
 
-// The Converge mark alone; size it by its height. `inverted` is for an ink fill (bg-primary):
-// white on a light page, black on a dark one.
+/**
+ * The Converge mark alone; size it by its height. `inverted` is for an ink fill (bg-primary):
+ * white on a light page, black on a dark one.
+ */
 export function Mark({ className, inverted = false }: { className?: string; inverted?: boolean }) {
 	const asset = inverted ? { light: MARK.dark, dark: MARK.light } : MARK;
 	return <Themed asset={asset} alt="" className={cx("w-auto", className)} />;
 }
 
-// The mark drawing itself on a loop (brand/*/trace.svg), for the coming-soon page; size it by
-// its height.
+/**
+ * The mark drawing itself on a loop (brand/*\/trace.svg), for the coming-soon page; size it by
+ * its height.
+ */
 export function Trace({ className }: { className?: string }) {
 	return <Themed asset={TRACE} alt="" className={cx("w-auto", className)} />;
 }
 
-// The logo in the page's language, scaled by the font size. The mark is 100 units tall in every
-// lockup, so 0.0072em a unit keeps it at 0.72em.
+/**
+ * The logo in the page's language, scaled by the font size. The mark is 100 units tall in every
+ * lockup, so 0.0072em a unit keeps it at 0.72em.
+ */
 export function Logo({ className }: { className?: string }) {
 	const t = useTranslations("logo");
 	const asset = LOCKUPS[toLocale(useLocale())];

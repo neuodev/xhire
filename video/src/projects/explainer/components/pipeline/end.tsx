@@ -11,16 +11,22 @@ const BUTTON = 88;
 const ADDRESS = 56;
 const GAP = { button: space("xl"), address: space("md") };
 
-// The discount tag sits inside the button, inset on every side by `INSET`: 88 - 2 x 12 = 64
-// tall. It opens to at most `REACH` px, just wider than its own (about 216 px with its gap), so
-// it shows whole and its opening is not cut short.
+/**
+ * The discount tag sits inside the button, inset on every side by `INSET`: 88 - 2 x 12 = 64
+ * tall. It opens to at most `REACH` px, just wider than its own (about 216 px with its gap), so
+ * it shows whole and its opening is not cut short.
+ */
 const INSET = 12;
+/** The discount tag's height, inset inside the button: 88 - 2 x 12 = 64 tall. */
 const DISCOUNT = BUTTON - 2 * INSET;
+/** The most the discount tag opens to, in px. */
 const REACH = 240;
 
-// The end card, three lines only: the mesh bloom opens behind the Arabic logo, then the
-// waitlist button, which opens a discount tag inside itself on "خصم", and the address under
-// it. It holds to the last frame.
+/**
+ * The end card, three lines only: the mesh bloom opens behind the Arabic logo, then the
+ * waitlist button, which opens a discount tag inside itself on "خصم", and the address under
+ * it. It holds to the last frame.
+ */
 export function End() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -57,9 +63,11 @@ type Field = {
 	alpha: number;
 };
 
-// DESIGN.md's mesh gradient: soft fields of the brand accents in one band behind the card,
-// cyan to blue to violet to pink from left to right, so neighbours blend into each other
-// cleanly. Amber is left out: laid over cyan and pink it mixes to a muddy brown.
+/**
+ * DESIGN.md's mesh gradient: soft fields of the brand accents in one band behind the card,
+ * cyan to blue to violet to pink from left to right, so neighbours blend into each other
+ * cleanly. Amber is left out: laid over cyan and pink it mixes to a muddy brown.
+ */
 const FIELDS: Field[] = [
 	{ id: "cyan", token: "cyan", x: 600, y: 560, width: 760, height: 460, alpha: 0.32 },
 	{
@@ -75,25 +83,32 @@ const FIELDS: Field[] = [
 	{ id: "pink", token: "pink", x: 1320, y: 580, width: 720, height: 440, alpha: 0.16 },
 ];
 
-// Where the card and its bloom centre: the frame's middle in landscape, the safe zone's in
-// portrait (x 540, y 750, so the card lifts 210 px above the frame's middle, clear of the
-// apps' captions and buttons).
+/**
+ * Where the card and its bloom centre: the frame's middle in landscape, the safe zone's in
+ * portrait (x 540, y 750, so the card lifts 210 px above the frame's middle, clear of the
+ * apps' captions and buttons).
+ */
 const CENTRES: Record<Format, { x: number; y: number }> = {
 	landscape: { x: 960, y: 540 },
 	portrait: SAFE_CENTRE,
 };
 const CENTRE = CENTRES.landscape;
 
-// How large the card is drawn. Portrait grows it by a fifth so it fills more of the narrow
-// frame: the logo, 588 px wide, becomes 706, inside the safe zone's 800 with 47 px to spare
-// on each side. The bloom grows with it (Glow).
+/**
+ * How large the card is drawn. Portrait grows it by a fifth so it fills more of the narrow
+ * frame: the logo, 588 px wide, becomes 706, inside the safe zone's 800 with 47 px to spare
+ * on each side. The bloom grows with it (Glow).
+ */
 const CARD: Record<Format, number> = { landscape: 1, portrait: 1.2 };
 
-// Portrait pulls the band of fields in towards the middle (NARROW) and slims each field
-// (SLIM), keeping their heights, so the four colours still sit side by side behind the card.
-// Example: the cyan field, 760 wide at x 600, becomes 760 x 0.7 = 532 wide at
-// x 540 + (600 - 960) x 0.5 = 360.
+/**
+ * Portrait pulls the band of fields in towards the middle (NARROW) and slims each field
+ * (SLIM), keeping their heights, so the four colours still sit side by side behind the card.
+ * Example: the cyan field, 760 wide at x 600, becomes 760 x 0.7 = 532 wide at
+ * x 540 + (600 - 960) x 0.5 = 360.
+ */
 const NARROW = 0.5;
+/** How much portrait slims each field, keeping its height. */
 const SLIM = 0.7;
 
 function placed({ field, format }: { field: Field; format: Format }): Field {
@@ -107,7 +122,7 @@ function placed({ field, format }: { field: Field; format: Format }): Field {
 	};
 }
 
-// The bloom opens slowly: the fields spread out from the centre and come up together.
+/** The bloom opens slowly: the fields spread out from the centre and come up together. */
 function Bloom() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -146,7 +161,7 @@ function Bloom() {
 	);
 }
 
-// A field's colour, full at the middle and gone at the edge.
+/** A field's colour, full at the middle and gone at the edge. */
 function Fade({ field }: { field: Field }) {
 	const tone = color(field.token);
 
@@ -171,7 +186,7 @@ function Fade({ field }: { field: Field }) {
 	);
 }
 
-// One field of the bloom, drifting out from the centre as it opens.
+/** One field of the bloom, drifting out from the centre as it opens. */
 type GlowProps = { field: Field; centre: { x: number; y: number }; open: number; grow: number };
 
 function Glow({ field, centre, open, grow }: GlowProps) {
@@ -190,9 +205,11 @@ function Glow({ field, centre, open, grow }: GlowProps) {
 	);
 }
 
-// The logo in the film's language (the Arabic one, or the default "xhire" one in English), in
-// its final place from the start: the card's lines fill in under it, so nothing on the card
-// ever moves into anything else.
+/**
+ * The logo in the film's language (the Arabic one, or the default "xhire" one in English), in
+ * its final place from the start: the card's lines fill in under it, so nothing on the card
+ * ever moves into anything else.
+ */
 function Logo() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.logo, frames: 16 });
@@ -214,12 +231,14 @@ function Logo() {
 	);
 }
 
-// The call to action, DESIGN.md's primary pill, rising in on "سجل" ("Join"), once the logo is
-// in place.
-// On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
-// up rather than one more line. Its start padding narrows with it, so the label sits as far
-// from its edge as the tag's words sit from theirs: the tag's inset plus its own padding,
-// 12 + 32 = 44 px, down from 80, so the button stays balanced around its two words.
+/**
+ * The call to action, DESIGN.md's primary pill, rising in on "سجل" ("Join"), once the logo is
+ * in place.
+ * On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
+ * up rather than one more line. Its start padding narrows with it, so the label sits as far
+ * from its edge as the tag's words sit from theirs: the tag's inset plus its own padding,
+ * 12 + 32 = 44 px, down from 80, so the button stays balanced around its two words.
+ */
 const BALANCED = INSET + space("md");
 
 function Button() {
@@ -252,7 +271,7 @@ function Button() {
 	);
 }
 
-// The address, under the button, on "إكس هاير دوت نت".
+/** The address, under the button, on "إكس هاير دوت نت". */
 function Address() {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at: beats.address, frames: 14 });
@@ -274,8 +293,10 @@ function Address() {
 	);
 }
 
-// The discount's words: "خصم 20%", the number kept left to right inside the Arabic, or
-// "20% off".
+/**
+ * The discount's words: "خصم 20%", the number kept left to right inside the Arabic, or
+ * "20% off".
+ */
 function Offer() {
 	if (currentLanguage() === "en") return <span>20% off</span>;
 	return (
@@ -285,10 +306,12 @@ function Offer() {
 	);
 }
 
-// The waitlist discount, a white tag at the button's end with ink type: the button inverted, so
-// the offer stands out inside it while the card stays ink on white, as DESIGN.md keeps every
-// control (its only colour is the mesh behind). It opens from nothing by widening its clip, so the button grows
-// evenly about the centre and nothing else on the card moves.
+/**
+ * The waitlist discount, a white tag at the button's end with ink type: the button inverted, so
+ * the offer stands out inside it while the card stays ink on white, as DESIGN.md keeps every
+ * control (its only colour is the mesh behind). It opens from nothing by widening its clip, so the button grows
+ * evenly about the centre and nothing else on the card moves.
+ */
 function Discount({ offer }: { offer: number }) {
 	return (
 		<div

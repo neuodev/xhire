@@ -29,13 +29,13 @@ import { pick, prose } from "@/projects/explainer/language";
 import { color, space } from "@/shared/theme";
 import { numeral } from "@/shared/type";
 
-// The left edge of what is drawn so far: the river draws in from the right.
+/** The left edge of what is drawn so far: the river draws in from the right. */
 function revealed(frame: number): number {
 	const drawn = progress({ frame, at: beats.river, frames: beats.draw });
 	return interpolate(drawn, [0, 1], [RIVER.right + 20, RIVER.left - 40]);
 }
 
-// The first frame the drawing reaches `x`.
+/** The first frame the drawing reaches `x`. */
 function reaches(x: number): number {
 	const last = beats.river + beats.draw;
 	const frames = Array.from({ length: last + 1 }, (_, frame) => frame);
@@ -44,9 +44,11 @@ function reaches(x: number): number {
 	return found;
 }
 
-// The pipeline as a river: the applicants pour in on the right (portrait: at the top) and it
-// narrows, stage by stage, to the best five on the left (portrait: at the bottom). Each stage
-// shows how many are left and what they went through.
+/**
+ * The pipeline as a river: the applicants pour in on the right (portrait: at the top) and it
+ * narrows, stage by stage, to the best five on the left (portrait: at the bottom). Each stage
+ * shows how many are left and what they went through.
+ */
 export function River() {
 	const frame = useCurrentFrame();
 	const gone = leaving(frame);
@@ -71,10 +73,12 @@ export function River() {
 	);
 }
 
-// The river itself: the dashed stage guides behind it, the white water, the dots and the banks.
-// It is drawn the Arabic way, falling right to left (top to bottom in portrait, its column on
-// the right); English mirrors the drawing across the frame. It holds shapes only, so a mirror
-// draws it exactly, the reveal's clip included.
+/**
+ * The river itself: the dashed stage guides behind it, the white water, the dots and the banks.
+ * It is drawn the Arabic way, falling right to left (top to bottom in portrait, its column on
+ * the right); English mirrors the drawing across the frame. It holds shapes only, so a mirror
+ * draws it exactly, the reveal's clip included.
+ */
 function Water() {
 	const format = useFormat();
 	const { width, height } = FRAMES[format];
@@ -104,7 +108,7 @@ function Water() {
 
 type DrawnProps = { gates: Gate[]; banks: { first: string; second: string; water: string } };
 
-// What the reveal has drawn so far.
+/** What the reveal has drawn so far. */
 function Drawn({ gates, banks }: DrawnProps) {
 	return (
 		<g clipPath="url(#pipeline-reveal)">
@@ -130,8 +134,10 @@ function Drawn({ gates, banks }: DrawnProps) {
 	);
 }
 
-// What is drawn so far, as a clip: everything left of the drawing's edge in landscape, and
-// everything above it in portrait, where the river falls from the top.
+/**
+ * What is drawn so far, as a clip: everything left of the drawing's edge in landscape, and
+ * everything above it in portrait, where the river falls from the top.
+ */
 function Reveal() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -149,7 +155,7 @@ function Reveal() {
 	);
 }
 
-// One of the river's ink banks.
+/** One of the river's ink banks. */
 function Bank({ d }: { d: string }) {
 	return (
 		<path
@@ -162,8 +168,10 @@ function Bank({ d }: { d: string }) {
 	);
 }
 
-// A dashed line from a stage's number to its label. The water hides it where it crosses. In
-// portrait it runs across, from the river's middle to its row in the column.
+/**
+ * A dashed line from a stage's number to its label. The water hides it where it crosses. In
+ * portrait it runs across, from the river's middle to its row in the column.
+ */
 function Guide({ gate }: { gate: Gate }) {
 	const format = useFormat();
 	if (format === "portrait") return <TallGuide gate={gate} />;
@@ -197,7 +205,7 @@ function TallGuide({ gate }: { gate: Gate }) {
 	);
 }
 
-// One applicant in the stream (particles.ts). The five who make it are blue the whole way.
+/** One applicant in the stream (particles.ts). The five who make it are blue the whole way. */
 function Applicant({ particle }: { particle: Particle }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -217,10 +225,10 @@ function Applicant({ particle }: { particle: Particle }) {
 	);
 }
 
-// The five are drawn a touch larger than the crowd.
+/** The five are drawn a touch larger than the crowd. */
 const BEST_SIZE = 3.4;
 
-// A stage's count above the river and its name under it, in as the river reaches it.
+/** A stage's count above the river and its name under it, in as the river reaches it. */
 function Step({ gate }: { gate: Gate }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -263,11 +271,13 @@ function Step({ gate }: { gate: Gate }) {
 	);
 }
 
-// Portrait's label for a stage, in the column beside the river (right of it in Arabic, left
-// in English) and centred on the gate:
-// the count over the stage's name (layout.ts, NAMES), both flush with the column's river side
-// so the guides all end the same distance from them. It comes in as the river reaches the
-// gate. The shortlist's count is blue, like the five dots that make it.
+/**
+ * Portrait's label for a stage, in the column beside the river (right of it in Arabic, left
+ * in English) and centred on the gate:
+ * the count over the stage's name (layout.ts, NAMES), both flush with the column's river side
+ * so the guides all end the same distance from them. It comes in as the river reaches the
+ * gate. The shortlist's count is blue, like the five dots that make it.
+ */
 function Row({ gate }: { gate: Gate }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();

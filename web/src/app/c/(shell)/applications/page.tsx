@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";
@@ -7,8 +7,10 @@ import { ApplicationList } from "@/components/applications/list";
 import { ButtonLink } from "@/components/common/button";
 import { Navbar } from "@/components/navbar";
 
-// The jobs the candidate applied to, latest first, each leading to where its application
-// stands. With none yet, the page says so and leads to the jobs open to them.
+/**
+ * The jobs the candidate applied to, latest first, each leading to where its application
+ * stands. With none yet, the page says so and leads to the jobs open to them.
+ */
 export default async function ApplicationsPage() {
 	const { userId } = await requireCandidate();
 	const t = await getTranslations("applications");

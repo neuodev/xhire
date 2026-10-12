@@ -22,6 +22,10 @@ commit scope.
   `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in
   [video/VIDEO.md](video/VIDEO.md); read it before working there.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
+- `workflows` (`packages/workflows`): the layer between our backend and Temporal: the
+  contract web and the engine share for each workflow (names, ids, arguments, events), and
+  the client web reaches workflows with. Workflows are finite state machines, reached from
+  outside only through signalWithStart.
 
 Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev`
 or `pnpm engine test`. It goes through turbo, so the workspaces it depends on are rebuilt
@@ -34,7 +38,17 @@ workspace needs its own entry in the root `package.json` scripts.
 - Write clean, readable, maintainable code. Document it so that someone new to the codebase
   can understand what it does and decide what to change. Include examples for every edge
   case and calculation.
+- Document with JSDoc (`/** … */`), so an editor shows it on hover: every function, class,
+  method, type, constant and field gets its comment as JSDoc directly above it, and a file's
+  overview is a JSDoc block at its top. A `//` comment is only for a note inside a body about
+  the lines that follow.
+- Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
+  `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
+  shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
 - Prefer declarative code to imperative code.
+- No magic numbers. A number that means something (a threshold, a limit, a unit) is a named
+  constant whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never
+  `if (gap > 6)`. Plain arithmetic needs no name (`i + 1`, halving for a median).
 - Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string
   values, SQL `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`,
   `in-progress`; never `full_time` or `InProgress`).
@@ -42,6 +56,13 @@ workspace needs its own entry in the root `package.json` scripts.
   (`components/header.tsx`, `auth/appearance.ts`, `test/migrate.ts`; not
   `app-header.tsx` or `clerk-appearance.ts`). The only exceptions are names a framework or
   tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
+
+## Temporal
+
+- Minimise workflow queries. A query is answered by a workflow worker, which replays the
+  run's history when it is not cached: its cost grows with the run, and it takes the worker
+  slots that move workflows forward. Read state where it is written instead: D1, which
+  activities update, or the run's history, read directly (`handle.fetchHistory()`).
 
 ## Go: one edit at a time, explained
 
@@ -68,6 +89,15 @@ experienced Go programmers. When writing or changing Go:
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`.
   Bash is for running things: builds, tests, git, searches.
 
+## Docs
+
+- A doc (any Markdown file we write) never exceeds 250 lines, whatever it costs. When an
+  addition would push it past, tighten or cut what is there, or split a topic into its
+  own file next to it. Vendored docs (`video/.agents/skills/`) are exempt.
+- Keep only what a reader needs to understand and decide: the rules, the reasons behind
+  them, and an example for every calculation. No filler, no repetition, and nothing the
+  code or git history already says.
+
 ## TypeScript
 
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
@@ -78,7 +108,10 @@ experienced Go programmers. When writing or changing Go:
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
 - Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and
   derive the type from it (`z.infer<typeof Schema>`), not the other way round.
-- Never index arrays with `[i]`; use `.at(i)` and handle the `undefined` it can return.
+- Never read an array or tuple by position with brackets: no `items[0]`, `items[i]`, or
+  `entry[1]` on an `Object.entries` pair, not even when the type says it is there. Use
+  `.at(i)` and handle the `undefined` it can return, or destructure
+  (`const [key, value] = entry`). Brackets are for records' keys only (`answers[id]`).
 - More than three parameters, or two or more with a boolean or number among them, become one
   object parameter: `saveDraft({ orgId, createdBy, id, draft })`.
 - A ternary is only for a simple expression that fits on one line. Anything longer (nested,
@@ -144,6 +177,10 @@ experienced Go programmers. When writing or changing Go:
   the change's commit type, and commit there.
 - Never push; pushing is the user's call.
 - Never push to `main`; changes reach it only through a merged pull request.
+- Build a larger feature in stages, laid out up front. Finish one stage, verify it (typecheck,
+  tests, lint), and stop for the user's review. Commit it alone once they approve, then start
+  the next, so a reviewer can follow the change commit by commit. Work from a later stage stays
+  out of the current commit.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

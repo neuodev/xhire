@@ -6,11 +6,13 @@ import { db, matchRank, type Tables } from "@/db";
 import { type Location, LocationSchema } from "@/schemas/locations";
 import { allNames, typedName } from "@/schemas/names";
 
-// How many places a search returns: enough to pick from, few enough to scan.
+/** How many places a search returns: enough to pick from, few enough to scan. */
 const SEARCH_LIMIT = 10;
 
-// What an organization can use: our seeded list, and the places it added itself. Without an
-// organization (a candidate), our seeded list only.
+/**
+ * What an organization can use: our seeded list, and the places it added itself. Without an
+ * organization (a candidate), our seeded list only.
+ */
 export function availableTo(orgId: OrgId | null) {
 	return (eb: ExpressionBuilder<Tables & { parent: Tables["locations"] }, "locations">) => {
 		if (orgId === null) return eb("locations.orgId", "is", null);
@@ -18,7 +20,7 @@ export function availableTo(orgId: OrgId | null) {
 	};
 }
 
-// Locations as LocationSchema reads them: each with its governorate's name.
+/** Locations as LocationSchema reads them: each with its governorate's name. */
 export function selectLocations() {
 	return db
 		.selectFrom("locations")
@@ -37,8 +39,10 @@ export function selectLocations() {
 }
 
 export class Locations {
-	// A place the organization can use (a listed one, with orgId null); null for an unknown id
-	// or another's custom place.
+	/**
+	 * A place the organization can use (a listed one, with orgId null); null for an unknown id
+	 * or another's custom place.
+	 */
 	async get(orgId: OrgId | null, id: string): Promise<Location | null> {
 		const row = await selectLocations()
 			.where("locations.id", "=", id)
@@ -47,11 +51,13 @@ export class Locations {
 		return row === undefined ? null : LocationSchema.parse(row);
 	}
 
-	// The places matching what the user typed, best first: districts and the organization's own
-	// places before governorates, since a job is usually somewhere more precise than a whole
-	// governorate; then a match at the start of a name, at the start of a word, anywhere. With
-	// nothing typed, the places the organization's jobs use (see recent()). With orgId null (a
-	// candidate), our list only.
+	/**
+	 * The places matching what the user typed, best first: districts and the organization's own
+	 * places before governorates, since a job is usually somewhere more precise than a whole
+	 * governorate; then a match at the start of a name, at the start of a word, anywhere. With
+	 * nothing typed, the places the organization's jobs use (see recent()). With orgId null (a
+	 * candidate), our list only.
+	 */
 	async search(orgId: OrgId | null, query: string): Promise<Location[]> {
 		const text = searchable(query);
 		if (text === "") return this.recent(orgId);
@@ -68,9 +74,11 @@ export class Locations {
 		return z.array(LocationSchema).parse(rows);
 	}
 
-	// The places the organization's jobs are based in, most recently worked on first: what a
-	// recruiter most likely picks again. None for an organization with no located jobs yet, or
-	// without an organization.
+	/**
+	 * The places the organization's jobs are based in, most recently worked on first: what a
+	 * recruiter most likely picks again. None for an organization with no located jobs yet, or
+	 * without an organization.
+	 */
 	async recent(orgId: OrgId | null): Promise<Location[]> {
 		if (orgId === null) return [];
 		const rows = await selectLocations()
@@ -83,8 +91,10 @@ export class Locations {
 		return z.array(LocationSchema).parse(rows);
 	}
 
-	// The place this text names exactly, in either language or by one of its aliases; null when
-	// none, or several, do.
+	/**
+	 * The place this text names exactly, in either language or by one of its aliases; null when
+	 * none, or several, do.
+	 */
 	async find(orgId: OrgId | null, text: string): Promise<Location | null> {
 		const wanted = searchable(text);
 		const matches = (await this.search(orgId, text)).filter((location) =>
@@ -95,9 +105,11 @@ export class Locations {
 		return match;
 	}
 
-	// The organization's own place for a name our list lacks, created on first use: typing the
-	// same name again (in any spelling searchable() treats as one) finds the same row. The name
-	// is kept in the language it was typed in.
+	/**
+	 * The organization's own place for a name our list lacks, created on first use: typing the
+	 * same name again (in any spelling searchable() treats as one) finds the same row. The name
+	 * is kept in the language it was typed in.
+	 */
 	async add(orgId: OrgId, name: string): Promise<Location> {
 		const typed = name.trim();
 		const search = searchable(typed);

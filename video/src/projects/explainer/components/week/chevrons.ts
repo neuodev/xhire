@@ -1,7 +1,9 @@
 import { createIcon } from "@/shared/icons/icon";
 
-// The calendar's previous and next arrows, from lucide (ISC). Kept here: only the calendar
-// uses them.
+/**
+ * The calendar's previous and next arrows, from lucide (ISC). Kept here: only the calendar
+ * uses them.
+ */
 export const LucideChevronLeft = createIcon({
 	width: 24,
 	height: 24,

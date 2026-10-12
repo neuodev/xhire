@@ -14,14 +14,18 @@ import { SkillsInput } from "@/components/common/skills";
 import type { FieldState } from "@/hooks/autosave";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
-// Every field of the profile, each with its state. Onboarding binds them all to one form, saved
-// at once (see OnboardingForm); the profile page gives each its own autosave (see ProfileEditor).
+/**
+ * Every field of the profile, each with its state. Onboarding binds them all to one form, saved
+ * at once (see OnboardingForm); the profile page gives each its own autosave (see ProfileEditor).
+ */
 export type ProfileFieldStates = { [K in keyof ProfileForm]: FieldState<ProfileForm[K]> };
 
 type TextName = "firstName" | "lastName" | "github" | "linkedin" | "portfolio";
 
-// A candidate's profile, as fields: their photo, who they are and where they live, their
-// experience and skills, then their work online. The photo saves on its own, straight to Clerk.
+/**
+ * A candidate's profile, as fields: their photo, who they are and where they live, their
+ * experience and skills, then their work online. The photo saves on its own, straight to Clerk.
+ */
 export function ProfileFields({ fields }: { fields: ProfileFieldStates }) {
 	const t = useTranslations("profile");
 	return (
@@ -50,7 +54,7 @@ export function ProfileFields({ fields }: { fields: ProfileFieldStates }) {
 	);
 }
 
-// A field's error, as its message in the page's language.
+/** A field's error, as its message in the page's language. */
 export function useErrorMessage() {
 	const t = useTranslations("profile.errors");
 	return (message: string | undefined) => {
@@ -60,7 +64,7 @@ export function useErrorMessage() {
 	};
 }
 
-// A text field. Usernames and URLs read left to right in Arabic too.
+/** A text field. Usernames and URLs read left to right in Arabic too. */
 function TextField({
 	name,
 	state,
@@ -99,14 +103,14 @@ function direction(ltr: boolean | undefined): "ltr" | undefined {
 	return undefined;
 }
 
-// What a link field takes, for the ones that can be given more than one way.
+/** What a link field takes, for the ones that can be given more than one way. */
 function Hint({ name }: { name: TextName }) {
 	const t = useTranslations("profile.hints");
 	if (name !== "github" && name !== "linkedin") return null;
 	return <p className="text-body-sm text-mute">{t(name)}</p>;
 }
 
-// Their phone number, grouped as it is typed.
+/** Their phone number, grouped as it is typed. */
 function PhoneField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
@@ -125,9 +129,11 @@ function PhoneField({ state }: { state: FieldState<string> }) {
 	);
 }
 
-// How many years they have worked in their field, in whole years. Typed as text with a numeric
-// keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
-// and the field never steps on a scroll. Narrow: it holds two digits.
+/**
+ * How many years they have worked in their field, in whole years. Typed as text with a numeric
+ * keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
+ * and the field never steps on a scroll. Narrow: it holds two digits.
+ */
 function ExperienceField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
@@ -149,8 +155,10 @@ function ExperienceField({ state }: { state: FieldState<string> }) {
 	);
 }
 
-// What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
-// skills jobs ask for, so the two can be matched.
+/**
+ * What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
+ * skills jobs ask for, so the two can be matched.
+ */
 function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
@@ -170,7 +178,7 @@ function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 	);
 }
 
-// Where they live, from our list of Egypt's places, as on a job's address.
+/** Where they live, from our list of Egypt's places, as on a job's address. */
 function PlaceField({
 	state,
 }: {

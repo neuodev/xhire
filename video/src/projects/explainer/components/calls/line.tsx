@@ -5,11 +5,13 @@ import { type Applicant, applicants, arrival } from "@/projects/explainer/compon
 import { Person } from "@/projects/explainer/components/line/person";
 import { useFormat } from "@/projects/explainer/format";
 
-// The frame the line starts coming in, front first.
+/** The frame the line starts coming in, front first. */
 const ENTER = 2;
 
-// The front of the line of 300, waiting for the call card. Whoever is called leaves the line
-// (the seat draws them from then on) and everyone behind moves up a place.
+/**
+ * The front of the line of 300, waiting for the call card. Whoever is called leaves the line
+ * (the seat draws them from then on) and everyone behind moves up a place.
+ */
 export function Line() {
 	const frame = useCurrentFrame();
 	const waiting = applicants.slice(0, DRAWN).filter((applicant) => !called({ frame, applicant }));
@@ -26,15 +28,17 @@ export function Line() {
 	);
 }
 
-// Whether this person has already left the line for their call.
+/** Whether this person has already left the line for their call. */
 function called({ frame, applicant }: { frame: number; applicant: Applicant }): boolean {
 	const call = calls.at(applicant.position);
 	if (!call) return false;
 	return frame >= call.start;
 }
 
-// One person in line, one place further up for every call ahead of them. In portrait the tail
-// of the wound line shows faintly, so they sit inside a layer at that strength.
+/**
+ * One person in line, one place further up for every call ahead of them. In portrait the tail
+ * of the wound line shows faintly, so they sit inside a layer at that strength.
+ */
 function Waiting({ applicant }: { applicant: Applicant }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();

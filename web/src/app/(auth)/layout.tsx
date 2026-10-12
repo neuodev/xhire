@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { Logo } from "@/components/logo";
 
-// Sign-in and sign-up: Clerk's card under the logo, which leads home.
+/** Sign-in and sign-up: Clerk's card under the logo, which leads home. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
 	return (
 		<main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-6">

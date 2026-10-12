@@ -3,9 +3,9 @@ import { useTranslations } from "next-intl";
 
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
 
-// The small blue tags the page repeats, each drawn in one place.
+/** The small blue tags the page repeats, each drawn in one place. */
 
-// A job that is taking applicants.
+/** A job that is taking applicants. */
 export function Open() {
 	const t = useTranslations("journey.job");
 	return (
@@ -15,7 +15,7 @@ export function Open() {
 	);
 }
 
-// The waitlist discount, as "-20%": blue on the page, white on a dark button.
+/** The waitlist discount, as "-20%": blue on the page, white on a dark button. */
 export function Discount({ inverted = false }: { inverted?: boolean }) {
 	return (
 		<span

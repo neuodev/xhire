@@ -5,8 +5,10 @@ import { AliasesSchema, json, localName, NameSchema } from "@/schemas/names";
 
 export const LOCATION_KINDS = ["governorate", "district", "custom"] as const;
 
-// A location as read: the place, with its governorate's name, so it shows as "Nasr City,
-// Cairo" without another read.
+/**
+ * A location as read: the place, with its governorate's name, so it shows as "Nasr City,
+ * Cairo" without another read.
+ */
 export const LocationSchema = z
 	.strictObject({
 		id: z.uuid(),
@@ -26,7 +28,7 @@ export const LocationSchema = z
 
 export type Location = z.output<typeof LocationSchema>;
 
-// What a form or a search result keeps of a place: enough to save it and to show it.
+/** What a form or a search result keeps of a place: enough to save it and to show it. */
 export const ChosenLocationSchema = z.strictObject({
 	id: z.uuid(),
 	name: NameSchema,
@@ -43,7 +45,7 @@ export function chosenLocation(location: Location): ChosenLocation {
 	};
 }
 
-// How a place reads in a language: its name, then its governorate's ("Nasr City, Cairo").
+/** How a place reads in a language: its name, then its governorate's ("Nasr City, Cairo"). */
 export function locationLabel(location: ChosenLocation, locale: Locale): string {
 	const name = localName(location.name, locale);
 	if (location.parent === null) return name;

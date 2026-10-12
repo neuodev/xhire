@@ -7,9 +7,11 @@ import { Fade } from "@/projects/explainer/components/line/fade";
 import { Stage } from "@/projects/explainer/components/stage";
 import type { VersionProps } from "@/projects/explainer/format";
 
-// "وبعدها screening calls، واحد واحد": the line of 300 waits for one screening call card. One by
-// one, the person at the front sits in it for 15 minutes and leaves, and the line moves up a
-// place, while the count of those called creeps from 0 toward 300.
+/**
+ * "وبعدها screening calls، واحد واحد": the line of 300 waits for one screening call card. One by
+ * one, the person at the front sits in it for 15 minutes and leaves, and the line moves up a
+ * place, while the count of those called creeps from 0 toward 300.
+ */
 export function Calls({ format, theme, language }: VersionProps) {
 	return (
 		<Stage

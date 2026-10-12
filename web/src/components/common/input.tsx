@@ -3,23 +3,29 @@ import type { ComponentProps } from "react";
 
 import { SavingSpinner, textSide } from "@/components/common/saving";
 
-// DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
-// control drawn as one (inputs, text areas, the select's trigger).
+/**
+ * DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
+ * control drawn as one (inputs, text areas, the select's trigger).
+ */
 export const control = cva(
 	"w-full rounded-sm border border-hairline bg-canvas-elevated px-3 text-body-md text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
 );
 
-// Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both
-// read right. An empty field follows the page instead: "auto" with no text resolves to
-// left-to-right, which would push an Arabic placeholder to the wrong side.
+/**
+ * Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both
+ * read right. An empty field follows the page instead: "auto" with no text resolves to
+ * left-to-right, which would push an Arabic placeholder to the wrong side.
+ */
 export function textDirection(value: ComponentProps<"input">["value"]): "auto" | undefined {
 	if (value === undefined || value === "") return undefined;
 	return "auto";
 }
 
 type InputProps = ComponentProps<"input"> & {
-	// For an input whose value saves itself: true shows a spinner at the end of its text while it
-	// saves. Left out, the input has no room for one.
+	/**
+	 * For an input whose value saves itself: true shows a spinner at the end of its text while it
+	 * saves. Left out, the input has no room for one.
+	 */
 	saving?: boolean;
 };
 
@@ -40,7 +46,7 @@ export function Input({ className, saving, ...props }: InputProps) {
 	);
 }
 
-// Room at the end of an input for its saving spinner, when it has one.
+/** Room at the end of an input for its saving spinner, when it has one. */
 export function roomForSpinner(saving: boolean | undefined): string | null {
 	if (saving === undefined) return null;
 	return "pe-9";

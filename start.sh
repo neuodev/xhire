@@ -64,6 +64,30 @@ if [[ -z "$(get_env engine/.env TEMPORAL_API_KEY)" ]]; then
 	set_env engine/.env TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
 fi
 
+# Web signals the engine's workflows over Temporal's HTTP API, with the same key. Its env file
+# holds keys only you have (Clerk's), so it is filled in only once you have created it.
+WEB_ENV=web/.env.development.local
+if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_HTTP_URL)" ]]; then
+	set_env "$WEB_ENV" TEMPORAL_HTTP_URL http://localhost:7243
+fi
+if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_API_KEY)" ]]; then
+	set_env "$WEB_ENV" TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
+fi
+
+# The engine queries web's local D1 database, a SQLite file Miniflare creates on the first
+# migration, under a hashed name: on a fresh checkout, migrations run first so it exists.
+D1_DIR=web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject
+d1_file() {
+	find "$D1_DIR" -name '*.sqlite' ! -name metadata.sqlite 2>/dev/null | head -1
+}
+if [[ -z "$(d1_file)" ]]; then
+	echo "Creating the local D1 database..."
+	pnpm web migrate:local
+fi
+if [[ "$(get_env engine/.env D1_FILE)" != "../$(d1_file)" ]]; then
+	set_env engine/.env D1_FILE "../$(d1_file)"
+fi
+
 echo "Starting Docker services..."
 docker compose up -d
 

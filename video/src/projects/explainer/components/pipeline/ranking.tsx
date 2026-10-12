@@ -12,9 +12,11 @@ import { numeral } from "@/shared/type";
 
 const AVATAR = 64;
 
-// The best five where the river ends, ranked. On "أحسن" the first lifts off with a blue ring
-// and its rank, and the other four step back. Landscape lists them by name beside the river's
-// end; portrait lines up their faces under it (podium.tsx).
+/**
+ * The best five where the river ends, ranked. On "أحسن" the first lifts off with a blue ring
+ * and its rank, and the other four step back. Landscape lists them by name beside the river's
+ * end; portrait lines up their faces under it (podium.tsx).
+ */
 export function Ranking() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -34,8 +36,10 @@ export function Ranking() {
 	);
 }
 
-// One of the five: it slides out of the river, the fifth first and the first last. The stack
-// sits where the river ends: on its left in Arabic (x 140), on its right in English (x 1340).
+/**
+ * One of the five: it slides out of the river, the fifth first and the first last. The stack
+ * sits where the river ends: on its left in Arabic (x 140), on its right in English (x 1340).
+ */
 function Row({ person }: { person: Person }) {
 	const frame = useCurrentFrame();
 	const enter = progress({
@@ -106,7 +110,7 @@ function Row({ person }: { person: Person }) {
 	);
 }
 
-// DESIGN.md's floating shadow under a row, faded in as it lifts.
+/** DESIGN.md's floating shadow under a row, faded in as it lifts. */
 function Shadow({ strength }: { strength: number }) {
 	if (strength <= 0) return null;
 
@@ -123,7 +127,7 @@ function Shadow({ strength }: { strength: number }) {
 	);
 }
 
-// The first one's rank, at the end of its row.
+/** The first one's rank, at the end of its row. */
 function Rank({ person, shown }: { person: Person; shown: number }) {
 	if (person.rank !== 1 || shown <= 0) return null;
 

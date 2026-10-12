@@ -7,8 +7,10 @@ import { LucideCheck } from "@/shared/icons";
 import { color, space } from "@/shared/theme";
 import { numeral } from "@/shared/type";
 
-// Under the lens, the applicants read so far counting up to all 300, with a blue check once
-// every one is done.
+/**
+ * Under the lens, the applicants read so far counting up to all 300, with a blue check once
+ * every one is done.
+ */
 export function Counter() {
 	const frame = useCurrentFrame();
 	const { lens, counter } = useLayout();
@@ -44,8 +46,10 @@ export function Counter() {
 	);
 }
 
-// "300 من 300", "300 of 300": the running count in ink, the total in grey, the check beside it
-// where the line ends (its left in Arabic, its right in English).
+/**
+ * "300 من 300", "300 of 300": the running count in ink, the total in grey, the check beside it
+ * where the line ends (its left in Arabic, its right in English).
+ */
 function Count({ read, frame }: { read: number; frame: number }) {
 	return (
 		<div
@@ -65,7 +69,7 @@ function Count({ read, frame }: { read: number; frame: number }) {
 	);
 }
 
-// The count in a box as wide as the total, so the line never shifts as digits are added.
+/** The count in a box as wide as the total, so the line never shifts as digits are added. */
 function Running({ read }: { read: number }) {
 	return (
 		<span style={{ display: "grid", color: color("ink") }}>
@@ -75,7 +79,7 @@ function Running({ read }: { read: number }) {
 	);
 }
 
-// A small blue check that draws itself once all 300 are read.
+/** A small blue check that draws itself once all 300 are read. */
 function Check({ frame }: { frame: number }) {
 	const shown = progress({ frame, at: beats.done, frames: 10 });
 	if (shown <= 0) return null;

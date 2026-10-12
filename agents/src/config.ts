@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
 
-// Locally the settings come from agents/.env (see .env.example); on the VPS they are real
-// environment variables. loadEnvFile never overwrites a variable that is already set, so a
-// real environment variable wins over the file.
+/**
+ * Locally the settings come from agents/.env (see .env.example); on the VPS they are real
+ * environment variables. loadEnvFile never overwrites a variable that is already set, so a
+ * real environment variable wins over the file.
+ */
 const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 

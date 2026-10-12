@@ -9,8 +9,10 @@ import type { Tool } from "@/mcp/tool";
 import { draftingTools } from "@/mcp/tools/agent";
 import { recruiterTools } from "@/mcp/tools/recruiter";
 
-// The whitelist: which tools exist for this caller. The server is built per request from it,
-// so a tool outside the list is not hidden or refused; it does not exist for that caller.
+/**
+ * The whitelist: which tools exist for this caller. The server is built per request from it,
+ * so a tool outside the list is not hidden or refused; it does not exist for that caller.
+ */
 export async function listTools(principal: Principal): Promise<Tool[]> {
 	if (principal.kind === "recruiter") return earlyAccessRecruiterTools(principal.userId);
 	// Our agent: one entry per task (AGENT_TASKS in @xhire/common).
@@ -20,9 +22,11 @@ export async function listTools(principal: Principal): Promise<Tool[]> {
 	}
 }
 
-// Until launch, a recruiter without early access has no tools, as the platform is closed to
-// them (see auth/access.ts). Our agent keeps its own: only the job page of a recruiter with
-// early access can start it.
+/**
+ * Until launch, a recruiter without early access has no tools, as the platform is closed to
+ * them (see auth/access.ts). Our agent keeps its own: only the job page of a recruiter with
+ * early access can start it.
+ */
 async function earlyAccessRecruiterTools(userId: UserId): Promise<Tool[]> {
 	if (!(await hasEarlyAccess(userId))) return [];
 	return recruiterTools(userId);

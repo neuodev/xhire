@@ -10,15 +10,17 @@ import { Avatar } from "@/components/landing/scenes/avatar";
 import { type SceneProps, useFlow } from "@/components/landing/scenes/scene";
 import { Mark } from "@/components/logo";
 
-// The CVs run past the lens on a loop: their size, spacing and speed, and the lens's span.
+/** The CVs run past the lens on a loop: their size, spacing and speed, and the lens's span. */
 const CV = { width: 116, gap: 150, count: 8, speed: 72, top: 112 };
 const LENS = { from: 340, to: 220 };
 const SOURCES = ["cv", "github", "linkedin"] as const;
 const PASS_RATE = START.task / START.applied;
 const ORDERS = Array.from({ length: CV.count }, (_, order) => order);
 
-// Where a CV is, by its centre: it enters on the right and leaves on the left (mirrored in
-// English). Each lap it comes back as a new applicant, who passes or not.
+/**
+ * Where a CV is, by its centre: it enters on the right and leaves on the left (mirrored in
+ * English). Each lap it comes back as a new applicant, who passes or not.
+ */
 function place({ order, time }: { order: number; time: number }) {
 	const run = time * CV.speed + order * CV.gap;
 	const lap = Math.floor(run / (CV.count * CV.gap));
@@ -26,8 +28,10 @@ function place({ order, time }: { order: number; time: number }) {
 	return { centre, lap, passes: seeded(order * 13 + lap * 7) < PASS_RATE };
 }
 
-// Step 3: every CV passes under the lens, which reads it and checks its GitHub and LinkedIn;
-// the ones that fit come out blue with their match, the rest fade.
+/**
+ * Step 3: every CV passes under the lens, which reads it and checks its GitHub and LinkedIn;
+ * the ones that fit come out blue with their match, the rest fade.
+ */
 export function Screen({ p, time }: SceneProps) {
 	const reading = ORDERS.map((order) => place({ order, time })).find(
 		({ centre }) => centre < LENS.from && centre > LENS.to,

@@ -25,7 +25,7 @@ async function profile(): Promise<CandidateProfile> {
 	};
 }
 
-// A skill from our catalogue.
+/** A skill from our catalogue. */
 async function catalogued(name: string): Promise<Skill> {
 	const skill = await skills.find(null, name);
 	if (skill === null) throw new Error(`${name} should be in the catalogue`);
@@ -38,7 +38,7 @@ const [react, typescript, go] = await Promise.all([
 	catalogued("Go"),
 ]);
 
-// A different file under a fresh key, as each upload gets.
+/** A different file under a fresh key, as each upload gets. */
 function newCv() {
 	return {
 		key: `cvs/${crypto.randomUUID()}.pdf`,
@@ -48,7 +48,7 @@ function newCv() {
 	};
 }
 
-// The ids of the candidate's skills, in order.
+/** The ids of the candidate's skills, in order. */
 async function skillIds(userId: ReturnType<typeof newUserId>): Promise<string[]> {
 	return (await candidates.skills(userId)).map((skill) => skill.id);
 }

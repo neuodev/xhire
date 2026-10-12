@@ -24,13 +24,15 @@ import { jobsPostedPerMonth } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Outcome, Scenario } from "@/cost/simulate";
 
-// The side panel: every control of the scenario, one group each, top to bottom in the order
-// a job runs (price, applicants, the call's length, who goes on) and then the market.
-//
-// Every group takes the same three props: the scenario, what the model makes of it
-// (`outcome`, for the prices shown next to the margins) and `onChange`, called with the
-// whole new scenario. Each builds that scenario with a function from scenario.ts, so no
-// rule lives here.
+/**
+ * The side panel: every control of the scenario, one group each, top to bottom in the order
+ * a job runs (price, applicants, the call's length, who goes on) and then the market.
+ *
+ * Every group takes the same three props: the scenario, what the model makes of it
+ * (`outcome`, for the prices shown next to the margins) and `onChange`, called with the
+ * whole new scenario. Each builds that scenario with a function from scenario.ts, so no
+ * rule lives here.
+ */
 
 type Props = {
 	scenario: Scenario;
@@ -38,7 +40,7 @@ type Props = {
 	onChange(scenario: Scenario): void;
 };
 
-// Kept in view on wide screens while the numbers beside it move.
+/** Kept in view on wide screens while the numbers beside it move. */
 export function Controls(props: Props) {
 	return (
 		<aside className="flex flex-col gap-6 rounded-md border border-hairline bg-canvas-elevated p-5 lg:sticky lg:top-6">
@@ -54,7 +56,7 @@ export function Controls(props: Props) {
 
 // --- Gross margin -----------------------------------------------------------------------
 
-// A preset for every stage at once, then a slider per stage.
+/** A preset for every stage at once, then a slider per stage. */
 function Margins({ scenario, outcome, onChange }: Props) {
 	return (
 		<Group title="Gross margin" note="The share of our price we keep after paying vendors.">
@@ -79,10 +81,12 @@ function Margins({ scenario, outcome, onChange }: Props) {
 	);
 }
 
-// One stage's margin, with what a candidate costs us there and what we would charge.
-//
-//   Interview: 56%
-//   Costs 95.91 EGP, priced at 220 EGP per candidate
+/**
+ * One stage's margin, with what a candidate costs us there and what we would charge.
+ *
+ *   Interview: 56%
+ *   Costs 95.91 EGP, priced at 220 EGP per candidate
+ */
 function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: number): void }) {
 	return (
 		<Setting
@@ -130,8 +134,10 @@ function Applicants({ scenario, onChange }: Props) {
 
 // --- Screening call ---------------------------------------------------------------------
 
-// How long the screening call runs. A longer call costs more per candidate (speech and voice
-// are billed by the minute), so its price moves at the same margin.
+/**
+ * How long the screening call runs. A longer call costs more per candidate (speech and voice
+ * are billed by the minute), so its price moves at the same margin.
+ */
 function CallLength({ scenario, onChange }: Props) {
 	return (
 		<Group
@@ -152,15 +158,17 @@ function CallLength({ scenario, onChange }: Props) {
 
 // --- Who goes on ------------------------------------------------------------------------
 
-// Each reached stage's label, and the word for its candidates in the next stage's note.
+/** Each reached stage's label, and the word for its candidates in the next stage's note. */
 const REACHED_WORDS: Record<Reached, { label: string; word: string }> = {
 	called: { label: "Called", word: "called" },
 	assessed: { label: "Assessed", word: "assessed" },
 	interviewed: { label: "Interviewed", word: "interviewed" },
 };
 
-// How many applicants reach each stage after screening. Each stage holds at most the one
-// before it; scenario.ts brings the later ones down when an earlier one drops below them.
+/**
+ * How many applicants reach each stage after screening. Each stage holds at most the one
+ * before it; scenario.ts brings the later ones down when an earlier one drops below them.
+ */
 function Reach({ scenario, onChange }: Props) {
 	const counts = countsOf(scenario);
 	const most = mostOf(scenario);
@@ -210,12 +218,14 @@ function ReachCount({
 	);
 }
 
-// A stage's count as a share of the stage before it (when that is not the applicants) and of
-// all applicants.
-//
-//   called 40 of 100      → "40% of applicants"
-//   assessed 20, called 40 → "50% of those called, 20% of applicants"
-//   interviewed 0, assessed 0 → "– of those assessed, 0% of applicants" (nothing to divide by)
+/**
+ * A stage's count as a share of the stage before it (when that is not the applicants) and of
+ * all applicants.
+ *
+ *   called 40 of 100      → "40% of applicants"
+ *   assessed 20, called 40 → "50% of those called, 20% of applicants"
+ *   interviewed 0, assessed 0 → "– of those assessed, 0% of applicants" (nothing to divide by)
+ */
 function reachNote({
 	stage,
 	counts,
@@ -254,10 +264,12 @@ function Interviewers({ scenario, onChange }: Props) {
 	);
 }
 
-// Our share of the jobs posted each month: how many jobs share the fixed bills, and how many
-// the month's totals count.
-//
-//   10,700 jobs posted a month at 25% → 2,675 jobs
+/**
+ * Our share of the jobs posted each month: how many jobs share the fixed bills, and how many
+ * the month's totals count.
+ *
+ *   10,700 jobs posted a month at 25% → 2,675 jobs
+ */
 function MarketShare({ scenario, outcome, onChange }: Props) {
 	return (
 		<Group

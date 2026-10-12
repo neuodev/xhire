@@ -1,73 +1,19 @@
-import { newOrgId, newSha256, newUserId } from "@test/fixtures";
-import type { OrgId, UserId } from "@xhire/common";
+import { newOrgId, newSha256 } from "@test/fixtures";
+import { candidate, job } from "@test/seed";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
-import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
-import { Locations } from "@/models/locations";
-import { Skills } from "@/models/skills";
 import { MAX_MONTHLY_SALARY, type Salary } from "@/schemas/applications";
-import type { Cv } from "@/schemas/cvs";
-import type { Job } from "@/schemas/jobs";
 
-// The salary these tests apply with, unless they say otherwise.
+/** The salary these tests apply with, unless they say otherwise. */
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 
 const applications = new Applications();
-const candidates = new Candidates();
 const cvs = new Cvs();
 const jobs = new Jobs();
-const locations = new Locations();
-const skills = new Skills();
-
-// An onboarded candidate and the CV they onboarded with.
-async function candidate(): Promise<{ userId: UserId; cv: Cv }> {
-	const place = await locations.find(null, "Maadi");
-	if (place === null) throw new Error("Maadi should be seeded");
-	const userId = newUserId();
-	const saved = await candidates.onboard({
-		userId,
-		profile: {
-			phone: "+201001234567",
-			locationId: place.id,
-			github: null,
-			linkedin: null,
-			portfolio: null,
-			experienceYears: 3,
-		},
-		skillIds: [],
-		cv: { key: `cvs/${userId}/first.pdf`, name: "Sara.pdf", size: 1000, sha256: newSha256() },
-	});
-	if (saved.cv === null) throw new Error("onboarding should add the CV");
-	return { userId, cv: saved.cv };
-}
-
-// A complete job, published unless asked to stay a draft.
-async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
-	const draft = await jobs.create(orgId, newUserId());
-	const [place, react] = await Promise.all([
-		locations.find(orgId, "New Cairo"),
-		skills.find(orgId, "React"),
-	]);
-	if (place === null || react === null) throw new Error("New Cairo and React should be seeded");
-	await jobs.setSkills(orgId, draft.id, [react.id]);
-	await jobs.update(orgId, draft.id, {
-		role: "Frontend Engineer",
-		description: "Build our dashboard.",
-		seniority: "mid",
-		employmentType: "full-time",
-		workplace: "hybrid",
-		locationId: place.id,
-	});
-	if (!publish) return draft;
-	const result = await jobs.publish(orgId, draft.id);
-	if (result?.published !== true) throw new Error("the job should have been published");
-	return result.job;
-}
-
 describe("Applications.apply", () => {
 	it("applies the candidate to an open job with one of their CVs", async () => {
 		const { userId, cv } = await candidate();
@@ -239,6 +185,18 @@ describe("Applications.get", () => {
 		const open = await job(newOrgId());
 
 		expect(await applications.get(userId, open.id)).toBeNull();
+	});
+});
+
+describe("Applications.byId", () => {
+	it("returns any application by its id, and null for an unknown one", async () => {
+		const { userId, cv } = await candidate();
+		const open = await job(newOrgId());
+		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		if (applied === null) throw new Error("the candidate should have applied");
+
+		expect(await applications.byId(applied.id)).toEqual(applied);
+		expect(await applications.byId(crypto.randomUUID())).toBeNull();
 	});
 });
 

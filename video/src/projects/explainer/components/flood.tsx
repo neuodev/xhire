@@ -7,8 +7,10 @@ import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 import type { VersionProps } from "@/projects/explainer/format";
 
-// "We needed a senior software engineer": Ahmed's LinkedIn post draws more than 300 applicants
-// and a pile of CVs, which the next scene opens into a sea.
+/**
+ * "We needed a senior software engineer": Ahmed's LinkedIn post draws more than 300 applicants
+ * and a pile of CVs, which the next scene opens into a sea.
+ */
 export function Flood({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
@@ -24,7 +26,7 @@ export function Flood({ format, theme, language }: VersionProps) {
 	);
 }
 
-// The whole scene fading to the plain canvas over its last frames, into the next scene.
+/** The whole scene fading to the plain canvas over its last frames, into the next scene. */
 function Fade({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 

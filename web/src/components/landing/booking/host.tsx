@@ -7,7 +7,7 @@ import type { Place } from "@/components/landing/booking/place";
 
 type Props = { event: Event; length: number; onLength(length: number): void; place: Place | null };
 
-// Who the call is with, its length, where it happens and the time zone its times are in.
+/** Who the call is with, its length, where it happens and the time zone its times are in. */
 export function Host({ event, length, onLength, place }: Props) {
 	const t = useTranslations("booking");
 
@@ -51,7 +51,7 @@ function Zone({ place }: { place: Place | null }) {
 	);
 }
 
-// The call's length in minutes, as a segmented switch: 15 | 30 | 60.
+/** The call's length in minutes, as a segmented switch: 15 | 30 | 60. */
 function Lengths({
 	lengths,
 	length,

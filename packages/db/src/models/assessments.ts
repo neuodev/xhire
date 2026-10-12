@@ -10,7 +10,7 @@ import {
 	type NewAssessment,
 } from "@/schemas/assessments";
 
-// What an organization can see: its own assessments and the shared library.
+/** What an organization can see: its own assessments and the shared library. */
 export function visibleTo(orgId: OrgId) {
 	return (eb: ExpressionBuilder<Tables, "assessments">) =>
 		eb.or([eb("orgId", "=", orgId), eb("orgId", "is", null)]);
@@ -40,7 +40,7 @@ export class Assessments {
 		return AssessmentSchema.parse(row);
 	}
 
-	// An assessment the organization owns, or one from the library.
+	/** An assessment the organization owns, or one from the library. */
 	async get(orgId: OrgId, id: string): Promise<Assessment | null> {
 		const row = await db
 			.selectFrom("assessments")
@@ -51,7 +51,7 @@ export class Assessments {
 		return row === undefined ? null : AssessmentSchema.parse(row);
 	}
 
-	// The organization's own assessments and the library, newest first.
+	/** The organization's own assessments and the library, newest first. */
 	async list(orgId: OrgId): Promise<Assessment[]> {
 		const rows = await db
 			.selectFrom("assessments")
@@ -63,8 +63,10 @@ export class Assessments {
 		return z.array(AssessmentSchema).parse(rows);
 	}
 
-	// Only the organization's own assessments can change; the library is ours. Fields the
-	// patch leaves out are kept. Null when the organization owns no assessment with this id.
+	/**
+	 * Only the organization's own assessments can change; the library is ours. Fields the
+	 * patch leaves out are kept. Null when the organization owns no assessment with this id.
+	 */
 	async update(orgId: OrgId, id: string, patch: AssessmentPatch): Promise<Assessment | null> {
 		const row = await db
 			.updateTable("assessments")

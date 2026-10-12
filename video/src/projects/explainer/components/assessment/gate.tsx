@@ -12,8 +12,10 @@ import { pick } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color, radius, space } from "@/shared/theme";
 
-// The gate's frame: the card's size with `GATE.pad` of air on every side, 504 x 192, centred
-// on the gate's place in the format's lane.
+/**
+ * The gate's frame: the card's size with `GATE.pad` of air on every side, 504 x 192, centred
+ * on the gate's place in the format's lane.
+ */
 function frameOf(format: Format) {
 	const { gate } = LANES[format];
 	return {
@@ -24,8 +26,10 @@ function frameOf(format: Format) {
 	};
 }
 
-// The four corners, each an L of two strokes on the frame's outline, its outer corner rounded
-// as the frame's would be.
+/**
+ * The four corners, each an L of two strokes on the frame's outline, its outer corner rounded
+ * as the frame's would be.
+ */
 const CORNERS = [
 	{ id: "top-left", top: 0, left: 0 },
 	{ id: "top-right", top: 0, right: 0 },
@@ -35,10 +39,12 @@ const CORNERS = [
 
 type Corner = (typeof CORNERS)[number];
 
-// Xhire's gate: a scanner's viewfinder, four ink corners round the space a card fits in, behind
-// the cards so each one passes through it. As a card's verdict shows, the corners turn the
-// verdict's colour (blue for genuine work, red for poor work), a faint wash of it fills
-// the frame, and both settle back. It rises in as the scene opens.
+/**
+ * Xhire's gate: a scanner's viewfinder, four ink corners round the space a card fits in, behind
+ * the cards so each one passes through it. As a card's verdict shows, the corners turn the
+ * verdict's colour (blue for genuine work, red for poor work), a faint wash of it fills
+ * the frame, and both settle back. It rises in as the scene opens.
+ */
 export function Gate() {
 	const now = useCurrentFrame();
 	const frame = frameOf(useFormat());
@@ -71,8 +77,10 @@ export function Gate() {
 	);
 }
 
-// The wash's alpha as two hex digits: up to 0x14 (8%) at full light.
-// Example: lit 0.5 gives "0a".
+/**
+ * The wash's alpha as two hex digits: up to 0x14 (8%) at full light.
+ * Example: lit 0.5 gives "0a".
+ */
 function wash(lit: number): string {
 	return Math.round(0x14 * lit)
 		.toString(16)
@@ -102,8 +110,10 @@ function Bracket({ corner, edge }: { corner: Corner; edge: string }) {
 	);
 }
 
-// The colour the frame shows on a frame, and how lit it is: full as a verdict lands, fading
-// back to the hairline over `GATE.glow` frames. Before any verdict it is plain.
+/**
+ * The colour the frame shows on a frame, and how lit it is: full as a verdict lands, fading
+ * back to the hairline over `GATE.glow` frames. Before any verdict it is plain.
+ */
 function verdictAt(now: number): { tone: string; lit: number } {
 	const latest = submissions.filter((submission) => submission.at + 1 <= now).at(-1);
 	if (!latest) return { tone: color("link"), lit: 0 };
@@ -117,8 +127,10 @@ function verdictAt(now: number): { tone: string; lit: number } {
 	return { tone, lit };
 }
 
-// The gate's tab, sitting on the frame's top edge like a legend: Xhire's mark, so the viewer
-// knows whose check this is. Drawn over the cards, so a passing card never hides it.
+/**
+ * The gate's tab, sitting on the frame's top edge like a legend: Xhire's mark, so the viewer
+ * knows whose check this is. Drawn over the cards, so a passing card never hides it.
+ */
 export function Tab() {
 	const now = useCurrentFrame();
 	const format = useFormat();
@@ -149,8 +161,10 @@ export function Tab() {
 	);
 }
 
-// A thin blue line sweeping across the card in the gate as it settles, the way the lane runs:
-// right to left in Arabic, left to right in English.
+/**
+ * A thin blue line sweeping across the card in the gate as it settles, the way the lane runs:
+ * right to left in Arabic, left to right in English.
+ */
 export function ScanLine({ submission }: { submission: Submission }) {
 	const now = useCurrentFrame();
 	const { gate } = LANES[useFormat()];

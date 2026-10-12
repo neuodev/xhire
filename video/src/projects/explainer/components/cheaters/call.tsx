@@ -25,22 +25,26 @@ import {
 import type { IconProps } from "@/shared/icons/icon";
 import { border, color, radius, space, text } from "@/shared/theme";
 
-// The answer, word by word: the hidden AI writes it, the candidate reads it out just after.
-// The English one is short enough for the subtitle's single line.
+/**
+ * The answer, word by word: the hidden AI writes it, the candidate reads it out just after.
+ * The English one is short enough for the subtitle's single line.
+ */
 const ANSWER = translated({
 	ar: ["هحط", "cache", "قدام", "الـ", "database"],
 	en: ["Add", "a", "cache", "layer"],
 });
 
-// Frames between two words, and how far the spoken subtitle trails the AI's writing.
+/** Frames between two words, and how far the spoken subtitle trails the AI's writing. */
 const PACE = 3;
+/** How far the spoken subtitle trails the AI's writing. */
 const LAG = 6;
 
-// When the hidden screen slides in, and when the AI starts typing once it has settled.
+/** When the hidden screen slides in, and when the AI starts typing once it has settled. */
 function hidden(): number {
 	return beat.flip.interview;
 }
 
+/** When the AI starts typing, once the hidden screen has settled. */
 function typing(): number {
 	return hidden() + 6;
 }
@@ -51,52 +55,63 @@ const CONTROLS = [
 	{ id: "leave", icon: LucidePhoneOff },
 ];
 
-// A call button's size.
+/** A call button's size. */
 const CONTROL = 72;
 
-// A box in view px, from the view's top left corner.
+/** A box in view px, from the view's top left corner. */
 type Box = { left: number; top: number; width: number; height: number };
 
-// The view: the call, the hidden screen, and above each a 56 px row for its label (the "hidden"
-// chip is 56 px tall) with 24 px of air under it, so the chip never touches its card: head
-// 56 + 24 = 80.
+/**
+ * The view: the call, the hidden screen, and above each a 56 px row for its label (the "hidden"
+ * chip is 56 px tall) with 24 px of air under it, so the chip never touches its card: head
+ * 56 + 24 = 80.
+ */
 type View = {
 	width: number;
 	height: number;
 	head: number;
 	label: number;
 	pad: number;
-	// The call's label row and card, and the hidden screen: its label and card together, the
-	// card `head` below the top.
+	/**
+	 * The call's label row and card, and the hidden screen: its label and card together, the
+	 * card `head` below the top.
+	 */
 	seen: Box;
+	/** The call's card. */
 	interview: Box;
+	/** The hidden screen: its label and card together, the card `head` below the top. */
 	hidden: Box;
-	// How far the call sits from its place while it is alone, centred in the view, and how far
-	// the hidden screen slides in from, each along x and y.
+	/**
+	 * How far the call sits from its place while it is alone, centred in the view, and how far
+	 * the hidden screen slides in from, each along x and y.
+	 */
 	alone: { x: number; y: number };
+	/** How far the hidden screen slides in from, along x and y. */
 	slide: { x: number; y: number };
-	// Inside the call: the candidate's tile, their avatar and its top, and the subtitle strip.
+	/** Inside the call: the candidate's tile, their avatar and its top, and the subtitle strip. */
 	tile: { width: number; height: number; avatar: number; top: number; subtitle: number };
-	// The AI panel's top inside the hidden screen's card.
+	/** The AI panel's top inside the hidden screen's card. */
 	ai: number;
 };
 
-// Landscape: the two panels side by side, the hidden screen on the left and the call on the
-// right, centred in the reveal area (x 480 to 1440, y 216 to 784). Panels are 460 wide, 40
-// apart; alone, the call sits half the spare width, (460 + 40) / 2 = 250 px, further left.
-//
-// Portrait: the panels stacked, 760 wide, the call on top and the hidden screen 32 px under it,
-// centred in the safe zone (y 282 to 1218). The call card is its padding (24), a 280 px tile,
-// 24 px, the 72 px buttons and 24 px: 424, so the call and its label span y 0 to 504. The
-// hidden card is 320 tall, the AI panel (148: 2 x 24 padding, a 40 px heading, 16, a 40 px
-// line and 2 x 2 border) centred in it at 86, between the window bars (above it they end at
-// 24 + 16 + 16 + 16 = 72, below it they start at 320 - 72 = 248); with its label it spans y
-// 536 to 936. Alone, the call sits half the hidden part lower, (32 + 400) / 2 = 216 px. The
-// hidden screen rises only 16 px as it fades in, so it never dips past the safe zone's floor:
-// 282 + 936 + 16 = 1234, under 1240.
-//
-// English mirrors landscape: the call on the left (x 0), the hidden screen on the right
-// (x 500), which slides in from the right while the call glides left.
+/**
+ * Landscape: the two panels side by side, the hidden screen on the left and the call on the
+ * right, centred in the reveal area (x 480 to 1440, y 216 to 784). Panels are 460 wide, 40
+ * apart; alone, the call sits half the spare width, (460 + 40) / 2 = 250 px, further left.
+ *
+ * Portrait: the panels stacked, 760 wide, the call on top and the hidden screen 32 px under it,
+ * centred in the safe zone (y 282 to 1218). The call card is its padding (24), a 280 px tile,
+ * 24 px, the 72 px buttons and 24 px: 424, so the call and its label span y 0 to 504. The
+ * hidden card is 320 tall, the AI panel (148: 2 x 24 padding, a 40 px heading, 16, a 40 px
+ * line and 2 x 2 border) centred in it at 86, between the window bars (above it they end at
+ * 24 + 16 + 16 + 16 = 72, below it they start at 320 - 72 = 248); with its label it spans y
+ * 536 to 936. Alone, the call sits half the hidden part lower, (32 + 400) / 2 = 216 px. The
+ * hidden screen rises only 16 px as it fades in, so it never dips past the safe zone's floor:
+ * 282 + 936 + 16 = 1234, under 1240.
+ *
+ * English mirrors landscape: the call on the left (x 0), the hidden screen on the right
+ * (x 500), which slides in from the right while the call glides left.
+ */
 const LANDSCAPE: Record<
 	Language,
 	Pick<View, "seen" | "interview" | "hidden" | "alone" | "slide">
@@ -150,8 +165,10 @@ function useView(): View {
 	return VIEW[useFormat()];
 }
 
-// The faint bars standing in for other windows on the candidate's screen, two above the AI
-// panel and two below it.
+/**
+ * The faint bars standing in for other windows on the candidate's screen, two above the AI
+ * panel and two below it.
+ */
 const BAR = 16;
 
 const BARS = [
@@ -163,8 +180,10 @@ const BARS = [
 
 type Bar = (typeof BARS)[number];
 
-// On "الإنترفيو": the call the interviewer sees, and the candidate's hidden screen, where an AI
-// writes the answer they read out: on its left in landscape, under it in portrait.
+/**
+ * On "الإنترفيو": the call the interviewer sees, and the candidate's hidden screen, where an AI
+ * writes the answer they read out: on its left in landscape, under it in portrait.
+ */
 export function Call() {
 	const view = useView();
 
@@ -182,8 +201,10 @@ export function Call() {
 	);
 }
 
-// While the call is alone it sits in the middle of the view; as the hidden screen slides in,
-// it glides over to make room, settled before the AI starts typing and the arrow draws.
+/**
+ * While the call is alone it sits in the middle of the view; as the hidden screen slides in,
+ * it glides over to make room, settled before the AI starts typing and the arrow draws.
+ */
 function Centred({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 	const { alone } = useView();
@@ -205,7 +226,7 @@ function Centred({ children }: { children: ReactNode }) {
 	);
 }
 
-// The call's label: this side is what the interviewer gets.
+/** The call's label: this side is what the interviewer gets. */
 function Seen() {
 	const { seen } = useView();
 
@@ -225,7 +246,7 @@ function Seen() {
 	);
 }
 
-// The call: the candidate's tile with their spoken answer, and the buttons under it.
+/** The call: the candidate's tile with their spoken answer, and the buttons under it. */
 function Interview() {
 	const { interview, pad } = useView();
 
@@ -275,7 +296,7 @@ function Tile() {
 	);
 }
 
-// What the candidate says, a beat behind the AI.
+/** What the candidate says, a beat behind the AI. */
 function Subtitle() {
 	const { tile } = useView();
 
@@ -301,7 +322,7 @@ function Subtitle() {
 	);
 }
 
-// The call's buttons under the video; leaving stays grey, nothing here looks wrong.
+/** The call's buttons under the video; leaving stays grey, nothing here looks wrong. */
 function Controls() {
 	const { pad } = useView();
 
@@ -345,8 +366,10 @@ function Control({ icon: Icon }: { icon: ComponentType<IconProps> }) {
 	);
 }
 
-// The candidate's real screen, outlined in red and labelled hidden, sliding in once the call
-// is up: from the left in landscape, from below in portrait.
+/**
+ * The candidate's real screen, outlined in red and labelled hidden, sliding in once the call
+ * is up: from the left in landscape, from below in portrait.
+ */
 function Hidden() {
 	const frame = useCurrentFrame();
 	const view = useView();
@@ -402,11 +425,13 @@ function Hidden() {
 	);
 }
 
-// Which side of the hidden screen the window bars start from: the left in landscape; the right
-// in portrait, clear of the arrow that runs up the left.
+/**
+ * Which side of the hidden screen the window bars start from: the left in landscape; the right
+ * in portrait, clear of the arrow that runs up the left.
+ */
 const BAR_SIDE: Record<Format, "left" | "right"> = { landscape: "left", portrait: "right" };
 
-// A faint bar standing in for another window on the candidate's screen.
+/** A faint bar standing in for another window on the candidate's screen. */
 function Window({ bar }: { bar: Bar }) {
 	const format = useFormat();
 	const { pad } = VIEW[format];
@@ -427,7 +452,7 @@ function Window({ bar }: { bar: Bar }) {
 	);
 }
 
-// The AI panel, typing the answer on one line.
+/** The AI panel, typing the answer on one line. */
 function Assistant() {
 	const { pad, ai } = useView();
 
@@ -464,8 +489,10 @@ function Assistant() {
 	);
 }
 
-// A thin red dashed line from the AI panel to the candidate's subtitle, drawn from the AI's end
-// while the first words travel across.
+/**
+ * A thin red dashed line from the AI panel to the candidate's subtitle, drawn from the AI's end
+ * while the first words travel across.
+ */
 function Arrow() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -487,20 +514,24 @@ function Arrow() {
 	);
 }
 
-// English mirrors the landscape arrow with the panels, so it runs from the AI panel on the
-// right to the subtitle on its left. The arrow is lines only, so a mirror draws it exactly.
+/**
+ * English mirrors the landscape arrow with the panels, so it runs from the AI panel on the
+ * right to the subtitle on its left. The arrow is lines only, so a mirror draws it exactly.
+ */
 function mirror({ format, width }: { format: Format; width: number }): string {
 	if (format === "portrait" || currentLanguage() === "ar") return "";
 	return `translate(${width} 0) scale(-1 1)`;
 }
 
-// The arrow's ends, in view px.
-//   landscape  a curve from the AI line's end (436, 352) to the subtitle's left edge (532, 392),
-//              drawn left to right.
-//   portrait   straight up the left of both panels at x 150, clear of the call buttons (x 248
-//              to 512) and the window bars (from x 396): from the AI panel's top edge
-//              (536 + 80 + 86 = 702) to just under the subtitle, whose bottom is at
-//              80 + 24 + 280 - 24 = 360; drawn bottom to top.
+/**
+ * The arrow's ends, in view px.
+ *   landscape  a curve from the AI line's end (436, 352) to the subtitle's left edge (532, 392),
+ *              drawn left to right.
+ *   portrait   straight up the left of both panels at x 150, clear of the call buttons (x 248
+ *              to 512) and the window bars (from x 396): from the AI panel's top edge
+ *              (536 + 80 + 86 = 702) to just under the subtitle, whose bottom is at
+ *              80 + 24 + 280 - 24 = 360; drawn bottom to top.
+ */
 const ENDS = {
 	landscape: { fromX: 436, fromY: 352, toX: 532, toY: 392 },
 	portrait: { x: 150, fromY: 702, toY: 364 },
@@ -580,8 +611,10 @@ function Upward({ drawn }: { drawn: number }) {
 	);
 }
 
-// The answer with each word appearing in turn; hidden words keep their space, so nothing
-// reflows as it types.
+/**
+ * The answer with each word appearing in turn; hidden words keep their space, so nothing
+ * reflows as it types.
+ */
 function Words({ start }: { start: number }) {
 	return (
 		<span>

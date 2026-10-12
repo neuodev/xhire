@@ -2,21 +2,25 @@ import { interpolate } from "remotion";
 import { clamp, glide } from "@/projects/explainer/components/motion";
 import { color } from "@/shared/theme";
 
-// The mark drawing itself, as on the coming-soon page (brand/black/trace.svg), played once and
-// driven by the frame instead of that file's 4 s CSS loop: a gradient outline draws the two
-// chevrons, the ink fills in as the line fades, then a band of the mesh sweeps across, leaving
-// the plain ink mark. The shape and colours are that file's own.
+/**
+ * The mark drawing itself, as on the coming-soon page (brand/black/trace.svg), played once and
+ * driven by the frame instead of that file's 4 s CSS loop: a gradient outline draws the two
+ * chevrons, the ink fills in as the line fades, then a band of the mesh sweeps across, leaving
+ * the plain ink mark. The shape and colours are that file's own.
+ */
 
-// Each chevron of the mark, in the mark's own units (82.463 x 75.284, as brand/black/mark.svg).
+/** Each chevron of the mark, in the mark's own units (82.463 x 75.284, as brand/black/mark.svg). */
 const CHEVRONS = [
 	{ id: "left", d: "M10.768 0L36.231 37.642L10.768 75.284L0 68L20.536 37.642L0 7.284Z" },
 	{ id: "right", d: "M71.695 0L46.232 37.642L71.695 75.284L82.463 68L61.927 37.642L82.463 7.284Z" },
 ];
 const BOX = { width: 82.463, height: 75.284 };
 
-// Frames from `at` for each step. From trace.svg's loop, compressed to fit a spoken word:
-// the line draws over 0 to 18, the ink comes up over 14 to 26 while the line fades by 30, and
-// the band sweeps over 26 to 42. `TRACE.length` is when the mark stands finished.
+/**
+ * Frames from `at` for each step. From trace.svg's loop, compressed to fit a spoken word:
+ * the line draws over 0 to 18, the ink comes up over 14 to 26 while the line fades by 30, and
+ * the band sweeps over 26 to 42. `TRACE.length` is when the mark stands finished.
+ */
 export const TRACE = {
 	draw: { from: 0, to: 18 },
 	ink: { from: 14, to: 26 },

@@ -1,8 +1,10 @@
 import { loadFont } from "@remotion/fonts";
 import { cancelRender, staticFile } from "remotion";
 
-// The same faces as web: Geist for Latin, IBM Plex Sans Arabic for Arabic (Geist has no
-// Arabic glyphs), in DESIGN.md's weights. Files and OFL licenses live in public/shared/fonts/.
+/**
+ * The same faces as web: Geist for Latin, IBM Plex Sans Arabic for Arabic (Geist has no
+ * Arabic glyphs), in DESIGN.md's weights. Files and OFL licenses live in public/shared/fonts/.
+ */
 const faces = [
 	{ family: "Geist", file: "geist/sans.woff2", weight: "100 900" },
 	{ family: "Geist Mono", file: "geist/mono.woff2", weight: "100 900" },

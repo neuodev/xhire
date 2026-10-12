@@ -1,13 +1,15 @@
-// How a typed value becomes prompt text. Every placeholder declares one, so formatting lives
-// next to the placeholder, and nothing is escaped, serialized, trimmed or normalized
-// implicitly. `value` is the projection a following renderer in a `pipe` receives.
+/**
+ * How a typed value becomes prompt text. Every placeholder declares one, so formatting lives
+ * next to the placeholder, and nothing is escaped, serialized, trimmed or normalized
+ * implicitly. `value` is the projection a following renderer in a `pipe` receives.
+ */
 export type Renderer<Input, Output = string> = {
 	render(value: Input): string;
 	value(value: Input): Output;
 	readonly empty?: string;
 };
 
-// Wraps an application-specific projection; it must end in a string to render.
+/** Wraps an application-specific projection; it must end in a string to render. */
 function custom<Input, Output>(renderer: (value: Input) => Output): Renderer<Input, Output> {
 	return {
 		render: (value) => {
@@ -20,7 +22,7 @@ function custom<Input, Output>(renderer: (value: Input) => Output): Renderer<Inp
 	};
 }
 
-// Preserves a string exactly as supplied.
+/** Preserves a string exactly as supplied. */
 function string(): Renderer<string> {
 	return custom((value: string) => {
 		if (typeof value !== "string") throw new Error("Prompt string renderer requires a string");
@@ -84,8 +86,10 @@ function array<T, Output>(
 	empty?: string,
 	separator?: string,
 ): Renderer<readonly T[], readonly Output[]>;
-// A sequence of typed values: each projected (or as is), joined, with an explicit text for
-// the empty list.
+/**
+ * A sequence of typed values: each projected (or as is), joined, with an explicit text for
+ * the empty list.
+ */
 function array<T, Output>(
 	renderer?: ArrayValueRenderer<T, Output>,
 	empty = "(none)",
@@ -95,7 +99,7 @@ function array<T, Output>(
 	return mappedArray(renderer, empty, separator);
 }
 
-// A present, non-empty string, or an explicit fallback.
+/** A present, non-empty string, or an explicit fallback. */
 function optionalString(fallback: string): Renderer<string | undefined> {
 	return custom((value: string | undefined) => {
 		if (value === undefined || value.length === 0) return fallback;
@@ -103,7 +107,7 @@ function optionalString(fallback: string): Renderer<string | undefined> {
 	});
 }
 
-// A finite number, without changing its representation.
+/** A finite number, without changing its representation. */
 function number(): Renderer<number> {
 	return custom((value: number) => {
 		if (!Number.isFinite(value)) throw new Error("Prompt number renderer requires a finite number");
@@ -111,7 +115,7 @@ function number(): Renderer<number> {
 	});
 }
 
-// One of two explicit strings.
+/** One of two explicit strings. */
 function boolean(whenTrue: string, whenFalse: string): Renderer<boolean> {
 	return custom((value: boolean) => {
 		if (typeof value !== "boolean") throw new Error("Prompt boolean renderer requires a boolean");
@@ -120,7 +124,7 @@ function boolean(whenTrue: string, whenFalse: string): Renderer<boolean> {
 	});
 }
 
-// At most the final `limit` values of a list.
+/** At most the final `limit` values of a list. */
 function last<T>(limit: number): Renderer<readonly T[], readonly T[]> {
 	return custom((values: readonly T[]) => {
 		if (!Array.isArray(values)) throw new Error("Prompt last renderer requires an array");
@@ -128,7 +132,7 @@ function last<T>(limit: number): Renderer<readonly T[], readonly T[]> {
 	});
 }
 
-// Indented JSON.
+/** Indented JSON. */
 function json<T>(): Renderer<T> {
 	const serialize = (value: T): string => {
 		const serialized = JSON.stringify(value, null, 2);
@@ -139,7 +143,7 @@ function json<T>(): Renderer<T> {
 	return { render: serialize, value: serialize };
 }
 
-// Two renderers composed left to right; an empty list keeps the first one's fallback.
+/** Two renderers composed left to right; an empty list keeps the first one's fallback. */
 function pipe<Input, Intermediate, Output>(
 	first: Renderer<Input, Intermediate>,
 	second: Renderer<Intermediate, Output>,
@@ -156,7 +160,7 @@ function pipe<Input, Intermediate, Output>(
 	};
 }
 
-// The built-in renderers; custom ones use the same shape.
+/** The built-in renderers; custom ones use the same shape. */
 export const render = {
 	array,
 	boolean,

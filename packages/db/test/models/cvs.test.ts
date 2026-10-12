@@ -10,7 +10,7 @@ const candidates = new Candidates();
 const cvs = new Cvs();
 const locations = new Locations();
 
-// An onboarded candidate, with their first CV.
+/** An onboarded candidate, with their first CV. */
 async function onboarded(): Promise<UserId> {
 	const place = await locations.find(null, "Maadi");
 	if (place === null) throw new Error("Maadi should be seeded");
@@ -31,7 +31,7 @@ async function onboarded(): Promise<UserId> {
 	return userId;
 }
 
-// Adds a different file to the candidate's CVs; it must be added.
+/** Adds a different file to the candidate's CVs; it must be added. */
 async function addCv(userId: UserId, name: string): Promise<Cv> {
 	const added = await cvs.add({
 		userId,

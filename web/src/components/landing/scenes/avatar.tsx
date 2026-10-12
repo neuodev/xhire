@@ -1,8 +1,10 @@
 import { cx } from "class-variance-authority";
 
-// A person, drawn the way the video draws them: head and shoulders in a soft circle. Size it with
-// `className`; `chosen` tints it blue, for the candidates who came out best, and `dark` draws
-// them a shade deeper, so a crowd of them reads as different people.
+/**
+ * A person, drawn the way the video draws them: head and shoulders in a soft circle. Size it with
+ * `className`; `chosen` tints it blue, for the candidates who came out best, and `dark` draws
+ * them a shade deeper, so a crowd of them reads as different people.
+ */
 export function Avatar({
 	className,
 	chosen = false,

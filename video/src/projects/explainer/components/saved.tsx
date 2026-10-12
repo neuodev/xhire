@@ -10,9 +10,11 @@ import { type Looks, Week } from "@/projects/explainer/components/week/week";
 import { useFormat, type VersionProps } from "@/projects/explainer/format";
 import { pick } from "@/projects/explainer/language";
 
-// "من غير ما فريقك يضيع وقته على حد مش مناسب": the mirror of the team scene, and one idea only,
-// the team's time. The same week comes back, now the whole team's; its red interviews lift off
-// one by one, the work they pushed aside slides back, and the clean week holds still.
+/**
+ * "من غير ما فريقك يضيع وقته على حد مش مناسب": the mirror of the team scene, and one idea only,
+ * the team's time. The same week comes back, now the whole team's; its red interviews lift off
+ * one by one, the work they pushed aside slides back, and the clean week holds still.
+ */
 export function Saved({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
@@ -27,10 +29,10 @@ export function Saved({ format, theme, language }: VersionProps) {
 	);
 }
 
-// The same week as the team scene's first, now the whole team's.
+/** The same week as the team scene's first, now the whole team's. */
 const schedule = scheduleOf(0);
 
-// When an interview starts lifting off: in the order they landed in the team scene.
+/** When an interview starts lifting off: in the order they landed in the team scene. */
 function lifting(hire: Hire): number {
 	return beat.lift + hire.order * STEP;
 }
@@ -79,7 +81,7 @@ function TeamWeek() {
 	);
 }
 
-// Clears the scene to the plain canvas over its last frames.
+/** Clears the scene to the plain canvas over its last frames. */
 function Fade({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 	return (

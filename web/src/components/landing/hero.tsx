@@ -7,8 +7,10 @@ import { Mesh } from "@/components/landing/mesh";
 import { DISCOUNT_LABEL } from "@/components/landing/prices";
 import { Discount } from "@/components/landing/tags";
 
-// The promise, the waitlist discount above it, and the two ways in: join, or watch the video
-// first. The mesh behind it is the video's end card, so the page opens where the video ends.
+/**
+ * The promise, the waitlist discount above it, and the two ways in: join, or watch the video
+ * first. The mesh behind it is the video's end card, so the page opens where the video ends.
+ */
 export async function Hero() {
 	const t = await getTranslations("home");
 

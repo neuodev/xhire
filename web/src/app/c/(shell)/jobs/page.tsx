@@ -1,5 +1,5 @@
 import type { Locale } from "@xhire/common";
-import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db";
+import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";
@@ -15,9 +15,11 @@ import {
 import { toLocale } from "@/i18n/config";
 import { listOpenings } from "@/server/openings";
 
-// Every job open to candidates, from every company, latest published first, a page at a time,
-// narrowed by the filters in the URL (see openings/query.ts). Each leads to its public page,
-// where the candidate applies.
+/**
+ * Every job open to candidates, from every company, latest published first, a page at a time,
+ * narrowed by the filters in the URL (see openings/query.ts). Each leads to its public page,
+ * where the candidate applies.
+ */
 export default async function OpeningsPage({
 	searchParams,
 }: {
@@ -42,8 +44,10 @@ export default async function OpeningsPage({
 	);
 }
 
-// The URL's filters, with the places and skills named in the page's language for their fields.
-// An id that names none of ours (a stale link, say) is dropped, and filters nothing.
+/**
+ * The URL's filters, with the places and skills named in the page's language for their fields.
+ * An id that names none of ours (a stale link, say) is dropped, and filters nothing.
+ */
 async function nameChosen({
 	params,
 	locale,

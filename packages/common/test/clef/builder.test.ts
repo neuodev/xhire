@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+
+import { choice, each, questions, when } from "@/clef";
+import { render } from "@/prompt";
+
+const options = { unrelated: "Nothing close to the role.", "same-role": "This role." };
+
+describe("choice", () => {
+	it("renders a question with no placeholders as it is", () => {
+		const relevance = choice({ id: "relevance", instructions: "How close?", options });
+
+		expect(questions(relevance).render()).toEqual({
+			relevance: { type: "choice", instructions: "How close?", criteria: options },
+		});
+	});
+
+	it("fills placeholders in the id and the instructions", () => {
+		const quality = choice({
+			id: "quality-{n}",
+			instructions: "Recommendation {n}: how good is it for {role}?",
+			variables: { n: render.number(), role: render.string() },
+			options,
+		});
+
+		expect(questions(quality).render({ n: 2, role: "Backend Engineer" })).toEqual({
+			"quality-2": {
+				type: "choice",
+				instructions: "Recommendation 2: how good is it for Backend Engineer?",
+				criteria: options,
+			},
+		});
+	});
+
+	it("fails on declaration for a placeholder and its renderer that do not match", () => {
+		expect(() => choice({ id: "a", instructions: "{role}?", options })).toThrow(
+			"Question placeholder {role} has no renderer",
+		);
+		expect(() =>
+			choice({ id: "a", instructions: "Who?", variables: { role: render.string() }, options }),
+		).toThrow("Question renderer role has no placeholder");
+	});
+
+	it("fails on declaration with fewer than 2 options", () => {
+		expect(() => choice({ id: "a", instructions: "?", options: { only: "One." } })).toThrow(
+			"Question a needs 2 to 255 options, not 1",
+		);
+	});
+
+	it("fails on rendering an id Clef does not take", () => {
+		const spaced = choice({
+			id: "q {name}",
+			instructions: "?",
+			variables: { name: render.string() },
+			options,
+		});
+
+		expect(() => questions(spaced).render({ name: "x" })).toThrow(
+			"Question id q x is not one Clef takes",
+		);
+	});
+
+	it("fails on rendering without a value it needs", () => {
+		const named = choice({
+			id: "q",
+			instructions: "{name}?",
+			variables: { name: render.string() },
+			options,
+		});
+
+		// @ts-expect-error: the value is required by the type, too.
+		expect(() => questions(named).render({})).toThrow("Question value name is missing");
+	});
+});
+
+describe("when", () => {
+	it("asks the question only when its values call for it", () => {
+		const relevance = choice({ id: "relevance", instructions: "How close?", options });
+		const asked = questions(when(({ roles }: { roles: number }) => roles > 0, relevance));
+
+		expect(Object.keys(asked.render({ roles: 2 }))).toEqual(["relevance"]);
+		expect(asked.render({ roles: 0 })).toEqual({});
+	});
+});
+
+describe("each", () => {
+	it("asks the question once per item, numbered from 1", () => {
+		const relationship = choice({
+			id: "relationship-{n}",
+			instructions: "Recommendation {n}, from {item}: who were they?",
+			variables: { n: render.number(), item: render.string() },
+			options,
+		});
+		const asked = questions(each("writers", relationship));
+
+		expect(asked.render({ writers: ["Mona", "Omar"] })).toEqual({
+			"relationship-1": {
+				type: "choice",
+				instructions: "Recommendation 1, from Mona: who were they?",
+				criteria: options,
+			},
+			"relationship-2": {
+				type: "choice",
+				instructions: "Recommendation 2, from Omar: who were they?",
+				criteria: options,
+			},
+		});
+		expect(asked.render({ writers: [] })).toEqual({});
+		// @ts-expect-error: the items must be what the question renders.
+		expect(() => asked.render({ writers: [1] })).toThrow();
+	});
+});
+
+describe("questions", () => {
+	it("composes the questions, typed by every part's values", () => {
+		const relevance = choice({ id: "relevance", instructions: "How close?", options });
+		const activity = choice({ id: "activity", instructions: "How expert?", options });
+		const asked = questions(
+			relevance,
+			when(({ active }: { active: boolean }) => active, activity),
+		);
+
+		expect(Object.keys(asked.render({ active: true }))).toEqual(["relevance", "activity"]);
+		// @ts-expect-error: `active` is required by the `when`.
+		expect(() => asked.render({})).not.toThrow();
+	});
+
+	it("refuses two questions with one id", () => {
+		const relevance = choice({ id: "relevance", instructions: "How close?", options });
+
+		expect(() => questions(relevance, relevance).render()).toThrow(
+			"Two questions share the id relevance",
+		);
+	});
+
+	it("refuses more than Clef's 64 questions a request", () => {
+		const numbered = choice({
+			id: "q-{n}",
+			instructions: "?",
+			variables: { n: render.number() },
+			options,
+		});
+		const many = questions(each("items", numbered));
+		const items = (count: number) => Array.from({ length: count });
+
+		expect(Object.keys(many.render({ items: items(64) }))).toHaveLength(64);
+		expect(() => many.render({ items: items(65) })).toThrow(
+			"Clef takes 64 questions a request, not 65",
+		);
+	});
+});

@@ -10,15 +10,17 @@ import { LogosLinkedinIcon } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 import { numeral } from "@/shared/type";
 
-// The plus that turns 300 into "more than 300": its glyph and the gap before the number.
+/** The plus that turns 300 into "more than 300": its glyph and the gap before the number. */
 const PLUS = 64;
 
-// Ahmed's photo in the post's header.
+/** Ahmed's photo in the post's header. */
 const PHOTO = 72;
 
-// Ahmed's job post on LinkedIn: who posted it, the role, and how many have applied. It opens
-// alone in the middle, then, as the applicants start, grows its count and moves to make room
-// for the pile: right in landscape, up in portrait.
+/**
+ * Ahmed's job post on LinkedIn: who posted it, the role, and how many have applied. It opens
+ * alone in the middle, then, as the applicants start, grows its count and moves to make room
+ * for the pile: right in landscape, up in portrait.
+ */
 export function Post() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -50,26 +52,32 @@ export function Post() {
 	);
 }
 
-// Frames the post takes to glide aside and grow its count.
+/** Frames the post takes to glide aside and grow its count. */
 const ASIDE_FRAMES = 20;
 
-// The count's room under the title, which opens as the post moves aside, so the post never
-// shows an empty block before there's anything to count.
+/**
+ * The count's room under the title, which opens as the post moves aside, so the post never
+ * shows an empty block before there's anything to count.
+ */
 const COUNT_HEIGHT = POST_HEIGHT.count;
 
 type Moment = { frame: number; aside: number; title: number };
 
 type Offset = (moment: Moment) => { x: number; y: number };
 
-// How far the post sits from where it settles (POST), at a frame, `aside` being how far its
-// count has opened (0 to 1) and `title` how tall its title is so far (portrait only).
+/**
+ * How far the post sits from where it settles (POST), at a frame, `aside` being how far its
+ * count has opened (0 to 1) and `title` how tall its title is so far (portrait only).
+ */
 const OFFSET: Record<Format, Offset> = {
 	landscape: landscapeOffset,
 	portrait: portraitOffset,
 };
 
-// Landscape: alone, the post is centred in the frame, and centred in the content area at its
-// shorter height; it glides to its place as its count opens: right in Arabic, left in English.
+/**
+ * Landscape: alone, the post is centred in the frame, and centred in the content area at its
+ * shorter height; it glides to its place as its count opens: right in Arabic, left in English.
+ */
 function landscapeOffset({ aside }: { aside: number }) {
 	const centred = { x: 960 - POST.landscape.width / 2 - POST.landscape.left, y: 110 };
 	return {
@@ -78,14 +86,16 @@ function landscapeOffset({ aside }: { aside: number }) {
 	};
 }
 
-// Frames the portrait post takes to rise to the top of the safe zone, from the first count.
+/** Frames the portrait post takes to rise to the top of the safe zone, from the first count. */
 const RISE_FRAMES = 24;
 
-// Portrait: the post stays centred in the safe zone while it is alone, as its title's lines
-// open and as its count opens, then rises to its place at the top as the CVs start to pile up
-// under it, so the post and the pile stay centred together. Its top when centred is 750 minus
-// half its height: 750 - 172 / 2 = 664 with only its header, 750 - 364 / 2 = 568 with the
-// whole title, 750 - 594 / 2 = 453 with the count open; it rises from there to 300.
+/**
+ * Portrait: the post stays centred in the safe zone while it is alone, as its title's lines
+ * open and as its count opens, then rises to its place at the top as the CVs start to pile up
+ * under it, so the post and the pile stay centred together. Its top when centred is 750 minus
+ * half its height: 750 - 172 / 2 = 664 with only its header, 750 - 364 / 2 = 568 with the
+ * whole title, 750 - 594 / 2 = 453 with the count open; it rises from there to 300.
+ */
 function portraitOffset({ frame, aside, title }: Moment) {
 	const height = POST_HEIGHT.header + title + POST_HEIGHT.count * aside;
 	const centred = SAFE_CENTRE.y - height / 2;
@@ -105,9 +115,11 @@ function Count({ grown }: { grown: number }) {
 	);
 }
 
-// The room under the header for the title, in portrait, where each line opens as its first word
-// arrives, so the post never shows empty lines: 32 px of air and the first line's 80 on
-// "senior", the second line's 80 on "engineer". 0 before "senior", 192 from "engineer" on.
+/**
+ * The room under the header for the title, in portrait, where each line opens as its first word
+ * arrives, so the post never shows empty lines: 32 px of air and the first line's 80 on
+ * "senior", the second line's 80 on "engineer". 0 before "senior", 192 from "engineer" on.
+ */
 const TITLE = { gap: space("md"), line: 80, frames: 8 };
 
 function titleHeight(frame: number): number {
@@ -116,14 +128,16 @@ function titleHeight(frame: number): number {
 	return (TITLE.gap + TITLE.line) * first + TITLE.line * second;
 }
 
-// Who posted the job, as LinkedIn shows them.
+/** Who posted the job, as LinkedIn shows them. */
 const POSTER = translated({
 	ar: { name: "أحمد غيط", role: "شريك مؤسس، إكس هاير" },
 	en: { name: "Ahmed Ghait", role: "Co-founder, Xhire" },
 });
 
-// Ahmed as the poster, with LinkedIn's glyph at the other end once the post is live. Its gap to
-// the title is the title's own in portrait (TITLE), so it opens with the first line.
+/**
+ * Ahmed as the poster, with LinkedIn's glyph at the other end once the post is live. Its gap to
+ * the title is the title's own in portrait (TITLE), so it opens with the first line.
+ */
 function Header() {
 	const gap = { landscape: space("md"), portrait: 0 }[useFormat()];
 
@@ -177,8 +191,10 @@ function Linkedin() {
 	);
 }
 
-// The role, a word at a time as Ahmed says it. The lines are fixed, so nothing reflows. In
-// portrait they sit in a room that opens line by line (TITLE).
+/**
+ * The role, a word at a time as Ahmed says it. The lines are fixed, so nothing reflows. In
+ * portrait they sit in a room that opens line by line (TITLE).
+ */
 function Title() {
 	const frame = useCurrentFrame();
 	if (useFormat() === "landscape") return <Lines />;
@@ -241,7 +257,7 @@ function Divider() {
 	);
 }
 
-// How many have applied, entering with the first count and racing to "+300".
+/** How many have applied, entering with the first count and racing to "+300". */
 function Applicants() {
 	const frame = useCurrentFrame();
 	const count = interpolate(frame, [beats.count, beats.full], [0, APPLICANTS], {
@@ -271,7 +287,7 @@ function Applicants() {
 	);
 }
 
-// The line under the count, growing with it.
+/** The line under the count, growing with it. */
 function Bar({ count }: { count: number }) {
 	return (
 		<div
@@ -285,9 +301,11 @@ function Bar({ count }: { count: number }) {
 	);
 }
 
-// "+" before the number, where the reader starts (on its right in Arabic, its left in
-// English): it opens its own room,
-// moving the number along, once the count passes 300.
+/**
+ * "+" before the number, where the reader starts (on its right in Arabic, its left in
+ * English): it opens its own room,
+ * moving the number along, once the count passes 300.
+ */
 function Plus() {
 	const frame = useCurrentFrame();
 	const more = progress({ frame, at: beats.plus, frames: 10 });

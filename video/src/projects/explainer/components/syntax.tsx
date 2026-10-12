@@ -3,8 +3,10 @@ import { color } from "@/shared/theme";
 type Kind = "comment" | "keyword" | "type" | "call" | "plain";
 type Piece = { kind: Kind; text: string };
 
-// Syntax colours in DESIGN.md's accents, as a light editor theme draws them: keywords violet,
-// function names blue, types magenta, comments muted, everything else ink.
+/**
+ * Syntax colours in DESIGN.md's accents, as a light editor theme draws them: keywords violet,
+ * function names blue, types magenta, comments muted, everything else ink.
+ */
 const TINT: Record<Kind, string> = {
 	comment: "mute",
 	keyword: "violet",
@@ -13,14 +15,17 @@ const TINT: Record<Kind, string> = {
 	plain: "ink",
 };
 
-// The TypeScript and Go keywords and types the film's snippets use.
+/** The TypeScript and Go keywords and types the film's snippets use. */
 const KEYWORDS = new Set(["function", "const", "return", "type", "export", "func", "for", "range"]);
+/** The TypeScript and Go types the film's snippets use. */
 const TYPES = new Set(["string", "number", "int"]);
 
-// A line split into coloured pieces. A comment runs to the line's end; otherwise words are
-// checked one by one, and a word right before "(" is a function name.
-// Example: "  const result: string[] = [];" gives "  ", "const" (keyword), " ", "result",
-// ": ", "string" (type), "[] = [];".
+/**
+ * A line split into coloured pieces. A comment runs to the line's end; otherwise words are
+ * checked one by one, and a word right before "(" is a function name.
+ * Example: "  const result: string[] = [];" gives "  ", "const" (keyword), " ", "result",
+ * ": ", "string" (type), "[] = [];".
+ */
 function tokens(line: string): Piece[] {
 	const comment = line.indexOf("//");
 	const code = comment === -1 ? line : line.slice(0, comment);
@@ -36,7 +41,7 @@ function tokens(line: string): Piece[] {
 	return [...pieces, { kind: "comment", text: line.slice(comment) }];
 }
 
-// One line of code in its syntax colours.
+/** One line of code in its syntax colours. */
 export function Highlighted({ line }: { line: string }) {
 	return (
 		<span style={{ position: "relative" }}>

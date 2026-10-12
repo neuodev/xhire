@@ -4,12 +4,14 @@ import { route } from "@xhire/common";
 import { getPublicOrigin } from "mcp-handler";
 import { z } from "zod";
 
-// RFC 9728 metadata for /mcp: tells an MCP client (Claude, ChatGPT) that Clerk is the
-// authorization server to sign recruiters in with. Public, and readable cross-origin.
-//
-// Built here rather than with Clerk's protectedResourceHandlerClerk, which names the site's
-// origin as the resource; the protected resource is /mcp, and clients check that the two
-// match.
+/**
+ * RFC 9728 metadata for /mcp: tells an MCP client (Claude, ChatGPT) that Clerk is the
+ * authorization server to sign recruiters in with. Public, and readable cross-origin.
+ *
+ * Built here rather than with Clerk's protectedResourceHandlerClerk, which names the site's
+ * origin as the resource; the protected resource is /mcp, and clients check that the two
+ * match.
+ */
 export function GET(request: Request): Response {
 	const metadata = generateClerkProtectedResourceMetadata({
 		publishableKey: z.string().min(1).parse(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),

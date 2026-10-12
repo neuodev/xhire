@@ -22,10 +22,12 @@ import { createOrganization } from "@/server/organizations";
 
 type Form = ReturnType<typeof useForm<typeof OrganizationSchema>>;
 
-// A recruiter's company, at onboarding: its name, website and size. Submitting creates its
-// workspace (a Clerk organization) on their behalf, makes it their active one, and takes them
-// to their jobs, which until launch send everyone without early access on to the coming-soon
-// page.
+/**
+ * A recruiter's company, at onboarding: its name, website and size. Submitting creates its
+ * workspace (a Clerk organization) on their behalf, makes it their active one, and takes them
+ * to their jobs, which until launch send everyone without early access on to the coming-soon
+ * page.
+ */
 export function OrganizationForm() {
 	const t = useTranslations("onboarding");
 	const { setActive } = useClerk();
@@ -82,8 +84,10 @@ function NameField({ form }: { form: Form }) {
 	);
 }
 
-// Like every Input, the placeholder follows the page (on the right in Arabic) and the website,
-// once typed, takes its own direction: "nilelabs.com" reads left to right from the left.
+/**
+ * Like every Input, the placeholder follows the page (on the right in Arabic) and the website,
+ * once typed, takes its own direction: "nilelabs.com" reads left to right from the left.
+ */
 function WebsiteField({ form }: { form: Form }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
@@ -123,14 +127,14 @@ function SizeField({ form }: { form: Form }) {
 	);
 }
 
-// The size a picked option stands for; null while none is picked.
+/** The size a picked option stands for; null while none is picked. */
 function toSize(value: string | null): CompanySize | null {
 	const size = COMPANY_SIZES.find((candidate) => candidate === value);
 	if (size === undefined) return null;
 	return size;
 }
 
-// Creating the workspace failed outright: the network, or Clerk.
+/** Creating the workspace failed outright: the network, or Clerk. */
 function Failed({ show }: { show: boolean }) {
 	const t = useTranslations("onboarding.errors");
 	if (!show) return null;
@@ -141,7 +145,7 @@ function Failed({ show }: { show: boolean }) {
 	);
 }
 
-// A field's error, as its message in the page's language.
+/** A field's error, as its message in the page's language. */
 function useErrorMessage() {
 	const t = useTranslations("onboarding.errors");
 	return (message: string | undefined) => {

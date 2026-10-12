@@ -1,7 +1,7 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-// The frames the scene moves on, from its first frame, each a few frames ahead of its word.
+/** The frames the scene moves on, from its first frame, each a few frames ahead of its word. */
 export const beat = localized((language) => {
 	const at = (said: Said) => word({ scene: "team", said, language }).from;
 

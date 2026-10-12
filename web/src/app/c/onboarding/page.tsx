@@ -1,6 +1,6 @@
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -11,9 +11,11 @@ import { OnboardingForm } from "@/components/candidates/onboarding";
 import { toNewProfileForm } from "@/components/candidates/schema";
 import { Logo } from "@/components/logo";
 
-// Where a new candidate lands right after signing up: their profile and first CV, before any
-// application. ?job=<code> is the job they signed up from, which they return to once it is
-// saved. A candidate who already has a profile goes straight on.
+/**
+ * Where a new candidate lands right after signing up: their profile and first CV, before any
+ * application. ?job=<code> is the job they signed up from, which they return to once it is
+ * saved. A candidate who already has a profile goes straight on.
+ */
 export default async function CandidateOnboardingPage({
 	searchParams,
 }: {
@@ -39,7 +41,7 @@ export default async function CandidateOnboardingPage({
 	);
 }
 
-// The job code in the query, when it is one; empty otherwise.
+/** The job code in the query, when it is one; empty otherwise. */
 function jobCode(value: string | string[] | undefined): string {
 	if (typeof value !== "string" || !JOB_CODE.test(value)) return "";
 	return value;

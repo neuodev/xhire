@@ -13,8 +13,10 @@ import { Section } from "@/components/common/section";
 import { type FieldState, useAutosave } from "@/hooks/autosave";
 import { addCv, removeCv, saveProfileField } from "@/server/candidates";
 
-// The candidate's profile on their profile page: the fields they filled in at onboarding, each
-// saving itself a moment after it changes (see useAutosave), with no form and no Save button.
+/**
+ * The candidate's profile on their profile page: the fields they filled in at onboarding, each
+ * saving itself a moment after it changes (see useAutosave), with no form and no Save button.
+ */
 export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 	const fields: ProfileFieldStates = {
 		firstName: useProfileField("firstName", defaults.firstName),
@@ -34,8 +36,10 @@ export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 	);
 }
 
-// One profile field saving itself: checked by its part of ProfileSchema (FIELD_SCHEMAS), saved
-// by saveProfileField.
+/**
+ * One profile field saving itself: checked by its part of ProfileSchema (FIELD_SCHEMAS), saved
+ * by saveProfileField.
+ */
 function useProfileField<K extends keyof ProfileForm>(
 	field: K,
 	initial: ProfileForm[K],
@@ -48,8 +52,10 @@ function useProfileField<K extends keyof ProfileForm>(
 	});
 }
 
-// The candidate's CVs, newest first, each opening in a new tab and removable while another
-// remains; and a drop zone adding one as soon as it is picked.
+/**
+ * The candidate's CVs, newest first, each opening in a new tab and removable while another
+ * remains; and a drop zone adding one as soon as it is picked.
+ */
 export function CvList({ cvs }: { cvs: Cv[] }) {
 	const t = useTranslations("profile");
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
@@ -79,7 +85,7 @@ export function CvList({ cvs }: { cvs: Cv[] }) {
 	);
 }
 
-// One CV: its name, opening the PDF; its size and when it was added; and removing it.
+/** One CV: its name, opening the PDF; its size and when it was added; and removing it. */
 function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	const t = useTranslations("profile");
 	const [busy, setBusy] = useState(false);
@@ -112,7 +118,7 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	);
 }
 
-// Why the last CV cannot go: there must be one to apply with.
+/** Why the last CV cannot go: there must be one to apply with. */
 function removeTitle(removable: boolean, keepOne: string, remove: string): string {
 	if (removable) return remove;
 	return keepOne;

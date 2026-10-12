@@ -7,9 +7,11 @@ import { clamp } from "@/projects/explainer/components/motion";
 import { Stage } from "@/projects/explainer/components/stage";
 import type { VersionProps } from "@/projects/explainer/format";
 
-// "والـ technical task؟ راجع محلول بالـ AI. وفي الـ interview؟ الـ AI بيجاوب، وهو بيقرا": the
-// candidate's task comes back written by AI, then the interview shows the hidden screen the
-// answers are read from, one at a time.
+/**
+ * "والـ technical task؟ راجع محلول بالـ AI. وفي الـ interview؟ الـ AI بيجاوب، وهو بيقرا": the
+ * candidate's task comes back written by AI, then the interview shows the hidden screen the
+ * answers are read from, one at a time.
+ */
 export function Cheaters({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
@@ -25,7 +27,7 @@ export function Cheaters({ format, theme, language }: VersionProps) {
 	);
 }
 
-// Clears the scene to the plain canvas over its last frames.
+/** Clears the scene to the plain canvas over its last frames. */
 function Fade({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 	return (

@@ -5,9 +5,11 @@ import { prose } from "@/projects/explainer/language";
 import type { IconProps } from "@/shared/icons/icon";
 import { color, radius, space } from "@/shared/theme";
 
-// What a chip says about the evidence: "error" names what is wrong with it, in red; "neutral"
-// states a plain fact without judging it, in grey (that the code was written with AI is not
-// the fault; its poor quality is).
+/**
+ * What a chip says about the evidence: "error" names what is wrong with it, in red; "neutral"
+ * states a plain fact without judging it, in grey (that the code was written with AI is not
+ * the fault; its poor quality is).
+ */
 type Tone = "error" | "neutral";
 
 type ChipProps = { icon: ComponentType<IconProps>; label: string; at: number; tone?: Tone };
@@ -17,7 +19,7 @@ const TONES: Record<Tone, { fill: string; text: string; icon: string }> = {
 	neutral: { fill: color("hairline-soft"), text: color("body"), icon: color("mute") },
 };
 
-// A small pill naming a fact about a piece of evidence; it settles in at `at`.
+/** A small pill naming a fact about a piece of evidence; it settles in at `at`. */
 export function Chip({ icon: Icon, label, at, tone = "error" }: ChipProps) {
 	const frame = useCurrentFrame();
 	const shown = progress({ frame, at, frames: 8 });

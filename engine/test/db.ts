@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { local, models, setDb } from "@xhire/db/node";
+
+/** The schema D1 runs, as numbered SQL files. */
+const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
+
+/** A Clerk id's random part: 27 base62 characters. */
+const CLERK_ID_LENGTH = 27;
+
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/**
+ * A fresh database in memory, built from the very migrations D1 runs, and plugged in for the
+ * models through @xhire/db/node's local(), as `pnpm engine dev` plugs in the web's file.
+ */
+export function memoryDb(): void {
+	const sqlite = new DatabaseSync(":memory:");
+	// In order: 0001_init.sql, 0002_egypt.sql, …
+	const migrations = readdirSync(MIGRATIONS)
+		.filter((name) => name.endsWith(".sql"))
+		.sort();
+	for (const file of migrations) sqlite.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+	const database = local(sqlite);
+	setDb(() => database);
+}
+
+/** A Clerk id with this prefix: org_2Z8sQ8…, fresh every call. */
+function clerkId(prefix: string): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(CLERK_ID_LENGTH));
+	return prefix + Array.from(bytes, (byte) => BASE62.charAt(byte % BASE62.length)).join("");
+}
+
+/**
+ * An application, made through the models as the app makes one: a candidate with this
+ * LinkedIn, applying to a published senior backend job asking for React.
+ */
+export async function application({ linkedin }: { linkedin: string | null }): Promise<string> {
+	const orgId = OrgIdSchema.parse(clerkId("org_"));
+	const userId = UserIdSchema.parse(clerkId("user_"));
+	const [maadi, react] = await Promise.all([
+		models.locations.find(null, "Maadi"),
+		models.skills.find(orgId, "React"),
+	]);
+	if (maadi === null || react === null) throw new Error("Maadi and React should be seeded");
+
+	const onboarded = await models.candidates.onboard({
+		userId,
+		profile: {
+			phone: "+201001234567",
+			locationId: maadi.id,
+			github: null,
+			linkedin,
+			portfolio: null,
+			experienceYears: 5,
+		},
+		skillIds: [],
+		cv: { key: `cvs/${userId}/cv.pdf`, name: "Sara.pdf", size: 1000, sha256: "a".repeat(64) },
+	});
+	if (onboarded.cv === null) throw new Error("onboarding should add the CV");
+
+	const draft = await models.jobs.create(orgId, userId);
+	await models.jobs.setSkills(orgId, draft.id, [react.id]);
+	await models.jobs.update(orgId, draft.id, {
+		role: "Senior Backend Engineer",
+		description: "Build our payments platform.",
+		seniority: "senior",
+		employmentType: "full-time",
+		workplace: "hybrid",
+		locationId: maadi.id,
+	});
+	const published = await models.jobs.publish(orgId, draft.id);
+	if (published?.published !== true) throw new Error("the job should have been published");
+
+	const applied = await models.applications.apply({
+		userId,
+		jobId: draft.id,
+		cvId: onboarded.cv.id,
+		salary: { salaryMin: 20_000, salaryMax: 30_000 },
+	});
+	if (applied === null) throw new Error("the candidate should have applied");
+	return applied.id;
+}

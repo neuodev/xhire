@@ -20,16 +20,18 @@ import { Field } from "@/components/common/field";
 import { type ApplyProblem, apply, uploadCv } from "@/server/applications";
 
 type Props = {
-	// The job's public code, which the application is for.
+	/** The job's public code, which the application is for. */
 	code: string;
-	// The CVs on the candidate's list, newest first.
+	/** The CVs on the candidate's list, newest first. */
 	cvs: Cv[];
 };
 
-// The application to a job: the CV to send, picked from the candidate's list (their newest to
-// start with), or uploaded here, which adds it to their list and picks it; the salary they ask
-// for; then "Apply". Once it goes through, the candidate lands on their application's page (see
-// apply).
+/**
+ * The application to a job: the CV to send, picked from the candidate's list (their newest to
+ * start with), or uploaded here, which adds it to their list and picks it; the salary they ask
+ * for; then "Apply". Once it goes through, the candidate lands on their application's page (see
+ * apply).
+ */
 export function ApplyForm({ code, cvs: initial }: Props) {
 	const t = useTranslations("posting.apply");
 	const [cvs, setCvs] = useState(initial);
@@ -103,7 +105,7 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 	);
 }
 
-// What is still wrong with the salary typed, if anything.
+/** What is still wrong with the salary typed, if anything. */
 function errorsOf(salary: SalaryForm): SalaryErrors {
 	const read = readSalary(salary);
 	if ("errors" in read) return read.errors;
@@ -116,8 +118,10 @@ type SalaryProps = {
 	onChange(value: SalaryForm): void;
 };
 
-// From, To and the currency on one row, even on a phone, in the page's direction (Arabic reads
-// «من … إلى … ج.م»); then any errors.
+/**
+ * From, To and the currency on one row, even on a phone, in the page's direction (Arabic reads
+ * «من … إلى … ج.م»); then any errors.
+ */
 function SalaryFields({ value, errors, onChange }: SalaryProps) {
 	const t = useTranslations("posting.apply.salary");
 	return (
@@ -151,7 +155,7 @@ type AmountProps = {
 	onChange(value: string): void;
 };
 
-// One end of the range, grouped as it is typed (see AmountInput).
+/** One end of the range, grouped as it is typed (see AmountInput). */
 function Amount({ end, value, error, onChange }: AmountProps) {
 	const t = useTranslations("posting.apply.salary");
 	return (
@@ -169,7 +173,7 @@ function Amount({ end, value, error, onChange }: AmountProps) {
 	);
 }
 
-// The id of the message describing the input's error, if any.
+/** The id of the message describing the input's error, if any. */
 function describedBy(error: SalaryError | undefined): string | undefined {
 	if (error === undefined) return undefined;
 	return messageId(error);
@@ -179,7 +183,7 @@ function messageId(error: SalaryError): string {
 	return `salary-error-${error}`;
 }
 
-// Each error once: two empty inputs show one "Enter both amounts.".
+/** Each error once: two empty inputs show one "Enter both amounts.". */
 function SalaryMessages({ errors }: { errors: SalaryErrors }) {
 	const shown = [...new Set([errors.min, errors.max])].filter((error) => error !== undefined);
 	return shown.map((error) => <SalaryMessage key={error} error={error} />);
@@ -195,15 +199,17 @@ function SalaryMessage({ error }: { error: SalaryError }) {
 	);
 }
 
-// The id of the CV picked to start with: the newest, or none for an empty list.
+/** The id of the CV picked to start with: the newest, or none for an empty list. */
 function firstId(cvs: Cv[]): string | null {
 	const newest = cvs.at(0);
 	if (newest === undefined) return null;
 	return newest.id;
 }
 
-// One CV to send: a radio button with its name, size and when it was added. The whole row picks
-// it, and the picked one is outlined; its name also opens the PDF in a new tab.
+/**
+ * One CV to send: a radio button with its name, size and when it was added. The whole row picks
+ * it, and the picked one is outlined; its name also opens the PDF in a new tab.
+ */
 function CvChoice({ cv, chosen, onChoose }: { cv: Cv; chosen: boolean; onChoose(): void }) {
 	return (
 		<label className="flex cursor-pointer items-center gap-3 rounded-sm border border-hairline px-4 py-3 has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-link">
@@ -224,7 +230,7 @@ function CvChoice({ cv, chosen, onChoose }: { cv: Cv; chosen: boolean; onChoose(
 	);
 }
 
-// Why the application did not go through, if it did not.
+/** Why the application did not go through, if it did not. */
 function Problem({ problem }: { problem: ApplyProblem | null }) {
 	const t = useTranslations("posting.apply.errors");
 	if (problem === null) return null;

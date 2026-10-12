@@ -11,8 +11,10 @@ import {
 	SalarySchema,
 } from "@/schemas/applications";
 
-// Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
-// once toView() has gathered the job's columns.
+/**
+ * Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
+ * once toView() has gathered the job's columns.
+ */
 function selectViews() {
 	return db
 		.selectFrom("applications")
@@ -38,7 +40,7 @@ function selectViews() {
 
 type ViewRow = Awaited<ReturnType<ReturnType<typeof selectViews>["executeTakeFirstOrThrow"]>>;
 
-// A row of selectViews() as an ApplicationView: the job's columns gathered into `job`.
+/** A row of selectViews() as an ApplicationView: the job's columns gathered into `job`. */
 function toView(row: ViewRow): ApplicationView {
 	const { jobCode, jobStatus, jobRole, jobSeniority, jobEmploymentType, jobWorkplace, ...rest } =
 		row;
@@ -57,7 +59,7 @@ function toView(row: ViewRow): ApplicationView {
 }
 
 export class Applications {
-	// The candidate's applications with their jobs, latest first: their applications page.
+	/** The candidate's applications with their jobs, latest first: their applications page. */
 	async list(userId: UserId): Promise<ApplicationView[]> {
 		const rows = await selectViews()
 			.where("applications.userId", "=", userId)
@@ -67,8 +69,10 @@ export class Applications {
 		return rows.map(toView);
 	}
 
-	// One of the candidate's applications with its job: its own page. Null for an unknown id or
-	// someone else's.
+	/**
+	 * One of the candidate's applications with its job: its own page. Null for an unknown id or
+	 * someone else's.
+	 */
 	async view(userId: UserId, id: string): Promise<ApplicationView | null> {
 		const row = await selectViews()
 			.where("applications.id", "=", id)
@@ -77,7 +81,20 @@ export class Applications {
 		return row === undefined ? null : toView(row);
 	}
 
-	// The candidate's application to the job; null while they have not applied.
+	/**
+	 * Any application, by its id, for code acting for no user (the engine screening it). Null for
+	 * an unknown id.
+	 */
+	async byId(id: string): Promise<Application | null> {
+		const row = await db
+			.selectFrom("applications")
+			.selectAll()
+			.where("id", "=", z.uuid().parse(id))
+			.executeTakeFirst();
+		return row === undefined ? null : ApplicationSchema.parse(row);
+	}
+
+	/** The candidate's application to the job; null while they have not applied. */
 	async get(userId: UserId, jobId: string): Promise<Application | null> {
 		const row = await db
 			.selectFrom("applications")
@@ -88,9 +105,11 @@ export class Applications {
 		return row === undefined ? null : ApplicationSchema.parse(row);
 	}
 
-	// Applies the candidate to an open job with a CV still on their list and the salary they ask
-	// for. Anything else (a draft, a closed job, someone else's CV) gives null; an invalid salary
-	// throws (see SalarySchema). Applying again changes nothing and gives the first application.
+	/**
+	 * Applies the candidate to an open job with a CV still on their list and the salary they ask
+	 * for. Anything else (a draft, a closed job, someone else's CV) gives null; an invalid salary
+	 * throws (see SalarySchema). Applying again changes nothing and gives the first application.
+	 */
 	async apply({
 		userId,
 		jobId,

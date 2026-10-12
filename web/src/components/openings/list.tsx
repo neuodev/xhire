@@ -14,16 +14,18 @@ import { type ChosenFilters, isFiltered, toFilters, toQuery } from "@/components
 import { listOpenings } from "@/server/openings";
 
 type Props = {
-	// The first page the filters keep, rendered on the server.
+	/** The first page the filters keep, rendered on the server. */
 	initial: JobPage;
-	// The filters in the URL, with the names of the places and skills chosen.
+	/** The filters in the URL, with the names of the places and skills chosen. */
 	chosen: ChosenFilters;
 };
 
-// The open jobs and their filters. Changing a filter puts it in the URL (see query.ts), and the
-// page renders again on the server with the first page the new filters keep. Meanwhile the
-// fields show the new choice at once (useOptimistic), and the list stays, dimmed, until the
-// new one arrives.
+/**
+ * The open jobs and their filters. Changing a filter puts it in the URL (see query.ts), and the
+ * page renders again on the server with the first page the new filters keep. Meanwhile the
+ * fields show the new choice at once (useOptimistic), and the list stays, dimmed, until the
+ * new one arrives.
+ */
 export function Openings({ initial, chosen }: Props) {
 	const router = useRouter();
 	const [pending, startTransition] = useTransition();
@@ -53,9 +55,11 @@ export function Openings({ initial, chosen }: Props) {
 
 type ListProps = { initial: JobPage; filters: OpeningFilters; busy: boolean };
 
-// The open jobs the filters keep, latest published first, a page at a time: the first page
-// comes rendered from the server, and each next one loads, under the same filters, as the
-// list's end scrolls into view. Key it by its filters, so new ones start a new list.
+/**
+ * The open jobs the filters keep, latest published first, a page at a time: the first page
+ * comes rendered from the server, and each next one loads, under the same filters, as the
+ * list's end scrolls into view. Key it by its filters, so new ones start a new list.
+ */
 function OpeningList({ initial, filters, busy }: ListProps) {
 	const t = useTranslations("openings");
 	const [jobs, setJobs] = useState(initial.jobs);
@@ -83,15 +87,17 @@ function OpeningList({ initial, filters, busy }: ListProps) {
 	);
 }
 
-// No jobs: none open at all, or none the filters keep.
+/** No jobs: none open at all, or none the filters keep. */
 function Empty({ filtered }: { filtered: boolean }) {
 	const t = useTranslations("openings");
 	if (filtered) return <p className="text-body-lg text-body">{t("noMatches")}</p>;
 	return <p className="text-body-lg text-body">{t("empty")}</p>;
 }
 
-// An open job's row: its title, basics and skills, and when it went live, linking to its public
-// page, where the candidate applies.
+/**
+ * An open job's row: its title, basics and skills, and when it went live, linking to its public
+ * page, where the candidate applies.
+ */
 function Opening({ job }: { job: ListedJob }) {
 	return (
 		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">

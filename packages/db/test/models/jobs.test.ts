@@ -27,14 +27,14 @@ const assessments = new Assessments();
 const locations = new Locations();
 const skills = new Skills();
 
-// A place from our seeded list.
+/** A place from our seeded list. */
 async function seededPlace(name: string): Promise<Location> {
 	const location = await locations.find(newOrgId(), name);
 	if (location === null) throw new Error(`${name} should be seeded`);
 	return location;
 }
 
-// A skill from our catalogue.
+/** A skill from our catalogue. */
 async function catalogued(name: string): Promise<Skill> {
 	const skill = await skills.find(newOrgId(), name);
 	if (skill === null) throw new Error(`${name} should be in the catalogue`);
@@ -47,7 +47,7 @@ const [react, typescript, go] = await Promise.all([
 	catalogued("Go"),
 ]);
 
-// A draft with every field and skill filled in, ready to publish.
+/** A draft with every field and skill filled in, ready to publish. */
 async function completeDraft(orgId: OrgId): Promise<Job> {
 	const job = await jobs.create(orgId, newUserId());
 	const location = await seededPlace("New Cairo");
@@ -64,7 +64,7 @@ async function completeDraft(orgId: OrgId): Promise<Job> {
 	return updated;
 }
 
-// The ids of a job's skills, in order.
+/** The ids of a job's skills, in order. */
 async function skillIds(jobId: string): Promise<string[]> {
 	return (await jobs.skills(jobId)).map((skill) => skill.id);
 }
@@ -126,6 +126,15 @@ describe("Jobs.create, get and list", () => {
 		const job = await jobs.create(newOrgId(), newUserId());
 
 		expect(await jobs.get(newOrgId(), job.id)).toBeNull();
+	});
+});
+
+describe("Jobs.byId", () => {
+	it("returns any organization's job by its id, and null for an unknown one", async () => {
+		const job = await jobs.create(newOrgId(), newUserId());
+
+		expect(await jobs.byId(job.id)).toEqual(job);
+		expect(await jobs.byId(crypto.randomUUID())).toBeNull();
 	});
 });
 

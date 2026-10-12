@@ -14,28 +14,34 @@ import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
 
-// A skill on the list: one from the suggestions, or text typed and added with Enter, which
-// saving matches to the catalogue (or, for a job, adds as the organization's own; see saveDraft
-// and the candidate's updateProfile).
+/**
+ * A skill on the list: one from the suggestions, or text typed and added with Enter, which
+ * saving matches to the catalogue (or, for a job, adds as the organization's own; see saveDraft
+ * and the candidate's updateProfile).
+ */
 export type SkillEntry = ChosenSkill | { typed: string };
 
 type Props = {
 	id?: string;
 	value: readonly SkillEntry[];
 	onChange(value: SkillEntry[]): void;
-	// Where suggestions come from: a job's from our catalogue and the organization's own
-	// (searchSkills), a candidate's from our catalogue only (searchCandidateSkills).
+	/**
+	 * Where suggestions come from: a job's from our catalogue and the organization's own
+	 * (searchSkills), a candidate's from our catalogue only (searchCandidateSkills).
+	 */
 	search(query: string): Promise<ChosenSkill[]>;
 	placeholder?: string;
 	invalid?: boolean;
-	// For a field that saves itself: true shows a spinner at the end of the input (see Input).
+	/** For a field that saves itself: true shows a spinner at the end of the input (see Input). */
 	saving?: boolean;
 };
 
-// A list of skills, a job's or a candidate's: an input that suggests skills as it is typed in,
-// and below it the skills added so far, in order, each a chip with its logo that removes it.
-// Enter adds the highlighted suggestion, or the text as it is, and empties the input for the
-// next one.
+/**
+ * A list of skills, a job's or a candidate's: an input that suggests skills as it is typed in,
+ * and below it the skills added so far, in order, each a chip with its logo that removes it.
+ * Enter adds the highlighted suggestion, or the text as it is, and empties the input for the
+ * next one.
+ */
 export function SkillsInput({
 	id,
 	value,
@@ -140,7 +146,7 @@ type ChipsProps = {
 	onRemove(entry: SkillEntry): void;
 };
 
-// The skills added so far, below the input, in the order they were added; nothing while none is.
+/** The skills added so far, below the input, in the order they were added; nothing while none is. */
 function Chips({ entries, label, removeLabel, onRemove }: ChipsProps) {
 	if (entries.length === 0) return null;
 	return (
@@ -158,7 +164,7 @@ function Chips({ entries, label, removeLabel, onRemove }: ChipsProps) {
 	);
 }
 
-// What tells two entries apart: a skill's id, or typed text in the spelling search compares.
+/** What tells two entries apart: a skill's id, or typed text in the spelling search compares. */
 function entryKey(entry: SkillEntry): string {
 	if ("typed" in entry) return `typed:${searchable(entry.typed)}`;
 	return entry.id;
@@ -169,7 +175,7 @@ function entryLabel(entry: SkillEntry, locale: Locale): string {
 	return skillLabel(entry, locale);
 }
 
-// The logo shown beside an entry; none for typed text.
+/** The logo shown beside an entry; none for typed text. */
 function entryIcon(entry: SkillEntry): string | null {
 	if ("typed" in entry) return null;
 	return entry.iconUrl;
@@ -209,8 +215,10 @@ function Suggestion({ skill, label }: { skill: ChosenSkill; label: string }) {
 	);
 }
 
-// A skill's logo from its public image URL; a generic icon for a skill with no brand, or when
-// the image fails to load.
+/**
+ * A skill's logo from its public image URL; a generic icon for a skill with no brand, or when
+ * the image fails to load.
+ */
 export function SkillIcon({ url }: { url: string | null }) {
 	const [failed, setFailed] = useState(false);
 	if (url === null || failed) return <Puzzle className="size-3.5 shrink-0 text-mute" aria-hidden />;

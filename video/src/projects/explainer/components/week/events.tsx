@@ -15,26 +15,34 @@ import {
 import { pick } from "@/projects/explainer/language";
 import { color, radius, text } from "@/shared/theme";
 
-// How each kind of event looks on a frame, every value 0 to 1.
-//   shown: it is on the calendar (it rises into place as it comes in).
-//   aside: a hiring event has landed on it and taken the start side of its column.
-//   declined: it is struck through and drawn hollow, as Google Calendar shows a declined event.
-//   red: the candidate turned out unfit.
-//   ring: the best candidate's blue ring, drawing in.
+/**
+ * How each kind of event looks on a frame, every value 0 to 1.
+ *   shown: it is on the calendar (it rises into place as it comes in).
+ *   aside: a hiring event has landed on it and taken the start side of its column.
+ *   declined: it is struck through and drawn hollow, as Google Calendar shows a declined event.
+ *   red: the candidate turned out unfit.
+ *   ring: the best candidate's blue ring, drawing in.
+ */
 export type WorkLook = { shown: number; aside: number; declined: number };
+/** How a hiring event looks on a frame, every value 0 to 1 (see WorkLook). */
 export type HireLook = { shown: number; red: number };
+/** How a final event looks on a frame, every value 0 to 1 (see WorkLook). */
 export type FinalLook = { shown: number; ring: number };
 
-// The hairline every event is drawn with, in the card's own pixels.
+/** The hairline every event is drawn with, in the card's own pixels. */
 const LINE = 2;
 
-// One line of 24 px type (the title) at its 32 px line height. The hour gutter already says when
-// each event is, so events carry their title alone.
+/**
+ * One line of 24 px type (the title) at its 32 px line height. The hour gutter already says when
+ * each event is, so events carry their title alone.
+ */
 const TITLE = 32;
 
-// The team's own work: a soft grey event with a grey stripe at its start (right) edge. When a
-// hiring event lands on it, it narrows to the end side; when the person stops it, it turns
-// hollow and its title is struck through.
+/**
+ * The team's own work: a soft grey event with a grey stripe at its start (right) edge. When a
+ * hiring event lands on it, it narrows to the end side; when the person stops it, it turns
+ * hollow and its title is struck through.
+ */
 export function WorkEvent({ work, look, fine }: { work: Work; look: WorkLook; fine: number }) {
 	const box = slot({ columns: useColumns(), ...work });
 	const width = interpolate(look.aside, [0, 1], [box.width, box.width - SPLIT - SIDE_GAP], clamp);
@@ -69,9 +77,11 @@ export function WorkEvent({ work, look, fine }: { work: Work; look: WorkLook; fi
 	);
 }
 
-// A hiring event: a solid ink event with the candidate's face. It takes the start side of a
-// busy hour, or the whole column in a free one, and turns red when the candidate is unfit. On
-// a small card the work it pushed aside is gone, so it widens to the whole column.
+/**
+ * A hiring event: a solid ink event with the candidate's face. It takes the start side of a
+ * busy hour, or the whole column in a free one, and turns red when the candidate is unfit. On
+ * a small card the work it pushed aside is gone, so it widens to the whole column.
+ */
 export function HireEvent({ hire, look, fine }: { hire: Hire; look: HireLook; fine: number }) {
 	const box = slot({ columns: useColumns(), day: hire.day, from: hire.from, to: hire.from + 1 });
 	const width = hire.over ? interpolate(fine, [0, 1], [box.width, SPLIT]) : box.width;
@@ -98,9 +108,11 @@ export function HireEvent({ hire, look, fine }: { hire: Hire; look: HireLook; fi
 	);
 }
 
-// One of the best five on the team's week, blue for the good outcome, with a blue ring drawing
-// round the candidate's face. The team hires one person, so only the best (rank 1) gets the job
-// offer, in solid blue; the other four are the shortlist behind them, in soft blue.
+/**
+ * One of the best five on the team's week, blue for the good outcome, with a blue ring drawing
+ * round the candidate's face. The team hires one person, so only the best (rank 1) gets the job
+ * offer, in solid blue; the other four are the shortlist behind them, in soft blue.
+ */
 export function FinalEvent({ final, look, fine }: { final: Final; look: FinalLook; fine: number }) {
 	const box = slot({ columns: useColumns(), day: final.day, from: final.from, to: final.from + 1 });
 	const offer = final.rank === 1;
@@ -135,12 +147,12 @@ type EventProps = {
 	fill: string;
 	edge: string;
 	shown: number;
-	// How far it travels as it comes in: positive rises from below, negative drops from above.
+	/** How far it travels as it comes in: positive rises from below, negative drops from above. */
 	rise: number;
 	children: ReactNode;
 };
 
-// Drawn at its Arabic box, mirrored on the card in English (cardX).
+/** Drawn at its Arabic box, mirrored on the card in English (cardX). */
 function Event({ box, fill, edge, shown, rise, children }: EventProps) {
 	const columns = useColumns();
 
@@ -166,8 +178,10 @@ function Event({ box, fill, edge, shown, rise, children }: EventProps) {
 	);
 }
 
-// The colour bar along an event's start edge (right in Arabic, left in English). A declined
-// event loses it, as in Google Calendar.
+/**
+ * The colour bar along an event's start edge (right in Arabic, left in English). A declined
+ * event loses it, as in Google Calendar.
+ */
 function Stripe({ tint, opacity = 1 }: { tint: string; opacity?: number }) {
 	return (
 		<div
@@ -185,18 +199,21 @@ function Stripe({ tint, opacity = 1 }: { tint: string; opacity?: number }) {
 	);
 }
 
-// The event's start and end sides, as CSS sides.
+/** The event's start and end sides, as CSS sides. */
 function start(): "right" | "left" {
 	return pick({ ar: "right", en: "left" });
 }
 
+/** The event's end side, as a CSS side. */
 function end(): "right" | "left" {
 	return pick({ ar: "left", en: "right" });
 }
 
-// The title, aligned at the start edge. A one-hour event centres it (68 px tall, 32 of
-// text); a longer one keeps it 12 px from its top, as Google Calendar does.
-// `inset` clears the stripe; an event without one sits closer to its edge.
+/**
+ * The title, aligned at the start edge. A one-hour event centres it (68 px tall, 32 of
+ * text); a longer one keeps it 12 px from its top, as Google Calendar does.
+ * `inset` clears the stripe; an event without one sits closer to its edge.
+ */
 function Lines({
 	box,
 	fine,
@@ -232,8 +249,10 @@ function Lines({
 	);
 }
 
-// A work title that greys and gets a line drawn through it, from its start edge, as the work
-// is declined.
+/**
+ * A work title that greys and gets a line drawn through it, from its start edge, as the work
+ * is declined.
+ */
 function Struck({ title, declined }: { title: string; declined: number }) {
 	return (
 		<span
@@ -259,8 +278,10 @@ function Struck({ title, declined }: { title: string; declined: number }) {
 	);
 }
 
-// The candidate's face at the event's end (left in Arabic, right in English), centred on its
-// height.
+/**
+ * The candidate's face at the event's end (left in Arabic, right in English), centred on its
+ * height.
+ */
 function Face({ shade, ring }: { shade: Shade; ring?: number }) {
 	const tone = ring === undefined ? undefined : "link";
 

@@ -41,8 +41,10 @@ import { searchSkills } from "@/server/skills";
 type Form = ReturnType<typeof useForm<typeof JobFormSchema>>;
 type Name = keyof Values;
 
-// The job, edited by hand. Our agent edits the same draft from the assistant beside it: its
-// changes appear here live (see JobDraft), and Save tells it what the recruiter changed.
+/**
+ * The job, edited by hand. Our agent edits the same draft from the assistant beside it: its
+ * changes appear here live (see JobDraft), and Save tells it what the recruiter changed.
+ */
 export function JobForm({ form, jobId }: { form: Form; jobId: string }) {
 	const t = useTranslations("job.form");
 	const choices = useChoices();
@@ -89,7 +91,7 @@ function useJobForm(): Form {
 	return form;
 }
 
-// Where each field missing for publication is edited.
+/** Where each field missing for publication is edited. */
 const MISSING_FIELDS: Record<Missing, Name> = {
 	role: "role",
 	description: "description",
@@ -100,8 +102,10 @@ const MISSING_FIELDS: Record<Missing, Name> = {
 	skills: "skills",
 };
 
-// Save keeps the draft; Publish saves it, then opens it to candidates and shows the link to
-// share, or marks what it lacks. Closing the link goes back to the jobs list.
+/**
+ * Save keeps the draft; Publish saves it, then opens it to candidates and shows the link to
+ * share, or marks what it lacks. Closing the link goes back to the jobs list.
+ */
 function Actions({ jobId }: { jobId: string }) {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
@@ -140,8 +144,10 @@ function Row({ children }: { children: ReactNode }) {
 	return <div className="grid gap-4 md:grid-cols-3">{children}</div>;
 }
 
-// A field of this form: the common Field, with the notice for a change our agent made under
-// the recruiter's edit.
+/**
+ * A field of this form: the common Field, with the notice for a change our agent made under
+ * the recruiter's edit.
+ */
 function JobField({
 	name,
 	hideLabel,
@@ -161,7 +167,7 @@ function JobField({
 	);
 }
 
-// The agent changed a field the recruiter is editing: they pick which version stays.
+/** The agent changed a field the recruiter is editing: they pick which version stays. */
 function Conflict({ name }: { name: Name }) {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
@@ -198,9 +204,11 @@ function RoleField() {
 
 type ChoiceName = "seniority" | "employmentType" | "workplace";
 
-// The options of each fixed-set field, each with its label and icon. Seniority climbs from a
-// sprout through rising signal bars to the two senior tracks: leading people, and the top
-// individual contributor. Hybrid moves between the office and home.
+/**
+ * The options of each fixed-set field, each with its label and icon. Seniority climbs from a
+ * sprout through rising signal bars to the two senior tracks: leading people, and the top
+ * individual contributor. Hybrid moves between the office and home.
+ */
 function useChoices(): Record<ChoiceName, Option[]> {
 	const t = useTranslations("job.form");
 	return {
@@ -226,7 +234,7 @@ function useChoices(): Record<ChoiceName, Option[]> {
 	};
 }
 
-// One of a fixed set of values, or none yet. The sample option, icon and all, is its placeholder.
+/** One of a fixed set of values, or none yet. The sample option, icon and all, is its placeholder. */
 function ChoiceField({
 	name,
 	options,
@@ -259,15 +267,17 @@ function ChoiceField({
 	);
 }
 
-// The option a select reported, or null when it was cleared.
+/** The option a select reported, or null when it was cleared. */
 function matchOption<T extends string>(options: readonly T[], value: string | null): T | null {
 	const match = options.find((option) => option === value);
 	if (match === undefined) return null;
 	return match;
 }
 
-// Where the job is based, typed in Arabic or English: a suggested place, or any address, which
-// saving links to a place (see saveDraft).
+/**
+ * Where the job is based, typed in Arabic or English: a suggested place, or any address, which
+ * saving links to a place (see saveDraft).
+ */
 function LocationField() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
@@ -301,7 +311,7 @@ function DescriptionField() {
 	);
 }
 
-// The skills the job needs, from our catalogue or typed in (see saveDraft).
+/** The skills the job needs, from our catalogue or typed in (see saveDraft). */
 function SkillsField() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();

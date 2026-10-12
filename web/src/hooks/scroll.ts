@@ -2,8 +2,10 @@
 
 import { type RefObject, useEffect, useState } from "react";
 
-// How far the visitor has scrolled through a tall element, from 0 as its top reaches the top of
-// the screen to 1 as its bottom reaches the bottom: what drives a pinned, scroll-told story.
+/**
+ * How far the visitor has scrolled through a tall element, from 0 as its top reaches the top of
+ * the screen to 1 as its bottom reaches the bottom: what drives a pinned, scroll-told story.
+ */
 export function useScrollProgress(ref: RefObject<HTMLElement | null>): number {
 	const [progress, setProgress] = useState(0);
 

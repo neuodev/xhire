@@ -13,14 +13,16 @@ import {
 import { Input } from "@/components/common/input";
 
 type Props = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defaultValue"> & {
-	// The amount's digits, without its commas: "20000".
+	/** The amount's digits, without its commas: "20000". */
 	value: string;
 	onChange: (value: string) => void;
 };
 
-// A whole, positive amount, grouped as it is typed: 20000 shows "20,000". A fraction never
-// gets in: "." is refused as it is typed, and pasting "20000.5" keeps "20,000". Digits typed on
-// an Arabic keyboard become Western ones, so "٢٠٠٠٠" shows "20,000" and "٢٠٠٠٠٫٥" "20,000".
+/**
+ * A whole, positive amount, grouped as it is typed: 20000 shows "20,000". A fraction never
+ * gets in: "." is refused as it is typed, and pasting "20000.5" keeps "20,000". Digits typed on
+ * an Arabic keyboard become Western ones, so "٢٠٠٠٠" shows "20,000" and "٢٠٠٠٠٫٥" "20,000".
+ */
 export function AmountInput({ value, onChange, ...props }: Props) {
 	const numeric: NumericFormatProps<ComponentProps<typeof Input>> = {
 		...props,
@@ -43,15 +45,19 @@ export function AmountInput({ value, onChange, ...props }: Props) {
 	);
 }
 
-// Arabic digits and decimal mark as Western ones, one character for one so the caret stays
-// put: "٢٠٠٠٠٫٥" reads "20000.5", whose fraction the format then drops. Left as "٫", the mark
-// would vanish with the other unknown characters and the fraction join the amount: 200005.
+/**
+ * Arabic digits and decimal mark as Western ones, one character for one so the caret stays
+ * put: "٢٠٠٠٠٫٥" reads "20000.5", whose fraction the format then drops. Left as "٫", the mark
+ * would vanish with the other unknown characters and the fraction join the amount: 200005.
+ */
 function western(typed: string): string {
 	return westernDigits(typed).replaceAll("٫", ".");
 }
 
-// The change when the library has none to give (a value set, not typed): all of it is new, as
-// the library itself assumes.
+/**
+ * The change when the library has none to give (a value set, not typed): all of it is new, as
+ * the library itself assumes.
+ */
 function whole(typed: string): ChangeMeta {
 	return { from: { start: 0, end: 0 }, to: { start: 0, end: typed.length }, lastValue: "" };
 }

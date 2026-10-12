@@ -2,9 +2,11 @@ import { prompt, render, section } from "@xhire/common";
 
 import type { Task } from "@/tasks";
 
-// Job drafting: the agent writes a job with a recruiter by conversation, saving each part
-// through web's MCP tools as it is agreed. Structured after LiveKit's prompting guide
-// (https://docs.livekit.io/agents/start/prompting/).
+/**
+ * Job drafting: the agent writes a job with a recruiter by conversation, saving each part
+ * through web's MCP tools as it is agreed. Structured after LiveKit's prompting guide
+ * (https://docs.livekit.io/agents/start/prompting/).
+ */
 
 const identity = section({
 	body: `

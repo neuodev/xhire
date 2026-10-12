@@ -6,18 +6,22 @@ import { useFormat } from "@/projects/explainer/format";
 import { LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, radius, text } from "@/shared/theme";
 
-// One applicant as their CV, GitHub card and portfolio card, drawn in SVG in the bundle's own
-// units (see layout.ts): x -420 to 462, y -282 to 240 around its centre as drawn here, which
-// PARTS rearranges for portrait.
+/**
+ * One applicant as their CV, GitHub card and portfolio card, drawn in SVG in the bundle's own
+ * units (see layout.ts): x -420 to 462, y -282 to 240 around its centre as drawn here, which
+ * PARTS rearranges for portrait.
+ */
 
-// The GitHub activity grid: 20 weeks by 5 days of 14 px squares, 19 px apart, at x -388, y -140.
+/** The GitHub activity grid: 20 weeks by 5 days of 14 px squares, 19 px apart, at x -388, y -140. */
 export const GRID = { x: -388, y: -140, cols: 20, rows: 5, square: 14, pitch: 19 };
 
-// Activity levels, from a quiet day to a busy one.
+/** Activity levels, from a quiet day to a busy one. */
 const LEVELS = ["hairline", "faint", "mute", "body"];
 
-// The level of one day: mostly quiet, now and then busy. Squaring the random number pushes most
-// days to the low levels: 0.5 becomes 0.25, level 1 of 0 to 3.
+/**
+ * The level of one day: mostly quiet, now and then busy. Squaring the random number pushes most
+ * days to the low levels: 0.5 becomes 0.25, level 1 of 0 to 3.
+ */
 function level(seed: string): string {
 	const index = Math.min(LEVELS.length - 1, Math.floor(random(seed) ** 2 * LEVELS.length));
 	return color(LEVELS.at(index) ?? "hairline");
@@ -43,8 +47,10 @@ function patternId(activity: number): string {
 	return `sea-activity-${activity}`;
 }
 
-// The three activity grids every bundle but the focus shares, as SVG patterns: 300 bundles of
-// 100 squares each would be 30,000 shapes on every frame; a pattern is drawn once and reused.
+/**
+ * The three activity grids every bundle but the focus shares, as SVG patterns: 300 bundles of
+ * 100 squares each would be 30,000 shapes on every frame; a pattern is drawn once and reused.
+ */
 export function Patterns() {
 	return (
 		<defs>
@@ -89,8 +95,10 @@ function Square({ day, opacity = 1 }: { day: Day; opacity?: number }) {
 	);
 }
 
-// A white card with the hairline border. Its stroke keeps 2 px however far the camera pulls
-// back, so a far bundle's cards still show their edges.
+/**
+ * A white card with the hairline border. Its stroke keeps 2 px however far the camera pulls
+ * back, so a far bundle's cards still show their edges.
+ */
 function Sheet({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
 	return (
 		<rect
@@ -107,8 +115,10 @@ function Sheet({ x, y, width, height }: { x: number; y: number; width: number; h
 	);
 }
 
-// The CV's extra pages, from the back. `fan` slides them out from behind the first page:
-// 0 stacked exactly under it, 1 each `BUNDLE.page` px further up and right (page 3 at +42, -42).
+/**
+ * The CV's extra pages, from the back. `fan` slides them out from behind the first page:
+ * 0 stacked exactly under it, 1 each `BUNDLE.page` px further up and right (page 3 at +42, -42).
+ */
 function Pages({ count, fan }: { count: number; fan: number }) {
 	const behind = Array.from({ length: count }, (_, index) => count - index);
 
@@ -129,13 +139,15 @@ function Pages({ count, fan }: { count: number; fan: number }) {
 
 type Bar = { key: string; x: number; y: number; width: number; height: number; fill: string };
 
-// A CV's first page, as bars standing in for its text (x 104 to 376 inside the page's 60 to 420,
-// 44 px in from each side): the name in ink and the role under it beside the photo, a hairline
-// rule, then two sections, each a heading and three lines of varied length, and a row of three
-// skill pills. From the top: name at y -196, role -164, rule -124; the first section's heading
-// at -96 and its lines 28 apart from -64; the second's heading at 32 and lines from 64; the
-// pills at 160 to 188, 52 px above the page's foot. A line is 160 to 272 px wide, so it ends by
-// x 376; a heading 90 to 130.
+/**
+ * A CV's first page, as bars standing in for its text (x 104 to 376 inside the page's 60 to 420,
+ * 44 px in from each side): the name in ink and the role under it beside the photo, a hairline
+ * rule, then two sections, each a heading and three lines of varied length, and a row of three
+ * skill pills. From the top: name at y -196, role -164, rule -124; the first section's heading
+ * at -96 and its lines 28 apart from -64; the second's heading at 32 and lines from 64; the
+ * pills at 160 to 188, 52 px above the page's foot. A line is 160 to 272 px wide, so it ends by
+ * x 376; a heading 90 to 130.
+ */
 const SECTIONS = [
 	{ id: "experience", heading: -96 },
 	{ id: "education", heading: 32 },
@@ -172,7 +184,7 @@ function sections(seed: string): Bar[] {
 	]);
 }
 
-// The skill pills, left to right from x 104: 64, 84 and 56 px wide, 12 px apart.
+/** The skill pills, left to right from x 104: 64, 84 and 56 px wide, 12 px apart. */
 function pills(): Bar[] {
 	return PILLS.map((pill, index) => ({
 		key: pill.id,
@@ -202,13 +214,15 @@ function Bars({ bars }: { bars: Bar[] }) {
 	);
 }
 
-// Whether a bundle is drawn far away, where its text and icons are a few px tall. There each
-// is drawn as a plain shape of the same size and tone: a word as a bar, an icon as a dot, the
-// photo without its own nested SVG. They look the same at that size and cost far less to paint,
-// which matters with 300 bundles on screen.
+/**
+ * Whether a bundle is drawn far away, where its text and icons are a few px tall. There each
+ * is drawn as a plain shape of the same size and tone: a word as a bar, an icon as a dot, the
+ * photo without its own nested SVG. They look the same at that size and cost far less to paint,
+ * which matters with 300 bundles on screen.
+ */
 type Far = { far: boolean };
 
-// The first page of the CV: photo on the right, name and role beside it, then its sections.
+/** The first page of the CV: photo on the right, name and role beside it, then its sections. */
 function Resume({ look, far }: { look: Look } & Far) {
 	return (
 		<>
@@ -249,8 +263,10 @@ function Resume({ look, far }: { look: Look } & Far) {
 	);
 }
 
-// The applicant's photo, 72 px, in the CV's top right corner (centre 356, -172). From far, a
-// grey disc with a darker dot for the head.
+/**
+ * The applicant's photo, 72 px, in the CV's top right corner (centre 356, -172). From far, a
+ * grey disc with a darker dot for the head.
+ */
 function Photo({ shade, far }: { shade: 0 | 1 | 2 } & Far) {
 	if (far) return <FarPhoto shade={shade} />;
 
@@ -285,8 +301,10 @@ function FarPhoto({ shade }: { shade: 0 | 1 | 2 }) {
 	);
 }
 
-// A monospaced character's width as a share of the font size: Geist Mono's 0.6 em, so a label
-// of 16 characters at 24 px is about 230 px wide.
+/**
+ * A monospaced character's width as a share of the font size: Geist Mono's 0.6 em, so a label
+ * of 16 characters at 24 px is about 230 px wide.
+ */
 const MONO_WIDTH = 0.6;
 
 function labelSize(): number {
@@ -297,13 +315,15 @@ function labelSize(): number {
 
 const LABEL_SIZE = labelSize();
 
-// How an icon looks from far: GitHub's filled logo as a dot, Lucide's outlined globe as a ring.
+/** How an icon looks from far: GitHub's filled logo as a dot, Lucide's outlined globe as a ring. */
 type Dot = "filled" | "ring";
 
 type HeadingProps = { y: number; label: string; dot: Dot; children: ReactNode } & Far;
 
-// A card's heading: an icon and a monospaced name, as GitHub and a browser's address bar show it.
-// From far, a dot for the icon and a bar as long as the name.
+/**
+ * A card's heading: an icon and a monospaced name, as GitHub and a browser's address bar show it.
+ * From far, a dot for the icon and a bar as long as the name.
+ */
 function Heading({ y, label, dot, children, far }: HeadingProps) {
 	if (far) {
 		return (
@@ -339,7 +359,7 @@ function Heading({ y, label, dot, children, far }: HeadingProps) {
 	);
 }
 
-// The 40 px icon box at x -388 and `y`, as a dot or a ring of the same size.
+/** The 40 px icon box at x -388 and `y`, as a dot or a ring of the same size. */
 function FarIcon({ y, dot }: { y: number; dot: Dot }) {
 	if (dot === "ring") {
 		return (
@@ -389,8 +409,10 @@ function Github({ look, far, children }: { look: Look; children: ReactNode } & F
 	);
 }
 
-// The three project thumbnails of a portfolio, 116 by 92 px, 14 px apart, at y 120. `shown`
-// gives each one's entrance, 0 to 1: it fades in and rises the last 12 px into place.
+/**
+ * The three project thumbnails of a portfolio, 116 by 92 px, 14 px apart, at y 120. `shown`
+ * gives each one's entrance, 0 to 1: it fades in and rises the last 12 px into place.
+ */
 type PortfolioProps = { look: Look; shown: (index: number) => number } & Far;
 
 function Portfolio({ look, shown, far }: PortfolioProps) {
@@ -433,9 +455,11 @@ function full(): number {
 	return 1;
 }
 
-// Any applicant of the heap, complete and still, its parts arranged for the format (PARTS in
-// layout.ts). Memoised: its drawing changes only when it crosses from far to near, so a frame
-// only moves the group around it.
+/**
+ * Any applicant of the heap, complete and still, its parts arranged for the format (PARTS in
+ * layout.ts). Memoised: its drawing changes only when it crosses from far to near, so a frame
+ * only moves the group around it.
+ */
 export const Bundle = memo(function Bundle({ look, far }: { look: Look } & Far) {
 	const parts = PARTS[useFormat()];
 
@@ -477,16 +501,18 @@ export const Bundle = memo(function Bundle({ look, far }: { look: Look } & Far) 
 });
 
 export type Alive = {
-	// The CV's pages sliding out, 0 to 1.
+	/** The CV's pages sliding out, 0 to 1. */
 	fan: number;
-	// Each activity column's entrance, 0 to 1, by column (0 is the leftmost).
+	/** Each activity column's entrance, 0 to 1, by column (0 is the leftmost). */
 	week: (col: number) => number;
-	// Each thumbnail's entrance, 0 to 1, by index (0 is the leftmost).
+	/** Each thumbnail's entrance, 0 to 1, by index (0 is the leftmost). */
 	thumb: (index: number) => number;
 };
 
-// The applicant the camera dives into: the same drawing, but each part comes alive on its word.
-// Its activity squares are its own shapes, so each column can fill in on its own.
+/**
+ * The applicant the camera dives into: the same drawing, but each part comes alive on its word.
+ * Its activity squares are its own shapes, so each column can fill in on its own.
+ */
 export function Live({ look, alive }: { look: Look; alive: Alive }) {
 	const parts = PARTS[useFormat()];
 

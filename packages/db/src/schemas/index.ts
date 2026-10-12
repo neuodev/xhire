@@ -1,10 +1,13 @@
-// What the database's rows look like: enum values, zod schemas and types, with no queries.
-// Client components import these from `@xhire/db/schemas`; the models (`@xhire/db`) reach the
-// database, which only exists on the server.
+/**
+ * What the database's rows look like: enum values, zod schemas and types, with no queries.
+ * Client components import these from `@xhire/db/schemas`; the models (`@xhire/db/worker`,
+ * `@xhire/db/node`) reach the database, which only exists on the server.
+ */
 export * from "@/schemas/applications";
 export * from "@/schemas/assessments";
 export * from "@/schemas/candidates";
 export * from "@/schemas/cvs";
 export * from "@/schemas/jobs";
 export * from "@/schemas/locations";
+export * from "@/schemas/screenings";
 export * from "@/schemas/skills";

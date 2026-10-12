@@ -12,8 +12,10 @@ const SUPPORT = "support@xhire.net";
 
 type Item = { href: string; label: string; track: string };
 
-// DESIGN.md's footer: what we are and a way to see it, the page's sections, the ways in and how
-// to reach us, over a bar with the year and the language.
+/**
+ * DESIGN.md's footer: what we are and a way to see it, the page's sections, the ways in and how
+ * to reach us, over a bar with the year and the language.
+ */
 export async function Footer() {
 	const t = await getTranslations();
 	const product: Item[] = SECTIONS.map((id) => ({
@@ -78,7 +80,7 @@ function ItemLink({ item }: { item: Item }) {
 	);
 }
 
-// A real inbox to write to, and the call to book.
+/** A real inbox to write to, and the call to book. */
 async function Contact() {
 	const t = await getTranslations();
 

@@ -9,14 +9,18 @@ import { prose } from "@/projects/explainer/language";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, space, text } from "@/shared/theme";
 
-// Frames after the push starts before the new row leaves the lens, so it never meets the
-// row stepping down.
+/**
+ * Frames after the push starts before the new row leaves the lens, so it never meets the
+ * row stepping down.
+ */
 const DELAY = 4;
-// Frames a new row takes to travel from the lens to the column.
+/** Frames a new row takes to travel from the lens to the column. */
 const FLIGHT = 18;
 
-// The profiles Xhire makes of each CV, stacking into a tidy column: newest on top, the others
-// stepping down and fading out at the bottom.
+/**
+ * The profiles Xhire makes of each CV, stacking into a tidy column: newest on top, the others
+ * stepping down and fading out at the bottom.
+ */
 export function Profiles() {
 	return PEOPLE.map((person, order) => (
 		<Profile
@@ -27,7 +31,7 @@ export function Profiles() {
 	));
 }
 
-// How many rows have arrived above this one, eased, so the row steps down one slot per newcomer.
+/** How many rows have arrived above this one, eased, so the row steps down one slot per newcomer. */
 function depth({ frame, order }: { frame: number; order: number }): number {
 	return PEOPLE.slice(order + 1).reduce(
 		(sum, _person, later) =>
@@ -36,8 +40,10 @@ function depth({ frame, order }: { frame: number; order: number }): number {
 	);
 }
 
-// One profile row: it comes out of the lens growing to full size (to the left in landscape,
-// down in portrait), then steps down the column as newer rows arrive.
+/**
+ * One profile row: it comes out of the lens growing to full size (to the left in landscape,
+ * down in portrait), then steps down the column as newer rows arrive.
+ */
 function Profile({ person, order }: { person: Person; order: number }) {
 	const frame = useCurrentFrame();
 	const { lens, row, column } = useLayout();
@@ -83,7 +89,7 @@ function Profile({ person, order }: { person: Person; order: number }) {
 	);
 }
 
-// The applicant's name in the film's language over their role in English.
+/** The applicant's name in the film's language over their role in English. */
 function Identity({ person }: { person: Person }) {
 	return (
 		<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
@@ -95,7 +101,7 @@ function Identity({ person }: { person: Person }) {
 	);
 }
 
-// The sources read for this profile: GitHub, LinkedIn and the portfolio.
+/** The sources read for this profile: GitHub, LinkedIn and the portfolio. */
 function Marks() {
 	return (
 		<div style={{ display: "flex", alignItems: "center", gap: space("xs") }}>

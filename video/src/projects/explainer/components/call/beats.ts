@@ -1,11 +1,13 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, word } from "@/projects/explainer/timeline";
 
-// The scene's beats, each landing just before the voice's word. With today's timings
-// (يستاهل 18, بيعمله 30, screening 42, call 59), pick is frame 16, slide 26, focus 30,
-// first 46, ask 54 and second 57. In English (deserves 15, gets 33, screening 47, their 69):
-// pick 13, slide 23, focus 33, first 51, ask 59 and second 67, so the second claim is still
-// checked after its question shows.
+/**
+ * The scene's beats, each landing just before the voice's word. With today's timings
+ * (يستاهل 18, بيعمله 30, screening 42, call 59), pick is frame 16, slide 26, focus 30,
+ * first 46, ask 54 and second 57. In English (deserves 15, gets 33, screening 47, their 69):
+ * pick 13, slide 23, focus 33, first 51, ask 59 and second 67, so the second claim is still
+ * checked after its question shows.
+ */
 export const beats = localized((language) => {
 	// Where a word starts, in frames from the scene's first frame.
 	const at = (said: Said) => word({ scene: "call", said, language }).from;
@@ -32,8 +34,8 @@ export const beats = localized((language) => {
 	};
 });
 
-// Frames a dot takes to travel from the voice to the claim it checks.
+/** Frames a dot takes to travel from the voice to the claim it checks. */
 export const TRAVEL = 7;
 
-// Frames each scene fades to the plain canvas over at its end.
+/** Frames each scene fades to the plain canvas over at its end. */
 export const FADE = 6;

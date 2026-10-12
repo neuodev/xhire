@@ -1,6 +1,8 @@
-// Removes the outer blank lines and the indentation common to every non-blank line of a
-// prompt's source, so prompts can be written indented inside code. Deterministic, and applied
-// to the source only, never to interpolated values.
+/**
+ * Removes the outer blank lines and the indentation common to every non-blank line of a
+ * prompt's source, so prompts can be written indented inside code. Deterministic, and applied
+ * to the source only, never to interpolated values.
+ */
 export function dedent(source: string): string {
 	const lines = source
 		.replaceAll("\r\n", "\n")

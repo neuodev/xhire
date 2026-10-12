@@ -18,9 +18,11 @@ import { useColumns } from "@/projects/explainer/components/week/layout";
 import { type Looks, shownWidth, Week } from "@/projects/explainer/components/week/week";
 import { useFormat, type VersionProps } from "@/projects/explainer/format";
 
-// "أربعة من الفريق وقّفوا شغلهم، عشان يقابلوا ناس مش مناسبين": أحمد's week fills with
-// interviews and screening calls that push his work aside and get it declined; the camera pulls
-// back to four weeks just like it, and every candidate they met turns red.
+/**
+ * "أربعة من الفريق وقّفوا شغلهم، عشان يقابلوا ناس مش مناسبين": أحمد's week fills with
+ * interviews and screening calls that push his work aside and get it declined; the camera pulls
+ * back to four weeks just like it, and every candidate they met turns red.
+ */
 export function Team({ format, theme, language }: VersionProps) {
 	return (
 		<Stage
@@ -46,18 +48,20 @@ function scheduleFor(person: number): Schedule {
 	return schedule;
 }
 
-// When a hiring event lands on أحمد's week: one every `beat.step` frames, in landing order.
+/** When a hiring event lands on أحمد's week: one every `beat.step` frames, in landing order. */
 function landing(hire: Hire): number {
 	return beat.land + hire.order * beat.step;
 }
 
-// When a person's hiring events turn red: person by person, Sunday to Thursday, 1 frame per
-// day and 2 per person, so the red sweeps the grid in 10 frames and lands on "مناسبين".
+/**
+ * When a person's hiring events turn red: person by person, Sunday to Thursday, 1 frame per
+ * day and 2 per person, so the red sweeps the grid in 10 frames and lands on "مناسبين".
+ */
 function redAt({ person, hire }: { person: number; hire: Hire }): number {
 	return beat.unfit + 2 * person + hire.day;
 }
 
-// أحمد's week: full size first, filling up, then pulled back into its quarter.
+/** أحمد's week: full size first, filling up, then pulled back into its quarter. */
 function Ahmed() {
 	const frame = useCurrentFrame();
 	const schedule = scheduleFor(0);
@@ -111,7 +115,7 @@ function Ahmed() {
 	);
 }
 
-// سارة, عمر or ندى: already overrun when they come in, as the camera settles.
+/** سارة, عمر or ندى: already overrun when they come in, as the camera settles. */
 function Teammate({ person }: { person: number }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -160,7 +164,7 @@ function personOf(person: number): Person {
 	return found;
 }
 
-// Clears the scene to the plain canvas over its last frames.
+/** Clears the scene to the plain canvas over its last frames. */
 function Fade({ children }: { children: ReactNode }) {
 	const frame = useCurrentFrame();
 	return (

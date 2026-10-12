@@ -1,8 +1,10 @@
-// The arithmetic behind every stage and job. A stage is a list of line items; each helper
-// below turns one kind of spend (a Claude call or live conversation, a Clef request, a
-// per-unit fee, container time) into a line item costing the expected USD for ONE
-// candidate. Stages and the job only declare inputs; all the maths lives here, so a
-// formula is written once and reads the same everywhere.
+/**
+ * The arithmetic behind every stage and job. A stage is a list of line items; each helper
+ * below turns one kind of spend (a Claude call or live conversation, a Clef request, a
+ * per-unit fee, container time) into a line item costing the expected USD for ONE
+ * candidate. Stages and the job only declare inputs; all the maths lives here, so a
+ * formula is written once and reads the same everywhere.
+ */
 
 import {
 	batchMultiplier,
@@ -18,18 +20,20 @@ import {
 
 export type LineItem = {
 	name: string;
-	// One sentence on what this spend is for.
+	/** One sentence on what this spend is for. */
 	why: string;
-	// What went into the number, for the simulator.
+	/** What went into the number, for the simulator. */
 	detail: string;
-	// Expected cost for one candidate, in USD.
+	/** Expected cost for one candidate, in USD. */
 	usd: number;
 };
 
-// How a stage's price is rounded. The gross margin is not part of it: the simulator prices
-// every stage at each of job.ts's `grossMargins`.
+/**
+ * How a stage's price is rounded. The gross margin is not part of it: the simulator prices
+ * every stage at each of job.ts's `grossMargins`.
+ */
 export type Pricing = {
-	// Round the price up to a multiple of this many EGP, so it reads as a clean number.
+	/** Round the price up to a multiple of this many EGP, so it reads as a clean number. */
 	roundUpToEgp: number;
 };
 
@@ -41,22 +45,24 @@ export type Stage = {
 
 const MILLION = 1_000_000;
 
-// One Claude call, made `callsPerCandidate` times (once per repository, say).
-//
-// Tokens are split by how they are billed:
-// - cachedPrefixTokens: the part of the prompt that is identical for every candidate of a
-//   job (instructions, job description, rubric). The first candidate writes it to the
-//   cache; the next ones read it at a tenth of the price. `candidatesPerCacheWrite` says
-//   how many candidates share one write before the cache expires.
-// - inputTokens: the part that is different for each candidate (CV, profiles, code).
-// - outputTokens: the answer we keep (a scorecard, a summary).
-// - thinkingTokens: the model's reasoning before it answers; billed as output.
-//
-// cost per call = (written × cacheWrite + read × cacheRead + input × input
-//                  + (output + thinking) × output) / 1,000,000
-//                 × 0.5 when sent through the Batch API
-//                 × (1 + retryOverhead) for calls we have to repeat
-// cost per candidate = cost per call × callsPerCandidate
+/**
+ * One Claude call, made `callsPerCandidate` times (once per repository, say).
+ *
+ * Tokens are split by how they are billed:
+ * - cachedPrefixTokens: the part of the prompt that is identical for every candidate of a
+ *   job (instructions, job description, rubric). The first candidate writes it to the
+ *   cache; the next ones read it at a tenth of the price. `candidatesPerCacheWrite` says
+ *   how many candidates share one write before the cache expires.
+ * - inputTokens: the part that is different for each candidate (CV, profiles, code).
+ * - outputTokens: the answer we keep (a scorecard, a summary).
+ * - thinkingTokens: the model's reasoning before it answers; billed as output.
+ *
+ * cost per call = (written × cacheWrite + read × cacheRead + input × input
+ *                  + (output + thinking) × output) / 1,000,000
+ *                 × 0.5 when sent through the Batch API
+ *                 × (1 + retryOverhead) for calls we have to repeat
+ * cost per candidate = cost per call × callsPerCandidate
+ */
 export function llm(call: {
 	name: string;
 	why: string;
@@ -98,32 +104,34 @@ export function llm(call: {
 	};
 }
 
-// A live conversation with Claude: the candidate speaks, Claude answers, `turns` times.
-//
-// The API keeps no memory between turns, so every turn re-sends the whole conversation so
-// far. Prompt caching makes that affordable: what earlier turns sent is read from the
-// cache at a tenth of the price, and only the newest part (Claude's last answer and the
-// candidate's reply to it) is written to the cache, at 1.25× the input price. The cost
-// therefore grows with the square of the number of turns: turn 50 re-reads turns 1–49.
-//
-// turn 1:        write the prompt and what the candidate said  → Claude answers
-// turn n (≥ 2):  read everything before the previous turn,
-//                write Claude's last answer and the candidate's reply → Claude answers
-//
-// cost = (written × cacheWrite + read × cacheRead + (answers + thinking) × output)
-//        / 1,000,000 × (1 + retryOverhead)
-// Thinking is not sent back on later turns, so it is billed once, as output.
-// The Batch API does not fit here: the candidate is waiting for each answer.
+/**
+ * A live conversation with Claude: the candidate speaks, Claude answers, `turns` times.
+ *
+ * The API keeps no memory between turns, so every turn re-sends the whole conversation so
+ * far. Prompt caching makes that affordable: what earlier turns sent is read from the
+ * cache at a tenth of the price, and only the newest part (Claude's last answer and the
+ * candidate's reply to it) is written to the cache, at 1.25× the input price. The cost
+ * therefore grows with the square of the number of turns: turn 50 re-reads turns 1–49.
+ *
+ * turn 1:        write the prompt and what the candidate said  → Claude answers
+ * turn n (≥ 2):  read everything before the previous turn,
+ *                write Claude's last answer and the candidate's reply → Claude answers
+ *
+ * cost = (written × cacheWrite + read × cacheRead + (answers + thinking) × output)
+ *        / 1,000,000 × (1 + retryOverhead)
+ * Thinking is not sent back on later turns, so it is billed once, as output.
+ * The Batch API does not fit here: the candidate is waiting for each answer.
+ */
 export function conversation(call: {
 	name: string;
 	why: string;
 	model: ClaudeModel;
-	// Who Claude is, the job, the candidate, the interview plan: sent once, at the start.
+	/** Who Claude is, the job, the candidate, the interview plan: sent once, at the start. */
 	promptTokens: number;
 	turns: number;
-	// What the candidate says each turn, as transcribed.
+	/** What the candidate says each turn, as transcribed. */
 	candidateTokensPerTurn: number;
-	// What Claude says back each turn.
+	/** What Claude says back each turn. */
 	answerTokensPerTurn: number;
 	thinkingTokensPerTurn: number;
 	retryOverhead: number;
@@ -156,20 +164,24 @@ export function conversation(call: {
 	};
 }
 
-// One Clef request, made `requestsPerCandidate` times: a state (the text Clef judges) and
-// the questions it answers about it. Clef bills input tokens only, so the answers are free.
-//
-// cost per request = (state + questions × tokensPerQuestion) × input price / 1,000,000
-//                    × (1 + retryOverhead)
-// cost per candidate = cost per request × requestsPerCandidate
+/**
+ * One Clef request, made `requestsPerCandidate` times: a state (the text Clef judges) and
+ * the questions it answers about it. Clef bills input tokens only, so the answers are free.
+ *
+ * cost per request = (state + questions × tokensPerQuestion) × input price / 1,000,000
+ *                    × (1 + retryOverhead)
+ * cost per candidate = cost per request × requestsPerCandidate
+ */
 export function decide(call: {
 	name: string;
 	why: string;
 	model: ClefModel;
 	stateTokens: number;
 	questions: number;
-	// One question with its answer options or scale, e.g. "Years of backend experience,
-	// on a scale of 1 to 5, where 1 is …".
+	/**
+	 * One question with its answer options or scale, e.g. "Years of backend experience,
+	 * on a scale of 1 to 5, where 1 is …".
+	 */
 	tokensPerQuestion: number;
 	retryOverhead: number;
 	requestsPerCandidate: number;
@@ -201,13 +213,15 @@ export function decide(call: {
 const CLEF_MAX_QUESTIONS = 64;
 const CLEF_CONTEXT_TOKENS = 64_000;
 
-// A fixed price per unit (a profile, a request, a minute of audio), paid for
-// `usesPerCandidate` units.
+/**
+ * A fixed price per unit (a profile, a request, a minute of audio), paid for
+ * `usesPerCandidate` units.
+ */
 export function fee(item: {
 	name: string;
 	why: string;
 	usdPerUse: number;
-	// What one use is, for the simulator: "profile", "minute".
+	/** What one use is, for the simulator: "profile", "minute". */
 	unit: string;
 	usesPerCandidate: number;
 }): LineItem {
@@ -219,9 +233,11 @@ export function fee(item: {
 	};
 }
 
-// Time the engine's container spends on one candidate. Memory is billed for every second
-// the work keeps the container up; CPU only for the `busyShare` of that time it computes
-// (most of it is waiting on Claude and other APIs).
+/**
+ * Time the engine's container spends on one candidate. Memory is billed for every second
+ * the work keeps the container up; CPU only for the `busyShare` of that time it computes
+ * (most of it is waiting on Claude and other APIs).
+ */
 export function container(item: {
 	name: string;
 	why: string;
@@ -240,14 +256,16 @@ export function container(item: {
 	};
 }
 
-// What one USD costs us in EGP: the exchange rate plus the bank's card surcharge.
+/** What one USD costs us in EGP: the exchange rate plus the bank's card surcharge. */
 export function toEgp(usd: number): number {
 	return usd * currency.usdToEgp * (1 + currency.cardFxFee);
 }
 
-// The price that keeps `grossMargin` of it after paying `costEgp`, rounded up. The gross
-// margin is the share of our price we keep after paying vendors: 0.7 means the cost is
-// 30% of the price.
+/**
+ * The price that keeps `grossMargin` of it after paying `costEgp`, rounded up. The gross
+ * margin is the share of our price we keep after paying vendors: 0.7 means the cost is
+ * 30% of the price.
+ */
 export function priceEgp({
 	costEgp,
 	grossMargin,
@@ -261,27 +279,31 @@ export function priceEgp({
 	return Math.ceil(exact / pricing.roundUpToEgp) * pricing.roundUpToEgp;
 }
 
-// The whole-percent gross margin that prices `stage` at `priceEgp` per candidate, or as close
-// under it as whole percents and rounding allow; never below 0, for a price under cost. The
-// simulator opens on today's prices this way, since its sliders set margins.
+/**
+ * The whole-percent gross margin that prices `stage` at `priceEgp` per candidate, or as close
+ * under it as whole percents and rounding allow; never below 0, for a price under cost. The
+ * simulator opens on today's prices this way, since its sliders set margins.
+ */
 export function marginFor({ stage, priceEgp }: { stage: Stage; priceEgp: number }): number {
 	const exact = 1 - stageCostEgp(stage) / priceEgp;
 	return Math.max(0, Math.floor(exact * 100) / 100);
 }
 
-// A stage's cost per candidate, in EGP.
+/** A stage's cost per candidate, in EGP. */
 export function stageCostEgp(stage: Stage): number {
 	return toEgp(stage.items.reduce((sum, item) => sum + item.usd, 0));
 }
 
-// What we charge per candidate for a stage at `grossMargin`, in EGP.
+/** What we charge per candidate for a stage at `grossMargin`, in EGP. */
 export function stagePriceEgp({ stage, grossMargin }: { stage: Stage; grossMargin: number }) {
 	return priceEgp({ costEgp: stageCostEgp(stage), grossMargin, pricing: stage.pricing });
 }
 
-// The stages a job's applicants go through, each with the share of applicants who reach
-// it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
-// those candidates in the simulator ("Screened", "Assessed").
+/**
+ * The stages a job's applicants go through, each with the share of applicants who reach
+ * it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
+ * those candidates in the simulator ("Screened", "Assessed").
+ */
 export type Funnel = { stage: Stage; share: number; reached: string }[];
 
 export type JobEconomics = {
@@ -300,22 +322,24 @@ export type JobEconomics = {
 	costEgp: number;
 	revenueEgp: number;
 	profitEgp: number;
-	// Profit as a share of revenue: a little under the gross margins, after overhead.
+	/** Profit as a share of revenue: a little under the gross margins, after overhead. */
 	margin: number;
 };
 
-// One stage of a job: its candidates, margin, price and totals.
+/** One stage of a job: its candidates, margin, price and totals. */
 export type JobStage = JobEconomics["stages"][number];
 
-// One job with `applicants` applicants, in EGP, each stage priced at its own gross margin
-// (`grossMargins`, one per funnel stage, in the funnel's order):
-//
-// candidates at a stage = applicants × the stage's share
-// stage cost            = candidates × the stage's cost per candidate
-// stage revenue         = candidates × the stage's price per candidate at its margin
-// overhead              = fixed monthly bills ÷ jobs per month
-// profit                = revenue − stage costs − overhead
-// margin                = profit ÷ revenue
+/**
+ * One job with `applicants` applicants, in EGP, each stage priced at its own gross margin
+ * (`grossMargins`, one per funnel stage, in the funnel's order):
+ *
+ * candidates at a stage = applicants × the stage's share
+ * stage cost            = candidates × the stage's cost per candidate
+ * stage revenue         = candidates × the stage's price per candidate at its margin
+ * overhead              = fixed monthly bills ÷ jobs per month
+ * profit                = revenue − stage costs − overhead
+ * margin                = profit ÷ revenue
+ */
 export function jobEconomics({
 	applicants,
 	funnel,
@@ -359,20 +383,20 @@ export function jobEconomics({
 	};
 }
 
-// A number with at most `decimals` decimals, trailing zeros dropped: 0.75, 10.65.
+/** A number with at most `decimals` decimals, trailing zeros dropped: 0.75, 10.65. */
 function times(count: number, decimals = 2): string {
 	return String(Number(count.toFixed(decimals)));
 }
 
-// One piece of hiring work a company's people would do without us.
+/** One piece of hiring work a company's people would do without us. */
 export type Task = {
 	name: string;
 	who: "recruiter" | "senior";
-	// Minutes per candidate it applies to.
+	/** Minutes per candidate it applies to. */
 	minutes: number;
-	// The share of a job's applicants it applies to.
+	/** The share of a job's applicants it applies to. */
 	share: number;
-	// Done by each senior in the interview, not once.
+	/** Done by each senior in the interview, not once. */
 	perInterviewer: boolean;
 };
 
@@ -382,13 +406,15 @@ export type CompanySavings = {
 	savedEgp: number;
 };
 
-// What a company saves on one job with `applicants` applicants, `interviewers` seniors in
-// each interview:
-//
-// hours for a task = minutes × applicants × share (× interviewers if per interviewer) ÷ 60
-// hourly cost      = monthly salary × employer cost multiplier ÷ working hours a month
-// saved            = recruiter hours × recruiter's hourly cost
-//                    + senior hours × senior's hourly cost
+/**
+ * What a company saves on one job with `applicants` applicants, `interviewers` seniors in
+ * each interview:
+ *
+ * hours for a task = minutes × applicants × share (× interviewers if per interviewer) ÷ 60
+ * hourly cost      = monthly salary × employer cost multiplier ÷ working hours a month
+ * saved            = recruiter hours × recruiter's hourly cost
+ *                    + senior hours × senior's hourly cost
+ */
 export function companySavings({
 	applicants,
 	interviewers,

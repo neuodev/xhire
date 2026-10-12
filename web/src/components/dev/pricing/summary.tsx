@@ -1,8 +1,10 @@
 import { egp, percent, share, whole } from "@/components/dev/pricing/format";
 import type { Outcome } from "@/cost/simulate";
 
-// The scenario's four headline numbers for one job: what the company pays, what it costs us,
-// what we keep, and what the company is left with of what it saves.
+/**
+ * The scenario's four headline numbers for one job: what the company pays, what it costs us,
+ * what we keep, and what the company is left with of what it saves.
+ */
 export function Summary({ outcome }: { outcome: Outcome }) {
 	const { job, savings, netSavedEgp } = outcome;
 	const tiles = [

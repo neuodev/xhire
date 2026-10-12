@@ -9,7 +9,7 @@ export default defineConfig({
 		coverage: {
 			provider: "v8",
 			include: ["src/**/*.ts"],
-			// Shared by every workspace, so every line is tested; the run fails below 100%.
+			/** Shared by every workspace, so every line is tested; the run fails below 100%. */
 			thresholds: { 100: true },
 		},
 	},

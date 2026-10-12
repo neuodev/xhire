@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import { ButtonLink } from "@/components/common/button";
 
-// Any URL that matches no route, and any page that calls notFound().
+/** Any URL that matches no route, and any page that calls notFound(). */
 export default async function NotFound() {
 	const t = await getTranslations("notFound");
 

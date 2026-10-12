@@ -1,7 +1,7 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-// The scene's beats, in frames from its first frame, each landing on the voice's words.
+/** The scene's beats, in frames from its first frame, each landing on the voice's words. */
 export const beat = localized((language) => {
 	const say = (said: Said) => word({ scene: "cheaters", said, language });
 	const task = say({ ar: "task", en: "task" });

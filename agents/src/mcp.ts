@@ -4,20 +4,24 @@ import type { AgentMetadata } from "@xhire/common";
 import type { JSONSchema7 } from "json-schema";
 import { z } from "zod";
 
-// The agent's backend: web's MCP server, reached with the token web minted for this task.
-// Web decides which tools exist for the token (web/src/mcp/server.ts); the agent offers the
-// model exactly those.
+/**
+ * The agent's backend: web's MCP server, reached with the token web minted for this task.
+ * Web decides which tools exist for the token (web/src/mcp/server.ts); the agent offers the
+ * model exactly those.
+ */
 export type Mcp = {
-	// The server's tools, ready for an Agent.
+	/** The server's tools, ready for an Agent. */
 	tools: llm.FunctionTool[];
-	// Calls a tool directly, outside the model, e.g. to load context before the conversation.
+	/** Calls a tool directly, outside the model, e.g. to load context before the conversation. */
 	call(name: string, args?: Record<string, unknown>): Promise<string>;
 	close(): Promise<void>;
 };
 
-// A tool's input schema, which agents-js takes in its raw JSON Schema form. The MCP SDK types
-// it more loosely than JSONSchema7 does; the MCP server validates the arguments itself, so
-// checking for a JSON object is enough here.
+/**
+ * A tool's input schema, which agents-js takes in its raw JSON Schema form. The MCP SDK types
+ * it more loosely than JSONSchema7 does; the MCP server validates the arguments itself, so
+ * checking for a JSON object is enough here.
+ */
 const InputSchema = z.custom<JSONSchema7>(
 	(value) => typeof value === "object" && value !== null && !Array.isArray(value),
 	"A tool's input schema must be a JSON object",

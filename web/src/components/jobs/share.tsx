@@ -8,9 +8,11 @@ import { useRef } from "react";
 import { Button } from "@/components/common/button";
 import { useCopy } from "@/hooks/copy";
 
-// The job just went live: its public link, to copy and share with candidates. Closing it, by
-// the close button, Escape or a click outside, calls onClose. Focus starts on the dialog
-// itself, so no button wears a focus ring before the recruiter reaches for one.
+/**
+ * The job just went live: its public link, to copy and share with candidates. Closing it, by
+ * the close button, Escape or a click outside, calls onClose. Focus starts on the dialog
+ * itself, so no button wears a focus ring before the recruiter reaches for one.
+ */
 export function Published({ link, onClose }: { link: string | null; onClose(): void }) {
 	const t = useTranslations("job.share");
 	const popup = useRef<HTMLDivElement>(null);
@@ -44,8 +46,10 @@ export function Published({ link, onClose }: { link: string | null; onClose(): v
 	);
 }
 
-// The link as text, centered and without its scheme (xhire.net/aB3x9Kq), above the button
-// copying it whole.
+/**
+ * The link as text, centered and without its scheme (xhire.net/aB3x9Kq), above the button
+ * copying it whole.
+ */
 function LinkField({ link }: { link: string | null }) {
 	const t = useTranslations("job.share");
 	const { copied, copy } = useCopy();
@@ -67,7 +71,7 @@ function LinkField({ link }: { link: string | null }) {
 	);
 }
 
-// A job's public link from the jobs list: an icon button copying it.
+/** A job's public link from the jobs list: an icon button copying it. */
 export function CopyLink({ link }: { link: string }) {
 	const t = useTranslations("job.share");
 	const { copied, copy } = useCopy();
@@ -87,8 +91,10 @@ export function CopyLink({ link }: { link: string }) {
 	);
 }
 
-// A draft's place for the same button, disabled: it has no public link until it is published.
-// A disabled button takes no pointer, so the hint sits on its wrapper.
+/**
+ * A draft's place for the same button, disabled: it has no public link until it is published.
+ * A disabled button takes no pointer, so the hint sits on its wrapper.
+ */
 export function NoLink() {
 	const t = useTranslations("job.share");
 	return (

@@ -7,7 +7,7 @@ import { chosenLocation } from "@/schemas/locations";
 const locations = new Locations();
 const jobs = new Jobs();
 
-// The English names of a search's results, in order.
+/** The English names of a search's results, in order. */
 async function searchNames(query: string): Promise<(string | null)[]> {
 	return (await locations.search(newOrgId(), query)).map((location) => location.name.en);
 }

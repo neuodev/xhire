@@ -20,29 +20,37 @@ import { LucideLanguages, LucideMic, LucidePhoneOff, LucideVideo } from "@/share
 import { border, color, radius, space, text } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
-// The size the call shrinks to: as wide as the small call that takes over from it.
-// Example: 300 / 1160 = 0.26 in landscape, 300 / 768 = 0.39 in portrait.
+/**
+ * The size the call shrinks to: as wide as the small call that takes over from it.
+ * Example: 300 / 1160 = 0.26 in landscape, 300 / 768 = 0.39 in portrait.
+ */
 function small(format: Format): number {
 	return (MINI.width * ALONE) / CALLS[format].width;
 }
 
-// The hand-over, one after the other so the two never show at once (their insides differ, and
-// a cross-fade read as a double image): the big call fades out over the last frames of its
-// shrink, then the small call fades in where it was.
+/**
+ * The hand-over, one after the other so the two never show at once (their insides differ, and
+ * a cross-fade read as a double image): the big call fades out over the last frames of its
+ * shrink, then the small call fades in where it was.
+ */
 export const handover = localized(() => ({
 	out: { from: beats.small - 3, to: beats.small + 1 },
 	in: { from: beats.small + 1, to: beats.small + 7 },
 }));
 
-// One person's tile: half the row inside the padding. Example: (1160 - 48 - 24) / 2 = 544 wide
-// in landscape, (768 - 48 - 24) / 2 = 348 in portrait.
+/**
+ * One person's tile: half the row inside the padding. Example: (1160 - 48 - 24) / 2 = 544 wide
+ * in landscape, (768 - 48 - 24) / 2 = 348 in portrait.
+ */
 function useTile() {
 	const call = CALLS[useFormat()];
 	return { width: (call.width - call.pad * 2 - call.gap) / 2, height: call.tiles.height };
 }
 
-// The one video call with the Xhire interviewer: it is on from the cut, asks in Arabic, then
-// in English, then shrinks to the centre and hands over to the small call.
+/**
+ * The one video call with the Xhire interviewer: it is on from the cut, asks in Arabic, then
+ * in English, then shrinks to the centre and hands over to the small call.
+ */
 export function Call() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -85,8 +93,10 @@ export function Call() {
 	);
 }
 
-// The two people in the call, side by side, the candidate first: the candidate on the right
-// and the interviewer on the left in Arabic, the other way in English.
+/**
+ * The two people in the call, side by side, the candidate first: the candidate on the right
+ * and the interviewer on the left in Arabic, the other way in English.
+ */
 function Tiles() {
 	const call = CALLS[useFormat()];
 
@@ -110,7 +120,7 @@ function Tiles() {
 	);
 }
 
-// The candidate: a face on the soft grey, with her name in the corner.
+/** The candidate: a face on the soft grey, with her name in the corner. */
 function Candidate() {
 	const tile = useTile();
 
@@ -149,7 +159,7 @@ function Candidate() {
 	);
 }
 
-// How loud the interviewer is: speaking while it asks each question, quiet in between.
+/** How loud the interviewer is: speaking while it asks each question, quiet in between. */
 function voice(frame: number): number {
 	const arabicQuestion = interpolate(
 		frame,
@@ -166,8 +176,10 @@ function voice(frame: number): number {
 	return Math.max(arabicQuestion, englishQuestion);
 }
 
-// The Xhire interviewer: the white mark on an ink circle, with a voice that moves only while
-// it speaks.
+/**
+ * The Xhire interviewer: the white mark on an ink circle, with a voice that moves only while
+ * it speaks.
+ */
 function Interviewer() {
 	const frame = useCurrentFrame();
 	const tile = useTile();
@@ -216,8 +228,10 @@ function Interviewer() {
 	);
 }
 
-// The interviewer's question as a subtitle, with its language beside it (above it in
-// portrait) from "بالعربي". On "بالإنجليزي" both switch to English.
+/**
+ * The interviewer's question as a subtitle, with its language beside it (above it in
+ * portrait) from "بالعربي". On "بالإنجليزي" both switch to English.
+ */
 function Subtitle() {
 	const frame = useCurrentFrame();
 	const call = CALLS[useFormat()];
@@ -246,8 +260,10 @@ function Subtitle() {
 	);
 }
 
-// The subtitle shows as the interviewer starts asking, and dips out and back in as it
-// switches language.
+/**
+ * The subtitle shows as the interviewer starts asking, and dips out and back in as it
+ * switches language.
+ */
 function subtitle(frame: number): number {
 	if (frame >= beats.english + 2) {
 		return interpolate(frame, [beats.english + 2, beats.english + 8], [0, 1], clamp);
@@ -256,8 +272,10 @@ function subtitle(frame: number): number {
 	return shown * interpolate(frame, [beats.english - 2, beats.english + 2], [1, 0], clamp);
 }
 
-// The language chip. It holds its place from the start, so the question never shifts when it
-// shows on "بالعربي".
+/**
+ * The language chip. It holds its place from the start, so the question never shifts when it
+ * shows on "بالعربي".
+ */
 function Language({ english }: { english: boolean }) {
 	const frame = useCurrentFrame();
 	const call = CALLS[useFormat()];
@@ -288,14 +306,16 @@ function Language({ english }: { english: boolean }) {
 	);
 }
 
-// The language's name: each in its own script in the Arabic film, both in English in the
-// English one.
+/**
+ * The language's name: each in its own script in the Arabic film, both in English in the
+ * English one.
+ */
 function LanguageName({ english }: { english: boolean }) {
 	if (english) return <span style={{ ...text("label-sm"), direction: "ltr" }}>English</span>;
 	return <span style={prose("label-sm")}>{pick({ ar: "عربي", en: "Arabic" })}</span>;
 }
 
-// What the interviewer asks, about the candidate's own project.
+/** What the interviewer asks, about the candidate's own project. */
 function Question({ english }: { english: boolean }) {
 	if (english) {
 		return (
@@ -311,7 +331,7 @@ function Question({ english }: { english: boolean }) {
 	);
 }
 
-// The call's controls: microphone and camera as hairline circles, and an ink pill to leave.
+/** The call's controls: microphone and camera as hairline circles, and an ink pill to leave. */
 function Controls() {
 	const call = CALLS[useFormat()];
 
@@ -348,7 +368,7 @@ function Controls() {
 	);
 }
 
-// A round control button.
+/** A round control button. */
 function Round({ children }: { children: ReactNode }) {
 	const { height } = CALLS[useFormat()].controls;
 
@@ -371,7 +391,7 @@ function Round({ children }: { children: ReactNode }) {
 	);
 }
 
-// Leaving the call: ink, not red, since nothing has gone wrong.
+/** Leaving the call: ink, not red, since nothing has gone wrong. */
 function Leave() {
 	const { height } = CALLS[useFormat()].controls;
 

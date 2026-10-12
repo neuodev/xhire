@@ -1,9 +1,11 @@
 import type { JobForm } from "@/components/jobs/schema";
 
-// Complete jobs a developer fills a draft with from the command palette, to reach the steps
-// after drafting without typing one out. Skills are names, which filling picks from the
-// catalogue (see fill in jobs/draft); the address is typed text, which saving resolves as it would the
-// recruiter's.
+/**
+ * Complete jobs a developer fills a draft with from the command palette, to reach the steps
+ * after drafting without typing one out. Skills are names, which filling picks from the
+ * catalogue (see fill in jobs/draft); the address is typed text, which saving resolves as it would the
+ * recruiter's.
+ */
 
 export type SampleJob = Omit<JobForm, "skills"> & { skills: string[] };
 

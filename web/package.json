@@ -30,6 +30,7 @@
 		"@tiptap/starter-kit": "3.31.4",
 		"@xhire/common": "workspace:*",
 		"@xhire/db": "workspace:*",
+		"@xhire/workflows": "workspace:*",
 		"class-variance-authority": "0.7.1",
 		"jose": "6.2.12",
 		"livekit-client": "2.22.3",

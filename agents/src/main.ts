@@ -1,8 +1,10 @@
-// Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room by name
-// with metadata saying what to do (the task), the context (e.g. a job), and how to reach our
-// backend (web's MCP server, with a token for that task only).
-//
-//   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
+/**
+ * Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room by name
+ * with metadata saying what to do (the task), the context (e.g. a job), and how to reach our
+ * backend (web's MCP server, with a token for that task only).
+ *
+ *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
+ */
 import { fileURLToPath } from "node:url";
 import {
 	Agent,
@@ -23,14 +25,16 @@ import { TASKS } from "@/tasks";
 
 const MODEL = "claude-sonnet-5-5";
 
-// The agent works by text alone: the LLM, with no speech-to-text or text-to-speech. Claude
-// Sonnet 5.5, on Anthropic's own API, so tool use and streaming work as Anthropic built them.
+/**
+ * The agent works by text alone: the LLM, with no speech-to-text or text-to-speech. Claude
+ * Sonnet 5.5, on Anthropic's own API, so tool use and streaming work as Anthropic built them.
+ */
 function createSession(): AgentSession {
 	const llm = new anthropic.LLM({ model: MODEL, apiKey: config.anthropicApiKey });
 	return new AgentSession({ llm });
 }
 
-// Tells the recruiter's page that something it shows changed, so it reloads it.
+/** Tells the recruiter's page that something it shows changed, so it reloads it. */
 async function publishRefresh(room: Room): Promise<void> {
 	await room.localParticipant?.publishData(new TextEncoder().encode("refresh"), {
 		reliable: true,
