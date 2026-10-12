@@ -119,6 +119,8 @@ experienced Go programmers. When writing or changing Go:
 - Cookie names are lower kebab-case (`locale`, `onboarding-step`).
 - A placeholder is a sample of what goes in the field, in its format (an email field shows an
   email, a URL field a URL), never a prefixed example or an instruction.
+- Every number shown to the user is formatted with Western digits, placeholders included:
+  `20,000`, never `20000`.
 
 ## Dependencies
 
