@@ -179,9 +179,11 @@ first, closes its worth of the gap left between the share earned and 100%:
 
 ### Criteria we skip instead of scoring low
 
-Missing information is not bad information. Two criteria are skipped when there is
-nothing to read, and their points leave the total instead of counting as none earned:
+Missing information is not bad information. Criteria are skipped when there is nothing to
+read, and their points leave the total instead of counting as none earned:
 
+- **Experience relevance and accomplishments**, when the profile lists no experience. Such
+  a profile has at most 30 points available, so it gets no score.
 - **Recommendations**, when the candidate has none. Few profiles in our region carry
   recommendations, and penalising that would penalise the region.
 - **Expertise in activity**, when the candidate has not posted or commented in 12 months.

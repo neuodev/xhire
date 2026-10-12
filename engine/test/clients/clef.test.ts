@@ -1,9 +1,10 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { ClefQuestion } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ask, type Question } from "@/clients/clef";
+import { ask } from "@/clients/clef";
 
-const relevance: Question = {
+const relevance: ClefQuestion = {
 	type: "choice",
 	instructions: "How close is the candidate's experience to the job?",
 	criteria: { unrelated: "No role close to this one.", "same-role": "This role." },

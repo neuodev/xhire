@@ -48,7 +48,8 @@ const FlagSchema = z.strictObject({
 
 // One recommendation and what it is worth: its quality times the cap its relationship sets.
 const RecommendationSchema = z.strictObject({
-	writer: z.string(),
+	// Null when LinkedIn does not name them.
+	writer: z.string().nullable(),
 	relationship: z.string(),
 	quality: z.string(),
 	worth: z.number().min(0).max(1),

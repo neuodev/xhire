@@ -3,6 +3,9 @@ import { z } from "zod";
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
 
+// NOTE: the engine is the only workspace calling Apify, so its client lives here. Move it to a
+// shared package once another workspace needs to.
+
 // Apify runs an actor (a hosted scraper) and returns what it collected. One request runs the
 // actor and waits for its items: Apify holds it open for up to 300 seconds, longer than a
 // profile, 20 posts or 20 comments take.

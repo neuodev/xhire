@@ -1,3 +1,4 @@
+import type { ClefQuestions } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -5,20 +6,14 @@ import { config } from "@/config";
 
 // Clef, Cloudflare's decision model on Workers AI. It writes no text: it reads a state (the
 // candidate, with the job next to it) and answers typed questions with a probability for
-// every option. We only ask `choice` questions: the options are ours, described in words,
+// every option. We only ask `choice` questions, declared with @xhire/common's question
+// builder (`choice`, `when`, `each`, `questions`): the options are ours, described in words,
 // and we map each to a share of points ourselves (docs/algorithm/linkedin.md).
 //
 // Limits: 64 questions and 4 images a request, 64K tokens of context. Images go in as data
 // URLs; Clef fetches nothing itself.
 
 const MODEL = "clef";
-
-// A choice question: what to judge, and every option with its description.
-export type Question = {
-	type: "choice";
-	instructions: string;
-	criteria: Record<string, string>;
-};
 
 // For every question asked, the probability of each of its options; they sum to 1:
 // { "experience-relevance": { "same-role": 0.6, adjacent: 0.4, … }, … }.
@@ -42,7 +37,7 @@ export async function ask({
 	images,
 }: {
 	state: string;
-	questions: Record<string, Question>;
+	questions: ClefQuestions;
 	images: string[];
 }): Promise<Answers> {
 	const { accountId, token } = config.cloudflare();
