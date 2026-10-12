@@ -129,6 +129,15 @@ describe("Jobs.create, get and list", () => {
 	});
 });
 
+describe("Jobs.byId", () => {
+	it("returns any organization's job by its id, and null for an unknown one", async () => {
+		const job = await jobs.create(newOrgId(), newUserId());
+
+		expect(await jobs.byId(job.id)).toEqual(job);
+		expect(await jobs.byId(crypto.randomUUID())).toBeNull();
+	});
+});
+
 describe("Jobs.list", () => {
 	// The ids of a page's jobs, in order.
 	function ids(page: JobPage): string[] {

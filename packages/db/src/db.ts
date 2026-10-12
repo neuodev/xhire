@@ -14,6 +14,7 @@ import { d1, prepare } from "@/dialect";
 import type { Assessment } from "@/schemas/assessments";
 import type { Job } from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
+import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 
 // The tables as Kysely sees them, mirroring migrations/. Columns are camelCase here and
@@ -105,6 +106,15 @@ export type Tables = {
 		cvId: string;
 		salaryMin: number;
 		salaryMax: number;
+		createdAt: number;
+	};
+	screenings: {
+		applicationId: string;
+		source: Screening["source"];
+		version: number;
+		score: number | null;
+		// JSON text, written with JSON.stringify and read through LinkedinReportSchema.
+		report: string;
 		createdAt: number;
 	};
 };

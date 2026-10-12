@@ -77,6 +77,17 @@ export class Applications {
 		return row === undefined ? null : toView(row);
 	}
 
+	// Any application, by its id, for code acting for no user (the engine screening it). Null for
+	// an unknown id.
+	async byId(id: string): Promise<Application | null> {
+		const row = await db
+			.selectFrom("applications")
+			.selectAll()
+			.where("id", "=", z.uuid().parse(id))
+			.executeTakeFirst();
+		return row === undefined ? null : ApplicationSchema.parse(row);
+	}
+
 	// The candidate's application to the job; null while they have not applied.
 	async get(userId: UserId, jobId: string): Promise<Application | null> {
 		const row = await db

@@ -200,6 +200,17 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
+	// Any organization's job, by its id, for code acting for no organization (the engine
+	// screening an application to it). Null for an unknown id.
+	async byId(id: string): Promise<Job | null> {
+		const row = await db
+			.selectFrom("jobs")
+			.selectAll()
+			.where("id", "=", z.uuid().parse(id))
+			.executeTakeFirst();
+		return row === undefined ? null : JobSchema.parse(row);
+	}
+
 	// The organization's job with its skills, location and assessment focus. Null when the
 	// organization has no job with this id.
 	async details(orgId: OrgId, id: string): Promise<JobDetails | null> {
