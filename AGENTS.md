@@ -120,7 +120,7 @@ experienced Go programmers. When writing or changing Go:
 - A placeholder is a sample of what goes in the field, in its format (an email field shows an
   email, a URL field a URL), never a prefixed example or an instruction.
 - Every number shown to the user is formatted with Western digits, placeholders included:
-  `20,000`, never `20000`.
+  `20,000`, never `20000`. Number inputs format as they are typed, with `react-number-format`.
 
 ## Dependencies
 
