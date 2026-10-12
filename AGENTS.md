@@ -38,7 +38,14 @@ workspace needs its own entry in the root `package.json` scripts.
 - Write clean, readable, maintainable code. Document it so that someone new to the codebase
   can understand what it does and decide what to change. Include examples for every edge
   case and calculation.
+- Document with JSDoc (`/** … */`), so an editor shows it on hover: every function, class,
+  method, type, constant and field gets its comment as JSDoc directly above it, and a file's
+  overview is a JSDoc block at its top. A `//` comment is only for a note inside a body about
+  the lines that follow.
 - Prefer declarative code to imperative code.
+- No magic numbers. A number that means something (a threshold, a limit, a unit) is a named
+  constant whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never
+  `if (gap > 6)`. Plain arithmetic needs no name (`i + 1`, halving for a median).
 - Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string
   values, SQL `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`,
   `in-progress`; never `full_time` or `InProgress`).
@@ -91,7 +98,10 @@ experienced Go programmers. When writing or changing Go:
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
 - Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and
   derive the type from it (`z.infer<typeof Schema>`), not the other way round.
-- Never index arrays with `[i]`; use `.at(i)` and handle the `undefined` it can return.
+- Never read an array or tuple by position with brackets: no `items[0]`, `items[i]`, or
+  `entry[1]` on an `Object.entries` pair, not even when the type says it is there. Use
+  `.at(i)` and handle the `undefined` it can return, or destructure
+  (`const [key, value] = entry`). Brackets are for records' keys only (`answers[id]`).
 - More than three parameters, or two or more with a boolean or number among them, become one
   object parameter: `saveDraft({ orgId, createdBy, id, draft })`.
 - A ternary is only for a simple expression that fits on one line. Anything longer (nested,
