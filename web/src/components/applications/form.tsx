@@ -14,9 +14,9 @@ import {
 } from "@/components/applications/schema";
 import { CvDetails, CvDrop, CvLink, pickedProblem } from "@/components/candidates/cv";
 import type { ProfileError } from "@/components/candidates/schema";
+import { AmountInput } from "@/components/common/amount";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
-import { Input } from "@/components/common/input";
 import { type ApplyProblem, apply, uploadCv } from "@/server/applications";
 
 type Props = {
@@ -151,18 +151,16 @@ type AmountProps = {
 	onChange(value: string): void;
 };
 
-// One end of the range. Text with a numeric keyboard, not a number input, so Arabic digits and
-// separators are accepted and scrolling never changes it.
+// One end of the range, grouped as it is typed (see AmountInput).
 function Amount({ end, value, error, onChange }: AmountProps) {
 	const t = useTranslations("posting.apply.salary");
 	return (
 		<Field id={`salary-${end}`} label={t(`${end}.label`)}>
-			<Input
+			<AmountInput
 				id={`salary-${end}`}
-				inputMode="numeric"
 				autoComplete="off"
 				value={value}
-				onChange={(event) => onChange(event.target.value)}
+				onChange={onChange}
 				placeholder={t(`${end}.placeholder`)}
 				aria-invalid={error !== undefined}
 				aria-describedby={describedBy(error)}
