@@ -30,7 +30,9 @@ const worker = await Worker.create({
 	connection,
 	namespace: TEMPORAL_NAMESPACE,
 	taskQueue: TASK_QUEUE,
-	identity: `engine@${hostname()}`,
+	// What Temporal's history and pollers list show for this worker: the build, and the
+	// container, whose hostname is new each time one starts. engine-v1@7f3c2a….
+	identity: `${DEPLOYMENT_NAME}-${BUILD_ID}@${hostname()}`,
 	...(existsSync(BUNDLE) ? { workflowBundle: { codePath: BUNDLE } } : { workflowsPath: WORKFLOWS }),
 	activities,
 	workerDeploymentOptions: {
