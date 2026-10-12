@@ -57,6 +57,13 @@ workspace needs its own entry in the root `package.json` scripts.
   `app-header.tsx` or `clerk-appearance.ts`). The only exceptions are names a framework or
   tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
 
+## Temporal
+
+- Minimise workflow queries. A query is answered by a workflow worker, which replays the
+  run's history when it is not cached: its cost grows with the run, and it takes the worker
+  slots that move workflows forward. Read state where it is written instead: D1, which
+  activities update, or the run's history, read directly (`handle.fetchHistory()`).
+
 ## Go: one edit at a time, explained
 
 Go is left only in `temporal` (the server build). The people on this project are not

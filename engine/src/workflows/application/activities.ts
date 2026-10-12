@@ -1,0 +1,52 @@
+import { type ActivityOptions, proxyActivities } from "@temporalio/workflow";
+
+import type * as activities from "@/activities";
+
+/**
+ * The activities the application workflow calls, in groups by how long they take and how
+ * often they may be tried again. A failure an activity marks non-retryable (a refused
+ * request, a payload we do not read) ends the attempts at once, whatever the policy.
+ */
+
+/** Reading and writing D1: quick, and a failure is passing. */
+const DATABASE: ActivityOptions = {
+	startToCloseTimeout: "30 seconds",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "1 second",
+		backoffCoefficient: 2,
+		maximumInterval: "30 seconds",
+	},
+};
+
+/**
+ * Running a scraper on Apify, which holds the request open while the actor runs, up to 5
+ * minutes; a blocked or overloaded scraper is worth a few more tries, well spaced.
+ */
+const SCRAPING: ActivityOptions = {
+	startToCloseTimeout: "6 minutes",
+	retry: {
+		maximumAttempts: 4,
+		initialInterval: "10 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "2 minutes",
+	},
+};
+
+/** Fetching the photo and asking Clef: seconds, usually. */
+const JUDGING: ActivityOptions = {
+	startToCloseTimeout: "2 minutes",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "5 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "1 minute",
+	},
+};
+
+export const { loadApplication, saveScreening } = proxyActivities<typeof activities>(DATABASE);
+
+export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
+	proxyActivities<typeof activities>(SCRAPING);
+
+export const { judgeLinkedin } = proxyActivities<typeof activities>(JUDGING);

@@ -14,6 +14,7 @@ import { NativeConnection, Worker } from "@temporalio/worker";
 import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import * as activities from "@/activities";
+import { bundlerOptions } from "@/bundler";
 import { config } from "@/config";
 import { connectDb } from "@/database";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
@@ -24,6 +25,12 @@ import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
  */
 const BUNDLE = fileURLToPath(new URL("./bundle.js", import.meta.url));
 const WORKFLOWS = fileURLToPath(new URL("./workflows/index.ts", import.meta.url));
+
+/** The pre-built bundle when there is one; otherwise the workflows' source, bundled now. */
+function workflows() {
+	if (existsSync(BUNDLE)) return { workflowBundle: { codePath: BUNDLE } };
+	return { workflowsPath: WORKFLOWS, bundlerOptions };
+}
 
 // Activities query D1 through @xhire/db; plugged in before the worker takes any task.
 connectDb();
@@ -42,7 +49,7 @@ const worker = await Worker.create({
 	// What Temporal's history and pollers list show for this worker: the build, and the
 	// container, whose hostname is new each time one starts. engine-v1@7f3c2a….
 	identity: `${DEPLOYMENT_NAME}-${BUILD_ID}@${hostname()}`,
-	...(existsSync(BUNDLE) ? { workflowBundle: { codePath: BUNDLE } } : { workflowsPath: WORKFLOWS }),
+	...workflows(),
 	activities,
 	workerDeploymentOptions: {
 		useWorkerVersioning: true,

@@ -4,6 +4,7 @@ import { Worker } from "@temporalio/worker";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import * as activities from "@/activities";
+import { bundlerOptions } from "@/bundler";
 import { BUILD_ID } from "@/version";
 import type { ping } from "@/workflows";
 
@@ -28,6 +29,7 @@ it("runs ping end to end and answers with the build", async () => {
 		connection: env.nativeConnection,
 		taskQueue: "test",
 		workflowsPath: WORKFLOWS,
+		bundlerOptions,
 		activities,
 	});
 

@@ -8,13 +8,16 @@
  *
  * Workflows inherit the worker's PINNED versioning (src/worker.ts): a run finishes on the
  * build it started on. Long-lived workflows must roll forward explicitly at
- * continue-as-new, or an old build's container class can never be retired:
+ * continue-as-new, or an old build's container class can never be retired, as the
+ * application workflow does:
  *
- *   continueAsNew<typeof myWorkflow>(next, { initialVersioningBehavior: "AUTO_UPGRADE" })
+ *   makeContinueAsNewFunc<typeof myWorkflow>({ initialVersioningBehavior: "AUTO_UPGRADE" })
  */
 import { proxyActivities } from "@temporalio/workflow";
 
 import type * as activities from "@/activities";
+
+export { application } from "@/workflows/application";
 
 /**
  * Temporal refuses to schedule an activity with no timeout: a lost worker would otherwise
