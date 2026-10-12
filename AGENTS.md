@@ -68,6 +68,15 @@ experienced Go programmers. When writing or changing Go:
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`.
   Bash is for running things: builds, tests, git, searches.
 
+## Docs
+
+- A doc (any Markdown file we write) never exceeds 250 lines, whatever it costs. When an
+  addition would push it past, tighten or cut what is there, or split a topic into its
+  own file next to it. Vendored docs (`video/.agents/skills/`) are exempt.
+- Keep only what a reader needs to understand and decide: the rules, the reasons behind
+  them, and an example for every calculation. No filler, no repetition, and nothing the
+  code or git history already says.
+
 ## TypeScript
 
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
