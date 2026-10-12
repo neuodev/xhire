@@ -1,0 +1,47 @@
+import { ApplicationFailure } from "@temporalio/activity";
+import { models, skillLabel } from "@xhire/db/node";
+
+import type { JobBrief } from "@/linkedin/job";
+
+/** What screening reads of an application: the job it is to, and what the candidate gave us. */
+export type Applicant = {
+	applicationId: string;
+	brief: JobBrief;
+	/** Their LinkedIn username, the slug of linkedin.com/in/<username>; null when they gave none. */
+	linkedin: string | null;
+	/** The years of experience they told us; null when they did not say. */
+	experienceYears: number | null;
+};
+
+/**
+ * Reads the application, its job and its candidate from D1. An unknown application, or one
+ * whose job or candidate is gone, fails without retry: reading again finds nothing more.
+ */
+export async function loadApplication(applicationId: string): Promise<Applicant> {
+	const application = await models.applications.byId(applicationId);
+	if (application === null)
+		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+
+	const [job, skills, candidate] = await Promise.all([
+		models.jobs.byId(application.jobId),
+		models.jobs.skills(application.jobId),
+		models.candidates.get(application.userId),
+	]);
+	if (job === null || candidate === null)
+		throw ApplicationFailure.nonRetryable(
+			`Application ${applicationId} has lost its job or its candidate`,
+			"ApplicationIncomplete",
+		);
+
+	return {
+		applicationId,
+		brief: {
+			role: job.role,
+			description: job.description,
+			seniority: job.seniority,
+			skills: skills.map((skill) => skillLabel(skill, "en")),
+		},
+		linkedin: candidate.linkedin,
+		experienceYears: candidate.experienceYears,
+	};
+}

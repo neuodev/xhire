@@ -5,6 +5,15 @@
  */
 import { BUILD_ID } from "@/version";
 
+export { loadApplication } from "@/activities/application";
+export {
+	judgeLinkedin,
+	scrapeLinkedinComments,
+	scrapeLinkedinPosts,
+	scrapeLinkedinProfile,
+} from "@/activities/linkedin";
+export { saveScreening } from "@/activities/screening";
+
 /**
  * Answers with the build that ran it: a smoke test of the whole path, Temporal → Worker
  * Controller → invoker → container.
