@@ -121,6 +121,8 @@ experienced Go programmers. When writing or changing Go:
   email, a URL field a URL), never a prefixed example or an instruction.
 - Every number shown to the user is formatted with Western digits, placeholders included:
   `20,000`, never `20000`. Number inputs format as they are typed, with `react-number-format`.
+- Every feature ships with its analytics: a `data-track` id on each new button and link, and
+  an event in `web/src/analytics/client.ts` for anything else worth measuring.
 
 ## Dependencies
 
