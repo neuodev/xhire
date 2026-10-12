@@ -300,11 +300,11 @@
 				"currency": "ج.م",
 				"min": {
 					"label": "من",
-					"placeholder": "20000"
+					"placeholder": "20,000"
 				},
 				"max": {
 					"label": "إلى",
-					"placeholder": "30000"
+					"placeholder": "30,000"
 				},
 				"errors": {
 					"required": "اكتب المبلغين.",

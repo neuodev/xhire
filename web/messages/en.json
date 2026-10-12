@@ -303,11 +303,11 @@
 				"currency": "EGP",
 				"min": {
 					"label": "From",
-					"placeholder": "20000"
+					"placeholder": "20,000"
 				},
 				"max": {
 					"label": "To",
-					"placeholder": "30000"
+					"placeholder": "30,000"
 				},
 				"errors": {
 					"required": "Enter both amounts.",
