@@ -18,8 +18,9 @@ type Props = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defa
 	onChange: (value: string) => void;
 };
 
-// A whole, positive amount, grouped as it is typed: 20000 shows "20,000". Digits typed on an
-// Arabic keyboard become Western ones, so "٢٠٠٠٠" shows "20,000" too.
+// A whole, positive amount, grouped as it is typed: 20000 shows "20,000". A fraction never
+// gets in: "." is refused as it is typed, and pasting "20000.5" keeps "20,000". Digits typed on
+// an Arabic keyboard become Western ones, so "٢٠٠٠٠" shows "20,000" and "٢٠٠٠٠٫٥" "20,000".
 export function AmountInput({ value, onChange, ...props }: Props) {
 	const numeric: NumericFormatProps<ComponentProps<typeof Input>> = {
 		...props,
@@ -36,10 +37,17 @@ export function AmountInput({ value, onChange, ...props }: Props) {
 		<NumberFormatBase
 			{...useNumericFormat(numeric)}
 			removeFormatting={(typed, change) =>
-				removeNumericFormat(westernDigits(typed), change ?? whole(typed), numeric)
+				removeNumericFormat(western(typed), change ?? whole(typed), numeric)
 			}
 		/>
 	);
+}
+
+// Arabic digits and decimal mark as Western ones, one character for one so the caret stays
+// put: "٢٠٠٠٠٫٥" reads "20000.5", whose fraction the format then drops. Left as "٫", the mark
+// would vanish with the other unknown characters and the fraction join the amount: 200005.
+function western(typed: string): string {
+	return westernDigits(typed).replaceAll("٫", ".");
 }
 
 // The change when the library has none to give (a value set, not typed): all of it is new, as
