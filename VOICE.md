@@ -1,6 +1,6 @@
 # Voice
 
-How xhire speaks, in Arabic and English. Arabic is the default locale, so it is written first
+How Xhire speaks, in Arabic and English. Arabic is the default locale, so it is written first
 and English is adapted from it. Neither is translated word for word from the other. The copy
 lives in `web/messages/ar.json` and `web/messages/en.json`.
 
@@ -73,7 +73,11 @@ Light markers (خلّي، تقدر، محتاجين، موبايل) are fine any
 
 ### Mechanics
 
-- The name is إكس هاير in Arabic copy and Xhire in English.
+- The name is إكس هاير in Arabic copy and Xhire in English: one word, capital X, wherever
+  people read it (copy, docs, comments, alt text, titles). Never xhire, XHire, X-hire or
+  X hire. Code keeps it lower case: package names (`@xhire/common`), identifiers, topics,
+  domains and emails (`xhire.net`, `support@xhire.net`). The logo's wordmark is drawn in
+  lower case by design; that is artwork, not text.
 - Mark vowels only where a word could be misread: عيّن (not عين, "eye"), مَن (not مِن).
 - Use Arabic punctuation (، ؛) and «» for quotes.
 - Numbers use Western digits (5, 404), as across the product.

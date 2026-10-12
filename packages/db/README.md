@@ -1,6 +1,6 @@
 # @xhire/db
 
-xhire's D1 database: the schema and the models that query it. Queries are built with
+Xhire's D1 database: the schema and the models that query it. Queries are built with
 [Kysely](https://kysely.dev), a typed query builder, not an ORM. Every query lives in this
 package, and the rest of the codebase works with the models it exports.
 
