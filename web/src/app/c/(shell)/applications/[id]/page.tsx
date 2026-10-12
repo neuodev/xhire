@@ -14,9 +14,11 @@ import { jobTitle } from "@/components/jobs/overview";
 import { Basics } from "@/components/jobs/row";
 import { Navbar } from "@/components/navbar";
 
-// One of the candidate's applications: the job it is for, named in a line (its title, then its
-// seniority, employment type and workplace) with the way back to the job's page, and where the
-// application stands. Someone else's application, or an id that names none, is not found.
+/**
+ * One of the candidate's applications: the job it is for, named in a line (its title, then its
+ * seniority, employment type and workplace) with the way back to the job's page, and where the
+ * application stands. Someone else's application, or an id that names none, is not found.
+ */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
 	const id = z.uuid().safeParse((await params).id);
@@ -52,7 +54,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	);
 }
 
-// The job applied to: its title, its basics, the salary asked for, and the link to its page.
+/** The job applied to: its title, its basics, the salary asked for, and the link to its page. */
 async function Header({ title, application }: { title: string; application: ApplicationView }) {
 	const t = await getTranslations("application");
 	return (
@@ -77,14 +79,14 @@ async function Header({ title, application }: { title: string; application: Appl
 	);
 }
 
-// The salary asked for, read-only: "Your expected salary: 20,000–30,000 EGP / month".
+/** The salary asked for, read-only: "Your expected salary: 20,000–30,000 EGP / month". */
 function AskedSalary({ salary }: { salary: Salary }) {
 	const t = useTranslations("application.salary");
 	const text = useSalaryText(salary);
 	return <p className="text-body-sm text-body">{t("asked", { salary: text })}</p>;
 }
 
-// The job has stopped taking applications; the ones it took still go on.
+/** The job has stopped taking applications; the ones it took still go on. */
 async function Closed({ show }: { show: boolean }) {
 	const t = await getTranslations("posting");
 	if (!show) return null;

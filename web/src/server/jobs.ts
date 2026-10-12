@@ -13,9 +13,11 @@ import { resolveSkill } from "@/server/drafting";
 import { jobLink } from "@/server/links";
 import { type Connection, jobRoomConnection } from "@/server/livekit";
 
-// The job server actions. Every export of a "use server" file is a public endpoint the browser
-// can call, so each re-checks the recruiter and finds the job within their organization, and
-// nothing else (no internal helper) is exported from here.
+/**
+ * The job server actions. Every export of a "use server" file is a public endpoint the browser
+ * can call, so each re-checks the recruiter and finds the job within their organization, and
+ * nothing else (no internal helper) is exported from here.
+ */
 
 async function findDraft(jobId: string) {
 	const { orgId, userId } = await requireRecruiter();
@@ -26,9 +28,11 @@ async function findDraft(jobId: string) {
 	return { orgId, userId, job };
 }
 
-// The place an address field names: the one picked from its suggestions; else the listed or
-// organization's place with exactly that name; else the text, added as the organization's own
-// place. Null when the field is empty.
+/**
+ * The place an address field names: the one picked from its suggestions; else the listed or
+ * organization's place with exactly that name; else the text, added as the organization's own
+ * place. Null when the field is empty.
+ */
 async function resolveLocation(orgId: OrgId, location: JobForm["location"]) {
 	if (location.picked !== null) return location.picked.id;
 	const text = orNull(location.text);
@@ -38,20 +42,22 @@ async function resolveLocation(orgId: OrgId, location: JobForm["location"]) {
 	return (await models.locations.add(orgId, text)).id;
 }
 
-// A skill on the form: a picked one by its id, typed text by the skill it means.
+/** A skill on the form: a picked one by its id, typed text by the skill it means. */
 async function resolveSkillEntry(orgId: OrgId, entry: JobForm["skills"][number]) {
 	if ("typed" in entry) return resolveSkill(orgId, entry.typed);
 	return entry.id;
 }
 
-// A job as the jobs list shows it: with its skills, and its public link once published.
+/** A job as the jobs list shows it: with its skills, and its public link once published. */
 export type JobRow = ListedJob & { link: string | null };
 
-// A page of the jobs list, and where the next page starts; null after the last.
+/** A page of the jobs list, and where the next page starts; null after the last. */
 export type JobRows = { jobs: JobRow[]; next: string | null };
 
-// A page of the recruiter's jobs, newest first: the first when `from` is null, else the page
-// starting at that job (the previous page's `next`).
+/**
+ * A page of the recruiter's jobs, newest first: the first when `from` is null, else the page
+ * starting at that job (the previous page's `next`).
+ */
 export async function listJobs(from: string | null): Promise<JobRows> {
 	const { orgId } = await requireRecruiter();
 	const start = z.uuid().nullable().parse(from);
@@ -64,14 +70,14 @@ function toRow(job: ListedJob): JobRow {
 	return { ...job, link: jobLink(job.code) };
 }
 
-// Starts a new job: an empty draft, which the recruiter fills in by hand or with our agent.
+/** Starts a new job: an empty draft, which the recruiter fills in by hand or with our agent. */
 export async function createJob(): Promise<void> {
 	const { orgId, userId } = await requireRecruiter();
 	const job = await models.jobs.create(orgId, userId);
 	redirect(route("rJob", { id: job.id }));
 }
 
-// The LiveKit connection for a draft's room.
+/** The LiveKit connection for a draft's room. */
 export async function connect(jobId: string): Promise<Connection> {
 	const { orgId, userId, job } = await findDraft(jobId);
 	// The agent opens the conversation in the language the recruiter is using the app in.
@@ -79,7 +85,7 @@ export async function connect(jobId: string): Promise<Connection> {
 	return jobRoomConnection(orgId, userId, job.id, locale);
 }
 
-// The draft as saved now, e.g. after our agent changed it.
+/** The draft as saved now, e.g. after our agent changed it. */
 export async function getDraft(jobId: string): Promise<JobForm> {
 	const { orgId, job } = await findDraft(jobId);
 	const details = await models.jobs.details(orgId, job.id);
@@ -87,8 +93,10 @@ export async function getDraft(jobId: string): Promise<JobForm> {
 	return toJobForm(details, toLocale(await getLocale()));
 }
 
-// Saves the whole draft in one transaction. Typed skills and an address picked from no
-// suggestion are resolved first: matched to what we have, or added as the organization's own.
+/**
+ * Saves the whole draft in one transaction. Typed skills and an address picked from no
+ * suggestion are resolved first: matched to what we have, or added as the organization's own.
+ */
 export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm> {
 	const { orgId, userId, job } = await findDraft(jobId);
 	const form = JobFormSchema.parse(values);
@@ -115,8 +123,10 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 	return getDraft(job.id);
 }
 
-// Publishes a complete draft and returns its public link to share, or says what it still
-// lacks; nothing changes in that case.
+/**
+ * Publishes a complete draft and returns its public link to share, or says what it still
+ * lacks; nothing changes in that case.
+ */
 export async function publishJob(
 	jobId: string,
 ): Promise<{ published: true; link: string } | { published: false; missing: Missing[] }> {

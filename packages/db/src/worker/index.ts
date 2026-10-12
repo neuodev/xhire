@@ -1,6 +1,8 @@
-// `@xhire/db/worker`: every model, for code running in a Worker (web). Loading it plugs in
-// the `DB` binding of the request running each query. Node code (the engine) imports
-// `@xhire/db/node` instead.
+/**
+ * `@xhire/db/worker`: every model, for code running in a Worker (web). Loading it plugs in
+ * the `DB` binding of the request running each query. Node code (the engine) imports
+ * `@xhire/db/node` instead.
+ */
 import { env } from "cloudflare:workers";
 
 import { setDb } from "@/database";

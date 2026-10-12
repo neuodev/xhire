@@ -1,16 +1,18 @@
 import { dedent } from "@/prompt/dedent";
 import { type Renderer, render } from "@/prompt/render";
 
-// Declarative, typed prompts. A `section` is a body of static text under a Markdown heading,
-// with a renderer for each placeholder; `prompt` composes sections, and its input type is the
-// intersection of theirs; `variant` picks one section by a discriminator. Declarations fail
-// early: a placeholder without a renderer, a renderer without a placeholder, an invalid
-// title, or two sections sharing a placeholder with different renderers.
-//
-// Markdown headings follow LiveKit's prompting guide for voice agents: `# Output rules`,
-// `# Tools`, ..., opening with an untitled "You are..." identity (a section with no title).
+/**
+ * Declarative, typed prompts. A `section` is a body of static text under a Markdown heading,
+ * with a renderer for each placeholder; `prompt` composes sections, and its input type is the
+ * intersection of theirs; `variant` picks one section by a discriminator. Declarations fail
+ * early: a placeholder without a renderer, a renderer without a placeholder, an invalid
+ * title, or two sections sharing a placeholder with different renderers.
+ *
+ * Markdown headings follow LiveKit's prompting guide for voice agents: `# Output rules`,
+ * `# Tools`, ..., opening with an untitled "You are..." identity (a section with no title).
+ */
 
-// A renderer per placeholder; the input type they make (shared with clef/builder.ts).
+/** A renderer per placeholder; the input type they make (shared with clef/builder.ts). */
 export type Variables = Record<string, Renderer<unknown, unknown>>;
 export type Inputs<V extends Variables | undefined> = V extends Variables
 	? { [K in keyof V]: V[K] extends Renderer<infer T, unknown> ? T : never }
@@ -25,15 +27,15 @@ type ComposedInputs<S extends readonly PromptTemplate<object>[]> = UnionToInters
 > &
 	object;
 
-// One compiled section; its input type is inferred from its renderers.
+/** One compiled section; its input type is inferred from its renderers. */
 export type PromptTemplate<I extends object> = {
-	// The section's heading; null for untitled text, such as the opening identity.
+	/** The section's heading; null for untitled text, such as the opening identity. */
 	readonly title: string | null;
 	readonly variables: ReadonlyMap<string, Renderer<unknown, unknown>>;
 	render(values: I): string;
 };
 
-// A composed prompt, requiring the inputs of every section.
+/** A composed prompt, requiring the inputs of every section. */
 export type Prompt<I extends object> = {
 	render(...args: keyof I extends never ? [] : [values: I]): string;
 };
@@ -64,15 +66,15 @@ type VariantDefinition<
 };
 
 const PLACEHOLDER = /\{([A-Za-z_]\w*)\}/gu;
-// One line that neither starts a heading itself nor has outer whitespace.
+/** One line that neither starts a heading itself nor has outer whitespace. */
 const TITLE = /^[^\s#](?:[^\n]*\S)?$/u;
 
-// Every placeholder name, in source order, repetitions included.
+/** Every placeholder name, in source order, repetitions included. */
 function placeholderNames(source: string): string[] {
 	return Array.from(source.matchAll(PLACEHOLDER), ([, name]) => name);
 }
 
-// Placeholders and declared renderers must match exactly.
+/** Placeholders and declared renderers must match exactly. */
 function validateDefinition(source: string, variables: ReadonlyMap<string, unknown>): void {
 	const placeholders = new Set(placeholderNames(source));
 	for (const name of placeholders)
@@ -81,7 +83,7 @@ function validateDefinition(source: string, variables: ReadonlyMap<string, unkno
 		if (!placeholders.has(name)) throw new Error(`Prompt renderer ${name} has no placeholder`);
 }
 
-// Fills a validated source with explicitly rendered values.
+/** Fills a validated source with explicitly rendered values. */
 function renderSource(
 	source: string,
 	variables: ReadonlyMap<string, Renderer<unknown, unknown>>,
@@ -97,19 +99,19 @@ function renderSource(
 	});
 }
 
-// A static section declares no variables; both shapes become one map.
+/** A static section declares no variables; both shapes become one map. */
 function normalizeVariables(variables?: Variables): Map<string, Renderer<unknown, unknown>> {
 	if (variables === undefined) return new Map();
 	return new Map(Object.entries(variables));
 }
 
-// The section's text, under its heading when it has one.
+/** The section's text, under its heading when it has one. */
 function renderTitled(title: string | null, body: string): string {
 	if (title === null) return body;
 	return `# ${title}\n\n${body}`;
 }
 
-// Declares one prompt section, titled or not.
+/** Declares one prompt section, titled or not. */
 export function section<const V extends Variables | undefined = undefined>(
 	definition: SectionDefinition<V>,
 ): PromptTemplate<Inputs<V>> {
@@ -129,7 +131,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// The title every case of a variant shares.
+/** The title every case of a variant shares. */
 function variantTitle(cases: Record<string, PromptTemplate<object>>): string | null {
 	const templates = Object.values(cases);
 	const first = templates.at(0);
@@ -139,8 +141,10 @@ function variantTitle(cases: Record<string, PromptTemplate<object>>): string | n
 	return first.title;
 }
 
-// Selects one section by a raw value's string discriminator; the selected case renders the
-// narrowed value directly.
+/**
+ * Selects one section by a raw value's string discriminator; the selected case renders the
+ * narrowed value directly.
+ */
 export function variant<
 	const N extends string,
 	const D extends string,
@@ -169,7 +173,7 @@ export function variant<
 	};
 }
 
-// A placeholder shared by several sections must use the same renderer instance in each.
+/** A placeholder shared by several sections must use the same renderer instance in each. */
 function validateComposition(sections: readonly PromptTemplate<object>[]): void {
 	const declared = new Map<string, Renderer<unknown, unknown>>();
 	for (const section of sections)
@@ -181,7 +185,7 @@ function validateComposition(sections: readonly PromptTemplate<object>[]): void 
 		}
 }
 
-// Composes sections in order, separated by one blank line.
+/** Composes sections in order, separated by one blank line. */
 export function prompt<const S extends readonly PromptTemplate<object>[]>(
 	...sections: S
 ): Prompt<ComposedInputs<S>> {

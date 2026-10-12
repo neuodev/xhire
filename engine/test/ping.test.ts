@@ -9,8 +9,10 @@ import type { ping } from "@/workflows";
 
 const WORKFLOWS = fileURLToPath(new URL("../src/workflows/index.ts", import.meta.url));
 
-// An in-process Temporal test server with a skippable clock; no real server needed. The
-// first run downloads it.
+/**
+ * An in-process Temporal test server with a skippable clock; no real server needed. The
+ * first run downloads it.
+ */
 let env: TestWorkflowEnvironment;
 
 beforeAll(async () => {

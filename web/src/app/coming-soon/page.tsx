@@ -15,11 +15,13 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("title") };
 }
 
-// Where recruiters wait once their company is set up, until launch: the mark, their place on
-// the waitlist, and the way home. Every recruiter page sends them here unless they have early
-// access (see auth/access.ts), and this page sends those who do on to their jobs. Signed-out visitors
-// go to sign-in, candidates to their jobs, and recruiters who have not set up their company yet
-// to onboarding (see requireMember).
+/**
+ * Where recruiters wait once their company is set up, until launch: the mark, their place on
+ * the waitlist, and the way home. Every recruiter page sends them here unless they have early
+ * access (see auth/access.ts), and this page sends those who do on to their jobs. Signed-out visitors
+ * go to sign-in, candidates to their jobs, and recruiters who have not set up their company yet
+ * to onboarding (see requireMember).
+ */
 export default async function ComingSoon() {
 	const { userId } = await requireMember();
 	if (await hasEarlyAccess(userId)) redirect(route("rJobs"));

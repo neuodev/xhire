@@ -14,10 +14,12 @@ import { locales } from "@/i18n/config";
 import { setTheme } from "@/theme/actions";
 import { themes } from "@/theme/config";
 
-// A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
-// mounted components registered with useCommand, filtered as you type. Each command exists
-// only while the component that registered it is on screen, so the list fits the page. The
-// palette's own commands (theme, language, sign out) are there on every page.
+/**
+ * A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
+ * mounted components registered with useCommand, filtered as you type. Each command exists
+ * only while the component that registered it is on screen, so the list fits the page. The
+ * palette's own commands (theme, language, sign out) are there on every page.
+ */
 
 export type Command = { id: string; label: string; run(): void | Promise<void> };
 
@@ -30,8 +32,10 @@ export function Commands({ children }: { children: ReactNode }) {
 	return <Palette>{children}</Palette>;
 }
 
-// Registers a command for as long as the calling component is mounted. Does nothing outside
-// development, where there is no palette.
+/**
+ * Registers a command for as long as the calling component is mounted. Does nothing outside
+ * development, where there is no palette.
+ */
 export function useCommand(command: Command): void {
 	const registry = use(CommandsContext);
 	// The latest run, so a command sees the component's current state without re-registering.
@@ -89,9 +93,11 @@ function Palette({ children }: { children: ReactNode }) {
 	);
 }
 
-// The commands of every page. Theme and language call the settings page's server actions,
-// which set their cookie and re-render the page already switched; sign out shows only when
-// someone is signed in.
+/**
+ * The commands of every page. Theme and language call the settings page's server actions,
+ * which set their cookie and re-render the page already switched; sign out shows only when
+ * someone is signed in.
+ */
 function useGlobalCommands(): Command[] {
 	const t = useTranslations();
 	const { isSignedIn, signOut } = useAuth();

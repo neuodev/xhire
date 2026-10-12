@@ -15,12 +15,16 @@ import { Shortlist } from "@/components/landing/scenes/shortlist";
 import { Task } from "@/components/landing/scenes/task";
 import { Open } from "@/components/landing/tags";
 
-// The stage is drawn at this size, then scaled to the width it is given: the column's, or less
-// on a short screen, so the step's line still fits beside or under it.
+/**
+ * The stage is drawn at this size, then scaled to the width it is given: the column's, or less
+ * on a short screen, so the step's line still fits beside or under it.
+ */
 const BOX = { width: 600, height: 620 };
 
-// The first step's own play: how long it takes, and how far it goes (the link out on all three
-// channels).
+/**
+ * The first step's own play: how long it takes, and how far it goes (the link out on all three
+ * channels).
+ */
 const INTRO = { seconds: 2.4, reach: 0.8 };
 
 const SCENES: { id: string; Scene: ComponentType<SceneProps> }[] = [
@@ -33,8 +37,10 @@ const SCENES: { id: string; Scene: ComponentType<SceneProps> }[] = [
 	{ id: "shortlist", Scene: Shortlist },
 ];
 
-// The journey's picture: one scene a step, cross-fading as the story moves on, between the job
-// it is all about (once posted) and the funnel counting down underneath.
+/**
+ * The journey's picture: one scene a step, cross-fading as the story moves on, between the job
+ * it is all about (once posted) and the funnel counting down underneath.
+ */
 export function Stage({ at, time }: { at: number; time: number }) {
 	const box = useRef<HTMLDivElement>(null);
 	const scale = useFit(box);
@@ -83,15 +89,17 @@ function Shot({
 	);
 }
 
-// How far a scene has played. Scrolling drives every step, but the first also plays on its own
-// once the stage is in view, up to where the link is shared, so it never opens on an empty stage.
+/**
+ * How far a scene has played. Scrolling drives every step, but the first also plays on its own
+ * once the stage is in view, up to where the link is shared, so it never opens on an empty stage.
+ */
 function progress({ index, at, time }: { index: number; at: number; time: number }): number {
 	const scrolled = clamp(at - index);
 	if (index > 0) return scrolled;
 	return Math.max(scrolled, INTRO.reach * ease(clamp(time / INTRO.seconds)));
 }
 
-// The job the story follows, pinned to the top once its link is out.
+/** The job the story follows, pinned to the top once its link is out. */
 function Job({ shown }: { shown: number }) {
 	const t = useTranslations("journey.job");
 	const { dir } = useFlow();
@@ -115,7 +123,7 @@ function Job({ shown }: { shown: number }) {
 	);
 }
 
-// The scale that fits the stage's drawing into its box.
+/** The scale that fits the stage's drawing into its box. */
 function useFit(box: RefObject<HTMLDivElement | null>): number {
 	const [scale, setScale] = useState(1);
 

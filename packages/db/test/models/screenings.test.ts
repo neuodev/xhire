@@ -9,7 +9,7 @@ import type { LinkedinReport, Screening } from "@/schemas/screenings";
 const applications = new Applications();
 const screenings = new Screenings();
 
-// A LinkedIn that earned 75: two criteria read, one skipped, and a gap.
+/** A LinkedIn that earned 75: two criteria read, one skipped, and a gap. */
 const report: LinkedinReport = {
 	silence: null,
 	criteria: [
@@ -23,7 +23,7 @@ const report: LinkedinReport = {
 	read: "# Job\n\nFrontend Engineer",
 };
 
-// A fresh application to screen.
+/** A fresh application to screen. */
 async function application(): Promise<string> {
 	const { userId, cv } = await candidate();
 	const open = await job(newOrgId());

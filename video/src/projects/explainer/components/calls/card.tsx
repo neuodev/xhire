@@ -9,13 +9,17 @@ import { progress } from "@/projects/explainer/components/motion";
 import { useFormat } from "@/projects/explainer/format";
 import { border, color, space, text } from "@/shared/theme";
 
-// A screening call is 15 minutes, the usual length in the cost model (`callMinutes` in
-// web/src/cost/call.ts).
+/**
+ * A screening call is 15 minutes, the usual length in the cost model (`callMinutes` in
+ * web/src/cost/call.ts).
+ */
 const MINUTES = 15;
 
-// The screening call card, on the right in landscape and in the middle in portrait: its label,
-// an empty dashed seat the next person sits in, their voice and the call's clock. It rises in
-// on "وبعدها".
+/**
+ * The screening call card, on the right in landscape and in the middle in portrait: its label,
+ * an empty dashed seat the next person sits in, their voice and the call's clock. It rises in
+ * on "وبعدها".
+ */
 export function CallCard() {
 	const frame = useCurrentFrame();
 	const { card } = LAYOUT[useFormat()];
@@ -50,7 +54,7 @@ export function CallCard() {
 	);
 }
 
-// "screening call" with a phone, over a hairline. Latin, so it reads left to right.
+/** "screening call" with a phone, over a hairline. Latin, so it reads left to right. */
 function Header() {
 	const { header } = LAYOUT[useFormat()];
 
@@ -81,7 +85,7 @@ function Header() {
 	);
 }
 
-// The empty seat: a dashed circle, hidden while someone sits in it.
+/** The empty seat: a dashed circle, hidden while someone sits in it. */
 function Seat() {
 	const frame = useCurrentFrame();
 	const { card, seat } = LAYOUT[useFormat()];
@@ -112,7 +116,7 @@ function Seat() {
 	);
 }
 
-// The caller's voice: still stubs between calls, moving while one is on.
+/** The caller's voice: still stubs between calls, moving while one is on. */
 function Voice() {
 	const frame = useCurrentFrame();
 	const { card, wave } = LAYOUT[useFormat()];
@@ -141,13 +145,13 @@ function Voice() {
 	);
 }
 
-// 1 while a call is on, 0 otherwise.
+/** 1 while a call is on, 0 otherwise. */
 function loudness(frame: number): number {
 	if (live(frame)) return 1;
 	return 0;
 }
 
-// The call's clock, running from 00:00 to 15:00 over each call; faint at 00:00 between calls.
+/** The call's clock, running from 00:00 to 15:00 over each call; faint at 00:00 between calls. */
 function Clock() {
 	const frame = useCurrentFrame();
 	const { card, clock: place } = LAYOUT[useFormat()];
@@ -174,8 +178,10 @@ function Clock() {
 	);
 }
 
-// Seconds as a call clock, minutes and seconds with two digits each.
-// Example: 0 is "00:00", 450 is "07:30", 900 is "15:00".
+/**
+ * Seconds as a call clock, minutes and seconds with two digits each.
+ * Example: 0 is "00:00", 450 is "07:30", 900 is "15:00".
+ */
 function clock(seconds: number): string {
 	const minutes = Math.floor(seconds / 60);
 	const rest = Math.floor(seconds % 60);

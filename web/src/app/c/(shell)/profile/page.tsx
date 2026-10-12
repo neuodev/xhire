@@ -8,10 +8,12 @@ import { toProfileForm } from "@/components/candidates/schema";
 import { Navbar } from "@/components/navbar";
 import { toLocale } from "@/i18n/config";
 
-// The candidate's profile, as every job they apply to sees it: who they are, their experience
-// and skills, their links, then their CVs. Made at onboarding, kept up to date here. The
-// platform's language and theme are in settings; their account (email, password) is in the
-// user menu.
+/**
+ * The candidate's profile, as every job they apply to sees it: who they are, their experience
+ * and skills, their links, then their CVs. Made at onboarding, kept up to date here. The
+ * platform's language and theme are in settings; their account (email, password) is in the
+ * user menu.
+ */
 export default async function ProfilePage() {
 	const { userId } = await requireCandidate();
 	const t = await getTranslations("profile");

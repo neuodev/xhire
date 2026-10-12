@@ -1,5 +1,7 @@
-// Pre-bundles the workflows into dist/bundle.js at build time, which src/worker.ts loads
-// instead of running webpack on every cold container start.
+/**
+ * Pre-bundles the workflows into dist/bundle.js at build time, which src/worker.ts loads
+ * instead of running webpack on every cold container start.
+ */
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { bundleWorkflowCode } from "@temporalio/worker";

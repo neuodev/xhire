@@ -10,8 +10,10 @@ import { Button } from "@/components/common/button";
 import { textDirection } from "@/components/common/input";
 import { Skeleton } from "@/components/common/skeleton";
 
-// A conversation with our agent, embeddable anywhere: give it a LiveKit session (whose
-// dispatch decides what the agent does) and a title. The user and the agent chat by text.
+/**
+ * A conversation with our agent, embeddable anywhere: give it a LiveKit session (whose
+ * dispatch decides what the agent does) and a title. The user and the agent chat by text.
+ */
 export function Assistant({ session, title }: { session: UseSessionReturn; title: string }) {
 	const agent = useAgent(session);
 
@@ -38,7 +40,7 @@ function useAssistant(): Context {
 	return context;
 }
 
-// Ready for the user's turn: the agent has joined and is listening, thinking or speaking.
+/** Ready for the user's turn: the agent has joined and is listening, thinking or speaking. */
 function useReady(): boolean {
 	const { agent } = useAssistant();
 	return agent.state === "listening" || agent.state === "thinking" || agent.state === "speaking";
@@ -53,7 +55,7 @@ function Header({ title }: { title: string }) {
 	);
 }
 
-// The user's messages sit at the end of the line, in ink; the agent's at the start.
+/** The user's messages sit at the end of the line, in ink; the agent's at the start. */
 const bubble = cva("max-w-[85%] whitespace-pre-wrap rounded-md px-3 py-2 text-body-md", {
 	variants: {
 		from: {
@@ -88,7 +90,7 @@ function Messages() {
 	);
 }
 
-// The agent's reply on its way: a bubble of pulsing dots where its message will appear.
+/** The agent's reply on its way: a bubble of pulsing dots where its message will appear. */
 function Thinking() {
 	const t = useTranslations("assistant");
 	const { agent } = useAssistant();
@@ -110,7 +112,7 @@ function Dot({ delay }: { delay: string }) {
 	return <span aria-hidden className={cx("size-1.5 animate-pulse rounded-full bg-mute", delay)} />;
 }
 
-// dir="auto": each message lays out by its own language.
+/** dir="auto": each message lays out by its own language. */
 function Message({ text, isLocal }: { text: string; isLocal: boolean | undefined }) {
 	return (
 		<li dir="auto" className={bubble({ from: sender(isLocal) })}>
@@ -124,8 +126,10 @@ function sender(isLocal: boolean | undefined): "user" | "agent" {
 	return "agent";
 }
 
-// The conversation's shape while the agent joins: bubbles from both sides, standing in for
-// the messages to come.
+/**
+ * The conversation's shape while the agent joins: bubbles from both sides, standing in for
+ * the messages to come.
+ */
 function Connecting() {
 	const t = useTranslations("assistant");
 	const { agent } = useAssistant();
@@ -151,7 +155,7 @@ function Failed() {
 	);
 }
 
-// Where the user writes to the agent. The send arrow points the way the text runs.
+/** Where the user writes to the agent. The send arrow points the way the text runs. */
 function Composer() {
 	const t = useTranslations("assistant");
 	const { session } = useAssistant();

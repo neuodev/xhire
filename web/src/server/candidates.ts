@@ -26,33 +26,39 @@ import {
 } from "@/components/candidates/schema";
 import { checkCv, storeCv } from "@/server/uploads";
 
-// The candidate's server actions. Every export of a "use server" file is a public endpoint the
-// browser can call, so each re-checks the candidate, and nothing else is exported from here.
+/**
+ * The candidate's server actions. Every export of a "use server" file is a public endpoint the
+ * browser can call, so each re-checks the candidate, and nothing else is exported from here.
+ */
 
-// The places matching what the candidate typed, best first: our list of Egypt's places.
+/** The places matching what the candidate typed, best first: our list of Egypt's places. */
 export async function searchPlaces(query: string): Promise<ChosenLocation[]> {
 	await requireCandidateAccount();
 	const places = await models.locations.search(null, z.string().max(200).parse(query));
 	return places.map(chosenLocation);
 }
 
-// The skills matching what the candidate typed, best first: our catalogue only. With nothing
-// typed, the skills open jobs ask for most.
+/**
+ * The skills matching what the candidate typed, best first: our catalogue only. With nothing
+ * typed, the skills open jobs ask for most.
+ */
 export async function searchCandidateSkills(query: string): Promise<ChosenSkill[]> {
 	await requireCandidateAccount();
 	const skills = await models.skills.search(null, z.string().max(200).parse(query));
 	return skills.map(chosenSkill);
 }
 
-// What the onboarding form sends: its values as JSON, the CV, and the job to return to.
+/** What the onboarding form sends: its values as JSON, the CV, and the job to return to. */
 const OnboardingSchema = z.strictObject({
 	values: z.string(),
 	cv: z.instanceof(File),
 	job: z.string(),
 });
 
-// Saves a new candidate's profile and first CV, then takes them back to the job they came from
-// (or to the jobs to browse). Returns what is wrong when the form does not check out.
+/**
+ * Saves a new candidate's profile and first CV, then takes them back to the job they came from
+ * (or to the jobs to browse). Returns what is wrong when the form does not check out.
+ */
 export async function onboard(data: FormData): Promise<ProfileErrors> {
 	const { userId } = await requireCandidateAccount();
 	const submission = OnboardingSchema.parse(Object.fromEntries(data));
@@ -78,9 +84,11 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 	redirect(await nextPage(submission.job));
 }
 
-// Saves one field of the candidate's profile, as their profile page saves each on its own (see
-// useAutosave): the name to their Clerk account, the rest to ours. Returns what is
-// wrong with the value, or null once it is saved.
+/**
+ * Saves one field of the candidate's profile, as their profile page saves each on its own (see
+ * useAutosave): the name to their Clerk account, the rest to ours. Returns what is
+ * wrong with the value, or null once it is saved.
+ */
 export async function saveProfileField(
 	field: unknown,
 	value: unknown,
@@ -97,8 +105,10 @@ function saveField<K extends ProfileField>(userId: UserId, field: K, value: unkn
 
 type ProfileField = keyof ProfileValues;
 
-// Where each field of the profile is saved, given its value as ProfileSchema reads it. A save
-// resolves to what is wrong (a place or skill not on our lists), or null once saved.
+/**
+ * Where each field of the profile is saved, given its value as ProfileSchema reads it. A save
+ * resolves to what is wrong (a place or skill not on our lists), or null once saved.
+ */
 const SAVERS: {
 	[K in ProfileField]: (userId: UserId, value: ProfileValues[K]) => Promise<ProfileError | null>;
 } = {
@@ -122,14 +132,16 @@ const SAVERS: {
 	},
 };
 
-// Saves part of the profile to our database.
+/** Saves part of the profile to our database. */
 async function patch(userId: UserId, profile: Partial<CandidateProfile>): Promise<null> {
 	await models.candidates.patch(userId, profile);
 	return null;
 }
 
-// Adds a CV to the candidate's list, from their profile page. Returns what is wrong with the file
-// (including that they already have it), or null once it is added.
+/**
+ * Adds a CV to the candidate's list, from their profile page. Returns what is wrong with the file
+ * (including that they already have it), or null once it is added.
+ */
 export async function addCv(data: FormData): Promise<ProfileError | null> {
 	const { userId } = await requireCandidate();
 	const cv = z.instanceof(File).parse(data.get("cv"));
@@ -144,8 +156,10 @@ export async function addCv(data: FormData): Promise<ProfileError | null> {
 	return null;
 }
 
-// Takes one of the candidate's CVs off their list, unless it is their last. Its file stays, for
-// any application that sent it (see Cvs.remove).
+/**
+ * Takes one of the candidate's CVs off their list, unless it is their last. Its file stays, for
+ * any application that sent it (see Cvs.remove).
+ */
 export async function removeCv(id: string): Promise<void> {
 	const { userId } = await requireCandidate();
 	const removed = await models.cvs.remove(userId, z.uuid().parse(id));
@@ -153,14 +167,14 @@ export async function removeCv(id: string): Promise<void> {
 	revalidatePath(route("cProfile"));
 }
 
-// The profile's values as the form sent them, which the form checks before sending.
+/** The profile's values as the form sent them, which the form checks before sending. */
 function parseProfile(form: unknown): ProfileValues {
 	const parsed = ProfileSchema.safeParse(form);
 	if (!parsed.success) throw new Error("The profile form sent values it should have rejected");
 	return parsed.data;
 }
 
-// What of the profile goes to our database: all but the name, which goes to Clerk.
+/** What of the profile goes to our database: all but the name, which goes to Clerk. */
 function toProfile(values: ProfileValues, locationId: string): CandidateProfile {
 	return {
 		phone: values.phone,
@@ -172,8 +186,10 @@ function toProfile(values: ProfileValues, locationId: string): CandidateProfile 
 	};
 }
 
-// The listed place the address field names: the one picked from its suggestions, else the one
-// with exactly the typed name. Null when neither is one of ours: a candidate cannot add places.
+/**
+ * The listed place the address field names: the one picked from its suggestions, else the one
+ * with exactly the typed name. Null when neither is one of ours: a candidate cannot add places.
+ */
 async function resolvePlace(location: ProfileValues["location"]): Promise<string | null> {
 	const place = await findPlace(location);
 	if (place === null) return null;
@@ -185,10 +201,12 @@ function findPlace(location: ProfileValues["location"]) {
 	return models.locations.find(null, location.text);
 }
 
-// The catalogue skills the skills field names, in its order: a picked one by its id, typed
-// text by the skill it names exactly (see Skills.find), so "golang" typed and entered is Go.
-// Null when any typed text names none of ours, or several: a candidate cannot add skills. A
-// picked id outside our catalogue is dropped when saving (see Candidates.update).
+/**
+ * The catalogue skills the skills field names, in its order: a picked one by its id, typed
+ * text by the skill it names exactly (see Skills.find), so "golang" typed and entered is Go.
+ * Null when any typed text names none of ours, or several: a candidate cannot add skills. A
+ * picked id outside our catalogue is dropped when saving (see Candidates.update).
+ */
 async function resolveSkills(entries: ProfileValues["skills"]): Promise<string[] | null> {
 	const ids = await Promise.all(entries.map(resolveSkill));
 	if (ids.some((id) => id === null)) return null;
@@ -202,8 +220,10 @@ async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<str
 	return skill.id;
 }
 
-// The job the candidate was applying to when they signed up, if it is still published; else
-// the jobs to browse.
+/**
+ * The job the candidate was applying to when they signed up, if it is still published; else
+ * the jobs to browse.
+ */
 async function nextPage(code: string): Promise<string> {
 	if (!JOB_CODE.test(code)) return route("cJobs");
 	const job = await models.jobs.getPublished(code);

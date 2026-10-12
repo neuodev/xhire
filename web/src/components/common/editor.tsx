@@ -27,9 +27,11 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/common/button";
 import { Input } from "@/components/common/input";
 
-// A rich-text editor whose value is Markdown, as it is stored. Every paragraph takes its own
-// direction from its text (textDirection "auto"), so Arabic and English paragraphs sit side by
-// side correctly whichever way the page runs.
+/**
+ * A rich-text editor whose value is Markdown, as it is stored. Every paragraph takes its own
+ * direction from its text (textDirection "auto"), so Arabic and English paragraphs sit side by
+ * side correctly whichever way the page runs.
+ */
 type Props = {
 	value: string;
 	onChange(value: string): void;
@@ -87,7 +89,7 @@ export function Editor({ value, onChange, label, placeholder, invalid }: Props) 
 	);
 }
 
-// Markdown as the editor shows it, read-only: a published job's description.
+/** Markdown as the editor shows it, read-only: a published job's description. */
 export function Viewer({ value, label }: { value: string; label: string }) {
 	const editor = useEditor({
 		extensions: [
@@ -183,8 +185,10 @@ function ToolbarButton({ label, track, icon: Icon, pressed, onClick }: ToolbarBu
 	);
 }
 
-// Links the selection, or the link under the cursor, to a URL typed into a small popover.
-// With nothing selected, the URL goes in as its own linked text.
+/**
+ * Links the selection, or the link under the cursor, to a URL typed into a small popover.
+ * With nothing selected, the URL goes in as its own linked text.
+ */
 function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean }) {
 	const t = useTranslations("editor");
 	const [open, setOpen] = useState(false);
@@ -270,15 +274,17 @@ function RemoveLink({ show, onClick }: { show: boolean; onClick(): void }) {
 	);
 }
 
-// The URL of the link under the cursor, or nothing for a new one.
+/** The URL of the link under the cursor, or nothing for a new one. */
 function currentHref(editor: TiptapEditor): string {
 	const href: unknown = editor.getAttributes("link").href;
 	if (typeof href !== "string") return "";
 	return href;
 }
 
-// A link target as typed: `example.com` means https; only web and mail links are allowed.
-// Null when it is not one.
+/**
+ * A link target as typed: `example.com` means https; only web and mail links are allowed.
+ * Null when it is not one.
+ */
 function normalizeUrl(input: string): string | null {
 	const trimmed = input.trim();
 	if (trimmed === "") return null;

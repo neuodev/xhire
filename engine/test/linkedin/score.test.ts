@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { RELEVANCE } from "@/linkedin/criteria";
 import { likeliest, scoreLinkedin, share, total, unscored } from "@/linkedin/score";
 
-// Clef's answers, all certain: one option per question at probability 1.
+/** Clef's answers, all certain: one option per question at probability 1. */
 const sure = (option: string) => ({ [option]: 1 });
 
-// Everything scoreLinkedin needs for a profile with no posts, comments or recommendations.
+/** Everything scoreLinkedin needs for a profile with no posts, comments or recommendations. */
 const inputs = {
 	posts: [],
 	comments: [],

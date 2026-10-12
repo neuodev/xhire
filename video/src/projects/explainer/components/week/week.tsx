@@ -36,8 +36,10 @@ import {
 import { currentLanguage, pick } from "@/projects/explainer/language";
 import { border, color, radius, space, text } from "@/shared/theme";
 
-// What a scene decides on each frame: how every event looks, and how much of the small type
-// shows (`fine`), which fades out when the card is scaled down too far to read it.
+/**
+ * What a scene decides on each frame: how every event looks, and how much of the small type
+ * shows (`fine`), which fades out when the card is scaled down too far to read it.
+ */
 export type Looks = {
 	fine: number;
 	work: (work: Work) => WorkLook;
@@ -51,21 +53,27 @@ type WeekProps = {
 	place: Place;
 	opacity?: number;
 	looks: Looks;
-	// How much of the hour gutter shows, 1 all of it, 0 none. Once the hour labels have faded
-	// on a small card the empty gutter would read as a gap, so it folds away with them.
+	/**
+	 * How much of the hour gutter shows, 1 all of it, 0 none. Once the hour labels have faded
+	 * on a small card the empty gutter would read as a gap, so it folds away with them.
+	 */
 	gutter?: number;
-	// How much of the top bar shows, 1 all of it, 0 none: on a small card Today, the arrows
-	// and the month are gone, so the empty bar folds away too and the days head the card.
+	/**
+	 * How much of the top bar shows, 1 all of it, 0 none: on a small card Today, the arrows
+	 * and the month are gone, so the empty bar folds away too and the days head the card.
+	 */
 	bar?: number;
 };
 
 const NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu"];
 
-// Sunday 11 October 2026 opens the week.
+/** Sunday 11 October 2026 opens the week. */
 const SUNDAY = 11;
 
-// One person's week in Google Calendar's week view, drawn at full size and scaled to `place`.
-// The team scene and the saved scene share it, so the week reads as the same one in both.
+/**
+ * One person's week in Google Calendar's week view, drawn at full size and scaled to `place`.
+ * The team scene and the saved scene share it, so the week reads as the same one in both.
+ */
 export function Week({
 	schedule,
 	finals = [],
@@ -115,27 +123,33 @@ export function Week({
 	);
 }
 
-// The card's width with `gutter` of its hour gutter showing: in landscape 1680 in full and
-// 1568 with none, in portrait 768 and 656.
+/**
+ * The card's width with `gutter` of its hour gutter showing: in landscape 1680 in full and
+ * 1568 with none, in portrait 768 and 656.
+ */
 export function shownWidth({ columns, gutter }: { columns: Columns; gutter: number }): number {
 	return columns.width - GUTTER * (1 - gutter);
 }
 
-// How far the card's insides shift left as the gutter folds away. The Arabic gutter is on the
-// right, past the shown width, so the clip alone hides it; the English one is on the left, so
-// the days move over it. Example: with the gutter half folded, English shifts by -56.
+/**
+ * How far the card's insides shift left as the gutter folds away. The Arabic gutter is on the
+ * right, past the shown width, so the clip alone hides it; the English one is on the left, so
+ * the days move over it. Example: with the gutter half folded, English shifts by -56.
+ */
 function folded({ columns, gutter }: { columns: Columns; gutter: number }): number {
 	if (currentLanguage() === "ar") return 0;
 	return -(columns.width - shownWidth({ columns, gutter }));
 }
 
-// The card's height with `bar` of its top bar showing: 784 in full, 688 with none.
+/** The card's height with `bar` of its top bar showing: 784 in full, 688 with none. */
 export function shownHeight(bar: number): number {
 	return CARD.height - BAR * (1 - bar);
 }
 
-// Cuts what lies past the card's shown width and height (the folded gutter and bar), inside
-// its rounded corners. The sheet stays outside it, so its shadow is not cut.
+/**
+ * Cuts what lies past the card's shown width and height (the folded gutter and bar), inside
+ * its rounded corners. The sheet stays outside it, so its shadow is not cut.
+ */
 function Clip({ width, height, children }: { width: number; height: number; children: ReactNode }) {
 	return (
 		<div
@@ -156,8 +170,10 @@ function Clip({ width, height, children }: { width: number; height: number; chil
 
 type InsideProps = { schedule: Schedule; finals: Final[]; looks: Looks };
 
-// Everything drawn on the card, in the card's own full-size coordinates.
-// Only the days the format shows carry events: a portrait card stops at Monday.
+/**
+ * Everything drawn on the card, in the card's own full-size coordinates.
+ * Only the days the format shows carry events: a portrait card stops at Monday.
+ */
 function Inside({ schedule, finals, looks }: InsideProps) {
 	const { days } = useColumns();
 	const shows = ({ day }: { day: number }) => day < days;
@@ -196,7 +212,7 @@ function Inside({ schedule, finals, looks }: InsideProps) {
 	);
 }
 
-// The white card itself, lifted off the canvas.
+/** The white card itself, lifted off the canvas. */
 function Sheet() {
 	return (
 		<div
@@ -212,7 +228,7 @@ function Sheet() {
 	);
 }
 
-// The hairlines: under the top bar, one per hour, one between days, and the gutter's edge.
+/** The hairlines: under the top bar, one per hour, one between days, and the gutter's edge. */
 function Grid() {
 	const columns = useColumns();
 	const rows = Array.from({ length: LAST - FIRST }, (_, index) => FIRST + index);
@@ -271,9 +287,11 @@ function Rule({ x, y, width, height }: { x: number; y: number; width: number; he
 	);
 }
 
-// The top bar, from the start (the right in Arabic, the left in English): Today, the arrows,
-// the month. The far end is left free for the calendar owner's name (see label.tsx), drawn
-// outside the card so it stays readable. The arrows read back then forward either way: "‹ ›".
+/**
+ * The top bar, from the start (the right in Arabic, the left in English): Today, the arrows,
+ * the month. The far end is left free for the calendar owner's name (see label.tsx), drawn
+ * outside the card so it stays readable. The arrows read back then forward either way: "‹ ›".
+ */
 function Bar({ fine }: { fine: number }) {
 	return (
 		<div
@@ -319,8 +337,10 @@ function Today() {
 	);
 }
 
-// Each day's name over its date, centred on its column. Kept at every scale: on a half-size
-// card the dates still read, so the four weeks read as the same week.
+/**
+ * Each day's name over its date, centred on its column. Kept at every scale: on a half-size
+ * card the dates still read, so the four weeks read as the same week.
+ */
 function Days() {
 	const columns = useColumns();
 
@@ -349,10 +369,12 @@ function Days() {
 	);
 }
 
-// The hour labels in the gutter, each centred on its line: 10 AM to 4 PM (9 AM sits on the
-// header's line and 5 PM on the card's foot, so neither is labelled, as in Google Calendar).
-// Each sits `space("md")` from the grid: past its right edge in Arabic, before its left edge in
-// English, where it ends there.
+/**
+ * The hour labels in the gutter, each centred on its line: 10 AM to 4 PM (9 AM sits on the
+ * header's line and 5 PM on the card's foot, so neither is labelled, as in Google Calendar).
+ * Each sits `space("md")` from the grid: past its right edge in Arabic, before its left edge in
+ * English, where it ends there.
+ */
 function Hours({ fine }: { fine: number }) {
 	const { area } = useColumns();
 	const labelled = Array.from({ length: LAST - FIRST - 1 }, (_, index) => FIRST + 1 + index);

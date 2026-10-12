@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useState } from "react";
 
 type Props = {
-	// What is counted, as a stable id: analytics reports − and + as fewer-<id> and more-<id>.
+	/** What is counted, as a stable id: analytics reports − and + as fewer-<id> and more-<id>. */
 	id: string;
 	label: string;
 	value: number;
@@ -16,8 +16,10 @@ type Props = {
 	onChange(value: number): void;
 };
 
-// A count set exactly: typed in, or stepped with − and +. What is being typed stays as typed
-// until it is a number within range, so a half-typed value never makes the river jump.
+/**
+ * A count set exactly: typed in, or stepped with − and +. What is being typed stays as typed
+ * until it is a number within range, so a half-typed value never makes the river jump.
+ */
 export function Stepper({ id, label, value, min, max, step, onChange }: Props) {
 	const t = useTranslations("pricing");
 	const [draft, setDraft] = useState<string | null>(null);

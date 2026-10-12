@@ -1,8 +1,10 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-// The scene's beats, each a few frames ahead of the word it lands on. The line opens on "CVs"
-// after a short silence ("A sea of CVs" in English, the heap rising through "A sea of").
+/**
+ * The scene's beats, each a few frames ahead of the word it lands on. The line opens on "CVs"
+ * after a short silence ("A sea of CVs" in English, the heap rising through "A sea of").
+ */
 export const beats = localized((language) => {
 	// Where a word starts, in frames from the scene's first frame.
 	const at = (said: Said) => word({ scene: "sea", said, language }).from;

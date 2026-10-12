@@ -1,12 +1,14 @@
-// The video's motion (video/src/projects/explainer/components/motion.ts), so the page moves the
-// way the video does, plus the small maths its animations share.
+/**
+ * The video's motion (video/src/projects/explainer/components/motion.ts), so the page moves the
+ * way the video does, plus the small maths its animations share.
+ */
 
 type Curve = (t: number) => number;
 
 export type Point = { x: number; y: number };
 export type Path = { from: Point; c1: Point; c2: Point; to: Point };
 
-// A CSS cubic-bezier as a function, solved for x by Newton's method.
+/** A CSS cubic-bezier as a function, solved for x by Newton's method. */
 function bezier({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }): Curve {
 	const at = (a: number, b: number, s: number) =>
 		3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
@@ -37,13 +39,15 @@ export function smooth(value: number): number {
 	return t * t * (3 - 2 * t);
 }
 
-// How far `value` is through a window: 0 before `at`, 1 after `at + length`.
+/** How far `value` is through a window: 0 before `at`, 1 after `at + length`. */
 export function phase({ value, at, length }: { value: number; at: number; length: number }) {
 	return clamp((value - at) / length);
 }
 
-// How much of a story's step shows at `at` (0 to the step count): all of it on its own step,
-// handing over to the next across a short `edge`. `rise` is the matching drift, from -1 to 1.
+/**
+ * How much of a story's step shows at `at` (0 to the step count): all of it on its own step,
+ * handing over to the next across a short `edge`. `rise` is the matching drift, from -1 to 1.
+ */
 export function crossfade({ index, at, count }: { index: number; at: number; count: number }) {
 	const edge = 0.07;
 	const entered = index === 0 ? 1 : clamp((at - index) / edge);
@@ -51,26 +55,28 @@ export function crossfade({ index, at, count }: { index: number; at: number; cou
 	return { shown: Math.min(entered, left), rise: 1 - entered - (1 - left) };
 }
 
-// How far a voice's bar `order` reaches above its resting 6px at `time`, from 0 to 20 px: two
-// waves out of step, so the bars move like speech rather than in unison.
+/**
+ * How far a voice's bar `order` reaches above its resting 6px at `time`, from 0 to 20 px: two
+ * waves out of step, so the bars move like speech rather than in unison.
+ */
 export function voice({ order, time }: { order: number; time: number }): number {
 	return Math.abs(Math.sin(time * 7 + order * 0.7) * Math.sin(time * 2.3 + order)) * 20;
 }
 
-// The same number in [0, 1) for the same seed, so every visitor sees the same crowd.
+/** The same number in [0, 1) for the same seed, so every visitor sees the same crowd. */
 export function seeded(seed: number): number {
 	const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
 	return x - Math.floor(x);
 }
 
-// One item of a list, the same one for the same seed.
+/** One item of a list, the same one for the same seed. */
 export function pick<T>({ list, seed }: { list: readonly T[]; seed: number }): T {
 	const found = list.at(Math.floor(seeded(seed) * list.length));
 	if (found === undefined) throw new Error("Nothing to pick from");
 	return found;
 }
 
-// The point `t` of the way along a cubic curve.
+/** The point `t` of the way along a cubic curve. */
 export function along({ path, t }: { path: Path; t: number }): Point {
 	const { from, c1, c2, to } = path;
 	const u = 1 - t;

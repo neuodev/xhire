@@ -3,18 +3,24 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { CvLink } from "@/components/candidates/cv";
 
-// The stages an application goes through, in order, as the landing page tells them: sent, then
-// screening, the screening call, the technical task and the interview.
+/**
+ * The stages an application goes through, in order, as the landing page tells them: sent, then
+ * screening, the screening call, the technical task and the interview.
+ */
 const STAGES = ["applied", "screening", "call", "task", "interview"] as const;
 type Stage = (typeof STAGES)[number];
 
-// Where every application stands for now. Moving it along (and stopping it) is the engine's,
-// which does not run the stages yet, so this timeline only shows what comes.
+/**
+ * Where every application stands for now. Moving it along (and stopping it) is the engine's,
+ * which does not run the stages yet, so this timeline only shows what comes.
+ */
 const CURRENT: Stage = "screening";
 
-// How a stage stands against the current one: behind it "done", at it "current", ahead of it
-// "next". With screening current: applied is done, screening current, the call, task and
-// interview next.
+/**
+ * How a stage stands against the current one: behind it "done", at it "current", ahead of it
+ * "next". With screening current: applied is done, screening current, the call, task and
+ * interview next.
+ */
 type Standing = "done" | "current" | "next";
 
 function standing(stage: Stage): Standing {
@@ -25,11 +31,13 @@ function standing(stage: Stage): Standing {
 	return "next";
 }
 
-// What the first stage tells of the application: when it was sent, and with which CV.
+/** What the first stage tells of the application: when it was sent, and with which CV. */
 type Sent = { appliedAt: number; cvId: string; cvName: string };
 
-// Where the candidate's application to a job stands: each stage with what happens in it, the
-// ones done checked, the current one marked.
+/**
+ * Where the candidate's application to a job stands: each stage with what happens in it, the
+ * ones done checked, the current one marked.
+ */
 export function Timeline({ sent }: { sent: Sent }) {
 	const t = useTranslations("application");
 	return (
@@ -41,9 +49,11 @@ export function Timeline({ sent }: { sent: Sent }) {
 	);
 }
 
-// One stage: its marker on the line joining the stages (which alone tells done, current and
-// next apart), its name, and what happens in it. The line runs down from each marker but the
-// last's.
+/**
+ * One stage: its marker on the line joining the stages (which alone tells done, current and
+ * next apart), its name, and what happens in it. The line runs down from each marker but the
+ * last's.
+ */
 function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sent: Sent }) {
 	const t = useTranslations("application");
 	const format = useFormatter();
@@ -73,7 +83,7 @@ function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sen
 	);
 }
 
-// A stage's marker: checked once done, filled while current, hollow while ahead.
+/** A stage's marker: checked once done, filled while current, hollow while ahead. */
 function Marker({ standing }: { standing: Standing }) {
 	if (standing === "done") {
 		return (

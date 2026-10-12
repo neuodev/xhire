@@ -9,9 +9,11 @@ import { type Loaded, type Place, usePlace } from "@/components/landing/booking/
 import { Times } from "@/components/landing/booking/times";
 import { useVisible } from "@/hooks/visible";
 
-// A booker in Cal.com's shape, drawn in ours: the host and the call's length, the month with its
-// free days, and the chosen day's free times, each opening Cal.com to confirm. It rises in the
-// first time it scrolls into view.
+/**
+ * A booker in Cal.com's shape, drawn in ours: the host and the call's length, the month with its
+ * free days, and the chosen day's free times, each opening Cal.com to confirm. It rises in the
+ * first time it scrolls into view.
+ */
 export function Booker({ event }: { event: Event }) {
 	const box = useRef<HTMLDivElement>(null);
 	const seen = useSeen(box);
@@ -42,7 +44,7 @@ export function Booker({ event }: { event: Event }) {
 	);
 }
 
-// Shown once on screen, and from then on, so it rises in only once.
+/** Shown once on screen, and from then on, so it rises in only once. */
 function useSeen(box: RefObject<HTMLDivElement | null>): boolean {
 	const visible = useVisible(box);
 	const [seen, setSeen] = useState(false);
@@ -52,8 +54,10 @@ function useSeen(box: RefObject<HTMLDivElement | null>): boolean {
 	return seen;
 }
 
-// The month's free slots, fetched again when the month, length or place changes. A reply that
-// lands after the visitor moved on is dropped.
+/**
+ * The month's free slots, fetched again when the month, length or place changes. A reply that
+ * lands after the visitor moved on is dropped.
+ */
 function useSlots({
 	month,
 	length,
@@ -81,8 +85,10 @@ function useSlots({
 	return loaded;
 }
 
-// The day whose times show: the picked one while it has free times, else the month's first free
-// day. Example: the 14th is picked, then 1h leaves it full, so the first day with an hour free shows.
+/**
+ * The day whose times show: the picked one while it has free times, else the month's first free
+ * day. Example: the 14th is picked, then 1h leaves it full, so the first day with an hour free shows.
+ */
 function chosen({ loaded, day }: { loaded: Loaded; day: string | undefined }): string | null {
 	if (loaded.state !== "ready") return null;
 	if (day && loaded.slots[day]) return day;

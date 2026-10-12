@@ -8,14 +8,18 @@ import { PrincipalSchema } from "@/mcp/principal";
 import { listTools, registerTools } from "@/mcp/server";
 import { verifyAgentToken } from "@/mcp/token";
 
-// Xhire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
-// to Claude or ChatGPT as a connector. Streamable HTTP, stateless: every request is verified
-// and gets a server holding only the tools its caller may use (src/mcp/server.ts).
+/**
+ * Xhire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
+ * to Claude or ChatGPT as a connector. Streamable HTTP, stateless: every request is verified
+ * and gets a server holding only the tools its caller may use (src/mcp/server.ts).
+ */
 
-// Who is calling. Our agent presents web's own token (src/mcp/token.ts); a recruiter's MCP
-// client presents a Clerk OAuth token from the sign-in Claude opened for them. Anything else
-// is a 401 pointing at our protected-resource metadata, which is how a client knows to start
-// that sign-in.
+/**
+ * Who is calling. Our agent presents web's own token (src/mcp/token.ts); a recruiter's MCP
+ * client presents a Clerk OAuth token from the sign-in Claude opened for them. Anything else
+ * is a 401 pointing at our protected-resource metadata, which is how a client knows to start
+ * that sign-in.
+ */
 async function verify(_request: Request, token?: string): Promise<AuthInfo | undefined> {
 	if (token === undefined) return undefined;
 

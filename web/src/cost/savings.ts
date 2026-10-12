@@ -1,48 +1,54 @@
-// What a company saves per job by hiring through us: the hours its own people would spend
-// on screening, assessments, messages, scheduling, screening calls and interviews, at
-// what those people cost per hour. A job's net saving is that, minus what it pays us.
-//
-// time saved  = for each task: minutes × candidates it applies to (× interviewers)
-// value saved = hours saved × the hourly cost of who does the task
-//
-// Every number below is an assumption: edit it here, and the simulator at
-// /dev/pricing recomputes.
+/**
+ * What a company saves per job by hiring through us: the hours its own people would spend
+ * on screening, assessments, messages, scheduling, screening calls and interviews, at
+ * what those people cost per hour. A job's net saving is that, minus what it pays us.
+ *
+ * time saved  = for each task: minutes × candidates it applies to (× interviewers)
+ * value saved = hours saved × the hourly cost of who does the task
+ *
+ * Every number below is an assumption: edit it here, and the simulator at
+ * /dev/pricing recomputes.
+ */
 
 import type { Task } from "@/cost/calc";
 import type { Shares } from "@/cost/job";
 import { techShare } from "@/cost/market";
 
-// The company's people who do the hiring work, by gross monthly salary in EGP. Published
-// figures disagree threefold: Payscale's 2026 averages are ~19,000 for a senior software
-// engineer and ~9,000 for a talent acquisition specialist (self-reported, likely stale);
-// whatisthesalary.com puts seniors at 50,000–100,000. We cap a senior at 60,000, the low
-// end of the higher range, so the savings we claim stay conservative.
-// Sources: payscale.com/research/EG, whatisthesalary.com, checked 2026-10-08.
+/**
+ * The company's people who do the hiring work, by gross monthly salary in EGP. Published
+ * figures disagree threefold: Payscale's 2026 averages are ~19,000 for a senior software
+ * engineer and ~9,000 for a talent acquisition specialist (self-reported, likely stale);
+ * whatisthesalary.com puts seniors at 50,000–100,000. We cap a senior at 60,000, the low
+ * end of the higher range, so the savings we claim stay conservative.
+ * Sources: payscale.com/research/EG, whatisthesalary.com, checked 2026-10-08.
+ */
 export const people = {
-	// Reads CVs, writes to candidates, schedules, holds screening calls.
+	/** Reads CVs, writes to candidates, schedules, holds screening calls. */
 	recruiter: { monthlySalaryEgp: 20_000 },
-	// A senior engineer or hiring manager: reviews assessments, interviews.
+	/** A senior engineer or hiring manager: reviews assessments, interviews. */
 	senior: { monthlySalaryEgp: 60_000 },
 };
 
-// What an employee costs beyond the salary, and their working hours.
+/** What an employee costs beyond the salary, and their working hours. */
 export const employment = {
-	// Employer's social insurance (~19% in Egypt) and benefits, on top of the salary.
+	/** Employer's social insurance (~19% in Egypt) and benefits, on top of the salary. */
 	employerCostMultiplier: 1.2,
-	// 22 days × 8 hours.
+	/** 22 days × 8 hours. */
 	workingHoursPerMonth: 176,
 };
 
-// Seniors in each tech interview. The simulator offers each count.
+/** Seniors in each tech interview. The simulator offers each count. */
 export const interviewerCounts = [1, 2];
 
-// The hiring work we take over, per candidate it applies to, when `shares` of a job's
-// applicants reach each stage and our screening call runs `callMinutes`. `share` is the
-// share of a job's applicants a task applies to; the recruiter would phone everyone we call,
-// for as long as we do.
-//
-//   100 applicants, shares { called: 0.4, … }, a 15-minute call
-//   → the recruiter's screening calls: 40 calls × (15 + 5 minutes of notes) = 800 minutes
+/**
+ * The hiring work we take over, per candidate it applies to, when `shares` of a job's
+ * applicants reach each stage and our screening call runs `callMinutes`. `share` is the
+ * share of a job's applicants a task applies to; the recruiter would phone everyone we call,
+ * for as long as we do.
+ *
+ *   100 applicants, shares { called: 0.4, … }, a 15-minute call
+ *   → the recruiter's screening calls: 40 calls × (15 + 5 minutes of notes) = 800 minutes
+ */
 export function tasksFor({ shares, callMinutes }: { shares: Shares; callMinutes: number }): Task[] {
 	return [
 		{

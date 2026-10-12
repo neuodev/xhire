@@ -3,16 +3,16 @@ import type { Place, Shade } from "@/projects/explainer/components/line/layout";
 
 type PersonProps = {
 	spot: Place;
-	// The avatar's centre line on screen.
+	/** The avatar's centre line on screen. */
 	y: number;
 	shade: Shade;
-	// How far they have come in, 0 to 1: they rise 16 px into place as they show.
+	/** How far they have come in, 0 to 1: they rise 16 px into place as they show. */
 	shown: number;
 	ring?: Ring;
 	ringProgress?: number;
 };
 
-// One applicant of the line, drawn centred on `spot.x`, `y`.
+/** One applicant of the line, drawn centred on `spot.x`, `y`. */
 export function Person({ spot, y, shade, shown, ring, ringProgress }: PersonProps) {
 	return (
 		<div

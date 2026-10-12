@@ -5,12 +5,14 @@ import { FPS, wordsOf } from "@/projects/explainer/timeline";
 export type Logo = "xhire";
 export type Part = string | { logo: Logo };
 
-// One caption line: `say` is the transcript's words it covers, in order, which ties the line
-// to the voice; `show` is what the viewer reads, with Xhire as its logo and other brands by
-// name. `show: null` keeps the line silent where the frame already shows the same words.
-// `halves` splits a line too long for the narrow portrait frame into two, each tied to its own
-// words, so portrait lines stay at six words or fewer and fit one 48 px line in the safe
-// zone's 800 px (captions.tsx).
+/**
+ * One caption line: `say` is the transcript's words it covers, in order, which ties the line
+ * to the voice; `show` is what the viewer reads, with Xhire as its logo and other brands by
+ * name. `show: null` keeps the line silent where the frame already shows the same words.
+ * `halves` splits a line too long for the narrow portrait frame into two, each tied to its own
+ * words, so portrait lines stay at six words or fewer and fit one 48 px line in the safe
+ * zone's 800 px (captions.tsx).
+ */
 type Line = { say: string; show: Part[] | null; halves?: [Line, Line] };
 
 const arabic: Line[] = [
@@ -70,8 +72,10 @@ const arabic: Line[] = [
 	{ say: "وخد خصم عشرين في المية", show: null },
 ];
 
-// The same lines in English. Lines longer than a landscape caption holds comfortably are cut
-// into two lines for every format ("…about their experience", "…on someone who isn't a fit").
+/**
+ * The same lines in English. Lines longer than a landscape caption holds comfortably are cut
+ * into two lines for every format ("…about their experience", "…on someone who isn't a fit").
+ */
 const english: Line[] = [
 	{
 		say: "We needed a senior software engineer",
@@ -203,8 +207,9 @@ const english: Line[] = [
 
 const LINES: Record<Language, Line[]> = { ar: arabic, en: english };
 
-// Frames a line shows before its first word, and holds after its last one at most.
+/** Frames a line shows before its first word, and holds after its last one at most. */
 const LEAD = 2;
+/** Frames a line holds after its last word, at most. */
 const HOLD = 12;
 
 export type Cue = { show: Part[]; from: number; to: number };
@@ -213,17 +218,21 @@ type Timed = { show: Part[] | null; start: number; end: number };
 
 type Version = { format: Format; language: Language };
 
-// The lines a version shows: portrait takes each split line as its two halves.
-// Example: "من غير ما فريقك يضيّع وقته على حد مش مناسب" (9 words) is one landscape line and
-// two portrait ones, "من غير ما فريقك يضيّع وقته" then "على حد مش مناسب".
+/**
+ * The lines a version shows: portrait takes each split line as its two halves.
+ * Example: "من غير ما فريقك يضيّع وقته على حد مش مناسب" (9 words) is one landscape line and
+ * two portrait ones, "من غير ما فريقك يضيّع وقته" then "على حد مش مناسب".
+ */
 function linesFor({ format, language }: Version): Line[] {
 	const lines = LINES[language];
 	if (format === "landscape") return lines;
 	return lines.flatMap((line) => line.halves ?? [line]);
 }
 
-// Walks the transcript once, line by line, so a line that drifts from the voice fails loudly
-// instead of showing at the wrong time.
+/**
+ * Walks the transcript once, line by line, so a line that drifts from the voice fails loudly
+ * instead of showing at the wrong time.
+ */
 function timeLines(version: Version): Timed[] {
 	const words = wordsOf(version.language);
 	let cursor = 0;
@@ -241,8 +250,10 @@ function timeLines(version: Version): Timed[] {
 	});
 }
 
-// Every visible line of a version in film frames. A line holds until just before the next one
-// starts.
+/**
+ * Every visible line of a version in film frames. A line holds until just before the next one
+ * starts.
+ */
 function cuesFor(version: Version): Cue[] {
 	return timeLines(version).flatMap((line, index, all) => {
 		if (!line.show) return [];

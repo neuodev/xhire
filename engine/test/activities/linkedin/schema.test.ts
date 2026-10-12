@@ -8,8 +8,10 @@ import {
 	ProfileSchema,
 } from "@/activities/linkedin/schema";
 
-// HarvestAPI items as the actors return them, made up but in their shape, with some of the
-// many fields we never read.
+/**
+ * HarvestAPI items as the actors return them, made up but in their shape, with some of the
+ * many fields we never read.
+ */
 const item = {
 	id: "ACoAAB",
 	publicIdentifier: "sara-ahmed",

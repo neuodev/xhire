@@ -7,19 +7,19 @@ const credentials = { accountId: "account", databaseId: "database", token: "toke
 
 const ENDPOINT = "https://api.cloudflare.com/client/v4/accounts/account/d1/database/database/query";
 
-// One statement's result, as D1's REST API returns it.
+/** One statement's result, as D1's REST API returns it. */
 function result(results: unknown[], changes = 0) {
 	return { results, meta: { changes, last_row_id: 7, duration: 1 }, success: true };
 }
 
-// Answers the next request with the envelope, and returns the mock to inspect the request.
+/** Answers the next request with the envelope, and returns the mock to inspect the request. */
 function respond(body: object, status = 200) {
 	return vi
 		.spyOn(globalThis, "fetch")
 		.mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
 
-// The JSON body of the request the mock received.
+/** The JSON body of the request the mock received. */
 function sent(fetch: ReturnType<typeof respond>): unknown {
 	const init = fetch.mock.calls.at(0)?.at(1);
 	if (typeof init !== "object" || init === null || !("body" in init)) throw new Error("no body");

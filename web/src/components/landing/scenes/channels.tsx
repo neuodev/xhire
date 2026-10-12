@@ -6,7 +6,7 @@ import type { CSSProperties } from "react";
 
 import { LinkedIn } from "@/components/landing/brands";
 
-// Where a job's link gets shared, each centred on its x on the stage.
+/** Where a job's link gets shared, each centred on its x on the stage. */
 export const CHANNELS = [
 	{ id: "linkedin", x: 105 },
 	{ id: "whatsapp", x: 280 },

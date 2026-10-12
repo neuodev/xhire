@@ -4,13 +4,17 @@ import { safeAsync } from "@xhire/common";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
-// How long a field waits after its last change before it saves: long enough to finish a word,
-// or the number being typed, short enough that it is saved by the time the next field is.
+/**
+ * How long a field waits after its last change before it saves: long enough to finish a word,
+ * or the number being typed, short enough that it is saved by the time the next field is.
+ */
 export const AUTOSAVE_DELAY_MS = 800;
 
-// One field's value and what goes with it: its error (the key of its message) and whether it is
-// saving right now. A field's own autosave gives it (useAutosave), or a form saving every field
-// at once (see OnboardingForm).
+/**
+ * One field's value and what goes with it: its error (the key of its message) and whether it is
+ * saving right now. A field's own autosave gives it (useAutosave), or a form saving every field
+ * at once (see OnboardingForm).
+ */
 export type FieldState<T> = {
 	value: T;
 	onChange(value: T): void;
@@ -19,23 +23,27 @@ export type FieldState<T> = {
 };
 
 type Config<T> = {
-	// The value the field starts from, as saved.
+	/** The value the field starts from, as saved. */
 	initial: T;
-	// What the field accepts; its error messages are what the field shows.
+	/** What the field accepts; its error messages are what the field shows. */
 	schema: z.ZodType<unknown, T>;
-	// Saves a value the schema accepted. Resolves to the error of what is wrong with it (a phone
-	// another account has, say), or null once it is saved.
+	/**
+	 * Saves a value the schema accepted. Resolves to the error of what is wrong with it (a phone
+	 * another account has, say), or null once it is saved.
+	 */
 	save(value: T): Promise<string | null>;
-	// The error shown when saving fails outright: the network, or the server.
+	/** The error shown when saving fails outright: the network, or the server. */
 	failed: string;
 };
 
-// A field that validates and saves itself, once it has been still for AUTOSAVE_DELAY_MS: typing
-// "Sara" saves once, 800 ms after the "a", while another field saves on its own clock. Only a
-// value the schema accepts is sent; one it rejects shows its error instead, and saves once fixed.
-// A field left mid-wait (the page closed or navigated away) saves at once rather than dropping
-// the change. When it saves again before the last save answered, only the last answer counts: an
-// older "phone taken" never shows over a newer number that went through.
+/**
+ * A field that validates and saves itself, once it has been still for AUTOSAVE_DELAY_MS: typing
+ * "Sara" saves once, 800 ms after the "a", while another field saves on its own clock. Only a
+ * value the schema accepts is sent; one it rejects shows its error instead, and saves once fixed.
+ * A field left mid-wait (the page closed or navigated away) saves at once rather than dropping
+ * the change. When it saves again before the last save answered, only the last answer counts: an
+ * older "phone taken" never shows over a newer number that went through.
+ */
 export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): FieldState<T> {
 	const [value, setValue] = useState(initial);
 	const [error, setError] = useState<string | undefined>(undefined);
@@ -94,8 +102,10 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	return { value, onChange, error, saving };
 }
 
-// What a save answered, as the field's error: `failed` when it failed outright, the problem it
-// reported, or none once saved.
+/**
+ * What a save answered, as the field's error: `failed` when it failed outright, the problem it
+ * reported, or none once saved.
+ */
 function answer(errored: boolean, problem: string | null, failed: string): string | undefined {
 	if (errored) return failed;
 	if (problem === null) return undefined;

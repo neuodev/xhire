@@ -12,9 +12,11 @@ import type { FieldState } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { onboard } from "@/server/candidates";
 
-// A new candidate's profile: who they are, where they live, their links and their first CV,
-// starting from what their Clerk account already holds (see toNewProfileForm). Submitting saves
-// it all and takes them back to the job they signed up from.
+/**
+ * A new candidate's profile: who they are, where they live, their links and their first CV,
+ * starting from what their Clerk account already holds (see toNewProfileForm). Submitting saves
+ * it all and takes them back to the job they signed up from.
+ */
 export function OnboardingForm({ job, defaults }: { job: string; defaults: ProfileForm }) {
 	const t = useTranslations();
 	const [cv, setCv] = useState<File | null>(null);
@@ -64,8 +66,10 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 
 type OnboardingFormState = ReturnType<typeof useForm<typeof ProfileSchema>>;
 
-// Every field, bound to the one form onboarding submits. Nothing saves before the submit, so no
-// field is ever saving on its own.
+/**
+ * Every field, bound to the one form onboarding submits. Nothing saves before the submit, so no
+ * field is ever saving on its own.
+ */
 function bindAll(form: OnboardingFormState): ProfileFieldStates {
 	return {
 		firstName: bind(form, "firstName"),

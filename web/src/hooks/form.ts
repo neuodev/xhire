@@ -3,10 +3,12 @@
 import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 
-// Form state validated by a zod schema: values, per-field errors (shown once the form has
-// been submitted), and the fields the user changed since the last sync. Values saved by
-// someone else meanwhile, such as our agent, arrive through merge(): untouched fields take
-// them, and a field the user changed keeps their value and records a conflict to resolve.
+/**
+ * Form state validated by a zod schema: values, per-field errors (shown once the form has
+ * been submitted), and the fields the user changed since the last sync. Values saved by
+ * someone else meanwhile, such as our agent, arrive through merge(): untouched fields take
+ * them, and a field the user changed keeps their value and records a conflict to resolve.
+ */
 
 type Config<Schema extends z.ZodObject> = {
 	schema: Schema;
@@ -16,7 +18,7 @@ type Config<Schema extends z.ZodObject> = {
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
-// The same value, compared by content: fields hold strings, enums and arrays of records.
+/** The same value, compared by content: fields hold strings, enums and arrays of records. */
 function isEqual(a: unknown, b: unknown): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
 }

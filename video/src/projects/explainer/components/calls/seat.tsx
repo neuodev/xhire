@@ -14,24 +14,29 @@ import { clamp, glide, progress } from "@/projects/explainer/components/motion";
 import { type Format, useFormat } from "@/projects/explainer/format";
 import { color } from "@/shared/theme";
 
-// How far a person rises as they leave the card once their call is over.
+/** How far a person rises as they leave the card once their call is over. */
 const RISE = 48;
 
-// How the glide into the seat bends, as a reshaping of how far along it is (0 to 1) on each axis.
-//   landscape: straight across, the line and the seat share a centre line.
-//   portrait: the front of the line stands right of the card and under it, so they rise up its
-//     side first and then sweep left into the seat, never crossing the voice or the clock.
-// Example: halfway through the portrait glide, y has come 1 - 0.5^3 = 87.5% of the way up, x
-// only 0.5^3 = 12.5% of the way left: from x 852, y 1062 to x 813, y 675, the avatar's left
-// edge at 813 - 50 = 763, still clear of the card's right edge at 750.
+/**
+ * How the glide into the seat bends, as a reshaping of how far along it is (0 to 1) on each axis.
+ *   landscape: straight across, the line and the seat share a centre line.
+ *   portrait: the front of the line stands right of the card and under it, so they rise up its
+ *     side first and then sweep left into the seat, never crossing the voice or the clock.
+ * Example: halfway through the portrait glide, y has come 1 - 0.5^3 = 87.5% of the way up, x
+ * only 0.5^3 = 12.5% of the way left: from x 852, y 1062 to x 813, y 675, the avatar's left
+ * edge at 813 - 50 = 763, still clear of the card's right edge at 750.
+ */
 const straight = (t: number) => t;
+/** How the glide into the seat bends on each axis, in each format. */
 const BEND: Record<Format, { x: (t: number) => number; y: (t: number) => number }> = {
 	landscape: { x: straight, y: straight },
 	portrait: { x: Easing.in(Easing.cubic), y: Easing.out(Easing.cubic) },
 };
 
-// Whoever is in a call: each glides from the front of the line into the card's seat, sits
-// through the call while a ring fills around them, then rises out.
+/**
+ * Whoever is in a call: each glides from the front of the line into the card's seat, sits
+ * through the call while a ring fills around them, then rises out.
+ */
 export function Callers() {
 	return (
 		<>
@@ -45,7 +50,7 @@ export function Callers() {
 	);
 }
 
-// Whether someone is in the seat, or nearly: the dashed empty seat hides while they are.
+/** Whether someone is in the seat, or nearly: the dashed empty seat hides while they are. */
 export function seated(frame: number): boolean {
 	return calls.some((call) => frame >= call.seated - 2 && frame < call.out + LEAVE);
 }
@@ -98,7 +103,7 @@ function Caller({ call }: { call: Call }) {
 	);
 }
 
-// An ink ring around the caller, filling clockwise from the top as the call runs.
+/** An ink ring around the caller, filling clockwise from the top as the call runs. */
 function Progress({ size, done }: { size: number; done: number }) {
 	if (done <= 0) return null;
 	// 8 px outside the avatar, as the size of the avatar's own 48-unit box.

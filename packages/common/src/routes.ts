@@ -1,40 +1,44 @@
-// Every URL path of the web app, in one place. Code builds paths with route() instead of
-// writing them as strings, so renaming a route is one change here and the compiler finds every
-// use. A pattern's `:name` segments are its parameters; route() requires exactly those.
+/**
+ * Every URL path of the web app, in one place. Code builds paths with route() instead of
+ * writing them as strings, so renaming a route is one change here and the compiler finds every
+ * use. A pattern's `:name` segments are its parameters; route() requires exactly those.
+ */
 export const ROUTES = {
 	home: "/",
 	signIn: "/sign-in",
 	signUp: "/sign-up",
 	onboarding: "/onboarding",
-	// Where the waitlist lands before launch.
+	/** Where the waitlist lands before launch. */
 	comingSoon: "/coming-soon",
-	// The recruiter's side, under /r: their organization's jobs, one job, and settings.
+	/** The recruiter's side, under /r: their organization's jobs, one job, and settings. */
 	rJobs: "/r/jobs",
 	rJob: "/r/jobs/:id",
 	rSettings: "/r/settings",
-	// The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, their
-	// profile (who they are, their experience and skills, their CVs), and settings.
+	/**
+	 * The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, their
+	 * profile (who they are, their experience and skills, their CVs), and settings.
+	 */
 	cJobs: "/c/jobs",
 	cApplications: "/c/applications",
-	// One of the candidate's applications: where it stands.
+	/** One of the candidate's applications: where it stands. */
 	cApplication: "/c/applications/:id",
 	cProfile: "/c/profile",
 	cSettings: "/c/settings",
-	// A new candidate's profile, before their first application (?job=<code> to return to).
+	/** A new candidate's profile, before their first application (?job=<code> to return to). */
 	cOnboarding: "/c/onboarding",
-	// One of the candidate's CVs, the PDF itself, for them to open.
+	/** One of the candidate's CVs, the PDF itself, for them to open. */
 	cCv: "/c/cvs/:id",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
-	// A published job's public page, at its short code: the link recruiters share.
+	/** A published job's public page, at its short code: the link recruiters share. */
 	posting: "/:code",
-	// Where a candidate creates their account to apply, coming back to the job after.
+	/** Where a candidate creates their account to apply, coming back to the job after. */
 	join: "/:code/join",
 } as const;
 
 export type RouteName = keyof typeof ROUTES;
 
-// The parameter names in a pattern: "/r/jobs/:id" gives "id".
+/** The parameter names in a pattern: "/r/jobs/:id" gives "id". */
 type ParamNames<Pattern extends string> = Pattern extends `${string}:${infer Name}/${infer Rest}`
 	? Name | ParamNames<`/${Rest}`>
 	: Pattern extends `${string}:${infer Name}`
@@ -43,18 +47,18 @@ type ParamNames<Pattern extends string> = Pattern extends `${string}:${infer Nam
 
 export type RouteParams<Name extends RouteName> = Record<ParamNames<(typeof ROUTES)[Name]>, string>;
 
-// The routes with no parameters, e.g. for navigation links.
+/** The routes with no parameters, e.g. for navigation links. */
 export type StaticRouteName = {
 	[Name in RouteName]: [ParamNames<(typeof ROUTES)[Name]>] extends [never] ? Name : never;
 }[RouteName];
 
 export type RouteOptions = {
 	query?: Record<string, string>;
-	// A full URL on this origin instead of a path, e.g. for links sent outside the app.
+	/** A full URL on this origin instead of a path, e.g. for links sent outside the app. */
 	origin?: string;
 };
 
-// A route without parameters takes none; one with parameters requires all of them.
+/** A route without parameters takes none; one with parameters requires all of them. */
 type RouteArgs<Name extends RouteName> = [ParamNames<(typeof ROUTES)[Name]>] extends [never]
 	? [params?: RouteParams<Name>, options?: RouteOptions]
 	: [params: RouteParams<Name>, options?: RouteOptions];
@@ -77,8 +81,10 @@ export function route(
 	return `${options.origin.replace(/\/+$/, "")}${withQuery}`;
 }
 
-// Plain string encoding rather than URLSearchParams: this package declares no runtime's
-// globals, since Node, Workers and browsers all import it.
+/**
+ * Plain string encoding rather than URLSearchParams: this package declares no runtime's
+ * globals, since Node, Workers and browsers all import it.
+ */
 function appendQuery(path: string, query: Record<string, string> | undefined): string {
 	if (query === undefined) return path;
 	const pairs = Object.entries(query).map(
@@ -88,7 +94,7 @@ function appendQuery(path: string, query: Record<string, string> | undefined): s
 	return `${path}?${pairs.join("&")}`;
 }
 
-// Whether a path is this route, with any parameter values and an optional trailing slash.
+/** Whether a path is this route, with any parameter values and an optional trailing slash. */
 export function matchRoute(name: RouteName, path: string): boolean {
 	const pattern = ROUTES[name].replace(PARAM, "[^/]+").replace(/\/$/, "");
 	return new RegExp(`^${pattern}/?$`).test(path);

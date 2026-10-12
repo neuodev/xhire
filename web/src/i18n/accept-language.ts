@@ -4,15 +4,17 @@ import Negotiator from "negotiator";
 
 import { defaultLocale, isLocale, type Locale, locales } from "@/i18n/config";
 
-// Picks the best supported locale for an Accept-Language header. Returns null when there
-// is no usable header (absent, empty, only "*", or malformed), so the caller owns that
-// fallback; a valid header that names none of our locales resolves to defaultLocale.
-//
-// Two steps, each done by a library that follows the spec rather than by string splitting:
-//   1. negotiator parses the header (RFC 9110 §12.5.4): q-weights, q=0 meaning "not
-//      acceptable", whitespace, and ordering by weight.
-//   2. intl-localematcher matches the result against our locales (RFC 4647 / BCP 47), so
-//      ar-EG, ar-SA and ar all resolve to "ar".
+/**
+ * Picks the best supported locale for an Accept-Language header. Returns null when there
+ * is no usable header (absent, empty, only "*", or malformed), so the caller owns that
+ * fallback; a valid header that names none of our locales resolves to defaultLocale.
+ *
+ * Two steps, each done by a library that follows the spec rather than by string splitting:
+ *   1. negotiator parses the header (RFC 9110 §12.5.4): q-weights, q=0 meaning "not
+ *      acceptable", whitespace, and ordering by weight.
+ *   2. intl-localematcher matches the result against our locales (RFC 4647 / BCP 47), so
+ *      ar-EG, ar-SA and ar all resolve to "ar".
+ */
 export function localeFromAcceptLanguage(header: string | null): Locale | null {
 	if (header === null) return null;
 

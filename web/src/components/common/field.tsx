@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
 type Props = {
-	// The id of the control the label names.
+	/** The id of the control the label names. */
 	id: string;
 	label: string;
-	// For a control that labels itself (e.g. a list of rows under a section title).
+	/** For a control that labels itself (e.g. a list of rows under a section title). */
 	hideLabel?: boolean;
 	error?: string;
 	children: ReactNode;
 };
 
-// One form field: its label, its control, then anything about it (notices, its error).
+/** One form field: its label, its control, then anything about it (notices, its error). */
 export function Field({ id, label, hideLabel, error, children }: Props) {
 	return (
 		<div className="flex min-w-0 flex-col gap-1.5">

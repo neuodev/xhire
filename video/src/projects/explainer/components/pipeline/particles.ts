@@ -1,46 +1,53 @@
 import { random } from "remotion";
 import { GATES, half, RIVER } from "@/projects/explainer/components/pipeline/layout";
 
-// The applicants as a steady stream of dots, right to left, the same on every render. At each
-// narrowing the river leaves the outer ones behind: they carry straight on through the bank,
-// drift outward, slow and fade. The five who make it are blue from the start, among the crowd.
+/**
+ * The applicants as a steady stream of dots, right to left, the same on every render. At each
+ * narrowing the river leaves the outer ones behind: they carry straight on through the bank,
+ * drift outward, slow and fade. The five who make it are blue from the start, among the crowd.
+ */
 
-// How many dots enter over one loop, and how many get past each gate, tuned so that at any
-// moment the river narrows like 300, 120, 80 and 50, and the end holds about 5 blue ones.
+/**
+ * How many dots enter over one loop, and how many get past each gate, tuned so that at any
+ * moment the river narrows like 300, 120, 80 and 50, and the end holds about 5 blue ones.
+ */
 const STREAM = 1620;
+/** How many dots get past each gate. */
 const PASSED = [800, 705, 600, 24];
 
-// The fate of the five who make it: past every gate.
+/** The fate of the five who make it: past every gate. */
 export const BEST = PASSED.length;
 const WIDEST = 0.92;
 
-// One full pass of the stream, in frames, and the stream's speed in px per frame.
+/** One full pass of the stream, in frames, and the stream's speed in px per frame. */
 const LOOP = 360;
+/** The stream's speed in px per frame. */
 const SPEED = 190 / 30;
 
-// Where the five slow down as they arrive at the shortlist, how much, and where they end.
+/** Where the five slow down as they arrive at the shortlist, how much, and where they end. */
 const SLOW = { x: 720, factor: 8 };
+/** Where the five end. */
 const END = RIVER.left + 5;
 
-// Frames a filtered dot takes to drift out and fade.
+/** Frames a filtered dot takes to drift out and fade. */
 const TAIL = 48;
 
-// The stream enters a little right of the river so no dot pops in on screen.
+/** The stream enters a little right of the river so no dot pops in on screen. */
 const SOURCE = RIVER.right + 20;
 
 export type Particle = {
 	id: string;
-	// Where across the river it swims, -1 the top bank to 1 the bottom one.
+	/** Where across the river it swims, -1 the top bank to 1 the bottom one. */
 	lane: number;
-	// For the five: where they swim in the wide part, before they gather to the middle.
+	/** For the five: where they swim in the wide part, before they gather to the middle. */
 	wide: number;
-	// Gates passed: 0 to 3 for the ones left behind, BEST (4) for the five.
+	/** Gates passed: 0 to 3 for the ones left behind, BEST (4) for the five. */
 	fate: number;
 	phase: number;
 	size: number;
 	tone: string;
 	sway: number;
-	// For the ones left behind: where the river stops carrying them, and how they drift out.
+	/** For the ones left behind: where the river stops carrying them, and how they drift out. */
 	leave: number;
 	drift: number;
 	run: number;
@@ -70,7 +77,7 @@ function pick<T>({ list, seed }: { list: T[]; seed: string }): T {
 	return found;
 }
 
-// Lanes sorted from the middle out: the dots nearest the middle go furthest.
+/** Lanes sorted from the middle out: the dots nearest the middle go furthest. */
 const lanes = Array.from(
 	{ length: STREAM },
 	(_, order) => (random(`particle-lane-${order}`) * 2 - 1) * WIDEST,
@@ -99,8 +106,10 @@ export const PARTICLES: Particle[] = lanes.map((lane, rank) => {
 	};
 });
 
-// The widest lane still going past each gate, so the ones who pass spread out to fill the
-// narrower river after it.
+/**
+ * The widest lane still going past each gate, so the ones who pass spread out to fill the
+ * narrower river after it.
+ */
 const reach = PASSED.map((count) =>
 	Math.max(...lanes.slice(0, count).map((lane) => Math.abs(lane))),
 );
@@ -127,7 +136,7 @@ function yAt({ particle, x }: { particle: Particle; x: number }): number {
 
 export type Spot = { x: number; y: number; opacity: number };
 
-// Where a particle is at `frame`, and how visible; null once it has gone.
+/** Where a particle is at `frame`, and how visible; null once it has gone. */
 export function spotAt({ particle, frame }: { particle: Particle; frame: number }): Spot | null {
 	const time = (frame + particle.phase) % LOOP;
 	const flowing = SOURCE - SPEED * time;

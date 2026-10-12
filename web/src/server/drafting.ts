@@ -11,14 +11,18 @@ import {
 } from "@xhire/db/worker";
 import { z } from "zod";
 
-// The operations that draft a job, shared by our agent's tools (scope from its token) and a
-// recruiter's tools in Claude (scope from a jobId checked against their organization). Each
-// returns the draft as saved afterwards, so the model always works from what is stored.
+/**
+ * The operations that draft a job, shared by our agent's tools (scope from its token) and a
+ * recruiter's tools in Claude (scope from a jobId checked against their organization). Each
+ * returns the draft as saved afterwards, so the model always works from what is stored.
+ */
 
 export type Scope = { orgId: OrgId; jobId: string };
 
-// Tool inputs, without any scope: the agent's tools use them as they are, a recruiter's add
-// a jobId.
+/**
+ * Tool inputs, without any scope: the agent's tools use them as they are, a recruiter's add
+ * a jobId.
+ */
 export const UpdateInput = z.strictObject({
 	role: z.string().min(1).nullable().optional().describe("The job title."),
 	description: z
@@ -49,7 +53,7 @@ export const SkillsInput = z.strictObject({
 		.describe('Every skill the job needs, in order, as the recruiter says them: "React", "Go".'),
 });
 
-// Shared descriptions, so both callers' tools explain themselves the same way.
+/** Shared descriptions, so both callers' tools explain themselves the same way. */
 export const DESCRIPTIONS = {
 	get: "Read the job as it is saved now: its fields, location and skills. Fields not yet decided are null.",
 	update:
@@ -66,7 +70,7 @@ export async function readJob({ orgId, jobId }: Scope) {
 	return job;
 }
 
-// Every write targets a draft; once a job is published it is frozen.
+/** Every write targets a draft; once a job is published it is frozen. */
 function assertSaved(saved: unknown): void {
 	if (saved === null || saved === false)
 		throw new Error("This job is no longer a draft, so it cannot be changed.");
@@ -79,9 +83,11 @@ export async function updateJob(scope: Scope, patch: z.infer<typeof UpdateInput>
 
 type Match = { id: string; en: string; ar: string };
 
-// The place the agent means: the one picked from earlier matches; else the one our list or the
-// organization has by exactly that name; else, when the name partly matches places, those, for
-// the agent to ask which; else the name, added as the organization's own place.
+/**
+ * The place the agent means: the one picked from earlier matches; else the one our list or the
+ * organization has by exactly that name; else, when the name partly matches places, those, for
+ * the agent to ask which; else the name, added as the organization's own place.
+ */
 async function resolveLocation(
 	orgId: OrgId,
 	{ place, locationId }: z.infer<typeof LocationInput>,
@@ -112,8 +118,10 @@ export async function setLocation(scope: Scope, input: z.infer<typeof LocationIn
 	return readJob(scope);
 }
 
-// The skill a name means: the one our catalogue or the organization has by exactly that name
-// (or one of its aliases); else the name, added as the organization's own skill.
+/**
+ * The skill a name means: the one our catalogue or the organization has by exactly that name
+ * (or one of its aliases); else the name, added as the organization's own skill.
+ */
 export async function resolveSkill(orgId: OrgId, name: string): Promise<string> {
 	const found = await models.skills.find(orgId, name);
 	if (found !== null) return found.id;

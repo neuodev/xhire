@@ -1,8 +1,10 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-// When things happen, in frames from the scene's first frame, each on the voice's word. English
-// says "And" and "one" twice here; `nth` picks the one meant.
+/**
+ * When things happen, in frames from the scene's first frame, each on the voice's word. English
+ * says "And" and "one" twice here; `nth` picks the one meant.
+ */
 export const beats = localized((language) => {
 	const at = (said: Said, nth = 1) => word({ scene: "picked", said, language, nth });
 	const second = language === "ar" ? 1 : 2;
@@ -29,18 +31,22 @@ export const beats = localized((language) => {
 	};
 });
 
-// How many at the front of the line the team met before giving up, and the frames between
-// their rings as the sweep runs back. No number is shown: the rings alone say "only these few".
-// Example: the fourth (position 3) is ringed from `beats.seen + 3 * 2`.
+/**
+ * How many at the front of the line the team met before giving up, and the frames between
+ * their rings as the sweep runs back. No number is shown: the rings alone say "only these few".
+ * Example: the fourth (position 3) is ringed from `beats.seen + 3 * 2`.
+ */
 export const SEEN = 12;
 export const RING_STEP = 2;
 
-// The one picked: the last one met, the first who would do once they stopped looking.
+/** The one picked: the last one met, the first who would do once they stopped looking. */
 export const PICKED = SEEN - 1;
 
-// The best applicant, among the last to apply: only three stand behind them, so the line's
-// end shows in the shot.
+/**
+ * The best applicant, among the last to apply: only three stand behind them, so the line's
+ * end shows in the shot.
+ */
 export const BEST = 296;
 
-// How far the one picked steps up out of the line.
+/** How far the one picked steps up out of the line. */
 export const LIFT = 32;

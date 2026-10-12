@@ -12,8 +12,10 @@ import { pick } from "@/projects/explainer/language";
 import { LucideFileCode, LucideSparkles, LucideX } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
-// The take-home answer: generic code, a comment on every other line. `mark` orders the red
-// marks on the comment lines.
+/**
+ * The take-home answer: generic code, a comment on every other line. `mark` orders the red
+ * marks on the comment lines.
+ */
 const WIDE = [
 	{ id: "intro", text: "// This function solves the problem efficiently", mark: 0 },
 	{ id: "approach", text: "// It uses the best approach for performance", mark: 1 },
@@ -27,10 +29,12 @@ const WIDE = [
 
 type Line = { id: string; text: string; mark?: number };
 
-// The same answer for the portrait card, whose lines hold at most 41 characters: its 760 px
-// less 2 x 32 px of padding is 696 px, and a Geist Mono character at the code size (28 px) is
-// 0.6 em, 16.8 px wide. The two long comments wrap onto a second comment line, keeping their
-// mark, and the signature breaks the way Prettier breaks a long one.
+/**
+ * The same answer for the portrait card, whose lines hold at most 41 characters: its 760 px
+ * less 2 x 32 px of padding is 696 px, and a Geist Mono character at the code size (28 px) is
+ * 0.6 em, 16.8 px wide. The two long comments wrap onto a second comment line, keeping their
+ * mark, and the signature breaks the way Prettier breaks a long one.
+ */
 const NARROW: Line[] = [
 	{ id: "intro", text: "// This function solves the", mark: 0 },
 	{ id: "intro-end", text: "// problem efficiently", mark: 0 },
@@ -48,7 +52,7 @@ const NARROW: Line[] = [
 
 const LINES: Record<Format, Line[]> = { landscape: WIDE, portrait: NARROW };
 
-// On "task": the candidate's solution, its tell-tale comments marked as written by AI.
+/** On "task": the candidate's solution, its tell-tale comments marked as written by AI. */
 export function Code() {
 	const format = useFormat();
 
@@ -81,9 +85,11 @@ export function Code() {
 	);
 }
 
-// The file's name and what the review found: on one row in landscape; in portrait, where the
-// two do not fit side by side (about 233 + 16 + 500 px in 696), the findings go on a second
-// row under the name, on the right where landscape has them (Findings).
+/**
+ * The file's name and what the review found: on one row in landscape; in portrait, where the
+ * two do not fit side by side (about 233 + 16 + 500 px in 696), the findings go on a second
+ * row under the name, on the right where landscape has them (Findings).
+ */
 const HEADER: Record<Format, CSSProperties> = {
 	landscape: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 	portrait: { flexDirection: "column", alignItems: "stretch" },
@@ -111,8 +117,10 @@ function Header() {
 	);
 }
 
-// The findings' row in portrait opens just before the first chip settles in, so the header
-// never shows an empty row and the card makes room first: 16 px of air and the 56 px chips.
+/**
+ * The findings' row in portrait opens just before the first chip settles in, so the header
+ * never shows an empty row and the card makes room first: 16 px of air and the 56 px chips.
+ */
 const ROW = { gap: space("xs"), height: 56, frames: 8 };
 
 function Findings() {
@@ -129,8 +137,10 @@ function Findings() {
 	);
 }
 
-// What the review found, from where the reader starts (the right in Arabic, the left in
-// English): written with AI (grey, not a fault in itself), then the fault, poor quality (red).
+/**
+ * What the review found, from where the reader starts (the right in Arabic, the left in
+ * English): written with AI (grey, not a fault in itself), then the fault, poor quality (red).
+ */
 function Verdicts() {
 	return (
 		<div
@@ -156,7 +166,7 @@ function Verdicts() {
 	);
 }
 
-// One line of code. A comment line gets a red bar at its start and a faint red tint.
+/** One line of code. A comment line gets a red bar at its start and a faint red tint. */
 function CodeLine({ line }: { line: Line }) {
 	return (
 		<div

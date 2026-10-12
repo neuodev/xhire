@@ -2,12 +2,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-// DESIGN.md's buttons, every one fully rounded. The size picks the scale:
-//   lg — the marketing pill (button-primary / button-secondary): landing and hero CTAs.
-//   md — the app button (button-primary-sm / button-ghost-sm): dashboard, nav and cards.
-//   icon — a circular button holding only an icon; give it an aria-label.
-// The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
-// ghost no fill until hovered (toolbars, panel controls).
+/**
+ * DESIGN.md's buttons, every one fully rounded. The size picks the scale:
+ *   lg — the marketing pill (button-primary / button-secondary): landing and hero CTAs.
+ *   md — the app button (button-primary-sm / button-ghost-sm): dashboard, nav and cards.
+ *   icon — a circular button holding only an icon; give it an aria-label.
+ * The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
+ * ghost no fill until hovered (toolbars, panel controls).
+ */
 export const buttonVariants = cva(
 	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
 	{
@@ -28,7 +30,7 @@ export const buttonVariants = cva(
 	},
 );
 
-// `track` is the stable id analytics reports a click under (join-waitlist), as data-track.
+/** `track` is the stable id analytics reports a click under (join-waitlist), as data-track. */
 type ButtonStyle = VariantProps<typeof buttonVariants> & { track?: string };
 
 export function Button({
@@ -49,7 +51,7 @@ export function Button({
 	);
 }
 
-// A link styled as a button, for navigation; Button is for actions.
+/** A link styled as a button, for navigation; Button is for actions. */
 export function ButtonLink({
 	variant,
 	size,

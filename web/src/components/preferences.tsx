@@ -9,9 +9,11 @@ import { type Locale, locales, toLocale } from "@/i18n/config";
 import { setTheme } from "@/theme/actions";
 import { THEME_COOKIE, type Theme, themes, toTheme } from "@/theme/config";
 
-// How the platform looks to its user, recruiter or candidate: its language and its theme. Each
-// choice is a form posting to a server action that sets its cookie, so it works before
-// hydration and the page comes back already switched.
+/**
+ * How the platform looks to its user, recruiter or candidate: its language and its theme. Each
+ * choice is a form posting to a server action that sets its cookie, so it works before
+ * hydration and the page comes back already switched.
+ */
 export async function Preferences() {
 	const t = await getTranslations("settings");
 	const locale = toLocale(await getLocale());
@@ -33,7 +35,7 @@ export async function Preferences() {
 	);
 }
 
-// One setting's row: its name and what it does at the start, its choices at the end.
+/** One setting's row: its name and what it does at the start, its choices at the end. */
 function Setting({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
 	return (
 		<li className="flex items-center justify-between gap-6 px-6 py-5">
@@ -46,8 +48,10 @@ function Setting({ label, hint, children }: { label: string; hint: string; child
 	);
 }
 
-// A segmented control: the options side by side in one hairline box, the current one pressed,
-// named for screen readers by its legend.
+/**
+ * A segmented control: the options side by side in one hairline box, the current one pressed,
+ * named for screen readers by its legend.
+ */
 function Choices({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<fieldset className="flex shrink-0 gap-0.5 rounded-sm border border-hairline bg-canvas p-0.5">
@@ -57,7 +61,7 @@ function Choices({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-// A language, named in itself (العربية, English), so it reads whichever is current.
+/** A language, named in itself (العربية, English), so it reads whichever is current. */
 async function LocaleChoice({ locale, current }: { locale: Locale; current: boolean }) {
 	const t = await getTranslations("settings.locales");
 	return (

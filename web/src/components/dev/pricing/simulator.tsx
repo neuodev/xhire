@@ -15,11 +15,13 @@ import { toEgp } from "@/cost/calc";
 import { currency } from "@/cost/rates";
 import { simulate } from "@/cost/simulate";
 
-// The pricing simulator at /dev/pricing, development only (see this folder's README).
-//
-// It holds one scenario (scenario.ts), runs the cost model on it on every change
-// (`simulate`, in cost/simulate.ts) and shows the result: the controls on the side, the
-// numbers beside them. Ours alone, so English only and left to right whatever the locale.
+/**
+ * The pricing simulator at /dev/pricing, development only (see this folder's README).
+ *
+ * It holds one scenario (scenario.ts), runs the cost model on it on every change
+ * (`simulate`, in cost/simulate.ts) and shows the result: the controls on the side, the
+ * numbers beside them. Ours alone, so English only and left to right whatever the locale.
+ */
 export function Simulator() {
 	const [scenario, setScenario] = useState(START);
 	const outcome = simulate(scenario);

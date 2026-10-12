@@ -8,16 +8,20 @@ import { type Format, useFormat } from "@/projects/explainer/format";
 import { pick, prose } from "@/projects/explainer/language";
 import { color, radius, space } from "@/shared/theme";
 
-// Where a tag sits on its person: above in landscape's single row. In portrait's wound rows
-// neighbours stand all round, so the one picked wears theirs as a badge over the foot of their
-// own circle, and the best one, in the last row, has theirs under them, where the line ends.
+/**
+ * Where a tag sits on its person: above in landscape's single row. In portrait's wound rows
+ * neighbours stand all round, so the one picked wears theirs as a badge over the foot of their
+ * own circle, and the best one, in the last row, has theirs under them, where the line ends.
+ */
 type Side = "above" | "badge" | "below";
 
-// The two verdicts over the line: amber "على القد" by the one picked, then blue "أحسن واحد"
-// by the best one, far back.
-// The tags keep their size while the portrait camera pulls back to the whole line, so the amber
-// one fades as the flight starts, and the blue one waits until the camera has landed on the
-// best one, 4 frames before it settles.
+/**
+ * The two verdicts over the line: amber "على القد" by the one picked, then blue "أحسن واحد"
+ * by the best one, far back.
+ * The tags keep their size while the portrait camera pulls back to the whole line, so the amber
+ * one fades as the flight starts, and the blue one waits until the camera has landed on the
+ * best one, 4 frames before it settles.
+ */
 export function Tags() {
 	const best = { landscape: beats.bestRing, portrait: landed() - 4 }[useFormat()];
 
@@ -45,16 +49,18 @@ export function Tags() {
 type VerdictProps = {
 	position: number;
 	at: number;
-	// When it fades out over 6 frames, if it does.
+	/** When it fades out over 6 frames, if it does. */
 	until?: number;
 	side: Record<Format, Side>;
 	tone: { fill: string; ink: string };
 	label: string;
 };
 
-// A small tag beside one applicant, rising in on its word and riding with the camera. In
-// portrait it fades through the same window as the line, so it never crosses the safe zone's
-// edge as the camera moves on.
+/**
+ * A small tag beside one applicant, rising in on its word and riding with the camera. In
+ * portrait it fades through the same window as the line, so it never crosses the safe zone's
+ * edge as the camera moves on.
+ */
 function Verdict({ position, at, until, side, tone, label }: VerdictProps) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -86,7 +92,7 @@ function Verdict({ position, at, until, side, tone, label }: VerdictProps) {
 	);
 }
 
-// From a person's centre to the edge of their ring, as a share of their size (avatar.tsx).
+/** From a person's centre to the edge of their ring, as a share of their size (avatar.tsx). */
 const RING = 29 / 48;
 
 type Box = {
@@ -96,21 +102,23 @@ type Box = {
 	extent: { x: number; y: number; halfWidth: number; halfHeight: number };
 };
 
-// The tag as a box centred at `x`, `y`, for the window to judge.
+/** The tag as a box centred at `x`, `y`, for the window to judge. */
 function extent({ x, y }: { x: number; y: number }) {
 	return { x, y, halfWidth: TAG.width / 2, halfHeight: TAG.height / 2 };
 }
 
-// Where a tag sits for each side.
-//   above: landscape's, unchanged: its bottom 0.65 of the person's size, plus `xs`, over their
-//     centre.
-//   badge: centred on the foot of the person's circle. In the close shot the one picked is
-//     206 px, so the tag runs from 103 - 44 = 59 px under their centre, below their face
-//     (which ends 13 px under it), to 147 px, clear of the next row, whose circles start at
-//     263 - 94 = 170 px. It is 184 px wide, inside their circle.
-//   below: its top `xs` under the ring, centred on the person.
-// Example: the best one in portrait, 187 px at y 961: the tag's top is at
-// 961 + 187 x 29 / 48 + 16 = 1090.
+/**
+ * Where a tag sits for each side.
+ *   above: landscape's, unchanged: its bottom 0.65 of the person's size, plus `xs`, over their
+ *     centre.
+ *   badge: centred on the foot of the person's circle. In the close shot the one picked is
+ *     206 px, so the tag runs from 103 - 44 = 59 px under their centre, below their face
+ *     (which ends 13 px under it), to 147 px, clear of the next row, whose circles start at
+ *     263 - 94 = 170 px. It is 184 px wide, inside their circle.
+ *   below: its top `xs` under the ring, centred on the person.
+ * Example: the best one in portrait, 187 px at y 961: the tag's top is at
+ * 961 + 187 x 29 / 48 + 16 = 1090.
+ */
 const BOX: Record<Side, (where: Shown) => Box> = {
 	above: ({ x, y, size }) => {
 		const bottom = y - size * 0.65 - space("xs");

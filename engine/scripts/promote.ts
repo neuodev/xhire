@@ -1,16 +1,18 @@
-// Development only: makes the local engine's build the deployment's current version, so
-// Temporal routes new workflows to it. In production the Worker Controller does this; locally
-// nothing does, and workflows would sit on the queue with no eligible worker.
-//
-// The version exists only once the worker has polled, so this waits for it (up to a
-// minute). Started in the background by start.sh; it never fails the script.
+/**
+ * Development only: makes the local engine's build the deployment's current version, so
+ * Temporal routes new workflows to it. In production the Worker Controller does this; locally
+ * nothing does, and workflows would sit on the queue with no eligible worker.
+ *
+ * The version exists only once the worker has polled, so this waits for it (up to a
+ * minute). Started in the background by start.sh; it never fails the script.
+ */
 import { Connection, isGrpcServiceError } from "@temporalio/client";
 import { TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import { config } from "@/config";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 
-// gRPC NOT_FOUND: the version has not registered yet. Any other error is misconfiguration.
+/** gRPC NOT_FOUND: the version has not registered yet. Any other error is misconfiguration. */
 const NOT_FOUND = 5;
 const DEADLINE = Date.now() + 60_000;
 

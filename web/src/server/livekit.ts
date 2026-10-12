@@ -14,23 +14,29 @@ import { z } from "zod";
 import type { Locale } from "@/i18n/config";
 import { signAgentToken } from "@/mcp/token";
 
-// Read when a connection is requested rather than when this module loads, so a missing
-// setting breaks only the agent chat, not every page importing the job actions.
+/**
+ * Read when a connection is requested rather than when this module loads, so a missing
+ * setting breaks only the agent chat, not every page importing the job actions.
+ */
 const ConfigSchema = z.strictObject({
 	url: z.url({ protocol: /^wss?$/ }),
 	apiKey: z.string().min(1),
 	apiSecret: z.string().min(1),
-	// Where the agent reaches this app's MCP server: http://localhost:3000 locally (the agent
-	// runs on the same machine), the public origin in production.
+	/**
+	 * Where the agent reaches this app's MCP server: http://localhost:3000 locally (the agent
+	 * runs on the same machine), the public origin in production.
+	 */
 	appUrl: z.url({ protocol: /^https?$/ }),
 });
 
 export type Connection = { serverUrl: string; participantToken: string };
 
-// A token for a recruiter to join a room about one job draft. The token carries the agent's
-// dispatch, so the agent joins when the recruiter does, with metadata telling it the task, the
-// job, the recruiter's language, and how to reach our backend: /mcp, with a token for this
-// task on this job only.
+/**
+ * A token for a recruiter to join a room about one job draft. The token carries the agent's
+ * dispatch, so the agent joins when the recruiter does, with metadata telling it the task, the
+ * job, the recruiter's language, and how to reach our backend: /mcp, with a token for this
+ * task on this job only.
+ */
 export async function jobRoomConnection(
 	orgId: OrgId,
 	userId: UserId,

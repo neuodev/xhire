@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-// Animation time in seconds, advancing every frame while `running`. It pauses where it is, so
-// a section picks up where it left off. Visitors who ask for reduced motion get the `still`
-// moment instead.
+/**
+ * Animation time in seconds, advancing every frame while `running`. It pauses where it is, so
+ * a section picks up where it left off. Visitors who ask for reduced motion get the `still`
+ * moment instead.
+ */
 export function useClock({ running, still }: { running: boolean; still: number }): number {
 	const [time, setTime] = useState(0);
 	const [reduced, setReduced] = useState(false);

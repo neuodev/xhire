@@ -9,7 +9,7 @@ export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "princi
 export const EMPLOYMENT_TYPES = ["full-time", "part-time", "contract", "internship"] as const;
 export const WORKPLACES = ["on-site", "hybrid", "remote"] as const;
 
-// A job's public code: seven base62 characters, as the jobs table checks.
+/** A job's public code: seven base62 characters, as the jobs table checks. */
 export const JOB_CODE = /^[0-9A-Za-z]{7}$/;
 
 export const JobSchema = z.strictObject({
@@ -33,29 +33,31 @@ export const JobSchema = z.strictObject({
 
 export type Job = z.infer<typeof JobSchema>;
 
-// A job with everything it is drafted from: what the job form shows and the MCP tools return.
+/** A job with everything it is drafted from: what the job form shows and the MCP tools return. */
 export type JobDetails = Job & {
 	skills: ChosenSkill[];
 	location: Location | null;
 	assessmentFocus: string | null;
 };
 
-// A job as the jobs list shows it: with its skills, in order.
+/** A job as the jobs list shows it: with its skills, in order. */
 export type ListedJob = Job & { skills: ChosenSkill[] };
 
-// A page of the jobs list, and the id of the job the next page starts at; null after the last.
+/** A page of the jobs list, and the id of the job the next page starts at; null after the last. */
 export type JobPage = { jobs: ListedJob[]; next: string | null };
 
-// The most places, and the most skills, a candidate can filter the open jobs by at once.
+/** The most places, and the most skills, a candidate can filter the open jobs by at once. */
 export const MAX_FILTER_PLACES = 10;
 export const MAX_FILTER_SKILLS = 10;
 
-// What a candidate narrows the open jobs to. Within a filter any value chosen will do; across
-// filters every one set must hold; an empty filter leaves that side open. So
-// { seniorities: ["mid", "senior"], workplaces: ["remote"], skillIds: [react, go] } keeps the
-// remote jobs for a mid or senior asking for React or Go, at any employment type, anywhere. A
-// place keeps the jobs there and, for a governorate, in its districts: Cairo keeps a job in
-// Nasr City.
+/**
+ * What a candidate narrows the open jobs to. Within a filter any value chosen will do; across
+ * filters every one set must hold; an empty filter leaves that side open. So
+ * { seniorities: ["mid", "senior"], workplaces: ["remote"], skillIds: [react, go] } keeps the
+ * remote jobs for a mid or senior asking for React or Go, at any employment type, anywhere. A
+ * place keeps the jobs there and, for a governorate, in its districts: Cairo keeps a job in
+ * Nasr City.
+ */
 export const OpeningFiltersSchema = z.strictObject({
 	seniorities: z.array(z.enum(SENIORITIES)),
 	employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)),
@@ -66,7 +68,7 @@ export const OpeningFiltersSchema = z.strictObject({
 
 export type OpeningFilters = z.infer<typeof OpeningFiltersSchema>;
 
-// Every open job.
+/** Every open job. */
 export const NO_FILTERS: OpeningFilters = {
 	seniorities: [],
 	employmentTypes: [],
@@ -75,7 +77,7 @@ export const NO_FILTERS: OpeningFilters = {
 	skillIds: [],
 };
 
-// The fields our agent drafts. The rest are set by the lifecycle (publish, close).
+/** The fields our agent drafts. The rest are set by the lifecycle (publish, close). */
 export const DRAFT_FIELDS = [
 	"role",
 	"description",
@@ -86,7 +88,7 @@ export const DRAFT_FIELDS = [
 	"assessmentId",
 ] as const;
 
-// The fields a job needs before it can be published. Not its assessment, for now.
+/** The fields a job needs before it can be published. Not its assessment, for now. */
 export const PUBLISH_FIELDS = [
 	"role",
 	"description",
@@ -98,11 +100,13 @@ export const PUBLISH_FIELDS = [
 
 export type JobPatch = Partial<Pick<Job, (typeof DRAFT_FIELDS)[number]>>;
 
-// What a draft still lacks before it can be published.
+/** What a draft still lacks before it can be published. */
 export type Missing = (typeof PUBLISH_FIELDS)[number] | "skills";
 
-// A whole draft as the recruiter's form saves it: every field (null for undecided), including
-// where the job is based, and its skills in order. Its assessment is left as it is.
+/**
+ * A whole draft as the recruiter's form saves it: every field (null for undecided), including
+ * where the job is based, and its skills in order. Its assessment is left as it is.
+ */
 export type Draft = Required<Omit<JobPatch, "assessmentId">> & {
 	skillIds: readonly string[];
 };

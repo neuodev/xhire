@@ -2,8 +2,10 @@ import { translated } from "@/projects/explainer/language";
 
 export type Person = { name: string; role: string; shade: 0 | 1 | 2 };
 
-// The applicants whose CVs go through the lens, in order; each comes out as one profile row.
-// The same people in both languages, their names written in each.
+/**
+ * The applicants whose CVs go through the lens, in order; each comes out as one profile row.
+ * The same people in both languages, their names written in each.
+ */
 export const PEOPLE = translated<Person[]>({
 	ar: [
 		{ name: "منى عادل", role: "Backend engineer", shade: 0 },

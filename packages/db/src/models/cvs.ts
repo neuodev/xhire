@@ -5,8 +5,10 @@ import { db, rowid } from "@/db";
 import { type Cv, type CvFile, CvFileSchema, CvSchema } from "@/schemas/cvs";
 
 export class Cvs {
-	// The candidate's CVs, newest first: what they pick from when applying. The ones they removed
-	// are left out.
+	/**
+	 * The candidate's CVs, newest first: what they pick from when applying. The ones they removed
+	 * are left out.
+	 */
 	async list(userId: UserId): Promise<Cv[]> {
 		const rows = await db
 			.selectFrom("cvs")
@@ -19,8 +21,10 @@ export class Cvs {
 		return z.array(CvSchema).parse(rows);
 	}
 
-	// One of the CVs on the candidate's list; null for an unknown id, someone else's, or one they
-	// removed.
+	/**
+	 * One of the CVs on the candidate's list; null for an unknown id, someone else's, or one they
+	 * removed.
+	 */
 	async get(userId: UserId, id: string): Promise<Cv | null> {
 		const row = await db
 			.selectFrom("cvs")
@@ -32,8 +36,10 @@ export class Cvs {
 		return row === undefined ? null : CvSchema.parse(row);
 	}
 
-	// One of the candidate's CVs, on their list or removed from it: to open its file, as an
-	// application they sent it with still names it. Null for an unknown id or someone else's.
+	/**
+	 * One of the candidate's CVs, on their list or removed from it: to open its file, as an
+	 * application they sent it with still names it. Null for an unknown id or someone else's.
+	 */
 	async stored(userId: UserId, id: string): Promise<Cv | null> {
 		const row = await db
 			.selectFrom("cvs")
@@ -44,11 +50,13 @@ export class Cvs {
 		return row === undefined ? null : CvSchema.parse(row);
 	}
 
-	// Adds a CV, already in the bucket under `key`, to an onboarded candidate's list. A new name
-	// makes it a new CV. The same file under the same name (by its hash) adds nothing:
-	//   - on their list already: null, and `key` is left to delete;
-	//   - one they removed: it comes back, as their newest, with the file it was first stored
-	//     under; `key` is left to delete (the CV returned holds another key).
+	/**
+	 * Adds a CV, already in the bucket under `key`, to an onboarded candidate's list. A new name
+	 * makes it a new CV. The same file under the same name (by its hash) adds nothing:
+	 *   - on their list already: null, and `key` is left to delete;
+	 *   - one they removed: it comes back, as their newest, with the file it was first stored
+	 *     under; `key` is left to delete (the CV returned holds another key).
+	 */
 	async add({
 		userId,
 		key,
@@ -74,10 +82,12 @@ export class Cvs {
 		return row === undefined ? null : CvSchema.parse(row);
 	}
 
-	// Takes one of the candidate's CVs off their list and returns it. It is only marked removed:
-	// the row and its file stay for any application that sent it, so the recruiter still reads
-	// it. Null for an unknown id, someone else's, one already removed, or the last on their list:
-	// a candidate always keeps one to apply with.
+	/**
+	 * Takes one of the candidate's CVs off their list and returns it. It is only marked removed:
+	 * the row and its file stay for any application that sent it, so the recruiter still reads
+	 * it. Null for an unknown id, someone else's, one already removed, or the last on their list:
+	 * a candidate always keeps one to apply with.
+	 */
 	async remove(userId: UserId, id: string): Promise<Cv | null> {
 		const row = await db
 			.updateTable("cvs")

@@ -7,8 +7,10 @@ type Props = {
 	label: string;
 	value: number;
 	min: number;
-	// Where the track ends: the whole track is always within reach. It may change as other
-	// values do (a stage holds at most the candidates of the one before it).
+	/**
+	 * Where the track ends: the whole track is always within reach. It may change as other
+	 * values do (a stage holds at most the candidates of the one before it).
+	 */
 	max: number;
 	step?: number;
 	tone?: "ink" | "link";
@@ -16,12 +18,14 @@ type Props = {
 	onChange(value: number): void;
 };
 
-// How the slider draws itself:
-//   handle: a white thumb on a 6px track, always in view, for a control dragged on purpose
-//     (the pricing calculator).
-//   scrubber: a 4px track whose fill shows progress; hovering thickens it and brings in a
-//     small ink dot at the fill's end (a video's seek bar). Without hover (phones) or under
-//     keyboard focus, the dot shows.
+/**
+ * How the slider draws itself:
+ *   handle: a white thumb on a 6px track, always in view, for a control dragged on purpose
+ *     (the pricing calculator).
+ *   scrubber: a 4px track whose fill shows progress; hovering thickens it and brings in a
+ *     small ink dot at the fill's end (a video's seek bar). Without hover (phones) or under
+ *     keyboard focus, the dot shows.
+ */
 type Look = "handle" | "scrubber";
 
 const LOOKS: Record<Look, { track: string; thumb: string }> = {
@@ -36,10 +40,12 @@ const LOOKS: Record<Look, { track: string; thumb: string }> = {
 	},
 };
 
-// A slider in the page's style: a track filled from the start side under a white thumb, with a
-// touch area well beyond what it draws so it is easy to catch. The track runs from 0 to `max`,
-// so its fill reads as a share of what the value may reach, and the thumb stops at `min`.
-// Base UI makes it work by keyboard and screen reader, and fill the page's way.
+/**
+ * A slider in the page's style: a track filled from the start side under a white thumb, with a
+ * touch area well beyond what it draws so it is easy to catch. The track runs from 0 to `max`,
+ * so its fill reads as a share of what the value may reach, and the thumb stops at `min`.
+ * Base UI makes it work by keyboard and screen reader, and fill the page's way.
+ */
 export function Slider({
 	label,
 	value,

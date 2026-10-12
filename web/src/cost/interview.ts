@@ -1,24 +1,26 @@
-// Stage 4: the interview. A one-hour live voice interview, technical and behavioural, run
-// by our LiveKit agent: speech-to-text → Claude → text-to-speech. It must be fluent in
-// Arabic, so we cost every interview as an Arabic one.
-//
-// The same agent holds the shorter screening call (call.ts), so the stage is built by
-// `voiceCall()` from what differs between the two: how long, how much the agent knows going
-// in, how deep the report goes, how many rubric questions. Everything else (speech, voice,
-// servers, recording, language) is shared and set once below.
-//
-// How a call runs, per candidate:
-//   1. Before the call, one Claude call writes the plan from what we know of the
-//      candidate. Nobody waits on it: Batch API.
-//   2. During the call, Deepgram transcribes the candidate, Claude answers turn by turn,
-//      and ElevenLabs speaks Claude's answers in an Egyptian Arabic voice. The agent and
-//      LiveKit run on our own servers; LiveKit records both voices to R2.
-//   3. After the call, one Claude call reads the transcript and writes the report: what
-//      the candidate showed, with evidence, per criterion. Batch API again.
-//   4. Clef reads the job and the report and answers the rubric's questions.
-//
-// Every number below is an assumption: edit it here, and the simulator at
-// /dev/pricing recomputes. Token counts are in tokens.
+/**
+ * Stage 4: the interview. A one-hour live voice interview, technical and behavioural, run
+ * by our LiveKit agent: speech-to-text → Claude → text-to-speech. It must be fluent in
+ * Arabic, so we cost every interview as an Arabic one.
+ *
+ * The same agent holds the shorter screening call (call.ts), so the stage is built by
+ * `voiceCall()` from what differs between the two: how long, how much the agent knows going
+ * in, how deep the report goes, how many rubric questions. Everything else (speech, voice,
+ * servers, recording, language) is shared and set once below.
+ *
+ * How a call runs, per candidate:
+ *   1. Before the call, one Claude call writes the plan from what we know of the
+ *      candidate. Nobody waits on it: Batch API.
+ *   2. During the call, Deepgram transcribes the candidate, Claude answers turn by turn,
+ *      and ElevenLabs speaks Claude's answers in an Egyptian Arabic voice. The agent and
+ *      LiveKit run on our own servers; LiveKit records both voices to R2.
+ *   3. After the call, one Claude call reads the transcript and writes the report: what
+ *      the candidate showed, with evidence, per criterion. Batch API again.
+ *   4. Clef reads the job and the report and answers the rubric's questions.
+ *
+ * Every number below is an assumption: edit it here, and the simulator at
+ * /dev/pricing recomputes. Token counts are in tokens.
+ */
 
 import { container, conversation, decide, fee, llm, type Stage } from "@/cost/calc";
 import {
@@ -31,32 +33,34 @@ import {
 	r2,
 } from "@/cost/rates";
 
-// What one kind of call is: everything that differs between the interview and the
-// screening call.
+/**
+ * What one kind of call is: everything that differs between the interview and the
+ * screening call.
+ */
 export type VoiceCall = {
-	// The stage's name; its line items are named after it ("Interview plan").
+	/** The stage's name; its line items are named after it ("Interview plan"). */
 	name: string;
 	minutes: number;
 	plan: {
-		// What the plan is written from: the job, CV, LinkedIn, scorecards, reviews.
+		/** What the plan is written from: the job, CV, LinkedIn, scorecards, reviews. */
 		candidateTokens: number;
-		// Topics, questions and follow-ups, in order.
+		/** Topics, questions and follow-ups, in order. */
 		planTokens: number;
 		thinkingTokens: number;
 	};
-	// The agent's prompt: who it is, how to hold the call, the job, a CV summary, the plan.
+	/** The agent's prompt: who it is, how to hold the call, the job, a CV summary, the plan. */
 	promptTokens: number;
 	report: {
 		model: ClaudeModel;
 		reportTokens: number;
 		thinkingTokens: number;
 	};
-	// Clef's rubric: a score per criterion plus yes/no knockouts. At most 64.
+	/** Clef's rubric: a score per criterion plus yes/no knockouts. At most 64. */
 	rubricQuestions: number;
 	pricing: Stage["pricing"];
 };
 
-// Which model does what, on every call.
+/** Which model does what, on every call. */
 const models: {
 	plan: ClaudeModel;
 	interviewer: ClaudeModel;
@@ -64,73 +68,75 @@ const models: {
 	scoring: ClefModel;
 } = {
 	plan: "claude-sonnet-5-5",
-	// Live, so fast enough to answer within a second.
+	/** Live, so fast enough to answer within a second. */
 	interviewer: "claude-sonnet-5-5",
-	// "multilingual-v2" sounds richer but is too slow for live turns.
+	/** "multilingual-v2" sounds richer but is too slow for live turns. */
 	voice: "flash-v2-5",
 	scoring: "clef",
 };
 
-// How a call sounds, whatever its length.
+/** How a call sounds, whatever its length. */
 const talk = {
-	// Share of the call the agent speaks: short questions and follow-ups.
+	/** Share of the call the agent speaks: short questions and follow-ups. */
 	agentTalkShare: 0.3,
-	// Share of the call the candidate speaks. The rest is silence: thinking, pauses.
+	/** Share of the call the candidate speaks. The rest is silence: thinking, pauses. */
 	candidateTalkShare: 0.6,
-	// Speaking pace, in words per minute.
+	/** Speaking pace, in words per minute. */
 	wordsPerMinute: 120,
-	// Exchanges per minute: the candidate speaks, the agent answers. ~1 every 70 seconds.
+	/** Exchanges per minute: the candidate speaks, the agent answers. ~1 every 70 seconds. */
 	turnsPerMinute: 50 / 60,
 };
 
-// Language. Arabic text takes ~1.5–2.5× the tokens of the same text in English.
+/** Language. Arabic text takes ~1.5–2.5× the tokens of the same text in English. */
 const language = {
-	// Share of calls held in Arabic. All of them, to be safe: Arabic costs most.
+	/** Share of calls held in Arabic. All of them, to be safe: Arabic costs most. */
 	arabicShare: 1,
-	// Claude tokens per English word.
+	/** Claude tokens per English word. */
 	tokensPerEnglishWord: 1.3,
 	arabicTokenMultiplier: 2,
-	// Characters per spoken word, its space included: what text-to-speech bills.
+	/** Characters per spoken word, its space included: what text-to-speech bills. */
 	charactersPerWord: 5.5,
 };
 
-// Instructions cached across candidates, for the plan and the report.
+/** Instructions cached across candidates, for the plan and the report. */
 const cache = {
 	planInstructionsTokens: 2_000,
 	reportInstructionsTokens: 3_000,
-	// Calls that share one cache write. The Batch API only caches on a best-effort basis.
+	/** Calls that share one cache write. The Batch API only caches on a best-effort basis. */
 	callsPerCacheWrite: 10,
 };
 
-// Kept short: the candidate is waiting, so the agent answers at low effort.
+/** Kept short: the candidate is waiting, so the agent answers at low effort. */
 const thinkingTokensPerTurn = 100;
 
-// The job, as Clef reads it next to the report.
+/** The job, as Clef reads it next to the report. */
 const jobTokens = 1_500;
 const tokensPerRubricQuestion = 60;
 
-// The recording: each voice on its own audio track, no video.
+/** The recording: each voice on its own audio track, no video. */
 const recording = {
 	tracks: 2,
-	// Opus audio, in kilobits per second.
+	/** Opus audio, in kilobits per second. */
 	kilobitsPerSecond: 32,
-	// How long we keep it.
+	/** How long we keep it. */
 	retentionMonths: 12,
 };
 
-// Our call servers: VPSs like the one in the fixed bills, each running LiveKit and the
-// agent for several calls at once.
+/**
+ * Our call servers: VPSs like the one in the fixed bills, each running LiveKit and the
+ * agent for several calls at once.
+ */
 const servers = {
-	// Calls one server holds at once (~4 vCPU and 8 GB per 25; unverified).
+	/** Calls one server holds at once (~4 vCPU and 8 GB per 25; unverified). */
 	sessionsPerServer: 25,
-	// Hours a month a server is busy: calls happen in working hours, ~22 days × 10.
+	/** Hours a month a server is busy: calls happen in working hours, ~22 days × 10. */
 	busyHoursPerMonth: 220,
 };
 
-// Share of calls we send twice: malformed output, timeouts, provider errors.
+/** Share of calls we send twice: malformed output, timeouts, provider errors. */
 const retryOverhead = 0.1;
 
-// The engine's container time per candidate: plan, schedule, collect, report.
+/** The engine's container time per candidate: plan, schedule, collect, report. */
 const engine = {
 	seconds: 60,
 	busyShare: 0.3,
@@ -142,13 +148,13 @@ const engine = {
 const tokensPerWord =
 	language.tokensPerEnglishWord * (1 + language.arabicShare * (language.arabicTokenMultiplier - 1));
 
-// Deepgram listens to the candidate's track for the whole call, silences included.
+/** Deepgram listens to the candidate's track for the whole call, silences included. */
 const speechToTextUsdPerMinute = deepgram.usdPerMinute + deepgram.keytermUsdPerMinute;
 
-// One call hour's share of a server's month.
+/** One call hour's share of a server's month. */
 const serverUsdPerHour = monthly.vpsUsd / (servers.sessionsPerServer * servers.busyHoursPerMonth);
 
-// A voice call's stage: its line items for one candidate.
+/** A voice call's stage: its line items for one candidate. */
 export function voiceCall(spec: VoiceCall): Stage {
 	const turns = Math.max(1, Math.round(spec.minutes * talk.turnsPerMinute));
 	const candidateWords = spec.minutes * talk.candidateTalkShare * talk.wordsPerMinute;
@@ -249,7 +255,7 @@ export function voiceCall(spec: VoiceCall): Stage {
 	};
 }
 
-// The one-hour interview. Built last, once every value voiceCall reads is set.
+/** The one-hour interview. Built last, once every value voiceCall reads is set. */
 export const interview = voiceCall({
 	name: "Interview",
 	minutes: 60,

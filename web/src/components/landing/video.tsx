@@ -16,9 +16,11 @@ import { Logo } from "@/components/logo";
 import { toLocale } from "@/i18n/config";
 import { toTheme } from "@/theme/config";
 
-// The video in a lifted card. Until the visitor presses play it is only a cover, so the page
-// fetches none of it. Every press counts as a request to play, the cover's or any link to
-// #video (the hero's "watch"), so pressing the link again plays the video again.
+/**
+ * The video in a lifted card. Until the visitor presses play it is only a cover, so the page
+ * fetches none of it. Every press counts as a request to play, the cover's or any link to
+ * #video (the hero's "watch"), so pressing the link again plays the video again.
+ */
 export function Video() {
 	const t = useTranslations("video");
 	const [requests, setRequests] = useState(0);
@@ -53,8 +55,10 @@ function Screen({ requests, onStart }: { requests: number; onStart(): void }) {
 	return <Player requests={requests} />;
 }
 
-// What the card shows before play: the end card's logo and bloom, and a play button that
-// beckons.
+/**
+ * What the card shows before play: the end card's logo and bloom, and a play button that
+ * beckons.
+ */
 function Cover({ onStart }: { onStart(): void }) {
 	const t = useTranslations("video");
 	const locale = toLocale(useLocale());
@@ -79,16 +83,18 @@ function Cover({ onStart }: { onStart(): void }) {
 	);
 }
 
-// The video, under a pill of controls that steps aside only once it is actually playing and
-// returns on hover, focus or pause; if the browser refuses to play, or the file fails, they
-// stay to try again. Four details:
-//   - The render follows the page's language and, at play, its theme; it keeps playing if
-//     either changes.
-//   - The pill is opaque, since the captions are burned into the footage right under it.
-//   - The seek bar gets its own left-to-right provider: Base UI ignores `dir`, and on the
-//     Arabic page its thumb would sit a thumb's width past the fill.
-//   - Behind the footage is the page's canvas, the render's own, so a frame a pixel off 16:9,
-//     or full screen, shows no bars.
+/**
+ * The video, under a pill of controls that steps aside only once it is actually playing and
+ * returns on hover, focus or pause; if the browser refuses to play, or the file fails, they
+ * stay to try again. Four details:
+ *   - The render follows the page's language and, at play, its theme; it keeps playing if
+ *     either changes.
+ *   - The pill is opaque, since the captions are burned into the footage right under it.
+ *   - The seek bar gets its own left-to-right provider: Base UI ignores `dir`, and on the
+ *     Arabic page its thumb would sit a thumb's width past the fill.
+ *   - Behind the footage is the page's canvas, the render's own, so a frame a pixel off 16:9,
+ *     or full screen, shows no bars.
+ */
 function Player({ requests }: { requests: number }) {
 	const t = useTranslations("video");
 	const locale = toLocale(useLocale());
@@ -203,9 +209,11 @@ function Player({ requests }: { requests: number }) {
 
 const MARKS = [25, 50, 75] as const;
 
-// Reports each watch of the video: its start, every mark it passes (25, 50 and 75%), and its
-// end. Each counts once per watch through: resuming after a pause is not a new play, and
-// seeking back past a mark does not count it again, until the video ends.
+/**
+ * Reports each watch of the video: its start, every mark it passes (25, 50 and 75%), and its
+ * end. Each counts once per watch through: resuming after a pause is not a new play, and
+ * seeking back past a mark does not count it again, until the video ends.
+ */
 function useReport() {
 	const started = useRef(false);
 	const reached = useRef(new Set<number>());
@@ -231,13 +239,15 @@ function useReport() {
 	};
 }
 
-// The video itself. It has no caption track, since the captions are burned in.
+/** The video itself. It has no caption track, since the captions are burned in. */
 function Footage(props: ComponentProps<"video">) {
 	return <video playsInline className="size-full" {...props} />;
 }
 
-// The page's theme as drawn: <html>'s data-theme, or the device's under "system". Client only,
-// since Player mounts after a press.
+/**
+ * The page's theme as drawn: <html>'s data-theme, or the device's under "system". Client only,
+ * since Player mounts after a press.
+ */
 function scheme(): Scheme {
 	const theme = toTheme(document.documentElement.dataset.theme);
 	if (theme !== "system") return theme;
@@ -245,8 +255,10 @@ function scheme(): Scheme {
 	return "light";
 }
 
-// Plays the video. A refusal (no sound allowed yet, or a missing file) is expected, not an
-// error: the video simply stays paused, and its pause state keeps the controls in view.
+/**
+ * Plays the video. A refusal (no sound allowed yet, or a missing file) is expected, not an
+ * error: the video simply stays paused, and its pause state keeps the controls in view.
+ */
 async function play(element: HTMLVideoElement | null) {
 	if (element) await safePromise(element.play());
 }
@@ -261,7 +273,7 @@ function SoundIcon({ muted }: { muted: boolean }) {
 	return <Volume2 className="size-4" aria-hidden />;
 }
 
-// Seconds as m:ss.
+/** Seconds as m:ss. */
 function clock(seconds: number): string {
 	const whole = Math.floor(seconds);
 	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;

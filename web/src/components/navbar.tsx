@@ -2,12 +2,14 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-// A step of the breadcrumb; the last one is the page itself.
+/** A step of the breadcrumb; the last one is the page itself. */
 export type Crumb = { label: string; href?: string };
 
-// DESIGN.md's nav-bar across the top of a dashboard page: where the page sits, and its actions
-// at the end. It is as tall as the sidebar's head, so the two hairlines meet as one, and it
-// stays put while the page scrolls under it.
+/**
+ * DESIGN.md's nav-bar across the top of a dashboard page: where the page sits, and its actions
+ * at the end. It is as tall as the sidebar's head, so the two hairlines meet as one, and it
+ * stays put while the page scrolls under it.
+ */
 export function Navbar({ crumbs, children }: { crumbs: readonly Crumb[]; children?: ReactNode }) {
 	const t = useTranslations("navbar");
 

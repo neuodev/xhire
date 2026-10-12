@@ -15,9 +15,11 @@ import { Navbar } from "@/components/navbar";
 import { Shell } from "@/components/shell";
 import { CandidateSidebar } from "@/components/sidebar";
 
-// A published job's public page, at the short link its recruiter shares (xhire.net/<code>).
-// Anyone can open it, signed in or not. A draft is not public yet, so its code finds nothing;
-// a closed job still shows, saying it no longer takes applications.
+/**
+ * A published job's public page, at the short link its recruiter shares (xhire.net/<code>).
+ * Anyone can open it, signed in or not. A draft is not public yet, so its code finds nothing;
+ * a closed job still shows, saying it no longer takes applications.
+ */
 export default async function PostingPage({ params }: { params: Promise<{ code: string }> }) {
 	const { code } = await params;
 	if (!JOB_CODE.test(code)) notFound();
@@ -36,8 +38,10 @@ export default async function PostingPage({ params }: { params: Promise<{ code: 
 	);
 }
 
-// A candidate reads the job on their side, with their sidebar and menu, under the jobs they
-// browse. Anyone else (signed out, or a recruiter) reads it on its own.
+/**
+ * A candidate reads the job on their side, with their sidebar and menu, under the jobs they
+ * browse. Anyone else (signed out, or a recruiter) reads it on its own.
+ */
 async function Page({ role, children }: { role: string | null; children: ReactNode }) {
 	if (!(await isCandidate())) return <main className="flex min-h-dvh flex-col">{children}</main>;
 
@@ -69,8 +73,10 @@ async function Closed({ show }: { show: boolean }) {
 
 type JobRef = { code: string; id: string; open: boolean };
 
-// The application, below the job: where the visitor is on the way to applying (see applyStep),
-// or, once they applied, the way to their application's page. Nothing for a recruiter.
+/**
+ * The application, below the job: where the visitor is on the way to applying (see applyStep),
+ * or, once they applied, the way to their application's page. Nothing for a recruiter.
+ */
 async function Apply({ job }: { job: JobRef }) {
 	const t = await getTranslations();
 	const step = await applyStep(job);
@@ -86,19 +92,23 @@ async function Apply({ job }: { job: JobRef }) {
 	);
 }
 
-// The visitor's step on the way to an application:
-//   - "signUp": signed out; they create a candidate account, and come back here after;
-//   - "onboard": a candidate without a profile yet; they make it, and come back here after;
-//   - "apply": a candidate with a profile; they pick the CV to send, from their list;
-//   - "applied": they applied; when, and the link to where their application stands.
+/**
+ * The visitor's step on the way to an application:
+ *   - "signUp": signed out; they create a candidate account, and come back here after;
+ *   - "onboard": a candidate without a profile yet; they make it, and come back here after;
+ *   - "apply": a candidate with a profile; they pick the CV to send, from their list;
+ *   - "applied": they applied; when, and the link to where their application stands.
+ */
 type Step =
 	| { name: "signUp" | "onboard"; href: string }
 	| { name: "apply"; cvs: Cv[] }
 	| { name: "applied"; id: string; appliedAt: number };
 
-// The visitor's step for this job. A closed job takes no new applications, so only "applied"
-// shows on it: a candidate who applied still follows their application there. Null for a
-// recruiter, or for a closed job they did not apply to.
+/**
+ * The visitor's step for this job. A closed job takes no new applications, so only "applied"
+ * shows on it: a candidate who applied still follows their application there. Null for a
+ * recruiter, or for a closed job they did not apply to.
+ */
 async function applyStep(job: JobRef): Promise<Step | null> {
 	const { userId } = await auth();
 	if (userId === null)
@@ -116,7 +126,7 @@ async function applyStep(job: JobRef): Promise<Step | null> {
 	return whileOpen(job, { name: "apply", cvs: await models.cvs.list(user) });
 }
 
-// The step, while the job takes applications; none once it is closed.
+/** The step, while the job takes applications; none once it is closed. */
 function whileOpen(job: JobRef, step: Step): Step | null {
 	if (!job.open) return null;
 	return step;
@@ -133,7 +143,7 @@ function StepBody({ step, code }: { step: Step; code: string }) {
 	return <Invite step={step} />;
 }
 
-// That the candidate applied, and when, with the way to their application's page.
+/** That the candidate applied, and when, with the way to their application's page. */
 async function Applied({ id, appliedAt }: { id: string; appliedAt: number }) {
 	const t = await getTranslations("posting.applied");
 	const format = await getFormatter();
@@ -153,7 +163,7 @@ async function Applied({ id, appliedAt }: { id: string; appliedAt: number }) {
 	);
 }
 
-// What a visitor does before they can apply: create their account, or make their profile.
+/** What a visitor does before they can apply: create their account, or make their profile. */
 async function Invite({ step }: { step: { name: "signUp" | "onboard"; href: string } }) {
 	const t = await getTranslations("posting.apply");
 	return (

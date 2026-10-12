@@ -7,10 +7,10 @@ import { BEST, beats, PICKED, RING_STEP, SEEN } from "@/projects/explainer/compo
 import { located } from "@/projects/explainer/components/picked/layout";
 import { useFormat } from "@/projects/explainer/format";
 
-// Frames a ring takes to draw round.
+/** Frames a ring takes to draw round. */
 const DRAW = 12;
 
-// The whole line of 300 under the moving camera; only the people who show are drawn.
+/** The whole line of 300 under the moving camera; only the people who show are drawn. */
 export function Line() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -30,9 +30,11 @@ export function Line() {
 	);
 }
 
-// One applicant: ringed if the team met them, stepping out if picked, ringed blue if the best.
-// The line is already standing when the scene opens, so it fades in whole rather than filing in.
-// In portrait they sit in a layer as strong as they show through the window.
+/**
+ * One applicant: ringed if the team met them, stepping out if picked, ringed blue if the best.
+ * The line is already standing when the scene opens, so it fades in whole rather than filing in.
+ * In portrait they sit in a layer as strong as they show through the window.
+ */
 function InLine({ applicant }: { applicant: Applicant }) {
 	const frame = useCurrentFrame();
 	const { position } = applicant;
@@ -55,11 +57,13 @@ function InLine({ applicant }: { applicant: Applicant }) {
 
 type Ringed = { tone: Ring; drawn: number };
 
-// The ring round an applicant at `frame`, if any:
-//   the few the team met: ink, swept front first on "وفي الآخر؟";
-//   the one picked: that ink ring gives way to amber, drawn round again on "ينفع";
-//   the best one, far back: blue, as the glide back settles.
-// Example: position 3's ink ring draws from `beats.seen + 6` over 12 frames.
+/**
+ * The ring round an applicant at `frame`, if any:
+ *   the few the team met: ink, swept front first on "وفي الآخر؟";
+ *   the one picked: that ink ring gives way to amber, drawn round again on "ينفع";
+ *   the best one, far back: blue, as the glide back settles.
+ * Example: position 3's ink ring draws from `beats.seen + 6` over 12 frames.
+ */
 function ringAt({ frame, position }: { frame: number; position: number }): Ringed | null {
 	if (position === BEST) return { tone: "link", drawn: drawn({ frame, at: beats.bestRing }) };
 	if (position >= SEEN) return null;

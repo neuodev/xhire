@@ -11,9 +11,11 @@ import { useErrorMessage } from "@/components/candidates/profile";
 import { cvError, type ProfileError } from "@/components/candidates/schema";
 import { Field } from "@/components/common/field";
 
-// A CV to upload, a PDF: dropped on the zone, or picked from the files it opens when clicked
-// (or focused and Enter pressed: it labels the hidden file input). It shows the file picked, if
-// it keeps one, and what is wrong with it.
+/**
+ * A CV to upload, a PDF: dropped on the zone, or picked from the files it opens when clicked
+ * (or focused and Enter pressed: it labels the hidden file input). It shows the file picked, if
+ * it keeps one, and what is wrong with it.
+ */
 export function CvDrop({
 	file,
 	problem,
@@ -77,7 +79,7 @@ export function CvDrop({
 	);
 }
 
-// What is wrong with a file just picked, if anything.
+/** What is wrong with a file just picked, if anything. */
 export function pickedProblem(file: File | null): ProfileError | undefined {
 	if (file === null) return "required";
 	const problem = cvError(file);
@@ -90,7 +92,7 @@ function firstFile(files: FileList | null): File | null {
 	return files.item(0);
 }
 
-// A CV's size and when it was added, in the page's language: "120 kB · Added 8 Oct 2026".
+/** A CV's size and when it was added, in the page's language: "120 kB · Added 8 Oct 2026". */
 export function CvDetails({ cv }: { cv: Pick<Cv, "size" | "createdAt"> }) {
 	const t = useTranslations("profile");
 	const format = useFormatter();
@@ -105,9 +107,11 @@ export function CvDetails({ cv }: { cv: Pick<Cv, "size" | "createdAt"> }) {
 
 const MEGABYTE = 1024 * 1024;
 
-// A file's size for Intl to format in the page's language: in kilobytes below a megabyte, at
-// least 1 so a tiny PDF is not "0 kB" (300 bytes reads "1 kB", 120,000 bytes "117 kB"); from a
-// megabyte on, in megabytes to one decimal (2,500,000 bytes reads "2.4 MB").
+/**
+ * A file's size for Intl to format in the page's language: in kilobytes below a megabyte, at
+ * least 1 so a tiny PDF is not "0 kB" (300 bytes reads "1 kB", 120,000 bytes "117 kB"); from a
+ * megabyte on, in megabytes to one decimal (2,500,000 bytes reads "2.4 MB").
+ */
 function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOptions } {
 	const unit: Intl.NumberFormatOptions = {
 		style: "unit",
@@ -123,9 +127,11 @@ function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOpt
 
 const link = "truncate hover:underline focus-visible:outline-2 focus-visible:outline-link";
 
-// A stored CV's name, opening its PDF in a new tab (see the cCv route): wherever a CV is named,
-// on the profile, the apply form or an application. Opens the CVs a candidate removed from their
-// list too, since an application may still name one.
+/**
+ * A stored CV's name, opening its PDF in a new tab (see the cCv route): wherever a CV is named,
+ * on the profile, the apply form or an application. Opens the CVs a candidate removed from their
+ * list too, since an application may still name one.
+ */
 export function CvLink({ id, name, className }: { id: string; name: string; className?: string }) {
 	return (
 		<a
@@ -140,8 +146,10 @@ export function CvLink({ id, name, className }: { id: string; name: string; clas
 	);
 }
 
-// The file picked to upload, before it is: its name, opening the browser's own copy of it in a
-// new tab, so the candidate can check it is the right one.
+/**
+ * The file picked to upload, before it is: its name, opening the browser's own copy of it in a
+ * new tab, so the candidate can check it is the right one.
+ */
 function Picked({ file }: { file: File | null }) {
 	const url = useObjectUrl(file);
 	if (file === null || url === null) return null;
@@ -155,8 +163,10 @@ function Picked({ file }: { file: File | null }) {
 	);
 }
 
-// A URL the browser serves the file at, for as long as the file is the one picked: a new file,
-// or none, lets the previous URL go, so the browser frees the copy it held. Null without a file.
+/**
+ * A URL the browser serves the file at, for as long as the file is the one picked: a new file,
+ * or none, lets the previous URL go, so the browser frees the copy it held. Null without a file.
+ */
 function useObjectUrl(file: File | null): string | null {
 	const [url, setUrl] = useState<string | null>(null);
 	useEffect(() => {

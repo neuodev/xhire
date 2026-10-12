@@ -7,13 +7,15 @@ import { Button, ButtonLink } from "@/components/common/button";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
 
-// The page's sections, in the order they appear, each linked by its id (here and in the footer).
+/** The page's sections, in the order they appear, each linked by its id (here and in the footer). */
 export const SECTIONS = ["video", "how", "pricing", "demo"] as const;
 
-// The landing page's top bar, in Vercel's shape: it stays at the top while the page scrolls
-// under its blur. Three columns keep the section links centred whatever the width of the logo
-// and the buttons beside them: the logo at the start, the links in the middle, and at the end
-// the language switch and the way in. On phones the links hide, leaving the logo and the way in.
+/**
+ * The landing page's top bar, in Vercel's shape: it stays at the top while the page scrolls
+ * under its blur. Three columns keep the section links centred whatever the width of the logo
+ * and the buttons beside them: the logo at the start, the links in the middle, and at the end
+ * the language switch and the way in. On phones the links hide, leaving the logo and the way in.
+ */
 export async function Header() {
 	const logo = await getTranslations("logo");
 
@@ -62,8 +64,10 @@ function Section({ id, label }: { id: string; label: string }) {
 	);
 }
 
-// Signed out: sign in, and the waitlist as the one dark button (it hides on phones, where the
-// hero's own button is a thumb away). Signed in: straight to the dashboard.
+/**
+ * Signed out: sign in, and the waitlist as the one dark button (it hides on phones, where the
+ * hero's own button is a thumb away). Signed in: straight to the dashboard.
+ */
 async function Entry() {
 	const t = await getTranslations("home");
 

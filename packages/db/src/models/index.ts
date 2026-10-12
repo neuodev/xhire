@@ -9,7 +9,7 @@ import { Skills } from "@/models/skills";
 
 export { Applications, Assessments, Candidates, Cvs, Jobs, Locations, Screenings, Skills };
 
-// Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`.
+/** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
 export const models = {
 	applications: new Applications(),
 	assessments: new Assessments(),

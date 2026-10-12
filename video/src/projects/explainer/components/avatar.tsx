@@ -1,22 +1,26 @@
 import { color } from "@/shared/theme";
 
-// What a ring around a person means: red went wrong, amber barely okay, blue the good one, ink
-// seen with no verdict yet (the team met them).
+/**
+ * What a ring around a person means: red went wrong, amber barely okay, blue the good one, ink
+ * seen with no verdict yet (the team met them).
+ */
 export type Ring = "error" | "warning" | "link" | "ink";
 
 type AvatarProps = {
 	size: number;
-	// Silhouette tone, so a crowd is not one flat grey: 0 lightest to 2 darkest.
+	/** Silhouette tone, so a crowd is not one flat grey: 0 lightest to 2 darkest. */
 	shade?: 0 | 1 | 2;
 	ring?: Ring;
-	// How much of the ring shows, 0 to 1, for drawing it in.
+	/** How much of the ring shows, 0 to 1, for drawing it in. */
 	ringProgress?: number;
 };
 
 const SHADES = ["faint", "mute", "body"];
 
-// A person as a flat head and shoulders inside a circle. The ring sits outside the circle,
-// so ringed and plain avatars keep the same size and centre.
+/**
+ * A person as a flat head and shoulders inside a circle. The ring sits outside the circle,
+ * so ringed and plain avatars keep the same size and centre.
+ */
 export function Avatar({ size, shade = 0, ring, ringProgress = 1 }: AvatarProps) {
 	const fill = color(SHADES.at(shade) ?? "faint");
 

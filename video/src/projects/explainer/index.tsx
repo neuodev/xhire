@@ -17,10 +17,12 @@ import { Localized, pick } from "@/projects/explainer/language";
 import { scenes } from "@/projects/explainer/timeline";
 import { Themed } from "@/shared/theme";
 
-// The film: Ahmed's hire that went wrong, then Xhire doing the same work for every applicant
-// at once, wide or tall (format.ts), in Arabic or English (language.ts). Each language has
-// its own scene lengths (timeline.ts), so the sequences read them from there rather than as
-// literals. The voice and the captions run over all of it as shared tracks.
+/**
+ * The film: Ahmed's hire that went wrong, then Xhire doing the same work for every applicant
+ * at once, wide or tall (format.ts), in Arabic or English (language.ts). Each language has
+ * its own scene lengths (timeline.ts), so the sequences read them from there rather than as
+ * literals. The voice and the captions run over all of it as shared tracks.
+ */
 export function Explainer(version: VersionProps) {
 	return (
 		<Themed theme={version.theme}>
@@ -41,7 +43,7 @@ function Film(version: VersionProps) {
 	);
 }
 
-// Each language's voice-over, in public/.
+/** Each language's voice-over, in public/. */
 function voice(): string {
 	return pick<string>({ ar: "explainer/voice.wav", en: "explainer/en/voice.wav" });
 }

@@ -6,17 +6,19 @@ import { LENS_SIZE, RING, useLayout } from "@/projects/explainer/components/scre
 import { Trace } from "@/projects/explainer/components/trace";
 import { border, color } from "@/shared/theme";
 
-// Frames the lens takes to move from the middle of the frame to its place.
+/** Frames the lens takes to move from the middle of the frame to its place. */
 const SETTLE = 14;
 
-// The mark's height inside the lens, as the still mark it used to hold.
+/** The mark's height inside the lens, as the still mark it used to hold. */
 const MARK = 96;
 
-// The Xhire mark inside a lifted white circle. The mark draws itself large and centred on bare
-// canvas on "فبنينا إكس هاير"; then the circle comes up behind it as it glides to its place and
-// working size, before the first CV reaches it. Every CV passes under it.
-// Example: halfway through the move its centre is at (1040, 420) and its scale 1.25 in
-// landscape; in portrait at (540, 652), since it starts right above where it ends.
+/**
+ * The Xhire mark inside a lifted white circle. The mark draws itself large and centred on bare
+ * canvas on "فبنينا إكس هاير"; then the circle comes up behind it as it glides to its place and
+ * working size, before the first CV reaches it. Every CV passes under it.
+ * Example: halfway through the move its centre is at (1040, 420) and its scale 1.25 in
+ * landscape; in portrait at (540, 652), since it starts right above where it ends.
+ */
 export function Lens() {
 	const frame = useCurrentFrame();
 	const { hero, lens } = useLayout();
@@ -58,8 +60,10 @@ export function Lens() {
 	);
 }
 
-// The lens's lifted white circle, coming up behind the mark (fill, hairline and shadow
-// together) as the mark moves into its place.
+/**
+ * The lens's lifted white circle, coming up behind the mark (fill, hairline and shadow
+ * together) as the mark moves into its place.
+ */
 function Circle({ settle }: { settle: number }) {
 	return (
 		<div
@@ -77,7 +81,7 @@ function Circle({ settle }: { settle: number }) {
 	);
 }
 
-// A thin blue ring around the lens that closes as the count reaches every applicant.
+/** A thin blue ring around the lens that closes as the count reaches every applicant. */
 function Ring({ frame }: { frame: number }) {
 	const read = interpolate(frame, [beats.count, beats.done], [0, 1], clamp);
 	if (read <= 0) return null;

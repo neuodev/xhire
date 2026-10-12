@@ -2,30 +2,36 @@ import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Role } from "@/auth/metadata";
 
-// Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
-// nothing loads and every call below does nothing. Next inlines the token at build time, so the
-// production build takes it from the deploy workflow's environment (.github/workflows/deploy.yml),
-// and `next dev` from .env.development.local: local development is tracked only when a dev token
-// is set there. The project is in Mixpanel's US data residency, its default host.
+/**
+ * Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
+ * nothing loads and every call below does nothing. Next inlines the token at build time, so the
+ * production build takes it from the deploy workflow's environment (.github/workflows/deploy.yml),
+ * and `next dev` from .env.development.local: local development is tracked only when a dev token
+ * is set there. The project is in Mixpanel's US data residency, its default host.
+ */
 const TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
-// Every event and its properties. Names and values are lower kebab-case; a label is a stable
-// id, never translated text, so both languages count as one.
+/**
+ * Every event and its properties. Names and values are lower kebab-case; a label is a stable
+ * id, never translated text, so both languages count as one.
+ */
 type Events = {
-	// `page` is the route's pattern (/r/jobs/:id), so every job counts as one page.
+	/** `page` is the route's pattern (/r/jobs/:id), so every job counts as one page. */
 	"page-viewed": { page: string };
-	// The first time a section is half on screen in a session.
+	/** The first time a section is half on screen in a session. */
 	"section-viewed": { section: string; page: string };
 	"video-played": { section: "video" };
 	"video-progress": { section: "video"; percent: 25 | 50 | 75 };
 	"video-completed": { section: "video" };
-	// `labelled` is false when the element had no data-track and the label is its text.
+	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 };
 
-// Session replay records every session for now, while traffic is low. Mixpanel masks every
-// input and all text by default, and blocks images, video and audio; only content marked
-// data-public (the landing page) shows its text.
+/**
+ * Session replay records every session for now, while traffic is low. Mixpanel masks every
+ * input and all text by default, and blocks images, video and audio; only content marked
+ * data-public (the landing page) shows its text.
+ */
 const CONFIG: Partial<Config> = {
 	track_pageview: false,
 	record_sessions_percent: 100,
@@ -36,8 +42,10 @@ const CONFIG: Partial<Config> = {
 
 let loading: Promise<OverridedMixpanel> | null = null;
 
-// Mixpanel, loaded and started on first use so it stays out of the page's first bundle. Null
-// when tracking is off.
+/**
+ * Mixpanel, loaded and started on first use so it stays out of the page's first bundle. Null
+ * when tracking is off.
+ */
 function mixpanel(): Promise<OverridedMixpanel> | null {
 	if (!TOKEN) return null;
 	loading ??= import("mixpanel-browser").then(({ default: client }) => {
@@ -47,7 +55,7 @@ function mixpanel(): Promise<OverridedMixpanel> | null {
 	return loading;
 }
 
-// Properties sent with every event, kept to restore after forget().
+/** Properties sent with every event, kept to restore after forget(). */
 const supers: Record<string, string> = {};
 
 export function track<Event extends keyof Events>(event: Event, properties: Events[Event]): void {
@@ -59,8 +67,10 @@ export function register(properties: Record<string, string>): void {
 	void mixpanel()?.then((client) => client.register(properties));
 }
 
-// Ties this browser's events to a signed-in user. Their role goes on their profile only when
-// their account names one (a candidate); a user with none (a recruiter) gets no role at all.
+/**
+ * Ties this browser's events to a signed-in user. Their role goes on their profile only when
+ * their account names one (a candidate); a user with none (a recruiter) gets no role at all.
+ */
 export function identify(userId: string, role: Role | null): void {
 	void mixpanel()?.then((client) => {
 		client.identify(userId);
@@ -68,9 +78,11 @@ export function identify(userId: string, role: Role | null): void {
 	});
 }
 
-// Forgets a user Mixpanel still remembers once no one is signed in, so the next visitor on this
-// browser starts anonymous. Mixpanel keeps the identity across visits, so this also covers a
-// session that expired or a sign-out in another tab.
+/**
+ * Forgets a user Mixpanel still remembers once no one is signed in, so the next visitor on this
+ * browser starts anonymous. Mixpanel keeps the identity across visits, so this also covers a
+ * session that expired or a sign-out in another tab.
+ */
 export function forget(): void {
 	void mixpanel()?.then((client) => {
 		if (!client.get_property("$user_id")) return;

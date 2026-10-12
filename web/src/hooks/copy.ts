@@ -3,8 +3,10 @@
 import { safePromise } from "@xhire/common";
 import { useEffect, useState } from "react";
 
-// Copies text to the clipboard, and says so for a moment after: `copied` is true for two
-// seconds, long enough for a check mark to replace the copy icon.
+/**
+ * Copies text to the clipboard, and says so for a moment after: `copied` is true for two
+ * seconds, long enough for a check mark to replace the copy icon.
+ */
 export function useCopy(): { copied: boolean; copy(text: string): Promise<void> } {
 	const [copied, setCopied] = useState(false);
 

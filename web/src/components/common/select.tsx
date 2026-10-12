@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { control } from "@/components/common/input";
 import { Skeleton } from "@/components/common/skeleton";
 
-// An option, with an icon drawn beside its label in the list and, once chosen, in the field.
+/** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
 export type Option = { value: string; label: string; icon?: LucideIcon };
 
 export type Placeholder = Omit<Option, "value">;
@@ -18,24 +18,26 @@ type Props = {
 	value: string | null;
 	options: readonly Option[];
 	onChange(value: string | null): void;
-	// A sample choice shown faintly while nothing is chosen: its label, and its icon if it has one.
+	/** A sample choice shown faintly while nothing is chosen: its label, and its icon if it has one. */
 	placeholder?: Placeholder;
-	// Offers a way back to "none chosen" once something is.
+	/** Offers a way back to "none chosen" once something is. */
 	clearable?: boolean;
-	// Adds a search box, for a list too long to scan.
+	/** Adds a search box, for a list too long to scan. */
 	searchable?: boolean;
-	// The options are still arriving, e.g. from a search on the server.
+	/** The options are still arriving, e.g. from a search on the server. */
 	loading?: boolean;
-	// Searches on the server instead of filtering the options here; always shows the search box.
+	/** Searches on the server instead of filtering the options here; always shows the search box. */
 	onSearch?(query: string): void;
 	invalid?: boolean;
 	className?: string;
 	"aria-label"?: string;
 };
 
-// DESIGN.md's text-input that opens a floating list of options, with a search box when asked
-// for or searched on the server, a note when nothing matches, and skeleton rows while options
-// load. Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
+/**
+ * DESIGN.md's text-input that opens a floating list of options, with a search box when asked
+ * for or searched on the server, a note when nothing matches, and skeleton rows while options
+ * load. Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
+ */
 export function Select({
 	id,
 	value,
@@ -97,15 +99,17 @@ export function Select({
 	);
 }
 
-// The option for a value, or null when none (or none of these) is chosen.
+/** The option for a value, or null when none (or none of these) is chosen. */
 function findOption(options: readonly Option[], value: string | null): Option | null {
 	const option = options.find((candidate) => candidate.value === value);
 	if (option === undefined) return null;
 	return option;
 }
 
-// What the field shows: the chosen option with its icon, or else the placeholder's, faint
-// like its text (the trigger's colour while nothing is chosen).
+/**
+ * What the field shows: the chosen option with its icon, or else the placeholder's, faint
+ * like its text (the trigger's colour while nothing is chosen).
+ */
 function Chosen({ option, placeholder }: { option: Option | null; placeholder?: Placeholder }) {
 	const shown = option === null ? placeholder : option;
 	if (shown === undefined) return null;
@@ -124,7 +128,7 @@ function OptionIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
 	);
 }
 
-// Clears the choice; only there while something is chosen.
+/** Clears the choice; only there while something is chosen. */
 function Clear({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;
@@ -139,7 +143,7 @@ function Clear({ show }: { show: boolean }) {
 	);
 }
 
-// The search box at the top of the menu, shared with MultiSelect.
+/** The search box at the top of the menu, shared with MultiSelect. */
 export function SearchBox({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;
@@ -155,15 +159,17 @@ export function SearchBox({ show }: { show: boolean }) {
 	);
 }
 
-// The floating menu of options, shared with other Combobox fields (e.g. LocationInput): a
-// DESIGN.md floating surface, as wide as its field.
+/**
+ * The floating menu of options, shared with other Combobox fields (e.g. LocationInput): a
+ * DESIGN.md floating surface, as wide as its field.
+ */
 export const menuPopup =
 	"flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-48 flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none";
 export const menuList = "overflow-y-auto overscroll-contain p-1 empty:hidden";
 export const menuItem =
 	"grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-hairline-soft";
 
-// Option-shaped rows while the options arrive.
+/** Option-shaped rows while the options arrive. */
 export function MenuLoading({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;
@@ -187,7 +193,7 @@ function Empty({ show }: { show: boolean }) {
 	);
 }
 
-// One option in the menu, checked while chosen; shared with MultiSelect.
+/** One option in the menu, checked while chosen; shared with MultiSelect. */
 export function OptionItem({ option }: { option: Option }) {
 	return (
 		<Combobox.Item value={option} className={menuItem}>

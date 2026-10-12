@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runActor } from "@/clients/apify";
 
-// Answers the next request, and returns the mock to inspect it.
+/** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: unknown) {
 	return vi
 		.spyOn(globalThis, "fetch")

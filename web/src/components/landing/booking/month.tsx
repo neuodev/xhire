@@ -7,10 +7,10 @@ import { Skeleton } from "@/components/common/skeleton";
 import { daysIn } from "@/components/landing/booking/cal";
 import { type Loaded, type Place, useTag, utc } from "@/components/landing/booking/place";
 
-// How far ahead a visitor may page: this month and the next two.
+/** How far ahead a visitor may page: this month and the next two. */
 const AHEAD = 2;
 
-// 4 October 2026 is a Sunday, the day the host's week starts on.
+/** 4 October 2026 is a Sunday, the day the host's week starts on. */
 const WEEK = Array.from(
 	{ length: 7 },
 	(_, index) => `2026-10-${String(4 + index).padStart(2, "0")}`,
@@ -25,7 +25,7 @@ type Props = {
 	onDay(day: string): void;
 };
 
-// The month's free days, filled, under its name and the arrows that page through it.
+/** The month's free days, filled, under its name and the arrows that page through it. */
 export function Month({ place, month, ...props }: Props) {
 	if (!place || !month) return <Placeholder />;
 
@@ -112,7 +112,7 @@ function Arrow({
 	);
 }
 
-// A month moved by `by` months. Example: "2026-12" by 1 is "2027-01".
+/** A month moved by `by` months. Example: "2026-12" by 1 is "2027-01". */
 function shift({ month, by }: { month: string; by: number }): string {
 	const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by));
 	return date.toISOString().slice(0, 7);
@@ -133,8 +133,10 @@ function Weekdays() {
 	);
 }
 
-// The month's days under their weekdays, the 1st starting in its own column.
-// Example: October 2026 starts on a Thursday, the fifth column.
+/**
+ * The month's days under their weekdays, the 1st starting in its own column.
+ * Example: October 2026 starts on a Thursday, the fifth column.
+ */
 function Days({
 	place,
 	month,
@@ -180,7 +182,7 @@ function tone({ loaded, date, day }: { loaded: Loaded; date: string; day: string
 	return "taken";
 }
 
-// Free days are filled and bold, the chosen one ink, the rest plain; while loading they pulse.
+/** Free days are filled and bold, the chosen one ink, the rest plain; while loading they pulse. */
 const TONES: Record<Tone, string> = {
 	loading: "animate-pulse bg-hairline-soft text-faint",
 	chosen: "bg-primary font-medium text-on-primary",

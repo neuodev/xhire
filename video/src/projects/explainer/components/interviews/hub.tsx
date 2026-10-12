@@ -23,18 +23,20 @@ import { localized } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
-// The small call rises from the centre to its place in the hub over these frames.
+/** The small call rises from the centre to its place in the hub over these frames. */
 const rise = localized(() => ({ from: beats.hub - 2, to: beats.hub + 10 }));
 
-// Every other call pops in this soon after the one before it, from the centre outwards, so
-// the hub is whole about 16 frames after it starts, well before "كلهم".
+/**
+ * Every other call pops in this soon after the one before it, from the centre outwards, so
+ * the hub is whole about 16 frames after it starts, well before "كلهم".
+ */
 const STAGGER = 0.4;
 
 const POP = 6;
 
 type Pop = { slot: Slot; at: number };
 
-// The calls that pop in around the small one, each with the frame it starts.
+/** The calls that pop in around the small one, each with the frame it starts. */
 function pops(format: Format): Pop[] {
 	const { slots, lead } = CROWDS[format];
 	return slots
@@ -46,10 +48,10 @@ const POPS = localized(
 	(): Record<Format, Pop[]> => ({ landscape: pops("landscape"), portrait: pops("portrait") }),
 );
 
-// A dot of activity takes this many frames to run out along a spoke.
+/** A dot of activity takes this many frames to run out along a spoke. */
 const PULSE = 24;
 
-// The hub: the Xhire interviewer in the centre, joined by spokes to dozens of live calls.
+/** The hub: the Xhire interviewer in the centre, joined by spokes to dozens of live calls. */
 export function Hub() {
 	return (
 		<AbsoluteFill>
@@ -62,19 +64,19 @@ export function Hub() {
 	);
 }
 
-// How far a call has popped in, 0 to 1, without overshoot.
+/** How far a call has popped in, 0 to 1, without overshoot. */
 function usePop(at: number): number {
 	const frame = useCurrentFrame();
 	const { fps } = useVideoConfig();
 	return spring({ frame: frame - at, fps, config: { damping: 200 }, durationInFrames: POP });
 }
 
-// The centre grows in once the small call has risen clear of it.
+/** The centre grows in once the small call has risen clear of it. */
 function centred(): number {
 	return beats.hub + 5;
 }
 
-// The Xhire interviewer at the centre, an ink circle with the white mark.
+/** The Xhire interviewer at the centre, an ink circle with the white mark. */
 function Centre() {
 	const shown = usePop(centred());
 	const format = useFormat();
@@ -107,7 +109,7 @@ function Centre() {
 	);
 }
 
-// The calls around the centre, popping in as a wave.
+/** The calls around the centre, popping in as a wave. */
 function Calls() {
 	return POPS[useFormat()].map((pop) => (
 		<Call
@@ -117,7 +119,7 @@ function Calls() {
 	));
 }
 
-// One call in its place on a ring.
+/** One call in its place on a ring. */
 function Call({ pop }: { pop: Pop }) {
 	const shown = usePop(pop.at);
 	const centre = CENTRES[useFormat()];
@@ -138,9 +140,11 @@ function Call({ pop }: { pop: Pop }) {
 	);
 }
 
-// The call that shrank from the big one: alone in the centre at first, then rising to its
-// place as the hub forms (the top of the middle ring in landscape, the nearest call up and to
-// the right in portrait).
+/**
+ * The call that shrank from the big one: alone in the centre at first, then rising to its
+ * place as the hub forms (the top of the middle ring in landscape, the nearest call up and to
+ * the right in portrait).
+ */
 function Lead() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -171,7 +175,7 @@ function Lead() {
 
 type Line = { from: { x: number; y: number }; to: { x: number; y: number } };
 
-// Where a spoke runs: from the edge of the centre circle to the edge of the call's tile.
+/** Where a spoke runs: from the edge of the centre circle to the edge of the call's tile. */
 function line({ slot, format }: { slot: Slot; format: Format }): Line {
 	const centre = CENTRES[format];
 	const length = Math.hypot(slot.x, slot.y);
@@ -189,8 +193,10 @@ function line({ slot, format }: { slot: Slot; format: Format }): Line {
 	};
 }
 
-// Thin hairlines from the centre to every call, each drawn out just before its call pops in,
-// and never before the centre itself.
+/**
+ * Thin hairlines from the centre to every call, each drawn out just before its call pops in,
+ * and never before the centre itself.
+ */
 function Spokes() {
 	const format = useFormat();
 
@@ -213,7 +219,7 @@ function Spokes() {
 	);
 }
 
-// The lead call's spoke, drawn once it has risen into place.
+/** The lead call's spoke, drawn once it has risen into place. */
 function SpokeLead() {
 	const { lead } = CROWDS[useFormat()];
 	if (!lead) return null;
@@ -225,13 +231,15 @@ function SpokeLead() {
 	);
 }
 
-// A spoke's colour: a light tint of grey, since the plain hairline grey all but vanishes on
-// the canvas at 2 px.
+/**
+ * A spoke's colour: a light tint of grey, since the plain hairline grey all but vanishes on
+ * the canvas at 2 px.
+ */
 function spoke(): string {
 	return `${color("faint")}80`;
 }
 
-// One spoke, growing out from the centre.
+/** One spoke, growing out from the centre. */
 function Spoke({ slot, at }: { slot: Slot; at: number }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -251,8 +259,10 @@ function Spoke({ slot, at }: { slot: Slot; at: number }) {
 	);
 }
 
-// A few small blue dots running out along the inner spokes once every call is live: the
-// interviewer is busy in all of them.
+/**
+ * A few small blue dots running out along the inner spokes once every call is live: the
+ * interviewer is busy in all of them.
+ */
 function Pulses() {
 	const format = useFormat();
 
@@ -273,7 +283,7 @@ function Pulses() {
 	);
 }
 
-// One dot, running out from the centre to its call again and again, at its own offset.
+/** One dot, running out from the centre to its call again and again, at its own offset. */
 function Pulse({ slot }: { slot: Slot }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();

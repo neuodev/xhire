@@ -10,14 +10,14 @@ const relevance: ClefQuestion = {
 	criteria: { unrelated: "No role close to this one.", "same-role": "This role." },
 };
 
-// Answers the next request, and returns the mock to inspect it.
+/** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: unknown) {
 	return vi
 		.spyOn(globalThis, "fetch")
 		.mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
 
-// Workers AI's envelope around Clef's answers.
+/** Workers AI's envelope around Clef's answers. */
 function answered(answers: object) {
 	return {
 		success: true,

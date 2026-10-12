@@ -7,7 +7,7 @@ import { chosenSkill } from "@/schemas/skills";
 const skills = new Skills();
 const jobs = new Jobs();
 
-// The names of a search's results, in order.
+/** The names of a search's results, in order. */
 async function searchNames(query: string): Promise<(string | null)[]> {
 	return (await skills.search(newOrgId(), query)).map((skill) => skill.name.en);
 }

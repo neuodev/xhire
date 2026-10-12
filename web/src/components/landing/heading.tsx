@@ -1,5 +1,7 @@
-// A section's opening: a small eyebrow over the title, then, when it needs one, a line saying
-// what it shows.
+/**
+ * A section's opening: a small eyebrow over the title, then, when it needs one, a line saying
+ * what it shows.
+ */
 export function Heading({
 	eyebrow,
 	title,

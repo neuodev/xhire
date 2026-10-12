@@ -12,13 +12,16 @@ import { Mark } from "@/shared/brand";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 
-// Frames the grey rows take to leave, and the three that stay take to close up after them.
+/** Frames the grey rows take to leave, and the three that stay take to close up after them. */
 const LEAVE = 6;
+/** Frames the three that stay take to close up after the grey rows leave. */
 const CLOSE = 12;
 
-// The profiles from the screening scene, in its column. On "يستاهل" the three who deserve a
-// call are ringed blue and the rest grey out; then the grey ones leave, the three close up
-// around the middle one and each starts its own small call with Xhire.
+/**
+ * The profiles from the screening scene, in its column. On "يستاهل" the three who deserve a
+ * call are ringed blue and the rest grey out; then the grey ones leave, the three close up
+ * around the middle one and each starts its own small call with Xhire.
+ */
 export function Shortlist() {
 	const sorted = [...ENTRIES].sort((a, b) => Number(a.slot !== null) - Number(b.slot !== null));
 	return sorted.map((entry) => (
@@ -30,8 +33,10 @@ export function Shortlist() {
 	));
 }
 
-// One row. `order` is its place in the column of five, top first; the grey rows are drawn
-// first so the ones that stay pass over them while closing up.
+/**
+ * One row. `order` is its place in the column of five, top first; the grey rows are drawn
+ * first so the ones that stay pass over them while closing up.
+ */
 function Row({ entry, order }: { entry: Entry; order: number }) {
 	const frame = useCurrentFrame();
 	const { column } = useLayout();
@@ -70,9 +75,11 @@ function Row({ entry, order }: { entry: Entry; order: number }) {
 
 type Column = { left: number; centred: number; before: number; after: number };
 
-// How far from its place the column sits: centred in the frame until it glides aside to make
-// room for the call. Landscape: 560 px right (its middle at x 960), gliding left. Portrait:
-// 140 px left (its middle at x 540), gliding right.
+/**
+ * How far from its place the column sits: centred in the frame until it glides aside to make
+ * room for the call. Landscape: 560 px right (its middle at x 960), gliding left. Portrait:
+ * 140 px left (its middle at x 540), gliding right.
+ */
 function slide({ frame, column }: { frame: number; column: Column }): number {
 	const centred = column.centred - SHORTLIST.width / 2 - column.left;
 	return interpolate(frame, [beats.slide, beats.slide + 14], [centred, 0], {
@@ -81,8 +88,10 @@ function slide({ frame, column }: { frame: number; column: Column }): number {
 	});
 }
 
-// How much of a row shows: a deserving row stays whole; a grey one dims to 35% on "يستاهل"
-// and leaves just before "بيعمله", as the others start closing up.
+/**
+ * How much of a row shows: a deserving row stays whole; a grey one dims to 35% on "يستاهل"
+ * and leaves just before "بيعمله", as the others start closing up.
+ */
 function fate({ frame, slot }: { frame: number; slot: number | null }): number {
 	if (slot !== null) return 1;
 	const dim = interpolate(frame, [beats.pick, beats.pick + 8], [1, 0.35], clamp);
@@ -90,10 +99,12 @@ function fate({ frame, slot }: { frame: number; slot: number | null }): number {
 	return dim * leave;
 }
 
-// A row's top: its place among five, then, for the ones that stay, their slot among three.
-// Landscape: خالد goes from 158 to 278, مصطفى stays at 398 and يوسف rises from 638 to 518.
-// Portrait, where the three also rise to sit beside the call: خالد goes from 458 to 352,
-// مصطفى from 698 to 472 and يوسف from 938 to 592.
+/**
+ * A row's top: its place among five, then, for the ones that stay, their slot among three.
+ * Landscape: خالد goes from 158 to 278, مصطفى stays at 398 and يوسف rises from 638 to 518.
+ * Portrait, where the three also rise to sit beside the call: خالد goes from 458 to 352,
+ * مصطفى from 698 to 472 and يوسف from 938 to 592.
+ */
 function top({
 	frame,
 	order,
@@ -112,13 +123,13 @@ function top({
 	return interpolate(frame, [start, start + CLOSE], [before, after], { ...clamp, easing: glide });
 }
 
-// How much of the blue ring is drawn: the three deserving rows, top to bottom, two frames apart.
+/** How much of the blue ring is drawn: the three deserving rows, top to bottom, two frames apart. */
 function ring({ frame, slot }: { frame: number; slot: number | null }): number {
 	if (slot === null) return 0;
 	return progress({ frame, at: beats.pick + slot * 2, frames: 12 });
 }
 
-// The blue outline of the row whose call we follow, as its call opens beside it.
+/** The blue outline of the row whose call we follow, as its call opens beside it. */
 function Focus({ slot }: { slot: number | null }) {
 	const frame = useCurrentFrame();
 	if (slot !== FOCUS) return null;
@@ -136,8 +147,10 @@ function Focus({ slot }: { slot: number | null }) {
 	);
 }
 
-// The applicant's name in the film's language over their role in English, as in the screening
-// scene.
+/**
+ * The applicant's name in the film's language over their role in English, as in the screening
+ * scene.
+ */
 function Identity({ entry }: { entry: Entry }) {
 	return (
 		<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
@@ -149,8 +162,10 @@ function Identity({ entry }: { entry: Entry }) {
 	);
 }
 
-// The row's far end: the sources the screening read, which give way to a live call once the
-// row's call starts.
+/**
+ * The row's far end: the sources the screening read, which give way to a live call once the
+ * row's call starts.
+ */
 function End({ entry }: { entry: Entry }) {
 	const frame = useCurrentFrame();
 	const on = live({ frame, slot: entry.slot });
@@ -166,14 +181,16 @@ function End({ entry }: { entry: Entry }) {
 	);
 }
 
-// How far a row's call has started: never for a grey row; for the three, top to bottom, two
-// frames apart from just after "بيعمله".
+/**
+ * How far a row's call has started: never for a grey row; for the three, top to bottom, two
+ * frames apart from just after "بيعمله".
+ */
 function live({ frame, slot }: { frame: number; slot: number | null }): number {
 	if (slot === null) return 0;
 	return progress({ frame, at: beats.focus + 4 + slot * 2, frames: 8 });
 }
 
-// GitHub, LinkedIn and the portfolio, as the screening scene's profiles show them.
+/** GitHub, LinkedIn and the portfolio, as the screening scene's profiles show them. */
 function Sources({ opacity }: { opacity: number }) {
 	if (opacity <= 0) return null;
 
@@ -192,7 +209,7 @@ function Sources({ opacity }: { opacity: number }) {
 	);
 }
 
-// A small call: the Xhire mark on ink beside its voice, speaking.
+/** A small call: the Xhire mark on ink beside its voice, speaking. */
 function Live({ seed, opacity }: { seed: string; opacity: number }) {
 	if (opacity <= 0) return null;
 
@@ -233,7 +250,7 @@ function Disc() {
 	);
 }
 
-// Both ends sit against the row's end edge (its left, in Arabic), vertically centred.
+/** Both ends sit against the row's end edge (its left, in Arabic), vertically centred. */
 const end = {
 	position: "absolute",
 	insetInlineEnd: 0,

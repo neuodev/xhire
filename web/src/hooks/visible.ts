@@ -2,8 +2,10 @@
 
 import { type RefObject, useEffect, useState } from "react";
 
-// Whether an element is on screen: what starts an animation once its section is reached and
-// pauses it after the visitor scrolls past.
+/**
+ * Whether an element is on screen: what starts an animation once its section is reached and
+ * pauses it after the visitor scrolls past.
+ */
 export function useVisible(ref: RefObject<Element | null>): boolean {
 	const [visible, setVisible] = useState(false);
 

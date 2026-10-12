@@ -38,9 +38,11 @@ import { useVisible } from "@/hooks/visible";
 
 type Change = (stage: Stage, value: number) => void;
 
-// What a job costs, told with the video's river, on one screen: the visitor sets how many
-// candidates reach each stage, watches the river take that shape, and reads the price beside
-// it, before and after the waitlist discount.
+/**
+ * What a job costs, told with the video's river, on one screen: the visitor sets how many
+ * candidates reach each stage, watches the river take that shape, and reads the price beside
+ * it, before and after the waitlist discount.
+ */
 export function Pricing() {
 	const t = useTranslations("pricing");
 	const [counts, setCounts] = useState(START);
@@ -68,8 +70,10 @@ export function Pricing() {
 	);
 }
 
-// The river under its counts, each over its own gate. It draws itself in the first time it is
-// seen and flows only while on screen.
+/**
+ * The river under its counts, each over its own gate. It draws itself in the first time it is
+ * seen and flows only while on screen.
+ */
 function River({ counts }: { counts: Counts }) {
 	const box = useRef<HTMLDivElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
@@ -99,7 +103,7 @@ function River({ counts }: { counts: Counts }) {
 	);
 }
 
-// A column centred on a stage's gate, fading in as the river reaches it.
+/** A column centred on a stage's gate, fading in as the river reaches it. */
 function Gate({ stage, shown, children }: { stage: Stage; shown: number; children: ReactNode }) {
 	return (
 		<div
@@ -132,8 +136,10 @@ function Count({ stage, value }: { stage: Stage; value: number }) {
 	);
 }
 
-// A stage's control: its name, with a hint on what happens at the stage, and its price per
-// candidate; its exact count to type or step; and a slider for the big moves.
+/**
+ * A stage's control: its name, with a hint on what happens at the stage, and its price per
+ * candidate; its exact count to type or step; and a slider for the big moves.
+ */
 function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; onChange: Change }) {
 	const t = useTranslations("pricing");
 	const { min, max } = limits(counts)[stage];
@@ -178,15 +184,17 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 	);
 }
 
-// A stage's price per candidate; the shortlist's is free.
+/** A stage's price per candidate; the shortlist's is free. */
 function Price({ stage }: { stage: Stage }) {
 	const t = useTranslations("pricing");
 	if (stage === "shortlist") return t("free");
 	return t("each", { price: PRICE[stage] });
 }
 
-// The price, the first thing read: the waitlist price, the full one it replaces and the saving,
-// then the bill behind it and the way to claim it.
+/**
+ * The price, the first thing read: the waitlist price, the full one it replaces and the saving,
+ * then the bill behind it and the way to claim it.
+ */
 function Total({ counts }: { counts: Counts }) {
 	const t = useTranslations();
 	const full = fullPrice(counts);
@@ -253,8 +261,10 @@ function Line({ stage, count }: { stage: PaidStage; count: number }) {
 	);
 }
 
-// An amount in pounds, the currency after the number in both languages. A large amount (the
-// total) sits at the start of its line; a struck one is the one the discount replaces.
+/**
+ * An amount in pounds, the currency after the number in both languages. A large amount (the
+ * total) sits at the start of its line; a struck one is the one the discount replaces.
+ */
 function Money({
 	value,
 	large = false,
@@ -282,7 +292,7 @@ function Money({
 	);
 }
 
-// The canvas's drawn width, in CSS pixels, with its backing store sized for the screen.
+/** The canvas's drawn width, in CSS pixels, with its backing store sized for the screen. */
 function useCanvasWidth(canvas: RefObject<HTMLCanvasElement | null>): number {
 	const [width, setWidth] = useState(0);
 
@@ -302,8 +312,10 @@ function useCanvasWidth(canvas: RefObject<HTMLCanvasElement | null>): number {
 	return width;
 }
 
-// The design tokens the river paints with, resolved for the page's theme, and again whenever
-// the device switches theme.
+/**
+ * The design tokens the river paints with, resolved for the page's theme, and again whenever
+ * the device switches theme.
+ */
 function usePalette(canvas: RefObject<HTMLCanvasElement | null>): Palette | null {
 	const [palette, setPalette] = useState<Palette | null>(null);
 

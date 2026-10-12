@@ -5,7 +5,7 @@ import { Booker } from "@/components/landing/booking/booker";
 import { CAL, getEvent } from "@/components/landing/booking/cal";
 import { Heading } from "@/components/landing/heading";
 
-// The page's last section: book a demo on the team's Cal.com calendar, in our own booker.
+/** The page's last section: book a demo on the team's Cal.com calendar, in our own booker. */
 export async function Booking() {
 	const t = await getTranslations("booking");
 
@@ -20,7 +20,7 @@ export async function Booking() {
 	);
 }
 
-// The booker, or when Cal.com can't be reached, a way to book there directly.
+/** The booker, or when Cal.com can't be reached, a way to book there directly. */
 async function Calendar() {
 	const t = await getTranslations("booking");
 	const event = await getEvent();

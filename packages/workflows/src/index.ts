@@ -1,5 +1,7 @@
-// `@xhire/workflows`: the contract between web and the engine, the names, ids and inputs both
-// ends of a workflow must agree on. Free of any runtime, so the engine's workflow code
-// imports it inside Temporal's sandbox. Web starts workflows with `@xhire/workflows/client`.
+/**
+ * `@xhire/workflows`: the contract between web and the engine, the names, ids and inputs both
+ * ends of a workflow must agree on. Free of any runtime, so the engine's workflow code
+ * imports it inside Temporal's sandbox. Web starts workflows with `@xhire/workflows/client`.
+ */
 export * from "@/application";
 export * from "@/temporal";

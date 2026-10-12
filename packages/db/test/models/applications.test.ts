@@ -8,7 +8,7 @@ import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
 import { MAX_MONTHLY_SALARY, type Salary } from "@/schemas/applications";
 
-// The salary these tests apply with, unless they say otherwise.
+/** The salary these tests apply with, unless they say otherwise. */
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 
 const applications = new Applications();

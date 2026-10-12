@@ -2,8 +2,10 @@ import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// Tests run inside workerd against a real D1 database (Miniflare's, backed by SQLite),
-// built from the same migrations production runs. Every test file gets its own copy.
+/**
+ * Tests run inside workerd against a real D1 database (Miniflare's, backed by SQLite),
+ * built from the same migrations production runs. Every test file gets its own copy.
+ */
 export default defineConfig(async () => {
 	const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
 

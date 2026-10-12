@@ -10,8 +10,10 @@ import type { ReactNode } from "react";
 
 import { Logo } from "@/components/logo";
 
-// The recruiter's navigation. The company switcher heads it: everything below is that
-// company's.
+/**
+ * The recruiter's navigation. The company switcher heads it: everything below is that
+ * company's.
+ */
 export function RecruiterSidebar() {
 	const t = useTranslations("sidebar");
 
@@ -23,8 +25,10 @@ export function RecruiterSidebar() {
 	);
 }
 
-// The candidate's navigation. Candidates belong to no company, so our logo heads it. A job's
-// public page counts as browsing the jobs.
+/**
+ * The candidate's navigation. Candidates belong to no company, so our logo heads it. A job's
+ * public page counts as browsing the jobs.
+ */
 export function CandidateSidebar() {
 	const t = useTranslations("sidebar");
 
@@ -43,9 +47,11 @@ export function CandidateSidebar() {
 	);
 }
 
-// Either side's sidebar, at the start of the line: the right in Arabic, the left in English. Its
-// head is level with the page's navbar, so the two hairlines meet as one, and the user's menu
-// (profile, sign out) sits at its foot.
+/**
+ * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. Its
+ * head is level with the page's navbar, so the two hairlines meet as one, and the user's menu
+ * (profile, sign out) sits at its foot.
+ */
 function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	const t = useTranslations("sidebar");
 
@@ -62,8 +68,10 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	);
 }
 
-// The user's button fills the sidebar's width and no more: a long name, or the email shown
-// before a candidate has given one, ends in an ellipsis rather than running into the page.
+/**
+ * The user's button fills the sidebar's width and no more: a long name, or the email shown
+ * before a candidate has given one, ends in an ellipsis rather than running into the page.
+ */
 const userButtonAppearance = {
 	elements: {
 		rootBox: "w-full! min-w-0!",
@@ -89,7 +97,7 @@ function Switcher() {
 	);
 }
 
-// Our logo in the page's language, leading back to the jobs.
+/** Our logo in the page's language, leading back to the jobs. */
 function Brand() {
 	return (
 		<Link href={route("cJobs")} data-track="home" className="px-2 text-base">
@@ -100,7 +108,7 @@ function Brand() {
 
 type NavLinkProps = {
 	to: StaticRouteName;
-	// The routes this link is current on: its own, and the pages under it.
+	/** The routes this link is current on: its own, and the pages under it. */
 	current: readonly RouteName[];
 	icon: LucideIcon;
 	label: string;

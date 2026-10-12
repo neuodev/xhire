@@ -6,7 +6,7 @@ import { PEOPLE } from "@/projects/explainer/components/screening/people";
 import { LucideFileText } from "@/shared/icons";
 import { border, color, radius, space } from "@/shared/theme";
 
-// CVs entering from the right at a steady pace, one after another, into the lens.
+/** CVs entering from the right at a steady pace, one after another, into the lens. */
 export function Stream() {
 	return PEOPLE.map((person, order) => (
 		<Cv
@@ -16,7 +16,7 @@ export function Stream() {
 	));
 }
 
-// One CV card sliding left at constant speed until the lens covers it.
+/** One CV card sliding left at constant speed until the lens covers it. */
 function Cv({ order }: { order: number }) {
 	const frame = useCurrentFrame();
 	const { cv, lens } = useLayout();
@@ -56,14 +56,16 @@ function Cv({ order }: { order: number }) {
 	);
 }
 
-// How much of a CV shows as it enters: whole when it slides in from off the frame (landscape);
-// in portrait it starts inside the safe zone, so it fades in over its first `fade` frames.
+/**
+ * How much of a CV shows as it enters: whole when it slides in from off the frame (landscape);
+ * in portrait it starts inside the safe zone, so it fades in over its first `fade` frames.
+ */
 function entrance({ frame, start, fade }: { frame: number; start: number; fade: number | null }) {
 	if (fade === null) return 1;
 	return interpolate(frame, [start, start + fade], [0, 1], clamp);
 }
 
-// A grey line of text on a CV.
+/** A grey line of text on a CV. */
 function Bar({ width }: { width: number }) {
 	return (
 		<div

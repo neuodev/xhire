@@ -1,17 +1,19 @@
 import { safe, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
-// E.164: a plus, a country code, then the number, digits only, 8 to 15 of them in all.
+/** E.164: a plus, a country code, then the number, digits only, 8 to 15 of them in all. */
 export const PHONE = /^\+[1-9]\d{7,14}$/;
 
-// GitHub's rule for usernames: letters, digits and single hyphens between them, up to 39.
+/** GitHub's rule for usernames: letters, digits and single hyphens between them, up to 39. */
 export const GITHUB_USERNAME = /^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-Za-z\d])){0,38}$/;
 
-// A LinkedIn profile's custom URL: 3 to 100 letters (in any script), digits and hyphens.
+/** A LinkedIn profile's custom URL: 3 to 100 letters (in any script), digits and hyphens. */
 export const LINKEDIN_USERNAME = /^[\p{L}\p{N}-]{3,100}$/u;
 
-// A phone number as people type it, in E.164: spaces, dashes, dots and brackets go, a leading
-// 00 becomes +, and an Egyptian mobile written locally (01001234567) gets Egypt's +20.
+/**
+ * A phone number as people type it, in E.164: spaces, dashes, dots and brackets go, a leading
+ * 00 becomes +, and an Egyptian mobile written locally (01001234567) gets Egypt's +20.
+ */
 export function toPhone(typed: string): string {
 	const compact = typed.replace(/[\s\-.()]/g, "");
 	if (compact.startsWith("00")) return `+${compact.slice(2)}`;
@@ -19,25 +21,27 @@ export function toPhone(typed: string): string {
 	return compact;
 }
 
-// A host name with at least one dot: "behance.net", never a bare word such as "htttps".
+/** A host name with at least one dot: "behance.net", never a bare word such as "htttps". */
 export const DOMAIN = /^([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,}$/i;
 
-// A link as people paste it, as an https URL: "behance.net/sara" reads as
-// "https://behance.net/sara". Empty stays empty, and anything already starting with a scheme
-// (even a mistyped one, "htttps://") stays as typed, for the URL check to judge: prefixing it
-// would turn the typo into a host.
+/**
+ * A link as people paste it, as an https URL: "behance.net/sara" reads as
+ * "https://behance.net/sara". Empty stays empty, and anything already starting with a scheme
+ * (even a mistyped one, "htttps://") stays as typed, for the URL check to judge: prefixing it
+ * would turn the typo into a host.
+ */
 export function toUrl(typed: string): string {
 	const trimmed = typed.trim();
 	if (trimmed === "" || /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) return trimmed;
 	return `https://${trimmed}`;
 }
 
-// An https URL on a real domain, as a portfolio link.
+/** An https URL on a real domain, as a portfolio link. */
 export function httpsUrl(params?: { message: string }) {
 	return z.url({ protocol: /^https$/, hostname: DOMAIN, ...params }).max(500);
 }
 
-// A GitHub username as people give it: the name, @name, or their profile's URL.
+/** A GitHub username as people give it: the name, @name, or their profile's URL. */
 export function toGithubUsername(typed: string): string {
 	return typed
 		.trim()
@@ -46,8 +50,10 @@ export function toGithubUsername(typed: string): string {
 		.replace(/[/?#].*$/, "");
 }
 
-// A LinkedIn username as people give it: the name, or their profile's URL on any of LinkedIn's
-// country subdomains (eg.linkedin.com/in/sara-ali/?originalSubdomain=eg gives sara-ali).
+/**
+ * A LinkedIn username as people give it: the name, or their profile's URL on any of LinkedIn's
+ * country subdomains (eg.linkedin.com/in/sara-ali/?originalSubdomain=eg gives sara-ali).
+ */
 export function toLinkedinUsername(typed: string): string {
 	const name = typed
 		.trim()
@@ -59,24 +65,30 @@ export function toLinkedinUsername(typed: string): string {
 	return decoded.unwrap();
 }
 
-// The most years of experience a candidate can give: a whole career, and no more.
+/** The most years of experience a candidate can give: a whole career, and no more. */
 export const MAX_EXPERIENCE_YEARS = 50;
 
-// The most skills a candidate can list: their strongest, not everything they once touched.
+/** The most skills a candidate can list: their strongest, not everything they once touched. */
 export const MAX_CANDIDATE_SKILLS = 30;
 
-// What a candidate tells us about themselves, as saved here. Their name is in their Clerk account
-// instead (see migrations/0009_candidate_identity.sql).
+/**
+ * What a candidate tells us about themselves, as saved here. Their name is in their Clerk account
+ * instead (see migrations/0009_candidate_identity.sql).
+ */
 export const CandidateProfileSchema = z.strictObject({
-	// In E.164. Null only for a candidate whose phone migration 0009 dropped, until they next save
-	// it (see migrations/0010_candidate_phone.sql).
+	/**
+	 * In E.164. Null only for a candidate whose phone migration 0009 dropped, until they next save
+	 * it (see migrations/0010_candidate_phone.sql).
+	 */
 	phone: z.string().regex(PHONE).nullable(),
 	locationId: z.uuid(),
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
 	portfolio: httpsUrl().nullable(),
-	// Whole years, 0 for someone starting out. Null only for a candidate who onboarded before we
-	// asked, until they next save their profile.
+	/**
+	 * Whole years, 0 for someone starting out. Null only for a candidate who onboarded before we
+	 * asked, until they next save their profile.
+	 */
 	experienceYears: z.number().int().min(0).max(MAX_EXPERIENCE_YEARS).nullable(),
 });
 

@@ -4,10 +4,12 @@ import { AGENT_TASKS, OrgIdSchema, safePromise } from "@xhire/common";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
-// The token our LiveKit agent presents to /mcp. Web signs it when it dispatches the agent and
-// verifies it here, so the secret never leaves web; the agent only carries it. It grants one
-// task on one job, nothing else. jose rather than jsonwebtoken: it runs on Web Crypto, which
-// Cloudflare Workers have natively.
+/**
+ * The token our LiveKit agent presents to /mcp. Web signs it when it dispatches the agent and
+ * verifies it here, so the secret never leaves web; the agent only carries it. It grants one
+ * task on one job, nothing else. jose rather than jsonwebtoken: it runs on Web Crypto, which
+ * Cloudflare Workers have natively.
+ */
 const ISSUER = "xhire/web";
 const AUDIENCE = "xhire/mcp";
 
@@ -19,7 +21,7 @@ export const AgentClaimsSchema = z.strictObject({
 
 export type AgentClaims = z.infer<typeof AgentClaimsSchema>;
 
-// Read on use, so a missing secret breaks only the agent, not every page.
+/** Read on use, so a missing secret breaks only the agent, not every page. */
 function secret(): Uint8Array {
 	const value = z
 		.string()
@@ -41,8 +43,10 @@ export async function signAgentToken(claims: AgentClaims): Promise<string> {
 	);
 }
 
-// The claims of a valid agent token, or null for anything else (a Clerk OAuth token, an
-// expired or forged one).
+/**
+ * The claims of a valid agent token, or null for anything else (a Clerk OAuth token, an
+ * expired or forged one).
+ */
 export async function verifyAgentToken(token: string): Promise<AgentClaims | null> {
 	const verified = await safePromise(
 		jwtVerify(token, secret(), { issuer: ISSUER, audience: AUDIENCE, algorithms: ["HS256"] }),

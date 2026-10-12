@@ -4,9 +4,11 @@ import { db } from "@/db";
 import { type Screening, ScreeningSchema } from "@/schemas/screenings";
 
 export class Screenings {
-	// Saves what screening one source of an application found, replacing an earlier run of the
-	// same source: screening again (a new version of the algorithm, say) overwrites, never
-	// duplicates.
+	/**
+	 * Saves what screening one source of an application found, replacing an earlier run of the
+	 * same source: screening again (a new version of the algorithm, say) overwrites, never
+	 * duplicates.
+	 */
 	async save(screening: Screening): Promise<void> {
 		const { report, ...rest } = ScreeningSchema.parse(screening);
 		const row = { ...rest, report: JSON.stringify(report) };
@@ -24,7 +26,7 @@ export class Screenings {
 			.execute();
 	}
 
-	// What screening the source of the application found; null before it ran.
+	/** What screening the source of the application found; null before it ran. */
 	async get(applicationId: string, source: Screening["source"]): Promise<Screening | null> {
 		const row = await db
 			.selectFrom("screenings")

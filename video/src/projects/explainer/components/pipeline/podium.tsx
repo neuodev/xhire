@@ -14,24 +14,28 @@ import { prose } from "@/projects/explainer/language";
 import { color, radius } from "@/shared/theme";
 import { numeral } from "@/shared/type";
 
-// Each rank's place in the row, counting from the start (right, where Arabic reads from): the
-// first in the middle where the river ends, the second and third beside it, the fourth and
-// fifth outside them. English mirrors the row with the river: the second to the left of the
-// first, and the row around x 580.
-//
-//   x:     176   312   448   584   720   (left edges, 104 + 32 apart)
-//   rank:   5     3     1     2     4
+/**
+ * Each rank's place in the row, counting from the start (right, where Arabic reads from): the
+ * first in the middle where the river ends, the second and third beside it, the fourth and
+ * fifth outside them. English mirrors the row with the river: the second to the left of the
+ * first, and the row around x 580.
+ *
+ *   x:     176   312   448   584   720   (left edges, 104 + 32 apart)
+ *   rank:   5     3     1     2     4
+ */
 const PLACES: Record<number, number> = { 1: 0, 2: 1, 3: -1, 4: 2, 5: -2 };
 
-// Where the river ends on screen, in the language being drawn: the five come out of it.
+/** Where the river ends on screen, in the language being drawn: the five come out of it. */
 function mouth(): { x: number; y: number } {
 	const point = project({ point: { x: RIVER.left, y: RIVER.middle }, format: "portrait" });
 	return { ...point, x: onScreen({ x: point.x, format: "portrait" }) };
 }
 
-// Portrait's best five: their faces come out of the river's end one by one, the first into the
-// middle, and line up under it. On "أحسن" the first lifts with a blue ring and its rank, and
-// the other four step back.
+/**
+ * Portrait's best five: their faces come out of the river's end one by one, the first into the
+ * middle, and line up under it. On "أحسن" the first lifts with a blue ring and its rank, and
+ * the other four step back.
+ */
 export function Podium({ gone }: { gone: number }) {
 	return (
 		<AbsoluteFill style={{ opacity: 1 - gone, scale: 1 - 0.06 * gone }}>
@@ -45,8 +49,10 @@ export function Podium({ gone }: { gone: number }) {
 	);
 }
 
-// One of the five: it slides out of the river's mouth to its place, growing from a dot.
-// Example: the second starts 3 frames after the first and lands 136 px right of it.
+/**
+ * One of the five: it slides out of the river's mouth to its place, growing from a dot.
+ * Example: the second starts 3 frames after the first and lands 136 px right of it.
+ */
 function Face({ person }: { person: Person }) {
 	const frame = useCurrentFrame();
 	const place = PLACES[person.rank];
@@ -95,7 +101,7 @@ function Face({ person }: { person: Person }) {
 	);
 }
 
-// The first one's rank, a blue badge on its top corner at the start side.
+/** The first one's rank, a blue badge on its top corner at the start side. */
 function Rank({ person, shown }: { person: Person; shown: number }) {
 	if (person.rank !== 1 || shown <= 0) return null;
 

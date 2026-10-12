@@ -1,7 +1,9 @@
 import { cx } from "class-variance-authority";
 
-// DESIGN.md's one flourish: the mesh gradient, blooming behind the hero the way it does on the
-// video's end card. Five soft blobs drift slowly, out of step; it never takes clicks.
+/**
+ * DESIGN.md's one flourish: the mesh gradient, blooming behind the hero the way it does on the
+ * video's end card. Five soft blobs drift slowly, out of step; it never takes clicks.
+ */
 export function Mesh({ className }: { className?: string }) {
 	return (
 		<div

@@ -1,32 +1,38 @@
-// What a job costs on the landing's pricing section: how many candidates reach each stage,
-// what each of them costs, and the rules that keep the counts possible.
-//
-// A job's candidates go through five stages, in this order:
-//
-//   applied → call → task → interview → shortlist
-//
-// Each stage holds at most the candidates who got through the one before it: 150 apply, 45
-// of them get the screening call, 20 of those take the technical task, 10 of those are
-// interviewed, 5 of those are shortlisted. The company pays per candidate per stage; the
-// shortlist is free, since it is what the other stages produce rather than more work.
+/**
+ * What a job costs on the landing's pricing section: how many candidates reach each stage,
+ * what each of them costs, and the rules that keep the counts possible.
+ *
+ * A job's candidates go through five stages, in this order:
+ *
+ *   applied → call → task → interview → shortlist
+ *
+ * Each stage holds at most the candidates who got through the one before it: 150 apply, 45
+ * of them get the screening call, 20 of those take the technical task, 10 of those are
+ * interviewed, 5 of those are shortlisted. The company pays per candidate per stage; the
+ * shortlist is free, since it is what the other stages produce rather than more work.
+ */
 
-// The stages in order. Everything below follows this list, so adding a stage means adding
-// it here and filling in each record keyed by it.
+/**
+ * The stages in order. Everything below follows this list, so adding a stage means adding
+ * it here and filling in each record keyed by it.
+ */
 export const STAGES = ["applied", "call", "task", "interview", "shortlist"] as const;
 export type Stage = (typeof STAGES)[number];
 
-// The stages the company pays for: every one but the shortlist.
+/** The stages the company pays for: every one but the shortlist. */
 export const PAID = ["applied", "call", "task", "interview"] as const;
 export type PaidStage = (typeof PAID)[number];
 
-// How many candidates reach each stage: { applied: 150, call: 45, … }.
+/** How many candidates reach each stage: { applied: 150, call: 45, … }. */
 export type Counts = Record<Stage, number>;
 
-// The price per candidate at each paid stage, in EGP. These are the cost model's prices
-// (src/cost) as the pricing simulator at /dev/pricing shows them, and the simulator opens on
-// them: screening and the technical task at about a 70% gross margin, the screening call and
-// the interview lower (60% and 56%) to keep the two calls within reach. Change them here, and
-// both the landing and the simulator follow.
+/**
+ * The price per candidate at each paid stage, in EGP. These are the cost model's prices
+ * (src/cost) as the pricing simulator at /dev/pricing shows them, and the simulator opens on
+ * them: screening and the technical task at about a 70% gross margin, the screening call and
+ * the interview lower (60% and 56%) to keep the two calls within reach. Change them here, and
+ * both the landing and the simulator follow.
+ */
 export const PRICE: Record<PaidStage, number> = {
 	applied: 8,
 	call: 60,
@@ -34,19 +40,23 @@ export const PRICE: Record<PaidStage, number> = {
 	interview: 220,
 };
 
-// Off the whole bill, for everyone who joins the waitlist before launch.
+/** Off the whole bill, for everyone who joins the waitlist before launch. */
 export const WAITLIST_DISCOUNT = 0.2;
 export const DISCOUNT_LABEL = `${WAITLIST_DISCOUNT * 100}%`;
 
-// Where the sliders start: a typical job, a little under a third of applicants called, and
-// each later stage about half of the one before. Its full price is 6,340 EGP (fullPrice).
+/**
+ * Where the sliders start: a typical job, a little under a third of applicants called, and
+ * each later stage about half of the one before. Its full price is 6,340 EGP (fullPrice).
+ */
 export const START: Counts = { applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 };
 
 export const MOST_APPLICANTS = 500;
 export const MOST_SHORTLISTED = 20;
 
-// Each stage's fixed bounds, before the stage ahead of it narrows them: the fewest
-// candidates it can hold, and the most whatever came before.
+/**
+ * Each stage's fixed bounds, before the stage ahead of it narrows them: the fewest
+ * candidates it can hold, and the most whatever came before.
+ */
 const BOUNDS: Record<Stage, { min: number; cap: number }> = {
 	applied: { min: 20, cap: MOST_APPLICANTS },
 	call: { min: 1, cap: MOST_APPLICANTS },
@@ -57,19 +67,21 @@ const BOUNDS: Record<Stage, { min: number; cap: number }> = {
 
 type Limit = { min: number; max: number };
 
-// What each stage's slider and stepper allow: at most the count of the stage before it, and
-// never past its cap. The applicants have no stage before them.
-//
-//   limits({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
-//   → applied   { min: 20, max: 500 }
-//     call      { min: 1,  max: 150 }   everyone who applied
-//     task      { min: 1,  max: 45 }    everyone who was called
-//     interview { min: 1,  max: 20 }
-//     shortlist { min: 1,  max: 10 }    everyone interviewed
-//
-// The shortlist also stops at 20, however many are interviewed:
-//
-//   limits({ …, interview: 50, … }).shortlist → { min: 1, max: 20 }
+/**
+ * What each stage's slider and stepper allow: at most the count of the stage before it, and
+ * never past its cap. The applicants have no stage before them.
+ *
+ *   limits({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
+ *   → applied   { min: 20, max: 500 }
+ *     call      { min: 1,  max: 150 }   everyone who applied
+ *     task      { min: 1,  max: 45 }    everyone who was called
+ *     interview { min: 1,  max: 20 }
+ *     shortlist { min: 1,  max: 10 }    everyone interviewed
+ *
+ * The shortlist also stops at 20, however many are interviewed:
+ *
+ *   limits({ …, interview: 50, … }).shortlist → { min: 1, max: 20 }
+ */
 export function limits(counts: Counts): Record<Stage, Limit> {
 	return recordOf((stage) => {
 		const { min, cap } = BOUNDS[stage];
@@ -79,18 +91,20 @@ export function limits(counts: Counts): Record<Stage, Limit> {
 	});
 }
 
-// The counts after one of them changed: every stage cut down to fit the ones before it, so a
-// drop carries all the way down. A stage can hold no more than any stage up to it, nor any
-// of their caps, so its settled count is the smallest of those.
-//
-//   settle({ applied: 150, call: 8, task: 20, interview: 10, shortlist: 5 })
-//   → { applied: 150, call: 8, task: 8, interview: 8, shortlist: 5 }
-//     (task: the smallest of 150, 8 and 20 is 8)
-//
-// Raising a stage never raises the ones after it:
-//
-//   settle({ applied: 150, call: 100, task: 20, interview: 10, shortlist: 5 })
-//   → unchanged
+/**
+ * The counts after one of them changed: every stage cut down to fit the ones before it, so a
+ * drop carries all the way down. A stage can hold no more than any stage up to it, nor any
+ * of their caps, so its settled count is the smallest of those.
+ *
+ *   settle({ applied: 150, call: 8, task: 20, interview: 10, shortlist: 5 })
+ *   → { applied: 150, call: 8, task: 8, interview: 8, shortlist: 5 }
+ *     (task: the smallest of 150, 8 and 20 is 8)
+ *
+ * Raising a stage never raises the ones after it:
+ *
+ *   settle({ applied: 150, call: 100, task: 20, interview: 10, shortlist: 5 })
+ *   → unchanged
+ */
 export function settle(counts: Counts): Counts {
 	return recordOf((stage) => {
 		const upToStage = STAGES.slice(0, STAGES.indexOf(stage) + 1);
@@ -98,24 +112,28 @@ export function settle(counts: Counts): Counts {
 	});
 }
 
-// The full price of a job, before the waitlist discount: each paid stage's candidates times
-// its price, added up.
-//
-//   fullPrice({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
-//   = 150 × 8 + 45 × 60 + 20 × 12 + 10 × 220
-//   = 1,200 + 2,700 + 240 + 2,200
-//   = 6,340 EGP (5,072 EGP after the 20% waitlist discount)
+/**
+ * The full price of a job, before the waitlist discount: each paid stage's candidates times
+ * its price, added up.
+ *
+ *   fullPrice({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
+ *   = 150 × 8 + 45 × 60 + 20 × 12 + 10 × 220
+ *   = 1,200 + 2,700 + 240 + 2,200
+ *   = 6,340 EGP (5,072 EGP after the 20% waitlist discount)
+ */
 export function fullPrice(counts: Counts): number {
 	return PAID.reduce((sum, stage) => sum + counts[stage] * PRICE[stage], 0);
 }
 
-// Western digits in both languages, as everywhere in the product (VOICE.md).
+/** Western digits in both languages, as everywhere in the product (VOICE.md). */
 export const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
-// The stage just before `stage`, or null for the first one.
-//
-//   stageBefore("task")    → "call"
-//   stageBefore("applied") → null
+/**
+ * The stage just before `stage`, or null for the first one.
+ *
+ *   stageBefore("task")    → "call"
+ *   stageBefore("applied") → null
+ */
 export function stageBefore(stage: Stage): Stage | null {
 	const index = STAGES.indexOf(stage);
 	// `.at(-1)` would wrap round to the last stage, so the first one is checked first.
@@ -123,7 +141,7 @@ export function stageBefore(stage: Stage): Stage | null {
 	return STAGES.at(index - 1) ?? null;
 }
 
-// A record with a value for every stage, in order.
+/** A record with a value for every stage, in order. */
 function recordOf<T>(valueFor: (stage: Stage) => T): Record<Stage, T> {
 	return {
 		applied: valueFor("applied"),

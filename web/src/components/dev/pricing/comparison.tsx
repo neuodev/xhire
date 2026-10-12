@@ -6,14 +6,16 @@ import type { JobStage } from "@/cost/calc";
 import { grossMargins } from "@/cost/job";
 import { type Outcome, type Scenario, simulate } from "@/cost/simulate";
 
-// The scenario beside the same job with every stage at each preset margin (30%, 50%, 70%):
-// one column per pricing, one row per number. Everything but the margins is the scenario's,
-// so the columns differ only in price.
+/**
+ * The scenario beside the same job with every stage at each preset margin (30%, 50%, 70%):
+ * one column per pricing, one row per number. Everything but the margins is the scenario's,
+ * so the columns differ only in price.
+ */
 
-// A column: its heading and the model's numbers for that pricing.
+/** A column: its heading and the model's numbers for that pricing. */
 type Column = { title: string; outcome: Outcome };
 
-// A row: its label and how to read its number from a column's outcome.
+/** A row: its label and how to read its number from a column's outcome. */
 type Row = { label: string; value(outcome: Outcome): string };
 
 export function Comparison({ scenario, outcome }: { scenario: Scenario; outcome: Outcome }) {
@@ -61,10 +63,12 @@ function ComparisonRow({ row, columns }: { row: Row; columns: Column[] }) {
 	);
 }
 
-// A price per candidate for each stage, then the job's and the month's totals.
-//
-//   "Interview, per candidate" reads stage 3 of each column: 140, 195, 320 and 220 EGP
-//   across All 30%, All 50%, All 70% and Your mix
+/**
+ * A price per candidate for each stage, then the job's and the month's totals.
+ *
+ *   "Interview, per candidate" reads stage 3 of each column: 140, 195, 320 and 220 EGP
+ *   across All 30%, All 50%, All 70% and Your mix
+ */
 function rowsFor(outcome: Outcome): Row[] {
 	const stageRows = outcome.job.stages.map((stage, index) => ({
 		label: `${stage.name}, per candidate`,
@@ -96,7 +100,7 @@ const TOTAL_ROWS: Row[] = [
 	},
 ];
 
-// A column's stage at `index`: every pricing has the same stages in the same order.
+/** A column's stage at `index`: every pricing has the same stages in the same order. */
 function stageAt(outcome: Outcome, index: number): JobStage {
 	const stage = outcome.job.stages.at(index);
 	if (!stage) throw new Error(`the job has no stage at ${index}`);

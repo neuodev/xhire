@@ -6,7 +6,7 @@ import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { SkillIcon } from "@/components/common/skills";
 import { toLocale } from "@/i18n/config";
 
-// The parts of a job's row in a list, shared by the recruiter's jobs and the candidate's.
+/** The parts of a job's row in a list, shared by the recruiter's jobs and the candidate's. */
 
 export function Title({ role }: { role: string | null }) {
 	const t = useTranslations("dashboard");
@@ -22,8 +22,10 @@ function titleOf(role: string | null, untitled: string): string {
 	return role;
 }
 
-// Seniority · employment type · workplace, as far as the job has them. A draft with none yet
-// says so, faintly, so its row keeps the shape of the others rather than collapsing to a title.
+/**
+ * Seniority · employment type · workplace, as far as the job has them. A draft with none yet
+ * says so, faintly, so its row keeps the shape of the others rather than collapsing to a title.
+ */
 export function Basics({
 	job,
 }: {
@@ -46,7 +48,7 @@ function NoDetails() {
 
 const SHOWN_SKILLS = 5;
 
-// The job's first few skills with their logos, and how many more it asks for.
+/** The job's first few skills with their logos, and how many more it asks for. */
 export function Skills({ skills }: { skills: ChosenSkill[] }) {
 	const t = useTranslations("dashboard");
 	const locale = toLocale(useLocale());
@@ -77,7 +79,7 @@ function More({ count, label }: { count: number; label: string }) {
 	return <span className="text-body-sm text-mute">{label}</span>;
 }
 
-// How long ago the job went live, or for a draft was last edited, in the page's language.
+/** How long ago the job went live, or for a draft was last edited, in the page's language. */
 export function When({ job }: { job: ListedJob }) {
 	const format = useFormatter();
 	const now = useNow();

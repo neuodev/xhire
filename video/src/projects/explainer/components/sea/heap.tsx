@@ -20,11 +20,13 @@ import { type Format, useFormat } from "@/projects/explainer/format";
 import { pick } from "@/projects/explainer/language";
 import { color } from "@/shared/theme";
 
-// How far the rest of the heap fades back while the camera is in close, so the one applicant
-// stands out against the others without hiding them: at 0.4 they keep 60% of their ink.
+/**
+ * How far the rest of the heap fades back while the camera is in close, so the one applicant
+ * stands out against the others without hiding them: at 0.4 they keep 60% of their ink.
+ */
 const RECEDE = 0.4;
 
-// The sea: 300 applicants rising into a heap, the camera diving into one and pulling back out.
+/** The sea: 300 applicants rising into a heap, the camera diving into one and pulling back out. */
 export function Heap() {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -63,17 +65,21 @@ export function Heap() {
 
 type Rising = { x: number; y: number; tilt: number };
 
-// Where a bundle is as it rises: from below the frame straight up to its spot, turning to its
-// tilt as it settles. Null before it starts.
+/**
+ * Where a bundle is as it rises: from below the frame straight up to its spot, turning to its
+ * tilt as it settles. Null before it starts.
+ */
 function rising({ spot, frame }: { spot: Spot; frame: number }): Rising | null {
 	if (frame < spot.at) return null;
 	const settled = progress({ frame, at: spot.at, frames: spot.travel });
 	return { x: spot.x, y: spot.from + (spot.y - spot.from) * settled, tilt: spot.tilt * settled };
 }
 
-// Whether any of a bundle can be in the frame (above the caption strip in landscape): its
-// centre's distance from the frame is checked against its reach on screen. At the camera's
-// closest that keeps only the dozen or so bundles around the focus.
+/**
+ * Whether any of a bundle can be in the frame (above the caption strip in landscape): its
+ * centre's distance from the frame is checked against its reach on screen. At the camera's
+ * closest that keeps only the dozen or so bundles around the focus.
+ */
 function visible({ at, view }: { at: Rising; view: Camera }): boolean {
 	const heap = HEAPS[view.format];
 	const centre = project({ point: at, view });
@@ -86,9 +92,11 @@ function visible({ at, view }: { at: Rising; view: Camera }): boolean {
 	);
 }
 
-// The on-screen size from which bundles are drawn in full: a bundle at 0.24 of its natural size
-// (in landscape 0.16 x 1.5, 212 px wide) has names 6 px tall, about where a bar and a word stop
-// looking alike. The switch falls in the fastest part of the dive and the pull back.
+/**
+ * The on-screen size from which bundles are drawn in full: a bundle at 0.24 of its natural size
+ * (in landscape 0.16 x 1.5, 212 px wide) has names 6 px tall, about where a bar and a word stop
+ * looking alike. The switch falls in the fastest part of the dive and the pull back.
+ */
 const NEAR = 0.24;
 
 function place({ at, format }: { at: Rising; format: Format }): string {
@@ -109,18 +117,22 @@ function Placed({ spot, frame, view }: { spot: Spot; frame: number; view: Camera
 	);
 }
 
-// The region the focus's shadow is drawn in, in the bundle's own units: its extent (layout.ts)
-// and room for the deeper shadow, which falls 16 below and blurs 16 each way.
-//   landscape  x -480 to 540, y -340 to 320 around the extent x -420 to 462, y -282 to 240.
-//   portrait   x -280 to 282, y -565 to 585 around the extent x -220 to 222, y -505 to 505.
+/**
+ * The region the focus's shadow is drawn in, in the bundle's own units: its extent (layout.ts)
+ * and room for the deeper shadow, which falls 16 below and blurs 16 each way.
+ *   landscape  x -480 to 540, y -340 to 320 around the extent x -420 to 462, y -282 to 240.
+ *   portrait   x -280 to 282, y -565 to 585 around the extent x -220 to 222, y -505 to 505.
+ */
 const SHADE: Record<Format, { x: number; y: number; width: number; height: number }> = {
 	landscape: { x: -480, y: -340, width: 1020, height: 660 },
 	portrait: { x: -280, y: -565, width: 562, height: 1150 },
 };
 
-// DESIGN.md's floating shadow, lifting the focus off the heap while the camera is in close.
-// In the bundle's units, each 1.25 screen px once the camera is all the way in (0.9 in
-// portrait).
+/**
+ * DESIGN.md's floating shadow, lifting the focus off the heap while the camera is in close.
+ * In the bundle's units, each 1.25 screen px once the camera is all the way in (0.9 in
+ * portrait).
+ */
 function Lift({ strength, format }: { strength: number; format: Format }) {
 	return (
 		<defs>
@@ -148,10 +160,12 @@ function Lift({ strength, format }: { strength: number; format: Format }) {
 	);
 }
 
-// The applicant the camera dives into, in its own spot of the heap, drawn last so nothing lies
-// on it. Its CV pages slide out on "CVs", its GitHub activity fills in week by week on
-// "GitHub", its three projects appear on "portfolios", each from where the reader starts: the
-// right in Arabic, the left in English.
+/**
+ * The applicant the camera dives into, in its own spot of the heap, drawn last so nothing lies
+ * on it. Its CV pages slide out on "CVs", its GitHub activity fills in week by week on
+ * "GitHub", its three projects appear on "portfolios", each from where the reader starts: the
+ * right in Arabic, the left in English.
+ */
 function Focus({ frame, view }: { frame: number; view: Camera }) {
 	const { focus } = CAST[view.format];
 	const at = rising({ spot: focus, frame });

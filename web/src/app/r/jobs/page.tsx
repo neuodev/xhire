@@ -7,8 +7,10 @@ import { JobList } from "@/components/jobs/list";
 import { Navbar } from "@/components/navbar";
 import { createJob, listJobs } from "@/server/jobs";
 
-// The organization's jobs, newest first, a page at a time (see JobList), and the way to start
-// a new one: a form posting to a server action, so it works before hydration.
+/**
+ * The organization's jobs, newest first, a page at a time (see JobList), and the way to start
+ * a new one: a form posting to a server action, so it works before hydration.
+ */
 export default async function DashboardPage() {
 	await requireRecruiter();
 	const t = await getTranslations("dashboard");

@@ -6,16 +6,18 @@ import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/common/skeleton";
 
 type NextPageProps<Page> = {
-	// Where the next page starts; null after the last.
+	/** Where the next page starts; null after the last. */
 	from: string | null;
 	load(from: string): Promise<Page>;
 	onLoad(page: Page): void;
-	// What screen readers hear while it loads.
+	/** What screen readers hear while it loads. */
 	label: string;
 };
 
-// The end of a list of jobs while there are more: skeleton rows, which load the next page once
-// they come within a screen of view. Key it by where the page starts, so each loads once.
+/**
+ * The end of a list of jobs while there are more: skeleton rows, which load the next page once
+ * they come within a screen of view. Key it by where the page starts, so each loads once.
+ */
 export function NextPage<Page>({ from, load, onLoad, label }: NextPageProps<Page>) {
 	const end = useRef<HTMLLIElement>(null);
 	const loaded = useRef(onLoad);
@@ -48,7 +50,7 @@ export function NextPage<Page>({ from, load, onLoad, label }: NextPageProps<Page
 	);
 }
 
-// Waits for a page; a failure is logged, and the skeletons stay.
+/** Waits for a page; a failure is logged, and the skeletons stay. */
 async function loadPage<Page>(loading: Promise<Page>, onLoad: (page: Page) => void) {
 	const page = await safePromise(loading);
 	if (page.errored()) return console.error("could not load more jobs", page.error());

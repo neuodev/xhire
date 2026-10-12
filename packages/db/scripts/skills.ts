@@ -1,11 +1,13 @@
-// Writes migrations/0003_skills.sql, which seeds `skills` with our tech catalogue: MIND's
-// programming languages, frameworks, databases and tools (data/skills/tech.json, see
-// data/README.md), plus data/skills/curated.json, our own list on top of it. A curated entry
-// pulls a MIND skill of any other type in by name or alias, fixes how its name is written,
-// and gives it its logo (a public image URL); or adds a skill MIND lacks. Every skill gets a new
-// random id, so a rerun rewrites the ids too: fine until the migration is applied anywhere.
-//
-// Usage: pnpm db skills
+/**
+ * Writes migrations/0003_skills.sql, which seeds `skills` with our tech catalogue: MIND's
+ * programming languages, frameworks, databases and tools (data/skills/tech.json, see
+ * data/README.md), plus data/skills/curated.json, our own list on top of it. A curated entry
+ * pulls a MIND skill of any other type in by name or alias, fixes how its name is written,
+ * and gives it its logo (a public image URL); or adds a skill MIND lacks. Every skill gets a new
+ * random id, so a rerun rewrites the ids too: fine until the migration is applied anywhere.
+ *
+ * Usage: pnpm db skills
+ */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -17,10 +19,10 @@ const dbDir = path.resolve(import.meta.dirname, "..");
 const dataDir = path.join(dbDir, "data/skills");
 const outputPath = path.join(dbDir, "migrations/0003_skills.sql");
 
-// When the catalogue was seeded; fixed, so rerunning the script rewrites the same file.
+/** When the catalogue was seeded; fixed, so rerunning the script rewrites the same file. */
 const SEEDED_AT = Date.UTC(2026, 9, 4);
 
-// The MIND types we take whole; others come in only through curated.json.
+/** The MIND types we take whole; others come in only through curated.json. */
 const CORE_TYPES = new Set([
 	"ProgrammingLanguage",
 	"ScriptingLanguage",
@@ -29,11 +31,13 @@ const CORE_TYPES = new Set([
 	"Tool",
 ]);
 
-// D1 runs statements of up to 100 KB, so the rows go in batches.
+/** D1 runs statements of up to 100 KB, so the rows go in batches. */
 const ROWS_PER_INSERT = 100;
 
-// A MIND skill, keeping only what we seed from. Most of its fields (relations, domains) are
-// left for later. A few records spell their type as a bare string instead of a list.
+/**
+ * A MIND skill, keeping only what we seed from. Most of its fields (relations, domains) are
+ * left for later. A few records spell their type as a bare string instead of a list.
+ */
 const MindSkillSchema = z.object({
 	name: z.string().min(1),
 	synonyms: z.array(z.string()),
@@ -55,21 +59,21 @@ function read(file: string): unknown {
 const mind = z.array(MindSkillSchema).parse(read("tech.json"));
 const curated = z.array(CuratedSchema).parse(read("curated.json"));
 
-// MIND's skills by every name they go by.
+/** MIND's skills by every name they go by. */
 const mindByName = new Map(
 	mind.flatMap((skill) =>
 		[skill.name, ...skill.synonyms].map((name) => [searchable(name), skill] as const),
 	),
 );
 
-// The MIND skill a curated entry names, by its name or one of its aliases.
+/** The MIND skill a curated entry names, by its name or one of its aliases. */
 function mindSkillFor(entry: z.infer<typeof CuratedSchema>) {
 	return [entry.name, ...entry.aliases]
 		.map((name) => mindByName.get(searchable(name)))
 		.find((skill) => skill !== undefined);
 }
 
-// Each alias once, and none that only respells the name.
+/** Each alias once, and none that only respells the name. */
 function distinctAliases(name: string, aliases: string[]): string[] {
 	const seen = new Set([searchable(name)]);
 	return aliases.filter((alias) => {
@@ -101,7 +105,7 @@ const fromMind: Skill[] = mind
 		iconUrl: null,
 	}));
 
-// Curated first, so its spelling and logo win; then each name only once.
+/** Curated first, so its spelling and logo win; then each name only once. */
 const seen = new Set<string>();
 const skills = [...fromCurated, ...fromMind].filter((skill) => {
 	const key = searchable(skill.name);
@@ -110,12 +114,12 @@ const skills = [...fromCurated, ...fromMind].filter((skill) => {
 	return true;
 });
 
-// A SQL string literal.
+/** A SQL string literal. */
 function quote(text: string): string {
 	return `'${text.replaceAll("'", "''")}'`;
 }
 
-// Technical skills keep their English name in Arabic, so the Arabic name and aliases are empty.
+/** Technical skills keep their English name in Arabic, so the Arabic name and aliases are empty. */
 function row(skill: Skill): string {
 	const values = [
 		quote(crypto.randomUUID()),

@@ -10,12 +10,14 @@ import { prose } from "@/projects/explainer/language";
 import { Mark } from "@/shared/brand";
 import { color, space, text } from "@/shared/theme";
 
-// The call card opens this many frames after "بيعمله", once the column has started closing up.
+/** The call card opens this many frames after "بيعمله", once the column has started closing up. */
 const OPENS = 8;
 
-// The call we follow, opened beside its row: the Xhire interviewer, its voice, a timer, and
-// the question it is asking about the CV beside it (right of it in landscape, under it in
-// portrait).
+/**
+ * The call we follow, opened beside its row: the Xhire interviewer, its voice, a timer, and
+ * the question it is asking about the CV beside it (right of it in landscape, under it in
+ * portrait).
+ */
 export function Interviewer() {
 	const frame = useCurrentFrame();
 	const { call } = useLayout();
@@ -48,8 +50,10 @@ export function Interviewer() {
 	);
 }
 
-// A short blue line from the focused row to its call, so the call reads as hers. It grows from
-// the row's edge, level with the rows' centre once they have closed up.
+/**
+ * A short blue line from the focused row to its call, so the call reads as hers. It grows from
+ * the row's edge, level with the rows' centre once they have closed up.
+ */
 function Link({ shown }: { shown: number }) {
 	const { link, column } = useLayout();
 
@@ -69,10 +73,12 @@ function Link({ shown }: { shown: number }) {
 	);
 }
 
-// "Screening call" and the call's running time, centred above the divider: side by side in
-// landscape, stacked in the narrow portrait card. There "Screening call" (14 mono characters,
-// about 202 px) needs more than the 184 px between the card's paddings, so the stacked header
-// keeps only half of them: 248 - 2 x 16 = 216.
+/**
+ * "Screening call" and the call's running time, centred above the divider: side by side in
+ * landscape, stacked in the narrow portrait card. There "Screening call" (14 mono characters,
+ * about 202 px) needs more than the 184 px between the card's paddings, so the stacked header
+ * keeps only half of them: 248 - 2 x 16 = 216.
+ */
 function Header() {
 	const { call } = useLayout();
 	const stacked = call.header === "stack";
@@ -103,8 +109,10 @@ function Header() {
 	);
 }
 
-// The call's running time, sped up so it visibly runs: 0:00 on "بيعمله", about 9 minutes by
-// the scene's end (15 call seconds a frame; frame 60 of the scene shows 07:30).
+/**
+ * The call's running time, sped up so it visibly runs: 0:00 on "بيعمله", about 9 minutes by
+ * the scene's end (15 call seconds a frame; frame 60 of the scene shows 07:30).
+ */
 function Timer() {
 	const frame = useCurrentFrame();
 	const seconds = Math.max(0, frame - beats.focus) * 15;
@@ -131,7 +139,7 @@ function Divider() {
 	);
 }
 
-// A box centred on the card's middle at height `y` from its top.
+/** A box centred on the card's middle at height `y` from its top. */
 function centred({
 	card,
 	y,
@@ -155,7 +163,7 @@ function centred({
 	};
 }
 
-// The Xhire interviewer: the white mark on an ink circle.
+/** The Xhire interviewer: the white mark on an ink circle. */
 function Disc() {
 	const { call } = useLayout();
 
@@ -175,8 +183,10 @@ function Disc() {
 	);
 }
 
-// How loud Xhire is: it speaks from just before the first dot leaves to just after the second
-// lands on the CV, then listens.
+/**
+ * How loud Xhire is: it speaks from just before the first dot leaves to just after the second
+ * lands on the CV, then listens.
+ */
 function level(frame: number): number {
 	return interpolate(
 		frame,
@@ -207,9 +217,11 @@ function Voice() {
 	);
 }
 
-// What Xhire is asking about the second claim, in the film's language under its voice: one line
-// in landscape, two in the narrow portrait card ("الفريق كان فيه" over "كام واحد؟", "How big
-// was" over "the team?").
+/**
+ * What Xhire is asking about the second claim, in the film's language under its voice: one line
+ * in landscape, two in the narrow portrait card ("الفريق كان فيه" over "كام واحد؟", "How big
+ * was" over "the team?").
+ */
 function Question() {
 	const frame = useCurrentFrame();
 	const { call } = useLayout();
@@ -249,8 +261,10 @@ function Line({ line }: { line: string }) {
 	return <span>{line}</span>;
 }
 
-// The question's lines: whole, or broken after its first `after` words.
-// Example: "الفريق كان فيه كام واحد؟" after 3 gives "الفريق كان فيه" and "كام واحد؟".
+/**
+ * The question's lines: whole, or broken after its first `after` words.
+ * Example: "الفريق كان فيه كام واحد؟" after 3 gives "الفريق كان فيه" and "كام واحد؟".
+ */
 function split({ question, after }: { question: string; after: number | null }): string[] {
 	if (after === null) return [question];
 	const words = question.split(" ");

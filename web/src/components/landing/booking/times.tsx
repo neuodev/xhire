@@ -5,12 +5,12 @@ import { Skeleton } from "@/components/common/skeleton";
 import { bookingLink, CAL } from "@/components/landing/booking/cal";
 import { type Loaded, type Place, useTag, utc } from "@/components/landing/booking/place";
 
-// The skeleton's rows, as many as fit before the list scrolls.
+/** The skeleton's rows, as many as fit before the list scrolls. */
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
 type Props = { loaded: Loaded; day: string | null; length: number; place: Place | null };
 
-// The chosen day's free times, each opening Cal.com to confirm it.
+/** The chosen day's free times, each opening Cal.com to confirm it. */
 export function Times(props: Props) {
 	return (
 		<div className="flex flex-col border-t border-hairline p-6 lg:border-s lg:border-t-0">
@@ -50,7 +50,7 @@ function Placeholder() {
 	);
 }
 
-// Nothing to pick here, so book on Cal.com itself.
+/** Nothing to pick here, so book on Cal.com itself. */
 function Elsewhere({ message }: { message: string }) {
 	const t = useTranslations("booking");
 
@@ -70,7 +70,7 @@ function Elsewhere({ message }: { message: string }) {
 	);
 }
 
-// The day as "السبت 10" or "Sat 10".
+/** The day as "السبت 10" or "Sat 10". */
 function Title({ day }: { day: string }) {
 	const tag = useTag();
 	const date = utc(day);

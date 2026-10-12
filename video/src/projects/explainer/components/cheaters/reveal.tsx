@@ -7,10 +7,12 @@ import { pick } from "@/projects/explainer/language";
 
 type RevealProps = { from: number; until?: number; children: ReactNode };
 
-// One piece of evidence in the reveal area: it slides in at `from` and carries on out as the
-// next one arrives at `until`. In landscape it comes from the right and leaves to the left, so
-// the reveals read right to left (the other way in English); in portrait it rises from below
-// and leaves at the top.
+/**
+ * One piece of evidence in the reveal area: it slides in at `from` and carries on out as the
+ * next one arrives at `until`. In landscape it comes from the right and leaves to the left, so
+ * the reveals read right to left (the other way in English); in portrait it rises from below
+ * and leaves at the top.
+ */
 export function Reveal({ from, until, children }: RevealProps) {
 	const frame = useCurrentFrame();
 	const format = useFormat();

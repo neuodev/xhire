@@ -5,9 +5,11 @@ import { local, type Sqlite } from "@/node/local";
 
 const COUNTERS = "select changes() as changes, last_insert_rowid() as lastRowId";
 
-// A stand-in for node:sqlite's DatabaseSync, which only exists in Node: it records every
-// statement and its parameters, answers queries with `rows`, and fails any statement
-// containing "fail".
+/**
+ * A stand-in for node:sqlite's DatabaseSync, which only exists in Node: it records every
+ * statement and its parameters, answers queries with `rows`, and fails any statement
+ * containing "fail".
+ */
 function sqlite(rows: unknown[] = []) {
 	const ran: { sql: string; params: unknown[] }[] = [];
 	const executed: string[] = [];

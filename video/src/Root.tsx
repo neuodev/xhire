@@ -19,8 +19,10 @@ import { FRAMES, type VersionProps, VersionPropsSchema } from "@/projects/explai
 import { DURATION, FPS, type Scene, scenesFor } from "@/projects/explainer/timeline";
 import { versions } from "@/projects/explainer/versions";
 
-// Registers every composition, one <Folder> per project: the film first, then each of its
-// scenes on its own. Studio finds this file by its name, hence the capital R.
+/**
+ * Registers every composition, one <Folder> per project: the film first, then each of its
+ * scenes on its own. Studio finds this file by its name, hence the capital R.
+ */
 export function Root() {
 	return (
 		<>
@@ -52,7 +54,7 @@ export function Root() {
 	);
 }
 
-// Every scene of the film in order, with its component.
+/** Every scene of the film in order, with its component. */
 const parts: { scene: Scene; component: ComponentType<VersionProps> }[] = [
 	{ scene: "flood", component: Flood },
 	{ scene: "sea", component: Sea },
@@ -68,8 +70,10 @@ const parts: { scene: Scene; component: ComponentType<VersionProps> }[] = [
 	{ scene: "pipeline", component: Pipeline },
 ];
 
-// One version of the explainer (versions.ts): its film, then each scene on its own, all named
-// after the version's id (explainer-portrait, explainer-portrait-flood…).
+/**
+ * One version of the explainer (versions.ts): its film, then each scene on its own, all named
+ * after the version's id (explainer-portrait, explainer-portrait-flood…).
+ */
 function Explainers({ id, format, theme, language }: { id: string } & VersionProps) {
 	const frame = { fps: FPS, ...FRAMES[format] };
 	const scenes = scenesFor(language);

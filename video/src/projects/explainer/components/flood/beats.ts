@@ -1,8 +1,10 @@
 import { localized } from "@/projects/explainer/language";
 import { type Said, scenesFor, word } from "@/projects/explainer/timeline";
 
-// The frames the scene moves on, each a few frames ahead of the word it lands on, in the
-// language being drawn.
+/**
+ * The frames the scene moves on, each a few frames ahead of the word it lands on, in the
+ * language being drawn.
+ */
 export const beats = localized((language) => {
 	const at = (said: Said) => word({ scene: "flood", said, language });
 	// The word the count lands on 300 with: "التلتمية" ("passed 300"), or "applied" in English,

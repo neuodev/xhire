@@ -8,14 +8,18 @@ import {
 } from "@/application";
 import type { SignalResult, Temporal } from "@/client/temporal";
 
-// The application workflow, as web drives it:
-//
-//   await workflows.application.signal(applicationId, { kind: "applied" });
+/**
+ * The application workflow, as web drives it:
+ *
+ *   await workflows.application.signal(applicationId, { kind: "applied" });
+ */
 export class ApplicationWorkflow {
 	constructor(private readonly temporal: Temporal) {}
 
-	// Tells the application's workflow what happened, starting it when no run is open. Safe to
-	// send again: the workflow ignores an event that changes nothing.
+	/**
+	 * Tells the application's workflow what happened, starting it when no run is open. Safe to
+	 * send again: the workflow ignores an event that changes nothing.
+	 */
 	async signal(applicationId: string, event: ApplicationEvent): Promise<SignalResult> {
 		const args = ApplicationArgsSchema.parse({ applicationId });
 		return this.temporal.signalWithStart({

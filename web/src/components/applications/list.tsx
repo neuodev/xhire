@@ -7,7 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { Basics, Title } from "@/components/jobs/row";
 
-// The candidate's applications, latest first, each leading to where it stands.
+/** The candidate's applications, latest first, each leading to where it stands. */
 export function ApplicationList({ applications }: { applications: ApplicationView[] }) {
 	return (
 		<ul className="flex flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
@@ -18,7 +18,7 @@ export function ApplicationList({ applications }: { applications: ApplicationVie
 	);
 }
 
-// One application: its job's title and basics, and when it was sent.
+/** One application: its job's title and basics, and when it was sent. */
 function ApplicationRow({ application }: { application: ApplicationView }) {
 	const t = useTranslations("applications");
 	const format = useFormatter();

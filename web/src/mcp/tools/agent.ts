@@ -15,9 +15,11 @@ import {
 	updateJob,
 } from "@/server/drafting";
 
-// Our agent's tools for the job-drafting task. The job and organization come from its
-// token, never from the arguments, so the model cannot reach any other job. Publishing is
-// left to the recruiter, in the dashboard.
+/**
+ * Our agent's tools for the job-drafting task. The job and organization come from its
+ * token, never from the arguments, so the model cannot reach any other job. Publishing is
+ * left to the recruiter, in the dashboard.
+ */
 export function draftingTools(scope: Scope): Tool[] {
 	return [
 		defineTool({

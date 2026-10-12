@@ -7,8 +7,10 @@ import { color } from "@/shared/theme";
 
 const SIZE = 16;
 
-// The questions on their way: for each claim the call asks about, a blue dot leaves an end of
-// Xhire's voice (its right in landscape, its left in portrait) and lands on that claim's badge, which then shows the verdict.
+/**
+ * The questions on their way: for each claim the call asks about, a blue dot leaves an end of
+ * Xhire's voice (its right in landscape, its left in portrait) and lands on that claim's badge, which then shows the verdict.
+ */
 export function Dots() {
 	return CLAIMS.map((claim, index) => (
 		<Dot
@@ -19,8 +21,10 @@ export function Dots() {
 	));
 }
 
-// One dot, in flight from `asked` for TRAVEL frames. It fades in over its first frame and out
-// over its last, so it never sits on the voice or on the badge.
+/**
+ * One dot, in flight from `asked` for TRAVEL frames. It fades in over its first frame and out
+ * over its last, so it never sits on the voice or on the badge.
+ */
 function Dot({ index, asked }: { index: number; asked: number | null }) {
 	const frame = useCurrentFrame();
 	const { cv, voice } = useLayout();

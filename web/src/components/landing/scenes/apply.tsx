@@ -20,7 +20,7 @@ const APPLICANTS = START.applied;
 const INBOX = { x: 280, y: 300, ring: 90 };
 const TONES = ["fill-mute", "fill-mute", "fill-faint", "fill-body"];
 
-// The applicants, each on its own curve from the channel it saw the job on into the count.
+/** The applicants, each on its own curve from the channel it saw the job on into the count. */
 const DROPS = Array.from({ length: 140 }, (_, order) => {
 	const channel = CHANNELS.at(order % CHANNELS.length);
 	if (!channel) throw new Error("No channel to apply from");
@@ -47,7 +47,7 @@ const DROPS = Array.from({ length: 140 }, (_, order) => {
 
 type Drop = (typeof DROPS)[number];
 
-// Step 2: applicants pour in from every channel, and the count climbs as they land.
+/** Step 2: applicants pour in from every channel, and the count climbs as they land. */
 export function Apply({ p, time }: SceneProps) {
 	const t = useTranslations("journey");
 	const count = Math.round(APPLICANTS * glide(phase({ value: p, at: 0.08, length: 0.62 })));

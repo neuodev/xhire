@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_RECOMMENDATIONS } from "@/linkedin/criteria";
 import { linkedinQuestions, QUESTION, readRecommendations } from "@/linkedin/questions";
 
-// A profile with no activity, no recommendations, and no photo sent.
+/** A profile with no activity, no recommendations, and no photo sent. */
 const quiet = { posts: [], comments: [], recommendations: [], image: null };
 
 describe("linkedinQuestions", () => {

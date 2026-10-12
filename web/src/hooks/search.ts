@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { useDebounced } from "@/hooks/debounce";
 
-// How long typing has to pause before a search goes out.
+/** How long typing has to pause before a search goes out. */
 const SEARCH_DELAY_MS = 200;
 
-// Searches as the user types, once typing pauses, keeping only the latest search's results:
-// an earlier search that answers late is dropped. It starts with an empty search, for what
-// the field suggests before anything is typed. Loading while the typing has not settled or
-// the search has not answered.
+/**
+ * Searches as the user types, once typing pauses, keeping only the latest search's results:
+ * an earlier search that answers late is dropped. It starts with an empty search, for what
+ * the field suggests before anything is typed. Loading while the typing has not settled or
+ * the search has not answered.
+ */
 export function useSearch<T>(find: (query: string) => Promise<T[]>) {
 	const [query, setQuery] = useState("");
 	const settled = useDebounced(query, SEARCH_DELAY_MS);

@@ -9,7 +9,7 @@ import { START } from "@/components/landing/prices";
 import { Avatar } from "@/components/landing/scenes/avatar";
 import { type SceneProps, useFlow } from "@/components/landing/scenes/scene";
 
-// The task, a token at a time: [style, text], one row a line.
+/** The task, a token at a time: [style, text], one row a line. */
 const CODE = [
 	[["comment", "// limit each API key to LIMIT calls a minute"]],
 	[
@@ -38,16 +38,20 @@ const CODE = [
 const TOKEN_STYLE = { comment: "text-mute", keyword: "text-violet", string: "text-link", "": "" };
 const LENGTH = CODE.flat().reduce((total, [, text]) => total + text.length, 0);
 
-// The submissions run through the review line on a loop; those who don't reach the interview
-// are the weak ones.
+/**
+ * The submissions run through the review line on a loop; those who don't reach the interview
+ * are the weak ones.
+ */
 const SUBMISSION = { width: 132, gap: 150, count: 7, speed: 70, top: 274 };
 const GATE = 280;
 const CAUGHT_RATE = 1 - START.interview / START.task;
 const ORDERS = Array.from({ length: SUBMISSION.count }, (_, order) => order);
 
-// Step 5: the task types itself out, then every submission crosses the review line: the strong
-// ones carry on blue, the weak ones (handed in without understanding, AI or not) are stamped and
-// drop out.
+/**
+ * Step 5: the task types itself out, then every submission crosses the review line: the strong
+ * ones carry on blue, the weak ones (handed in without understanding, AI or not) are stamped and
+ * drop out.
+ */
 export function Task({ p, time }: SceneProps) {
 	const t = useTranslations("journey");
 	const shown = Math.round(LENGTH * clamp(p / 0.36));
@@ -79,7 +83,7 @@ export function Task({ p, time }: SceneProps) {
 
 type Token = { id: string; style: keyof typeof TOKEN_STYLE; text: string };
 
-// The code typed up to `shown` characters.
+/** The code typed up to `shown` characters. */
 function Code({ shown }: { shown: number }) {
 	let left = shown;
 	const lines = CODE.map((line, row) => ({
@@ -152,15 +156,17 @@ function Submission({ order, p, time }: { order: number; p: number; time: number
 	);
 }
 
-// Red once caught, blue once through, plain until reviewed. Always opaque, so the review line
-// passes behind a card, never through it.
+/**
+ * Red once caught, blue once through, plain until reviewed. Always opaque, so the review line
+ * passes behind a card, never through it.
+ */
 function outline({ flagged, passed }: { flagged: boolean; passed: boolean }): string {
 	if (flagged) return "border-error bg-canvas-elevated ring-1 ring-error";
 	if (passed) return "border-link bg-canvas-elevated ring-1 ring-link";
 	return "border-hairline bg-canvas-elevated shadow-whisper";
 }
 
-// What the review decided, pinned to the card's corner: solid, so it reads over the card's edge.
+/** What the review decided, pinned to the card's corner: solid, so it reads over the card's edge. */
 function Stamp({ done, caught, shown }: { done: boolean; caught: boolean; shown: number }) {
 	const t = useTranslations("journey");
 	if (!done) return null;

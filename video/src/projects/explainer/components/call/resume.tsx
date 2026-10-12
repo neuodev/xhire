@@ -15,11 +15,13 @@ import { pick, prose } from "@/projects/explainer/language";
 import { LucideCheck } from "@/shared/icons";
 import { color, radius, space, text } from "@/shared/theme";
 
-// The CV opens this many frames after "بيعمله", just after the call beside it.
+/** The CV opens this many frames after "بيعمله", just after the call beside it. */
 const OPENS = 12;
 
-// The focused candidate's CV, right of the call (under it in portrait): who they are, then their claims. Each claim
-// the call reaches turns blue if it holds up, or amber with what the call found if it does not.
+/**
+ * The focused candidate's CV, right of the call (under it in portrait): who they are, then their claims. Each claim
+ * the call reaches turns blue if it holds up, or amber with what the call found if it does not.
+ */
 export function Resume() {
 	const frame = useCurrentFrame();
 	const { cv } = useLayout();
@@ -53,7 +55,7 @@ export function Resume() {
 	);
 }
 
-// The candidate's face, name and role, centred above the divider (on the right, in Arabic).
+/** The candidate's face, name and role, centred above the divider (on the right, in Arabic). */
 function Header() {
 	const person = candidate();
 	const { cv } = useLayout();
@@ -103,17 +105,21 @@ function Divider() {
 	);
 }
 
-// How far a claim's verdict has come in, 0 to 1: from the moment its dot lands. A claim the
-// call has not reached stays at 0.
+/**
+ * How far a claim's verdict has come in, 0 to 1: from the moment its dot lands. A claim the
+ * call has not reached stays at 0.
+ */
 function verdict({ frame, claim }: { frame: number; claim: Claim }): number {
 	if (claim.asked === null) return 0;
 	return progress({ frame, at: claim.asked + TRAVEL, frames: 6 });
 }
 
-// One claim: shaded while the call asks about it, its text at the start and its status badge
-// at the end (text right and badge left in Arabic, the other way in English), with what the
-// call found beside the badge when the claim is inflated. The claims are English, so the line
-// stays left to right and English reverses its order instead.
+/**
+ * One claim: shaded while the call asks about it, its text at the start and its status badge
+ * at the end (text right and badge left in Arabic, the other way in English), with what the
+ * call found beside the badge when the claim is inflated. The claims are English, so the line
+ * stays left to right and English reverses its order instead.
+ */
 function Line({ claim, index }: { claim: Claim; index: number }) {
 	const frame = useCurrentFrame();
 	const { cv } = useLayout();
@@ -162,8 +168,10 @@ function Line({ claim, index }: { claim: Claim; index: number }) {
 	);
 }
 
-// The soft grey behind the claim under question: from just before its dot leaves the voice to
-// a little after its verdict.
+/**
+ * The soft grey behind the claim under question: from just before its dot leaves the voice to
+ * a little after its verdict.
+ */
 function shade({ frame, claim }: { frame: number; claim: Claim }): string {
 	if (claim.asked === null) return "transparent";
 	const on = interpolate(
@@ -185,8 +193,10 @@ const BADGE_FILL: Record<Verdict, string> = {
 	pending: "canvas-elevated",
 };
 
-// The claim's status: an empty circle until the call reaches it, then blue with a tick or
-// amber with an exclamation mark.
+/**
+ * The claim's status: an empty circle until the call reaches it, then blue with a tick or
+ * amber with an exclamation mark.
+ */
 function Badge({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 	const on = done > 0.5;
 	const fill = on ? color(BADGE_FILL[kind]) : color("canvas-elevated");
@@ -216,7 +226,7 @@ function Badge({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 	);
 }
 
-// The tick for a claim that holds up, the exclamation mark for an inflated one, drawn in.
+/** The tick for a claim that holds up, the exclamation mark for an inflated one, drawn in. */
 function Glyph({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 	if (done <= 0) return null;
 	if (kind === "holds") {
@@ -233,7 +243,7 @@ function Glyph({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 	return null;
 }
 
-// An exclamation mark in the shape of Lucide's, for the amber badge.
+/** An exclamation mark in the shape of Lucide's, for the amber badge. */
 function Alert({ done }: { done: number }) {
 	return (
 		<svg
@@ -253,7 +263,7 @@ function Alert({ done }: { done: number }) {
 	);
 }
 
-// What the call found about an inflated claim, as an amber pill beside its badge.
+/** What the call found about an inflated claim, as an amber pill beside its badge. */
 function Found({ verdict: kind, done }: { verdict: Verdict; done: number }) {
 	if (kind !== "inflated" || done <= 0) return null;
 

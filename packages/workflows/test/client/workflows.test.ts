@@ -5,7 +5,7 @@ import { Workflows } from "@/client";
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
 const workflows = new Workflows({ url: "http://localhost:7243", apiKey: "jwt" });
 
-// Answers the next request, and returns the mock to inspect it.
+/** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: object) {
 	return vi
 		.spyOn(globalThis, "fetch")

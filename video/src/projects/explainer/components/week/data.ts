@@ -1,5 +1,7 @@
-// What is on the team's calendars this week: their own work, the hiring events that land on
-// it, and the best five once Xhire has done the rest: a job offer and the shortlist.
+/**
+ * What is on the team's calendars this week: their own work, the hiring events that land on
+ * it, and the best five once Xhire has done the rest: a job offer and the shortlist.
+ */
 
 import { translated } from "@/projects/explainer/language";
 
@@ -7,8 +9,10 @@ export type Shade = 0 | 1 | 2;
 
 export type Person = { name: string; shade: Shade };
 
-// The four who stopped their work, first أحمد, in the order the 2 x 2 grid reads (right to
-// left in Arabic, left to right in English).
+/**
+ * The four who stopped their work, first أحمد, in the order the 2 x 2 grid reads (right to
+ * left in Arabic, left to right in English).
+ */
 export const TEAM = translated<Person[]>({
 	ar: [
 		{ name: "أحمد", shade: 2 },
@@ -28,8 +32,10 @@ export type Work = { id: string; day: number; from: number; to: number; title: s
 
 export type HireTitle = "Interview" | "Screening call";
 
-// A hiring event. `over` is true when it lands on work (and shares the hour with it, Google
-// Calendar style); false when it fills a free hour on its own.
+/**
+ * A hiring event. `over` is true when it lands on work (and shares the hour with it, Google
+ * Calendar style); false when it fills a free hour on its own.
+ */
 export type Hire = {
 	id: string;
 	day: number;
@@ -37,7 +43,7 @@ export type Hire = {
 	title: HireTitle;
 	over: boolean;
 	shade: Shade;
-	// Its place in the order the events land: day by day from Sunday, each day by the hour.
+	/** Its place in the order the events land: day by day from Sunday, each day by the hour. */
 	order: number;
 };
 
@@ -50,7 +56,7 @@ type Day = {
 	hires: { from: number; title: HireTitle }[];
 };
 
-// Five kinds of day. Every hire at a work hour lands on it; the others take a free hour.
+/** Five kinds of day. Every hire at a work hour lands on it; the others take a free hour. */
 const DAYS: Day[] = [
 	{
 		work: [
@@ -114,8 +120,10 @@ const DAYS: Day[] = [
 
 const SHADES: Shade[] = [0, 1, 2];
 
-// The kind of day person `person` has on `day`, shifted two kinds per person so the four
-// weeks differ but are just as full: أحمد's Monday is kind 1, سارة's Monday kind 3.
+/**
+ * The kind of day person `person` has on `day`, shifted two kinds per person so the four
+ * weeks differ but are just as full: أحمد's Monday is kind 1, سارة's Monday kind 3.
+ */
 function kindOf({ person, day }: { person: number; day: number }): Day {
 	const kind = DAYS.at((day + 2 * person) % DAYS.length);
 	if (!kind) throw new Error(`no kind of day for person ${person}, day ${day}`);
@@ -126,7 +134,7 @@ function covers({ work, hour }: { work: { from: number; to: number }; hour: numb
 	return work.from <= hour && hour < work.to;
 }
 
-// One person's week, Sunday to Thursday.
+/** One person's week, Sunday to Thursday. */
 export function scheduleOf(person: number): Schedule {
 	const days = Array.from({ length: DAYS.length }, (_, day) => ({
 		day,
@@ -152,15 +160,17 @@ export function scheduleOf(person: number): Schedule {
 	return { work, hires };
 }
 
-// The hiring event that lands on this work and pushes it aside, if one does.
+/** The hiring event that lands on this work and pushes it aside, if one does. */
 export function clashOf({ work, hires }: { work: Work; hires: Hire[] }): Hire | undefined {
 	return hires.find(
 		(hire) => hire.over && hire.day === work.day && covers({ work, hour: hire.from }),
 	);
 }
 
-// The best five on أحمد's week, one a day in a free hour: rank 1's job offer on Sunday, then the
-// four on the shortlist behind them.
+/**
+ * The best five on أحمد's week, one a day in a free hour: rank 1's job offer on Sunday, then the
+ * four on the shortlist behind them.
+ */
 export const FINALS: Final[] = [
 	{ id: "final-1", day: 0, from: 15, rank: 1, shade: 2 },
 	{ id: "final-2", day: 1, from: 13, rank: 2, shade: 1 },
@@ -169,12 +179,12 @@ export const FINALS: Final[] = [
 	{ id: "final-5", day: 4, from: 16, rank: 5, shade: 1 },
 ];
 
-// An hour of the day on a 12-hour clock: 13 is 1, 12 stays 12.
+/** An hour of the day on a 12-hour clock: 13 is 1, 12 stays 12. */
 function twelve(hour: number): number {
 	return hour > 12 ? hour - 12 : hour;
 }
 
-// "10 AM", "1 PM": a row's label in the hour gutter.
+/** "10 AM", "1 PM": a row's label in the hour gutter. */
 export function hourLabel(hour: number): string {
 	return `${twelve(hour)} ${hour >= 12 ? "PM" : "AM"}`;
 }

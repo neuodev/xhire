@@ -25,14 +25,18 @@ import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
 type Props = { chosen: ChosenFilters; onChange(chosen: ChosenFilters): void };
 
-// Every filter field is as wide as the widest label needs ("Employment type"), so the fields
-// line up in one row that wraps as the page narrows, with "Clear filters" after the last. On a
-// phone, each field takes the full width.
+/**
+ * Every filter field is as wide as the widest label needs ("Employment type"), so the fields
+ * line up in one row that wraps as the page narrows, with "Clear filters" after the last. On a
+ * phone, each field takes the full width.
+ */
 const FIELD = "w-full sm:w-44";
 
-// The filters above the open jobs, one field each: seniority, employment type and workplace from
-// their fixed lists, places and skills searched as they are typed. Each takes any number of
-// values, and a change applies at once (see Openings). "Clear filters" shows while any is set.
+/**
+ * The filters above the open jobs, one field each: seniority, employment type and workplace from
+ * their fixed lists, places and skills searched as they are typed. Each takes any number of
+ * values, and a change applies at once (see Openings). "Clear filters" shows while any is set.
+ */
 export function Filters({ chosen, onChange }: Props) {
 	const t = useTranslations("openings.filters");
 	const job = useTranslations("job.form");
@@ -89,16 +93,18 @@ export function Filters({ chosen, onChange }: Props) {
 
 type EnumFilterProps<T extends string> = {
 	label: string;
-	// Every value, in the order the menu lists them.
+	/** Every value, in the order the menu lists them. */
 	all: readonly T[];
 	value: readonly T[];
 	labelOf(value: T): string;
 	onChange(value: T[]): void;
 };
 
-// A filter over a fixed list of values, such as the seniorities. Whatever order they are checked
-// in, the values chosen keep the list's: checking Senior, then Mid, gives ["mid", "senior"], so
-// the URL reads the same however the candidate got there.
+/**
+ * A filter over a fixed list of values, such as the seniorities. Whatever order they are checked
+ * in, the values chosen keep the list's: checking Senior, then Mid, gives ["mid", "senior"], so
+ * the URL reads the same however the candidate got there.
+ */
 function EnumFilter<T extends string>({
 	label,
 	all,
@@ -131,8 +137,10 @@ function Clear({ chosen, onClear }: { chosen: ChosenFilters; onClear(): void }) 
 	);
 }
 
-// Our places matching what is typed, as options named in the page's language. Kept the same
-// function between renders, since a new one would search again (see useSearch).
+/**
+ * Our places matching what is typed, as options named in the page's language. Kept the same
+ * function between renders, since a new one would search again (see useSearch).
+ */
 function usePlaceSearch() {
 	const locale = toLocale(useLocale());
 	return useCallback(
@@ -145,8 +153,10 @@ function usePlaceSearch() {
 	);
 }
 
-// Our catalogue's skills matching what is typed (with nothing typed, the ones open jobs ask for
-// most), as options named in the page's language.
+/**
+ * Our catalogue's skills matching what is typed (with nothing typed, the ones open jobs ask for
+ * most), as options named in the page's language.
+ */
 function useSkillSearch() {
 	const locale = toLocale(useLocale());
 	return useCallback(

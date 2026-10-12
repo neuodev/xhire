@@ -5,16 +5,20 @@ import { type Env, invokeRequestSchema } from "@/types";
 
 export { EngineContainer, EngineV1 } from "@/container";
 
-// Binding lookup is an explicit map rather than an index into env, so a build ID can
-// never resolve to an unrelated env entry and no cast is needed. Adding a version
-// means adding a row here alongside wrangler.jsonc and Env.
+/**
+ * Binding lookup is an explicit map rather than an index into env, so a build ID can
+ * never resolve to an unrelated env entry and no cast is needed. Adding a version
+ * means adding a row here alongside wrangler.jsonc and Env.
+ */
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
 	["ENGINE_V1", (env) => env.ENGINE_V1],
 ]);
 
-// Status codes are a contract with the compute provider's classifyCloudflareFailure:
-// 401/403 -> AccessDenied, 404 -> NotFound, 429 -> Throttled, 5xx -> Unavailable,
-// other 4xx -> Rejected. Only Throttled and Unavailable are worth the WCI retrying.
+/**
+ * Status codes are a contract with the compute provider's classifyCloudflareFailure:
+ * 401/403 -> AccessDenied, 404 -> NotFound, 429 -> Throttled, 5xx -> Unavailable,
+ * other 4xx -> Rejected. Only Throttled and Unavailable are worth the WCI retrying.
+ */
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		if (request.method !== "POST") {
@@ -65,7 +69,7 @@ function authorized(request: Request, env: Env): boolean {
 	return timingSafeEqual(header.slice("Bearer ".length), env.INVOKER_TOKEN);
 }
 
-// Compares in constant time so a wrong token cannot be recovered byte by byte.
+/** Compares in constant time so a wrong token cannot be recovered byte by byte. */
 function timingSafeEqual(a: string, b: string): boolean {
 	if (a.length !== b.length) {
 		return false;
@@ -77,8 +81,10 @@ function timingSafeEqual(a: string, b: string): boolean {
 	return diff === 0;
 }
 
-// <deployment>-<build> uppercased, matching the binding names in wrangler.jsonc.
-// Non-alphanumerics collapse to underscores because binding names are identifiers.
+/**
+ * <deployment>-<build> uppercased, matching the binding names in wrangler.jsonc.
+ * Non-alphanumerics collapse to underscores because binding names are identifiers.
+ */
 function resolveBinding(
 	env: Env,
 	deployment: string,

@@ -1,13 +1,17 @@
 import { ApplicationFailure } from "@temporalio/activity";
 
-// Statuses that mean the request itself is wrong (bad input, bad token, nothing there):
-// sending it again changes nothing, so Temporal must not retry. Anything else (a timeout,
-// 429, a 5xx) is passing, and the activity's retry policy sends it again.
+/**
+ * Statuses that mean the request itself is wrong (bad input, bad token, nothing there):
+ * sending it again changes nothing, so Temporal must not retry. Anything else (a timeout,
+ * 429, a 5xx) is passing, and the activity's retry policy sends it again.
+ */
 const PERMANENT_STATUSES = new Set([400, 401, 402, 403, 404, 422]);
 
-// Turns a failed response into the error the activity throws: non-retryable for a
-// permanent status, typed `type` (e.g. "ClefRequestRejected"); a plain, retryable Error
-// otherwise. `detail` is the response body, for the message.
+/**
+ * Turns a failed response into the error the activity throws: non-retryable for a
+ * permanent status, typed `type` (e.g. "ClefRequestRejected"); a plain, retryable Error
+ * otherwise. `detail` is the response body, for the message.
+ */
 export function failure({
 	service,
 	type,

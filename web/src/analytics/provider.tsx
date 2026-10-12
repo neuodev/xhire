@@ -11,8 +11,10 @@ import { pageOf } from "@/analytics/page";
 import { watchSections } from "@/analytics/sections";
 import { roleOf } from "@/auth/metadata";
 
-// Tracks every page from the root layout: views, sections, clicks, the language and who is
-// signed in. Renders nothing, and does nothing without a Mixpanel token.
+/**
+ * Tracks every page from the root layout: views, sections, clicks, the language and who is
+ * signed in. Renders nothing, and does nothing without a Mixpanel token.
+ */
 export function Analytics() {
 	if (!isTracking()) return null;
 	return <Tracker />;
@@ -34,9 +36,11 @@ function Tracker() {
 	return null;
 }
 
-// Identifies whoever signs in by their Clerk id, and forgets any remembered user while no one
-// is signed in. The role is exactly the one Clerk's metadata names, or null when it names none:
-// a user is never assumed to be a recruiter.
+/**
+ * Identifies whoever signs in by their Clerk id, and forgets any remembered user while no one
+ * is signed in. The role is exactly the one Clerk's metadata names, or null when it names none:
+ * a user is never assumed to be a recruiter.
+ */
 function useIdentity() {
 	const { isLoaded, user } = useUser();
 	const id = user?.id;

@@ -6,18 +6,22 @@ import { located } from "@/projects/explainer/components/picked/layout";
 import { useFormat } from "@/projects/explainer/format";
 import { color } from "@/shared/theme";
 
-// A marker ring's size on screen, its stroke, and the avatar sizes it fades out between: it
-// shows in full while a person is drawn under 48 px, where their own ring is too thin to see,
-// and is gone by 96 px, where their own ring reads again.
+/**
+ * A marker ring's size on screen, its stroke, and the avatar sizes it fades out between: it
+ * shows in full while a person is drawn under 48 px, where their own ring is too thin to see,
+ * and is gone by 96 px, where their own ring reads again.
+ */
 const MARK = { size: 44, stroke: 5, full: 48, gone: 96 };
 
-// Frames a marker ring takes to draw round.
+/** Frames a marker ring takes to draw round. */
 const DRAW = 8;
 
-// Portrait only: while the camera pulls back to the whole line, the people shrink to 11 px and
-// their rings with them. A fixed-size ring keeps the two that matter findable: amber round the
-// one picked, near the front, and blue round the best one, drawing in at the end of the line
-// as the flight holds there, so the eye has its target before the camera goes in.
+/**
+ * Portrait only: while the camera pulls back to the whole line, the people shrink to 11 px and
+ * their rings with them. A fixed-size ring keeps the two that matter findable: amber round the
+ * one picked, near the front, and blue round the best one, drawing in at the end of the line
+ * as the flight holds there, so the eye has its target before the camera goes in.
+ */
 export function Marks() {
 	if (useFormat() === "landscape") return null;
 

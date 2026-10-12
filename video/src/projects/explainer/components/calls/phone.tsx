@@ -1,7 +1,9 @@
 import { createIcon } from "@/shared/icons/icon";
 
-// lucide (ISC): phone. Kept here while only the calls scene uses it; move it to
-// src/shared/icons/ when another scene needs it.
+/**
+ * lucide (ISC): phone. Kept here while only the calls scene uses it; move it to
+ * src/shared/icons/ when another scene needs it.
+ */
 export const LucidePhone = createIcon({
 	width: 24,
 	height: 24,

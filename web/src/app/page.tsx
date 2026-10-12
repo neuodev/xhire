@@ -7,9 +7,11 @@ import { Journey } from "@/components/landing/journey";
 import { Pricing } from "@/components/landing/pricing";
 import { Video } from "@/components/landing/video";
 
-// The landing page, in the video's style and order: the promise, the video, how a job goes from
-// its link to an offer, what it costs, the promise once more, and a demo to book. It is all
-// public, so data-public lets session replays show its text, and clicks fall back to it.
+/**
+ * The landing page, in the video's style and order: the promise, the video, how a job goes from
+ * its link to an offer, what it costs, the promise once more, and a demo to book. It is all
+ * public, so data-public lets session replays show its text, and clicks fall back to it.
+ */
 export default function Home() {
 	return (
 		<div data-public className="contents">

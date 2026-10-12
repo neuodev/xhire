@@ -4,9 +4,11 @@ import { local, remote, setDb } from "@xhire/db/node";
 
 import { config } from "@/config";
 
-// Plugs in where the models' queries run, once, as the worker starts: D1 over its REST API
-// in production, or the web's local SQLite file in development, so `pnpm engine dev` and
-// `pnpm web dev` share their data. A relative D1_FILE is resolved from engine/.
+/**
+ * Plugs in where the models' queries run, once, as the worker starts: D1 over its REST API
+ * in production, or the web's local SQLite file in development, so `pnpm engine dev` and
+ * `pnpm web dev` share their data. A relative D1_FILE is resolved from engine/.
+ */
 export function connectDb(): void {
 	const settings = config.database();
 	if (settings.kind === "local") {

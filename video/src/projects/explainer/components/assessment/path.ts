@@ -11,25 +11,25 @@ import { localized } from "@/projects/explainer/language";
 
 type Span = { frame: number; from: number; to: number; easing: EasingFunction };
 
-// 0 before `from`, 1 after `to`, eased in between.
+/** 0 before `from`, 1 after `to`, eased in between. */
 export function span({ frame, from, to, easing }: Span): number {
 	return interpolate(frame, [from, to], [0, 1], { ...clamp, easing });
 }
 
-// A card's centre, tilt and opacity at one frame.
+/** A card's centre, tilt and opacity at one frame. */
 export type Placement = { x: number; y: number; rotate: number; opacity: number };
 
 type Where = { frame: number; submission: Submission; index: number; format: Format };
 
-// The cards slide into the queue, front card first.
+/** The cards slide into the queue, front card first. */
 const ENTER = { from: 2, stagger: 1.5, frames: 12 };
 
-// Every card has settled in the queue by this frame (2 + 3 x 1.5 + 12 = 18.5).
+/** Every card has settled in the queue by this frame (2 + 3 x 1.5 + 12 = 18.5). */
 const SETTLED = ENTER.from + ENTER.stagger * (submissions.length - 1) + ENTER.frames;
 
 type Queued = { frame: number; index: number; format: Format };
 
-// Where a card sits in the queue: its place moves up as the cards ahead leave for the gate.
+/** Where a card sits in the queue: its place moves up as the cards ahead leave for the gate. */
 function queued({ frame, index, format }: Queued) {
 	const { deck, entry } = LANES[format];
 	const departed = submissions
@@ -49,8 +49,10 @@ function queued({ frame, index, format }: Queued) {
 	};
 }
 
-// The card's trip: queue, gate, then straight on into the column for genuine work, or a fall
-// across the lane for poor work.
+/**
+ * The card's trip: queue, gate, then straight on into the column for genuine work, or a fall
+ * across the lane for poor work.
+ */
 export function place({ frame, submission, index, format }: Where): Placement {
 	const { gate, land, fall: drop } = LANES[format];
 	const { at } = submission;
@@ -86,7 +88,7 @@ export function place({ frame, submission, index, format }: Where): Placement {
 	};
 }
 
-// How far a column card has moved, so far, to make room for the cards after it.
+/** How far a column card has moved, so far, to make room for the cards after it. */
 function shifted({ frame, file, format }: { frame: number; file: string; format: Format }) {
 	const moves = rooms[format].get(file);
 	if (!moves) return 0;
@@ -97,14 +99,16 @@ function shifted({ frame, file, format }: { frame: number; file: string; format:
 	);
 }
 
-// A column card moving a slot up or down, from frame `at`.
+/** A column card moving a slot up or down, from frame `at`. */
 type Move = { at: number; by: number };
 
-// Each passed card lands in the column at its landing height, so the cards already there make
-// room first: the ones at or below it move down a slot, or, once that would take the column
-// past its bottom, the ones at or above it move up. In landscape the column ends roughly
-// centred on the lane; in portrait it has no bottom, so it always grows downwards, away from
-// the gate. Keyed by file name.
+/**
+ * Each passed card lands in the column at its landing height, so the cards already there make
+ * room first: the ones at or below it move down a slot, or, once that would take the column
+ * past its bottom, the ones at or above it move up. In landscape the column ends roughly
+ * centred on the lane; in portrait it has no bottom, so it always grows downwards, away from
+ * the gate. Keyed by file name.
+ */
 function plan(format: Format): Map<string, Move[]> {
 	const { land, column } = LANES[format];
 	const heights = new Map<string, number>();
@@ -131,7 +135,7 @@ function plan(format: Format): Map<string, Move[]> {
 	return moves;
 }
 
-// Built per language, as the cards' timings follow the voice (timing.ts).
+/** Built per language, as the cards' timings follow the voice (timing.ts). */
 const rooms = localized(
 	(): Record<Format, Map<string, Move[]>> => ({
 		landscape: plan("landscape"),
@@ -139,23 +143,27 @@ const rooms = localized(
 	}),
 );
 
-// The camera smooths over this many frames either side, so it eases into each move a little
-// ahead of the cards and out of it a little after.
+/**
+ * The camera smooths over this many frames either side, so it eases into each move a little
+ * ahead of the cards and out of it a little after.
+ */
 const WINDOW = 12;
 
-// How far the camera moves the whole lane down (or up, below 0) on a frame, so what is on
-// screen stays centred in the portrait safe zone. In landscape everything has its fixed place
-// and the camera stays still.
-//
-// It centres the lane's vertical extent, smoothed: the average, over the frames round this
-// one, of the midpoint between the highest top and the lowest bottom of the gate (its tab
-// included) and every card still in play. A flagged card stops counting as it starts to fall,
-// so the camera never chases it. Before the cards have settled it uses their queue places.
-// Examples, with the gate at y 750:
-//   at the start the queue's back card tops out at 750 - 228 - 30 - 64 = 428 and the gate's
-//   frame ends at 846, midpoint 637, so the camera moves everything 113 px down
-//   at the end the tab tops out at 626 and the third column card ends at 750 + 552 = 1302,
-//   midpoint 964, so the camera moves everything 214 px up
+/**
+ * How far the camera moves the whole lane down (or up, below 0) on a frame, so what is on
+ * screen stays centred in the portrait safe zone. In landscape everything has its fixed place
+ * and the camera stays still.
+ *
+ * It centres the lane's vertical extent, smoothed: the average, over the frames round this
+ * one, of the midpoint between the highest top and the lowest bottom of the gate (its tab
+ * included) and every card still in play. A flagged card stops counting as it starts to fall,
+ * so the camera never chases it. Before the cards have settled it uses their queue places.
+ * Examples, with the gate at y 750:
+ *   at the start the queue's back card tops out at 750 - 228 - 30 - 64 = 428 and the gate's
+ *   frame ends at 846, midpoint 637, so the camera moves everything 113 px down
+ *   at the end the tab tops out at 626 and the third column card ends at 750 + 552 = 1302,
+ *   midpoint 964, so the camera moves everything 214 px up
+ */
 export function camera({ frame, format }: { frame: number; format: Format }): number {
 	if (format === "landscape") return 0;
 	const samples = Array.from({ length: 2 * WINDOW + 1 }, (_, step) =>
@@ -165,7 +173,7 @@ export function camera({ frame, format }: { frame: number; format: Format }): nu
 	return SAFE_CENTRE.y - average;
 }
 
-// The midpoint of the portrait lane's vertical extent on one frame, before the camera moves it.
+/** The midpoint of the portrait lane's vertical extent on one frame, before the camera moves it. */
 function midpoint(frame: number): number {
 	const { gate } = LANES.portrait;
 	const half = CARD.height / 2 + GATE.pad;

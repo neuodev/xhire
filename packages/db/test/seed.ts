@@ -8,14 +8,14 @@ import { Skills } from "@/models/skills";
 import type { Cv } from "@/schemas/cvs";
 import type { Job } from "@/schemas/jobs";
 
-// Rows the model tests build on, made through the models as the app makes them.
+/** Rows the model tests build on, made through the models as the app makes them. */
 
 const candidates = new Candidates();
 const jobs = new Jobs();
 const locations = new Locations();
 const skills = new Skills();
 
-// An onboarded candidate and the CV they onboarded with.
+/** An onboarded candidate and the CV they onboarded with. */
 export async function candidate(): Promise<{ userId: UserId; cv: Cv }> {
 	const place = await locations.find(null, "Maadi");
 	if (place === null) throw new Error("Maadi should be seeded");
@@ -37,7 +37,7 @@ export async function candidate(): Promise<{ userId: UserId; cv: Cv }> {
 	return { userId, cv: saved.cv };
 }
 
-// A complete job, published unless asked to stay a draft.
+/** A complete job, published unless asked to stay a draft. */
 export async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
 	const draft = await jobs.create(orgId, newUserId());
 	const [place, react] = await Promise.all([

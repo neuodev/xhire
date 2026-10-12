@@ -9,7 +9,7 @@ import { Overview } from "@/components/jobs/overview";
 import { toJobForm } from "@/components/jobs/schema";
 import { toLocale } from "@/i18n/config";
 
-// A job: a draft opens in the form with our agent beside it; a published one, read-only.
+/** A job: a draft opens in the form with our agent beside it; a published one, read-only. */
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
 	const { orgId } = await requireRecruiter();
 	const id = z.uuid().safeParse((await params).id);

@@ -1,9 +1,11 @@
-// Writes migrations/0002_egypt.sql, which seeds `locations` with Egypt's governorates and
-// their districts from data/egypt/ (see data/README.md). Every place gets a new random id, so
-// a rerun rewrites the ids too: fine until the migration is applied anywhere; after that,
-// later data goes in a migration of its own.
-//
-// Usage: pnpm db egypt
+/**
+ * Writes migrations/0002_egypt.sql, which seeds `locations` with Egypt's governorates and
+ * their districts from data/egypt/ (see data/README.md). Every place gets a new random id, so
+ * a rerun rewrites the ids too: fine until the migration is applied anywhere; after that,
+ * later data goes in a migration of its own.
+ *
+ * Usage: pnpm db egypt
+ */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -15,11 +17,13 @@ const dbDir = path.resolve(import.meta.dirname, "..");
 const dataDir = path.join(dbDir, "data/egypt");
 const outputPath = path.join(dbDir, "migrations/0002_egypt.sql");
 
-// When the list was seeded; fixed, so rerunning the script rewrites the same file.
+/** When the list was seeded; fixed, so rerunning the script rewrites the same file. */
 const SEEDED_AT = Date.UTC(2026, 9, 4);
 
-// A place as the dataset spells it. Most places have no other spellings, and leave the alias
-// lists out.
+/**
+ * A place as the dataset spells it. Most places have no other spellings, and leave the alias
+ * lists out.
+ */
 const SourceSchema = z.strictObject({
 	name_ar: z.string().min(1),
 	name_en: z.string().min(1),
@@ -41,7 +45,7 @@ function read(file: string): unknown {
 	return JSON.parse(readFileSync(path.join(dataDir, file), "utf8"));
 }
 
-// The dataset's names, keyed by locale as the locations table stores them.
+/** The dataset's names, keyed by locale as the locations table stores them. */
 function localize(source: z.infer<typeof SourceSchema>) {
 	return {
 		name: { ar: source.name_ar, en: source.name_en },
@@ -49,7 +53,7 @@ function localize(source: z.infer<typeof SourceSchema>) {
 	};
 }
 
-// A SQL string literal.
+/** A SQL string literal. */
 function quote(text: string): string {
 	return `'${text.replaceAll("'", "''")}'`;
 }
@@ -72,12 +76,12 @@ function insert(place: Place): string {
 
 const governorates = GovernoratesSchema.parse(read("governorates.json"));
 const areas = AreasSchema.parse(read("areas.json"));
-// Our id for each governorate, by its id in the dataset, so its districts can point to it.
+/** Our id for each governorate, by its id in the dataset, so its districts can point to it. */
 const governorateIds = new Map(
 	governorates.map((governorate) => [governorate.id, crypto.randomUUID()]),
 );
 
-// Our id for the governorate with this id in the dataset.
+/** Our id for the governorate with this id in the dataset. */
 function governorateId(sourceId: number): string {
 	const id = governorateIds.get(sourceId);
 	if (id === undefined) throw new Error(`No governorate ${sourceId} in the dataset`);

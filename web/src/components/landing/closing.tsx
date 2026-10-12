@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { ButtonLink } from "@/components/common/button";
 import { Discount } from "@/components/landing/tags";
 
-// DESIGN.md's cta-band: the promise once more, and the waitlist with its discount on the button.
+/** DESIGN.md's cta-band: the promise once more, and the waitlist with its discount on the button. */
 export async function Closing() {
 	const t = await getTranslations("home");
 

@@ -19,10 +19,10 @@ const PEOPLE = [
 
 type Person = (typeof PEOPLE)[number];
 
-// The offer is pressed and sent over this stretch of the step.
+/** The offer is pressed and sent over this stretch of the step. */
 const PRESS = { from: 0.62, to: 0.66 };
 
-// Step 6: the five, ranked with their reasons, then a pointer sends the first one the offer.
+/** Step 6: the five, ranked with their reasons, then a pointer sends the first one the offer. */
 export function Shortlist({ p }: SceneProps) {
 	const t = useTranslations("journey");
 	const { dir } = useFlow();
@@ -96,7 +96,7 @@ function Best({ first }: { first: boolean }) {
 	);
 }
 
-// The offer button, ink until pressed, then blue with what it did.
+/** The offer button, ink until pressed, then blue with what it did. */
 function Offer({ p }: { p: number }) {
 	const t = useTranslations("journey");
 	const { dir } = useFlow();
@@ -124,7 +124,7 @@ function SentIcon({ sent }: { sent: boolean }) {
 	return <Check className="size-4" strokeWidth={3} aria-hidden />;
 }
 
-// The visitor's stand-in: a pointer gliding in from the start side to press the offer.
+/** The visitor's stand-in: a pointer gliding in from the start side to press the offer. */
 function Pointer({ p }: { p: number }) {
 	const { dir } = useFlow();
 	const moved = glide(phase({ value: p, at: 0.44, length: 0.18 }));

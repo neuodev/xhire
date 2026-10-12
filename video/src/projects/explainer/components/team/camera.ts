@@ -6,18 +6,20 @@ import { shownHeight, shownWidth } from "@/projects/explainer/components/week/we
 import { type Format, FRAMES, SAFE, SAFE_CENTRE } from "@/projects/explainer/format";
 import { type Language, localized } from "@/projects/explainer/language";
 
-// Landscape: the frame above the captions' strip, which starts at y 900.
+/** Landscape: the frame above the captions' strip, which starts at y 900. */
 const ABOVE = 900;
 
 const LANDSCAPE = COLUMNS.landscape;
 const PORTRAIT = COLUMNS.portrait;
 
-// أحمد's week alone, full size, with his heading above it, the two centred in the frame.
-//   landscape  centred above the captions: x (1920 - 1680) / 2 = 120, the heading's top
-//              (900 - 72 - 784) / 2 = 22, so the card's 94.
-//   portrait   centred in the safe zone: the 768 px card at x 140 + (800 - 768) / 2 = 156, the
-//              heading's top 260 + (980 - 72 - 784) / 2 = 322, so the card's 394 and its foot
-//              1178, 62 px clear of the safe zone's.
+/**
+ * أحمد's week alone, full size, with his heading above it, the two centred in the frame.
+ *   landscape  centred above the captions: x (1920 - 1680) / 2 = 120, the heading's top
+ *              (900 - 72 - 784) / 2 = 22, so the card's 94.
+ *   portrait   centred in the safe zone: the 768 px card at x 140 + (800 - 768) / 2 = 156, the
+ *              heading's top 260 + (980 - 72 - 784) / 2 = 322, so the card's 394 and its foot
+ *              1178, 62 px clear of the safe zone's.
+ */
 const FULL: Record<Format, Place> = {
 	landscape: {
 		x: (1920 - LANDSCAPE.width) / 2,
@@ -31,18 +33,22 @@ const FULL: Record<Format, Place> = {
 	},
 };
 
-// The four weeks in a 2 x 2 grid. On a card this small the hours and the top bar cannot be
-// read, so both fold away.
+/**
+ * The four weeks in a 2 x 2 grid. On a card this small the hours and the top bar cannot be
+ * read, so both fold away.
+ */
 type Grid = {
 	scale: number;
 	gap: { column: number; row: number };
 	area: { top: number; bottom: number };
 };
 
-// The four places, in TEAM's order as the language reads: in Arabic, right to left, أحمد top
-// right, سارة top left, عمر bottom right, ندى bottom left; in English, left to right, Ahmed top
-// left, Sara top right, Omar bottom left, Nada bottom right. Each row is a heading (72) over a
-// card, and the two rows sit `gap.row` apart, centred between `area.top` and `area.bottom`.
+/**
+ * The four places, in TEAM's order as the language reads: in Arabic, right to left, أحمد top
+ * right, سارة top left, عمر bottom right, ندى bottom left; in English, left to right, Ahmed top
+ * left, Sara top right, Omar bottom left, Nada bottom right. Each row is a heading (72) over a
+ * card, and the two rows sit `gap.row` apart, centred between `area.top` and `area.bottom`.
+ */
 function gridOf({ format, scale, gap, area, language }: Grid & GridOf): Place[] {
 	const width = shownWidth({ columns: COLUMNS[format], gutter: 0 }) * scale;
 	const height = shownHeight(0) * scale;
@@ -90,66 +96,72 @@ const GRID = localized(
 	}),
 );
 
-// A person's quarter of the grid.
+/** A person's quarter of the grid. */
 export function seat({ format, person }: { format: Format; person: number }): Place {
 	const place = GRID[format].at(person);
 	if (!place) throw new Error(`no seat for person ${person}`);
 	return place;
 }
 
-// How long the landscape camera takes to pull back from أحمد's week to the four.
+/** How long the landscape camera takes to pull back from أحمد's week to the four. */
 const PULL = 22;
 
-// The portrait pull back, in frames after it starts (`t`), built so every paused frame is a
-// finished layout centred in the safe zone, and nobody appears before there is room for them:
-//   0 to 14   أحمد's week shrinks to its quarter's size, centred on its own, while its hours
-//             and top bar fold away (they are gone by 14, team.tsx).
-//   12 to 18  as it lands on that size it slides right into the row it will share, making
-//             room for سارة.
-//   16        سارة comes in beside it (10 frames), once it has all but cleared her place; the
-//             row of two is centred.
-//   20 to 27  the row rises to the top of the grid, making room for the second row.
-//   26, 28    عمر and ندى come in under it as it settles, all four in place well before the
-//             red sweep at 36 ("مناسبين").
-// Each step overlaps the next, so the moves read as one: a frame is off centre only while a
-// card is moving.
+/**
+ * The portrait pull back, in frames after it starts (`t`), built so every paused frame is a
+ * finished layout centred in the safe zone, and nobody appears before there is room for them:
+ *   0 to 14   أحمد's week shrinks to its quarter's size, centred on its own, while its hours
+ *             and top bar fold away (they are gone by 14, team.tsx).
+ *   12 to 18  as it lands on that size it slides right into the row it will share, making
+ *             room for سارة.
+ *   16        سارة comes in beside it (10 frames), once it has all but cleared her place; the
+ *             row of two is centred.
+ *   20 to 27  the row rises to the top of the grid, making room for the second row.
+ *   26, 28    عمر and ندى come in under it as it settles, all four in place well before the
+ *             red sweep at 36 ("مناسبين").
+ * Each step overlaps the next, so the moves read as one: a frame is off centre only while a
+ * card is moving.
+ */
 const STEPS = {
 	shrink: [0, 14],
 	slide: [12, 18],
 	up: [20, 27],
-	// When each person comes in, by TEAM's order; أحمد is there from the start.
+	/** When each person comes in, by TEAM's order; أحمد is there from the start. */
 	enters: [0, 16, 26, 28],
 };
 
-// The landscape teammates come in one every 3 frames from 16 frames into the pull back.
+/** The landscape teammates come in one every 3 frames from 16 frames into the pull back. */
 const LANDSCAPE_ENTERS = [0, 16, 19, 22];
 
-// When person `person` starts coming in, in frames after the pull back starts.
+/** When person `person` starts coming in, in frames after the pull back starts. */
 export function entrance({ format, person }: { format: Format; person: number }): number {
 	const at = (format === "portrait" ? STEPS.enters : LANDSCAPE_ENTERS).at(person);
 	if (at === undefined) throw new Error(`no entrance for person ${person}`);
 	return at;
 }
 
-// 0 to 1 over one of the portrait steps, eased.
+/** 0 to 1 over one of the portrait steps, eased. */
 function step({ t, range }: { t: number; range: number[] }): number {
 	return interpolate(t, range, [0, 1], { ...clamp, easing: glide });
 }
 
 const MINI = seat({ format: "portrait", person: 0 }).scale;
 
-// Where the portrait top row's cards sit before it rises: the row (heading over card) centred
-// on the safe zone's middle, 750 - (72 + 360.8) / 2 + 72 = 605.6.
+/**
+ * Where the portrait top row's cards sit before it rises: the row (heading over card) centred
+ * on the safe zone's middle, 750 - (72 + 360.8) / 2 + 72 = 605.6.
+ */
 const ROW = SAFE_CENTRE.y - (HEADED + shownHeight(0) * MINI) / 2 + HEADED;
 
-// أحمد's week `t` frames after the pull back starts, with `fine` of its hours and top bar
-// still showing.
-//   landscape  scales about the card's top-left corner while that corner moves, one steady
-//              pull back into its quarter.
-//   portrait   follows STEPS. While it shrinks it stays centred: halfway through (scale 0.762,
-//              hours half folded so 712 x 736 at full size) it sits at x 540 - 712 x 0.762 / 2 =
-//              268.7, and its heading and card, 72 + 736 x 0.762 = 632.8 tall, start at
-//              750 - 316.4 = 433.6, so the card's top is 505.6.
+/**
+ * أحمد's week `t` frames after the pull back starts, with `fine` of its hours and top bar
+ * still showing.
+ *   landscape  scales about the card's top-left corner while that corner moves, one steady
+ *              pull back into its quarter.
+ *   portrait   follows STEPS. While it shrinks it stays centred: halfway through (scale 0.762,
+ *              hours half folded so 712 x 736 at full size) it sits at x 540 - 712 x 0.762 / 2 =
+ *              268.7, and its heading and card, 72 + 736 x 0.762 = 632.8 tall, start at
+ *              750 - 316.4 = 433.6, so the card's top is 505.6.
+ */
 export function ahmed({ format, t, fine }: { format: Format; t: number; fine: number }): Place {
 	const from = FULL[format];
 	const to = seat({ format, person: 0 });
@@ -175,8 +187,10 @@ export function ahmed({ format, t, fine }: { format: Format; t: number; fine: nu
 	};
 }
 
-// A teammate's week `t` frames after the pull back starts: in its quarter, except portrait
-// سارة, who comes in beside أحمد in the centred row and rises with it.
+/**
+ * A teammate's week `t` frames after the pull back starts: in its quarter, except portrait
+ * سارة, who comes in beside أحمد in the centred row and rises with it.
+ */
 export function teammate({ format, person, t }: { format: Format; person: number; t: number }) {
 	const place = seat({ format, person });
 	if (format === "landscape" || person !== 1) return place;

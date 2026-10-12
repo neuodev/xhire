@@ -14,11 +14,12 @@ import { pick } from "@/projects/explainer/language";
 import { LogosLinkedinIcon, LucideGlobe, SimpleIconsGithub } from "@/shared/icons";
 import { border, color, space, text } from "@/shared/theme";
 
-// Frames a node takes to settle in, and its connector to draw once it has.
+/** Frames a node takes to settle in, and its connector to draw once it has. */
 export const SETTLE = 12;
+/** Frames a node's connector takes to draw once the node has settled in. */
 const DRAW = 10;
 
-// The frame a source's connector starts drawing, and the frame it reaches the lens.
+/** The frame a source's connector starts drawing, and the frame it reaches the lens. */
 function drawing(source: Source): number {
 	return appear[source] + SETTLE / 2;
 }
@@ -29,7 +30,7 @@ function connected(source: Source): number {
 
 type Point = { x: number; y: number };
 
-// A connector's ends: from the node's edge to the ring around the lens.
+/** A connector's ends: from the node's edge to the ring around the lens. */
 function wire({ node, lens }: { node: Point; lens: Point }) {
 	const dx = lens.x - node.x;
 	const dy = lens.y - node.y;
@@ -44,7 +45,7 @@ function wire({ node, lens }: { node: Point; lens: Point }) {
 	};
 }
 
-// The thin lines from each source into the lens, with dots of data travelling along them.
+/** The thin lines from each source into the lens, with dots of data travelling along them. */
 export function Connectors() {
 	const { width, height } = useVideoConfig();
 
@@ -65,7 +66,7 @@ export function Connectors() {
 	);
 }
 
-// One connector, drawn from the node towards the lens once the node has settled.
+/** One connector, drawn from the node towards the lens once the node has settled. */
 function Connector({ source }: { source: Source }) {
 	const frame = useCurrentFrame();
 	const { nodes, lens } = useLayout();
@@ -93,7 +94,7 @@ function Connector({ source }: { source: Source }) {
 	);
 }
 
-// A new dot leaves the node every DOT.interval frames once the connector is drawn.
+/** A new dot leaves the node every DOT.interval frames once the connector is drawn. */
 function Dots({ source, frame }: { source: Source; frame: number }) {
 	const first = connected(source);
 	if (frame < first) return null;
@@ -115,7 +116,7 @@ function Dots({ source, frame }: { source: Source; frame: number }) {
 	));
 }
 
-// One dot moving along the connector into the lens, fading in and out at the ends.
+/** One dot moving along the connector into the lens, fading in and out at the ends. */
 function Dot({ source, born, frame }: { source: Source; born: number; frame: number }) {
 	const along = interpolate(frame, [born, born + DOT.travel], [0, 1], clamp);
 	const opacity = interpolate(along, [0, 0.2, 0.8, 1], [0, 1, 1, 0], clamp);
@@ -133,7 +134,7 @@ function Dot({ source, born, frame }: { source: Source; born: number; frame: num
 	);
 }
 
-// The three sources Xhire reads, each appearing as Ahmed names it.
+/** The three sources Xhire reads, each appearing as Ahmed names it. */
 export function Sources() {
 	return SOURCES.map((source) => (
 		<Node
@@ -143,7 +144,7 @@ export function Sources() {
 	));
 }
 
-// A lifted white circle holding the source's logo.
+/** A lifted white circle holding the source's logo. */
 function Node({ source }: { source: Source }) {
 	const frame = useCurrentFrame();
 	const { nodes } = useLayout();
@@ -182,7 +183,7 @@ function Node({ source }: { source: Source }) {
 	);
 }
 
-// A source's logo; the portfolio's globe draws itself in as the node settles.
+/** A source's logo; the portfolio's globe draws itself in as the node settles. */
 function Logo({ source, shown }: { source: Source; shown: number }) {
 	if (source === "github") return <Github />;
 	if (source === "linkedin") return <LogosLinkedinIcon size={NODE.icon} />;
@@ -195,7 +196,7 @@ function Logo({ source, shown }: { source: Source; shown: number }) {
 	);
 }
 
-// GitHub's logo in ink.
+/** GitHub's logo in ink. */
 function Github() {
 	return (
 		<SimpleIconsGithub
@@ -205,8 +206,10 @@ function Github() {
 	);
 }
 
-// The portfolio has no logo, so its node carries a small label on its outer side: its left in
-// Arabic, where the arc ends on the left, and its right in English, where it ends on the right.
+/**
+ * The portfolio has no logo, so its node carries a small label on its outer side: its left in
+ * Arabic, where the arc ends on the left, and its right in English, where it ends on the right.
+ */
 function Label({ source }: { source: Source }) {
 	const { width } = useVideoConfig();
 	const { nodes } = useLayout();

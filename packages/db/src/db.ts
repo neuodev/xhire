@@ -17,16 +17,18 @@ import type { Location } from "@/schemas/locations";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 
-// The tables as Kysely sees them, mirroring migrations/. Columns are camelCase here and
-// snake_case in SQL; CamelCasePlugin maps between the two. Rows read back are still parsed
-// with the models' zod schemas: these types describe the SQL, not what comes back from it.
+/**
+ * The tables as Kysely sees them, mirroring migrations/. Columns are camelCase here and
+ * snake_case in SQL; CamelCasePlugin maps between the two. Rows read back are still parsed
+ * with the models' zod schemas: these types describe the SQL, not what comes back from it.
+ */
 export type Tables = {
 	locations: {
 		id: string;
 		kind: Location["kind"];
 		parentId: string | null;
 		orgId: string | null;
-		// JSON text, written with JSON.stringify and read through LocationSchema.
+		/** JSON text, written with JSON.stringify and read through LocationSchema. */
 		name: string;
 		aliases: Generated<string>;
 		search: string;
@@ -69,7 +71,7 @@ export type Tables = {
 		id: string;
 		kind: Skill["kind"];
 		orgId: string | null;
-		// JSON text, written with JSON.stringify and read through SkillSchema.
+		/** JSON text, written with JSON.stringify and read through SkillSchema. */
 		name: string;
 		aliases: Generated<string>;
 		search: string;
@@ -113,7 +115,7 @@ export type Tables = {
 		source: Screening["source"];
 		version: number;
 		score: number | null;
-		// JSON text, written with JSON.stringify and read through LinkedinReportSchema.
+		/** JSON text, written with JSON.stringify and read through LinkedinReportSchema. */
 		report: string;
 		createdAt: number;
 	};
@@ -123,23 +125,27 @@ const camelCase = new CamelCasePlugin();
 
 export const db = new Kysely<Tables>({ dialect: d1, plugins: [camelCase] });
 
-// Insertion order: breaks ties between rows created in the same millisecond.
+/** Insertion order: breaks ties between rows created in the same millisecond. */
 export const rowid = sql<number>`rowid`;
 
-// How well a `search` column matches a searchable() text, best first: at the start of the
-// names (0), at the start of a word (1), anywhere (2). For `orderBy`.
+/**
+ * How well a `search` column matches a searchable() text, best first: at the start of the
+ * names (0), at the start of a word (1), anywhere (2). For `orderBy`.
+ */
 export function matchRank(column: string, text: string) {
 	const ref = sql.ref(column);
 	return sql<number>`case when ${ref} like ${`${text}%`} then 0 when ${ref} like ${`% ${text}%`} then 1 else 2 end`;
 }
 
-// What one query of a batch returned, and how many rows it changed.
+/** What one query of a batch returned, and how many rows it changed. */
 export type BatchResult = { rows: UnknownRow[]; changes: number };
 
-// Runs the queries as one atomic batch: all of them, or none if one fails. D1 cannot hold a
-// transaction open across awaits, so this is how a write spanning several statements stays
-// whole. The batch goes to D1 directly rather than through Kysely, so its rows are given
-// camelCase keys here, as Kysely's own results are.
+/**
+ * Runs the queries as one atomic batch: all of them, or none if one fails. D1 cannot hold a
+ * transaction open across awaits, so this is how a write spanning several statements stays
+ * whole. The batch goes to D1 directly rather than through Kysely, so its rows are given
+ * camelCase keys here, as Kysely's own results are.
+ */
 export async function batch(queries: readonly Compilable[]): Promise<BatchResult[]> {
 	const results = await database
 		.db()

@@ -13,10 +13,12 @@ const shared = {
 	updatedAt: z.int(),
 };
 
-// One variant per source, mirroring the table's CHECKs, so the type says which columns a
-// given source carries.
+/**
+ * One variant per source, mirroring the table's CHECKs, so the type says which columns a
+ * given source carries.
+ */
 export const AssessmentSchema = z.discriminatedUnion("source", [
-	// Generated for one organization's job; instructions arrive once generated.
+	/** Generated for one organization's job; instructions arrive once generated. */
 	z.strictObject({
 		...shared,
 		source: z.literal("generated"),
@@ -24,7 +26,7 @@ export const AssessmentSchema = z.discriminatedUnion("source", [
 		provider: z.null(),
 		providerAssessmentId: z.null(),
 	}),
-	// Our pre-built library, shared by every organization.
+	/** Our pre-built library, shared by every organization. */
 	z.strictObject({
 		...shared,
 		source: z.literal("library"),
@@ -32,7 +34,7 @@ export const AssessmentSchema = z.discriminatedUnion("source", [
 		provider: z.null(),
 		providerAssessmentId: z.null(),
 	}),
-	// Hosted by another platform, which carries the instructions.
+	/** Hosted by another platform, which carries the instructions. */
 	z.strictObject({
 		...shared,
 		source: z.literal("external"),

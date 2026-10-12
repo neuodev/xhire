@@ -12,7 +12,7 @@ import { color, radius, space, text } from "@/shared/theme";
 
 type SubmissionProps = { submission: Submission; index: number };
 
-// One candidate's task submission on its trip through the gate.
+/** One candidate's task submission on its trip through the gate. */
 export function SubmissionCard({ submission, index }: SubmissionProps) {
 	const frame = useCurrentFrame();
 	const format = useFormat();
@@ -56,7 +56,7 @@ export function SubmissionCard({ submission, index }: SubmissionProps) {
 	);
 }
 
-// The file icon, drawn in as the task is sent.
+/** The file icon, drawn in as the task is sent. */
 function FileIcon() {
 	const frame = useCurrentFrame();
 	const draw = span({ frame, from: sent(), to: sent() + 10, easing: ease });
@@ -71,7 +71,7 @@ function FileIcon() {
 	);
 }
 
-// The submitted file's name above the candidate's name.
+/** The submitted file's name above the candidate's name. */
 function Details({ submission }: { submission: Submission }) {
 	const frame = useCurrentFrame();
 	const shown = span({ frame, from: sent() + 3, to: sent() + 9, easing: Easing.linear });
@@ -88,7 +88,7 @@ function Details({ submission }: { submission: Submission }) {
 
 type MarkProps = { submission: Submission; progress: number };
 
-// The red outline that marks poor work.
+/** The red outline that marks poor work. */
 function Outline({ submission, progress }: MarkProps) {
 	if (submission.verdict !== "poor" || progress <= 0) return null;
 
@@ -105,8 +105,10 @@ function Outline({ submission, progress }: MarkProps) {
 	);
 }
 
-// The verdict at the card's end: a blue check for genuine work, a red low-quality chip otherwise.
-// Using AI is not the fault: poor work is, so the chip names the quality.
+/**
+ * The verdict at the card's end: a blue check for genuine work, a red low-quality chip otherwise.
+ * Using AI is not the fault: poor work is, so the chip names the quality.
+ */
 function Verdict({ submission, progress }: MarkProps) {
 	if (progress <= 0) return null;
 
@@ -125,7 +127,7 @@ function Verdict({ submission, progress }: MarkProps) {
 
 type BadgeProps = { style: CSSProperties };
 
-// A blue disc with a check.
+/** A blue disc with a check. */
 function Check({ style }: BadgeProps) {
 	return (
 		<div
@@ -148,7 +150,7 @@ function Check({ style }: BadgeProps) {
 	);
 }
 
-// A red chip reading "جودة رديئة", "Poor quality".
+/** A red chip reading "جودة رديئة", "Poor quality". */
 function Flag({ style }: BadgeProps) {
 	return (
 		<div

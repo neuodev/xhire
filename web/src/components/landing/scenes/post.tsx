@@ -12,7 +12,7 @@ import { Open } from "@/components/landing/tags";
 
 const SKILLS = ["Node.js", "PostgreSQL", "Redis", "AWS"];
 
-// From under the link down to each channel.
+/** From under the link down to each channel. */
 const WIRES = CHANNELS.map(({ id, x }, order) => ({
 	id,
 	order,
@@ -21,7 +21,7 @@ const WIRES = CHANNELS.map(({ id, x }, order) => ({
 
 type Wire = (typeof WIRES)[number];
 
-// Step 1: the job, its link typed out and copied, then wired out to where it gets shared.
+/** Step 1: the job, its link typed out and copied, then wired out to where it gets shared. */
 export function Post({ p, time }: SceneProps) {
 	const card = ease(phase({ value: p, at: 0, length: 0.2 }));
 
@@ -73,7 +73,7 @@ function Skill({ name }: { name: string }) {
 	);
 }
 
-// The job's short link: its code typed in, then copied.
+/** The job's short link: its code typed in, then copied. */
 function ShortLink({ p, time }: SceneProps) {
 	const t = useTranslations("journey.job");
 	const shown = ease(phase({ value: p, at: 0.1, length: 0.2 }));
@@ -118,7 +118,7 @@ function CopyIcon({ copied }: { copied: boolean }) {
 	return <Copy className="size-4" aria-hidden />;
 }
 
-// A wire drawing itself from the link to a channel, then four dots running down it.
+/** A wire drawing itself from the link to a channel, then four dots running down it. */
 function Line({ wire, p, time }: { wire: Wire; p: number; time: number }) {
 	const { from, c1, c2, to } = wire.path;
 	const drawn = ease(phase({ value: p, at: 0.5, length: 0.16 }));

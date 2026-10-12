@@ -1,10 +1,12 @@
-// The engine: a Temporal worker running every workflow and activity. Web starts workflows
-// and reads their results.
-//
-// In production the Worker Controller on our Temporal server notices a backlog on the task
-// queue and asks the invoker (invoker/) to start a container running this file. The worker
-// polls until Cloudflare stops the container (the invoker's sleepAfter), then drains
-// in-flight tasks on SIGTERM and exits.
+/**
+ * The engine: a Temporal worker running every workflow and activity. Web starts workflows
+ * and reads their results.
+ *
+ * In production the Worker Controller on our Temporal server notices a backlog on the task
+ * queue and asks the invoker (invoker/) to start a container running this file. The worker
+ * polls until Cloudflare stops the container (the invoker's sleepAfter), then drains
+ * in-flight tasks on SIGTERM and exits.
+ */
 import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -16,8 +18,10 @@ import { config } from "@/config";
 import { connectDb } from "@/database";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 
-// `pnpm engine build` pre-bundles the workflows (scripts/bundle.ts), so a cold container
-// skips webpack. `pnpm engine dev` runs from source, has no bundle, and bundles at start.
+/**
+ * `pnpm engine build` pre-bundles the workflows (scripts/bundle.ts), so a cold container
+ * skips webpack. `pnpm engine dev` runs from source, has no bundle, and bundles at start.
+ */
 const BUNDLE = fileURLToPath(new URL("./bundle.js", import.meta.url));
 const WORKFLOWS = fileURLToPath(new URL("./workflows/index.ts", import.meta.url));
 

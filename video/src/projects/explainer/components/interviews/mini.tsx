@@ -14,9 +14,11 @@ const PANEL = {
 	height: MINI.height - MINI.pad * 2,
 };
 
-// One live call, small: the candidate first (on the right in Arabic, the left in English), the
-// Xhire interviewer beside them with its voice moving. Drawn at its own size (150 by 96); the
-// caller places and scales it.
+/**
+ * One live call, small: the candidate first (on the right in Arabic, the left in English), the
+ * Xhire interviewer beside them with its voice moving. Drawn at its own size (150 by 96); the
+ * caller places and scales it.
+ */
 export function MiniCall({ seed }: { seed: string }) {
 	return (
 		<div
@@ -41,7 +43,7 @@ export function MiniCall({ seed }: { seed: string }) {
 	);
 }
 
-// The candidate's panel: a face on the soft grey, each call a different person.
+/** The candidate's panel: a face on the soft grey, each call a different person. */
 function Candidate({ seed }: { seed: string }) {
 	const shade = SHADES.at(Math.floor(random(`${seed}-shade`) * SHADES.length));
 
@@ -64,7 +66,7 @@ function Candidate({ seed }: { seed: string }) {
 	);
 }
 
-// The interviewer's panel: the white mark on an ink circle over its live voice.
+/** The interviewer's panel: the white mark on an ink circle over its live voice. */
 function Interviewer({ seed }: { seed: string }) {
 	return (
 		<div

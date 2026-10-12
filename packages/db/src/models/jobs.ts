@@ -24,11 +24,13 @@ import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
 const FocusSchema = z.strictObject({ focus: z.string() });
 
-// A skill row with the job it belongs to, as a page of jobs reads them.
+/** A skill row with the job it belongs to, as a page of jobs reads them. */
 const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
 
-// The organization's jobs from `from` on, in list order (newest first, then by insertion):
-// those at or after it. Every job when from is null.
+/**
+ * The organization's jobs from `from` on, in list order (newest first, then by insertion):
+ * those at or after it. Every job when from is null.
+ */
 function startingAt(orgId: OrgId, from: string | null) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (from === null) return eb.lit(true);
@@ -39,9 +41,11 @@ function startingAt(orgId: OrgId, from: string | null) {
 	};
 }
 
-// The open jobs from `from` on, in the openings' order (latest published first, then by
-// insertion): those at or after it. Every open job when from is null. A `from` that has closed
-// since keeps its place, so the next page still follows on.
+/**
+ * The open jobs from `from` on, in the openings' order (latest published first, then by
+ * insertion): those at or after it. Every open job when from is null. A `from` that has closed
+ * since keeps its place, so the next page still follows on.
+ */
 function publishedFrom(from: string | null) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (from === null) return eb.lit(true);
@@ -51,9 +55,11 @@ function publishedFrom(from: string | null) {
 	};
 }
 
-// The open jobs a candidate's filters keep (see OpeningFiltersSchema): a job has one of the
-// values chosen in each filter set, and an empty filter adds no condition, so NO_FILTERS keeps
-// every job.
+/**
+ * The open jobs a candidate's filters keep (see OpeningFiltersSchema): a job has one of the
+ * values chosen in each filter set, and an empty filter adds no condition, so NO_FILTERS keeps
+ * every job.
+ */
 function matching(filters: OpeningFilters) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		const { seniorities, employmentTypes, workplaces, locationIds, skillIds } = filters;
@@ -68,7 +74,7 @@ function matching(filters: OpeningFilters) {
 	};
 }
 
-// Whether the job is at one of these places, or in a district of one that is a governorate.
+/** Whether the job is at one of these places, or in a district of one that is a governorate. */
 function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly string[]) {
 	return eb.or([
 		eb("jobs.locationId", "in", locationIds),
@@ -82,7 +88,7 @@ function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly
 	]);
 }
 
-// Whether the job asks for at least one of these skills.
+/** Whether the job asks for at least one of these skills. */
 function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly string[]) {
 	return eb.exists(
 		eb
@@ -93,23 +99,27 @@ function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly st
 	);
 }
 
-// One organization's job.
+/** One organization's job. */
 type Scope = { orgId: OrgId; id: string };
 
-// The organization's draft with this id.
+/** The organization's draft with this id. */
 function isOwnDraft(scope: Scope) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) =>
 		eb.and({ id: scope.id, orgId: scope.orgId, status: "draft" });
 }
 
-// Guards every statement of a batch that writes to a draft: the job exists, belongs to the
-// organization, and is still a draft. `where((eb) => eb.exists(ownDraft(scope)))`.
+/**
+ * Guards every statement of a batch that writes to a draft: the job exists, belongs to the
+ * organization, and is still a draft. `where((eb) => eb.exists(ownDraft(scope)))`.
+ */
 function ownDraft(scope: Scope) {
 	return db.selectFrom("jobs").select("id").where(isOwnDraft(scope));
 }
 
-// The job's row, on its first write, with a public code no job has yet. An id taken by
-// another organization's job stays theirs.
+/**
+ * The job's row, on its first write, with a public code no job has yet. An id taken by
+ * another organization's job stays theirs.
+ */
 async function insertJob(scope: Scope, createdBy: UserId, now: number) {
 	const code = await freeCode();
 	return db
@@ -120,16 +130,20 @@ async function insertJob(scope: Scope, createdBy: UserId, now: number) {
 
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-// Seven random base62 characters: about 3.5 trillion codes. `byte % 62` favours the first
-// few characters slightly, which is fine for a link that is no secret.
+/**
+ * Seven random base62 characters: about 3.5 trillion codes. `byte % 62` favours the first
+ * few characters slightly, which is fine for a link that is no secret.
+ */
 function randomCode(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(7));
 	return Array.from(bytes, (byte) => BASE62.charAt(byte % 62)).join("");
 }
 
-// A random code no job has, drawn again while it is taken. D1 cannot hold a transaction
-// across the check and the insert, so the unique index on jobs.code stays the guarantee; the
-// check makes the insert all but never hit it.
+/**
+ * A random code no job has, drawn again while it is taken. D1 cannot hold a transaction
+ * across the check and the insert, so the unique index on jobs.code stays the guarantee; the
+ * check makes the insert all but never hit it.
+ */
 async function freeCode(): Promise<string> {
 	const code = randomCode();
 	const taken = await db
@@ -141,8 +155,10 @@ async function freeCode(): Promise<string> {
 	return freeCode();
 }
 
-// The statements replacing a draft's skills, in order, each guarded by ownDraft. A skill the
-// organization cannot use is left out.
+/**
+ * The statements replacing a draft's skills, in order, each guarded by ownDraft. A skill the
+ * organization cannot use is left out.
+ */
 function replaceSkills(scope: Scope, skillIds: readonly string[]): Compilable[] {
 	return [
 		db
@@ -172,17 +188,19 @@ function replaceSkills(scope: Scope, skillIds: readonly string[]): Compilable[] 
 }
 
 export class Jobs {
-	// An empty draft, which our agent then fills in with the recruiter.
+	/** An empty draft, which our agent then fills in with the recruiter. */
 	async create(orgId: OrgId, createdBy: UserId): Promise<Job> {
 		const insert = await insertJob({ orgId, id: crypto.randomUUID() }, createdBy, Date.now());
 		const row = await insert.returningAll().executeTakeFirst();
 		return JobSchema.parse(row);
 	}
 
-	// Makes sure the organization has a draft with this id, creating it empty when there is no
-	// job with this id yet. A job exists only once something is written to it, so the first
-	// write calls this. False when the id is taken by another organization's job, or by a job
-	// that is no longer a draft.
+	/**
+	 * Makes sure the organization has a draft with this id, creating it empty when there is no
+	 * job with this id yet. A job exists only once something is written to it, so the first
+	 * write calls this. False when the id is taken by another organization's job, or by a job
+	 * that is no longer a draft.
+	 */
 	async ensure(orgId: OrgId, createdBy: UserId, id: string): Promise<boolean> {
 		const scope = { orgId, id };
 		const insert = await insertJob(scope, createdBy, Date.now());
@@ -200,8 +218,10 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	// Any organization's job, by its id, for code acting for no organization (the engine
-	// screening an application to it). Null for an unknown id.
+	/**
+	 * Any organization's job, by its id, for code acting for no organization (the engine
+	 * screening an application to it). Null for an unknown id.
+	 */
 	async byId(id: string): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
@@ -211,8 +231,10 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	// The organization's job with its skills, location and assessment focus. Null when the
-	// organization has no job with this id.
+	/**
+	 * The organization's job with its skills, location and assessment focus. Null when the
+	 * organization has no job with this id.
+	 */
 	async details(orgId: OrgId, id: string): Promise<JobDetails | null> {
 		const job = await this.get(orgId, id);
 		if (job === null) return null;
@@ -225,8 +247,10 @@ export class Jobs {
 		return { ...job, skills, location, assessmentFocus };
 	}
 
-	// The published job (open or closed) with this public code, from any organization: what its
-	// public page shows. Null for a draft, which candidates cannot see yet.
+	/**
+	 * The published job (open or closed) with this public code, from any organization: what its
+	 * public page shows. Null for a draft, which candidates cannot see yet.
+	 */
 	async getPublished(code: string): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
@@ -237,10 +261,12 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	// A page of the organization's jobs, newest first, each with its skills: `limit` jobs
-	// starting at the job `from` (the first page when null), and where the next page starts,
-	// null after the last. Paging by a job rather than an offset keeps pages steady while jobs
-	// are created; a `from` the organization has no job with gives an empty page.
+	/**
+	 * A page of the organization's jobs, newest first, each with its skills: `limit` jobs
+	 * starting at the job `from` (the first page when null), and where the next page starts,
+	 * null after the last. Paging by a job rather than an offset keeps pages steady while jobs
+	 * are created; a `from` the organization has no job with gives an empty page.
+	 */
 	async list({
 		orgId,
 		from,
@@ -262,10 +288,12 @@ export class Jobs {
 		return this.toPage(z.array(JobSchema).parse(rows), limit);
 	}
 
-	// A page of the jobs open to candidates, from every organization, latest published first,
-	// each with its skills: what candidates browse to apply, narrowed by their filters. Paged
-	// like list(), with the same filters for every page; a `from` that was never published gives
-	// an empty page.
+	/**
+	 * A page of the jobs open to candidates, from every organization, latest published first,
+	 * each with its skills: what candidates browse to apply, narrowed by their filters. Paged
+	 * like list(), with the same filters for every page; a `from` that was never published gives
+	 * an empty page.
+	 */
 	async listOpen({
 		from,
 		limit,
@@ -288,8 +316,10 @@ export class Jobs {
 		return this.toPage(z.array(JobSchema).parse(rows), limit);
 	}
 
-	// The first `limit` of the jobs read for a page, with their skills, and the job the next
-	// page starts at: the one read past the limit, if any.
+	/**
+	 * The first `limit` of the jobs read for a page, with their skills, and the job the next
+	 * page starts at: the one read past the limit, if any.
+	 */
 	private async toPage(jobs: Job[], limit: number): Promise<JobPage> {
 		const page = jobs.slice(0, limit);
 		const skills = await this.skillsOf(page.map((job) => job.id));
@@ -304,7 +334,7 @@ export class Jobs {
 		};
 	}
 
-	// The skills of a page of jobs, each job's in order, in one query.
+	/** The skills of a page of jobs, each job's in order, in one query. */
 	private async skillsOf(jobIds: string[]) {
 		if (jobIds.length === 0) return [];
 		const rows = await selectSkills()
@@ -316,9 +346,11 @@ export class Jobs {
 		return z.array(JobSkillSchema).parse(rows);
 	}
 
-	// Changes a draft's fields; fields the patch leaves out are kept. Null when the
-	// organization has no draft with this id, or the location or assessment is not one it can
-	// use.
+	/**
+	 * Changes a draft's fields; fields the patch leaves out are kept. Null when the
+	 * organization has no draft with this id, or the location or assessment is not one it can
+	 * use.
+	 */
 	async update(orgId: OrgId, id: string, patch: JobPatch): Promise<Job | null> {
 		const { locationId, assessmentId } = patch;
 		const row = await db
@@ -341,8 +373,10 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	// A job's skills, in the order the recruiter listed them. Takes only the job's id: the
-	// caller has already loaded the job through get() or getPublished(), which scope it.
+	/**
+	 * A job's skills, in the order the recruiter listed them. Takes only the job's id: the
+	 * caller has already loaded the job through get() or getPublished(), which scope it.
+	 */
 	async skills(jobId: string): Promise<ChosenSkill[]> {
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
@@ -352,8 +386,10 @@ export class Jobs {
 		return z.array(SkillSchema).parse(rows).map(chosenSkill);
 	}
 
-	// Replaces a draft's skills, in order. False when the organization has no draft with this
-	// id; the skills of a published job are frozen.
+	/**
+	 * Replaces a draft's skills, in order. False when the organization has no draft with this
+	 * id; the skills of a published job are frozen.
+	 */
 	async setSkills(orgId: OrgId, id: string, skillIds: readonly string[]): Promise<boolean> {
 		const scope = { orgId, id };
 		const [touched] = await batch([
@@ -364,9 +400,11 @@ export class Jobs {
 		return touched?.changes === 1;
 	}
 
-	// Saves a whole draft in one atomic batch, creating the job if this is its first save: all
-	// of it or, for anything but the organization's draft, none of it. False in that case. The
-	// draft's assessment is left as it is.
+	/**
+	 * Saves a whole draft in one atomic batch, creating the job if this is its first save: all
+	 * of it or, for anything but the organization's draft, none of it. False in that case. The
+	 * draft's assessment is left as it is.
+	 */
 	async saveDraft({
 		orgId,
 		createdBy,
@@ -404,8 +442,10 @@ export class Jobs {
 		return results.at(queries.indexOf(update))?.changes === 1;
 	}
 
-	// Opens a complete draft to candidates. Null when the organization has no draft with
-	// this id; otherwise either the published job or what the draft still lacks.
+	/**
+	 * Opens a complete draft to candidates. Null when the organization has no draft with
+	 * this id; otherwise either the published job or what the draft still lacks.
+	 */
 	async publish(orgId: OrgId, id: string): Promise<PublishResult | null> {
 		const job = await this.get(orgId, id);
 		if (job === null || job.status !== "draft") return null;
@@ -430,8 +470,10 @@ export class Jobs {
 		return { published: true, job: JobSchema.parse(row) };
 	}
 
-	// Stops an open job from taking applications. Null when the organization has no open job
-	// with this id.
+	/**
+	 * Stops an open job from taking applications. Null when the organization has no open job
+	 * with this id.
+	 */
 	async close(orgId: OrgId, id: string): Promise<Job | null> {
 		const now = Date.now();
 		const row = await db
@@ -465,7 +507,7 @@ export class Jobs {
 	}
 }
 
-// The locations an organization can use with this id: one, or none.
+/** The locations an organization can use with this id: one, or none. */
 function locationsAvailable(orgId: OrgId, locationId: string) {
 	return db
 		.selectFrom("locations")
@@ -474,7 +516,7 @@ function locationsAvailable(orgId: OrgId, locationId: string) {
 		.where(locationAvailableTo(orgId));
 }
 
-// A job may point only at a location its organization can use: ours, or its own.
+/** A job may point only at a location its organization can use: ours, or its own. */
 function canUseLocation(orgId: OrgId, locationId: string | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof locationId !== "string") return eb.lit(true);
@@ -482,13 +524,13 @@ function canUseLocation(orgId: OrgId, locationId: string | null | undefined) {
 	};
 }
 
-// The location a save links: the one given if the organization can use it, otherwise none.
+/** The location a save links: the one given if the organization can use it, otherwise none. */
 function usableLocation(orgId: OrgId, locationId: string | null) {
 	if (locationId === null) return null;
 	return locationsAvailable(orgId, locationId);
 }
 
-// A job may point only at an assessment it can see: its organization's own or the library's.
+/** A job may point only at an assessment it can see: its organization's own or the library's. */
 function canUseAssessment(orgId: OrgId, assessmentId: string | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof assessmentId !== "string") return eb.lit(true);

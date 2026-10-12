@@ -11,12 +11,14 @@ const CELLS = ["applied", "call", "task", "interview", "best"] as const;
 type Cell = (typeof CELLS)[number];
 type Reading = { value: number; reached: boolean };
 
-// The cell each step is about, the one it narrows; the first step, posting, has none.
+/** The cell each step is about, the one it narrows; the first step, posting, has none. */
 const FOCUS: (Cell | null)[] = [null, "applied", "call", "task", "interview", "best", "best"];
 
-// The funnel along the bottom of the stage, carried across every step: how many applied, then
-// how many are left for the call, the task, the interview and the shortlist as the story
-// reaches them. Example: reading CVs (step 2) counts the call cell down from 150 to 45.
+/**
+ * The funnel along the bottom of the stage, carried across every step: how many applied, then
+ * how many are left for the call, the task, the interview and the shortlist as the story
+ * reaches them. Example: reading CVs (step 2) counts the call cell down from 150 to 45.
+ */
 function readings(at: number): Record<Cell, Reading> {
 	const run = (start: number, length: number) => glide(phase({ value: at, at: start, length }));
 	const count = (from: number, to: number, done: number) => from + (to - from) * done;

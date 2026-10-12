@@ -1,11 +1,13 @@
 import { z } from "zod";
 
-// Users and organizations live in Clerk; we only hold their IDs. Branding makes them
-// distinct types, so a UserId cannot be passed where an OrgId is expected, and the only way
-// to get one from a plain string is through these schemas, which check it once.
-//
-// Clerk's format: a prefix and a base62 body, 31–32 characters in total today. Clerk does
-// not document the length, so it is bounded rather than pinned.
+/**
+ * Users and organizations live in Clerk; we only hold their IDs. Branding makes them
+ * distinct types, so a UserId cannot be passed where an OrgId is expected, and the only way
+ * to get one from a plain string is through these schemas, which check it once.
+ *
+ * Clerk's format: a prefix and a base62 body, 31–32 characters in total today. Clerk does
+ * not document the length, so it is bounded rather than pinned.
+ */
 export const OrgIdSchema = z
 	.string()
 	.regex(/^org_[0-9A-Za-z]{1,60}$/)

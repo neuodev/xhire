@@ -13,8 +13,10 @@ import { useVisible } from "@/hooks/visible";
 const STEPS = ["post", "apply", "screen", "call", "task", "interview", "shortlist"] as const;
 type Step = (typeof STEPS)[number];
 
-// How a job goes from its link to an offer, told by scrolling: the stage stays pinned while
-// each screen of scroll plays one step, its line beside it. It only runs while on screen.
+/**
+ * How a job goes from its link to an offer, told by scrolling: the stage stays pinned while
+ * each screen of scroll plays one step, its line beside it. It only runs while on screen.
+ */
 export function Journey() {
 	const t = useTranslations("journey");
 	const track = useRef<HTMLDivElement>(null);
@@ -36,7 +38,7 @@ export function Journey() {
 	);
 }
 
-// The steps' rail, which jumps to a step, over the line of the step showing.
+/** The steps' rail, which jumps to a step, over the line of the step showing. */
 function Story({ at, track }: { at: number; track: RefObject<HTMLDivElement | null> }) {
 	function jump(index: number) {
 		const element = track.current;

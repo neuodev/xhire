@@ -5,9 +5,11 @@ import { ArabicLogo } from "@/shared/brand";
 import { color, space } from "@/shared/theme";
 import { arabic } from "@/shared/type";
 
-// The landing page's hero, read right to left: the logo, the slogan, the tagline, and the call
-// to join the waitlist. Every line starts on the same right edge. The company cover leaves out
-// the logo and the tagline (see layout.ts).
+/**
+ * The landing page's hero, read right to left: the logo, the slogan, the tagline, and the call
+ * to join the waitlist. Every line starts on the same right edge. The company cover leaves out
+ * the logo and the tagline (see layout.ts).
+ */
 export function Headline({ format }: { format: Format }) {
 	return (
 		<div
@@ -37,7 +39,7 @@ function Logo({ format }: { format: Format }) {
 	return <ArabicLogo height={LOGO} />;
 }
 
-// One line, 64 on 80, 32 under the logo when there is one.
+/** One line, 64 on 80, 32 under the logo when there is one. */
 function Slogan({ format }: { format: Format }) {
 	const gap = LAYOUTS[format].logo ? space("md") : 0;
 
@@ -48,7 +50,7 @@ function Slogan({ format }: { format: Format }) {
 	);
 }
 
-// One line, 28 on 40.
+/** One line, 28 on 40. */
 function Tagline({ format }: { format: Format }) {
 	if (!LAYOUTS[format].tagline) return null;
 

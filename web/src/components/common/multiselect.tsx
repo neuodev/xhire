@@ -16,25 +16,31 @@ import {
 import { useSearch } from "@/hooks/search";
 
 type Props = {
-	// What the field picks, shown while nothing is chosen and read by screen readers always:
-	// "Seniority".
+	/**
+	 * What the field picks, shown while nothing is chosen and read by screen readers always:
+	 * "Seniority".
+	 */
 	label: string;
 	value: readonly Option[];
 	onChange(value: Option[]): void;
-	// The field's width or placement in its layout; it fills its container otherwise.
+	/** The field's width or placement in its layout; it fills its container otherwise. */
 	className?: string;
 };
 
-// A field picking any number of options from a short, fixed list (e.g. the seniorities), each
-// checked in its menu while chosen.
+/**
+ * A field picking any number of options from a short, fixed list (e.g. the seniorities), each
+ * checked in its menu while chosen.
+ */
 export function MultiSelect({ options, ...props }: Props & { options: readonly Option[] }) {
 	return <Menu {...props} items={options} />;
 }
 
-// A field picking any number of options found on the server as the user types (e.g. places).
-// The chosen options lead the menu, so each can be unchecked whatever was searched; the
-// results follow without them: with Cairo chosen, searching "ca" lists Cairo, then the other
-// matches.
+/**
+ * A field picking any number of options found on the server as the user types (e.g. places).
+ * The chosen options lead the menu, so each can be unchecked whatever was searched; the
+ * results follow without them: with Cairo chosen, searching "ca" lists Cairo, then the other
+ * matches.
+ */
 export function SearchMultiSelect({
 	search: find,
 	...props
@@ -52,8 +58,10 @@ type MenuProps = Props & {
 	onSearch?(query: string): void;
 };
 
-// DESIGN.md's text-input opening a floating menu of checkable options, as Select does for one.
-// Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
+/**
+ * DESIGN.md's text-input opening a floating menu of checkable options, as Select does for one.
+ * Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
+ */
 function Menu({ label, value, onChange, className, items, loading, onSearch }: MenuProps) {
 	return (
 		<Combobox.Root
@@ -94,8 +102,10 @@ function Menu({ label, value, onChange, className, items, loading, onSearch }: M
 	);
 }
 
-// What the closed field shows: its label while nothing is chosen, else the first option chosen
-// and how many more: "Seniority", then "Senior", then "Senior +2".
+/**
+ * What the closed field shows: its label while nothing is chosen, else the first option chosen
+ * and how many more: "Seniority", then "Senior", then "Senior +2".
+ */
 function Summary({ label, value }: { label: string; value: readonly Option[] }) {
 	const t = useTranslations("select");
 	const first = value.at(0);
@@ -113,7 +123,7 @@ function More({ count, label }: { count: number; label: string }) {
 	return <span className="shrink-0 text-mute">{label}</span>;
 }
 
-// Two options are the same when they hold the same value, whatever their labels.
+/** Two options are the same when they hold the same value, whatever their labels. */
 function same(option: Option, other: Option): boolean {
 	return option.value === other.value;
 }

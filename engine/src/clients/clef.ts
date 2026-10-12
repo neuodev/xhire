@@ -4,19 +4,23 @@ import { z } from "zod";
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
 
-// Clef, Cloudflare's decision model on Workers AI. It writes no text: it reads a state (the
-// candidate, with the job next to it) and answers typed questions with a probability for
-// every option. We only ask `choice` questions, declared with @xhire/common's question
-// builder (`choice`, `when`, `each`, `questions`): the options are ours, described in words,
-// and we map each to a share of points ourselves (docs/algorithm/linkedin.md).
-//
-// Limits: 64 questions and 4 images a request, 64K tokens of context. Images go in as data
-// URLs; Clef fetches nothing itself.
+/**
+ * Clef, Cloudflare's decision model on Workers AI. It writes no text: it reads a state (the
+ * candidate, with the job next to it) and answers typed questions with a probability for
+ * every option. We only ask `choice` questions, declared with @xhire/common's question
+ * builder (`choice`, `when`, `each`, `questions`): the options are ours, described in words,
+ * and we map each to a share of points ourselves (docs/algorithm/linkedin.md).
+ *
+ * Limits: 64 questions and 4 images a request, 64K tokens of context. Images go in as data
+ * URLs; Clef fetches nothing itself.
+ */
 
 const MODEL = "clef";
 
-// For every question asked, the probability of each of its options; they sum to 1:
-// { "experience-relevance": { "same-role": 0.6, adjacent: 0.4, … }, … }.
+/**
+ * For every question asked, the probability of each of its options; they sum to 1:
+ * { "experience-relevance": { "same-role": 0.6, adjacent: 0.4, … }, … }.
+ */
 export type Answers = Record<string, Record<string, number>>;
 
 const ResponseSchema = z.object({

@@ -14,18 +14,20 @@ import {
 import { type Cv, type CvFile, CvFileSchema, CvSchema } from "@/schemas/cvs";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
-// The skills a candidate lists, by id, strongest first: at most MAX_CANDIDATE_SKILLS.
+/** The skills a candidate lists, by id, strongest first: at most MAX_CANDIDATE_SKILLS. */
 const SkillIdsSchema = z.array(z.uuid()).max(MAX_CANDIDATE_SKILLS);
 
-// Whether the candidate has a profile: guards the skill rows, which need one to point to.
+/** Whether the candidate has a profile: guards the skill rows, which need one to point to. */
 function onboarded(userId: UserId) {
 	return db.selectFrom("candidates").select("userId").where("userId", "=", userId);
 }
 
-// The statements replacing a candidate's skills, in order. A skill outside our catalogue (an
-// organization's own, or an unknown id) is left out, and the same skill twice keeps its first
-// place: ["React", "Go", "React"] saves React at 0 and Go at 1. Nothing is inserted for a user
-// with no profile, so the rows never dangle.
+/**
+ * The statements replacing a candidate's skills, in order. A skill outside our catalogue (an
+ * organization's own, or an unknown id) is left out, and the same skill twice keeps its first
+ * place: ["React", "Go", "React"] saves React at 0 and Go at 1. Nothing is inserted for a user
+ * with no profile, so the rows never dangle.
+ */
 function replaceSkills(userId: UserId, skillIds: readonly string[]): Compilable[] {
 	return [
 		db.deleteFrom("candidateSkills").where("userId", "=", userId),
@@ -51,7 +53,7 @@ function replaceSkills(userId: UserId, skillIds: readonly string[]): Compilable[
 }
 
 export class Candidates {
-	// The candidate's profile; null until they finish onboarding.
+	/** The candidate's profile; null until they finish onboarding. */
 	async get(userId: UserId): Promise<Candidate | null> {
 		const row = await db
 			.selectFrom("candidates")
@@ -61,7 +63,7 @@ export class Candidates {
 		return row === undefined ? null : CandidateSchema.parse(row);
 	}
 
-	// The candidate's skills, in the order they listed them; none before onboarding.
+	/** The candidate's skills, in the order they listed them; none before onboarding. */
 	async skills(userId: UserId): Promise<ChosenSkill[]> {
 		const rows = await selectSkills()
 			.innerJoin("candidateSkills", "candidateSkills.skillId", "skills.id")
@@ -71,10 +73,12 @@ export class Candidates {
 		return z.array(SkillSchema).parse(rows).map(chosenSkill);
 	}
 
-	// Onboarding: the candidate's profile, their skills and their first CV, already in the bucket
-	// under `key`, saved together or not at all. Onboarding again replaces the profile and the
-	// skills and adds the CV, unless they already have that file under that name: then `cv` is
-	// null, and `key` is left to delete.
+	/**
+	 * Onboarding: the candidate's profile, their skills and their first CV, already in the bucket
+	 * under `key`, saved together or not at all. Onboarding again replaces the profile and the
+	 * skills and adds the CV, unless they already have that file under that name: then `cv` is
+	 * null, and `key` is left to delete.
+	 */
 	async onboard({
 		userId,
 		profile,
@@ -113,9 +117,11 @@ export class Candidates {
 		};
 	}
 
-	// Changes some of an onboarded candidate's profile, as their profile page saves it field by
-	// field; what the patch leaves out is kept: { github: null } clears their GitHub and nothing
-	// else. Null (and nothing saved) before onboarding.
+	/**
+	 * Changes some of an onboarded candidate's profile, as their profile page saves it field by
+	 * field; what the patch leaves out is kept: { github: null } clears their GitHub and nothing
+	 * else. Null (and nothing saved) before onboarding.
+	 */
 	async patch(userId: UserId, patch: Partial<CandidateProfile>): Promise<Candidate | null> {
 		const values = CandidateProfileSchema.partial().parse(patch);
 		const row = await db
@@ -127,8 +133,10 @@ export class Candidates {
 		return row === undefined ? null : CandidateSchema.parse(row);
 	}
 
-	// Replaces an onboarded candidate's skills, in order (see replaceSkills); none are saved
-	// before onboarding.
+	/**
+	 * Replaces an onboarded candidate's skills, in order (see replaceSkills); none are saved
+	 * before onboarding.
+	 */
 	async setSkills(userId: UserId, skillIds: readonly string[]): Promise<void> {
 		await batch(replaceSkills(userId, SkillIdsSchema.parse(skillIds)));
 	}

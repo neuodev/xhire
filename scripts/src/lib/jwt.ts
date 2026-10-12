@@ -5,7 +5,7 @@ export interface SigningKey {
 	jwks: { keys: JsonWebKey[] };
 }
 
-// RS256 because Temporal's default token key provider only loads RSA and ECDSA keys.
+/** RS256 because Temporal's default token key provider only loads RSA and ECDSA keys. */
 export function createSigningKey(kid: string): SigningKey {
 	const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 	return {
