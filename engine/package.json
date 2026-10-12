@@ -18,6 +18,7 @@
 		"@temporalio/worker": "1.24.0",
 		"@temporalio/workflow": "1.24.0",
 		"@xhire/common": "workspace:*",
+		"@xhire/workflows": "workspace:*",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

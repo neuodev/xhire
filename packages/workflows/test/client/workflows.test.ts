@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Workflows } from "@/client";
+
+const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const workflows = new Workflows({ url: "http://localhost:7243", apiKey: "jwt" });
+
+// Answers the next request, and returns the mock to inspect it.
+function respond(status: number, body: object) {
+	return vi
+		.spyOn(globalThis, "fetch")
+		.mockResolvedValue(new Response(JSON.stringify(body), { status }));
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe("workflows.application.signal", () => {
+	it("signals with start over the HTTP API, with the JWT and plain JSON", async () => {
+		const fetch = respond(200, { runId: "run", started: true });
+
+		expect(await workflows.application.signal(applicationId, { kind: "applied" })).toBe("started");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/application-event`,
+		);
+		expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer jwt" } });
+		expect(JSON.parse(String(init?.body))).toEqual({
+			workflowType: { name: "application" },
+			taskQueue: { name: "main" },
+			input: [{ applicationId }],
+			signalInput: [{ kind: "applied" }],
+		});
+	});
+
+	it("signals the run already open, when there is one", async () => {
+		respond(200, { runId: "run" });
+
+		expect(await workflows.application.signal(applicationId, { kind: "applied" })).toBe(
+			"signalled",
+		);
+	});
+
+	it("throws with Temporal's message when it refuses", async () => {
+		respond(403, { code: 7, message: "Request unauthorized." });
+
+		await expect(workflows.application.signal(applicationId, { kind: "applied" })).rejects.toThrow(
+			/Temporal refused POST workflows\/application-.*\/signal-with-start\/application-event \(HTTP 403\): .*Request unauthorized/,
+		);
+	});
+
+	it("refuses an id that is not an application's before calling Temporal", async () => {
+		const fetch = respond(200, { runId: "run" });
+
+		await expect(workflows.application.signal("1", { kind: "applied" })).rejects.toThrow();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});

@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { NativeConnection, Worker } from "@temporalio/worker";
-import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@xhire/common";
+import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import * as activities from "@/activities";
 import { config } from "@/config";

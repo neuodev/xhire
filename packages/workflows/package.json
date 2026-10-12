@@ -1,0 +1,29 @@
+{
+	"name": "@xhire/workflows",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./client": {
+			"types": "./dist/client/index.d.ts",
+			"default": "./dist/client/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc && tsc-alias",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"zod": "4.6.5"
+	},
+	"devDependencies": {
+		"@vitest/coverage-v8": "4.1.11",
+		"tsc-alias": "1.9.5",
+		"typescript": "7.0.2",
+		"vitest": "4.1.11"
+	}
+}

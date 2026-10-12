@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { AgentMetadataSchema } from "@/agent";
-import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@/temporal";
 
 const metadata = {
 	task: "job-drafting",
@@ -23,12 +22,5 @@ describe("AgentMetadataSchema", () => {
 		expect(
 			AgentMetadataSchema.safeParse({ ...metadata, mcp: { url: "ws://x", token: "t" } }).success,
 		).toBe(false);
-	});
-});
-
-describe("Temporal", () => {
-	it("names the namespace and task queue engine workflows run on", () => {
-		expect(TEMPORAL_NAMESPACE).toBe("default");
-		expect(TASK_QUEUE).toBe("main");
 	});
 });

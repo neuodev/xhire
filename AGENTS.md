@@ -22,6 +22,10 @@ commit scope.
   `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in
   [video/VIDEO.md](video/VIDEO.md); read it before working there.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
+- `workflows` (`packages/workflows`): the layer between our backend and Temporal: the
+  contract web and the engine share for each workflow (names, ids, arguments, events), and
+  the client web reaches workflows with. Workflows are finite state machines, reached from
+  outside only through signalWithStart.
 
 Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev`
 or `pnpm engine test`. It goes through turbo, so the workspaces it depends on are rebuilt
@@ -153,6 +157,10 @@ experienced Go programmers. When writing or changing Go:
   the change's commit type, and commit there.
 - Never push; pushing is the user's call.
 - Never push to `main`; changes reach it only through a merged pull request.
+- Build a larger feature in stages, laid out up front. Finish one stage, verify it (typecheck,
+  tests, lint), and stop for the user's review. Commit it alone once they approve, then start
+  the next, so a reviewer can follow the change commit by commit. Work from a later stage stays
+  out of the current commit.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

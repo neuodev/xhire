@@ -21,6 +21,7 @@
 		"scripts": "turbo run --filter=@xhire/scripts",
 		"common": "turbo run --filter=@xhire/common",
 		"db": "turbo run --filter=@xhire/db",
+		"workflows": "turbo run --filter=@xhire/workflows",
 		"video": "turbo run --filter=@xhire/video"
 	},
 	"devDependencies": {

@@ -5,7 +5,7 @@
 // The version exists only once the worker has polled, so this waits for it (up to a
 // minute). Started in the background by start.sh; it never fails the script.
 import { Connection, isGrpcServiceError } from "@temporalio/client";
-import { TEMPORAL_NAMESPACE } from "@xhire/common";
+import { TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import { config } from "@/config";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";

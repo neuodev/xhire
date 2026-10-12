@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireCandidate } from "@/auth/candidate";
 import type { ProfileError } from "@/components/candidates/schema";
 import { checkCv, type StoredCv, storeCv } from "@/server/uploads";
+import { workflows } from "@/server/workflows";
 
 // The candidate's server actions for applying to a job. Every export of a "use server" file is a
 // public endpoint the browser can call, so each re-checks the candidate, and nothing else is
@@ -26,8 +27,13 @@ const ApplySchema = z.strictObject({
 });
 
 // Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
-// and takes them to their application's page. Having applied already takes them there too, the
-// first application unchanged. Otherwise, why it did not go through.
+// tells the engine's application workflow (which starts screening it), and takes them to their
+// application's page. Having applied already takes them there too, the first application
+// unchanged. Otherwise, why it did not go through.
+//
+// The application is saved before the workflow hears of it. Should Temporal fail, the action
+// throws and the candidate applies again: the application is the same one, and the workflow
+// hears of it this time, or ignores an `applied` it already had.
 export async function apply(input: {
 	code: string;
 	cvId: string;
@@ -40,6 +46,7 @@ export async function apply(input: {
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
 	if (application === null) return "cvGone";
+	await workflows().application.signal(application.id, { kind: "applied" });
 	revalidatePath(route("posting", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));
