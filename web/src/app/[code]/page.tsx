@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { asUserId, kebab, route } from "@xhire/common";
-import { type Cv, models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
+import { type Cv, models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";

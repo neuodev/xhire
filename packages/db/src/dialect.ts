@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import {
 	type CompiledQuery,
 	type DatabaseConnection,
@@ -11,10 +10,14 @@ import {
 	SqliteQueryCompiler,
 } from "kysely";
 
-// D1 binds the parameters of a query Kysely compiled, on the `DB` binding of the request
-// running it.
-export function prepare(query: CompiledQuery): D1PreparedStatement {
-	return env.DB.prepare(query.sql).bind(...query.parameters);
+import { db, type Statement } from "@/database";
+
+// D1 binds the parameters of a query Kysely compiled, on the database plugged in (see
+// database.ts): the `DB` binding of the request running it, in a Worker.
+export function prepare(query: CompiledQuery): Statement {
+	return db()
+		.prepare(query.sql)
+		.bind(...query.parameters);
 }
 
 // D1 is a binding, not a connection: there is nothing to open, pool or close.

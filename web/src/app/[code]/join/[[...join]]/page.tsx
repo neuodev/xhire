@@ -1,8 +1,8 @@
 import { SignUp } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 
 import { CANDIDATE_METADATA } from "@/auth/metadata";

@@ -1,5 +1,5 @@
 import type { Locale } from "@xhire/common";
-import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db";
+import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";

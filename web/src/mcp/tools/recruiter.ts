@@ -2,7 +2,7 @@ import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
 import { asOrgId, type OrgId, type UserId } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { defineTool, type Tool } from "@/mcp/tool";

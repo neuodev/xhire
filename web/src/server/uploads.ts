@@ -1,7 +1,7 @@
 import "server-only";
 
 import { safeAsync, type UserId } from "@xhire/common";
-import type { Cv } from "@xhire/db";
+import type { Cv } from "@xhire/db/schemas";
 
 import { cvError, type ProfileError } from "@/components/candidates/schema";
 import { bucket } from "@/server/bucket";

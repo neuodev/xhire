@@ -1,7 +1,7 @@
 "use server";
 
 import { route } from "@xhire/common";
-import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db";
+import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";

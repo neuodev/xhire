@@ -8,7 +8,7 @@ import {
 	models,
 	SENIORITIES,
 	WORKPLACES,
-} from "@xhire/db";
+} from "@xhire/db/worker";
 import { z } from "zod";
 
 // The operations that draft a job, shared by our agent's tools (scope from its token) and a

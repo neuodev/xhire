@@ -1,4 +1,4 @@
-import { chosenLocation, models } from "@xhire/db";
+import { chosenLocation, models } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";

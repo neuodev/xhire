@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { type ApplicationView, models, type Salary } from "@xhire/db";
+import { type ApplicationView, models, type Salary } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";

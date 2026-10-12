@@ -1,6 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { asUserId, route, type UserId } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { redirect } from "next/navigation";
 
 import { roleOf } from "@/auth/metadata";

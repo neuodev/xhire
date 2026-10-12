@@ -1,6 +1,6 @@
 "use server";
 
-import { type JobPage, models, type OpeningFilters, OpeningFiltersSchema } from "@xhire/db";
+import { type JobPage, models, type OpeningFilters, OpeningFiltersSchema } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";

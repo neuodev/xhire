@@ -1,6 +1,6 @@
 "use server";
 
-import { type ChosenSkill, chosenSkill, models } from "@xhire/db";
+import { type ChosenSkill, chosenSkill, models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";

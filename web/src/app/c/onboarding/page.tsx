@@ -1,6 +1,6 @@
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
 import { JOB_CODE } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";

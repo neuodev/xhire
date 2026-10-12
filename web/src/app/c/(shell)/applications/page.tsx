@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";

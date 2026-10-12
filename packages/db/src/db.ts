@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import {
 	CamelCasePlugin,
 	type Compilable,
@@ -9,6 +8,8 @@ import {
 	type UnknownRow,
 } from "kysely";
 
+// A namespace import: this module's own `db` is the Kysely instance.
+import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
 import type { Assessment } from "@/schemas/assessments";
 import type { Job } from "@/schemas/jobs";
@@ -130,7 +131,9 @@ export type BatchResult = { rows: UnknownRow[]; changes: number };
 // whole. The batch goes to D1 directly rather than through Kysely, so its rows are given
 // camelCase keys here, as Kysely's own results are.
 export async function batch(queries: readonly Compilable[]): Promise<BatchResult[]> {
-	const results = await env.DB.batch<UnknownRow>(queries.map((query) => prepare(query.compile())));
+	const results = await database
+		.db()
+		.batch<UnknownRow>(queries.map((query) => prepare(query.compile())));
 	return Promise.all(
 		results.map(async ({ results: rows, meta }) => {
 			const result = await camelCase.transformResult({

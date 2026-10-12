@@ -1,4 +1,4 @@
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";

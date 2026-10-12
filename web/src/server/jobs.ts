@@ -1,7 +1,7 @@
 "use server";
 
 import { type OrgId, orNull, route } from "@xhire/common";
-import { type ListedJob, type Missing, models } from "@xhire/db";
+import { type ListedJob, type Missing, models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
