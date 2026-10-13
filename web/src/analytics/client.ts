@@ -1,3 +1,4 @@
+import type { CallTask } from "@xhire/common";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Role } from "@/auth/metadata";
@@ -25,6 +26,11 @@ type Events = {
 	"video-completed": { section: "video" };
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
+	"call-joined": { task: CallTask };
+	/** `seconds` from clicking join to leaving. */
+	"call-left": { task: CallTask; seconds: number };
+	/** Microphone or camera access denied, LiveKit or the agent unreachable, or a drop mid-call. */
+	"call-failed": { task: CallTask; reason: "denied" | "unreachable" | "dropped" };
 };
 
 /**

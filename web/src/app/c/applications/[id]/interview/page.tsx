@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+
+import { requireApplication } from "@/auth/candidate";
+import { Call } from "@/components/call/call";
+import { connectCall } from "@/server/calls";
+
+export async function generateMetadata(): Promise<Metadata> {
+	const t = await getTranslations("interviews");
+	return { title: t("technical") };
+}
+
+/** The technical interview: a voice call with our agent about one of the candidate's applications. */
+export default async function InterviewPage({ params }: { params: Promise<{ id: string }> }) {
+	const { id } = await params;
+	await requireApplication(id);
+	const t = await getTranslations("interviews");
+	return (
+		<Call task="technical-interview" connect={connectCall.bind(null, id)} title={t("technical")} />
+	);
+}

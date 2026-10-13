@@ -7,8 +7,10 @@ import type { ComponentProps } from "react";
  *   lg — the marketing pill (button-primary / button-secondary): landing and hero CTAs.
  *   md — the app button (button-primary-sm / button-ghost-sm): dashboard, nav and cards.
  *   icon — a circular button holding only an icon; give it an aria-label.
+ *   icon-lg — the same, larger: a call's controls.
  * The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
- * ghost no fill until hovered (toolbars, panel controls).
+ * ghost no fill until hovered (toolbars, panel controls), danger the error red (leaving a call,
+ * a muted microphone).
  */
 export const buttonVariants = cva(
 	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
@@ -19,11 +21,13 @@ export const buttonVariants = cva(
 				secondary: "border border-hairline bg-canvas-elevated text-ink",
 				ghost:
 					"text-body hover:bg-hairline-soft hover:text-ink aria-pressed:bg-hairline-soft aria-pressed:text-ink",
+				danger: "bg-error text-on-primary",
 			},
 			size: {
 				lg: "h-11 px-3.5 text-button-lg",
 				md: "h-8 px-3 text-button-md",
 				icon: "size-8",
+				"icon-lg": "size-12",
 			},
 		},
 		defaultVariants: { variant: "primary", size: "md" },

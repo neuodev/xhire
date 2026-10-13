@@ -391,6 +391,26 @@
 		"thinking": "Thinking…",
 		"failed": "Couldn't reach the assistant. Refresh the page to try again."
 	},
+	"call": {
+		"join": "Join now",
+		"connecting": "Connecting…",
+		"agent": "Assistant",
+		"you": "You",
+		"micOff": "Turn off microphone",
+		"micOn": "Turn on microphone",
+		"cameraOff": "Turn off camera",
+		"cameraOn": "Turn on camera",
+		"leave": "Leave call",
+		"left": "You left the call.",
+		"rejoin": "Rejoin",
+		"denied": "Allow your microphone and camera in the browser, then try again.",
+		"failed": "The call dropped. Try again.",
+		"retry": "Try again"
+	},
+	"interviews": {
+		"screening": "Screening interview",
+		"technical": "Technical interview"
+	},
 	"select": {
 		"search": "Search…",
 		"empty": "Nothing matches.",
