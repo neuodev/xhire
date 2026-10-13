@@ -1,6 +1,6 @@
 import { llm } from "@livekit/agents";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import type { AgentMetadata } from "@xhire/common";
+import type { AgentMcp } from "@xhire/common";
 import type { JSONSchema7 } from "json-schema";
 import { z } from "zod";
 
@@ -28,7 +28,7 @@ const InputSchema = z.custom<JSONSchema7>(
 );
 
 export async function connectMcp(
-	{ url, token }: AgentMetadata["mcp"],
+	{ url, token }: AgentMcp,
 	// Called after a tool that changed something, e.g. to refresh the recruiter's page.
 	onWrite: () => Promise<void>,
 ): Promise<Mcp> {

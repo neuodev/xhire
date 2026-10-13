@@ -23,4 +23,15 @@ describe("AgentMetadataSchema", () => {
 			AgentMetadataSchema.safeParse({ ...metadata, mcp: { url: "ws://x", token: "t" } }).success,
 		).toBe(false);
 	});
+
+	it.each(["screening-interview", "technical-interview"])("accepts a %s call", (task) => {
+		const call = { task, locale: "en" };
+		expect(AgentMetadataSchema.parse(call)).toEqual(call);
+	});
+
+	it("rejects a call with a bad locale or extra context", () => {
+		const call = { task: "screening-interview", locale: "ar" };
+		expect(AgentMetadataSchema.safeParse({ ...call, locale: "fr" }).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, jobId: metadata.jobId }).success).toBe(false);
+	});
 });

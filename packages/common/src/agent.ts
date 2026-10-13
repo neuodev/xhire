@@ -1,11 +1,7 @@
 import { z } from "zod";
 
-/**
- * What web dispatches our LiveKit agent to do. Each task has its own prompt and context in
- * agents/src/tasks/, and its own whitelist of MCP tools in web/src/mcp/server.ts.
- */
-export const AGENT_TASKS = ["job-drafting"] as const;
-export type AgentTask = (typeof AGENT_TASKS)[number];
+/** The tasks that reach web's MCP server, each with its tools in web/src/mcp/server.ts. */
+export const MCP_TASKS = ["job-drafting"] as const;
 
 /**
  * The agent's LiveKit dispatch name. One generic agent; the task in its metadata sets its
@@ -44,7 +40,22 @@ const McpSchema = z.strictObject({
 	token: z.string().min(1),
 });
 
-/** The dispatch metadata web attaches to the agent, one variant per task. */
+/** How the agent reaches web's MCP server: its URL and the task's token. */
+export type AgentMcp = z.infer<typeof McpSchema>;
+
+/** A voice call with a candidate, which needs only their language; its prompt sets the rest. */
+function callSchema<const T extends string>(task: T) {
+	return z.strictObject({
+		task: z.literal(task),
+		/** The candidate's interface language, which the agent greets them in. */
+		locale: z.enum(LOCALES),
+	});
+}
+
+/**
+ * The dispatch metadata web attaches to the agent, one variant per task. A new task is a new
+ * variant here and its file in agents/src/tasks/.
+ */
 export const AgentMetadataSchema = z.discriminatedUnion("task", [
 	z.strictObject({
 		task: z.literal("job-drafting"),
@@ -53,6 +64,17 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 		locale: z.enum(LOCALES),
 		mcp: McpSchema,
 	}),
+	callSchema("screening-interview"),
+	callSchema("technical-interview"),
 ]);
 
 export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;
+
+/** What web dispatches our LiveKit agent to do, e.g. `job-drafting`. */
+export type AgentTask = AgentMetadata["task"];
+
+/** A voice call with a candidate, e.g. `screening-interview`. */
+export type CallTask = Exclude<AgentTask, (typeof MCP_TASKS)[number]>;
+
+/** One task's metadata: `TaskMetadata<"job-drafting">` has the job and the MCP token. */
+export type TaskMetadata<T extends AgentTask> = Extract<AgentMetadata, { task: T }>;

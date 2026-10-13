@@ -26,14 +26,16 @@ allowedDeprecatedVersions:
 # These packages place a native binary during postinstall: wrangler cannot run without the
 # workerd runtime, esbuild's JS API needs its platform binary, sharp backs Next.js image
 # optimisation during `next build`, and @swc/core and @parcel/watcher back Next's compiler
-# and file watcher. Denied: protobufjs (via the Temporal SDK) only runs a version check, and
+# and file watcher. Denied: protobufjs (via the Temporal SDK) only runs a version check,
 # @livekit/local-inference's install script is a no-op (its binaries come as per-platform
-# optional packages).
+# optional packages), and onnxruntime-node (via Silero VAD) ships its CPU binaries, so its
+# script would only download the CUDA ones we do not use.
 allowBuilds:
   '@livekit/local-inference': false
   '@parcel/watcher': true
   '@swc/core': true
   esbuild: true
+  onnxruntime-node: false
   protobufjs: false
   sharp: true
   workerd: true

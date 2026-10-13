@@ -1,5 +1,14 @@
-import { prompt, render, section } from "@xhire/common";
+import { type Room, RoomEvent } from "@livekit/rtc-node";
+import {
+	CHANGED_TOPIC,
+	prompt,
+	REFRESH_TOPIC,
+	render,
+	section,
+	type TaskMetadata,
+} from "@xhire/common";
 
+import { connectMcp } from "@/mcp";
 import type { Task } from "@/tasks";
 
 /**
@@ -114,12 +123,36 @@ const instructions = prompt(identity, output, language, goal, flow, tools, guard
 
 const LANGUAGES = { ar: "Arabic", en: "English" } as const;
 
-export const drafting: Task = {
-	async prepare(mcp, metadata) {
+/** Tells the recruiter's page that something it shows changed, so it reloads it. */
+async function publishRefresh(room: Room): Promise<void> {
+	await room.localParticipant?.publishData(new TextEncoder().encode("refresh"), {
+		reliable: true,
+		topic: REFRESH_TOPIC,
+	});
+}
+
+export const drafting: Task<TaskMetadata<"job-drafting">> = {
+	// Replies are sent as text transcripts, so the recruiter's page shows the conversation.
+	mode: "text",
+	async prepare(ctx, metadata) {
+		const mcp = await connectMcp(metadata.mcp, () => publishRefresh(ctx.room));
+		ctx.addShutdownCallback(() => mcp.close());
 		const language = LANGUAGES[metadata.locale];
 		return {
 			instructions: instructions.render({ language, draft: await mcp.call("get_job") }),
 			opening: `Open the conversation in ${language}, in one or two short sentences. If the draft is empty, greet the recruiter and ask which role they are hiring for. Otherwise, welcome them back and say what is left to decide.`,
+			tools: mcp.tools,
+			// The recruiter saved changes themselves (e.g. in the job form): re-read them, so the
+			// conversation continues from what is actually saved.
+			onStart(session) {
+				ctx.room.on(RoomEvent.DataReceived, (_payload, _from, _kind, topic) => {
+					if (topic !== CHANGED_TOPIC) return;
+					session.generateReply({
+						instructions:
+							"The recruiter just saved changes themselves. Re-read the data with your tools, then continue from it in one short sentence, without repeating what they changed.",
+					});
+				});
+			},
 		};
 	},
 };

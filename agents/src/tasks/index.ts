@@ -1,17 +1,46 @@
-import type { AgentMetadata, AgentTask } from "@xhire/common";
+import type { AgentSession, JobContext, llm } from "@livekit/agents";
+import type { AgentTask, TaskMetadata } from "@xhire/common";
 
-import type { Mcp } from "@/mcp";
 import { drafting } from "@/tasks/drafting";
+import { screening } from "@/tasks/screening";
+import { technical } from "@/tasks/technical";
+
+/** A task ready to run. */
+export type Plan = {
+	/** The system prompt. */
+	instructions: string;
+	/** What the agent says first. */
+	opening: string;
+	tools: llm.FunctionTool[];
+	/** Runs once the session has started, e.g. to listen to the room. */
+	onStart?: (session: AgentSession) => void;
+};
 
 /**
- * What the agent does in a room is set by its dispatch metadata: the task picks the
- * instructions here, and web's MCP server picks the tools for the same task.
+ * What the agent does in a room. A new task is a file here, its entry in TASKS, and its
+ * metadata variant in @xhire/common.
  */
-export type Task = {
-	/** Loads the task's context through MCP and renders the instructions from it. */
-	prepare(mcp: Mcp, metadata: AgentMetadata): Promise<{ instructions: string; opening: string }>;
+export type Task<M> = {
+	/** `text` for a chat, `voice` for a call. */
+	mode: "text" | "voice";
+	prepare(ctx: JobContext, metadata: M): Promise<Plan>;
 };
 
-export const TASKS: Record<AgentTask, Task> = {
+/** Every task, typed with its own metadata. */
+type Tasks = { [T in AgentTask]: Task<TaskMetadata<T>> };
+
+/** The tasks by name. */
+export const TASKS: Tasks = {
 	"job-drafting": drafting,
+	"screening-interview": screening,
+	"technical-interview": technical,
 };
+
+/** Prepares the task the metadata names, keeping the two typed together. */
+export function prepareTask<T extends AgentTask>(
+	ctx: JobContext,
+	metadata: TaskMetadata<T> & { task: T },
+): Promise<Plan> {
+	const task: Tasks[T] = TASKS[metadata.task];
+	return task.prepare(ctx, metadata);
+}
