@@ -267,7 +267,9 @@
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"theme": "المظهر: {theme}",
 		"language": "اللغة: {language}",
-		"signOut": "تسجيل الخروج"
+		"signOut": "تسجيل الخروج",
+		"signInAs": "ادخل بحساب {email}",
+		"signInAsNamed": "ادخل بحساب {name} ({email})"
 	},
 	"dashboard": {
 		"title": "الوظائف",

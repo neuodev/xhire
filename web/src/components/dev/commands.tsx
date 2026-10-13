@@ -11,6 +11,7 @@ import { menuItem, menuList } from "@/components/common/select";
 import { isDev } from "@/env";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
+import { type Account, listAccounts, signInUrl } from "@/server/accounts";
 import { setTheme } from "@/theme/actions";
 import { themes } from "@/theme/config";
 
@@ -18,7 +19,8 @@ import { themes } from "@/theme/config";
  * A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
  * mounted components registered with useCommand, filtered as you type. Each command exists
  * only while the component that registered it is on screen, so the list fits the page. The
- * palette's own commands (theme, language, sign out) are there on every page.
+ * palette's own commands (theme, language, sign out, and sign in as each of the development
+ * instance's accounts) are there on every page.
  */
 
 export type Command = { id: string; label: string; run(): void | Promise<void> };
@@ -53,6 +55,7 @@ function Palette({ children }: { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const [commands, setCommands] = useState<Command[]>([]);
 	const globals = useGlobalCommands();
+	const accounts = useAccountCommands(open);
 	const [registry] = useState<Registry>(() => ({
 		register(command) {
 			setCommands((current) => [...current.filter(({ id }) => id !== command.id), command]);
@@ -85,7 +88,7 @@ function Palette({ children }: { children: ReactNode }) {
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
 					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
 						<Title />
-						<CommandList commands={[...commands, ...globals]} onRun={run} />
+						<CommandList commands={[...commands, ...globals, ...accounts]} onRun={run} />
 					</Dialog.Popup>
 				</Dialog.Portal>
 			</Dialog.Root>
@@ -116,6 +119,48 @@ function useGlobalCommands(): Command[] {
 	];
 	if (!isSignedIn) return preferences;
 	return [...preferences, { id: "sign-out", label: t("commands.signOut"), run: () => signOut() }];
+}
+
+/**
+ * "Sign in as …" for each account of Clerk's development instance (see server/accounts.ts),
+ * a recruiter and a candidate say: signs out of the current one and into the chosen one, with
+ * no email or code to type. The list is fetched each time the palette opens, so an account
+ * made since shows up, and the one signed in now drops out. The palette lists these last, so
+ * however many accounts there are, the page's commands and the preferences stay on top.
+ */
+function useAccountCommands(open: boolean): Command[] {
+	const t = useTranslations("commands");
+	const { isSignedIn, signOut } = useAuth();
+	const [accounts, setAccounts] = useState<Account[]>([]);
+
+	useEffect(() => {
+		if (!open) return;
+		listAccounts().then(setAccounts, (error: unknown) => {
+			console.error("could not list the accounts", error);
+		});
+	}, [open]);
+
+	async function switchTo(account: Account) {
+		const url = await signInUrl(account.id);
+		if (isSignedIn) return signOut({ redirectUrl: url });
+		window.location.assign(url);
+	}
+
+	/**
+	 * By name and email, or by email alone for an account without a name:
+	 *   Sign in as Sara Ali (sara@example.com)
+	 *   Sign in as mona@example.com
+	 */
+	function label({ name, email }: Account): string {
+		if (name === null) return t("signInAs", { email });
+		return t("signInAsNamed", { name, email });
+	}
+
+	return accounts.map((account) => ({
+		id: `sign-in-${account.id}`,
+		label: label(account),
+		run: () => switchTo(account),
+	}));
 }
 
 function Title() {

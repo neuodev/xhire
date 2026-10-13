@@ -270,7 +270,9 @@
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"theme": "Theme: {theme}",
 		"language": "Language: {language}",
-		"signOut": "Sign out"
+		"signOut": "Sign out",
+		"signInAs": "Sign in as {email}",
+		"signInAsNamed": "Sign in as {name} ({email})"
 	},
 	"dashboard": {
 		"title": "Jobs",
