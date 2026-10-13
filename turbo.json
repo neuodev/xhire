@@ -48,6 +48,10 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"call": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"egypt": {
 			"dependsOn": ["^build"],
 			"cache": false
