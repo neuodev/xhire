@@ -20,7 +20,7 @@ export const LLM_MODELS = ["anthropic/claude-sonnet-5-5", "anthropic/claude-haik
 export type LlmModel = (typeof LLM_MODELS)[number];
 
 /** Streaming only, so the agent speaks while it still writes the reply. */
-export const TTS_MODELS = ["cartesia/sonic-3", "elevenlabs/flash-v2-5"] as const;
+export const TTS_MODELS = ["cartesia/sonic-3"] as const;
 
 /** A text-to-speech model id. */
 export type TtsModel = (typeof TTS_MODELS)[number];

@@ -1,12 +1,14 @@
-import { type Locale, render, section } from "@xhire/common";
+import { type Locale, prompt, render, section } from "@xhire/common";
 
-/** Prompt sections every voice call with a candidate shares. */
+import type { Task } from "@/tasks";
+
+/** A voice call with a candidate: the shared rules below, plus each call's own role and goal. */
 
 /** Each locale's language, as a prompt names it. */
-export const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Record<Locale, string>;
+const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Record<Locale, string>;
 
 /** Everything the agent writes is spoken aloud. */
-export const speech = section({
+const speech = section({
 	title: "Output rules",
 	body: `
 		You are in a live voice call; everything you write is spoken aloud.
@@ -19,7 +21,7 @@ export const speech = section({
 });
 
 /** The call's language and dialect, after VOICE.md. */
-export const language = section({
+const language = section({
 	title: "Language",
 	body: `
 		Hold the call in {language}, and follow the candidate if they switch. In Arabic, speak
@@ -32,3 +34,34 @@ export const language = section({
 	`,
 	variables: { language: render.string() },
 });
+
+/**
+ * A voice task from its role (who the agent is), its goal, and how it opens after greeting
+ * the candidate, e.g. `opening: "ask how they are."`.
+ */
+export function callTask({
+	role,
+	goal,
+	opening,
+}: {
+	role: string;
+	goal: string;
+	opening: string;
+}): Task<{ locale: Locale }> {
+	const instructions = prompt(
+		section({ body: role }),
+		speech,
+		language,
+		section({ title: "Goal", body: goal }),
+	);
+	return {
+		mode: "voice",
+		async prepare(_ctx, { locale }) {
+			return {
+				instructions: instructions.render({ language: LANGUAGES[locale] }),
+				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
+				tools: [],
+			};
+		},
+	};
+}

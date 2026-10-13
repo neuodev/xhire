@@ -3,7 +3,6 @@ import type { llm, stt, tts } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as cartesia from "@livekit/agents-plugin-cartesia";
 import * as deepgram from "@livekit/agents-plugin-deepgram";
-import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import type { LlmModel, Locale, SttModel, TtsModel } from "@xhire/common";
 
 import { config } from "@/config";
@@ -61,13 +60,6 @@ const TTS: Record<TtsModel, Builder<tts.TTS>> = {
 			apiKey: key(config.cartesiaApiKey, "CARTESIA_API_KEY"),
 			model: "sonic-3",
 			voice: config.voice.ttsVoice ?? CARTESIA_VOICES[locale],
-			language: locale,
-		}),
-	"elevenlabs/flash-v2-5": (locale) =>
-		new elevenlabs.TTS({
-			apiKey: key(config.elevenApiKey, "ELEVEN_API_KEY"),
-			model: "eleven_flash_v2_5",
-			voiceId: config.voice.ttsVoice,
 			language: locale,
 		}),
 };
