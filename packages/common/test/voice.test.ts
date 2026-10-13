@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LLM_MODELS, STT_MODELS, TTS_MODELS, VOICE_MODELS } from "@/voice";
 
-/** `provider/model`, both lower kebab-case, e.g. `elevenlabs/flash-v2-5`. */
+/** `provider/model`, both lower kebab-case, e.g. `deepgram/nova-3`. */
 const MODEL_ID = /^[a-z0-9]+(-[a-z0-9]+)*\/[a-z0-9]+(-[a-z0-9]+)*$/;
 
 describe("voice models", () => {

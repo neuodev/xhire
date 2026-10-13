@@ -10,7 +10,7 @@ import { z } from "zod";
 const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
-/** Reads a blank value in .env (`ELEVEN_API_KEY=`) as unset. */
+/** Reads a blank value in .env (`DEEPGRAM_API_KEY=`) as unset. */
 function blankAsUnset<T extends z.ZodType>(schema: T) {
 	return z.preprocess((value) => (value === "" ? undefined : value), schema);
 }
@@ -25,7 +25,6 @@ export const config = z
 		livekitApiSecret: z.string().min(1),
 		anthropicApiKey: z.string().min(1),
 		deepgramApiKey: OptionalKey,
-		elevenApiKey: OptionalKey,
 		cartesiaApiKey: OptionalKey,
 		/** VOICE_MODELS, unless .env overrides a slot. */
 		voice: z.strictObject({
@@ -42,7 +41,6 @@ export const config = z
 		livekitApiSecret: process.env.LIVEKIT_API_SECRET,
 		anthropicApiKey: process.env.ANTHROPIC_API_KEY,
 		deepgramApiKey: process.env.DEEPGRAM_API_KEY,
-		elevenApiKey: process.env.ELEVEN_API_KEY,
 		cartesiaApiKey: process.env.CARTESIA_API_KEY,
 		voice: {
 			stt: process.env.VOICE_STT_MODEL,

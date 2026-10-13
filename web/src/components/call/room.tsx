@@ -23,12 +23,17 @@ const BARS = 5;
 
 /** The call itself: the agent and the user side by side, and the controls under them. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
+	const t = useTranslations("call");
 	useEndOnDrop(end);
 	return (
 		<main className="flex flex-1 flex-col gap-4 p-4">
 			<div className="grid flex-1 gap-4 md:grid-cols-2">
-				<AgentTile />
-				<UserTile />
+				<Tile name={t("agent")}>
+					<AgentVoice />
+				</Tile>
+				<Tile name={t("you")}>
+					<Camera />
+				</Tile>
 			</div>
 			<Controls title={title} end={end} />
 			<RoomAudioRenderer />
@@ -70,16 +75,6 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 	);
 }
 
-/** The agent's tile. */
-function AgentTile() {
-	const t = useTranslations("call");
-	return (
-		<Tile name={t("agent")}>
-			<AgentVoice />
-		</Tile>
-	);
-}
-
 /** The agent's voice as bars, which move as it speaks. */
 function AgentVoice() {
 	const agent = useAgent();
@@ -107,16 +102,6 @@ function AgentJoining() {
 				<Skeleton key={bar} className="h-6 w-4 rounded-full" />
 			))}
 		</div>
-	);
-}
-
-/** The user's own tile. */
-function UserTile() {
-	const t = useTranslations("call");
-	return (
-		<Tile name={t("you")}>
-			<Camera />
-		</Tile>
 	);
 }
 
@@ -187,9 +172,10 @@ function Toggle({
 	const { enabled, pending, toggle } = useTrackToggle({ source });
 	const Icon = enabled ? icons.on : icons.off;
 	const label = enabled ? labels.on : labels.off;
+	const variant = enabled ? "secondary" : "danger";
 	return (
 		<Button
-			variant={enabled ? "secondary" : "danger"}
+			variant={variant}
 			size="icon-lg"
 			track={track}
 			aria-label={label}

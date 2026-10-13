@@ -4,7 +4,7 @@ import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/com
 import { type CallTask, safePromise } from "@xhire/common";
 import { MediaDeviceFailure, TokenSource } from "livekit-client";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Room } from "@/components/call/room";
@@ -20,11 +20,6 @@ type Stage = "lobby" | "in-call" | "denied" | Ending;
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
 
-/** Whole seconds since `start`, a Date.now() timestamp. */
-function secondsSince(start: number): number {
-	return Math.round((Date.now() - start) / MS_PER_SECOND);
-}
-
 /**
  * A voice call with our agent, laid out like a meeting. The task decides what the agent does;
  * the call only passes it to `connect` and to analytics.
@@ -38,7 +33,9 @@ export function Call({
 	connect: (task: CallTask) => Promise<Connection>;
 	title: string;
 }) {
-	const tokenSource = useMemo(() => TokenSource.literal(() => connect(task)), [connect, task]);
+	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
+	// start a new session and end the call.
+	const [tokenSource] = useState(() => TokenSource.literal(() => connect(task)));
 	const session = useSession(tokenSource);
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
@@ -67,7 +64,11 @@ export function Call({
 	async function end(ending: Ending) {
 		setStage(ending);
 		if (ending === "failed") track("call-failed", { task, reason: "dropped" });
-		else track("call-left", { task, seconds: secondsSince(joinedAt.current) });
+		else
+			track("call-left", {
+				task,
+				seconds: Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND),
+			});
 		await session.end();
 	}
 
