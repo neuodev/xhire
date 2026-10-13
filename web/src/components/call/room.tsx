@@ -17,9 +17,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
+import { Mark } from "@/components/logo";
 
 /** The bars in the agent's voice visualizer. */
-const BARS = 5;
+const BARS = 9;
 
 /** The call itself: the agent and the user side by side, and the controls under them. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
@@ -75,31 +76,42 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 	);
 }
 
-/** The agent's voice as bars, which move as it speaks. */
+/** The agent as in our video: the mark on an ink disc, its voice under it. */
 function AgentVoice() {
+	return (
+		<div className="flex flex-col items-center gap-3">
+			<span className="flex size-24 items-center justify-center rounded-full bg-primary">
+				<Mark inverted className="h-9" />
+			</span>
+			<Voice />
+		</div>
+	);
+}
+
+/** The agent's voice as blue bars: short stubs while quiet, rising and falling as it speaks. */
+function Voice() {
 	const agent = useAgent();
-	if (agent.microphoneTrack === undefined) return <AgentJoining />;
+	if (agent.microphoneTrack === undefined) return <VoiceJoining />;
 	return (
 		<BarVisualizer
-			state={agent.state}
 			track={agent.microphoneTrack}
 			barCount={BARS}
-			className="flex h-24 items-center gap-2"
+			className="flex h-14 items-center gap-2"
 		>
-			<span className="w-4 rounded-full bg-faint data-[lk-highlighted=true]:bg-ink" />
+			<span className="w-2.5 rounded-full bg-link" />
 		</BarVisualizer>
 	);
 }
 
 /** The bars' shape while the agent joins. */
-function AgentJoining() {
+function VoiceJoining() {
 	const t = useTranslations("call");
 	const bars = Array.from({ length: BARS }, (_, index) => index);
 	return (
-		<div role="status" className="flex h-24 items-center gap-2">
+		<div role="status" className="flex h-14 items-center gap-2">
 			<span className="sr-only">{t("connecting")}</span>
 			{bars.map((bar) => (
-				<Skeleton key={bar} className="h-6 w-4 rounded-full" />
+				<Skeleton key={bar} className="h-3 w-2.5 rounded-full" />
 			))}
 		</div>
 	);
