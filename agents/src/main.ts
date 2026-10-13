@@ -1,7 +1,6 @@
 /**
- * Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room by name
- * with metadata saying what to do (the task), the context (e.g. a job), and how to reach our
- * backend (web's MCP server, with a token for that task only).
+ * Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room with
+ * metadata naming the task, which decides whether the agent talks by text or by voice.
  *
  *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
  */
@@ -14,67 +13,77 @@ import {
 	defineAgent,
 	type JobContext,
 	ServerOptions,
+	type VAD,
 } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
-import { type Room, RoomEvent } from "@livekit/rtc-node";
-import { AGENT_NAME, AgentMetadataSchema, CHANGED_TOPIC, REFRESH_TOPIC } from "@xhire/common";
+import * as silero from "@livekit/agents-plugin-silero";
+import { AGENT_NAME, AgentMetadataSchema, type Locale } from "@xhire/common";
 
 import { config } from "@/config";
-import { connectMcp } from "@/mcp";
-import { TASKS } from "@/tasks";
+import { voiceModels } from "@/models";
+import { prepareTask, TASKS } from "@/tasks";
 
-const MODEL = "claude-sonnet-5-5";
+/** The LLM of a text chat. */
+const TEXT_MODEL = "claude-sonnet-5-5";
+
+/** Job processes kept booted and waiting, so a call does not wait for one to start. */
+const IDLE_PROCESSES = 1;
 
 /**
- * The agent works by text alone: the LLM, with no speech-to-text or text-to-speech. Claude
- * Sonnet 5.5, on Anthropic's own API, so tool use and streaming work as Anthropic built them.
+ * How sure, 0 to 1, Silero must be that a sound is speech. Above its 0.5 default, so room noise
+ * (a fan, a TV) does not hold the user's turn open and delay the agent's reply.
  */
-function createSession(): AgentSession {
-	const llm = new anthropic.LLM({ model: MODEL, apiKey: config.anthropicApiKey });
+const VAD_THRESHOLD = 0.65;
+
+/** This process's VAD, once it starts loading. */
+let vad: Promise<VAD> | null = null;
+
+/** Silero's VAD, loaded once per process: in prewarm, before its first call. */
+function loadVad(): Promise<VAD> {
+	vad ??= silero.VAD.load({ activationThreshold: VAD_THRESHOLD });
+	return vad;
+}
+
+/** A chat by text alone. */
+function textSession(): AgentSession {
+	const llm = new anthropic.LLM({ model: TEXT_MODEL, apiKey: config.anthropicApiKey });
 	return new AgentSession({ llm });
 }
 
-/** Tells the recruiter's page that something it shows changed, so it reloads it. */
-async function publishRefresh(room: Room): Promise<void> {
-	await room.localParticipant?.publishData(new TextEncoder().encode("refresh"), {
-		reliable: true,
-		topic: REFRESH_TOPIC,
+/**
+ * A voice call. Speech-to-text detects the end of the user's turn (LiveKit's turn detector has
+ * no Arabic); Silero's VAD lets the user interrupt the agent (LiveKit's adaptive interruption
+ * needs its cloud).
+ */
+async function voiceSession(locale: Locale): Promise<AgentSession> {
+	return new AgentSession({
+		...voiceModels(locale),
+		vad: await loadVad(),
+		turnHandling: { turnDetection: "stt", interruption: { mode: "vad" } },
 	});
 }
 
 export default defineAgent({
+	prewarm: () => loadVad(),
 	entry: async (ctx: JobContext) => {
 		const metadata = AgentMetadataSchema.parse(JSON.parse(ctx.job.metadata));
 		await ctx.connect();
 
-		const mcp = await connectMcp(metadata.mcp, () => publishRefresh(ctx.room));
-		ctx.addShutdownCallback(() => mcp.close());
-		const { instructions, opening } = await TASKS[metadata.task].prepare(mcp, metadata);
-
-		// Replies are sent as text transcripts, so the recruiter's page shows the conversation.
-		const session = createSession();
-		// The session closes itself after repeated model errors (e.g. Anthropic refuses the key),
-		// but agents-js keeps the job in the room, deaf to the chat. End the job with it, so the
-		// agent leaves the room and the recruiter's page shows that it failed.
+		const voice = TASKS[metadata.task].mode === "voice";
+		const plan = await prepareTask(ctx, metadata);
+		const session = voice ? await voiceSession(metadata.locale) : textSession();
+		// The session closes itself after repeated model errors; end the job with it, so the agent
+		// leaves the room and the user's page shows the failure.
 		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));
 		await session.start({
-			agent: new Agent({ instructions, tools: mcp.tools }),
+			agent: new Agent({ instructions: plan.instructions, tools: plan.tools }),
 			room: ctx.room,
-			inputOptions: { audioEnabled: false },
-			outputOptions: { audioEnabled: false },
+			inputOptions: { audioEnabled: voice },
+			outputOptions: { audioEnabled: voice },
 		});
 
-		session.generateReply({ instructions: opening });
-
-		// The recruiter saved changes themselves (e.g. in the job form): re-read them, so the
-		// conversation continues from what is actually saved.
-		ctx.room.on(RoomEvent.DataReceived, (_payload, _from, _kind, topic) => {
-			if (topic !== CHANGED_TOPIC) return;
-			session.generateReply({
-				instructions:
-					"The recruiter just saved changes themselves. Re-read the data with your tools, then continue from it in one short sentence, without repeating what they changed.",
-			});
-		});
+		session.generateReply({ instructions: plan.opening });
+		plan.onStart?.(session);
 	},
 });
 
@@ -82,6 +91,7 @@ cli.runApp(
 	new ServerOptions({
 		agent: fileURLToPath(import.meta.url),
 		agentName: AGENT_NAME,
+		numIdleProcesses: IDLE_PROCESSES,
 		wsURL: config.livekitUrl,
 		apiKey: config.livekitApiKey,
 		apiSecret: config.livekitApiSecret,

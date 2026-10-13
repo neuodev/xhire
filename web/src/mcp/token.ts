@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AGENT_TASKS, OrgIdSchema, safePromise } from "@xhire/common";
+import { MCP_TASKS, OrgIdSchema, safePromise } from "@xhire/common";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
@@ -14,7 +14,7 @@ const ISSUER = "xhire/web";
 const AUDIENCE = "xhire/mcp";
 
 export const AgentClaimsSchema = z.strictObject({
-	task: z.enum(AGENT_TASKS),
+	task: z.enum(MCP_TASKS),
 	orgId: OrgIdSchema,
 	jobId: z.uuid(),
 });

@@ -15,7 +15,7 @@ import { recruiterTools } from "@/mcp/tools/recruiter";
  */
 export async function listTools(principal: Principal): Promise<Tool[]> {
 	if (principal.kind === "recruiter") return earlyAccessRecruiterTools(principal.userId);
-	// Our agent: one entry per task (AGENT_TASKS in @xhire/common).
+	// Our agent: one entry per task that reaches MCP (MCP_TASKS in @xhire/common).
 	switch (principal.task) {
 		case "job-drafting":
 			return draftingTools({ orgId: principal.orgId, jobId: principal.jobId });

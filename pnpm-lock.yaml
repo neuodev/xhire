@@ -21,11 +21,23 @@ importers:
   agents:
     dependencies:
       '@livekit/agents':
-        specifier: 1.9.1
-        version: 1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+        specifier: 1.9.2
+        version: 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/agents-plugin-anthropic':
-        specifier: 1.9.1
-        version: 1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+      '@livekit/agents-plugin-cartesia':
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)(zod@4.6.5)
+      '@livekit/agents-plugin-deepgram':
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+      '@livekit/agents-plugin-elevenlabs':
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+      '@livekit/agents-plugin-silero':
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/rtc-node':
         specifier: 1.1.0
         version: 1.1.0
@@ -1824,14 +1836,39 @@ packages:
     peerDependencies:
       tslib: '2'
 
-  '@livekit/agents-plugin-anthropic@1.9.1':
-    resolution: {integrity: sha512-AD49uKSugD1b9WD7ROy8VDJpGgkCC9HZPmISF1rIlViPNDB+FZh/pCaMYV2OnY/NZQUKP4tLVzyTpliJxhCQMw==}
+  '@livekit/agents-plugin-anthropic@1.9.2':
+    resolution: {integrity: sha512-cwtz9xEtQhdqU63vuaJpNbRt2GR3zpqMO0K1SOnoVQ7EZKNeLrYE8kyoo0ur/RNwirLZUMJFBErCBaxlKAroJA==}
     peerDependencies:
-      '@livekit/agents': 1.9.1
+      '@livekit/agents': 1.9.2
       '@livekit/rtc-node': ^1.1.0
 
-  '@livekit/agents@1.9.1':
-    resolution: {integrity: sha512-M8AxdKwzYzE9maO2cfPtGIXGqt9lpb3rsnBnC0vxZwRND+4y/GcW0t+c5CFDZGPHJ45bKvKALqI5aWnpCwgmWg==}
+  '@livekit/agents-plugin-cartesia@1.9.2':
+    resolution: {integrity: sha512-mPzEzf6zWs1hS+DP+Dnej7Eayh5vXOQHdhPrxLqyDE2nQrfV0vAcp/cirJEFsYkgtlVIbxpIW/ZjeHHptw7n8g==}
+    peerDependencies:
+      '@livekit/agents': 1.9.2
+      '@livekit/rtc-node': ^1.1.0
+      zod: ^3.25.76 || ^4.1.8
+
+  '@livekit/agents-plugin-deepgram@1.9.2':
+    resolution: {integrity: sha512-4zigvqvM6/jSSMBt9Owbrj9CvbTNZxD1AVsJ5nRF2q7lVDDEQm5QbPXRrA9tLBcorP7HwVPs06IIDdRMJadQFA==}
+    peerDependencies:
+      '@livekit/agents': 1.9.2
+      '@livekit/rtc-node': ^1.1.0
+
+  '@livekit/agents-plugin-elevenlabs@1.9.2':
+    resolution: {integrity: sha512-b8hF2gumwrj7lNtt0W9vMDprlk4ZEganECD6/fwWrQWKPtQ/Tf9VIAaVo3VwBb2xaV7IEHQj8coO9TQu4lw6Zg==}
+    peerDependencies:
+      '@livekit/agents': 1.9.2
+      '@livekit/rtc-node': ^1.1.0
+
+  '@livekit/agents-plugin-silero@1.9.2':
+    resolution: {integrity: sha512-ORcSWmM1upcfMcPw1wer97oO4EvD6Rz//aDXqnHjZbFJam7MdHnKNCu37sW+jDVxb1tLJticgLPa8nON+h7NUg==}
+    peerDependencies:
+      '@livekit/agents': 1.9.2
+      '@livekit/rtc-node': ^1.1.0
+
+  '@livekit/agents@1.9.2':
+    resolution: {integrity: sha512-l7vIb6xfana/nnWeentgktrSseTc6Yvi+eWgT+HNTvCKemwTyDBhTolF6jWm1XlvvYkSjD0cmByA2igdDikSag==}
     hasBin: true
     peerDependencies:
       '@livekit/rtc-node': ^1.1.0
@@ -3757,6 +3794,10 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
+  adm-zip@0.5.18:
+    resolution: {integrity: sha512-ufJnssQGbxzLNS1Ho9bCtX4rQKCCvoVuDLHoJyc3F9dOGDB4BkWs2Ci0kv53lqocAEQ/Cbi+I2XCsNYGqVYqng==}
+    engines: {node: '>=12.0'}
+
   agentkeepalive@4.6.0:
     resolution: {integrity: sha512-kja8j7PjmncONqaTsB8fQ+wE2mSU2DJ9D4XKoJ5PFWIdRMa6SLSN1ff4mOr4jCbfRSsxR4keIiySJU0N9T5hIQ==}
     engines: {node: '>= 8.0.0'}
@@ -3868,6 +3909,10 @@ packages:
   body-parser@2.3.0:
     resolution: {integrity: sha512-2cGmJupaNgg+QUwVLAucDuWuoMZ6EX9iHDRswZ5lsNYEmwPaRknMPCLZz07yTzVq/83p4o/wzbDZbBrTvGGTIw==}
     engines: {node: '>=18'}
+
+  boolean@3.2.0:
+    resolution: {integrity: sha512-d0II/GO9uf9lfUHH2BQsjxzRJZBdsjgsBiW4BvhWk/3qoKwQFjIDVN19PfX8F2D/r9PCMTtLWjYVCFrpeYUzsw==}
+    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
   bowser@2.14.1:
     resolution: {integrity: sha512-tzPjzCxygAKWFOJP011oxFHs57HzIhOEracIgAePE4pqB3LikALKnSzUyU4MGs9/iCEUuHlAJTjTc5M+u7YEGg==}
@@ -4074,9 +4119,17 @@ packages:
       supports-color:
         optional: true
 
+  define-data-property@1.1.4:
+    resolution: {integrity: sha512-rBMvIzlpA8v6E+SJZoo++HAYqsLrkg7MSfIinMPFhmkorw7X+dOXVJQs+QT69zGkzMyfDnIMN2Wid1+NbL3T+A==}
+    engines: {node: '>= 0.4'}
+
   define-lazy-prop@2.0.0:
     resolution: {integrity: sha512-Ds09qNh8yw3khSjiJjiUInaGX9xlqZDY7JVryGxdxV7NPeuqQfplOpQ66yJFZut3jLa5zOwkXw1g9EI2uKh4Og==}
     engines: {node: '>=8'}
+
+  define-properties@1.2.1:
+    resolution: {integrity: sha512-8QmQKqEASLd5nx0U1B1okLElbUuuttJ/AnYmRXbbbGDWh6uS208EjD4Xqq/I9wK7u0v6O08XhTWnt5XtEbR6Dg==}
+    engines: {node: '>= 0.4'}
 
   delayed-stream@1.0.0:
     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
@@ -4096,6 +4149,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  detect-node@2.1.0:
+    resolution: {integrity: sha512-T0NIuQpnTvFDATNuHN5roPwSBG83rFsuO+MXXH9/3N1eFbn4wcPjttvjMLEPWJ0RGUYgQE7cGgS3tNxbqCGM7g==}
 
   dir-glob@3.0.1:
     resolution: {integrity: sha512-WkrWp9GR4KXfKGYzOLmTuGVi1UWFfws377n9cc55/tb6DuqyF6pcQ5AbiHEshaDpY9v6oaSr2XCDidGmMwdzIA==}
@@ -4185,6 +4241,9 @@ packages:
     resolution: {integrity: sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==}
     engines: {node: '>= 0.4'}
 
+  es6-error@4.1.1:
+    resolution: {integrity: sha512-Um/+FxMr9CISWh0bi5Zv0iOD+4cFh5qLeks1qhAopKVAJw3drgKbKySikp7wGhDL0HPeaja0P5ULZrxLkniUVg==}
+
   esbuild@0.25.4:
     resolution: {integrity: sha512-8pgjLUcUjcgDg+2Q4NYXnPbo/vncAY4UmyaCm0jZevERqCHZIaWwdJHkf8XQtu4AxSKCdvrUbT0XUr1IdZzI8Q==}
     engines: {node: '>=18'}
@@ -4201,6 +4260,10 @@ packages:
 
   escape-html@1.0.3:
     resolution: {integrity: sha512-NiSupZ4OeuGwr68lGIeym/ksIZMJodUGOSCZ/FSnTxcrekbvqrgdUxlJOMpijaKZVjAJrWrGs/6Jy8OMuyj9ow==}
+
+  escape-string-regexp@4.0.0:
+    resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
+    engines: {node: '>=10'}
 
   eslint-scope@5.1.1:
     resolution: {integrity: sha512-2NxwbF/hZ0KpepYN0cNbo+FN6XoK7GaHlQhgx/hIZl6Va0bF45RQOOwhLIy8lQDbuCiadSLCBnH2CFYquit5bw==}
@@ -4405,6 +4468,14 @@ packages:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
 
+  global-agent@3.0.0:
+    resolution: {integrity: sha512-PT6XReJ+D07JvGoxQMkT6qji/jVNfX/h364XHZOWeRzy64sSFr+xJ5OX7LI3b4MPQzdL4H8Y8M0xzPpsVMwA8Q==}
+    engines: {node: '>=10.0'}
+
+  globalthis@1.0.4:
+    resolution: {integrity: sha512-DpLKbNU4WylpxJykQujfCcwYWiV/Jhm50Goo0wrVILAv5jOr9d+H+UR3PhSCD2rCCEIg0uc+G+muBTwD54JhDQ==}
+    engines: {node: '>= 0.4'}
+
   globby@11.1.0:
     resolution: {integrity: sha512-jhIXaOzy1sb8IyocaruWSn1TjmnBVs8Ayhcy83rmxNJ8q2uWKCAj3CnJY+KpGSXCueAPc0i05kVvVKtP1t9S3g==}
     engines: {node: '>=10'}
@@ -4423,6 +4494,9 @@ packages:
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
     engines: {node: '>=8'}
+
+  has-property-descriptors@1.0.2:
+    resolution: {integrity: sha512-55JNKuIW+vq4Ke1BjOTjM2YctQIvCT7GFzHwmfZPGo5wnrgkid0YQtnAleFSqumZm4az3n2BS+erby5ipJdgrg==}
 
   has-symbols@1.1.0:
     resolution: {integrity: sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==}
@@ -4626,6 +4700,9 @@ packages:
 
   json-schema@0.4.0:
     resolution: {integrity: sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA==}
+
+  json-stringify-safe@5.0.1:
+    resolution: {integrity: sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA==}
 
   json-with-bigint@3.5.12:
     resolution: {integrity: sha512-uwbF/wSSuOgC7qqlq27Xp5B6a2MHVug3t0idZdTqu0JnlFvgJuH7ju+KAk/J06C7GfhoYy2gnb9wz2INqcne7w==}
@@ -4880,6 +4957,10 @@ packages:
     resolution: {integrity: sha512-gB0gkNafnonOw0obSTEGZTT86IuhILt2Wfx0mWH/1Au83kybTayroZ/V6nS25mN7u8ASy+5fMhgB3XPNrOZdmA==}
     engines: {node: '>= 20'}
     hasBin: true
+
+  matcher@3.0.0:
+    resolution: {integrity: sha512-OkeDaAZ/bQCxeFAozM55PKcKU0yJMPGifLwV4Qgjitu+5MoAfSQN4lsLJeXZ1b8w0x+/Emda6MZgXS1jvsapng==}
+    engines: {node: '>=10'}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -5147,6 +5228,10 @@ packages:
     resolution: {integrity: sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew==}
     engines: {node: '>= 0.4'}
 
+  object-keys@1.1.1:
+    resolution: {integrity: sha512-NuAESUOUMrlIXOfHKzD6bpPu3tYt3xvjNdRIQ+FeT0lNb4K8WR70CaDxhuNguS2XG+GjkyMwOzsN5ZktImfhLA==}
+    engines: {node: '>= 0.4'}
+
   object-treeify@1.1.33:
     resolution: {integrity: sha512-EFVjAYfzWqWsBMRHPMAXLCDIJnpMhdWAqR7xG6M6a2cs6PMFpl/+Z20w9zDW4vkxOFfddegBKq9Rehd0bxWE7A==}
     engines: {node: '>= 10'}
@@ -5175,6 +5260,13 @@ packages:
   onetime@5.1.2:
     resolution: {integrity: sha512-kbpaSSGJTWdAY5KPVeMOKXSrPtr8C8C7wodJbcsd51jRnmD+GZu8Y0VoU6Dm5Z4vWr0Ig/1NKuWRKf7j5aaYSg==}
     engines: {node: '>=6'}
+
+  onnxruntime-common@1.24.3:
+    resolution: {integrity: sha512-GeuPZO6U/LBJXvwdaqHbuUmoXiEdeCjWi/EG7Y1HNnDwJYuk6WUbNXpF6luSUY8yASul3cmUlLGrCCL1ZgVXqA==}
+
+  onnxruntime-node@1.24.3:
+    resolution: {integrity: sha512-JH7+czbc8ALA819vlTgcV+Q214/+VjGeBHDjX81+ZCD0PCVCIFGFNtT0V4sXG/1JXypKPgScQcB3ij/hk3YnTg==}
+    os: [win32, darwin, linux]
 
   open@8.4.2:
     resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
@@ -5496,6 +5588,10 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
+  roarr@2.15.4:
+    resolution: {integrity: sha512-CHhPh+UNHD2GTXNYhPWLnU8ONHdI+5DI+4EYIAOaiD63rHeYlZvyh8P+in5999TTSFgUYuKUAjzRI4mdh/p+2A==}
+    engines: {node: '>=8.0'}
+
   rolldown@1.2.12:
     resolution: {integrity: sha512-8wafseiaG80xmXSfqidUNqZcylTlhmPZZt+za2m+js2sFZ8dTNlhIOV2WcbIPx2hgwPBJpEUGFAMZ9bgBBLTSQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -5544,6 +5640,9 @@ packages:
   secure-json-parse@4.1.0:
     resolution: {integrity: sha512-l4KnYfEyqYJxDwlNVyRfO2E4NTHfMKAWdUuA8J0yve2Dz/E/PdBepY03RvyJpssIpRFwJoCD55wA+mEDs6ByWA==}
 
+  semver-compare@1.0.0:
+    resolution: {integrity: sha512-YM3/ITh2MJ5MtzaM429anh+x2jiLVjqILF4m4oyQB18W7Ggea7BfqdH/wGMK7dDiMghv/6WG7znWMwUDzJiXow==}
+
   semver@6.3.1:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
@@ -5561,6 +5660,10 @@ packages:
   send@1.2.1:
     resolution: {integrity: sha512-1gnZf7DFcoIcajTjTwjwuDjzuz4PPcY2StKPlsGAQ1+YH20IRVrBaXSWmdjowTJ6u8Rc01PoYOGHXfP1mYcZNQ==}
     engines: {node: '>= 18'}
+
+  serialize-error@7.0.1:
+    resolution: {integrity: sha512-8I8TjW5KMOKsZQTvoxjuSIa7foAwPWGOts+6o7sgjz41/qMD9VQHEDxi6PBvK2l0MXUmqZyNpUK+T2tQaaElvw==}
+    engines: {node: '>=10'}
 
   serve-static@2.2.1:
     resolution: {integrity: sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==}
@@ -5668,6 +5771,9 @@ packages:
   split2@4.2.0:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
+
+  sprintf-js@1.1.3:
+    resolution: {integrity: sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA==}
 
   stackback@0.0.2:
     resolution: {integrity: sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==}
@@ -5891,6 +5997,10 @@ packages:
   turbo@2.11.5:
     resolution: {integrity: sha512-qLXheqz3TUvJpHIV6MUBwkNkvwKxMVG/QsimyiKT9DfNWPHJ294G/i5nDaH+fbHJt3UH7orubNNxAqYkbUNGAQ==}
     hasBin: true
+
+  type-fest@0.13.1:
+    resolution: {integrity: sha512-34R7HTnG0XIJcBSn5XhDd7nNFPRcXYRZrBB2O2jdKqYODldSzBAqzsWoZYYvduky73toYS/ESqxPvkDf/F0XMg==}
+    engines: {node: '>=10'}
 
   type-is@2.1.0:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
@@ -7783,15 +7893,54 @@ snapshots:
       '@jsonjoy.com/codegen': 17.67.0(tslib@2.8.1)
       tslib: 2.8.1
 
-  '@livekit/agents-plugin-anthropic@1.9.1(@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+  '@livekit/agents-plugin-anthropic@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
     dependencies:
       '@anthropic-ai/sdk': 0.33.1
-      '@livekit/agents': 1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/rtc-node': 1.1.0
     transitivePeerDependencies:
       - encoding
 
-  '@livekit/agents@1.9.1(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)':
+  '@livekit/agents-plugin-cartesia@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)(zod@4.6.5)':
+    dependencies:
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/rtc-node': 1.1.0
+      ws: 8.21.0
+      zod: 4.6.5
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@livekit/agents-plugin-deepgram@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+    dependencies:
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/rtc-node': 1.1.0
+      ws: 8.21.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@livekit/agents-plugin-elevenlabs@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+    dependencies:
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/mutex': 1.1.1
+      '@livekit/rtc-node': 1.1.0
+      ws: 8.21.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@livekit/agents-plugin-silero@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+    dependencies:
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/rtc-node': 1.1.0
+      onnxruntime-node: 1.24.3
+      ws: 8.21.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)':
     dependencies:
       '@bufbuild/protobuf': 1.10.1
       '@livekit/av': 10.0.0
@@ -9947,6 +10096,8 @@ snapshots:
 
   acorn@8.18.0: {}
 
+  adm-zip@0.5.18: {}
+
   agentkeepalive@4.6.0:
     dependencies:
       humanize-ms: 1.2.1
@@ -10041,6 +10192,8 @@ snapshots:
       type-is: 2.1.0
     transitivePeerDependencies:
       - supports-color
+
+  boolean@3.2.0: {}
 
   bowser@2.14.1: {}
 
@@ -10228,7 +10381,19 @@ snapshots:
     optionalDependencies:
       supports-color: 10.2.2
 
+  define-data-property@1.1.4:
+    dependencies:
+      es-define-property: 1.0.1
+      es-errors: 1.3.0
+      gopd: 1.2.0
+
   define-lazy-prop@2.0.0: {}
+
+  define-properties@1.2.1:
+    dependencies:
+      define-data-property: 1.1.4
+      has-property-descriptors: 1.0.2
+      object-keys: 1.1.1
 
   delayed-stream@1.0.0: {}
 
@@ -10239,6 +10404,8 @@ snapshots:
   destr@2.0.5: {}
 
   detect-libc@2.1.2: {}
+
+  detect-node@2.1.0: {}
 
   dir-glob@3.0.1:
     dependencies:
@@ -10323,6 +10490,8 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
+  es6-error@4.1.1: {}
+
   esbuild@0.25.4:
     optionalDependencies:
       '@esbuild/aix-ppc64': 0.25.4
@@ -10383,6 +10552,8 @@ snapshots:
   escalade@3.2.0: {}
 
   escape-html@1.0.3: {}
+
+  escape-string-regexp@4.0.0: {}
 
   eslint-scope@5.1.1:
     dependencies:
@@ -10610,6 +10781,20 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 2.0.2
 
+  global-agent@3.0.0:
+    dependencies:
+      boolean: 3.2.0
+      es6-error: 4.1.1
+      matcher: 3.0.0
+      roarr: 2.15.4
+      semver: 7.8.5
+      serialize-error: 7.0.1
+
+  globalthis@1.0.4:
+    dependencies:
+      define-properties: 1.2.1
+      gopd: 1.2.0
+
   globby@11.1.0:
     dependencies:
       array-union: 2.1.0
@@ -10628,6 +10813,10 @@ snapshots:
       duplexer: 0.1.2
 
   has-flag@4.0.0: {}
+
+  has-property-descriptors@1.0.2:
+    dependencies:
+      es-define-property: 1.0.1
 
   has-symbols@1.1.0: {}
 
@@ -10789,6 +10978,8 @@ snapshots:
   json-schema-typed@8.0.2: {}
 
   json-schema@0.4.0: {}
+
+  json-stringify-safe@5.0.1: {}
 
   json-with-bigint@3.5.12: {}
 
@@ -10975,6 +11166,10 @@ snapshots:
       semver: 7.8.5
 
   marked@17.0.6: {}
+
+  matcher@3.0.0:
+    dependencies:
+      escape-string-regexp: 4.0.0
 
   math-intrinsics@1.1.0: {}
 
@@ -11199,6 +11394,8 @@ snapshots:
 
   object-inspect@1.13.4: {}
 
+  object-keys@1.1.1: {}
+
   object-treeify@1.1.33: {}
 
   obliterator@1.6.1: {}
@@ -11224,6 +11421,14 @@ snapshots:
   onetime@5.1.2:
     dependencies:
       mimic-fn: 2.1.0
+
+  onnxruntime-common@1.24.3: {}
+
+  onnxruntime-node@1.24.3:
+    dependencies:
+      adm-zip: 0.5.18
+      global-agent: 3.0.0
+      onnxruntime-common: 1.24.3
 
   open@8.4.2:
     dependencies:
@@ -11602,6 +11807,15 @@ snapshots:
 
   reusify@1.1.0: {}
 
+  roarr@2.15.4:
+    dependencies:
+      boolean: 3.2.0
+      detect-node: 2.1.0
+      globalthis: 1.0.4
+      json-stringify-safe: 5.0.1
+      semver-compare: 1.0.0
+      sprintf-js: 1.1.3
+
   rolldown@1.2.12:
     dependencies:
       '@oxc-project/types': 0.152.0
@@ -11666,6 +11880,8 @@ snapshots:
 
   secure-json-parse@4.1.0: {}
 
+  semver-compare@1.0.0: {}
+
   semver@6.3.1: {}
 
   semver@7.5.3:
@@ -11689,6 +11905,10 @@ snapshots:
       statuses: 2.0.2
     transitivePeerDependencies:
       - supports-color
+
+  serialize-error@7.0.1:
+    dependencies:
+      type-fest: 0.13.1
 
   serve-static@2.2.1(supports-color@10.2.2):
     dependencies:
@@ -11847,6 +12067,8 @@ snapshots:
   source-map@0.8.0: {}
 
   split2@4.2.0: {}
+
+  sprintf-js@1.1.3: {}
 
   stackback@0.0.2: {}
 
@@ -12023,6 +12245,8 @@ snapshots:
       '@turbo/linux-arm64': 2.11.5
       '@turbo/windows-64': 2.11.5
       '@turbo/windows-arm64': 2.11.5
+
+  type-fest@0.13.1: {}
 
   type-is@2.1.0:
     dependencies:
