@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";

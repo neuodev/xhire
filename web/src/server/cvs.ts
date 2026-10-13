@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Cv } from "@xhire/db";
+import type { Cv } from "@xhire/db/schemas";
 
 import { bucket } from "@/server/bucket";
 

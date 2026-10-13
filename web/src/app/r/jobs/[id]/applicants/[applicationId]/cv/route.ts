@@ -1,4 +1,4 @@
-import { models } from "@xhire/db";
+import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
