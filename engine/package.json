@@ -7,7 +7,7 @@
 		"dev": "tsx watch src/worker.ts",
 		"dev:promote": "tsx scripts/promote.ts",
 		"start": "node dist/worker.js",
-		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",
 		"image:build": "docker build -f Dockerfile -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\") ..",
 		"image:push": "pnpm --dir ../invoker exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
