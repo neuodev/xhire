@@ -1,7 +1,8 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { asUserId, route, type UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 
 import { roleOf } from "@/auth/metadata";
 
@@ -43,5 +44,15 @@ export async function requireCandidateAccount(): Promise<Candidate> {
 export async function requireCandidate(): Promise<Candidate> {
 	const candidate = await requireCandidateAccount();
 	if ((await models.candidates.get(candidate.userId)) === null) redirect(route("cOnboarding"));
+	return candidate;
+}
+
+/** The signed-in candidate, owning the application `id`; anyone else gets a 404. */
+export async function requireApplication(id: string): Promise<Candidate> {
+	const candidate = await requireCandidate();
+	const applicationId = z.uuid().safeParse(id);
+	if (!applicationId.success) notFound();
+	const application = await models.applications.view(candidate.userId, applicationId.data);
+	if (application === null) notFound();
 	return candidate;
 }

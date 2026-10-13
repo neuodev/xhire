@@ -31,6 +31,9 @@ export const ROUTES = {
 	cApplications: "/c/applications",
 	/** One of the candidate's applications: where it stands. */
 	cApplication: "/c/applications/:id",
+	/** The application's interviews, voice calls with our agent. */
+	cScreening: "/c/applications/:id/screening",
+	cInterview: "/c/applications/:id/interview",
 	cProfile: "/c/profile",
 	cSettings: "/c/settings",
 	/** A new candidate's profile, before their first application (?job=<code> to return to). */
