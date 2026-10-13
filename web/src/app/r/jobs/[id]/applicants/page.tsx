@@ -1,5 +1,6 @@
 import { route } from "@xhire/common";
-import { APPLICANT_SORTS, models } from "@xhire/db";
+import { APPLICANT_SORTS } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
