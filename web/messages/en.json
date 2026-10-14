@@ -400,6 +400,8 @@
 		"micOn": "Turn on microphone",
 		"cameraOff": "Turn off camera",
 		"cameraOn": "Turn on camera",
+		"captionsOff": "Hide captions",
+		"captionsOn": "Show captions",
 		"leave": "Leave call",
 		"left": "You left the call.",
 		"rejoin": "Rejoin",
