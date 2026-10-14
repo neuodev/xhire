@@ -1,14 +1,10 @@
 import arabicBlack from "@brand/black/arabic.svg";
 import horizontalBlack from "@brand/black/horizontal.svg";
-import listeningBlack from "@brand/black/listening.svg";
 import markBlack from "@brand/black/mark.svg";
-import speakingBlack from "@brand/black/speaking.svg";
 import traceBlack from "@brand/black/trace.svg";
 import arabicWhite from "@brand/white/arabic.svg";
 import horizontalWhite from "@brand/white/horizontal.svg";
-import listeningWhite from "@brand/white/listening.svg";
 import markWhite from "@brand/white/mark.svg";
-import speakingWhite from "@brand/white/speaking.svg";
 import traceWhite from "@brand/white/trace.svg";
 import { cx } from "class-variance-authority";
 import Image, { type StaticImageData } from "next/image";
@@ -21,8 +17,6 @@ type Asset = { light: StaticImageData; dark: StaticImageData };
 
 const MARK: Asset = { light: markBlack, dark: markWhite };
 const TRACE: Asset = { light: traceBlack, dark: traceWhite };
-const SPEAKING: Asset = { light: speakingBlack, dark: speakingWhite };
-const LISTENING: Asset = { light: listeningBlack, dark: listeningWhite };
 const LOCKUPS: Record<Locale, Asset> = {
 	en: { light: horizontalBlack, dark: horizontalWhite },
 	ar: { light: arabicBlack, dark: arabicWhite },
@@ -62,15 +56,6 @@ export function Mark({ className, inverted = false }: { className?: string; inve
  */
 export function Trace({ className }: { className?: string }) {
 	return <Themed asset={TRACE} alt="" className={cx("w-auto", className)} />;
-}
-
-/**
- * The agent's voice (brand/*\/speaking.svg and listening.svg): bars rising and falling while it
- * speaks, still while it listens; size it by its height.
- */
-export function Voice({ speaking, className }: { speaking: boolean; className?: string }) {
-	const asset = speaking ? SPEAKING : LISTENING;
-	return <Themed asset={asset} alt="" className={cx("w-auto", className)} />;
 }
 
 /**
