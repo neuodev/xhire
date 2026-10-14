@@ -19,8 +19,11 @@ export const LLM_MODELS = ["anthropic/claude-sonnet-5-5", "anthropic/claude-haik
 /** An LLM id. */
 export type LlmModel = (typeof LLM_MODELS)[number];
 
-/** Streaming only, so the agent speaks while it still writes the reply. */
-export const TTS_MODELS = ["cartesia/sonic-3"] as const;
+/**
+ * Streaming only, so the agent speaks while it still writes the reply. ElevenLabs times every
+ * audio chunk, which keeps the captions in step with the voice.
+ */
+export const TTS_MODELS = ["elevenlabs/eleven-v4-turbo", "cartesia/sonic-3"] as const;
 
 /** A text-to-speech model id. */
 export type TtsModel = (typeof TTS_MODELS)[number];
@@ -32,5 +35,5 @@ export type VoiceModels = { stt: SttModel; llm: LlmModel; tts: TtsModel };
 export const VOICE_MODELS = {
 	stt: "deepgram/nova-3",
 	llm: "anthropic/claude-haiku-5-5",
-	tts: "cartesia/sonic-3",
+	tts: "elevenlabs/eleven-v4-turbo",
 } as const satisfies VoiceModels;
