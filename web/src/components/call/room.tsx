@@ -9,24 +9,42 @@ import {
 	VideoTrack,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
-import { type LucideIcon, Mic, MicOff, PhoneOff, UserRound, Video, VideoOff } from "lucide-react";
+import {
+	Captions as CaptionsIcon,
+	CaptionsOff,
+	type LucideIcon,
+	Mic,
+	MicOff,
+	PhoneOff,
+	UserRound,
+	Video,
+	VideoOff,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
+import { Transcript } from "@/components/call/transcript";
 import { Button } from "@/components/common/button";
 
-/** The call: the agent in the middle, the user's camera in a corner, the controls below. */
+/** The call: the agent beside its transcript, the user's camera in a corner, the controls below. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
+	const [captions, setCaptions] = useState(true);
 	useEndOnDrop(end);
 	return (
 		<main className="flex flex-1 flex-col gap-4 p-4">
 			<div className="relative flex flex-1 flex-col items-center justify-center gap-12 px-2 md:flex-row md:gap-20">
 				<Agent />
+				<Transcript shown={captions} />
 				<SelfView />
 			</div>
-			<Controls title={title} end={end} />
+			<Controls
+				title={title}
+				end={end}
+				captions={captions}
+				toggleCaptions={() => setCaptions((shown) => !shown)}
+			/>
 			<RoomAudioRenderer />
 		</main>
 	);
@@ -80,24 +98,41 @@ function Camera() {
 	);
 }
 
-/** The call's title, then its controls in the middle: microphone, camera, leave. */
-function Controls({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
+/** The call's title, then its controls in the middle: microphone, camera, captions, leave. */
+function Controls({
+	title,
+	end,
+	captions,
+	toggleCaptions,
+}: {
+	title: string;
+	end: (ending: Ending) => Promise<void>;
+	captions: boolean;
+	toggleCaptions: () => void;
+}) {
 	const t = useTranslations("call");
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
 			<div className="col-start-2 flex items-center gap-3">
-				<Toggle
+				<DeviceToggle
 					source={Track.Source.Microphone}
 					icons={{ on: Mic, off: MicOff }}
 					labels={{ on: t("micOff"), off: t("micOn") }}
 					track="toggle-microphone"
 				/>
-				<Toggle
+				<DeviceToggle
 					source={Track.Source.Camera}
 					icons={{ on: Video, off: VideoOff }}
 					labels={{ on: t("cameraOff"), off: t("cameraOn") }}
 					track="toggle-camera"
+				/>
+				<Toggle
+					on={captions}
+					onToggle={toggleCaptions}
+					icons={{ on: CaptionsIcon, off: CaptionsOff }}
+					labels={{ on: t("captionsOff"), off: t("captionsOn") }}
+					track="toggle-captions"
 				/>
 				<Button
 					variant="danger"
@@ -114,22 +149,35 @@ function Controls({ title, end }: { title: string; end: (ending: Ending) => Prom
 	);
 }
 
-/** Turns the microphone or camera on and off; red while off. Labels name the action. */
-function Toggle({
-	source,
-	icons,
-	labels,
-	track,
-}: {
-	source: Track.Source.Microphone | Track.Source.Camera;
+/** A control's on and off look. Labels name the action: an "on" label turns it off. */
+type ToggleProps = {
 	icons: { on: LucideIcon; off: LucideIcon };
 	labels: { on: string; off: string };
 	track: string;
-}) {
+};
+
+/** Turns the microphone or camera on and off; red while off. */
+function DeviceToggle({
+	source,
+	...props
+}: ToggleProps & { source: Track.Source.Microphone | Track.Source.Camera }) {
 	const { enabled, pending, toggle } = useTrackToggle({ source });
-	const Icon = enabled ? icons.on : icons.off;
-	const label = enabled ? labels.on : labels.off;
-	const variant = enabled ? "secondary" : "danger";
+	return <Toggle {...props} on={enabled} pending={pending} alarm onToggle={() => toggle()} />;
+}
+
+/** A round on/off button. `alarm` turns it red while off, for a device the call needs. */
+function Toggle({
+	on,
+	onToggle,
+	pending = false,
+	alarm = false,
+	icons,
+	labels,
+	track,
+}: ToggleProps & { on: boolean; onToggle: () => void; pending?: boolean; alarm?: boolean }) {
+	const Icon = on ? icons.on : icons.off;
+	const label = on ? labels.on : labels.off;
+	const variant = !on && alarm ? "danger" : "secondary";
 	return (
 		<Button
 			variant={variant}
@@ -138,7 +186,7 @@ function Toggle({
 			aria-label={label}
 			title={label}
 			disabled={pending}
-			onClick={() => toggle()}
+			onClick={onToggle}
 		>
 			<Icon className="size-5" aria-hidden />
 		</Button>
