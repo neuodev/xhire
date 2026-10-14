@@ -11,23 +11,20 @@ import {
 import { Track } from "livekit-client";
 import { type LucideIcon, Mic, MicOff, PhoneOff, UserRound, Video, VideoOff } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
-import { Mark, Voice } from "@/components/logo";
 
-/** The call itself: the agent and the user side by side, and the controls under them. */
+/** The call: the agent in the middle, the user's camera in a corner, the controls below. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
-	const t = useTranslations("call");
 	useEndOnDrop(end);
 	return (
 		<main className="flex flex-1 flex-col gap-4 p-4">
-			<div className="grid flex-1 gap-4 md:auto-cols-fr md:grid-flow-col">
-				<AgentTile />
-				<Tile name={t("you")}>
-					<Camera />
-				</Tile>
+			<div className="relative flex flex-1 flex-col items-center justify-center gap-12 px-2 md:flex-row md:gap-20">
+				<Agent />
+				<SelfView />
 			</div>
 			<Controls title={title} end={end} />
 			<RoomAudioRenderer />
@@ -58,35 +55,14 @@ function useEver(value: boolean): boolean {
 	return ever;
 }
 
-/** A participant's tile, named at its bottom corner. */
-function Tile({ name, children }: { name: string; children: ReactNode }) {
-	return (
-		<section className="relative flex min-h-48 items-center justify-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated">
-			{children}
-			<span className="absolute start-3 bottom-3 text-label-sm text-ink">{name}</span>
-		</section>
-	);
-}
-
-/** The agent as in our video, once it joins: the mark on an ink disc, its voice under it. */
-function AgentTile() {
+/** The user's camera in a small named tile: at the top end on a phone, the bottom start from md. */
+function SelfView() {
 	const t = useTranslations("call");
-	const agent = useAgent();
-	if (agent.microphoneTrack === undefined)
-		return (
-			<span role="status" className="sr-only">
-				{t("connecting")}
-			</span>
-		);
 	return (
-		<Tile name={t("agent")}>
-			<div className="flex flex-col items-center gap-6">
-				<span className="flex size-28 items-center justify-center rounded-full bg-primary">
-					<Mark inverted className="h-10" />
-				</span>
-				<Voice speaking={agent.state === "speaking"} className="h-9" />
-			</div>
-		</Tile>
+		<section className="absolute end-0 top-0 grid aspect-video w-32 place-items-center overflow-hidden rounded-md border border-hairline bg-canvas-elevated md:start-0 md:end-auto md:top-auto md:bottom-0 md:w-56">
+			<Camera />
+			<span className="absolute start-2 bottom-1.5 text-body-sm text-ink">{t("you")}</span>
+		</section>
 	);
 }
 
@@ -95,11 +71,7 @@ function Camera() {
 	const { isCameraEnabled } = useLocalParticipant();
 	const { cameraTrack } = useSessionContext().local;
 	if (!isCameraEnabled || cameraTrack === undefined)
-		return (
-			<span className="flex size-20 items-center justify-center rounded-full bg-hairline-soft">
-				<UserRound className="size-10 text-mute" aria-hidden />
-			</span>
-		);
+		return <UserRound className="size-6 text-mute" aria-hidden />;
 	return (
 		<VideoTrack
 			trackRef={cameraTrack}
