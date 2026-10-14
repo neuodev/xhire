@@ -3,6 +3,7 @@ import type { llm, stt, tts } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as cartesia from "@livekit/agents-plugin-cartesia";
 import * as deepgram from "@livekit/agents-plugin-deepgram";
+import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import type { LlmModel, Locale, SttModel, TtsModel } from "@xhire/common";
 
 import { config } from "@/config";
@@ -55,6 +56,14 @@ const CARTESIA_VOICES = {
 
 /** Text-to-speech builders, one per id. */
 const TTS: Record<TtsModel, Builder<tts.TTS>> = {
+	/** ElevenLabs' default voice, unless VOICE_TTS_VOICE picks one. */
+	"elevenlabs/eleven-v4-turbo": (locale) =>
+		new elevenlabs.TTS({
+			apiKey: key(config.elevenApiKey, "ELEVEN_API_KEY"),
+			model: "eleven_v4_turbo",
+			voiceId: config.voice.ttsVoice,
+			language: locale,
+		}),
 	"cartesia/sonic-3": (locale) =>
 		new cartesia.TTS({
 			apiKey: key(config.cartesiaApiKey, "CARTESIA_API_KEY"),
@@ -69,7 +78,7 @@ const TTS: Record<TtsModel, Builder<tts.TTS>> = {
  * could not keep the call real time.
  *
  * @example
- * voiceModels("ar") // { stt: Deepgram Nova-3 (ar-EG), llm: Claude Haiku 5.5, tts: Cartesia Sonic 3 (Huda) }
+ * voiceModels("ar") // { stt: Deepgram Nova-3 (ar-EG), llm: Claude Haiku 5.5, tts: ElevenLabs v4 Turbo }
  */
 export function voiceModels(locale: Locale): { stt: stt.STT; llm: llm.LLM; tts: tts.TTS } {
 	const ids = config.voice;

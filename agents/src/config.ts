@@ -26,6 +26,7 @@ export const config = z
 		anthropicApiKey: z.string().min(1),
 		deepgramApiKey: OptionalKey,
 		cartesiaApiKey: OptionalKey,
+		elevenApiKey: OptionalKey,
 		/** VOICE_MODELS, unless .env overrides a slot. */
 		voice: z.strictObject({
 			stt: blankAsUnset(z.enum(STT_MODELS).default(VOICE_MODELS.stt)),
@@ -42,6 +43,7 @@ export const config = z
 		anthropicApiKey: process.env.ANTHROPIC_API_KEY,
 		deepgramApiKey: process.env.DEEPGRAM_API_KEY,
 		cartesiaApiKey: process.env.CARTESIA_API_KEY,
+		elevenApiKey: process.env.ELEVEN_API_KEY,
 		voice: {
 			stt: process.env.VOICE_STT_MODEL,
 			llm: process.env.VOICE_LLM_MODEL,

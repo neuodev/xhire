@@ -32,6 +32,9 @@ importers:
       '@livekit/agents-plugin-deepgram':
         specifier: 1.9.2
         version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+      '@livekit/agents-plugin-elevenlabs':
+        specifier: 1.9.2
+        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-silero':
         specifier: 1.9.2
         version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
@@ -1858,6 +1861,12 @@ packages:
 
   '@livekit/agents-plugin-deepgram@1.9.2':
     resolution: {integrity: sha512-4zigvqvM6/jSSMBt9Owbrj9CvbTNZxD1AVsJ5nRF2q7lVDDEQm5QbPXRrA9tLBcorP7HwVPs06IIDdRMJadQFA==}
+    peerDependencies:
+      '@livekit/agents': 1.9.2
+      '@livekit/rtc-node': ^1.1.0
+
+  '@livekit/agents-plugin-elevenlabs@1.9.2':
+    resolution: {integrity: sha512-b8hF2gumwrj7lNtt0W9vMDprlk4ZEganECD6/fwWrQWKPtQ/Tf9VIAaVo3VwBb2xaV7IEHQj8coO9TQu4lw6Zg==}
     peerDependencies:
       '@livekit/agents': 1.9.2
       '@livekit/rtc-node': ^1.1.0
@@ -7915,6 +7924,16 @@ snapshots:
   '@livekit/agents-plugin-deepgram@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
     dependencies:
       '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/rtc-node': 1.1.0
+      ws: 8.21.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@livekit/agents-plugin-elevenlabs@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+    dependencies:
+      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
+      '@livekit/mutex': 1.1.1
       '@livekit/rtc-node': 1.1.0
       ws: 8.21.0
     transitivePeerDependencies:
