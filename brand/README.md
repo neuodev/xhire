@@ -12,6 +12,8 @@ for dark ones).
 - `arabic.svg`: the mark beside "إكس هاير", on the right.
 - `trace.svg`: the mark drawing itself on a 4s loop, for the coming-soon page; the still
   mark under reduced motion.
+- `speaking.svg`: the agent's voice as in our video, 7 bars rising and falling on a loop.
+- `listening.svg`: the same bars, still.
 - `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
 
 `preview/` holds the 1200×630 link previews, `ar.png` and `en.png`: that language's white
