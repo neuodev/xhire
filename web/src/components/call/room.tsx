@@ -1,7 +1,6 @@
 "use client";
 
 import {
-	BarVisualizer,
 	RoomAudioRenderer,
 	useAgent,
 	useLocalParticipant,
@@ -17,10 +16,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
-import { Mark } from "@/components/logo";
+import { Mark, Voice } from "@/components/logo";
 
-/** The bars in the agent's voice visualizer. */
-const BARS = 9;
+/** The bars in the agent's voice. */
+const BARS = Array.from({ length: 7 }, (_, bar) => bar);
 
 /** The call itself: the agent and the user side by side, and the controls under them. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
@@ -79,39 +78,30 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 /** The agent as in our video: the mark on an ink disc, its voice under it. */
 function AgentVoice() {
 	return (
-		<div className="flex flex-col items-center gap-3">
-			<span className="flex size-24 items-center justify-center rounded-full bg-primary">
-				<Mark inverted className="h-9" />
+		<div className="flex flex-col items-center gap-6">
+			<span className="flex size-28 items-center justify-center rounded-full bg-primary">
+				<Mark inverted className="h-10" />
 			</span>
-			<Voice />
+			<AgentWave />
 		</div>
 	);
 }
 
-/** The agent's voice as blue bars: short stubs while quiet, rising and falling as it speaks. */
-function Voice() {
+/** The agent's voice, moving while it speaks. */
+function AgentWave() {
 	const agent = useAgent();
 	if (agent.microphoneTrack === undefined) return <VoiceJoining />;
-	return (
-		<BarVisualizer
-			track={agent.microphoneTrack}
-			barCount={BARS}
-			className="flex h-14 items-center gap-2"
-		>
-			<span className="w-2.5 rounded-full bg-link" />
-		</BarVisualizer>
-	);
+	return <Voice speaking={agent.state === "speaking"} className="h-9" />;
 }
 
 /** The bars' shape while the agent joins. */
 function VoiceJoining() {
 	const t = useTranslations("call");
-	const bars = Array.from({ length: BARS }, (_, index) => index);
 	return (
-		<div role="status" className="flex h-14 items-center gap-2">
+		<div role="status" className="flex h-9 items-center gap-1.5">
 			<span className="sr-only">{t("connecting")}</span>
-			{bars.map((bar) => (
-				<Skeleton key={bar} className="h-3 w-2.5 rounded-full" />
+			{BARS.map((bar) => (
+				<Skeleton key={bar} className="h-2 w-1.5 rounded-full" />
 			))}
 		</div>
 	);
