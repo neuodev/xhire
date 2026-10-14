@@ -29,8 +29,8 @@ type Events = {
 	"call-joined": { task: CallTask };
 	/** `seconds` from clicking join to leaving. */
 	"call-left": { task: CallTask; seconds: number };
-	/** Microphone or camera access denied, LiveKit or the agent unreachable, or a drop mid-call. */
-	"call-failed": { task: CallTask; reason: "denied" | "unreachable" | "dropped" };
+	/** Devices denied, LiveKit unreachable, a drop mid-call, or the agent never joining. */
+	"call-failed": { task: CallTask; reason: "denied" | "unreachable" | "dropped" | "unavailable" };
 };
 
 /**

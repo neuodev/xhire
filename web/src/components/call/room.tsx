@@ -15,11 +15,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
-import { Skeleton } from "@/components/common/skeleton";
 import { Mark, Voice } from "@/components/logo";
-
-/** The bars in the agent's voice. */
-const BARS = Array.from({ length: 7 }, (_, bar) => bar);
 
 /** The call itself: the agent and the user side by side, and the controls under them. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
@@ -27,10 +23,8 @@ export function Room({ title, end }: { title: string; end: (ending: Ending) => P
 	useEndOnDrop(end);
 	return (
 		<main className="flex flex-1 flex-col gap-4 p-4">
-			<div className="grid flex-1 gap-4 md:grid-cols-2">
-				<Tile name={t("agent")}>
-					<AgentVoice />
-				</Tile>
+			<div className="grid flex-1 gap-4 md:auto-cols-fr md:grid-flow-col">
+				<AgentTile />
 				<Tile name={t("you")}>
 					<Camera />
 				</Tile>
@@ -47,13 +41,12 @@ function useEndOnDrop(end: (ending: Ending) => Promise<void>): void {
 	const agent = useAgent();
 	const connected = useEver(session.isConnected);
 	const agentJoined = useEver(agent.isConnected);
-	const dropped =
-		agent.state === "failed" ||
-		(connected && !session.isConnected) ||
-		(agentJoined && !agent.isConnected);
+	const unavailable = agent.state === "failed";
+	const dropped = (connected && !session.isConnected) || (agentJoined && !agent.isConnected);
 	useEffect(() => {
-		if (dropped) void end("failed");
-	}, [dropped, end]);
+		if (unavailable) void end("unavailable");
+		else if (dropped) void end("failed");
+	}, [unavailable, dropped, end]);
 }
 
 /** Whether `value` has been true at any point since mount. */
@@ -75,35 +68,25 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 	);
 }
 
-/** The agent as in our video: the mark on an ink disc, its voice under it. */
-function AgentVoice() {
-	return (
-		<div className="flex flex-col items-center gap-6">
-			<span className="flex size-28 items-center justify-center rounded-full bg-primary">
-				<Mark inverted className="h-10" />
-			</span>
-			<AgentWave />
-		</div>
-	);
-}
-
-/** The agent's voice, moving while it speaks. */
-function AgentWave() {
-	const agent = useAgent();
-	if (agent.microphoneTrack === undefined) return <VoiceJoining />;
-	return <Voice speaking={agent.state === "speaking"} className="h-9" />;
-}
-
-/** The bars' shape while the agent joins. */
-function VoiceJoining() {
+/** The agent as in our video, once it joins: the mark on an ink disc, its voice under it. */
+function AgentTile() {
 	const t = useTranslations("call");
+	const agent = useAgent();
+	if (agent.microphoneTrack === undefined)
+		return (
+			<span role="status" className="sr-only">
+				{t("connecting")}
+			</span>
+		);
 	return (
-		<div role="status" className="flex h-9 items-center gap-1.5">
-			<span className="sr-only">{t("connecting")}</span>
-			{BARS.map((bar) => (
-				<Skeleton key={bar} className="h-2 w-1.5 rounded-full" />
-			))}
-		</div>
+		<Tile name={t("agent")}>
+			<div className="flex flex-col items-center gap-6">
+				<span className="flex size-28 items-center justify-center rounded-full bg-primary">
+					<Mark inverted className="h-10" />
+				</span>
+				<Voice speaking={agent.state === "speaking"} className="h-9" />
+			</div>
+		</Tile>
 	);
 }
 

@@ -11,8 +11,8 @@ import { Room } from "@/components/call/room";
 import { Button } from "@/components/common/button";
 import type { Connection } from "@/server/livekit";
 
-/** How a call ends: the user left, or the agent or the connection dropped. */
-export type Ending = "left" | "failed";
+/** How a call ends: the user left, it dropped, or the agent never joined. */
+export type Ending = "left" | "failed" | "unavailable";
 
 /** Where the call is: before joining, in it, or out of it, and why. */
 type Stage = "lobby" | "in-call" | "denied" | Ending;
@@ -63,12 +63,12 @@ export function Call({
 	// Leaves the room screen first, so closing the connection does not read as a drop.
 	async function end(ending: Ending) {
 		setStage(ending);
-		if (ending === "failed") track("call-failed", { task, reason: "dropped" });
-		else
+		if (ending === "left")
 			track("call-left", {
 				task,
 				seconds: Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND),
 			});
+		else track("call-failed", { task, reason: ending === "failed" ? "dropped" : ending });
 		await session.end();
 	}
 
@@ -101,11 +101,8 @@ function Screen({
 			</SessionProvider>
 		);
 	if (stage === "left") return <Notice message={t("left")} action={t("rejoin")} onAction={join} />;
-	if (stage === "denied")
-		return <Notice message={t("denied")} action={t("retry")} onAction={join} />;
-	if (stage === "failed")
-		return <Notice message={t("failed")} action={t("retry")} onAction={join} />;
-	return <Lobby title={title} join={join} />;
+	if (stage === "lobby") return <Lobby title={title} join={join} />;
+	return <Notice message={t(stage)} action={t("retry")} onAction={join} />;
 }
 
 /** The call's title and the button that joins it. */
