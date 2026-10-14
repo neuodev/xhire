@@ -405,6 +405,7 @@
 		"rejoin": "Rejoin",
 		"denied": "Allow your microphone and camera in the browser, then try again.",
 		"failed": "The call dropped. Try again.",
+		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",
 		"retry": "Try again"
 	},
 	"interviews": {
