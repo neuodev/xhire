@@ -14,6 +14,11 @@ for dark ones).
   mark under reduced motion.
 - `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
 
+`preview/` holds the 1200×630 link previews, `ar.png` and `en.png`: that language's white
+lockup on the dark canvas (#0a0a0a), 560px wide for Arabic (380px for English, the same mark
+height), centred so a square crop keeps it whole. Rebuilt from the SVGs with:
+`rsvg-convert -b '#0a0a0a' -w 560 white/arabic.svg -o a.png && sips -p 630 1200 --padColor 0A0A0A a.png --out preview/ar.png`.
+
 The SVGs are outlined, so none needs a font. The web app's icons live in `web/src/app`
 (`icon.svg`, `favicon.ico`, `apple-icon.png`) and the mark as a component in
 `web/src/components/logo.tsx`.

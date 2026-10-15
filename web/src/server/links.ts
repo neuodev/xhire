@@ -4,10 +4,14 @@ import { route } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * The public link to a job, xhire.net/<code>, which the recruiter shares with candidates.
- * APP_URL is this app's public origin (http://localhost:3000 locally).
+ * This app's public origin, from APP_URL: https://xhire.net in production, http://localhost:3000
+ * locally. Throws when APP_URL is missing or not an http(s) URL.
  */
+export function appOrigin(): string {
+	return z.url({ protocol: /^https?$/ }).parse(process.env.APP_URL);
+}
+
+/** The public link to a job, xhire.net/<code>, which the recruiter shares with candidates. */
 export function jobLink(code: string): string {
-	const origin = z.url({ protocol: /^https?$/ }).parse(process.env.APP_URL);
-	return route("posting", { code }, { origin });
+	return route("posting", { code }, { origin: appOrigin() });
 }
