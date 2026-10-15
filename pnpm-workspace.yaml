@@ -72,3 +72,5 @@ minimumReleaseAgeExclude:
   - '@clerk/nextjs@7.9.10'
   - '@clerk/react@6.17.5'
   - '@clerk/shared@4.38.0'
+patchedDependencies:
+  '@livekit/agents-plugin-elevenlabs@1.9.2': patches/@livekit__agents-plugin-elevenlabs@1.9.2.patch

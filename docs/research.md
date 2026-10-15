@@ -38,8 +38,8 @@ Keep Gemini Live or OpenAI Realtime as an A/B option for English interviews.
 | Model | Price | Role |
 | --- | --- | --- |
 | Claude Opus 5.5 | $4 / $20, batch 50% off | Final judgement and reports, through the Batch API |
-| Claude Sonnet 5 | $2 / $10 | Live interviewer, low effort |
-| Claude Haiku 4.5 | $1 / $5 | CV parsing, screening, WhatsApp replies |
+| Claude Sonnet 5.5 | $2 / $10 | Live interviewer when it must write better (`VOICE_LLM_MODEL`) |
+| Claude Haiku 5.5 | $0.10 / $0.50 (prompts under 100K tokens) | Live interviewer by default, CV parsing, screening, WhatsApp replies |
 | Gemini Flash / Flash-Lite | $0.30–0.75 / $2.50–3.75 | Cheap bulk extraction; alternative live model |
 | Jais 2, ALLaM, Fanar | No clear public pricing | Candidates for data-sovereignty deals, not the MVP |
 
@@ -53,7 +53,7 @@ Arabic also tokenises heavier than English: budget ~1.5–2.5× the tokens (esti
 | --- | --- | --- | --- |
 | Deepgram Nova-3 Arabic | 17 variants incl. Egyptian and Gulf | ~$0.005–0.009/min | Fastest end-of-utterance (~424 ms) in a Gulf test |
 | Soniox | Multi-dialect, code-switching | ~$0.002/min | Lowest WER in the same test, but ~1.7 s latency |
-| Speechmatics | Gulf, Egyptian, Levantine, Maghrebi | 2–3× Soniox | Enterprise option |
+| Speechmatics Enhanced | Gulf, Egyptian, Levantine, Maghrebi | ~$0.010–0.013/min ($0.60–0.80/hr) | Our pick: keeps English terms in Latin letters. We decline the 33% discount for letting it train on our audio |
 | Munsit | 25+ dialects | From $8/month | Benchmark is vendor-published |
 
 ### Text-to-speech
@@ -68,12 +68,12 @@ Arabic also tokenises heavier than English: budget ~1.5–2.5× the tokens (esti
 
 | Component | $/min |
 | --- | --- |
-| Speech-to-text (Deepgram Nova-3) | 0.005–0.009 |
-| LLM (Sonnet 5, cached prefix) | 0.006–0.010 |
+| Speech-to-text (Speechmatics Enhanced, no training discount) | 0.010–0.013 |
+| LLM (Haiku 5.5, cached prefix; Sonnet 5.5 costs 20× this) | 0.0003–0.0005 |
 | Text-to-speech (ElevenLabs Flash, agent speaks ~40%) | ~0.020 |
 | Report (Opus 5.5 via Batch, ~$0.09 per interview) | ~0.003 |
 | LiveKit and Egress (self-hosted) | ~0 marginal |
-| **Total** | **~$0.035–0.045, about $1–1.4 per 30-minute interview** |
+| **Total** | **~$0.033–0.037, about $1–1.1 per 30-minute interview** |
 
 ### Keeping token cost down
 

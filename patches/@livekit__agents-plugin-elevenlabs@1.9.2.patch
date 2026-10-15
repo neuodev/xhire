@@ -1,0 +1,41 @@
+diff --git a/dist/tts.js b/dist/tts.js
+index 0be198b7de4aacbdd616a2c48c32bb960dacb5be..8e05a3c166b4b95c248093a96a3a4136f29a9f0a 100644
+--- a/dist/tts.js
++++ b/dist/tts.js
+@@ -205,6 +205,7 @@ class Connection {
+       startTimesMs: [],
+       durationsMs: [],
+       firstWordOffsetMs: null,
++      audioOffsetMs: 0,
+       timeoutMs,
+       terminate
+     });
+@@ -441,7 +442,8 @@ class Connection {
+             ctx.textBuffer += chars.join("");
+             for (let i = 0; i < chars.length; i++) {
+               const char = chars[i];
+-              const start = starts[i];
++              // Text-to-dialogue times each chunk from its own audio; offset it into the stream.
++              const start = starts[i] + (dialogue ? ctx.audioOffsetMs : 0);
+               const dur = durs[i];
+               if (!dialogue && ctx.firstWordOffsetMs === null && start > 0) {
+                 ctx.firstWordOffsetMs = start;
+@@ -473,6 +475,9 @@ class Connection {
+         if (data.audio) {
+           const audioData = Buffer.from(data.audio, "base64");
+           stream2.pushAudio(audioData);
++          if (dialogue && this.#opts.encoding.startsWith("pcm_")) {
++            ctx.audioOffsetMs += audioData.length / 2 / sampleRateFromFormat(this.#opts.encoding) * 1e3;
++          }
+           if (ctx.timeoutTimer) {
+             clearTimeout(ctx.timeoutTimer);
+             ctx.timeoutTimer = void 0;
+@@ -947,6 +952,8 @@ class SynthesizeStream extends tts.SynthesizeStream {
+       if (xmlContent.length > 0) {
+         this.#logger.warn("ElevenLabs stream ended with incomplete xml content");
+       }
++      // A cancelled or failed stream's context is already closing; input to it drops the connection.
++      if (this.#streamDone) return;
+       connection.sendContent({ contextId: this.#contextId, text: "", flush: true });
+       closeContext();
+     };

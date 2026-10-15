@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { LLM_MODELS, STT_MODELS, TTS_MODELS, VOICE_MODELS } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -10,29 +9,40 @@ import { z } from "zod";
 const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
-/** Reads a blank value in .env (`DEEPGRAM_API_KEY=`) as unset. */
+/** Reads a blank value in .env (`VOICE_TTS_VOICE=`) as unset. */
 function blankAsUnset<T extends z.ZodType>(schema: T) {
 	return z.preprocess((value) => (value === "" ? undefined : value), schema);
 }
 
-/** A voice provider's key, optional so job drafting runs without it. */
+/** A key the agents start without. */
 const OptionalKey = blankAsUnset(z.string().optional());
 
+/** The agents' settings, checked once on start; a missing required one stops the process. */
 export const config = z
 	.strictObject({
+		/** Our LiveKit server, e.g. `ws://localhost:7880`. */
 		livekitUrl: z.url({ protocol: /^wss?$/ }),
+		/** Our LiveKit server's key pair. */
 		livekitApiKey: z.string().min(1),
+		/** The secret of that pair. */
 		livekitApiSecret: z.string().min(1),
+		/** Claude, for job drafting and voice calls. */
 		anthropicApiKey: z.string().min(1),
-		deepgramApiKey: OptionalKey,
-		cartesiaApiKey: OptionalKey,
-		elevenApiKey: OptionalKey,
-		/** VOICE_MODELS, unless .env overrides a slot. */
+		/** A LiveKit Cloud key pair for LiveKit Inference, apart from our own LiveKit server's. */
+		inferenceApiKey: OptionalKey,
+		/** The secret of that pair. */
+		inferenceApiSecret: OptionalKey,
+		/** Speechmatics, for speech-to-text. */
+		speechmaticsApiKey: z.string().min(1),
+		/** ElevenLabs, for text-to-speech. */
+		elevenApiKey: z.string().min(1),
+		/** Voice call choices. */
 		voice: z.strictObject({
-			stt: blankAsUnset(z.enum(STT_MODELS).default(VOICE_MODELS.stt)),
-			llm: blankAsUnset(z.enum(LLM_MODELS).default(VOICE_MODELS.llm)),
-			tts: blankAsUnset(z.enum(TTS_MODELS).default(VOICE_MODELS.tts)),
-			/** The text-to-speech voice id; unset, the default voice. */
+			/** Haiku answers sooner; Sonnet writes better. */
+			llm: blankAsUnset(
+				z.enum(["claude-haiku-5-5", "claude-sonnet-5-5"]).default("claude-haiku-5-5"),
+			),
+			/** The ElevenLabs voice id; unset, its default voice. */
 			ttsVoice: blankAsUnset(z.string().optional()),
 		}),
 	})
@@ -41,13 +51,12 @@ export const config = z
 		livekitApiKey: process.env.LIVEKIT_API_KEY,
 		livekitApiSecret: process.env.LIVEKIT_API_SECRET,
 		anthropicApiKey: process.env.ANTHROPIC_API_KEY,
-		deepgramApiKey: process.env.DEEPGRAM_API_KEY,
-		cartesiaApiKey: process.env.CARTESIA_API_KEY,
+		inferenceApiKey: process.env.LIVEKIT_INFERENCE_API_KEY,
+		inferenceApiSecret: process.env.LIVEKIT_INFERENCE_API_SECRET,
+		speechmaticsApiKey: process.env.SPEECHMATICS_API_KEY,
 		elevenApiKey: process.env.ELEVEN_API_KEY,
 		voice: {
-			stt: process.env.VOICE_STT_MODEL,
 			llm: process.env.VOICE_LLM_MODEL,
-			tts: process.env.VOICE_TTS_MODEL,
 			ttsVoice: process.env.VOICE_TTS_VOICE,
 		},
 	});

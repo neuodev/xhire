@@ -7,6 +7,9 @@ settings:
 overrides:
   '@node-minify/core>glob': 13.0.6
 
+patchedDependencies:
+  '@livekit/agents-plugin-elevenlabs@1.9.2': d5671dc309b96181c798da380cf8d97fed8d41dc6325851ee00d358d23a09155
+
 importers:
 
   .:
@@ -20,21 +23,18 @@ importers:
 
   agents:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 0.33.1
+        version: 0.33.1
       '@livekit/agents':
         specifier: 1.9.2
         version: 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/agents-plugin-anthropic':
         specifier: 1.9.2
         version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
-      '@livekit/agents-plugin-cartesia':
-        specifier: 1.9.2
-        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)(zod@4.6.5)
-      '@livekit/agents-plugin-deepgram':
-        specifier: 1.9.2
-        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-elevenlabs':
         specifier: 1.9.2
-        version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
+        version: 1.9.2(patch_hash=d5671dc309b96181c798da380cf8d97fed8d41dc6325851ee00d358d23a09155)(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
       '@livekit/agents-plugin-silero':
         specifier: 1.9.2
         version: 1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)
@@ -44,6 +44,12 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 2.2.0
         version: 2.2.0
+      '@speechmatics/auth':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@speechmatics/real-time-client':
+        specifier: 8.6.0
+        version: 8.6.0
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
@@ -1852,19 +1858,6 @@ packages:
       '@livekit/agents': 1.9.2
       '@livekit/rtc-node': ^1.1.0
 
-  '@livekit/agents-plugin-cartesia@1.9.2':
-    resolution: {integrity: sha512-mPzEzf6zWs1hS+DP+Dnej7Eayh5vXOQHdhPrxLqyDE2nQrfV0vAcp/cirJEFsYkgtlVIbxpIW/ZjeHHptw7n8g==}
-    peerDependencies:
-      '@livekit/agents': 1.9.2
-      '@livekit/rtc-node': ^1.1.0
-      zod: ^3.25.76 || ^4.1.8
-
-  '@livekit/agents-plugin-deepgram@1.9.2':
-    resolution: {integrity: sha512-4zigvqvM6/jSSMBt9Owbrj9CvbTNZxD1AVsJ5nRF2q7lVDDEQm5QbPXRrA9tLBcorP7HwVPs06IIDdRMJadQFA==}
-    peerDependencies:
-      '@livekit/agents': 1.9.2
-      '@livekit/rtc-node': ^1.1.0
-
   '@livekit/agents-plugin-elevenlabs@1.9.2':
     resolution: {integrity: sha512-b8hF2gumwrj7lNtt0W9vMDprlk4ZEganECD6/fwWrQWKPtQ/Tf9VIAaVo3VwBb2xaV7IEHQj8coO9TQu4lw6Zg==}
     peerDependencies:
@@ -3003,6 +2996,12 @@ packages:
   '@smithy/util-waiter@4.6.2':
     resolution: {integrity: sha512-TNNK01i1HiSAR6hBF94J7q338JgEaHPrP8QKRSeQBsbSbw5O4+YGdZYitmsTeEWvHGX+2R/oQ7BzxyAjeZxuWg==}
     engines: {node: '>=18.0.0'}
+
+  '@speechmatics/auth@0.1.0':
+    resolution: {integrity: sha512-vF1XOFlAtbNSWYsuJm9WDAZfZIOpwibgqu0sH/Qqkbyz2w/EQyoIhlKta8KRVZ74JeKyY08mnGQ17WDj6i6U4Q==}
+
+  '@speechmatics/real-time-client@8.6.0':
+    resolution: {integrity: sha512-jYZfLE3Bz4kUYjU6H0mLdrGjRA+HPV0iamFwYxbx2CHcL+r2eAj2IRzLmgq1NX97FJRemvjwbfOHiUoGNhEoYQ==}
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
@@ -6019,6 +6018,9 @@ packages:
   typed-emitter@2.1.0:
     resolution: {integrity: sha512-g/KzbYKbH5C2vPkaXGu8DJlHrGKHLsM25Zg9WuC9pMGfuvT+X25tZQWo5fK1BjBm8+UrVE9LDCvaY0CQk+fXDA==}
 
+  typescript-event-target@1.1.2:
+    resolution: {integrity: sha512-TvkrTUpv7gCPlcnSoEwUVUBwsdheKm+HF5u2tPAKubkIGMfovdSizCTaZRY/NhR8+Ijy8iZZUapbVQAsNrkFrw==}
+
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -7911,26 +7913,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@livekit/agents-plugin-cartesia@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)(zod@4.6.5)':
-    dependencies:
-      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
-      '@livekit/rtc-node': 1.1.0
-      ws: 8.21.0
-      zod: 4.6.5
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@livekit/agents-plugin-deepgram@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
-    dependencies:
-      '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
-      '@livekit/rtc-node': 1.1.0
-      ws: 8.21.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@livekit/agents-plugin-elevenlabs@1.9.2(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
+  '@livekit/agents-plugin-elevenlabs@1.9.2(patch_hash=d5671dc309b96181c798da380cf8d97fed8d41dc6325851ee00d358d23a09155)(@livekit/agents@1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5))(@livekit/rtc-node@1.1.0)':
     dependencies:
       '@livekit/agents': 1.9.2(@aws-sdk/credential-provider-node@3.972.84)(@livekit/rtc-node@1.1.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.4)(@types/node@24.19.0)(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.5)
       '@livekit/mutex': 1.1.1
@@ -9260,6 +9243,16 @@ snapshots:
     dependencies:
       '@smithy/core': 3.35.0
       tslib: 2.8.1
+
+  '@speechmatics/auth@0.1.0': {}
+
+  '@speechmatics/real-time-client@8.6.0':
+    dependencies:
+      typescript-event-target: 1.1.2
+      ws: 8.21.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   '@speed-highlight/core@1.2.24': {}
 
@@ -12267,6 +12260,8 @@ snapshots:
   typed-emitter@2.1.0:
     optionalDependencies:
       rxjs: 7.8.2
+
+  typescript-event-target@1.1.2: {}
 
   typescript@7.0.2:
     optionalDependencies:
