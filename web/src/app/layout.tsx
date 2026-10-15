@@ -42,9 +42,12 @@ const PREVIEWS: Record<Locale, StaticImageData> = { ar: previewAr, en: previewEn
 
 /**
  * The page's title, description and link preview, in the visitor's language. A platform
- * fetching the link sends no cookie, so the preview's language comes from its Accept-Language,
- * and Arabic when it sends none (see i18n/request.ts). The image's URL is relative; Next
- * resolves it against metadataBase, since platforms only load an absolute one.
+ * fetching the link sends no cookie, so the preview's language comes from its crawler's
+ * Accept-Language, and Arabic when it sends none (see i18n/request.ts): WhatsApp's sends none.
+ * Each platform then caches the preview for the URL, so all its users see the one it fetched.
+ * The image's URL is relative; Next resolves it against metadataBase, since platforms only
+ * load an absolute one. Next fills the Twitter card's title, description and image from
+ * openGraph.
  */
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("metadata");
@@ -61,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
 		title,
 		description,
 		openGraph: { type: "website", title, description, images },
-		twitter: { card: "summary_large_image", title, description, images },
+		twitter: { card: "summary_large_image" },
 	};
 }
 
