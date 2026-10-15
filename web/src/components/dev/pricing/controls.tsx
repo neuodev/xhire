@@ -15,6 +15,7 @@ import {
 	withCount,
 	withMargin,
 	withSetting,
+	withVoiceModel,
 } from "@/components/dev/pricing/scenario";
 import { Slider } from "@/components/landing/slider";
 import type { JobStage } from "@/cost/calc";
@@ -23,10 +24,12 @@ import { applicantsPerJob, grossMargins, shares } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Outcome, Scenario } from "@/cost/simulate";
+import { LLM_MODELS, STT_MODELS, TTS_MODELS, VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /**
  * The side panel: every control of the scenario, one group each, top to bottom in the order
- * a job runs (price, applicants, the call's length, who goes on) and then the market.
+ * a job runs (price, applicants, the call's length and voice models, who goes on) and then
+ * the market.
  *
  * Every group takes the same three props: the scenario, what the model makes of it
  * (`outcome`, for the prices shown next to the margins) and `onChange`, called with the
@@ -47,6 +50,7 @@ export function Controls(props: Props) {
 			<Margins {...props} />
 			<Applicants {...props} />
 			<CallLength {...props} />
+			<Voice {...props} />
 			<Reach {...props} />
 			<Interviewers {...props} />
 			<MarketShare {...props} />
@@ -84,8 +88,8 @@ function Margins({ scenario, outcome, onChange }: Props) {
 /**
  * One stage's margin, with what a candidate costs us there and what we would charge.
  *
- *   Interview: 56%
- *   Costs 95.91 EGP, priced at 220 EGP per candidate
+ *   Interview: 63%
+ *   Costs 80.41 EGP, priced at 220 EGP per candidate
  */
 function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: number): void }) {
 	return (
@@ -153,6 +157,74 @@ function CallLength({ scenario, onChange }: Props) {
 				onChange={(minutes) => onChange(withSetting(scenario, { callMinutes: minutes }))}
 			/>
 		</Group>
+	);
+}
+
+// --- Voice models -----------------------------------------------------------------------
+
+/**
+ * The speech-to-text, LLM and text-to-speech both calls run on: one row of choices each,
+ * every id in cost/voice.ts's lists, opening on the agent's own (VOICE_MODELS).
+ */
+function Voice({ scenario, onChange }: Props) {
+	return (
+		<Group
+			title="Voice models"
+			note={`Both calls run on these. The agent runs on ${VOICE_MODELS.stt}, ${VOICE_MODELS.llm} and ${VOICE_MODELS.tts}.`}
+		>
+			<VoiceSlot
+				label="Speech-to-text"
+				slot="stt"
+				models={STT_MODELS}
+				scenario={scenario}
+				onChange={onChange}
+			/>
+			<VoiceSlot
+				label="LLM"
+				slot="llm"
+				models={LLM_MODELS}
+				scenario={scenario}
+				onChange={onChange}
+			/>
+			<VoiceSlot
+				label="Text-to-speech"
+				slot="tts"
+				models={TTS_MODELS}
+				scenario={scenario}
+				onChange={onChange}
+			/>
+		</Group>
+	);
+}
+
+/** One slot's models, the one in the scenario pressed. */
+function VoiceSlot<S extends keyof VoiceModels>({
+	label,
+	slot,
+	models,
+	scenario,
+	onChange,
+}: {
+	label: string;
+	slot: S;
+	models: readonly VoiceModels[S][];
+	scenario: Scenario;
+	onChange(scenario: Scenario): void;
+}) {
+	return (
+		<div className="flex flex-col gap-2">
+			<span className="text-label-sm text-ink">{label}</span>
+			<div className="flex flex-wrap gap-2">
+				{models.map((model) => (
+					<Choice
+						key={model}
+						label={model}
+						pressed={scenario.voice[slot] === model}
+						onPick={() => onChange(withVoiceModel(scenario, slot, model))}
+					/>
+				))}
+			</div>
+		</div>
 	);
 }
 

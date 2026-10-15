@@ -10,6 +10,8 @@ import { BATCH_MULTIPLIER, MODELS } from "@xhire/common";
  * prices move fast. A price marked `assumed` was not published; it is our best guess.
  */
 
+import type { SttModel, TtsModel } from "@/cost/voice";
+
 /**
  * Currency. We pay vendors in USD with an Egyptian card, so each dollar costs us the
  * exchange rate plus whatever the bank adds on foreign-currency payments.
@@ -108,33 +110,27 @@ export const monthly = {
 };
 
 /**
- * Speech-to-text: Deepgram Nova-3, streaming, in USD per minute of audio we send it. It
- * transcribes 17 Arabic variants, Egyptian and Gulf among them. Arabic streams on the
- * multilingual model; published rates for it run from $0.0058 to $0.0092 a minute, so we
- * take the higher list price. Keyterm prompting, which helps it catch the English tech
- * terms candidates mix into Arabic, costs extra.
- * Sources: soniox.com/pricing/stt/soniox-vs-deepgram (Sept 2026), costbench.com,
- * happyrobot.ai/hub/deepgram-pricing, checked 2026-10-08. Confirm on deepgram.com/pricing.
+ * Speech-to-text, one rate per STT_MODELS id in cost/voice.ts, in USD per minute of audio we
+ * send it. It listens to the candidate's track for the whole call, silences included.
+ * - speechmatics/enhanced: real-time, on the bilingual Arabic-English pack (no surcharge
+ *   listed). $0.80 an hour: $0.80 / 60 ≈ $0.0133 a minute. Letting Speechmatics train on our
+ *   audio would take 33% off ($0.54 an hour); we keep it off, its default.
+ * Source: speechmatics.com/pricing, checked 2026-10-15.
  */
-export const deepgram = {
-	usdPerMinute: 0.0092,
-	keytermUsdPerMinute: 0.0013,
+export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
+	"speechmatics/enhanced": { usdPerMinute: 0.8 / 60 },
 };
 
 /**
- * Text-to-speech: ElevenLabs, in USD per 1,000 characters of text it speaks. Both models
- * speak Arabic, and its voice library has Egyptian-accent voices.
- * - flash-v2-5: ~75 ms to first audio, for live conversation.
- * - multilingual-v2: richer voice, too slow for live turns.
- * Sources: developer.puter.com/tutorials/elevenlabs-api-pricing, llmreference.com,
- * checked 2026-10-08. Confirm on elevenlabs.io/pricing/api.
+ * Text-to-speech, one rate per TTS_MODELS id in cost/voice.ts, in USD per 1,000 characters
+ * of text it speaks.
+ * - elevenlabs/eleven-v4-turbo: $0.04 on every plan; its $0.011 launch price ended on
+ *   2026-10-12.
+ * Source: elevenlabs.io/pricing/api, checked 2026-10-15.
  */
-export const elevenlabs = {
-	"flash-v2-5": { usdPer1000Characters: 0.05 },
-	"multilingual-v2": { usdPer1000Characters: 0.1 },
+export const textToSpeech: Record<TtsModel, { usdPer1000Characters: number }> = {
+	"elevenlabs/eleven-v4-turbo": { usdPer1000Characters: 0.04 },
 };
-
-export type ElevenlabsModel = keyof typeof elevenlabs;
 
 /**
  * Cloudflare R2, where interview recordings live: USD per GB stored per month.

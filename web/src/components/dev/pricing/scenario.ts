@@ -3,10 +3,11 @@
  *
  * The page holds one `Scenario` (defined in cost/simulate.ts): a gross margin per stage, the
  * applicants per job, the share of them who reach each later stage, how long the screening
- * call runs, the seniors per interview and our share of the market. The components never
- * edit a scenario by hand; they call the functions below, so each rule (a stage never holds
- * more candidates than the one before it, for one) is written once, here. Every function
- * returns a new scenario and leaves the one it was given as it was.
+ * call runs, the voice models both calls run on, the seniors per interview and our share of
+ * the market. The components never edit a scenario by hand; they call the functions below,
+ * so each rule (a stage never holds more candidates than the one before it, for one) is
+ * written once, here. Every function returns a new scenario and leaves the one it was given
+ * as it was.
  */
 
 import { PRICE } from "@/components/landing/prices";
@@ -16,6 +17,7 @@ import { applicantsPerJob, funnel, shares } from "@/cost/job";
 import { goalShare } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario } from "@/cost/simulate";
+import { VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /** How far the sliders go. */
 export const LIMITS = {
@@ -40,10 +42,11 @@ const STARTING_PRICES: Record<string, number> = {
 
 /**
  * The scenario the page opens on: the model's own assumptions, each stage at the margin that
- * gives the landing's price, the smallest applicant count and one senior per interview.
+ * gives the landing's price, the agent's own voice models, the smallest applicant count and
+ * one senior per interview.
  *
- *   the interview costs 95.91 EGP and the landing charges 220 EGP
- *   → marginFor gives 56%, and 95.91 ÷ (1 − 0.56) = 217.98, rounded up to 220 EGP
+ *   the interview costs 80.41 EGP and the landing charges 220 EGP
+ *   → marginFor gives 63%, and 80.41 ÷ (1 − 0.63) = 217.32, rounded up to 220 EGP
  */
 export const START: Scenario = {
 	grossMargins: funnel.map(({ stage, reached }) => {
@@ -54,6 +57,7 @@ export const START: Scenario = {
 	applicants: first(applicantsPerJob, "applicant count"),
 	shares,
 	callMinutes: callMinutes.usual,
+	voice: VOICE_MODELS,
 	interviewers: first(interviewerCounts, "interviewer count"),
 	goalShare,
 };
@@ -105,6 +109,20 @@ export function withSetting(
 	change: Partial<Pick<Scenario, "applicants" | "callMinutes" | "interviewers" | "goalShare">>,
 ): Scenario {
 	return { ...scenario, ...change };
+}
+
+/**
+ * One voice model swapped, the other two kept: both calls are then priced on it.
+ *
+ *   withVoiceModel(scenario, "llm", "claude-sonnet-5-5").voice
+ *   → { stt: "speechmatics/enhanced", llm: "claude-sonnet-5-5", tts: "elevenlabs/eleven-v4-turbo" }
+ */
+export function withVoiceModel<S extends keyof VoiceModels>(
+	scenario: Scenario,
+	slot: S,
+	model: VoiceModels[S],
+): Scenario {
+	return { ...scenario, voice: { ...scenario.voice, [slot]: model } };
 }
 
 // --- Candidates at each stage -----------------------------------------------------------

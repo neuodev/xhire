@@ -12,11 +12,12 @@ interviewers, our share of the market) only try out prices, they change nothing 
 
 | File | Holds | Edit it when |
 | --- | --- | --- |
-| `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date | A vendor changes prices or the pound moves |
+| `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date. Speech-to-text and text-to-speech are priced per model id in `voice.ts`, so a model added there fails the typecheck until it is priced here | A vendor changes prices, the pound moves, or a voice model is added |
+| `voice.ts` | The voice models a call can run on (speech-to-text, the live Claude, text-to-speech), only those the agent can run, and the agent's defaults | The agent gains or drops a model |
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `call.ts` | Stage 2: the 15–30 minute screening call on the candidate's experience, held by the interview's agent; only those who pass it are assessed | Our screening call design changes |
 | `assessment.ts` | Stage 3: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |
-| `interview.ts` | Stage 4: the one-hour Arabic voice interview, and `voiceCall()`, which builds any voice call (talk time, pace, turns, Arabic tokens, speech vendors, recording, servers, plan and report) | Our interview design, vendors or assumptions change |
+| `interview.ts` | Stage 4: the one-hour Arabic voice interview, and `voiceCall()`, which builds any voice call on the voice models given (talk time, pace, turns, Arabic tokens, recording, servers, plan and report) | Our interview design, vendors or assumptions change |
 | `job.ts` | A whole job: applicants per job (100–250), its four stages and the share who reach each, and the gross margins the simulator offers as presets (30%, 50%, 70%) | Our funnel assumptions change, or a stage is added |
 | `savings.ts` | What a company saves per job: its people's salaries, and the hiring work we take over (minutes, who, for which candidates) | Our view of the company's process or salaries changes |
 | `market.ts` | Jobs posted per month on each board (LinkedIn, Wuzzuf), our goal share of them (25%), and the share that are tech | Our market assumptions change |

@@ -7,7 +7,7 @@
  * it costs what a minute of the interview does. It differs in what the agent knows going in
  * (no assessment yet), how much the report says, and how many rubric questions Clef answers.
  *
- *   15 minutes ≈ 23.58 EGP per candidate; 30 minutes ≈ 44 EGP (speech and voice scale with
+ *   15 minutes ≈ 20.42 EGP per candidate; 30 minutes ≈ 39 EGP (speech and voice scale with
  *   the minutes, the plan and the report barely move)
  *
  * Every number below is an assumption: edit it here, and the simulator at
@@ -16,6 +16,7 @@
 
 import type { Stage } from "@/cost/calc";
 import { voiceCall } from "@/cost/interview";
+import type { VoiceModels } from "@/cost/voice";
 
 /**
  * How long a call runs: `usual` is what we plan for; the simulator tries the rest of the
@@ -23,11 +24,12 @@ import { voiceCall } from "@/cost/interview";
  */
 export const callMinutes = { least: 15, usual: 15, most: 30 };
 
-/** A screening call of `minutes` minutes. */
-export function screeningCall(minutes: number): Stage {
+/** A screening call of `minutes` minutes on the given voice models. */
+export function screeningCall({ minutes, voice }: { minutes: number; voice: VoiceModels }): Stage {
 	return voiceCall({
 		name: "Screening call",
 		minutes,
+		voice,
 		plan: {
 			// The job, CV, LinkedIn and screening scorecard; no assessment yet.
 			candidateTokens: 5_000,

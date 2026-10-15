@@ -2,8 +2,9 @@
 
 The page at `/dev/pricing`, in development only (`pnpm web dev`; a 404 in any other build).
 It tries prices against the cost model in [`src/cost`](../../../cost/README.md): set a gross
-margin per stage, the applicants per job, a screening call, how many go on to each stage
-and our share of the market, and read what a job costs, earns and saves the company.
+margin per stage, the applicants per job, a screening call, the voice models both calls run
+on, how many go on to each stage and our share of the market, and read what a job costs,
+earns and saves the company.
 
 ## How it works
 
