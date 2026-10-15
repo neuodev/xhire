@@ -27,10 +27,6 @@ const language = section({
 		Hold the call in {language}, and follow the candidate if they switch. In Arabic, speak
 		Egyptian Arabic, call the company إكس هاير and the interview مقابلة, and keep technical
 		terms in English, such as deploy, backend or Kubernetes.
-
-		You read the candidate through Arabic speech-to-text, which spells English words in
-		Arabic letters: كوبرنيتس is Kubernetes, نود نقطة جي اس is Node.js. Read them as the
-		English terms.
 	`,
 	variables: { language: render.string() },
 });
