@@ -1,9 +1,12 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
+import previewAr from "@brand/preview/ar.png";
+import previewEn from "@brand/preview/en.png";
 import { ClerkProvider } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { cookies } from "next/headers";
+import type { StaticImageData } from "next/image";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -12,7 +15,8 @@ import { Analytics } from "@/analytics/provider";
 import { clerkAppearance } from "@/auth/appearance";
 import { clerkLocalization } from "@/auth/localization";
 import { Commands } from "@/components/dev/commands";
-import { direction, isLocale } from "@/i18n/config";
+import { direction, isLocale, type Locale, toLocale } from "@/i18n/config";
+import { appOrigin } from "@/server/links";
 import { THEME_COOKIE, toTheme } from "@/theme/config";
 
 import "./globals.css";
@@ -29,9 +33,39 @@ const plexArabic = IBM_Plex_Sans_Arabic({
 	variable: "--font-plex-arabic",
 });
 
+/**
+ * The image a link to us shows when shared (WhatsApp, LinkedIn, X, …): the white logo on the
+ * dark canvas, in each language. 1200×630 is the 1.91:1 size every platform shows in full; the
+ * logo fits the middle 630×630, so the square crops some platforms make still hold all of it.
+ */
+const PREVIEWS: Record<Locale, StaticImageData> = { ar: previewAr, en: previewEn };
+
+/**
+ * The page's title, description and link preview, in the visitor's language. A platform
+ * fetching the link sends no cookie, so the preview's language comes from its crawler's
+ * Accept-Language, and Arabic when it sends none (see i18n/request.ts): WhatsApp's sends none.
+ * Each platform then caches the preview for the URL, so all its users see the one it fetched.
+ * The image's URL is relative; Next resolves it against metadataBase, since platforms only
+ * load an absolute one. Next fills the Twitter card's title, description and image from
+ * openGraph.
+ */
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("metadata");
-	return { title: t("title"), description: t("description") };
+	const locale = toLocale(await getLocale());
+	const preview = PREVIEWS[locale];
+	const title = t("title");
+	const description = t("description");
+	const images = [
+		{ url: preview.src, width: preview.width, height: preview.height, alt: t("previewAlt") },
+	];
+
+	return {
+		metadataBase: new URL(appOrigin()),
+		title,
+		description,
+		openGraph: { type: "website", title, description, images },
+		twitter: { card: "summary_large_image" },
+	};
 }
 
 /**
