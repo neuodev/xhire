@@ -1,7 +1,8 @@
 # How Xhire reads a LinkedIn profile
 
 Screening is the first stage of every application on Xhire. We read three sources: the
-candidate's CV, their LinkedIn and, for engineering roles, their GitHub. This page covers
+candidate's CV, their LinkedIn and, for engineering roles, their GitHub. The CV comes first:
+its claims are what LinkedIn and GitHub are checked against. This page covers
 LinkedIn.
 
 Version 1, October 2026.
@@ -215,9 +216,9 @@ LinkedIn, or it is private or cannot be read: never a low score, never a red fla
 
 ## Red flags
 
-A red flag is a fact the recruiter should see. It does not lower the score, and it never
-rejects a candidate on its own. When a profile raises one, the candidate waits for the
-recruiter's approval instead of moving on automatically.
+A red flag is a finding against the candidate, and it weighs in their evaluation: once
+screening has gathered the CV, LinkedIn and GitHub, the evaluation phase weighs every flag
+from the three sources next to their scores.
 
 - **New profile for an experienced role.** The account is under 6 months old and the job
   is mid-level or above.
@@ -230,8 +231,8 @@ recruiter's approval instead of moving on automatically.
 - **Experience mismatch.** The experience on LinkedIn differs by more than a year from
   the years of experience the candidate gave us.
 
-Once we read the CV, we also compare the two timelines: roles, employers and dates that
-appear in one but not the other.
+Since the CV is read first, we also compare the two timelines: roles, employers and dates
+that appear in one but not the other.
 
 ## Rules we hold ourselves to
 

@@ -98,6 +98,15 @@ experienced Go programmers. When writing or changing Go:
   them, and an example for every calculation. No filler, no repetition, and nothing the
   code or git history already says.
 
+## Tickets
+
+- A ticket's description stays under 100 lines, whatever it costs. Keep it very concise and
+  direct: the goal, and only what the person asking has decided. Anything they have not
+  decided is a question to ask them, not a detail to fill jn.
+- Draft it first as a Markdown file in a temp directory (`./tmp/tickets/<short-kebab-summary>.md`)
+  and show it to the user. Revise that file with them until they approve it. Only then
+  create the ticket.
+
 ## TypeScript
 
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
