@@ -14,8 +14,9 @@
 import { assessment } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
 import { callMinutes, screeningCall } from "@/cost/call";
-import { interview } from "@/cost/interview";
+import { interviewCall } from "@/cost/interview";
 import { screening } from "@/cost/screening";
+import { VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /** Applicants per job: we expect 100–250 on average. The simulator offers each as a preset. */
 export const applicantsPerJob = [100, 150, 200, 250];
@@ -48,16 +49,25 @@ export const shares: Shares = {
 
 /**
  * The stages a job's applicants go through, with the share of applicants who reach each and
- * the word for them, for a screening call of `minutes` minutes (its cost grows with them).
+ * the word for them, for a screening call of `minutes` minutes (its cost grows with them),
+ * both calls on the `voice` models.
  */
-export function funnelFor({ shares, minutes }: { shares: Shares; minutes: number }): Funnel {
+export function funnelFor({
+	shares,
+	minutes,
+	voice,
+}: {
+	shares: Shares;
+	minutes: number;
+	voice: VoiceModels;
+}): Funnel {
 	return [
 		{ stage: screening, share: 1, reached: "Screened" },
-		{ stage: screeningCall(minutes), share: shares.called, reached: "Called" },
+		{ stage: screeningCall({ minutes, voice }), share: shares.called, reached: "Called" },
 		{ stage: assessment, share: shares.assessed, reached: "Assessed" },
-		{ stage: interview, share: shares.interviewed, reached: "Interviewed" },
+		{ stage: interviewCall(voice), share: shares.interviewed, reached: "Interviewed" },
 	];
 }
 
-/** The funnel we expect, with the call at its usual length. */
-export const funnel = funnelFor({ shares, minutes: callMinutes.usual });
+/** The funnel we expect: the call at its usual length, on the agent's own voice models. */
+export const funnel = funnelFor({ shares, minutes: callMinutes.usual, voice: VOICE_MODELS });

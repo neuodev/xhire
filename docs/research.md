@@ -51,29 +51,30 @@ Arabic also tokenises heavier than English: budget ~1.5–2.5× the tokens (esti
 
 | Provider | Dialects | Price | Notes |
 | --- | --- | --- | --- |
-| Deepgram Nova-3 Arabic | 17 variants incl. Egyptian and Gulf | ~$0.005–0.009/min | Fastest end-of-utterance (~424 ms) in a Gulf test |
+| Deepgram Nova-3 Arabic | 17 variants incl. Egyptian and Gulf | ~$0.005–0.009/min | Fastest end-of-utterance (~424 ms) in a Gulf test. Tried, then dropped for Speechmatics, which keeps English terms in Latin letters |
 | Soniox | Multi-dialect, code-switching | ~$0.002/min | Lowest WER in the same test, but ~1.7 s latency |
-| Speechmatics Enhanced | Gulf, Egyptian, Levantine, Maghrebi | ~$0.010–0.013/min ($0.60–0.80/hr) | Our pick: keeps English terms in Latin letters. We decline the 33% discount for letting it train on our audio |
+| Speechmatics Enhanced | Gulf, Egyptian, Levantine, Maghrebi | ~$0.013/min ($0.80/hr) | Our pick: keeps English terms in Latin letters. We decline the 33% discount ($0.54/hr) for letting it train on our audio |
 | Munsit | 25+ dialects | From $8/month | Benchmark is vendor-published |
 
 ### Text-to-speech
 
 | Provider | First audio | Price | Dialects |
 | --- | --- | --- | --- |
-| ElevenLabs Flash v2.5 | ~137 ms | ~$0.05/min of speech | Egyptian-accent voices |
+| ElevenLabs v4 Turbo | Not measured yet | $0.04 per 1,000 characters | Egyptian-accent voices. Our pick: times every word, so captions keep pace with the voice |
+| ElevenLabs Flash v2.5 | ~137 ms | $0.04 per 1,000 characters | Egyptian-accent voices |
 | Azure Neural TTS | ~200–300 ms | ~$15–16 per million characters (unverified) | ar-EG, ar-SA, ar-AE and more: the safe fallback |
-| Cartesia Sonic | ~120 ms | Unverified | Dialect voices unverified |
+| Cartesia Sonic | ~120 ms | Unverified | Dialect voices unverified. Tried, then dropped for ElevenLabs, whose word timings keep captions in step |
 
 ### Cost per interview minute (recommended stack)
 
 | Component | $/min |
 | --- | --- |
-| Speech-to-text (Speechmatics Enhanced, no training discount) | 0.010–0.013 |
+| Speech-to-text (Speechmatics Enhanced, no training discount: $0.80 / 60) | ~0.013 |
 | LLM (Haiku 5.5, cached prefix; Sonnet 5.5 costs 20× this) | 0.0003–0.0005 |
-| Text-to-speech (ElevenLabs Flash, agent speaks ~40%) | ~0.020 |
+| Text-to-speech (ElevenLabs v4 Turbo; agent speaks ~40% of 120 words × 5.5 characters ≈ 264 characters) | ~0.011 |
 | Report (Opus 5.5 via Batch, ~$0.09 per interview) | ~0.003 |
 | LiveKit and Egress (self-hosted) | ~0 marginal |
-| **Total** | **~$0.033–0.037, about $1–1.1 per 30-minute interview** |
+| **Total** | **~$0.027, about $0.8 per 30-minute interview** |
 
 ### Keeping token cost down
 
@@ -156,7 +157,7 @@ AutoUpgrade. One container class per build ID until its pinned workflows drain.
 
 - LiveKit: [agents](https://docs.livekit.io/agents/), [ports](https://docs.livekit.io/transport/self-hosting/ports-firewall/), [egress](https://docs.livekit.io/transport/self-hosting/egress/), [pricing](https://livekit.com/pricing)
 - Frameworks: [webrtc.ventures](https://webrtc.ventures/2026/03/choosing-a-voice-ai-agent-production-framework/), [forasoft](https://www.forasoft.com/blog/article/pipecat-vs-livekit-agents)
-- Pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Gemini](https://ai.google.dev/gemini-api/docs/pricing), [ElevenLabs Agents](https://elevenlabs.io/pricing/agents), [Hume](https://www.hume.ai/pricing), [Soniox](https://soniox.com/pricing)
+- Pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Gemini](https://ai.google.dev/gemini-api/docs/pricing), [ElevenLabs Agents](https://elevenlabs.io/pricing/agents), [ElevenLabs API](https://elevenlabs.io/pricing/api), [Speechmatics](https://www.speechmatics.com/pricing), [Hume](https://www.hume.ai/pricing), [Soniox](https://soniox.com/pricing)
 - Arabic speech: [Deepgram Nova-3 Arabic](https://deepgram.com/learn/nova-3-arabic-speech-to-text-production-grade-stt), [voicearabic](https://voicearabic.com/en/guides/best-arabic-stt-api-2026), [ElevenLabs Egyptian](https://elevenlabs.io/blog/egyptian-accent-text-to-speech), [DialectalArabicMMLU](https://aclanthology.org/2026.lrec-1.251/)
 - Market: [Evalufy review](https://www.evalufy.com/blog/video-interviewing-assessments/video-interviewing-platforms-with-arabic-ui-mena-2026-review/), [Talentera](https://www.talentera.com/en/blog/best-ai-video-interview-software/)
 - VPS: [Hostinger VPS](https://www.hostinger.com/vps-hosting), [locations](https://www.hostinger.com/support/1583267-where-are-hostinger-servers-located/), [WAHA engines](https://waha.devlike.pro/docs/how-to/engines/), [WAHA FAQ](https://waha.devlike.pro/docs/overview/faq/)

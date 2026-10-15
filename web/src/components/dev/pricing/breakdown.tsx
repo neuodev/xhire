@@ -45,8 +45,8 @@ export function Breakdown({ outcome }: { outcome: Outcome }) {
 /**
  * One stage's row.
  *
- *   Interview   5   56%   95.91 EGP   220 EGP   480 EGP   1,100 EGP
- *   (5 candidates × 95.91 = 480 cost; 5 × 220 = 1,100 revenue)
+ *   Interview   5   63%   80.41 EGP   220 EGP   402 EGP   1,100 EGP
+ *   (5 candidates × 80.41 = 402 cost; 5 × 220 = 1,100 revenue)
  */
 function StageRow({ stage }: { stage: JobStage }) {
 	return (

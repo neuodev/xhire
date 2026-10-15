@@ -5,15 +5,16 @@
  *
  * The same agent holds the shorter screening call (call.ts), so the stage is built by
  * `voiceCall()` from what differs between the two: how long, how much the agent knows going
- * in, how deep the report goes, how many rubric questions. Everything else (speech, voice,
- * servers, recording, language) is shared and set once below.
+ * in, how deep the report goes, how many rubric questions. Both run on the voice models
+ * given (`VoiceModels` from voice.ts: the agent's own by default, or the simulator's pick).
+ * Everything else (servers, recording, language) is shared and set once below.
  *
  * How a call runs, per candidate:
  *   1. Before the call, one Claude call writes the plan from what we know of the
  *      candidate. Nobody waits on it: Batch API.
- *   2. During the call, Deepgram transcribes the candidate, Claude answers turn by turn,
- *      and ElevenLabs speaks Claude's answers in an Egyptian Arabic voice. The agent and
- *      LiveKit run on our own servers; LiveKit records both voices to R2.
+ *   2. During the call, speech-to-text transcribes the candidate, Claude answers turn by
+ *      turn, and text-to-speech speaks Claude's answers in an Egyptian Arabic voice. The
+ *      agent and LiveKit run on our own servers; LiveKit records both voices to R2.
  *   3. After the call, one Claude call reads the transcript and writes the report: what
  *      the candidate showed, with evidence, per criterion. Batch API again.
  *   4. Clef reads the job and the report and answers the rubric's questions.
@@ -26,12 +27,12 @@ import { container, conversation, decide, fee, llm, type Stage } from "@/cost/ca
 import {
 	type ClaudeModel,
 	type ClefModel,
-	deepgram,
-	type ElevenlabsModel,
-	elevenlabs,
 	monthly,
 	r2,
+	speechToText,
+	textToSpeech,
 } from "@/cost/rates";
+import type { VoiceModels } from "@/cost/voice";
 
 /**
  * What one kind of call is: everything that differs between the interview and the
@@ -41,6 +42,8 @@ export type VoiceCall = {
 	/** The stage's name; its line items are named after it ("Interview plan"). */
 	name: string;
 	minutes: number;
+	/** The speech-to-text, LLM and text-to-speech the agent runs on. */
+	voice: VoiceModels;
 	plan: {
 		/** What the plan is written from: the job, CV, LinkedIn, scorecards, reviews. */
 		candidateTokens: number;
@@ -60,18 +63,9 @@ export type VoiceCall = {
 	pricing: Stage["pricing"];
 };
 
-/** Which model does what, on every call. */
-const models: {
-	plan: ClaudeModel;
-	interviewer: ClaudeModel;
-	voice: ElevenlabsModel;
-	scoring: ClefModel;
-} = {
+/** Which model does what around the call; the call itself runs on `VoiceCall.voice`. */
+const models: { plan: ClaudeModel; scoring: ClefModel } = {
 	plan: "claude-sonnet-5-5",
-	/** Live, so fast enough to answer within a second. */
-	interviewer: "claude-sonnet-5-5",
-	/** "multilingual-v2" sounds richer but is too slow for live turns. */
-	voice: "flash-v2-5",
 	scoring: "clef",
 };
 
@@ -148,9 +142,6 @@ const engine = {
 const tokensPerWord =
 	language.tokensPerEnglishWord * (1 + language.arabicShare * (language.arabicTokenMultiplier - 1));
 
-/** Deepgram listens to the candidate's track for the whole call, silences included. */
-const speechToTextUsdPerMinute = deepgram.usdPerMinute + deepgram.keytermUsdPerMinute;
-
 /** One call hour's share of a server's month. */
 const serverUsdPerHour = monthly.vpsUsd / (servers.sessionsPerServer * servers.busyHoursPerMonth);
 
@@ -184,14 +175,14 @@ export function voiceCall(spec: VoiceCall): Stage {
 			fee({
 				name: "Speech-to-text",
 				why: "Transcribe the candidate live, Arabic with English tech terms.",
-				usdPerUse: speechToTextUsdPerMinute,
+				usdPerUse: speechToText[spec.voice.stt].usdPerMinute,
 				unit: "minute",
 				usesPerCandidate: spec.minutes,
 			}),
 			conversation({
 				name: "Agent",
 				why: "Hold the conversation: listen, follow up, move through the plan.",
-				model: models.interviewer,
+				model: spec.voice.llm,
 				promptTokens: spec.promptTokens,
 				turns,
 				candidateTokensPerTurn: (candidateWords * tokensPerWord) / turns,
@@ -202,7 +193,7 @@ export function voiceCall(spec: VoiceCall): Stage {
 			fee({
 				name: "Text-to-speech",
 				why: "Speak the agent's answers in an Egyptian Arabic voice.",
-				usdPerUse: elevenlabs[models.voice].usdPer1000Characters,
+				usdPerUse: textToSpeech[spec.voice.tts].usdPer1000Characters,
 				unit: "1,000 characters",
 				usesPerCandidate: spokenCharacters / 1_000,
 			}),
@@ -255,24 +246,27 @@ export function voiceCall(spec: VoiceCall): Stage {
 	};
 }
 
-/** The one-hour interview. Built last, once every value voiceCall reads is set. */
-export const interview = voiceCall({
-	name: "Interview",
-	minutes: 60,
-	plan: {
-		// The job, CV, LinkedIn, screening scorecard and digests, assessment review.
-		candidateTokens: 8_500,
-		planTokens: 1_500,
-		thinkingTokens: 2_000,
-	},
-	promptTokens: 7_000,
-	report: {
-		// The hiring decision rests on it, so our strongest model.
-		model: "claude-opus-5-5",
-		reportTokens: 2_000,
-		thinkingTokens: 4_000,
-	},
-	// Technical and behavioural criteria, plus knockouts.
-	rubricQuestions: 20,
-	pricing: { roundUpToEgp: 5 },
-});
+/** The one-hour interview on the given voice models. */
+export function interviewCall(voice: VoiceModels): Stage {
+	return voiceCall({
+		name: "Interview",
+		minutes: 60,
+		voice,
+		plan: {
+			// The job, CV, LinkedIn, screening scorecard and digests, assessment review.
+			candidateTokens: 8_500,
+			planTokens: 1_500,
+			thinkingTokens: 2_000,
+		},
+		promptTokens: 7_000,
+		report: {
+			// The hiring decision rests on it, so our strongest model.
+			model: "claude-opus-5-5",
+			reportTokens: 2_000,
+			thinkingTokens: 4_000,
+		},
+		// Technical and behavioural criteria, plus knockouts.
+		rubricQuestions: 20,
+		pricing: { roundUpToEgp: 5 },
+	});
+}
