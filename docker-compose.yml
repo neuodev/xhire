@@ -166,6 +166,27 @@ services:
     environment:
       - TEMPORAL_ADDRESS=127.0.0.1:7236
 
+  # WhatsApp HTTP API, sending from our own number in development. Published on 3100, as
+  # `next dev` takes 3000, and on loopback only, since it acts as that number. Link the
+  # number once: open http://localhost:3100/dashboard, give its worker WAHA_API_KEY (the
+  # pencil icon) and start the `default` session. Then either scan its QR code from WhatsApp
+  # > Linked devices (not the camera app), or POST /api/default/auth/request-code with
+  # {"phoneNumber": "<country code and number>"} and type the code under "Link with phone
+  # number instead". Both expire in about 2 minutes. The link survives restarts in the
+  # waha_data volume.
+  waha:
+    image: devlikeapro/waha:gows-2026.9.2
+    container_name: xhire-waha
+    restart: unless-stopped
+    environment:
+      - WAHA_API_KEY=${WAHA_API_KEY:?set WAHA_API_KEY in .env, see .env.example}
+      # The dashboard's own calls to the API still need the key.
+      - WAHA_DASHBOARD_NO_PASSWORD=True
+    ports:
+      - "127.0.0.1:3100:3000"
+    volumes:
+      - waha_data:/app/.sessions
+
 configs:
   # Local-only credentials, the same pair `livekit-server --dev` uses; web and the agent
   # read them as LIVEKIT_API_KEY and LIVEKIT_API_SECRET.
@@ -394,6 +415,8 @@ configs:
 
 volumes:
   temporal_data:
+    driver: local
+  waha_data:
     driver: local
 
 # A fixed name, instead of compose's generated `<project>_default`, so containers from other
