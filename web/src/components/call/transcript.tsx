@@ -45,7 +45,7 @@ function Answer({ lines }: { lines: Line[] }) {
 	const text = lines.map((line) => line.message).join(" ");
 	if (text === "") return null;
 	return (
-		<p className="flex items-start gap-2 rounded-md border border-hairline bg-canvas-elevated px-4 py-3 text-start text-body-md text-body">
+		<p className="flex items-start gap-2 rounded-lg border border-hairline bg-canvas-elevated px-4 py-3 text-start text-body-md text-body">
 			<Mic className="mt-0.5 size-4 shrink-0 text-mute" aria-hidden />
 			<span dir="auto" className="flex max-h-[4lh] flex-col justify-end overflow-hidden">
 				<span>{text}</span>

@@ -101,6 +101,14 @@
 			opacity: 0;
 		}
 	}
+
+	/* A voice bar rising from a dot to 12px and back, for a speaker's badge. */
+	--animate-speak: speak 0.9s ease-in-out infinite;
+	@keyframes speak {
+		50% {
+			height: 12px;
+		}
+	}
 }
 
 /*
