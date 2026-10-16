@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { once } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -10,17 +11,9 @@ const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 /**
- * Parses a group of settings the first time it is read, so a setting only the activities
+ * Each group of settings is parsed the first time it is read, so a setting only the activities
  * need (an API token) never stops the worker from starting, nor a test that does not use it.
  */
-function once<T>(parse: () => T): () => T {
-	let value: T | undefined;
-	return () => {
-		value ??= parse();
-		return value;
-	};
-}
-
 export const config = {
 	temporal: once(() =>
 		z
