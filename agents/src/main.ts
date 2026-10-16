@@ -18,10 +18,9 @@ import {
 	log,
 	metrics,
 	ServerOptions,
-	type VAD,
 } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
-import { AGENT_NAME, AgentMetadataSchema, type Locale } from "@xhire/common";
+import { AGENT_NAME, AgentMetadataSchema, type Locale, once } from "@xhire/common";
 
 import "@/config";
 import { claude, voiceModels } from "@/models";
@@ -46,14 +45,8 @@ const LOGGED_METRICS = new Set<metrics.AgentMetrics["type"]>([
 	"tts_metrics",
 ]);
 
-/** This process's VAD, once it starts loading. */
-let vad: Promise<VAD> | null = null;
-
 /** Silero's VAD, loaded once per process: in prewarm, before its first call. */
-function loadVad(): Promise<VAD> {
-	vad ??= silero.VAD.load({ activationThreshold: VAD_THRESHOLD });
-	return vad;
-}
+const loadVad = once(() => silero.VAD.load({ activationThreshold: VAD_THRESHOLD }));
 
 /** A chat by text alone. */
 function textSession(): AgentSession {
