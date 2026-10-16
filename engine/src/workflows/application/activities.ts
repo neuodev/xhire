@@ -66,4 +66,4 @@ export const { readCv } = proxyActivities<typeof activities>(READING);
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
 	proxyActivities<typeof activities>(SCRAPING);
 
-export const { judgeLinkedin } = proxyActivities<typeof activities>(JUDGING);
+export const { judgeLinkedin, judgeCv } = proxyActivities<typeof activities>(JUDGING);

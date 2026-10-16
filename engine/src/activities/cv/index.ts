@@ -1,12 +1,16 @@
 import { ApplicationFailure } from "@temporalio/activity";
 
 import { readPdf } from "@/activities/cv/pdf";
+import { ask, type Judgement } from "@/clients/clef";
 import { getObject } from "@/clients/r2";
 import type { CvDocument } from "@/cv/document";
+import { cvQuestions } from "@/cv/questions";
+import { state } from "@/cv/state";
+import type { JobBrief } from "@/screening/job";
 
 /**
- * The CV activities: fetching the CV the candidate applied with from the bucket, and reading
- * its PDF.
+ * The CV activities: fetching the CV the candidate applied with from the bucket, reading its
+ * PDF, and asking Clef about it.
  */
 
 /**
@@ -24,4 +28,23 @@ export async function readCv(key: string): Promise<CvDocument | null> {
 	if (bytes === null)
 		throw ApplicationFailure.nonRetryable(`The bucket holds no CV at ${key}`, "CvNotFound");
 	return readPdf(bytes);
+}
+
+/**
+ * Asks Clef everything there is to ask about the CV (cv/questions.ts), with the job next to it,
+ * reading the text state.ts builds. Every question is asked: what the answers count for is the
+ * score's to decide.
+ */
+export async function judgeCv({
+	brief,
+	document,
+	now,
+}: {
+	brief: JobBrief;
+	document: CvDocument;
+	/** Today, in ms since the epoch, from the workflow's clock. */
+	now: number;
+}): Promise<Judgement> {
+	const read = state({ brief, document, now });
+	return { answers: await ask({ state: read, questions: cvQuestions.render(), images: [] }), read };
 }

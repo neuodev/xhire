@@ -1,0 +1,53 @@
+import { prompt, render, section } from "@xhire/common";
+
+import { MAX_CV_CHARACTERS } from "@/cv/criteria";
+import type { CvDocument } from "@/cv/document";
+import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
+
+/**
+ * The text Clef reads about a CV (its "state"): the job, then the CV's text as extracted from
+ * its PDF, with today's date, which the gap question counts up to. The CV is cut at
+ * MAX_CV_CHARACTERS, which keeps it well inside Clef's 64K-token context.
+ */
+
+/** The date part of an ISO timestamp: "2026-10-16" of "2026-10-16T09:30:00.000Z". */
+const ISO_DATE_LENGTH = "2026-10-16".length;
+
+const cv = section({
+	title: "Candidate's CV",
+	body: `
+		Today's date: {today}
+
+		The text of the CV the candidate applied with, as read from its PDF: its layout is lost,
+		and columns may run into each other.
+
+		{text}
+	`,
+	variables: { today: render.string(), text: render.string() },
+});
+
+const text = prompt(jobSection, cv);
+
+/**
+ *   state({ brief, document, now }) →
+ *     # Job
+ *     The job the candidate applied to. Role: Backend Engineer …
+ *     # Candidate's CV
+ *     Today's date: 2026-10-16 …
+ */
+export function state({
+	brief,
+	document,
+	now,
+}: {
+	brief: JobBrief;
+	document: CvDocument;
+	/** Today, in ms since the epoch: the workflow's clock. */
+	now: number;
+}): string {
+	return text.render({
+		...jobValues(brief),
+		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
+		text: cut(document.text, MAX_CV_CHARACTERS),
+	});
+}
