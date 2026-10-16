@@ -22,6 +22,7 @@ describe("loadApplication", () => {
 			},
 			linkedin: "sara-ahmed",
 			experienceYears: 5,
+			cv: expect.stringMatching(/^cvs\/user_\w+\/cv\.pdf$/),
 		});
 	});
 

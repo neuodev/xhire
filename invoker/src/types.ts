@@ -14,11 +14,12 @@ export interface Env {
 	TEMPORAL_API_KEY: string;
 
 	/**
-	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1 and
-	 * Workers AI on this account, and Apify. The tokens are set with `wrangler secret put`.
+	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1, R2
+	 * and Workers AI on this account, and Apify. The tokens are set with `wrangler secret put`.
 	 */
 	CLOUDFLARE_ACCOUNT_ID: string;
 	D1_DATABASE_ID: string;
+	R2_BUCKET: string;
 	CLOUDFLARE_API_TOKEN: string;
 	APIFY_TOKEN: string;
 

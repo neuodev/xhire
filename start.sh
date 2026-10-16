@@ -88,6 +88,15 @@ if [[ "$(get_env engine/.env D1_FILE)" != "../$(d1_file)" ]]; then
 	set_env engine/.env D1_FILE "../$(d1_file)"
 fi
 
+# The engine reads the CVs from web's local R2 bucket, kept next to its D1 database. Filled in
+# for an engine/.env made before the engine read CVs.
+if [[ -z "$(get_env engine/.env R2_BUCKET)" ]]; then
+	set_env engine/.env R2_BUCKET xhire
+fi
+if [[ -z "$(get_env engine/.env R2_DIR)" ]]; then
+	set_env engine/.env R2_DIR ../web/.wrangler/state/v3/r2
+fi
+
 echo "Starting Docker services..."
 docker compose up -d
 

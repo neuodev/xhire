@@ -20,6 +20,7 @@
 		"@xhire/common": "workspace:*",
 		"@xhire/db": "workspace:*",
 		"@xhire/workflows": "workspace:*",
+		"unpdf": "1.9.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

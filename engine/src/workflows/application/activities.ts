@@ -44,7 +44,24 @@ const JUDGING: ActivityOptions = {
 	},
 };
 
+/**
+ * Fetching the CV from R2 and reading its PDF: seconds, for a file of at most 5 MB. A PDF that
+ * cannot be read is an answer, not a failure, so only a passing one (R2 unreachable) is tried
+ * again.
+ */
+const READING: ActivityOptions = {
+	startToCloseTimeout: "2 minutes",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "5 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "1 minute",
+	},
+};
+
 export const { loadApplication, saveScreening } = proxyActivities<typeof activities>(DATABASE);
+
+export const { readCv } = proxyActivities<typeof activities>(READING);
 
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
 	proxyActivities<typeof activities>(SCRAPING);

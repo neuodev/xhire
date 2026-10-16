@@ -46,6 +46,7 @@
 		"react-dom": "19.3.0",
 		"react-number-format": "5.4.5",
 		"server-only": "0.0.1",
+		"unpdf": "1.9.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

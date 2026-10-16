@@ -38,6 +38,10 @@ export const PROFILE_ERRORS = [
 	"tooManySkills",
 	"cvType",
 	"cvSize",
+	/** A PDF that needs a password to open, which screening cannot read. */
+	"cvLocked",
+	/** A PDF too broken to open. */
+	"cvBroken",
 	"cvDuplicate",
 	/** Saving a field failed outright: the network, or the server (see useAutosave). */
 	"saveFailed",
