@@ -2,7 +2,12 @@
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
 import { type CallTask, safePromise } from "@xhire/common";
-import { MediaDeviceFailure, TokenSource } from "livekit-client";
+import {
+	Room as LiveKitRoom,
+	MediaDeviceFailure,
+	type RoomOptions,
+	TokenSource,
+} from "livekit-client";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -20,6 +25,12 @@ type Stage = "lobby" | "in-call" | "denied" | Ending;
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
 
+/** A mono mic without the noise filters and DTX, which clip the start of sentences. */
+const ROOM_OPTIONS = {
+	audioCaptureDefaults: { channelCount: 1, noiseSuppression: false, voiceIsolation: false },
+	publishDefaults: { dtx: false },
+} satisfies RoomOptions;
+
 /**
  * A voice call with our agent, laid out like a meeting. The task decides what the agent does;
  * the call only passes it to `connect` and to analytics.
@@ -36,7 +47,8 @@ export function Call({
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
 	// start a new session and end the call.
 	const [tokenSource] = useState(() => TokenSource.literal(() => connect(task)));
-	const session = useSession(tokenSource);
+	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
+	const session = useSession(tokenSource, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
 
