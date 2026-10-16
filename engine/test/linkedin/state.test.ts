@@ -1,12 +1,14 @@
+import { document } from "@test/cv/fixtures";
 import { brief, NOW, profile, recommendation, role } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { state } from "@/linkedin/state";
 
 describe("state", () => {
-	it("reads the job, then the profile, recommendations and activity", () => {
+	it("reads the job, then the profile, the CV, recommendations and activity", () => {
 		const text = state({
 			brief,
+			cv: document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present"),
 			linkedin: profile({
 				positions: [
 					role("Paymob", "2022-01", "present", { title: "Senior Backend Engineer" }),
@@ -33,6 +35,10 @@ describe("state", () => {
 		expect(text).toContain("  Built the payments service.");
 		expect(text).toContain("- (untitled role) at (unnamed company), 2018-01 to 2019-06");
 		expect(text).toContain("- Cairo University, BSc, 2014-09 to 2018-06");
+		const cv = text.indexOf("# Candidate's CV");
+		expect(cv).toBeGreaterThan(text.indexOf("# Candidate's LinkedIn"));
+		expect(cv).toBeLessThan(text.indexOf("# Recommendations"));
+		expect(text).toContain("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 		expect(text).toContain("## Recommendation 1\n\nFrom: Mona, Engineering Manager");
 		expect(text).toContain("- 2026-10-15: How we shard Postgres");
 		expect(text).toContain('- 2026-10-15 on "Payments at scale": Agreed, idempotency keys help.');
@@ -41,6 +47,7 @@ describe("state", () => {
 	it("says what the profile does not give, rather than leaving it blank", () => {
 		const text = state({
 			brief: { role: null, description: null, seniority: null, skills: [] },
+			cv: null,
 			linkedin: profile({
 				headline: null,
 				about: null,
@@ -58,6 +65,7 @@ describe("state", () => {
 		expect(text).toContain("Headline: (none)");
 		expect(text).toContain("Experience:\n(none)");
 		expect(text).toContain("- (unnamed school), ? to ?");
+		expect(text).toMatch(/# Candidate's CV\n\n[^#]*\n\n\(none\)/);
 		expect(text).toContain("From: (unnamed writer)");
 		expect(text).toContain("Their posts:\n(none)");
 		expect(text).toContain("- 2026-10-15: Nice");

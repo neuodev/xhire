@@ -1,7 +1,7 @@
 /**
- * What we read of a candidate's LinkedIn (docs/algorithm/linkedin.md, "What we read"), as
- * plain data: the scrapers parse into these, the workflow passes them on, and the algorithm
- * reads them. No zod here, so the workflow bundle stays small.
+ * What we read of a candidate's public LinkedIn: the profile, and their posts and comments
+ * from the last year. Plain data: the scrapers parse into these, the workflow passes them on,
+ * and the questions and findings read them. No zod here, so the workflow bundle stays small.
  */
 
 /**
@@ -20,7 +20,7 @@ export function toMonth(year: number, month: number): Month {
 	return year * MONTHS_PER_YEAR + month - 1;
 }
 
-/** "2024-04" for April 2024: how a month reads in a red flag's facts. */
+/** "2024-04" for April 2024: how a month reads in a finding's facts. */
 export function monthLabel(month: Month): string {
 	const year = Math.floor(month / MONTHS_PER_YEAR);
 	const number = String((month % MONTHS_PER_YEAR) + 1).padStart(MONTH_DIGITS, "0");

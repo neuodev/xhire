@@ -3,7 +3,7 @@ import type { ApplicationState } from "@/workflows/application/state";
 /**
  * Where an application stands, the state machine's phases in order:
  * - awaiting-application: the run started before the candidate applied;
- * - screening: reading their LinkedIn (and later their CV and GitHub);
+ * - screening: reading their CV and LinkedIn (and later their GitHub);
  * - screened: screening is saved, and the next stage's events are awaited.
  */
 export const APPLICATION_PHASES = ["awaiting-application", "screening", "screened"] as const;

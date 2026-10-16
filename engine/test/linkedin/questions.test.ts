@@ -1,31 +1,38 @@
+import { document } from "@test/cv/fixtures";
 import { NOW, profile, recommendation } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { MAX_RECOMMENDATIONS } from "@/linkedin/criteria";
+import { MAX_RECOMMENDATIONS, TIMELINE, TITLES } from "@/linkedin/criteria";
 import { linkedinQuestions, QUESTION, readRecommendations } from "@/linkedin/questions";
 
-/** A profile with no activity, no recommendations, and no photo sent. */
-const quiet = { posts: [], comments: [], recommendations: [], image: null };
+/** A profile with no CV to compare, no activity, no recommendations, and no photo sent. */
+const quiet = { cv: null, posts: [], comments: [], recommendations: [], image: null };
+
+/** A CV with text to compare the profile with. */
+const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to present");
 
 describe("linkedinQuestions", () => {
-	it("asks about experience on a profile with no activity or recommendations", () => {
-		expect(Object.keys(linkedinQuestions.render({ ...quiet, profile: profile() }))).toEqual([
-			"experience-relevance",
-			"accomplishments",
-		]);
+	it("asks nothing when there is nothing to answer from", () => {
+		expect(linkedinQuestions.render(quiet)).toEqual({});
+	});
+
+	it("compares the timeline and titles with the CV, when it has text", () => {
+		const asked = linkedinQuestions.render({ ...quiet, cv });
+
+		expect(Object.keys(asked)).toEqual([QUESTION.timeline, QUESTION.titles]);
+		expect(asked[QUESTION.timeline]?.criteria).toEqual(TIMELINE);
+		expect(asked[QUESTION.titles]?.criteria).toEqual(TITLES);
+		expect(linkedinQuestions.render({ ...quiet, cv: document("") })).toEqual({});
 	});
 
 	it("asks about activity when there is some, and two questions per recommendation", () => {
 		const asked = linkedinQuestions.render({
 			...quiet,
-			profile: profile(),
 			comments: [{ text: "Agreed", postedAt: NOW, post: null }],
 			recommendations: [recommendation("Mona"), recommendation("Omar")],
 		});
 
 		expect(Object.keys(asked)).toEqual([
-			"experience-relevance",
-			"accomplishments",
 			"activity",
 			"relationship-1",
 			"relationship-2",
@@ -33,23 +40,6 @@ describe("linkedinQuestions", () => {
 			"quality-2",
 		]);
 		expect(asked[QUESTION.relationship(2)]?.instructions).toMatch(/^Recommendation 2: who/);
-		expect(asked[QUESTION.quality(1)]).toBeDefined();
-	});
-
-	it("asks nothing about experience a profile does not list", () => {
-		expect(linkedinQuestions.render({ ...quiet, profile: profile({ positions: [] }) })).toEqual({});
-	});
-
-	it("offers Clef the options' descriptions, never their shares", () => {
-		const relevance = linkedinQuestions.render({ ...quiet, profile: profile() })[
-			QUESTION.relevance
-		];
-
-		expect(relevance).toMatchObject({ type: "choice" });
-		expect(relevance?.criteria).toMatchObject({
-			"same-role": "This role, at the job's seniority or above.",
-		});
-		expect(JSON.stringify(relevance)).not.toMatch(/share|0\.75/);
 	});
 
 	it("reads at most MAX_RECOMMENDATIONS, so every question fits in Clef's 64", () => {
@@ -57,11 +47,9 @@ describe("linkedinQuestions", () => {
 		const read = readRecommendations(profile({ recommendations: many }));
 
 		expect(read).toHaveLength(MAX_RECOMMENDATIONS);
-		// 2 about experience and 2 per recommendation: 22, and the photo's makes 23.
+		// 2 to compare with the CV and 2 per recommendation: 22; activity and the photo make 24.
 		expect(
-			Object.keys(
-				linkedinQuestions.render({ ...quiet, profile: profile(), recommendations: read }),
-			),
+			Object.keys(linkedinQuestions.render({ ...quiet, cv, recommendations: read })),
 		).toHaveLength(22);
 	});
 });
@@ -70,11 +58,9 @@ describe("the photo question", () => {
 	it("is asked only when the photo is sent with the text", () => {
 		const image = "data:image/jpeg;base64,AAAA";
 
-		expect(
-			linkedinQuestions.render({ ...quiet, image, profile: profile() })[QUESTION.photo]?.criteria,
-		).toHaveProperty("low-effort");
-		expect(linkedinQuestions.render({ ...quiet, profile: profile() })).not.toHaveProperty(
-			QUESTION.photo,
+		expect(linkedinQuestions.render({ ...quiet, image })[QUESTION.photo]?.criteria).toHaveProperty(
+			"low-effort",
 		);
+		expect(linkedinQuestions.render(quiet)).not.toHaveProperty(QUESTION.photo);
 	});
 });

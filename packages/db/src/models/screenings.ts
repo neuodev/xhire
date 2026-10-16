@@ -18,7 +18,6 @@ export class Screenings {
 			.onConflict((conflict) =>
 				conflict.columns(["applicationId", "source"]).doUpdateSet({
 					version: row.version,
-					score: row.score,
 					report: row.report,
 					createdAt: row.createdAt,
 				}),

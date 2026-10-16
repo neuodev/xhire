@@ -1,12 +1,12 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
 import { mockClef } from "@test/clef";
+import { document } from "@test/cv/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { pdf } from "@test/pdf";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { judgeCv, readCv } from "@/activities/cv";
-import type { CvDocument } from "@/cv/document";
 import { cvQuestions, QUESTION } from "@/cv/questions";
 
 /** The local bucket the engine reads from, as `pnpm web dev` keeps it, set before the first read. */
@@ -28,19 +28,7 @@ afterAll(() => {
 });
 
 /** A one-page CV, read. */
-const document: CvDocument = {
-	text: "Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024",
-	pages: 1,
-	bytes: 81_552,
-	info: {
-		title: null,
-		author: null,
-		creator: null,
-		producer: null,
-		createdAt: null,
-		modifiedAt: null,
-	},
-};
+const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024");
 
 describe("readCv", () => {
 	it("fetches the CV from the bucket and reads it", async () => {
@@ -72,7 +60,11 @@ describe("judgeCv", () => {
 	it("asks Clef every question about the CV, with the job, and keeps the text it read", async () => {
 		const requests = mockClef({ [QUESTION.seniority]: { senior: 0.8, mid: 0.2 } });
 
-		const { answers, read } = await judgeCv({ brief, document, now: Date.UTC(2026, 9, 16) });
+		const { answers, read } = await judgeCv({
+			brief,
+			document: cv,
+			now: Date.UTC(2026, 9, 16),
+		});
 
 		expect(requests).toEqual([
 			{ model: "clef", state: read, questions: cvQuestions.render(), images: [] },

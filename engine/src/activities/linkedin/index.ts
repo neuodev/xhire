@@ -11,6 +11,7 @@ import {
 } from "@/activities/linkedin/schema";
 import { runActor } from "@/clients/apify";
 import { ask, type Judgement } from "@/clients/clef";
+import type { CvDocument } from "@/cv/document";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
 import { linkedinQuestions, readRecommendations } from "@/linkedin/questions";
@@ -19,7 +20,7 @@ import type { JobBrief } from "@/screening/job";
 
 /**
  * The LinkedIn activities: reading a profile, its posts and its comments through HarvestAPI's
- * Apify actors, and asking Clef about them (docs/algorithm/linkedin.md, "What we read").
+ * Apify actors, and asking Clef about them.
  */
 
 /** HarvestAPI's actors, one per thing we read. None needs a LinkedIn account. */
@@ -108,26 +109,36 @@ async function photo(profile: Profile): Promise<string | null> {
 }
 
 /**
- * Asks Clef everything there is to ask about the profile, with the job next to it: the
- * questionnaire (linkedin/questions.ts) over the text (linkedin/state.ts) and the photo.
- * With nothing to ask (no experience, no activity, no recommendations, no photo) Clef is not
- * called, and the answers are empty.
+ * Asks Clef everything there is to ask about the profile, with the job and the CV next to it:
+ * the questionnaire (linkedin/questions.ts) over the text (linkedin/state.ts) and the photo.
+ * With nothing to ask (no CV to compare, no activity, no recommendations, no photo) Clef is
+ * not called, and the answers are empty.
  */
 export async function judgeLinkedin({
 	brief,
 	profile,
 	posts,
 	comments,
+	cv,
 }: {
 	brief: JobBrief;
 	profile: Profile;
 	posts: Post[];
 	comments: Comment[];
+	/** The CV they applied with, which the timeline and titles are compared with. */
+	cv: CvDocument | null;
 }): Promise<Judgement> {
 	const recommendations = readRecommendations(profile);
 	const image = await photo(profile);
-	const questions = linkedinQuestions.render({ profile, posts, comments, recommendations, image });
-	const read = state({ brief, linkedin: profile, recommended: recommendations, posts, comments });
+	const questions = linkedinQuestions.render({ cv, posts, comments, recommendations, image });
+	const read = state({
+		brief,
+		linkedin: profile,
+		cv,
+		recommended: recommendations,
+		posts,
+		comments,
+	});
 	if (Object.keys(questions).length === 0) return { answers: {}, read };
 	const images = image === null ? [] : [image];
 	return { answers: await ask({ state: read, questions, images }), read };

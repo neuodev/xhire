@@ -1,5 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { ClefRequestSchema, clefResponse, isClef } from "@test/clef";
+import { document } from "@test/cv/fixtures";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,9 @@ import {
 import type { Answers } from "@/clients/clef";
 
 const PHOTO = "https://media.licdn.com/photo.jpg";
+
+/** The CV the candidate applied with, which LinkedIn is compared with. */
+const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 
 /** A request the activities sent: where, and its JSON body. */
 type Sent = { url: string; body: unknown };
@@ -152,10 +156,10 @@ describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
 });
 
 describe("judgeLinkedin", () => {
-	it("asks Clef about the profile and its photo, and returns its answers with the text it read", async () => {
+	it("asks Clef about the profile, its photo and how it compares with the CV, and returns its answers with the text it read", async () => {
 		const answers = {
-			"experience-relevance": { "same-role": 1 },
-			accomplishments: { duties: 1 },
+			"timeline-match": { consistent: 0.8, "minor-differences": 0.2 },
+			"titles-match": { consistent: 1 },
 			"relationship-1": { teammate: 1 },
 			"quality-1": { relevant: 1 },
 			photo: { professional: 1 },
@@ -167,22 +171,23 @@ describe("judgeLinkedin", () => {
 			profile: profile({ recommendations: [recommendation("Mona")] }),
 			posts: [],
 			comments: [],
+			cv,
 		});
 
 		expect(judged.answers).toEqual(answers);
 		expect(judged.read).toContain("# Job");
+		expect(judged.read).toContain(cv.text);
 		const clef = asked(sent);
 		expect(clef.images).toEqual(["data:image/jpeg;base64,AQID"]);
 		expect(Object.keys(clef.questions)).toEqual(Object.keys(answers));
 	});
 
-	it("leaves the photo unjudged when it cannot be fetched as an image", async () => {
+	it("leaves the photo unasked when it cannot be fetched as an image", async () => {
 		const sent = serve({
-			answers: { "experience-relevance": { "same-role": 1 }, accomplishments: { duties: 1 } },
 			photo: new Response("<html>", { headers: { "content-type": "text/html" } }),
 		});
 
-		const judged = await judgeLinkedin({ brief, profile: profile(), posts: [], comments: [] });
+		const judged = await judgeLinkedin({ brief, profile: profile(), posts: [], comments: [], cv });
 
 		expect(judged.answers).not.toHaveProperty("photo");
 		const clef = asked(sent);
@@ -195,13 +200,14 @@ describe("judgeLinkedin", () => {
 
 		const judged = await judgeLinkedin({
 			brief,
-			profile: profile({ positions: [], photo: null }),
+			profile: profile({ photo: null }),
 			posts: [],
 			comments: [],
+			cv: null,
 		});
 
 		expect(judged.answers).toEqual({});
-		expect(judged.read).toContain("Experience:\n(none)");
+		expect(judged.read).toContain("# Candidate's LinkedIn");
 		expect(sent).toEqual([]);
 	});
 });

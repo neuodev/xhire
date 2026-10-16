@@ -86,7 +86,7 @@ export const config = {
 			.parse(bucketSettings()),
 	),
 
-	/** Apify runs the LinkedIn scrapers (docs/algorithm/linkedin.md, "What we read"). */
+	/** Apify runs the LinkedIn scrapers (activities/linkedin). */
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),
 	),

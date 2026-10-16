@@ -32,8 +32,8 @@ export async function readCv(key: string): Promise<CvDocument | null> {
 
 /**
  * Asks Clef everything there is to ask about the CV (cv/questions.ts), with the job next to it,
- * reading the text state.ts builds. Every question is asked: what the answers count for is the
- * score's to decide.
+ * reading the text state.ts builds. Every question is asked, and the report keeps every
+ * answer.
  */
 export async function judgeCv({
 	brief,

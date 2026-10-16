@@ -1,7 +1,9 @@
+import type { LinkedinReport } from "@xhire/db/schemas";
+
 import type { Applicant } from "@/activities/application";
+import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/facts";
 import { readRecommendations } from "@/linkedin/questions";
-import { type Scored, scoreLinkedin, unscored } from "@/linkedin/score";
 import {
 	judgeLinkedin,
 	scrapeLinkedinComments,
@@ -10,39 +12,41 @@ import {
 } from "@/workflows/application/activities";
 
 /**
- * Screening the candidate's LinkedIn (docs/algorithm/linkedin.md): the activities read it and
- * ask Clef; the workflow measures the facts and adds up the score itself, as they are pure.
+ * Screening the candidate's LinkedIn: the activities read it and ask Clef about it, next to the
+ * job and the CV; the workflow measures the findings itself, as they are pure. Nothing is
+ * scored: the report holds Clef's answers and the findings.
  *
- *   no LinkedIn given           → not enough signal: no-linkedin
- *   a profile we cannot read    → not enough signal: unreadable
- *   otherwise                   → posts and comments, then Clef, then the score
+ *   no LinkedIn given           → silence: no-linkedin
+ *   a profile we cannot read    → silence: unreadable
+ *   otherwise                   → posts and comments, then Clef, then the findings
  */
-export async function screenLinkedin({
-	brief,
-	linkedin,
-	experienceYears,
-}: Applicant): Promise<Scored> {
-	if (linkedin === null) return unscored("no-linkedin");
+export async function screenLinkedin(
+	{ brief, linkedin, experienceYears }: Applicant,
+	/** The CV they applied with, read; null when it cannot be. */
+	cv: CvDocument | null,
+): Promise<LinkedinReport> {
+	if (linkedin === null) return silenced("no-linkedin");
 	const profile = await scrapeLinkedinProfile(linkedin);
-	if (profile === null) return unscored("unreadable");
+	if (profile === null) return silenced("unreadable");
 
 	const [posts, comments] = await Promise.all([
 		scrapeLinkedinPosts(linkedin),
 		scrapeLinkedinComments(linkedin),
 	]);
-	const { answers, read } = await judgeLinkedin({ brief, profile, posts, comments });
+	const { answers, read } = await judgeLinkedin({ brief, profile, posts, comments, cv });
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
 	const seniority = brief.seniority;
-	return scoreLinkedin({
-		profile,
-		posts,
-		comments,
-		recommendations: readRecommendations(profile),
-		seniority,
-		answers,
+	return {
+		silence: null,
 		flags: flags({ profile, posts, comments, seniority, experienceYears, now }),
+		recommendations: readRecommendations(profile),
+		answers,
 		read,
-		now,
-	});
+	};
+}
+
+/** A LinkedIn with nothing to report: none given, or none we could read. */
+function silenced(silence: NonNullable<LinkedinReport["silence"]>): LinkedinReport {
+	return { silence, flags: [], recommendations: [], answers: {}, read: "" };
 }

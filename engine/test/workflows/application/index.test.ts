@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
+import { document } from "@test/cv/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
 import type { Screening } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
@@ -36,25 +37,13 @@ function applicant(applicationId: string, linkedin: string | null = "sara-ahmed"
 	return { applicationId, brief, linkedin, experienceYears: 5, cv: "cvs/user_2Z/cv.pdf" };
 }
 
-/** What the stub reads of the CV: one page, made with Canva. */
-const cv = {
-	text: "Sara Ahmed\nSenior Backend Engineer",
-	pages: 1,
-	bytes: 81_552,
-	info: {
-		title: null,
-		author: null,
-		creator: "Canva",
-		producer: "Canva",
-		createdAt: null,
-		modifiedAt: null,
-	},
-};
+/** What the stub reads of the CV. */
+const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 
-/** Clef's answers, all certain, for a profile with experience and nothing else to judge. */
+/** Clef's answers about the profile: it agrees with the CV. */
 const answers = {
-	"experience-relevance": { "same-role": 1 },
-	accomplishments: { "measured-outcomes": 1 },
+	"timeline-match": { consistent: 1 },
+	"titles-match": { consistent: 0.9, "minor-differences": 0.1 },
 };
 
 /** Clef's answers about the CV: a senior backend engineer, still growing, with no gap. */
@@ -70,16 +59,24 @@ const cvAnswers = {
 /** The activities that screen the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
 
+/** Screening saves one report per source: LinkedIn's and the CV's. */
+const SOURCES = 2;
+
+/** The report saved for one source. */
+function report(saved: readonly Screening[], source: Screening["source"]) {
+	return saved.find((screening) => screening.source === source)?.report;
+}
+
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
- * calls each got, and the screenings saved, are recorded. `firstSave` settles on the first
- * screening saved, which is when a test may look.
+ * calls each got, and the screenings saved, are recorded. `allSaved` settles once every
+ * source's report is saved, which is when a test may look.
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
 	const saved: Screening[] = [];
 	let settle = () => {};
-	const firstSave = new Promise<void>((resolve) => {
+	const allSaved = new Promise<void>((resolve) => {
 		settle = resolve;
 	});
 	const activities: Activities = {
@@ -93,7 +90,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		judgeLinkedin: async () => ({ answers, read: "the text Clef read" }),
 		saveScreening: async (screening) => {
 			saved.push(screening);
-			settle();
+			if (saved.length === SOURCES) settle();
 		},
 		...overrides,
 	};
@@ -106,7 +103,7 @@ function stub(overrides: Partial<Activities> = {}) {
 			},
 		]),
 	);
-	return { activities: recorded, calls, saved, firstSave };
+	return { activities: recorded, calls, saved, allSaved };
 }
 
 /**
@@ -184,98 +181,132 @@ async function idle(handle: Awaited<ReturnType<typeof start>>): Promise<boolean>
 }
 
 describe("the application workflow", () => {
-	it("screens the LinkedIn once the candidate applies, and saves the score", async () => {
-		const { activities, calls, saved, firstSave } = stub();
+	it("screens the CV and the LinkedIn once the candidate applies, and saves both reports", async () => {
+		const { activities, calls, saved, allSaved } = stub();
 
 		await run(activities, { kind: "applied" }, async (handle) => {
-			await firstSave;
+			await allSaved;
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(saved).toHaveLength(1);
-		expect(saved.at(0)).toMatchObject({
-			source: "linkedin",
-			version: 1,
-			report: { silence: null },
+		expect(saved).toHaveLength(SOURCES);
+		expect(saved).toContainEqual(
+			expect.objectContaining({ source: "linkedin", version: 2, report: expect.anything() }),
+		);
+		expect(report(saved, "linkedin")).toMatchObject({ silence: null, answers });
+		expect(report(saved, "cv")).toEqual({
+			silence: null,
+			answers: cvAnswers,
+			read: "the CV Clef read",
 		});
-		expect(saved.at(0)?.score).toBeGreaterThan(0);
-		// The CV is screened side by side with LinkedIn, and posts and comments are read side by
-		// side with each other, so each in either order.
-		const cv = calls.filter((name) => CV_ACTIVITIES.has(name));
-		const linkedin = calls.filter((name) => !CV_ACTIVITIES.has(name));
-		expect(cv).toEqual(["readCv", "judgeCv"]);
-		expect(calls.indexOf("readCv")).toBeGreaterThan(calls.indexOf("loadApplication"));
+		// The application and the CV are read first. The CV is then judged side by side with
+		// LinkedIn, and posts and comments are read side by side, so each in either order.
+		expect(calls.slice(0, 2)).toEqual(["loadApplication", "readCv"]);
+		const linkedin = calls.slice(2).filter((name) => !CV_ACTIVITIES.has(name));
+		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
+		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
+		expect(linkedin.slice(3)).toEqual(["judgeLinkedin", "saveScreening", "saveScreening"]);
 		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveScreening"));
-		expect(linkedin.at(0)).toBe("loadApplication");
-		expect(linkedin.at(1)).toBe("scrapeLinkedinProfile");
-		expect(linkedin.slice(2, 4).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
-		expect(linkedin.slice(4)).toEqual(["judgeLinkedin", "saveScreening"]);
 	});
 
-	it("asks Clef nothing about a CV that cannot be read, and goes on screening", async () => {
-		const { activities, calls, saved, firstSave } = stub({ readCv: async () => null });
+	it("gives Clef the CV to compare the LinkedIn with", async () => {
+		const compared: unknown[] = [];
+		const { activities, allSaved } = stub({
+			judgeLinkedin: async (input) => {
+				compared.push(input.cv);
+				return { answers, read: "the text Clef read" };
+			},
+		});
 
-		await run(activities, { kind: "applied" }, () => firstSave);
+		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(saved.at(0)).toMatchObject({ source: "linkedin" });
+		expect(compared).toEqual([cv]);
+	});
+
+	it("reports a CV that cannot be read, asking Clef nothing of it, and goes on", async () => {
+		const compared: unknown[] = [];
+		const { activities, calls, saved, allSaved } = stub({
+			readCv: async () => null,
+			judgeLinkedin: async (input) => {
+				compared.push(input.cv);
+				return { answers: {}, read: "the text Clef read" };
+			},
+		});
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		expect(report(saved, "cv")).toEqual({ silence: "unreadable", answers: {}, read: "" });
 		expect(calls).not.toContain("judgeCv");
+		expect(compared).toEqual([null]);
 	});
 
-	it("asks Clef nothing about a CV with no text, such as a scan", async () => {
-		const { activities, calls, firstSave } = stub({ readCv: async () => ({ ...cv, text: "" }) });
+	it("reports a CV with no text, such as a scan, asking Clef nothing of it", async () => {
+		const { activities, calls, saved, allSaved } = stub({ readCv: async () => document("") });
 
-		await run(activities, { kind: "applied" }, () => firstSave);
+		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(calls).toContain("readCv");
+		expect(report(saved, "cv")).toEqual({ silence: "empty", answers: {}, read: "" });
 		expect(calls).not.toContain("judgeCv");
 	});
 
 	it("screens once however many times applied arrives", async () => {
-		const { activities, saved, firstSave } = stub();
+		const { activities, saved, allSaved } = stub();
 
 		await run(activities, { kind: "applied" }, async (handle) => {
 			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
-			await firstSave;
+			await allSaved;
 			expect(await idle(handle)).toBe(true);
 			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(saved).toHaveLength(1);
+		expect(saved).toHaveLength(SOURCES);
 	});
 
-	it("saves not enough signal, scraping nothing, for a candidate with no LinkedIn", async () => {
-		const { activities, calls, saved, firstSave } = stub({
+	it("reports a candidate with no LinkedIn, scraping nothing", async () => {
+		const { activities, calls, saved, allSaved } = stub({
 			loadApplication: async (applicationId) => applicant(applicationId, null),
 		});
 
-		await run(activities, { kind: "applied" }, () => firstSave);
+		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(saved.at(0)).toMatchObject({ score: null, report: { silence: "no-linkedin" } });
-		expect(calls).toEqual(["loadApplication", "readCv", "judgeCv", "saveScreening"]);
+		expect(report(saved, "linkedin")).toEqual({
+			silence: "no-linkedin",
+			flags: [],
+			recommendations: [],
+			answers: {},
+			read: "",
+		});
+		expect(calls).toEqual([
+			"loadApplication",
+			"readCv",
+			"judgeCv",
+			"saveScreening",
+			"saveScreening",
+		]);
 	});
 
-	it("saves not enough signal for a profile that cannot be read, asking Clef nothing", async () => {
-		const { activities, calls, saved, firstSave } = stub({
+	it("reports a profile that cannot be read, asking Clef nothing of it", async () => {
+		const { activities, calls, saved, allSaved } = stub({
 			scrapeLinkedinProfile: async () => null,
 		});
 
-		await run(activities, { kind: "applied" }, () => firstSave);
+		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(saved.at(0)).toMatchObject({ score: null, report: { silence: "unreadable" } });
+		expect(report(saved, "linkedin")).toMatchObject({ silence: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
 	});
 
 	it("ignores an event it does not know, and waits for the application", async () => {
-		const { activities, calls, saved, firstSave } = stub();
+		const { activities, calls, saved, allSaved } = stub();
 
 		await run(activities, { kind: "hired" }, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 			expect(calls).toEqual([]);
 			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
-			await firstSave;
+			await allSaved;
 		});
 
-		expect(saved).toHaveLength(1);
+		expect(saved).toHaveLength(SOURCES);
 	});
 });
