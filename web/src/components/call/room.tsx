@@ -3,11 +3,13 @@
 import {
 	RoomAudioRenderer,
 	useAgent,
+	useIsSpeaking,
 	useLocalParticipant,
 	useSessionContext,
 	useTrackToggle,
 	VideoTrack,
 } from "@livekit/components-react";
+import { cx } from "class-variance-authority";
 import { Track } from "livekit-client";
 import {
 	Captions as CaptionsIcon,
@@ -21,7 +23,7 @@ import {
 	VideoOff,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
@@ -73,32 +75,101 @@ function useEver(value: boolean): boolean {
 	return ever;
 }
 
-/** The user's camera in a small named tile: at the top end on a phone, the bottom start from md. */
+/**
+ * The user's camera in a floating tile, outlined while they speak: at the top end on a phone, the
+ * bottom start from md. LiveKit's server decides who speaks and smooths the pauses between words,
+ * so the outline holds through a sentence. Muting turns it off at once, before the server notices.
+ */
 function SelfView() {
 	const t = useTranslations("call");
+	const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+	const speaking = useIsSpeaking(localParticipant) && isMicrophoneEnabled;
 	return (
-		<section className="absolute end-0 top-0 grid aspect-video w-32 place-items-center overflow-hidden rounded-md border border-hairline bg-canvas-elevated md:start-0 md:end-auto md:top-auto md:bottom-0 md:w-56">
+		<section
+			className={cx(
+				"absolute end-4 top-4 isolate grid aspect-video w-36 place-items-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-float outline-2 outline-offset-2 transition-[outline-color] duration-200 md:start-4 md:end-auto md:top-auto md:bottom-4 md:w-60",
+				speaking ? "outline-ink" : "outline-transparent",
+			)}
+		>
 			<Camera />
-			<span className="absolute start-2 bottom-1.5 text-body-sm text-ink">{t("you")}</span>
+			<Voice speaking={speaking} muted={!isMicrophoneEnabled} />
+			<span className="absolute start-2 bottom-2 rounded-pill bg-canvas/80 px-2 py-0.5 text-body-sm text-ink">
+				{t("you")}
+			</span>
 		</section>
 	);
 }
 
-/** The user's camera, mirrored, or a placeholder while it is off. */
-function Camera() {
-	const { isCameraEnabled } = useLocalParticipant();
-	const { cameraTrack } = useSessionContext().local;
-	if (!isCameraEnabled || cameraTrack === undefined)
-		return <UserRound className="size-6 text-mute" aria-hidden />;
+/** Where each voice bar starts its bounce, in seconds, so the three rise out of step. */
+const BAR_DELAYS = [-0.2, -0.6, 0];
+
+/** The user's voice on their tile: dots at rest, bars while they speak, a red mic while muted. */
+function Voice({ speaking, muted }: { speaking: boolean; muted: boolean }) {
+	if (muted)
+		return (
+			<Badge className="bg-canvas/80">
+				<MicOff className="size-3.5 text-error" />
+			</Badge>
+		);
 	return (
-		<VideoTrack
-			trackRef={cameraTrack}
-			className="absolute inset-0 size-full -scale-x-100 object-cover"
+		<Badge className={speaking ? "bg-primary text-on-primary" : "bg-canvas/80 text-mute"}>
+			{BAR_DELAYS.map((delay) => (
+				<Bar key={delay} delay={delay} bouncing={speaking} />
+			))}
+		</Badge>
+	);
+}
+
+/** A small circle in the tile's top end corner; hidden from screen readers, who hear the call. */
+function Badge({ className, children }: { className: string; children: ReactNode }) {
+	return (
+		<span
+			aria-hidden
+			className={cx(
+				"absolute end-2 top-2 flex size-7 items-center justify-center gap-0.5 rounded-full transition-colors duration-200",
+				className,
+			)}
+		>
+			{children}
+		</span>
+	);
+}
+
+/** One voice bar: a dot that bounces while `bouncing`, unless the user prefers reduced motion. */
+function Bar({ delay, bouncing }: { delay: number; bouncing: boolean }) {
+	return (
+		<span
+			className={cx(
+				"h-1 w-1 rounded-full bg-current motion-reduce:animate-none",
+				bouncing ? "animate-speak" : "",
+			)}
+			style={{ animationDelay: `${delay}s` }}
 		/>
 	);
 }
 
-/** The call's title, then its controls in the middle: microphone, camera, captions, leave. */
+/**
+ * The user's camera, mirrored, or an avatar while it is off. The video takes the tile's radius
+ * itself: mirroring moves it to its own layer, which the tile's clip can miss at the corners.
+ */
+function Camera() {
+	const { isCameraEnabled } = useLocalParticipant();
+	const { cameraTrack } = useSessionContext().local;
+	if (!isCameraEnabled || cameraTrack === undefined)
+		return (
+			<span className="grid size-10 place-items-center rounded-full bg-hairline-soft md:size-14">
+				<UserRound className="size-5 text-mute md:size-6" aria-hidden />
+			</span>
+		);
+	return (
+		<VideoTrack
+			trackRef={cameraTrack}
+			className="absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover"
+		/>
+	);
+}
+
+/** The call's title, then a floating dock of its controls: microphone, camera, captions, leave. */
 function Controls({
 	title,
 	end,
@@ -114,7 +185,7 @@ function Controls({
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
-			<div className="col-start-2 flex items-center gap-3">
+			<div className="col-start-2 flex items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated p-2 shadow-float">
 				<DeviceToggle
 					source={Track.Source.Microphone}
 					icons={{ on: Mic, off: MicOff }}
