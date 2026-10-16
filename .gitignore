@@ -50,6 +50,7 @@ credential.json
 .playwright-mcp/
 .claude/launch.json
 .claude/worktrees/
+.claude/settings.local.json
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
