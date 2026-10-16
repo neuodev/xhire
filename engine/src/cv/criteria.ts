@@ -1,8 +1,14 @@
 /**
  * What Clef is asked about a CV, as the options of each question, worst first where there is
- * an order, keyed by the finding's name. Clef reads only the descriptions. Their shares of a
- * criterion's points, and which findings raise a red flag, come with the score.
+ * an order, keyed by the answer's name. Clef reads the descriptions; the report keeps its
+ * probability for every option. Nothing is scored.
  */
+
+/**
+ * The version of the CV's screening, which every saved screening records. Bump it with any
+ * change to a question or an option.
+ */
+export const VERSION = 1;
 
 /** The most of the CV's text Clef reads, in characters: about 12 dense pages. */
 export const MAX_CV_CHARACTERS = 40_000;

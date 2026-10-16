@@ -114,8 +114,7 @@ export type Tables = {
 		applicationId: string;
 		source: Screening["source"];
 		version: number;
-		score: number | null;
-		/** JSON text, written with JSON.stringify and read through LinkedinReportSchema. */
+		/** JSON text, written with JSON.stringify and read through the source's report schema. */
 		report: string;
 		createdAt: number;
 	};

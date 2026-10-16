@@ -1,52 +1,32 @@
 import { z } from "zod";
 
-/** The sources screening reads, each scored by its own algorithm in docs/algorithm/. */
+/** The sources screening reads, each reported on by its own algorithm in the engine. */
 export const SCREENING_SOURCES = ["linkedin", "cv", "github"] as const;
 
-/** LinkedIn's criteria (docs/algorithm/linkedin.md, "The scorecard"). */
-export const LINKEDIN_CRITERIA = [
-	"experience-relevance",
-	"accomplishments",
-	"stability",
-	"completeness",
-	"recommendations",
-	"activity",
-] as const;
+/**
+ * What Clef answered, by question id: each option's probability, summing to 1.
+ *   { "activity": { engaged: 0.7, expert: 0.3 }, "timeline-match": { consistent: 1 } }
+ */
+const AnswersSchema = z.record(z.string(), z.record(z.string(), z.number().min(0).max(1)));
 
-/** LinkedIn's red flags (docs/algorithm/linkedin.md, "Red flags"). */
+/**
+ * LinkedIn's findings, measured by our code, never by Clef: the profile's own dates and
+ * counts, against the job and what the candidate told us.
+ */
 export const LINKEDIN_FLAGS = [
 	"new-profile",
 	"job-hopping",
 	"gap",
 	"silent-profile",
-	"low-effort-photo",
+	"no-photo",
 	"experience-mismatch",
 ] as const;
 
-/**
- * Why a LinkedIn earned no score: the candidate gave none, we could not read it, or it had too
- * little on it (fewer than 50 points available).
- */
-export const LINKEDIN_SILENCES = ["no-linkedin", "unreadable", "too-little"] as const;
+/** Why a LinkedIn has nothing to report: the candidate gave none, or we could not read it. */
+export const LINKEDIN_SILENCES = ["no-linkedin", "unreadable"] as const;
 
 /**
- * One criterion of the scorecard, as the recruiter sees it: what we found and how much it
- * weighs. Its points are weight × share: 35 × 0.8 = 28.
- */
-const CriterionSchema = z.strictObject({
-	criterion: z.enum(LINKEDIN_CRITERIA),
-	weight: z.number().int().positive(),
-	/** From 0 to 1; null when there was nothing to read, so its weight left the total. */
-	share: z.number().min(0).max(1).nullable(),
-	/**
-	 * The option that fits best, such as "same-role", "duties" or "36-months-or-more"; null
-	 * when skipped.
-	 */
-	finding: z.string().nullable(),
-});
-
-/**
- * A red flag, with the facts behind it: { from: "2021-04", to: "2022-01", months: 9 } for a
+ * A finding, with the facts behind it: { from: "2021-04", to: "2022-01", months: 9 } for a
  * gap.
  */
 const FlagSchema = z.strictObject({
@@ -54,25 +34,25 @@ const FlagSchema = z.strictObject({
 	facts: z.record(z.string(), z.union([z.string(), z.number()])),
 });
 
-/** One recommendation and what it is worth: its quality times the cap its relationship sets. */
+/**
+ * A recommendation Clef was asked about, whole, as LinkedIn shows it, in the order asked: the
+ * first is the one its `relationship-1` and `quality-1` answers are about.
+ */
 const RecommendationSchema = z.strictObject({
 	/** Null when LinkedIn does not name them. */
 	writer: z.string().nullable(),
-	relationship: z.string(),
-	quality: z.string(),
-	worth: z.number().min(0).max(1),
+	/** The writer's LinkedIn headline, such as "Engineering Manager at Paymob"; null when none. */
+	headline: z.string().nullable(),
+	/** The recommendation, in full: Clef reads it cut at 1,500 characters. */
+	text: z.string(),
 });
 
 export const LinkedinReportSchema = z.strictObject({
+	/** Why there is nothing to report; null when the LinkedIn was read. */
 	silence: z.enum(LINKEDIN_SILENCES).nullable(),
-	criteria: z.array(CriterionSchema),
 	flags: z.array(FlagSchema),
 	recommendations: z.array(RecommendationSchema),
-	/**
-	 * Clef's probability for every option of every question it answered, by question id:
-	 * { "experience-relevance": { "same-role": 0.4, "same-role-junior": 0.6, … } }.
-	 */
-	answers: z.record(z.string(), z.record(z.string(), z.number())),
+	answers: AnswersSchema,
 	/** Everything we read, exactly as Clef read it; empty when nothing was read. */
 	read: z.string(),
 });
@@ -80,20 +60,37 @@ export const LinkedinReportSchema = z.strictObject({
 export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
 
 /**
- * What screening one source of an application found. Only LinkedIn is screened so far, so the
- * report is LinkedIn's; the CV's and GitHub's join it as a union on `source`.
+ * Why a CV has nothing to report: its PDF does not open (broken, or locked with a password,
+ * from before uploads refused them), or it is empty of text, as a scan is.
  */
-export const ScreeningSchema = z.strictObject({
-	applicationId: z.uuid(),
-	source: z.enum(SCREENING_SOURCES),
-	version: z.number().int().positive(),
-	/**
-	 * Out of 100; null when the source gave too little to score fairly, high or low, and the
-	 * report's `silence` says why.
-	 */
-	score: z.number().int().min(0).max(100).nullable(),
-	report: LinkedinReportSchema,
-	createdAt: z.number().int(),
+export const CV_SILENCES = ["unreadable", "empty"] as const;
+
+export const CvReportSchema = z.strictObject({
+	/** Why there is nothing to report; null when the CV was read. */
+	silence: z.enum(CV_SILENCES).nullable(),
+	answers: AnswersSchema,
+	/** Everything Clef read, the job and the CV's text; empty when nothing was read. */
+	read: z.string(),
 });
+
+export type CvReport = z.infer<typeof CvReportSchema>;
+
+/** What every screening records, whatever its source. */
+const base = {
+	applicationId: z.uuid(),
+	/** The version of the source's algorithm that wrote the report. */
+	version: z.number().int().positive(),
+	createdAt: z.number().int(),
+};
+
+/**
+ * What screening one source of an application found: Clef's answers and what our code
+ * measured, never a score. The report's shape follows the source; GitHub's joins the union
+ * when it is screened.
+ */
+export const ScreeningSchema = z.discriminatedUnion("source", [
+	z.strictObject({ ...base, source: z.literal("linkedin"), report: LinkedinReportSchema }),
+	z.strictObject({ ...base, source: z.literal("cv"), report: CvReportSchema }),
+]);
 
 export type Screening = z.infer<typeof ScreeningSchema>;

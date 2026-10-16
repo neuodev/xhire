@@ -1,38 +1,29 @@
-import { log } from "@temporalio/workflow";
+import type { CvReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import type { Judgement } from "@/clients/clef";
-import { judgeCv, readCv } from "@/workflows/application/activities";
+import type { CvDocument } from "@/cv/document";
+import { judgeCv } from "@/workflows/application/activities";
 
 /**
- * Screening the candidate's CV: the activities read its PDF and ask Clef about it, against the
- * job. The score comes next; until then the run logs what Clef found.
+ * Screening the candidate's CV, once read (readCv): Clef answers its questions against the
+ * job. Nothing is scored: the report holds Clef's answers.
  *
- *   a CV that cannot be read     → nothing to ask: null
- *   a CV with no text (a scan)   → nothing to ask: null
- *   otherwise                    → Clef's judgement
+ *   a CV that cannot be read     → silence: unreadable
+ *   a CV with no text (a scan)   → silence: empty
+ *   otherwise                    → Clef's answers, and the text it read
  */
-export async function screenCv({ brief, cv }: Applicant): Promise<Judgement | null> {
-	const document = await readCv(cv);
-	if (document === null) {
-		log.warn(
-			"The CV cannot be read: broken, or locked with a password, from before uploads refused them",
-		);
-		return null;
-	}
-	const { pages, bytes, info, text } = document;
-	if (text.length === 0) {
-		log.info("The CV has no text: its pages are pictures", { pages, bytes, info });
-		return null;
-	}
+export async function screenCv(
+	{ brief }: Applicant,
+	document: CvDocument | null,
+): Promise<CvReport> {
+	if (document === null) return silenced("unreadable");
+	if (document.text.length === 0) return silenced("empty");
 	// The workflow's clock, which replays the same: the gap question counts up to today.
-	const judgement = await judgeCv({ brief, document, now: Date.now() });
-	log.info("Clef judged the CV", {
-		pages,
-		bytes,
-		characters: text.length,
-		info,
-		answers: judgement.answers,
-	});
-	return judgement;
+	const { answers, read } = await judgeCv({ brief, document, now: Date.now() });
+	return { silence: null, answers, read };
+}
+
+/** A CV with nothing to report: one that does not open, or has no text. */
+function silenced(silence: NonNullable<CvReport["silence"]>): CvReport {
+	return { silence, answers: {}, read: "" };
 }

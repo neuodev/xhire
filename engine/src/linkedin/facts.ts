@@ -5,10 +5,6 @@ import {
 	JOB_HOPPING_WINDOW_MONTHS,
 	MAX_EXPERIENCE_DIFFERENCE_MONTHS,
 	MAX_GAP_MONTHS,
-	MIN_CURRENT_STINT_MONTHS,
-	MIN_EMPLOYERS,
-	MIN_EXPERIENCE_MONTHS,
-	MIN_SKILLS,
 	NEW_PROFILE_MONTHS,
 	SHORT_STINT_MONTHS,
 } from "@/linkedin/criteria";
@@ -25,9 +21,9 @@ import {
 import type { Seniority } from "@/screening/job";
 
 /**
- * What our own code measures on a profile (docs/algorithm/linkedin.md, "Three steps"): no
- * model, so the same profile always gives the same facts. Pure and deterministic, so the
- * workflow computes them itself. Every threshold is in criteria.ts.
+ * What our own code measures on a profile: no model, so the same profile always gives the
+ * same findings. Pure and deterministic, so the workflow computes them itself. Every
+ * threshold is in criteria.ts.
  */
 
 export type Flag = LinkedinReport["flags"][number];
@@ -35,7 +31,7 @@ export type Flag = LinkedinReport["flags"][number];
 /** One stint at an employer: consecutive positions at the same company, merged. */
 export type Stint = { company: string | null; start: Month; end: Month; current: boolean };
 
-/** Positions not counted for stability, when the profile labels them so. */
+/** Positions that are no stint, for job hopping and gaps, when the profile labels them so. */
 const NOT_EMPLOYMENT: ReadonlySet<EmploymentType> = new Set(["internship", "freelance"]);
 
 /**
@@ -105,70 +101,6 @@ function sameCompany(a: Stint, b: Stint): boolean {
 }
 
 /**
- * The middle value; the mean of the two middle ones for an even count. Null for none.
- *
- *   [10, 36, 80] → 36     [8, 12] → 10     [] → null
- */
-export function median(values: readonly number[]): number | null {
-	const sorted = [...values].sort((a, b) => a - b);
-	const middle = Math.floor(sorted.length / 2);
-	const upper = sorted.at(middle);
-	if (upper === undefined) return null;
-	const lower = sorted.at(middle - 1);
-	if (sorted.length % 2 === 1 || lower === undefined) return upper;
-	return (lower + upper) / 2;
-}
-
-/**
- * The median stint in months, for stability; null when skipped: fewer than MIN_EMPLOYERS, or
- * under MIN_EXPERIENCE_MONTHS of experience. A current stint counts only from
- * MIN_CURRENT_STINT_MONTHS, so a new job does not pull the median down.
- *
- *   A 36, B 10, C 80 (current) → median of [10, 36, 80] = 36
- *   A 36, B 3 (current)        → median of [36] = 36
- *   A 12, B 8                  → null: 20 months of experience
- */
-export function medianStint(all: readonly Stint[]): number | null {
-	const lengths = all.map((stint) => ({
-		months: span(stint.start, stint.end),
-		current: stint.current,
-	}));
-	const experience = lengths.reduce((total, { months }) => total + months, 0);
-	if (all.length < MIN_EMPLOYERS || experience < MIN_EXPERIENCE_MONTHS) return null;
-	const counted = lengths.filter(
-		({ months, current }) => !current || months >= MIN_CURRENT_STINT_MONTHS,
-	);
-	return median(counted.map(({ months }) => months));
-}
-
-/** The current position, or the one that started last; positions without a start come last. */
-function latest(positions: readonly Position[]): Position | undefined {
-	const rank = (position: Position) => {
-		if (position.end === null) return Number.POSITIVE_INFINITY;
-		if (position.start === null) return Number.NEGATIVE_INFINITY;
-		return position.start;
-	};
-	return [...positions].sort((a, b) => rank(b) - rank(a)).at(0);
-}
-
-/**
- * The six things a complete profile has, and how many are there: a photo, a headline, an
- * about section, a description on the current or latest role, education, and MIN_SKILLS
- * skills.
- */
-export function completeness(profile: Profile): { present: number; of: number } {
-	const checks = [
-		profile.photo !== null,
-		profile.headline !== null,
-		profile.about !== null,
-		Boolean(latest(profile.positions)?.description),
-		profile.schools.length > 0,
-		profile.skills.length >= MIN_SKILLS,
-	];
-	return { present: checks.filter(Boolean).length, of: checks.length };
-}
-
-/**
  * Every month any of these ranges covers, each once: overlapping roles and study do not add
  * up. A range still open runs to `now`.
  */
@@ -182,8 +114,8 @@ function covered(ranges: readonly { start: Month | null; end: Month | null }[], 
 }
 
 /**
- * Every red flag our code raises (docs/algorithm/linkedin.md, "Red flags"). The low-effort
- * photo needs Clef, so score.ts raises it.
+ * Every finding our code measures on the profile, each with the facts behind it. Clef's answer
+ * about the photo is reported as it is; only a missing photo is a finding.
  */
 export function flags({
 	profile,
@@ -207,8 +139,15 @@ export function flags({
 		...jobHopping(all, month),
 		...gaps(all, profile, month),
 		...silent(profile, posts, comments),
+		...noPhoto(profile),
 		...experienceMismatch(profile, experienceYears, month),
 	];
+}
+
+/** No profile photo at all. */
+function noPhoto(profile: Profile): Flag[] {
+	if (profile.photo !== null) return [];
+	return [{ flag: "no-photo", facts: {} }];
 }
 
 /** An account younger than NEW_PROFILE_MONTHS, for a job at mid-level or above. */

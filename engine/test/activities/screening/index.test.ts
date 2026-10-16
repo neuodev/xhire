@@ -3,7 +3,6 @@ import { models, type Screening } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { saveScreening } from "@/activities/screening";
-import { unscored } from "@/linkedin/score";
 
 beforeAll(() => {
 	memoryDb();
@@ -14,14 +13,14 @@ describe("saveScreening", () => {
 		const applicationId = await application({ linkedin: null });
 		const screening: Screening = {
 			applicationId,
-			source: "linkedin",
+			source: "cv",
 			version: 1,
 			createdAt: 1,
-			...unscored("no-linkedin"),
+			report: { silence: null, answers: { seniority: { senior: 1 } }, read: "# Job" },
 		};
 
 		await saveScreening(screening);
 
-		expect(await models.screenings.get(applicationId, "linkedin")).toEqual(screening);
+		expect(await models.screenings.get(applicationId, "cv")).toEqual(screening);
 	});
 });

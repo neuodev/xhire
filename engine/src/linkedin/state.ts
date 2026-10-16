@@ -1,5 +1,7 @@
 import { prompt, render, section } from "@xhire/common";
 
+import { MAX_CV_CHARACTERS } from "@/cv/criteria";
+import type { CvDocument } from "@/cv/document";
 import {
 	type Comment,
 	type Month,
@@ -14,9 +16,10 @@ import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
 /**
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's
- * LinkedIn. Recommendations are numbered to match their questions (questions.ts). Long texts
- * are cut so a full profile stays well inside Clef's 64K-token context: about 20 posts and 20
- * comments of 1,500 characters each come to some 15K tokens.
+ * LinkedIn, with their CV to compare it with. Recommendations are numbered to match their
+ * questions (questions.ts). Long texts are cut so everything stays inside Clef's 64K-token
+ * context: about 20 posts and 20 comments of 1,500 characters each come to some 15K tokens,
+ * and a CV cut at MAX_CV_CHARACTERS to at most some 20K.
  */
 
 const LIMIT = {
@@ -119,17 +122,32 @@ const activity = section({
 	},
 });
 
-const text = prompt(jobSection, profile, recommendations, activity);
+/** The CV the timeline and titles are compared with; "(none)" when it has no text to read. */
+const cv = section({
+	title: "Candidate's CV",
+	body: `
+		The CV the candidate applied with, to compare with their LinkedIn, as read from its PDF:
+		its layout is lost, and columns may run into each other.
+
+		{cvText}
+	`,
+	variables: { cvText: render.optionalString("(none)") },
+});
+
+const text = prompt(jobSection, profile, cv, recommendations, activity);
 
 export function state({
 	brief,
 	linkedin,
+	cv,
 	recommended,
 	posts,
 	comments,
 }: {
 	brief: JobBrief;
 	linkedin: Profile;
+	/** The CV they applied with; null when it cannot be read. */
+	cv: CvDocument | null;
 	/** The recommendations Clef is asked about, in their order (questions.ts). */
 	recommended: readonly Recommendation[];
 	posts: readonly Post[];
@@ -137,6 +155,7 @@ export function state({
 }): string {
 	return text.render({
 		...jobValues(brief),
+		cvText: cv === null ? null : cut(cv.text, MAX_CV_CHARACTERS),
 		headline: linkedin.headline,
 		about: linkedin.about === null ? null : cut(linkedin.about, LIMIT.about),
 		positions: linkedin.positions,

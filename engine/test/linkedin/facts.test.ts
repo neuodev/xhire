@@ -1,7 +1,7 @@
 import { m, NOW, profile, recommendation, role } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { completeness, flags, median, medianStint, monthOf, span, stints } from "@/linkedin/facts";
+import { flags, monthOf, span, stints } from "@/linkedin/facts";
 import { monthLabel } from "@/linkedin/profile";
 
 const now = monthOf(NOW);
@@ -64,74 +64,6 @@ describe("stints", () => {
 		);
 
 		expect(all).toHaveLength(2);
-	});
-});
-
-describe("median", () => {
-	it.each([
-		[[10, 36, 80], 36],
-		[[8, 12], 10],
-		[[5], 5],
-		[[], null],
-	])("of %j is %s", (values, expected) => {
-		expect(median(values)).toBe(expected);
-	});
-});
-
-describe("medianStint", () => {
-	it("is the doc's example: A 36, B 10, C 80 (current) → 36", () => {
-		const all = stints(
-			[
-				role("A", "2013-01", "2015-12"),
-				role("B", "2016-01", "2016-10"),
-				role("C", "2020-03", "present"),
-			],
-			m("2026-10"),
-		);
-
-		expect(medianStint(all)).toBe(36);
-	});
-
-	it("leaves a current stint under 12 months out: A 36, B 3 (current) → 36", () => {
-		const all = stints(
-			[role("A", "2020-01", "2022-12"), role("B", "2026-08", "present")],
-			m("2026-10"),
-		);
-
-		expect(medianStint(all)).toBe(36);
-	});
-
-	it("skips one employer, and under 2 years of experience", () => {
-		expect(medianStint(stints([role("A", "2016-01", "present")], now))).toBeNull();
-		expect(
-			medianStint(stints([role("A", "2020-01", "2020-12"), role("B", "2021-01", "2021-08")], now)),
-		).toBeNull();
-	});
-});
-
-describe("completeness", () => {
-	it("counts the six checks present", () => {
-		expect(completeness(profile())).toEqual({ present: 6, of: 6 });
-		expect(completeness(profile({ photo: null, about: null }))).toEqual({ present: 4, of: 6 });
-	});
-
-	it("reads the description of the current role, or the latest one", () => {
-		const undescribed = profile({
-			positions: [
-				role("Old", "2015-01", "2017-12"),
-				role("Current", "2018-01", "present", { description: null }),
-			],
-		});
-		const withUndatedRole = profile({
-			positions: [
-				role("Undated", "2010-01", "2011-01", { start: null, description: null }),
-				role("Latest", "2020-01", "2021-01"),
-			],
-		});
-
-		expect(completeness(undescribed).present).toBe(5);
-		expect(completeness(withUndatedRole).present).toBe(6);
-		expect(completeness(profile({ positions: [], skills: ["Go"], schools: [] })).present).toBe(3);
 	});
 });
 
@@ -211,6 +143,15 @@ describe("flags", () => {
 		expect(flags({ ...quiet, profile: profile() })).toEqual([
 			{ flag: "silent-profile", facts: {} },
 		]);
+	});
+
+	it("flags a profile with no photo; how a photo presents them is Clef's to answer", () => {
+		const active = { recommendations: [recommendation("Mona")] };
+
+		expect(flags({ ...quiet, profile: profile({ ...active, photo: null }) })).toEqual([
+			{ flag: "no-photo", facts: {} },
+		]);
+		expect(flags({ ...quiet, profile: profile(active) })).toEqual([]);
 	});
 
 	it("flags experience more than a year off what the candidate told us", () => {

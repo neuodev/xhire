@@ -89,7 +89,7 @@ const SchoolSchema = z
 
 /**
  * The relationship LinkedIn shows next to a recommendation is not in HarvestAPI's output;
- * Clef reads it from the text (docs/algorithm/linkedin.md, "Recommendations").
+ * Clef reads it from the text (linkedin/questions.ts, `relationship`).
  */
 const RecommendationSchema = z.object({
 	givenBy: z.string().nullish(),

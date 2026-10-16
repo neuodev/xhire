@@ -4,23 +4,40 @@ import { describe, expect, it } from "vitest";
 
 import { Applications } from "@/models/applications";
 import { Screenings } from "@/models/screenings";
-import type { LinkedinReport, Screening } from "@/schemas/screenings";
+import {
+	type CvReport,
+	type LinkedinReport,
+	type Screening,
+	ScreeningSchema,
+} from "@/schemas/screenings";
 
 const applications = new Applications();
 const screenings = new Screenings();
 
-/** A LinkedIn that earned 75: two criteria read, one skipped, and a gap. */
-const report: LinkedinReport = {
+/** A LinkedIn read, with one recommendation, a gap our code measured, and Clef's answers. */
+const linkedin: LinkedinReport = {
 	silence: null,
-	criteria: [
-		{ criterion: "experience-relevance", weight: 35, share: 0.8, finding: "same-role" },
-		{ criterion: "stability", weight: 15, share: 1, finding: "36-months-or-more" },
-		{ criterion: "recommendations", weight: 10, share: null, finding: null },
-	],
 	flags: [{ flag: "gap", facts: { from: "2021-04", to: "2022-01", months: 9 } }],
-	recommendations: [],
-	answers: { "experience-relevance": { "same-role": 0.6, adjacent: 0.4 } },
+	recommendations: [
+		{
+			writer: "Mona Adel",
+			headline: "Engineering Manager at Paymob",
+			text: "I managed Sara for two years; she rebuilt our payouts service.",
+		},
+	],
+	answers: {
+		"timeline-match": { consistent: 0.9, "minor-differences": 0.1 },
+		"relationship-1": { "managed-directly": 1 },
+		"quality-1": { specific: 0.6, relevant: 0.4 },
+	},
 	read: "# Job\n\nFrontend Engineer",
+};
+
+/** A CV read, with Clef's answers. */
+const cv: CvReport = {
+	silence: null,
+	answers: { seniority: { senior: 0.8, mid: 0.2 } },
+	read: "# Job\n\nFrontend Engineer\n\n# Candidate's CV\n\nSara Ahmed",
 };
 
 /** A fresh application to screen. */
@@ -33,35 +50,33 @@ async function application(): Promise<string> {
 	return applied.id;
 }
 
-function screening(applicationId: string): Screening {
-	return {
-		applicationId,
-		source: "linkedin",
-		version: 1,
-		score: 75,
-		report,
-		createdAt: 1,
-	};
+function linkedinScreening(applicationId: string): Screening {
+	return { applicationId, source: "linkedin", version: 2, report: linkedin, createdAt: 1 };
 }
 
 describe("Screenings", () => {
-	it("saves what screening a source found, and reads it back", async () => {
+	it("saves what screening each source found, and reads it back", async () => {
 		const applicationId = await application();
+		const read: Screening = { applicationId, source: "cv", version: 1, report: cv, createdAt: 1 };
 
-		await screenings.save(screening(applicationId));
+		await screenings.save(linkedinScreening(applicationId));
+		await screenings.save(read);
 
-		expect(await screenings.get(applicationId, "linkedin")).toEqual(screening(applicationId));
+		expect(await screenings.get(applicationId, "linkedin")).toEqual(
+			linkedinScreening(applicationId),
+		);
+		expect(await screenings.get(applicationId, "cv")).toEqual(read);
 	});
 
 	it("replaces an earlier screening of the same source", async () => {
 		const applicationId = await application();
-		await screenings.save(screening(applicationId));
+		await screenings.save(linkedinScreening(applicationId));
 
 		const again: Screening = {
-			...screening(applicationId),
-			version: 2,
-			score: null,
-			report: { ...report, silence: "too-little" },
+			applicationId,
+			source: "linkedin",
+			version: 3,
+			report: { ...linkedin, silence: "unreadable", answers: {}, read: "" },
 			createdAt: 2,
 		};
 		await screenings.save(again);
@@ -75,9 +90,10 @@ describe("Screenings", () => {
 		expect(await screenings.get(applicationId, "cv")).toBeNull();
 	});
 
-	it("refuses a score outside 0 to 100", async () => {
+	it("refuses a report in another source's shape", async () => {
 		const applicationId = await application();
+		const crossed = { ...linkedinScreening(applicationId), source: "cv" };
 
-		await expect(screenings.save({ ...screening(applicationId), score: 101 })).rejects.toThrow();
+		expect(ScreeningSchema.safeParse(crossed).success).toBe(false);
 	});
 });

@@ -1,28 +1,28 @@
 import { choice, each, questions, render, when } from "@xhire/common";
 
+import type { CvDocument } from "@/cv/document";
 import {
-	ACCOMPLISHMENTS,
 	ACTIVITY,
-	descriptions,
 	MAX_RECOMMENDATIONS,
 	PHOTO,
 	QUALITY,
 	RELATIONSHIPS,
-	RELEVANCE,
+	TIMELINE,
+	TITLES,
 } from "@/linkedin/criteria";
 import type { Comment, Post, Profile, Recommendation } from "@/linkedin/profile";
 
 /**
- * The questions Clef answers about a profile (docs/algorithm/linkedin.md, "What Clef judges"),
- * declared with @xhire/common's question builder. Clef reads the options' descriptions,
- * never their shares. The text it reads (state.ts) numbers the recommendations to match the
- * ids here.
+ * The questions Clef answers about a profile, declared with @xhire/common's question builder.
+ * Each is asked only when there is something to answer it from. The text Clef reads
+ * (state.ts) numbers the recommendations to match the ids here, and holds the CV the two
+ * comparisons read.
  */
 
-/** The ids score.ts reads the answers by: relationship-1, quality-1, … */
+/** The ids the answers come back under: relationship-1, quality-1, … */
 export const QUESTION = {
-	relevance: "experience-relevance",
-	accomplishments: "accomplishments",
+	timeline: "timeline-match",
+	titles: "titles-match",
 	activity: "activity",
 	photo: "photo",
 	relationship: (n: number) => `relationship-${n}`,
@@ -30,15 +30,12 @@ export const QUESTION = {
 } as const;
 
 /**
- * Whether the profile lists any experience: relevance and accomplishments are asked only then,
- * and skipped otherwise rather than scored low (score.ts reads this too).
+ * Whether there is a CV with text to compare the profile with: the timeline and titles are
+ * asked only then.
  */
-export const hasExperience = ({ profile }: { profile: Profile }) => profile.positions.length > 0;
+export const hasCv = ({ cv }: { cv: CvDocument | null }) => cv !== null && cv.text.length > 0;
 
-/**
- * Whether they posted or commented in the last year: activity is asked only then, and skipped
- * otherwise rather than scored low (score.ts reads this too).
- */
+/** Whether they posted or commented in the last year: activity is asked only then. */
 export const isActive = ({
 	posts,
 	comments,
@@ -49,7 +46,7 @@ export const isActive = ({
 
 /**
  * The photo sent with the text, as a data URL; null when there is none or it could not be
- * fetched, and then the photo is not judged.
+ * fetched, and then the photo is not asked about.
  */
 export const hasImage = ({ image }: { image: string | null }) => image !== null;
 
@@ -58,25 +55,25 @@ export function readRecommendations(profile: Profile): Recommendation[] {
 	return profile.recommendations.slice(0, MAX_RECOMMENDATIONS);
 }
 
-const relevance = choice({
-	id: QUESTION.relevance,
+const timeline = choice({
+	id: QUESTION.timeline,
 	instructions:
-		"How close is the candidate's experience, on their LinkedIn, to the job they applied to (# Job)?",
-	options: descriptions(RELEVANCE),
+		"Do the employers and dates on the candidate's LinkedIn agree with those on their CV (# Candidate's CV)?",
+	options: TIMELINE,
 });
 
-const accomplishments = choice({
-	id: QUESTION.accomplishments,
+const titles = choice({
+	id: QUESTION.titles,
 	instructions:
-		"How clearly do the candidate's roles state what they accomplished, not just what they did?",
-	options: descriptions(ACCOMPLISHMENTS),
+		"Do the role titles on the candidate's LinkedIn agree with those on their CV (# Candidate's CV), role by role?",
+	options: TITLES,
 });
 
 const activity = choice({
 	id: QUESTION.activity,
 	instructions:
 		"What do the candidate's own posts and comments show of their knowledge of the job's field?",
-	options: descriptions(ACTIVITY),
+	options: ACTIVITY,
 });
 
 const relationship = choice({
@@ -84,29 +81,29 @@ const relationship = choice({
 	instructions:
 		"Recommendation {n}: who was its writer to the candidate? Read it from the text, the writer's headline and the candidate's experience.",
 	variables: { n: render.number() },
-	options: descriptions(RELATIONSHIPS),
+	options: RELATIONSHIPS,
 });
 
 const quality = choice({
 	id: "quality-{n}",
 	instructions: "Recommendation {n}: how specific is it, and how relevant to the job applied to?",
 	variables: { n: render.number() },
-	options: descriptions(QUALITY),
+	options: QUALITY,
 });
 
 const photo = choice({
 	id: QUESTION.photo,
 	instructions: "The image is the candidate's LinkedIn profile photo. How does it present them?",
-	options: descriptions(PHOTO),
+	options: PHOTO,
 });
 
 /**
  * Everything Clef is asked about a profile:
- *   linkedinQuestions.render({ profile, posts, comments, recommendations, image })
+ *   linkedinQuestions.render({ cv, posts, comments, recommendations, image })
  */
 export const linkedinQuestions = questions(
-	when(hasExperience, relevance),
-	when(hasExperience, accomplishments),
+	when(hasCv, timeline),
+	when(hasCv, titles),
 	when(isActive, activity),
 	each("recommendations", relationship),
 	each("recommendations", quality),

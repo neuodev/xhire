@@ -1,29 +1,12 @@
+import { document } from "@test/cv/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
-import type { CvDocument } from "@/cv/document";
 import { state } from "@/cv/state";
 
 /** 16 October 2026, 09:30 UTC. */
 const NOW = Date.UTC(2026, 9, 16, 9, 30);
-
-/** A CV read from its PDF, with this text. */
-function document(text: string): CvDocument {
-	return {
-		text,
-		pages: 1,
-		bytes: 81_552,
-		info: {
-			title: null,
-			author: null,
-			creator: null,
-			producer: null,
-			createdAt: null,
-			modifiedAt: null,
-		},
-	};
-}
 
 describe("state", () => {
 	it("reads the job, then today's date and the CV's text", () => {

@@ -9,7 +9,7 @@ import { config } from "@/config";
  * candidate, with the job next to it) and answers typed questions with a probability for
  * every option. We only ask `choice` questions, declared with @xhire/common's question
  * builder (`choice`, `when`, `each`, `questions`): the options are ours, described in words,
- * and we map each to a share of points ourselves (docs/algorithm/linkedin.md).
+ * and screening reports Clef's probability for each, scoring nothing.
  *
  * Limits: 64 questions and 4 images a request, 64K tokens of context. Images go in as data
  * URLs; Clef fetches nothing itself.
