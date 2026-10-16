@@ -1,0 +1,113 @@
+"use client";
+
+import { useTrackToggle } from "@livekit/components-react";
+import { Track } from "livekit-client";
+import {
+	Captions as CaptionsIcon,
+	CaptionsOff,
+	type LucideIcon,
+	Mic,
+	MicOff,
+	PhoneOff,
+	Video,
+	VideoOff,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import type { Ending } from "@/components/call/call";
+import { Button } from "@/components/common/button";
+
+/** The call's title and a floating dock of its controls: mic, camera, captions, leave. */
+export function Controls({
+	title,
+	end,
+	captions,
+	toggleCaptions,
+}: {
+	title: string;
+	end: (ending: Ending) => Promise<void>;
+	captions: boolean;
+	toggleCaptions: () => void;
+}) {
+	const t = useTranslations("call");
+	return (
+		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+			<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
+			<div className="col-start-2 flex items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated p-2 shadow-float">
+				<DeviceToggle
+					source={Track.Source.Microphone}
+					icons={{ on: Mic, off: MicOff }}
+					labels={{ on: t("micOff"), off: t("micOn") }}
+					track="toggle-microphone"
+				/>
+				<DeviceToggle
+					source={Track.Source.Camera}
+					icons={{ on: Video, off: VideoOff }}
+					labels={{ on: t("cameraOff"), off: t("cameraOn") }}
+					track="toggle-camera"
+				/>
+				<Toggle
+					on={captions}
+					onToggle={toggleCaptions}
+					icons={{ on: CaptionsIcon, off: CaptionsOff }}
+					labels={{ on: t("captionsOff"), off: t("captionsOn") }}
+					track="toggle-captions"
+				/>
+				<Button
+					variant="danger"
+					size="icon-lg"
+					track="leave-call"
+					aria-label={t("leave")}
+					title={t("leave")}
+					onClick={() => end("left")}
+				>
+					<PhoneOff className="size-5" aria-hidden />
+				</Button>
+			</div>
+		</footer>
+	);
+}
+
+/** A control's on and off look. Labels name the action: an "on" label turns it off. */
+type ToggleProps = {
+	icons: { on: LucideIcon; off: LucideIcon };
+	labels: { on: string; off: string };
+	track: string;
+};
+
+/** Turns the microphone or camera on and off; red while off. */
+function DeviceToggle({
+	source,
+	...props
+}: ToggleProps & { source: Track.Source.Microphone | Track.Source.Camera }) {
+	const { enabled, pending, toggle } = useTrackToggle({ source });
+	return <Toggle {...props} on={enabled} pending={pending} alarm onToggle={() => toggle()} />;
+}
+
+/** A round on/off button. `alarm` turns it red while off, for a device the call needs. */
+function Toggle({
+	on,
+	onToggle,
+	pending = false,
+	alarm = false,
+	icons,
+	labels,
+	track,
+}: ToggleProps & { on: boolean; onToggle: () => void; pending?: boolean; alarm?: boolean }) {
+	const Icon = on ? icons.on : icons.off;
+	const label = on ? labels.on : labels.off;
+	const variant = !on && alarm ? "danger" : "secondary";
+	return (
+		<Button
+			variant={variant}
+			size="icon-lg"
+			track={track}
+			aria-label={label}
+			title={label}
+			disabled={pending}
+			onClick={onToggle}
+		>
+			<Icon className="size-5" aria-hidden />
+		</Button>
+	);
+}
