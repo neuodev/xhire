@@ -10,7 +10,6 @@ import {
 	MIN_EXPERIENCE_MONTHS,
 	MIN_SKILLS,
 	NEW_PROFILE_MONTHS,
-	type Seniority,
 	SHORT_STINT_MONTHS,
 } from "@/linkedin/criteria";
 import {
@@ -23,6 +22,7 @@ import {
 	type Post,
 	type Profile,
 } from "@/linkedin/profile";
+import type { Seniority } from "@/screening/job";
 
 /**
  * What our own code measures on a profile (docs/algorithm/linkedin.md, "Three steps"): no

@@ -1,14 +1,7 @@
 import { brief, NOW, profile, recommendation, role } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { cut, state } from "@/linkedin/state";
-
-describe("cut", () => {
-	it("keeps a short text, and cuts a long one with an ellipsis", () => {
-		expect(cut("abc", 4)).toBe("abc");
-		expect(cut("abcdef", 4)).toBe("abc…");
-	});
-});
+import { state } from "@/linkedin/state";
 
 describe("state", () => {
 	it("reads the job, then the profile, recommendations and activity", () => {

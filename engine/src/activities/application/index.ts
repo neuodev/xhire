@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { models, skillLabel } from "@xhire/db/node";
 
-import type { JobBrief } from "@/linkedin/job";
+import type { JobBrief } from "@/screening/job";
 
 /** What screening reads of an application: the job it is to, and what the candidate gave us. */
 export type Applicant = {

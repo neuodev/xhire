@@ -10,7 +10,6 @@ import {
 	QUALITY,
 	RELEVANCE,
 	relationships,
-	type Seniority,
 	type Spectrum,
 	STABILITY,
 	WEIGHTS,
@@ -18,6 +17,7 @@ import {
 import { completeness, type Flag, medianStint, monthOf, stints } from "@/linkedin/facts";
 import type { Comment, Post, Profile, Recommendation } from "@/linkedin/profile";
 import { hasExperience, isActive, QUESTION } from "@/linkedin/questions";
+import type { Seniority } from "@/screening/job";
 
 /**
  * From facts and Clef's answers to the LinkedIn score and its report (docs/algorithm/
