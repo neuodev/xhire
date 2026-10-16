@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { ClefRequestSchema, clefResponse, isClef } from "@test/clef";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 import {
 	judgeLinkedin,
@@ -9,6 +9,7 @@ import {
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
+import type { Answers } from "@/clients/clef";
 
 const PHOTO = "https://media.licdn.com/photo.jpg";
 
@@ -17,7 +18,8 @@ type Sent = { url: string; body: unknown };
 
 /**
  * Stands in for every service the activities call, by URL: Apify's actors answer with
- * `items[actor]`, Clef with `answers`, and the photo with `photo`. Returns what was sent.
+ * `items[actor]`, Clef with `answers` (test/clef.ts), and the photo with `photo`. Returns what
+ * was sent.
  */
 function serve({
 	items = {},
@@ -25,7 +27,7 @@ function serve({
 	photo = new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } }),
 }: {
 	items?: Record<string, unknown[]>;
-	answers?: Record<string, unknown>;
+	answers?: Answers;
 	photo?: Response;
 }): Sent[] {
 	const sent: Sent[] = [];
@@ -34,8 +36,7 @@ function serve({
 		const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
 		sent.push({ url, body });
 		if (url === PHOTO) return photo;
-		if (url.includes("/ai/run/"))
-			return Response.json({ success: true, result: { answers, usage: {} } });
+		if (isClef(url)) return clefResponse(body, answers).response;
 		const actor = Object.keys(items).find((name) => url.includes(name.replace("/", "~")));
 		if (actor === undefined) throw new Error(`Unexpected request to ${url}`);
 		return Response.json(items[actor]);
@@ -43,20 +44,9 @@ function serve({
 	return sent;
 }
 
-/** What the activities asked Clef: the slice of its request the tests read. */
-const ClefRequestSchema = z.object({
-	questions: z.record(z.string(), z.unknown()),
-	images: z.array(z.string()),
-});
-
 /** The request sent to Clef. */
 function asked(sent: readonly Sent[]) {
-	return ClefRequestSchema.parse(sent.find(({ url }) => url.includes("/ai/run/"))?.body);
-}
-
-/** A choice answer, all on one option. */
-function sure(option: string) {
-	return { type: "choice", choice: option, probabilities: { [option]: 1 }, confidence: 1 };
+	return ClefRequestSchema.parse(sent.find(({ url }) => isClef(url))?.body);
 }
 
 beforeEach(() => {
@@ -164,11 +154,11 @@ describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
 describe("judgeLinkedin", () => {
 	it("asks Clef about the profile and its photo, and returns its answers with the text it read", async () => {
 		const answers = {
-			"experience-relevance": sure("same-role"),
-			accomplishments: sure("duties"),
-			"relationship-1": sure("teammate"),
-			"quality-1": sure("relevant"),
-			photo: sure("professional"),
+			"experience-relevance": { "same-role": 1 },
+			accomplishments: { duties: 1 },
+			"relationship-1": { teammate: 1 },
+			"quality-1": { relevant: 1 },
+			photo: { professional: 1 },
 		};
 		const sent = serve({ answers });
 
@@ -179,13 +169,7 @@ describe("judgeLinkedin", () => {
 			comments: [],
 		});
 
-		expect(judged.answers).toEqual({
-			"experience-relevance": { "same-role": 1 },
-			accomplishments: { duties: 1 },
-			"relationship-1": { teammate: 1 },
-			"quality-1": { relevant: 1 },
-			photo: { professional: 1 },
-		});
+		expect(judged.answers).toEqual(answers);
 		expect(judged.read).toContain("# Job");
 		const clef = asked(sent);
 		expect(clef.images).toEqual(["data:image/jpeg;base64,AQID"]);
@@ -194,7 +178,7 @@ describe("judgeLinkedin", () => {
 
 	it("leaves the photo unjudged when it cannot be fetched as an image", async () => {
 		const sent = serve({
-			answers: { "experience-relevance": sure("same-role"), accomplishments: sure("duties") },
+			answers: { "experience-relevance": { "same-role": 1 }, accomplishments: { duties: 1 } },
 			photo: new Response("<html>", { headers: { "content-type": "text/html" } }),
 		});
 
