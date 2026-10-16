@@ -99,10 +99,13 @@ function array<T, Output>(
 	return mappedArray(renderer, empty, separator);
 }
 
-/** A present, non-empty string, or an explicit fallback. */
-function optionalString(fallback: string): Renderer<string | undefined> {
-	return custom((value: string | undefined) => {
-		if (value === undefined || value.length === 0) return fallback;
+/**
+ * A present, non-empty string, or an explicit fallback: for a value that is missing (null, as
+ * the database and parsed payloads give it, or undefined) or empty.
+ */
+function optionalString(fallback: string): Renderer<string | null | undefined> {
+	return custom((value: string | null | undefined) => {
+		if (value === null || value === undefined || value.length === 0) return fallback;
 		return value;
 	});
 }

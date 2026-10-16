@@ -1,9 +1,8 @@
-import type { Job } from "@xhire/db/schemas";
+import type { Seniority } from "@/screening/job";
 
 /**
- * NOTE: these criteria and the Seniority type live in the engine for now. Move them to
- * @xhire/common once something else needs them, such as web displaying a screening's
- * criteria and options, or the database sharing one Seniority with the engine.
+ * NOTE: these criteria live in the engine for now. Move them to @xhire/common once something
+ * else needs them, such as web displaying a screening's criteria and options.
  */
 
 /**
@@ -11,9 +10,6 @@ import type { Job } from "@xhire/db/schemas";
  * together, and bump VERSION, which every saved screening records.
  */
 export const VERSION = 1;
-
-/** A job's seniority, as the recruiter set it: "junior", "lead", … */
-export type Seniority = NonNullable<Job["seniority"]>;
 
 /** Each criterion's weight in points; they add up to 100. */
 export const WEIGHTS = {

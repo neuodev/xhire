@@ -10,12 +10,12 @@ import {
 	ProfileSchema,
 } from "@/activities/linkedin/schema";
 import { runActor } from "@/clients/apify";
-import { type Answers, ask } from "@/clients/clef";
+import { ask, type Judgement } from "@/clients/clef";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
-import type { JobBrief } from "@/linkedin/job";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
 import { linkedinQuestions, readRecommendations } from "@/linkedin/questions";
 import { state } from "@/linkedin/state";
+import type { JobBrief } from "@/screening/job";
 
 /**
  * The LinkedIn activities: reading a profile, its posts and its comments through HarvestAPI's
@@ -100,9 +100,6 @@ export async function scrapeLinkedinComments(username: string): Promise<Comment[
 		.filter(({ text }) => text.trim().length > 0)
 		.slice(0, MAX_COMMENTS);
 }
-
-/** What Clef found, and the text it read, which the report keeps. */
-export type Judgement = { answers: Answers; read: string };
 
 /** The profile photo, as Clef takes it; null when there is none, or none we could fetch. */
 async function photo(profile: Profile): Promise<string | null> {

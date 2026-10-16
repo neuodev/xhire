@@ -31,6 +31,7 @@ describe("render", () => {
 	it("renders optional strings with an explicit fallback", () => {
 		const summary = render.optionalString("not started");
 		expect(summary.render(undefined)).toBe("not started");
+		expect(summary.render(null)).toBe("not started");
 		expect(summary.render("")).toBe("not started");
 		expect(summary.render("in progress")).toBe("in progress");
 	});

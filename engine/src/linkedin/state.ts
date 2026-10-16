@@ -1,6 +1,5 @@
 import { prompt, render, section } from "@xhire/common";
 
-import type { JobBrief } from "@/linkedin/job";
 import {
 	type Comment,
 	type Month,
@@ -11,6 +10,7 @@ import {
 	type Recommendation,
 	type School,
 } from "@/linkedin/profile";
+import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
 /**
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's
@@ -20,7 +20,6 @@ import {
  */
 
 const LIMIT = {
-	description: 4_000,
 	about: 2_600,
 	position: 1_500,
 	recommendation: 1_500,
@@ -29,17 +28,6 @@ const LIMIT = {
 	/** The post a comment answers, for context only. */
 	answered: 300,
 } as const;
-
-/** The text, cut to `max` characters with an ellipsis: cut("abcdef", 4) is "abc…". */
-export function cut(text: string, max: number): string {
-	if (text.length <= max) return text;
-	return `${text.slice(0, max - 1)}…`;
-}
-
-/** A value the profile may not give, shown as such rather than left blank. */
-function given(fallback: string) {
-	return render.custom((value: string | null) => (value === null ? fallback : value));
-}
 
 function month(value: Month | null): string {
 	if (value === null) return "?";
@@ -85,25 +73,6 @@ function comment({ text, postedAt, post: answered }: Comment): string {
 	return `- ${day(postedAt)}${on}: ${cut(text, LIMIT.comment)}`;
 }
 
-const job = section({
-	title: "Job",
-	body: `
-		The job the candidate applied to.
-
-		Role: {role}
-		Seniority: {seniority}
-		Skills: {skills}
-
-		{description}
-	`,
-	variables: {
-		role: given("(not given)"),
-		seniority: given("(not given)"),
-		skills: render.array(undefined, "(none)", ", "),
-		description: given("(no description)"),
-	},
-});
-
 const profile = section({
 	title: "Candidate's LinkedIn",
 	body: `
@@ -121,8 +90,8 @@ const profile = section({
 		Skills: {candidateSkills}
 	`,
 	variables: {
-		headline: given("(none)"),
-		about: given("(none)"),
+		headline: render.optionalString("(none)"),
+		about: render.optionalString("(none)"),
 		positions: render.array(position, "(none)"),
 		schools: render.array(school, "(none)"),
 		candidateSkills: render.array(undefined, "(none)", ", "),
@@ -150,7 +119,7 @@ const activity = section({
 	},
 });
 
-const text = prompt(job, profile, recommendations, activity);
+const text = prompt(jobSection, profile, recommendations, activity);
 
 export function state({
 	brief,
@@ -167,10 +136,7 @@ export function state({
 	comments: readonly Comment[];
 }): string {
 	return text.render({
-		role: brief.role,
-		seniority: brief.seniority,
-		skills: brief.skills,
-		description: brief.description === null ? null : cut(brief.description, LIMIT.description),
+		...jobValues(brief),
 		headline: linkedin.headline,
 		about: linkedin.about === null ? null : cut(linkedin.about, LIMIT.about),
 		positions: linkedin.positions,

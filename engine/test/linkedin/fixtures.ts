@@ -1,4 +1,3 @@
-import type { JobBrief } from "@/linkedin/job";
 import {
 	type Month,
 	type Position,
@@ -6,6 +5,7 @@ import {
 	type Recommendation,
 	toMonth,
 } from "@/linkedin/profile";
+import type { JobBrief } from "@/screening/job";
 
 /**
  * Builders for the LinkedIn tests: a complete profile, and positions and recommendations, each
