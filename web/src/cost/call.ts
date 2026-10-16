@@ -14,9 +14,10 @@
  * /dev/pricing recomputes. Token counts are in tokens.
  */
 
+import type { VoiceModels } from "@xhire/common";
+
 import type { Stage } from "@/cost/calc";
 import { voiceCall } from "@/cost/interview";
-import type { VoiceModels } from "@/cost/voice";
 
 /**
  * How long a call runs: `usual` is what we plan for; the simulator tries the rest of the

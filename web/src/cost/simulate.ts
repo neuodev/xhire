@@ -10,6 +10,8 @@
  *   → job.revenueEgp = 100 × 8 + 40 × 60 + 20 × 12 + 5 × 220 = 4,540 EGP, and the rest
  */
 
+import type { VoiceModels } from "@xhire/common";
+
 import {
 	type CompanySavings,
 	companySavings,
@@ -20,7 +22,6 @@ import {
 import { funnelFor, type Shares } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
 import { employment, people, tasksFor } from "@/cost/savings";
-import type { VoiceModels } from "@/cost/voice";
 
 export type Scenario = {
 	/** One per funnel stage, in the funnel's order: 0.7 keeps 70% of the price. */

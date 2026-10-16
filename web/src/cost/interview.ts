@@ -6,8 +6,8 @@
  * The same agent holds the shorter screening call (call.ts), so the stage is built by
  * `voiceCall()` from what differs between the two: how long, how much the agent knows going
  * in, how deep the report goes, how many rubric questions. Both run on the voice models
- * given (`VoiceModels` from voice.ts: the agent's own by default, or the simulator's pick).
- * Everything else (servers, recording, language) is shared and set once below.
+ * given (`VoiceModels` from @xhire/common: the agent's own by default, or the simulator's
+ * pick). Everything else (servers, recording, language) is shared and set once below.
  *
  * How a call runs, per candidate:
  *   1. Before the call, one Claude call writes the plan from what we know of the
@@ -23,6 +23,8 @@
  * /dev/pricing recomputes. Token counts are in tokens.
  */
 
+import type { VoiceModels } from "@xhire/common";
+
 import { container, conversation, decide, fee, llm, type Stage } from "@/cost/calc";
 import {
 	type ClaudeModel,
@@ -32,7 +34,6 @@ import {
 	speechToText,
 	textToSpeech,
 } from "@/cost/rates";
-import type { VoiceModels } from "@/cost/voice";
 
 /**
  * What one kind of call is: everything that differs between the interview and the
