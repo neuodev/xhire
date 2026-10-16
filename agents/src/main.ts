@@ -3,6 +3,8 @@
  * metadata naming the task, which decides whether the agent talks by text or by voice.
  *
  *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
+ *
+ * `@/config` is imported first for agents/.env: LiveKit's CLI reads its URL and key pair from it.
  */
 import { fileURLToPath } from "node:url";
 import {
@@ -21,7 +23,7 @@ import {
 import * as silero from "@livekit/agents-plugin-silero";
 import { AGENT_NAME, AgentMetadataSchema, type Locale } from "@xhire/common";
 
-import { config } from "@/config";
+import "@/config";
 import { claude, voiceModels } from "@/models";
 import { prepareTask, TASKS } from "@/tasks";
 
@@ -62,10 +64,8 @@ function textSession(): AgentSession {
  * A voice call. LiveKit's turn detector hears when the user has finished; Silero's VAD lets them
  * interrupt. The reply starts on the final transcript and is dropped if the user goes on.
  *
- * The CLI command picks the detector, not its key: `dev`, `connect` and `console` run v1 on
- * LiveKit Inference, while `start` (production) runs v1-mini locally, which supports Arabic. v1
- * falls back to v1-mini when the cloud fails. v1 also scores when the agent could say "آه"
- * itself, which LiveKit does not act on yet, so production loses nothing.
+ * The detector is v1-mini in every command, on our own machine: it supports Arabic and needs no
+ * keys. LiveKit's v1 runs only in its cloud, and dev would otherwise pick it over v1-mini.
  *
  * Interruption is by VAD alone in every command: the user's "آه" under half a second
  * (LiveKit's default minDuration) is ignored, and a longer one stops the agent mid-sentence.
@@ -75,10 +75,7 @@ async function voiceSession(locale: Locale): Promise<AgentSession> {
 		...voiceModels(locale),
 		vad: await loadVad(),
 		turnHandling: {
-			turnDetection: new inference.TurnDetector({
-				apiKey: config.inferenceApiKey,
-				apiSecret: config.inferenceApiSecret,
-			}),
+			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
 			interruption: { mode: "vad" },
 			preemptiveGeneration: { preemptiveTts: true },
 		},
@@ -127,8 +124,5 @@ cli.runApp(
 		agent: fileURLToPath(import.meta.url),
 		agentName: AGENT_NAME,
 		numIdleProcesses: IDLE_PROCESSES,
-		wsURL: config.livekitUrl,
-		apiKey: config.livekitApiKey,
-		apiSecret: config.livekitApiSecret,
 	}),
 );

@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { llm } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
-import type { Locale } from "@xhire/common";
+import { type Locale, VOICE_MODELS } from "@xhire/common";
 
 import { config } from "@/config";
 import * as speechmatics from "@/models/speechmatics";
@@ -40,11 +40,10 @@ export function voiceModels(locale: Locale) {
 			apiKey: config.speechmaticsApiKey,
 			locale,
 		}),
-		llm: claude(config.voice.llm),
+		llm: claude(VOICE_MODELS.llm),
 		tts: new elevenlabs.TTS({
 			apiKey: config.elevenApiKey,
 			model: "eleven_v4_turbo",
-			voiceId: config.voice.ttsVoice,
 			language: locale,
 		}),
 	};

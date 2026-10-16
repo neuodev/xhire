@@ -10,7 +10,7 @@ import { BATCH_MULTIPLIER, MODELS } from "@xhire/common";
  * prices move fast. A price marked `assumed` was not published; it is our best guess.
  */
 
-import type { SttModel, TtsModel } from "@/cost/voice";
+import type { SttModel, TtsModel } from "@xhire/common";
 
 /**
  * Currency. We pay vendors in USD with an Egyptian card, so each dollar costs us the
@@ -110,7 +110,7 @@ export const monthly = {
 };
 
 /**
- * Speech-to-text, one rate per STT_MODELS id in cost/voice.ts, in USD per minute of audio we
+ * Speech-to-text, one rate per STT_MODELS id in @xhire/common, in USD per minute of audio we
  * send it. It listens to the candidate's track for the whole call, silences included.
  * - speechmatics/enhanced: real-time, on the bilingual Arabic-English pack (no surcharge
  *   listed). $0.80 an hour: $0.80 / 60 ≈ $0.0133 a minute. Letting Speechmatics train on our
@@ -122,7 +122,7 @@ export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
 };
 
 /**
- * Text-to-speech, one rate per TTS_MODELS id in cost/voice.ts, in USD per 1,000 characters
+ * Text-to-speech, one rate per TTS_MODELS id in @xhire/common, in USD per 1,000 characters
  * of text it speaks.
  * - elevenlabs/eleven-v4-turbo: $0.04 on every plan; its $0.011 launch price ended on
  *   2026-10-12.

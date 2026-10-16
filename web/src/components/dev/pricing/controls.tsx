@@ -1,5 +1,7 @@
 "use client";
 
+import { LLM_MODELS, STT_MODELS, TTS_MODELS, type VoiceModels } from "@xhire/common";
+
 import { egp, exactEgp, percent, share, whole } from "@/components/dev/pricing/format";
 import { Choice, Group, Setting } from "@/components/dev/pricing/parts";
 import {
@@ -15,7 +17,7 @@ import {
 	withCount,
 	withMargin,
 	withSetting,
-	withVoiceModel,
+	withVoice,
 } from "@/components/dev/pricing/scenario";
 import { Slider } from "@/components/landing/slider";
 import type { JobStage } from "@/cost/calc";
@@ -24,7 +26,6 @@ import { applicantsPerJob, grossMargins, shares } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Outcome, Scenario } from "@/cost/simulate";
-import { LLM_MODELS, STT_MODELS, TTS_MODELS, VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /**
  * The side panel: every control of the scenario, one group each, top to bottom in the order
@@ -164,52 +165,46 @@ function CallLength({ scenario, onChange }: Props) {
 
 /**
  * The speech-to-text, LLM and text-to-speech both calls run on: one row of choices each,
- * every id in cost/voice.ts's lists, opening on the agent's own (VOICE_MODELS).
+ * every id in @xhire/common's lists, opening on what the agent runs.
  */
 function Voice({ scenario, onChange }: Props) {
+	const pick = (change: Partial<VoiceModels>) => onChange(withVoice(scenario, change));
+
 	return (
-		<Group
-			title="Voice models"
-			note={`Both calls run on these. The agent runs on ${VOICE_MODELS.stt}, ${VOICE_MODELS.llm} and ${VOICE_MODELS.tts}.`}
-		>
+		<Group title="Voice models" note="Both calls run on these, starting from what the agent runs.">
 			<VoiceSlot
 				label="Speech-to-text"
-				slot="stt"
 				models={STT_MODELS}
-				scenario={scenario}
-				onChange={onChange}
+				picked={scenario.voice.stt}
+				onPick={(stt) => pick({ stt })}
 			/>
 			<VoiceSlot
 				label="LLM"
-				slot="llm"
 				models={LLM_MODELS}
-				scenario={scenario}
-				onChange={onChange}
+				picked={scenario.voice.llm}
+				onPick={(llm) => pick({ llm })}
 			/>
 			<VoiceSlot
 				label="Text-to-speech"
-				slot="tts"
 				models={TTS_MODELS}
-				scenario={scenario}
-				onChange={onChange}
+				picked={scenario.voice.tts}
+				onPick={(tts) => pick({ tts })}
 			/>
 		</Group>
 	);
 }
 
-/** One slot's models, the one in the scenario pressed. */
-function VoiceSlot<S extends keyof VoiceModels>({
+/** One slot's models, the picked one pressed. */
+function VoiceSlot<Model extends string>({
 	label,
-	slot,
 	models,
-	scenario,
-	onChange,
+	picked,
+	onPick,
 }: {
 	label: string;
-	slot: S;
-	models: readonly VoiceModels[S][];
-	scenario: Scenario;
-	onChange(scenario: Scenario): void;
+	models: readonly Model[];
+	picked: Model;
+	onPick(model: Model): void;
 }) {
 	return (
 		<div className="flex flex-col gap-2">
@@ -219,8 +214,8 @@ function VoiceSlot<S extends keyof VoiceModels>({
 					<Choice
 						key={model}
 						label={model}
-						pressed={scenario.voice[slot] === model}
-						onPick={() => onChange(withVoiceModel(scenario, slot, model))}
+						pressed={model === picked}
+						onPick={() => onPick(model)}
 					/>
 				))}
 			</div>

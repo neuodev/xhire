@@ -12,8 +12,7 @@ interviewers, our share of the market) only try out prices, they change nothing 
 
 | File | Holds | Edit it when |
 | --- | --- | --- |
-| `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date. Speech-to-text and text-to-speech are priced per model id in `voice.ts`, so a model added there fails the typecheck until it is priced here | A vendor changes prices, the pound moves, or a voice model is added |
-| `voice.ts` | The voice models a call can run on (speech-to-text, the live Claude, text-to-speech), only those the agent can run, and the agent's defaults | The agent gains or drops a model |
+| `rates.ts` | Vendor prices (USD), fixed monthly bills and the exchange rate, each with its source and date. Speech-to-text and text-to-speech are priced per model id in `@xhire/common` (`voice.ts`, shared with the agent), so a model added there fails the typecheck until it is priced here | A vendor changes prices, the pound moves, or a voice model is added |
 | `screening.ts` | Stage 1: every assumption about a screened candidate (pages, tokens, repos and files read, rubric questions, models), then its line items | Our screening design or our assumptions change |
 | `call.ts` | Stage 2: the 15–30 minute screening call on the candidate's experience, held by the interview's agent; only those who pass it are assessed | Our screening call design changes |
 | `assessment.ts` | Stage 3: the take-home task, the packed repository, the one-call review and the rubric, then its line items | Our assessment design or our assumptions change |

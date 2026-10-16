@@ -10,6 +10,8 @@
  * as it was.
  */
 
+import { VOICE_MODELS, type VoiceModels } from "@xhire/common";
+
 import { PRICE } from "@/components/landing/prices";
 import { marginFor } from "@/cost/calc";
 import { callMinutes } from "@/cost/call";
@@ -17,7 +19,6 @@ import { applicantsPerJob, funnel, shares } from "@/cost/job";
 import { goalShare } from "@/cost/market";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario } from "@/cost/simulate";
-import { VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /** How far the sliders go. */
 export const LIMITS = {
@@ -112,17 +113,13 @@ export function withSetting(
 }
 
 /**
- * One voice model swapped, the other two kept: both calls are then priced on it.
+ * The voice models given swapped in, the rest kept: both calls are then priced on them.
  *
- *   withVoiceModel(scenario, "llm", "claude-sonnet-5-5").voice
- *   → { stt: "speechmatics/enhanced", llm: "claude-sonnet-5-5", tts: "elevenlabs/eleven-v4-turbo" }
+ *   withVoice(scenario, { llm: "claude-sonnet-5-5" }).voice
+ *   → { stt: unchanged, llm: "claude-sonnet-5-5", tts: unchanged }
  */
-export function withVoiceModel<S extends keyof VoiceModels>(
-	scenario: Scenario,
-	slot: S,
-	model: VoiceModels[S],
-): Scenario {
-	return { ...scenario, voice: { ...scenario.voice, [slot]: model } };
+export function withVoice(scenario: Scenario, change: Partial<VoiceModels>): Scenario {
+	return { ...scenario, voice: { ...scenario.voice, ...change } };
 }
 
 // --- Candidates at each stage -----------------------------------------------------------

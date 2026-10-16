@@ -11,12 +11,13 @@
  * /dev/pricing recomputes.
  */
 
+import { VOICE_MODELS, type VoiceModels } from "@xhire/common";
+
 import { assessment } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
 import { callMinutes, screeningCall } from "@/cost/call";
 import { interviewCall } from "@/cost/interview";
 import { screening } from "@/cost/screening";
-import { VOICE_MODELS, type VoiceModels } from "@/cost/voice";
 
 /** Applicants per job: we expect 100–250 on average. The simulator offers each as a preset. */
 export const applicantsPerJob = [100, 150, 200, 250];

@@ -38,7 +38,7 @@ Keep Gemini Live or OpenAI Realtime as an A/B option for English interviews.
 | Model | Price | Role |
 | --- | --- | --- |
 | Claude Opus 5.5 | $4 / $20, batch 50% off | Final judgement and reports, through the Batch API |
-| Claude Sonnet 5.5 | $2 / $10 | Live interviewer when it must write better (`VOICE_LLM_MODEL`) |
+| Claude Sonnet 5.5 | $2 / $10 | Live interviewer when it must write better (`VOICE_MODELS` in @xhire/common) |
 | Claude Haiku 5.5 | $0.10 / $0.50 (prompts under 100K tokens) | Live interviewer by default, CV parsing, screening, WhatsApp replies |
 | Gemini Flash / Flash-Lite | $0.30–0.75 / $2.50–3.75 | Cheap bulk extraction; alternative live model |
 | Jais 2, ALLaM, Fanar | No clear public pricing | Candidates for data-sovereignty deals, not the MVP |
@@ -71,10 +71,10 @@ Arabic also tokenises heavier than English: budget ~1.5–2.5× the tokens (esti
 | --- | --- |
 | Speech-to-text (Speechmatics Enhanced, no training discount: $0.80 / 60) | ~0.013 |
 | LLM (Haiku 5.5, cached prefix; Sonnet 5.5 costs 20× this) | 0.0003–0.0005 |
-| Text-to-speech (ElevenLabs v4 Turbo; agent speaks ~40% of 120 words × 5.5 characters ≈ 264 characters) | ~0.011 |
+| Text-to-speech (ElevenLabs v4 Turbo; agent speaks 30% of 120 words × 5.5 characters = 198 characters) | ~0.008 |
 | Report (Opus 5.5 via Batch, ~$0.09 per interview) | ~0.003 |
 | LiveKit and Egress (self-hosted) | ~0 marginal |
-| **Total** | **~$0.027, about $0.8 per 30-minute interview** |
+| **Total** | **~$0.025, about $0.75 per 30-minute interview** |
 
 ### Keeping token cost down
 
