@@ -396,6 +396,7 @@
 		"connecting": "Connecting…",
 		"agent": "Assistant",
 		"you": "You",
+		"camera": "Your camera. Drag it or use the arrow keys to move it.",
 		"micOff": "Turn off microphone",
 		"micOn": "Turn on microphone",
 		"cameraOff": "Turn off camera",

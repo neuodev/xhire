@@ -9,7 +9,7 @@ import { Camera } from "@/components/call/camera";
 import { Controls } from "@/components/call/controls";
 import { Transcript } from "@/components/call/transcript";
 
-/** The call: the agent and its transcript, the user's camera, the controls below. */
+/** The call: the agent and its transcript, the user's movable camera, the controls below. */
 export function Room({ title, end }: { title: string; end: (ending: Ending) => Promise<void> }) {
 	const [captions, setCaptions] = useState(true);
 	useEndOnDrop(end);
