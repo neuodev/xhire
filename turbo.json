@@ -51,6 +51,10 @@
 			"dependsOn": ["^build"],
 			"cache": false
 		},
+		"email": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"image:build": {
 			"cache": false,
 			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]
