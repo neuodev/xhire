@@ -469,6 +469,8 @@
 			"tooManySkills": "List up to 30 skills, your strongest.",
 			"cvType": "Upload your CV as a PDF.",
 			"cvSize": "Your CV must be 5 MB or less.",
+			"cvLocked": "Your CV is protected with a password. Upload a copy without one.",
+			"cvBroken": "We couldn't open your CV. Save it as a PDF again and upload it.",
 			"cvDuplicate": "This CV is already in your list.",
 			"saveFailed": "We couldn't save this. Check your connection; it saves again when you change it."
 		}

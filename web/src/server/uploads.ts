@@ -2,6 +2,7 @@ import "server-only";
 
 import { safeAsync, type UserId } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
+import { getDocumentProxy } from "unpdf";
 
 import { cvError, type ProfileError } from "@/components/candidates/schema";
 import { bucket } from "@/server/bucket";
@@ -11,13 +12,42 @@ import { bucket } from "@/server/bucket";
  * the profile page's list, and the apply form.
  */
 
-/** What is wrong with the CV: not a PDF (by its type and its first bytes), or over 5 MB. */
+/**
+ * PDF.js's errors for a file it cannot open, each a problem the candidate fixes before uploading
+ * again: one locked with a password, and one too broken to read. Screening reads every CV, so a
+ * CV it could not open would leave it nothing to read.
+ */
+const OPEN_PROBLEMS = new Map<string, ProfileError>([
+	["PasswordException", "cvLocked"],
+	["InvalidPDFException", "cvBroken"],
+]);
+
+/**
+ * What is wrong with the CV: not a PDF (by its type and its first bytes), over 5 MB, locked
+ * with a password, or too broken to open. A PDF protected only against copying or printing
+ * opens, and passes.
+ */
 export async function checkCv(cv: File): Promise<ProfileError | null> {
 	const problem = cvError(cv);
 	if (problem !== null) return problem;
 	const head = new TextDecoder().decode(await cv.slice(0, 5).arrayBuffer());
 	if (head !== "%PDF-") return "cvType";
-	return null;
+	return openProblem(cv);
+}
+
+/**
+ * Why the PDF does not open, or null when it does: opened as screening opens it, with PDF.js
+ * (through unpdf), then closed. Any other error is thrown: it is ours, not the file's.
+ */
+async function openProblem(cv: File): Promise<ProfileError | null> {
+	const opened = await safeAsync(async () => {
+		const pdf = await getDocumentProxy(new Uint8Array(await cv.arrayBuffer()));
+		await pdf.loadingTask.destroy();
+	});
+	if (!opened.errored()) return null;
+	const problem = OPEN_PROBLEMS.get(opened.error().name);
+	if (problem === undefined) throw opened.error();
+	return problem;
 }
 
 export type StoredCv = { key: string; name: string; size: number; sha256: string };

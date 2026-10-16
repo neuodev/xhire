@@ -44,8 +44,8 @@ export const config = {
 	),
 
 	/**
-	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1. The token needs the
-	 * Workers AI Read and D1 Edit permissions.
+	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1 and R2. The token needs the
+	 * Workers AI Read, D1 Edit and Workers R2 Storage Read permissions.
 	 */
 	cloudflare: once(() =>
 		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({
@@ -68,6 +68,24 @@ export const config = {
 			.parse(databaseSettings()),
 	),
 
+	/**
+	 * The R2 bucket web keeps candidates' CVs in (R2_BUCKET, web's wrangler.jsonc): over
+	 * Cloudflare's REST API in production, or in development from the folder `pnpm web dev`
+	 * keeps its local R2 in (R2_DIR), as D1 is.
+	 */
+	bucket: once(() =>
+		z
+			.union([
+				z.strictObject({ kind: z.literal("remote"), name: z.string().min(1) }),
+				z.strictObject({
+					kind: z.literal("local"),
+					name: z.string().min(1),
+					dir: z.string().min(1),
+				}),
+			])
+			.parse(bucketSettings()),
+	),
+
 	/** Apify runs the LinkedIn scrapers (docs/algorithm/linkedin.md, "What we read"). */
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),
@@ -79,4 +97,12 @@ function databaseSettings() {
 	const file = process.env.D1_FILE;
 	if (file) return { kind: "local", file };
 	return { kind: "remote", databaseId: process.env.D1_DATABASE_ID };
+}
+
+/** R2_DIR wins locally; without it, or left empty in .env, the remote bucket. */
+function bucketSettings() {
+	const name = process.env.R2_BUCKET;
+	const dir = process.env.R2_DIR;
+	if (dir) return { kind: "local", name, dir };
+	return { kind: "remote", name };
 }

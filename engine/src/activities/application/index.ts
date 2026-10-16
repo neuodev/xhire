@@ -11,25 +11,30 @@ export type Applicant = {
 	linkedin: string | null;
 	/** The years of experience they told us; null when they did not say. */
 	experienceYears: number | null;
+	/** The key, in the bucket, of the CV they applied with: cvs/<user id>/<id>.pdf. */
+	cv: string;
 };
 
 /**
- * Reads the application, its job and its candidate from D1. An unknown application, or one
- * whose job or candidate is gone, fails without retry: reading again finds nothing more.
+ * Reads the application, its job, its candidate and its CV from D1. An unknown application, or
+ * one whose job, candidate or CV is gone, fails without retry: reading again finds nothing
+ * more. A CV the candidate has since removed from their list is still read: it is the one they
+ * applied with.
  */
 export async function loadApplication(applicationId: string): Promise<Applicant> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
 
-	const [job, skills, candidate] = await Promise.all([
+	const [job, skills, candidate, cv] = await Promise.all([
 		models.jobs.byId(application.jobId),
 		models.jobs.skills(application.jobId),
 		models.candidates.get(application.userId),
+		models.cvs.stored(application.userId, application.cvId),
 	]);
-	if (job === null || candidate === null)
+	if (job === null || candidate === null || cv === null)
 		throw ApplicationFailure.nonRetryable(
-			`Application ${applicationId} has lost its job or its candidate`,
+			`Application ${applicationId} has lost its job, its candidate or its CV`,
 			"ApplicationIncomplete",
 		);
 
@@ -43,5 +48,6 @@ export async function loadApplication(applicationId: string): Promise<Applicant>
 		},
 		linkedin: candidate.linkedin,
 		experienceYears: candidate.experienceYears,
+		cv: cv.key,
 	};
 }
