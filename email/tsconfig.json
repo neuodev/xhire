@@ -1,0 +1,28 @@
+{
+	"compilerOptions": {
+		// The lowest target of any consumer (web on Workers).
+		"target": "es2022",
+		"lib": ["es2022", "dom"],
+		"module": "es2022",
+		"moduleResolution": "bundler",
+		"jsx": "react-jsx",
+		"rootDir": "./src",
+		"outDir": "./dist",
+		// tsc emits the types; scripts/bundle.ts then replaces its dist/index.js with the bundle.
+		"declaration": true,
+		"paths": {
+			"@/*": ["./src/*"]
+		},
+		// Shared by Node and Workers, so no runtime's globals are assumed.
+		"types": [],
+		"strict": true,
+		"skipLibCheck": true,
+		"isolatedModules": true,
+		"forceConsistentCasingInFileNames": true
+	},
+	"include": ["src/**/*.ts", "src/**/*.tsx"],
+	// Turns `@/…` aliases and relative imports into full `./….js` paths.
+	"tsc-alias": {
+		"resolveFullPaths": true
+	}
+}

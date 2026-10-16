@@ -24,7 +24,8 @@
 		"api": "turbo run --filter=@xhire/api",
 		"db": "turbo run --filter=@xhire/db",
 		"workflows": "turbo run --filter=@xhire/workflows",
-		"video": "turbo run --filter=@xhire/video"
+		"video": "turbo run --filter=@xhire/video",
+		"email": "turbo run --filter=@xhire/email"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.14",

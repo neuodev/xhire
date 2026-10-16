@@ -7,6 +7,7 @@ packages:
   - "temporal"
   - "scripts"
   - "video"
+  - "email"
   - "packages/*"
 # `pnpm add` saves exact versions instead of ^ ranges (see AGENTS.md).
 savePrefix: ""
