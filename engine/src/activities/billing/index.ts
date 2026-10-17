@@ -1,0 +1,48 @@
+import { ApplicationFailure } from "@temporalio/activity";
+import type { Stage } from "@xhire/common";
+import { models, type Transaction } from "@xhire/db/node";
+
+/**
+ * Paying for a candidate's stage from the organisation's credit (the transactions ledger): the
+ * workflow holds the stage's price before its work, then settles the charge once the work is
+ * done, or cancels it to free the credit when the work fails.
+ */
+
+/**
+ * Holds the stage's price from the credit of the organisation hiring, and gives the charge;
+ * holding again gives the charge already made (see Transactions.hold). `id` is the workflow's,
+ * the same on every attempt.
+ *
+ * When the organisation's available credit falls short, it fails as InsufficientCredit, which
+ * the workflow's retry policy tries again, well spaced and without end, so the application
+ * waits until the organisation tops up. An application that does not exist fails without
+ * retry: holding again finds nothing more.
+ */
+export async function holdCharge({
+	id,
+	applicationId,
+	stage,
+}: {
+	id: string;
+	applicationId: string;
+	stage: Stage;
+}): Promise<Transaction> {
+	const charge = await models.transactions.hold({ id, applicationId, stage });
+	if (charge !== null) return charge;
+	if ((await models.applications.byId(applicationId)) === null)
+		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+	throw ApplicationFailure.retryable(
+		`Not enough credit for ${stage} of application ${applicationId}`,
+		"InsufficientCredit",
+	);
+}
+
+/** Spends a held charge, its stage done; one settled or cancelled already is left as it was. */
+export async function settleCharge(id: string): Promise<void> {
+	await models.transactions.settle(id);
+}
+
+/** Frees a held charge's credit, its stage failed; one no longer pending is left as it was. */
+export async function cancelCharge(id: string): Promise<void> {
+	await models.transactions.cancel(id);
+}
