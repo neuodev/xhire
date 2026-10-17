@@ -31,9 +31,16 @@ type ComposedInputs<S extends readonly PromptTemplate<object>[]> = UnionToInters
 export type PromptTemplate<I extends object> = {
 	/** The section's heading; null for untitled text, such as the opening identity. */
 	readonly title: string | null;
+	/** The id questions refer to it by, as @id; null for a section nothing refers to. */
+	readonly id: string | null;
+	/** Its heading as rendered, "# Their commits", for a section with an id; null otherwise. */
+	readonly heading: string | null;
 	readonly variables: ReadonlyMap<string, Renderer<unknown, unknown>>;
 	render(values: I): string;
 };
+
+/** A prompt's sections' headings, by their ids: commits → "# Their commits". */
+export type Headings = ReadonlyMap<string, string>;
 
 /**
  * A section is also a renderer of its values, so a list of them renders as sub-sections:
@@ -44,9 +51,18 @@ export type Section<I extends object> = PromptTemplate<I> & Renderer<I>;
 /** A composed prompt, requiring the inputs of every section. */
 export type Prompt<I extends object> = {
 	render(...args: keyof I extends never ? [] : [values: I]): string;
+	/** Its sections' headings by id, which questions refer to (clef/builder.ts, `about`). */
+	readonly headings: Headings;
 };
 
 type SectionDefinition<V extends Variables | undefined> = {
+	/**
+	 * The id questions refer to the section by, as @id, so a question names the section as its
+	 * heading reads, and a title changed changes both: lower kebab-case, "their-commits". The
+	 * title of a section with an id holds no placeholder, so its heading reads the same every
+	 * time.
+	 */
+	id?: string;
 	/** The heading, which may hold placeholders: "Repository {n}: {name}". */
 	title?: string;
 	/** The heading's level: 1 for `#`, the default; 2 for a sub-section's `##`; up to 6. */
@@ -77,6 +93,8 @@ type VariantDefinition<
 const PLACEHOLDER = /\{([A-Za-z_]\w*)\}/gu;
 /** One line that neither starts a heading itself nor has outer whitespace. */
 const TITLE = /^[^\s#](?:[^\n]*\S)?$/u;
+/** A section's id, as questions refer to it: lower kebab-case. */
+export const SECTION_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Every placeholder name, in source order, repetitions included. */
 function placeholderNames(source: string): string[] {
@@ -138,14 +156,30 @@ export function section<const V extends Variables | undefined = undefined>(
 	const level = definition.level ?? 1;
 	if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL)
 		throw new Error(`Prompt heading level ${level} is not 1 to ${MAX_LEVEL}`);
+	const id = definition.id ?? null;
+	const heading = referable(id, title, level);
 	const source = dedent(definition.body);
 	const variables = normalizeVariables(definition.variables);
 	validateDefinition(title === null ? source : `${title}\n${source}`, variables);
 	const fill = (values: Inputs<V>) => {
-		const heading = title === null ? null : renderSource(title, variables, values);
-		return renderTitled(heading, level, renderSource(source, variables, values));
+		const rendered = title === null ? null : renderSource(title, variables, values);
+		return renderTitled(rendered, level, renderSource(source, variables, values));
 	};
-	return { title, variables, render: fill, value: fill };
+	return { title, id, heading, variables, render: fill, value: fill };
+}
+
+/**
+ * The heading of a section with an id, as questions refer to it: "# Their commits"; null for a
+ * section with none. An id needs a title without placeholders, so the heading reads the same in
+ * every rendering.
+ */
+function referable(id: string | null, title: string | null, level: number): string | null {
+	if (id === null) return null;
+	if (!SECTION_ID.test(id)) throw new Error(`Prompt section id ${id} is not kebab-case`);
+	if (title === null) throw new Error(`Prompt section ${id} has an id but no title`);
+	if (placeholderNames(title).length > 0)
+		throw new Error(`Prompt section ${id} has an id, so its title takes no placeholder`);
+	return `${"#".repeat(level)} ${title}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -176,6 +210,8 @@ export function variant<
 	const selector: Renderer<unknown, unknown> = render.string();
 	return {
 		title,
+		id: null,
+		heading: null,
 		variables: new Map([[definition.variable, selector]]),
 		render(values) {
 			const value = Reflect.get(values, definition.variable);
@@ -216,5 +252,17 @@ export function prompt<const S extends readonly PromptTemplate<object>[]>(
 			const values = args.at(0) ?? {};
 			return sections.map((section) => section.render(values)).join("\n\n");
 		},
+		headings: headings(sections),
 	};
+}
+
+/** The headings of the sections with an id, by id; two sections of one id throw. */
+function headings(sections: readonly PromptTemplate<object>[]): Headings {
+	const all = new Map<string, string>();
+	for (const { id, heading } of sections) {
+		if (id === null || heading === null) continue;
+		if (all.has(id)) throw new Error(`Two prompt sections have the id ${id}`);
+		all.set(id, heading);
+	}
+	return all;
 }

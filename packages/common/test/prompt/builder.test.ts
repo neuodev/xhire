@@ -133,6 +133,39 @@ describe("prompt", () => {
 		expect(prompt(first, second).render({ shared: "A", other: "B" })).toBe("A\n\n# Second\n\nB A");
 	});
 
+	it("lists the headings of its sections with an id, for questions to refer to", () => {
+		const job = section({ id: "job", title: "Job", body: "Backend Engineer" });
+		const commits = section({ id: "commits", level: 2, title: "Their commits", body: "" });
+		const notes = section({ title: "Notes", body: "" });
+
+		expect(prompt(job, commits, notes).headings).toEqual(
+			new Map([
+				["job", "# Job"],
+				["commits", "## Their commits"],
+			]),
+		);
+	});
+
+	it("refuses an id that is not kebab-case, without a title, or with a varying title", () => {
+		expect(() => section({ id: "Job", title: "Job", body: "" })).toThrow(/not kebab-case/);
+		expect(() => section({ id: "identity", body: "You are…" })).toThrow(/has an id but no title/);
+		expect(() =>
+			section({
+				id: "repository",
+				title: "Repository {name}",
+				body: "",
+				variables: { name: render.string() },
+			}),
+		).toThrow(/its title takes no placeholder/);
+	});
+
+	it("refuses two sections of one id", () => {
+		const first = section({ id: "job", title: "Job", body: "" });
+		const second = section({ id: "job", title: "Role", body: "" });
+
+		expect(() => prompt(first, second)).toThrow("Two prompt sections have the id job");
+	});
+
 	it("renders an empty composition", () => {
 		expect(prompt().render()).toBe("");
 	});
