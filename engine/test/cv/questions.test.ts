@@ -11,6 +11,7 @@ describe("cvQuestions", () => {
 		expect(Object.keys(asked)).toEqual(Object.values(QUESTION));
 		expect(asked[QUESTION.experience]?.criteria).toEqual(EXPERIENCE);
 		expect(asked[QUESTION.relevance]?.criteria).toEqual(RELEVANCE);
+		expect(asked[QUESTION.relevance]?.instructions).toContain("the job they applied to (# Job)?");
 		expect(asked[QUESTION.accomplishments]?.criteria).toEqual(ACCOMPLISHMENTS);
 		expect(asked[QUESTION.growth]?.criteria).toEqual(GROWTH);
 		expect(asked[QUESTION.gap]?.criteria).toEqual(GAP);

@@ -21,6 +21,7 @@ describe("linkedinQuestions", () => {
 
 		expect(Object.keys(asked)).toEqual([QUESTION.timeline, QUESTION.titles]);
 		expect(asked[QUESTION.timeline]?.criteria).toEqual(TIMELINE);
+		expect(asked[QUESTION.timeline]?.instructions).toContain("their CV (# Candidate's CV)?");
 		expect(asked[QUESTION.titles]?.criteria).toEqual(TITLES);
 		expect(linkedinQuestions.render({ ...quiet, cv: document("") })).toEqual({});
 	});

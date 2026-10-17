@@ -29,8 +29,9 @@ export function cut(text: string, max: number): string {
 	return `${text.slice(0, max - 1)}…`;
 }
 
-/** The job's section of the text Clef reads, headed "# Job", which questions refer to. */
+/** The job's section of the text Clef reads, headed "# Job": questions refer to it as @job. */
 export const jobSection = section({
+	id: "job",
 	title: "Job",
 	body: `
 		The job the candidate applied to.

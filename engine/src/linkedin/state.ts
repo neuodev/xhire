@@ -124,6 +124,7 @@ const activity = section({
 
 /** The CV the timeline and titles are compared with; "(none)" when it has no text to read. */
 const cv = section({
+	id: "cv",
 	title: "Candidate's CV",
 	body: `
 		The CV the candidate applied with, to compare with their LinkedIn, as read from its PDF:
@@ -134,7 +135,8 @@ const cv = section({
 	variables: { cvText: render.optionalString("(none)") },
 });
 
-const text = prompt(jobSection, profile, cv, recommendations, activity);
+/** The text, which linkedin/questions.ts's questions are about. */
+export const linkedinPrompt = prompt(jobSection, profile, cv, recommendations, activity);
 
 export function state({
 	brief,
@@ -153,7 +155,7 @@ export function state({
 	posts: readonly Post[];
 	comments: readonly Comment[];
 }): string {
-	return text.render({
+	return linkedinPrompt.render({
 		...jobValues(brief),
 		cvText: cv === null ? null : cut(cv.text, MAX_CV_CHARACTERS),
 		headline: linkedin.headline,
