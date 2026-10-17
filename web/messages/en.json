@@ -291,17 +291,12 @@
 		}
 	},
 	"budget": {
-		"title": "Budget",
-		"description": "The most candidates this job takes through each stage; leave a stage empty for no limit. Once the job has as many applicants as candidate analysis allows, it stops taking applications. Candidates past a later stage's limit wait until you raise it.",
+		"description": "The most candidates this job takes through each stage; leave a stage empty for no limit. Once the job has as many applicants as candidate analysis allows, it stops taking applications. Candidates past a later stage's limit wait.",
 		"placeholder": "100",
 		"each": "<price></price> per candidate",
-		"taken": "{count, number} so far",
 		"most": "Spends at most <amount></amount>",
-		"save": "Save",
-		"saved": "Saved.",
 		"errors": {
-			"tooLarge": "At most {max} candidates per stage.",
-			"failed": "We couldn't save the budget. Try again."
+			"tooLarge": "At most {max} candidates per stage."
 		}
 	},
 	"admin": {
@@ -608,6 +603,7 @@
 			"descriptionPlaceholder": "We build a payments platform used by millions in Egypt, and we're looking for an engineer to lead our backend team.",
 			"skills": "Skills",
 			"skillsPlaceholder": "React",
+			"budget": "Budget",
 			"seniorities": {
 				"intern": "Intern",
 				"junior": "Junior",

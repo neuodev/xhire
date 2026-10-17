@@ -7,6 +7,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { toCaps } from "@/components/budgets/schema";
 import { type JobForm, JobFormSchema, toJobForm } from "@/components/jobs/schema";
 import { toLocale } from "@/i18n/config";
 import { resolveSkill } from "@/server/drafting";
@@ -85,17 +86,21 @@ export async function connect(jobId: string): Promise<Connection> {
 	return jobRoomConnection(orgId, userId, job.id, locale);
 }
 
-/** The draft as saved now, e.g. after our agent changed it. */
+/** The draft and its budget as saved now, e.g. after our agent changed them. */
 export async function getDraft(jobId: string): Promise<JobForm> {
 	const { orgId, job } = await findDraft(jobId);
-	const details = await models.jobs.details(orgId, job.id);
-	if (details === null) notFound();
-	return toJobForm(details, toLocale(await getLocale()));
+	const [details, budget] = await Promise.all([
+		models.jobs.details(orgId, job.id),
+		models.budgets.get(orgId, job.id),
+	]);
+	if (details === null || budget === null) notFound();
+	return toJobForm({ job: details, caps: budget.caps, locale: toLocale(await getLocale()) });
 }
 
 /**
- * Saves the whole draft in one transaction. Typed skills and an address picked from no
- * suggestion are resolved first: matched to what we have, or added as the organization's own.
+ * Saves the whole draft in one transaction, then its budget's caps. Typed skills and an address
+ * picked from no suggestion are resolved first: matched to what we have, or added as the
+ * organization's own. Should the budget fail after the draft saved, the next save writes both.
  */
 export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm> {
 	const { orgId, userId, job } = await findDraft(jobId);
@@ -120,6 +125,7 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 		},
 	});
 	if (!saved) notFound();
+	await models.budgets.set({ orgId, jobId: job.id, caps: toCaps(form.budget) });
 	return getDraft(job.id);
 }
 
