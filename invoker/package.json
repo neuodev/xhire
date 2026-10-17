@@ -10,6 +10,7 @@
 	},
 	"dependencies": {
 		"@cloudflare/containers": "0.3.7",
+		"@xhire/common": "workspace:*",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {
