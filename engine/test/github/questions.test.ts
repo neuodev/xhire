@@ -1,4 +1,4 @@
-import { code, repository } from "@test/github/fixtures";
+import { code, pullRequest, repository } from "@test/github/fixtures";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,11 +8,18 @@ import {
 	ERROR_HANDLING,
 	MAX_PICKED,
 	PICK,
+	PULL_REQUEST_KIND,
 	SECURITY,
 	STRUCTURE,
 	TESTING,
 } from "@/github/criteria";
-import { picked, pickQuestions, QUESTION, repositoryQuestions } from "@/github/questions";
+import {
+	picked,
+	pickQuestions,
+	pullRequestQuestions,
+	QUESTION,
+	repositoryQuestions,
+} from "@/github/questions";
 
 /** Repositories named a, b, c, … in the profile's order. */
 function named(...names: string[]) {
@@ -118,5 +125,21 @@ describe("repositoryQuestions", () => {
 			QUESTION.testing,
 			QUESTION.security,
 		]);
+	});
+});
+
+describe("pullRequestQuestions", () => {
+	it("asks the kind of each pull request, numbered as the text numbers them", () => {
+		const asked = pullRequestQuestions.render({
+			pullRequests: [pullRequest(), pullRequest({ title: "Add a guide" })],
+		});
+
+		expect(Object.keys(asked)).toEqual([QUESTION.kind(1), QUESTION.kind(2)]);
+		expect(asked["kind-2"]?.criteria).toEqual(PULL_REQUEST_KIND);
+		expect(asked["kind-2"]?.instructions).toMatch(/^Pull request 2 \(# Their pull requests\): /);
+	});
+
+	it("asks nothing with no pull request", () => {
+		expect(pullRequestQuestions.render({ pullRequests: [] })).toEqual({});
 	});
 });

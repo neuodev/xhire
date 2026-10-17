@@ -1,12 +1,13 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { mockClef } from "@test/clef";
 import { type GithubVariables, mockGithub } from "@test/github";
-import { code, repository } from "@test/github/fixtures";
+import { code, pullRequest, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
+	judgeGithubPullRequests,
 	judgeGithubRepository,
 	pickGithubRepositories,
 	readGithubProfile,
@@ -397,5 +398,24 @@ describe("judgeGithubRepository", () => {
 			"error-handling",
 			"security",
 		]);
+	});
+});
+
+describe("judgeGithubPullRequests", () => {
+	it("asks Clef the kind of each pull request, over their text, and keeps what it read", async () => {
+		const requests = mockClef({ "kind-1": { fix: 0.9, feature: 0.1 } });
+
+		const { answers, read } = await judgeGithubPullRequests({ pullRequests: [pullRequest()] });
+
+		expect(answers).toEqual({ "kind-1": { fix: 0.9, feature: 0.1 } });
+		expect(requests.at(0)?.state).toBe(read);
+		expect(read).toContain("## Pull request 1: Fix the parser on empty input");
+	});
+
+	it("asks nothing of Clef with no pull request", async () => {
+		const requests = mockClef();
+
+		expect(await judgeGithubPullRequests({ pullRequests: [] })).toMatchObject({ answers: {} });
+		expect(requests).toHaveLength(0);
 	});
 });

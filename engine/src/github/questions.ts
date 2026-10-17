@@ -9,20 +9,22 @@ import {
 	MAX_PICKED,
 	PICK,
 	PICK_THRESHOLD,
+	PULL_REQUEST_KIND,
 	SECURITY,
 	STRUCTURE,
 	TESTING,
 } from "@/github/criteria";
 import type { Repository } from "@/github/profile";
 import type { RepositoryCode } from "@/github/repository";
-import { pickPrompt, repositoryPrompt } from "@/github/state";
+import { pickPrompt, pullRequestsPrompt, repositoryPrompt } from "@/github/state";
 
 /**
  * The questions Clef answers about a GitHub, declared with @xhire/common's question builder,
  * over the texts state.ts builds. First, which repositories are worth reading closely: one
  * question per repository, against the job, the repositories numbered to match the ids here.
  * Then, for each one picked, how it is built: seven questions, one request a repository, with
- * no job, as they judge craft, not fit.
+ * no job, as they judge craft, not fit. Last, what kind of change each of their pull requests
+ * to others' repositories makes, in one request.
  */
 
 /** The ids the answers come back under: pick-1, pick-2, …; then a repository's. */
@@ -35,6 +37,7 @@ export const QUESTION = {
 	testing: "testing",
 	errorHandling: "error-handling",
 	security: "security",
+	kind: (n: number) => `kind-${n}`,
 } as const;
 
 const pick = choice({
@@ -47,6 +50,20 @@ const pick = choice({
 
 /** Which repositories to read closely: pickQuestions.render({ repositories }). */
 export const pickQuestions = questions(each("repositories", pick)).about(pickPrompt);
+
+const kind = choice({
+	id: "kind-{n}",
+	instructions:
+		"Pull request {n} (@pull-requests): what kind of change does it make? Judge from its title, description and size.",
+	variables: { n: render.number() },
+	options: PULL_REQUEST_KIND,
+});
+
+/**
+ * What kind of change each of their pull requests to others' repositories makes:
+ * pullRequestQuestions.render({ pullRequests }).
+ */
+export const pullRequestQuestions = questions(each("pullRequests", kind)).about(pullRequestsPrompt);
 
 const complexity = choice({
 	id: QUESTION.complexity,

@@ -1,4 +1,4 @@
-import type { ContributionDay, OpenSource, Repository } from "@/github/profile";
+import type { ContributionDay, OpenSource, PullRequest, Repository } from "@/github/profile";
 import type { Commit, RepositoryCode, TreeFacts } from "@/github/repository";
 
 /**
@@ -94,6 +94,23 @@ export function code(overrides: Partial<RepositoryCode> = {}): RepositoryCode {
 			commit("fix: round down", { files: null }),
 		],
 		commitCount: 12,
+		...overrides,
+	};
+}
+
+/** A merged fix of theirs to acme/parser, unless overridden. */
+export function pullRequest(overrides: Partial<PullRequest> = {}): PullRequest {
+	return {
+		title: "Fix the parser on empty input",
+		body: "Closes #12.",
+		url: "https://github.com/acme/parser/pull/13",
+		repository: "acme/parser",
+		stars: 1500,
+		state: "merged",
+		createdAt: Date.UTC(2026, 8, 1),
+		additions: 20,
+		deletions: 4,
+		files: 2,
 		...overrides,
 	};
 }

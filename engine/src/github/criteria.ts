@@ -73,6 +73,24 @@ export const MAX_PULL_REQUESTS = 20;
 export const MAX_ISSUES = 20;
 
 /**
+ * What kind of change a pull request to someone else's repository makes. Clef answers it for
+ * each of their latest MAX_PULL_REQUESTS; the report keeps its probability for every option.
+ */
+export const PULL_REQUEST_KIND = {
+	docs: "Documentation only: the README, guides, comments, or typos in prose.",
+	maintenance:
+		"Upkeep that changes no behaviour: tests, CI, dependencies, formatting or refactoring.",
+	fix: "A fix: it corrects behaviour that was wrong.",
+	feature: "A feature: new behaviour, or a new capability.",
+};
+
+/**
+ * The most of a pull request's description Clef reads, in characters: 20 descriptions cut
+ * at 1,500 come to some 13K tokens.
+ */
+export const PULL_REQUEST_BODY_CHARACTERS = 1_500;
+
+/**
  * Reading a picked repository closely: what Clef reads of it. Clef counts about 2.5 characters
  * a token on code (a 12,208-character text came to 4,526 input tokens), so a repository read
  * to every cut comes to some 40K tokens, inside Clef's 64K-token context:
