@@ -1,8 +1,8 @@
 /** The frame every email shares: the logo and content on a card, in the reader's language. */
 import type { Locale, Localized } from "@xhire/common";
-import type { CSSProperties, ReactNode } from "react";
-import { Body, Container, Head, Html, Img, Link, Preview, Text } from "react-email";
-import { CAPTION, CARD_RADIUS, COLORS, SPACING } from "@/theme";
+import type { ReactNode } from "react";
+import { Body, Container, Head, Html, Img, Link, Preview, Tailwind, Text } from "react-email";
+import { TAILWIND } from "@/tailwind";
 
 /** Our site, linked under the card. */
 const SITE_URL = "https://xhire.net";
@@ -25,24 +25,6 @@ const NAME: Localized<string> = { ar: "إكس هاير", en: "Xhire" };
 /** Each language's writing direction. */
 const DIRECTION: Localized<"rtl" | "ltr"> = { ar: "rtl", en: "ltr" };
 
-/** The frame's inline styles. */
-const STYLES = {
-	page: { margin: 0, padding: `${SPACING.xl} ${SPACING.md}`, backgroundColor: COLORS.canvas },
-	/** DESIGN.md's `feature-card`. */
-	card: {
-		width: "100%",
-		padding: SPACING.xl,
-		backgroundColor: COLORS.elevated,
-		border: `1px solid ${COLORS.hairline}`,
-		borderRadius: CARD_RADIUS,
-	},
-	/** Shrinks on screens narrower than the logo, and keeps the brand's clear space under it. */
-	logo: { maxWidth: "100%", height: "auto", marginBottom: SPACING.lg },
-	footer: { ...CAPTION, marginTop: SPACING.md, textAlign: "center" },
-	/** Underlined so it reads as a link; React Email's `Link` removes the underline. */
-	link: { color: COLORS.mute, textDecorationLine: "underline" },
-} satisfies Record<string, CSSProperties>;
-
 /** Props of {@link Layout}. */
 type LayoutProps = {
 	locale: Locale;
@@ -51,35 +33,41 @@ type LayoutProps = {
 	children: ReactNode;
 };
 
-/** Wraps a template's content. The card repeats `dir`, since Gmail drops `<html>`'s. */
+/** Wraps a template's content in DESIGN.md's `feature-card`, which repeats `dir` for Gmail. */
 export function Layout({ locale, preview, children }: LayoutProps) {
 	const dir = DIRECTION[locale];
 	return (
 		<Html lang={locale} dir={dir}>
-			<Head />
-			<Preview>{preview}</Preview>
-			<Body style={STYLES.page}>
-				<Container dir={dir} width={CARD_WIDTH_PX} style={STYLES.card}>
-					<Img
-						src={`${ASSETS_URL}/logo/${locale}.png`}
-						{...LOGO_SIZE_PX[locale]}
-						alt={NAME[locale]}
-						style={STYLES.logo}
-					/>
-					{children}
-				</Container>
-				<Footer />
-			</Body>
+			<Tailwind config={TAILWIND}>
+				<Head />
+				<Preview>{preview}</Preview>
+				<Body className="m-0 bg-canvas px-4 py-8">
+					<Container
+						dir={dir}
+						width={CARD_WIDTH_PX}
+						className="w-full rounded-md border border-solid border-hairline bg-canvas-elevated p-8"
+					>
+						<Img
+							src={`${ASSETS_URL}/logo/${locale}.png`}
+							{...LOGO_SIZE_PX[locale]}
+							alt={NAME[locale]}
+							className="mb-6 h-auto max-w-full"
+						/>
+						{children}
+					</Container>
+					<Footer />
+				</Body>
+			</Tailwind>
 		</Html>
 	);
 }
 
-/** Our domain, under the card. */
+/** Our domain under the card, underlined, since React Email's `Link` removes it. */
 function Footer() {
 	return (
-		<Text style={STYLES.footer}>
-			<Link href={SITE_URL} style={STYLES.link}>
-				xhire.net
+		<Text className="mt-4 mb-0 text-center font-sans text-body-sm text-mute">
+			<Link href={SITE_URL} className="text-mute underline">
+				{new URL(SITE_URL).host}
 			</Link>
 		</Text>
 	);

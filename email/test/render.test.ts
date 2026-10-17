@@ -21,6 +21,12 @@ describe("renderEmail", () => {
 		expect(html).toContain("letter-spacing:-0.4px");
 	});
 
+	it("inlines every Tailwind class", async () => {
+		const { html } = await renderEmail(hello, { locale: "en", name: "Sara" });
+		expect(html).toContain("background-color:rgb(250,250,250)");
+		expect(html).not.toContain("class=");
+	});
+
 	it("renders a plain-text body without tags", async () => {
 		const { text } = await renderEmail(hello, { locale: "en", name: "Sara" });
 		expect(text).toContain("Hi Sara");

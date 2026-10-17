@@ -1,9 +1,9 @@
 /** A placeholder proving the setup renders, previews and sends, until the first real email. */
 import type { Locale, Localized } from "@xhire/common";
-import { Heading, Text } from "react-email";
+import { Heading } from "@/components/heading";
 import { Layout } from "@/components/layout";
+import { Paragraph } from "@/components/paragraph";
 import type { Template } from "@/render";
-import { BODY, HEADING } from "@/theme";
 
 /** The email's copy in each language. */
 const COPY: Localized<{ subject: string; greeting: (name: string) => string; body: string }> = {
@@ -31,8 +31,8 @@ export default function Hello({ locale, name }: HelloProps) {
 	const { greeting, body } = COPY[locale];
 	return (
 		<Layout locale={locale} preview={body}>
-			<Heading style={HEADING[locale]}>{greeting(name)}</Heading>
-			<Text style={BODY}>{body}</Text>
+			<Heading locale={locale}>{greeting(name)}</Heading>
+			<Paragraph>{body}</Paragraph>
 		</Layout>
 	);
 }
