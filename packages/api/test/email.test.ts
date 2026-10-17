@@ -2,7 +2,7 @@ import { CLOUDFLARE_ACCOUNT_ID } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { type Email, sendEmail } from "@/email";
+import { CloudflareEmail, type Email } from "@/email";
 
 /** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: unknown) {
@@ -15,7 +15,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const token = "cloudflare-token";
+const cloudflare = new CloudflareEmail({ token: "cloudflare-token" });
 
 const email: Email = {
 	to: "sara@example.com",
@@ -25,11 +25,12 @@ const email: Email = {
 	replyTo: "hr@example.com",
 };
 
-describe("sendEmail", () => {
+describe("send", () => {
 	it("sends the email from our address and returns its id", async () => {
 		const fetch = respond(200, { success: true, errors: [], result: { message_id: "m_1" } });
+		const { signal } = new AbortController();
 
-		const id = await sendEmail({ token, ...email });
+		const id = await cloudflare.send(email, { signal });
 
 		expect(id).toBe("m_1");
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
@@ -40,6 +41,7 @@ describe("sendEmail", () => {
 			method: "POST",
 			headers: { authorization: "Bearer cloudflare-token" },
 		});
+		expect(init?.signal).toBe(signal);
 		expect(JSON.parse(String(init?.body))).toEqual({
 			from: { address: "noreply@xhire.net", name: "xhire" },
 			to: "sara@example.com",
@@ -54,7 +56,7 @@ describe("sendEmail", () => {
 		const body = { success: false, errors: [{ code: 10001, message: "invalid_request_schema" }] };
 		respond(400, body);
 
-		const error = await sendEmail({ token, ...email }).catch((e) => e);
+		const error = await cloudflare.send(email).catch((e) => e);
 
 		expect(error).toMatchObject({
 			name: "EmailRequestRejected",
@@ -66,6 +68,6 @@ describe("sendEmail", () => {
 	it("throws when Cloudflare's answer has no id", async () => {
 		respond(200, { success: true, errors: [], result: {} });
 
-		await expect(sendEmail({ token, ...email })).rejects.toThrow(ZodError);
+		await expect(cloudflare.send(email)).rejects.toThrow(ZodError);
 	});
 });

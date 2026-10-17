@@ -5,7 +5,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { sendEmail } from "@xhire/api";
+import { CloudflareEmail } from "@xhire/api";
 import { z } from "zod";
 
 const ENV_FILE = new URL("../.env", import.meta.url);
@@ -23,10 +23,11 @@ if (!settings.success) {
 	process.exit(1);
 }
 
-const id = await sendEmail({
-	...settings.data,
+const { token, to } = settings.data;
+const id = await new CloudflareEmail({ token }).send({
+	to,
 	subject: "xhire test email",
 	html: `<p>${MESSAGE}</p>`,
 	text: MESSAGE,
 });
-console.log(`sent ${id} to ${settings.data.to}`);
+console.log(`sent ${id} to ${to}`);
