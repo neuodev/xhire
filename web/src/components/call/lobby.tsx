@@ -247,7 +247,7 @@ function Pickers({ tracks, room }: { tracks: Tracks; room: Room }) {
 	);
 }
 
-/** The devices of one kind; hidden when the browser lists none, as Firefox does for speakers. */
+/** The devices of one kind; hidden when the browser lists none. */
 function Picker({
 	kind,
 	track,
@@ -272,7 +272,7 @@ function Picker({
 	const options = devices.map((device) => ({ value: device.deviceId, label: device.label, icon }));
 	return (
 		<Select
-			value={inUse(activeDeviceId, track)}
+			value={inUse(activeDeviceId, track, devices)}
 			options={options}
 			aria-label={label}
 			track={id}
@@ -283,9 +283,16 @@ function Picker({
 	);
 }
 
-/** The device `track` plays from: LiveKit says "default" until a pick, which names no camera. */
-function inUse(active: string, track: LocalAudioTrack | LocalVideoTrack | undefined): string {
-	const device = track?.mediaStreamTrack.getSettings().deviceId;
-	if (device === undefined) return active;
-	return device;
+/**
+ * The listed device in use. LiveKit says "default" until a pick, which names no camera and, in
+ * Firefox, no speaker; the first listed is then the system's default.
+ */
+function inUse(
+	active: string,
+	track: LocalAudioTrack | LocalVideoTrack | undefined,
+	devices: MediaDeviceInfo[],
+): string | null {
+	const device = track?.mediaStreamTrack.getSettings().deviceId ?? active;
+	if (devices.some(({ deviceId }) => deviceId === device)) return device;
+	return devices.at(0)?.deviceId ?? null;
 }
