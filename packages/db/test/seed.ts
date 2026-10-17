@@ -1,6 +1,7 @@
-import { newSha256, newUserId } from "@test/fixtures";
+import { newOrgId, newSha256, newUserId } from "@test/fixtures";
 import type { OrgId, UserId } from "@xhire/common";
 
+import { Applications } from "@/models/applications";
 import { Candidates } from "@/models/candidates";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
@@ -10,6 +11,7 @@ import type { Job } from "@/schemas/jobs";
 
 /** Rows the model tests build on, made through the models as the app makes them. */
 
+const applications = new Applications();
 const candidates = new Candidates();
 const jobs = new Jobs();
 const locations = new Locations();
@@ -45,6 +47,22 @@ export async function candidate({
 	});
 	if (saved.cv === null) throw new Error("onboarding should add the CV");
 	return { userId, cv: saved.cv };
+}
+
+/** An application and the ids around it: the organisation and job it is to. */
+export type Applied = { orgId: OrgId; jobId: string; applicationId: string };
+
+/**
+ * A fresh candidate's application to a fresh open job of the organisation: a new organisation
+ * unless one is given.
+ */
+export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
+	const { userId, cv } = await candidate();
+	const open = await job(orgId);
+	const salary = { salaryMin: 20000, salaryMax: 30000 };
+	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+	if (applied === null) throw new Error("the candidate should have applied");
+	return { orgId, jobId: open.id, applicationId: applied.id };
 }
 
 /** A complete job, published unless asked to stay a draft. */

@@ -6,11 +6,13 @@
  *
  *   applied → call → task → interview → shortlist
  *
- * Each stage holds at most the candidates who got through the one before it: 150 apply, 45
- * of them get the screening call, 20 of those take the technical task, 10 of those are
- * interviewed, 5 of those are shortlisted. The company pays per candidate per stage; the
+ * Each stage holds at most the candidates who got through the one before it: 150 apply and
+ * are analysed, 45 of them get the screening interview, 20 of those take the assessment, 10
+ * of those get the technical interview, 5 of those are shortlisted. The company pays per candidate per stage; the
  * shortlist is free, since it is what the other stages produce rather than more work.
  */
+
+import { STAGE_PRICES, toEgp } from "@xhire/common";
 
 /**
  * The stages in order. Everything below follows this list, so adding a stage means adding
@@ -27,17 +29,17 @@ export type PaidStage = (typeof PAID)[number];
 export type Counts = Record<Stage, number>;
 
 /**
- * The price per candidate at each paid stage, in EGP. These are the cost model's prices
- * (src/cost) as the pricing simulator at /dev/pricing shows them, and the simulator opens on
- * them: screening and the technical task at about a 70% gross margin, the screening call and
- * the interview lower (60% and 56%) to keep the two calls within reach. Change them here, and
- * both the landing and the simulator follow.
+ * The price per candidate at each paid stage, in EGP: the prices we charge
+ * (STAGE_PRICES in @xhire/common), which the pricing simulator at /dev/pricing opens on too.
+ * Candidate analysis and the assessment are at about a 70% gross margin, the screening and
+ * technical interviews lower (60% and 56%) to keep the two calls within reach. Change them in
+ * STAGE_PRICES, and the charges, the landing and the simulator all follow.
  */
 export const PRICE: Record<PaidStage, number> = {
-	applied: 8,
-	call: 60,
-	task: 12,
-	interview: 220,
+	applied: toEgp(STAGE_PRICES["candidate-analysis"]),
+	call: toEgp(STAGE_PRICES["screening-interview"]),
+	task: toEgp(STAGE_PRICES.assessment),
+	interview: toEgp(STAGE_PRICES["technical-interview"]),
 };
 
 /** Off the whole bill, for everyone who joins the waitlist before launch. */

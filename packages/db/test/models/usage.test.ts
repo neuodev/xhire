@@ -1,28 +1,14 @@
-import { newOrgId } from "@test/fixtures";
-import { candidate, job } from "@test/seed";
+import { type Applied, application } from "@test/seed";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { Applications } from "@/models/applications";
 import { Usage } from "@/models/usage";
 import { type ModelUsage, ModelUsageSchema } from "@/schemas/usage";
 
-const applications = new Applications();
 const usage = new Usage();
 
-/** A fresh application, and the organisation and job it is to. */
-async function application() {
-	const { userId, cv } = await candidate();
-	const orgId = newOrgId();
-	const open = await job(orgId);
-	const salary = { salaryMin: 20000, salaryMax: 30000 };
-	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
-	if (applied === null) throw new Error("the candidate should have applied");
-	return { orgId, jobId: open.id, applicationId: applied.id };
-}
-
 /** Clef picking a candidate's repositories: 26,050 input tokens at $0.24 per million. */
-function pick(ids: Awaited<ReturnType<typeof application>>): ModelUsage {
+function pick(ids: Applied): ModelUsage {
 	return {
 		id: crypto.randomUUID(),
 		...ids,
