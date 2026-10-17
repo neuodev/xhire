@@ -24,14 +24,19 @@ describe("AgentMetadataSchema", () => {
 		).toBe(false);
 	});
 
+	const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
+
 	it.each(["screening-interview", "technical-interview"])("accepts a %s call", (task) => {
-		const call = { task, locale: "en" };
+		const call = { task, applicationId, locale: "en" };
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 	});
 
-	it("rejects a call with a bad locale or extra context", () => {
-		const call = { task: "screening-interview", locale: "ar" };
+	it("rejects a call with a bad locale, no or a bad application id, or extra context", () => {
+		const call = { task: "screening-interview", applicationId, locale: "ar" };
+		const { applicationId: _, ...anonymous } = call;
 		expect(AgentMetadataSchema.safeParse({ ...call, locale: "fr" }).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse(anonymous).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, applicationId: "1" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, jobId: metadata.jobId }).success).toBe(false);
 	});
 });

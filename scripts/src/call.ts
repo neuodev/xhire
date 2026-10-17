@@ -1,6 +1,7 @@
 /**
  * Prints a link to a test voice call with our agent on LiveKit's test page, using the local
- * LiveKit server from agents/.env.
+ * LiveKit server from agents/.env. The call is about a made-up application, so its recordings
+ * land under recordings/<a new uuid>/ in MinIO's xhire bucket.
  *
  * Usage: pnpm scripts call -- [task] [locale]
  *   task    a voice task in @xhire/common. Default: screening-interview
@@ -23,7 +24,7 @@ const livekit = z
 	});
 
 const [task = "screening-interview", locale = "ar"] = process.argv.slice(2);
-const metadata = AgentMetadataSchema.parse({ task, locale });
+const metadata = AgentMetadataSchema.parse({ task, applicationId: crypto.randomUUID(), locale });
 
 const token = new AccessToken(livekit.apiKey, livekit.apiSecret, { identity: "tester", ttl: "1h" });
 // A new room each run, so LiveKit applies the agent's dispatch.
