@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
 import { UserIdSchema } from "@xhire/common";
-import { models } from "@xhire/db/node";
+import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadApplication } from "@/activities/application";
@@ -48,6 +48,20 @@ describe("holdCharge", () => {
 
 		expect(failure).toBeInstanceOf(ApplicationFailure);
 		expect(failure).toMatchObject({ type: "InsufficientCredit", nonRetryable: false });
+	});
+
+	it("fails as BudgetReached, to be tried again, once the job took the stage's cap", async () => {
+		const { applicationId, orgId } = await funded(10_000);
+		const { jobId } = await loadApplication(applicationId);
+		await models.budgets.set({ orgId, jobId, caps: { ...NO_CAPS, "candidate-analysis": 0 } });
+
+		const failure = await holdCharge({
+			id: crypto.randomUUID(),
+			applicationId,
+			stage: "candidate-analysis",
+		}).catch((error: unknown) => error);
+
+		expect(failure).toMatchObject({ type: "BudgetReached", nonRetryable: false });
 	});
 
 	it("fails without retry for an application that does not exist", async () => {

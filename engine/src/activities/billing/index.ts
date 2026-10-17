@@ -13,10 +13,12 @@ import { models, type Transaction } from "@xhire/db/node";
  * holding again gives the charge already made (see Transactions.hold). `id` is the workflow's,
  * the same on every attempt.
  *
- * When the organisation's available credit falls short, it fails as InsufficientCredit, which
- * the workflow's retry policy tries again, well spaced and without end, so the application
- * waits until the organisation tops up. An application that does not exist fails without
- * retry: holding again finds nothing more.
+ * Two refusals pass, and the workflow's retry policy tries again, well spaced and without end,
+ * so the application waits:
+ *   BudgetReached       the job took as many candidates through the stage as its budget
+ *                       allows (see Budgets), until the recruiter raises it;
+ *   InsufficientCredit  the organisation's available credit falls short, until it tops up.
+ * An application that does not exist fails without retry: holding again finds nothing more.
  */
 export async function holdCharge({
 	id,
@@ -29,8 +31,14 @@ export async function holdCharge({
 }): Promise<Transaction> {
 	const charge = await models.transactions.hold({ id, applicationId, stage });
 	if (charge !== null) return charge;
-	if ((await models.applications.byId(applicationId)) === null)
+	const application = await models.applications.byId(applicationId);
+	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+	if (await models.budgets.isStageFull({ jobId: application.jobId, stage }))
+		throw ApplicationFailure.retryable(
+			`The job of application ${applicationId} took all the candidates its budget allows for ${stage}`,
+			"BudgetReached",
+		);
 	throw ApplicationFailure.retryable(
 		`Not enough credit for ${stage} of application ${applicationId}`,
 		"InsufficientCredit",
