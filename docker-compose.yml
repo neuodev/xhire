@@ -31,8 +31,9 @@ services:
       timeout: 5s
       retries: 5
 
-  # One bucket for all Temporal data; archived histories and visibility records live under
-  # the `archive/history` and `archive/visibility` prefixes.
+  # Two buckets: `temporal-data` for all Temporal data, archived histories and visibility
+  # records under the `archive/history` and `archive/visibility` prefixes; and `xhire`, R2's
+  # bucket of the same name, where Egress uploads interview recordings under `recordings/`.
   minio-init:
     image: minio/mc:RELEASE.2025-04-08T15-39-49Z
     container_name: xhire-minio-init
@@ -43,7 +44,8 @@ services:
     command:
       - |
         mc alias set local http://minio:9000 minioadmin minioadmin &&
-        mc mb --ignore-existing local/temporal-data
+        mc mb --ignore-existing local/temporal-data &&
+        mc mb --ignore-existing local/xhire
     restart: "no"
 
   # Single process running every Temporal service role. Persistence is two SQLite files
@@ -136,12 +138,15 @@ services:
   # instead of the usual 50000-60000 range, which Docker publishes slowly. Media candidates
   # advertise 127.0.0.1, so clients on this machine (the browser, and the agent run with
   # `pnpm agent dev`) connect; a client in another container would not, which is why the
-  # agent runs on the host in development. The VPS uses host networking instead.
+  # agent runs on the host in development, and Egress shares this container's network. The VPS
+  # uses host networking instead.
   livekit:
     image: livekit/livekit-server:v1.13.7
     container_name: xhire-livekit
     restart: unless-stopped
     command: ["--config", "/etc/livekit.yaml"]
+    depends_on:
+      - redis
     configs:
       - source: livekit_config
         target: /etc/livekit.yaml
@@ -150,6 +155,38 @@ services:
       - "7880:7880"
       - "7881:7881"
       - "7882:7882/udp"
+      # Egress's health check, which lists its active egresses: Egress shares this container's
+      # network, so its port is published here. Loopback only.
+      - "127.0.0.1:9090:9090"
+
+  # The bus between LiveKit and Egress: LiveKit sends each StartEgress request over it, and an
+  # Egress with room to spare takes it. On the VPS it is reachable from Cloudflare Containers,
+  # with TLS and a password; locally it is plaintext and stays on Docker's network.
+  redis:
+    image: redis:8.8.3-alpine
+    container_name: xhire-redis
+    restart: unless-stopped
+
+  # Records interviews: an audio-only room composite (both voices in one file, without Chrome)
+  # and the candidate's camera track as it is, uploaded to MinIO's `xhire` bucket. It joins
+  # rooms like a participant, so it shares LiveKit's network for the 127.0.0.1 media
+  # candidates. On production it runs on Cloudflare Containers (invoker/), one per interview.
+  egress:
+    image: livekit/egress:v1.15.0
+    container_name: xhire-egress
+    restart: unless-stopped
+    network_mode: "service:livekit"
+    depends_on:
+      livekit:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      - EGRESS_CONFIG_FILE=/etc/egress.yaml
+    configs:
+      - source: egress_config
+        target: /etc/egress.yaml
+        mode: 0444
 
   # The UI cannot send a token, so it joins the temporal container's network and talks to
   # internal-frontend on loopback. If the temporal container restarts on its own, restart
@@ -178,6 +215,33 @@ configs:
           node_ip: 127.0.0.1
       keys:
           devkey: secret
+      redis:
+          address: redis:6379
+      logging:
+          level: info
+
+  # Egress, with LiveKit's local key pair, uploading to MinIO as R2's stand-in. Its health
+  # check (GET / on 9090) lists the active egresses, which is how the invoker tells, on
+  # production, that a container is idle and can stop. An interview that runs past the
+  # session limit ends its egress there, so a stuck room never records for ever.
+  egress_config:
+    content: |
+      api_key: devkey
+      api_secret: secret
+      ws_url: ws://127.0.0.1:7880
+      redis:
+          address: redis:6379
+      health_port: 9090
+      session_limits:
+          file_output_max_duration: 1h
+      storage:
+          s3:
+              access_key: minioadmin
+              secret: minioadmin
+              region: us-east-1
+              endpoint: http://minio:9000
+              bucket: xhire
+              force_path_style: true
       logging:
           level: info
 
