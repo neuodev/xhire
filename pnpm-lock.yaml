@@ -320,6 +320,9 @@ importers:
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
+      '@xhire/email':
+        specifier: workspace:*
+        version: link:../email
       livekit-server-sdk:
         specifier: 2.19.1
         version: 2.19.1
