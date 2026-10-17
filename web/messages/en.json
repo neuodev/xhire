@@ -185,7 +185,8 @@
 		"applications": "Applications",
 		"profile": "Profile",
 		"billing": "Billing",
-		"settings": "Settings"
+		"settings": "Settings",
+		"companies": "Companies"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -251,7 +252,7 @@
 	"billing": {
 		"title": "Billing",
 		"loading": "Loading billing",
-		"money": "{amount} EGP",
+		"money": "<amount></amount> EGP",
 		"stages": {
 			"candidate-analysis": "Candidate analysis",
 			"screening-interview": "Screening interview",
@@ -286,6 +287,46 @@
 			"statuses": {
 				"charge": { "pending": "Held", "cancelled": "Returned" },
 				"purchase": { "pending": "Processing", "cancelled": "Not completed" }
+			}
+		}
+	},
+	"admin": {
+		"companies": {
+			"title": "Companies",
+			"loading": "Loading companies",
+			"search": "Search",
+			"searchPlaceholder": "Nile Labs",
+			"empty": "No company matches this search.",
+			"summary": "{members, plural, one {# member} other {# members}} · joined {joined}",
+			"pages": "Pages",
+			"page": "Page {page} of {pages}",
+			"previous": "Previous",
+			"next": "Next"
+		},
+		"company": {
+			"loading": "Loading the company",
+			"credit": "Credit",
+			"available": "Available",
+			"balance": "Balance",
+			"held": "Held for candidates in a stage",
+			"members": "Members",
+			"noName": "No name yet",
+			"roles": {
+				"admin": "Admin",
+				"member": "Member"
+			}
+		},
+		"grant": {
+			"amount": "Credit to add (EGP)",
+			"amountPlaceholder": "5,000",
+			"note": "Why",
+			"notePlaceholder": "Pilot: their first two jobs",
+			"submit": "Add credit",
+			"errors": {
+				"required": "Fill this in.",
+				"tooLarge": "Add at most {max} EGP at a time.",
+				"tooLong": "This is too long.",
+				"failed": "We couldn't add the credit. Try again."
 			}
 		}
 	},

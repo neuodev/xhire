@@ -37,6 +37,9 @@ export const ROUTES = {
 	cOnboarding: "/c/onboarding",
 	/** One of the candidate's CVs, the PDF itself, for them to open. */
 	cCv: "/c/cvs/:id",
+	/** Our own team's side, under /admin: every company, and one company's credit and members. */
+	admin: "/admin",
+	adminCompany: "/admin/companies/:id",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	/** A published job's public page, at its short code: the link recruiters share. */
