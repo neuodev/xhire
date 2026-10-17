@@ -3,12 +3,13 @@ import { prompt, render, section } from "@xhire/common";
 import {
 	COMMIT_WINDOW_YEARS,
 	MAX_TREE_PATHS,
+	PULL_REQUEST_BODY_CHARACTERS,
 	SOURCE_CHARACTERS,
 	TEST_CHARACTERS,
 } from "@/github/criteria";
-import type { Repository } from "@/github/profile";
+import type { PullRequest, Repository } from "@/github/profile";
 import type { Commit, FileText, RepositoryCode } from "@/github/repository";
-import { type JobBrief, jobSection, jobValues } from "@/screening/job";
+import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
 /**
  * The texts Clef reads about a GitHub (its "state"), with the questions in questions.ts:
@@ -18,8 +19,10 @@ import { type JobBrief, jobSection, jobValues } from "@/screening/job";
  *   repositoryState  one repository read closely: its details, tree, README, manifests,
  *                    their commits, and samples of its source and test files: at most some
  *                    40K tokens.
+ *   pullRequestsState  their latest pull requests to others' repositories, numbered to match
+ *                    the kind questions, each with its description: at most some 15K tokens.
  *
- * Both stay inside Clef's 64K-token context; github/criteria.ts has the measures.
+ * All stay inside Clef's 64K-token context; github/criteria.ts has the measures.
  */
 
 /** The date part of an ISO timestamp: "2026-10-16" of "2026-10-16T09:30:00.000Z". */
@@ -277,5 +280,72 @@ export function repositoryState({
 		commits: code.commits,
 		sources: code.sources,
 		tests: code.tests,
+	});
+}
+
+/**
+ *   ## Pull request 1: Fix the parser on empty input
+ *
+ *   Repository: acme/parser, 1500 stars
+ *   State: merged, opened 2026-09-01
+ *   Changed: +20 −4 in 2 files
+ *
+ *   Closes #12.
+ */
+const pullRequest = section({
+	level: 2,
+	title: "Pull request {n}: {title}",
+	body: `
+		Repository: {repository}, {stars} stars
+		State: {state}, opened {createdAt}
+		Changed: +{additions} −{deletions} in {files} files
+
+		{body}
+	`,
+	variables: {
+		n: render.number(),
+		title: render.string(),
+		repository: render.string(),
+		stars: render.number(),
+		state: render.string(),
+		createdAt: day,
+		additions: render.number(),
+		deletions: render.number(),
+		files: render.number(),
+		body: render.optionalString("(no description)"),
+	},
+});
+
+const pullRequests = section({
+	id: "pull-requests",
+	title: "Their pull requests",
+	body: `
+		The candidate's latest pull requests to public repositories they do not own, newest first, each description cut at ${PULL_REQUEST_BODY_CHARACTERS} characters.
+
+		{pullRequests}
+	`,
+	variables: { pullRequests: render.array(pullRequest, "(none)", "\n\n") },
+});
+
+/** The text of their pull requests, which questions.ts's pullRequestQuestions are about. */
+export const pullRequestsPrompt = prompt(pullRequests);
+
+/**
+ *   pullRequestsState({ pullRequests }) →
+ *     # Their pull requests
+ *     The candidate's latest pull requests … ## Pull request 1: Fix the parser on empty input …
+ */
+export function pullRequestsState({
+	pullRequests: all,
+}: {
+	pullRequests: readonly PullRequest[];
+}): string {
+	return pullRequestsPrompt.render({
+		// Each with its number, its description cut; the section reads only the fields it names.
+		pullRequests: all.map((item, index) => ({
+			...item,
+			n: index + 1,
+			body: item.body === null ? null : cut(item.body, PULL_REQUEST_BODY_CHARACTERS),
+		})),
 	});
 }

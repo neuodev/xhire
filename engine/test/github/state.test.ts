@@ -1,8 +1,9 @@
-import { code, facts, repository } from "@test/github/fixtures";
+import { code, facts, pullRequest, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { pickState, repositoryState } from "@/github/state";
+import { PULL_REQUEST_BODY_CHARACTERS } from "@/github/criteria";
+import { pickState, pullRequestsState, repositoryState } from "@/github/state";
 
 describe("pickState", () => {
 	it("reads the job, then every repository, numbered, with the opening of its README", () => {
@@ -127,5 +128,47 @@ describe("repositoryState", () => {
 			"newest first, each with the lines it added and removed and the files it changed:\n\n(none)",
 		);
 		expect(text.endsWith("each cut at 8000 characters:\n\n(none)")).toBe(true);
+	});
+});
+
+describe("pullRequestsState", () => {
+	it("reads each pull request, numbered, with its description cut", () => {
+		const text = pullRequestsState({
+			pullRequests: [
+				pullRequest(),
+				pullRequest({
+					title: "Add a guide",
+					state: "open",
+					body: "x".repeat(PULL_REQUEST_BODY_CHARACTERS + 1),
+				}),
+				pullRequest({ title: "Bump zod", body: null, state: "closed" }),
+			],
+		});
+
+		expect(text.startsWith("# Their pull requests\n\nThe candidate's latest pull requests")).toBe(
+			true,
+		);
+		expect(text).toContain(
+			[
+				"## Pull request 1: Fix the parser on empty input",
+				"",
+				"Repository: acme/parser, 1500 stars",
+				"State: merged, opened 2026-09-01",
+				"Changed: +20 −4 in 2 files",
+				"",
+				"Closes #12.",
+			].join("\n"),
+		);
+		expect(text).toContain(`## Pull request 2: Add a guide`);
+		expect(text).toContain(`${"x".repeat(PULL_REQUEST_BODY_CHARACTERS - 1)}…`);
+		expect(
+			text.endsWith(
+				"State: closed, opened 2026-09-01\nChanged: +20 −4 in 2 files\n\n(no description)",
+			),
+		).toBe(true);
+	});
+
+	it("says when there is none", () => {
+		expect(pullRequestsState({ pullRequests: [] }).endsWith("characters.\n\n(none)")).toBe(true);
 	});
 });

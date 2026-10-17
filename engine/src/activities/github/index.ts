@@ -10,10 +10,10 @@ import {
 import { ask, type Judgement } from "@/clients/clef";
 import { graphql } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
-import type { GithubProfile, Repository } from "@/github/profile";
-import { pickQuestions, repositoryQuestions } from "@/github/questions";
+import type { GithubProfile, PullRequest, Repository } from "@/github/profile";
+import { pickQuestions, pullRequestQuestions, repositoryQuestions } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
-import { pickState, repositoryState } from "@/github/state";
+import { pickState, pullRequestsState, repositoryState } from "@/github/state";
 import { cut, type JobBrief } from "@/screening/job";
 
 /**
@@ -102,5 +102,21 @@ export async function judgeGithubRepository({
 }): Promise<Judgement> {
 	const read = repositoryState({ repository, code });
 	const questions = repositoryQuestions.render({ code });
+	return { answers: await ask({ state: read, questions, images: [] }), read };
+}
+
+/**
+ * Asks Clef what kind of change each of their latest pull requests to others' repositories
+ * makes (github/questions.ts, pullRequestQuestions): docs, maintenance, a fix or a feature.
+ * With none, Clef is not called, and the answers are empty.
+ */
+export async function judgeGithubPullRequests({
+	pullRequests,
+}: {
+	pullRequests: PullRequest[];
+}): Promise<Judgement> {
+	const read = pullRequestsState({ pullRequests });
+	const questions = pullRequestQuestions.render({ pullRequests });
+	if (Object.keys(questions).length === 0) return { answers: {}, read };
 	return { answers: await ask({ state: read, questions, images: [] }), read };
 }
