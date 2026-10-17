@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createWaha, type WhatsAppText } from "@/waha";
+import { Waha, type WhatsAppText } from "@/waha";
 
 const BASE_URL = "http://localhost:3100";
 const API_KEY = "waha_test";
 
-const waha = createWaha({ url: BASE_URL, apiKey: API_KEY });
+const waha = new Waha({ url: BASE_URL, apiKey: API_KEY });
 
 const message: WhatsAppText = { to: "12025550123", text: "Your interview is tomorrow at 10" };
 
