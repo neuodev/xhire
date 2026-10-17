@@ -271,6 +271,9 @@ importers:
 
   scripts:
     dependencies:
+      '@xhire/api':
+        specifier: workspace:*
+        version: link:../packages/api
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
