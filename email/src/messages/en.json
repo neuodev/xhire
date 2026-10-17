@@ -9,5 +9,11 @@
 		"subject": "A test email from Xhire",
 		"greeting": "Hi {name}",
 		"body": "You got this email, so sending works."
+	},
+	"interview": {
+		"subject": "Your interview is ready",
+		"greeting": "Hi {name}",
+		"body": "A voice interview with the assistant. Start it whenever you like.",
+		"start": "Start the interview"
 	}
 }
