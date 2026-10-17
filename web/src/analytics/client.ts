@@ -2,6 +2,8 @@ import type { CallTask } from "@xhire/common";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Role } from "@/auth/metadata";
+import type { Browser } from "@/components/call/browser";
+import type { Device, Reason } from "@/components/call/problems";
 
 /**
  * Product analytics through Mixpanel, in the browser only. Without NEXT_PUBLIC_MIXPANEL_TOKEN
@@ -28,13 +30,23 @@ type Events = {
 	"waitlist-joined": Record<string, never>;
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
+	/** The lobby could not open the devices; `browser` is null when we do not support it. */
+	"lobby-blocked": { task: CallTask; reason: Reason; device: Device; browser: Browser | null };
+	/** The lobby's checks passed, so the candidate can join. */
+	"lobby-ready": { task: CallTask };
 	"call-joined": { task: CallTask };
 	/** `seconds` from clicking join to leaving. */
 	"call-left": { task: CallTask; seconds: number };
 	/** The agent finished the interview and left; `seconds` from clicking join. */
 	"call-finished": { task: CallTask; seconds: number };
-	/** Devices denied, LiveKit unreachable, a drop mid-call, or the agent never joining. */
-	"call-failed": { task: CallTask; reason: "denied" | "unreachable" | "dropped" | "unavailable" };
+	/**
+	 * Devices denied, LiveKit unreachable, a drop mid-call, the agent never joining, or the camera
+	 * off too long.
+	 */
+	"call-failed": {
+		task: CallTask;
+		reason: "denied" | "unreachable" | "dropped" | "unavailable" | "paused";
+	};
 	/** The first time in a call the user moves their camera tile. */
 	"call-camera-moved": Record<string, never>;
 };

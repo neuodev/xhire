@@ -1,0 +1,283 @@
+"use client";
+
+import { useMediaDeviceSelect } from "@livekit/components-react";
+import { type CallTask, safePromise } from "@xhire/common";
+import type { LocalAudioTrack, LocalVideoTrack, Room } from "livekit-client";
+import { type LucideIcon, Mic, Video, Volume2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useState } from "react";
+
+import { track } from "@/analytics/client";
+import { platform } from "@/components/call/browser";
+import { Checklist } from "@/components/call/checklist";
+import { useVoice } from "@/components/call/checks";
+import { chime } from "@/components/call/chime";
+import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
+import { Drawing } from "@/components/call/drawings";
+import { Remedy, Title } from "@/components/call/help";
+import type { Problem } from "@/components/call/problems";
+import { Voice } from "@/components/call/voice";
+import { Button } from "@/components/common/button";
+import { Select } from "@/components/common/select";
+import { Skeleton } from "@/components/common/skeleton";
+import { useCopy } from "@/hooks/copy";
+
+type Props = { title: string; task: CallTask; room: Room; join: () => void };
+
+/** Before the call: the candidate checks their camera, mic and speaker, then joins. */
+export function Lobby(props: Props) {
+	const { preview, retry } = usePreview();
+	useBlocked(props.task, preview.state === "failed" ? preview.problem : null);
+	if (preview.state === "opening") return <Opening title={props.title} />;
+	if (preview.state === "failed") return <Trouble problem={preview.problem} retry={retry} />;
+	return <Ready {...props} tracks={preview} />;
+}
+
+/** Reports each new problem once, not every retry that meets it again. */
+function useBlocked(task: CallTask, problem: Problem | null): void {
+	const reason = problem?.reason;
+	const device = problem?.device;
+	useEffect(() => {
+		if (reason === undefined || device === undefined) return;
+		track("lobby-blocked", { task, reason, device, browser: platform().browser });
+	}, [task, reason, device]);
+}
+
+/** The camera and pickers on the start side, the title, checks and Join on the end side. */
+function Shell({ children }: { children: ReactNode }) {
+	return (
+		<main className="mx-auto grid w-full max-w-5xl flex-1 content-center items-center gap-8 overflow-y-auto p-6 md:grid-cols-[3fr_2fr] md:gap-12">
+			{children}
+		</main>
+	);
+}
+
+/** The lobby's shape while the devices open. */
+function Opening({ title }: { title: string }) {
+	const t = useTranslations("call.lobby");
+	return (
+		<Shell>
+			<div role="status" className="flex flex-col gap-3">
+				<div className="relative">
+					<Skeleton className="aspect-video w-full rounded-lg" />
+					<Asking />
+				</div>
+				<Skeleton className="h-9 w-full" />
+				<span className="sr-only">{t("opening")}</span>
+			</div>
+			<Panel title={title}>
+				<Skeleton className="h-48 w-full rounded-md" />
+				<Skeleton className="h-11 w-28 rounded-pill" />
+			</Panel>
+		</Shell>
+	);
+}
+
+/** Points to the browser's prompt, then to its address bar icon once it may be hidden. */
+function Asking() {
+	const t = useTranslations("call.lobby");
+	const prompt = usePrompt();
+	if (prompt === null) return null;
+	return (
+		<p className="absolute inset-x-0 bottom-4 px-4 text-center text-body-md text-ink">
+			{t(prompt)}
+		</p>
+	);
+}
+
+/** A problem's drawing where the camera would be, then what happened and what to do. */
+function Trouble({ problem, retry }: { problem: Problem; retry: () => void }) {
+	return (
+		<Shell>
+			<div className="grid aspect-video w-full place-items-center rounded-lg border border-hairline bg-canvas-elevated p-6">
+				<Drawing problem={problem} />
+			</div>
+			<div aria-live="polite" className="flex flex-col items-start gap-4">
+				<h1 className="text-heading-md text-ink">
+					<Title problem={problem} />
+				</h1>
+				<Remedy problem={problem} />
+				<Fix problem={problem} retry={retry} />
+			</div>
+		</Shell>
+	);
+}
+
+/**
+ * Allow brings a closed prompt back, Copy link moves the interview to a phone or another browser,
+ * and Try again covers the rest.
+ */
+function Fix({ problem, retry }: { problem: Problem; retry: () => void }) {
+	const t = useTranslations("call");
+	if (problem.reason === "dismissed")
+		return (
+			<Button size="lg" track="allow-devices" onClick={retry}>
+				{t("lobby.allow")}
+			</Button>
+		);
+	if (problem.reason === "missing" || problem.reason === "unsupported") return <CopyLink />;
+	return (
+		<Button size="lg" variant="secondary" track="retry-devices" onClick={retry}>
+			{t("retry")}
+		</Button>
+	);
+}
+
+/** Copies this page's link, to open the interview elsewhere. */
+function CopyLink() {
+	const t = useTranslations("call.lobby");
+	const { copied, copy } = useCopy();
+	const label = copied ? t("copied") : t("copyLink");
+	return (
+		<Button
+			size="lg"
+			variant="secondary"
+			track="copy-call-link"
+			onClick={() => void copy(window.location.href)}
+		>
+			{label}
+		</Button>
+	);
+}
+
+/** Both devices live: the checks run, and Join opens once the mic hears the candidate. */
+function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) {
+	const t = useTranslations("call");
+	const voice = useVoice(tracks.microphone);
+	const [joining, setJoining] = useState(false);
+	useEffect(() => {
+		if (voice.heard) track("lobby-ready", { task });
+	}, [voice.heard, task]);
+
+	async function enter() {
+		setJoining(true);
+		// A device the room cannot switch to leaves it on the default one.
+		await safePromise(handOver(room, tracks));
+		join();
+	}
+
+	return (
+		<Shell>
+			<div className="flex flex-col gap-3">
+				<Tile camera={tracks.camera} speaking={voice.speaking} />
+				<Pickers tracks={tracks} room={room} />
+			</div>
+			<Panel title={title}>
+				<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
+				<p className="text-body-md text-body">{t("recorded")}</p>
+				<Button size="lg" track="join-call" disabled={!voice.heard || joining} onClick={enter}>
+					{t("join")}
+				</Button>
+			</Panel>
+		</Shell>
+	);
+}
+
+/** Plays `camera` in `video` while both are there. */
+function useAttached(camera: LocalVideoTrack, video: HTMLVideoElement | null): void {
+	useEffect(() => {
+		if (video === null) return;
+		camera.attach(video);
+		return () => void camera.detach(video);
+	}, [camera, video]);
+}
+
+/** The call's title above what follows it. */
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<div className="flex flex-col items-start gap-6">
+			<h1 className="text-heading-md text-ink">{title}</h1>
+			{children}
+		</div>
+	);
+}
+
+/** The candidate's camera, mirrored as a mirror shows a face, with their voice in the corner. */
+function Tile({ camera, speaking }: { camera: LocalVideoTrack; speaking: boolean }) {
+	const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+	useAttached(camera, video);
+	return (
+		<div className="relative aspect-video w-full overflow-hidden rounded-lg border border-hairline bg-canvas-elevated">
+			<video
+				ref={setVideo}
+				muted
+				playsInline
+				className="absolute inset-0 size-full -scale-x-100 object-cover"
+			/>
+			<Voice speaking={speaking} muted={false} />
+		</div>
+	);
+}
+
+/** The camera and mic pickers switch the preview's tracks; the speaker's sets the room's output. */
+function Pickers({ tracks, room }: { tracks: Tracks; room: Room }) {
+	const t = useTranslations("call.lobby");
+	return (
+		<div className="grid gap-2 sm:grid-cols-3">
+			<Picker
+				kind="videoinput"
+				track={tracks.camera}
+				icon={Video}
+				label={t("camera")}
+				id="pick-camera"
+			/>
+			<Picker
+				kind="audioinput"
+				track={tracks.microphone}
+				icon={Mic}
+				label={t("microphone")}
+				id="pick-microphone"
+			/>
+			<Picker
+				kind="audiooutput"
+				room={room}
+				icon={Volume2}
+				label={t("speaker")}
+				id="pick-speaker"
+			/>
+		</div>
+	);
+}
+
+/** The devices of one kind; hidden when the browser lists none, as Firefox does for speakers. */
+function Picker({
+	kind,
+	track,
+	room,
+	icon,
+	label,
+	id,
+}: {
+	kind: MediaDeviceKind;
+	track?: LocalAudioTrack | LocalVideoTrack;
+	room?: Room;
+	icon: LucideIcon;
+	label: string;
+	id: string;
+}) {
+	const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({
+		kind,
+		track,
+		room,
+	});
+	if (devices.length === 0) return null;
+	const options = devices.map((device) => ({ value: device.deviceId, label: device.label, icon }));
+	return (
+		<Select
+			value={inUse(activeDeviceId, track)}
+			options={options}
+			aria-label={label}
+			track={id}
+			onChange={(picked) => {
+				if (picked !== null) void setActiveMediaDevice(picked);
+			}}
+		/>
+	);
+}
+
+/** The device `track` plays from: LiveKit says "default" until a pick, which names no camera. */
+function inUse(active: string, track: LocalAudioTrack | LocalVideoTrack | undefined): string {
+	const device = track?.mediaStreamTrack.getSettings().deviceId;
+	if (device === undefined) return active;
+	return device;
+}

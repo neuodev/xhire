@@ -12,25 +12,27 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
+import { MICROPHONE } from "@/components/call/devices";
+import { Lobby } from "@/components/call/lobby";
 import { Room } from "@/components/call/room";
 import { Button, ButtonLink } from "@/components/common/button";
 import type { Connection } from "@/server/livekit";
 
 /**
- * How a call ends: the agent finished the interview, the user left, it dropped, or the agent
- * never joined.
+ * How a call ends: the agent finished the interview, the user left, it dropped, the agent never
+ * joined, or the camera stayed off.
  */
-export type Ending = "finished" | "left" | "failed" | "unavailable";
+export type Ending = "finished" | "left" | "failed" | "unavailable" | "paused";
 
 /** Where the call is: before joining, in it, or out of it, and why. */
-type Stage = "lobby" | "in-call" | "denied" | Ending;
+type Stage = "lobby" | "in-call" | Ending;
 
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
 
-/** A mono mic without the noise filters and DTX, which clip the start of sentences. */
+/** The lobby's mic settings, sent without DTX, which also clips the start of sentences. */
 const ROOM_OPTIONS = {
-	audioCaptureDefaults: { channelCount: 1, noiseSuppression: false, voiceIsolation: false },
+	audioCaptureDefaults: MICROPHONE,
 	publishDefaults: { dtx: false },
 } satisfies RoomOptions;
 
@@ -61,13 +63,15 @@ export function Call({
 	const session = useSession(tokenSource, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
+	useDarkPage();
 
 	// Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
 	// reload or a closed tab.
 	const { end: endSession } = session;
 	useEffect(() => () => void endSession(), [endSession]);
 
-	// Shows the call at once: start() resolves only when the agent is ready.
+	// Shows the call at once: start() resolves only when the agent is ready. A device that fails
+	// sends the candidate back to the lobby, which says why.
 	async function join() {
 		setStage("in-call");
 		joinedAt.current = Date.now();
@@ -79,7 +83,7 @@ export function Call({
 		await session.end();
 		const denied = MediaDeviceFailure.getFailure(error) !== undefined;
 		track("call-failed", { task, reason: denied ? "denied" : "unreachable" });
-		setStage(denied ? "denied" : "failed");
+		setStage(denied ? "lobby" : "failed");
 	}
 
 	// Leaves the room screen first, so closing the connection does not read as a drop.
@@ -98,37 +102,59 @@ export function Call({
 	}
 
 	return (
-		<div className="flex h-dvh flex-col bg-canvas text-ink scheme-dark">
+		<div data-theme="dark" className="flex h-dvh flex-col bg-canvas text-ink">
 			<Screen
 				stage={stage}
 				session={session}
+				task={task}
 				title={title}
 				progress={progress}
 				back={back}
 				join={join}
 				end={end}
+				rejoin={() => setStage("lobby")}
 			/>
 		</div>
 	);
 }
 
-/** The screen for the call's stage. */
+/**
+ * The call is always dark: its own data-theme from the first paint, and the page's while it is
+ * open, so menus and dialogs portaled to <body> are dark too. The page's theme comes back after.
+ */
+function useDarkPage(): void {
+	useEffect(() => {
+		const root = document.documentElement;
+		const theme = root.dataset.theme;
+		root.dataset.theme = "dark";
+		return () => {
+			if (theme === undefined) root.removeAttribute("data-theme");
+			else root.dataset.theme = theme;
+		};
+	}, []);
+}
+
+/** The screen for the call's stage. Rejoining goes through the lobby, so the devices are checked again. */
 function Screen({
 	stage,
 	session,
+	task,
 	title,
 	progress,
 	back,
 	join,
 	end,
+	rejoin,
 }: {
 	stage: Stage;
 	session: UseSessionReturn;
+	task: CallTask;
 	title: string;
 	progress: InterviewProgress | null;
 	back: string;
 	join: () => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
+	rejoin: () => void;
 }) {
 	const t = useTranslations("call");
 	if (stage === "in-call")
@@ -138,26 +164,10 @@ function Screen({
 			</SessionProvider>
 		);
 	if (stage === "finished") return <Finished back={back} />;
-	if (stage === "left") return <Notice message={t("left")} action={t("rejoin")} onAction={join} />;
-	if (stage === "lobby") return <Lobby title={title} join={join} />;
+	if (stage === "left" || stage === "paused")
+		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;
+	if (stage === "lobby") return <Lobby title={title} task={task} room={session.room} join={join} />;
 	return <Notice message={t(stage)} action={t("retry")} onAction={join} />;
-}
-
-/**
- * The call's title, the notice that the call is recorded (agents/src/recording.ts), which the
- * candidate reads before they join, and the button that joins it.
- */
-function Lobby({ title, join }: { title: string; join: () => void }) {
-	const t = useTranslations("call");
-	return (
-		<Centered>
-			<h1 className="text-heading-md text-ink">{title}</h1>
-			<p className="max-w-sm text-body-md text-body">{t("recorded")}</p>
-			<Button size="lg" track="join-call" onClick={join}>
-				{t("join")}
-			</Button>
-		</Centered>
-	);
 }
 
 /** The agent finished the interview: that it is over, and the way back to the application. */

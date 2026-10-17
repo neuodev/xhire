@@ -1034,12 +1034,82 @@
 		"leave": "Leave call",
 		"left": "You left the call.",
 		"rejoin": "Rejoin",
-		"denied": "Allow your microphone and camera in the browser, then try again.",
 		"failed": "The call dropped. Try again.",
 		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",
 		"retry": "Try again",
 		"finished": "The interview is over. The team will review it and get back to you soon.",
-		"backToApplication": "View your application"
+		"backToApplication": "View your application",
+		"paused": "The call ended while your camera was off.",
+		"pause": {
+			"title": "The interview is paused",
+			"hint": "Turn on your camera to continue.",
+			"resume": "Turn on camera",
+			"ends": "The call ends in {time}"
+		},
+		"lobby": {
+			"opening": "Opening your camera and microphone…",
+			"camera": "Camera",
+			"microphone": "Microphone",
+			"speaker": "Speaker",
+			"cameraOn": "Your camera works",
+			"speak": "Say something",
+			"heard": "We can hear you",
+			"listen": "Play a sound and listen",
+			"play": "Play",
+			"test": "Test",
+			"asking": "Choose Allow when your browser asks.",
+			"hidden": "Don't see it? Click the icon beside the address.",
+			"allow": "Allow",
+			"copyLink": "Copy link",
+			"copied": "Copied"
+		},
+		"help": {
+			"title": {
+				"unsupported": "Open this link in Chrome",
+				"dismissed": "Allow your camera and microphone",
+				"blocked": "Your browser is blocking the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
+				"system": "Your computer is blocking the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
+				"missing": "We can't find a {device, select, camera {camera} microphone {microphone} other {camera or microphone}}",
+				"in-use": "Another app is using your {device, select, camera {camera} microphone {microphone} other {camera or microphone}}",
+				"other": "We couldn't open your {device, select, camera {camera} microphone {microphone} other {camera and microphone}}"
+			},
+			"hint": {
+				"unsupported": "The interview works in Chrome, Edge and Firefox.",
+				"blocked": "Allow the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your browser's site settings.",
+				"dismissed": "The interview needs both.",
+				"system": "Allow {browser} to use the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your system settings.",
+				"missing": "Connect one, or open this link on your phone.",
+				"in-use": "Close it, then try again.",
+				"other": "Try again, or restart your browser."
+			},
+			"close": "Close",
+			"steps": {
+				"chromium": {
+					"first": "Click <icon></icon> beside the address",
+					"second": "Turn on {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
+				},
+				"firefox": {
+					"first": "Click <icon></icon> in the address bar",
+					"second": "Remove the block"
+				},
+				"ios": {
+					"first": "Open Settings, then {browser}",
+					"second": "Turn on {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
+				},
+				"android": {
+					"first": "Open Settings › Apps › {browser} › Permissions",
+					"second": "Allow {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
+				},
+				"macos": {
+					"first": "Open System Settings › Privacy & Security › {device, select, microphone {Microphone} other {Camera}}",
+					"second": "Turn on {browser}"
+				},
+				"windows": {
+					"first": "Open Settings › Privacy & security › {device, select, microphone {Microphone} other {Camera}}",
+					"second": "Turn on access for desktop apps"
+				}
+			}
+		}
 	},
 	"interviews": {
 		"screening": "Screening interview",

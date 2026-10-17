@@ -2,18 +2,23 @@
 
 import { RoomAudioRenderer, useAgent, useSessionContext } from "@livekit/components-react";
 import type { InterviewEndReason, InterviewProgress } from "@xhire/common";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
 import { Camera } from "@/components/call/camera";
 import { Controls } from "@/components/call/controls";
+import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/microphone";
+import { Pause } from "@/components/call/pause";
+import { diagnose, type Problem } from "@/components/call/problems";
 import { Topics, useInterview } from "@/components/call/progress";
 import { Transcript } from "@/components/call/transcript";
+import { useEver } from "@/hooks/ever";
 
 /**
  * The call: the interview's topics above, the agent and its transcript, the user's movable camera,
- * the controls below.
+ * the controls below. The stage pauses while the camera is off, and the mic's problems open their
+ * help over it.
  */
 export function Room({
 	title,
@@ -25,8 +30,11 @@ export function Room({
 	progress: InterviewProgress | null;
 }) {
 	const [captions, setCaptions] = useState(true);
+	const [problem, setProblem] = useState<Problem | null>(null);
+	const close = useCallback(() => setProblem(null), []);
 	const interview = useInterview(progress);
 	useEndOnDrop(end, interview.ended);
+	useMicrophoneTrouble(setProblem);
 	return (
 		<main className="flex flex-1 flex-col gap-4 p-4">
 			<Topics progress={interview.progress} />
@@ -34,13 +42,16 @@ export function Room({
 				<Agent />
 				<Transcript shown={captions} />
 				<Camera />
+				<Pause end={end} />
 			</div>
 			<Controls
 				title={title}
 				end={end}
 				captions={captions}
 				toggleCaptions={() => setCaptions((shown) => !shown)}
+				onMicError={(error) => void diagnose({ error, elapsed: 0 }).then(setProblem)}
 			/>
+			<MicrophoneHelp problem={problem} close={close} />
 			<RoomAudioRenderer />
 		</main>
 	);
@@ -66,13 +77,4 @@ function useEndOnDrop(
 		else if (unavailable) void end("unavailable");
 		else if (dropped) void end("failed");
 	}, [unavailable, dropped, finished, end]);
-}
-
-/** Whether `value` has been true at any point since mount. */
-function useEver(value: boolean): boolean {
-	const [ever, setEver] = useState(value);
-	useEffect(() => {
-		if (value) setEver(true);
-	}, [value]);
-	return ever;
 }
