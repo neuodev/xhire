@@ -10,6 +10,8 @@
 		"outDir": "./dist",
 		// tsc emits the types; scripts/bundle.ts then replaces its dist/index.js with the bundle.
 		"declaration": true,
+		// For the copy in src/messages/*.json.
+		"resolveJsonModule": true,
 		"paths": {
 			"@/*": ["./src/*"]
 		},

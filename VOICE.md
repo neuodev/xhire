@@ -2,7 +2,7 @@
 
 How Xhire speaks, in Arabic and English. Arabic is the default locale, so it is written first
 and English is adapted from it. Neither is translated word for word from the other. The copy
-lives in `web/messages/ar.json` and `web/messages/en.json`.
+lives in `ar.json` and `en.json`: web's in `web/messages/`, the emails' in `email/src/messages/`.
 
 ## Positioning
 
