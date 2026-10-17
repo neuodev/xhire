@@ -33,6 +33,53 @@ describe("section", () => {
 		);
 	});
 
+	it("renders a sub-section under its level's heading, its title filled from its values", () => {
+		const compiled = section({
+			level: 2,
+			title: "Repository {n}: {name}",
+			body: "Stars: {stars}",
+			variables: { n: render.number(), name: render.string(), stars: render.number() },
+		});
+
+		expect(compiled.render({ n: 1, name: "ledger", stars: 12 })).toBe(
+			"## Repository 1: ledger\n\nStars: 12",
+		);
+	});
+
+	it("renders a list of values as sub-sections, a section being a renderer", () => {
+		const repository = section({
+			level: 2,
+			title: "Repository {name}",
+			body: "Stars: {stars}",
+			variables: { name: render.string(), stars: render.number() },
+		});
+		const repositories = section({
+			title: "Repositories",
+			body: "{repositories}",
+			variables: { repositories: render.array(repository, "(none)", "\n\n") },
+		});
+
+		expect(
+			repositories.render({
+				repositories: [
+					{ name: "ledger", stars: 12 },
+					{ name: "dotfiles", stars: 0 },
+				],
+			}),
+		).toBe(
+			"# Repositories\n\n## Repository ledger\n\nStars: 12\n\n## Repository dotfiles\n\nStars: 0",
+		);
+		expect(repositories.render({ repositories: [] })).toBe("# Repositories\n\n(none)");
+	});
+
+	it("rejects a heading level Markdown has not, and a title placeholder without a renderer", () => {
+		expect(() => section({ level: 0, title: "Top", body: "" })).toThrow(/level 0 is not 1 to 6/);
+		expect(() => section({ level: 7, title: "Deep", body: "" })).toThrow(/level 7/);
+		expect(() => section({ title: "Repository {n}", body: "" })).toThrow(
+			/placeholder \{n\} has no renderer/,
+		);
+	});
+
 	it("supports repeated placeholders", () => {
 		const compiled = section({ body: "{value} / {value}", variables: { value: render.string() } });
 

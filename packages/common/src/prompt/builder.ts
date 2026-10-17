@@ -35,13 +35,22 @@ export type PromptTemplate<I extends object> = {
 	render(values: I): string;
 };
 
+/**
+ * A section is also a renderer of its values, so a list of them renders as sub-sections:
+ * render.array(repository, "(none)", "\n\n") renders one `## Repository {n}` per item.
+ */
+export type Section<I extends object> = PromptTemplate<I> & Renderer<I>;
+
 /** A composed prompt, requiring the inputs of every section. */
 export type Prompt<I extends object> = {
 	render(...args: keyof I extends never ? [] : [values: I]): string;
 };
 
 type SectionDefinition<V extends Variables | undefined> = {
+	/** The heading, which may hold placeholders: "Repository {n}: {name}". */
 	title?: string;
+	/** The heading's level: 1 for `#`, the default; 2 for a sub-section's `##`; up to 6. */
+	level?: number;
 	body: string;
 	variables?: V;
 };
@@ -105,26 +114,38 @@ function normalizeVariables(variables?: Variables): Map<string, Renderer<unknown
 	return new Map(Object.entries(variables));
 }
 
-/** The section's text, under its heading when it has one. */
-function renderTitled(title: string | null, body: string): string {
+/** The deepest heading Markdown has: ######. */
+const MAX_LEVEL = 6;
+
+/** The section's text, under its heading of `level` when it has one. */
+function renderTitled(title: string | null, level: number, body: string): string {
 	if (title === null) return body;
-	return `# ${title}\n\n${body}`;
+	return `${"#".repeat(level)} ${title}\n\n${body}`;
 }
 
-/** Declares one prompt section, titled or not. */
+/**
+ * Declares one prompt section, titled or not, at a heading level. Its title fills its
+ * placeholders from the same values as its body.
+ *
+ *   section({ level: 2, title: "Repository {n}", body: "Name: {name}", variables })
+ *     .render({ n: 1, name: "ledger" })   →   ## Repository 1\n\nName: ledger
+ */
 export function section<const V extends Variables | undefined = undefined>(
 	definition: SectionDefinition<V>,
-): PromptTemplate<Inputs<V>> {
+): Section<Inputs<V>> {
 	const title = definition.title ?? null;
 	if (title !== null && !TITLE.test(title)) throw new Error(`Prompt title ${title} is invalid`);
+	const level = definition.level ?? 1;
+	if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL)
+		throw new Error(`Prompt heading level ${level} is not 1 to ${MAX_LEVEL}`);
 	const source = dedent(definition.body);
 	const variables = normalizeVariables(definition.variables);
-	validateDefinition(source, variables);
-	return {
-		title,
-		variables,
-		render: (values) => renderTitled(title, renderSource(source, variables, values)),
+	validateDefinition(title === null ? source : `${title}\n${source}`, variables);
+	const fill = (values: Inputs<V>) => {
+		const heading = title === null ? null : renderSource(title, variables, values);
+		return renderTitled(heading, level, renderSource(source, variables, values));
 	};
+	return { title, variables, render: fill, value: fill };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
