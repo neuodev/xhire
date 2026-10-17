@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
 
 import { readPdf } from "@/activities/cv/pdf";
-import { ask, type Judgement } from "@/clients/clef";
+import { type Judgement, judge } from "@/activities/screening/judge";
 import { getObject } from "@/clients/r2";
 import type { CvDocument } from "@/cv/document";
 import { cvQuestions } from "@/cv/questions";
@@ -32,19 +32,21 @@ export async function readCv(key: string): Promise<CvDocument | null> {
 
 /**
  * Asks Clef everything there is to ask about the CV (cv/questions.ts), with the job next to it,
- * reading the text state.ts builds. Every question is asked, and the report keeps every
- * answer.
+ * reading the text state.ts builds, which is kept in the bucket under `prompt`. Every question
+ * is asked, and the report keeps every answer.
  */
 export async function judgeCv({
 	brief,
 	document,
 	now,
+	prompt,
 }: {
 	brief: JobBrief;
 	document: CvDocument;
 	/** Today, in ms since the epoch, from the workflow's clock. */
 	now: number;
+	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	prompt: string;
 }): Promise<Judgement> {
-	const read = state({ brief, document, now });
-	return { answers: await ask({ state: read, questions: cvQuestions.render(), images: [] }), read };
+	return judge({ prompt, state: state({ brief, document, now }), questions: cvQuestions.render() });
 }

@@ -34,9 +34,16 @@ function clerkId(prefix: string): string {
 
 /**
  * An application, made through the models as the app makes one: a candidate with this
- * LinkedIn, applying to a published senior backend job asking for React.
+ * LinkedIn, and this GitHub or none, applying to a published senior backend job asking for
+ * React.
  */
-export async function application({ linkedin }: { linkedin: string | null }): Promise<string> {
+export async function application({
+	linkedin,
+	github = null,
+}: {
+	linkedin: string | null;
+	github?: string | null;
+}): Promise<string> {
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
 	const userId = UserIdSchema.parse(clerkId("user_"));
 	const [maadi, react] = await Promise.all([
@@ -50,7 +57,7 @@ export async function application({ linkedin }: { linkedin: string | null }): Pr
 		profile: {
 			phone: "+201001234567",
 			locationId: maadi.id,
-			github: null,
+			github,
 			linkedin,
 			portfolio: null,
 			experienceYears: 5,

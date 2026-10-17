@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { localBucket } from "@test/bucket";
 import { ClefRequestSchema, clefResponse, isClef } from "@test/clef";
 import { document } from "@test/cv/fixtures";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
@@ -16,6 +17,12 @@ const PHOTO = "https://media.licdn.com/photo.jpg";
 
 /** The CV the candidate applied with, which LinkedIn is compared with. */
 const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
+
+/** The local bucket the text Clef reads is kept in. */
+const { dir, text } = localBucket("xhire");
+
+/** Where judgeLinkedin is told to keep the text Clef reads. */
+const PROMPT = "prompts/0b6f/linkedin.txt";
 
 /** A request the activities sent: where, and its JSON body. */
 type Sent = { url: string; body: unknown };
@@ -57,6 +64,8 @@ beforeEach(() => {
 	vi.stubEnv("APIFY_TOKEN", "apify-token");
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
+	vi.stubEnv("R2_BUCKET", "xhire");
+	vi.stubEnv("R2_DIR", dir);
 });
 
 afterEach(() => {
@@ -172,11 +181,14 @@ describe("judgeLinkedin", () => {
 			posts: [],
 			comments: [],
 			cv,
+			prompt: PROMPT,
 		});
 
-		expect(judged.answers).toEqual(answers);
-		expect(judged.read).toContain("# Job");
-		expect(judged.read).toContain(cv.text);
+		expect(judged).toEqual({ answers, prompt: PROMPT });
+		const read = text(PROMPT);
+		expect(read).toContain("# Job");
+		expect(read).toContain(cv.text);
+		expect(asked(sent).state).toBe(read);
 		const clef = asked(sent);
 		expect(clef.images).toEqual(["data:image/jpeg;base64,AQID"]);
 		expect(Object.keys(clef.questions)).toEqual(Object.keys(answers));
@@ -187,7 +199,14 @@ describe("judgeLinkedin", () => {
 			photo: new Response("<html>", { headers: { "content-type": "text/html" } }),
 		});
 
-		const judged = await judgeLinkedin({ brief, profile: profile(), posts: [], comments: [], cv });
+		const judged = await judgeLinkedin({
+			brief,
+			profile: profile(),
+			posts: [],
+			comments: [],
+			cv,
+			prompt: PROMPT,
+		});
 
 		expect(judged.answers).not.toHaveProperty("photo");
 		const clef = asked(sent);
@@ -195,7 +214,7 @@ describe("judgeLinkedin", () => {
 		expect(clef.questions).not.toHaveProperty("photo");
 	});
 
-	it("does not call Clef with nothing to ask", async () => {
+	it("does not call Clef, nor keep a text, with nothing to ask", async () => {
 		const sent = serve({});
 
 		const judged = await judgeLinkedin({
@@ -204,10 +223,11 @@ describe("judgeLinkedin", () => {
 			posts: [],
 			comments: [],
 			cv: null,
+			prompt: "prompts/0b6f/unasked.txt",
 		});
 
-		expect(judged.answers).toEqual({});
-		expect(judged.read).toContain("# Candidate's LinkedIn");
+		expect(judged).toEqual({ answers: {}, prompt: null });
+		expect(text("prompts/0b6f/unasked.txt")).toBeNull();
 		expect(sent).toEqual([]);
 	});
 });

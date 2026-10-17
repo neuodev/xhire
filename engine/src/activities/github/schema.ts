@@ -1,13 +1,7 @@
+import { PULL_REQUEST_STATES } from "@xhire/db/schemas";
 import { z } from "zod";
 
-import {
-	type ContributionDay,
-	type Issue,
-	type OpenSource,
-	PULL_REQUEST_STATES,
-	type PullRequest,
-	type Repository,
-} from "@/github/profile";
+import type { ContributionDay, Issue, OpenSource, PullRequest, Repository } from "@/github/profile";
 import type { Commit } from "@/github/repository";
 import type { TreeFile } from "@/github/tree";
 

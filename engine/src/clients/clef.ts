@@ -23,9 +23,6 @@ const MODEL = "clef";
  */
 export type Answers = Record<string, Record<string, number>>;
 
-/** What Clef found, and the text it read, which the report keeps. */
-export type Judgement = { answers: Answers; read: string };
-
 const ResponseSchema = z.object({
 	success: z.boolean(),
 	result: z

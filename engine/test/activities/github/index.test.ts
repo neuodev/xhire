@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { localBucket } from "@test/bucket";
 import { mockClef } from "@test/clef";
 import { type GithubVariables, mockGithub } from "@test/github";
 import { code, pullRequest, repository } from "@test/github/fixtures";
@@ -148,10 +149,15 @@ function sara(found: Record<string, Found> = {}, repositories?: unknown[]) {
 	};
 }
 
+/** The local bucket the text Clef reads is kept in. */
+const { dir, text } = localBucket("xhire");
+
 beforeEach(() => {
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
+	vi.stubEnv("R2_BUCKET", "xhire");
+	vi.stubEnv("R2_DIR", dir);
 });
 
 afterEach(() => {
@@ -354,9 +360,15 @@ describe("pickGithubRepositories", () => {
 		const requests = mockClef({ "pick-2": { skip: 0.2, relevant: 0.8 } });
 		const repositories = [repository({ name: "dotfiles" }), repository({ name: "ledger" })];
 
-		const { answers, read } = await pickGithubRepositories({ brief, repositories });
+		const { answers, prompt } = await pickGithubRepositories({
+			brief,
+			repositories,
+			prompt: "prompts/0b6f/github/pick.txt",
+		});
 
 		expect(answers).toEqual({ "pick-1": { skip: 1 }, "pick-2": { skip: 0.2, relevant: 0.8 } });
+		expect(prompt).toBe("prompts/0b6f/github/pick.txt");
+		const read = text("prompts/0b6f/github/pick.txt");
 		const request = requests.at(0);
 		if (request === undefined) throw new Error("Clef was not asked");
 		expect(request.state).toBe(read);
@@ -368,10 +380,15 @@ describe("pickGithubRepositories", () => {
 	it("asks nothing of Clef with no repository", async () => {
 		const requests = mockClef();
 
-		expect(await pickGithubRepositories({ brief, repositories: [] })).toMatchObject({
-			answers: {},
-		});
+		expect(
+			await pickGithubRepositories({
+				brief,
+				repositories: [],
+				prompt: "prompts/0b6f/github/none.txt",
+			}),
+		).toEqual({ answers: {}, prompt: null });
 		expect(requests).toHaveLength(0);
+		expect(text("prompts/0b6f/github/none.txt")).toBeNull();
 	});
 });
 
@@ -379,12 +396,15 @@ describe("judgeGithubRepository", () => {
 	it("asks Clef how the repository is built, over its text, and keeps what it read", async () => {
 		const requests = mockClef({ complexity: { application: 0.7, library: 0.3 } });
 
-		const { answers, read } = await judgeGithubRepository({
+		const { answers, prompt } = await judgeGithubRepository({
 			repository: repository(),
 			code: code(),
+			prompt: "prompts/0b6f/github/repositories/ledger.txt",
 		});
 
 		expect(answers).toMatchObject({ complexity: { application: 0.7, library: 0.3 } });
+		expect(prompt).toBe("prompts/0b6f/github/repositories/ledger.txt");
+		const read = text("prompts/0b6f/github/repositories/ledger.txt");
 		const request = requests.at(0);
 		if (request === undefined) throw new Error("Clef was not asked");
 		expect(request.state).toBe(read);
@@ -405,9 +425,11 @@ describe("judgeGithubPullRequests", () => {
 	it("asks Clef the kind of each pull request, over their text, and keeps what it read", async () => {
 		const requests = mockClef({ "kind-1": { fix: 0.9, feature: 0.1 } });
 
-		const { answers, read } = await judgeGithubPullRequests({ pullRequests: [pullRequest()] });
+		const prompt = "prompts/0b6f/github/pull-requests.txt";
+		const judged = await judgeGithubPullRequests({ pullRequests: [pullRequest()], prompt });
 
-		expect(answers).toEqual({ "kind-1": { fix: 0.9, feature: 0.1 } });
+		expect(judged).toEqual({ answers: { "kind-1": { fix: 0.9, feature: 0.1 } }, prompt });
+		const read = text(prompt);
 		expect(requests.at(0)?.state).toBe(read);
 		expect(read).toContain("## Pull request 1: Fix the parser on empty input");
 	});
@@ -415,7 +437,9 @@ describe("judgeGithubPullRequests", () => {
 	it("asks nothing of Clef with no pull request", async () => {
 		const requests = mockClef();
 
-		expect(await judgeGithubPullRequests({ pullRequests: [] })).toMatchObject({ answers: {} });
+		expect(
+			await judgeGithubPullRequests({ pullRequests: [], prompt: "prompts/0b6f/github/none.txt" }),
+		).toEqual({ answers: {}, prompt: null });
 		expect(requests).toHaveLength(0);
 	});
 });

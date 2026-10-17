@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { document } from "@test/cv/fixtures";
+import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
 import type { Screening } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
@@ -21,20 +22,31 @@ type Activities = typeof real;
  * for every test in the file.
  */
 let env: TestWorkflowEnvironment;
-let code: string;
+let bundle: string;
 
 beforeAll(async () => {
 	env = await TestWorkflowEnvironment.createTimeSkipping();
-	({ code } = await bundleWorkflowCode({ workflowsPath: WORKFLOWS, ...bundlerOptions }));
+	({ code: bundle } = await bundleWorkflowCode({ workflowsPath: WORKFLOWS, ...bundlerOptions }));
 });
 
 afterAll(async () => {
 	await env.teardown();
 });
 
-/** The application the stubs read: a senior backend job, and a candidate with a LinkedIn. */
-function applicant(applicationId: string, linkedin: string | null = "sara-ahmed"): Applicant {
-	return { applicationId, brief, linkedin, experienceYears: 5, cv: "cvs/user_2Z/cv.pdf" };
+/**
+ * The application the stubs read: a senior backend job, and a candidate with a LinkedIn and a
+ * GitHub, unless overridden.
+ */
+function applicant(applicationId: string, overrides: Partial<Applicant> = {}): Applicant {
+	return {
+		applicationId,
+		brief,
+		linkedin: "sara-ahmed",
+		github: "sara",
+		experienceYears: 5,
+		cv: "cvs/user_2Z/cv.pdf",
+		...overrides,
+	};
 }
 
 /** What the stub reads of the CV. */
@@ -56,15 +68,43 @@ const cvAnswers = {
 	seniority: { senior: 0.8, mid: 0.2 },
 };
 
+/** Clef's answers about the picked repository: an application, documented, well tested. */
+const repositoryAnswers = {
+	complexity: { application: 0.8, utility: 0.2 },
+	commits: { logical: 1 },
+	docs: { usage: 1 },
+	structure: { conventional: 1 },
+	testing: { partial: 1 },
+	"error-handling": { deliberate: 1 },
+	security: { basic: 1 },
+};
+
 /** The activities that screen the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
 
-/** Screening saves one report per source: LinkedIn's and the CV's. */
-const SOURCES = 2;
+/** The activities that screen GitHub, which run side by side with LinkedIn's and the CV's. */
+const GITHUB_ACTIVITIES = new Set([
+	"readGithubProfile",
+	"pickGithubRepositories",
+	"judgeGithubPullRequests",
+	"readGithubRepository",
+	"judgeGithubRepository",
+]);
+
+/** Screening saves one report per source: LinkedIn's, the CV's and GitHub's. */
+const SOURCES = 3;
 
 /** The report saved for one source. */
 function report(saved: readonly Screening[], source: Screening["source"]) {
 	return saved.find((screening) => screening.source === source)?.report;
+}
+
+/**
+ * The key the workflow names for a text Clef read, under the application:
+ * promptAt("github/pick") matches prompts/<application id>/github/pick.txt.
+ */
+function promptAt(path: string) {
+	return expect.stringMatching(new RegExp(`^prompts/[0-9a-f-]{36}/${path}\\.txt$`));
 }
 
 /**
@@ -83,11 +123,23 @@ function stub(overrides: Partial<Activities> = {}) {
 		...real,
 		loadApplication: async (applicationId) => applicant(applicationId),
 		readCv: async () => cv,
-		judgeCv: async () => ({ answers: cvAnswers, read: "the CV Clef read" }),
+		// Each judge answers with the key it was told to keep its text under.
+		judgeCv: async ({ prompt }) => ({ answers: cvAnswers, prompt }),
 		scrapeLinkedinProfile: async () => profile(),
 		scrapeLinkedinPosts: async () => [],
 		scrapeLinkedinComments: async () => [],
-		judgeLinkedin: async () => ({ answers, read: "the text Clef read" }),
+		judgeLinkedin: async ({ prompt }) => ({ answers, prompt }),
+		readGithubProfile: async () => githubProfile(),
+		pickGithubRepositories: async ({ prompt }) => ({
+			answers: { "pick-1": { skip: 0.1, relevant: 0.9 } },
+			prompt,
+		}),
+		judgeGithubPullRequests: async ({ prompt }) => ({
+			answers: { "kind-1": { fix: 1 } },
+			prompt,
+		}),
+		readGithubRepository: async () => code(),
+		judgeGithubRepository: async ({ prompt }) => ({ answers: repositoryAnswers, prompt }),
 		saveScreening: async (screening) => {
 			saved.push(screening);
 			if (saved.length === SOURCES) settle();
@@ -118,7 +170,7 @@ async function run(
 	const worker = await Worker.create({
 		connection: env.nativeConnection,
 		taskQueue: TASK_QUEUE,
-		workflowBundle: { code },
+		workflowBundle: { code: bundle },
 		activities,
 	});
 	await worker.runUntil(async () => {
@@ -181,7 +233,7 @@ async function idle(handle: Awaited<ReturnType<typeof start>>): Promise<boolean>
 }
 
 describe("the application workflow", () => {
-	it("screens the CV and the LinkedIn once the candidate applies, and saves both reports", async () => {
+	it("screens the CV, the LinkedIn and the GitHub once the candidate applies, and saves each report", async () => {
 		const { activities, calls, saved, allSaved } = stub();
 
 		await run(activities, { kind: "applied" }, async (handle) => {
@@ -193,20 +245,34 @@ describe("the application workflow", () => {
 		expect(saved).toContainEqual(
 			expect.objectContaining({ source: "linkedin", version: 2, report: expect.anything() }),
 		);
-		expect(report(saved, "linkedin")).toMatchObject({ silence: null, answers });
+		expect(report(saved, "linkedin")).toMatchObject({
+			silence: null,
+			answers,
+			prompt: promptAt("linkedin"),
+		});
 		expect(report(saved, "cv")).toEqual({
 			silence: null,
 			answers: cvAnswers,
-			read: "the CV Clef read",
+			prompt: promptAt("cv"),
 		});
-		// The application and the CV are read first. The CV is then judged side by side with
-		// LinkedIn, and posts and comments are read side by side, so each in either order.
+		expect(report(saved, "github")).toMatchObject({ silence: null });
+		// The application and the CV are read first. The CV and GitHub are then screened side by
+		// side with LinkedIn, and posts and comments are read side by side, so each in either
+		// order.
 		expect(calls.slice(0, 2)).toEqual(["loadApplication", "readCv"]);
-		const linkedin = calls.slice(2).filter((name) => !CV_ACTIVITIES.has(name));
+		const linkedin = calls
+			.slice(2)
+			.filter((name) => !CV_ACTIVITIES.has(name) && !GITHUB_ACTIVITIES.has(name));
 		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
 		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
-		expect(linkedin.slice(3)).toEqual(["judgeLinkedin", "saveScreening", "saveScreening"]);
+		expect(linkedin.slice(3)).toEqual([
+			"judgeLinkedin",
+			"saveScreening",
+			"saveScreening",
+			"saveScreening",
+		]);
 		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveScreening"));
+		expect(calls.indexOf("judgeGithubRepository")).toBeLessThan(calls.indexOf("saveScreening"));
 	});
 
 	it("gives Clef the CV to compare the LinkedIn with", async () => {
@@ -214,7 +280,7 @@ describe("the application workflow", () => {
 		const { activities, allSaved } = stub({
 			judgeLinkedin: async (input) => {
 				compared.push(input.cv);
-				return { answers, read: "the text Clef read" };
+				return { answers, prompt: input.prompt };
 			},
 		});
 
@@ -229,13 +295,13 @@ describe("the application workflow", () => {
 			readCv: async () => null,
 			judgeLinkedin: async (input) => {
 				compared.push(input.cv);
-				return { answers: {}, read: "the text Clef read" };
+				return { answers: {}, prompt: null };
 			},
 		});
 
 		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(report(saved, "cv")).toEqual({ silence: "unreadable", answers: {}, read: "" });
+		expect(report(saved, "cv")).toEqual({ silence: "unreadable", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
 		expect(compared).toEqual([null]);
 	});
@@ -245,7 +311,7 @@ describe("the application workflow", () => {
 
 		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(report(saved, "cv")).toEqual({ silence: "empty", answers: {}, read: "" });
+		expect(report(saved, "cv")).toEqual({ silence: "empty", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
 	});
 
@@ -265,7 +331,7 @@ describe("the application workflow", () => {
 
 	it("reports a candidate with no LinkedIn, scraping nothing", async () => {
 		const { activities, calls, saved, allSaved } = stub({
-			loadApplication: async (applicationId) => applicant(applicationId, null),
+			loadApplication: async (applicationId) => applicant(applicationId, { linkedin: null }),
 		});
 
 		await run(activities, { kind: "applied" }, () => allSaved);
@@ -275,12 +341,13 @@ describe("the application workflow", () => {
 			flags: [],
 			recommendations: [],
 			answers: {},
-			read: "",
+			prompt: null,
 		});
-		expect(calls).toEqual([
+		expect(calls.filter((name) => !GITHUB_ACTIVITIES.has(name))).toEqual([
 			"loadApplication",
 			"readCv",
 			"judgeCv",
+			"saveScreening",
 			"saveScreening",
 			"saveScreening",
 		]);
@@ -295,6 +362,100 @@ describe("the application workflow", () => {
 
 		expect(report(saved, "linkedin")).toMatchObject({ silence: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
+	});
+
+	it("reports the GitHub: its levels, the pick, each picked repository, and its pull requests", async () => {
+		const { activities, saved, allSaved } = stub();
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		const { body: _, ...merged } = pullRequest();
+		expect(report(saved, "github")).toEqual({
+			silence: null,
+			activity: {
+				year: { level: "weekly", activeDays: 53, contributions: 53 },
+				halfYear: { level: "weekly", activeDays: 26, contributions: 26 },
+			},
+			pick: {
+				repositories: ["ledger"],
+				answers: { "pick-1": { skip: 0.1, relevant: 0.9 } },
+				prompt: promptAt("github/pick"),
+			},
+			repositories: [
+				{
+					name: "ledger",
+					url: "https://github.com/sara/ledger",
+					facts: facts(),
+					conventional: { level: "too-few", commits: 2, conventional: 2 },
+					commits: 12,
+					answers: repositoryAnswers,
+					prompt: promptAt("github/repositories/ledger"),
+				},
+			],
+			openSource: {
+				level: "occasional",
+				pullRequestCount: 1,
+				mergedCount: 1,
+				issueCount: 0,
+				pullRequests: [merged],
+				issues: [],
+				answers: { "kind-1": { fix: 1 } },
+				prompt: promptAt("github/pull-requests"),
+			},
+		});
+		expect(saved).toContainEqual(expect.objectContaining({ source: "github", version: 1 }));
+	});
+
+	it("reads closely only what Clef picks, and drops a repository gone since", async () => {
+		const read: string[] = [];
+		const { activities, calls, saved, allSaved } = stub({
+			readGithubProfile: async () =>
+				githubProfile({
+					repositories: [
+						repository({ name: "dotfiles" }),
+						repository({ name: "ledger" }),
+						repository({ name: "gone" }),
+					],
+				}),
+			pickGithubRepositories: async () => ({
+				answers: {
+					"pick-1": { skip: 0.9, interesting: 0.1 },
+					"pick-2": { skip: 0.1, relevant: 0.9 },
+					"pick-3": { skip: 0.2, interesting: 0.8 },
+				},
+				prompt: "prompts/0b6f/github/pick.txt",
+			}),
+			readGithubRepository: async ({ name }) => {
+				read.push(name);
+				return name === "gone" ? null : code({ name });
+			},
+		});
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		expect(read.toSorted()).toEqual(["gone", "ledger"]);
+		expect(calls.filter((name) => name === "judgeGithubRepository")).toHaveLength(1);
+		const github = report(saved, "github");
+		expect(github).toMatchObject({ repositories: [{ name: "ledger" }] });
+	});
+
+	it("reports a candidate with no GitHub, or a username naming no user, reading nothing more", async () => {
+		const none = stub({
+			loadApplication: async (applicationId) => applicant(applicationId, { github: null }),
+		});
+		await run(none.activities, { kind: "applied" }, () => none.allSaved);
+
+		const silenced = { activity: null, pick: null, repositories: [], openSource: null };
+		expect(report(none.saved, "github")).toEqual({ silence: "no-github", ...silenced });
+		expect(none.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([]);
+
+		const unknown = stub({ readGithubProfile: async () => null });
+		await run(unknown.activities, { kind: "applied" }, () => unknown.allSaved);
+
+		expect(report(unknown.saved, "github")).toEqual({ silence: "unreadable", ...silenced });
+		expect(unknown.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([
+			"readGithubProfile",
+		]);
 	});
 
 	it("ignores an event it does not know, and waits for the application", async () => {

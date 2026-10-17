@@ -16,7 +16,11 @@ describe("saveScreening", () => {
 			source: "cv",
 			version: 1,
 			createdAt: 1,
-			report: { silence: null, answers: { seniority: { senior: 1 } }, read: "# Job" },
+			report: {
+				silence: null,
+				answers: { seniority: { senior: 1 } },
+				prompt: `prompts/${applicationId}/cv.txt`,
+			},
 		};
 
 		await saveScreening(screening);

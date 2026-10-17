@@ -7,7 +7,7 @@ import {
 	ProfileDataSchema,
 	ReadmesDataSchema,
 } from "@/activities/github/schema";
-import { ask, type Judgement } from "@/clients/clef";
+import { type Judgement, judge } from "@/activities/screening/judge";
 import { graphql } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
 import type { GithubProfile, PullRequest, Repository } from "@/github/profile";
@@ -71,52 +71,66 @@ function opening(found: { upper: string | null; lower: string | null } | undefin
 
 /**
  * Asks Clef which of their repositories are worth reading closely (github/questions.ts), with
- * the job next to them. The workflow picks from the answers (`picked`). With no repository,
- * Clef is not called, and the answers are empty.
+ * the job next to them, the text kept in the bucket under `prompt`. The workflow picks from the
+ * answers (`picked`). With no repository, Clef is not called, and the answers are empty.
  */
 export async function pickGithubRepositories({
 	brief,
 	repositories,
+	prompt,
 }: {
 	brief: JobBrief;
 	repositories: Repository[];
+	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	prompt: string;
 }): Promise<Judgement> {
-	const read = pickState({ brief, repositories });
-	const questions = pickQuestions.render({ repositories });
-	if (Object.keys(questions).length === 0) return { answers: {}, read };
-	return { answers: await ask({ state: read, questions, images: [] }), read };
+	return judge({
+		prompt,
+		state: pickState({ brief, repositories }),
+		questions: pickQuestions.render({ repositories }),
+	});
 }
 
 /**
  * Asks Clef how a repository read closely is built (github/questions.ts,
- * repositoryQuestions), over its text (repositoryState): complexity, docs, structure and
- * testing always; their commits when they made some there; error handling when there is source
- * code to read. No job: these judge craft, not fit.
+ * repositoryQuestions), over its text (repositoryState), kept in the bucket under `prompt`:
+ * complexity, docs, structure, testing and security always; their commits when they made some
+ * there; error handling when there is source code to read. No job: these judge craft, not fit.
  */
 export async function judgeGithubRepository({
 	repository,
 	code,
+	prompt,
 }: {
 	repository: Repository;
 	code: RepositoryCode;
+	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	prompt: string;
 }): Promise<Judgement> {
-	const read = repositoryState({ repository, code });
-	const questions = repositoryQuestions.render({ code });
-	return { answers: await ask({ state: read, questions, images: [] }), read };
+	return judge({
+		prompt,
+		state: repositoryState({ repository, code }),
+		questions: repositoryQuestions.render({ code }),
+	});
 }
 
 /**
  * Asks Clef what kind of change each of their latest pull requests to others' repositories
- * makes (github/questions.ts, pullRequestQuestions): docs, maintenance, a fix or a feature.
- * With none, Clef is not called, and the answers are empty.
+ * makes (github/questions.ts, pullRequestQuestions): docs, maintenance, a fix or a feature, the
+ * text kept in the bucket under `prompt`. With none, Clef is not called, and the answers are
+ * empty.
  */
 export async function judgeGithubPullRequests({
 	pullRequests,
+	prompt,
 }: {
 	pullRequests: PullRequest[];
+	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	prompt: string;
 }): Promise<Judgement> {
-	const read = pullRequestsState({ pullRequests });
-	const questions = pullRequestQuestions.render({ pullRequests });
-	if (Object.keys(questions).length === 0) return { answers: {}, read };
-	return { answers: await ask({ state: read, questions, images: [] }), read };
+	return judge({
+		prompt,
+		state: pullRequestsState({ pullRequests }),
+		questions: pullRequestQuestions.render({ pullRequests }),
+	});
 }

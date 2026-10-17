@@ -4,6 +4,12 @@
  */
 
 /**
+ * The version of GitHub's screening, which every saved screening records. Bump it with any
+ * change to a question, an option, a level's threshold, or what is read.
+ */
+export const VERSION = 1;
+
+/**
  * Activity is measured over the last year of the contribution calendar, and again over its
  * last half, so a recent drop shows: daily over the year, rare over the last 6 months.
  */
