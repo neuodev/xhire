@@ -6,9 +6,21 @@ import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Screenings } from "@/models/screenings";
 import { Skills } from "@/models/skills";
+import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 
-export { Applications, Assessments, Candidates, Cvs, Jobs, Locations, Screenings, Skills, Usage };
+export {
+	Applications,
+	Assessments,
+	Candidates,
+	Cvs,
+	Jobs,
+	Locations,
+	Screenings,
+	Skills,
+	Transactions,
+	Usage,
+};
 
 /** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
 export const models = {
@@ -20,5 +32,6 @@ export const models = {
 	locations: new Locations(),
 	screenings: new Screenings(),
 	skills: new Skills(),
+	transactions: new Transactions(),
 	usage: new Usage(),
 };

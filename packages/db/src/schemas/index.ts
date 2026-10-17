@@ -11,4 +11,5 @@ export * from "@/schemas/jobs";
 export * from "@/schemas/locations";
 export * from "@/schemas/screenings";
 export * from "@/schemas/skills";
+export * from "@/schemas/transactions";
 export * from "@/schemas/usage";

@@ -16,6 +16,7 @@ import type { Job } from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
+import type { Transaction } from "@/schemas/transactions";
 import type { ModelUsage } from "@/schemas/usage";
 
 /**
@@ -139,6 +140,23 @@ export type Tables = {
 		costUsd: number;
 		prompt: string | null;
 		createdAt: number;
+	};
+	transactions: {
+		id: string;
+		orgId: string;
+		kind: Transaction["kind"];
+		source: Transaction["source"];
+		status: Transaction["status"];
+		amount: number;
+		gateway: string | null;
+		gatewayReference: string | null;
+		actorId: string | null;
+		note: string | null;
+		jobId: string | null;
+		applicationId: string | null;
+		stage: Transaction["stage"];
+		createdAt: number;
+		resolvedAt: number | null;
 	};
 };
 
