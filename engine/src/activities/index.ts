@@ -6,6 +6,7 @@
 import { BUILD_ID } from "@/version";
 
 export { loadApplication } from "@/activities/application";
+export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";
 export { judgeCv, readCv } from "@/activities/cv";
 export {
 	judgeGithubPullRequests,

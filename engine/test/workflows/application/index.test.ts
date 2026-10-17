@@ -1,11 +1,12 @@
 import { fileURLToPath } from "node:url";
+import { ApplicationFailure } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import { MODELS, OrgIdSchema } from "@xhire/common";
-import type { ModelUsage, Screening } from "@xhire/db/node";
+import { MODELS, OrgIdSchema, STAGE_PRICES } from "@xhire/common";
+import type { ModelUsage, Screening, Transaction } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -142,22 +143,65 @@ function judged(answered: Answers, prompt: string, inputTokens: number): Judgeme
 	return { answers: answered, prompt, request };
 }
 
+/** A charge as the ledger holds it: the stage's price set aside, pending. */
+function heldCharge({ id, applicationId, stage }: Parameters<Activities["holdCharge"]>[0]) {
+	return {
+		id,
+		orgId: ORG,
+		kind: "charge",
+		source: "system",
+		status: "pending",
+		amount: -STAGE_PRICES[stage],
+		gateway: null,
+		gatewayReference: null,
+		actorId: null,
+		note: null,
+		jobId: JOB,
+		applicationId,
+		stage,
+		createdAt: 1,
+		resolvedAt: null,
+	} satisfies Transaction;
+}
+
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
- * calls each got, the screenings saved and the usage recorded are kept. `allSaved` settles
- * once screening is done, every report saved and what it cost recorded, which is when a test
- * may look.
+ * calls each got, the screenings saved, the usage recorded and the charges held, settled and
+ * cancelled are kept. `allSaved` settles once screening is done, every report saved and what it
+ * cost recorded, which is when a test may look; `paid` once the charge is settled or cancelled.
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
 	const saved: Screening[] = [];
 	const usage: ModelUsage[] = [];
+	const charges: { held: Transaction[]; settled: string[]; cancelled: string[] } = {
+		held: [],
+		settled: [],
+		cancelled: [],
+	};
 	let settle = () => {};
 	const allSaved = new Promise<void>((resolve) => {
 		settle = resolve;
 	});
+	let pay = () => {};
+	const paid = new Promise<void>((resolve) => {
+		pay = resolve;
+	});
 	const activities: Activities = {
 		...real,
+		holdCharge: async (args) => {
+			const charge = heldCharge(args);
+			charges.held.push(charge);
+			return charge;
+		},
+		settleCharge: async (id) => {
+			charges.settled.push(id);
+			pay();
+		},
+		cancelCharge: async (id) => {
+			charges.cancelled.push(id);
+			pay();
+		},
 		loadApplication: async (applicationId) => applicant(applicationId),
 		readCv: async () => cv,
 		judgeCv: async ({ prompt }) => judged(cvAnswers, prompt, TOKENS.cv),
@@ -191,12 +235,13 @@ function stub(overrides: Partial<Activities> = {}) {
 			},
 		]),
 	);
-	return { activities: recorded, calls, saved, usage, allSaved };
+	return { activities: recorded, calls, saved, usage, charges, allSaved, paid };
 }
 
 /**
  * Runs the application workflow on a worker with these activities, reached as web reaches it:
- * signalWithStart with `event`. `check` runs once it is started; the run is then ended.
+ * signalWithStart with `event`. `check` runs once it is started; the run is then ended, unless
+ * it ended itself.
  */
 async function run(
 	activities: object,
@@ -212,6 +257,11 @@ async function run(
 	await worker.runUntil(async () => {
 		const handle = await start(event);
 		await check(handle);
+		const { status } = await handle.describe();
+		if (status.name !== "RUNNING") return;
+		// A run ended with an activity still in flight keeps the test server from skipping time
+		// for every later test, so its last activity is let finish first.
+		await idle(handle);
 		await handle.terminate("the test is done");
 	});
 }
@@ -226,6 +276,24 @@ function start(event: unknown) {
 		signal: APPLICATION_SIGNAL,
 		signalArgs: [event],
 	});
+}
+
+/** How far, and how many times at most, `skipUntil` moves the test server's clock on. */
+const SKIP = "1 hour";
+const SKIPS = 20;
+
+/**
+ * Moves the test server's clock on, an hour at a time, until `promise` settles, past the waits
+ * between an activity's retries. Each retry is set only once the attempt before has failed, so
+ * one skip may not reach them all.
+ */
+async function skipUntil(promise: Promise<void>): Promise<void> {
+	let settled = false;
+	void promise.then(() => {
+		settled = true;
+	});
+	for (let skip = 0; skip < SKIPS && !settled; skip++) await env.sleep(SKIP);
+	await promise;
 }
 
 /** How often, and how many times, `idle` reads the run's history. */
@@ -292,12 +360,12 @@ describe("the application workflow", () => {
 			prompt: promptAt("cv"),
 		});
 		expect(report(saved, "github")).toMatchObject({ silence: null });
-		// The application and the CV are read first. The CV and GitHub are then screened side by
-		// side with LinkedIn, and posts and comments are read side by side, so each in either
-		// order.
-		expect(calls.slice(0, 2)).toEqual(["loadApplication", "readCv"]);
+		// Candidate analysis is held first, then the application and the CV are read. The CV and
+		// GitHub are then screened side by side with LinkedIn, and posts and comments are read side
+		// by side, so each in either order. The charge is settled last.
+		expect(calls.slice(0, 3)).toEqual(["holdCharge", "loadApplication", "readCv"]);
 		const linkedin = calls
-			.slice(2)
+			.slice(3)
 			.filter((name) => !CV_ACTIVITIES.has(name) && !GITHUB_ACTIVITIES.has(name));
 		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
 		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
@@ -307,6 +375,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"recordUsage",
+			"settleCharge",
 		]);
 		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveScreening"));
 		expect(calls.indexOf("judgeGithubRepository")).toBeLessThan(calls.indexOf("saveScreening"));
@@ -367,11 +436,11 @@ describe("the application workflow", () => {
 	});
 
 	it("reports a candidate with no LinkedIn, scraping nothing", async () => {
-		const { activities, calls, saved, allSaved } = stub({
+		const { activities, calls, saved, paid } = stub({
 			loadApplication: async (applicationId) => applicant(applicationId, { linkedin: null }),
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, { kind: "applied" }, () => paid);
 
 		expect(report(saved, "linkedin")).toEqual({
 			silence: "no-linkedin",
@@ -381,6 +450,7 @@ describe("the application workflow", () => {
 			prompt: null,
 		});
 		expect(calls.filter((name) => !GITHUB_ACTIVITIES.has(name))).toEqual([
+			"holdCharge",
 			"loadApplication",
 			"readCv",
 			"judgeCv",
@@ -388,6 +458,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"recordUsage",
+			"settleCharge",
 		]);
 	});
 
@@ -499,9 +570,9 @@ describe("the application workflow", () => {
 	});
 
 	it("records what each request to a model cost, priced from the price list, once", async () => {
-		const { activities, calls, usage, allSaved } = stub();
+		const { activities, calls, usage, paid } = stub();
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, { kind: "applied" }, () => paid);
 
 		/** A Clef request of screening, as the workflow records it. */
 		const clef = (task: string, path: string, inputTokens: number) => ({
@@ -534,7 +605,8 @@ describe("the application workflow", () => {
 		]);
 		expect(new Set(usage.map(({ id }) => id)).size).toBe(usage.length);
 		expect(calls.filter((name) => name === "recordUsage")).toHaveLength(1);
-		expect(calls.at(-1)).toBe("recordUsage");
+		// Recorded last of screening's work, before its charge is settled.
+		expect(calls.slice(-2)).toEqual(["recordUsage", "settleCharge"]);
 	});
 
 	it("records nothing for a source Clef was not asked about", async () => {
@@ -560,5 +632,69 @@ describe("the application workflow", () => {
 		});
 
 		expect(saved).toHaveLength(SOURCES);
+	});
+});
+
+describe("the application workflow's billing", () => {
+	it("holds candidate analysis's price before screening, and settles it once screening is saved", async () => {
+		const { activities, charges, paid } = stub();
+
+		await run(activities, { kind: "applied" }, () => paid);
+
+		expect(charges.held).toEqual([
+			expect.objectContaining({ stage: "candidate-analysis", amount: -800, status: "pending" }),
+		]);
+		expect(charges.settled).toEqual(charges.held.map(({ id }) => id));
+		expect(charges.cancelled).toEqual([]);
+	});
+
+	it("waits until the organisation has the credit, then screens", async () => {
+		let attempts = 0;
+		const { activities, calls, saved, paid } = stub({
+			holdCharge: async (args) => {
+				attempts += 1;
+				// Short of credit twice, as an organisation that tops up after a while.
+				if (attempts <= 2)
+					throw ApplicationFailure.retryable("Not enough credit", "InsufficientCredit");
+				return heldCharge(args);
+			},
+		});
+
+		await run(activities, { kind: "applied" }, () => skipUntil(paid));
+
+		expect(attempts).toBe(3);
+		expect(calls.filter((name) => name === "holdCharge")).toHaveLength(3);
+		expect(calls.indexOf("loadApplication")).toBeGreaterThan(calls.lastIndexOf("holdCharge"));
+		expect(saved).toHaveLength(SOURCES);
+	});
+
+	it("cancels the charge, freeing the credit, when screening fails, and fails as it did", async () => {
+		const { activities, charges, saved, paid } = stub({
+			loadApplication: async () => {
+				throw ApplicationFailure.nonRetryable("No application", "ApplicationNotFound");
+			},
+		});
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await paid;
+			await expect(handle.result()).rejects.toThrow();
+		});
+
+		expect(charges.cancelled).toEqual([charges.held.at(0)?.id]);
+		expect(charges.settled).toEqual([]);
+		expect(saved).toEqual([]);
+	});
+
+	it("holds and settles once however many times applied arrives", async () => {
+		const { activities, charges, paid } = stub();
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
+			await paid;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(charges.held).toHaveLength(1);
+		expect(charges.settled).toHaveLength(1);
 	});
 });

@@ -73,8 +73,26 @@ const GITHUB: ActivityOptions = {
 	},
 };
 
-export const { loadApplication, saveScreening, recordUsage } =
+/**
+ * Holding a stage's price from the organisation's credit. A failure is passing (D1), or the
+ * credit falling short (InsufficientCredit), which passes once the organisation tops up: tried
+ * again without end, a minute apart at first, then at most an hour, so the application waits
+ * for the credit. Retries add nothing to the run's history while it waits.
+ */
+const CREDIT: ActivityOptions = {
+	startToCloseTimeout: "30 seconds",
+	// No maximumAttempts: Temporal tries again without limit.
+	retry: {
+		initialInterval: "1 minute",
+		backoffCoefficient: 2,
+		maximumInterval: "1 hour",
+	},
+};
+
+export const { loadApplication, saveScreening, recordUsage, settleCharge, cancelCharge } =
 	proxyActivities<typeof activities>(DATABASE);
+
+export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 
 export const { readGithubProfile, readGithubRepository } =
 	proxyActivities<typeof activities>(GITHUB);

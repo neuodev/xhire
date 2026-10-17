@@ -8,6 +8,7 @@ import {
 } from "@temporalio/workflow";
 import { APPLICATION_SIGNAL, type ApplicationArgs, ApplicationEventSchema } from "@xhire/workflows";
 
+import { charged } from "@/workflows/application/billing";
 import { type IdlePhase, isIdle, phaseOf, type WorkPhase } from "@/workflows/application/phase";
 import { screen } from "@/workflows/application/screening";
 import { type ApplicationRunState, ApplicationState } from "@/workflows/application/state";
@@ -20,8 +21,9 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   signal handler checks the event against the state and applies it, or rejects one that
  *   does not fit, such as a second `applied` (state.ts).
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
- *   or sleeps until an accepted event moves it to another phase. Screening is the only work
- *   so far; its results go to D1.
+ *   or sleeps until an accepted event moves it to another phase. Screening, the candidate
+ *   analysis stage, is the only work so far; its results go to D1, and it is paid for from
+ *   the organisation's credit, waiting until there is enough (billing.ts).
  * - A sleeping run continues as new when its history grows long, or when a newer build of
  *   the engine is the deployment's target, so no run stays on an old build forever.
  */
@@ -90,7 +92,11 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 async function work(phase: WorkPhase, state: ApplicationState): Promise<void> {
 	switch (phase) {
 		case "screening":
-			await screen(state.applicationId);
+			await charged({
+				applicationId: state.applicationId,
+				stage: "candidate-analysis",
+				work: () => screen(state.applicationId),
+			});
 			state.markScreened();
 			return;
 	}
