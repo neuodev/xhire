@@ -18,8 +18,9 @@ import { workflows } from "@/server/workflows";
  */
 
 /**
- * Why an application did not go through: the job stopped taking applications ("closed"), or the
- * CV picked is no longer on the candidate's list ("cvGone"; removed from another tab, say).
+ * Why an application did not go through: the job stopped taking applications ("closed": closed,
+ * or it has all the applications its budget allows), or the CV picked is no longer on the
+ * candidate's list ("cvGone"; removed from another tab, say).
  */
 export type ApplyProblem = "closed" | "cvGone";
 
@@ -51,7 +52,8 @@ export async function apply(input: {
 	if (job === null || job.status !== "open") return "closed";
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
-	if (application === null) return "cvGone";
+	// Refused: the job filled up its budget's applications (just now, or before), or the CV went.
+	if (application === null) return (await models.budgets.isFull(job.id)) ? "closed" : "cvGone";
 	await workflows().application.signal(application.id, { kind: "applied" });
 	revalidatePath(route("posting", { code }));
 	revalidatePath(route("cApplications"));

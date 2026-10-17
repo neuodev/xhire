@@ -1,8 +1,15 @@
 import { type Locale, route } from "@xhire/common";
-import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
+import {
+	type ChosenSkill,
+	type JobBudget,
+	type JobDetails,
+	locationLabel,
+	skillLabel,
+} from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { JobTabs } from "@/components/applicants/tabs";
+import { BudgetForm } from "@/components/budgets/form";
 import { Viewer } from "@/components/common/editor";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
@@ -12,9 +19,18 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it. Its tabs lead to its applicants, and an open one can be closed.
+ * candidates can see it. Its tabs lead to its applicants, an open one can be closed, and its
+ * budget set while it is open.
  */
-export async function Overview({ job, applicants }: { job: JobDetails; applicants: number }) {
+export async function Overview({
+	job,
+	applicants,
+	budget,
+}: {
+	job: JobDetails;
+	applicants: number;
+	budget: JobBudget;
+}) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
 
@@ -25,6 +41,7 @@ export async function Overview({ job, applicants }: { job: JobDetails; applicant
 			</Navbar>
 			<JobTabs jobId={job.id} count={applicants} current="overview" />
 			<Summary job={job} />
+			<Budget job={job} budget={budget} />
 		</>
 	);
 }
@@ -33,6 +50,16 @@ export async function Overview({ job, applicants }: { job: JobDetails; applicant
 function Close({ job }: { job: JobDetails }) {
 	if (job.status !== "open") return null;
 	return <CloseJob jobId={job.id} />;
+}
+
+/** The job's budget, below the job, while it is open: a closed job takes no one further. */
+function Budget({ job, budget }: { job: JobDetails; budget: JobBudget }) {
+	if (job.status !== "open") return null;
+	return (
+		<div className="mx-auto w-full max-w-5xl px-8 pb-8">
+			<BudgetForm budget={budget} />
+		</div>
+	);
 }
 
 /**
