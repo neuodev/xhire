@@ -50,6 +50,8 @@ type Props = {
 	"aria-label"?: string;
 	/** The trigger's analytics id, as `data-track` (choose-theme). */
 	track?: string;
+	/** Widens the menu to fit long options, such as device names, up to 20rem. */
+	fit?: boolean;
 };
 
 /**
@@ -74,6 +76,7 @@ export function Select({
 	className,
 	"aria-label": label,
 	track,
+	fit,
 }: Props) {
 	/** The option chosen, which the field shows; null while none is. */
 	const chosen = findOption(options, value);
@@ -113,7 +116,7 @@ export function Select({
 			</div>
 			<Combobox.Portal>
 				<Combobox.Positioner align="start" sideOffset={4} className="z-50">
-					<Combobox.Popup className={menuPopup}>
+					<Combobox.Popup className={fit === true ? fittedPopup : menuPopup}>
 						<SearchBox show={searchable === true || onSearch !== undefined} />
 						<MenuLoading show={loading === true} />
 						<MenuEmpty show={loading !== true} />
@@ -223,7 +226,9 @@ function Chosen({ option, placeholder }: { option: Option | null; placeholder?: 
 	return (
 		<>
 			<OptionIcon icon={shown.icon} />
-			<span className="truncate">{shown.label}</span>
+			<span dir="auto" className="truncate">
+				{shown.label}
+			</span>
 		</>
 	);
 }
@@ -300,15 +305,23 @@ export function MenuCheckbox() {
 }
 
 /**
- * The floating menu of options, shared with other Combobox fields (e.g. LocationInput): a
- * DESIGN.md floating surface, as wide as its field. It opens as Linear's menus do (DESIGN.md
- * §5): fading in while it grows from 98% to its size over 150ms, decelerating, from the corner
- * nearest its field (Base UI's --transform-origin). It closes instantly: with no transition
- * while ending, Base UI unmounts it at once (on a click outside, Escape, or a pick). Its text is
- * Linear's menus' 13px.
+ * A DESIGN.md floating surface for a menu, sized by menuPopup or fittedPopup. It opens as Linear's
+ * menus do (DESIGN.md §5): fading in while it grows from 98% to its size over 150ms, decelerating,
+ * from the corner nearest its field (Base UI's --transform-origin). It closes instantly: with no
+ * transition while ending, Base UI unmounts it at once (on a click outside, Escape, or a pick).
+ * Its text is Linear's menus' 13px.
  */
-export const menuPopup =
-	"flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-48 origin-(--transform-origin) flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-menu text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:transition-none";
+const menuSurface =
+	"flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-menu text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:transition-none";
+
+/**
+ * The floating menu of options, shared with other Combobox fields (e.g. LocationInput): as wide
+ * as its field, and at least 192px.
+ */
+export const menuPopup = `${menuSurface} w-(--anchor-width) min-w-48`;
+
+/** The menu for `fit`: at least as wide as its field, and wider for long options, up to 20rem. */
+const fittedPopup = `${menuSurface} w-max min-w-(--anchor-width) max-w-[min(20rem,var(--available-width))]`;
 
 /**
  * The menu's options, scrolling within it, inset 6px from its edges as Linear's highlight is;

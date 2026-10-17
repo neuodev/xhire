@@ -276,6 +276,7 @@ function Picker({
 			options={options}
 			aria-label={label}
 			track={id}
+			fit
 			onChange={(picked) => {
 				if (picked !== null) void setActiveMediaDevice(picked);
 			}}
