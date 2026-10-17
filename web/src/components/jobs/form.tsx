@@ -23,6 +23,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useState } from "react";
 
+import { BudgetFields } from "@/components/budgets/fields";
+import { BUDGET_ERRORS, MAX_CAP } from "@/components/budgets/schema";
 import { Button } from "@/components/common/button";
 import { Editor } from "@/components/common/editor";
 import { Field } from "@/components/common/field";
@@ -77,6 +79,10 @@ export function JobForm({ form, jobId }: { form: Form; jobId: string }) {
 
 				<Section title={t("skills")}>
 					<SkillsField />
+				</Section>
+
+				<Section title={t("budget")}>
+					<BudgetField />
 				</Section>
 			</form>
 		</FormContext>
@@ -309,6 +315,37 @@ function DescriptionField() {
 			/>
 		</JobField>
 	);
+}
+
+/**
+ * The most candidates the job takes through each stage, saved with the draft (see saveDraft).
+ * Its one error, a cap past MAX_CAP, is a key of budget.errors, read in the page's language.
+ */
+function BudgetField() {
+	const t = useTranslations();
+	const form = useJobForm();
+	const error = form.errors.budget;
+	return (
+		<Field id="budget" label={t("job.form.budget")} hideLabel error={budgetError(error, t)}>
+			<p className="text-body-md text-body">{t("budget.description")}</p>
+			<BudgetFields
+				value={form.state.budget}
+				onChange={(budget) => form.set("budget", budget)}
+				invalid={error !== undefined}
+			/>
+			<Conflict name="budget" />
+		</Field>
+	);
+}
+
+/** The budget's error in the page's language; undefined when there is none. */
+function budgetError(
+	error: string | undefined,
+	t: ReturnType<typeof useTranslations>,
+): string | undefined {
+	const key = BUDGET_ERRORS.find((known) => known === error);
+	if (key === undefined) return error;
+	return t(`budget.errors.${key}`, { max: MAX_CAP.toLocaleString("en-US") });
 }
 
 /** The skills the job needs, from our catalogue or typed in (see saveDraft). */

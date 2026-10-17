@@ -4,11 +4,13 @@ import { z } from "zod";
 
 import { defineTool, type Tool } from "@/mcp/tool";
 import {
+	BudgetInput,
 	DESCRIPTIONS,
 	LocationInput,
 	readJob,
 	type Scope,
 	SkillsInput,
+	setBudget,
 	setLocation,
 	setSkills,
 	UpdateInput,
@@ -49,6 +51,13 @@ export function draftingTools(scope: Scope): Tool[] {
 			input: SkillsInput,
 			readOnly: false,
 			run: (args) => setSkills(scope, args),
+		}),
+		defineTool({
+			name: "set_budget",
+			description: DESCRIPTIONS.budget,
+			input: BudgetInput,
+			readOnly: false,
+			run: (caps) => setBudget(scope, caps),
 		}),
 	];
 }

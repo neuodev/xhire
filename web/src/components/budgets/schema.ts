@@ -1,10 +1,11 @@
 import type { Stage } from "@xhire/common";
-import { byStage, type Caps, type JobBudget } from "@xhire/db/schemas";
+import { byStage, type Caps } from "@xhire/db/schemas";
 import { z } from "zod";
 
 /**
- * A job's budget as its form asks for it: the most candidates the job may take through each
- * stage, as the amount fields type them (see migrations/0017_job_budgets.sql).
+ * A job's budget as the job form asks for it while the job is a draft: the most candidates the
+ * job may take through each stage, as the amount fields type them (see
+ * migrations/0017_job_budgets.sql).
  */
 
 /** What can be wrong with a field, as the key of its message (budget.errors.*). */
@@ -35,8 +36,8 @@ export const BudgetFormSchema = z.strictObject({
 export type BudgetForm = z.infer<typeof BudgetFormSchema>;
 
 /** The form's fields for the job's caps: a capped stage's count, an uncapped one empty. */
-export function toBudgetForm(budget: JobBudget): BudgetForm {
-	return byStage((stage) => capField(budget.caps[stage]));
+export function toBudgetForm(caps: Caps): BudgetForm {
+	return byStage((stage) => capField(caps[stage]));
 }
 
 /** The caps the form's fields set: an empty field lifts its stage's cap. */

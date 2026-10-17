@@ -15,13 +15,15 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 	const id = z.uuid().safeParse((await params).id);
 	if (!id.success) notFound();
 
-	const [job, applicants, budget] = await Promise.all([
+	const [job, applicants] = await Promise.all([
 		models.jobs.details(orgId, id.data),
 		models.applications.countForJob(orgId, id.data),
-		models.budgets.get(orgId, id.data),
 	]);
-	if (job === null || budget === null) notFound();
-	if (job.status !== "draft") return <Overview job={job} applicants={applicants} budget={budget} />;
+	if (job === null) notFound();
+	if (job.status !== "draft") return <Overview job={job} applicants={applicants} />;
 
-	return <JobDraft jobId={job.id} initial={toJobForm(job, toLocale(await getLocale()))} />;
+	const budget = await models.budgets.get(orgId, job.id);
+	if (budget === null) notFound();
+	const locale = toLocale(await getLocale());
+	return <JobDraft jobId={job.id} initial={toJobForm({ job, caps: budget.caps, locale })} />;
 }

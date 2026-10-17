@@ -7,11 +7,13 @@ import { z } from "zod";
 
 import { defineTool, type Tool } from "@/mcp/tool";
 import {
+	BudgetInput,
 	DESCRIPTIONS,
 	LocationInput,
 	readJob,
 	type Scope,
 	SkillsInput,
+	setBudget,
 	setLocation,
 	setSkills,
 	UpdateInput,
@@ -154,6 +156,14 @@ export function recruiterTools(userId: UserId): Tool[] {
 			readOnly: false,
 			run: async ({ jobId, organizationId, ...args }) =>
 				setSkills(await resolveScope(jobId, organizationId), args),
+		}),
+		defineTool({
+			name: "set_budget",
+			description: DESCRIPTIONS.budget,
+			input: BudgetInput.extend(JobInput.shape),
+			readOnly: false,
+			run: async ({ jobId, organizationId, ...caps }) =>
+				setBudget(await resolveScope(jobId, organizationId), caps),
 		}),
 		defineTool({
 			name: "publish_job",

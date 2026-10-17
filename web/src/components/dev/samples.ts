@@ -7,7 +7,8 @@ import type { JobForm } from "@/components/jobs/schema";
  * recruiter's.
  */
 
-export type SampleJob = Omit<JobForm, "skills"> & { skills: string[] };
+/** A job's fields, its skills as names; no budget, which stays the developer's to set. */
+export type SampleJob = Omit<JobForm, "skills" | "budget"> & { skills: string[] };
 
 export const SENIOR_FULL_STACK: SampleJob = {
 	role: "Senior Full Stack Engineer",

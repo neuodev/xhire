@@ -1,5 +1,6 @@
 import type { Locale } from "@xhire/common";
 import {
+	type Caps,
 	ChosenLocationSchema,
 	ChosenSkillSchema,
 	chosenLocation,
@@ -10,6 +11,8 @@ import {
 	WORKPLACES,
 } from "@xhire/db/schemas";
 import { z } from "zod";
+
+import { BudgetFormSchema, toBudgetForm } from "@/components/budgets/schema";
 
 /**
  * The job form's values: what the recruiter edits and what Save sends. Text fields are
@@ -29,6 +32,8 @@ export const JobFormSchema = z.strictObject({
 	 * the catalogue or adds as the organization's own.
 	 */
 	skills: z.array(z.union([ChosenSkillSchema, z.strictObject({ typed: z.string().min(1) })])),
+	/** The most candidates the job takes through each stage, an empty field for no cap. */
+	budget: BudgetFormSchema,
 });
 
 export type JobForm = z.infer<typeof JobFormSchema>;
@@ -46,7 +51,16 @@ function toLocation(location: JobDetails["location"], locale: Locale): JobForm["
 	return { text: locationLabel(picked, locale), picked };
 }
 
-export function toJobForm(job: JobDetails, locale: Locale): JobForm {
+/** The job and its budget's caps as the form shows them, in the recruiter's language. */
+export function toJobForm({
+	job,
+	caps,
+	locale,
+}: {
+	job: JobDetails;
+	caps: Caps;
+	locale: Locale;
+}): JobForm {
 	return {
 		role: toText(job.role),
 		description: toText(job.description),
@@ -55,5 +69,6 @@ export function toJobForm(job: JobDetails, locale: Locale): JobForm {
 		workplace: job.workplace,
 		location: toLocation(job.location, locale),
 		skills: job.skills,
+		budget: toBudgetForm(caps),
 	};
 }
