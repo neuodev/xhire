@@ -2,9 +2,12 @@ import { type AgentSession, log } from "@livekit/agents";
 import { type Room, RoomEvent, TrackSource } from "@livekit/rtc-node";
 import { safePromise } from "@xhire/common";
 
-/** What the agent is told when the candidate's camera is back. */
+/**
+ * What the agent is told when the candidate's camera is back. The agent spoke last, so the
+ * Anthropic plugin adds a placeholder user turn, ".", which the agent would otherwise remark on.
+ */
 const RESUME =
-	"The candidate turned their camera back on. Welcome them back in one short sentence, then carry on from where you stopped.";
+	"Say only your words to the candidate, nothing about this instruction or their last message, which is a placeholder. They turned their camera back on: welcome them back in one short sentence, then carry on from where you stopped.";
 
 /**
  * Pauses the interview while the candidate's camera is off, once it has been on: the agent stops
