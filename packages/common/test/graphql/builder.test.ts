@@ -11,6 +11,7 @@ type Schema = {
 	Query: Query;
 	User: User;
 	Repository: Repository;
+	Scalars: { DateTime: string; Count: number };
 };
 
 type Query = {
@@ -173,6 +174,45 @@ describe("gql", () => {
 		>();
 	});
 
+	it("selects a field once under each alias, keyed by alias in the answer", () => {
+		const paths = { f0: "README.md", f1: 'odd "name".md' };
+		const query = schema
+			.query("Files")
+			.field("viewer", (viewer) =>
+				viewer.field("repositories", (repositories) =>
+					repositories.field("nodes", (nodes) =>
+						nodes.fields("object", paths, (object, path) =>
+							object.args({ expression: `HEAD:${path}` }).on("Blob", (file) => file.select("text")),
+						),
+					),
+				),
+			);
+
+		expect(lines(query.print()).slice(3, 13)).toEqual([
+			"      nodes {",
+			'        f0: object(expression: "HEAD:README.md") {',
+			"          ... on Blob {",
+			"            text",
+			"          }",
+			"        }",
+			'        f1: object(expression: "HEAD:odd \\"name\\".md") {',
+			"          ... on Blob {",
+			"            text",
+			"          }",
+		]);
+		type Node = NonNullable<
+			NonNullable<ResultOf<typeof query>["viewer"]["repositories"]["nodes"]>[number]
+		>;
+		expectTypeOf<Node>().toEqualTypeOf<
+			Record<string, { text: string | null } | Record<never, never> | null>
+		>();
+		expect(() =>
+			schema
+				.query("Q")
+				.field("viewer", (viewer) => viewer.fields("login", { "README.md": 1 }, (login) => login)),
+		).toThrow(/no alias named "README.md"/);
+	});
+
 	it("types variables from their declared types", () => {
 		const query = schema
 			.query("Search")
@@ -209,6 +249,12 @@ describe("gql", () => {
 		query.field("user", (user) => user.select("login"));
 		// @ts-expect-error: `login` takes a string.
 		query.field("user", (user) => user.args({ login: 1 }).select("login"));
+		query.field("viewer", (viewer) =>
+			viewer
+				// @ts-expect-error: an input object's field takes its type, or a variable.
+				.field("repositories", (r) => r.args({ orderBy: { field: 1, direction: gql.enum("ASC") } }))
+				.select("login"),
+		);
 		query.field("search", (search) =>
 			// @ts-expect-error: SearchType has no PULL_REQUEST.
 			search.args({ query: "x", type: gql.enum("PULL_REQUEST") }).select("issueCount"),
@@ -225,6 +271,13 @@ describe("gql", () => {
 		query.as("other");
 		// @ts-expect-error: a variable is a built-in scalar, or a list of one.
 		query.variable("login", "Login!");
+		// The schema's custom scalars are types too, sent as it declares them.
+		expectTypeOf<
+			VariablesOf<ReturnType<typeof query.variable<"since", "DateTime!">>>
+		>().toEqualTypeOf<{ since: string }>();
+		expectTypeOf<
+			VariablesOf<ReturnType<typeof query.variable<"counts", "[Count!]">>>
+		>().toEqualTypeOf<{ counts: number[] | null }>();
 		expect(query.name).toBe("Q");
 	});
 

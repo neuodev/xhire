@@ -67,18 +67,38 @@ export function githubResponse(
 }
 
 /**
- * Stands in for GitHub on `fetch`, answering as `data` says (see `githubResponse`); any other
- * request fails the test. Returns the requests GitHub got, parsed, which fill as they come.
- * Undo it with vi.restoreAllMocks().
+ * REST answers by path, without the query string: { "/repos/sara/ledger/git/trees/HEAD": {…} }.
+ * A body is answered with 200; a Response as it is, for a status such as 404.
  */
-export function mockGithub(data: GithubData): GithubRequest[] {
+export type GithubRest = Record<string, unknown>;
+
+const REST = "https://api.github.com/";
+
+/** The answer to a REST request, by its path; a path the test gave nothing for fails it. */
+function restResponse(url: string, rest: GithubRest): Response {
+	const path = new URL(url).pathname;
+	if (!Object.hasOwn(rest, path)) throw new Error(`No answer for GitHub's ${path}`);
+	const given = rest[path];
+	if (given instanceof Response) return given;
+	return Response.json(given);
+}
+
+/**
+ * Stands in for GitHub on `fetch`: GraphQL as `data` says (see `githubResponse`), and the REST
+ * API as `rest` says; any other request fails the test. Returns the GraphQL requests GitHub
+ * got, parsed, which fill as they come. Undo it with vi.restoreAllMocks().
+ */
+export function mockGithub(data: GithubData, rest: GithubRest = {}): GithubRequest[] {
 	const requests: GithubRequest[] = [];
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 		const url = String(input);
-		if (!isGithub(url)) throw new Error(`Unexpected request to ${url}`);
-		const { request, response } = githubResponse(JSON.parse(String(init?.body)), data);
-		requests.push(request);
-		return response;
+		if (isGithub(url)) {
+			const { request, response } = githubResponse(JSON.parse(String(init?.body)), data);
+			requests.push(request);
+			return response;
+		}
+		if (url.startsWith(REST)) return restResponse(url, rest);
+		throw new Error(`Unexpected request to ${url}`);
 	});
 	return requests;
 }

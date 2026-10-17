@@ -91,8 +91,18 @@ export type Enum<V extends string> = EnumValue<V>;
 /** An object type of a schema, named by its __typename. */
 type Typed = { readonly __typename: string };
 
-/** A schema: its object types by name, Query among them. */
-export type GraphqlSchema = { readonly Query: Typed };
+/**
+ * A schema: its object types by name, Query among them, and, under Scalars, its custom
+ * scalars with the type each is sent as, which a query's variables may be:
+ *   Scalars: { DateTime: string; GitTimestamp: string }
+ */
+export type GraphqlSchema = {
+	readonly Query: Typed;
+	readonly Scalars?: Readonly<Record<string, unknown>>;
+};
+
+/** A schema's custom scalars; none when it declares none. */
+type ScalarsOf<S> = S extends { readonly Scalars: infer C } ? C : Empty;
 
 /** Nothing selected yet. */
 type Empty = Record<never, never>;
@@ -142,27 +152,51 @@ type Narrowed<T, N> = Extract<T, { readonly __typename: N }>;
  */
 type FragmentResult<T, N, R> = [T] extends [Narrowed<T, N>] ? R : R | Empty;
 
-/** An argument's value: of its type, or a variable. */
-type ArgsInput<G> = { [P in keyof G]: G[P] | Variable };
+/**
+ * A value an argument takes: of its type, or a variable, at any depth, so an input object's
+ * field may be one too: author: { id: $author }.
+ */
+type Input<X> =
+	| Variable
+	| (X extends EnumValue<string>
+			? X
+			: X extends readonly (infer E)[]
+				? Input<E>[]
+				: X extends object
+					? { [P in keyof X]: Input<X[P]> }
+					: X);
+
+/** A field's arguments, each of its type or a variable. */
+type ArgsInput<G> = { [P in keyof G]: Input<G[P]> };
 
 /** Whether a field's arguments include a required one. */
 type RequiresArgs<G> = [G] extends [never] ? false : Empty extends G ? false : true;
 
-/** A query's variable types the type system knows: the built-in scalars, and lists of them. */
-type Scalar = "String" | "Int" | "Float" | "Boolean" | "ID";
-type NamedType = Scalar | `${Scalar}!`;
-export type VariableType = NamedType | `[${NamedType}]` | `[${NamedType}]!`;
+/**
+ * The types a query's variables may be: GraphQL's built-in scalars and the schema's custom
+ * ones (C, its Scalars), and lists of them, each nullable or not.
+ */
+type Scalar<C> = "String" | "Int" | "Float" | "Boolean" | "ID" | (keyof C & string);
+type NamedType<C> = Scalar<C> | `${Scalar<C>}!`;
+export type VariableType<C = Empty> = NamedType<C> | `[${NamedType<C>}]` | `[${NamedType<C>}]!`;
 
-type ScalarValue<S> = S extends "Int" | "Float" ? number : S extends "Boolean" ? boolean : string;
+/** A scalar's value: a custom one's as the schema declares it, a built-in one's as JSON has it. */
+type ScalarValue<S, C> = S extends keyof C
+	? C[S]
+	: S extends "Int" | "Float"
+		? number
+		: S extends "Boolean"
+			? boolean
+			: string;
 
 /** A variable's value, from its type: "String!" → string, "[ID!]" → string[] | null. */
-type VariableValue<T> = T extends `[${infer Inner}]!`
-	? VariableValue<Inner>[]
+type VariableValue<T, C> = T extends `[${infer Inner}]!`
+	? VariableValue<Inner, C>[]
 	: T extends `[${infer Inner}]`
-		? VariableValue<Inner>[] | null
+		? VariableValue<Inner, C>[] | null
 		: T extends `${infer S}!`
-			? ScalarValue<S>
-			: ScalarValue<T> | null;
+			? ScalarValue<S, C>
+			: ScalarValue<T, C> | null;
 
 /** Flattens an intersection into one object type, for readable errors and hovers. */
 type Flat<T> = { [P in keyof T]: T[P] };
@@ -221,15 +255,17 @@ function adding(selections: readonly SelectionNode[], nodes: readonly SelectionN
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: matches a builder of any type, to read its parameters.
-type AnyBuilder = Builder<Kind, any, any, any, any, any, any>;
+type AnyBuilder = Builder<Kind, any, any, any, any, any, any, any>;
 
 /** The result a builder selects. */
 type ResultOfBuilder<B> =
-	B extends Builder<Kind, unknown, infer R, string, unknown, boolean, unknown> ? R : never;
+	B extends Builder<Kind, unknown, infer R, string, unknown, boolean, unknown, unknown> ? R : never;
 
 /** The key a field builder answers under. */
 type KeyOf<B> =
-	B extends Builder<"field", unknown, unknown, infer A, unknown, boolean, unknown> ? A : never;
+	B extends Builder<"field", unknown, unknown, infer A, unknown, boolean, unknown, unknown>
+		? A
+		: never;
 
 /**
  * Whether a field builder was given the arguments it requires: unknown when so, which the
@@ -237,7 +273,7 @@ type KeyOf<B> =
  * compile.
  */
 type ArgsGiven<B> =
-	B extends Builder<"field", unknown, unknown, string, infer G, infer Given, unknown>
+	B extends Builder<"field", unknown, unknown, string, infer G, infer Given, unknown, unknown>
 		? RequiresArgs<G> extends true
 			? Given extends true
 				? unknown
@@ -254,8 +290,9 @@ type ArgsGiven<B> =
  *   G      the arguments a field takes
  *   Given  whether a field was given them
  *   V      a query's variables
+ *   C      a query's schema's custom scalars, which its variables may be
  */
-export class Builder<K extends Kind, T, R, A extends string, G, Given extends boolean, V> {
+export class Builder<K extends Kind, T, R, A extends string, G, Given extends boolean, V, C> {
 	/** Types only: what the builder selects and takes, never read at run time. */
 	declare readonly types: {
 		kind: K;
@@ -265,12 +302,13 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 		args: G;
 		given: Given;
 		variables: V;
+		scalars: C;
 	};
 
 	private constructor(private readonly state: State) {}
 
 	/** A query named `name`, selecting nothing yet, on the schema's Query type. */
-	static query<T>(name: string): Builder<"query", T, Empty, never, never, true, Empty> {
+	static query<T, C>(name: string): Builder<"query", T, Empty, never, never, true, Empty, C> {
 		return new Builder({
 			kind: "query",
 			name: named(name, "operation"),
@@ -282,7 +320,9 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	}
 
 	/** A fragment on `type`, selecting nothing yet. */
-	static fragment<T>(type: string): Builder<"fragment", T, Empty, never, never, true, Empty> {
+	static fragment<T>(
+		type: string,
+	): Builder<"fragment", T, Empty, never, never, true, Empty, Empty> {
 		return new Builder({
 			kind: "fragment",
 			name: named(type, "type"),
@@ -295,7 +335,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 
 	private static field<T, A extends string, G>(
 		name: A,
-	): Builder<"field", T, Empty, A, G, false, Empty> {
+	): Builder<"field", T, Empty, A, G, false, Empty, Empty> {
 		return new Builder({
 			kind: "field",
 			name: named(name, "field"),
@@ -307,7 +347,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	}
 
 	/** This builder with more selections, typed by the caller. */
-	private with<R2>(nodes: readonly SelectionNode[]): Builder<K, T, R2, A, G, Given, V> {
+	private with<R2>(nodes: readonly SelectionNode[]): Builder<K, T, R2, A, G, Given, V, C> {
 		return new Builder({ ...this.state, selections: adding(this.state.selections, nodes) });
 	}
 
@@ -323,7 +363,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	 */
 	select<const N extends LeafKeys<T>>(
 		...names: N[]
-	): Builder<K, T, Merge<R, { [P in N]: LeafResult<T[P & keyof T]> }>, A, G, Given, V> {
+	): Builder<K, T, Merge<R, { [P in N]: LeafResult<T[P & keyof T]> }>, A, G, Given, V, C> {
 		return this.with(names.map((name) => Builder.field(name).fieldNode()));
 	}
 
@@ -334,7 +374,16 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	field<const N extends keyof T & string, B extends AnyBuilder>(
 		name: N,
 		build: (
-			field: Builder<"field", Unwrap<FieldType<T[N]>>, Empty, N, FieldArgs<T[N]>, false, Empty>,
+			field: Builder<
+				"field",
+				Unwrap<FieldType<T[N]>>,
+				Empty,
+				N,
+				FieldArgs<T[N]>,
+				false,
+				Empty,
+				Empty
+			>,
 		) => B & ArgsGiven<B>,
 	): Builder<
 		K,
@@ -343,10 +392,55 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 		A,
 		G,
 		Given,
-		V
+		V,
+		C
 	> {
 		const built: AnyBuilder = build(Builder.field(name));
 		return this.with([built.fieldNode()]);
+	}
+
+	/**
+	 * Selects a field several times, once per item, under the item's alias, each built by
+	 * `build` from its item: for things only known when the query is built, such as files. The
+	 * answer is keyed by alias, so nothing else is selected beside them: they start a selection
+	 * of their own.
+	 *   .fields("object", { f0: "README.md", f1: "package.json" }, (object, path) =>
+	 *     object.args({ expression: `HEAD:${path}` }).on("Blob", (blob) => blob.select("text")))
+	 *   → f0: object(expression: "HEAD:README.md") { … }  f1: object(…) { … }
+	 */
+	fields<const N extends keyof T & string, I, B extends AnyBuilder>(
+		this: Builder<K, T, Empty, A, G, Given, V, C>,
+		name: N,
+		items: Readonly<Record<string, I>>,
+		build: (
+			field: Builder<
+				"field",
+				Unwrap<FieldType<T[N]>>,
+				Empty,
+				string,
+				FieldArgs<T[N]>,
+				false,
+				Empty,
+				Empty
+			>,
+			item: I,
+		) => B & ArgsGiven<B>,
+	): Builder<
+		K,
+		T,
+		Record<string, FieldResult<FieldType<T[N]>, ResultOfBuilder<B>>>,
+		A,
+		G,
+		Given,
+		V,
+		C
+	> {
+		const built = Object.entries(items).map(([alias, item]) => {
+			const unnamed = Builder.field<Unwrap<FieldType<T[N]>>, N, FieldArgs<T[N]>>(name);
+			const field: AnyBuilder = build(unnamed.as(alias), item);
+			return field.fieldNode();
+		});
+		return this.with(built);
 	}
 
 	/**
@@ -355,8 +449,10 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	 */
 	on<const N extends Typename<T>, B extends AnyBuilder>(
 		type: N,
-		build: (fragment: Builder<"fragment", Narrowed<T, N>, Empty, never, never, true, Empty>) => B,
-	): Builder<K, T, Merge<R, FragmentResult<T, N, ResultOfBuilder<B>>>, A, G, Given, V> {
+		build: (
+			fragment: Builder<"fragment", Narrowed<T, N>, Empty, never, never, true, Empty, Empty>,
+		) => B,
+	): Builder<K, T, Merge<R, FragmentResult<T, N, ResultOfBuilder<B>>>, A, G, Given, V, C> {
 		const built: AnyBuilder = build(Builder.fragment(type));
 		const node: FragmentNode = {
 			kind: "fragment",
@@ -373,34 +469,34 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	 *   .field("repository", (repository) => repository.include(readme))
 	 */
 	include<R2>(
-		fragment: Builder<"fragment", T, R2, never, never, true, Empty>,
-	): Builder<K, T, Merge<R, R2>, A, G, Given, V> {
+		fragment: Builder<"fragment", T, R2, never, never, true, Empty, Empty>,
+	): Builder<K, T, Merge<R, R2>, A, G, Given, V, C> {
 		return this.with(fragment.state.selections);
 	}
 
 	/** Answers under `alias`: as("upper") prints `upper: object(…)`. */
 	as<const Alias extends string>(
-		this: Builder<"field", T, R, A, G, Given, V>,
+		this: Builder<"field", T, R, A, G, Given, V, C>,
 		alias: Alias,
-	): Builder<"field", T, R, Alias, G, Given, V> {
+	): Builder<"field", T, R, Alias, G, Given, V, C> {
 		return new Builder({ ...this.state, alias: named(alias, "alias") });
 	}
 
 	/** Gives the field its arguments, all at once: a required one missing does not compile. */
 	args(
-		this: Builder<"field", T, R, A, G, false, V>,
+		this: Builder<"field", T, R, A, G, false, V, C>,
 		values: ArgsInput<G>,
-	): Builder<"field", T, R, A, G, true, V> {
+	): Builder<"field", T, R, A, G, true, V, C> {
 		for (const name of Object.keys(values)) named(name, "argument");
 		return new Builder({ ...this.state, values });
 	}
 
 	/** Declares a variable of a type: variable("login", "String!"). One declared twice throws. */
-	variable<const N extends string, const Type extends VariableType>(
-		this: Builder<"query", T, R, A, G, Given, V>,
+	variable<const N extends string, const Type extends VariableType<C>>(
+		this: Builder<"query", T, R, A, G, Given, V, C>,
 		name: N,
 		type: Type,
-	): Builder<"query", T, R, A, G, Given, Flat<V & { [P in N]: VariableValue<Type> }>> {
+	): Builder<"query", T, R, A, G, Given, Flat<V & { [P in N]: VariableValue<Type, C> }>, C> {
 		named(name, "variable");
 		if (!TYPE.test(type)) throw new Error(`GraphQL takes no variable type ${type}`);
 		if (Object.hasOwn(this.state.variables, name))
@@ -414,7 +510,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 	}
 
 	/** The query as GraphQL text, checked first (see the file's overview). */
-	print(this: Builder<"query", T, R, A, G, Given, V>): string {
+	print(this: Builder<"query", T, R, A, G, Given, V, C>): string {
 		const { name, variables, selections } = this.state;
 		if (selections.length === 0) throw new Error(`The query ${name} selects nothing`);
 		const used = new Set(selections.flatMap(usedVariables));
@@ -435,7 +531,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 
 /** A query of any schema. */
 // biome-ignore lint/suspicious/noExplicitAny: matches a query of any type, to read its parameters.
-export type AnyQuery = Builder<"query", any, any, any, any, any, any>;
+export type AnyQuery = Builder<"query", any, any, any, any, any, any, any>;
 
 /** The answer a query's data holds, as its selections type it. */
 export type ResultOf<Q extends AnyQuery> = Q["types"]["result"];
@@ -504,7 +600,7 @@ export const gql = {
 	 */
 	schema: <S extends GraphqlSchema>() => ({
 		/** A query named `name`, selecting nothing yet: github.query("Profile"). */
-		query: (name: string) => Builder.query<S["Query"]>(name),
+		query: (name: string) => Builder.query<S["Query"], ScalarsOf<S>>(name),
 		/** A fragment on one of the schema's types, to include where it is used. */
 		fragment: <N extends keyof S & string>(type: N) => Builder.fragment<S[N]>(type),
 	}),

@@ -1,7 +1,50 @@
-import { calendar, openSource } from "@test/github/fixtures";
+import { calendar, commit, openSource } from "@test/github/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { activities, openSourceLevel } from "@/github/facts";
+import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
+
+/** `conventional` commits in the format, then `others` that are not. */
+function commits(conventional: number, others: number) {
+	return [
+		...Array.from({ length: conventional }, (_, i) => commit(`feat: step ${i}`)),
+		...Array.from({ length: others }, (_, i) => commit(`Step ${i}`)),
+	];
+}
+
+describe("conventionalCommits", () => {
+	it("reads the format's headlines, with a scope and a breaking change, and nothing else", () => {
+		const read = conventionalCommits([
+			commit("feat: accept refunds"),
+			commit("fix(api)!: refuse a negative amount"),
+			commit("build(deps): bump zod"),
+			commit("Fix typo"),
+			commit("feature: something"),
+			commit("feat:no space"),
+		]);
+
+		// 3 of 6: half, so most.
+		expect(read).toEqual({ level: "most", commits: 6, conventional: 3 });
+	});
+
+	it("leaves merges out, as Git and GitHub write them", () => {
+		const read = conventionalCommits([
+			...commits(5, 0),
+			commit("Merge pull request #12 from sara/refunds"),
+			commit("Merge branch 'main' into refunds"),
+			commit("Merge tag 'v6.1' of git://git.kernel.org/pub/scm/linux"),
+		]);
+
+		expect(read).toEqual({ level: "all", commits: 5, conventional: 5 });
+	});
+
+	it("reads too few commits as too-few, and each share as its level", () => {
+		expect(conventionalCommits(commits(4, 0)).level).toBe("too-few");
+		expect(conventionalCommits(commits(0, 10)).level).toBe("none");
+		expect(conventionalCommits(commits(4, 6)).level).toBe("some");
+		expect(conventionalCommits(commits(5, 5)).level).toBe("most");
+		expect(conventionalCommits(commits(9, 1)).level).toBe("all");
+	});
+});
 
 /** Monday to Friday. */
 const WEEKDAYS = new Set([1, 2, 3, 4, 5]);

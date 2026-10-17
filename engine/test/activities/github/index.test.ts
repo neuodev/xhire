@@ -41,6 +41,7 @@ function repositoryData(overrides: { name?: string } & Record<string, unknown> =
 function profileData(repositories: unknown[] = [repositoryData()]) {
 	return {
 		user: {
+			id: "U_sara",
 			login: "Sara",
 			contributionsCollection: {
 				contributionCalendar: {
@@ -158,6 +159,7 @@ describe("readGithubProfile", () => {
 		mockGithub(sara({ ledger: { upper: "# Ledger\n\nBookkeeping." } }));
 
 		expect(await readGithubProfile("sara")).toEqual({
+			id: "U_sara",
 			username: "Sara",
 			calendar: [
 				{ date: "2026-10-11", count: 0 },

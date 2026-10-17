@@ -70,3 +70,51 @@ export const MAX_PULL_REQUESTS = 20;
 
 /** The latest issues on others' repositories we read; the rest are only counted. */
 export const MAX_ISSUES = 20;
+
+/**
+ * Reading a picked repository closely: what Clef reads of it, cut so a repository comes to
+ * some 30K tokens, inside Clef's 64K-token context with the job:
+ *
+ *   README          8,000 characters                       ~2K tokens
+ *   tree            300 paths, the shallowest first        ~3K tokens
+ *   manifests       3, of 3,000 characters each            ~2K tokens
+ *   commits         their latest 50, bodies of 300         ~4K tokens
+ *   source files    4, of 12,000 characters each           ~12K tokens
+ *   test files      2, of 8,000 characters each            ~4K tokens
+ */
+export const README_CHARACTERS = 8_000;
+export const MAX_TREE_PATHS = 300;
+export const MAX_MANIFESTS = 3;
+export const MANIFEST_CHARACTERS = 3_000;
+export const MAX_COMMITS = 50;
+export const COMMIT_BODY_CHARACTERS = 300;
+export const MAX_SOURCE_SAMPLES = 4;
+export const SOURCE_CHARACTERS = 12_000;
+export const MAX_TEST_SAMPLES = 2;
+export const TEST_CHARACTERS = 8_000;
+
+/**
+ * Their commits are read from the two years before the repository's last push, in years: a
+ * project last pushed in March 2023 is read from March 2021. Reading every commit of a large
+ * history is more than GitHub answers in time.
+ */
+export const COMMIT_WINDOW_YEARS = 2;
+
+/**
+ * A file larger than this is not sampled, in bytes: past 50 KB, a source file is more likely
+ * generated or data than written by hand.
+ */
+export const MAX_SAMPLE_BYTES = 50_000;
+
+/**
+ * Conventional commits: measured only from this many of their commits, merges left out;
+ * fewer is too few to tell.
+ */
+export const MIN_CONVENTIONAL_COMMITS = 5;
+
+/**
+ * The share of their commits in the Conventional Commits format for each level: some below
+ * half, most from half, all from 9 in 10. 9 of 10 is all; 5 of 10 is most; 4 of 10 is some.
+ */
+export const CONVENTIONAL_MOST_SHARE = 0.5;
+export const CONVENTIONAL_ALL_SHARE = 0.9;

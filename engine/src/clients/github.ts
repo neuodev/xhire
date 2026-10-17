@@ -24,10 +24,11 @@ const RequestErrorSchema = z.object({
 
 /**
  * A GraphQL answer: the data, and an error for each field that failed (with its path and
- * location, which we do not read).
+ * location, which we do not read). A query that failed whole, such as one GitHub gave up on
+ * after 10 seconds, answers errors and no data.
  */
 const AnswerSchema = z.object({
-	data: z.unknown(),
+	data: z.unknown().optional(),
 	errors: z.array(z.object({ type: z.string().optional(), message: z.string() })).optional(),
 });
 
@@ -47,8 +48,8 @@ const NOT_FOUND = "NOT_FOUND";
 type Reads<S extends z.ZodType, Q extends AnyQuery> = [ResultOf<Q>] extends [z.input<S>]
 	? [z.input<S>] extends [ResultOf<Q>]
 		? unknown
-		: { "the schema reads more than the query answers": ResultOf<Q> }
-	: { "the schema does not read all the query answers": ResultOf<Q> };
+		: { "the schema does not read all the query answers": ResultOf<Q> }
+	: { "the schema reads what the query does not answer, or not as it answers it": ResultOf<Q> };
 
 /**
  * Runs the query with its variables, and parses its data with `schema`, which must read
@@ -61,10 +62,8 @@ export async function graphql<Q extends AnyQuery, S extends z.ZodType>(
 	variables: VariablesOf<Q>,
 	schema: S & Reads<S, Q>,
 ): Promise<z.output<S>> {
-	const { token } = config.github();
-	const octokit = new Octokit({ auth: token });
 	const result = await safeAsync(() =>
-		octokit.request("POST /graphql", { query: query.print(), variables }),
+		octokit().request("POST /graphql", { query: query.print(), variables }),
 	);
 	if (result.errored()) throw rejected(result.error());
 
@@ -73,13 +72,54 @@ export async function graphql<Q extends AnyQuery, S extends z.ZodType>(
 	if (failed.length > 0)
 		throw new Error(`GitHub's GraphQL failed: ${failed.map(({ message }) => message).join("; ")}`);
 
+	return read(schema, data, query.name);
+}
+
+/**
+ * Statuses of a REST request for something that is not there: 404 for a repository gone, 409
+ * for one that is empty, with no tree to read.
+ */
+const MISSING_STATUSES = new Set([404, 409]);
+
+/**
+ * Runs a call to GitHub's REST API through Octokit, for what GraphQL does not answer in one
+ * request, such as a repository's whole tree, and parses its data with `schema`:
+ *   rest((github) => github.rest.git.getTree({ owner, repo, tree_sha: "HEAD", recursive: "true" }), TreeSchema)
+ * Null when what it asks for is not there (MISSING_STATUSES); a refused request, or data the
+ * schema refuses, fails as GraphQL's does.
+ */
+export async function rest<S extends z.ZodType>(
+	call: (github: Octokit) => Promise<{ data: unknown }>,
+	schema: S,
+): Promise<z.output<S> | null> {
+	const result = await safeAsync(() => call(octokit()));
+	if (result.errored()) {
+		const error = result.error();
+		const parsed = RequestErrorSchema.safeParse(error);
+		if (parsed.success && MISSING_STATUSES.has(parsed.data.status)) return null;
+		throw rejected(error);
+	}
+	const { data } = result.unwrap();
+	return read(schema, data, "a REST request");
+}
+
+/**
+ * GitHub's data parsed, or a failure without retry: data in a shape we do not read is the same
+ * on every attempt, so it needs a fix, not another run.
+ */
+function read<S extends z.ZodType>(schema: S, data: unknown, what: string): z.output<S> {
 	const parsed = schema.safeParse(data);
 	if (!parsed.success)
 		throw ApplicationFailure.nonRetryable(
-			`GitHub's answer to ${query.name} came in a shape we do not read: ${parsed.error.message}`,
+			`GitHub's answer to ${what} came in a shape we do not read: ${parsed.error.message}`,
 			"GithubPayloadChanged",
 		);
 	return parsed.data;
+}
+
+/** Octokit, with the token. */
+function octokit(): Octokit {
+	return new Octokit({ auth: config.github().token });
 }
 
 /**

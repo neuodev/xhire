@@ -1,4 +1,5 @@
 import type { ContributionDay, OpenSource, Repository } from "@/github/profile";
+import type { Commit } from "@/github/repository";
 
 /**
  * Builders for the GitHub tests: a contribution calendar drawn day by day, a repository, and
@@ -45,6 +46,19 @@ export function repository(overrides: Partial<Repository> = {}): Repository {
 		createdAt: Date.UTC(2025, 0, 10),
 		pushedAt: Date.UTC(2026, 9, 1),
 		readme: "# Ledger\n\nBookkeeping for small shops, with a REST API.",
+		...overrides,
+	};
+}
+
+/** A small commit of theirs, with this headline and no body. */
+export function commit(headline: string, overrides: Partial<Commit> = {}): Commit {
+	return {
+		headline,
+		body: null,
+		committedAt: Date.UTC(2026, 8, 1),
+		additions: 20,
+		deletions: 4,
+		files: 2,
 		...overrides,
 	};
 }
