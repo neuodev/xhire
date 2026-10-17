@@ -14,6 +14,8 @@ describe("loadApplication", () => {
 
 		expect(await loadApplication(applicationId)).toEqual({
 			applicationId,
+			orgId: expect.stringMatching(/^org_/),
+			jobId: expect.any(String),
 			brief: {
 				role: "Senior Backend Engineer",
 				description: "Build our payments platform.",

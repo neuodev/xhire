@@ -6,10 +6,11 @@ import type { Answers } from "@/clients/clef";
 /**
  * Clef, stood in for in tests. It answers every question a request asks: as the test says,
  * or, for a question the test says nothing of, all on its first option. It records each
- * request, parsed, so a test reads what was asked.
+ * request, parsed, so a test reads what was asked. It counts the input tokens it read as one
+ * a character of the state (`tokens`), so a test can follow them.
  *
  *   const requests = mockClef({ gap: { none: 0.8, "6-to-12-months": 0.2 } });
- *   await judgeCv({ brief, document, now });
+ *   await judgeCv({ brief, document, now, prompt });
  *   requests.at(0)?.questions   // what judgeCv asked
  *
  * A test that stands in for other services too (Apify, a photo) answers Clef's requests
@@ -82,12 +83,18 @@ export function clefResponse(
 			return [id, { type: "choice", ...chosen(given), probabilities: given }];
 		}),
 	);
+	const usage = { input_tokens: tokens(request.state), output_tokens: 0 };
 	const response = Response.json({
 		success: true,
 		errors: [],
-		result: { model: "clef", answers: answered, usage: { input_tokens: 0, output_tokens: 0 } },
+		result: { model: "clef", answers: answered, usage },
 	});
 	return { request, response };
+}
+
+/** The input tokens the stand-in reports for a state: one a character, so tests can follow them. */
+export function tokens(state: string): number {
+	return state.length;
 }
 
 /**

@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe("ask", () => {
-	it("asks Clef on Workers AI and returns each question's probabilities", async () => {
+	it("asks Clef on Workers AI and returns each question's probabilities, and the tokens used", async () => {
 		const fetch = respond(
 			200,
 			answered({
@@ -50,13 +50,16 @@ describe("ask", () => {
 			}),
 		);
 
-		const answers = await ask({
+		const asked = await ask({
 			state: "# Job\n\nBackend Engineer",
 			questions: { relevance },
 			images: ["data:image/jpeg;base64,AAAA"],
 		});
 
-		expect(answers).toEqual({ relevance: { unrelated: 0.1, "same-role": 0.9 } });
+		expect(asked).toEqual({
+			answers: { relevance: { unrelated: 0.1, "same-role": 0.9 } },
+			tokens: { inputTokens: 154, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 },
+		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
 			"https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/cloudflare/clef",

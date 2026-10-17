@@ -21,6 +21,7 @@ export {
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
 export { saveScreening } from "@/activities/screening";
+export { recordUsage } from "@/activities/usage";
 
 /**
  * Answers with the build that ran it: a smoke test of the whole path, Temporal → Worker

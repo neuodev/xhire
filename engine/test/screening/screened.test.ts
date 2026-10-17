@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+
+import { type ModelRequest, spentOn } from "@/screening/screened";
+
+const request: ModelRequest = {
+	model: "clef",
+	prompt: "prompts/0b6f/cv.txt",
+	inputTokens: 4_526,
+	outputTokens: 0,
+	cacheWriteTokens: 0,
+	cacheReadTokens: 0,
+};
+
+describe("spentOn", () => {
+	it("tags the request a judgement made with what it was for", () => {
+		expect(spentOn("cv", { request })).toEqual([{ ...request, task: "cv" }]);
+	});
+
+	it("spends nothing for a judgement that asked nothing", () => {
+		expect(spentOn("linkedin", { request: null })).toEqual([]);
+	});
+});

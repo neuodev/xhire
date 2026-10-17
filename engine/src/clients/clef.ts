@@ -1,4 +1,4 @@
-import type { ClefQuestions } from "@xhire/common";
+import type { ClefQuestions, Model, Tokens } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -15,7 +15,8 @@ import { config } from "@/config";
  * URLs; Clef fetches nothing itself.
  */
 
-const MODEL = "clef";
+/** The model we ask, by the name the price list (@xhire/common, MODELS) and Workers AI know. */
+export const CLEF: Model = "clef";
 
 /**
  * For every question asked, the probability of each of its options; they sum to 1:
@@ -23,6 +24,13 @@ const MODEL = "clef";
  */
 export type Answers = Record<string, Record<string, number>>;
 
+/** A count of tokens, as Workers AI reports it. */
+const TokensSchema = z.number().int().nonnegative();
+
+/**
+ * Clef's answer as Workers AI wraps it: the answers, and the tokens the request used, which
+ * are what it costs.
+ */
 const ResponseSchema = z.object({
 	success: z.boolean(),
 	result: z
@@ -31,9 +39,17 @@ const ResponseSchema = z.object({
 				z.string(),
 				z.object({ type: z.literal("choice"), probabilities: z.record(z.string(), z.number()) }),
 			),
+			usage: z.object({ input_tokens: TokensSchema, output_tokens: TokensSchema }),
 		})
 		.nullish(),
 });
+
+/**
+ * What Clef answered, and the tokens the request used: what it read (the state, the questions,
+ * the images), and what it wrote, which is none, as it answers with probabilities. It keeps no
+ * cache.
+ */
+export type Asked = { answers: Answers; tokens: Tokens };
 
 export async function ask({
 	state,
@@ -43,14 +59,14 @@ export async function ask({
 	state: string;
 	questions: ClefQuestions;
 	images: string[];
-}): Promise<Answers> {
+}): Promise<Asked> {
 	const { accountId, token } = config.cloudflare();
 	const response = await fetch(
-		`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/cloudflare/${MODEL}`,
+		`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/cloudflare/${CLEF}`,
 		{
 			method: "POST",
 			headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-			body: JSON.stringify({ model: MODEL, state, questions, images }),
+			body: JSON.stringify({ model: CLEF, state, questions, images }),
 		},
 	);
 	const detail = await response.text();
@@ -64,11 +80,18 @@ export async function ask({
 
 	const { success, result } = ResponseSchema.parse(JSON.parse(detail));
 	if (!success || !result) throw new Error(`Clef failed: ${detail.slice(0, 500)}`);
-	return Object.fromEntries(
+	const answers = Object.fromEntries(
 		Object.keys(questions).map((id) => {
 			const answer = result.answers[id];
 			if (answer === undefined) throw new Error(`Clef did not answer ${id}`);
 			return [id, answer.probabilities];
 		}),
 	);
+	const tokens: Tokens = {
+		inputTokens: result.usage.input_tokens,
+		outputTokens: result.usage.output_tokens,
+		cacheWriteTokens: 0,
+		cacheReadTokens: 0,
+	};
+	return { answers, tokens };
 }

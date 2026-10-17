@@ -4,13 +4,17 @@ import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import type { Screening } from "@xhire/db/node";
+import { MODELS, OrgIdSchema } from "@xhire/common";
+import type { ModelUsage, Screening } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
+import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
+import type { Answers } from "@/clients/clef";
+import type { ModelRequest } from "@/screening/screened";
 
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
 const TASK_QUEUE = "test";
@@ -33,6 +37,10 @@ afterAll(async () => {
 	await env.teardown();
 });
 
+/** The organisation hiring, which what screening spends is charged to, and its job. */
+const ORG = OrgIdSchema.parse("org_2ZhireAcme");
+const JOB = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
 /**
  * The application the stubs read: a senior backend job, and a candidate with a LinkedIn and a
  * GitHub, unless overridden.
@@ -40,6 +48,8 @@ afterAll(async () => {
 function applicant(applicationId: string, overrides: Partial<Applicant> = {}): Applicant {
 	return {
 		applicationId,
+		orgId: ORG,
+		jobId: JOB,
 		brief,
 		linkedin: "sara-ahmed",
 		github: "sara",
@@ -107,14 +117,41 @@ function promptAt(path: string) {
 	return expect.stringMatching(new RegExp(`^prompts/[0-9a-f-]{36}/${path}\\.txt$`));
 }
 
+/** The input tokens each stubbed judge reports Clef read. */
+const TOKENS = {
+	cv: 4_526,
+	linkedin: 5_841,
+	pick: 26_050,
+	pullRequests: 7_057,
+	repository: 12_208,
+};
+
+/**
+ * A judgement as a judge returns it: Clef's answers, the key it was told to keep the text under,
+ * and a Clef request of these input tokens.
+ */
+function judged(answered: Answers, prompt: string, inputTokens: number): Judgement {
+	const request: ModelRequest = {
+		model: "clef",
+		prompt,
+		inputTokens,
+		outputTokens: 0,
+		cacheWriteTokens: 0,
+		cacheReadTokens: 0,
+	};
+	return { answers: answered, prompt, request };
+}
+
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
- * calls each got, and the screenings saved, are recorded. `allSaved` settles once every
- * source's report is saved, which is when a test may look.
+ * calls each got, the screenings saved and the usage recorded are kept. `allSaved` settles
+ * once screening is done, every report saved and what it cost recorded, which is when a test
+ * may look.
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
 	const saved: Screening[] = [];
+	const usage: ModelUsage[] = [];
 	let settle = () => {};
 	const allSaved = new Promise<void>((resolve) => {
 		settle = resolve;
@@ -123,26 +160,25 @@ function stub(overrides: Partial<Activities> = {}) {
 		...real,
 		loadApplication: async (applicationId) => applicant(applicationId),
 		readCv: async () => cv,
-		// Each judge answers with the key it was told to keep its text under.
-		judgeCv: async ({ prompt }) => ({ answers: cvAnswers, prompt }),
+		judgeCv: async ({ prompt }) => judged(cvAnswers, prompt, TOKENS.cv),
 		scrapeLinkedinProfile: async () => profile(),
 		scrapeLinkedinPosts: async () => [],
 		scrapeLinkedinComments: async () => [],
-		judgeLinkedin: async ({ prompt }) => ({ answers, prompt }),
+		judgeLinkedin: async ({ prompt }) => judged(answers, prompt, TOKENS.linkedin),
 		readGithubProfile: async () => githubProfile(),
-		pickGithubRepositories: async ({ prompt }) => ({
-			answers: { "pick-1": { skip: 0.1, relevant: 0.9 } },
-			prompt,
-		}),
-		judgeGithubPullRequests: async ({ prompt }) => ({
-			answers: { "kind-1": { fix: 1 } },
-			prompt,
-		}),
+		pickGithubRepositories: async ({ prompt }) =>
+			judged({ "pick-1": { skip: 0.1, relevant: 0.9 } }, prompt, TOKENS.pick),
+		judgeGithubPullRequests: async ({ prompt }) =>
+			judged({ "kind-1": { fix: 1 } }, prompt, TOKENS.pullRequests),
 		readGithubRepository: async () => code(),
-		judgeGithubRepository: async ({ prompt }) => ({ answers: repositoryAnswers, prompt }),
+		judgeGithubRepository: async ({ prompt }) =>
+			judged(repositoryAnswers, prompt, TOKENS.repository),
 		saveScreening: async (screening) => {
 			saved.push(screening);
-			if (saved.length === SOURCES) settle();
+		},
+		recordUsage: async (requests) => {
+			usage.push(...requests);
+			settle();
 		},
 		...overrides,
 	};
@@ -155,7 +191,7 @@ function stub(overrides: Partial<Activities> = {}) {
 			},
 		]),
 	);
-	return { activities: recorded, calls, saved, allSaved };
+	return { activities: recorded, calls, saved, usage, allSaved };
 }
 
 /**
@@ -270,6 +306,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"saveScreening",
+			"recordUsage",
 		]);
 		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveScreening"));
 		expect(calls.indexOf("judgeGithubRepository")).toBeLessThan(calls.indexOf("saveScreening"));
@@ -280,7 +317,7 @@ describe("the application workflow", () => {
 		const { activities, allSaved } = stub({
 			judgeLinkedin: async (input) => {
 				compared.push(input.cv);
-				return { answers, prompt: input.prompt };
+				return judged(answers, input.prompt, TOKENS.linkedin);
 			},
 		});
 
@@ -295,7 +332,7 @@ describe("the application workflow", () => {
 			readCv: async () => null,
 			judgeLinkedin: async (input) => {
 				compared.push(input.cv);
-				return { answers: {}, prompt: null };
+				return { answers: {}, prompt: null, request: null };
 			},
 		});
 
@@ -350,6 +387,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"saveScreening",
+			"recordUsage",
 		]);
 	});
 
@@ -417,14 +455,16 @@ describe("the application workflow", () => {
 						repository({ name: "gone" }),
 					],
 				}),
-			pickGithubRepositories: async () => ({
-				answers: {
-					"pick-1": { skip: 0.9, interesting: 0.1 },
-					"pick-2": { skip: 0.1, relevant: 0.9 },
-					"pick-3": { skip: 0.2, interesting: 0.8 },
-				},
-				prompt: "prompts/0b6f/github/pick.txt",
-			}),
+			pickGithubRepositories: async ({ prompt }) =>
+				judged(
+					{
+						"pick-1": { skip: 0.9, interesting: 0.1 },
+						"pick-2": { skip: 0.1, relevant: 0.9 },
+						"pick-3": { skip: 0.2, interesting: 0.8 },
+					},
+					prompt,
+					TOKENS.pick,
+				),
 			readGithubRepository: async ({ name }) => {
 				read.push(name);
 				return name === "gone" ? null : code({ name });
@@ -456,6 +496,57 @@ describe("the application workflow", () => {
 		expect(unknown.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([
 			"readGithubProfile",
 		]);
+	});
+
+	it("records what each request to a model cost, priced from the price list, once", async () => {
+		const { activities, calls, usage, allSaved } = stub();
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		/** A Clef request of screening, as the workflow records it. */
+		const clef = (task: string, path: string, inputTokens: number) => ({
+			id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			orgId: ORG,
+			jobId: JOB,
+			applicationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			phase: "screening",
+			task,
+			provider: "cloudflare",
+			model: "clef",
+			inputTokens,
+			outputTokens: 0,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			inputPrice: MODELS.clef.prices.input,
+			outputPrice: 0,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			costUsd: (inputTokens * MODELS.clef.prices.input) / 1_000_000,
+			prompt: promptAt(path),
+			createdAt: expect.any(Number),
+		});
+		expect(usage).toEqual([
+			clef("linkedin", "linkedin", TOKENS.linkedin),
+			clef("cv", "cv", TOKENS.cv),
+			clef("github-pick", "github/pick", TOKENS.pick),
+			clef("github-pull-requests", "github/pull-requests", TOKENS.pullRequests),
+			clef("github-repository", "github/repositories/ledger", TOKENS.repository),
+		]);
+		expect(new Set(usage.map(({ id }) => id)).size).toBe(usage.length);
+		expect(calls.filter((name) => name === "recordUsage")).toHaveLength(1);
+		expect(calls.at(-1)).toBe("recordUsage");
+	});
+
+	it("records nothing for a source Clef was not asked about", async () => {
+		const { activities, usage, allSaved } = stub({
+			loadApplication: async (applicationId) =>
+				applicant(applicationId, { linkedin: null, github: null }),
+			readCv: async () => null,
+		});
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		expect(usage).toEqual([]);
 	});
 
 	it("ignores an event it does not know, and waits for the application", async () => {

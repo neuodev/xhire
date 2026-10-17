@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
-import { ClefRequestSchema, clefResponse, isClef } from "@test/clef";
+import { ClefRequestSchema, clefResponse, isClef, tokens } from "@test/clef";
 import { document } from "@test/cv/fixtures";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -184,8 +184,17 @@ describe("judgeLinkedin", () => {
 			prompt: PROMPT,
 		});
 
-		expect(judged).toEqual({ answers, prompt: PROMPT });
 		const read = text(PROMPT);
+		if (read === null) throw new Error("the text Clef read should be kept");
+		expect(judged).toEqual({
+			answers,
+			prompt: PROMPT,
+			request: expect.objectContaining({
+				model: "clef",
+				prompt: PROMPT,
+				inputTokens: tokens(read),
+			}),
+		});
 		expect(read).toContain("# Job");
 		expect(read).toContain(cv.text);
 		expect(asked(sent).state).toBe(read);
@@ -226,7 +235,7 @@ describe("judgeLinkedin", () => {
 			prompt: "prompts/0b6f/unasked.txt",
 		});
 
-		expect(judged).toEqual({ answers: {}, prompt: null });
+		expect(judged).toEqual({ answers: {}, prompt: null, request: null });
 		expect(text("prompts/0b6f/unasked.txt")).toBeNull();
 		expect(sent).toEqual([]);
 	});

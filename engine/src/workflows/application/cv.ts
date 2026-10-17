@@ -3,11 +3,13 @@ import type { CvReport } from "@xhire/db/schemas";
 import type { Applicant } from "@/activities/application";
 import type { CvDocument } from "@/cv/document";
 import { promptKey } from "@/screening/prompts";
+import { type Screened, spentOn } from "@/screening/screened";
 import { judgeCv } from "@/workflows/application/activities";
 
 /**
  * Screening the candidate's CV, once read (readCv): Clef answers its questions against the
- * job. Nothing is scored: the report holds Clef's answers.
+ * job. Nothing is scored: the report holds Clef's answers, and the request Clef took goes
+ * beside it, to record what it cost.
  *
  *   a CV that cannot be read     → silence: unreadable
  *   a CV with no text (a scan)   → silence: empty
@@ -16,7 +18,7 @@ import { judgeCv } from "@/workflows/application/activities";
 export async function screenCv(
 	{ applicationId, brief }: Applicant,
 	document: CvDocument | null,
-): Promise<CvReport> {
+): Promise<Screened<CvReport>> {
 	if (document === null) return silenced("unreadable");
 	if (document.text.length === 0) return silenced("empty");
 	// The workflow's clock, which replays the same: the gap question counts up to today.
@@ -26,10 +28,11 @@ export async function screenCv(
 		now: Date.now(),
 		prompt: promptKey(applicationId, "cv"),
 	});
-	return { silence: null, ...judgement };
+	const { answers, prompt } = judgement;
+	return { report: { silence: null, answers, prompt }, spent: spentOn("cv", judgement) };
 }
 
-/** A CV with nothing to report: one that does not open, or has no text. */
-function silenced(silence: NonNullable<CvReport["silence"]>): CvReport {
-	return { silence, answers: {}, prompt: null };
+/** A CV with nothing to report, and nothing spent: one that does not open, or has no text. */
+function silenced(silence: NonNullable<CvReport["silence"]>): Screened<CvReport> {
+	return { report: { silence, answers: {}, prompt: null }, spent: [] };
 }

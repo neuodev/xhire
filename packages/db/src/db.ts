@@ -16,6 +16,7 @@ import type { Job } from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
+import type { ModelUsage } from "@/schemas/usage";
 
 /**
  * The tables as Kysely sees them, mirroring migrations/. Columns are camelCase here and
@@ -116,6 +117,27 @@ export type Tables = {
 		version: number;
 		/** JSON text, written with JSON.stringify and read through the source's report schema. */
 		report: string;
+		createdAt: number;
+	};
+	modelUsage: {
+		id: string;
+		orgId: string;
+		jobId: string | null;
+		applicationId: string | null;
+		phase: ModelUsage["phase"];
+		task: string;
+		provider: ModelUsage["provider"];
+		model: string;
+		inputTokens: number;
+		outputTokens: number;
+		cacheWriteTokens: number;
+		cacheReadTokens: number;
+		inputPrice: number;
+		outputPrice: number;
+		cacheWritePrice: number;
+		cacheReadPrice: number;
+		costUsd: number;
+		prompt: string | null;
 		createdAt: number;
 	};
 };
