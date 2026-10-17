@@ -60,10 +60,10 @@ Light markers (خلّي، تقدر، محتاجين، موبايل) are fine any
 
 | Avoid                                    | Write                                              | Why                                                 |
 | ---------------------------------------- | -------------------------------------------------- | --------------------------------------------------- |
-| حفظ، نشر، إرسال (on a button)            | احفظ، انشر، أرسل                                   | A button is a command.                              |
+| احفظ، انشر، أرسل (on a button)           | حفظ، نشر، إرسال                                    | A product button names its action. Only a landing call to action, inviting the reader, stays a command: «سجّل في قائمة الانتظار». |
 | أدخل                                     | اكتب                                               | It is what the reader actually does in a field.     |
 | أفلت سيرتك الذاتية هنا                   | اسحب سيرتك الذاتية إلى هنا                         | «أفلت» is a translation of "drop".                  |
-| أبقِ نسختي                               | احتفظ بنسختي                                       | Nobody says «أبقِ».                                 |
+| أبقِ نسختي                               | الاحتفاظ بنسختي                                    | Nobody says «أبقِ».                                 |
 | تعذّر الوصول…، حاول مرة أخرى            | لم نتمكن من الوصول…، جرّب مرة ثانية               | We own the failure, in words people use.            |
 | يجب ألا يزيد حجم سيرتك الذاتية عن 5 ميجابايت | سيرتك الذاتية أكبر من 5 ميجابايت. اختر ملفًا أصغر. | Say what is wrong, then what to do.                 |
 | لم تعد هذه الوظيفة تستقبل طلبات           | انتهى التقديم على هذه الوظيفة                      | Shorter, and the way people say it.                 |
