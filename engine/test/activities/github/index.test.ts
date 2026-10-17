@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
-import { mockClef } from "@test/clef";
+import { mockClef, tokens } from "@test/clef";
 import { type GithubVariables, mockGithub } from "@test/github";
 import { code, pullRequest, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
@@ -386,7 +386,7 @@ describe("pickGithubRepositories", () => {
 				repositories: [],
 				prompt: "prompts/0b6f/github/none.txt",
 			}),
-		).toEqual({ answers: {}, prompt: null });
+		).toEqual({ answers: {}, prompt: null, request: null });
 		expect(requests).toHaveLength(0);
 		expect(text("prompts/0b6f/github/none.txt")).toBeNull();
 	});
@@ -428,8 +428,13 @@ describe("judgeGithubPullRequests", () => {
 		const prompt = "prompts/0b6f/github/pull-requests.txt";
 		const judged = await judgeGithubPullRequests({ pullRequests: [pullRequest()], prompt });
 
-		expect(judged).toEqual({ answers: { "kind-1": { fix: 0.9, feature: 0.1 } }, prompt });
 		const read = text(prompt);
+		if (read === null) throw new Error("the text Clef read should be kept");
+		expect(judged).toEqual({
+			answers: { "kind-1": { fix: 0.9, feature: 0.1 } },
+			prompt,
+			request: expect.objectContaining({ model: "clef", prompt, inputTokens: tokens(read) }),
+		});
 		expect(requests.at(0)?.state).toBe(read);
 		expect(read).toContain("## Pull request 1: Fix the parser on empty input");
 	});
@@ -439,7 +444,7 @@ describe("judgeGithubPullRequests", () => {
 
 		expect(
 			await judgeGithubPullRequests({ pullRequests: [], prompt: "prompts/0b6f/github/none.txt" }),
-		).toEqual({ answers: {}, prompt: null });
+		).toEqual({ answers: {}, prompt: null, request: null });
 		expect(requests).toHaveLength(0);
 	});
 });

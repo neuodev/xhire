@@ -1,5 +1,5 @@
 import { localBucket } from "@test/bucket";
-import { mockClef } from "@test/clef";
+import { mockClef, tokens } from "@test/clef";
 import type { ClefQuestions } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ const questions: ClefQuestions = {
 };
 
 describe("judge", () => {
-	it("asks Clef over the text, keeps the text under the key, and answers with both", async () => {
+	it("asks Clef over the text, keeps the text under the key, and answers with the request", async () => {
 		const requests = mockClef({ seniority: { senior: 0.8, mid: 0.2 } });
 
 		const judged = await judge({ prompt: "prompts/0b6f/cv.txt", state: "# Job", questions });
@@ -40,6 +40,14 @@ describe("judge", () => {
 		expect(judged).toEqual({
 			answers: { seniority: { senior: 0.8, mid: 0.2 } },
 			prompt: "prompts/0b6f/cv.txt",
+			request: {
+				model: "clef",
+				prompt: "prompts/0b6f/cv.txt",
+				inputTokens: tokens("# Job"),
+				outputTokens: 0,
+				cacheWriteTokens: 0,
+				cacheReadTokens: 0,
+			},
 		});
 		expect(text("prompts/0b6f/cv.txt")).toBe("# Job");
 		expect(requests).toEqual([{ model: "clef", state: "# Job", questions, images: [] }]);
@@ -50,7 +58,7 @@ describe("judge", () => {
 
 		const judged = await judge({ prompt: "prompts/0b6f/none.txt", state: "# Job", questions: {} });
 
-		expect(judged).toEqual({ answers: {}, prompt: null });
+		expect(judged).toEqual({ answers: {}, prompt: null, request: null });
 		expect(text("prompts/0b6f/none.txt")).toBeNull();
 		expect(requests).toEqual([]);
 	});

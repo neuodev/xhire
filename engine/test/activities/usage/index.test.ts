@@ -1,0 +1,45 @@
+import { application, memoryDb } from "@test/db";
+import { models } from "@xhire/db/node";
+import type { ModelUsage } from "@xhire/db/schemas";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { loadApplication } from "@/activities/application";
+import { recordUsage } from "@/activities/usage";
+
+beforeAll(() => {
+	memoryDb();
+});
+
+describe("recordUsage", () => {
+	it("records each request's cost, readable back through the models, once however often", async () => {
+		const { applicationId, orgId, jobId } = await loadApplication(
+			await application({ linkedin: null }),
+		);
+		const request: ModelUsage = {
+			id: crypto.randomUUID(),
+			orgId,
+			jobId,
+			applicationId,
+			phase: "screening",
+			task: "cv",
+			provider: "cloudflare",
+			model: "clef",
+			inputTokens: 4_526,
+			outputTokens: 0,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			inputPrice: 0.24,
+			outputPrice: 0,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			costUsd: 0.00108624,
+			prompt: `prompts/${applicationId}/cv.txt`,
+			createdAt: 1,
+		};
+
+		await recordUsage([request]);
+		await recordUsage([request]);
+
+		expect(await models.usage.ofApplication(applicationId)).toEqual([request]);
+	});
+});

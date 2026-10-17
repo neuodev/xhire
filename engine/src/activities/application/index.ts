@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { OrgId } from "@xhire/common";
 import { models, skillLabel } from "@xhire/db/node";
 
 import type { JobBrief } from "@/screening/job";
@@ -6,6 +7,9 @@ import type { JobBrief } from "@/screening/job";
 /** What screening reads of an application: the job it is to, and what the candidate gave us. */
 export type Applicant = {
 	applicationId: string;
+	/** The organisation hiring, which what screening spends is charged to, and its job. */
+	orgId: OrgId;
+	jobId: string;
 	brief: JobBrief;
 	/** Their LinkedIn username, the slug of linkedin.com/in/<username>; null when they gave none. */
 	linkedin: string | null;
@@ -42,6 +46,8 @@ export async function loadApplication(applicationId: string): Promise<Applicant>
 
 	return {
 		applicationId,
+		orgId: job.orgId,
+		jobId: job.id,
 		brief: {
 			role: job.role,
 			description: job.description,

@@ -1,5 +1,9 @@
+import { BATCH_MULTIPLIER, MODELS } from "@xhire/common";
+
 /**
- * Vendor prices and the exchange rate: the only numbers here that come from outside.
+ * Vendor prices and the exchange rate: the only numbers here that come from outside. The
+ * models' prices come from @xhire/common's price list, which the engine records real costs
+ * with, so an estimate and a bill use the same figures.
  *
  * Every price is in US dollars, as the vendor bills it. The report converts to Egyptian
  * pounds at the very end. Re-check each `source` before relying on a figure: vendor
@@ -21,50 +25,32 @@ export const currency = {
 };
 
 /**
- * Claude models, in USD per million tokens (MTok).
- *
- * - input: tokens we send that are not read from the prompt cache.
- * - cacheWrite: tokens written into the cache the first time a prefix is sent (5-minute cache).
- * - cacheRead: tokens served from the cache on later calls with the same prefix.
- * - output: tokens the model writes. Thinking tokens are billed as output too.
- *
- * The Batch API (`batch: true` on a call) halves every one of these rates, in exchange for
- * results arriving within minutes to hours instead of seconds.
- *
- * Source: Anthropic API pricing, as listed on 2026-10-06.
+ * Claude models, in USD per million tokens (MTok), from the price list the engine records
+ * real costs with (@xhire/common, MODELS), where their sources are. The Batch API (`batch:
+ * true` on a call) halves every rate, in exchange for results arriving within minutes to hours
+ * instead of seconds.
  */
 export const claude = {
-	"claude-haiku-5-5": {
-		input: 0.1,
-		/** Assumed: Anthropic's usual 1.25x input for cache writes and 0.1x for reads. */
-		cacheWrite: 0.125,
-		cacheRead: 0.01,
-		output: 0.5,
-	},
-	"claude-sonnet-5-5": { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 },
-	"claude-opus-5-5": { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
+	"claude-haiku-5-5": MODELS["claude-haiku-5-5"].prices,
+	"claude-sonnet-5-5": MODELS["claude-sonnet-5-5"].prices,
+	"claude-opus-5-5": MODELS["claude-opus-5-5"].prices,
 };
 
 export type ClaudeModel = keyof typeof claude;
 
 /** Fraction of the price left after the Batch API discount. */
-export const batchMultiplier = 0.5;
+export const batchMultiplier = BATCH_MULTIPLIER;
 
 /**
- * Clef, Cloudflare's decision models on Workers AI, in USD per million input tokens.
- * Clef writes no text: it reads a state (here, a candidate's cleaned-up CV and profiles)
- * and up to 64 typed questions (yes/no, multiple choice, a score on a scale), and returns
- * a probability for each answer. It bills input tokens only; no source lists an output
- * price. Its context holds 64K tokens.
- * - clef: the larger, more accurate model (Qwen 27B base).
- * - clef-flash: the smaller, faster one (Qwen 9B base).
- * Workers AI's free daily allowance is shared across the account; we ignore it.
- * Sources: dev.classmethod.jp/en/articles/cloudflare-clef-overview, llmreference.com,
- * checked 2026-10-07. Confirm on Cloudflare's Workers AI pricing page.
+ * Clef, Cloudflare's decision models on Workers AI, in USD per million input tokens, from the
+ * same price list. Clef writes no text: it reads a state (here, a candidate's cleaned-up CV and
+ * profiles) and up to 64 typed questions, and returns a probability for each answer, so it
+ * bills input tokens only. Its context holds 64K tokens. Workers AI's free daily allowance is
+ * shared across the account; we ignore it.
  */
 export const clef = {
-	clef: { input: 0.24 },
-	"clef-flash": { input: 0.09 },
+	clef: MODELS.clef.prices,
+	"clef-flash": MODELS["clef-flash"].prices,
 };
 
 export type ClefModel = keyof typeof clef;

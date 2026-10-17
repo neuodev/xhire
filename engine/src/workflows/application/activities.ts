@@ -73,7 +73,8 @@ const GITHUB: ActivityOptions = {
 	},
 };
 
-export const { loadApplication, saveScreening } = proxyActivities<typeof activities>(DATABASE);
+export const { loadApplication, saveScreening, recordUsage } =
+	proxyActivities<typeof activities>(DATABASE);
 
 export const { readGithubProfile, readGithubRepository } =
 	proxyActivities<typeof activities>(GITHUB);
