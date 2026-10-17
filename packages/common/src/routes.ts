@@ -10,7 +10,10 @@ export const ROUTES = {
 	onboarding: "/onboarding",
 	/** Where the waitlist lands before launch. */
 	comingSoon: "/coming-soon",
-	/** The recruiter's side, under /r: their organization's jobs, one job, and settings. */
+	/**
+	 * The recruiter's side, under /r: their organization's jobs, one job, its credit and what it
+	 * spent (billing), and settings.
+	 */
 	rJobs: "/r/jobs",
 	rJob: "/r/jobs/:id",
 	// The people who applied to one of the organization's jobs, one of them, and the CV they
@@ -18,6 +21,7 @@ export const ROUTES = {
 	rApplicants: "/r/jobs/:id/applicants",
 	rApplicant: "/r/jobs/:id/applicants/:applicationId",
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
+	rBilling: "/r/billing",
 	rSettings: "/r/settings",
 	/**
 	 * The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, their

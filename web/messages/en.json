@@ -184,6 +184,7 @@
 		"openings": "Jobs",
 		"applications": "Applications",
 		"profile": "Profile",
+		"billing": "Billing",
 		"settings": "Settings"
 	},
 	"openings": {
@@ -246,6 +247,47 @@
 		"portfolio": "Portfolio",
 		"cv": "CV",
 		"download": "Download"
+	},
+	"billing": {
+		"title": "Billing",
+		"loading": "Loading billing",
+		"money": "{amount} EGP",
+		"stages": {
+			"candidate-analysis": "Candidate analysis",
+			"screening-interview": "Screening interview",
+			"assessment": "Assessment",
+			"technical-interview": "Technical interview"
+		},
+		"credit": {
+			"title": "Credit",
+			"available": "Available for your next candidates",
+			"held": "<amount></amount> is held for candidates in a stage now.",
+			"short": "Your credit no longer covers a new applicant. New applicants wait for their analysis until you add credit.",
+			"topUp": "To add credit, write to us at support@xhire.net."
+		},
+		"usage": {
+			"title": "Last {days} days",
+			"job": "Job",
+			"stage": "Stage",
+			"candidates": "Candidates",
+			"spent": "Spent",
+			"total": "Total",
+			"deletedJob": "Deleted job",
+			"empty": "No candidate went through a stage in this period."
+		},
+		"history": {
+			"title": "Transactions",
+			"empty": "No transactions yet.",
+			"charge": "{stage} for one candidate",
+			"kinds": {
+				"purchase": "Credit bought",
+				"grant": "Credit from Xhire"
+			},
+			"statuses": {
+				"charge": { "pending": "Held", "cancelled": "Returned" },
+				"purchase": { "pending": "Processing", "cancelled": "Not completed" }
+			}
+		}
 	},
 	"settings": {
 		"title": "Settings",
