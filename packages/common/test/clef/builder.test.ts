@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { choice, each, questions, when } from "@/clef";
-import { render } from "@/prompt";
+import { prompt, render, section } from "@/prompt";
 
 const options = { unrelated: "Nothing close to the role.", "same-role": "This role." };
 
@@ -145,6 +145,56 @@ describe("questions", () => {
 		expect(Object.keys(many.render({ items: items(64) }))).toHaveLength(64);
 		expect(() => many.render({ items: items(65) })).toThrow(
 			"Clef takes 64 questions a request, not 65",
+		);
+	});
+});
+
+describe("about", () => {
+	const text = prompt(
+		section({ id: "job", title: "Job", body: "Backend Engineer" }),
+		section({ id: "their-commits", level: 2, title: "Their commits", body: "" }),
+	);
+	const relevance = choice({
+		id: "relevance-{n}",
+		instructions: "Item {n}: how close is it to the job (@job), after @their-commits?",
+		variables: { n: render.number() },
+		options: { far: "Far.", close: "Close." },
+	});
+
+	it("reads each @id as the heading of the prompt's section with that id", () => {
+		const asked = questions(each("items", relevance))
+			.about(text)
+			.render({ items: ["a"] });
+
+		expect(asked["relevance-1"]?.instructions).toBe(
+			"Item 1: how close is it to the job (# Job), after ## Their commits?",
+		);
+	});
+
+	it("reads the references, never a value that looks like one", () => {
+		const named = choice({
+			id: "named",
+			instructions: "Is {who} the one in @job?",
+			variables: { who: render.string() },
+			options: { no: "No.", yes: "Yes." },
+		});
+
+		expect(questions(named).about(text).render({ who: "@sara" }).named?.instructions).toBe(
+			"Is @sara the one in # Job?",
+		);
+	});
+
+	it("refuses, when tied, a reference to an id no section of the prompt has", () => {
+		const other = prompt(section({ id: "job", title: "Job", body: "" }));
+
+		expect(() => questions(when(() => true, relevance)).about(other)).toThrow(
+			"Questions refer to @their-commits, the id of no section of the prompt",
+		);
+	});
+
+	it("refuses to render a reference in questions tied to no prompt", () => {
+		expect(() => questions(each("items", relevance)).render({ items: ["a"] })).toThrow(
+			/Question relevance-\{n\} refers to @job, the id of no section of its prompt/,
 		);
 	});
 });
