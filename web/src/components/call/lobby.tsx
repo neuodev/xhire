@@ -159,7 +159,7 @@ function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) 
 	return (
 		<Shell>
 			<div className="flex flex-col gap-3">
-				<Tile camera={tracks.camera} speaking={voice.speaking} />
+				<Tile camera={tracks.camera} speaking={voice.speaking} muted={voice.muted} />
 				<Pickers tracks={tracks} room={room} />
 			</div>
 			<Panel title={title}>
@@ -193,7 +193,15 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The candidate's camera, mirrored as a mirror shows a face, with their voice in the corner. */
-function Tile({ camera, speaking }: { camera: LocalVideoTrack; speaking: boolean }) {
+function Tile({
+	camera,
+	speaking,
+	muted,
+}: {
+	camera: LocalVideoTrack;
+	speaking: boolean;
+	muted: boolean;
+}) {
 	const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 	useAttached(camera, video);
 	return (
@@ -204,7 +212,7 @@ function Tile({ camera, speaking }: { camera: LocalVideoTrack; speaking: boolean
 				playsInline
 				className="absolute inset-0 size-full -scale-x-100 object-cover"
 			/>
-			<Voice speaking={speaking} muted={false} />
+			<Voice speaking={speaking} muted={muted} />
 		</div>
 	);
 }
