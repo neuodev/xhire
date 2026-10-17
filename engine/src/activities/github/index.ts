@@ -1,37 +1,85 @@
-import { ApplicationFailure } from "@temporalio/activity";
-import { safe } from "@xhire/common";
-import type { z } from "zod";
+import { batch } from "@xhire/common";
 
-import { OPEN_SOURCE, PROFILE, searches } from "@/activities/github/queries";
-import { OpenSourceDataSchema, ProfileDataSchema } from "@/activities/github/schema";
+import { OPEN_SOURCE, PROFILE, README_BATCH, READMES, searches } from "@/activities/github/queries";
+import {
+	type Listed,
+	OpenSourceDataSchema,
+	ProfileDataSchema,
+	ReadmesDataSchema,
+} from "@/activities/github/schema";
+import { ask, type Judgement } from "@/clients/clef";
 import { graphql } from "@/clients/github";
-import type { GithubProfile } from "@/github/profile";
-
-/** The GitHub activities: reading a candidate's public GitHub through GitHub's GraphQL API. */
+import { README_OPENING_CHARACTERS } from "@/github/criteria";
+import type { GithubProfile, Repository } from "@/github/profile";
+import { pickQuestions } from "@/github/questions";
+import { pickState } from "@/github/state";
+import { cut, type JobBrief } from "@/screening/job";
 
 /**
- * GitHub's data parsed, or a failure without retry: data in a shape we do not read is the same
- * on every attempt, so it needs a fix, not another run.
+ * The GitHub activities: reading a candidate's public GitHub through GitHub's GraphQL API, and
+ * asking Clef about it.
  */
-function parsed<T>(schema: z.ZodType<T>, data: unknown, what: string): T {
-	const result = safe(() => schema.parse(data));
-	if (result.errored())
-		throw ApplicationFailure.nonRetryable(
-			`GitHub's ${what} came in a shape we do not read: ${result.error().message}`,
-			"GithubPayloadChanged",
-		);
-	return result.unwrap();
+
+/**
+ * Their GitHub: the contribution calendar, the repositories they own with the opening of each
+ * README, and what they gave to others' repositories. Null for a username that names no user,
+ * such as an organisation's: screening then reports the GitHub as unreadable. The searches and
+ * the READMEs are read together once the user is known, as GitHub refuses to search the work
+ * of a user that does not exist.
+ */
+export async function readGithubProfile(username: string): Promise<GithubProfile | null> {
+	const profile = await graphql(PROFILE, { login: username }, ProfileDataSchema);
+	if (profile === null) return null;
+	const [openSource, repositories] = await Promise.all([
+		graphql(OPEN_SOURCE, searches(profile.username), OpenSourceDataSchema),
+		withReadmes(profile.repositories),
+	]);
+	return { ...profile, repositories, openSource };
+}
+
+/** The repositories with the opening of their README, read README_BATCH at a time, together. */
+async function withReadmes(listed: readonly Listed[]): Promise<Repository[]> {
+	const read = await Promise.all(batch(listed, README_BATCH).map(readmeBatch));
+	return read.flat();
+}
+
+/** One batch's repositories with their README, in one query, by their ids. */
+async function readmeBatch(listed: readonly Listed[]): Promise<Repository[]> {
+	const ids = listed.map(({ id }) => id);
+	const found = await graphql(READMES, { ids }, ReadmesDataSchema);
+	return listed.map(({ id: _, ...repository }, index) => ({
+		...repository,
+		readme: opening(found.at(index)),
+	}));
 }
 
 /**
- * Their GitHub: the contribution calendar, the repositories they own, and what they gave to
- * others' repositories. Null for a username that names no user, such as an organisation's:
- * screening then reports the GitHub as unreadable. The searches run once the user is known,
- * as GitHub refuses to search the work of a user that does not exist.
+ * The opening of a repository's README, cut at README_OPENING_CHARACTERS: README.md, or
+ * readme.md without one. Null for none, an empty one, or a repository GitHub did not answer.
  */
-export async function readGithubProfile(username: string): Promise<GithubProfile | null> {
-	const profile = parsed(ProfileDataSchema, await graphql(PROFILE, { login: username }), "profile");
-	if (profile === null) return null;
-	const data = await graphql(OPEN_SOURCE, searches(profile.username));
-	return { ...profile, openSource: parsed(OpenSourceDataSchema, data, "open source") };
+function opening(found: { upper: string | null; lower: string | null } | undefined): string | null {
+	if (found === undefined) return null;
+	const text = [found.upper, found.lower].find(
+		(readme): readme is string => readme !== null && readme.trim().length > 0,
+	);
+	if (text === undefined) return null;
+	return cut(text.trim(), README_OPENING_CHARACTERS);
+}
+
+/**
+ * Asks Clef which of their repositories are worth reading closely (github/questions.ts), with
+ * the job next to them. The workflow picks from the answers (`picked`). With no repository,
+ * Clef is not called, and the answers are empty.
+ */
+export async function pickGithubRepositories({
+	brief,
+	repositories,
+}: {
+	brief: JobBrief;
+	repositories: Repository[];
+}): Promise<Judgement> {
+	const read = pickState({ brief, repositories });
+	const questions = pickQuestions.render({ repositories });
+	if (Object.keys(questions).length === 0) return { answers: {}, read };
+	return { answers: await ask({ state: read, questions, images: [] }), read };
 }
