@@ -26,8 +26,9 @@ commit scope.
   `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in
   [video/VIDEO.md](video/VIDEO.md); read it before working there.
 - `email`: the emails we send, as React Email templates in `src/emails/`, previewed with
-  `pnpm email dev`. Styled with its own Tailwind theme (`src/tailwind.ts`). It only renders
-  them (subject, HTML, text); the caller sends the result, e.g. with `sendEmail` from `api`.
+  `pnpm email dev`. Styled with its own Tailwind theme (`src/tailwind.ts`), with copy in
+  `src/messages/`. It only renders them (subject, HTML, text); the caller sends the result,
+  e.g. with `sendEmail` from `api`.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
 - `api` (`packages/api`): clients for the third-party APIs any workspace calls, Cloudflare
   Email Service first. They take their secrets as parameters and never read the environment.

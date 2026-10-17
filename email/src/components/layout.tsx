@@ -2,6 +2,7 @@
 import type { Locale, Localized } from "@xhire/common";
 import type { ReactNode } from "react";
 import { Body, Container, Head, Html, Img, Link, Preview, Tailwind, Text } from "react-email";
+import { MESSAGES } from "@/messages";
 import { TAILWIND } from "@/tailwind";
 
 /** Our site, linked under the card. */
@@ -18,9 +19,6 @@ const LOGO_SIZE_PX: Localized<{ width: number; height: number }> = {
 
 /** The card's width in Outlook for Windows, which ignores CSS `max-width`. */
 const CARD_WIDTH_PX = 600;
-
-/** Our name as each language writes it, for the logo's alt text. */
-const NAME: Localized<string> = { ar: "إكس هاير", en: "Xhire" };
 
 /** Each language's writing direction. */
 const DIRECTION: Localized<"rtl" | "ltr"> = { ar: "rtl", en: "ltr" };
@@ -50,7 +48,7 @@ export function Layout({ locale, preview, children }: LayoutProps) {
 						<Img
 							src={`${ASSETS_URL}/logo/${locale}.png`}
 							{...LOGO_SIZE_PX[locale]}
-							alt={NAME[locale]}
+							alt={MESSAGES[locale].layout.name}
 							className="mb-6 h-auto max-w-full"
 						/>
 						{children}

@@ -1,0 +1,13 @@
+{
+	"layout": {
+		"name": "Xhire"
+	},
+	"preview": {
+		"name": "Sara"
+	},
+	"hello": {
+		"subject": "A test email from Xhire",
+		"greeting": "Hi {name}",
+		"body": "You got this email, so sending works."
+	}
+}

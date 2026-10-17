@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { hello } from "@/emails/hello";
+import ar from "@/messages/ar.json";
+import en from "@/messages/en.json";
 import { renderEmail } from "@/render";
 
 describe("renderEmail", () => {
 	it("renders Arabic right to left, without letter-spacing", async () => {
 		const { subject, html } = await renderEmail(hello, { locale: "ar", name: "سارة" });
-		expect(subject).toBe("رسالة تجريبية من إكس هاير");
+		expect(subject).toBe(ar.hello.subject);
 		expect(html).toContain('dir="rtl"');
 		expect(html).toContain("https://assets.xhire.net/logo/ar.png");
 		expect(html).toContain("أهلًا سارة");
@@ -14,7 +16,7 @@ describe("renderEmail", () => {
 
 	it("renders English left to right, with letter-spacing", async () => {
 		const { subject, html } = await renderEmail(hello, { locale: "en", name: "Sara" });
-		expect(subject).toBe("A test email from Xhire");
+		expect(subject).toBe(en.hello.subject);
 		expect(html).toContain('dir="ltr"');
 		expect(html).toContain("https://assets.xhire.net/logo/en.png");
 		expect(html).toContain("Hi Sara");
