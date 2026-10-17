@@ -9,12 +9,12 @@ const BAR_DELAYS = [-0.2, -0.6, 0];
 export function Voice({ speaking, muted }: { speaking: boolean; muted: boolean }) {
 	if (muted)
 		return (
-			<Badge className="bg-canvas/80">
+			<Badge>
 				<MicOff className="size-3.5 text-error" />
 			</Badge>
 		);
 	return (
-		<Badge className={speaking ? "bg-primary text-on-primary" : "bg-canvas/80 text-mute"}>
+		<Badge className={speaking ? "text-ink" : "text-mute"}>
 			{BAR_DELAYS.map((delay) => (
 				<Bar key={delay} delay={delay} bouncing={speaking} />
 			))}
@@ -23,12 +23,12 @@ export function Voice({ speaking, muted }: { speaking: boolean; muted: boolean }
 }
 
 /** A small circle in the tile's top end corner, hidden from screen readers. */
-function Badge({ className, children }: { className: string; children: ReactNode }) {
+function Badge({ className, children }: { className?: string; children: ReactNode }) {
 	return (
 		<span
 			aria-hidden
 			className={cx(
-				"absolute end-2 top-2 flex size-7 items-center justify-center gap-0.5 rounded-full transition-colors duration-200",
+				"absolute end-2 top-2 flex size-7 items-center justify-center gap-0.5 rounded-full bg-canvas/80 transition-colors duration-200",
 				className,
 			)}
 		>
