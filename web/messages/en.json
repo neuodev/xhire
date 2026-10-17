@@ -335,7 +335,7 @@
 			"amountPlaceholder": "5,000",
 			"note": "Why",
 			"notePlaceholder": "Pilot: their first two jobs",
-			"submit": "Add credit",
+			"submit": "Save",
 			"errors": {
 				"required": "Fill this in.",
 				"tooLarge": "Add at most {max} EGP at a time.",
