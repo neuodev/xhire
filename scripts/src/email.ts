@@ -8,7 +8,7 @@
 
 import { existsSync } from "node:fs";
 import { CloudflareEmail } from "@xhire/api";
-import { hello, renderEmail } from "@xhire/email";
+import { renderEmail } from "@xhire/email";
 import { z } from "zod";
 
 const ENV_FILE = new URL("../.env", import.meta.url);
@@ -34,6 +34,6 @@ if (!settings.success) {
 }
 const { accountId, token, to, name } = settings.data;
 
-const email = await renderEmail(hello, { locale: "ar", name });
+const email = await renderEmail({ template: "hello", locale: "ar", name });
 const id = await new CloudflareEmail({ accountId, token }).send({ to, ...email });
 console.log(`sent ${id} to ${to}`);

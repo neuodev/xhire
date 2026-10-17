@@ -3,7 +3,10 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	resolve: {
-		alias: { "@": path.join(import.meta.dirname, "src") },
+		alias: {
+			"@test": path.join(import.meta.dirname, "test"),
+			"@": path.join(import.meta.dirname, "src"),
+		},
 	},
 	test: {
 		coverage: {

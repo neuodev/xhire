@@ -1,6 +1,6 @@
-/** Renders a template into what a sender needs; sending is the caller's job. */
+/** Renders an email into what a sender needs; sending is the caller's job. */
 import { render, toPlainText } from "@react-email/render";
-import type { ReactElement } from "react";
+import { type EmailOf, TEMPLATES, type Templates } from "@/templates";
 
 /** Keeps headings' case in the plain text, which html-to-text uppercases by default. */
 const TEXT_OPTIONS = {
@@ -10,26 +10,24 @@ const TEXT_OPTIONS = {
 	})),
 };
 
-/** An email: its subject and body, drawn from the same props. */
-export type Template<Props> = {
-	subject: (props: Props) => string;
-	Body: (props: Props) => ReactElement;
-};
-
 /** A rendered email, ready for a sender such as `@xhire/api`'s `sendEmail`. */
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 /**
- * Renders `template` with `props`.
+ * Renders `email` with the template it names. Generic over `Name`, so TypeScript can match
+ * `TEMPLATES[template]` to `email`. Throws on an unknown name, e.g. a stale one from a retried
+ * activity.
  *
  * @example
- * const email = await renderEmail(hello, { locale: "ar", name: "سارة" });
+ * const email = await renderEmail({ template: "hello", locale: "ar", name });
  * await sendEmail({ token, to, ...email });
  */
-export async function renderEmail<Props extends object>(
-	{ subject, Body }: Template<Props>,
-	props: Props,
+export async function renderEmail<Name extends keyof Templates>(
+	email: EmailOf<Name>,
 ): Promise<RenderedEmail> {
-	const html = await render(<Body {...props} />);
-	return { subject: subject(props), html, text: toPlainText(html, TEXT_OPTIONS) };
+	const { template } = email;
+	if (!Object.hasOwn(TEMPLATES, template)) throw new Error(`unknown template "${template}"`);
+	const { subject, body } = TEMPLATES[template];
+	const html = await render(body(email));
+	return { subject: subject(email), html, text: toPlainText(html, TEXT_OPTIONS) };
 }
