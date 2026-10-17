@@ -145,14 +145,14 @@
 			}
 		},
 		"about": "عن: {stage}",
-		"each": "{price} جنيه للمرشح",
+		"each": "{price} ج.م للمرشح",
 		"fewer": "قلّل {stage}",
 		"more": "زوّد {stage}",
 		"free": "مجانًا",
-		"currency": "جنيه",
+		"currency": "ج.م",
 		"full": "السعر الكامل",
 		"yours": "سعرك مع قائمة الانتظار",
-		"save": "توفّر {amount} جنيه",
+		"save": "توفّر {amount} ج.م",
 		"fine": "لكل من يسجّل قبل الإطلاق."
 	},
 	"footer": {
@@ -182,7 +182,8 @@
 		"applications": "الطلبات",
 		"profile": "الملف الشخصي",
 		"billing": "الرصيد",
-		"settings": "الإعدادات"
+		"settings": "الإعدادات",
+		"companies": "الشركات"
 	},
 	"openings": {
 		"title": "الوظائف",
@@ -248,7 +249,7 @@
 	"billing": {
 		"title": "الرصيد",
 		"loading": "جارٍ تحميل الرصيد",
-		"money": "{amount} جنيه",
+		"money": "<amount></amount> ج.م",
 		"stages": {
 			"candidate-analysis": "تحليل المرشح",
 			"screening-interview": "المقابلة المبدئية",
@@ -283,6 +284,46 @@
 			"statuses": {
 				"charge": { "pending": "محجوز", "cancelled": "أُعيد للرصيد" },
 				"purchase": { "pending": "قيد المعالجة", "cancelled": "لم يكتمل" }
+			}
+		}
+	},
+	"admin": {
+		"companies": {
+			"title": "الشركات",
+			"loading": "جارٍ تحميل الشركات",
+			"search": "ابحث",
+			"searchPlaceholder": "نايل لابز",
+			"empty": "لا توجد شركة تطابق هذا البحث.",
+			"summary": "{members, plural, one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}} · انضمت في {joined}",
+			"pages": "الصفحات",
+			"page": "صفحة {page} من {pages}",
+			"previous": "السابقة",
+			"next": "التالية"
+		},
+		"company": {
+			"loading": "جارٍ تحميل الشركة",
+			"credit": "الرصيد",
+			"available": "المتاح",
+			"balance": "الإجمالي",
+			"held": "محجوز لمرشحين في إحدى المراحل",
+			"members": "الأعضاء",
+			"noName": "بدون اسم بعد",
+			"roles": {
+				"admin": "مسؤول",
+				"member": "عضو"
+			}
+		},
+		"grant": {
+			"amount": "الرصيد المضاف (ج.م)",
+			"amountPlaceholder": "5,000",
+			"note": "السبب",
+			"notePlaceholder": "تجربة: أول وظيفتين لهم",
+			"submit": "أضف الرصيد",
+			"errors": {
+				"required": "املأ هذا الحقل.",
+				"tooLarge": "أضف {max} ج.م على الأكثر في المرة الواحدة.",
+				"tooLong": "هذا أطول من اللازم.",
+				"failed": "لم نتمكن من إضافة الرصيد. جرّب مرة ثانية."
 			}
 		}
 	},

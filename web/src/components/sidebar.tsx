@@ -4,6 +4,7 @@ import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import {
 	Briefcase,
+	Building2,
 	FileText,
 	type LucideIcon,
 	Search,
@@ -52,6 +53,25 @@ export function CandidateSidebar() {
 			/>
 			<NavLink to="cProfile" current={["cProfile"]} icon={UserRound} label={t("profile")} />
 			<NavLink to="cSettings" current={["cSettings"]} icon={Settings} label={t("settings")} />
+		</Frame>
+	);
+}
+
+/**
+ * Our own team's navigation (/admin). It belongs to no company, so our logo heads it, leading
+ * back to the companies.
+ */
+export function AdminSidebar() {
+	const t = useTranslations("sidebar");
+
+	return (
+		<Frame head={<Brand to="admin" />}>
+			<NavLink
+				to="admin"
+				current={["admin", "adminCompany"]}
+				icon={Building2}
+				label={t("companies")}
+			/>
 		</Frame>
 	);
 }
@@ -106,10 +126,10 @@ function Switcher() {
 	);
 }
 
-/** Our logo in the page's language, leading back to the jobs. */
-function Brand() {
+/** Our logo in the page's language, leading back to the side's first page: the jobs, unless told. */
+function Brand({ to = "cJobs" }: { to?: StaticRouteName }) {
 	return (
-		<Link href={route("cJobs")} data-track="home" className="px-2 text-base">
+		<Link href={route(to)} data-track="home" className="px-2 text-base">
 			<Logo />
 		</Link>
 	);
