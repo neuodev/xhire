@@ -41,7 +41,40 @@ export function AmountInput({ value, onChange, ...props }: Props) {
 			removeFormatting={(typed, change) =>
 				removeNumericFormat(western(typed), change ?? whole(typed), numeric)
 			}
+			isValidInputCharacter={isDigit}
+			isCharacterSame={isSameDigit}
 		/>
+	);
+}
+
+/** Western digits, the only characters an amount keeps. */
+const DIGIT = /^[0-9]$/u;
+
+/** Whether a typed character is a digit, Western or Arabic: "5" and "٥" are, "," is not. */
+function isDigit(char: string): boolean {
+	return DIGIT.test(western(char));
+}
+
+/**
+ * Whether a character of the text as typed is the one at a place in the text as formatted, so
+ * the caret keeps its place once commas go in. An Arabic digit is the Western one it becomes:
+ * typing "٥٠٠٠" formats as "5,000", its "٠" being that "0", and the caret stays at the end.
+ * Without this the library matches "٠" to nothing, and the caret lands before the last digit:
+ * "5,00|0".
+ */
+function isSameDigit({
+	currentValue,
+	formattedValue,
+	currentValueIndex,
+	formattedValueIndex,
+}: {
+	currentValue: string;
+	formattedValue: string;
+	currentValueIndex: number;
+	formattedValueIndex: number;
+}): boolean {
+	return (
+		western(currentValue).charAt(currentValueIndex) === formattedValue.charAt(formattedValueIndex)
 	);
 }
 
