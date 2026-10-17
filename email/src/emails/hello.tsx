@@ -4,7 +4,7 @@ import { Heading } from "@/components/heading";
 import { Layout } from "@/components/layout";
 import { Paragraph } from "@/components/paragraph";
 import { fill, MESSAGES } from "@/messages";
-import type { Template } from "@/render";
+import type { Template } from "@/templates";
 
 /** Props of {@link Hello}. */
 export type HelloProps = {
@@ -30,5 +30,5 @@ Hello.PreviewProps = { locale: "ar", name: MESSAGES.ar.preview.name } satisfies 
 /** {@link Hello} with its subject, for `renderEmail`. */
 export const hello: Template<HelloProps> = {
 	subject: ({ locale }) => MESSAGES[locale].hello.subject,
-	Body: Hello,
+	body: (props) => <Hello {...props} />,
 };
