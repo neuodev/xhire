@@ -59,11 +59,34 @@ const READING: ActivityOptions = {
 	},
 };
 
+/**
+ * Reading GitHub: a few requests of seconds each. A rate limit, or a query GitHub gave up on
+ * after its 10 seconds, passes, so it is worth a few more tries, well spaced.
+ */
+const GITHUB: ActivityOptions = {
+	startToCloseTimeout: "2 minutes",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "10 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "2 minutes",
+	},
+};
+
 export const { loadApplication, saveScreening } = proxyActivities<typeof activities>(DATABASE);
+
+export const { readGithubProfile, readGithubRepository } =
+	proxyActivities<typeof activities>(GITHUB);
 
 export const { readCv } = proxyActivities<typeof activities>(READING);
 
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
 	proxyActivities<typeof activities>(SCRAPING);
 
-export const { judgeLinkedin, judgeCv } = proxyActivities<typeof activities>(JUDGING);
+export const {
+	judgeLinkedin,
+	judgeCv,
+	pickGithubRepositories,
+	judgeGithubRepository,
+	judgeGithubPullRequests,
+} = proxyActivities<typeof activities>(JUDGING);

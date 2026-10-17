@@ -1,4 +1,10 @@
-import type { ContributionDay, OpenSource, PullRequest, Repository } from "@/github/profile";
+import type {
+	ContributionDay,
+	GithubProfile,
+	OpenSource,
+	PullRequest,
+	Repository,
+} from "@/github/profile";
 import type { Commit, RepositoryCode, TreeFacts } from "@/github/repository";
 
 /**
@@ -111,6 +117,21 @@ export function pullRequest(overrides: Partial<PullRequest> = {}): PullRequest {
 		additions: 20,
 		deletions: 4,
 		files: 2,
+		...overrides,
+	};
+}
+
+/**
+ * Sara's GitHub: active on one day a week, one repository (ledger), and one merged pull
+ * request to acme/parser.
+ */
+export function githubProfile(overrides: Partial<GithubProfile> = {}): GithubProfile {
+	return {
+		id: "U_sara",
+		username: "sara",
+		calendar: calendar((daysAgo) => (daysAgo % 7 === 0 ? 1 : 0)),
+		repositories: [repository()],
+		openSource: openSource({ pullRequests: [pullRequest()], pullRequestCount: 1, mergedCount: 1 }),
 		...overrides,
 	};
 }

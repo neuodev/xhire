@@ -45,7 +45,8 @@ export const config = {
 
 	/**
 	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1 and R2. The token needs the
-	 * Workers AI Read, D1 Edit and Workers R2 Storage Read permissions.
+	 * Workers AI Read, D1 Edit and Workers R2 Storage Write permissions: the engine reads the CVs
+	 * and writes the prompts Clef read.
 	 */
 	cloudflare: once(() =>
 		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({

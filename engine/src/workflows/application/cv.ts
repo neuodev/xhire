@@ -2,6 +2,7 @@ import type { CvReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import type { CvDocument } from "@/cv/document";
+import { promptKey } from "@/screening/prompts";
 import { judgeCv } from "@/workflows/application/activities";
 
 /**
@@ -10,20 +11,25 @@ import { judgeCv } from "@/workflows/application/activities";
  *
  *   a CV that cannot be read     → silence: unreadable
  *   a CV with no text (a scan)   → silence: empty
- *   otherwise                    → Clef's answers, and the text it read
+ *   otherwise                    → Clef's answers, and the key of the text it read
  */
 export async function screenCv(
-	{ brief }: Applicant,
+	{ applicationId, brief }: Applicant,
 	document: CvDocument | null,
 ): Promise<CvReport> {
 	if (document === null) return silenced("unreadable");
 	if (document.text.length === 0) return silenced("empty");
 	// The workflow's clock, which replays the same: the gap question counts up to today.
-	const { answers, read } = await judgeCv({ brief, document, now: Date.now() });
-	return { silence: null, answers, read };
+	const judgement = await judgeCv({
+		brief,
+		document,
+		now: Date.now(),
+		prompt: promptKey(applicationId, "cv"),
+	});
+	return { silence: null, ...judgement };
 }
 
 /** A CV with nothing to report: one that does not open, or has no text. */
 function silenced(silence: NonNullable<CvReport["silence"]>): CvReport {
-	return { silence, answers: {}, read: "" };
+	return { silence, answers: {}, prompt: null };
 }

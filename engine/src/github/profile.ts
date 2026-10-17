@@ -5,6 +5,8 @@
  * No zod here, so the workflow bundle stays small. Times are milliseconds since the epoch.
  */
 
+import type { PULL_REQUEST_STATES } from "@xhire/db/schemas";
+
 /** One day of the contribution calendar: "2026-10-16", and how many contributions it holds. */
 export type ContributionDay = { date: string; count: number };
 
@@ -33,9 +35,7 @@ export type Repository = {
 	readme: string | null;
 };
 
-/** GitHub's states of a pull request, as our values. */
-export const PULL_REQUEST_STATES = ["open", "closed", "merged"] as const;
-
+/** GitHub's states of a pull request, as our values: the report's (@xhire/db's). */
 export type PullRequestState = (typeof PULL_REQUEST_STATES)[number];
 
 /** A pull request they opened on a public repository someone else owns. */

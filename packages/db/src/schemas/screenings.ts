@@ -10,6 +10,16 @@ export const SCREENING_SOURCES = ["linkedin", "cv", "github"] as const;
 const AnswersSchema = z.record(z.string(), z.record(z.string(), z.number().min(0).max(1)));
 
 /**
+ * The key, in the bucket, of the text Clef read: kept there, not in the report, as it can run to
+ * hundreds of thousands of characters. prompts/<application id>/github/pick.txt. Null when Clef
+ * was asked nothing.
+ */
+const PromptSchema = z
+	.string()
+	.regex(/^prompts\/.+\.txt$/u)
+	.nullable();
+
+/**
  * LinkedIn's findings, measured by our code, never by Clef: the profile's own dates and
  * counts, against the job and what the candidate told us.
  */
@@ -53,8 +63,8 @@ export const LinkedinReportSchema = z.strictObject({
 	flags: z.array(FlagSchema),
 	recommendations: z.array(RecommendationSchema),
 	answers: AnswersSchema,
-	/** Everything we read, exactly as Clef read it; empty when nothing was read. */
-	read: z.string(),
+	/** The text Clef read: the job, the profile and the CV. */
+	prompt: PromptSchema,
 });
 
 export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
@@ -69,8 +79,8 @@ export const CvReportSchema = z.strictObject({
 	/** Why there is nothing to report; null when the CV was read. */
 	silence: z.enum(CV_SILENCES).nullable(),
 	answers: AnswersSchema,
-	/** Everything Clef read, the job and the CV's text; empty when nothing was read. */
-	read: z.string(),
+	/** The text Clef read: the job and the CV's text. */
+	prompt: PromptSchema,
 });
 
 export type CvReport = z.infer<typeof CvReportSchema>;
@@ -116,6 +126,98 @@ const ConventionalCommitsSchema = z.strictObject({
 
 export type ConventionalCommits = z.infer<typeof ConventionalCommitsSchema>;
 
+/** Why a GitHub has nothing to report: the candidate gave none, or it names no user. */
+export const GITHUB_SILENCES = ["no-github", "unreadable"] as const;
+
+/** GitHub's states of a pull request, as our values. */
+export const PULL_REQUEST_STATES = ["open", "closed", "merged"] as const;
+
+/** What Clef answered, and the key of the text it read. */
+const judgement = { answers: AnswersSchema, prompt: PromptSchema };
+
+/**
+ * What a repository's whole tree says, counted by our code: its files (dependencies and build
+ * output left out), how many are source, tests or docs, its CI configuration, and what bears
+ * on its security. Secrets are paths only: what the files hold is never read.
+ */
+const TreeFactsSchema = z.strictObject({
+	files: z.number().int().nonnegative(),
+	sourceFiles: z.number().int().nonnegative(),
+	testFiles: z.number().int().nonnegative(),
+	docsFiles: z.number().int().nonnegative(),
+	ci: z.array(z.string()),
+	secrets: z.array(z.string()),
+	dependencyUpdates: z.boolean(),
+	securityPolicy: z.boolean(),
+	/** Whether GitHub cut the tree, past 100,000 entries: then the counts are a floor. */
+	truncated: z.boolean(),
+});
+
+/** A repository Clef picked and read closely, and what it answered about how it is built. */
+const GithubRepositorySchema = z.strictObject({
+	name: z.string(),
+	url: z.url(),
+	facts: TreeFactsSchema,
+	conventional: ConventionalCommitsSchema,
+	/** Their commits there, in the two years before its last push. */
+	commits: z.number().int().nonnegative(),
+	...judgement,
+});
+
+/** A pull request they opened on someone else's public repository; its kind is in answers. */
+const GithubPullRequestSchema = z.strictObject({
+	title: z.string(),
+	url: z.url(),
+	/** "owner/name". */
+	repository: z.string(),
+	stars: z.number().int().nonnegative(),
+	state: z.enum(PULL_REQUEST_STATES),
+	createdAt: z.number().int(),
+	additions: z.number().int().nonnegative(),
+	deletions: z.number().int().nonnegative(),
+	files: z.number().int().nonnegative(),
+});
+
+/** An issue they opened on someone else's public repository. */
+const GithubIssueSchema = z.strictObject({
+	title: z.string(),
+	url: z.url(),
+	repository: z.string(),
+	createdAt: z.number().int(),
+});
+
+/**
+ * Everything screening a GitHub found. Each part is null, or empty, when the GitHub was not
+ * read (silence):
+ *
+ *   activity     how regularly they contribute, over the year and its last half (our code)
+ *   pick         Clef's pick-n answers, one per repository in `repositories`, in that order
+ *   repositories the ones picked and read closely, each with Clef's seven answers
+ *   openSource   their work on others' repositories: the level and counts (our code), and
+ *                Clef's kind-n answers, one per pull request in `pullRequests`, in that order
+ */
+export const GithubReportSchema = z.strictObject({
+	silence: z.enum(GITHUB_SILENCES).nullable(),
+	activity: z
+		.strictObject({ year: GithubActivitySchema, halfYear: GithubActivitySchema })
+		.nullable(),
+	pick: z.strictObject({ repositories: z.array(z.string()), ...judgement }).nullable(),
+	repositories: z.array(GithubRepositorySchema),
+	openSource: z
+		.strictObject({
+			level: z.enum(OPEN_SOURCE_LEVELS),
+			pullRequestCount: z.number().int().nonnegative(),
+			mergedCount: z.number().int().nonnegative(),
+			issueCount: z.number().int().nonnegative(),
+			pullRequests: z.array(GithubPullRequestSchema),
+			issues: z.array(GithubIssueSchema),
+			...judgement,
+		})
+		.nullable(),
+});
+
+export type GithubReport = z.infer<typeof GithubReportSchema>;
+
 /** What every screening records, whatever its source. */
 const base = {
 	applicationId: z.uuid(),
@@ -126,12 +228,12 @@ const base = {
 
 /**
  * What screening one source of an application found: Clef's answers and what our code
- * measured, never a score. The report's shape follows the source; GitHub's joins the union
- * when it is screened.
+ * measured, never a score. The report's shape follows the source.
  */
 export const ScreeningSchema = z.discriminatedUnion("source", [
 	z.strictObject({ ...base, source: z.literal("linkedin"), report: LinkedinReportSchema }),
 	z.strictObject({ ...base, source: z.literal("cv"), report: CvReportSchema }),
+	z.strictObject({ ...base, source: z.literal("github"), report: GithubReportSchema }),
 ]);
 
 export type Screening = z.infer<typeof ScreeningSchema>;

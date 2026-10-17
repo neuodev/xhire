@@ -9,8 +9,8 @@ import {
 	PostSchema,
 	ProfileSchema,
 } from "@/activities/linkedin/schema";
+import { type Judgement, judge } from "@/activities/screening/judge";
 import { runActor } from "@/clients/apify";
-import { ask, type Judgement } from "@/clients/clef";
 import type { CvDocument } from "@/cv/document";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
@@ -110,9 +110,9 @@ async function photo(profile: Profile): Promise<string | null> {
 
 /**
  * Asks Clef everything there is to ask about the profile, with the job and the CV next to it:
- * the questionnaire (linkedin/questions.ts) over the text (linkedin/state.ts) and the photo.
- * With nothing to ask (no CV to compare, no activity, no recommendations, no photo) Clef is
- * not called, and the answers are empty.
+ * the questionnaire (linkedin/questions.ts) over the text (linkedin/state.ts), kept in the
+ * bucket under `prompt`, and the photo. With nothing to ask (no CV to compare, no activity, no
+ * recommendations, no photo) Clef is not called, nothing is kept, and the answers are empty.
  */
 export async function judgeLinkedin({
 	brief,
@@ -120,6 +120,7 @@ export async function judgeLinkedin({
 	posts,
 	comments,
 	cv,
+	prompt,
 }: {
 	brief: JobBrief;
 	profile: Profile;
@@ -127,6 +128,8 @@ export async function judgeLinkedin({
 	comments: Comment[];
 	/** The CV they applied with, which the timeline and titles are compared with. */
 	cv: CvDocument | null;
+	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	prompt: string;
 }): Promise<Judgement> {
 	const recommendations = readRecommendations(profile);
 	const image = await photo(profile);
@@ -139,7 +142,6 @@ export async function judgeLinkedin({
 		posts,
 		comments,
 	});
-	if (Object.keys(questions).length === 0) return { answers: {}, read };
 	const images = image === null ? [] : [image];
-	return { answers: await ask({ state: read, questions, images }), read };
+	return judge({ prompt, state: read, questions, images });
 }

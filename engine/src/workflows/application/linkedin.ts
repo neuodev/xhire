@@ -4,6 +4,7 @@ import type { Applicant } from "@/activities/application";
 import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/facts";
 import { readRecommendations } from "@/linkedin/questions";
+import { promptKey } from "@/screening/prompts";
 import {
 	judgeLinkedin,
 	scrapeLinkedinComments,
@@ -21,7 +22,7 @@ import {
  *   otherwise                   → posts and comments, then Clef, then the findings
  */
 export async function screenLinkedin(
-	{ brief, linkedin, experienceYears }: Applicant,
+	{ applicationId, brief, linkedin, experienceYears }: Applicant,
 	/** The CV they applied with, read; null when it cannot be. */
 	cv: CvDocument | null,
 ): Promise<LinkedinReport> {
@@ -33,7 +34,14 @@ export async function screenLinkedin(
 		scrapeLinkedinPosts(linkedin),
 		scrapeLinkedinComments(linkedin),
 	]);
-	const { answers, read } = await judgeLinkedin({ brief, profile, posts, comments, cv });
+	const judgement = await judgeLinkedin({
+		brief,
+		profile,
+		posts,
+		comments,
+		cv,
+		prompt: promptKey(applicationId, "linkedin"),
+	});
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
 	const seniority = brief.seniority;
@@ -41,12 +49,11 @@ export async function screenLinkedin(
 		silence: null,
 		flags: flags({ profile, posts, comments, seniority, experienceYears, now }),
 		recommendations: readRecommendations(profile),
-		answers,
-		read,
+		...judgement,
 	};
 }
 
 /** A LinkedIn with nothing to report: none given, or none we could read. */
 function silenced(silence: NonNullable<LinkedinReport["silence"]>): LinkedinReport {
-	return { silence, flags: [], recommendations: [], answers: {}, read: "" };
+	return { silence, flags: [], recommendations: [], answers: {}, prompt: null };
 }

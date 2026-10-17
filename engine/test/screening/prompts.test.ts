@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+
+import { promptKey } from "@/screening/prompts";
+
+const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
+
+describe("promptKey", () => {
+	it("keeps the text under prompts/, the application, and what Clef read", () => {
+		expect(promptKey(APPLICATION, "cv")).toBe(`prompts/${APPLICATION}/cv.txt`);
+		expect(promptKey(APPLICATION, "github", "repositories", "ledger.js")).toBe(
+			`prompts/${APPLICATION}/github/repositories/ledger.js.txt`,
+		);
+	});
+
+	it("refuses a part that would leave the folder, or that is not one", () => {
+		expect(() => promptKey(APPLICATION, "..")).toThrow(/takes no part "\.\."/);
+		expect(() => promptKey(APPLICATION, "github/pick")).toThrow(/takes no part "github\/pick"/);
+		expect(() => promptKey("", "cv")).toThrow(/takes no part ""/);
+	});
+});

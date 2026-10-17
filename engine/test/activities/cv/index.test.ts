@@ -10,7 +10,7 @@ import { judgeCv, readCv } from "@/activities/cv";
 import { cvQuestions, QUESTION } from "@/cv/questions";
 
 /** The local bucket the engine reads from, as `pnpm web dev` keeps it, set before the first read. */
-const { dir, put } = localBucket("xhire");
+const { dir, put, text } = localBucket("xhire");
 
 beforeAll(() => {
 	vi.stubEnv("R2_BUCKET", "xhire");
@@ -57,15 +57,18 @@ describe("readCv", () => {
 });
 
 describe("judgeCv", () => {
-	it("asks Clef every question about the CV, with the job, and keeps the text it read", async () => {
+	it("asks Clef every question about the CV, with the job, and keeps the text in the bucket", async () => {
 		const requests = mockClef({ [QUESTION.seniority]: { senior: 0.8, mid: 0.2 } });
 
-		const { answers, read } = await judgeCv({
+		const { answers, prompt } = await judgeCv({
 			brief,
 			document: cv,
 			now: Date.UTC(2026, 9, 16),
+			prompt: "prompts/0b6f/cv.txt",
 		});
 
+		const read = text("prompts/0b6f/cv.txt");
+		expect(prompt).toBe("prompts/0b6f/cv.txt");
 		expect(requests).toEqual([
 			{ model: "clef", state: read, questions: cvQuestions.render(), images: [] },
 		]);

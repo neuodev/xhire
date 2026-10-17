@@ -9,6 +9,8 @@ export type Applicant = {
 	brief: JobBrief;
 	/** Their LinkedIn username, the slug of linkedin.com/in/<username>; null when they gave none. */
 	linkedin: string | null;
+	/** Their GitHub username, of github.com/<username>; null when they gave none. */
+	github: string | null;
 	/** The years of experience they told us; null when they did not say. */
 	experienceYears: number | null;
 	/** The key, in the bucket, of the CV they applied with: cvs/<user id>/<id>.pdf. */
@@ -47,6 +49,7 @@ export async function loadApplication(applicationId: string): Promise<Applicant>
 			skills: skills.map((skill) => skillLabel(skill, "en")),
 		},
 		linkedin: candidate.linkedin,
+		github: candidate.github,
 		experienceYears: candidate.experienceYears,
 		cv: cv.key,
 	};
