@@ -1,0 +1,29 @@
+{
+	"compilerOptions": {
+		// The lowest target of any consumer (web on Workers), so nothing here outruns a runtime.
+		"target": "es2022",
+		// DOM for fetch, Response and AbortSignal, which Node and Workers both provide.
+		"lib": ["es2022", "dom"],
+		"module": "es2022",
+		"moduleResolution": "bundler",
+		"rootDir": "./src",
+		"outDir": "./dist",
+		"declaration": true,
+		// Imports are written without extensions and tsc emits them as written, which Node
+		// cannot resolve; tsc-alias (below) rewrites them in dist.
+		"paths": {
+			"@/*": ["./src/*"]
+		},
+		// Shared by Node (the engine) and Workers (web), so no runtime's globals are assumed.
+		"types": [],
+		"strict": true,
+		"skipLibCheck": true,
+		"isolatedModules": true,
+		"forceConsistentCasingInFileNames": true
+	},
+	"include": ["src/**/*.ts"],
+	// Turns `@/…` aliases and relative imports into full `./….js` paths.
+	"tsc-alias": {
+		"resolveFullPaths": true
+	}
+}

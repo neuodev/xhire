@@ -26,6 +26,8 @@ commit scope.
   `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in
   [video/VIDEO.md](video/VIDEO.md); read it before working there.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
+- `api` (`packages/api`): clients for the third-party APIs any workspace calls, Cloudflare
+  Email Service first. They take their secrets as parameters and never read the environment.
 - `workflows` (`packages/workflows`): the layer between our backend and Temporal: the
   contract web and the engine share for each workflow (names, ids, arguments, events), and
   the client web reaches workflows with. Workflows are finite state machines, reached from
