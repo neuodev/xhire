@@ -1,5 +1,6 @@
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
+import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
@@ -12,6 +13,7 @@ import { Usage } from "@/models/usage";
 export {
 	Applications,
 	Assessments,
+	Budgets,
 	Candidates,
 	Cvs,
 	Jobs,
@@ -26,6 +28,7 @@ export {
 export const models = {
 	applications: new Applications(),
 	assessments: new Assessments(),
+	budgets: new Budgets(),
 	candidates: new Candidates(),
 	cvs: new Cvs(),
 	jobs: new Jobs(),

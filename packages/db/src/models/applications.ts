@@ -2,6 +2,7 @@ import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { db } from "@/db";
+import { takesApplications } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
 	type Applicant,
@@ -259,8 +260,9 @@ export class Applications {
 
 	/**
 	 * Applies the candidate to an open job with a CV still on their list and the salary they ask
-	 * for. Anything else (a draft, a closed job, someone else's CV) gives null; an invalid salary
-	 * throws (see SalarySchema). Applying again changes nothing and gives the first application.
+	 * for. Anything else (a draft, a closed job, a job with all the applications its budget allows,
+	 * someone else's CV) gives null; an invalid salary throws (see SalarySchema). Applying again
+	 * changes nothing and gives the first application, even once the job is full.
 	 */
 	async apply({
 		userId,
@@ -296,7 +298,8 @@ export class Applications {
 						eb.val(Date.now()).as("createdAt"),
 					])
 					.where("jobs.id", "=", z.uuid().parse(jobId))
-					.where("jobs.status", "=", "open"),
+					.where("jobs.status", "=", "open")
+					.where((eb) => takesApplications(eb)),
 			)
 			.onConflict((conflict) => conflict.columns(["jobId", "userId"]).doNothing())
 			.execute();

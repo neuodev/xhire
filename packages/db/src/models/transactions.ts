@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 
 import { db, rowid } from "@/db";
+import { takesCandidates } from "@/models/budgets";
 import {
 	type Balance,
 	BalanceSchema,
@@ -60,8 +61,9 @@ export class Transactions {
 	 *   available 1,000 piastres, two candidates enter candidate analysis (800 each)
 	 *   → the first is held (available 200), the second gets null
 	 *
-	 * Null when the organisation's available credit falls short of the price, or the application
-	 * does not exist. Holding again, as a retry does, takes nothing more and gives the charge
+	 * Null when the organisation's available credit falls short of the price, the job has charged
+	 * as many candidates for the stage as its budget allows (see Budgets), or the application does
+	 * not exist. Holding again, as a retry does, takes nothing more and gives the charge
 	 * already made for the application's stage, pending or settled, whatever `id` it is given.
 	 * Once that charge is cancelled, the stage can be held again.
 	 *
@@ -110,6 +112,7 @@ export class Transactions {
 						eb.val(Date.now()).as("createdAt"),
 					])
 					.where("applications.id", "=", application)
+					.where((eb) => takesCandidates(eb, stage))
 					.where((eb) =>
 						eb(
 							eb
