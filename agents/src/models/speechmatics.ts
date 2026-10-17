@@ -13,13 +13,7 @@
  * Any failure is retried by LiveKit with a new connection, up to its retry limit. A dropped
  * connection fails the next audio chunk sent, so it is retried within milliseconds.
  */
-import {
-	APIConnectionError,
-	type APIConnectOptions,
-	asLanguageCode,
-	log,
-	stt,
-} from "@livekit/agents";
+import { APIConnectionError, type APIConnectOptions, asLanguageCode, stt } from "@livekit/agents";
 import { createSpeechmaticsJWT } from "@speechmatics/auth";
 import {
 	RealtimeClient,
@@ -121,16 +115,10 @@ class SpeechStream extends stt.SpeechStream {
 
 	/** Connects, streams the call's audio, and ends the recognition once the audio ends. */
 	private async transcribe(): Promise<void> {
-		// Temporary step logs, to find where a stuck call stops.
-		log().info("speechmatics: requesting key");
 		// Both default to Speechmatics' EU region, so the key fits the endpoint.
 		const key = await createSpeechmaticsJWT({ type: "rt", apiKey: this.opts.apiKey });
-		log().info("speechmatics: key received");
 		const client = new RealtimeClient();
 		client.addEventListener("receiveMessage", ({ data }) => this.queueTranscript(data));
-		client.addEventListener("receiveMessage", ({ data }) => {
-			if (data.message === "EndOfUtterance") log().info("speechmatics: end of utterance");
-		});
 		await client.start(key, {
 			audio_format: { type: "raw", encoding: "pcm_s16le", sample_rate: SAMPLE_RATE },
 			transcription_config: {
@@ -141,17 +129,11 @@ class SpeechStream extends stt.SpeechStream {
 				conversation_config: { end_of_utterance_silence_trigger: SILENCE_TRIGGER_S },
 			},
 		});
-		log().info("speechmatics: recognition started");
-		let sentAudio = false;
 		for await (const frame of this.input) {
 			if (frame === SpeechStream.FLUSH_SENTINEL) continue;
 			client.sendAudio(frame.data);
-			if (!sentAudio) log().info("speechmatics: first audio sent");
-			sentAudio = true;
 		}
-		log().info("speechmatics: audio ended, stopping recognition");
 		await client.stopRecognition();
-		log().info("speechmatics: recognition stopped");
 	}
 
 	/** Hands a transcript, interim or final, to LiveKit; other messages and empty ones are skipped. */
