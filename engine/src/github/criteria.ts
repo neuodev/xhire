@@ -39,8 +39,9 @@ export const REGULAR_MERGED_PULL_REQUESTS = 5;
 export const MAX_REPOSITORIES = 64;
 
 /**
- * The opening of a README Clef reads to pick repositories, in characters: 64 of them come to
- * some 16K tokens, well inside Clef's 64K-token context.
+ * The opening of a README Clef reads to pick repositories, in characters. Clef counts about
+ * 2.3 characters a token on this text: sindresorhus's 64 repositories came to 80,000
+ * characters and 34,263 input tokens, inside Clef's 64K-token context.
  */
 export const README_OPENING_CHARACTERS = 1_000;
 
@@ -72,15 +73,16 @@ export const MAX_PULL_REQUESTS = 20;
 export const MAX_ISSUES = 20;
 
 /**
- * Reading a picked repository closely: what Clef reads of it, cut so a repository comes to
- * some 30K tokens, inside Clef's 64K-token context with the job:
+ * Reading a picked repository closely: what Clef reads of it. Clef counts about 2.5 characters
+ * a token on code (a 12,208-character text came to 4,526 input tokens), so a repository read
+ * to every cut comes to some 40K tokens, inside Clef's 64K-token context:
  *
- *   README          8,000 characters                       ~2K tokens
- *   tree            300 paths, the shallowest first        ~3K tokens
- *   manifests       3, of 3,000 characters each            ~2K tokens
- *   commits         their latest 50, bodies of 300         ~4K tokens
- *   source files    4, of 12,000 characters each           ~12K tokens
- *   test files      2, of 8,000 characters each            ~4K tokens
+ *   README          8,000 characters                       ~3K tokens
+ *   tree            300 paths, the shallowest first        ~5K tokens
+ *   manifests       3, of 3,000 characters each            ~4K tokens
+ *   commits         their latest 50, bodies of 300         ~6K tokens
+ *   source files    4, of 12,000 characters each           ~19K tokens
+ *   test files      2, of 8,000 characters each            ~6K tokens
  */
 export const README_CHARACTERS = 8_000;
 export const MAX_TREE_PATHS = 300;
@@ -92,6 +94,77 @@ export const MAX_SOURCE_SAMPLES = 4;
 export const SOURCE_CHARACTERS = 12_000;
 export const MAX_TEST_SAMPLES = 2;
 export const TEST_CHARACTERS = 8_000;
+
+/**
+ * The questions Clef answers about a repository read closely (github/questions.ts), each
+ * option described for Clef, least signal first. The report keeps Clef's probability for every
+ * option.
+ */
+
+/** What kind of project it is, by the engineering it took. */
+export const COMPLEXITY = {
+	tutorial:
+		"A tutorial follow-along or course exercise: built by following someone else's steps; says little about independent problem-solving.",
+	utility:
+		"A utility script or tool: small and focused on one problem; shows practical thinking and the ability to ship.",
+	application: "A full application: frontend, backend, database and deployment, built end to end.",
+	library:
+		"A library or framework for other developers: a designed API, documentation, backward compatibility and tests.",
+	infrastructure:
+		"Infrastructure or systems: a distributed system, database engine, compiler or DevOps tooling, built on deep computer-science knowledge.",
+};
+
+/** How their commits build the project. */
+export const COMMIT_STREAM = {
+	dumps: 'A few large commits, or messages that say nothing: "update", "wip", "fix".',
+	mixed: "Some focused commits with clear messages; others large or vague.",
+	logical: "Small, focused steps, each message saying what changed and why.",
+};
+
+/** How well it is documented. */
+export const DOCS = {
+	none: "No README, or a template's left as it was.",
+	minimal: "A title and a line or two.",
+	usage: "What it is, and how to install, run or use it.",
+	thorough: "Usage, and also its design, API, configuration or how to contribute.",
+};
+
+/** How its code is organised. */
+export const STRUCTURE = {
+	flat: "Everything in one folder or a few files, with no organisation.",
+	loose: "Folders without a clear rule: related code scattered, unrelated code together.",
+	conventional: "The standard layout of its language or framework.",
+	deliberate:
+		"Clear modules with boundaries of its own design, kept by tooling: linting, formatting, CI.",
+};
+
+/** How well it is tested. */
+export const TESTING = {
+	none: "No tests.",
+	token: "A scaffold's sample test, or one or two trivial ones.",
+	partial: "Tests for some core logic, with clear gaps.",
+	thorough: "Most modules tested, edge cases included, and run in CI.",
+};
+
+/** How its code handles errors and failure. */
+export const ERROR_HANDLING = {
+	unclear: "Too little code shown to tell.",
+	ignored: "The happy path only: errors unhandled or swallowed.",
+	basic: "Errors caught and logged, or thrown on as they are.",
+	deliberate:
+		"Inputs validated, specific errors, and failure paths handled or reported with meaning.",
+};
+
+/** How its code and repository guard against attack and leaks. */
+export const SECURITY = {
+	unclear: "Too little code or configuration shown to tell.",
+	risky:
+		"Secrets or keys committed, or user input trusted: SQL or shell commands built from strings, HTML rendered unescaped, no checks where access needs them.",
+	basic:
+		"No obvious holes, but nothing deliberate: input passed on as it comes, defaults left as they are.",
+	deliberate:
+		"Inputs validated, queries parameterised, secrets read from the environment, access checked, and dependencies kept up to date.",
+};
 
 /**
  * Their commits are read from the two years before the repository's last push, in years: a

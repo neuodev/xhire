@@ -29,8 +29,8 @@ export type Commit = {
 
 /**
  * What the whole tree says of how the repository is kept, counted before any cut: its files
- * (dependencies and build output left out), how many are source, tests or docs, and its CI
- * configuration's paths.
+ * (dependencies and build output left out), how many are source, tests or docs, its CI
+ * configuration's paths, and what bears on its security.
  */
 export type TreeFacts = {
 	files: number;
@@ -38,6 +38,12 @@ export type TreeFacts = {
 	testFiles: number;
 	docsFiles: number;
 	ci: string[];
+	/** Paths of files that look like committed secrets: .env, *.pem, id_rsa, … */
+	secrets: string[];
+	/** Whether Dependabot or Renovate keeps its dependencies up to date. */
+	dependencyUpdates: boolean;
+	/** Whether it has a SECURITY.md: how to report a vulnerability. */
+	securityPolicy: boolean;
 	/** Whether GitHub cut the tree itself, past 100,000 entries: then the counts are a floor. */
 	truncated: boolean;
 };

@@ -1,8 +1,18 @@
-import { repository } from "@test/github/fixtures";
+import { code, repository } from "@test/github/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { MAX_PICKED, PICK } from "@/github/criteria";
-import { picked, pickQuestions, QUESTION } from "@/github/questions";
+import {
+	COMMIT_STREAM,
+	COMPLEXITY,
+	DOCS,
+	ERROR_HANDLING,
+	MAX_PICKED,
+	PICK,
+	SECURITY,
+	STRUCTURE,
+	TESTING,
+} from "@/github/criteria";
+import { picked, pickQuestions, QUESTION, repositoryQuestions } from "@/github/questions";
 
 /** Repositories named a, b, c, … in the profile's order. */
 function named(...names: string[]) {
@@ -21,6 +31,7 @@ describe("pickQuestions", () => {
 		expect(Object.keys(asked)).toEqual([QUESTION.pick(1), QUESTION.pick(2)]);
 		expect(asked["pick-2"]?.instructions).toMatch(/^Repository 2: /);
 		expect(asked["pick-2"]?.criteria).toEqual(PICK);
+		expect(asked["pick-2"]?.instructions).toContain("for the job they applied to (# Job)?");
 	});
 
 	it("asks nothing with no repository", () => {
@@ -69,5 +80,43 @@ describe("picked", () => {
 
 	it("picks nothing Clef was not asked about", () => {
 		expect(picked(named("a"), {})).toEqual([]);
+	});
+});
+
+describe("repositoryQuestions", () => {
+	it("asks all seven of a repository with their commits and source code", () => {
+		const asked = repositoryQuestions.render({ code: code() });
+
+		expect(Object.keys(asked)).toEqual([
+			QUESTION.complexity,
+			QUESTION.commits,
+			QUESTION.docs,
+			QUESTION.structure,
+			QUESTION.testing,
+			QUESTION.errorHandling,
+			QUESTION.security,
+		]);
+		expect(asked[QUESTION.complexity]?.criteria).toEqual(COMPLEXITY);
+		expect(asked[QUESTION.commits]?.criteria).toEqual(COMMIT_STREAM);
+		expect(asked[QUESTION.docs]?.criteria).toEqual(DOCS);
+		expect(asked[QUESTION.structure]?.criteria).toEqual(STRUCTURE);
+		expect(asked[QUESTION.testing]?.criteria).toEqual(TESTING);
+		expect(asked[QUESTION.errorHandling]?.criteria).toEqual(ERROR_HANDLING);
+		expect(asked[QUESTION.security]?.criteria).toEqual(SECURITY);
+		expect(asked[QUESTION.commits]?.instructions).toContain("commits (# Their commits) build");
+		expect(asked[QUESTION.security]?.instructions).toContain("(# Source files)");
+	});
+
+	it("asks of their commits only when they made some there, and of errors only with code", () => {
+		const asked = repositoryQuestions.render({ code: code({ commits: [], sources: [] }) });
+
+		// Security still: a secret committed shows without any code.
+		expect(Object.keys(asked)).toEqual([
+			QUESTION.complexity,
+			QUESTION.docs,
+			QUESTION.structure,
+			QUESTION.testing,
+			QUESTION.security,
+		]);
 	});
 });

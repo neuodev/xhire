@@ -1,5 +1,5 @@
 import type { ContributionDay, OpenSource, Repository } from "@/github/profile";
-import type { Commit } from "@/github/repository";
+import type { Commit, RepositoryCode, TreeFacts } from "@/github/repository";
 
 /**
  * Builders for the GitHub tests: a contribution calendar drawn day by day, a repository, and
@@ -59,6 +59,41 @@ export function commit(headline: string, overrides: Partial<Commit> = {}): Commi
 		additions: 20,
 		deletions: 4,
 		files: 2,
+		...overrides,
+	};
+}
+
+/** What ledger's tree says: 4 files, one source, one test, no CI, nothing on its security. */
+export function facts(overrides: Partial<TreeFacts> = {}): TreeFacts {
+	return {
+		files: 4,
+		sourceFiles: 1,
+		testFiles: 1,
+		docsFiles: 0,
+		ci: [],
+		secrets: [],
+		dependencyUpdates: false,
+		securityPolicy: false,
+		truncated: false,
+		...overrides,
+	};
+}
+
+/** Sara's ledger read closely: a README, a manifest, a source and a test file, two commits. */
+export function code(overrides: Partial<RepositoryCode> = {}): RepositoryCode {
+	return {
+		name: "ledger",
+		paths: ["README.md", "package.json", "src/refunds.ts", "test/refunds.test.ts"],
+		facts: facts(),
+		readme: { path: "README.md", text: "# Ledger\n\nBookkeeping.", bytes: 22 },
+		manifests: [{ path: "package.json", text: '{ "name": "ledger" }', bytes: 20 }],
+		sources: [{ path: "src/refunds.ts", text: "export function refund() {}", bytes: 27 }],
+		tests: [{ path: "test/refunds.test.ts", text: "test('refund')", bytes: 14 }],
+		commits: [
+			commit("feat: accept refunds", { body: "Cards and wallets." }),
+			commit("fix: round down", { files: null }),
+		],
+		commitCount: 12,
 		...overrides,
 	};
 }

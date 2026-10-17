@@ -1,12 +1,16 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { mockClef } from "@test/clef";
 import { type GithubVariables, mockGithub } from "@test/github";
-import { repository } from "@test/github/fixtures";
+import { code, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { pickGithubRepositories, readGithubProfile } from "@/activities/github";
+import {
+	judgeGithubRepository,
+	pickGithubRepositories,
+	readGithubProfile,
+} from "@/activities/github";
 import { README_BATCH } from "@/activities/github/queries";
 import { PICK, README_OPENING_CHARACTERS } from "@/github/criteria";
 
@@ -367,5 +371,31 @@ describe("pickGithubRepositories", () => {
 			answers: {},
 		});
 		expect(requests).toHaveLength(0);
+	});
+});
+
+describe("judgeGithubRepository", () => {
+	it("asks Clef how the repository is built, over its text, and keeps what it read", async () => {
+		const requests = mockClef({ complexity: { application: 0.7, library: 0.3 } });
+
+		const { answers, read } = await judgeGithubRepository({
+			repository: repository(),
+			code: code(),
+		});
+
+		expect(answers).toMatchObject({ complexity: { application: 0.7, library: 0.3 } });
+		const request = requests.at(0);
+		if (request === undefined) throw new Error("Clef was not asked");
+		expect(request.state).toBe(read);
+		expect(read).toContain("# Repository: ledger");
+		expect(Object.keys(request.questions)).toEqual([
+			"complexity",
+			"commits",
+			"docs",
+			"structure",
+			"testing",
+			"error-handling",
+			"security",
+		]);
 	});
 });

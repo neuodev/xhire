@@ -1,31 +1,118 @@
-import { choice, each, questions, render } from "@xhire/common";
+import { choice, each, questions, render, when } from "@xhire/common";
 
 import type { Answers } from "@/clients/clef";
-import { MAX_PICKED, PICK, PICK_THRESHOLD } from "@/github/criteria";
+import {
+	COMMIT_STREAM,
+	COMPLEXITY,
+	DOCS,
+	ERROR_HANDLING,
+	MAX_PICKED,
+	PICK,
+	PICK_THRESHOLD,
+	SECURITY,
+	STRUCTURE,
+	TESTING,
+} from "@/github/criteria";
 import type { Repository } from "@/github/profile";
+import type { RepositoryCode } from "@/github/repository";
+import { pickPrompt, repositoryPrompt } from "@/github/state";
 
 /**
- * The questions Clef answers about a GitHub, declared with @xhire/common's question builder.
- * First, which repositories are worth reading closely: one question per repository, against
- * the job, over the text state.ts builds, which numbers the repositories to match the ids
- * here.
+ * The questions Clef answers about a GitHub, declared with @xhire/common's question builder,
+ * over the texts state.ts builds. First, which repositories are worth reading closely: one
+ * question per repository, against the job, the repositories numbered to match the ids here.
+ * Then, for each one picked, how it is built: seven questions, one request a repository, with
+ * no job, as they judge craft, not fit.
  */
 
-/** The ids the answers come back under: pick-1, pick-2, … */
+/** The ids the answers come back under: pick-1, pick-2, …; then a repository's. */
 export const QUESTION = {
 	pick: (n: number) => `pick-${n}`,
+	complexity: "complexity",
+	commits: "commits",
+	docs: "docs",
+	structure: "structure",
+	testing: "testing",
+	errorHandling: "error-handling",
+	security: "security",
 } as const;
 
 const pick = choice({
 	id: "pick-{n}",
 	instructions:
-		"Repository {n}: is it worth reading closely, to see how the candidate builds software, for the job they applied to (# Job)?",
+		"Repository {n}: is it worth reading closely, to see how the candidate builds software, for the job they applied to (@job)?",
 	variables: { n: render.number() },
 	options: PICK,
 });
 
 /** Which repositories to read closely: pickQuestions.render({ repositories }). */
-export const pickQuestions = questions(each("repositories", pick));
+export const pickQuestions = questions(each("repositories", pick)).about(pickPrompt);
+
+const complexity = choice({
+	id: QUESTION.complexity,
+	instructions:
+		"What kind of project is this repository? Judge what it does and the engineering it took, from its README, tree, manifests and code.",
+	options: COMPLEXITY,
+});
+
+const commits = choice({
+	id: QUESTION.commits,
+	instructions:
+		"How do the candidate's commits (@commits) build the project: their size, and what their messages say?",
+	options: COMMIT_STREAM,
+});
+
+const docs = choice({
+	id: QUESTION.docs,
+	instructions:
+		"How well is the repository documented, in its README (@readme) and any other docs in its tree (@tree)?",
+	options: DOCS,
+});
+
+const structure = choice({
+	id: QUESTION.structure,
+	instructions:
+		"How is the repository's code organised, from its tree (@tree), manifests and tooling?",
+	options: STRUCTURE,
+});
+
+const testing = choice({
+	id: QUESTION.testing,
+	instructions:
+		"How well is the repository tested, from its test files (@tests), and the counts and CI in its tree (@tree)?",
+	options: TESTING,
+});
+
+const errorHandling = choice({
+	id: QUESTION.errorHandling,
+	instructions:
+		"In the source files shown (@sources), how does the code handle errors and failure?",
+	options: ERROR_HANDLING,
+});
+
+const security = choice({
+	id: QUESTION.security,
+	instructions:
+		"How well do the repository's code and setup guard against attack and leaks: the source files shown (@sources), files that look like committed secrets, and how its dependencies are kept up to date (@tree)?",
+	options: SECURITY,
+});
+
+/** Whether they made commits there to judge: the commits question is asked only then. */
+export const hasCommits = ({ code }: { code: RepositoryCode }) => code.commits.length > 0;
+
+/** Whether there is source code to judge: error handling is asked only then. */
+export const hasSources = ({ code }: { code: RepositoryCode }) => code.sources.length > 0;
+
+/** How a repository read closely is built: repositoryQuestions.render({ code }). */
+export const repositoryQuestions = questions(
+	complexity,
+	when(hasCommits, commits),
+	docs,
+	structure,
+	testing,
+	when(hasSources, errorHandling),
+	security,
+).about(repositoryPrompt);
 
 /** The probability Clef gave an option; one it left out of its answer had none. */
 function probability(answer: Record<string, number>, option: keyof typeof PICK): number {

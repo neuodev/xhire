@@ -129,6 +129,22 @@ const MANIFESTS = [
 const CI =
 	/^(?:\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/config\.yml|\.travis\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml)$/u;
 
+/**
+ * Files that look like committed secrets: environment files (their examples and templates
+ * left out), private keys and certificates, cloud credentials. Only their paths are read, never
+ * what they hold. ".env", "config/.env.production", "certs/server.pem", "id_rsa" are;
+ * ".env.example" is not.
+ */
+const SECRET =
+	/(?:^|\/)(?:\.env(?:\.(?!example$|sample$|template$|dist$)[\w.-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|jks|keystore)|credentials\.json|service-account[^/]*\.json)$/u;
+
+/** Configuration of a bot that keeps dependencies up to date: Dependabot or Renovate. */
+const DEPENDENCY_UPDATES =
+	/^(?:\.github\/dependabot\.ya?ml|(?:\.github\/)?renovate\.json5?|\.renovaterc(?:\.json)?)$/u;
+
+/** A security policy: how to report a vulnerability. */
+const SECURITY_POLICY = /^(?:\.github\/|docs\/)?SECURITY\.md$/iu;
+
 /** Folders of documentation, by convention. */
 const DOCS_FOLDERS = new Set(["docs", "doc", "documentation"]);
 
@@ -206,6 +222,10 @@ export function isCi(path: string): boolean {
 	return CI.test(path);
 }
 
+export function isSecret(path: string): boolean {
+	return SECRET.test(path);
+}
+
 /** The candidate's own files of the tree, dependencies and generated files left out. */
 export function own(files: readonly TreeFile[]): TreeFile[] {
 	return files.filter(({ path }) => isOwn(path));
@@ -220,6 +240,9 @@ export function treeFacts(files: readonly TreeFile[], truncated: boolean): TreeF
 		testFiles: paths.filter((path) => isSource(path) && isTest(path)).length,
 		docsFiles: paths.filter(isDocs).length,
 		ci: paths.filter(isCi),
+		secrets: paths.filter(isSecret),
+		dependencyUpdates: paths.some((path) => DEPENDENCY_UPDATES.test(path)),
+		securityPolicy: paths.some((path) => SECURITY_POLICY.test(path)),
 		truncated,
 	};
 }
