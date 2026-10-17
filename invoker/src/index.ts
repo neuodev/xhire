@@ -1,9 +1,14 @@
 import { getRandom } from "@cloudflare/containers";
+import type { z } from "zod";
 
 import type { EngineContainer } from "@/container";
-import { type Env, invokeRequestSchema } from "@/types";
+import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
 export { EngineContainer, EngineV1 } from "@/container";
+export { EgressContainer } from "@/egress";
+
+/** Our agent's route, to wake an interview's Egress; every other POST is the compute provider's. */
+const EGRESS_PATH = "/egress";
 
 /**
  * Binding lookup is an explicit map rather than an index into env, so a build ID can
@@ -24,7 +29,8 @@ export default {
 		if (request.method !== "POST") {
 			return new Response("method not allowed", { status: 405 });
 		}
-		if (!authorized(request, env)) {
+		if (new URL(request.url).pathname === EGRESS_PATH) return wakeEgress(request, env);
+		if (!authorized(request, env.INVOKER_TOKEN)) {
 			return new Response("forbidden", { status: 403 });
 		}
 
@@ -33,10 +39,7 @@ export default {
 		// than 401/403/404/429 to FailureRejected, so it never branches on which.
 		const parsed = invokeRequestSchema.safeParse(await request.json().catch(() => null));
 		if (!parsed.success) {
-			const detail = parsed.error.issues
-				.map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`)
-				.join("; ");
-			return new Response(detail, { status: 400 });
+			return new Response(describeIssues(parsed.error), { status: 400 });
 		}
 
 		const { deployment, buildId, poolSize, validate } = parsed.data;
@@ -61,12 +64,33 @@ export default {
 	},
 } satisfies ExportedHandler<Env>;
 
-function authorized(request: Request, env: Env): boolean {
+/**
+ * Wakes the Egress container of the room our agent is about to record (src/egress.ts), and
+ * answers 204 once Egress's health port is up. The agent's own token, not the compute
+ * provider's: a bad one is 403, a bad body 400, and a container that would not start 500.
+ */
+async function wakeEgress(request: Request, env: Env): Promise<Response> {
+	if (!authorized(request, env.EGRESS_TOKEN)) return new Response("forbidden", { status: 403 });
+	const parsed = wakeEgressSchema.safeParse(await request.json().catch(() => null));
+	if (!parsed.success) return new Response(describeIssues(parsed.error), { status: 400 });
+	await env.EGRESS.getByName(parsed.data.room).wake();
+	return new Response(null, { status: 204 });
+}
+
+/** A body's problems, one per field: "room: Too small: expected string to have >=1 characters". */
+function describeIssues(error: z.ZodError): string {
+	return error.issues
+		.map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`)
+		.join("; ");
+}
+
+/** Whether the request carries `Bearer <token>`. */
+function authorized(request: Request, token: string): boolean {
 	const header = request.headers.get("Authorization");
 	if (!header?.startsWith("Bearer ")) {
 		return false;
 	}
-	return timingSafeEqual(header.slice("Bearer ".length), env.INVOKER_TOKEN);
+	return timingSafeEqual(header.slice("Bearer ".length), token);
 }
 
 /** Compares in constant time so a wrong token cannot be recovered byte by byte. */

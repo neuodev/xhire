@@ -133,6 +133,9 @@ importers:
       '@cloudflare/containers':
         specifier: 0.3.7
         version: 0.3.7
+      '@xhire/common':
+        specifier: workspace:*
+        version: link:../packages/common
       zod:
         specifier: 4.6.5
         version: 4.6.5

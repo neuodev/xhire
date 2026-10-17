@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { EngineContainer } from "@/container";
+import type { EgressContainer } from "@/egress";
 
 export interface Env {
 	/** Shared secret the compute provider presents. Set with `wrangler secret put`. */
@@ -31,7 +32,37 @@ export interface Env {
 	 * and in the containerBindings map.
 	 */
 	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
+
+	/**
+	 * Shared secret our LiveKit agent presents to POST /egress, apart from INVOKER_TOKEN so
+	 * neither caller can act as the other. Set with `wrangler secret put`.
+	 */
+	EGRESS_TOKEN: string;
+
+	/**
+	 * What Egress reaches (src/egress.ts): LiveKit's server (wss://) and its key pair, the Redis
+	 * LiveKit hands recordings over, on the VPS behind TLS (host:port), and R2's S3 API, with an
+	 * R2 API token's key pair (Object Read & Write on R2_BUCKET). The keys, the secret and the
+	 * password are set with `wrangler secret put`.
+	 */
+	LIVEKIT_URL: string;
+	LIVEKIT_API_KEY: string;
+	LIVEKIT_API_SECRET: string;
+	REDIS_ADDRESS: string;
+	REDIS_PASSWORD: string;
+	R2_ACCESS_KEY_ID: string;
+	R2_SECRET_ACCESS_KEY: string;
+
+	/** One Egress container per interview, named by its LiveKit room. */
+	EGRESS: DurableObjectNamespace<EgressContainer>;
 }
+
+/**
+ * Body our agent sends POST /egress: the LiveKit room it is about to record, e.g.
+ * { "room": "screening-interview-9c1e…" }. The room names the interview's container, so waking
+ * it twice wakes the same one.
+ */
+export const wakeEgressSchema = z.strictObject({ room: z.string().min(1) });
 
 /**
  * Body sent by the cloudflare-container compute provider. The snake_case keys are

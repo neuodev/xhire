@@ -13,11 +13,18 @@
 	// The account is the one holding the xhire.net zone; the database and the bucket are web's
 	// `xhire`, which the engine reaches over Cloudflare's REST API (the token needs D1 Edit and
 	// Workers R2 Storage Write: it reads the CVs and writes the prompts Clef read).
+	//
+	// Egress (src/egress.ts) gets LIVEKIT_URL, REDIS_ADDRESS and the secrets EGRESS_TOKEN (the
+	// agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET, REDIS_PASSWORD,
+	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on
+	// `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
 	"vars": {
 		"TEMPORAL_ADDRESS": "temporal.example.com:443",
 		"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
 		"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
-		"R2_BUCKET": "xhire"
+		"R2_BUCKET": "xhire",
+		"LIVEKIT_URL": "wss://livekit.example.com",
+		"REDIS_ADDRESS": "redis.example.com:6380"
 	},
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
@@ -56,6 +63,18 @@
 			// more.
 			"instance_type": "basic",
 			"max_instances": 10
+		},
+		// LiveKit Egress, one per interview while it records (src/egress.ts). Its public image
+		// on Docker Hub as it is, pinned to a release: no build of ours. "standard-1" (1/2 vCPU,
+		// 4 GiB, 8 GB disk) for the 1.2 GB image and its GStreamer pipelines; memory is billed
+		// on what the type provides, so raise it only when Egress measurably needs more.
+		// max_instances caps the interviews recorded at once.
+		{
+			"name": "egress",
+			"class_name": "EgressContainer",
+			"image": "docker.io/livekit/egress:v1.15.0",
+			"instance_type": "standard-1",
+			"max_instances": 20
 		}
 	],
 
@@ -64,6 +83,10 @@
 			{
 				"name": "ENGINE_V1",
 				"class_name": "EngineV1"
+			},
+			{
+				"name": "EGRESS",
+				"class_name": "EgressContainer"
 			}
 		]
 	},
@@ -72,6 +95,10 @@
 		{
 			"tag": "v1",
 			"new_sqlite_classes": ["EngineV1"]
+		},
+		{
+			"tag": "v2",
+			"new_sqlite_classes": ["EgressContainer"]
 		}
 	]
 }
