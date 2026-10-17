@@ -14,6 +14,7 @@ import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 const ISO_DATE_LENGTH = "2026-10-16".length;
 
 const cv = section({
+	id: "cv",
 	title: "Candidate's CV",
 	body: `
 		Today's date: {today}
@@ -26,7 +27,8 @@ const cv = section({
 	variables: { today: render.string(), text: render.string() },
 });
 
-const text = prompt(jobSection, cv);
+/** The text, which cv/questions.ts's questions are about. */
+export const cvPrompt = prompt(jobSection, cv);
 
 /**
  *   state({ brief, document, now }) →
@@ -45,7 +47,7 @@ export function state({
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): string {
-	return text.render({
+	return cvPrompt.render({
 		...jobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
 		text: cut(document.text, MAX_CV_CHARACTERS),

@@ -1,11 +1,12 @@
 import { choice, questions } from "@xhire/common";
 
 import { ACCOMPLISHMENTS, EXPERIENCE, GAP, GROWTH, RELEVANCE, SENIORITY } from "@/cv/criteria";
+import { cvPrompt } from "@/cv/state";
 
 /**
  * The questions Clef answers about a CV, declared with @xhire/common's question builder, each
- * read against the job (# Job) in the text Clef reads (state.ts). All are asked of every CV with
- * text, in one request: experience says whether the others have anything to read.
+ * read against the job (@job) in the text Clef reads (state.ts, cvPrompt). All are asked of
+ * every CV with text, in one request: experience says whether the others have anything to read.
  */
 
 /** The ids the answers come back under. */
@@ -27,7 +28,7 @@ const experience = choice({
 const relevance = choice({
 	id: QUESTION.relevance,
 	instructions:
-		"How close is the work on the candidate's CV to the job they applied to (# Job)? Judge the kind of work, not its seniority.",
+		"How close is the work on the candidate's CV to the job they applied to (@job)? Judge the kind of work, not its seniority.",
 	options: RELEVANCE,
 });
 
@@ -67,4 +68,4 @@ export const cvQuestions = questions(
 	growth,
 	gap,
 	seniority,
-);
+).about(cvPrompt);

@@ -11,6 +11,7 @@ import {
 	TITLES,
 } from "@/linkedin/criteria";
 import type { Comment, Post, Profile, Recommendation } from "@/linkedin/profile";
+import { linkedinPrompt } from "@/linkedin/state";
 
 /**
  * The questions Clef answers about a profile, declared with @xhire/common's question builder.
@@ -58,14 +59,14 @@ export function readRecommendations(profile: Profile): Recommendation[] {
 const timeline = choice({
 	id: QUESTION.timeline,
 	instructions:
-		"Do the employers and dates on the candidate's LinkedIn agree with those on their CV (# Candidate's CV)?",
+		"Do the employers and dates on the candidate's LinkedIn agree with those on their CV (@cv)?",
 	options: TIMELINE,
 });
 
 const titles = choice({
 	id: QUESTION.titles,
 	instructions:
-		"Do the role titles on the candidate's LinkedIn agree with those on their CV (# Candidate's CV), role by role?",
+		"Do the role titles on the candidate's LinkedIn agree with those on their CV (@cv), role by role?",
 	options: TITLES,
 });
 
@@ -108,4 +109,4 @@ export const linkedinQuestions = questions(
 	each("recommendations", relationship),
 	each("recommendations", quality),
 	when(hasImage, photo),
-);
+).about(linkedinPrompt);
