@@ -17,17 +17,22 @@ import { useTranslations } from "next-intl";
 import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
 
-/** The call's title and a floating dock of its controls: mic, camera, captions, leave. */
+/**
+ * The call's title and a floating dock of its controls: mic, camera, captions, leave. A mic that
+ * fails to turn on goes to `onMicError`.
+ */
 export function Controls({
 	title,
 	end,
 	captions,
 	toggleCaptions,
+	onMicError,
 }: {
 	title: string;
 	end: (ending: Ending) => Promise<void>;
 	captions: boolean;
 	toggleCaptions: () => void;
+	onMicError: (error: Error) => void;
 }) {
 	const t = useTranslations("call");
 	return (
@@ -39,6 +44,7 @@ export function Controls({
 					icons={{ on: Mic, off: MicOff }}
 					labels={{ on: t("micOff"), off: t("micOn") }}
 					track="toggle-microphone"
+					onError={onMicError}
 				/>
 				<DeviceToggle
 					source={Track.Source.Camera}
@@ -78,9 +84,13 @@ type ToggleProps = {
 /** Turns the microphone or camera on and off; red while off. */
 function DeviceToggle({
 	source,
+	onError,
 	...props
-}: ToggleProps & { source: Track.Source.Microphone | Track.Source.Camera }) {
-	const { enabled, pending, toggle } = useTrackToggle({ source });
+}: ToggleProps & {
+	source: Track.Source.Microphone | Track.Source.Camera;
+	onError?: (error: Error) => void;
+}) {
+	const { enabled, pending, toggle } = useTrackToggle({ source, onDeviceError: onError });
 	return <Toggle {...props} on={enabled} pending={pending} alarm onToggle={() => toggle()} />;
 }
 

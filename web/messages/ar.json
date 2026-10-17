@@ -1104,12 +1104,82 @@
 		"leave": "اخرج من المكالمة",
 		"left": "خرجت من المكالمة.",
 		"rejoin": "ارجع للمكالمة",
-		"denied": "اسمح للمتصفح يستخدم الميكروفون والكاميرا، وحاول مرة أخرى.",
 		"failed": "المكالمة انقطعت. حاول مرة أخرى.",
 		"unavailable": "لم نتمكن من الوصول إلى ال Agent. حاول مرة أخرى بعد دقائق.",
 		"retry": "حاول مرة أخرى",
 		"finished": "انتهت المقابلة. يراجعها الفريق، ويصل الرد قريبًا.",
-		"backToApplication": "عرض طلبي"
+		"backToApplication": "عرض طلبي",
+		"paused": "انتهت المكالمة لأن الكاميرا ظلت مغلقة.",
+		"pause": {
+			"title": "المقابلة متوقفة",
+			"hint": "شغّل الكاميرا لتكمل.",
+			"resume": "شغّل الكاميرا",
+			"ends": "تنتهي المكالمة بعد {time}"
+		},
+		"lobby": {
+			"opening": "جاري فتح الكاميرا والميكروفون…",
+			"camera": "الكاميرا",
+			"microphone": "الميكروفون",
+			"speaker": "السماعة",
+			"cameraOn": "الكاميرا تعمل",
+			"speak": "قل أي شيء",
+			"heard": "نسمعك بوضوح",
+			"listen": "شغّل صوتًا واسمعه",
+			"play": "شغّل",
+			"test": "جرّب",
+			"asking": "اختر «السماح» عندما يسألك المتصفح.",
+			"hidden": "لم يظهر السؤال؟ اضغط على الأيقونة بجانب العنوان.",
+			"allow": "اسمح",
+			"copyLink": "انسخ الرابط",
+			"copied": "تم النسخ"
+		},
+		"help": {
+			"title": {
+				"unsupported": "افتح الرابط في Chrome",
+				"dismissed": "اسمح بالكاميرا والميكروفون",
+				"blocked": "المتصفح يمنع {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
+				"system": "جهازك يمنع {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
+				"missing": "لم نجد {device, select, camera {كاميرا} microphone {ميكروفونًا} other {كاميرا أو ميكروفونًا}}",
+				"in-use": "تطبيق آخر يستخدم {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا أو الميكروفون}}",
+				"other": "لم نتمكن من فتح {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
+			},
+			"hint": {
+				"unsupported": "المقابلة تعمل على Chrome وEdge وFirefox.",
+				"blocked": "اسمح بـ{device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات الموقع في المتصفح.",
+				"dismissed": "المقابلة تحتاجهما معًا.",
+				"system": "اسمح لـ{browser} باستخدام {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات جهازك.",
+				"missing": "وصّل {device, select, camera {كاميرا} microphone {ميكروفونًا} other {واحدًا}}، أو افتح الرابط من الموبايل.",
+				"in-use": "اقفله وجرّب مرة ثانية.",
+				"other": "جرّب مرة ثانية، أو أعد تشغيل المتصفح."
+			},
+			"close": "إغلاق",
+			"steps": {
+				"chromium": {
+					"first": "اضغط على <icon></icon> بجانب العنوان",
+					"second": "فعّل {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
+				},
+				"firefox": {
+					"first": "اضغط على <icon></icon> في شريط العنوان",
+					"second": "ألغِ المنع"
+				},
+				"ios": {
+					"first": "افتح الإعدادات، ثم {browser}",
+					"second": "فعّل {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
+				},
+				"android": {
+					"first": "افتح الإعدادات › التطبيقات › {browser} › الأذونات",
+					"second": "اسمح بـ{device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
+				},
+				"macos": {
+					"first": "افتح إعدادات النظام › الخصوصية والأمن › {device, select, microphone {الميكروفون} other {الكاميرا}}",
+					"second": "فعّل {browser}"
+				},
+				"windows": {
+					"first": "افتح الإعدادات › الخصوصية والأمان › {device, select, microphone {الميكروفون} other {الكاميرا}}",
+					"second": "فعّل وصول تطبيقات سطح المكتب"
+				}
+			}
+		}
 	},
 	"interviews": {
 		"screening": "المقابلة المبدئية",

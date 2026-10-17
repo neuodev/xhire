@@ -2,6 +2,7 @@ import { type Locale, prompt, render, section } from "@xhire/common";
 
 import { record } from "@/recording";
 import type { Task } from "@/tasks";
+import { pauseWithoutCamera } from "@/tasks/pause";
 
 /**
  * A voice call with a candidate: the shared rules below, plus each call's own role and goal.
@@ -61,7 +62,10 @@ export function callTask({
 				instructions: instructions.render({ language: LANGUAGES[locale] }),
 				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
 				tools: [],
-				onStart: () => record(ctx, applicationId),
+				onStart: (session) => {
+					record(ctx, applicationId);
+					pauseWithoutCamera(ctx.room, session);
+				},
 			};
 		},
 	};

@@ -1,14 +1,20 @@
 @import "tailwindcss";
 
+:root {
+	color-scheme: light dark;
+}
+
 /*
  * DESIGN.md's tokens. Every colour is light-dark(light, dark): the side drawn follows the
  * page's color-scheme, which is the system's unless the recruiter fixed one in the settings
  * (data-theme on <html>, from the theme cookie). DESIGN.md defines light only, so dark follows
  * Geist's own dark ladder. Use these utilities (bg-canvas, text-ink, border-hairline,
  * rounded-sm, text-heading-lg...) rather than Tailwind's palette, so both themes come for free.
+ * light-dark() resolves where a token is declared, so any element with a data-theme declares
+ * them again, and a part of the page (the call) can fix its own theme.
  */
-:root {
-	color-scheme: light dark;
+:root,
+[data-theme] {
 	--canvas: light-dark(#fafafa, #0a0a0a);
 	--canvas-elevated: light-dark(#ffffff, #111111);
 	--hairline: light-dark(#ebebeb, #2e2e2e);
@@ -96,11 +102,11 @@
 	--code-token-link: var(--link);
 }
 
-:root[data-theme="light"] {
+[data-theme="light"] {
 	color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+[data-theme="dark"] {
 	color-scheme: dark;
 }
 
