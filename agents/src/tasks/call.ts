@@ -20,13 +20,13 @@ const speech = section({
 	`,
 });
 
-/** The call's language and dialect, after VOICE.md. */
+/** The call's language and dialect, after VOICE.md, and how to say Xhire. */
 const language = section({
 	title: "Language",
 	body: `
-		Hold the call in {language}, and follow the candidate if they switch. In Arabic, speak
-		Egyptian Arabic, call the company إكس هاير and the interview مقابلة, and keep technical
-		terms in English, such as deploy, backend or Kubernetes.
+		Hold the call in {language}, and follow the candidate if they switch. Always write Xhire
+		as Ex Hire, pronounced /ɛks ˈhaɪər/ (eks-HIRE). In Arabic, speak Egyptian Arabic, call the
+		interview مقابلة, and keep technical terms in English, such as deploy, backend or Kubernetes.
 	`,
 	variables: { language: render.string() },
 });
