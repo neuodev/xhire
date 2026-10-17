@@ -90,6 +90,14 @@ export const config = {
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),
 	),
+
+	/**
+	 * GitHub's GraphQL API (activities/github), which answers no request without a token, even
+	 * for public data. The token reads public repositories only and needs no other permission.
+	 */
+	github: once(() =>
+		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.GITHUB_TOKEN }),
+	),
 };
 
 /** D1_FILE wins locally; without it, or left empty in .env, the remote database. */
