@@ -2,7 +2,15 @@
 
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
-import { Briefcase, FileText, type LucideIcon, Search, Settings, UserRound } from "lucide-react";
+import {
+	Briefcase,
+	FileText,
+	type LucideIcon,
+	Search,
+	Settings,
+	UserRound,
+	Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -20,6 +28,7 @@ export function RecruiterSidebar() {
 	return (
 		<Frame head={<Switcher />}>
 			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
+			<NavLink to="rBilling" current={["rBilling"]} icon={Wallet} label={t("billing")} />
 			<NavLink to="rSettings" current={["rSettings"]} icon={Settings} label={t("settings")} />
 		</Frame>
 	);

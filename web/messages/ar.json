@@ -181,6 +181,7 @@
 		"openings": "الوظائف",
 		"applications": "الطلبات",
 		"profile": "الملف الشخصي",
+		"billing": "الرصيد",
 		"settings": "الإعدادات"
 	},
 	"openings": {
@@ -243,6 +244,47 @@
 		"portfolio": "معرض الأعمال",
 		"cv": "السيرة الذاتية",
 		"download": "نزّل"
+	},
+	"billing": {
+		"title": "الرصيد",
+		"loading": "جارٍ تحميل الرصيد",
+		"money": "{amount} جنيه",
+		"stages": {
+			"candidate-analysis": "تحليل المرشح",
+			"screening-interview": "المقابلة المبدئية",
+			"assessment": "الاختبار العملي",
+			"technical-interview": "المقابلة التقنية"
+		},
+		"credit": {
+			"title": "رصيدك",
+			"available": "متاح لمرشحيك القادمين",
+			"held": "<amount></amount> محجوز الآن لمرشحين في إحدى المراحل.",
+			"short": "رصيدك لم يعد يكفي لمتقدم جديد. ينتظر المتقدمون الجدد تحليلهم حتى تضيف رصيدًا.",
+			"topUp": "لإضافة رصيد، راسلنا على support@xhire.net."
+		},
+		"usage": {
+			"title": "آخر {days} يومًا",
+			"job": "الوظيفة",
+			"stage": "المرحلة",
+			"candidates": "المرشحون",
+			"spent": "المبلغ",
+			"total": "الإجمالي",
+			"deletedJob": "وظيفة محذوفة",
+			"empty": "لم يمر أي مرشح بمرحلة في هذه الفترة."
+		},
+		"history": {
+			"title": "المعاملات",
+			"empty": "لا توجد معاملات بعد.",
+			"charge": "{stage} لمرشح واحد",
+			"kinds": {
+				"purchase": "رصيد اشتريته",
+				"grant": "رصيد من إكس هاير"
+			},
+			"statuses": {
+				"charge": { "pending": "محجوز", "cancelled": "أُعيد للرصيد" },
+				"purchase": { "pending": "قيد المعالجة", "cancelled": "لم يكتمل" }
+			}
+		}
 	},
 	"settings": {
 		"title": "الإعدادات",
