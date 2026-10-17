@@ -1,3 +1,4 @@
+import type { Stage } from "@xhire/common";
 import {
 	CamelCasePlugin,
 	type Compilable,
@@ -7,7 +8,6 @@ import {
 	sql,
 	type UnknownRow,
 } from "kysely";
-
 // A namespace import: this module's own `db` is the Kysely instance.
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
@@ -140,6 +140,12 @@ export type Tables = {
 		costUsd: number;
 		prompt: string | null;
 		createdAt: number;
+	};
+	jobBudgets: {
+		jobId: string;
+		stage: Stage;
+		maxCandidates: number;
+		updatedAt: number;
 	};
 	transactions: {
 		id: string;
