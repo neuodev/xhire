@@ -75,6 +75,30 @@ export const CvReportSchema = z.strictObject({
 
 export type CvReport = z.infer<typeof CvReportSchema>;
 
+/**
+ * How regularly a candidate contributes on GitHub, from their contribution calendar, least
+ * first: none at all, now and then, in most months, in most weeks, on most days.
+ */
+export const GITHUB_ACTIVITY_LEVELS = ["none", "rare", "monthly", "weekly", "daily"] as const;
+
+/** Their GitHub activity over a stretch of the calendar: the level, and the counts behind it. */
+const GithubActivitySchema = z.strictObject({
+	level: z.enum(GITHUB_ACTIVITY_LEVELS),
+	/** Days with at least one contribution. */
+	activeDays: z.number().int().nonnegative(),
+	contributions: z.number().int().nonnegative(),
+});
+
+export type GithubActivity = z.infer<typeof GithubActivitySchema>;
+
+/**
+ * How far their work reached others' public repositories, least first: nothing; issues or
+ * pull requests, none merged; a few pull requests merged; many merged.
+ */
+export const OPEN_SOURCE_LEVELS = ["none", "unmerged", "occasional", "regular"] as const;
+
+export type OpenSourceLevel = (typeof OPEN_SOURCE_LEVELS)[number];
+
 /** What every screening records, whatever its source. */
 const base = {
 	applicationId: z.uuid(),
