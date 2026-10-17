@@ -27,7 +27,7 @@ commit scope.
   [video/VIDEO.md](video/VIDEO.md); read it before working there.
 - `email`: the emails we send, as React Email templates in `src/emails/`, previewed with
   `pnpm email dev`. It only renders them (subject, HTML, text); the caller sends the result,
-  e.g. through the Resend client in `api`.
+  e.g. with `sendEmail` from `api`.
 - `common` (`packages/common`): utilities shared by the TypeScript workspaces.
 - `api` (`packages/api`): clients for the third-party APIs any workspace calls, Cloudflare
   Email Service first. They take their secrets as parameters and never read the environment.

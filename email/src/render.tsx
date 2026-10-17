@@ -16,7 +16,7 @@ export type Template<Props> = {
 	Body: (props: Props) => ReactElement;
 };
 
-/** A rendered email, ready for a sender such as `@xhire/api`'s Resend client. */
+/** A rendered email, ready for a sender such as `@xhire/api`'s `sendEmail`. */
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 /**
@@ -24,7 +24,7 @@ export type RenderedEmail = { subject: string; html: string; text: string };
  *
  * @example
  * const email = await renderEmail(hello, { locale: "ar", name: "سارة" });
- * await resend.send({ to, idempotencyKey, ...email });
+ * await sendEmail({ token, to, ...email });
  */
 export async function renderEmail<Props extends object>(
 	{ subject, Body }: Template<Props>,
