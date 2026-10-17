@@ -12,7 +12,7 @@ import {
 	UserRound,
 	Wallet,
 } from "lucide-react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -143,6 +143,10 @@ type NavLinkProps = {
 	label: string;
 };
 
+/**
+ * A link of the sidebar, marked while its page is the one shown, and from the moment it is
+ * clicked while its page loads (see Pending): the click shows at once, before the page does.
+ */
 function NavLink({ to, current, icon: Icon, label }: NavLinkProps) {
 	const pathname = usePathname();
 	const active = current.some((name) => matchRoute(name, pathname));
@@ -152,10 +156,21 @@ function NavLink({ to, current, icon: Icon, label }: NavLinkProps) {
 			href={route(to)}
 			data-track={kebab(to)}
 			aria-current={active ? "page" : undefined}
-			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
+			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink has-data-pending:bg-hairline-soft has-data-pending:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
 		>
 			<Icon className="size-4" aria-hidden />
 			{label}
+			<Pending />
 		</Link>
 	);
+}
+
+/**
+ * Inside a link, whether its navigation is under way: an empty marker the link's style reads
+ * (has-data-pending) to look current already. Next's useLinkStatus answers only inside a Link.
+ */
+function Pending() {
+	const { pending } = useLinkStatus();
+	if (!pending) return null;
+	return <span data-pending hidden />;
 }
