@@ -74,10 +74,11 @@ const GITHUB: ActivityOptions = {
 };
 
 /**
- * Holding a stage's price from the organisation's credit. A failure is passing (D1), or the
- * credit falling short (InsufficientCredit), which passes once the organisation tops up: tried
- * again without end, a minute apart at first, then at most an hour, so the application waits
- * for the credit. Retries add nothing to the run's history while it waits.
+ * Holding a stage's price from the organisation's credit. A failure is passing (D1), the credit
+ * falling short (InsufficientCredit), which passes once the organisation tops up, or the job's
+ * budget for the stage taken (BudgetReached), which passes once the recruiter raises it: tried
+ * again without end, a minute apart at first, then at most an hour, so the application waits.
+ * Retries add nothing to the run's history while it waits.
  */
 const CREDIT: ActivityOptions = {
 	startToCloseTimeout: "30 seconds",
