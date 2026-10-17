@@ -1,8 +1,8 @@
-import { repository } from "@test/github/fixtures";
+import { code, facts, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { pickState } from "@/github/state";
+import { pickState, repositoryState } from "@/github/state";
 
 describe("pickState", () => {
 	it("reads the job, then every repository, numbered, with the opening of its README", () => {
@@ -56,5 +56,76 @@ describe("pickState", () => {
 		expect(pickState({ brief, repositories: [] })).toContain(
 			"forks left out, the latest pushed first.\n\n(none)",
 		);
+	});
+});
+
+describe("repositoryState", () => {
+	it("reads the repository's details, tree, README, manifests, commits and code, in order", () => {
+		const text = repositoryState({ repository: repository(), code: code() });
+
+		const order = [
+			"# Repository: ledger",
+			"# Tree",
+			"# README",
+			"# Manifests",
+			"# Their commits",
+			"# Source files",
+			"# Test files",
+		].map((heading) => text.indexOf(heading));
+		expect(order.every((at) => at >= 0)).toBe(true);
+		expect(order).toEqual(order.toSorted((a, b) => a - b));
+		expect(text).not.toContain("# Job");
+		expect(text).toContain("Description: Double-entry bookkeeping for small shops");
+		expect(text).toContain(
+			[
+				"4 files of their own, dependencies and build output left out: 1 source, 1 test, 0 docs.",
+				"CI: (none)",
+				"Files that look like committed secrets (their contents not read): (none)",
+				"Dependencies kept up to date by Dependabot or Renovate: no",
+				"Security policy (SECURITY.md): no",
+			].join("\n"),
+		);
+		expect(text).toContain("# README\n\n# Ledger\n\nBookkeeping.");
+		expect(text).toContain('## package.json\n\n```\n{ "name": "ledger" }\n```');
+		expect(text).toContain("12 commits of theirs on its default branch in the 2 years");
+		expect(text).toContain(
+			"- 2026-09-01, +20 −4 in 2 files: feat: accept refunds\n  Cards and wallets.\n- 2026-09-01, +20 −4 in ? files: fix: round down",
+		);
+		expect(text).toContain("## src/refunds.ts\n\n```\nexport function refund() {}\n```");
+		expect(text.endsWith("## test/refunds.test.ts\n\n```\ntest('refund')\n```")).toBe(true);
+	});
+
+	it("says what is missing, and when GitHub cut the tree", () => {
+		const text = repositoryState({
+			repository: repository(),
+			code: code({
+				facts: facts({
+					files: 0,
+					sourceFiles: 0,
+					testFiles: 0,
+					truncated: true,
+					secrets: [".env", "certs/server.pem"],
+					dependencyUpdates: true,
+					securityPolicy: true,
+				}),
+				readme: null,
+				manifests: [],
+				commits: [],
+				commitCount: 0,
+				sources: [],
+				tests: [],
+			}),
+		});
+
+		expect(text).toContain("left out (at least: GitHub cut the tree): 0 source");
+		expect(text).toContain(
+			"(their contents not read): .env, certs/server.pem\nDependencies kept up to date by Dependabot or Renovate: yes\nSecurity policy (SECURITY.md): yes",
+		);
+		expect(text).toContain("# README\n\n(none)");
+		expect(text).toContain("# Manifests\n\n(none)");
+		expect(text).toContain(
+			"newest first, each with the lines it added and removed and the files it changed:\n\n(none)",
+		);
+		expect(text.endsWith("each cut at 8000 characters:\n\n(none)")).toBe(true);
 	});
 });

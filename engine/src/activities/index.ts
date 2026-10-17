@@ -8,6 +8,7 @@ import { BUILD_ID } from "@/version";
 export { loadApplication } from "@/activities/application";
 export { judgeCv, readCv } from "@/activities/cv";
 export {
+	judgeGithubRepository,
 	pickGithubRepositories,
 	readGithubProfile,
 	readGithubRepository,

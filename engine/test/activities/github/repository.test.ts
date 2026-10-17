@@ -1,4 +1,5 @@
 import { mockGithub } from "@test/github";
+import { facts } from "@test/github/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readGithubRepository } from "@/activities/github/repository";
@@ -100,7 +101,7 @@ describe("readGithubRepository", () => {
 				"src/api/refunds.test.ts",
 				"src/api/refunds.ts",
 			],
-			facts: { files: 5, sourceFiles: 2, testFiles: 1, docsFiles: 0, ci: [], truncated: false },
+			facts: facts({ files: 5, sourceFiles: 2 }),
 			readme: { path: "README.md", text: "# Ledger", bytes: 300 },
 			manifests: [{ path: "package.json", text: '{ "name": "ledger" }', bytes: 400 }],
 			sources: [

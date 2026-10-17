@@ -11,8 +11,9 @@ import { ask, type Judgement } from "@/clients/clef";
 import { graphql } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
 import type { GithubProfile, Repository } from "@/github/profile";
-import { pickQuestions } from "@/github/questions";
-import { pickState } from "@/github/state";
+import { pickQuestions, repositoryQuestions } from "@/github/questions";
+import type { RepositoryCode } from "@/github/repository";
+import { pickState, repositoryState } from "@/github/state";
 import { cut, type JobBrief } from "@/screening/job";
 
 /**
@@ -83,5 +84,23 @@ export async function pickGithubRepositories({
 	const read = pickState({ brief, repositories });
 	const questions = pickQuestions.render({ repositories });
 	if (Object.keys(questions).length === 0) return { answers: {}, read };
+	return { answers: await ask({ state: read, questions, images: [] }), read };
+}
+
+/**
+ * Asks Clef how a repository read closely is built (github/questions.ts,
+ * repositoryQuestions), over its text (repositoryState): complexity, docs, structure and
+ * testing always; their commits when they made some there; error handling when there is source
+ * code to read. No job: these judge craft, not fit.
+ */
+export async function judgeGithubRepository({
+	repository,
+	code,
+}: {
+	repository: Repository;
+	code: RepositoryCode;
+}): Promise<Judgement> {
+	const read = repositoryState({ repository, code });
+	const questions = repositoryQuestions.render({ code });
 	return { answers: await ask({ state: read, questions, images: [] }), read };
 }

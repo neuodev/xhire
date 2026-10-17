@@ -13,6 +13,7 @@ import {
 	isDocs,
 	isOwn,
 	isReadme,
+	isSecret,
 	isSource,
 	isTest,
 	listing,
@@ -95,8 +96,40 @@ describe("treeFacts", () => {
 			testFiles: 1,
 			docsFiles: 1,
 			ci: [".github/workflows/test.yml"],
+			secrets: [],
+			dependencyUpdates: false,
+			securityPolicy: false,
 			truncated: false,
 		});
+	});
+
+	it("finds what bears on its security: secrets committed, a dependency bot, a policy", () => {
+		const read = treeFacts(
+			tree([".env", ".env.example", "certs/server.pem", ".github/dependabot.yml", "SECURITY.md"]),
+			false,
+		);
+
+		expect(read).toMatchObject({
+			secrets: [".env", "certs/server.pem"],
+			dependencyUpdates: true,
+			securityPolicy: true,
+		});
+		expect(treeFacts(tree(["renovate.json"]), false).dependencyUpdates).toBe(true);
+		expect(treeFacts(tree([".github/SECURITY.md"]), false).securityPolicy).toBe(true);
+	});
+});
+
+describe("isSecret", () => {
+	it("reads environment files, private keys and credentials as secrets, never their examples", () => {
+		expect(isSecret(".env")).toBe(true);
+		expect(isSecret("config/.env.production")).toBe(true);
+		expect(isSecret("id_ed25519")).toBe(true);
+		expect(isSecret("keys/signing.key")).toBe(true);
+		expect(isSecret("gcp/service-account-prod.json")).toBe(true);
+		expect(isSecret(".env.example")).toBe(false);
+		expect(isSecret(".env.template")).toBe(false);
+		expect(isSecret("src/env.ts")).toBe(false);
+		expect(isSecret("credentials.ts")).toBe(false);
 	});
 });
 
