@@ -290,6 +290,20 @@
 			}
 		}
 	},
+	"budget": {
+		"title": "Budget",
+		"description": "The most candidates this job takes through each stage; leave a stage empty for no limit. Once the job has as many applicants as candidate analysis allows, it stops taking applications. Candidates past a later stage's limit wait until you raise it.",
+		"placeholder": "100",
+		"each": "<price></price> per candidate",
+		"taken": "{count, number} so far",
+		"most": "Spends at most <amount></amount>",
+		"save": "Save",
+		"saved": "Saved.",
+		"errors": {
+			"tooLarge": "At most {max} candidates per stage.",
+			"failed": "We couldn't save the budget. Try again."
+		}
+	},
 	"admin": {
 		"companies": {
 			"title": "Companies",

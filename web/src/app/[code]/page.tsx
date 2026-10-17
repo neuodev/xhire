@@ -18,7 +18,8 @@ import { CandidateSidebar } from "@/components/sidebar";
 /**
  * A published job's public page, at the short link its recruiter shares (xhire.net/<code>).
  * Anyone can open it, signed in or not. A draft is not public yet, so its code finds nothing;
- * a closed job still shows, saying it no longer takes applications.
+ * a closed job still shows, saying it no longer takes applications, and so does an open one with
+ * all the applications its budget allows (see Budgets).
  */
 export default async function PostingPage({ params }: { params: Promise<{ code: string }> }) {
 	const { code } = await params;
@@ -26,14 +27,19 @@ export default async function PostingPage({ params }: { params: Promise<{ code: 
 
 	const job = await models.jobs.getPublished(code);
 	if (job === null) notFound();
-	const details = await models.jobs.details(job.orgId, job.id);
+	const [details, full] = await Promise.all([
+		models.jobs.details(job.orgId, job.id),
+		models.budgets.isFull(job.id),
+	]);
 	if (details === null) notFound();
+	// A job with all the applications its budget allows takes no more, as if closed.
+	const open = job.status === "open" && !full;
 
 	return (
 		<Page role={details.role}>
-			<Closed show={job.status === "closed"} />
+			<Closed show={!open} />
 			<Summary job={details} />
-			<Apply job={{ code, id: job.id, open: job.status === "open" }} />
+			<Apply job={{ code, id: job.id, open }} />
 		</Page>
 	);
 }
