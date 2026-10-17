@@ -249,6 +249,9 @@
 		"cv": "CV",
 		"download": "Download"
 	},
+	"loading": {
+		"page": "Loading the page"
+	},
 	"billing": {
 		"title": "Billing",
 		"loading": "Loading billing",
