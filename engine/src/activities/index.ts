@@ -7,7 +7,7 @@ import { BUILD_ID } from "@/version";
 
 export { loadApplication } from "@/activities/application";
 export { judgeCv, readCv } from "@/activities/cv";
-export { readGithubProfile } from "@/activities/github";
+export { pickGithubRepositories, readGithubProfile } from "@/activities/github";
 export {
 	judgeLinkedin,
 	scrapeLinkedinComments,

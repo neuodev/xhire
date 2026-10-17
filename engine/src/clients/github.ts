@@ -1,5 +1,6 @@
 import { Octokit } from "@octokit/rest";
-import { safeAsync } from "@xhire/common";
+import { ApplicationFailure } from "@temporalio/activity";
+import { type AnyQuery, type ResultOf, safeAsync, type VariablesOf } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -37,21 +38,48 @@ const AnswerSchema = z.object({
 const NOT_FOUND = "NOT_FOUND";
 
 /**
- * Runs the query and returns its data, unparsed: each caller parses it against the shape it
- * asked for. A field that names nothing comes back null; any other error in the answer is
- * thrown, and Temporal tries again.
+ * Whether a zod schema reads exactly what a query answers: its input and the query's answer
+ * (ResultOf) each assignable to the other. unknown when so; otherwise an object naming the
+ * answer, which no schema is, so the call does not compile. A schema that drifts from its
+ * query (a field selected but not read, or read but not selected, or null where the schema
+ * says it never is) fails here, not on GitHub's answer.
  */
-export async function graphql(query: string, variables: Record<string, string>): Promise<unknown> {
+type Reads<S extends z.ZodType, Q extends AnyQuery> = [ResultOf<Q>] extends [z.input<S>]
+	? [z.input<S>] extends [ResultOf<Q>]
+		? unknown
+		: { "the schema reads more than the query answers": ResultOf<Q> }
+	: { "the schema does not read all the query answers": ResultOf<Q> };
+
+/**
+ * Runs the query with its variables, and parses its data with `schema`, which must read
+ * exactly what the query answers (Reads). A field that names nothing comes back null; any other
+ * error in the answer is thrown, and Temporal tries again. Data the schema refuses fails
+ * without retry: it is the same on every attempt, so it needs a fix, not another run.
+ */
+export async function graphql<Q extends AnyQuery, S extends z.ZodType>(
+	query: Q,
+	variables: VariablesOf<Q>,
+	schema: S & Reads<S, Q>,
+): Promise<z.output<S>> {
 	const { token } = config.github();
 	const octokit = new Octokit({ auth: token });
-	const result = await safeAsync(() => octokit.request("POST /graphql", { query, variables }));
+	const result = await safeAsync(() =>
+		octokit.request("POST /graphql", { query: query.print(), variables }),
+	);
 	if (result.errored()) throw rejected(result.error());
 
 	const { data, errors = [] } = AnswerSchema.parse(result.unwrap().data);
 	const failed = errors.filter(({ type }) => type !== NOT_FOUND);
 	if (failed.length > 0)
 		throw new Error(`GitHub's GraphQL failed: ${failed.map(({ message }) => message).join("; ")}`);
-	return data;
+
+	const parsed = schema.safeParse(data);
+	if (!parsed.success)
+		throw ApplicationFailure.nonRetryable(
+			`GitHub's answer to ${query.name} came in a shape we do not read: ${parsed.error.message}`,
+			"GithubPayloadChanged",
+		);
+	return parsed.data;
 }
 
 /**

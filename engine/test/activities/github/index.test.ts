@@ -1,13 +1,26 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import { mockGithub } from "@test/github";
+import { mockClef } from "@test/clef";
+import { type GithubVariables, mockGithub } from "@test/github";
+import { repository } from "@test/github/fixtures";
+import { brief } from "@test/linkedin/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
-import { readGithubProfile } from "@/activities/github";
+import { pickGithubRepositories, readGithubProfile } from "@/activities/github";
+import { README_BATCH } from "@/activities/github/queries";
+import { PICK, README_OPENING_CHARACTERS } from "@/github/criteria";
 
-/** A repository as GitHub's PROFILE query answers it, overridable. */
-function repositoryData(overrides: object = {}) {
+/** A repository's node id, as these tests make them: R_ledger. */
+function nodeId(name: string): string {
+	return `R_${name}`;
+}
+
+/** A repository as GitHub's PROFILE query answers it, "ledger" unless overridden. */
+function repositoryData(overrides: { name?: string } & Record<string, unknown> = {}) {
+	const name = overrides.name ?? "ledger";
 	return {
-		name: "ledger",
+		id: nodeId(name),
+		name,
 		description: "Double-entry bookkeeping for small shops",
 		url: "https://github.com/sara/ledger",
 		homepageUrl: "https://ledger.example.com",
@@ -25,7 +38,7 @@ function repositoryData(overrides: object = {}) {
 }
 
 /** The PROFILE query's answer for "Sara", with these repositories. */
-function profileData(repositories: object[] = [repositoryData()]) {
+function profileData(repositories: unknown[] = [repositoryData()]) {
 	return {
 		user: {
 			login: "Sara",
@@ -82,8 +95,57 @@ function openSourceData(pullRequests: object[] = [pullRequestData()]) {
 	};
 }
 
+/**
+ * What stands at a README's path: a file's text, "folder" for a folder (GitHub answers {}),
+ * or nothing.
+ */
+type Path = string | "folder";
+
+/**
+ * What GitHub finds for a repository: its README.md and readme.md; "gone" for a repository
+ * deleted since (null); "other" for a node of another type ({}).
+ */
+type Found = { upper?: Path; lower?: Path } | "gone" | "other";
+
+/** What stands at a path, as GitHub answers it. */
+function file(path: Path | undefined) {
+	if (path === undefined) return null;
+	if (path === "folder") return {};
+	return { text: path };
+}
+
+/**
+ * The Readmes query's answer, following its variables ($ids: ["R_ledger", …]): each
+ * repository's README.md and readme.md, as `found` gives them by name; no README for a name it
+ * leaves out.
+ */
+function readmesData(found: Record<string, Found> = {}) {
+	return (variables: GithubVariables) => ({
+		nodes: z
+			.array(z.string())
+			.parse(variables.ids)
+			.map((id) => {
+				const readme = found[id.replace(nodeId(""), "")];
+				if (readme === "gone") return null;
+				if (readme === "other") return {};
+				return { upper: file(readme?.upper), lower: file(readme?.lower) };
+			}),
+	});
+}
+
+/** Sara's GitHub as GitHub answers it, with these READMEs. */
+function sara(found: Record<string, Found> = {}, repositories?: unknown[]) {
+	return {
+		Profile: profileData(repositories),
+		OpenSource: openSourceData(),
+		Readmes: readmesData(found),
+	};
+}
+
 beforeEach(() => {
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
+	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });
 
 afterEach(() => {
@@ -93,7 +155,7 @@ afterEach(() => {
 
 describe("readGithubProfile", () => {
 	it("reads the calendar, the repositories and what they gave to others' repositories", async () => {
-		mockGithub({ Profile: profileData(), OpenSource: openSourceData() });
+		mockGithub(sara({ ledger: { upper: "# Ledger\n\nBookkeeping." } }));
 
 		expect(await readGithubProfile("sara")).toEqual({
 			username: "Sara",
@@ -116,6 +178,7 @@ describe("readGithubProfile", () => {
 					topics: ["accounting"],
 					createdAt: Date.UTC(2025, 0, 10, 9),
 					pushedAt: Date.UTC(2026, 9, 1, 18, 30),
+					readme: "# Ledger\n\nBookkeeping.",
 				},
 			],
 			openSource: {
@@ -149,29 +212,25 @@ describe("readGithubProfile", () => {
 	});
 
 	it("searches others' public repositories for the user's work, by the login GitHub spells", async () => {
-		const requests = mockGithub({ Profile: profileData(), OpenSource: openSourceData() });
+		const requests = mockGithub(sara());
 
 		await readGithubProfile("sara");
 
-		expect(requests.map(({ variables }) => variables)).toEqual([
-			{ login: "sara" },
-			{
-				pullRequests: "author:Sara -user:Sara is:public type:pr sort:created-desc",
-				merged: "author:Sara -user:Sara is:public type:pr is:merged",
-				issues: "author:Sara -user:Sara is:public type:issue sort:created-desc",
-			},
-		]);
+		expect(requests.find(({ query }) => query.includes("OpenSource"))?.variables).toEqual({
+			pullRequests: "author:Sara -user:Sara is:public type:pr sort:created-desc",
+			merged: "author:Sara -user:Sara is:public type:pr is:merged",
+			issues: "author:Sara -user:Sara is:public type:issue sort:created-desc",
+		});
 	});
 
 	it("leaves out an empty repository, and reads an unset description or homepage as null", async () => {
-		mockGithub({
-			Profile: profileData([
+		mockGithub(
+			sara({}, [
 				repositoryData({ name: "empty", isEmpty: true }),
 				repositoryData({ name: "never-pushed", pushedAt: null }),
 				repositoryData({ name: "bare", description: null, homepageUrl: "" }),
 			]),
-			OpenSource: openSourceData(),
-		});
+		);
 
 		const profile = await readGithubProfile("sara");
 
@@ -180,9 +239,82 @@ describe("readGithubProfile", () => {
 		]);
 	});
 
+	it("reads README.md, or readme.md without one, cut at README_OPENING_CHARACTERS", async () => {
+		const names = ["upper", "lower", "both", "blank", "folder", "none", "gone", "other", "long"];
+		mockGithub(
+			sara(
+				{
+					upper: { upper: "# Upper" },
+					lower: { lower: "# Lower" },
+					both: { upper: "# README.md", lower: "# readme.md" },
+					blank: { upper: " \n", lower: "# Lower after a blank README.md" },
+					folder: { upper: "folder", lower: "# Lower beside a README.md folder" },
+					gone: "gone",
+					other: "other",
+					long: { upper: "x".repeat(README_OPENING_CHARACTERS + 1) },
+				},
+				names.map((name) => repositoryData({ name })),
+			),
+		);
+
+		const profile = await readGithubProfile("sara");
+
+		expect(profile?.repositories.map(({ name, readme }) => [name, readme])).toEqual([
+			["upper", "# Upper"],
+			["lower", "# Lower"],
+			["both", "# README.md"],
+			["blank", "# Lower after a blank README.md"],
+			["folder", "# Lower beside a README.md folder"],
+			["none", null],
+			["gone", null],
+			["other", null],
+			["long", `${"x".repeat(README_OPENING_CHARACTERS - 1)}…`],
+		]);
+	});
+
+	it("reads a list or item GitHub answers null as none, and unmeasured languages as none", async () => {
+		mockGithub({
+			...sara({}, [repositoryData({ languages: null, repositoryTopics: { nodes: null } }), null]),
+			OpenSource: {
+				pullRequests: { issueCount: 3, nodes: [null, {}, pullRequestData()] },
+				merged: { issueCount: 1 },
+				issues: { issueCount: 0, nodes: null },
+			},
+		});
+
+		const profile = await readGithubProfile("sara");
+
+		expect(profile?.repositories).toEqual([
+			expect.objectContaining({ name: "ledger", languages: [], topics: [] }),
+		]);
+		expect(profile?.openSource.pullRequests).toHaveLength(1);
+		expect(profile?.openSource.issues).toEqual([]);
+	});
+
+	it("reads the READMEs README_BATCH repositories a query, keeping the profile's order", async () => {
+		const names = Array.from({ length: README_BATCH + 1 }, (_, index) => `repo-${index}`);
+		const requests = mockGithub(
+			sara(
+				Object.fromEntries(names.map((name) => [name, { upper: `# ${name}` }])),
+				names.map((name) => repositoryData({ name })),
+			),
+		);
+
+		const profile = await readGithubProfile("sara");
+
+		const batches = requests
+			.filter(({ query }) => query.includes("Readmes"))
+			.map(({ variables }) => z.array(z.string()).parse(variables.ids));
+		expect(batches.map((ids) => ids.length)).toEqual([README_BATCH, 1]);
+		expect(batches.at(0)?.at(0)).toBe(nodeId("repo-0"));
+		expect(profile?.repositories.map(({ readme }) => readme)).toEqual(
+			names.map((name) => `# ${name}`),
+		);
+	});
+
 	it("reads a pull request with no description as null", async () => {
 		mockGithub({
-			Profile: profileData(),
+			...sara(),
 			OpenSource: openSourceData([pullRequestData({ body: " \n", state: "OPEN" })]),
 		});
 
@@ -193,7 +325,7 @@ describe("readGithubProfile", () => {
 		]);
 	});
 
-	it("returns null for a username that names no user, without searching", async () => {
+	it("returns null for a username that names no user, without reading more", async () => {
 		const requests = mockGithub({ Profile: { user: null } });
 
 		expect(await readGithubProfile("github")).toBeNull();
@@ -207,5 +339,31 @@ describe("readGithubProfile", () => {
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "GithubPayloadChanged" });
+	});
+});
+
+describe("pickGithubRepositories", () => {
+	it("asks Clef about each repository against the job, and keeps what it read", async () => {
+		const requests = mockClef({ "pick-2": { skip: 0.2, relevant: 0.8 } });
+		const repositories = [repository({ name: "dotfiles" }), repository({ name: "ledger" })];
+
+		const { answers, read } = await pickGithubRepositories({ brief, repositories });
+
+		expect(answers).toEqual({ "pick-1": { skip: 1 }, "pick-2": { skip: 0.2, relevant: 0.8 } });
+		const request = requests.at(0);
+		if (request === undefined) throw new Error("Clef was not asked");
+		expect(request.state).toBe(read);
+		expect(read).toContain("## Repository 2: ledger");
+		expect(Object.keys(request.questions)).toEqual(["pick-1", "pick-2"]);
+		expect(request.questions["pick-1"]?.criteria).toEqual(PICK);
+	});
+
+	it("asks nothing of Clef with no repository", async () => {
+		const requests = mockClef();
+
+		expect(await pickGithubRepositories({ brief, repositories: [] })).toMatchObject({
+			answers: {},
+		});
+		expect(requests).toHaveLength(0);
 	});
 });

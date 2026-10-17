@@ -25,6 +25,12 @@ export type Repository = {
 	topics: string[];
 	createdAt: number;
 	pushedAt: number;
+	/**
+	 * The opening of its README, at most README_OPENING_CHARACTERS (github/criteria.ts): what
+	 * Clef reads to pick the repositories worth a closer look. Null when there is none at its
+	 * root named README.md or readme.md.
+	 */
+	readme: string | null;
 };
 
 /** GitHub's states of a pull request, as our values. */

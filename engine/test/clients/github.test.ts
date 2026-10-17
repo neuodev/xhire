@@ -1,9 +1,24 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { gql } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
+import type { GithubSchema } from "@/activities/github/graphql";
 import { graphql } from "@/clients/github";
 
-const QUERY = "query Viewer($login: String!) { user(login: $login) { login } }";
+const QUERY = gql
+	.schema<GithubSchema>()
+	.query("Viewer")
+	.variable("login", "String!")
+	.field("user", (user) => user.args({ login: gql.variable("login") }).select("login"));
+
+/** What QUERY answers, read exactly. */
+const ViewerSchema = z.strictObject({ user: z.strictObject({ login: z.string() }).nullable() });
+
+/** Runs QUERY for `login`; a failure is returned, to inspect. */
+function run(login = "sara") {
+	return graphql(QUERY, { login }, ViewerSchema).catch((error: unknown) => error);
+}
 
 /** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -20,15 +35,20 @@ afterEach(() => {
 });
 
 describe("graphql", () => {
-	it("sends the query and its variables with the token, and returns the data", async () => {
+	it("sends the query and its variables with the token, and returns the data parsed", async () => {
 		const fetch = respond(200, { data: { user: { login: "sara" } } });
 
-		expect(await graphql(QUERY, { login: "sara" })).toEqual({ user: { login: "sara" } });
+		expect(await graphql(QUERY, { login: "sara" }, ViewerSchema)).toEqual({
+			user: { login: "sara" },
+		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe("https://api.github.com/graphql");
 		expect(init).toMatchObject({ method: "POST" });
 		expect(JSON.stringify(init?.headers)).toMatch(/github-token/);
-		expect(JSON.parse(String(init?.body))).toEqual({ query: QUERY, variables: { login: "sara" } });
+		expect(JSON.parse(String(init?.body))).toEqual({
+			query: QUERY.print(),
+			variables: { login: "sara" },
+		});
 	});
 
 	it("answers a login that names no user with its field null, for the caller to decide", async () => {
@@ -44,7 +64,20 @@ describe("graphql", () => {
 			],
 		});
 
-		expect(await graphql(QUERY, { login: "github" })).toEqual({ user: null });
+		expect(await run("github")).toEqual({ user: null });
+	});
+
+	it("gives up at once on data in a shape we do not read", async () => {
+		respond(200, { data: { user: { name: "Sara" } } });
+
+		const error = await run();
+
+		expect(error).toBeInstanceOf(ApplicationFailure);
+		expect(error).toMatchObject({
+			nonRetryable: true,
+			type: "GithubPayloadChanged",
+			message: expect.stringMatching(/GitHub's answer to Viewer came in a shape we do not read/),
+		});
 	});
 
 	it("lets Temporal retry any other error in the answer, such as GitHub timing out", async () => {
@@ -53,7 +86,7 @@ describe("graphql", () => {
 			errors: [{ message: "Something went wrong while executing your query." }],
 		});
 
-		const error = await graphql(QUERY, { login: "sara" }).catch((e) => e);
+		const error = await run();
 
 		expect(error).not.toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({
@@ -64,7 +97,7 @@ describe("graphql", () => {
 	it("gives up at once on a request GitHub refuses, such as a bad token", async () => {
 		respond(401, { message: "Bad credentials" });
 
-		const error = await graphql(QUERY, { login: "sara" }).catch((e) => e);
+		const error = await run();
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "GithubRequestRejected" });
@@ -73,7 +106,7 @@ describe("graphql", () => {
 	it("lets Temporal retry a rate limit, though GitHub answers it with 403", async () => {
 		respond(403, { message: "API rate limit exceeded" }, { "x-ratelimit-remaining": "0" });
 
-		const error = await graphql(QUERY, { login: "sara" }).catch((e) => e);
+		const error = await run();
 
 		expect(error).not.toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({
@@ -84,7 +117,7 @@ describe("graphql", () => {
 	it("lets Temporal retry a passing failure, such as a query GitHub gave up on", async () => {
 		respond(502, { message: "Bad Gateway" });
 
-		const error = await graphql(QUERY, { login: "sara" }).catch((e) => e);
+		const error = await run();
 
 		expect(error).not.toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ message: expect.stringMatching(/GitHub answered HTTP 502/) });

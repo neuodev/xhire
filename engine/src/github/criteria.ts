@@ -38,6 +38,33 @@ export const REGULAR_MERGED_PULL_REQUESTS = 5;
  */
 export const MAX_REPOSITORIES = 64;
 
+/**
+ * The opening of a README Clef reads to pick repositories, in characters: 64 of them come to
+ * some 16K tokens, well inside Clef's 64K-token context.
+ */
+export const README_OPENING_CHARACTERS = 1_000;
+
+/**
+ * Whether a repository is worth reading closely, worst first. Clef answers it for each
+ * repository against the job; the report keeps its probability for every option.
+ */
+export const PICK = {
+	skip: "Not worth reading: empty or nearly, a tutorial or course exercise, a copy of someone else's project, notes, dotfiles or configuration.",
+	interesting:
+		"Substantial work of their own, outside the job's field and stack: worth reading for how they build software.",
+	relevant: "Their own work in the job's field or with its stack.",
+};
+
+/** The most repositories read closely: the ones Clef finds most worth it. */
+export const MAX_PICKED = 5;
+
+/**
+ * A repository is read closely only when Clef finds it more likely worth it than not: its
+ * probability of skip is under this. { skip: 0.4, relevant: 0.6 } is read; { skip: 0.5, … } is
+ * not.
+ */
+export const PICK_THRESHOLD = 0.5;
+
 /** The latest pull requests to others' repositories we read; the rest are only counted. */
 export const MAX_PULL_REQUESTS = 20;
 
