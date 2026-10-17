@@ -45,25 +45,27 @@ export class EmailRequestRejected extends Error {
 }
 
 /**
- * Sends the email from our address and returns Cloudflare's id for it.
+ * Sends our email through Cloudflare.
  *
  * @example
- * const id = await sendEmail({ token, to, subject, html, text });
+ * const id = await new CloudflareEmail({ token }).send({ to, subject, html, text });
  */
-export async function sendEmail({
-	token,
-	to,
-	subject,
-	html,
-	text,
-	replyTo,
-}: { token: string } & Email): Promise<string> {
-	const response = await fetch(ENDPOINT, {
-		method: "POST",
-		headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-		body: JSON.stringify({ from: FROM, to, subject, html, text, reply_to: replyTo }),
-	});
-	const detail = await response.text();
-	if (!response.ok) throw new EmailRequestRejected({ status: response.status, detail });
-	return ResponseSchema.parse(JSON.parse(detail)).result.message_id;
+export class CloudflareEmail {
+	constructor(private readonly auth: { token: string }) {}
+
+	/** Sends the email and returns its id; throws `EmailRequestRejected` if Cloudflare refuses. */
+	async send(
+		{ to, subject, html, text, replyTo }: Email,
+		{ signal }: { signal?: AbortSignal } = {},
+	) {
+		const response = await fetch(ENDPOINT, {
+			method: "POST",
+			headers: { authorization: `Bearer ${this.auth.token}`, "content-type": "application/json" },
+			body: JSON.stringify({ from: FROM, to, subject, html, text, reply_to: replyTo }),
+			signal,
+		});
+		const detail = await response.text();
+		if (!response.ok) throw new EmailRequestRejected({ status: response.status, detail });
+		return ResponseSchema.parse(JSON.parse(detail)).result.message_id;
+	}
 }
