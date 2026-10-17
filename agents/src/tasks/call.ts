@@ -1,8 +1,12 @@
 import { type Locale, prompt, render, section } from "@xhire/common";
 
+import { record } from "@/recording";
 import type { Task } from "@/tasks";
 
-/** A voice call with a candidate: the shared rules below, plus each call's own role and goal. */
+/**
+ * A voice call with a candidate: the shared rules below, plus each call's own role and goal.
+ * Every call is recorded (recording.ts) from the moment the session starts.
+ */
 
 /** Each locale's language, as a prompt names it. */
 const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Record<Locale, string>;
@@ -43,7 +47,7 @@ export function callTask({
 	role: string;
 	goal: string;
 	opening: string;
-}): Task<{ locale: Locale }> {
+}): Task<{ applicationId: string; locale: Locale }> {
 	const instructions = prompt(
 		section({ body: role }),
 		speech,
@@ -52,11 +56,12 @@ export function callTask({
 	);
 	return {
 		mode: "voice",
-		async prepare(_ctx, { locale }) {
+		async prepare(ctx, { applicationId, locale }) {
 			return {
 				instructions: instructions.render({ language: LANGUAGES[locale] }),
 				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
 				tools: [],
+				onStart: () => record(ctx, applicationId),
 			};
 		},
 	};

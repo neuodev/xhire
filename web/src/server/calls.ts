@@ -13,5 +13,5 @@ import { agentConnection, type Connection } from "@/server/livekit";
  */
 export async function connectCall(applicationId: string, task: CallTask): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
-	return agentConnection(userId, { task, locale: toLocale(await getLocale()) });
+	return agentConnection(userId, { task, applicationId, locale: toLocale(await getLocale()) });
 }

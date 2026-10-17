@@ -43,10 +43,14 @@ const McpSchema = z.strictObject({
 /** How the agent reaches web's MCP server: its URL and the task's token. */
 export type AgentMcp = z.infer<typeof McpSchema>;
 
-/** A voice call with a candidate, which needs only their language; its prompt sets the rest. */
+/**
+ * A voice call with a candidate about one application: its prompt sets the rest. The
+ * application names where the call's recordings go (recordings/<application id>/…).
+ */
 function callSchema<const T extends string>(task: T) {
 	return z.strictObject({
 		task: z.literal(task),
+		applicationId: z.uuid(),
 		/** The candidate's interface language, which the agent greets them in. */
 		locale: z.enum(LOCALES),
 	});
