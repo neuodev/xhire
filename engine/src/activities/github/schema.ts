@@ -8,6 +8,8 @@ import {
 	type PullRequest,
 	type Repository,
 } from "@/github/profile";
+import type { Commit } from "@/github/repository";
+import type { TreeFile } from "@/github/tree";
 
 /**
  * GitHub's answers to the queries in queries.ts, parsed into what we read. The client checks
@@ -105,6 +107,7 @@ export const ProfileDataSchema = z
 	.strictObject({
 		user: z
 			.strictObject({
+				id: z.string(),
 				login: z.string(),
 				contributionsCollection: z.strictObject({
 					contributionCalendar: z.strictObject({
@@ -119,6 +122,7 @@ export const ProfileDataSchema = z
 		if (user === null) return null;
 		const { weeks } = user.contributionsCollection.contributionCalendar;
 		return {
+			id: user.id,
 			username: user.login,
 			calendar: weeks.flatMap(({ contributionDays }) => contributionDays),
 			repositories: repositories(user.repositories),
@@ -145,6 +149,91 @@ export const ReadmesDataSchema = z
 	.transform(({ nodes: found }) =>
 		found.map((readmes) => (readmes === null ? { upper: null, lower: null } : readmes)),
 	);
+
+/**
+ * The REST API's whole tree of a repository (git.getTree, recursive): its files, with their
+ * sizes, folders and submodules left out. z.object, unlike the rest: REST answers more than
+ * we read (each entry's mode, sha and url), and adds fields without notice.
+ */
+export const TreeDataSchema = z
+	.object({
+		truncated: z.boolean(),
+		tree: z.array(
+			z.object({ path: z.string(), type: z.string(), size: z.number().int().optional() }),
+		),
+	})
+	.transform(({ truncated, tree }) => ({
+		truncated,
+		files: tree.flatMap((entry): TreeFile[] => {
+			if (entry.type !== "blob" || entry.size === undefined) return [];
+			return [{ path: entry.path, bytes: entry.size }];
+		}),
+	}));
+
+/** A commit's message: its first line, then the rest, without the blank line between. */
+function message(text: string): { headline: string; body: string | null } {
+	const end = text.indexOf("\n");
+	if (end < 0) return { headline: text.trim(), body: null };
+	const body = text.slice(end + 1).trim();
+	return { headline: text.slice(0, end).trim(), body: body === "" ? null : body };
+}
+
+const CommitSchema = z
+	.strictObject({
+		message: z.string(),
+		committedDate: TimeSchema,
+		additions: z.number().int(),
+		deletions: z.number().int(),
+		changedFilesIfAvailable: z.number().int().nullable(),
+	})
+	.transform(
+		(item): Commit => ({
+			...message(item.message),
+			committedAt: item.committedDate,
+			additions: item.additions,
+			deletions: item.deletions,
+			files: item.changedFilesIfAvailable,
+		}),
+	);
+
+/**
+ * COMMITS's answer: their latest commits, and how many there are; none when the repository is
+ * gone or empty. Their bodies are whole here: the activity cuts them.
+ */
+export const CommitsDataSchema = z
+	.strictObject({
+		repository: z
+			.strictObject({
+				defaultBranchRef: z
+					.strictObject({
+						target: only(
+							z.strictObject({
+								history: z.strictObject({
+									totalCount: z.number().int(),
+									nodes: z.array(CommitSchema.nullable()).nullable(),
+								}),
+							}),
+						).nullable(),
+					})
+					.nullable(),
+			})
+			.nullable(),
+	})
+	.transform(({ repository }) => {
+		const history = repository?.defaultBranchRef?.target?.history;
+		if (history === undefined) return { commits: [], count: 0 };
+		return { commits: present(history.nodes), count: history.totalCount };
+	});
+
+/**
+ * A files(paths) answer: each file's text by alias, null for a path with no file (gone, a
+ * folder, or binary); null for the whole repository when it is gone.
+ */
+export const FilesDataSchema = z
+	.strictObject({
+		repository: z.record(z.string(), FileSchema).nullable(),
+	})
+	.transform(({ repository }) => repository);
 
 const PullRequestSchema = z
 	.strictObject({

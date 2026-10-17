@@ -17,8 +17,10 @@ import { cut, type JobBrief } from "@/screening/job";
 
 /**
  * The GitHub activities: reading a candidate's public GitHub through GitHub's GraphQL API, and
- * asking Clef about it.
+ * asking Clef about it. A repository Clef picks is read closely in repository.ts.
  */
+
+export { readGithubRepository } from "@/activities/github/repository";
 
 /**
  * Their GitHub: the contribution calendar, the repositories they own with the opening of each

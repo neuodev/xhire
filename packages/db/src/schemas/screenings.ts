@@ -99,6 +99,23 @@ export const OPEN_SOURCE_LEVELS = ["none", "unmerged", "occasional", "regular"] 
 
 export type OpenSourceLevel = (typeof OPEN_SOURCE_LEVELS)[number];
 
+/**
+ * How many of their commits in a repository follow Conventional Commits ("feat(api): accept
+ * refunds"), least first; too-few when they made too few there to tell.
+ */
+export const CONVENTIONAL_LEVELS = ["too-few", "none", "some", "most", "all"] as const;
+
+/** Their commits' format in a repository: the level, and the counts behind it. */
+const ConventionalCommitsSchema = z.strictObject({
+	level: z.enum(CONVENTIONAL_LEVELS),
+	/** Their commits measured: merges left out. */
+	commits: z.number().int().nonnegative(),
+	/** Those in the format. */
+	conventional: z.number().int().nonnegative(),
+});
+
+export type ConventionalCommits = z.infer<typeof ConventionalCommitsSchema>;
+
 /** What every screening records, whatever its source. */
 const base = {
 	applicationId: z.uuid(),

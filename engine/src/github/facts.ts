@@ -1,15 +1,19 @@
-import type { GithubActivity, OpenSourceLevel } from "@xhire/db/schemas";
+import type { ConventionalCommits, GithubActivity, OpenSourceLevel } from "@xhire/db/schemas";
 
 import {
+	CONVENTIONAL_ALL_SHARE,
+	CONVENTIONAL_MOST_SHARE,
 	DAILY_DAYS_PER_WEEK,
 	DAYS_PER_MONTH,
 	DAYS_PER_WEEK,
 	HALF_YEAR_DAYS,
+	MIN_CONVENTIONAL_COMMITS,
 	REGULAR_MERGED_PULL_REQUESTS,
 	STEADY_SHARE,
 	YEAR_DAYS,
 } from "@/github/criteria";
 import type { ContributionDay, OpenSource } from "@/github/profile";
+import type { Commit } from "@/github/repository";
 
 /**
  * What our own code measures on a GitHub: no model, so the same profile always gives the same
@@ -88,4 +92,46 @@ export function openSourceLevel({
 	if (mergedCount > 0) return "occasional";
 	if (pullRequestCount > 0 || issueCount > 0) return "unmerged";
 	return "none";
+}
+
+/**
+ * A Conventional Commits headline, with the types its common configuration takes:
+ * "feat: accept refunds", "fix(api)!: refuse a negative amount". "Fix typo" and
+ * "feature: x" are not.
+ */
+const CONVENTIONAL =
+	/^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^()\n]+\))?!?: \S/u;
+
+/**
+ * A merge Git or GitHub wrote, not the candidate: measured neither way. "Merge pull request
+ * #12 from …", "Merge branch 'main' into …", "Merge tag 'v6.1' of …".
+ */
+const MERGE = /^Merge (?:pull request|branch|remote-tracking branch|tag)\b/u;
+
+/**
+ * How many of their commits follow Conventional Commits, merges left out:
+ *
+ *   too-few  fewer than MIN_CONVENTIONAL_COMMITS to tell
+ *   none     not one
+ *   some     under CONVENTIONAL_MOST_SHARE: 4 of 10
+ *   most     from CONVENTIONAL_MOST_SHARE: 5 of 10
+ *   all      from CONVENTIONAL_ALL_SHARE: 9 of 10
+ */
+export function conventionalCommits(commits: readonly Commit[]): ConventionalCommits {
+	const measured = commits.filter(({ headline }) => !MERGE.test(headline));
+	const conventional = measured.filter(({ headline }) => CONVENTIONAL.test(headline)).length;
+	return {
+		level: conventionLevel(conventional, measured.length),
+		commits: measured.length,
+		conventional,
+	};
+}
+
+function conventionLevel(conventional: number, commits: number): ConventionalCommits["level"] {
+	if (commits < MIN_CONVENTIONAL_COMMITS) return "too-few";
+	if (conventional === 0) return "none";
+	const share = conventional / commits;
+	if (share >= CONVENTIONAL_ALL_SHARE) return "all";
+	if (share >= CONVENTIONAL_MOST_SHARE) return "most";
+	return "some";
 }

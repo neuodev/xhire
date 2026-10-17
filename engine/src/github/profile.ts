@@ -78,6 +78,8 @@ export type OpenSource = {
 };
 
 export type GithubProfile = {
+	/** GitHub's node id for them, which their commits are matched to. */
+	id: string;
 	username: string;
 	/** Every day of the last year, oldest first, private contributions counted when they share them. */
 	calendar: ContributionDay[];

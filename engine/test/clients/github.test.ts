@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { GithubSchema } from "@/activities/github/graphql";
-import { graphql } from "@/clients/github";
+import { graphql, rest } from "@/clients/github";
 
 const QUERY = gql
 	.schema<GithubSchema>()
@@ -94,6 +94,15 @@ describe("graphql", () => {
 		});
 	});
 
+	it("lets Temporal retry a query GitHub gave up on whole, answering errors and no data", async () => {
+		respond(200, { errors: [{ message: "Something went wrong while executing your query." }] });
+
+		const error = await run();
+
+		expect(error).not.toBeInstanceOf(ApplicationFailure);
+		expect(error).toMatchObject({ message: expect.stringMatching(/GitHub's GraphQL failed/) });
+	});
+
 	it("gives up at once on a request GitHub refuses, such as a bad token", async () => {
 		respond(401, { message: "Bad credentials" });
 
@@ -121,5 +130,45 @@ describe("graphql", () => {
 
 		expect(error).not.toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ message: expect.stringMatching(/GitHub answered HTTP 502/) });
+	});
+});
+
+/** What the REST tests read of a repository. */
+const NamedSchema = z.object({ name: z.string() });
+
+/** Reads ledger through the REST API; a failure is returned, to inspect. */
+function get() {
+	return rest(
+		(github) => github.rest.repos.get({ owner: "sara", repo: "ledger" }),
+		NamedSchema,
+	).catch((error: unknown) => error);
+}
+
+describe("rest", () => {
+	it("runs the call with the token, and returns its data parsed", async () => {
+		const fetch = respond(200, { name: "ledger", private: false });
+
+		expect(await get()).toEqual({ name: "ledger" });
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe("https://api.github.com/repos/sara/ledger");
+		expect(JSON.stringify(init?.headers)).toMatch(/github-token/);
+	});
+
+	it("answers null for what is not there: a repository gone (404), or empty (409)", async () => {
+		respond(404, { message: "Not Found" });
+		expect(await get()).toBeNull();
+
+		vi.restoreAllMocks();
+		respond(409, { message: "Git Repository is empty." });
+		expect(await get()).toBeNull();
+	});
+
+	it("gives up at once on a request GitHub refuses, or data in a shape we do not read", async () => {
+		respond(401, { message: "Bad credentials" });
+		expect(await get()).toMatchObject({ nonRetryable: true, type: "GithubRequestRejected" });
+
+		vi.restoreAllMocks();
+		respond(200, { full_name: "sara/ledger" });
+		expect(await get()).toMatchObject({ nonRetryable: true, type: "GithubPayloadChanged" });
 	});
 });

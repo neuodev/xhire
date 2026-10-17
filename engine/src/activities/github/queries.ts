@@ -1,7 +1,7 @@
 import { gql } from "@xhire/common";
 
 import type { GithubSchema } from "@/activities/github/graphql";
-import { MAX_ISSUES, MAX_PULL_REQUESTS, MAX_REPOSITORIES } from "@/github/criteria";
+import { MAX_COMMITS, MAX_ISSUES, MAX_PULL_REQUESTS, MAX_REPOSITORIES } from "@/github/criteria";
 
 /**
  * The GraphQL queries the GitHub activities send (clients/github.ts), built with
@@ -61,7 +61,7 @@ export const PROFILE = github
 	.field("user", (user) =>
 		user
 			.args({ login: gql.variable("login") })
-			.select("login")
+			.select("id", "login")
 			.field("contributionsCollection", (collection) =>
 				collection.field("contributionCalendar", (calendar) =>
 					calendar.field("weeks", (weeks) =>
@@ -114,6 +114,80 @@ export const READMES = github
 				),
 		),
 	);
+
+/**
+ * A repository's commits by one user ($author, their node id), on its default branch, since a
+ * time ($since): the latest MAX_COMMITS, and how many there are. `repository` is null when it
+ * is gone, and `defaultBranchRef` when it is empty.
+ *
+ * $since bounds GitHub's search through the history: unbounded, it gave up after 10 seconds
+ * on torvalds/linux's 1.3 million commits; two years of them took 4.
+ */
+export const COMMITS = github
+	.query("Commits")
+	.variable("owner", "String!")
+	.variable("name", "String!")
+	.variable("author", "ID!")
+	.variable("since", "GitTimestamp!")
+	.field("repository", (repository) =>
+		repository
+			.args({ owner: gql.variable("owner"), name: gql.variable("name") })
+			.field("defaultBranchRef", (branch) =>
+				branch.field("target", (target) =>
+					target.on("Commit", (head) =>
+						head.field("history", (history) =>
+							history
+								.args({
+									first: MAX_COMMITS,
+									author: { id: gql.variable("author") },
+									since: gql.variable("since"),
+								})
+								.select("totalCount")
+								.field("nodes", (nodes) =>
+									nodes.select(
+										"message",
+										"committedDate",
+										"additions",
+										"deletions",
+										"changedFilesIfAvailable",
+									),
+								),
+						),
+					),
+				),
+			),
+	);
+
+/** The alias a file answers under in files(): f0 for the first. */
+export function fileAlias(index: number): string {
+	return `f${index}`;
+}
+
+/**
+ * Files of a repository's default branch, by path: each a file's text, under fileAlias of its
+ * index. `repository` is null when it is gone, a file null when it is not there.
+ *
+ *   files(["README.md", "src/index.ts"]) → query Files($owner: String!, $name: String!) {
+ *     repository(owner: $owner, name: $name) {
+ *       f0: object(expression: "HEAD:README.md") { ... on Blob { text } }
+ *       f1: object(expression: "HEAD:src/index.ts") { ... on Blob { text } }
+ *     }
+ *   }
+ */
+export function files(paths: readonly string[]) {
+	const aliased = Object.fromEntries(paths.map((path, index) => [fileAlias(index), path]));
+	return github
+		.query("Files")
+		.variable("owner", "String!")
+		.variable("name", "String!")
+		.field("repository", (repository) =>
+			repository
+				.args({ owner: gql.variable("owner"), name: gql.variable("name") })
+				.fields("object", aliased, (object, path) =>
+					object.args({ expression: `HEAD:${path}` }).on("Blob", (blob) => blob.select("text")),
+				),
+		);
+}
 
 /**
  * What they gave to others: their latest pull requests and issues on public repositories they
