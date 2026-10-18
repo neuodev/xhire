@@ -1,4 +1,3 @@
-import { CLOUDFLARE_ACCOUNT_ID } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
@@ -15,7 +14,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const cloudflare = new CloudflareEmail({ token: "cloudflare-token" });
+const cloudflare = new CloudflareEmail({ accountId: "account", token: "cloudflare-token" });
 
 const email: Email = {
 	to: "sara@example.com",
@@ -34,16 +33,14 @@ describe("send", () => {
 
 		expect(id).toBe("m_1");
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
-		expect(url).toBe(
-			`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/email/sending/send`,
-		);
+		expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/account/email/sending/send");
 		expect(init).toMatchObject({
 			method: "POST",
 			headers: { authorization: "Bearer cloudflare-token" },
 		});
 		expect(init?.signal).toBe(signal);
 		expect(JSON.parse(String(init?.body))).toEqual({
-			from: { address: "noreply@xhire.net", name: "xhire" },
+			from: { address: "noreply@xhire.net", name: "Xhire" },
 			to: "sara@example.com",
 			subject: "Your interview",
 			html: "<p>Hi Sara</p>",

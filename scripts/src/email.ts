@@ -12,21 +12,25 @@ const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 /** The test email's body. */
-const MESSAGE = "If you can read this, xhire can send email.";
+const MESSAGE = "If you can read this, Xhire can send email.";
 
 const settings = z
-	.strictObject({ token: z.string().min(1), to: z.email() })
-	.safeParse({ token: process.env.CLOUDFLARE_API_TOKEN, to: process.argv.at(2) });
+	.strictObject({ accountId: z.string().min(1), token: z.string().min(1), to: z.email() })
+	.safeParse({
+		accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+		token: process.env.CLOUDFLARE_API_TOKEN,
+		to: process.argv.at(2),
+	});
 if (!settings.success) {
 	console.error(z.prettifyError(settings.error));
 	console.error("fill in scripts/.env (see .env.example), then: pnpm scripts email -- <to>");
 	process.exit(1);
 }
 
-const { token, to } = settings.data;
-const id = await new CloudflareEmail({ token }).send({
+const { accountId, token, to } = settings.data;
+const id = await new CloudflareEmail({ accountId, token }).send({
 	to,
-	subject: "xhire test email",
+	subject: "Xhire test email",
 	html: `<p>${MESSAGE}</p>`,
 	text: MESSAGE,
 });

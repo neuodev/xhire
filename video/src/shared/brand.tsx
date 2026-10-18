@@ -60,7 +60,7 @@ export function Mark({ height, inverted = false, style }: LogoProps & { inverted
 	);
 }
 
-/** The mark beside "xhire", the default logo: for English captions and end cards. */
+/** The mark beside "Xhire", the default logo: for English captions and end cards. */
 export function Logo({ height, style }: LogoProps) {
 	return (
 		<Img

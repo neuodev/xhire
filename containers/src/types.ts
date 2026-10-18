@@ -19,8 +19,8 @@ export interface Env {
 
 	/**
 	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1, R2
-	 * and Workers AI on this account, Apify, and GitHub. The tokens are set with
-	 * `wrangler secret put`.
+	 * and Workers AI on this account, Apify, and GitHub. The account id and the tokens are set
+	 * with `wrangler secret put`.
 	 */
 	CLOUDFLARE_ACCOUNT_ID: string;
 	D1_DATABASE_ID: string;

@@ -206,7 +206,7 @@ function Glow({ field, centre, open, grow }: GlowProps) {
 }
 
 /**
- * The logo in the film's language (the Arabic one, or the default "xhire" one in English), in
+ * The logo in the film's language (the Arabic one, or the default Xhire one in English), in
  * its final place from the start: the card's lines fill in under it, so nothing on the card
  * ever moves into anything else.
  */
