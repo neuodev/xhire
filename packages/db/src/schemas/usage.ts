@@ -6,13 +6,17 @@ import { z } from "zod";
  * its provider, the tokens it used, the prices billed then, and what that came to.
  */
 
-/** The application's phases models are asked in: screening its sources, and the interview. */
-export const USAGE_PHASES = ["screening", "interview"] as const;
+/**
+ * The phases models are asked in: an application's screening of its sources, and its
+ * interview; a recruiter's session with our agent.
+ */
+export const USAGE_PHASES = ["screening", "interview", "agent"] as const;
 
 /**
  * What a request was for, within its phase: screening's sources, GitHub's in three requests
  * of its own (picking repositories, one per repository read closely, and the pull requests);
- * the interview's plan, written before the call.
+ * the interview's plan, written before the call; one turn of the agent's, a reply or a tool
+ * call.
  */
 export const USAGE_TASKS = [
 	"cv",
@@ -21,6 +25,7 @@ export const USAGE_TASKS = [
 	"github-repository",
 	"github-pull-requests",
 	"interview-plan",
+	"agent-turn",
 ] as const;
 
 /** A count of tokens. */
@@ -37,6 +42,8 @@ export const ModelUsageSchema = z.strictObject({
 	jobId: z.uuid().nullable(),
 	/** Null once the application is deleted: the cost stays. */
 	applicationId: z.uuid().nullable(),
+	/** The agent session it was spent in; null for the other phases, or once it is deleted. */
+	sessionId: z.uuid().nullable(),
 	phase: z.enum(USAGE_PHASES),
 	task: z.enum(USAGE_TASKS),
 	provider: z.enum(PROVIDERS),

@@ -3,6 +3,7 @@
  * Client components import these from `@xhire/db/schemas`; the models (`@xhire/db/worker`,
  * `@xhire/db/node`) reach the database, which only exists on the server.
  */
+export * from "@/schemas/agents";
 export * from "@/schemas/applications";
 export * from "@/schemas/assessments";
 export * from "@/schemas/budgets";

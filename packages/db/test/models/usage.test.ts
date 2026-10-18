@@ -12,6 +12,7 @@ function pick(ids: Applied): ModelUsage {
 	return {
 		id: crypto.randomUUID(),
 		...ids,
+		sessionId: null,
 		phase: "screening",
 		task: "github-pick",
 		provider: "cloudflare",

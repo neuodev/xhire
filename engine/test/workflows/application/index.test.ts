@@ -667,6 +667,7 @@ describe("the application workflow", () => {
 			orgId: ORG,
 			jobId: JOB,
 			applicationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			sessionId: null,
 			phase: "screening",
 			task,
 			provider: "cloudflare",

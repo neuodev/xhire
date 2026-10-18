@@ -20,6 +20,7 @@ describe("recordUsage", () => {
 			orgId,
 			jobId,
 			applicationId,
+			sessionId: null,
 			phase: "screening",
 			task: "cv",
 			provider: "cloudflare",

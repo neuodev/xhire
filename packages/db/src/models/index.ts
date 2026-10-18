@@ -1,3 +1,4 @@
+import { Agents } from "@/models/agents";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
 import { Budgets } from "@/models/budgets";
@@ -14,6 +15,7 @@ import { Vault } from "@/models/vault";
 
 export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 export {
+	Agents,
 	Applications,
 	Assessments,
 	Budgets,
@@ -31,6 +33,7 @@ export {
 
 /** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
 export const models = {
+	agents: new Agents(),
 	applications: new Applications(),
 	assessments: new Assessments(),
 	budgets: new Budgets(),

@@ -1,0 +1,158 @@
+import type { OrgId, UserId } from "@xhire/common";
+import { sql } from "kysely";
+import { z } from "zod";
+
+import { jsonColumn } from "@/columns";
+import { batch, db } from "@/db";
+import {
+	AGENT_BLOCK_KINDS,
+	type AgentBlock,
+	type AgentBlockKind,
+	AgentBlockSchema,
+	type AgentEvent,
+	AgentEventSchema,
+	type AgentSession,
+	AgentSessionSchema,
+	type NewAgentSession,
+} from "@/schemas/agents";
+
+/**
+ * A recruiter's sessions with our agent, and the events of each. The workflow running a session
+ * writes them, from activities Temporal may retry, so each write is safe to run again; the web
+ * reads them for the recruiter they belong to, and no one else.
+ */
+export class Agents {
+	/** Starts a session, its latest event its start. Starting it again leaves it as it was. */
+	async open(session: NewAgentSession): Promise<void> {
+		const row = AgentSessionSchema.omit({ title: true, updatedAt: true }).parse(session);
+		await db
+			.insertInto("agentSessions")
+			.values({ ...row, title: null, updatedAt: row.createdAt })
+			.onConflict((conflict) => conflict.column("id").doNothing())
+			.execute();
+	}
+
+	/** One of the recruiter's sessions; null when there is none by that id, or it is not theirs. */
+	async session({
+		orgId,
+		userId,
+		id,
+	}: {
+		orgId: OrgId;
+		userId: UserId;
+		id: string;
+	}): Promise<AgentSession | null> {
+		const row = await db
+			.selectFrom("agentSessions")
+			.selectAll()
+			.where("id", "=", z.uuid().parse(id))
+			.where("orgId", "=", orgId)
+			.where("userId", "=", userId)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return AgentSessionSchema.parse(row);
+	}
+
+	/**
+	 * The recruiter's latest sessions, the one with the latest event first, up to `limit`; only
+	 * those opened on the job, when one is given.
+	 */
+	async sessions({
+		orgId,
+		userId,
+		jobId,
+		limit,
+	}: {
+		orgId: OrgId;
+		userId: UserId;
+		jobId?: string;
+		limit: number;
+	}): Promise<AgentSession[]> {
+		let query = db
+			.selectFrom("agentSessions")
+			.selectAll()
+			.where("orgId", "=", orgId)
+			.where("userId", "=", userId);
+		if (jobId !== undefined) query = query.where("jobId", "=", z.uuid().parse(jobId));
+		const rows = await query.orderBy("updatedAt", "desc").orderBy("id").limit(limit).execute();
+		return z.array(AgentSessionSchema).parse(rows);
+	}
+
+	/** Names the session, as the history lists it. */
+	async name(id: string, title: string): Promise<void> {
+		await db
+			.updateTable("agentSessions")
+			.set({ title: z.string().trim().min(1).parse(title) })
+			.where("id", "=", z.uuid().parse(id))
+			.execute();
+	}
+
+	/**
+	 * Adds events to their session, in one batch, and moves its latest event on. An event added
+	 * already (by its id) is left as it was, so a retried write adds nothing twice; a different
+	 * event at a place taken fails, keeping none of them.
+	 */
+	async append(events: readonly AgentEvent[]): Promise<void> {
+		const rows = events.map((event) => EventRowSchema.encode(AgentEventSchema.parse(event)));
+		const last = rows.at(-1);
+		if (last === undefined) return;
+		const sessions = new Set(rows.map((row) => row.sessionId));
+		if (sessions.size > 1) throw new Error("The events are not all of one session");
+		await batch([
+			db
+				.insertInto("agentEvents")
+				.values(rows)
+				.onConflict((conflict) => conflict.column("id").doNothing()),
+			db
+				.updateTable("agentSessions")
+				.set({ updatedAt: sql<number>`max(updated_at, ${last.createdAt})` })
+				.where("id", "=", last.sessionId),
+		]);
+	}
+
+	/** The session's events after the one at `after` (0 for all of them), in order. */
+	async events({ sessionId, after }: { sessionId: string; after: number }): Promise<AgentEvent[]> {
+		const rows = await db
+			.selectFrom("agentEvents")
+			.selectAll()
+			.where("sessionId", "=", z.uuid().parse(sessionId))
+			.where("seq", ">", z.number().int().nonnegative().parse(after))
+			.orderBy("seq")
+			.execute();
+		return rows.map((row) => EventRowSchema.decode(row));
+	}
+}
+
+/** A block's fields but its kind, as agent_events.body keeps them in JSON. */
+const BodyColumn = jsonColumn(z.record(z.string(), z.json()));
+
+/**
+ * An event as its row keeps it: its block split into the kind, a column of its own, and the
+ * rest, in JSON.
+ *
+ *   { seq: 1, block: { kind: "user-message", text: "Hi" }, … }
+ *   ⇄ { seq: 1, kind: "user-message", body: '{"text":"Hi"}', … }
+ */
+const EventRowSchema = z.codec(
+	z.strictObject({
+		id: z.string(),
+		sessionId: z.string(),
+		seq: z.number(),
+		kind: z.enum(AGENT_BLOCK_KINDS),
+		body: BodyColumn,
+		createdAt: z.number(),
+	}),
+	AgentEventSchema,
+	{
+		decode: ({ kind, body, ...event }) => ({ ...event, block: blockOf(kind, body) }),
+		encode: ({ block, ...event }) => {
+			const { kind, ...body } = block;
+			return { ...event, kind, body };
+		},
+	},
+);
+
+/** The block a row keeps: its kind, and its body's fields. */
+function blockOf(kind: AgentBlockKind, body: Record<string, unknown>): AgentBlock {
+	return AgentBlockSchema.parse({ ...body, kind });
+}
