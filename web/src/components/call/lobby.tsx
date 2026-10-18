@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { platform } from "@/components/call/browser";
+import { MIRRORED } from "@/components/call/camera";
 import { Checklist } from "@/components/call/checklist";
 import { useVoice } from "@/components/call/checks";
 import { chime } from "@/components/call/chime";
@@ -206,12 +207,7 @@ function Tile({
 	useAttached(camera, video);
 	return (
 		<div className="relative aspect-video w-full overflow-hidden rounded-lg border border-hairline bg-canvas-elevated">
-			<video
-				ref={setVideo}
-				muted
-				playsInline
-				className="absolute inset-0 size-full -scale-x-100 object-cover"
-			/>
+			<video ref={setVideo} muted playsInline className={MIRRORED} />
 			<Voice speaking={speaking} muted={muted} />
 		</div>
 	);
