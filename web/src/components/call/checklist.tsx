@@ -9,23 +9,24 @@ import { Button } from "@/components/common/button";
 
 /**
  * The lobby's checks: the camera passes once it plays, the mic gates joining, and the speaker is
- * a test the candidate hears.
+ * a test the candidate hears. `voice` is null while the devices open, so neither passes yet.
  */
-export function Checklist({ voice, play }: { voice: Voice; play: () => void }) {
+export function Checklist({ voice, play }: { voice: Voice | null; play: () => void }) {
 	const t = useTranslations("call.lobby");
+	const heard = voice?.heard === true;
 	return (
 		<ul
 			aria-live="polite"
 			className="w-full divide-y divide-hairline rounded-md border border-hairline bg-canvas-elevated"
 		>
-			<Item icon={Video} label={t("camera")} hint={t("cameraOn")} done />
 			<Item
-				icon={Mic}
-				label={t("microphone")}
-				hint={voice.heard ? t("heard") : t("speak")}
-				done={voice.heard}
-			>
-				<Wake wake={voice.wake} />
+				icon={Video}
+				label={t("camera")}
+				hint={voice ? t("cameraOn") : t("cameraStarting")}
+				done={voice !== null}
+			/>
+			<Item icon={Mic} label={t("microphone")} hint={heard ? t("heard") : t("speak")} done={heard}>
+				<Wake voice={voice} />
 			</Item>
 			<Item icon={Volume2} label={t("speaker")} hint={t("listen")} done={false}>
 				<Button variant="secondary" track="test-speaker" onClick={play}>
@@ -37,11 +38,11 @@ export function Checklist({ voice, play }: { voice: Voice; play: () => void }) {
 }
 
 /** Starts the mic's meter, which the browser holds until the page is clicked. */
-function Wake({ wake }: { wake: (() => void) | null }) {
+function Wake({ voice }: { voice: Voice | null }) {
 	const t = useTranslations("call.lobby");
-	if (wake === null) return null;
+	if (!voice?.wake) return null;
 	return (
-		<Button variant="secondary" track="test-microphone" onClick={wake}>
+		<Button variant="secondary" track="test-microphone" onClick={voice.wake}>
 			{t("test")}
 		</Button>
 	);

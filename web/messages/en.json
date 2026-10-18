@@ -1052,6 +1052,7 @@
 			"microphone": "Microphone",
 			"speaker": "Speaker",
 			"cameraOn": "Your camera works",
+			"cameraStarting": "Starting your camera…",
 			"speak": "Say something",
 			"heard": "We can hear you",
 			"listen": "Play a sound and listen",
