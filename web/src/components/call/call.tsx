@@ -63,7 +63,6 @@ export function Call({
 	const session = useSession(tokenSource, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
-	useDarkPage();
 
 	// Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
 	// reload or a closed tab.
@@ -102,7 +101,7 @@ export function Call({
 	}
 
 	return (
-		<div data-theme="dark" className="flex h-dvh flex-col bg-canvas text-ink">
+		<div className="flex h-dvh flex-col bg-canvas text-ink">
 			<Screen
 				stage={stage}
 				session={session}
@@ -116,22 +115,6 @@ export function Call({
 			/>
 		</div>
 	);
-}
-
-/**
- * The call is always dark: its own data-theme from the first paint, and the page's while it is
- * open, so menus and dialogs portaled to <body> are dark too. The page's theme comes back after.
- */
-function useDarkPage(): void {
-	useEffect(() => {
-		const root = document.documentElement;
-		const theme = root.dataset.theme;
-		root.dataset.theme = "dark";
-		return () => {
-			if (theme === undefined) root.removeAttribute("data-theme");
-			else root.dataset.theme = theme;
-		};
-	}, []);
 }
 
 /** The screen for the call's stage. Rejoining goes through the lobby, so the devices are checked again. */
