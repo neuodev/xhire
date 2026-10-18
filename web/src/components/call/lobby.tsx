@@ -16,7 +16,7 @@ import { chime } from "@/components/call/chime";
 import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Drawing } from "@/components/call/drawings";
 import { Remedy, Title } from "@/components/call/help";
-import type { Problem, Reason } from "@/components/call/problems";
+import { type Problem, type Reason, refused } from "@/components/call/problems";
 import { Voice } from "@/components/call/voice";
 import { Button } from "@/components/common/button";
 import { Select } from "@/components/common/select";
@@ -100,18 +100,28 @@ function Trouble({ problem, retry }: { problem: Problem; retry: () => void }) {
 					<Title problem={problem} />
 				</h1>
 				<Remedy problem={problem} />
+				<Continues problem={problem} />
 				<Fix problem={problem} retry={retry} />
 			</div>
 		</Shell>
 	);
 }
 
+/** Allowing the devices in the browser's settings is watched, so the lobby goes on by itself. */
+function Continues({ problem }: { problem: Problem }) {
+	const t = useTranslations("call.lobby");
+	if (!refused(problem)) return null;
+	return <p className="text-body-md text-body">{t("continues")}</p>;
+}
+
 /**
  * Allow brings a closed prompt back, Copy link moves the interview to a computer or another browser,
- * and Try again covers the rest.
+ * and Try again covers what no event tells us has cleared. A block has no button: only the
+ * browser's settings lift it.
  */
 function Fix({ problem, retry }: { problem: Problem; retry: () => void }) {
 	const t = useTranslations("call");
+	if (problem.reason === "blocked") return null;
 	if (problem.reason === "dismissed")
 		return (
 			<Button size="lg" track="allow-devices" onClick={retry}>

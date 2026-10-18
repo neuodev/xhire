@@ -98,15 +98,11 @@ function Heading({ problem }: { problem: Problem | null }) {
 	return <Title problem={problem} />;
 }
 
-/** Turn the camera on, or the problem's steps. */
+/** Turn the camera on, or what fixes the problem. */
 function Advice({ problem }: { problem: Problem | null }) {
 	const t = useTranslations("call.pause");
 	if (problem === null) return <p className="text-body-md text-body">{t("hint")}</p>;
-	return (
-		<div className="text-start">
-			<Remedy problem={problem} />
-		</div>
-	);
+	return <Remedy problem={problem} />;
 }
 
 /** Whole seconds left of the pause budget, spent only while `paused`. */

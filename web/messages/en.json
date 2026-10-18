@@ -1060,6 +1060,7 @@
 			"asking": "Choose Allow when your browser asks.",
 			"hidden": "Don't see it? Click the icon beside the address.",
 			"allow": "Allow",
+			"continues": "We'll continue once you're done.",
 			"copyLink": "Copy link",
 			"copied": "Copied"
 		},
@@ -1067,8 +1068,7 @@
 			"title": {
 				"mobile": "Open this link on a computer",
 				"unsupported": "Open this link in Chrome",
-				"dismissed": "Allow your camera and microphone",
-				"blocked": "Your browser is blocking the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
+				"refused": "We need access to your {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
 				"system": "Your computer is blocking the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
 				"missing": "We can't find a {device, select, camera {camera} microphone {microphone} other {camera or microphone}}",
 				"in-use": "Another app is using your {device, select, camera {camera} microphone {microphone} other {camera or microphone}}",
@@ -1077,32 +1077,13 @@
 			"hint": {
 				"mobile": "The interview works on a computer only. Copy the link and open it in Chrome, Edge or Firefox.",
 				"unsupported": "The interview works in Chrome, Edge and Firefox.",
-				"blocked": "Allow the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your browser's site settings.",
-				"dismissed": "The interview needs both.",
+				"refused": "Click the icon at the start of the address bar and allow the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}.",
 				"system": "Allow {browser} to use the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your system settings.",
 				"missing": "Connect one, or open this link on another computer.",
 				"in-use": "Close it, then try again.",
 				"other": "Try again, or restart your browser."
 			},
-			"close": "Close",
-			"steps": {
-				"chromium": {
-					"first": "Click <icon></icon> beside the address",
-					"second": "Turn on {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
-				},
-				"firefox": {
-					"first": "Click <icon></icon> in the address bar",
-					"second": "Remove the block"
-				},
-				"macos": {
-					"first": "Open System Settings › Privacy & Security › {device, select, microphone {Microphone} other {Camera}}",
-					"second": "Turn on {browser}"
-				},
-				"windows": {
-					"first": "Open Settings › Privacy & security › {device, select, microphone {Microphone} other {Camera}}",
-					"second": "Turn on access for desktop apps"
-				}
-			}
+			"close": "Close"
 		}
 	},
 	"interviews": {
