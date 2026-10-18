@@ -29,6 +29,8 @@ type Events = {
 	"call-joined": { task: CallTask };
 	/** `seconds` from clicking join to leaving. */
 	"call-left": { task: CallTask; seconds: number };
+	/** The agent finished the interview and left; `seconds` from clicking join. */
+	"call-finished": { task: CallTask; seconds: number };
 	/** Devices denied, LiveKit unreachable, a drop mid-call, or the agent never joining. */
 	"call-failed": { task: CallTask; reason: "denied" | "unreachable" | "dropped" | "unavailable" };
 	/** The first time in a call the user moves their camera tile. */
