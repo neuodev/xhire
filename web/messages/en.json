@@ -1135,6 +1135,7 @@
 		},
 		"help": {
 			"title": {
+				"mobile": "Open this link on a computer",
 				"unsupported": "Open this link in Chrome",
 				"dismissed": "Allow your camera and microphone",
 				"blocked": "Your browser is blocking the {device, select, camera {camera} microphone {microphone} other {camera and microphone}}",
@@ -1144,11 +1145,12 @@
 				"other": "We couldn't open your {device, select, camera {camera} microphone {microphone} other {camera and microphone}}"
 			},
 			"hint": {
+				"mobile": "The interview works on a computer only. Copy the link and open it in Chrome, Edge or Firefox.",
 				"unsupported": "The interview works in Chrome, Edge and Firefox.",
 				"blocked": "Allow the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your browser's site settings.",
 				"dismissed": "The interview needs both.",
 				"system": "Allow {browser} to use the {device, select, camera {camera} microphone {microphone} other {camera and microphone}} in your system settings.",
-				"missing": "Connect one, or open this link on your phone.",
+				"missing": "Connect one, or open this link on another computer.",
 				"in-use": "Close it, then try again.",
 				"other": "Try again, or restart your browser."
 			},
@@ -1161,14 +1163,6 @@
 				"firefox": {
 					"first": "Click <icon></icon> in the address bar",
 					"second": "Remove the block"
-				},
-				"ios": {
-					"first": "Open Settings, then {browser}",
-					"second": "Turn on {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
-				},
-				"android": {
-					"first": "Open Settings › Apps › {browser} › Permissions",
-					"second": "Allow {device, select, camera {Camera} microphone {Microphone} other {Camera and Microphone}}"
 				},
 				"macos": {
 					"first": "Open System Settings › Privacy & Security › {device, select, microphone {Microphone} other {Camera}}",

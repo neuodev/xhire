@@ -1,7 +1,8 @@
 /**
  * The candidate's browser and system, read from the user agent, to pick the steps that unblock a
- * device. We support Chrome, Edge and Firefox. In-app browsers (WhatsApp, LinkedIn) often cannot
- * use the camera, so they count as unsupported even when built on Chrome.
+ * device. We support Chrome, Edge and Firefox on a computer. In-app browsers (WhatsApp, LinkedIn)
+ * often cannot use the camera, so they count as unsupported even when built on Chrome. Phones and
+ * tablets cannot join at all: calls there break too often.
  */
 
 import { once } from "@xhire/common";
@@ -18,16 +19,18 @@ const BROWSERS: Record<Browser, { mark: RegExp; name: string }> = {
 	chrome: { mark: /^(?!.*(OPR|SamsungBrowser|YaBrowser)\/).*(Chrome|CriOS)\//, name: "Chrome" },
 };
 
-/** The systems with their own steps, in the order tried: iOS first, as an iPhone says "like Mac OS X". */
-const SYSTEMS = ["ios", "android", "macos", "windows"] as const;
+/** The systems we tell apart, in the order tried: mobile first, as an iPhone says "like Mac OS X". */
+const SYSTEMS = ["mobile", "macos", "windows"] as const;
 
-/** A system whose settings can block a browser from the camera, or "other" for the rest. */
+/**
+ * A phone or tablet, which cannot join; a computer system whose settings can block a browser from
+ * the camera; or "other" for the rest.
+ */
 export type System = (typeof SYSTEMS)[number] | "other";
 
 /** Each system's mark in the user agent. */
 const SYSTEM_MARKS: Record<Exclude<System, "other">, RegExp> = {
-	ios: /iPhone|iPad|iPod/,
-	android: /Android/,
+	mobile: /iPhone|iPad|iPod|Android/,
 	macos: /Macintosh|Mac OS X/,
 	windows: /Windows/,
 };

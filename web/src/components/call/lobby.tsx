@@ -16,7 +16,7 @@ import { chime } from "@/components/call/chime";
 import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Drawing } from "@/components/call/drawings";
 import { Remedy, Title } from "@/components/call/help";
-import type { Problem } from "@/components/call/problems";
+import type { Problem, Reason } from "@/components/call/problems";
 import { Voice } from "@/components/call/voice";
 import { Button } from "@/components/common/button";
 import { Select } from "@/components/common/select";
@@ -107,7 +107,7 @@ function Trouble({ problem, retry }: { problem: Problem; retry: () => void }) {
 }
 
 /**
- * Allow brings a closed prompt back, Copy link moves the interview to a phone or another browser,
+ * Allow brings a closed prompt back, Copy link moves the interview to a computer or another browser,
  * and Try again covers the rest.
  */
 function Fix({ problem, retry }: { problem: Problem; retry: () => void }) {
@@ -118,13 +118,16 @@ function Fix({ problem, retry }: { problem: Problem; retry: () => void }) {
 				{t("lobby.allow")}
 			</Button>
 		);
-	if (problem.reason === "missing" || problem.reason === "unsupported") return <CopyLink />;
+	if (ELSEWHERE.includes(problem.reason)) return <CopyLink />;
 	return (
 		<Button size="lg" variant="secondary" track="retry-devices" onClick={retry}>
 			{t("retry")}
 		</Button>
 	);
 }
+
+/** Problems no retry fixes on this device: the interview moves to a computer or another browser. */
+const ELSEWHERE: Reason[] = ["mobile", "unsupported", "missing"];
 
 /** Copies this page's link, to open the interview elsewhere. */
 function CopyLink() {

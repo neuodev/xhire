@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
 	diagnose,
+	mobile,
 	named,
 	type Problem,
 	prompting,
@@ -101,6 +102,7 @@ export function usePrompt(): Prompt | null {
 
 /** Opens both devices, or says why they did not open. */
 async function open(): Promise<Preview> {
+	if (mobile()) return failed({ reason: "mobile", device: "both" });
 	if (unsupported()) return failed({ reason: "unsupported", device: "both" });
 	const asked = performance.now();
 	const tracks = await safePromise(createLocalTracks({ audio: MICROPHONE, video: true }));
