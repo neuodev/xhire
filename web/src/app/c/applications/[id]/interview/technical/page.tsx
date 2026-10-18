@@ -1,3 +1,4 @@
+import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -20,6 +21,8 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
 			task="technical-interview"
 			connect={connectTechnical.bind(null, id)}
 			title={t("technical")}
+			progress={null}
+			back={route("cApplication", { id })}
 		/>
 	);
 }

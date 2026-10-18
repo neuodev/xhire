@@ -581,7 +581,9 @@
 		"denied": "Allow your microphone and camera in the browser, then try again.",
 		"failed": "The call dropped. Try again.",
 		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",
-		"retry": "Try again"
+		"retry": "Try again",
+		"finished": "The interview is over. The team will review it and get back to you soon.",
+		"backToApplication": "View your application"
 	},
 	"interviews": {
 		"screening": "Screening interview",
@@ -591,6 +593,14 @@
 			"notInvited": "Your call is not ready yet. We invite you as soon as we have read your application.",
 			"expired": "The invitation to this call ended on {date}.",
 			"completed": "You finished this call on {date}."
+		},
+		"topicsLabel": "Interview topics",
+		"topics": {
+			"resume-walkthrough": "Your career so far",
+			"technical-skills": "Technical skills",
+			"ai-in-daily-work": "AI at work",
+			"culture-fit": "How you like to work",
+			"past-situations": "Situations from your work"
 		}
 	},
 	"select": {

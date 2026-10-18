@@ -1,0 +1,118 @@
+"use client";
+
+import { useSessionContext } from "@livekit/components-react";
+import {
+	INTERVIEW_TOPIC,
+	type InterviewEndReason,
+	type InterviewProgress,
+	type InterviewUpdate,
+	InterviewUpdateSchema,
+	type SectionStatus,
+} from "@xhire/common";
+import { cx } from "class-variance-authority";
+import { Circle, CircleCheck, CircleDot, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { useData } from "@/hooks/data";
+
+/** One section of the interview as the candidate sees it: its name and where it stands. */
+type Topic = InterviewProgress["sections"][number];
+
+/** Where an interview's call stands: its progress, and why it ended once the agent ended it. */
+export type InterviewState = {
+	progress: InterviewProgress | null;
+	ended: InterviewEndReason | null;
+};
+
+/**
+ * The interview's progress, from `initial` (read from D1 when the page loaded) and then from the
+ * agent, which tells the call after each question it marks and when it ends the interview
+ * (INTERVIEW_TOPIC, agents/src/interview/tools.ts): no polling. A call that is no interview (the
+ * technical call, for now) has no initial progress and shows none.
+ */
+export function useInterview(initial: InterviewProgress | null): InterviewState {
+	const { room } = useSessionContext();
+	const [state, setState] = useState<InterviewState>({ progress: initial, ended: null });
+	useData({
+		room,
+		topic: INTERVIEW_TOPIC,
+		schema: InterviewUpdateSchema,
+		onMessage: (update) => setState((now) => apply(now, update)),
+	});
+	return state;
+}
+
+/**
+ * The call's state after an update from the agent:
+ *
+ *   { kind: "progress", sections }  → the progress is those sections
+ *   { kind: "ended", reason }       → ended for that reason, the progress as it was
+ */
+function apply(state: InterviewState, update: InterviewUpdate): InterviewState {
+	if (update.kind === "ended") return { ...state, ended: update.reason };
+	return { ...state, progress: { sections: update.sections } };
+}
+
+/**
+ * The interview's topics, in order, each marked done, current or still to come; never its
+ * questions. Nothing for a call with no progress, or a topic with no name for the candidate.
+ *
+ *   ✓ Your career so far   ● Technical skills   ○ AI at work   ○ How you like to work   …
+ */
+export function Topics({ progress }: { progress: InterviewProgress | null }) {
+	const t = useTranslations("interviews");
+	if (progress === null) return null;
+	return (
+		<nav aria-label={t("topicsLabel")} className="flex justify-center">
+			<ol className="flex flex-wrap items-center justify-center gap-2">
+				{progress.sections.map((topic) => (
+					<TopicItem key={topic.name} topic={topic} />
+				))}
+			</ol>
+		</nav>
+	);
+}
+
+/** Each topic's look, by where it stands: done and current in ink, what is to come muted. */
+const TOPIC_STYLES: Record<SectionStatus, string> = {
+	done: "border-hairline text-body",
+	"in-progress": "border-ink text-ink",
+	pending: "border-hairline text-mute",
+};
+
+/**
+ * A topic: its marker and its name. Where it stands is shown, not said: the marker and the
+ * pill's look; the current one is also `aria-current`, which screen readers announce.
+ */
+function TopicItem({ topic }: { topic: Topic }) {
+	const t = useTranslations("interviews");
+	const key = `topics.${topic.name}`;
+	const current = topic.status === "in-progress" ? "step" : undefined;
+	if (!t.has(key)) return null;
+	return (
+		<li
+			aria-current={current}
+			className={cx(
+				"flex items-center gap-2 rounded-pill border bg-canvas-elevated px-3 py-1 text-label-sm",
+				TOPIC_STYLES[topic.status],
+			)}
+		>
+			<Marker status={topic.status} />
+			<span>{t(key)}</span>
+		</li>
+	);
+}
+
+/** Each topic's marker, by where it stands: a check once done, a dot while on it, a ring before. */
+const MARKERS: Record<SectionStatus, LucideIcon> = {
+	done: CircleCheck,
+	"in-progress": CircleDot,
+	pending: Circle,
+};
+
+/** The topic's marker (MARKERS), decorative: the pill says the same by its look. */
+function Marker({ status }: { status: SectionStatus }) {
+	const Icon = MARKERS[status];
+	return <Icon className="size-3.5" aria-hidden />;
+}
