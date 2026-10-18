@@ -16,6 +16,16 @@
 			"cache": false,
 			"persistent": true
 		},
+		"@xhire/web#dev": {
+			"dependsOn": ["^build"],
+			"cache": false,
+			"persistent": true,
+			"with": ["@xhire/web#explorer"]
+		},
+		"explorer": {
+			"cache": false,
+			"persistent": true
+		},
 		"preview": {
 			"dependsOn": ["^build"],
 			"cache": false,
