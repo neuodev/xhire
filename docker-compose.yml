@@ -31,9 +31,8 @@ services:
       timeout: 5s
       retries: 5
 
-  # Two buckets: `temporal-data` for all Temporal data, archived histories and visibility
-  # records under the `archive/history` and `archive/visibility` prefixes; and `xhire`, R2's
-  # bucket of the same name, where Egress uploads interview recordings under `recordings/`.
+  # One bucket for all Temporal data; archived histories and visibility records live under
+  # the `archive/history` and `archive/visibility` prefixes.
   minio-init:
     image: minio/mc:RELEASE.2025-04-08T15-39-49Z
     container_name: xhire-minio-init
@@ -44,9 +43,28 @@ services:
     command:
       - |
         mc alias set local http://minio:9000 minioadmin minioadmin &&
-        mc mb --ignore-existing local/temporal-data &&
-        mc mb --ignore-existing local/xhire
+        mc mb --ignore-existing local/temporal-data
     restart: "no"
+
+  # The local R2 over the S3 API (r2dev/), for Egress's uploads: it writes into web's local
+  # bucket, the files `pnpm web dev` keeps under web/.wrangler/state/v3/r2, so recordings sit in
+  # the same `xhire` bucket web's Worker and the engine read. That bucket exists once web has
+  # stored a first file (a CV upload). http://localhost:9100/xhire/<key> reads an object back.
+  r2dev:
+    build:
+      context: .
+      dockerfile: r2dev/Dockerfile
+    image: xhire-r2dev
+    container_name: xhire-r2dev
+    restart: unless-stopped
+    environment:
+      - R2_DIR=/r2
+      - R2_BUCKET=xhire
+      - PORT=9100
+    volumes:
+      - ./web/.wrangler/state/v3/r2:/r2
+    ports:
+      - "127.0.0.1:9100:9100"
 
   # Single process running every Temporal service role. Persistence is two SQLite files
   # under /data, created on first boot, so there is no database container or migrate step.
@@ -168,19 +186,18 @@ services:
     restart: unless-stopped
 
   # Records interviews: an audio-only room composite (both voices in one file, without Chrome)
-  # and the candidate's camera track as it is, uploaded to MinIO's `xhire` bucket. It joins
-  # rooms like a participant, so it shares LiveKit's network for the 127.0.0.1 media
-  # candidates. On production it runs on Cloudflare Containers (invoker/), one per interview.
+  # and the candidate's camera track as it is, uploaded through r2dev to web's local `xhire`
+  # bucket. It joins rooms like a participant, so it shares LiveKit's network for the 127.0.0.1
+  # media candidates. On production it runs on Cloudflare Containers (invoker/), one per
+  # interview, and uploads to R2.
   egress:
     image: livekit/egress:v1.15.0
     container_name: xhire-egress
     restart: unless-stopped
     network_mode: "service:livekit"
     depends_on:
-      livekit:
-        condition: service_started
-      minio-init:
-        condition: service_completed_successfully
+      - livekit
+      - r2dev
     environment:
       - EGRESS_CONFIG_FILE=/etc/egress.yaml
     configs:
@@ -220,10 +237,11 @@ configs:
       logging:
           level: info
 
-  # Egress, with LiveKit's local key pair, uploading to MinIO as R2's stand-in. Its health
-  # check (GET / on 9090) lists the active egresses, which is how the invoker tells, on
-  # production, that a container is idle and can stop. An interview that runs past the
-  # session limit ends its egress there, so a stuck room never records for ever.
+  # Egress, with LiveKit's local key pair, uploading to r2dev as R2's stand-in; r2dev checks no
+  # credentials, but the S3 client signs every request, so it gets the same dev pair. Its health check
+  # (GET / on 9090) lists the active egresses, which is how the invoker tells, on production,
+  # that a container is idle and can stop. An interview that runs past the session limit ends
+  # its egress there, so a stuck room never records for ever.
   egress_config:
     content: |
       api_key: devkey
@@ -236,10 +254,10 @@ configs:
           file_output_max_duration: 1h
       storage:
           s3:
-              access_key: minioadmin
-              secret: minioadmin
-              region: us-east-1
-              endpoint: http://minio:9000
+              access_key: devkey
+              secret: secret
+              region: auto
+              endpoint: http://r2dev:9100
               bucket: xhire
               force_path_style: true
       logging:

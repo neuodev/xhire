@@ -1,0 +1,22 @@
+{
+	"name": "@xhire/r2dev",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc && tsc-alias",
+		"start": "node dist/main.js",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"@xhire/common": "workspace:*",
+		"zod": "4.6.5"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.0",
+		"@vitest/coverage-v8": "4.1.11",
+		"tsc-alias": "1.9.5",
+		"typescript": "7.0.2",
+		"vitest": "4.1.11"
+	}
+}

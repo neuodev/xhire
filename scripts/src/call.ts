@@ -1,7 +1,7 @@
 /**
  * Prints a link to a test voice call with our agent on LiveKit's test page, using the local
  * LiveKit server from agents/.env. The call is about a made-up application, so its recordings
- * land under recordings/<a new uuid>/ in MinIO's xhire bucket.
+ * land under recordings/<a new uuid>/ in web's local xhire bucket, through r2dev.
  *
  * Usage: pnpm scripts call -- [task] [locale]
  *   task    a voice task in @xhire/common. Default: screening-interview

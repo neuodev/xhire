@@ -17,6 +17,7 @@
 		"agents": "turbo run --filter=@xhire/agents",
 		"engine": "turbo run --filter=@xhire/engine",
 		"invoker": "turbo run --filter=@xhire/invoker",
+		"r2dev": "turbo run --filter=@xhire/r2dev",
 		"temporal": "turbo run --filter=@xhire/temporal",
 		"scripts": "turbo run --filter=@xhire/scripts",
 		"common": "turbo run --filter=@xhire/common",

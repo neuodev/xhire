@@ -18,8 +18,9 @@ import {
 import { config } from "@/config";
 
 /**
- * Records a call with LiveKit Egress, which uploads to the bucket in its own settings: MinIO's
- * `xhire` locally (docker-compose.yml), R2's `xhire` in production. Each call has its folder:
+ * Records a call with LiveKit Egress, which uploads to the bucket in its own settings: the
+ * `xhire` bucket, web's local one through r2dev in development (docker-compose.yml), R2's in
+ * production. Each call has its folder:
  *
  *   recordings/<application id>/<room>/audio-<start>.ogg                  both voices, mixed
  *   recordings/<application id>/<room>/camera-<track id>-<start>.webm     the candidate's camera
