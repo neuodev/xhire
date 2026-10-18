@@ -31,35 +31,35 @@ import {
 export function draftingTools(scope: AgentScope): Tool[] {
 	return [
 		defineTool({
-			name: "get_job",
+			name: "get-job",
 			description: DESCRIPTIONS.get,
 			input: z.strictObject({}),
 			readOnly: true,
 			run: () => readDraft(scope),
 		}),
 		defineTool({
-			name: "update_job",
+			name: "update-job",
 			description: DESCRIPTIONS.update,
 			input: UpdateInput,
 			readOnly: false,
 			run: async (patch) => updateJob(await claim(scope), patch),
 		}),
 		defineTool({
-			name: "set_location",
+			name: "set-location",
 			description: DESCRIPTIONS.location,
 			input: LocationInput,
 			readOnly: false,
 			run: async (place) => setLocation(await claim(scope), place),
 		}),
 		defineTool({
-			name: "set_skills",
+			name: "set-skills",
 			description: DESCRIPTIONS.skills,
 			input: SkillsInput,
 			readOnly: false,
 			run: async (args) => setSkills(await claim(scope), args),
 		}),
 		defineTool({
-			name: "set_budget",
+			name: "set-budget",
 			description: DESCRIPTIONS.budget,
 			input: BudgetInput,
 			readOnly: false,
