@@ -3,12 +3,22 @@ import { application, memoryDb } from "@test/db";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview/fixtures";
 import { pdf } from "@test/pdf";
 import { models } from "@xhire/db/node";
+import type { NewInterview } from "@xhire/db/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { type Applicant, loadApplication } from "@/activities/application";
-import { collectPlan, planKey, requestPlan, StoredPlanSchema } from "@/activities/interview";
-import type { Plan } from "@/interview/plan";
+import {
+	askForPlan,
+	collectPlan,
+	endInterview,
+	expireInterview,
+	readPlanSources,
+	saveInterview,
+	storePlan,
+	storePlanPrompt,
+} from "@/activities/interview";
+import { type Plan, StoredPlanSchema } from "@/interview/plan";
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -24,6 +34,14 @@ const USAGE = {
 	output_tokens: 3_000,
 	cache_creation_input_tokens: 1_500,
 	cache_read_input_tokens: 0,
+};
+
+/** The tokens of USAGE, as the engine counts them. */
+const TOKENS = {
+	inputTokens: 9_000,
+	outputTokens: 3_000,
+	cacheWriteTokens: 1_500,
+	cacheReadTokens: 0,
 };
 
 /** Sonnet's answer, writing `answer` as the plan. */
@@ -115,29 +133,46 @@ afterAll(() => {
 	vi.unstubAllEnvs();
 });
 
-describe("requestPlan", () => {
-	it("asks Sonnet with the cached instructions and her sources, and keeps the plan", async () => {
+describe("readPlanSources", () => {
+	it("gives the job, her CV, the texts Clef read, and what screening found", async () => {
 		const applicant = await sara();
 		await screen(applicant);
+
+		const message = await readPlanSources({ applicant, now: NOW });
+
+		expect(message).toContain("Role: Senior Backend Engineer");
+		expect(message).toContain("Sara Ahmed\nBackend Engineer at Paymob");
+		expect(message).toContain("Headline: Payments engineer");
+		expect(message).toContain("## Repository 1: ledger");
+		expect(message).toContain("- flag gap: from 2020-06, to 2021-04, months 10");
+	});
+
+	it("says what is missing when nothing was screened", async () => {
+		const message = await readPlanSources({ applicant: await sara(), now: NOW });
+
+		expect(message).toContain("(no LinkedIn)");
+		expect(message).toContain("- not screened");
+	});
+});
+
+describe("storePlanPrompt", () => {
+	it("keeps the text Sonnet reads under the key the workflow names", async () => {
+		await storePlanPrompt({ key: "prompts/0b6f/interviews/7c1e/plan.txt", text: "# Job" });
+
+		expect(text("prompts/0b6f/interviews/7c1e/plan.txt")).toBe("# Job");
+	});
+});
+
+describe("askForPlan", () => {
+	it("asks Sonnet with the cached instructions, and reads and reviews its answer", async () => {
 		const posted = serve(plan());
 
-		const planned = await requestPlan({ applicant, interviewId: INTERVIEW, now: NOW });
+		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job\n\nSara" });
 
-		const prompt = `prompts/${applicant.applicationId}/interviews/${INTERVIEW}/plan.txt`;
-		expect(planned).toEqual({
-			kind: "planned",
-			key: planKey(applicant.applicationId, INTERVIEW),
-			request: {
-				model: "claude-sonnet-5-5",
-				mode: "direct",
-				prompt,
-				inputTokens: 9_000,
-				outputTokens: 3_000,
-				cacheWriteTokens: 1_500,
-				cacheReadTokens: 0,
-			},
+		expect(asked).toEqual({
+			kind: "answered",
+			answer: { plan: plan(), failed: [], tokens: TOKENS },
 		});
-
 		const [request] = posted;
 		expect(request?.model).toBe("claude-sonnet-5-5");
 		expect(request?.system.at(0)?.cache_control).toEqual({ type: "ephemeral" });
@@ -145,75 +180,75 @@ describe("requestPlan", () => {
 			effort: "medium",
 			format: { type: "json_schema" },
 		});
-		const sent = request?.messages.at(0)?.content;
-		expect(sent).toContain("Sara Ahmed\nBackend Engineer at Paymob");
-		expect(sent).toContain("Headline: Payments engineer");
-		expect(sent).toContain("## Repository 1: ledger");
-		expect(sent).toContain("- flag gap: from 2020-06, to 2021-04, months 10");
-		expect(text(prompt)).toBe(sent);
-
-		const kept = text(planKey(applicant.applicationId, INTERVIEW));
-		if (kept === null) throw new Error("the plan should be kept");
-		expect(StoredPlanSchema.parse(JSON.parse(kept))).toEqual({
-			version: 1,
-			model: "claude-sonnet-5-5",
-			prompt,
-			createdAt: NOW,
-			plan: plan(),
-		});
+		expect(request?.messages).toEqual([{ role: "user", content: "# Job\n\nSara" }]);
 	});
 
-	it("writes the plan from what there is, when nothing was screened", async () => {
-		const applicant = await sara();
-		const posted = serve(plan());
-
-		expect(await requestPlan({ applicant, interviewId: INTERVIEW, now: NOW })).toMatchObject({
-			kind: "planned",
-		});
-		const sent = posted.at(0)?.messages.at(0)?.content;
-		expect(sent).toContain("(no LinkedIn)");
-		expect(sent).toContain("- not screened");
-	});
-
-	it("rejects a plan that breaks a rule, with the rules it broke, and keeps nothing", async () => {
-		const applicant = await sara();
+	it("names the rules a plan breaks", async () => {
 		const checks = {
 			...plan().checks,
 			grounded: { rationale: "The AI question is generic.", isSatisfied: false },
 		};
 		serve(plan({ checks }));
 
-		const rejected = await requestPlan({ applicant, interviewId: INTERVIEW, now: NOW });
+		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job" });
 
-		expect(rejected).toMatchObject({
-			kind: "rejected",
-			failed: [{ key: "grounded", rationale: "The AI question is generic." }],
-			request: { model: "claude-sonnet-5-5", mode: "direct" },
+		expect(asked).toMatchObject({
+			kind: "answered",
+			answer: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
 		});
-		expect(text(planKey(applicant.applicationId, INTERVIEW))).toBeNull();
 	});
 });
 
 describe("collectPlan", () => {
-	it("keeps the plan its batch answered, as a batched request", async () => {
-		const { applicationId } = await sara();
+	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		const planned = await collectPlan({
-			batchId: "msgbatch_1",
+		expect(await collectPlan("msgbatch_1")).toEqual({ plan: plan(), failed: [], tokens: TOKENS });
+	});
+});
+
+describe("storePlan", () => {
+	it("keeps the plan under the key the workflow names, as the agent reads it", async () => {
+		const stored = {
+			version: 1,
+			model: "claude-sonnet-5-5",
+			prompt: "prompts/0b6f/interviews/7c1e/plan.txt",
+			createdAt: NOW,
+			plan: plan(),
+		};
+
+		await storePlan({ key: "interviews/0b6f/7c1e/plan.json", plan: stored });
+
+		const kept = text("interviews/0b6f/7c1e/plan.json");
+		if (kept === null) throw new Error("the plan should be kept");
+		expect(StoredPlanSchema.parse(JSON.parse(kept))).toEqual(stored);
+	});
+});
+
+describe("saveInterview, endInterview, expireInterview", () => {
+	it("invite the candidate in D1, then end the interview, or expire it", async () => {
+		const { applicationId } = await sara();
+		const invitation: Omit<NewInterview, "id"> = {
 			applicationId,
-			interviewId: INTERVIEW,
-			now: NOW,
+			kind: "screening",
+			plan: "interviews/0b6f/plan.json",
+			invitedAt: NOW,
+			expiresAt: NOW + 1,
+		};
+		const ended = crypto.randomUUID();
+		await saveInterview({ ...invitation, id: ended });
+
+		await endInterview({ id: ended, reason: "covered", endedAt: NOW });
+
+		expect(await models.interviews.get(ended)).toMatchObject({
+			status: "completed",
+			endReason: "covered",
 		});
 
-		expect(planned).toMatchObject({
-			kind: "planned",
-			key: planKey(applicationId, INTERVIEW),
-			request: {
-				mode: "batch",
-				prompt: `prompts/${applicationId}/interviews/${INTERVIEW}/plan.txt`,
-			},
-		});
-		expect(text(planKey(applicationId, INTERVIEW))).not.toBeNull();
+		const other = await loadApplication(await application({ linkedin: "omar" }));
+		const expired = crypto.randomUUID();
+		await saveInterview({ ...invitation, applicationId: other.applicationId, id: expired });
+		await expireInterview({ id: expired, endedAt: NOW + 1 });
+		expect(await models.interviews.get(expired)).toMatchObject({ status: "expired" });
 	});
 });

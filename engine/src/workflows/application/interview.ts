@@ -1,20 +1,30 @@
 import { ActivityFailure, ApplicationFailure, log, uuid4 } from "@temporalio/workflow";
-import { safeAsync } from "@xhire/common";
+import { type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import type { Planned } from "@/activities/interview";
+import {
+	PLAN_MODEL,
+	PLAN_VERSION,
+	type PlanAnswer,
+	planKey,
+	type StoredPlan,
+} from "@/interview/plan";
+import { promptKey } from "@/screening/prompts";
 import type { Spent } from "@/screening/screened";
 import {
+	askForPlan,
 	cancelCharge,
 	collectPlan,
 	endInterview,
 	expireInterview,
 	holdCharge,
 	loadApplication,
+	readPlanSources,
 	recordUsage,
-	requestPlan,
 	saveInterview,
 	settleCharge,
+	storePlan,
+	storePlanPrompt,
 } from "@/workflows/application/activities";
 import type { ApplicationState } from "@/workflows/application/state";
 import { usageRows } from "@/workflows/application/usage";
@@ -86,40 +96,60 @@ export async function invite(state: ApplicationState): Promise<void> {
 }
 
 /**
- * Asks Sonnet for the plan up to MAX_PLAN_ATTEMPTS times, recording what each request cost;
- * the key of the plan kept, or null when none was.
+ * Writes the interview's plan: reads its sources, stores the text Sonnet reads, then asks Sonnet
+ * up to MAX_PLAN_ATTEMPTS times, recording what each answer cost, and stores the first plan that
+ * breaks no rule. The key of the plan stored, or null when none was.
  */
 async function writePlan(applicant: Applicant, interviewId: string): Promise<string | null> {
+	const { applicationId } = applicant;
+	const message = await readPlanSources({ applicant, now: Date.now() });
+	const prompt = promptKey(applicationId, "interviews", interviewId, "plan");
+	await storePlanPrompt({ key: prompt, text: message });
+
 	for (let attempt = 1; attempt <= MAX_PLAN_ATTEMPTS; attempt++) {
-		const planned = await askForPlan(applicant, interviewId);
-		if (planned === null) {
+		const answered = await answer(interviewId, message);
+		if (answered === null) {
 			log.warn("The plan's batch ended unanswered", { attempt });
 			continue;
 		}
+		const { answer: planned, mode } = answered;
+		// The workflow's clock, which replays the same.
 		const now = Date.now();
-		const spent: Spent[] = [{ ...planned.request, task: "interview-plan" }];
+		const spent: Spent[] = [
+			{ model: PLAN_MODEL, mode, prompt, ...planned.tokens, task: "interview-plan" },
+		];
 		await recordUsage(usageRows({ applicant, phase: "interview", spent, now }));
-		if (planned.kind === "planned") return planned.key;
-		log.warn("Sonnet's plan broke a rule", { attempt, failed: planned.failed });
+		if (planned.failed.length > 0) {
+			log.warn("Sonnet's plan broke a rule", { attempt, failed: planned.failed });
+			continue;
+		}
+		const key = planKey(applicationId, interviewId);
+		const plan: StoredPlan = {
+			version: PLAN_VERSION,
+			model: PLAN_MODEL,
+			prompt,
+			createdAt: now,
+			plan: planned.plan,
+		};
+		await storePlan({ key, plan });
+		return key;
 	}
 	return null;
 }
 
 /**
- * One plan from Sonnet: answered at once (development), or batched and collected once its batch
- * has ended (production). Null when the batch ended without answering, which is worth asking
- * again; any other failure is thrown.
+ * One answer from Sonnet, and how it was sent: at once (development), or batched and collected
+ * once its batch has ended (production). Null when the batch ended without answering, which is
+ * worth asking again; any other failure is thrown.
  */
-async function askForPlan(applicant: Applicant, interviewId: string): Promise<Planned | null> {
-	const now = Date.now();
-	const requested = await requestPlan({ applicant, interviewId, now });
-	if (requested.kind !== "batched") return requested;
-	const { batchId } = requested;
-	const { applicationId } = applicant;
-	const collected = await safeAsync(() =>
-		collectPlan({ batchId, applicationId, interviewId, now }),
-	);
-	if (!collected.errored()) return collected.unwrap();
+async function answer(
+	interviewId: string,
+	message: string,
+): Promise<{ answer: PlanAnswer; mode: RequestMode } | null> {
+	const asked = await askForPlan({ interviewId, message });
+	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
+	const collected = await safeAsync(() => collectPlan(asked.batchId));
+	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
 	const error = collected.error();
 	if (unanswered(error)) return null;
 	throw error;

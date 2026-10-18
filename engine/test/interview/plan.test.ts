@@ -2,7 +2,7 @@ import { ORDER, plan, section } from "@test/interview/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";
-import { INTERVIEW_SECTIONS, MUST_MINUTES, PlanSchema, review } from "@/interview/plan";
+import { INTERVIEW_SECTIONS, MUST_MINUTES, PlanSchema, planKey, review } from "@/interview/plan";
 
 describe("PlanSchema", () => {
 	it("reads a plan, and asks its fields in ARQ's order: recap, evidence, answer, checks", () => {
@@ -34,6 +34,12 @@ describe("PlanSchema", () => {
 		]);
 		const { "reusable-abstraction": _, ...missing } = plan().sections;
 		expect(PlanSchema.safeParse({ ...plan(), sections: missing }).success).toBe(false);
+	});
+});
+
+describe("planKey", () => {
+	it("keeps the plan under the application and the interview", () => {
+		expect(planKey("0b6f", "7c1e")).toBe("interviews/0b6f/7c1e/plan.json");
 	});
 });
 

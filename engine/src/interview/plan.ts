@@ -1,4 +1,11 @@
-import { type Check, check, type FailedCheck, failedChecks } from "@xhire/common";
+import {
+	type Check,
+	check,
+	type FailedCheck,
+	failedChecks,
+	type Model,
+	type Tokens,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -15,6 +22,17 @@ import { z } from "zod";
 
 /** The version of the plan's schema and prompt, saved with each plan. */
 export const PLAN_VERSION = 1;
+
+/** The model that writes the plan. */
+export const PLAN_MODEL: Model = "claude-sonnet-5-5";
+
+/**
+ * Where an interview's plan is kept in the bucket, for the agent to read during the call:
+ *   planKey("0b6f…", "7c1e…") → interviews/0b6f…/7c1e…/plan.json
+ */
+export function planKey(applicationId: string, interviewId: string): string {
+	return `interviews/${applicationId}/${interviewId}/plan.json`;
+}
 
 /** The interview's length, in minutes, as the cost model plans it (web/src/cost/call.ts). */
 export const INTERVIEW_MINUTES = 15;
@@ -209,6 +227,25 @@ export const PlanSchema = z.strictObject({
 });
 
 export type Plan = z.infer<typeof PlanSchema>;
+
+/**
+ * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), and
+ * the tokens it took.
+ */
+export type PlanAnswer = { plan: Plan; failed: FailedCheck[]; tokens: Tokens };
+
+/** A plan as it is kept in the bucket, under planKey: the plan, and how it was made. */
+export const StoredPlanSchema = z.strictObject({
+	version: z.number().int().positive(),
+	model: z.string(),
+	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
+	prompt: z.string(),
+	/** When it was written, in ms since the epoch: the workflow's clock. */
+	createdAt: z.number().int(),
+	plan: PlanSchema,
+});
+
+export type StoredPlan = z.infer<typeof StoredPlanSchema>;
 
 /**
  * Every rule the plan breaks: those the model said it breaks (its checks), then those our code
