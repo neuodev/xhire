@@ -1,6 +1,7 @@
 import type { Message } from "@anthropic-ai/sdk/resources/messages";
-import type { FailedCheck, Model, RequestMode } from "@xhire/common";
+import type { FailedCheck, InterviewEndReason, Model, RequestMode } from "@xhire/common";
 import { models } from "@xhire/db/node";
+import type { NewInterview } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { Applicant } from "@/activities/application";
@@ -14,7 +15,9 @@ import type { ModelRequest } from "@/screening/screened";
 
 /**
  * The interview activities: writing the screening interview's plan with Sonnet (interview/plan.ts)
- * and keeping it in the bucket, where the agent reads it during the call.
+ * and keeping it in the bucket, where the agent reads it during the call; then inviting the
+ * candidate, and ending or expiring the interview, in D1 (`saveInterview`, `endInterview`,
+ * `expireInterview`).
  *
  * Writing it takes one activity in development and two in production, as the Anthropic client
  * sends the request (clients/anthropic.ts):
@@ -209,4 +212,23 @@ async function keep({
 	};
 	await putObject({ key, bytes: encoder.encode(JSON.stringify(stored)), contentType: JSON_TYPE });
 	return { kind: "planned", key, request };
+}
+
+/** Invites the candidate to the interview, its plan written: once, however often retried. */
+export async function saveInterview(interview: NewInterview): Promise<void> {
+	await models.interviews.invite(interview);
+}
+
+/** The agent ended the interview, for this reason: completed, once. */
+export async function endInterview(ended: {
+	id: string;
+	reason: InterviewEndReason;
+	endedAt: number;
+}): Promise<void> {
+	await models.interviews.end(ended);
+}
+
+/** The interview's time to join ran out: expired, unless it was completed meanwhile. */
+export async function expireInterview(expired: { id: string; endedAt: number }): Promise<void> {
+	await models.interviews.expire(expired);
 }

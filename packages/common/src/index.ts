@@ -4,6 +4,7 @@ export * from "@/array";
 export * from "@/clef";
 export * from "@/graphql";
 export * from "@/ids";
+export * from "@/interview";
 export * from "@/once";
 export * from "@/pricing";
 export * from "@/prompt";

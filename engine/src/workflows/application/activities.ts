@@ -90,8 +90,53 @@ const CREDIT: ActivityOptions = {
 	},
 };
 
-export const { loadApplication, saveScreening, recordUsage, settleCharge, cancelCharge } =
-	proxyActivities<typeof activities>(DATABASE);
+/**
+ * Asking Sonnet for the interview's plan: in development it answers in the same call, in a
+ * minute or two; in production the request only goes into a batch, in seconds. A rate limit or
+ * an overloaded API passes, so a few more tries, well spaced.
+ */
+const PLANNING: ActivityOptions = {
+	startToCloseTimeout: "5 minutes",
+	retry: {
+		maximumAttempts: 3,
+		initialInterval: "30 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "5 minutes",
+	},
+};
+
+/**
+ * Collecting a batch's answer: each attempt asks whether the batch has ended, in seconds, and
+ * throws the retryable BatchPending until it has. The retries are the poll, adding nothing to
+ * the run's history: a minute after the request at first, then twice as long each time, at
+ * most ten minutes apart, so a batch ending after 40 minutes is found at the 45th. Anthropic
+ * answers a batch within 24 hours or expires it, so the attempts stop after 25.
+ */
+const BATCH: ActivityOptions = {
+	startToCloseTimeout: "1 minute",
+	scheduleToCloseTimeout: "25 hours",
+	// No maximumAttempts: the schedule-to-close timeout ends them.
+	retry: {
+		initialInterval: "1 minute",
+		backoffCoefficient: 2,
+		maximumInterval: "10 minutes",
+	},
+};
+
+export const {
+	loadApplication,
+	saveScreening,
+	recordUsage,
+	settleCharge,
+	cancelCharge,
+	saveInterview,
+	endInterview,
+	expireInterview,
+} = proxyActivities<typeof activities>(DATABASE);
+
+export const { requestPlan } = proxyActivities<typeof activities>(PLANNING);
+
+export const { collectPlan } = proxyActivities<typeof activities>(BATCH);
 
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 

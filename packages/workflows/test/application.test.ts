@@ -27,4 +27,16 @@ describe("the application workflow", () => {
 		expect(ApplicationEventSchema.parse({ kind: "applied" })).toEqual({ kind: "applied" });
 		expect(ApplicationEventSchema.safeParse({ kind: "hired" }).success).toBe(false);
 	});
+
+	it("takes the end of an interview with its id and the agent's reason", () => {
+		const ended = {
+			kind: "interview-ended",
+			interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+			reason: "covered",
+		};
+
+		expect(ApplicationEventSchema.parse(ended)).toEqual(ended);
+		expect(ApplicationEventSchema.safeParse({ ...ended, reason: "bored" }).success).toBe(false);
+		expect(ApplicationEventSchema.safeParse({ ...ended, interviewId: "1" }).success).toBe(false);
+	});
 });

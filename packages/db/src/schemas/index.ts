@@ -8,6 +8,7 @@ export * from "@/schemas/assessments";
 export * from "@/schemas/budgets";
 export * from "@/schemas/candidates";
 export * from "@/schemas/cvs";
+export * from "@/schemas/interviews";
 export * from "@/schemas/jobs";
 export * from "@/schemas/locations";
 export * from "@/schemas/screenings";
