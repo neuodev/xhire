@@ -15,6 +15,7 @@ export {
 	readGithubProfile,
 	readGithubRepository,
 } from "@/activities/github";
+export { collectPlan, requestPlan } from "@/activities/interview";
 export {
 	judgeLinkedin,
 	scrapeLinkedinComments,
