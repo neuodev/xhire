@@ -11,7 +11,7 @@ import { track } from "@/analytics/client";
 import { platform } from "@/components/call/browser";
 import { MIRRORED } from "@/components/call/camera";
 import { Checklist } from "@/components/call/checklist";
-import { useVoice } from "@/components/call/checks";
+import { useVoice, type Voice as VoiceCheck } from "@/components/call/checks";
 import { chime } from "@/components/call/chime";
 import { type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Access, Drawing } from "@/components/call/drawing";
@@ -29,7 +29,7 @@ type Props = { title: string; task: CallTask; room: Room; join: (tracks: Tracks)
 export function Lobby(props: Props) {
 	const { preview, retry, handOver } = usePreview();
 	useBlocked(props.task, preview.state === "failed" ? preview.problem : null);
-	if (preview.state === "opening") return <Opening title={props.title} />;
+	if (preview.state === "opening") return <Opening title={props.title} room={props.room} />;
 	if (preview.state === "failed") return <Trouble problem={preview.problem} retry={retry} />;
 
 	function join(tracks: Tracks) {
@@ -61,14 +61,14 @@ function Shell({ children }: { children: ReactNode }) {
 	);
 }
 
-/** While the devices open: the browser's prompt pointed out, or the lobby's shape when it asks nothing. */
-function Opening({ title }: { title: string }) {
-	if (!usePrompt()) return <Loading title={title} />;
+/** While the devices open: the browser's prompt pointed out, or the lobby when it asks nothing. */
+function Opening({ title, room }: { title: string; room: Room }) {
+	if (!usePrompt()) return <Loading title={title} room={room} />;
 	return <Asking />;
 }
 
-/** The lobby's shape while the devices open. */
-function Loading({ title }: { title: string }) {
+/** The lobby while the devices open: only the camera and pickers wait for them. */
+function Loading({ title, room }: { title: string; room: Room }) {
 	const t = useTranslations("call.lobby");
 	return (
 		<Shell>
@@ -77,10 +77,7 @@ function Loading({ title }: { title: string }) {
 				<Skeleton className="h-9 w-full" />
 				<span className="sr-only">{t("opening")}</span>
 			</div>
-			<Panel title={title}>
-				<Skeleton className="h-48 w-full rounded-md" />
-				<Skeleton className="h-11 w-28 rounded-pill" />
-			</Panel>
+			<Panel title={title} room={room} voice={null} />
 		</Shell>
 	);
 }
@@ -179,7 +176,6 @@ function CopyLink() {
 
 /** Both devices live: the checks run, and Join opens once the mic hears the candidate. */
 function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) {
-	const t = useTranslations("call");
 	const voice = useVoice(tracks.microphone);
 	useEffect(() => {
 		if (voice.heard) track("lobby-ready", { task });
@@ -191,13 +187,7 @@ function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) 
 				<Tile camera={tracks.camera} speaking={voice.speaking} />
 				<Pickers tracks={tracks} room={room} />
 			</div>
-			<Panel title={title}>
-				<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
-				<p className="text-body-md text-body">{t("recorded")}</p>
-				<Button size="lg" track="join-call" disabled={!voice.heard} onClick={() => join(tracks)}>
-					{t("join")}
-				</Button>
-			</Panel>
+			<Panel title={title} room={room} voice={voice} join={() => join(tracks)} />
 		</Shell>
 	);
 }
@@ -211,12 +201,27 @@ function useAttached(camera: LocalVideoTrack, video: HTMLVideoElement | null): v
 	}, [camera, video]);
 }
 
-/** The call's title above what follows it. */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+/** The title, checks, recording notice and Join; `voice` is null while the devices open. */
+function Panel({
+	title,
+	room,
+	voice,
+	join,
+}: {
+	title: string;
+	room: Room;
+	voice: VoiceCheck | null;
+	join?: () => void;
+}) {
+	const t = useTranslations("call");
 	return (
 		<div className="flex flex-col items-start gap-6">
 			<h1 className="text-heading-md text-ink">{title}</h1>
-			{children}
+			<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
+			<p className="text-body-md text-body">{t("recorded")}</p>
+			<Button size="lg" track="join-call" disabled={!voice?.heard} onClick={join}>
+				{t("join")}
+			</Button>
 		</div>
 	);
 }
