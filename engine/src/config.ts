@@ -113,6 +113,24 @@ export const config = {
 			.parse({ url: process.env.REDIS_URL }),
 	),
 
+	/**
+	 * The web app's public origin, as web's APP_URL: the agent hands recruiters the links to
+	 * their jobs on it (https://xhire.net/<code>).
+	 */
+	app: once(() =>
+		z.strictObject({ url: z.url({ protocol: /^https?$/u }) }).parse({ url: process.env.APP_URL }),
+	),
+
+	/**
+	 * Clerk's Backend API (clients/clerk.ts), which holds people's names and emails: the agent
+	 * reads applicants' from it, as their page does. The instance's secret key, as web's.
+	 */
+	clerk: once(() =>
+		z
+			.strictObject({ secretKey: z.string().min(1) })
+			.parse({ secretKey: process.env.CLERK_SECRET_KEY }),
+	),
+
 	/** Apify runs the LinkedIn scrapers (activities/linkedin). */
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),

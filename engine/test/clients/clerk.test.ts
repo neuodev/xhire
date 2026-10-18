@@ -1,0 +1,70 @@
+import { ApplicationFailure } from "@temporalio/activity";
+import { UserIdSchema } from "@xhire/common";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { readPeople } from "@/clients/clerk";
+
+const SARA = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
+const OMAR = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXb");
+
+beforeEach(() => {
+	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+});
+
+describe("readPeople", () => {
+	it("names each person by their first and last name, with their primary email", async () => {
+		const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			Response.json([
+				{
+					id: SARA,
+					first_name: "Sara",
+					last_name: "Ahmed",
+					primary_email_address_id: "idn_2",
+					email_addresses: [
+						{ id: "idn_1", email_address: "old@example.com" },
+						{ id: "idn_2", email_address: "sara@example.com" },
+					],
+					image_url: "https://img.clerk.com/sara",
+				},
+				{
+					id: OMAR,
+					first_name: null,
+					last_name: null,
+					primary_email_address_id: null,
+					email_addresses: [],
+				},
+			]),
+		);
+
+		const people = await readPeople([SARA, OMAR]);
+
+		expect(people.get(SARA)).toEqual({ name: "Sara Ahmed", email: "sara@example.com" });
+		expect(people.get(OMAR)).toEqual({ name: null, email: null });
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(String(url)).toBe(
+			`https://api.clerk.com/v1/users?limit=100&user_id=${SARA}&user_id=${OMAR}`,
+		);
+		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
+	});
+
+	it("asks for no one when there is no one to read", async () => {
+		const fetch = vi.spyOn(globalThis, "fetch");
+
+		expect((await readPeople([])).size).toBe(0);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("gives up at once when Clerk refuses the key", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Unauthorized", { status: 401 }));
+
+		const error = await readPeople([SARA]).catch((caught: unknown) => caught);
+
+		expect(error).toBeInstanceOf(ApplicationFailure);
+		expect(error).toMatchObject({ type: "ClerkRequestRejected", nonRetryable: true });
+	});
+});

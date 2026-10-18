@@ -1,18 +1,39 @@
 import { newOrgId, newUserId } from "@test/fixtures";
-import { job } from "@test/seed";
 import type { OrgId, UserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Agents } from "@/models/agents";
-import type { AgentBlock, AgentEvent, NewAgentSession } from "@/schemas/agents";
+import type { AgentBlock, AgentEvent, JobSnapshot, NewAgentSession } from "@/schemas/agents";
 
 const agents = new Agents();
 
 /** A recruiter's new session on the agent's page, started at `createdAt`. */
 function newSession(orgId: OrgId, userId: UserId, createdAt = 1): NewAgentSession {
-	return { id: crypto.randomUUID(), orgId, userId, jobId: null, createdAt };
+	return { id: crypto.randomUUID(), orgId, userId, createdAt };
 }
+
+/** A draft as a job block keeps it, with its first stage capped. */
+const STAFF_ENGINEER: JobSnapshot = {
+	id: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+	status: "draft",
+	role: "Staff Engineer",
+	description: null,
+	seniority: "lead",
+	employmentType: null,
+	workplace: "remote",
+	location: null,
+	skills: [
+		{ id: "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e", name: { ar: null, en: "Go" }, iconUrl: null },
+	],
+	budget: {
+		"candidate-analysis": 150,
+		"screening-interview": null,
+		assessment: null,
+		"technical-interview": null,
+	},
+	link: null,
+};
 
 /** The block as an event of the session, at `seq`, written at that time. */
 function event(sessionId: string, seq: number, block: AgentBlock): AgentEvent {
@@ -20,12 +41,14 @@ function event(sessionId: string, seq: number, block: AgentBlock): AgentEvent {
 }
 
 /**
- * One exchange with every kind of block: the recruiter asks to publish, the agent thinks and
- * calls publish-job, the recruiter approves, the tool answers, and the agent replies.
+ * One exchange with every kind of block: on a job's page, the recruiter asks to publish it, the
+ * agent thinks and calls publish-job, the recruiter approves, the tool answers, the agent
+ * replies, and the next turn fails.
  */
 function exchange(sessionId: string): AgentEvent[] {
 	const blocks: AgentBlock[] = [
-		{ kind: "user-message", text: "Publish the Staff Engineer job" },
+		{ kind: "job", job: STAFF_ENGINEER },
+		{ kind: "user-message", text: "Publish this job" },
 		{ kind: "thinking", text: "The draft has every field.", signature: "EqQBCkgIARABGAIi" },
 		{ kind: "redacted-thinking", data: "EmwKAhgBEgy3va3" },
 		{ kind: "tool-call", callId: "toolu_01", tool: "publish-job", input: { jobId: "j1" } },
@@ -37,6 +60,7 @@ function exchange(sessionId: string): AgentEvent[] {
 			failed: false,
 		},
 		{ kind: "assistant-message", text: "It's live." },
+		{ kind: "error", reason: "failed" },
 	];
 	return blocks.map((block, index) => event(sessionId, index + 1, block));
 }
@@ -91,10 +115,7 @@ describe("Agents", () => {
 			.select(["kind", "body"])
 			.where("id", "=", first.id)
 			.executeTakeFirstOrThrow();
-		expect(row).toEqual({
-			kind: "user-message",
-			body: '{"text":"Publish the Staff Engineer job"}',
-		});
+		expect(row).toEqual({ kind: "job", body: JSON.stringify({ job: STAFF_ENGINEER }) });
 	});
 
 	it("adds nothing twice when a write is retried", async () => {
@@ -152,25 +173,22 @@ describe("Agents", () => {
 		]);
 
 		const read = await agents.session({ orgId, userId, id: session.id });
-		expect(read?.updatedAt).toBe(107);
+		expect(read?.updatedAt).toBe(109);
 	});
 
-	it("lists the recruiter's sessions, the latest first, and those of a job", async () => {
+	it("lists the recruiter's sessions, the one with the latest event first", async () => {
 		const orgId = newOrgId();
 		const userId = newUserId();
-		const draft = await job(orgId, { publish: false });
 		const older = newSession(orgId, userId, 1);
-		const newer = { ...newSession(orgId, userId, 2), jobId: draft.id };
+		const newer = newSession(orgId, userId, 2);
 		const someoneElses = newSession(orgId, newUserId(), 3);
 		await Promise.all([older, newer, someoneElses].map((session) => agents.open(session)));
 		await agents.append([event(older.id, 1, { kind: "user-message", text: "Hi" })]);
 
 		const all = await agents.sessions({ orgId, userId, limit: 10 });
-		const ofJob = await agents.sessions({ orgId, userId, jobId: draft.id, limit: 10 });
 		const latest = await agents.sessions({ orgId, userId, limit: 1 });
 
 		expect(all.map((session) => session.id)).toEqual([older.id, newer.id]);
-		expect(ofJob.map((session) => session.id)).toEqual([newer.id]);
 		expect(latest.map((session) => session.id)).toEqual([older.id]);
 	});
 

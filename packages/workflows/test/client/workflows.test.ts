@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AgentArgsSchema, type AgentInput } from "@/agent";
 import { Workflows } from "@/client";
 
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
@@ -55,6 +56,46 @@ describe("workflows.application.signal", () => {
 		const fetch = respond(200, { runId: "run" });
 
 		await expect(workflows.application.signal("1", { kind: "applied" })).rejects.toThrow();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("workflows.agent.send", () => {
+	const sessionId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
+	const args = AgentArgsSchema.parse({
+		sessionId,
+		orgId: "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
+		userId: "user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
+		locale: "en",
+	});
+	const message: AgentInput = {
+		kind: "message",
+		id: applicationId,
+		text: "Publish it",
+		jobId: null,
+	};
+
+	it("hands the session's run the input, starting it under the session's id", async () => {
+		const fetch = respond(200, { runId: "run", started: true });
+
+		expect(await workflows.agent.send(args, message)).toBe("started");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/agent-${sessionId}/signal-with-start/agent-input`,
+		);
+		expect(JSON.parse(String(init?.body))).toEqual({
+			workflowType: { name: "agent" },
+			taskQueue: { name: "main" },
+			input: [args],
+			signalInput: [message],
+		});
+	});
+
+	it("refuses an empty message before calling Temporal", async () => {
+		const fetch = respond(200, { runId: "run" });
+
+		await expect(workflows.agent.send(args, { ...message, text: " " })).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

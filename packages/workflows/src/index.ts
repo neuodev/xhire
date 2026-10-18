@@ -3,6 +3,7 @@
  * ends of a workflow must agree on. Free of any runtime, so the engine's workflow code
  * imports it inside Temporal's sandbox. Web starts workflows with `@xhire/workflows/client`.
  */
+export * from "@/agent";
 export * from "@/application";
 export * from "@/payloads";
 export * from "@/temporal";

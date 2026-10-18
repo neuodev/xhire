@@ -17,6 +17,7 @@ import { proxyActivities } from "@temporalio/workflow";
 
 import type * as activities from "@/activities";
 
+export { agent } from "@/workflows/agent";
 export { application } from "@/workflows/application";
 
 /**

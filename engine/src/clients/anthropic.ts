@@ -172,7 +172,7 @@ export function answerOf<T>(message: Message, schema: z.ZodType<T>): Answered<T>
  * The tokens a message took, by how each is billed. The API leaves the cache counts null when
  * the request used no cache: no tokens.
  */
-function tokensOf({ usage }: Message): Tokens {
+export function tokensOf({ usage }: Message): Tokens {
 	return {
 		inputTokens: usage.input_tokens,
 		outputTokens: usage.output_tokens,

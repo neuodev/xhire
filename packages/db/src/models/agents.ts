@@ -53,28 +53,25 @@ export class Agents {
 		return AgentSessionSchema.parse(row);
 	}
 
-	/**
-	 * The recruiter's latest sessions, the one with the latest event first, up to `limit`; only
-	 * those opened on the job, when one is given.
-	 */
+	/** The recruiter's latest sessions, the one with the latest event first, up to `limit`. */
 	async sessions({
 		orgId,
 		userId,
-		jobId,
 		limit,
 	}: {
 		orgId: OrgId;
 		userId: UserId;
-		jobId?: string;
 		limit: number;
 	}): Promise<AgentSession[]> {
-		let query = db
+		const rows = await db
 			.selectFrom("agentSessions")
 			.selectAll()
 			.where("orgId", "=", orgId)
-			.where("userId", "=", userId);
-		if (jobId !== undefined) query = query.where("jobId", "=", z.uuid().parse(jobId));
-		const rows = await query.orderBy("updatedAt", "desc").orderBy("id").limit(limit).execute();
+			.where("userId", "=", userId)
+			.orderBy("updatedAt", "desc")
+			.orderBy("id")
+			.limit(limit)
+			.execute();
 		return z.array(AgentSessionSchema).parse(rows);
 	}
 
