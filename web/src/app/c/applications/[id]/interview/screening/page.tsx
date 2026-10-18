@@ -1,6 +1,7 @@
 import { interviewProgress, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
@@ -46,6 +47,7 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 			title={t("screening")}
 			progress={progress}
 			back={back}
+			userAgent={(await headers()).get("user-agent")}
 		/>
 	);
 }

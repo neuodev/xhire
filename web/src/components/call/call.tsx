@@ -36,7 +36,7 @@ const ROOM_OPTIONS = {
  * opens it, the task decided there (server/calls.ts); the call only reports the task to
  * analytics. An interview's call shows its topics as the agent moves through them, from
  * `progress` as the page read it (null for a call that is no interview), and once the agent
- * finishes it, the way `back` to the application.
+ * finishes it, the way `back` to the application. `userAgent` is the request's.
  */
 export function Call({
 	task,
@@ -44,12 +44,14 @@ export function Call({
 	title,
 	progress,
 	back,
+	userAgent,
 }: {
 	task: CallTask;
 	connect: () => Promise<Connection>;
 	title: string;
 	progress: InterviewProgress | null;
 	back: string;
+	userAgent: string | null;
 }) {
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
 	// start a new session and end the call.
@@ -110,6 +112,7 @@ export function Call({
 				title={title}
 				progress={progress}
 				back={back}
+				userAgent={userAgent}
 				join={join}
 				end={end}
 				rejoin={() => setStage("lobby")}
@@ -126,6 +129,7 @@ function Screen({
 	title,
 	progress,
 	back,
+	userAgent,
 	join,
 	end,
 	rejoin,
@@ -136,6 +140,7 @@ function Screen({
 	title: string;
 	progress: InterviewProgress | null;
 	back: string;
+	userAgent: string | null;
 	join: (tracks: Tracks) => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
 	rejoin: () => void;
@@ -148,7 +153,10 @@ function Screen({
 			</SessionProvider>
 		);
 	if (stage === "finished") return <Finished back={back} />;
-	if (stage === "lobby") return <Lobby title={title} task={task} room={session.room} join={join} />;
+	if (stage === "lobby")
+		return (
+			<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
+		);
 	if (stage === "left" || stage === "paused")
 		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;
 	return <Notice message={t(stage)} action={t("retry")} onAction={rejoin} />;
