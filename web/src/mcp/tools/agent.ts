@@ -1,7 +1,5 @@
 import "server-only";
 
-import type { UserId } from "@xhire/common";
-import { byStage, models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { defineTool, type Tool } from "@/mcp/tool";
@@ -18,84 +16,110 @@ import {
 	UpdateInput,
 	updateJob,
 } from "@/server/drafting";
+import {
+	addNote,
+	EndInput,
+	endInterview,
+	FinishInput,
+	finishQuestion,
+	DESCRIPTIONS as INTERVIEW_DESCRIPTIONS,
+	type InterviewScope,
+	NoteInput,
+	QuestionInput,
+	readPlan,
+	startQuestion,
+} from "@/server/interviews";
 
 /**
- * Our agent's tools for the job-drafting task. The job and organization come from its
- * token, never from the arguments, so the model cannot reach any other job. Publishing is
- * left to the recruiter, in the dashboard.
- *
- * A new job's page saves nothing until something is written to it, so the job may not exist
- * yet: get_job then reads an empty draft, and the first write creates the job, for the
- * recruiter in the room.
+ * Our agent's tools, one set per task that reaches MCP. What a task acts on comes from the
+ * agent's token, never from the arguments, so the model cannot reach anything else.
  */
-export function draftingTools(scope: AgentScope): Tool[] {
+
+/**
+ * The job-drafting task's tools, on one job of one organization. Publishing is left to the
+ * recruiter, in the dashboard.
+ */
+export function draftingTools(scope: Scope): Tool[] {
 	return [
 		defineTool({
 			name: "get-job",
 			description: DESCRIPTIONS.get,
 			input: z.strictObject({}),
 			readOnly: true,
-			run: () => readDraft(scope),
+			run: () => readJob(scope),
 		}),
 		defineTool({
 			name: "update-job",
 			description: DESCRIPTIONS.update,
 			input: UpdateInput,
 			readOnly: false,
-			run: async (patch) => updateJob(await claim(scope), patch),
+			run: (patch) => updateJob(scope, patch),
 		}),
 		defineTool({
 			name: "set-location",
 			description: DESCRIPTIONS.location,
 			input: LocationInput,
 			readOnly: false,
-			run: async (place) => setLocation(await claim(scope), place),
+			run: (place) => setLocation(scope, place),
 		}),
 		defineTool({
 			name: "set-skills",
 			description: DESCRIPTIONS.skills,
 			input: SkillsInput,
 			readOnly: false,
-			run: async (args) => setSkills(await claim(scope), args),
+			run: (args) => setSkills(scope, args),
 		}),
 		defineTool({
 			name: "set-budget",
 			description: DESCRIPTIONS.budget,
 			input: BudgetInput,
 			readOnly: false,
-			run: async (caps) => setBudget(await claim(scope), caps),
+			run: (caps) => setBudget(scope, caps),
 		}),
 	];
 }
 
-/** The agent's token's scope: the job, and the recruiter a new job is created by. */
-export type AgentScope = Scope & { userId: UserId };
-
-/** What get_job reads of a job not created yet: a draft with nothing decided and no caps. */
-const NEW_DRAFT = {
-	status: "draft",
-	role: null,
-	description: null,
-	seniority: null,
-	employmentType: null,
-	workplace: null,
-	location: null,
-	skills: [],
-	budget: byStage(() => null),
-};
-
-/** The job as saved now, or a new job's empty draft before its first save. */
-async function readDraft(scope: AgentScope) {
-	if ((await models.jobs.get(scope.orgId, scope.jobId)) === null) return NEW_DRAFT;
-	return readJob(scope);
-}
-
 /**
- * Creates the job, empty, before the agent's first write to a new job's page; nothing for a
- * job that exists. Fails like any write to a job no longer a draft.
+ * The screening interview's tools, on one interview: its plan, marking its questions, notes,
+ * and ending it.
  */
-async function claim({ orgId, userId, jobId }: AgentScope): Promise<Scope> {
-	if (!(await models.jobs.ensure(orgId, userId, jobId)))
-		throw new Error("This job is no longer a draft, so it cannot be changed.");
-	return { orgId, jobId };
+export function interviewTools(scope: InterviewScope): Tool[] {
+	return [
+		defineTool({
+			name: "get-plan",
+			description: INTERVIEW_DESCRIPTIONS.plan,
+			input: z.strictObject({}),
+			readOnly: true,
+			run: () => readPlan(scope),
+		}),
+		defineTool({
+			name: "start-question",
+			description: INTERVIEW_DESCRIPTIONS.start,
+			input: QuestionInput,
+			readOnly: false,
+			run: (args) => startQuestion(scope, args),
+		}),
+		defineTool({
+			name: "finish-question",
+			description: INTERVIEW_DESCRIPTIONS.finish,
+			input: FinishInput,
+			readOnly: false,
+			run: (args) => finishQuestion(scope, args),
+		}),
+		defineTool({
+			name: "note",
+			description: INTERVIEW_DESCRIPTIONS.note,
+			input: NoteInput,
+			readOnly: false,
+			run: (args) => addNote(scope, args),
+		}),
+		defineTool({
+			name: "end-interview",
+			description: INTERVIEW_DESCRIPTIONS.end,
+			input: EndInput,
+			readOnly: false,
+			destructive: true,
+			run: (args) => endInterview(scope, args),
+		}),
+	];
 }

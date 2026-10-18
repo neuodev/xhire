@@ -6,7 +6,7 @@ import type { UserId } from "@xhire/common";
 import { hasEarlyAccess } from "@/auth/access";
 import type { Principal } from "@/mcp/principal";
 import type { Tool } from "@/mcp/tool";
-import { draftingTools } from "@/mcp/tools/agent";
+import { draftingTools, interviewTools } from "@/mcp/tools/agent";
 import { recruiterTools } from "@/mcp/tools/recruiter";
 
 /**
@@ -16,12 +16,14 @@ import { recruiterTools } from "@/mcp/tools/recruiter";
 export async function listTools(principal: Principal): Promise<Tool[]> {
 	if (principal.kind === "recruiter") return earlyAccessRecruiterTools(principal.userId);
 	// Our agent: one entry per task that reaches MCP (MCP_TASKS in @xhire/common).
-	switch (principal.task) {
+	const { claims } = principal;
+	switch (claims.task) {
 		case "job-drafting":
-			return draftingTools({
-				orgId: principal.orgId,
-				userId: principal.userId,
-				jobId: principal.jobId,
+			return draftingTools({ orgId: claims.orgId, jobId: claims.jobId });
+		case "screening-interview":
+			return interviewTools({
+				applicationId: claims.applicationId,
+				interviewId: claims.interviewId,
 			});
 	}
 }

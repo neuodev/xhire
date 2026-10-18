@@ -1,7 +1,7 @@
+import { CallSectionSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
-	CallSectionSchema,
 	FIXED_MUST_MINUTES,
 	FIXED_SECTIONS,
 	FIXED_TOPICS,
