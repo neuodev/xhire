@@ -14,7 +14,7 @@ import { Checklist } from "@/components/call/checklist";
 import { useVoice } from "@/components/call/checks";
 import { chime } from "@/components/call/chime";
 import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
-import { Drawing } from "@/components/call/drawings";
+import { Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { type Problem, type Reason, refused } from "@/components/call/problems";
 import { Voice } from "@/components/call/voice";
@@ -88,22 +88,33 @@ function Asking() {
 	);
 }
 
-/** A problem's drawing where the camera would be, then what happened and what to do. */
+/** A problem's drawing, then what happened and what to do. */
 function Trouble({ problem, retry }: { problem: Problem; retry: () => void }) {
 	return (
-		<Shell>
-			<div className="grid aspect-video w-full place-items-center rounded-lg border border-hairline bg-canvas-elevated p-6">
-				<Drawing problem={problem} />
+		<Scene drawing={<Drawing problem={problem} />}>
+			<h1 className="text-heading-md text-ink">
+				<Title problem={problem} />
+			</h1>
+			<Remedy problem={problem} />
+			<Continues problem={problem} />
+			<Fix problem={problem} retry={retry} />
+		</Scene>
+	);
+}
+
+/**
+ * The drawing at its own 320px beside the text, the pair centred. A drawing is 16:9 with its subject
+ * in the middle third, so stretched across the camera's column its empty sides would push the text
+ * far from it.
+ */
+function Scene({ drawing, children }: { drawing: ReactNode; children: ReactNode }) {
+	return (
+		<main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-6 overflow-y-auto p-6 md:flex-row md:gap-0">
+			<div className="w-full max-w-80 shrink-0">{drawing}</div>
+			<div aria-live="polite" className="flex max-w-sm flex-col items-start gap-4">
+				{children}
 			</div>
-			<div aria-live="polite" className="flex flex-col items-start gap-4">
-				<h1 className="text-heading-md text-ink">
-					<Title problem={problem} />
-				</h1>
-				<Remedy problem={problem} />
-				<Continues problem={problem} />
-				<Fix problem={problem} retry={retry} />
-			</div>
-		</Shell>
+		</main>
 	);
 }
 

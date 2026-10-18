@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { Ending } from "@/components/call/call";
-import { Drawing, Paused } from "@/components/call/drawings";
+import { Drawing, Paused } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { diagnose, type Problem, trouble, watch } from "@/components/call/problems";
 import { Button } from "@/components/common/button";
@@ -69,7 +69,9 @@ function Cover({ left }: { left: number }) {
 			aria-labelledby={title}
 			className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-canvas p-6 text-center"
 		>
-			<Picture problem={problem} />
+			<div className="w-full max-w-sm">
+				<Picture problem={problem} />
+			</div>
 			<div aria-live="assertive" className="flex max-w-sm flex-col items-center gap-2">
 				<h2 id={title} className="text-heading-md text-ink">
 					<Heading problem={problem} />

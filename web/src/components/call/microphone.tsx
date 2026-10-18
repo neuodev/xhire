@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
-import { Drawing } from "@/components/call/drawings";
+import { Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { type Problem, trouble, watch } from "@/components/call/problems";
 import { Button } from "@/components/common/button";
@@ -74,7 +74,7 @@ function Body({ problem }: { problem: Problem | null }) {
 	if (problem === null) return null;
 	return (
 		<>
-			<div className="grid place-items-center rounded-md border border-hairline p-4">
+			<div className="grid place-items-center">
 				<Drawing problem={problem} />
 			</div>
 			<Dialog.Title className="pe-8 text-heading-md text-ink">
