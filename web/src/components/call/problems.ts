@@ -105,6 +105,11 @@ export function watch(problem: Problem, retry: () => void): () => void {
 	return () => controller.abort();
 }
 
+/** Whether the candidate has not allowed the devices: the prompt closed, or a block. */
+export function refused({ reason }: Problem): boolean {
+	return reason === "dismissed" || reason === "blocked";
+}
+
 /** The device two flags name; "both" when both or neither are set, since then we cannot tell. */
 export function named(camera: boolean, microphone: boolean): Device {
 	if (camera === microphone) return "both";

@@ -1130,6 +1130,7 @@
 			"asking": "اختر «السماح» عندما يسألك المتصفح.",
 			"hidden": "لم يظهر السؤال؟ اضغط على الأيقونة بجانب العنوان.",
 			"allow": "اسمح",
+			"continues": "سنكمل تلقائيًا بمجرد أن تنتهي.",
 			"copyLink": "انسخ الرابط",
 			"copied": "تم النسخ"
 		},
@@ -1137,8 +1138,7 @@
 			"title": {
 				"mobile": "افتح الرابط من الكمبيوتر",
 				"unsupported": "افتح الرابط في Chrome",
-				"dismissed": "اسمح بالكاميرا والميكروفون",
-				"blocked": "المتصفح يمنع {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
+				"refused": "نحتاج إذنك لاستخدام {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
 				"system": "جهازك يمنع {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
 				"missing": "لم نجد {device, select, camera {كاميرا} microphone {ميكروفونًا} other {كاميرا أو ميكروفونًا}}",
 				"in-use": "تطبيق آخر يستخدم {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا أو الميكروفون}}",
@@ -1147,32 +1147,13 @@
 			"hint": {
 				"mobile": "المقابلة تعمل من الكمبيوتر فقط. انسخ الرابط وافتحه في Chrome أو Edge أو Firefox.",
 				"unsupported": "المقابلة تعمل على Chrome وEdge وFirefox.",
-				"blocked": "اسمح بـ{device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات الموقع في المتصفح.",
-				"dismissed": "المقابلة تحتاجهما معًا.",
+				"refused": "اضغط على الأيقونة في بداية شريط العنوان، واسمح باستخدام {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}.",
 				"system": "اسمح لـ{browser} باستخدام {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات جهازك.",
 				"missing": "وصّل {device, select, camera {كاميرا} microphone {ميكروفونًا} other {واحدًا}}، أو افتح الرابط من كمبيوتر آخر.",
 				"in-use": "اقفله، ثم حاول مرة أخرى.",
 				"other": "حاول مرة أخرى، أو أعد تشغيل المتصفح."
 			},
-			"close": "إغلاق",
-			"steps": {
-				"chromium": {
-					"first": "اضغط على <icon></icon> بجانب العنوان",
-					"second": "فعّل {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
-				},
-				"firefox": {
-					"first": "اضغط على <icon></icon> في شريط العنوان",
-					"second": "ألغِ المنع"
-				},
-				"macos": {
-					"first": "افتح إعدادات النظام › الخصوصية والأمن › {device, select, microphone {الميكروفون} other {الكاميرا}}",
-					"second": "فعّل {browser}"
-				},
-				"windows": {
-					"first": "افتح الإعدادات › الخصوصية والأمان › {device, select, microphone {الميكروفون} other {الكاميرا}}",
-					"second": "فعّل وصول تطبيقات سطح المكتب"
-				}
-			}
+			"close": "إغلاق"
 		}
 	},
 	"interviews": {
