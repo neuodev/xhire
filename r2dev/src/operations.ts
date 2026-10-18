@@ -1,14 +1,17 @@
 import type { Bucket } from "@/bucket";
 import { BAD_REQUEST, NOT_FOUND, S3Error } from "@/errors";
+import { decodeToken, encodeToken, page } from "@/listing";
 import type { Uploads } from "@/uploads";
-import { completed, initiated, partNumbers } from "@/xml";
+import { completed, initiated, listed, partNumbers, quoted } from "@/xml";
 
 /**
- * The S3 operations r2dev answers: the ones LiveKit Egress uploads recordings with, path-style
- * (http://r2dev:9100/<bucket>/<key>), and reading an object back to check it. Each is told apart
- * by its method, whether it names a key, and its query:
+ * The S3 operations r2dev answers: the ones LiveKit Egress uploads recordings with, and the ones
+ * Temporal archives closed workflows with and reads them back, path-style
+ * (http://r2dev:9100/<bucket>/<key>). Each is told apart by its method, whether it names a key,
+ * and its query:
  *
  *   HEAD   /xhire                                  head-bucket
+ *   GET    /xhire?list-type=2&prefix=…             list-objects-v2
  *   PUT    /xhire/<key>                            put-object
  *   POST   /xhire/<key>?uploads                    create-multipart-upload
  *   PUT    /xhire/<key>?partNumber=1&uploadId=…    upload-part
@@ -17,8 +20,8 @@ import { completed, initiated, partNumbers } from "@/xml";
  *   HEAD   /xhire/<key>                            head-object
  *   GET    /xhire/<key>                            get-object
  *
- * Any other request (listing the bucket, deleting or copying an object) matches none, and the
- * server answers S3's NotImplemented.
+ * Any other request (the older ListObjects, deleting or copying an object) matches none, and
+ * the server answers S3's NotImplemented.
  */
 
 const OK = 200;
@@ -26,6 +29,9 @@ const NO_CONTENT = 204;
 
 /** S3 numbers a multipart upload's parts from 1 to 10,000. */
 const MAX_PART_NUMBER = 10_000;
+
+/** The most entries a listing page holds, and how many it holds when MaxKeys is not given. */
+const MAX_KEYS = 1_000;
 
 /** A request to r2dev, as the operations read it. */
 export type Call = {
@@ -60,9 +66,34 @@ type Operation = {
 	answer: (call: Call, context: Context) => Promise<Reply>;
 };
 
-/** An S3 ETag, quoted as S3 sends it: "5d41…" becomes "\"5d41…\"". */
-function quoted(etag: string): string {
-	return `"${etag}"`;
+/**
+ * A listing's page size from its max-keys parameter: at most 1,000, as S3 caps it, and 1,000
+ * without one; anything but a whole number from 0 up is S3's InvalidArgument.
+ *   null → 1,000;  "50" → 50;  "5000" → 1,000;  "0" → 0;  "-1", "x" and "1.5" fail.
+ */
+export function maxKeys(value: string | null): number {
+	if (value === null) return MAX_KEYS;
+	const number = Number(value);
+	if (!Number.isInteger(number) || number < 0)
+		throw new S3Error({
+			status: BAD_REQUEST,
+			code: "InvalidArgument",
+			message: `max-keys ${value} is not a whole number from 0`,
+		});
+	return Math.min(number, MAX_KEYS);
+}
+
+/**
+ * Where a listing starts: after the entry its continuation token names, else after its
+ * start-after key, else from the first entry (null).
+ *   ?continuation-token=dGVtcG9yYWwvYQ  → "temporal/a"
+ *   ?start-after=temporal/a             → "temporal/a"
+ *   (neither)                           → null
+ */
+export function listingStart(query: URLSearchParams): string | null {
+	const token = query.get("continuation-token");
+	if (token !== null) return decodeToken(token);
+	return query.get("start-after");
 }
 
 /**
@@ -126,6 +157,35 @@ export const OPERATIONS: Operation[] = [
 		name: "head-bucket",
 		matches: ({ method, key }) => key === "" && method === "HEAD",
 		answer: async () => ({ status: OK, headers: {} }),
+	},
+	{
+		name: "list-objects-v2",
+		matches: ({ method, key, query }) =>
+			key === "" && method === "GET" && query.get("list-type") === "2",
+		answer: async ({ query }, { bucket, name }) => {
+			// S3: no prefix lists every key; an empty delimiter is none.
+			const prefix = query.get("prefix") ?? "";
+			const delimiter = query.get("delimiter") || null;
+			const size = maxKeys(query.get("max-keys"));
+			const shown = page({
+				objects: await bucket.list(prefix),
+				prefix,
+				delimiter,
+				maxKeys: size,
+				after: listingStart(query),
+			});
+			const next = shown.last === null ? null : encodeToken(shown.last);
+			const xml = listed({
+				bucket: name,
+				prefix,
+				delimiter,
+				maxKeys: size,
+				token: query.get("continuation-token"),
+				next,
+				page: shown,
+			});
+			return { status: OK, headers: {}, xml };
+		},
 	},
 	{
 		name: "upload-part",
