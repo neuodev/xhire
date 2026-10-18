@@ -1,25 +1,74 @@
-import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+
+import type { Listed } from "@/listing";
 
 /**
  * How Miniflare keeps a local R2 bucket on disk, under its state's r2/ folder (web's
  * .wrangler/state/v3/r2), read and written as Miniflare does:
  *
- *   miniflare-R2BucketObject/metadata.sqlite   Miniflare's own bookkeeping, no objects
- *   miniflare-R2BucketObject/<hash>.sqlite     the bucket's index: _mf_objects maps a key to a blob
- *   <bucket>/blobs/<blob id>                   one object's bytes
+ *   miniflare-R2BucketObject/<bucket's id>.sqlite   the bucket's index: _mf_objects maps a key to a blob
+ *   miniflare-R2BucketObject/metadata.sqlite        workerd's own bookkeeping, no objects
+ *   <bucket>/blobs/<blob id>                        one object's bytes
+ *
+ * Each bucket is a Durable Object of Miniflare's class R2BucketObject, so its index is named
+ * after the object's id, which workerd derives from the bucket's name (indexId). r2dev works
+ * out that name and creates the index and the blobs folder when they are missing, with
+ * Miniflare's own schema; Miniflare creates its tables only if they do not exist, so it takes
+ * the index over as its own. r2dev therefore works on a fresh checkout, before web has stored
+ * anything.
  *
  * Miniflare's own layout, not an API (the engine's clients/r2.ts reads it the same way): a new
- * wrangler may move it. Miniflare names a bucket's index itself, so the index must already
- * exist, as it does once web has stored a first file.
+ * wrangler may move it.
  */
 
-const OBJECTS_DIR = "miniflare-R2BucketObject";
-const METADATA_FILE = "metadata.sqlite";
+/**
+ * The Durable Object class holding R2 buckets, which is also the folder of their indexes and
+ * the key workerd derives their ids with.
+ */
+const BUCKET_CLASS = "miniflare-R2BucketObject";
+
+/** workerd's Durable Object ids: 32 bytes, the name's hash then a check of it, 16 bytes each. */
+const ID_HALF_BYTES = 16;
+
+/**
+ * Miniflare's R2 schema, as its bucket worker runs it on every start (miniflare's
+ * src/workers/r2/bucket.worker.ts, SQL_SCHEMA), copied verbatim: an index r2dev creates is one
+ * Miniflare would have created.
+ */
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS _mf_objects (
+    key TEXT PRIMARY KEY,
+    blob_id TEXT,
+    version TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    etag TEXT NOT NULL,
+    uploaded INTEGER NOT NULL,
+    checksums TEXT NOT NULL,
+    http_metadata TEXT NOT NULL,
+    custom_metadata TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS _mf_multipart_uploads (
+    upload_id TEXT PRIMARY KEY,
+    key TEXT NOT NULL,
+    http_metadata TEXT NOT NULL,
+    custom_metadata TEXT NOT NULL,
+    state TINYINT DEFAULT 0 NOT NULL
+);
+CREATE TABLE IF NOT EXISTS _mf_multipart_parts (
+    upload_id TEXT NOT NULL REFERENCES _mf_multipart_uploads(upload_id),
+    part_number INTEGER NOT NULL,
+    blob_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    etag TEXT NOT NULL,
+    checksum_md5 TEXT NOT NULL,
+    object_key TEXT REFERENCES _mf_objects(key) DEFERRABLE INITIALLY DEFERRED,
+    PRIMARY KEY (upload_id, part_number)
+);
+`;
 
 /**
  * Miniflare's ids, in hex: a blob's is 32 random bytes, then the time it was stored in ms,
@@ -61,20 +110,39 @@ export function blobsDir({ dir, bucket }: { dir: string; bucket: string }): stri
 }
 
 /**
- * The bucket's index, the one database in miniflare-R2BucketObject/ besides Miniflare's own
- * metadata.sqlite. Fails when there is none (web has not stored a file yet), or more than one,
- * as there would be with a second bucket, which r2dev could not tell apart.
+ * The id workerd gives the Durable Object of a bucket, which names its index, as workerd's
+ * idFromName derives it: with key = SHA-256 of the class ("miniflare-R2BucketObject"), the
+ * first 16 bytes of HMAC-SHA-256(key, bucket's name), then the first 16 of HMAC-SHA-256(key,
+ * those 16 bytes), in hex.
+ *   indexId("xhire") → "e39e2211125323f4693c771e251b405f55c9ccaf565dba3b86b780f53950492e"
  */
-export async function findIndex(dir: string): Promise<string> {
-	const objects = path.join(dir, OBJECTS_DIR);
-	const names = existsSync(objects) ? await readdir(objects) : [];
-	const indexes = names.filter((name) => name.endsWith(".sqlite") && name !== METADATA_FILE);
-	const [index, ...others] = indexes;
-	if (index === undefined || others.length > 0)
-		throw new Error(
-			`The local bucket at ${objects} has ${indexes.length} indexes, not one: run \`pnpm web dev\` and upload a file first`,
-		);
-	return path.join(objects, index);
+export function indexId(bucket: string): string {
+	const key = createHash("sha256").update(BUCKET_CLASS).digest();
+	const name = createHmac("sha256", key).update(bucket).digest().subarray(0, ID_HALF_BYTES);
+	const check = createHmac("sha256", key).update(name).digest().subarray(0, ID_HALF_BYTES);
+	return Buffer.concat([name, check]).toString("hex");
+}
+
+/**
+ * Makes sure the bucket exists in the state's r2/ folder, creating what is missing (its index,
+ * with Miniflare's tables, and its blobs folder), and returns the index's path. Safe to run on
+ * a bucket web already uses: nothing that exists is touched.
+ *   await prepareBucket({ dir: "web/.wrangler/state/v3/r2", bucket: "xhire" })
+ *   → "web/.wrangler/state/v3/r2/miniflare-R2BucketObject/e39e2211….sqlite"
+ */
+export async function prepareBucket({
+	dir,
+	bucket,
+}: {
+	dir: string;
+	bucket: string;
+}): Promise<string> {
+	const indexes = path.join(dir, BUCKET_CLASS);
+	await mkdir(indexes, { recursive: true });
+	await mkdir(blobsDir({ dir, bucket }), { recursive: true });
+	const index = path.join(indexes, `${indexId(bucket)}.sqlite`);
+	withIndex(index, (database) => database.exec(SCHEMA));
+	return index;
 }
 
 /**
@@ -107,6 +175,31 @@ export function readRow({ index, key }: { index: string; key: string }): ObjectR
 	const { blob_id, size, etag, http_metadata } = RowSchema.parse(row);
 	const { contentType } = HttpMetadataSchema.parse(JSON.parse(http_metadata));
 	return { blobId: blob_id, size, etag, contentType: contentType ?? null };
+}
+
+/** A row of _mf_objects, as a listing reads it. */
+const ListedRowSchema = z.strictObject({
+	key: z.string(),
+	size: z.number(),
+	etag: z.string(),
+	uploaded: z.number(),
+});
+
+/**
+ * Every object whose key starts with the prefix, sorted by key byte by byte, as S3 sorts them
+ * (SQLite's default BINARY order compares the keys' UTF-8 bytes):
+ *   listRows({ index, prefix: "temporal/" }) → temporal/history/a, temporal/history/b, …
+ *   listRows({ index, prefix: "" })          → every object
+ */
+export function listRows({ index, prefix }: { index: string; prefix: string }): Listed[] {
+	const rows = withIndex(index, (database) =>
+		database
+			.prepare(
+				"SELECT key, size, etag, uploaded FROM _mf_objects WHERE substr(key, 1, length(?)) = ? ORDER BY key",
+			)
+			.all(prefix, prefix),
+	);
+	return z.array(ListedRowSchema).parse(rows);
 }
 
 /**

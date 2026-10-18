@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { completed, error, escaped, initiated, partNumbers } from "@/xml";
+import { completed, error, escaped, initiated, listed, partNumbers } from "@/xml";
 
 describe("escaped", () => {
 	it("escapes XML's special characters", () => {
@@ -21,6 +21,57 @@ describe("completed", () => {
 		const xml = completed({ bucket: "xhire", key: "recordings/a.ogg", etag: "5d41" });
 		expect(xml).toContain("<Location>/xhire/recordings/a.ogg</Location>");
 		expect(xml).toContain("<ETag>&quot;5d41&quot;</ETag>");
+	});
+});
+
+describe("listed", () => {
+	const page = {
+		objects: [{ key: "temporal/a", size: 5, etag: "5d41", uploaded: Date.UTC(2026, 9, 18, 9, 30) }],
+		prefixes: ["temporal/history/"],
+		truncated: true,
+		last: "temporal/history/",
+	};
+
+	it("lists the page's objects and common prefixes, with every optional field it has", () => {
+		const xml = listed({
+			bucket: "xhire",
+			prefix: "temporal/",
+			delimiter: "/",
+			maxKeys: 2,
+			token: "dGVtcG9yYWwv",
+			next: "dGVtcG9yYWwvaGlzdG9yeS8",
+			page,
+		});
+
+		expect(xml).toBe(
+			[
+				'<?xml version="1.0" encoding="UTF-8"?>',
+				'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">',
+				"<Name>xhire</Name><Prefix>temporal/</Prefix><Delimiter>/</Delimiter>",
+				"<ContinuationToken>dGVtcG9yYWwv</ContinuationToken>",
+				"<NextContinuationToken>dGVtcG9yYWwvaGlzdG9yeS8</NextContinuationToken>",
+				"<MaxKeys>2</MaxKeys><KeyCount>2</KeyCount><IsTruncated>true</IsTruncated>",
+				"<Contents><Key>temporal/a</Key><LastModified>2026-10-18T09:30:00.000Z</LastModified>",
+				"<ETag>&quot;5d41&quot;</ETag><Size>5</Size><StorageClass>STANDARD</StorageClass></Contents>",
+				"<CommonPrefixes><Prefix>temporal/history/</Prefix></CommonPrefixes>",
+				"</ListBucketResult>",
+			].join(""),
+		);
+	});
+
+	it("leaves out the delimiter and tokens it does not have", () => {
+		const xml = listed({
+			bucket: "xhire",
+			prefix: "",
+			delimiter: null,
+			maxKeys: 1000,
+			token: null,
+			next: null,
+			page: { objects: [], prefixes: [], truncated: false, last: null },
+		});
+
+		expect(xml).not.toMatch(/Delimiter|ContinuationToken/u);
+		expect(xml).toContain("<KeyCount>0</KeyCount><IsTruncated>false</IsTruncated>");
 	});
 });
 

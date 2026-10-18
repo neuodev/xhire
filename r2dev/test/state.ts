@@ -3,24 +3,27 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { indexId } from "@/miniflare";
+
 /**
- * A Miniflare state's r2/ folder in a fresh temporary folder, holding one empty bucket laid out
- * as `pnpm web dev` keeps one (see src/bucket.ts): the bucket's index, with Miniflare's columns,
- * next to Miniflare's own bookkeeping, and the bucket's blobs folder. `blobs()` lists the blob
- * files, to check that a replaced object's old blob is gone.
+ * A Miniflare state's r2/ folder in a fresh temporary folder, holding one empty bucket as
+ * `pnpm web dev` would have left it (see src/miniflare.ts): the bucket's index, named after its
+ * Durable Object id, with Miniflare's objects table, next to workerd's own bookkeeping, and the
+ * bucket's blobs folder. `blobs()` lists the blob files, to check that a replaced object's old
+ * blob is gone.
  *
  *   const { dir, index, blobs } = localState("xhire");
  *   new Bucket({ dir, name: "xhire" });
  */
 export function localState(bucket: string): { dir: string; index: string; blobs: () => string[] } {
 	const dir = mkdtempSync(path.join(tmpdir(), "r2dev-"));
-	const objects = path.join(dir, "miniflare-R2BucketObject");
+	const indexes = path.join(dir, "miniflare-R2BucketObject");
 	const blobs = path.join(dir, bucket, "blobs");
-	mkdirSync(objects);
+	mkdirSync(indexes);
 	mkdirSync(blobs, { recursive: true });
-	new DatabaseSync(path.join(objects, "metadata.sqlite")).close();
+	new DatabaseSync(path.join(indexes, "metadata.sqlite")).close();
 
-	const index = path.join(objects, `${crypto.randomUUID()}.sqlite`);
+	const index = path.join(indexes, `${indexId(bucket)}.sqlite`);
 	const database = new DatabaseSync(index);
 	database.exec(`CREATE TABLE _mf_objects (
 		key TEXT PRIMARY KEY,
@@ -36,6 +39,11 @@ export function localState(bucket: string): { dir: string; index: string; blobs:
 	database.close();
 
 	return { dir, index, blobs: () => readdirSync(blobs) };
+}
+
+/** An empty temporary folder, as the state's r2/ folder is on a fresh checkout. */
+export function emptyState(): string {
+	return mkdtempSync(path.join(tmpdir(), "r2dev-"));
 }
 
 /** The bytes as an async stream of chunks, split as given: chunks("ab", "c") yields "ab", "c". */

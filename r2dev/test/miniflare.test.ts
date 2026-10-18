@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { localState } from "@test/state";
+import { DatabaseSync } from "node:sqlite";
+import { emptyState, localState } from "@test/state";
 import { describe, expect, it } from "vitest";
 
-import { blobId, blobsDir, findIndex, readRow, writeRow } from "@/miniflare";
+import { blobId, blobsDir, indexId, listRows, prepareBucket, readRow, writeRow } from "@/miniflare";
 
 describe("blobId", () => {
 	it("is 32 random bytes, then the time in ms over 16 hex digits", () => {
@@ -21,20 +21,66 @@ describe("blobsDir", () => {
 	});
 });
 
-describe("findIndex", () => {
-	it("finds the bucket's one index, next to Miniflare's metadata", async () => {
-		const { dir, index } = localState("xhire");
+describe("indexId", () => {
+	it("is the id workerd gives the bucket's Durable Object, as web's own index is named", () => {
+		expect(indexId("xhire")).toBe(
+			"e39e2211125323f4693c771e251b405f55c9ccaf565dba3b86b780f53950492e",
+		);
+		expect(indexId("other")).not.toBe(indexId("xhire"));
+	});
+});
 
-		expect(await findIndex(dir)).toBe(index);
+describe("prepareBucket", () => {
+	it("creates the index, with Miniflare's tables, and the blobs folder in an empty state", async () => {
+		const dir = emptyState();
+
+		const index = await prepareBucket({ dir, bucket: "xhire" });
+
+		expect(index).toBe(path.join(dir, "miniflare-R2BucketObject", `${indexId("xhire")}.sqlite`));
+		expect(existsSync(blobsDir({ dir, bucket: "xhire" }))).toBe(true);
+		const tables = new DatabaseSync(index)
+			.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+			.all();
+		expect(tables).toEqual([
+			{ name: "_mf_multipart_parts" },
+			{ name: "_mf_multipart_uploads" },
+			{ name: "_mf_objects" },
+		]);
 	});
 
-	it("fails without an index, or with two", async () => {
-		const empty = mkdtempSync(path.join(tmpdir(), "r2dev-"));
+	it("leaves a bucket web already uses as it is", async () => {
 		const { dir, index } = localState("xhire");
-		writeFileSync(path.join(path.dirname(index), "second.sqlite"), "");
+		writeRow({
+			index,
+			key: "cvs/a.pdf",
+			blobId: "b1",
+			size: 1,
+			etag: "e",
+			uploaded: 0,
+			contentType: null,
+		});
 
-		await expect(findIndex(empty)).rejects.toThrow("has 0 indexes, not one");
-		await expect(findIndex(dir)).rejects.toThrow("has 2 indexes, not one");
+		expect(await prepareBucket({ dir, bucket: "xhire" })).toBe(index);
+		expect(readRow({ index, key: "cvs/a.pdf" })).toMatchObject({ blobId: "b1" });
+	});
+});
+
+describe("listRows", () => {
+	it("lists the keys under a prefix in byte order, and every key for an empty prefix", () => {
+		const { index } = localState("xhire");
+		for (const key of ["temporal/b", "temporal/a", "temporal-other", "recordings/x"])
+			writeRow({ index, key, blobId: key, size: 1, etag: "e", uploaded: 7, contentType: null });
+
+		expect(listRows({ index, prefix: "temporal/" })).toEqual([
+			{ key: "temporal/a", size: 1, etag: "e", uploaded: 7 },
+			{ key: "temporal/b", size: 1, etag: "e", uploaded: 7 },
+		]);
+		expect(listRows({ index, prefix: "" }).map(({ key }) => key)).toEqual([
+			"recordings/x",
+			"temporal-other",
+			"temporal/a",
+			"temporal/b",
+		]);
 	});
 });
 

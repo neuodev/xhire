@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { chunks, localState } from "@test/state";
+import { chunks, emptyState, localState } from "@test/state";
 import { describe, expect, it } from "vitest";
 
 import { Bucket } from "@/bucket";
@@ -60,11 +58,22 @@ describe("Bucket", () => {
 		);
 	});
 
-	it("fails clearly when web has not made the bucket yet", async () => {
-		const dir = mkdtempSync(path.join(tmpdir(), "r2dev-"));
+	it("lists the objects under a prefix", async () => {
+		const { dir } = localState("xhire");
+		const bucket = new Bucket({ dir, name: "xhire" });
+		await bucket.put({ key: "temporal/a", chunks: chunks("a"), contentType: null });
+		await bucket.put({ key: "recordings/b", chunks: chunks("b"), contentType: null });
 
-		await expect(new Bucket({ dir, name: "xhire" }).get("a")).rejects.toThrow(
-			"has 0 indexes, not one: run `pnpm web dev` and upload a file first",
-		);
+		const listed = await bucket.list("temporal/");
+
+		expect(listed.map(({ key }) => key)).toEqual(["temporal/a"]);
+	});
+
+	it("makes the bucket itself on a fresh checkout, before web has stored anything", async () => {
+		const bucket = new Bucket({ dir: emptyState(), name: "xhire" });
+
+		expect(await bucket.get("a")).toBeNull();
+		await bucket.put({ key: "a", chunks: chunks("hello"), contentType: null });
+		expect(await bucket.get("a")).toMatchObject({ etag: md5("hello") });
 	});
 });

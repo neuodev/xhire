@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -47,6 +47,40 @@ describe("target", () => {
 });
 
 describe("s3", () => {
+	it("lists objects page by page, rolled up by the delimiter, as Temporal reads its archive", async () => {
+		const url = await start();
+		for (const key of ["temporal/history/1", "temporal/history/2", "temporal/visibility"])
+			await fetch(`${url}/xhire/${key}`, { method: "PUT", body: "x" });
+
+		const first = await (
+			await fetch(`${url}/xhire?list-type=2&prefix=temporal/&delimiter=/&max-keys=1`)
+		).text();
+		const token = first.match(/<NextContinuationToken>(.+)<\/NextContinuationToken>/u)?.at(1);
+		const second = await (
+			await fetch(
+				`${url}/xhire?list-type=2&prefix=temporal/&delimiter=/&continuation-token=${token}`,
+			)
+		).text();
+
+		expect(first).toContain("<CommonPrefixes><Prefix>temporal/history/</Prefix></CommonPrefixes>");
+		expect(first).toContain("<IsTruncated>true</IsTruncated>");
+		expect(second).toContain("<Key>temporal/visibility</Key>");
+		expect(second).toContain("<IsTruncated>false</IsTruncated>");
+		expect(second).not.toContain("NextContinuationToken");
+	});
+
+	it("lists every key, unrolled, with no prefix and an empty delimiter", async () => {
+		const url = await start();
+		for (const key of ["a/1", "b"])
+			await fetch(`${url}/xhire/${key}`, { method: "PUT", body: "x" });
+
+		const all = await (await fetch(`${url}/xhire?list-type=2&delimiter=`)).text();
+
+		expect(all).toContain("<Key>a/1</Key>");
+		expect(all).toContain("<Key>b</Key>");
+		expect(all).not.toContain("CommonPrefixes");
+	});
+
 	it("answers HeadBucket for its bucket, and NoSuchBucket for another", async () => {
 		const url = await start();
 
@@ -151,7 +185,10 @@ describe("s3", () => {
 	});
 
 	it("answers InternalError when the bucket cannot be written", async () => {
-		const url = await start({ dir: mkdtempSync(path.join(tmpdir(), "r2dev-")) });
+		// A file where the state's folder should be: the bucket cannot be made in it.
+		const file = path.join(mkdtempSync(path.join(tmpdir(), "r2dev-")), "not-a-folder");
+		writeFileSync(file, "");
+		const url = await start({ dir: file });
 
 		const put = await fetch(`${url}/xhire/a.txt`, { method: "PUT", body: "a" });
 
