@@ -62,9 +62,51 @@ describe("send", () => {
 		});
 	});
 
-	it("throws when Cloudflare's answer has no id", async () => {
-		respond(200, { success: true, errors: [], result: {} });
+	it("throws the network failure as its cause when Cloudflare does not answer", async () => {
+		const unreachable = new TypeError("fetch failed");
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(unreachable);
 
-		await expect(cloudflare.send(email)).rejects.toThrow(ZodError);
+		const error = await cloudflare.send(email).catch((e) => e);
+
+		expect(error).toMatchObject({ message: "Cloudflare Email did not answer" });
+		expect(error.cause).toBe(unreachable);
+	});
+
+	it("throws the read failure as its cause when Cloudflare's answer breaks off", async () => {
+		const reset = new Error("connection reset");
+		const broken = new ReadableStream({ start: (controller) => controller.error(reset) });
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(broken, { status: 200 }));
+
+		const error = await cloudflare.send(email).catch((e) => e);
+
+		expect(error).toMatchObject({
+			message: "Cloudflare Email's HTTP 200 answer broke off mid-read",
+		});
+		expect(error.cause).toBe(reset);
+	});
+
+	it("throws the body, the parse failure as its cause, when Cloudflare's answer has no id", async () => {
+		const body = { success: true, errors: [], result: {} };
+		respond(200, body);
+
+		const error = await cloudflare.send(email).catch((e) => e);
+
+		expect(error).toMatchObject({
+			message: `Cloudflare Email answered HTTP 200 with no message id: ${JSON.stringify(body)}`,
+		});
+		expect(error.cause).toBeInstanceOf(ZodError);
+	});
+
+	it("throws the body, the parse failure as its cause, when Cloudflare's answer is not JSON", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response("<html>Bad gateway</html>", { status: 200 }),
+		);
+
+		const error = await cloudflare.send(email).catch((e) => e);
+
+		expect(error).toMatchObject({
+			message: "Cloudflare Email answered HTTP 200 with no message id: <html>Bad gateway</html>",
+		});
+		expect(error.cause).toBeInstanceOf(SyntaxError);
 	});
 });

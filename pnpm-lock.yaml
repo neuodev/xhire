@@ -152,6 +152,9 @@ importers:
 
   packages/api:
     dependencies:
+      '@xhire/common':
+        specifier: workspace:*
+        version: link:../common
       zod:
         specifier: 4.6.5
         version: 4.6.5
