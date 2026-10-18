@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { useSalaryText } from "@/components/applications/salary";
-import { Timeline } from "@/components/applications/timeline";
+import { callProgress, Timeline } from "@/components/applications/timeline";
 import { ButtonLink } from "@/components/common/button";
 import { Section } from "@/components/common/section";
 import { jobTitle } from "@/components/jobs/overview";
@@ -17,7 +17,8 @@ import { Navbar } from "@/components/navbar";
 /**
  * One of the candidate's applications: the job it is for, named in a line (its title, then its
  * seniority, employment type and workplace) with the way back to the job's page, and where the
- * application stands. Someone else's application, or an id that names none, is not found.
+ * application stands, the screening call's invitation with it. Someone else's application, or an
+ * id that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -25,6 +26,15 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();
+	const interview = await models.interviews.ofApplication({
+		applicationId: application.id,
+		kind: "screening",
+	});
+	const call = callProgress(
+		interview,
+		Date.now(),
+		route("cScreeningInterview", { id: application.id }),
+	);
 
 	const t = await getTranslations();
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));
@@ -47,6 +57,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 							cvId: application.cvId,
 							cvName: application.cvName,
 						}}
+						call={call}
 					/>
 				</Section>
 			</section>

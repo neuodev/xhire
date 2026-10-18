@@ -32,8 +32,9 @@ const ROOM_OPTIONS = {
 } satisfies RoomOptions;
 
 /**
- * A voice call with our agent, laid out like a meeting. The task decides what the agent does;
- * the call only passes it to `connect` and to analytics.
+ * A voice call with our agent, laid out like a meeting. `connect` is the server action that
+ * opens it, the task decided there (server/calls.ts); the call only reports the task to
+ * analytics.
  */
 export function Call({
 	task,
@@ -41,12 +42,12 @@ export function Call({
 	title,
 }: {
 	task: CallTask;
-	connect: (task: CallTask) => Promise<Connection>;
+	connect: () => Promise<Connection>;
 	title: string;
 }) {
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
 	// start a new session and end the call.
-	const [tokenSource] = useState(() => TokenSource.literal(() => connect(task)));
+	const [tokenSource] = useState(() => TokenSource.literal(() => connect()));
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
 	const session = useSession(tokenSource, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
@@ -156,8 +157,8 @@ function Notice({
 	);
 }
 
-/** A screen's content, centred. */
-function Centered({ children }: { children: ReactNode }) {
+/** A screen's content, centred: the lobby, a notice, or a call that cannot be held (closed.tsx). */
+export function Centered({ children }: { children: ReactNode }) {
 	return (
 		<main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
 			{children}
