@@ -393,6 +393,7 @@
 	},
 	"call": {
 		"join": "Join now",
+		"recorded": "Please note that this interview will be recorded.",
 		"connecting": "Connecting…",
 		"agent": "Assistant",
 		"you": "You",

@@ -117,12 +117,16 @@ function Screen({
 	return <Notice message={t(stage)} action={t("retry")} onAction={join} />;
 }
 
-/** The call's title and the button that joins it. */
+/**
+ * The call's title, the notice that the call is recorded (agents/src/recording.ts), which the
+ * candidate reads before they join, and the button that joins it.
+ */
 function Lobby({ title, join }: { title: string; join: () => void }) {
 	const t = useTranslations("call");
 	return (
 		<Centered>
 			<h1 className="text-heading-md text-ink">{title}</h1>
+			<p className="max-w-sm text-body-md text-body">{t("recorded")}</p>
 			<Button size="lg" track="join-call" onClick={join}>
 				{t("join")}
 			</Button>
