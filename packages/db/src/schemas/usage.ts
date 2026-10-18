@@ -1,4 +1,4 @@
-import { OrgIdSchema, PROVIDERS } from "@xhire/common";
+import { OrgIdSchema, PROVIDERS, REQUEST_MODES } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -40,16 +40,18 @@ export const ModelUsageSchema = z.strictObject({
 	provider: z.enum(PROVIDERS),
 	/** The model, by the name we call it: clef, claude-sonnet-5-5. */
 	model: z.string().min(1),
+	/** How the request reached the model: `batch` halves its cost, not its prices. */
+	mode: z.enum(REQUEST_MODES),
 	inputTokens: TokensSchema,
 	outputTokens: TokensSchema,
 	cacheWriteTokens: TokensSchema,
 	cacheReadTokens: TokensSchema,
-	/** The prices billed when the request was made, any discount applied. */
+	/** The model's list prices when the request was made; a batch's discount is not in them. */
 	inputPrice: PriceSchema,
 	outputPrice: PriceSchema,
 	cacheWritePrice: PriceSchema,
 	cacheReadPrice: PriceSchema,
-	/** What it cost, in USD: the tokens at those prices. */
+	/** What it cost, in USD: the tokens at those prices, halved for a batch (costOf). */
 	costUsd: z.number().nonnegative(),
 	/** The key, in the bucket, of the text the model read; null when there is none. */
 	prompt: z.string().nullable(),

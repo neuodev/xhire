@@ -1,4 +1,4 @@
-import type { Model, Tokens } from "@xhire/common";
+import type { Model, RequestMode, Tokens } from "@xhire/common";
 import type { USAGE_TASKS } from "@xhire/db/schemas";
 
 /**
@@ -7,9 +7,14 @@ import type { USAGE_TASKS } from "@xhire/db/schemas";
  * the workflow.
  */
 
-/** A request to a model, as an activity made it: the model, its tokens, the text it read. */
+/**
+ * A request to a model, as an activity made it: the model, how it was sent, its tokens, the
+ * text it read.
+ */
 export type ModelRequest = Tokens & {
 	model: Model;
+	/** `batch` through Anthropic's Batch API, at half the cost; Clef is always `direct`. */
+	mode: RequestMode;
 	/** The key, in the bucket, of the text the model read. */
 	prompt: string;
 };

@@ -16,6 +16,7 @@ function pick(ids: Applied): ModelUsage {
 		task: "github-pick",
 		provider: "cloudflare",
 		model: "clef",
+		mode: "direct",
 		inputTokens: 26_050,
 		outputTokens: 0,
 		cacheWriteTokens: 0,
@@ -33,12 +34,15 @@ function pick(ids: Applied): ModelUsage {
 describe("Usage", () => {
 	it("records each request to a model, and reads an application's back, oldest first", async () => {
 		const ids = await application();
+		// Batched: the list prices, and half of what they come to, (2,000 + 5,000 + 5,000 +
+		// 2,000) / 1,000,000 × 0.5 = $0.007.
 		const sonnet: ModelUsage = {
 			...pick(ids),
 			id: crypto.randomUUID(),
 			task: "github-repository",
 			provider: "anthropic",
 			model: "claude-sonnet-5-5",
+			mode: "batch",
 			inputTokens: 1_000,
 			outputTokens: 500,
 			cacheWriteTokens: 2_000,
@@ -47,7 +51,7 @@ describe("Usage", () => {
 			outputPrice: 10,
 			cacheWritePrice: 2.5,
 			cacheReadPrice: 0.2,
-			costUsd: 0.014,
+			costUsd: 0.007,
 			createdAt: 2,
 		};
 
@@ -84,13 +88,13 @@ describe("Usage", () => {
 		expect(ModelUsageSchema.parse(kept)).toEqual({ ...request, applicationId: null });
 	});
 
-	it("records nothing for no request, and refuses a task it does not know", async () => {
+	it("records nothing for no request, and refuses a task or a mode it does not know", async () => {
 		const ids = await application();
 
 		await usage.record([]);
 		expect(await usage.ofApplication(ids.applicationId)).toEqual([]);
 
-		const unknown = { ...pick(ids), task: "interview" };
-		expect(ModelUsageSchema.safeParse(unknown).success).toBe(false);
+		expect(ModelUsageSchema.safeParse({ ...pick(ids), task: "interview" }).success).toBe(false);
+		expect(ModelUsageSchema.safeParse({ ...pick(ids), mode: "stream" }).success).toBe(false);
 	});
 });

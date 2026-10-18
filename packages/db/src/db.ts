@@ -130,6 +130,7 @@ export type Tables = {
 		task: string;
 		provider: ModelUsage["provider"];
 		model: string;
+		mode: ModelUsage["mode"];
 		inputTokens: number;
 		outputTokens: number;
 		cacheWriteTokens: number;

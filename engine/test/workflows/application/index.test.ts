@@ -134,6 +134,7 @@ const TOKENS = {
 function judged(answered: Answers, prompt: string, inputTokens: number): Judgement {
 	const request: ModelRequest = {
 		model: "clef",
+		mode: "direct",
 		prompt,
 		inputTokens,
 		outputTokens: 0,
@@ -584,6 +585,7 @@ describe("the application workflow", () => {
 			task,
 			provider: "cloudflare",
 			model: "clef",
+			mode: "direct",
 			inputTokens,
 			outputTokens: 0,
 			cacheWriteTokens: 0,

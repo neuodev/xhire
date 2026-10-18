@@ -12,7 +12,7 @@
 	"observability": { "enabled": true },
 
 	// Plain config; secrets (WORKER_CONTROLLER_TOKEN, TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN,
-	// APIFY_TOKEN, GITHUB_TOKEN) go through `wrangler secret put`. Everything but
+	// APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY) go through `wrangler secret put`. Everything but
 	// WORKER_CONTROLLER_TOKEN is passed on to the engine.
 	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
 	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
