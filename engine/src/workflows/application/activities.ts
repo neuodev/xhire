@@ -8,7 +8,7 @@ import type * as activities from "@/activities";
  * request, a payload we do not read) ends the attempts at once, whatever the policy.
  */
 
-/** Reading and writing D1: quick, and a failure is passing. */
+/** Reading and writing D1, or writing one object to the bucket: quick, and a failure is passing. */
 const DATABASE: ActivityOptions = {
 	startToCloseTimeout: "30 seconds",
 	retry: {
@@ -45,9 +45,9 @@ const JUDGING: ActivityOptions = {
 };
 
 /**
- * Fetching the CV from R2 and reading its PDF: seconds, for a file of at most 5 MB. A PDF that
- * cannot be read is an answer, not a failure, so only a passing one (R2 unreachable) is tried
- * again.
+ * Fetching the CV from R2 and reading its PDF, or that and the screenings and texts a plan is
+ * written from: seconds, for a file of at most 5 MB. A PDF that cannot be read is an answer, not
+ * a failure, so only a passing one (R2 unreachable) is tried again.
  */
 const READING: ActivityOptions = {
 	startToCloseTimeout: "2 minutes",
@@ -132,9 +132,11 @@ export const {
 	saveInterview,
 	endInterview,
 	expireInterview,
+	storePlanPrompt,
+	storePlan,
 } = proxyActivities<typeof activities>(DATABASE);
 
-export const { requestPlan } = proxyActivities<typeof activities>(PLANNING);
+export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);
 
 export const { collectPlan } = proxyActivities<typeof activities>(BATCH);
 
@@ -143,7 +145,7 @@ export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 export const { readGithubProfile, readGithubRepository } =
 	proxyActivities<typeof activities>(GITHUB);
 
-export const { readCv } = proxyActivities<typeof activities>(READING);
+export const { readCv, readPlanSources } = proxyActivities<typeof activities>(READING);
 
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
 	proxyActivities<typeof activities>(SCRAPING);

@@ -4,18 +4,18 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
+import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import { MODELS, OrgIdSchema, type RequestMode, STAGE_PRICES, type Stage } from "@xhire/common";
+import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage } from "@xhire/common";
 import type { ModelUsage, NewInterview, Screening, Transaction } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
-import type { Planned } from "@/activities/interview";
 import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
+import type { PlanAnswer, StoredPlan } from "@/interview/plan";
 import type { ModelRequest } from "@/screening/screened";
 
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
@@ -174,32 +174,18 @@ const PLAN_TOKENS = {
 	cacheReadTokens: 0,
 };
 
-/** A plan kept for the interview, as requestPlan or collectPlan returns it. */
-function planned(
-	{ applicationId, interviewId }: { applicationId: string; interviewId: string },
-	mode: RequestMode,
-): Planned {
-	return {
-		kind: "planned",
-		key: `interviews/${applicationId}/${interviewId}/plan.json`,
-		request: {
-			model: "claude-sonnet-5-5",
-			mode,
-			prompt: `prompts/${applicationId}/interviews/${interviewId}/plan.txt`,
-			...PLAN_TOKENS,
-		},
-	};
-}
+/** Sonnet's answer, a plan that breaks no rule, as askForPlan or collectPlan reads it. */
+const KEPT: PlanAnswer = { plan: plan(), failed: [], tokens: PLAN_TOKENS };
 
-/** A plan rejected for being generic, as requestPlan returns it. */
-function rejected(planFor: { applicationId: string; interviewId: string }): Planned {
-	const { request } = planned(planFor, "direct");
-	return {
-		kind: "rejected",
-		failed: [{ key: "grounded", rationale: "The AI question is generic." }],
-		request,
-	};
-}
+/** Sonnet's answer, a plan rejected for being generic. */
+const REJECTED: PlanAnswer = {
+	plan: plan(),
+	failed: [{ key: "grounded", rationale: "The AI question is generic." }],
+	tokens: PLAN_TOKENS,
+};
+
+/** The text the stubbed readPlanSources gives Sonnet to read. */
+const PLAN_SOURCES = "# Job\n\nSenior Backend Engineer";
 
 /** The promise, and what settles it. */
 function signal(): { promise: Promise<void>; resolve: () => void } {
@@ -213,7 +199,8 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
  * calls each got, the screenings saved, the usage recorded, the charges held, settled and
- * cancelled, and the interviews saved, ended and expired are kept. `allSaved` settles once
+ * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
+ * expired are kept. `allSaved` settles once
  * screening is done, every report saved and what it cost recorded, which is when a test may
  * look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
  * saved; `closed` once it is ended or expired.
@@ -228,10 +215,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		cancelled: [],
 	};
 	const interviews: {
+		prompts: { key: string; text: string }[];
+		plans: { key: string; plan: StoredPlan }[];
 		saved: NewInterview[];
 		ended: Parameters<Activities["endInterview"]>[0][];
 		expired: Parameters<Activities["expireInterview"]>[0][];
-	} = { saved: [], ended: [], expired: [] };
+	} = { prompts: [], plans: [], saved: [], ended: [], expired: [] };
 	const { promise: allSaved, resolve: settle } = signal();
 	const { promise: paid, resolve: pay } = signal();
 	const { promise: invited, resolve: invite } = signal();
@@ -273,9 +262,15 @@ function stub(overrides: Partial<Activities> = {}) {
 			usage.push(...requests);
 			settle();
 		},
-		requestPlan: async ({ applicant: { applicationId }, interviewId }) =>
-			planned({ applicationId, interviewId }, "direct"),
-		collectPlan: async (planFor) => planned(planFor, "batch"),
+		readPlanSources: async () => PLAN_SOURCES,
+		storePlanPrompt: async (prompt) => {
+			interviews.prompts.push(prompt);
+		},
+		askForPlan: async () => ({ kind: "answered", answer: KEPT }),
+		collectPlan: async () => KEPT,
+		storePlan: async (stored) => {
+			interviews.plans.push(stored);
+		},
 		saveInterview: async (interview) => {
 			interviews.saved.push(interview);
 			invite();
@@ -813,8 +808,11 @@ describe("the screening interview", () => {
 		expect(interviewCalls(calls)).toEqual([
 			"holdCharge",
 			"loadApplication",
-			"requestPlan",
+			"readPlanSources",
+			"storePlanPrompt",
+			"askForPlan",
 			"recordUsage",
+			"storePlan",
 			"saveInterview",
 		]);
 		const [held] = heldFor(charges, "screening-interview");
@@ -824,11 +822,26 @@ describe("the screening interview", () => {
 
 		const [interview] = interviews.saved;
 		if (interview === undefined) throw new Error("the candidate should be invited");
+		const prompt = `prompts/${held?.applicationId}/interviews/${interview.id}/plan.txt`;
+		const key = `interviews/${held?.applicationId}/${interview.id}/plan.json`;
+		expect(interviews.prompts).toEqual([{ key: prompt, text: PLAN_SOURCES }]);
+		expect(interviews.plans).toEqual([
+			{
+				key,
+				plan: {
+					version: 1,
+					model: "claude-sonnet-5-5",
+					prompt,
+					createdAt: expect.any(Number),
+					plan: plan(),
+				},
+			},
+		]);
 		expect(interview).toEqual({
 			id: expect.stringMatching(/^[0-9a-f-]{36}$/),
 			applicationId: held?.applicationId,
 			kind: "screening",
-			plan: `interviews/${held?.applicationId}/${interview.id}/plan.json`,
+			plan: key,
 			invitedAt: expect.any(Number),
 			expiresAt: interview.invitedAt + WEEK_MS,
 		});
@@ -907,25 +920,27 @@ describe("the screening interview", () => {
 
 	it("asks Sonnet again when its plan breaks a rule, and invites with the second", async () => {
 		let attempts = 0;
-		const { activities, interviews, usage, invited } = stub({
-			requestPlan: async ({ applicant: { applicationId }, interviewId }) => {
+		const { activities, calls, interviews, usage, invited } = stub({
+			askForPlan: async () => {
 				attempts += 1;
-				if (attempts === 1) return rejected({ applicationId, interviewId });
-				return planned({ applicationId, interviewId }, "direct");
+				if (attempts === 1) return { kind: "answered", answer: REJECTED };
+				return { kind: "answered", answer: KEPT };
 			},
 		});
 
 		await run(activities, { kind: "applied" }, () => invited);
 
 		expect(attempts).toBe(2);
+		// The sources are read, and the prompt stored, once for both.
+		expect(interviewCalls(calls).filter((name) => name === "storePlanPrompt")).toHaveLength(1);
+		expect(interviews.plans).toHaveLength(1);
 		expect(interviews.saved).toHaveLength(1);
 		expect(usage.filter(({ phase }) => phase === "interview")).toHaveLength(2);
 	});
 
 	it("does not invite when no plan keeps the rules, and cancels the stage's charge", async () => {
 		const { activities, calls, charges, interviews, usage, allSaved } = stub({
-			requestPlan: async ({ applicant: { applicationId }, interviewId }) =>
-				rejected({ applicationId, interviewId }),
+			askForPlan: async () => ({ kind: "answered", answer: REJECTED }),
 		});
 
 		await run(activities, { kind: "applied" }, async (handle) => {
@@ -933,7 +948,8 @@ describe("the screening interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviewCalls(calls).filter((name) => name === "requestPlan")).toHaveLength(2);
+		expect(interviewCalls(calls).filter((name) => name === "askForPlan")).toHaveLength(2);
+		expect(interviews.plans).toEqual([]);
 		expect(interviews.saved).toEqual([]);
 		expect(usage.filter(({ phase }) => phase === "interview")).toHaveLength(2);
 		expect(charges.cancelled).toEqual(heldFor(charges, "screening-interview").map(({ id }) => id));
@@ -942,12 +958,12 @@ describe("the screening interview", () => {
 	it("collects a batched plan once its batch has ended, at batch prices", async () => {
 		let polls = 0;
 		const { activities, usage, invited } = stub({
-			requestPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
-			collectPlan: async (planFor) => {
+			askForPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+			collectPlan: async () => {
 				polls += 1;
 				// Still running twice, as a batch that ends after a few minutes.
 				if (polls <= 2) throw ApplicationFailure.retryable("Batch is in_progress", "BatchPending");
-				return planned(planFor, "batch");
+				return KEPT;
 			},
 		});
 
@@ -966,18 +982,18 @@ describe("the screening interview", () => {
 	it("asks again when the batch ends without answering", async () => {
 		let collected = 0;
 		const { activities, calls, interviews, invited } = stub({
-			requestPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
-			collectPlan: async (planFor) => {
+			askForPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+			collectPlan: async () => {
 				collected += 1;
 				if (collected === 1)
 					throw ApplicationFailure.nonRetryable("The request expired", "BatchRequestUnanswered");
-				return planned(planFor, "batch");
+				return KEPT;
 			},
 		});
 
 		await run(activities, { kind: "applied" }, () => invited);
 
-		expect(interviewCalls(calls).filter((name) => name === "requestPlan")).toHaveLength(2);
+		expect(interviewCalls(calls).filter((name) => name === "askForPlan")).toHaveLength(2);
 		expect(interviews.saved).toHaveLength(1);
 	});
 
