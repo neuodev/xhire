@@ -1,9 +1,8 @@
-import { type FailedCheck, prompt, render, section } from "@xhire/common";
+import { type FailedCheck, prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/fixed";
-import { INTERVIEW_MINUTES } from "@/interview/plan";
 import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
 /**
@@ -32,7 +31,7 @@ export const instructions = prompt(
 	section({
 		title: "The interview",
 		body: `
-			- A ${INTERVIEW_MINUTES}-minute voice call, held in Arabic or English: write the plan in
+			- A ${SCREENING_MINUTES}-minute voice call, held in Arabic or English: write the plan in
 			  English, and the interviewer says it in the call's language.
 			- The interviewer greets the candidate, holds your sections in order, asking each
 			  section's questions one at a time, and closes the call. Questions marked if-time are

@@ -48,6 +48,24 @@ function invitation(applicationId: string): NewInterview {
 	};
 }
 
+/** The id of the invitation's question at this position of the section at this position. */
+function questionAt(interview: NewInterview, section: number, position: number): string {
+	const question = interview.sections.at(section)?.questions.at(position);
+	if (question === undefined) throw new Error(`No question ${section}.${position}`);
+	return question.id;
+}
+
+/** Where the call stands with the interview's question: its status and moments. */
+async function statusOf(interviewId: string, questionId: string) {
+	const sections = await interviews.sections(interviewId);
+	const question = sections
+		.flatMap(({ questions }) => questions)
+		.find(({ id }) => id === questionId);
+	if (question === undefined) throw new Error(`No question ${questionId}`);
+	const { status, startedAt, endedAt } = question;
+	return { status, startedAt, endedAt };
+}
+
 describe("Interviews", () => {
 	it("invites the candidate, once however many times it is asked", async () => {
 		const { applicationId } = await application();
@@ -174,20 +192,153 @@ describe("Interviews", () => {
 		expect(await interviews.ofApplication({ applicationId, kind: "technical" })).toBeNull();
 	});
 
+	it("starts a pending question of the interview, keeping the first moment it was asked", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		const scope = { interviewId: interview.id, questionId: questionAt(interview, 0, 0) };
+
+		await interviews.startQuestion({ ...scope, startedAt: HOUR_MS });
+		await interviews.startQuestion({ ...scope, startedAt: 2 * HOUR_MS });
+
+		expect(await statusOf(interview.id, scope.questionId)).toEqual({
+			status: "in-progress",
+			startedAt: HOUR_MS,
+			endedAt: null,
+		});
+	});
+
+	it("finishes a question asked as done, and any unfinished one as skipped", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		const asked = questionAt(interview, 1, 0);
+		const unasked = questionAt(interview, 1, 1);
+		const scope = { interviewId: interview.id, endedAt: 2 * HOUR_MS };
+
+		await interviews.startQuestion({ ...scope, questionId: asked, startedAt: HOUR_MS });
+		await interviews.finishQuestion({ ...scope, questionId: asked, status: "done" });
+		await interviews.finishQuestion({ ...scope, questionId: unasked, status: "skipped" });
+
+		expect(await statusOf(interview.id, asked)).toEqual({
+			status: "done",
+			startedAt: HOUR_MS,
+			endedAt: 2 * HOUR_MS,
+		});
+		expect(await statusOf(interview.id, unasked)).toEqual({
+			status: "skipped",
+			startedAt: null,
+			endedAt: 2 * HOUR_MS,
+		});
+	});
+
+	it("never finishes an unasked question as done, nor changes a finished one", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		const questionId = questionAt(interview, 0, 0);
+		const scope = { interviewId: interview.id, questionId };
+
+		await interviews.finishQuestion({ ...scope, status: "done", endedAt: HOUR_MS });
+		expect(await statusOf(interview.id, questionId)).toMatchObject({ status: "pending" });
+
+		await interviews.finishQuestion({ ...scope, status: "skipped", endedAt: HOUR_MS });
+		await interviews.startQuestion({ ...scope, startedAt: 2 * HOUR_MS });
+		await interviews.finishQuestion({ ...scope, status: "done", endedAt: 2 * HOUR_MS });
+		expect(await statusOf(interview.id, questionId)).toEqual({
+			status: "skipped",
+			startedAt: null,
+			endedAt: HOUR_MS,
+		});
+	});
+
+	it("marks no question of another interview", async () => {
+		const { applicationId } = await application();
+		const mine = invitation(applicationId);
+		await interviews.invite(mine);
+		const other = await application();
+		const theirs = invitation(other.applicationId);
+		await interviews.invite(theirs);
+		const questionId = questionAt(theirs, 0, 0);
+
+		await interviews.startQuestion({ interviewId: mine.id, questionId, startedAt: HOUR_MS });
+		await interviews.finishQuestion({
+			interviewId: mine.id,
+			questionId,
+			status: "skipped",
+			endedAt: HOUR_MS,
+		});
+
+		expect(await statusOf(theirs.id, questionId)).toMatchObject({ status: "pending" });
+	});
+
+	it("keeps the agent's notes, about a question or the whole interview, the first first", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		const about = {
+			id: crypto.randomUUID(),
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			text: "Led the refunds rewrite herself; the team was two people.",
+			createdAt: 2 * HOUR_MS,
+		};
+		const whole = {
+			id: crypto.randomUUID(),
+			interviewId: interview.id,
+			questionId: null,
+			text: "Asked to switch to English halfway.",
+			createdAt: HOUR_MS,
+		};
+
+		await interviews.addNote(about);
+		await interviews.addNote(whole);
+
+		expect(await interviews.notes(interview.id)).toEqual([whole, about]);
+	});
+
+	it("keeps no note about a question of another interview", async () => {
+		const { applicationId } = await application();
+		const mine = invitation(applicationId);
+		await interviews.invite(mine);
+		const other = await application();
+		const theirs = invitation(other.applicationId);
+		await interviews.invite(theirs);
+
+		await expect(
+			interviews.addNote({
+				id: crypto.randomUUID(),
+				interviewId: mine.id,
+				questionId: questionAt(theirs, 0, 0),
+				text: "Not mine.",
+				createdAt: HOUR_MS,
+			}),
+		).rejects.toThrow("not one of the interview's");
+		expect(await interviews.notes(mine.id)).toEqual([]);
+	});
+
 	it("finds no interview by an id it does not hold", async () => {
 		expect(await interviews.get(crypto.randomUUID())).toBeNull();
 	});
 
-	it("goes with its application, its sections and questions with it", async () => {
+	it("goes with its application, its sections, questions and notes with it", async () => {
 		const { applicationId } = await application();
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
+		await interviews.addNote({
+			id: crypto.randomUUID(),
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			text: "Led the refunds rewrite.",
+			createdAt: HOUR_MS,
+		});
 		const sectionIds = interview.sections.map(({ id }) => id);
 
 		await db.deleteFrom("applications").where("id", "=", applicationId).execute();
 
 		expect(await interviews.get(interview.id)).toBeNull();
 		expect(await interviews.sections(interview.id)).toEqual([]);
+		expect(await interviews.notes(interview.id)).toEqual([]);
 		const questions = await db
 			.selectFrom("interviewQuestions")
 			.select("id")

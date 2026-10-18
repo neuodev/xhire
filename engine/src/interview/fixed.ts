@@ -1,33 +1,11 @@
-import { QUESTION_PRIORITIES } from "@xhire/common";
-import { z } from "zod";
+import type { CallSection } from "@xhire/common";
 
 /**
  * The screening interview's sections we write ourselves, the same for every candidate, held
  * after the sections Sonnet plans for this candidate (plan.ts): culture fit, and the three
  * situations from the past that Mathew Lodge (ex-VP of Anaconda) asks about, as he asks them.
+ * Their shape, CallSection, is in @xhire/common, as web reads the call's sections for the agent.
  */
-
-/**
- * A question of the call, as the agent asks it: with how to dig into its answer, what a strong
- * answer shows (for judging the call later; never said aloud), its minutes and priority.
- */
-export const CallQuestionSchema = z.strictObject({
-	question: z.string().min(1),
-	followUps: z.array(z.string()),
-	listenFor: z.array(z.string()),
-	minutes: z.number().int().positive(),
-	priority: z.enum(QUESTION_PRIORITIES),
-});
-
-export type CallQuestion = z.infer<typeof CallQuestionSchema>;
-
-/** A section of the call: its name, and its questions in order. */
-export const CallSectionSchema = z.strictObject({
-	name: z.string().min(1),
-	questions: z.array(CallQuestionSchema),
-});
-
-export type CallSection = z.infer<typeof CallSectionSchema>;
 
 export const FIXED_SECTIONS: CallSection[] = [
 	{

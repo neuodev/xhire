@@ -28,12 +28,20 @@ describe("AgentMetadataSchema", () => {
 
 	const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 
-	it("accepts a screening call, with the interview it holds", () => {
-		const call = { task: "screening-interview", applicationId, interviewId, locale: "en" };
+	it("accepts a screening call, with the interview it holds and its MCP token", () => {
+		const call = {
+			task: "screening-interview",
+			applicationId,
+			interviewId,
+			locale: "en",
+			mcp: metadata.mcp,
+		};
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
 		const { interviewId: _, ...uninvited } = call;
 		expect(AgentMetadataSchema.safeParse(uninvited).success).toBe(false);
+		const { mcp: __, ...unreachable } = call;
+		expect(AgentMetadataSchema.safeParse(unreachable).success).toBe(false);
 	});
 
 	it("accepts a technical call", () => {

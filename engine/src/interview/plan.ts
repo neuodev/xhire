@@ -1,22 +1,20 @@
 import {
+	type CallBrief,
+	CallPlanSchema,
+	type CallSection,
 	type Check,
 	check,
 	type FailedCheck,
 	failedChecks,
 	type Model,
 	QUESTION_PRIORITIES,
+	SCREENING_MINUTES,
 	type Tokens,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
-import {
-	type CallSection,
-	CallSectionSchema,
-	FIXED_MUST_MINUTES,
-	FIXED_SECTIONS,
-	FIXED_TOPICS_TEXT,
-} from "@/interview/fixed";
+import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS_TEXT } from "@/interview/fixed";
 
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
@@ -48,17 +46,15 @@ export function planKey(applicationId: string, interviewId: string): string {
 	return `interviews/${applicationId}/${interviewId}/plan.json`;
 }
 
-/** The interview's length, in minutes, as the cost model plans it (web/src/cost/call.ts). */
-export const INTERVIEW_MINUTES = 15;
-
-/** Minutes kept for greeting the candidate and closing the call, out of INTERVIEW_MINUTES. */
+/** Minutes kept for greeting the candidate and closing the call, out of SCREENING_MINUTES. */
 const GREETING_AND_CLOSING_MINUTES = 2;
 
 /**
- * The minutes the call's `must` questions may take together: the interview less the greeting
- * and the closing, 15 − 2 = 13.
+ * The minutes the call's `must` questions may take together: the interview (SCREENING_MINUTES,
+ * as the cost model plans it in web/src/cost/call.ts) less the greeting and the closing,
+ * 15 − 2 = 13.
  */
-export const MUST_MINUTES = INTERVIEW_MINUTES - GREETING_AND_CLOSING_MINUTES;
+export const MUST_MINUTES = SCREENING_MINUTES - GREETING_AND_CLOSING_MINUTES;
 
 /**
  * The minutes Sonnet's must questions may take: what our fixed sections' leave of the call's,
@@ -335,18 +331,11 @@ export function afterAttempt({
 
 /**
  * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
- * call's sections (`callPlan`: Sonnet's, then ours), Sonnet's whole answer, and how it was made.
+ * call's brief (`callBrief`) and sections (`callPlan`: Sonnet's, then ours), Sonnet's whole
+ * answer, and how it was made. Web reads it as @xhire/common's CallPlanSchema, which leaves
+ * Sonnet's answer unread.
  */
-export const StoredPlanSchema = z.strictObject({
-	version: z.number().int().positive(),
-	model: z.string(),
-	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
-	prompt: z.string(),
-	/** When it was written, in ms since the epoch: the workflow's clock. */
-	createdAt: z.number().int(),
-	sections: z.array(CallSectionSchema),
-	plan: PlanSchema,
-});
+export const StoredPlanSchema = CallPlanSchema.extend({ plan: PlanSchema });
 
 export type StoredPlan = z.infer<typeof StoredPlanSchema>;
 
@@ -386,6 +375,14 @@ function measured(plan: Plan): Record<string, Check> {
 			isSatisfied: opening?.priority === "must",
 		},
 	};
+}
+
+/**
+ * What the agent knows before the call, in Sonnet's words: the job, and the candidate. The
+ * evidence behind them (roles, projects, claims to check) is already in the questions.
+ */
+export function callBrief(plan: Plan): CallBrief {
+	return { job: plan.jobInMyOwnWords, candidate: plan.candidateInMyOwnWords };
 }
 
 /**

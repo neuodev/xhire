@@ -1,45 +1,65 @@
 import "server-only";
 
-import { MCP_TASKS, OrgIdSchema, safePromise, UserIdSchema } from "@xhire/common";
+import { OrgIdSchema, safePromise } from "@xhire/common";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
 /**
  * The token our LiveKit agent presents to /mcp. Web signs it when it dispatches the agent and
  * verifies it here, so the secret never leaves web; the agent only carries it. It grants one
- * task on one job, nothing else, for the recruiter in the room, who a new job is created by on
- * its first save. jose rather than jsonwebtoken: it runs on Web Crypto, which Cloudflare
- * Workers have natively.
+ * task on one thing (a job, an interview), nothing else. jose rather than jsonwebtoken: it runs
+ * on Web Crypto, which Cloudflare Workers have natively.
  */
 const ISSUER = "xhire/web";
 const AUDIENCE = "xhire/mcp";
 
-export const AgentClaimsSchema = z.strictObject({
-	task: z.enum(MCP_TASKS),
-	orgId: OrgIdSchema,
-	userId: UserIdSchema,
-	jobId: z.uuid(),
-});
+/** The shortest secret HS256 is signed with: 32 characters, 256 bits, as long as its hash. */
+const MIN_SECRET_LENGTH = 32;
+
+/** AGENT_TOKEN_SECRET, the key web signs and verifies the token with. */
+const SecretSchema = z
+	.string()
+	.min(MIN_SECRET_LENGTH, `AGENT_TOKEN_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
+
+/**
+ * What the token grants, one variant per task of MCP_TASKS (@xhire/common): drafting one job of
+ * one organization, or holding one interview of one application.
+ */
+export const AgentClaimsSchema = z.discriminatedUnion("task", [
+	z.strictObject({
+		task: z.literal("job-drafting"),
+		orgId: OrgIdSchema,
+		jobId: z.uuid(),
+	}),
+	z.strictObject({
+		task: z.literal("screening-interview"),
+		applicationId: z.uuid(),
+		interviewId: z.uuid(),
+	}),
+]);
 
 export type AgentClaims = z.infer<typeof AgentClaimsSchema>;
 
+/**
+ * The claim the grant travels in, beside the JWT's own (iss, aud, iat, exp), so it is read back
+ * whole, whichever task it is for.
+ */
+const GRANT_CLAIM = "grant";
+
 /** Read on use, so a missing secret breaks only the agent, not every page. */
 function secret(): Uint8Array {
-	const value = z
-		.string()
-		.min(32, "AGENT_TOKEN_SECRET must be at least 32 characters")
-		.parse(process.env.AGENT_TOKEN_SECRET);
-	return new TextEncoder().encode(value);
+	return new TextEncoder().encode(SecretSchema.parse(process.env.AGENT_TOKEN_SECRET));
 }
 
 export async function signAgentToken(claims: AgentClaims): Promise<string> {
 	return (
-		new SignJWT({ ...claims })
+		new SignJWT({ [GRANT_CLAIM]: claims })
 			.setProtectedHeader({ alg: "HS256" })
 			.setIssuer(ISSUER)
 			.setAudience(AUDIENCE)
 			.setIssuedAt()
-			// Long enough for one drafting conversation; a reconnect gets a fresh token.
+			// Long enough for one drafting conversation or one interview; a reconnect gets a fresh
+			// token.
 			.setExpirationTime("2h")
 			.sign(secret())
 	);
@@ -55,7 +75,6 @@ export async function verifyAgentToken(token: string): Promise<AgentClaims | nul
 	);
 	if (verified.errored()) return null;
 
-	const { task, orgId, userId, jobId } = verified.unwrap().payload;
-	const claims = AgentClaimsSchema.safeParse({ task, orgId, userId, jobId });
+	const claims = AgentClaimsSchema.safeParse(verified.unwrap().payload[GRANT_CLAIM]);
 	return claims.success ? claims.data : null;
 }

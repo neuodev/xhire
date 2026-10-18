@@ -173,6 +173,13 @@ export type Tables = {
 		startedAt: number | null;
 		endedAt: number | null;
 	};
+	interviewNotes: {
+		id: string;
+		interviewId: string;
+		questionId: string | null;
+		text: string;
+		createdAt: number;
+	};
 	jobBudgets: {
 		jobId: string;
 		stage: Stage;

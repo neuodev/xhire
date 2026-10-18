@@ -1,9 +1,12 @@
-import type { InterviewEndReason, InterviewKind } from "@xhire/common";
+import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/common";
 import { z } from "zod";
 
 import { batch, db, type Tables } from "@/db";
 import {
+	type FinishedStatus,
 	type Interview,
+	type InterviewNote,
+	InterviewNoteSchema,
 	InterviewQuestionSchema,
 	InterviewSchema,
 	type InterviewSection,
@@ -14,8 +17,18 @@ import {
 /**
  * The interviews candidates are invited to, and their plans as the call follows them. The
  * engine invites, ends and expires them, each a step of the application workflow that Temporal
- * may retry, so each is safe to run again.
+ * may retry, so each is safe to run again. The agent marks the questions and takes notes during
+ * the call, through web's MCP tools, which may be called again after a dropped call.
  */
+
+/**
+ * The statuses a question may be finished from: done only once it was asked (the table's
+ * checks want a started_at for it), skipped whether it was asked or not.
+ */
+const FINISHED_FROM: Record<FinishedStatus, QuestionStatus[]> = {
+	done: ["in-progress"],
+	skipped: ["pending", "in-progress"],
+};
 export class Interviews {
 	/**
 	 * Invites the candidate: the interview, `invited`, and its sections and their questions,
@@ -159,6 +172,100 @@ export class Interviews {
 			}),
 		);
 	}
+
+	/**
+	 * The agent asks the question: in progress from `startedAt`. Only a pending question of this
+	 * interview starts, so asking it again after a dropped call keeps the first moment, and a
+	 * finished one stays finished.
+	 */
+	async startQuestion({
+		interviewId,
+		questionId,
+		startedAt,
+	}: {
+		interviewId: string;
+		questionId: string;
+		startedAt: number;
+	}): Promise<void> {
+		await db
+			.updateTable("interviewQuestions")
+			.set({ status: "in-progress", startedAt })
+			.where("id", "=", z.uuid().parse(questionId))
+			.where("sectionId", "in", sectionsOf(interviewId))
+			.where("status", "=", "pending")
+			.execute();
+	}
+
+	/**
+	 * The agent moves on from the question, as `status` says: done once it was asked, or skipped,
+	 * asked or not (FINISHED_FROM). A question of another interview, or one already finished,
+	 * stays as it is:
+	 *
+	 *   in-progress, done     → done, endedAt set
+	 *   pending, skipped      → skipped, endedAt set, startedAt still null
+	 *   pending, done         → pending (never asked)
+	 *   done, skipped         → done
+	 */
+	async finishQuestion({
+		interviewId,
+		questionId,
+		status,
+		endedAt,
+	}: {
+		interviewId: string;
+		questionId: string;
+		status: FinishedStatus;
+		endedAt: number;
+	}): Promise<void> {
+		await db
+			.updateTable("interviewQuestions")
+			.set({ status, endedAt })
+			.where("id", "=", z.uuid().parse(questionId))
+			.where("sectionId", "in", sectionsOf(interviewId))
+			.where("status", "in", FINISHED_FROM[status])
+			.execute();
+	}
+
+	/**
+	 * Keeps a note the agent took, about one of the interview's questions or the interview as a
+	 * whole. A question of another interview fails, keeping nothing.
+	 */
+	async addNote(note: InterviewNote): Promise<void> {
+		const row = InterviewNoteSchema.parse(note);
+		if (row.questionId !== null && !(await this.holdsQuestion(row.interviewId, row.questionId)))
+			throw new Error("The question is not one of the interview's");
+		await db.insertInto("interviewNotes").values(row).execute();
+	}
+
+	/** The notes taken during the interview, the first first. */
+	async notes(interviewId: string): Promise<InterviewNote[]> {
+		const rows = await db
+			.selectFrom("interviewNotes")
+			.selectAll()
+			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.orderBy("createdAt")
+			.execute();
+		return rows.map((row) => InterviewNoteSchema.parse(row));
+	}
+
+	/** Whether the question is one of the interview's. */
+	private async holdsQuestion(interviewId: string, questionId: string): Promise<boolean> {
+		const row = await db
+			.selectFrom("interviewQuestions")
+			.select("id")
+			.where("id", "=", questionId)
+			.where("sectionId", "in", sectionsOf(interviewId))
+			.executeTakeFirst();
+		return row !== undefined;
+	}
+}
+
+/** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
+function sectionsOf(interviewId: string) {
+	return db
+		.selectFrom("interviewSections")
+		.select("id")
+		.where("interviewId", "=", z.uuid().parse(interviewId));
 }
 
 /**

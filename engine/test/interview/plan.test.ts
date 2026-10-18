@@ -5,6 +5,7 @@ import { outputFormat } from "@/clients/anthropic";
 import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/fixed";
 import {
 	afterAttempt,
+	callBrief,
 	callPlan,
 	callSections,
 	type Feedback,
@@ -152,6 +153,15 @@ describe("review", () => {
 		};
 
 		expect(review(plan({ sections })).map(({ key }) => key)).toEqual(["walkthrough-opens"]);
+	});
+});
+
+describe("callBrief", () => {
+	it("is the job and the candidate in Sonnet's words", () => {
+		expect(callBrief(plan())).toEqual({
+			job: "A senior backend engineer to build a payments platform.",
+			candidate: "Sara has built payment services at Paymob for three years.",
+		});
 	});
 });
 

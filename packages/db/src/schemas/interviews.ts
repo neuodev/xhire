@@ -9,7 +9,8 @@ import { z } from "zod";
 /**
  * The interviews a candidate is invited to (the interviews table): one of each kind per
  * application, from the invitation to its end; and each interview's plan as the call follows
- * it, its sections (interview_sections) and their questions (interview_questions).
+ * it, its sections (interview_sections) and their questions (interview_questions); and the notes
+ * the agent takes during the call (interview_notes).
  */
 
 /**
@@ -78,6 +79,23 @@ export const InterviewQuestionSchema = z.strictObject({
 });
 
 export type InterviewQuestion = z.infer<typeof InterviewQuestionSchema>;
+
+/** How the agent finishes a question: answered (done), or moved on from (skipped). */
+export const FINISHED_STATUSES = ["done", "skipped"] as const;
+
+export type FinishedStatus = (typeof FINISHED_STATUSES)[number];
+
+/** A note the agent took during the interview, about a question or the interview as a whole. */
+export const InterviewNoteSchema = z.strictObject({
+	id: z.uuid(),
+	interviewId: z.uuid(),
+	/** The question it is about; null for the interview as a whole. */
+	questionId: z.uuid().nullable(),
+	text: z.string().min(1),
+	createdAt: z.number().int(),
+});
+
+export type InterviewNote = z.infer<typeof InterviewNoteSchema>;
 
 /** A section of an interview, in order, with its questions in order. */
 export const InterviewSectionSchema = z.strictObject({
