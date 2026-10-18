@@ -36,6 +36,11 @@ export class EngineContainer extends Container<Env> {
 				APIFY_TOKEN: this.env.APIFY_TOKEN,
 				GITHUB_TOKEN: this.env.GITHUB_TOKEN,
 				ANTHROPIC_API_KEY: this.env.ANTHROPIC_API_KEY,
+				// The payload codec's bucket, over R2's S3 API, and its Redis cache: Egress's own.
+				R2_S3_ENDPOINT: this.env.R2_S3_ENDPOINT,
+				R2_ACCESS_KEY_ID: this.env.R2_ACCESS_KEY_ID,
+				R2_SECRET_ACCESS_KEY: this.env.R2_SECRET_ACCESS_KEY,
+				REDIS_URL: redisUrl(this.env),
 			},
 		});
 	}
@@ -44,6 +49,19 @@ export class EngineContainer extends Container<Env> {
 		console.error("container failed to start", error);
 		return error;
 	}
+}
+
+/**
+ * The engine's Redis as a URL, from the address, password and TLS flag Egress takes apart:
+ *   redis.example.com:6380, "s3cret", "true" → rediss://:s3cret@redis.example.com:6380
+ */
+export function redisUrl({
+	REDIS_ADDRESS,
+	REDIS_PASSWORD,
+	REDIS_TLS,
+}: Pick<Env, "REDIS_ADDRESS" | "REDIS_PASSWORD" | "REDIS_TLS">): string {
+	const scheme = REDIS_TLS === "true" ? "rediss" : "redis";
+	return `${scheme}://:${encodeURIComponent(REDIS_PASSWORD)}@${REDIS_ADDRESS}`;
 }
 
 /**

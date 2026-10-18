@@ -37,9 +37,8 @@ export const config = {
 	),
 
 	/**
-	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1 and R2. The token needs the
-	 * Workers AI Read, D1 Edit and Workers R2 Storage Write permissions: the engine reads the CVs
-	 * and writes the prompts Clef read.
+	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1. The token needs the
+	 * Workers AI Read and D1 Edit permissions; R2 is reached over its S3 API (config.r2).
 	 */
 	cloudflare: once(() =>
 		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({
@@ -63,21 +62,26 @@ export const config = {
 	),
 
 	/**
-	 * The R2 bucket web keeps candidates' CVs in (R2_BUCKET, web's wrangler.jsonc): over
-	 * Cloudflare's REST API in production, or in development from the folder `pnpm web dev`
-	 * keeps its local R2 in (R2_DIR), as D1 is.
+	 * The R2 bucket web keeps its files in (R2_BUCKET, web's wrangler.jsonc), over R2's S3 API
+	 * (clients/r2.ts): the CVs the engine reads, the prompts and plans it writes, and the Temporal
+	 * payloads too large for a run's history (codec/). In production R2's own endpoint, with an
+	 * R2 API token's S3 keys; locally r2dev, which serves that API over web's local bucket and
+	 * takes any keys.
 	 */
-	bucket: once(() =>
+	r2: once(() =>
 		z
-			.union([
-				z.strictObject({ kind: z.literal("remote"), name: z.string().min(1) }),
-				z.strictObject({
-					kind: z.literal("local"),
-					name: z.string().min(1),
-					dir: z.string().min(1),
-				}),
-			])
-			.parse(bucketSettings()),
+			.strictObject({
+				endpoint: z.url(),
+				accessKeyId: z.string().min(1),
+				secretAccessKey: z.string().min(1),
+				bucket: z.string().min(1),
+			})
+			.parse({
+				endpoint: process.env.R2_S3_ENDPOINT,
+				accessKeyId: process.env.R2_ACCESS_KEY_ID,
+				secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+				bucket: process.env.R2_BUCKET,
+			}),
 	),
 
 	/**
@@ -99,6 +103,16 @@ export const config = {
 			}),
 	),
 
+	/**
+	 * Redis, which keeps offloaded payloads close for the replays that read them again
+	 * (codec/cache.ts): redis:// locally, rediss:// with a password on the VPS.
+	 */
+	redis: once(() =>
+		z
+			.strictObject({ url: z.string().regex(/^rediss?:\/\//u) })
+			.parse({ url: process.env.REDIS_URL }),
+	),
+
 	/** Apify runs the LinkedIn scrapers (activities/linkedin). */
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),
@@ -118,12 +132,4 @@ function databaseSettings() {
 	const file = process.env.D1_FILE;
 	if (file) return { kind: "local", file };
 	return { kind: "remote", databaseId: process.env.D1_DATABASE_ID };
-}
-
-/** R2_DIR wins locally; without it, or left empty in .env, the remote bucket. */
-function bucketSettings() {
-	const name = process.env.R2_BUCKET;
-	const dir = process.env.R2_DIR;
-	if (dir) return { kind: "local", name, dir };
-	return { kind: "remote", name };
 }

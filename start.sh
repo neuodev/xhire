@@ -186,13 +186,18 @@ if [[ "$(get_env engine/.env D1_FILE)" != "../$(d1_file)" ]]; then
 	set_env engine/.env D1_FILE "../$(d1_file)"
 fi
 
-# The engine reads the CVs from web's local R2 bucket, kept next to its D1 database. Filled in
-# for an engine/.env made before the engine read CVs.
+# The engine reaches web's local R2 bucket through r2dev's S3 API, and caches Temporal payloads
+# in the compose Redis. Filled in for an engine/.env made before it did (see .env.example).
 if [[ -z "$(get_env engine/.env R2_BUCKET)" ]]; then
 	set_env engine/.env R2_BUCKET xhire
 fi
-if [[ -z "$(get_env engine/.env R2_DIR)" ]]; then
-	set_env engine/.env R2_DIR ../web/.wrangler/state/v3/r2
+if [[ -z "$(get_env engine/.env R2_S3_ENDPOINT)" ]]; then
+	set_env engine/.env R2_S3_ENDPOINT http://localhost:9100
+	set_env engine/.env R2_ACCESS_KEY_ID devkey
+	set_env engine/.env R2_SECRET_ACCESS_KEY secret
+fi
+if [[ -z "$(get_env engine/.env REDIS_URL)" ]]; then
+	set_env engine/.env REDIS_URL redis://localhost:6379
 fi
 
 echo "Starting Docker services..."

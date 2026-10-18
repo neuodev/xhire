@@ -11,7 +11,7 @@ import { collectPlan, planKey, requestPlan, StoredPlanSchema } from "@/activitie
 import type { Plan } from "@/interview/plan";
 
 /** The local bucket the engine reads and writes, set before the first read. */
-const { dir, put, text } = localBucket("xhire");
+const { put, text, stubEnv } = await localBucket("xhire");
 
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
@@ -98,8 +98,7 @@ async function screen({ applicationId }: Applicant): Promise<void> {
 }
 
 beforeAll(() => {
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("R2_DIR", dir);
+	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
 	vi.stubEnv("ANTHROPIC_MODE", "direct");
 });

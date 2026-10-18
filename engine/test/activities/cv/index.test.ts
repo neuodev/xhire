@@ -10,11 +10,10 @@ import { judgeCv, readCv } from "@/activities/cv";
 import { cvQuestions, QUESTION } from "@/cv/questions";
 
 /** The local bucket the engine reads from, as `pnpm web dev` keeps it, set before the first read. */
-const { dir, put, text } = localBucket("xhire");
+const { put, text, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("R2_DIR", dir);
+	stubEnv();
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });

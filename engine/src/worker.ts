@@ -15,6 +15,7 @@ import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import * as activities from "@/activities";
 import { bundlerOptions } from "@/bundler";
+import { payloadCodec } from "@/codec";
 import { config } from "@/config";
 import { connectDb } from "@/database";
 import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
@@ -35,6 +36,9 @@ function workflows() {
 // Activities query D1 through @xhire/db; plugged in before the worker takes any task.
 connectDb();
 
+// Payloads too large for a run's history go to R2, with Redis in front (codec/).
+const payloads = payloadCodec();
+
 const temporal = config.temporal();
 const connection = await NativeConnection.connect({
 	address: temporal.address,
@@ -51,6 +55,7 @@ const worker = await Worker.create({
 	identity: `${DEPLOYMENT_NAME}-${BUILD_ID}@${hostname()}`,
 	...workflows(),
 	activities,
+	dataConverter: { payloadCodecs: [payloads.codec] },
 	workerDeploymentOptions: {
 		useWorkerVersioning: true,
 		version: { deploymentName: DEPLOYMENT_NAME, buildId: BUILD_ID },
@@ -76,4 +81,5 @@ try {
 	await worker.run();
 } finally {
 	await connection.close();
+	await payloads.close();
 }

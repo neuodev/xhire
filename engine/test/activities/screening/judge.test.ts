@@ -6,11 +6,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { judge } from "@/activities/screening/judge";
 
 /** The local bucket the text Clef reads is kept in, set before the first write. */
-const { dir, text } = localBucket("xhire");
+const { text, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("R2_DIR", dir);
+	stubEnv();
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });
