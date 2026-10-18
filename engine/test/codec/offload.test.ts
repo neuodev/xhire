@@ -1,13 +1,9 @@
 import { defaultPayloadConverter, type Payload } from "@temporalio/common";
+import { REFERENCE_ENCODING } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
 import type { PayloadCache } from "@/codec/cache";
-import {
-	OFFLOAD_BYTES,
-	offloadCodec,
-	type PayloadStore,
-	REFERENCE_ENCODING,
-} from "@/codec/offload";
+import { OFFLOAD_BYTES, offloadCodec, type PayloadStore } from "@/codec/offload";
 
 const decoder = new TextDecoder();
 

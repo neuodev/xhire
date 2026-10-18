@@ -165,6 +165,9 @@ services:
         condition: service_healthy
     environment:
       - TEMPORAL_ADDRESS=127.0.0.1:7236
+      # Web's codec server (web/src/app/temporal/codec), which the UI's browser calls to show the
+      # payloads the engine keeps in the bucket; empty, the UI shows their references.
+      - TEMPORAL_CODEC_ENDPOINT=${TEMPORAL_CODEC_ENDPOINT:-}
 
   # WhatsApp HTTP API, sending from our own number in development. Published on 3100, as
   # `next dev` takes 3000, and on loopback only, since it acts as that number. Link the

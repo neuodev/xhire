@@ -4,4 +4,5 @@
  * imports it inside Temporal's sandbox. Web starts workflows with `@xhire/workflows/client`.
  */
 export * from "@/application";
+export * from "@/payloads";
 export * from "@/temporal";
