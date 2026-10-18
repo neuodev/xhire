@@ -57,10 +57,9 @@ Every setting comes from one of three places:
 
 | Made per machine     | In                         | Copied to                               |
 | -------------------- | -------------------------- | --------------------------------------- |
-| `TEMPORAL_API_KEY`   | `.env`                     | `engine/.env`, web's                    |
+| `TEMPORAL_API_KEY`   | `.env`                     | `engine/.env`, web's, `agents/.env`     |
 | `EGRESS_TOKEN`       | `containers/.dev.vars`     | `agents/.env`                           |
 | `VAULT_KEY`          | web's                      |                                         |
-| `AGENT_TOKEN_SECRET` | web's                      |                                         |
 | `WAHA_API_KEY`       | `.env`                     |                                         |
 
 `TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/`; the local Temporal

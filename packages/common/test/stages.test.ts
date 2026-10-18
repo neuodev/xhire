@@ -1,10 +1,50 @@
 import { describe, expect, it } from "vitest";
 
-import { STAGE_PRICES, STAGES, toEgp, toPiastres } from "@/stages";
+import {
+	mergeCaps,
+	STAGE_PRICES,
+	STAGES,
+	type StageCaps,
+	stagePriceList,
+	toEgp,
+	toPiastres,
+} from "@/stages";
 
 describe("STAGE_PRICES", () => {
 	it("prices every stage per candidate, in whole piastres", () => {
 		expect(STAGES.map((stage) => STAGE_PRICES[stage])).toEqual([800, 6_000, 1_200, 22_000]);
+	});
+});
+
+describe("stagePriceList", () => {
+	it("lists every stage's price in pounds, in order", () => {
+		expect(stagePriceList()).toBe(
+			"candidate-analysis 8 EGP, screening-interview 60 EGP, assessment 12 EGP, technical-interview 220 EGP",
+		);
+	});
+});
+
+describe("mergeCaps", () => {
+	const saved: StageCaps = {
+		"candidate-analysis": null,
+		"screening-interview": null,
+		assessment: 15,
+		"technical-interview": null,
+	};
+
+	it("takes the caps sent, keeping the stages left out", () => {
+		expect(mergeCaps(saved, { "candidate-analysis": 100 })).toEqual({
+			...saved,
+			"candidate-analysis": 100,
+		});
+	});
+
+	it("lifts a stage's cap sent as null", () => {
+		expect(mergeCaps(saved, { assessment: null })).toEqual({ ...saved, assessment: null });
+	});
+
+	it("keeps every cap when none is sent", () => {
+		expect(mergeCaps(saved, {})).toEqual(saved);
 	});
 });
 

@@ -39,6 +39,44 @@ export const STAGE_PRICES: Record<Stage, number> = {
 };
 
 /**
+ * Each stage's price per candidate, as a line a model reads, e.g. in a budget tool's description:
+ *   "candidate-analysis 8 EGP, screening-interview 60 EGP, assessment 12 EGP,
+ *    technical-interview 220 EGP"
+ */
+export function stagePriceList(): string {
+	return STAGES.map((stage) => `${stage} ${toEgp(STAGE_PRICES[stage])} EGP`).join(", ");
+}
+
+/** The most candidates one stage may be capped at: past any real job, so a slip is caught. */
+export const MAX_CAP = 10_000;
+
+/** A job's budget: the most candidates each stage takes; null for no cap. */
+export type StageCaps = Record<Stage, number | null>;
+
+/**
+ * The caps after a change that names only some stages: a cap sent replaces the saved one, null
+ * lifting it; a stage left out keeps its own.
+ *
+ *   saved { assessment: 15, others null }, sent { "candidate-analysis": 100 }
+ *   → { "candidate-analysis": 100, assessment: 15, others null }
+ *   saved { assessment: 15, others null }, sent { assessment: null }
+ *   → every stage null
+ */
+export function mergeCaps(saved: StageCaps, sent: Partial<StageCaps>): StageCaps {
+	const after = (stage: Stage) => {
+		const cap = sent[stage];
+		if (cap === undefined) return saved[stage];
+		return cap;
+	};
+	return {
+		"candidate-analysis": after("candidate-analysis"),
+		"screening-interview": after("screening-interview"),
+		assessment: after("assessment"),
+		"technical-interview": after("technical-interview"),
+	};
+}
+
+/**
  * Piastres as pounds, for showing:
  *   toEgp(800)   → 8
  *   toEgp(1250)  → 12.5

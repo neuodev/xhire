@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-/** The tasks that reach web's MCP server, each with its tools in web/src/mcp/server.ts. */
-export const MCP_TASKS = ["job-drafting"] as const;
+import { OrgIdSchema } from "@/ids";
 
 /**
  * The agent's LiveKit dispatch name. One generic agent; the task in its metadata sets its
@@ -39,18 +38,6 @@ export type Locale = (typeof LOCALES)[number];
 export type Localized<T> = Record<Locale, T>;
 
 /**
- * Where the agent reaches our backend: web's MCP server, with a short-lived token that web
- * minted for this one task and that only web can verify.
- */
-const McpSchema = z.strictObject({
-	url: z.url({ protocol: /^https?$/ }),
-	token: z.string().min(1),
-});
-
-/** How the agent reaches web's MCP server: its URL and the task's token. */
-export type AgentMcp = z.infer<typeof McpSchema>;
-
-/**
  * A voice call with a candidate about one application: its prompt sets the rest. The
  * application names where the call's recordings go (recordings/<application id>/…).
  */
@@ -65,15 +52,17 @@ function callShape<const T extends string>(task: T) {
 
 /**
  * The dispatch metadata web attaches to the agent, one variant per task. A new task is a new
- * variant here and its file in agents/src/tasks/.
+ * variant here and its file in agents/src/tasks/. Only web can dispatch the agent (the room's
+ * token is signed with LiveKit's secret), so what the metadata names is what the agent may touch.
  */
 export const AgentMetadataSchema = z.discriminatedUnion("task", [
 	z.strictObject({
 		task: z.literal("job-drafting"),
+		/** The organization whose draft it is, which every read and write of it is scoped to. */
+		orgId: OrgIdSchema,
 		jobId: z.uuid(),
 		/** The recruiter's interface language, which the agent opens the conversation in. */
 		locale: z.enum(LOCALES),
-		mcp: McpSchema,
 	}),
 	z.strictObject({
 		...callShape("screening-interview"),
@@ -88,8 +77,8 @@ export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;
 /** What web dispatches our LiveKit agent to do, e.g. `job-drafting`. */
 export type AgentTask = AgentMetadata["task"];
 
-/** A voice call with a candidate, e.g. `screening-interview`. */
-export type CallTask = Exclude<AgentTask, (typeof MCP_TASKS)[number]>;
+/** A voice call with a candidate, about one application, e.g. `screening-interview`. */
+export type CallTask = Extract<AgentMetadata, { applicationId: string }>["task"];
 
-/** One task's metadata: `TaskMetadata<"job-drafting">` has the job and the MCP token. */
+/** One task's metadata: `TaskMetadata<"job-drafting">` has the organization and the job. */
 export type TaskMetadata<T extends AgentTask> = Extract<AgentMetadata, { task: T }>;

@@ -133,10 +133,8 @@ copy_env .env agents/.env TEMPORAL_API_KEY
 make_secret containers/.dev.vars EGRESS_TOKEN
 copy_env containers/.dev.vars agents/.env EGRESS_TOKEN
 
-# Web's own secrets: the key the local /admin/vault seals its values under, and the one that signs
-# the agent's token to /mcp.
+# Web's own secret: the key the local /admin/vault seals its values under.
 make_secret web/.env.development.local VAULT_KEY
-make_secret web/.env.development.local AGENT_TOKEN_SECRET
 
 # The key the local WAHA asks of every call, which docker-compose.yml will not start it without.
 make_secret .env WAHA_API_KEY

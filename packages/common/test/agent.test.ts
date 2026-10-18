@@ -4,9 +4,9 @@ import { AgentMetadataSchema } from "@/agent";
 
 const metadata = {
 	task: "job-drafting",
+	orgId: "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
 	jobId: "4f9c2c1e-7b7a-4a51-9a3e-2d6f0b1c8e11",
 	locale: "ar",
-	mcp: { url: "http://localhost:3000/mcp", token: "token" },
 };
 
 describe("AgentMetadataSchema", () => {
@@ -14,14 +14,14 @@ describe("AgentMetadataSchema", () => {
 		expect(AgentMetadataSchema.parse(metadata)).toEqual(metadata);
 	});
 
-	it("rejects an unknown task, a bad job id, or an MCP URL that is not HTTP", () => {
+	it("rejects an unknown task, a bad job or organization id, or a draft with no organization", () => {
 		expect(AgentMetadataSchema.safeParse({ ...metadata, task: "interviewing" }).success).toBe(
 			false,
 		);
 		expect(AgentMetadataSchema.safeParse({ ...metadata, jobId: "1" }).success).toBe(false);
-		expect(
-			AgentMetadataSchema.safeParse({ ...metadata, mcp: { url: "ws://x", token: "t" } }).success,
-		).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...metadata, orgId: "acme" }).success).toBe(false);
+		const { orgId: _, ...unscoped } = metadata;
+		expect(AgentMetadataSchema.safeParse(unscoped).success).toBe(false);
 	});
 
 	const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";

@@ -41,7 +41,6 @@
 		"@xhire/db": "workspace:*",
 		"@xhire/workflows": "workspace:*",
 		"class-variance-authority": "0.7.1",
-		"jose": "6.2.12",
 		"livekit-client": "2.22.3",
 		"livekit-server-sdk": "2.19.1",
 		"lucide-react": "1.49.0",

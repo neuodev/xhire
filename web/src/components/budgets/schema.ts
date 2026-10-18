@@ -1,4 +1,4 @@
-import type { Stage } from "@xhire/common";
+import { MAX_CAP, type Stage } from "@xhire/common";
 import { byStage, type Caps } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -12,9 +12,6 @@ import { z } from "zod";
 export const BUDGET_ERRORS = ["tooLarge"] as const;
 
 export type BudgetError = (typeof BUDGET_ERRORS)[number];
-
-/** The most candidates one stage may be capped at: past any real job, so a slip is caught. */
-export const MAX_CAP = 10_000;
 
 /**
  * A stage's field as typed: empty for no cap, or the digits of a count. "0" takes no one

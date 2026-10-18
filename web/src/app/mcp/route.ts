@@ -6,35 +6,27 @@ import { createMcpHandler, withMcpAuth } from "mcp-handler";
 
 import { PrincipalSchema } from "@/mcp/principal";
 import { listTools, registerTools } from "@/mcp/server";
-import { verifyAgentToken } from "@/mcp/token";
 
 /**
- * Xhire's MCP server, at /mcp: our LiveKit agent's backend, and the endpoint recruiters add
- * to Claude or ChatGPT as a connector. Streamable HTTP, stateless: every request is verified
- * and gets a server holding only the tools its caller may use (src/mcp/server.ts).
+ * Xhire's MCP server, at /mcp: the endpoint recruiters add to Claude or ChatGPT as a connector.
+ * Streamable HTTP, stateless: every request is verified and gets a server holding only the tools
+ * its caller may use (src/mcp/server.ts). Our own agents reach D1 directly, not through here.
  */
 
 /**
- * Who is calling. Our agent presents web's own token (src/mcp/token.ts); a recruiter's MCP
- * client presents a Clerk OAuth token from the sign-in Claude opened for them. Anything else
- * is a 401 pointing at our protected-resource metadata, which is how a client knows to start
- * that sign-in.
+ * Who is calling: a recruiter's MCP client presents a Clerk OAuth token from the sign-in Claude
+ * opened for them. Anything else is a 401 pointing at our protected-resource metadata, which is
+ * how a client knows to start that sign-in.
  */
 async function verify(_request: Request, token?: string): Promise<AuthInfo | undefined> {
 	if (token === undefined) return undefined;
-
-	const agent = await verifyAgentToken(token);
-	if (agent !== null) {
-		return { token, clientId: "xhire-agent", scopes: [], extra: { kind: "agent", ...agent } };
-	}
-
 	const recruiter = verifyClerkToken(await auth({ acceptsToken: "oauth_token" }), token);
 	if (recruiter === undefined) return undefined;
 	return {
 		token,
 		clientId: recruiter.clientId,
 		scopes: recruiter.scopes,
-		extra: { kind: "recruiter", userId: recruiter.extra?.userId },
+		extra: { userId: recruiter.extra?.userId },
 	};
 }
 

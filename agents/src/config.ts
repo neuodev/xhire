@@ -67,7 +67,7 @@ export const config = {
 	),
 
 	/**
-	 * Where the interviewer reads and marks the interview (database.ts): the D1 database over its
+	 * Where every task reads and writes (database.ts): the D1 database over its
 	 * REST API in production (D1_DATABASE_ID), or in development the SQLite file `pnpm web dev`
 	 * keeps its local D1 in (D1_FILE), as the engine does. Exactly one is set.
 	 */

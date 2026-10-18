@@ -11,7 +11,7 @@ export type Plan = {
 	instructions: string;
 	/** What the agent says first. */
 	opening: string;
-	/** Its tools, whatever their arguments: an MCP server's, or our own with zod-typed ones. */
+	/** Its tools, each with its own zod-typed arguments. */
 	tools: llm.ToolContextEntry[];
 	/**
 	 * Context read again before every reply and added to that reply's prompt alone, after the
