@@ -5,8 +5,11 @@ import type { ReactNode } from "react";
 /** Each bar's head start in its bounce, in seconds, so the three move out of step. */
 const BAR_DELAYS = [-0.2, -0.6, 0];
 
-/** The user's voice on their tile: dots at rest, bars while they speak, a red mic while muted. */
-export function Voice({ speaking, muted }: { speaking: boolean; muted: boolean }) {
+/**
+ * The user's voice on their tile: bars while we hear them, dots otherwise, and a red mic once
+ * they turn the mic off in the call.
+ */
+export function Voice({ speaking, muted = false }: { speaking: boolean; muted?: boolean }) {
 	if (muted)
 		return (
 			<Badge>
