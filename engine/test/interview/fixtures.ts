@@ -1,0 +1,162 @@
+import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
+
+import type { InterviewSection, Plan, PlanSection } from "@/interview/plan";
+
+/** What screening Sara's CV found. */
+export const cvReport: CvReport = {
+	silence: null,
+	answers: { seniority: { senior: 0.8, mid: 0.2 } },
+	prompt: "prompts/0b6f/cv.txt",
+};
+
+/** What screening her LinkedIn found: a gap, and how her timeline matches her CV. */
+export const linkedinReport: LinkedinReport = {
+	silence: null,
+	flags: [{ flag: "gap", facts: { from: "2020-06", to: "2021-04", months: 10 } }],
+	recommendations: [],
+	answers: { "timeline-match": { consistent: 0.3, conflicting: 0.7 } },
+	prompt: "prompts/0b6f/linkedin.txt",
+};
+
+/** What screening her GitHub found: weekly work on one repository, a pull request merged. */
+export const githubReport: GithubReport = {
+	silence: null,
+	activity: {
+		year: { level: "weekly", activeDays: 120, contributions: 480 },
+		halfYear: { level: "weekly", activeDays: 70, contributions: 260 },
+	},
+	pick: { repositories: ["ledger"], answers: {}, prompt: "prompts/0b6f/github/pick.txt" },
+	repositories: [
+		{
+			name: "ledger",
+			url: "https://github.com/sara/ledger",
+			facts: {
+				files: 140,
+				sourceFiles: 90,
+				testFiles: 30,
+				docsFiles: 4,
+				ci: ["GitHub Actions"],
+				secrets: [],
+				dependencyUpdates: true,
+				securityPolicy: false,
+				truncated: false,
+			},
+			conventional: { level: "most", commits: 200, conventional: 170 },
+			commits: 200,
+			answers: { tests: { thorough: 0.6, some: 0.4 } },
+			prompt: "prompts/0b6f/github/repositories/ledger.txt",
+		},
+	],
+	openSource: {
+		level: "occasional",
+		pullRequestCount: 3,
+		mergedCount: 1,
+		issueCount: 2,
+		pullRequests: [
+			{
+				title: "Fix rounding in currency conversion",
+				url: "https://github.com/shopspring/decimal/pull/1",
+				repository: "shopspring/decimal",
+				stars: 6_000,
+				state: "merged",
+				createdAt: 0,
+				additions: 12,
+				deletions: 3,
+				files: 2,
+			},
+		],
+		issues: [],
+		answers: {},
+		prompt: "prompts/0b6f/github/pull-requests.txt",
+	},
+};
+
+/**
+ * A plan Sonnet could write for Sara, a backend engineer applying to a senior payments role: one
+ * that keeps every rule. Its must sections take 3 + 3 + 2 + 1 + 1 + 3 = 13 minutes, the most
+ * allowed; the last two behavioural questions are if-time.
+ */
+
+/** A section on `topic`, of these minutes and priority. */
+export function section(
+	topic: string,
+	minutes: number,
+	priority: PlanSection["priority"] = "must",
+): PlanSection {
+	return {
+		groundedIn: `Her ${topic} at Paymob.`,
+		question: `How did you approach ${topic} at Paymob?`,
+		followUps: ["Why that way?", "What would you change?"],
+		listenFor: ["Concrete numbers and her own part in it."],
+		minutes,
+		priority,
+	};
+}
+
+/** The order the fixture holds its sections in. */
+export const ORDER: InterviewSection[] = [
+	"resume-walkthrough",
+	"technical-skills",
+	"ai-in-daily-work",
+	"feedback",
+	"working-environment",
+	"architectural-decision",
+	"unexpected-challenge",
+	"reusable-abstraction",
+];
+
+/** The plan, every rule kept; `overrides` replaces its top-level fields. */
+export function plan(overrides: Partial<Plan> = {}): Plan {
+	return {
+		jobInMyOwnWords: "A senior backend engineer to build a payments platform.",
+		candidateInMyOwnWords: "Sara has built payment services at Paymob for three years.",
+		roles: [
+			{
+				title: "Backend Engineer",
+				company: "Paymob",
+				period: "Apr 2021 to now",
+				responsibilities: "The ledger and refunds services.",
+				achievements: "Cut refund time from days to minutes.",
+				source: "both",
+				worthAsking: true,
+			},
+		],
+		projects: [
+			{
+				name: "ledger",
+				source: "github",
+				whatTheyBuilt: "A double-entry ledger in Go.",
+				angle: "How it stays consistent under concurrent writes.",
+			},
+		],
+		claimsToCheck: [
+			{
+				claim: "She led a team of eight.",
+				evidence: "The CV says she led eight; LinkedIn lists her as an individual contributor.",
+				concern: "conflict",
+				section: "resume-walkthrough",
+				question: "Who did you work with on the refunds service, and what was your part?",
+			},
+		],
+		sections: {
+			"resume-walkthrough": section("refunds", 3),
+			"technical-skills": section("ledger", 3),
+			"ai-in-daily-work": section("tooling", 2),
+			feedback: section("code reviews", 1),
+			"working-environment": section("team", 1),
+			"architectural-decision": section("ledger design", 3),
+			"unexpected-challenge": section("currency rounding", 3, "if-time"),
+			"reusable-abstraction": section("payment adapters", 3, "if-time"),
+		},
+		order: ORDER,
+		checks: {
+			open: { rationale: "Each asks how or why.", isSatisfied: true },
+			discreet: { rationale: "No question names the analysis.", isSatisfied: true },
+			grounded: { rationale: "Each names Paymob or the ledger.", isSatisfied: true },
+			fair: { rationale: "The team claim is asked as curiosity.", isSatisfied: true },
+			lawful: { rationale: "Only the work is asked about.", isSatisfied: true },
+			timed: { rationale: "The must sections take 13 minutes.", isSatisfied: true },
+		},
+		...overrides,
+	};
+}

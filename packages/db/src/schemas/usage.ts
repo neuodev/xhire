@@ -6,12 +6,13 @@ import { z } from "zod";
  * its provider, the tokens it used, the prices billed then, and what that came to.
  */
 
-/** The application's phases models are asked in. */
-export const USAGE_PHASES = ["screening"] as const;
+/** The application's phases models are asked in: screening its sources, and the interview. */
+export const USAGE_PHASES = ["screening", "interview"] as const;
 
 /**
  * What a request was for, within its phase: screening's sources, GitHub's in three requests
- * of its own (picking repositories, one per repository read closely, and the pull requests).
+ * of its own (picking repositories, one per repository read closely, and the pull requests);
+ * the interview's plan, written before the call.
  */
 export const USAGE_TASKS = [
 	"cv",
@@ -19,6 +20,7 @@ export const USAGE_TASKS = [
 	"github-pick",
 	"github-repository",
 	"github-pull-requests",
+	"interview-plan",
 ] as const;
 
 /** A count of tokens. */

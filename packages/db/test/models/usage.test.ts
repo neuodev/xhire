@@ -97,4 +97,21 @@ describe("Usage", () => {
 		expect(ModelUsageSchema.safeParse({ ...pick(ids), task: "interview" }).success).toBe(false);
 		expect(ModelUsageSchema.safeParse({ ...pick(ids), mode: "stream" }).success).toBe(false);
 	});
+
+	it("records the interview's plan, batched, in its own phase", async () => {
+		const ids = await application();
+		const plan: ModelUsage = {
+			...pick(ids),
+			phase: "interview",
+			task: "interview-plan",
+			provider: "anthropic",
+			model: "claude-sonnet-5-5",
+			mode: "batch",
+			prompt: `prompts/${ids.applicationId}/interviews/7c1e/plan.txt`,
+		};
+
+		await usage.record([plan]);
+
+		expect(await usage.ofApplication(ids.applicationId)).toEqual([plan]);
+	});
 });
