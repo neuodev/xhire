@@ -31,7 +31,7 @@ const source = {
 
 /** Each file's width over its height, from its viewBox. */
 const ratio = {
-	horizontal: 448.438 / 102.901,
+	horizontal: 313.55 / 102.901,
 	arabic: 661.563 / 137.297,
 	mark: 82.463 / 75.284,
 };

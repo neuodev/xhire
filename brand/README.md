@@ -6,18 +6,16 @@ Each folder holds one colour: `black` (#171717, for light backgrounds) and `whit
 for dark ones).
 
 - `mark.svg`: the mark alone.
-- `horizontal.svg`: the mark beside "xhire", the default logo.
-- `stacked.svg`: the mark above "xhire", for square spaces.
-- `wordmark.svg`: "xhire" alone, where the mark already appears nearby.
+- `horizontal.svg`: "xhire" with the mark as its x, the English logo.
 - `arabic.svg`: the mark beside "إكس هاير", on the right.
 - `trace.svg`: the mark drawing itself on a 4s loop, for the coming-soon page; the still
   mark under reduced motion.
 - `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
 
 `preview/` holds the 1200×630 link previews, `ar.png` and `en.png`: that language's white
-lockup on the dark canvas (#0a0a0a), 560px wide for Arabic (380px for English, the same mark
+lockup on the dark canvas (#0a0a0a), 560px wide for Arabic (265px for English, the same letter
 height), centred so a square crop keeps it whole. Rebuilt from `brand/` (macOS, `brew install
-librsvg`) with, for English, `en`, `horizontal` and `380`:
+librsvg`) with, for English, `en`, `horizontal` and `265`:
 
 ```sh
 rsvg-convert -b '#0a0a0a' -w 560 white/arabic.svg -o /tmp/ar.png
@@ -32,4 +30,5 @@ The SVGs are outlined, so none needs a font. The web app's icons live in `web/sr
 
 - Keep clear space around the logo of at least half the mark's height.
 - Do not use the mark below 12px.
-- Never mirror, rotate, recolour or close the gap between the chevrons.
+- Never mirror, rotate or recolour the mark. Keep the gap between its chevrons, except in
+  `horizontal.svg`, where they nearly touch to read as an x.

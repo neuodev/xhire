@@ -59,8 +59,8 @@ export function Trace({ className }: { className?: string }) {
 }
 
 /**
- * The logo in the page's language, scaled by the font size. The mark is 100 units tall in every
- * lockup, so 0.0072em a unit keeps it at 0.72em.
+ * The logo in the page's language, scaled by the font size. Both draw their tallest letters 100
+ * units tall, so 0.0072em a unit keeps them at 0.72em.
  */
 export function Logo({ className }: { className?: string }) {
 	const t = useTranslations("logo");
