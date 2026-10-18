@@ -4,10 +4,13 @@ import { type RequestMode, safeAsync } from "@xhire/common";
 import type { Applicant } from "@/activities/application";
 import type { CallSection } from "@/interview/fixed";
 import {
+	afterAttempt,
 	callPlan,
 	callSections,
+	type Feedback,
 	PLAN_MODEL,
 	PLAN_VERSION,
+	type Plan,
 	type PlanAnswer,
 	planKey,
 	type StoredPlan,
@@ -50,19 +53,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long the invitation stays open, in ms: 7 × 86,400,000 = 604,800,000. */
 export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
 
-/**
- * How many plans Sonnet may write before the candidate is not invited: a plan that breaks a
- * rule, or a batch that ended without answering, is asked for once more.
- */
-export const MAX_PLAN_ATTEMPTS = 2;
-
 /** The failure a batch's request ends in when it is worth sending again (clients/anthropic.ts). */
 const UNANSWERED = "BatchRequestUnanswered";
 
 /**
  * The inviting phase: holds the stage's charge, writes the plan and invites the candidate. With
- * no plan after MAX_PLAN_ATTEMPTS, the charge is cancelled and the candidate not invited. Any
- * other failure cancels the charge too, then fails the run as it failed.
+ * no plan kept after MAX_PLAN_ATTEMPTS (interview/plan.ts), the charge is cancelled and the
+ * candidate not invited. Any other failure cancels the charge too, then fails the run as it
+ * failed.
  */
 export async function invite(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
@@ -101,69 +99,110 @@ export async function invite(state: ApplicationState): Promise<void> {
 }
 
 /**
- * Writes the interview's plan: reads its sources, stores the text Sonnet reads, then asks Sonnet
- * up to MAX_PLAN_ATTEMPTS times, recording what each answer cost, and stores the first plan that
- * breaks no rule, with the call it makes (interview/plan.ts, `callPlan`: Sonnet's sections, then
- * ours). The key it is stored under and the call's sections, or null when no plan was kept.
+ * What writing one interview's plan works from, attempt after attempt: the application, the
+ * interview, the text Sonnet reads, and the key that text is kept under (prompts/…/plan.txt).
  */
-async function writePlan(
-	applicant: Applicant,
-	interviewId: string,
-): Promise<{ key: string; sections: CallSection[] } | null> {
-	const { applicationId } = applicant;
-	const message = await readPlanSources({ applicant, now: Date.now() });
-	const prompt = promptKey(applicationId, "interviews", interviewId, "plan");
-	await storePlanPrompt({ key: prompt, text: message });
+type Drafting = { applicant: Applicant; interviewId: string; message: string; prompt: string };
 
-	for (let attempt = 1; attempt <= MAX_PLAN_ATTEMPTS; attempt++) {
-		const answered = await answer(interviewId, message);
-		if (answered === null) {
-			log.warn("The plan's batch ended unanswered", { attempt });
-			continue;
-		}
-		const { answer: planned, mode } = answered;
-		// The workflow's clock, which replays the same.
-		const now = Date.now();
-		const spent: Spent[] = [
-			{ model: PLAN_MODEL, mode, prompt, ...planned.tokens, task: "interview-plan" },
-		];
-		await recordUsage(usageRows({ applicant, phase: "interview", spent, now }));
-		if (planned.failed.length > 0) {
-			log.warn("Sonnet's plan broke a rule", { attempt, failed: planned.failed });
-			continue;
-		}
-		const key = planKey(applicationId, interviewId);
-		const sections = callPlan(planned.plan);
-		const plan: StoredPlan = {
-			version: PLAN_VERSION,
-			model: PLAN_MODEL,
-			prompt,
-			createdAt: now,
-			sections,
-			plan: planned.plan,
-		};
-		await storePlan({ key, plan });
-		return { key, sections };
-	}
-	return null;
+/** The plan kept: its key in the bucket, and the call's sections, Sonnet's then ours. */
+type Written = { key: string; sections: CallSection[] };
+
+/**
+ * Writes the interview's plan, in three steps:
+ *
+ *   1. read its sources, and keep the text Sonnet reads in the bucket;
+ *   2. draft: ask Sonnet, and again with feedback while it breaks a rule (`draft`);
+ *   3. keep the plan, with the call it makes (`keep`).
+ *
+ * Null when no attempt kept every rule: the candidate is not invited.
+ */
+async function writePlan(applicant: Applicant, interviewId: string): Promise<Written | null> {
+	const message = await readPlanSources({ applicant, now: Date.now() });
+	const prompt = promptKey(applicant.applicationId, "interviews", interviewId, "plan");
+	await storePlanPrompt({ key: prompt, text: message });
+	const drafting: Drafting = { applicant, interviewId, message, prompt };
+
+	const plan = await draft(drafting, { attempt: 1, feedback: null });
+	if (plan === null) return null;
+	return await keep(drafting, plan);
 }
 
 /**
- * One answer from Sonnet, and how it was sent: at once (development), or batched and collected
- * once its batch has ended (production). Null when the batch ended without answering, which is
- * worth asking again; any other failure is thrown.
+ * One attempt at the plan, then what follows it (interview/plan.ts, `afterAttempt`): keep it, or
+ * ask again, with the plan Sonnet wrote and the rules it broke, until MAX_PLAN_ATTEMPTS are spent.
+ * Every answer's cost is recorded, kept or not.
+ *
+ *   attempt 1 → a plan breaking "grounded" → attempt 2, told so → a plan breaking none → kept
  */
-async function answer(
-	interviewId: string,
-	message: string,
-): Promise<{ answer: PlanAnswer; mode: RequestMode } | null> {
-	const asked = await askForPlan({ interviewId, message });
+async function draft(
+	drafting: Drafting,
+	{ attempt, feedback }: { attempt: number; feedback: Feedback },
+): Promise<Plan | null> {
+	const answered = await askSonnet(drafting, feedback);
+	if (answered !== null) await recordSpent(drafting, answered);
+	const answer = answered === null ? null : answered.answer;
+
+	const next = afterAttempt({ attempt, feedback, answer });
+	switch (next.kind) {
+		case "keep":
+			return next.plan;
+		case "give-up":
+			log.warn("No plan kept every rule", { attempt, failed: answer?.failed });
+			return null;
+		case "ask-again":
+			log.warn("Asking Sonnet for the plan again", { attempt, failed: answer?.failed });
+			return await draft(drafting, { attempt: attempt + 1, feedback: next.feedback });
+	}
+}
+
+/** Sonnet's answer, and how its request was sent, which prices it. */
+type Answered = { answer: PlanAnswer; mode: RequestMode };
+
+/**
+ * One answer from Sonnet: at once (development), or batched and collected once its batch has
+ * ended (production). Null when the batch ended without answering, which is worth asking again;
+ * any other failure is thrown.
+ */
+async function askSonnet(
+	{ interviewId, message }: Drafting,
+	feedback: Feedback,
+): Promise<Answered | null> {
+	const asked = await askForPlan({ interviewId, message, feedback });
 	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
-	const collected = await safeAsync(() => collectPlan(asked.batchId));
+	const collected = await safeAsync(() => collectPlan({ batchId: asked.batchId, feedback }));
 	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
 	const error = collected.error();
 	if (unanswered(error)) return null;
 	throw error;
+}
+
+/** Records what an answer cost (model_usage), as the interview's plan. */
+async function recordSpent({ applicant, prompt }: Drafting, { answer, mode }: Answered) {
+	const spent: Spent[] = [
+		{ model: PLAN_MODEL, mode, prompt, ...answer.tokens, task: "interview-plan" },
+	];
+	// The workflow's clock, which replays the same.
+	await recordUsage(usageRows({ applicant, phase: "interview", spent, now: Date.now() }));
+}
+
+/**
+ * Keeps the plan in the bucket, for the agent to hold the call by: with the call's sections
+ * (interview/plan.ts, `callPlan`: Sonnet's, then ours), and how it was made.
+ */
+async function keep({ applicant, interviewId, prompt }: Drafting, plan: Plan): Promise<Written> {
+	const key = planKey(applicant.applicationId, interviewId);
+	const sections = callPlan(plan);
+	const stored: StoredPlan = {
+		version: PLAN_VERSION,
+		model: PLAN_MODEL,
+		prompt,
+		// The workflow's clock, which replays the same.
+		createdAt: Date.now(),
+		sections,
+		plan,
+	};
+	await storePlan({ key, plan: stored });
+	return { key, sections };
 }
 
 /** Whether an activity failed with BatchRequestUnanswered. */

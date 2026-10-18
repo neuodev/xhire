@@ -18,7 +18,8 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
-import { callPlan, callSections, type Plan, StoredPlanSchema } from "@/interview/plan";
+import { callPlan, callSections, StoredPlanSchema } from "@/interview/plan";
+import { revision } from "@/interview/prompt";
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -45,7 +46,7 @@ const TOKENS = {
 };
 
 /** Sonnet's answer, writing `answer` as the plan. */
-function message(answer: Plan) {
+function message(answer: object) {
 	return {
 		id: "msg_1",
 		type: "message",
@@ -59,19 +60,27 @@ function message(answer: Plan) {
 	};
 }
 
+/** The candidate's sources as the request sends them: one text block, the cache marked after it. */
+function sourcesMessage(text: string) {
+	return { role: "user", content: [{ type: "text", text, cache_control: { type: "ephemeral" } }] };
+}
+
 /** The request the client posts to the Messages API, as far as these tests read it. */
 const PostedSchema = z.object({
 	model: z.string(),
 	system: z.array(z.object({ text: z.string(), cache_control: z.object({ type: z.string() }) })),
-	messages: z.array(z.object({ role: z.string(), content: z.string() })),
-	output_config: z.object({ effort: z.string(), format: z.object({ type: z.string() }) }),
+	messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
+	output_config: z.object({
+		effort: z.string(),
+		format: z.object({ type: z.string(), schema: z.unknown() }),
+	}),
 });
 
 /**
  * Stands in for the Anthropic API: the Messages API answers with `answer`, a batch has ended
  * with it. Returns the bodies posted to the Messages API, which fill as they come.
  */
-function serve(answer: Plan): z.infer<typeof PostedSchema>[] {
+function serve(answer: object): z.infer<typeof PostedSchema>[] {
 	const posted: z.infer<typeof PostedSchema>[] = [];
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 		const { pathname } = new URL(String(input));
@@ -167,11 +176,15 @@ describe("askForPlan", () => {
 	it("asks Sonnet with the cached instructions, and reads and reviews its answer", async () => {
 		const posted = serve(plan());
 
-		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job\n\nSara" });
+		const asked = await askForPlan({
+			interviewId: INTERVIEW,
+			message: "# Job\n\nSara",
+			feedback: null,
+		});
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: plan(), failed: [], tokens: TOKENS },
+			answer: { plan: plan(), failed: [], fixes: {}, tokens: TOKENS },
 		});
 		const [request] = posted;
 		expect(request?.model).toBe("claude-sonnet-5-5");
@@ -180,7 +193,7 @@ describe("askForPlan", () => {
 			effort: "medium",
 			format: { type: "json_schema" },
 		});
-		expect(request?.messages).toEqual([{ role: "user", content: "# Job\n\nSara" }]);
+		expect(request?.messages).toEqual([sourcesMessage("# Job\n\nSara")]);
 	});
 
 	it("names the rules a plan breaks", async () => {
@@ -190,12 +203,43 @@ describe("askForPlan", () => {
 		};
 		serve(plan({ checks }));
 
-		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job" });
+		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job", feedback: null });
 
 		expect(asked).toMatchObject({
 			kind: "answered",
 			answer: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
 		});
+	});
+
+	it("asked again, shows Sonnet its last plan and the rules it broke, and asks a fix to each first", async () => {
+		const failed = [{ key: "grounded", rationale: "The AI question is generic." }];
+		const fixes = {
+			grounded: {
+				whatWasWrong: "The AI question named nothing of hers.",
+				howThisVersionFixesIt: "It asks how she used AI on the ledger.",
+			},
+		};
+		const posted = serve({ fixes, ...plan() });
+
+		const asked = await askForPlan({
+			interviewId: INTERVIEW,
+			message: "# Job",
+			feedback: { plan: plan(), failed },
+		});
+
+		expect(asked).toEqual({
+			kind: "answered",
+			answer: { plan: plan(), failed: [], fixes, tokens: TOKENS },
+		});
+		const [request] = posted;
+		expect(request?.messages).toEqual([
+			sourcesMessage("# Job"),
+			{ role: "assistant", content: JSON.stringify(plan()) },
+			{ role: "user", content: revision.render({ failed }) },
+		]);
+		const schema = JSON.stringify(request?.output_config.format);
+		expect(schema).toContain('"fixes"');
+		expect(schema).toContain("The AI question is generic.");
 	});
 });
 
@@ -203,7 +247,12 @@ describe("collectPlan", () => {
 	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		expect(await collectPlan("msgbatch_1")).toEqual({ plan: plan(), failed: [], tokens: TOKENS });
+		expect(await collectPlan({ batchId: "msgbatch_1", feedback: null })).toEqual({
+			plan: plan(),
+			failed: [],
+			fixes: {},
+			tokens: TOKENS,
+		});
 	});
 });
 

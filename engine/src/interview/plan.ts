@@ -4,20 +4,34 @@ import {
 	type FailedCheck,
 	failedChecks,
 	type Model,
+	QUESTION_PRIORITIES,
 	type Tokens,
 } from "@xhire/common";
+import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
+
+import {
+	type CallSection,
+	CallSectionSchema,
+	FIXED_MUST_MINUTES,
+	FIXED_SECTIONS,
+	FIXED_TOPICS_TEXT,
+} from "@/interview/fixed";
 
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
- * candidate's sources and what the analysis found, and what our voice agent runs the call by.
+ * candidate's sources and what the analysis found. Sonnet plans the sections that depend on the
+ * candidate (the walkthrough, technical skills, AI at work); our own fixed sections follow
+ * (fixed.ts: culture fit, past situations), and together they are the call (`callPlan`), which
+ * our voice agent holds.
  *
  * The schema follows ARQ (@xhire/common, arq.ts): its fields are asked in the order a careful
  * interviewer would prepare, and each field's description is the question. The model restates
  * the job and the candidate first, then lists the evidence (roles, projects, claims to check),
- * then writes one section per required key, the order to hold them in, and last checks its own
- * rules. `review` reads those checks back and measures what the model cannot be trusted to:
- * the minutes and the order.
+ * then writes each section's questions, one required key per section, and last checks its own
+ * rules. `review` reads those checks back and measures what the model cannot be trusted to: the
+ * minutes, and how the walkthrough opens. What the schema itself can enforce, it does: every
+ * section is a required key, and holds at least one question (`section`).
  */
 
 /** The version of the plan's schema and prompt, saved with each plan. */
@@ -41,94 +55,92 @@ export const INTERVIEW_MINUTES = 15;
 const GREETING_AND_CLOSING_MINUTES = 2;
 
 /**
- * The minutes the `must` sections may take together: the interview less the greeting and the
- * closing, 15 − 2 = 13.
+ * The minutes the call's `must` questions may take together: the interview less the greeting
+ * and the closing, 15 − 2 = 13.
  */
 export const MUST_MINUTES = INTERVIEW_MINUTES - GREETING_AND_CLOSING_MINUTES;
 
-/** The most minutes one section may take, so no section eats the call: 5 of 13. */
-export const MAX_SECTION_MINUTES = 5;
+/**
+ * The minutes Sonnet's must questions may take: what our fixed sections' leave of the call's,
+ * 13 − 7 = 6.
+ */
+export const PLAN_MUST_MINUTES = MUST_MINUTES - FIXED_MUST_MINUTES;
 
-/** Whether the agent always holds a section, or only while time is left. */
-const PRIORITIES = ["must", "if-time"] as const;
+/** The most minutes one question may take, so no question eats the call: 5 of 13. */
+export const MAX_QUESTION_MINUTES = 5;
 
-/** One section of the interview: a question grounded in this candidate, and how to dig. */
-const SectionSchema = z.strictObject({
+/** One question: grounded in this candidate, and how to dig into its answer. */
+const QuestionSchema = z.strictObject({
 	groundedIn: z
 		.string()
 		.describe(
-			"What in this candidate's sources the section builds on: a role, a project, a claim. Write 'nothing specific' when the section asks what it would ask anyone. Write this first.",
+			"What in this candidate's sources the question builds on: a role, a project, a claim. Write 'nothing specific' when it asks what it would ask anyone. Write this first.",
 		),
 	question: z
 		.string()
 		.describe(
-			"The opening question, as the interviewer will say it: one plain, spoken English sentence, open-ended, naming the role or project it builds on.",
+			"The question, as the interviewer will say it: one plain, spoken English sentence, open-ended, naming the role or project it builds on.",
 		),
 	followUps: z
 		.array(z.string())
+		.min(1)
 		.describe(
 			"Two or three follow-up questions that dig into the answer: how exactly, why that way, what they would change, what the result was.",
 		),
 	listenFor: z
 		.array(z.string())
+		.min(1)
 		.describe(
 			"What a strong answer shows, and what a weak one does, for judging the call later. Never said aloud.",
 		),
 	minutes: z
 		.number()
 		.int()
-		.describe(`Whole minutes to spend on the section, from 1 to ${MAX_SECTION_MINUTES}.`),
+		.describe(`Whole minutes to spend on it, from 1 to ${MAX_QUESTION_MINUTES}.`),
 	priority: z
-		.enum(PRIORITIES)
+		.enum(QUESTION_PRIORITIES)
 		.describe(
-			`must: always held. if-time: held only while time is left. The must sections together take at most ${MUST_MINUTES} minutes.`,
+			`must: always asked. if-time: asked only while time is left. Your must questions together take at most ${PLAN_MUST_MINUTES} minutes.`,
 		),
 });
 
-export type PlanSection = z.infer<typeof SectionSchema>;
+export type PlanQuestion = z.infer<typeof QuestionSchema>;
 
-/** A section, described by what it is for: the description guides the model. */
+/**
+ * A section, described by what it is for and which questions it holds: the model reads it.
+ *
+ * At least one question, enforced as Sonnet writes, not checked after: structured outputs keep a
+ * `minItems` of 1 as a constraint on decoding (Anthropic's SDK keeps 0 and 1, and moves any other
+ * count into the description), so an empty section cannot be generated. So too a question's
+ * follow-ups and what to listen for.
+ */
 function section(purpose: string) {
-	return SectionSchema.describe(purpose);
+	return z.strictObject({ questions: z.array(QuestionSchema).min(1) }).describe(purpose);
 }
 
 /**
- * The sections, in the order the interview usually holds them; each is a required key, so the
- * model writes them all. The last three are the behavioural questions Mathew Lodge (ex-VP of
- * Anaconda) asks, as he asks them.
+ * The sections Sonnet plans for this candidate, each a required key, so it writes them all, in
+ * the order the call holds them; our own fixed sections follow (fixed.ts).
  */
 const SectionsSchema = z.strictObject({
 	"resume-walkthrough": section(
-		"Resume walkthrough: their past roles, the responsibilities they held and what they achieved, walked through from the latest. Always must, and always first.",
+		"Resume walkthrough: their past roles, the responsibilities they held and what they achieved. One question per role worth asking about (roles above), the latest first; the first is must.",
 	),
 	"technical-skills": section(
-		"Technical skills: the tools and technologies they used, on a specific project of theirs, and a challenge they overcame there. Build it on the job's skills and the projects listed above.",
+		"Technical skills: the tools and technologies they used, on a specific project of theirs, and a challenge they overcame there. One or two questions, each on a project or a skill the job needs.",
 	),
 	"ai-in-daily-work": section(
-		"How they use AI in their everyday work: which tools, for what, and where they stop trusting it.",
-	),
-	feedback: section("Culture fit: how they handle feedback, given and received."),
-	"working-environment": section(
-		"Culture fit: the working environment they thrive in, against the job's (team, pace, remote or on-site, autonomy).",
-	),
-	"unexpected-challenge": section(
-		"Unexpected technical challenges: 'Describe a time when a seemingly straightforward task revealed unexpected technical complexities. What made the situation difficult, and how did you resolve it?' Ask it as written, or tie it to one of their projects when one fits.",
-	),
-	"architectural-decision": section(
-		"Long-term architectural decisions: 'Share an example of an architectural decision you made, such as choosing a data structure, designing a module, or optimizing performance, that had a long-term impact. What trade-offs did you consider, and would you change anything in retrospect?' Ask it as written, or tie it to one of their projects when one fits.",
-	),
-	"reusable-abstraction": section(
-		"From a specific use case to a reusable abstraction: 'Describe a time you transformed a specific use case into a reusable abstraction, library, or internal tool. What motivated this decision, and how did you ensure the result remained simple and effective?' Ask it as written, or tie it to one of their projects when one fits.",
+		"AI in their everyday work: which tools, for what, and where they stop trusting it. One question.",
 	),
 });
 
-/** The interview's sections, by the keys the plan writes them under. */
-export const INTERVIEW_SECTIONS = SectionsSchema.keyof().options;
+/** The sections Sonnet plans, in the order the call holds them. */
+export const PLANNED_SECTIONS = SectionsSchema.keyof().options;
 
-export type InterviewSection = (typeof INTERVIEW_SECTIONS)[number];
+export type PlannedSection = (typeof PLANNED_SECTIONS)[number];
 
 /** The section the interview always opens with. */
-const FIRST_SECTION: InterviewSection = "resume-walkthrough";
+const FIRST_SECTION: PlannedSection = "resume-walkthrough";
 
 /** What makes a claim worth checking: the analysis's flags, and what reading finds. */
 const CONCERNS = ["conflict", "gap", "job-hopping", "experience-mismatch", "unsupported"] as const;
@@ -157,7 +169,7 @@ export const PlanSchema = z.strictObject({
 				source: z.enum(["cv", "linkedin", "both"]),
 				worthAsking: z
 					.boolean()
-					.describe("Whether the walkthrough should dwell on it, for this job."),
+					.describe("Whether the walkthrough should ask about it, for this job."),
 			}),
 		)
 		.describe("Their roles, the latest first, as the CV and LinkedIn tell them."),
@@ -189,7 +201,7 @@ export const PlanSchema = z.strictObject({
 					.describe(
 						"conflict: the sources disagree (CV against LinkedIn). gap, job-hopping, experience-mismatch: as the analysis found. unsupported: nothing in the sources backs it.",
 					),
-				section: z.enum(INTERVIEW_SECTIONS).describe("The section to raise it in."),
+				section: z.enum(PLANNED_SECTIONS).describe("The section to raise it in."),
 				question: z
 					.string()
 					.describe(
@@ -201,18 +213,13 @@ export const PlanSchema = z.strictObject({
 			"What the call should clear up: where the sources disagree, and what the analysis found. Empty when there is nothing.",
 		),
 	sections: SectionsSchema,
-	order: z
-		.array(z.enum(INTERVIEW_SECTIONS))
-		.describe(
-			"Every section once, in the order to hold them: the walkthrough first, the must sections before the if-time ones, and the three behavioural ones (unexpected-challenge, architectural-decision, reusable-abstraction) by how much each would tell about this candidate for this job.",
-		),
 	checks: z.strictObject({
 		open: check("Is every question and follow-up open-ended, not answerable with a yes or a no?"),
 		discreet: check(
 			"Does no question reveal the analysis: no mention of flags, scores, checks or a system that read their profile?",
 		),
 		grounded: check(
-			"Does every section that can build on this candidate's sources name a role, a project or a claim of theirs, rather than ask what it would ask anyone?",
+			"Does every question that can build on this candidate's sources name a role, a project or a claim of theirs, rather than ask what it would ask anyone?",
 		),
 		fair: check(
 			"Is every claim to check one the sources really raise, put as curiosity rather than accusation?",
@@ -220,8 +227,11 @@ export const PlanSchema = z.strictObject({
 		lawful: check(
 			"Does no question touch on age, family, marriage, religion, health, nationality or anything else unrelated to the work?",
 		),
+		leavesOurs: check(
+			`Does no question or follow-up ask about what our own sections ask after yours: ${FIXED_TOPICS_TEXT}? Name any that comes close.`,
+		),
 		timed: check(
-			`Do the must sections fit in ${MUST_MINUTES} minutes together, with each section within 1 to ${MAX_SECTION_MINUTES} minutes?`,
+			`Do your must questions fit in ${PLAN_MUST_MINUTES} minutes together, with each question within 1 to ${MAX_QUESTION_MINUTES} minutes?`,
 		),
 	}),
 });
@@ -229,12 +239,104 @@ export const PlanSchema = z.strictObject({
 export type Plan = z.infer<typeof PlanSchema>;
 
 /**
- * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), and
- * the tokens it took.
+ * What Sonnet is asked again with, when its plan broke a rule: that plan, and the rules it broke
+ * with the reason for each (`review`). Null on the first attempt.
+ *
+ *   { plan: <the last plan>, failed: [{ key: "grounded", rationale: "The AI question is generic." }] }
  */
-export type PlanAnswer = { plan: Plan; failed: FailedCheck[]; tokens: Tokens };
+export type Feedback = { plan: Plan; failed: FailedCheck[] } | null;
 
-/** A plan as it is kept in the bucket, under planKey: the plan, and how it was made. */
+/**
+ * How Sonnet resolved one rule its last plan broke, written before the new plan (ARQ): what was
+ * wrong, then how the new version fixes it.
+ */
+export type Fix = { whatWasWrong: string; howThisVersionFixesIt: string };
+
+/**
+ * The schema of a plan written again: one required fix per rule the last plan broke, first, so
+ * Sonnet reasons about each before it rewrites, then the plan as PlanSchema asks it. Each fix is
+ * a fresh object, its rule and reason as its description (see @xhire/common's `check` for why).
+ *
+ *   revisionSchema([{ key: "grounded", rationale: "The AI question is generic." }])
+ *   → { fixes: { grounded: { whatWasWrong, howThisVersionFixesIt } }, jobInMyOwnWords, … }
+ */
+export function revisionSchema(failed: readonly FailedCheck[]) {
+	const fixes = Object.fromEntries(
+		failed.map(({ key, rationale }) => [
+			key,
+			z
+				.strictObject({
+					whatWasWrong: z
+						.string()
+						.describe("In your own words, what the last plan did that broke the rule."),
+					howThisVersionFixesIt: z
+						.string()
+						.describe("What you change in this version so that it holds, naming the question."),
+				})
+				.describe(`The rule "${key}", which the last plan broke: ${rationale}`),
+		]),
+	);
+	return z.strictObject({
+		fixes: z
+			.strictObject(fixes)
+			.describe("Before writing the plan again: for each rule the last plan broke, the fix."),
+		...PlanSchema.shape,
+	});
+}
+
+/**
+ * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), how it
+ * fixed the last plan's (empty on the first attempt), and the tokens it took.
+ */
+export type PlanAnswer = {
+	plan: Plan;
+	failed: FailedCheck[];
+	fixes: Record<string, Fix>;
+	tokens: Tokens;
+};
+
+/**
+ * How many times Sonnet is asked for the plan before the candidate is not invited: once, then
+ * once more with feedback (`afterAttempt`).
+ */
+export const MAX_PLAN_ATTEMPTS = 2;
+
+/** What follows an attempt at the plan: keep its plan, ask again with this feedback, or give up. */
+export type NextStep =
+	| { kind: "keep"; plan: Plan }
+	| { kind: "ask-again"; feedback: Feedback }
+	| { kind: "give-up" };
+
+/**
+ * What follows attempt number `attempt`, asked with `feedback`, which `answer`ed (null when its
+ * batch ended unanswered):
+ *
+ *   attempt 1, a plan breaking no rule              → keep it
+ *   attempt 1, a plan breaking "grounded"           → ask again, with that plan and that rule
+ *   attempt 1, unanswered                           → ask again, with the same feedback (none)
+ *   attempt 2, asked with feedback, unanswered      → give up: no attempt left
+ *   attempt 2, a plan breaking a rule again         → give up
+ *   attempt 2, a plan breaking no rule              → keep it
+ */
+export function afterAttempt({
+	attempt,
+	feedback,
+	answer,
+}: {
+	attempt: number;
+	feedback: Feedback;
+	answer: PlanAnswer | null;
+}): NextStep {
+	if (answer !== null && answer.failed.length === 0) return { kind: "keep", plan: answer.plan };
+	if (attempt >= MAX_PLAN_ATTEMPTS) return { kind: "give-up" };
+	if (answer === null) return { kind: "ask-again", feedback };
+	return { kind: "ask-again", feedback: { plan: answer.plan, failed: answer.failed } };
+}
+
+/**
+ * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
+ * call's sections (`callPlan`: Sonnet's, then ours), Sonnet's whole answer, and how it was made.
+ */
 export const StoredPlanSchema = z.strictObject({
 	version: z.number().int().positive(),
 	model: z.string(),
@@ -242,6 +344,7 @@ export const StoredPlanSchema = z.strictObject({
 	prompt: z.string(),
 	/** When it was written, in ms since the epoch: the workflow's clock. */
 	createdAt: z.number().int(),
+	sections: z.array(CallSectionSchema),
 	plan: PlanSchema,
 });
 
@@ -251,8 +354,8 @@ export type StoredPlan = z.infer<typeof StoredPlanSchema>;
  * Every rule the plan breaks: those the model said it breaks (its checks), then those our code
  * measures. None means the plan is kept.
  *
- *   a plan whose must sections take 4 + 4 + 3 + 3 = 14 minutes
- *   → [{ key: "must-minutes", rationale: "The must sections take 14 minutes, more than 13." }]
+ *   a plan whose must questions take 3 + 2 + 2 = 7 minutes
+ *   → [{ key: "must-minutes", rationale: "Your must questions take 7 minutes, of at most 6." }]
  */
 export function review(plan: Plan): FailedCheck[] {
 	return [...failedChecks(plan.checks), ...failedChecks(measured(plan))];
@@ -260,37 +363,76 @@ export function review(plan: Plan): FailedCheck[] {
 
 /** The rules our code measures, as checks, so they read as the model's do. */
 function measured(plan: Plan): Record<string, Check> {
-	const sections = INTERVIEW_SECTIONS.map((key) => ({ key, ...plan.sections[key] }));
-	const mustMinutes = sections
+	const sections = PLANNED_SECTIONS.map((name) => ({ name, ...plan.sections[name] }));
+	const questions = sections.flatMap(({ questions }) => questions);
+	const mustMinutes = questions
 		.filter(({ priority }) => priority === "must")
 		.reduce((sum, { minutes }) => sum + minutes, 0);
-	const outOfRange = sections.filter(({ minutes }) => minutes < 1 || minutes > MAX_SECTION_MINUTES);
-	const [first] = plan.order;
-	const ordered = new Set(plan.order);
+	const outOfRange = questions.filter(
+		({ minutes }) => minutes < 1 || minutes > MAX_QUESTION_MINUTES,
+	);
+	const opening = plan.sections[FIRST_SECTION].questions.at(0);
 	return {
 		"must-minutes": {
-			rationale: `The must sections take ${mustMinutes} minutes, of at most ${MUST_MINUTES}.`,
-			isSatisfied: mustMinutes <= MUST_MINUTES,
+			rationale: `Your must questions take ${mustMinutes} minutes, of at most ${PLAN_MUST_MINUTES}.`,
+			isSatisfied: mustMinutes <= PLAN_MUST_MINUTES,
 		},
-		"section-minutes": {
-			rationale: `Outside 1 to ${MAX_SECTION_MINUTES} minutes: ${names(outOfRange)}.`,
+		"question-minutes": {
+			rationale: `${outOfRange.length} questions are outside 1 to ${MAX_QUESTION_MINUTES} minutes.`,
 			isSatisfied: outOfRange.length === 0,
 		},
-		"walkthrough-first": {
-			rationale: `The order opens with ${first ?? "nothing"}; the walkthrough must open it, as a must.`,
-			isSatisfied: first === FIRST_SECTION && plan.sections[FIRST_SECTION].priority === "must",
-		},
-		"every-section-once": {
-			rationale: `The order lists ${plan.order.length} sections, ${ordered.size} different, of ${INTERVIEW_SECTIONS.length}.`,
-			isSatisfied:
-				plan.order.length === INTERVIEW_SECTIONS.length &&
-				ordered.size === INTERVIEW_SECTIONS.length,
+		"walkthrough-opens": {
+			rationale: "The interview opens with the walkthrough's first question, which must be must.",
+			isSatisfied: opening?.priority === "must",
 		},
 	};
 }
 
-/** The sections' keys, for a rationale: "feedback, ai-in-daily-work", or "none". */
-function names(sections: readonly { key: InterviewSection }[]): string {
-	if (sections.length === 0) return "none";
-	return sections.map(({ key }) => key).join(", ");
+/**
+ * The call's sections, in order: Sonnet's, as PLANNED_SECTIONS orders them, then our own
+ * (fixed.ts). What the agent holds the call by, and D1 follows (`callSections`).
+ *
+ *   → [resume-walkthrough, technical-skills, ai-in-daily-work, culture-fit, past-situations]
+ */
+export function callPlan(plan: Plan): CallSection[] {
+	const planned = PLANNED_SECTIONS.map((name) => ({
+		name,
+		questions: plan.sections[name].questions.map(
+			({ question, followUps, listenFor, minutes, priority }) => ({
+				question,
+				followUps,
+				listenFor,
+				minutes,
+				priority,
+			}),
+		),
+	}));
+	return [...planned, ...FIXED_SECTIONS];
+}
+
+/**
+ * The call's sections and questions as D1 keeps them (interview_sections, interview_questions):
+ * each section at its position, each question at its position in its section. `id` names each
+ * row, with the workflow's uuid4, so a retried write writes the same rows.
+ *
+ *   [{ name: "culture-fit", questions: [feedback, environment] }]
+ *   → [{ id, name: "culture-fit", position: 0,
+ *        questions: [{ id, position: 0, … }, { id, position: 1, … }] }]
+ */
+export function callSections(
+	sections: readonly CallSection[],
+	id: () => string,
+): NewInterviewSection[] {
+	return sections.map(({ name, questions }, position) => ({
+		id: id(),
+		name,
+		position,
+		questions: questions.map(({ question, priority, minutes }, questionPosition) => ({
+			id: id(),
+			position: questionPosition,
+			question,
+			priority,
+			minutes,
+		})),
+	}));
 }

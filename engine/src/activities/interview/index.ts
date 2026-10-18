@@ -1,4 +1,4 @@
-import type { Message } from "@anthropic-ai/sdk/resources/messages";
+import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import type { InterviewEndReason } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
@@ -7,8 +7,16 @@ import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
-import { PLAN_MODEL, type PlanAnswer, PlanSchema, review, type StoredPlan } from "@/interview/plan";
-import { instructions, type Screened, sources } from "@/interview/prompt";
+import {
+	type Feedback,
+	PLAN_MODEL,
+	type PlanAnswer,
+	PlanSchema,
+	review,
+	revisionSchema,
+	type StoredPlan,
+} from "@/interview/plan";
+import { instructions, revision, type Screened, sources } from "@/interview/prompt";
 
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
@@ -111,43 +119,91 @@ export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"
  * Asks Sonnet for the plan, from `message`, as config.anthropic's mode says
  * (clients/anthropic.ts): in development the answer comes back read and reviewed; in production
  * the request goes in a batch, which collectPlan collects. `interviewId` names the request in its
- * batch.
+ * batch. With `feedback`, Sonnet writes the plan again, fixing the rules its last plan broke
+ * (`planRequest`).
  */
 export async function askForPlan({
 	interviewId,
 	message,
+	feedback,
 }: {
 	interviewId: string;
 	message: string;
+	feedback: Feedback;
 }): Promise<Asked> {
-	const sent = await send({ id: interviewId, request: planRequest(message) });
+	const sent = await send({ id: interviewId, request: planRequest(message, feedback) });
 	if (sent.kind === "batched") return sent;
-	return { kind: "answered", answer: read(sent.message) };
+	return { kind: "answered", answer: read(sent.message, feedback) };
 }
 
 /**
- * The batched answer, read and reviewed, once its batch has ended. Throws the retryable
- * BatchPending while the batch runs: the activity's retry policy is the poll.
+ * The batched answer, read and reviewed, once its batch has ended: with the same `feedback` it
+ * was asked with, which says the schema it answered in. Throws the retryable BatchPending while
+ * the batch runs: the activity's retry policy is the poll.
  */
-export async function collectPlan(batchId: string): Promise<PlanAnswer> {
-	return read(await received(batchId));
+export async function collectPlan({
+	batchId,
+	feedback,
+}: {
+	batchId: string;
+	feedback: Feedback;
+}): Promise<PlanAnswer> {
+	return read(await received(batchId), feedback);
 }
 
-/** The request for the plan: the cached instructions, this candidate, and the plan's schema. */
-function planRequest(message: string): ClaudeRequest {
+/**
+ * The request for the plan: the cached instructions, this candidate, and the plan's schema. Asked
+ * again, the conversation goes on from there: Sonnet's last plan, as its own answer, then the
+ * rules it broke (prompt.ts, `revision`), and the schema asks for a fix to each first
+ * (plan.ts, `revisionSchema`).
+ *
+ *   first:  user: <sources>                                       → PlanSchema
+ *   again:  user: <sources>, assistant: <last plan>, user: <rules> → revisionSchema(rules)
+ */
+function planRequest(message: string, feedback: Feedback): ClaudeRequest {
 	return {
 		model: PLAN_MODEL,
 		max_tokens: PLAN_MAX_TOKENS,
 		system: [{ type: "text", text: instructions.render(), cache_control: { type: "ephemeral" } }],
-		messages: [{ role: "user", content: message }],
-		output_config: { effort: PLAN_EFFORT, format: outputFormat(PlanSchema) },
+		messages: conversation(message, feedback),
+		output_config: { effort: PLAN_EFFORT, format: outputFormat(schemaFor(feedback)) },
 	};
 }
 
-/** The plan in Sonnet's answer, the rules it breaks, and the tokens it took. */
-function read(message: Message): PlanAnswer {
-	const { answer: plan, tokens } = answerOf(message, PlanSchema);
-	return { plan, failed: review(plan), tokens };
+/** The conversation so far: the sources, and when asked again, the last plan and its broken rules. */
+function conversation(message: string, feedback: Feedback): MessageParam[] {
+	// Cached up to the sources, the bulk of the input, so asking again within the cache's five
+	// minutes (development, direct) reads them at a tenth of the price.
+	const sources: MessageParam = {
+		role: "user",
+		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
+	};
+	if (feedback === null) return [sources];
+	return [
+		sources,
+		{ role: "assistant", content: JSON.stringify(feedback.plan) },
+		{ role: "user", content: revision.render({ failed: feedback.failed }) },
+	];
+}
+
+/** The schema Sonnet answers in: the plan, or, asked again, a fix to each broken rule first. */
+function schemaFor(feedback: Feedback) {
+	if (feedback === null) return PlanSchema;
+	return revisionSchema(feedback.failed);
+}
+
+/**
+ * The plan in Sonnet's answer, the rules it breaks, how it fixed the last plan's, and the tokens
+ * it took: read in the schema it was asked in.
+ */
+function read(message: Message, feedback: Feedback): PlanAnswer {
+	if (feedback === null) {
+		const { answer: plan, tokens } = answerOf(message, PlanSchema);
+		return { plan, failed: review(plan), fixes: {}, tokens };
+	}
+	const { answer, tokens } = answerOf(message, revisionSchema(feedback.failed));
+	const { fixes, ...plan } = answer;
+	return { plan, failed: review(plan), fixes, tokens };
 }
 
 /** Keeps the plan in the bucket, under the key the workflow names, for the agent to read. */

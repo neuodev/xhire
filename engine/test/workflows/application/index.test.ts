@@ -181,12 +181,13 @@ const PLAN_TOKENS = {
 };
 
 /** Sonnet's answer, a plan that breaks no rule, as askForPlan or collectPlan reads it. */
-const KEPT: PlanAnswer = { plan: plan(), failed: [], tokens: PLAN_TOKENS };
+const KEPT: PlanAnswer = { plan: plan(), failed: [], fixes: {}, tokens: PLAN_TOKENS };
 
 /** Sonnet's answer, a plan rejected for being generic. */
 const REJECTED: PlanAnswer = {
 	plan: plan(),
 	failed: [{ key: "grounded", rationale: "The AI question is generic." }],
+	fixes: {},
 	tokens: PLAN_TOKENS,
 };
 
@@ -935,19 +936,22 @@ describe("the screening interview", () => {
 		expect(interviews.ended).toEqual([]);
 	});
 
-	it("asks Sonnet again when its plan breaks a rule, and invites with the second", async () => {
-		let attempts = 0;
+	it("asks Sonnet again, told its last plan and the rules it broke, and invites with the second", async () => {
+		const asked: Parameters<Activities["askForPlan"]>[0][] = [];
 		const { activities, calls, interviews, usage, invited } = stub({
-			askForPlan: async () => {
-				attempts += 1;
-				if (attempts === 1) return { kind: "answered", answer: REJECTED };
+			askForPlan: async (input) => {
+				asked.push(input);
+				if (asked.length === 1) return { kind: "answered", answer: REJECTED };
 				return { kind: "answered", answer: KEPT };
 			},
 		});
 
 		await run(activities, { kind: "applied" }, () => invited);
 
-		expect(attempts).toBe(2);
+		expect(asked.map(({ feedback }) => feedback)).toEqual([
+			null,
+			{ plan: REJECTED.plan, failed: REJECTED.failed },
+		]);
 		// The sources are read, and the prompt stored, once for both.
 		expect(interviewCalls(calls).filter((name) => name === "storePlanPrompt")).toHaveLength(1);
 		expect(interviews.plans).toHaveLength(1);
@@ -996,10 +1000,14 @@ describe("the screening interview", () => {
 		]);
 	});
 
-	it("asks again when the batch ends without answering", async () => {
+	it("asks again when the batch ends without answering, with the same feedback: none", async () => {
 		let collected = 0;
-		const { activities, calls, interviews, invited } = stub({
-			askForPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+		const asked: Parameters<Activities["askForPlan"]>[0][] = [];
+		const { activities, interviews, invited } = stub({
+			askForPlan: async (input) => {
+				asked.push(input);
+				return { kind: "batched", batchId: "msgbatch_1" };
+			},
 			collectPlan: async () => {
 				collected += 1;
 				if (collected === 1)
@@ -1010,7 +1018,7 @@ describe("the screening interview", () => {
 
 		await run(activities, { kind: "applied" }, () => invited);
 
-		expect(interviewCalls(calls).filter((name) => name === "askForPlan")).toHaveLength(2);
+		expect(asked.map(({ feedback }) => feedback)).toEqual([null, null]);
 		expect(interviews.saved).toHaveLength(1);
 	});
 

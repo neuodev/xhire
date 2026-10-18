@@ -3,7 +3,7 @@ import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/fixed";
-import { answerLines, instructions, sources } from "@/interview/prompt";
+import { answerLines, instructions, revision, sources } from "@/interview/prompt";
 
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
@@ -94,6 +94,23 @@ describe("sources", () => {
 		});
 
 		expect(text).toContain("CI: none");
+	});
+});
+
+describe("revision", () => {
+	it("lists the rules the last plan broke, with why, and asks for the plan again, fixed", () => {
+		const text = revision.render({
+			failed: [
+				{ key: "grounded", rationale: "The AI question is generic." },
+				{ key: "must-minutes", rationale: "Your must questions take 9 minutes, of at most 6." },
+			],
+		});
+
+		expect(text).toContain("# Your last plan broke these rules");
+		expect(text).toContain(
+			"- grounded: The AI question is generic.\n- must-minutes: Your must questions take 9 minutes, of at most 6.",
+		);
+		expect(text).toContain("Write the plan again.");
 	});
 });
 
