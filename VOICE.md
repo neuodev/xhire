@@ -32,8 +32,9 @@ They are the only lines that speak fully in Egyptian Arabic (see below).
    they hire carelessly.
 3. **Short and direct.** One idea per sentence. Confidence comes from the claim, not from
    exclamation marks.
-4. **One reader, one voice.** Address the reader as one person (أنت, "you"). When the product
-   speaks it is "we" (لم نتمكن من الوصول إلى المساعد). Our agent is "the assistant" (المساعد).
+4. **One reader, one voice.** When the product speaks it is "we" (لم نتمكن من الوصول إلى
+   المساعد). Our agent is "the assistant" (المساعد). English addresses the reader as "you"; Arabic
+   does not (see "Who speaks" below).
 
 ## Arabic
 
@@ -55,6 +56,21 @@ Labels, buttons, errors and settings stay in standard Arabic.
 
 Light markers (خلّي، تقدر، محتاجين، موبايل) are fine anywhere in product copy. Heavy ones
 (مفيش، عشان، دلوقتي، لسه، بتاع، ده، دي، مش) belong to the brand lines alone.
+
+### Who speaks
+
+Arabic copy does not point at the reader with "you" (أنت، ـك، تقدر): it names the thing, or
+speaks as "we". What belongs to the reader is named as they would name it, in the first person.
+
+- **Labels, titles and buttons:** first person. «طلبي»، «رصيدي»، «حسابي»، «عنّي»، «إكمال
+  ملفي»، «عرض طلبي», never «طلبك» or «رصيدك».
+- **Sentences:** the thing, or "we". «المكالمة جاهزة، ومتاحة في أي وقت قبل…» (not «مكالمتك
+  جاهزة. تقدر تبدأها…»); «الرصيد لم يعد يكفي… حتى يُضاف رصيد»; «نرشّح الوظائف المناسبة» (not
+  «نرشّحك»).
+- **Good news is the exception:** say it to the reader. «أنت في قائمة الانتظار».
+- **Kept as they are:** instructions and errors in the imperative («اختر صورة أصغر», «اكتب
+  رقم الموبايل»), and verbs that read as "I" as well as "you" («قدّمت على الوظيفة»،
+  «رفعت»). The brand lines keep their Egyptian address.
 
 ### Stiff to natural
 
