@@ -1,11 +1,7 @@
-import {
-	type InterviewEndReason,
-	type InterviewKind,
-	type QuestionStatus,
-	safe,
-} from "@xhire/common";
+import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/common";
 import { z } from "zod";
 
+import { jsonColumn } from "@/columns";
 import { batch, db, type Tables } from "@/db";
 import {
 	type FinishedStatus,
@@ -275,27 +271,6 @@ export class Interviews {
 			.executeTakeFirst();
 		return row !== undefined;
 	}
-}
-
-/**
- * A value of `schema` as a TEXT column keeps it, in JSON: decoded when a row is read, encoded
- * when one is written. Text that is not JSON, or JSON `schema` rejects, fails the row:
- *
- *   jsonColumn(z.array(z.string()))
- *   decode '["Why that way?"]' → ["Why that way?"]
- *   encode ["Why that way?"]   → '["Why that way?"]'
- *   decode 'Why that way?'     → invalid_format (json)
- */
-function jsonColumn<T extends z.ZodType>(schema: T) {
-	return z.codec(z.string(), schema, {
-		decode: (text, payload) => {
-			const parsed = safe(() => JSON.parse(text));
-			if (parsed.succeeded()) return parsed.unwrap();
-			payload.issues.push({ code: "invalid_format", format: "json", input: text });
-			return z.NEVER;
-		},
-		encode: (value) => JSON.stringify(value),
-	});
 }
 
 /** A list of strings, as followUps and listenFor keep theirs. */

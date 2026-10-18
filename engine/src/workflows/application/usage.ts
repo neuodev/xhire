@@ -36,6 +36,7 @@ export function usageRows({
 			orgId: applicant.orgId,
 			jobId: applicant.jobId,
 			applicationId: applicant.applicationId,
+			sessionId: null,
 			phase,
 			task: request.task,
 			provider,

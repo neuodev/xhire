@@ -11,6 +11,7 @@ import {
 // A namespace import: this module's own `db` is the Kysely instance.
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
+import type { AgentBlockKind } from "@/schemas/agents";
 import type { Assessment } from "@/schemas/assessments";
 import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
@@ -127,6 +128,7 @@ export type Tables = {
 		orgId: string;
 		jobId: string | null;
 		applicationId: string | null;
+		sessionId: string | null;
 		phase: ModelUsage["phase"];
 		task: string;
 		provider: ModelUsage["provider"];
@@ -178,6 +180,24 @@ export type Tables = {
 		status: InterviewQuestion["status"];
 		startedAt: number | null;
 		endedAt: number | null;
+	};
+	agentSessions: {
+		id: string;
+		orgId: string;
+		userId: string;
+		jobId: string | null;
+		title: string | null;
+		createdAt: number;
+		updatedAt: number;
+	};
+	agentEvents: {
+		id: string;
+		sessionId: string;
+		seq: number;
+		kind: AgentBlockKind;
+		/** JSON text: the block without its kind, read through the model's schema. */
+		body: string;
+		createdAt: number;
 	};
 	interviewNotes: {
 		id: string;
