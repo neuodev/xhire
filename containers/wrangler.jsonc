@@ -12,8 +12,10 @@
 	"observability": { "enabled": true },
 
 	// Plain config; secrets (WORKER_CONTROLLER_TOKEN, TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN,
-	// APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY) go through `wrangler secret put`. Everything but
-	// WORKER_CONTROLLER_TOKEN is passed on to the engine.
+	// APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY, CLERK_SECRET_KEY, STREAM_SECRET) go through
+	// `wrangler secret put`. Everything but WORKER_CONTROLLER_TOKEN is passed on to the engine.
+	// APP_URL and STREAM_URL are both web's Worker: the agent links jobs on it, and publishes to
+	// its live stream, with the STREAM_SECRET web has.
 	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
 	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
 	// The account is the one holding the xhire.net zone; the database and the bucket are web's
@@ -35,7 +37,9 @@
 		"R2_S3_ENDPOINT": "https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
 		"LIVEKIT_URL": "wss://livekit.example.com",
 		"REDIS_ADDRESS": "redis.example.com:6380",
-		"REDIS_TLS": "true"
+		"REDIS_TLS": "true",
+		"APP_URL": "https://xhire.net",
+		"STREAM_URL": "https://xhire.net"
 	},
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
@@ -117,11 +121,10 @@
 		// The local stack (`pnpm containers dev`, which `pnpm dev` runs): Egress in local Docker
 		// containers, as production runs it. The engine runs on this machine without this Worker,
 		// and its image sits in Cloudflare's registry, which wrangler would pull on start, so its
-		// class is bound with no container: nothing local invokes it. Its vars are the ones the
-		// local engine uses (engine/.env.example). Egress reaches the docker-compose stack through
-		// host.docker.internal, and LiveKit's media at the network address LiveKit advertises
-		// (LIVEKIT_NODE_IP). Containers, Durable Objects and vars are not inherited, so they are
-		// restated; the secrets come from .dev.vars (.dev.vars.example).
+		// class is bound with no container: nothing local invokes it. Containers and Durable Objects
+		// are not inherited, so they are restated. Vars are not inherited either: every local value,
+		// plain or secret, comes from .dev.vars (.dev.vars.example, which ./start.sh copies and
+		// keeps filled in), so `vars` is empty to say none comes from here.
 		"local": {
 			"containers": [
 				{
@@ -138,16 +141,7 @@
 					{ "name": "EGRESS", "class_name": "EgressContainer" }
 				]
 			},
-			"vars": {
-				"TEMPORAL_ADDRESS": "localhost:7233",
-				"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
-				"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
-				"R2_BUCKET": "xhire",
-				"R2_S3_ENDPOINT": "http://host.docker.internal:9100",
-				"LIVEKIT_URL": "ws://host.docker.internal:7880",
-				"REDIS_ADDRESS": "host.docker.internal:6379",
-				"REDIS_TLS": "false"
-			}
+			"vars": {}
 		}
 	}
 }

@@ -61,10 +61,24 @@ copy_env() {
 	fi
 }
 
-# Every workspace's env file, after the example it is made from on the first run. Each setting
-# comes from one of three places: its example, which holds the local stack's values (its URLs,
-# LiveKit's dev keys); the vault, which holds only the keys to outside services (Clerk,
-# Anthropic, …); or this machine, which makes its own secrets below.
+# Adds to an env file every setting its example has and it lacks, with the example's value, so
+# a file made before a setting existed gets it; settings it has are left as they are.
+add_missing() {
+	# A last line without its newline would run into the first setting added.
+	if [[ -s "$1" && -n "$(tail -c 1 "$1")" ]]; then echo >>"$1"; fi
+	grep -E '^[A-Z0-9_]+=' "$2" | while IFS= read -r line; do
+		if ! grep -q "^${line%%=*}=" "$1"; then
+			echo "Adding ${line%%=*} to $1 from $2..."
+			echo "$line" >>"$1"
+		fi
+	done
+}
+
+# Every workspace's env file, after the example it is made from on the first run, and which gets
+# any setting added to the example since. Each setting comes from one of three places: its
+# example, which holds the local stack's values (its URLs, LiveKit's dev keys); the vault, which
+# holds only the keys to outside services (Clerk, Anthropic, …); or this machine, which makes its
+# own secrets below.
 ENV_FILES=(
 	".env:.env.example"
 	"engine/.env:engine/.env.example"
@@ -79,6 +93,7 @@ for pair in "${ENV_FILES[@]}"; do
 		echo "Creating $file from $example..."
 		cp "$example" "$file"
 	fi
+	add_missing "$file" "$example"
 done
 
 # Opens an address in the browser, where this system has a way to: open on macOS, xdg-open on
@@ -141,6 +156,11 @@ make_secret web/.env.development.local VAULT_KEY
 make_secret web/.env.development.local CODEC_SECRET
 set_env .env TEMPORAL_CODEC_ENDPOINT \
 	"http://localhost:3000/temporal/codec/$(get_env web/.env.development.local CODEC_SECRET)"
+
+# The agent's live stream, which web's explorer serves beside `next dev`: the engine publishes to
+# it with the secret web signs the pages' tickets with.
+make_secret web/.env.development.local STREAM_SECRET
+copy_env web/.env.development.local engine/.env STREAM_SECRET
 
 # The key the local WAHA asks of every call, which docker-compose.yml will not start it without.
 make_secret .env WAHA_API_KEY

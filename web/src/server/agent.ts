@@ -1,0 +1,104 @@
+"use server";
+
+import { type AgentEvent, models } from "@xhire/db/worker";
+import { type AgentArgs, AgentMessageSchema } from "@xhire/workflows";
+import { AgentStream } from "@xhire/workflows/client";
+import { notFound } from "next/navigation";
+import { getLocale } from "next-intl/server";
+import { z } from "zod";
+
+import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
+import { toLocale } from "@/i18n/config";
+import { workflows } from "@/server/workflows";
+
+/**
+ * The agent's server actions: a recruiter's sessions with our agent, each run by its workflow in
+ * the engine (@xhire/workflows, agent.ts), its events kept in D1, its turn being written on the
+ * live stream (stream.ts). Every export of a "use server" file is a public endpoint the browser
+ * can call, so each re-checks the recruiter and finds the session among their own.
+ */
+
+/** What the recruiter writes to a session: its id, and the job they are looking at, if any. */
+const MessageSchema = z.strictObject({
+	sessionId: z.uuid(),
+	message: AgentMessageSchema,
+});
+
+/**
+ * Hands the recruiter's message to the session, starting it when it is new: the page makes a new
+ * session's id, so the first message opens it. Safe to send again (a retried request): the
+ * session takes a message once, by its id. A job that is not their organization's is not found.
+ */
+export async function sendToAgent(input: z.input<typeof MessageSchema>): Promise<void> {
+	const recruiter = await requireRecruiter();
+	const { sessionId, message } = MessageSchema.parse(input);
+	if (message.jobId !== null && (await models.jobs.get(recruiter.orgId, message.jobId)) === null)
+		notFound();
+	await models.agents.open({ id: sessionId, ...recruiter, createdAt: Date.now() });
+	await findSession(recruiter, sessionId);
+	await workflows().agent.send(await argsOf(recruiter, sessionId), { kind: "message", ...message });
+}
+
+/** The recruiter's answer to a call that waits for it (publishing a job, closing it, a budget). */
+const DecisionSchema = z.strictObject({
+	sessionId: z.uuid(),
+	callId: z.string().min(1),
+	approved: z.boolean(),
+});
+
+/** Hands the session the recruiter's decision on a call that waits for it. */
+export async function decideForAgent(input: z.input<typeof DecisionSchema>): Promise<void> {
+	const recruiter = await requireRecruiter();
+	const { sessionId, callId, approved } = DecisionSchema.parse(input);
+	await findSession(recruiter, sessionId);
+	await workflows().agent.send(await argsOf(recruiter, sessionId), {
+		kind: "decision",
+		callId,
+		approved,
+	});
+}
+
+/**
+ * The session's events after the one at `after` (0 for all of them), in order: what the page
+ * reads when it opens, and each time the stream says more were saved.
+ */
+export async function agentEvents(sessionId: string, after: number): Promise<AgentEvent[]> {
+	const recruiter = await requireRecruiter();
+	await findSession(recruiter, z.uuid().parse(sessionId));
+	return models.agents.events({ sessionId, after: z.int().nonnegative().parse(after) });
+}
+
+/**
+ * Where the page watches the session's live stream: a WebSocket address with a ticket good for a
+ * minute, so the page asks for a new one each time it connects.
+ */
+export async function watchAgent(sessionId: string): Promise<string> {
+	const recruiter = await requireRecruiter();
+	await findSession(recruiter, z.uuid().parse(sessionId));
+	return agentStream().watchUrl(sessionId, Date.now());
+}
+
+/** The recruiter's session by its id; not found when it is not theirs, or there is none. */
+async function findSession(recruiter: Recruiter, id: string) {
+	const session = await models.agents.session({ ...recruiter, id });
+	if (session === null) notFound();
+	return session;
+}
+
+/** What the session's workflow runs with: the recruiter, in the language they use the app in. */
+async function argsOf(recruiter: Recruiter, sessionId: string): Promise<AgentArgs> {
+	return { sessionId, ...recruiter, locale: toLocale(await getLocale()) };
+}
+
+/**
+ * The live stream, from the environment:
+ *
+ *   STREAM_URL     where web's Worker serves it: http://localhost:8787 locally (the explorer)
+ *   STREAM_SECRET  shared with the engine, which publishes with it; web signs tickets with it
+ */
+function agentStream(): AgentStream {
+	const connection = z
+		.strictObject({ url: z.url({ protocol: /^https?$/ }), secret: z.string().min(1) })
+		.parse({ url: process.env.STREAM_URL, secret: process.env.STREAM_SECRET });
+	return new AgentStream(connection);
+}

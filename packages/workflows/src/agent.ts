@@ -38,6 +38,16 @@ export const AGENT_SIGNAL = "agent-input";
 export const MAX_MESSAGE_LENGTH = 10_000;
 
 /**
+ * A message the recruiter writes: under an id of its own, the text, and the job they were looking
+ * at (null for none). It travels as an input of kind "message" (AgentInputSchema).
+ */
+export const AgentMessageSchema = z.strictObject({
+	id: z.uuid(),
+	text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
+	jobId: z.uuid().nullable(),
+});
+
+/**
  * What the recruiter sends the session, one kind per input:
  * - message: something they wrote, under an id of its own, so a retried request is taken once,
  *   and the job they were looking at as they wrote it (a draft's page), checked by web to be
@@ -47,12 +57,7 @@ export const MAX_MESSAGE_LENGTH = 10_000;
  * - decision: their answer to a tool call that waits for them (AGENT_CONFIRM_TOOLS).
  */
 export const AgentInputSchema = z.discriminatedUnion("kind", [
-	z.strictObject({
-		kind: z.literal("message"),
-		id: z.uuid(),
-		text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
-		jobId: z.uuid().nullable(),
-	}),
+	AgentMessageSchema.extend({ kind: z.literal("message") }),
 	z.strictObject({ kind: z.literal("decision"), callId: z.string().min(1), approved: z.boolean() }),
 ]);
 
