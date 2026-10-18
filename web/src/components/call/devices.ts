@@ -54,12 +54,16 @@ export type Preview =
 
 /**
  * Opens both devices at once, so the browser asks once, and tries again by itself when a problem
- * may have cleared or a device ends. `retry` keeps the current preview until the browser answers.
+ * may have cleared or a device ends. Each retry opens again from the start, so the candidate sees
+ * it happen.
  */
 export function usePreview(): { preview: Preview; retry: () => void } {
 	const [preview, setPreview] = useState<Preview>({ state: "opening" });
 	const [attempt, setAttempt] = useState(0);
-	const retry = useCallback(() => setAttempt((count) => count + 1), []);
+	const retry = useCallback(() => {
+		setPreview({ state: "opening" });
+		setAttempt((count) => count + 1);
+	}, []);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each attempt opens the devices again.
 	useEffect(() => {
 		let mounted = true;
