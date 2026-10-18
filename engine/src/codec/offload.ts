@@ -1,6 +1,7 @@
 import type { Payload, PayloadCodec } from "@temporalio/common";
 import { temporal } from "@temporalio/proto";
 import { safe } from "@xhire/common";
+import { REFERENCE_ENCODING, REFERENCE_KEYS } from "@xhire/workflows";
 
 import type { PayloadCache } from "@/codec/cache";
 
@@ -26,8 +27,6 @@ export type PayloadStore = {
  *   encode([{ metadata: { encoding: "json/plain" }, data: <a 40 KB prompt> }])
  *   → [{ metadata: { encoding: "binary/r2-offload-v1", "r2-bucket": "xhire",
  *        "r2-key": "payloads/7c1e…" }, data: <empty> }]
- *
- * Modelled on aguru's S3 offload codec (packages/temporal/src/converter/s3.ts).
  */
 
 /**
@@ -36,14 +35,8 @@ export type PayloadStore = {
  */
 export const OFFLOAD_BYTES = 1024;
 
-/**
- * How a reference is marked, and where it points. Versioned: a new format of reference comes
- * as a new encoding (binary/r2-offload-v2), so histories written before still read.
- */
-export const REFERENCE_ENCODING = "binary/r2-offload-v1";
-const ENCODING = "encoding";
-const BUCKET = "r2-bucket";
-const KEY = "r2-key";
+/** How a reference is marked, and where it points: shared with web's codec server. */
+const { encoding: ENCODING, bucket: BUCKET, key: KEY } = REFERENCE_KEYS;
 
 /** Where offloaded payloads are kept in the bucket, apart from its other files. */
 const KEY_PREFIX = "payloads";

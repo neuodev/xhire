@@ -136,6 +136,12 @@ copy_env containers/.dev.vars agents/.env EGRESS_TOKEN
 # Web's own secret: the key the local /admin/vault seals its values under.
 make_secret web/.env.development.local VAULT_KEY
 
+# The Temporal UI reads offloaded payloads through web's codec server, at an endpoint carrying
+# web's CODEC_SECRET (docker-compose.yml).
+make_secret web/.env.development.local CODEC_SECRET
+set_env .env TEMPORAL_CODEC_ENDPOINT \
+	"http://localhost:3000/temporal/codec/$(get_env web/.env.development.local CODEC_SECRET)"
+
 # The key the local WAHA asks of every call, which docker-compose.yml will not start it without.
 make_secret .env WAHA_API_KEY
 
