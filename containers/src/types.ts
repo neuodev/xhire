@@ -20,7 +20,8 @@ export interface Env {
 	/**
 	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1, R2
 	 * and Workers AI on this account, Apify, GitHub, and Claude (through the Batch API, as
-	 * ANTHROPIC_MODE is left unset). The tokens are set with `wrangler secret put`.
+	 * ANTHROPIC_MODE is left unset). The tokens are set with `wrangler secret put`. Its payload
+	 * codec shares Egress's R2 S3 credentials and Redis, below.
 	 */
 	CLOUDFLARE_ACCOUNT_ID: string;
 	D1_DATABASE_ID: string;

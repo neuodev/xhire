@@ -17,8 +17,11 @@
 	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
 	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
 	// The account is the one holding the xhire.net zone; the database and the bucket are web's
-	// `xhire`, which the engine reaches over Cloudflare's REST API (the token needs D1 Edit and
-	// Workers R2 Storage Write: it reads the CVs and writes the prompts Clef read).
+	// `xhire`. The engine reaches the database over Cloudflare's REST API (the token needs
+	// Workers AI Read and D1 Edit), and the bucket over R2's S3 API, with Egress's R2_S3_ENDPOINT
+	// and R2 keys: it reads the CVs, writes prompts and plans, and offloads Temporal payloads,
+	// cached in Egress's Redis (passed as REDIS_URL, built from REDIS_ADDRESS, REDIS_PASSWORD
+	// and REDIS_TLS).
 	//
 	// Egress (src/egress.ts) gets LIVEKIT_URL, REDIS_ADDRESS, REDIS_TLS, R2_S3_ENDPOINT and the
 	// secrets EGRESS_TOKEN (the agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET,

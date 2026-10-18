@@ -1,65 +1,90 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { z } from "zod";
+import { createServer, type IncomingMessage } from "node:http";
+import { vi } from "vitest";
 
 /**
- * A local R2 bucket in a fresh temporary folder, laid out as Miniflare keeps one under web's
- * .wrangler/state/v3/r2 (see clients/r2.ts): an index of keys to blobs, with Miniflare's
- * columns, and the blobs. `put` stores an object as `pnpm web dev` would; `text` reads one back
- * as text, such as a prompt the engine stored.
+ * A bucket for tests that read and write R2 (clients/r2.ts): a small S3 server, in memory, in
+ * the test's own process, answering the two calls the engine makes, as r2dev and R2 answer
+ * them: PUT and GET of an object, path style (/<bucket>/<key>), and S3's NoSuchKey for a key
+ * it does not hold. The S3 client reaches it over HTTP, as it reaches R2.
  *
- *   const { dir, put, text } = localBucket("xhire");
+ * `put` stores an object as web would upload it; `text` reads one back as text, such as a
+ * prompt the engine stored; `stubEnv` points the engine's settings at it; `fail` makes every
+ * request answer an error status, as a bucket refusing the keys would.
+ *
+ *   const { put, text, stubEnv } = await localBucket("xhire");
+ *   beforeAll(stubEnv);
  *   put("cvs/user_2Z…/cv.pdf", pdf({ pages: [["Sara Ahmed"]] }));
  *   text("prompts/0b6f…/cv.txt")   // "# Job …", or null
  */
-export function localBucket(bucket: string): {
-	dir: string;
+export async function localBucket(bucket: string): Promise<{
+	endpoint: string;
 	put: (key: string, bytes: Uint8Array) => void;
 	text: (key: string) => string | null;
-} {
-	const dir = mkdtempSync(path.join(tmpdir(), "r2-"));
-	const objects = path.join(dir, "miniflare-R2BucketObject");
-	const blobs = path.join(dir, bucket, "blobs");
-	mkdirSync(objects);
-	mkdirSync(blobs, { recursive: true });
-	// Miniflare's own bookkeeping, which holds no objects, sits next to the bucket's index.
-	new DatabaseSync(path.join(objects, "metadata.sqlite")).close();
+	stubEnv: () => void;
+	fail: (status: number | null) => void;
+}> {
+	const objects = new Map<string, Uint8Array>();
+	let failing: number | null = null;
 
-	const file = path.join(objects, `${crypto.randomUUID()}.sqlite`);
-	const index = new DatabaseSync(file);
-	index.exec(`CREATE TABLE _mf_objects (
-		key TEXT PRIMARY KEY,
-		blob_id TEXT,
-		version TEXT NOT NULL,
-		size INTEGER NOT NULL,
-		etag TEXT NOT NULL,
-		uploaded INTEGER NOT NULL,
-		checksums TEXT NOT NULL,
-		http_metadata TEXT NOT NULL,
-		custom_metadata TEXT NOT NULL
-	)`);
-	index.close();
+	const server = createServer(async (request, response) => {
+		const body = await read(request);
+		const { pathname } = new URL(request.url ?? "/", "http://bucket");
+		const [, name, ...segments] = pathname.split("/");
+		const key = segments.map(decodeURIComponent).join("/");
+		const error = (status: number, code: string) => {
+			response.writeHead(status, { "content-type": "application/xml" });
+			response.end(
+				`<?xml version="1.0"?><Error><Code>${code}</Code><Message>${code}</Message></Error>`,
+			);
+		};
+		if (failing !== null) return error(failing, "AccessDenied");
+		if (name !== bucket) return error(NOT_FOUND, "NoSuchBucket");
+		if (request.method === "PUT") {
+			objects.set(key, body);
+			response.writeHead(OK, { etag: '"etag"' });
+			return response.end();
+		}
+		const object = objects.get(key);
+		if (object === undefined) return error(NOT_FOUND, "NoSuchKey");
+		response.writeHead(OK, { "content-length": object.byteLength });
+		response.end(object);
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	// Lets the test process end while the server still listens.
+	server.unref();
+	const address = server.address();
+	if (address === null || typeof address === "string") throw new Error("The bucket has no port");
+	const endpoint = `http://127.0.0.1:${address.port}`;
 
-	const put = (key: string, bytes: Uint8Array) => {
-		const blobId = crypto.randomUUID();
-		writeFileSync(path.join(blobs, blobId), bytes);
-		const writing = new DatabaseSync(file);
-		writing
-			.prepare("INSERT INTO _mf_objects VALUES (?, ?, 'v1', ?, 'etag', 0, '{}', '{}', '{}')")
-			.run(key, blobId, bytes.byteLength);
-		writing.close();
+	return {
+		endpoint,
+		put: (key, bytes) => {
+			objects.set(key, bytes);
+		},
+		text: (key) => {
+			const object = objects.get(key);
+			if (object === undefined) return null;
+			return new TextDecoder().decode(object);
+		},
+		stubEnv: () => {
+			vi.stubEnv("R2_S3_ENDPOINT", endpoint);
+			vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
+			vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
+			vi.stubEnv("R2_BUCKET", bucket);
+		},
+		fail: (status) => {
+			failing = status;
+		},
 	};
+}
 
-	const text = (key: string) => {
-		const reading = new DatabaseSync(file, { readOnly: true });
-		const row = reading.prepare("SELECT blob_id FROM _mf_objects WHERE key = ?").get(key);
-		reading.close();
-		if (row === undefined) return null;
-		const { blob_id } = z.strictObject({ blob_id: z.string() }).parse(row);
-		return readFileSync(path.join(blobs, blob_id), "utf8");
-	};
+/** HTTP's statuses the bucket answers with. */
+const OK = 200;
+const NOT_FOUND = 404;
 
-	return { dir, put, text };
+/** A request's body, whole. */
+async function read(request: IncomingMessage): Promise<Uint8Array> {
+	const chunks: Uint8Array[] = [];
+	for await (const chunk of request) chunks.push(chunk);
+	return new Uint8Array(Buffer.concat(chunks));
 }

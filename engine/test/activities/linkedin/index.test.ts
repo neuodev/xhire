@@ -19,7 +19,7 @@ const PHOTO = "https://media.licdn.com/photo.jpg";
 const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 
 /** The local bucket the text Clef reads is kept in. */
-const { dir, text } = localBucket("xhire");
+const { text, stubEnv } = await localBucket("xhire");
 
 /** Where judgeLinkedin is told to keep the text Clef reads. */
 const PROMPT = "prompts/0b6f/linkedin.txt";
@@ -64,8 +64,7 @@ beforeEach(() => {
 	vi.stubEnv("APIFY_TOKEN", "apify-token");
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("R2_DIR", dir);
+	stubEnv();
 });
 
 afterEach(() => {

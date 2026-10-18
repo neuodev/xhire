@@ -150,14 +150,13 @@ function sara(found: Record<string, Found> = {}, repositories?: unknown[]) {
 }
 
 /** The local bucket the text Clef reads is kept in. */
-const { dir, text } = localBucket("xhire");
+const { text, stubEnv } = await localBucket("xhire");
 
 beforeEach(() => {
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("R2_DIR", dir);
+	stubEnv();
 });
 
 afterEach(() => {

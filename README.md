@@ -109,7 +109,7 @@ flowchart TB
 | `engine` | Cloudflare Containers | Our TypeScript backend. Every workflow and activity. Woken on demand, so idle costs nothing. |
 | `containers` | Cloudflare Worker | Starts our containers on demand: the engine's when Temporal's Worker Controller sees a backlog, an interview's Egress when the agent records it. |
 | `temporal` | VPS | Temporal server built with our fork of auto-scaled-workers (the `cloudflare-container` compute provider). |
-| Data | D1, R2, Workers KV | D1 is the primary database. R2 holds CVs, recordings and Temporal archives. |
+| Data | D1, R2, Workers KV | D1 is the primary database. R2 holds CVs, recordings, and Temporal's archives and large payloads (cached in Redis). |
 | WhatsApp | VPS ([WAHA](https://github.com/devlikeapro/waha)) | Our only notification channel, and a chat surface for our agent. |
 | Real-time | VPS ([LiveKit](https://livekit.io)) | Interview rooms; recorded by Egress, on Cloudflare Containers, to R2. |
 | Auth | Clerk | Phone number only. Candidates are org-less. |
