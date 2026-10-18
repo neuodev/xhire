@@ -1,19 +1,12 @@
-import { type Room, RoomEvent } from "@livekit/rtc-node";
-import {
-	CHANGED_TOPIC,
-	prompt,
-	REFRESH_TOPIC,
-	render,
-	section,
-	type TaskMetadata,
-} from "@xhire/common";
+import { RoomEvent } from "@livekit/rtc-node";
+import { CHANGED_TOPIC, prompt, render, section, type TaskMetadata } from "@xhire/common";
 
-import { connectMcp } from "@/mcp";
+import { draftingTools, readDraft } from "@/drafting/tools";
 import type { Task } from "@/tasks";
 
 /**
  * Job drafting: the agent writes a job with a recruiter by conversation, saving each part
- * through web's MCP tools as it is agreed. Structured after LiveKit's prompting guide
+ * straight to D1 as it is agreed (drafting/tools.ts). Structured after LiveKit's prompting guide
  * (https://docs.livekit.io/agents/start/prompting/).
  */
 
@@ -114,25 +107,16 @@ const instructions = prompt(identity, output, language, steps, saving, guardrail
 
 const LANGUAGES = { ar: "Arabic", en: "English" } as const;
 
-/** Tells the recruiter's page that something it shows changed, so it reloads it. */
-async function publishRefresh(room: Room): Promise<void> {
-	await room.localParticipant?.publishData(new TextEncoder().encode("refresh"), {
-		reliable: true,
-		topic: REFRESH_TOPIC,
-	});
-}
-
 export const drafting: Task<TaskMetadata<"job-drafting">> = {
 	// Replies are sent as text transcripts, so the recruiter's page shows the conversation.
 	mode: "text",
-	async prepare(ctx, metadata) {
-		const mcp = await connectMcp(metadata.mcp, () => publishRefresh(ctx.room));
-		ctx.addShutdownCallback(() => mcp.close());
-		const language = LANGUAGES[metadata.locale];
+	async prepare(ctx, { orgId, jobId, locale }) {
+		const language = LANGUAGES[locale];
+		const saved = JSON.stringify(await readDraft({ orgId, jobId }));
 		return {
-			instructions: instructions.render({ language, draft: await mcp.call("get-job") }),
+			instructions: instructions.render({ language, draft: saved }),
 			opening: `In ${language}, in one or two short sentences: if the draft is empty, greet the recruiter and ask which role they are hiring for; otherwise, welcome them back and continue from the first step the draft is missing.`,
-			tools: mcp.tools,
+			tools: draftingTools({ orgId, jobId, room: ctx.room }),
 			// The recruiter saved changes themselves (e.g. in the job form): re-read them, so the
 			// conversation continues from what is actually saved.
 			onStart(session) {

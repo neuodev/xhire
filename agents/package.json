@@ -15,7 +15,6 @@
 		"@livekit/agents-plugin-elevenlabs": "1.9.2",
 		"@livekit/agents-plugin-silero": "1.9.2",
 		"@livekit/rtc-node": "1.1.0",
-		"@modelcontextprotocol/client": "2.2.0",
 		"@speechmatics/auth": "0.1.0",
 		"@speechmatics/real-time-client": "8.6.0",
 		"@xhire/common": "workspace:*",
@@ -25,7 +24,6 @@
 		"zod": "4.6.5"
 	},
 	"devDependencies": {
-		"@types/json-schema": "7.0.15",
 		"@types/node": "24.19.0",
 		"tsc-alias": "1.9.5",
 		"tsx": "4.23.15",

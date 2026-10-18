@@ -5,14 +5,12 @@ import {
 	type AgentMetadata,
 	AgentMetadataSchema,
 	type OrgId,
-	route,
 	type UserId,
 } from "@xhire/common";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { z } from "zod";
 
 import type { Locale } from "@/i18n/config";
-import { signAgentToken } from "@/mcp/token";
 
 /** Read on use, so a missing setting breaks only the agent, not every page. */
 const LiveKitSchema = z.strictObject({
@@ -20,9 +18,6 @@ const LiveKitSchema = z.strictObject({
 	apiKey: z.string().min(1),
 	apiSecret: z.string().min(1),
 });
-
-/** Where the agent reaches this app's MCP server: localhost locally, the public origin live. */
-const AppUrlSchema = z.url({ protocol: /^https?$/ });
 
 export type Connection = { serverUrl: string; participantToken: string };
 
@@ -54,7 +49,7 @@ export async function agentConnection(
 	return { serverUrl: livekit.url, participantToken: await token.toJwt() };
 }
 
-/** A recruiter's room about one job draft, with an MCP token for that job only. */
+/** A recruiter's room about one job draft of their organization, which the agent drafts on. */
 export async function jobRoomConnection({
 	orgId,
 	userId,
@@ -66,14 +61,5 @@ export async function jobRoomConnection({
 	jobId: string;
 	locale: Locale;
 }): Promise<Connection> {
-	const appUrl = AppUrlSchema.parse(process.env.APP_URL);
-	return agentConnection(userId, {
-		task: "job-drafting",
-		jobId,
-		locale,
-		mcp: {
-			url: route("mcp", {}, { origin: appUrl }),
-			token: await signAgentToken({ task: "job-drafting", orgId, jobId }),
-		},
-	});
+	return agentConnection(userId, { task: "job-drafting", orgId, jobId, locale });
 }

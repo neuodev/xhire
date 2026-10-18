@@ -68,12 +68,10 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
           LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
-          AGENT_TOKEN_SECRET: ${{ secrets.AGENT_TOKEN_SECRET }}
           TEMPORAL_API_KEY: ${{ secrets.TEMPORAL_API_KEY }}
         run: |
           for key in NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY APP_URL LIVEKIT_URL TEMPORAL_HTTP_URL \
-            ADMIN_ORG_ID CLERK_SECRET_KEY LIVEKIT_API_KEY LIVEKIT_API_SECRET AGENT_TOKEN_SECRET \
-            TEMPORAL_API_KEY; do
+            ADMIN_ORG_ID CLERK_SECRET_KEY LIVEKIT_API_KEY LIVEKIT_API_SECRET TEMPORAL_API_KEY; do
             if [ -z "${!key}" ]; then echo "::error::$key is not set on the production environment"; exit 1; fi
             printf '%s=%s\n' "$key" "${!key}" >> .dev.vars
           done

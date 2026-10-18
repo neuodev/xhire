@@ -41,9 +41,6 @@ importers:
       '@livekit/rtc-node':
         specifier: 1.1.0
         version: 1.1.0
-      '@modelcontextprotocol/client':
-        specifier: 2.2.0
-        version: 2.2.0
       '@speechmatics/auth':
         specifier: 0.1.0
         version: 0.1.0
@@ -66,9 +63,6 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
-      '@types/json-schema':
-        specifier: 7.0.15
-        version: 7.0.15
       '@types/node':
         specifier: 24.19.0
         version: 24.19.0
@@ -492,9 +486,6 @@ importers:
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
-      jose:
-        specifier: 6.2.12
-        version: 6.2.12
       livekit-client:
         specifier: 2.22.3
         version: 2.22.3(@types/dom-mediacapture-record@1.0.22)
@@ -2482,10 +2473,6 @@ packages:
 
   '@mixpanel/rrweb@2.0.0-alpha.18.6':
     resolution: {integrity: sha512-9DOB723vDEy8zP88nrEmA2dFmVa+z0tc2AGTVrxHl1pJcnyhT3Z7SASWQxgcT4KGsqTIorJJ/D1sNI7j597Z9g==}
-
-  '@modelcontextprotocol/client@2.2.0':
-    resolution: {integrity: sha512-LxCou/CSYQ6dwEnjhLZY0KnEuc8V4UJ3IEQCl/uR2yHobSQIEdJKUlKLRYRF5i5FqRGHy1eK7une3aAWDHLtig==}
-    engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.2.0':
     resolution: {integrity: sha512-iLhmprRmWI8EcosOA3wVvww22z02NkgqhV4fBH6f/odQBsi7xnJc0HGmi21yWO+/iKw2yzqVE127Zhna5/+JXw==}
@@ -9210,16 +9197,6 @@ snapshots:
       '@xstate/fsm': 1.6.5
       base64-arraybuffer: 1.0.2
       mitt: 3.0.1
-
-  '@modelcontextprotocol/client@2.2.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.2.0
-      cross-spawn: 7.0.6
-      eventsource: 3.0.7
-      eventsource-parser: 3.1.1
-      jose: 6.2.12
-      pkce-challenge: 5.0.1
-      zod: 4.6.5
 
   '@modelcontextprotocol/core@2.2.0':
     dependencies:

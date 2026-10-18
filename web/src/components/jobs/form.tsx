@@ -1,6 +1,6 @@
 "use client";
 
-import { route } from "@xhire/common";
+import { MAX_CAP, route } from "@xhire/common";
 import { EMPLOYMENT_TYPES, type Missing, SENIORITIES, WORKPLACES } from "@xhire/db/schemas";
 import {
 	ArrowLeftRight,
@@ -24,7 +24,7 @@ import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useState } from "react";
 
 import { BudgetFields } from "@/components/budgets/fields";
-import { BUDGET_ERRORS, MAX_CAP } from "@/components/budgets/schema";
+import { BUDGET_ERRORS } from "@/components/budgets/schema";
 import { Button } from "@/components/common/button";
 import { Editor } from "@/components/common/editor";
 import { Field } from "@/components/common/field";

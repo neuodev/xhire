@@ -1,8 +1,7 @@
 import "server-only";
 
-import { type OrgId, STAGE_PRICES, STAGES, toEgp } from "@xhire/common";
+import { MAX_CAP, mergeCaps, type OrgId, stagePriceList } from "@xhire/common";
 import {
-	byStage,
 	chosenLocation,
 	EMPLOYMENT_TYPES,
 	locationLabel,
@@ -11,8 +10,6 @@ import {
 	WORKPLACES,
 } from "@xhire/db/worker";
 import { z } from "zod";
-
-import { MAX_CAP } from "@/components/budgets/schema";
 
 /**
  * The operations that draft a job, shared by our agent's tools (scope from its token) and a
@@ -68,12 +65,6 @@ export const BudgetInput = z.strictObject({
 	"technical-interview": CapInput.describe("The most candidates given the technical interview."),
 });
 
-/**
- * Each stage's price per candidate, as the budget tool tells the model:
- *   "candidate-analysis 8 EGP, screening-interview 60 EGP, assessment 12 EGP, …"
- */
-const PRICES = STAGES.map((stage) => `${stage} ${toEgp(STAGE_PRICES[stage])} EGP`).join(", ");
-
 /** Shared descriptions, so both callers' tools explain themselves the same way. */
 export const DESCRIPTIONS = {
 	get: "Read the job as it is saved now: its fields, location, skills and budget. Fields not yet decided are null, and so is a stage with no cap in the budget.",
@@ -83,7 +74,7 @@ export const DESCRIPTIONS = {
 		"Save where the job is based, as the recruiter said it: a governorate, a district or an address. Not needed for a remote job. When the name fits several places, nothing is saved and the matches come back: ask the recruiter which one, then call again with its id.",
 	skills:
 		"Replace the job's skills with this list, in order of importance. Each name is matched to our catalogue (React, Go, PostgreSQL, system design…); a skill it lacks is added as written.",
-	budget: `Save the job's budget: the most candidates it takes through each stage, in candidate analysis, screening interview, assessment and technical interview order. Send only the stages that changed; send null to lift a stage's cap, so only the company's credit limits it. Each candidate a stage takes is charged at its price: ${PRICES}. Only drafts can change.`,
+	budget: `Save the job's budget: the most candidates it takes through each stage, in candidate analysis, screening interview, assessment and technical interview order. Send only the stages that changed; send null to lift a stage's cap, so only the company's credit limits it. Each candidate a stage takes is charged at its price: ${stagePriceList()}. Only drafts can change.`,
 };
 
 /** The job as saved now, with its budget's caps per stage (null where there is none). */
@@ -155,7 +146,7 @@ export async function resolveSkill(orgId: OrgId, name: string): Promise<string> 
 }
 
 /**
- * Saves the stages of the budget the input names, keeping the others as they are:
+ * Saves the stages of the budget the input names, keeping the others as they are (mergeCaps):
  *   saved { assessment: 15 }, input { "candidate-analysis": 100 }
  *   → { "candidate-analysis": 100, assessment: 15 }
  */
@@ -164,15 +155,9 @@ export async function setBudget(scope: Scope, input: z.infer<typeof BudgetInput>
 	assertSaved(job?.status === "draft");
 	const current = await models.budgets.get(scope.orgId, scope.jobId);
 	if (current === null) throw new Error("No such job.");
-	const caps = byStage((stage) => capFor(input[stage], current.caps[stage]));
+	const caps = mergeCaps(current.caps, input);
 	await models.budgets.set({ orgId: scope.orgId, jobId: scope.jobId, caps });
 	return readJob(scope);
-}
-
-/** A stage's cap after the tool: the one sent (null lifting it), or the saved one when left out. */
-function capFor(sent: number | null | undefined, saved: number | null): number | null {
-	if (sent === undefined) return saved;
-	return sent;
 }
 
 export async function setSkills(scope: Scope, { skills }: z.infer<typeof SkillsInput>) {

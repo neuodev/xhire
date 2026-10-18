@@ -8,8 +8,8 @@ import { config } from "@/config";
 /**
  * Where the models' queries run, as the engine's: D1 over its REST API in production, or the web's
  * local SQLite file in development, so `pnpm agents dev` and `pnpm web dev` share their data. A
- * relative D1_FILE is resolved from agents/. Made at the first query, so a task that reads no
- * data (job drafting) needs no database settings.
+ * relative D1_FILE is resolved from agents/. Made at the first query, so the worker starts without
+ * its settings, and only a task fails without them.
  */
 const database = once((): Database => {
 	const settings = config.database();
