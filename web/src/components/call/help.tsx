@@ -14,8 +14,13 @@ export function Title({ problem }: { problem: Problem }) {
 /** What to do, in one line. */
 export function Remedy({ problem }: { problem: Problem }) {
 	const t = useTranslations("call.help.hint");
-	const values = { device: problem.device, browser: name(platform().browser) };
-	return <p className="text-body-md text-body">{t(message(problem), values)}</p>;
+	return <p className="text-body-md text-body">{t(message(problem), values(problem))}</p>;
+}
+
+/** The hint's values. Only a system block names the browser, read in the browser alone. */
+function values({ reason, device }: Problem): Record<string, string> {
+	if (reason !== "system") return { device };
+	return { device, browser: name(platform().browser) };
 }
 
 /** The problem's message; a closed prompt and a block read the same. */

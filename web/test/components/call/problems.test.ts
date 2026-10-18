@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { diagnose, named, prompting, trouble, watch } from "@/components/call/problems";
+import { barred, diagnose, named, prompting, trouble, watch } from "@/components/call/problems";
 
 /** A browser for the tests: permission states (null when unreported), devices, and failures. */
 type Browser = {
@@ -52,6 +52,24 @@ function refused(name: string): Error {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("barred", () => {
+	it.each([
+		["a phone, even in Chrome", { browser: "chrome", system: "mobile" }, "mobile"],
+		["a phone in a browser we do not support", { browser: null, system: "mobile" }, "mobile"],
+		[
+			"a computer in a browser we do not support",
+			{ browser: null, system: "windows" },
+			"unsupported",
+		],
+	] as const)("bars %s", (_, platform, reason) => {
+		expect(barred(platform)).toEqual({ reason, device: "both" });
+	});
+
+	it("lets a supported browser on a computer try", () => {
+		expect(barred({ browser: "firefox", system: "other" })).toBeNull();
+	});
+});
 
 describe("diagnose", () => {
 	it("names the device the browser blocks", async () => {

@@ -5,7 +5,7 @@
 
 import { safePromise } from "@xhire/common";
 
-import { platform } from "@/components/call/browser";
+import type { Platform } from "@/components/call/browser";
 
 /**
  * - mobile: a phone or tablet; the call needs a computer.
@@ -47,14 +47,14 @@ const INPUTS = {
 /** The permissions the call needs. */
 const PERMISSIONS = Object.values(INPUTS).map(({ permission }) => permission);
 
-/** Whether this is a phone or tablet, which cannot join, before asking for any device. */
-export function mobile(): boolean {
-	return platform().system === "mobile";
-}
-
-/** Whether this browser cannot run the call, before asking for any device. */
-export function unsupported(): boolean {
-	return platform().browser === null || !("mediaDevices" in navigator);
+/**
+ * Why `platform` cannot join, known from its user agent alone, so the server can tell too: a phone
+ * or tablet, or a browser we do not support. Null when it may try.
+ */
+export function barred({ browser, system }: Platform): Problem | null {
+	if (system === "mobile") return { reason: "mobile", device: "both" };
+	if (browser === null) return { reason: "unsupported", device: "both" };
+	return null;
 }
 
 /** Whether the browser will prompt for a device; false when it does not say, as in Firefox. */

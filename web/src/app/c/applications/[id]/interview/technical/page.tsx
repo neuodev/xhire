@@ -1,5 +1,6 @@
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
@@ -23,6 +24,7 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
 			title={t("technical")}
 			progress={null}
 			back={route("cApplication", { id })}
+			userAgent={(await headers()).get("user-agent")}
 		/>
 	);
 }

@@ -23,11 +23,17 @@ import { Select } from "@/components/common/select";
 import { Skeleton } from "@/components/common/skeleton";
 import { useCopy } from "@/hooks/copy";
 
-type Props = { title: string; task: CallTask; room: Room; join: (tracks: Tracks) => void };
+type Props = {
+	title: string;
+	task: CallTask;
+	room: Room;
+	userAgent: string | null;
+	join: (tracks: Tracks) => void;
+};
 
 /** Before the call: the candidate checks their camera, mic and speaker, then joins with them. */
 export function Lobby(props: Props) {
-	const { preview, retry, handOver } = usePreview();
+	const { preview, retry, handOver } = usePreview(props.userAgent);
 	useBlocked(props.task, preview.state === "failed" ? preview.problem : null);
 	if (preview.state === "opening") return <Opening title={props.title} room={props.room} />;
 	if (preview.state === "failed") return <Trouble problem={preview.problem} retry={retry} />;

@@ -17,13 +17,13 @@ import {
 } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { detect, platform } from "@/components/call/browser";
 import {
+	barred,
 	diagnose,
-	mobile,
 	named,
 	type Problem,
 	prompting,
-	unsupported,
 	watch,
 } from "@/components/call/problems";
 
@@ -47,9 +47,14 @@ export type Preview =
  * Opens both devices at once, so the browser asks once, and tries again by itself when a problem
  * may have cleared or a device ends. Each retry opens again from the start, so the candidate sees
  * it happen. The devices close with the lobby, unless `handOver` gave them to the call.
+ * `userAgent` is the request's, so a barred platform fails from the first render.
  */
-export function usePreview(): { preview: Preview; retry: () => void; handOver: () => void } {
-	const [preview, setPreview] = useState<Preview>({ state: "opening" });
+export function usePreview(userAgent: string | null): {
+	preview: Preview;
+	retry: () => void;
+	handOver: () => void;
+} {
+	const [preview, setPreview] = useState(() => initial(userAgent));
 	const [attempt, setAttempt] = useState(0);
 	const handedOver = useRef(false);
 	const retry = useCallback(() => {
@@ -90,10 +95,18 @@ export function usePrompt(): boolean {
 	return asking;
 }
 
+/** Failed when `userAgent` is barred, otherwise opening. */
+function initial(userAgent: string | null): Preview {
+	const problem = userAgent === null ? null : barred(detect(userAgent));
+	if (problem === null) return { state: "opening" };
+	return failed(problem);
+}
+
 /** Opens both devices, or says why they did not open. */
 async function open(): Promise<Preview> {
-	if (mobile()) return failed({ reason: "mobile", device: "both" });
-	if (unsupported()) return failed({ reason: "unsupported", device: "both" });
+	const problem = barred(platform());
+	if (problem !== null) return failed(problem);
+	if (!("mediaDevices" in navigator)) return failed({ reason: "unsupported", device: "both" });
 	const asked = performance.now();
 	const tracks = await safePromise(createLocalTracks({ audio: MICROPHONE, video: true }));
 	if (tracks.errored()) {
