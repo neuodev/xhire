@@ -5,14 +5,15 @@ import type { Task } from "@/tasks";
 
 /**
  * A voice call with a candidate: the shared rules below, plus each call's own role and goal.
- * Every call is recorded (recording.ts) from the moment the session starts.
+ * Every call is recorded (recording.ts) from the moment the session starts. The screening
+ * interview builds its own prompt from these rules (screening.ts); other calls are a `callTask`.
  */
 
 /** Each locale's language, as a prompt names it. */
-const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Record<Locale, string>;
+export const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Record<Locale, string>;
 
 /** Everything the agent writes is spoken aloud. */
-const speech = section({
+export const speech = section({
 	title: "Output rules",
 	body: `
 		You are in a live voice call; everything you write is spoken aloud.
@@ -25,7 +26,7 @@ const speech = section({
 });
 
 /** The call's language and dialect, after VOICE.md, and how to say Xhire. */
-const language = section({
+export const language = section({
 	title: "Language",
 	body: `
 		Hold the call in {language}, and follow the candidate if they switch. Always write Xhire

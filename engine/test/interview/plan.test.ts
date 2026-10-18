@@ -5,7 +5,6 @@ import { outputFormat } from "@/clients/anthropic";
 import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/fixed";
 import {
 	afterAttempt,
-	callBrief,
 	callPlan,
 	callSections,
 	type Feedback,
@@ -156,15 +155,6 @@ describe("review", () => {
 	});
 });
 
-describe("callBrief", () => {
-	it("is the job and the candidate in Sonnet's words", () => {
-		expect(callBrief(plan())).toEqual({
-			job: "A senior backend engineer to build a payments platform.",
-			candidate: "Sara has built payment services at Paymob for three years.",
-		});
-	});
-});
-
 describe("callPlan", () => {
 	it("holds Sonnet's sections in order, then our fixed ones", () => {
 		const sections = callPlan(plan());
@@ -205,7 +195,7 @@ describe("callPlan", () => {
 });
 
 describe("callSections", () => {
-	it("gives each section and question its position, each named by `id`", () => {
+	it("gives each section and question its position, each named by `id`, with all it is asked by", () => {
 		let next = 0;
 		const id = () => `id-${next++}`;
 
@@ -227,6 +217,8 @@ describe("callSections", () => {
 					id: "id-3",
 					position: 0,
 					question: "How did you approach ledger at Paymob?",
+					followUps: ["Why that way?", "What would you change?"],
+					listenFor: ["Concrete numbers and her own part in it."],
 					priority: "must",
 					minutes: 2,
 				},
@@ -234,6 +226,8 @@ describe("callSections", () => {
 					id: "id-4",
 					position: 1,
 					question: "How did you approach currency rounding at Paymob?",
+					followUps: ["Why that way?", "What would you change?"],
+					listenFor: ["Concrete numbers and her own part in it."],
 					priority: "if-time",
 					minutes: 3,
 				},

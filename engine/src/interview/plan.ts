@@ -1,7 +1,4 @@
 import {
-	type CallBrief,
-	CallPlanSchema,
-	type CallSection,
 	type Check,
 	check,
 	type FailedCheck,
@@ -14,7 +11,13 @@ import {
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
-import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS_TEXT } from "@/interview/fixed";
+import {
+	type CallSection,
+	CallSectionSchema,
+	FIXED_MUST_MINUTES,
+	FIXED_SECTIONS,
+	FIXED_TOPICS_TEXT,
+} from "@/interview/fixed";
 
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
@@ -51,8 +54,8 @@ const GREETING_AND_CLOSING_MINUTES = 2;
 
 /**
  * The minutes the call's `must` questions may take together: the interview (SCREENING_MINUTES,
- * as the cost model plans it in web/src/cost/call.ts) less the greeting and the closing,
- * 15 − 2 = 13.
+ * as the cost model plans it in web/src/cost/call.ts, and the agent keeps to it) less the
+ * greeting and the closing, 15 − 2 = 13.
  */
 export const MUST_MINUTES = SCREENING_MINUTES - GREETING_AND_CLOSING_MINUTES;
 
@@ -331,11 +334,18 @@ export function afterAttempt({
 
 /**
  * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
- * call's brief (`callBrief`) and sections (`callPlan`: Sonnet's, then ours), Sonnet's whole
- * answer, and how it was made. Web reads it as @xhire/common's CallPlanSchema, which leaves
- * Sonnet's answer unread.
+ * call's sections (`callPlan`: Sonnet's, then ours), Sonnet's whole answer, and how it was made.
  */
-export const StoredPlanSchema = CallPlanSchema.extend({ plan: PlanSchema });
+export const StoredPlanSchema = z.strictObject({
+	version: z.number().int().positive(),
+	model: z.string(),
+	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
+	prompt: z.string(),
+	/** When it was written, in ms since the epoch: the workflow's clock. */
+	createdAt: z.number().int(),
+	sections: z.array(CallSectionSchema),
+	plan: PlanSchema,
+});
 
 export type StoredPlan = z.infer<typeof StoredPlanSchema>;
 
@@ -378,14 +388,6 @@ function measured(plan: Plan): Record<string, Check> {
 }
 
 /**
- * What the agent knows before the call, in Sonnet's words: the job, and the candidate. The
- * evidence behind them (roles, projects, claims to check) is already in the questions.
- */
-export function callBrief(plan: Plan): CallBrief {
-	return { job: plan.jobInMyOwnWords, candidate: plan.candidateInMyOwnWords };
-}
-
-/**
  * The call's sections, in order: Sonnet's, as PLANNED_SECTIONS orders them, then our own
  * (fixed.ts). What the agent holds the call by, and D1 follows (`callSections`).
  *
@@ -408,9 +410,10 @@ export function callPlan(plan: Plan): CallSection[] {
 }
 
 /**
- * The call's sections and questions as D1 keeps them (interview_sections, interview_questions):
- * each section at its position, each question at its position in its section. `id` names each
- * row, with the workflow's uuid4, so a retried write writes the same rows.
+ * The call's sections and questions as D1 keeps them (interview_sections, interview_questions),
+ * everything the agent holds the call by: each section at its position, each question at its
+ * position in its section, with its follow-ups and what to listen for. `id` names each row, with
+ * the workflow's uuid4, so a retried write writes the same rows.
  *
  *   [{ name: "culture-fit", questions: [feedback, environment] }]
  *   → [{ id, name: "culture-fit", position: 0,
@@ -424,12 +427,10 @@ export function callSections(
 		id: id(),
 		name,
 		position,
-		questions: questions.map(({ question, priority, minutes }, questionPosition) => ({
+		questions: questions.map((question, questionPosition) => ({
+			...question,
 			id: id(),
 			position: questionPosition,
-			question,
-			priority,
-			minutes,
 		})),
 	}));
 }

@@ -169,6 +169,9 @@ export type Tables = {
 		question: string;
 		priority: InterviewQuestion["priority"];
 		minutes: number;
+		/** JSON arrays of strings, written with JSON.stringify and read through the model's schema. */
+		followUps: string;
+		listenFor: string;
 		status: InterviewQuestion["status"];
 		startedAt: number | null;
 		endedAt: number | null;

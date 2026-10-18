@@ -29,7 +29,7 @@ export const APPLICATION_SIGNAL = "application-event";
  * What happened to the application, one kind per event:
  * - applied: the candidate applied; screening starts.
  * - interview-ended: our agent ended the screening interview, for this reason; its charge is
- *   settled. web sends it when the agent calls its end-interview tool.
+ *   settled. The agent sends it when it closes the call (agents/src/interview/tools.ts).
  */
 export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("applied") }),

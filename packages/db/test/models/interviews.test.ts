@@ -11,9 +11,17 @@ const interviews = new Interviews();
 const HOUR_MS = 3_600_000;
 const WEEK_MS = 7 * 24 * HOUR_MS;
 
-/** A question the plan asks, pending. */
+/** A question the plan asks, pending, with how to dig in and what to listen for. */
 function question(position: number, text: string, priority: "must" | "if-time" = "must") {
-	return { id: crypto.randomUUID(), position, question: text, priority, minutes: 3 };
+	return {
+		id: crypto.randomUUID(),
+		position,
+		question: text,
+		priority,
+		minutes: 3,
+		followUps: ["Why that way?", "What would you change?"],
+		listenFor: ["Their own part in it."],
+	};
 }
 
 /**
@@ -98,6 +106,20 @@ describe("Interviews", () => {
 				questions: questions.map((asked) => ({ ...asked, sectionId: section.id, ...pending })),
 			})),
 		);
+	});
+
+	it("fails to read a question whose follow-ups are not JSON", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+
+		await db
+			.updateTable("interviewQuestions")
+			.set({ followUps: "Why that way?" })
+			.where("id", "=", questionAt(interview, 0, 0))
+			.execute();
+
+		await expect(interviews.sections(interview.id)).rejects.toThrow("json");
 	});
 
 	it("invites to one interview of each kind per application, writing nothing of a second", async () => {

@@ -7,7 +7,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { safeAsync } from "@xhire/common";
+import { once, safeAsync } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
@@ -45,8 +45,11 @@ import { config } from "@/config";
  * than its recording.
  */
 
-/** LiveKit's Egress API, on the server the agent connects to. */
-const egress = new EgressClient(config.livekitUrl, config.livekitApiKey, config.livekitApiSecret);
+/** LiveKit's Egress API, on the server the agent connects to; made at the first recording. */
+const egress = once(() => {
+	const { url, apiKey, apiSecret } = config.livekit();
+	return new EgressClient(url, apiKey, apiSecret);
+});
 
 /**
  * How long the containers Worker may take to wake a container, in ms: a cold start pulls Egress's 1.2 GB
@@ -67,7 +70,7 @@ const RETRY_DELAY_MS = 2_000;
  * up. Waking it again, for the room's next recording, finds it running.
  */
 async function wake(room: string): Promise<void> {
-	const { containers } = config;
+	const containers = config.containers();
 	const response = await fetch(new URL("/egress", containers.url), {
 		method: "POST",
 		headers: { authorization: `Bearer ${containers.token}`, "content-type": "application/json" },
@@ -134,14 +137,16 @@ export function record(ctx: JobContext, applicationId: string): void {
 		if (participant.kind !== ParticipantKind.STANDARD) return;
 		if (publication.source !== TrackSource.SOURCE_CAMERA || track === undefined) return;
 		const output = new DirectFileOutput({ filepath: `${folder}/camera-${track}-{utc}` });
-		void start("the camera", () => egress.startTrackEgress(room, output, track));
+		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
 		filepath: `${folder}/audio-{utc}`,
 	});
-	void start("the audio", () => egress.startRoomCompositeEgress(room, audio, { audioOnly: true }));
+	void start("the audio", () =>
+		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),
+	);
 	for (const participant of ctx.room.remoteParticipants.values())
 		for (const publication of participant.trackPublications.values())
 			recordCamera(publication, participant);
@@ -149,6 +154,6 @@ export function record(ctx: JobContext, applicationId: string): void {
 
 	// A camera's recording ends with its track, so stopping it again fails; that is expected.
 	ctx.addShutdownCallback(async () => {
-		await Promise.all([...started].map((id) => safeAsync(() => egress.stopEgress(id))));
+		await Promise.all([...started].map((id) => safeAsync(() => egress().stopEgress(id))));
 	});
 }
