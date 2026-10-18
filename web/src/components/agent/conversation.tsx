@@ -1,0 +1,122 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { type ReactNode, useRef } from "react";
+
+import { titlesOf } from "@/components/agent/calls";
+import { Composer } from "@/components/agent/composer";
+import { ConversationContext, useConversation } from "@/components/agent/context";
+import { type Item, itemsOf, phaseOf } from "@/components/agent/items";
+import { JobCard } from "@/components/agent/job";
+import { ErrorNote, Reply, Thought, UserMessage } from "@/components/agent/message";
+import { ToolCall } from "@/components/agent/tool";
+import { Skeleton } from "@/components/common/skeleton";
+import { useAgentSession } from "@/hooks/agent";
+import { useFollow } from "@/hooks/follow";
+import type { AgentRead } from "@/server/agent";
+
+/**
+ * A session with our agent, embeddable anywhere (its page, and a job's): the conversation as a
+ * quiet column, as Linear lays out its agent's, then the box to write in, pinned under it. The
+ * recruiter's messages sit on soft grey blocks at the end of the line; the agent's replies run
+ * across the column, its thinking folded under a line, its tool calls worded as sentences, and
+ * the jobs the recruiter brought in shown as cards. It grows to fill the space it is put in.
+ *
+ * `initial` is what D1 had as the page rendered: null for a session its first message starts,
+ * which shows `empty` until then. `jobId` is the job the page is about, sent with every message
+ * so the agent knows what "this job" means. `onStart` hears of a new session once it starts.
+ */
+export function Conversation({
+	sessionId,
+	initial,
+	jobId,
+	onStart,
+	empty,
+}: {
+	sessionId: string;
+	initial: AgentRead | null;
+	jobId: string | null;
+	onStart?: (sessionId: string) => void;
+	empty?: ReactNode;
+}) {
+	const session = useAgentSession({ sessionId, initial, jobId, onStart });
+	const items = itemsOf(session);
+	const conversation = { session, items, phase: phaseOf(items), titles: titlesOf(items) };
+	return (
+		<ConversationContext value={conversation}>
+			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6">
+				<Empty>{empty}</Empty>
+				<Timeline />
+				<Composer />
+			</div>
+		</ConversationContext>
+	);
+}
+
+/** What fills the column before the first message: the page's own (a greeting, the history). */
+function Empty({ children }: { children: ReactNode }) {
+	const { items } = useConversation();
+	if (items.length > 0) return null;
+	return <div className="flex flex-1 flex-col">{children}</div>;
+}
+
+/** The conversation, item by item, then the agent at work; it follows the end as it grows. */
+function Timeline() {
+	const t = useTranslations("agent");
+	const { items } = useConversation();
+	const end = useRef<HTMLLIElement>(null);
+	useFollow(end, sizeOf(items));
+	if (items.length === 0) return null;
+	return (
+		<ol aria-label={t("conversation")} className="flex flex-1 flex-col gap-4 py-6">
+			{items.map((item) => (
+				<Entry key={item.id} item={item} />
+			))}
+			<Working />
+			<li ref={end} aria-hidden />
+		</ol>
+	);
+}
+
+/**
+ * How far the conversation has grown: its items, and the text of the last one, which grows as
+ * it is written.
+ */
+function sizeOf(items: Item[]): number {
+	const last = items.at(-1);
+	if (last === undefined || !("text" in last)) return items.length;
+	return items.length + last.text.length;
+}
+
+function Entry({ item }: { item: Item }) {
+	if (item.kind === "job") return <JobCard job={item.job} />;
+	if (item.kind === "user") return <UserMessage text={item.text} pending={item.pending} />;
+	if (item.kind === "reply") return <Reply text={item.text} />;
+	if (item.kind === "thought") return <Thought text={item.text} writing={item.writing} />;
+	if (item.kind === "tool") return <ToolCall call={item} />;
+	return <ErrorNote reason={item.reason} />;
+}
+
+/**
+ * The agent's answer on its way, while nothing of it shows yet: a few lines in a reply's shape.
+ * Once it writes, or a call runs, those show instead.
+ */
+function Working() {
+	const t = useTranslations("agent");
+	const { items, phase } = useConversation();
+	const last = items.at(-1);
+	if (phase !== "working" || last === undefined || showsWork(last)) return null;
+	return (
+		<li role="status" className="flex flex-col gap-2">
+			<span className="sr-only">{t("working")}</span>
+			<Skeleton className="h-4 w-3/4" />
+			<Skeleton className="h-4 w-1/2" />
+		</li>
+	);
+}
+
+/** Whether the item shows the agent at work itself: text being written, or a call running. */
+function showsWork(item: Item): boolean {
+	if (item.kind === "reply" || item.kind === "thought") return item.writing;
+	return item.kind === "tool" && item.result === null;
+}
