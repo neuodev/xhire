@@ -1,4 +1,3 @@
-import { CLOUDFLARE_ACCOUNT_ID } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -6,11 +5,16 @@ import { z } from "zod";
  * It keeps no idempotency keys, so a send retried after a timeout can arrive twice.
  */
 
-/** Cloudflare's endpoint for sending one email from our account. */
-const ENDPOINT = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/email/sending/send`;
+/**
+ * Cloudflare's endpoint for sending one email from the account, e.g. for account `abc123`:
+ * `https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send`.
+ */
+function endpoint(accountId: string) {
+	return `https://api.cloudflare.com/client/v4/accounts/${accountId}/email/sending/send`;
+}
 
 /** Our sender. It takes no replies, so an email that expects one sets `replyTo`. */
-const FROM = { address: "noreply@xhire.net", name: "xhire" };
+const FROM = { address: "noreply@xhire.net", name: "Xhire" };
 
 /** Cloudflare's answer to a send; z.object, as it carries more than we read. */
 const ResponseSchema = z.object({ result: z.object({ message_id: z.string() }) });
@@ -45,20 +49,21 @@ export class EmailRequestRejected extends Error {
 }
 
 /**
- * Sends our email through Cloudflare.
+ * Sends our email through Cloudflare, from the account that holds xhire.net.
  *
  * @example
- * const id = await new CloudflareEmail({ token }).send({ to, subject, html, text });
+ * const id = await new CloudflareEmail({ accountId, token }).send({ to, subject, html, text });
  */
 export class CloudflareEmail {
-	constructor(private readonly auth: { token: string }) {}
+	/** `accountId` is CLOUDFLARE_ACCOUNT_ID's value; `token` is an API token on that account. */
+	constructor(private readonly auth: { accountId: string; token: string }) {}
 
 	/** Sends the email and returns its id; throws `EmailRequestRejected` if Cloudflare refuses. */
 	async send(
 		{ to, subject, html, text, replyTo }: Email,
 		{ signal }: { signal?: AbortSignal } = {},
 	) {
-		const response = await fetch(ENDPOINT, {
+		const response = await fetch(endpoint(this.auth.accountId), {
 			method: "POST",
 			headers: { authorization: `Bearer ${this.auth.token}`, "content-type": "application/json" },
 			body: JSON.stringify({ from: FROM, to, subject, html, text, reply_to: replyTo }),
