@@ -2,17 +2,12 @@
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
 import { type CallTask, type InterviewProgress, safePromise } from "@xhire/common";
-import {
-	Room as LiveKitRoom,
-	MediaDeviceFailure,
-	type RoomOptions,
-	TokenSource,
-} from "livekit-client";
+import { Room as LiveKitRoom, type RoomOptions, TokenSource } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
-import { MICROPHONE } from "@/components/call/devices";
+import { MICROPHONE, type Tracks } from "@/components/call/devices";
 import { Lobby } from "@/components/call/lobby";
 import { Room } from "@/components/call/room";
 import { Button, ButtonLink } from "@/components/common/button";
@@ -69,20 +64,26 @@ export function Call({
 	const { end: endSession } = session;
 	useEffect(() => () => void endSession(), [endSession]);
 
-	// Shows the call at once: start() resolves only when the agent is ready. A device that fails
-	// sends the candidate back to the lobby, which says why.
-	async function join() {
+	// Shows the call at once: start() resolves only when the agent is ready. The lobby's tracks
+	// publish once the room connects; a failed join stops them, since only published ones stop
+	// with the room.
+	async function join({ camera, microphone }: Tracks) {
 		setStage("in-call");
 		joinedAt.current = Date.now();
+		const { localParticipant } = session.room;
 		const joined = await safePromise(
-			session.start({ tracks: { microphone: { enabled: true }, camera: { enabled: true } } }),
+			Promise.all([
+				session.start({ tracks: {} }),
+				localParticipant.publishTrack(microphone),
+				localParticipant.publishTrack(camera),
+			]),
 		);
-		const error = joined.error();
-		if (error === undefined) return track("call-joined", { task });
+		if (joined.succeeded()) return track("call-joined", { task });
 		await session.end();
-		const denied = MediaDeviceFailure.getFailure(error) !== undefined;
-		track("call-failed", { task, reason: denied ? "denied" : "unreachable" });
-		setStage(denied ? "lobby" : "failed");
+		camera.stop();
+		microphone.stop();
+		track("call-failed", { task, reason: "unreachable" });
+		setStage("failed");
 	}
 
 	// Leaves the room screen first, so closing the connection does not read as a drop.
@@ -135,7 +136,7 @@ function Screen({
 	title: string;
 	progress: InterviewProgress | null;
 	back: string;
-	join: () => Promise<void>;
+	join: (tracks: Tracks) => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
 	rejoin: () => void;
 }) {
@@ -147,10 +148,10 @@ function Screen({
 			</SessionProvider>
 		);
 	if (stage === "finished") return <Finished back={back} />;
+	if (stage === "lobby") return <Lobby title={title} task={task} room={session.room} join={join} />;
 	if (stage === "left" || stage === "paused")
 		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;
-	if (stage === "lobby") return <Lobby title={title} task={task} room={session.room} join={join} />;
-	return <Notice message={t(stage)} action={t("retry")} onAction={join} />;
+	return <Notice message={t(stage)} action={t("retry")} onAction={rejoin} />;
 }
 
 /** The agent finished the interview: that it is over, and the way back to the application. */
