@@ -1,6 +1,6 @@
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
-import type { InterviewSection, Plan, PlanSection } from "@/interview/plan";
+import type { Plan, PlanQuestion } from "@/interview/plan";
 
 /** What screening Sara's CV found. */
 export const cvReport: CvReport = {
@@ -73,16 +73,16 @@ export const githubReport: GithubReport = {
 
 /**
  * A plan Sonnet could write for Sara, a backend engineer applying to a senior payments role: one
- * that keeps every rule. Its must sections take 3 + 3 + 2 + 1 + 1 + 3 = 13 minutes, the most
- * allowed; the last two behavioural questions are if-time.
+ * that keeps every rule. Its must questions take 3 + 2 + 1 = 6 minutes, the most allowed besides
+ * our fixed sections' 7; its second technical question is if-time.
  */
 
-/** A section on `topic`, of these minutes and priority. */
-export function section(
+/** A question on `topic`, of these minutes and priority. */
+export function question(
 	topic: string,
 	minutes: number,
-	priority: PlanSection["priority"] = "must",
-): PlanSection {
+	priority: PlanQuestion["priority"] = "must",
+): PlanQuestion {
 	return {
 		groundedIn: `Her ${topic} at Paymob.`,
 		question: `How did you approach ${topic} at Paymob?`,
@@ -92,18 +92,6 @@ export function section(
 		priority,
 	};
 }
-
-/** The order the fixture holds its sections in. */
-export const ORDER: InterviewSection[] = [
-	"resume-walkthrough",
-	"technical-skills",
-	"ai-in-daily-work",
-	"feedback",
-	"working-environment",
-	"architectural-decision",
-	"unexpected-challenge",
-	"reusable-abstraction",
-];
 
 /** The plan, every rule kept; `overrides` replaces its top-level fields. */
 export function plan(overrides: Partial<Plan> = {}): Plan {
@@ -139,23 +127,19 @@ export function plan(overrides: Partial<Plan> = {}): Plan {
 			},
 		],
 		sections: {
-			"resume-walkthrough": section("refunds", 3),
-			"technical-skills": section("ledger", 3),
-			"ai-in-daily-work": section("tooling", 2),
-			feedback: section("code reviews", 1),
-			"working-environment": section("team", 1),
-			"architectural-decision": section("ledger design", 3),
-			"unexpected-challenge": section("currency rounding", 3, "if-time"),
-			"reusable-abstraction": section("payment adapters", 3, "if-time"),
+			"resume-walkthrough": { questions: [question("refunds", 3)] },
+			"technical-skills": {
+				questions: [question("ledger", 2), question("currency rounding", 3, "if-time")],
+			},
+			"ai-in-daily-work": { questions: [question("tooling", 1)] },
 		},
-		order: ORDER,
 		checks: {
 			open: { rationale: "Each asks how or why.", isSatisfied: true },
 			discreet: { rationale: "No question names the analysis.", isSatisfied: true },
 			grounded: { rationale: "Each names Paymob or the ledger.", isSatisfied: true },
 			fair: { rationale: "The team claim is asked as curiosity.", isSatisfied: true },
 			lawful: { rationale: "Only the work is asked about.", isSatisfied: true },
-			timed: { rationale: "The must sections take 13 minutes.", isSatisfied: true },
+			timed: { rationale: "The must questions take 6 minutes.", isSatisfied: true },
 		},
 		...overrides,
 	};

@@ -2,6 +2,7 @@ import { prompt, render, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
+import { FIXED_TOPICS_TEXT } from "@/interview/fixed";
 import { INTERVIEW_MINUTES } from "@/interview/plan";
 import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
@@ -31,8 +32,11 @@ export const instructions = prompt(
 		body: `
 			- A ${INTERVIEW_MINUTES}-minute voice call, held in Arabic or English: write the plan in
 			  English, and the interviewer says it in the call's language.
-			- The interviewer greets the candidate, holds the sections in your order, one question
-			  at a time, and closes the call. Sections marked if-time are dropped when time runs out.
+			- The interviewer greets the candidate, holds your sections in order, asking each
+			  section's questions one at a time, and closes the call. Questions marked if-time are
+			  dropped when time runs out.
+			- After your sections come our own, the same for everyone, which ask about:
+			  ${FIXED_TOPICS_TEXT}. Do not ask about any of these yourself.
 			- The call is recorded and judged later against what you list to listen for.
 		`,
 	}),
@@ -53,7 +57,7 @@ export const instructions = prompt(
 	section({
 		title: "Writing the plan",
 		body: `
-			- Ground every section you can in this candidate: name their role, their project, their
+			- Ground every question you can in this candidate: name their role, their project, their
 			  claim. A generic question is a wasted minute.
 			- Ask as a curious, warm interviewer would. Never accuse, and never say how the
 			  candidate's profile was read.

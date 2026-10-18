@@ -12,7 +12,7 @@ import {
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
 import type { Assessment } from "@/schemas/assessments";
-import type { Interview } from "@/schemas/interviews";
+import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { Location } from "@/schemas/locations";
 import type { Screening } from "@/schemas/screenings";
@@ -155,6 +155,23 @@ export type Tables = {
 		startedAt: number | null;
 		endedAt: number | null;
 		endReason: Interview["endReason"];
+	};
+	interviewSections: {
+		id: string;
+		interviewId: string;
+		name: string;
+		position: number;
+	};
+	interviewQuestions: {
+		id: string;
+		sectionId: string;
+		position: number;
+		question: string;
+		priority: InterviewQuestion["priority"];
+		minutes: number;
+		status: InterviewQuestion["status"];
+		startedAt: number | null;
+		endedAt: number | null;
 	};
 	jobBudgets: {
 		jobId: string;

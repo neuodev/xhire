@@ -1,8 +1,18 @@
-import { ORDER, plan, section } from "@test/interview/fixtures";
+import { plan, question } from "@test/interview/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";
-import { INTERVIEW_SECTIONS, MUST_MINUTES, PlanSchema, planKey, review } from "@/interview/plan";
+import { FIXED_MUST_MINUTES, FIXED_SECTIONS } from "@/interview/fixed";
+import {
+	callPlan,
+	callSections,
+	MUST_MINUTES,
+	PLAN_MUST_MINUTES,
+	PLANNED_SECTIONS,
+	PlanSchema,
+	planKey,
+	review,
+} from "@/interview/plan";
 
 describe("PlanSchema", () => {
 	it("reads a plan, and asks its fields in ARQ's order: recap, evidence, answer, checks", () => {
@@ -16,24 +26,23 @@ describe("PlanSchema", () => {
 			"projects",
 			"claimsToCheck",
 			"sections",
-			"order",
 			"checks",
 		]);
 	});
 
-	it("has every interview section as a required key, in the order they are usually held", () => {
-		expect(INTERVIEW_SECTIONS).toEqual([
+	it("has Sonnet plan only the sections that depend on the candidate, each a required key", () => {
+		expect(PLANNED_SECTIONS).toEqual([
 			"resume-walkthrough",
 			"technical-skills",
 			"ai-in-daily-work",
-			"feedback",
-			"working-environment",
-			"unexpected-challenge",
-			"architectural-decision",
-			"reusable-abstraction",
 		]);
-		const { "reusable-abstraction": _, ...missing } = plan().sections;
+		const { "ai-in-daily-work": _, ...missing } = plan().sections;
 		expect(PlanSchema.safeParse({ ...plan(), sections: missing }).success).toBe(false);
+	});
+
+	it("leaves Sonnet what our fixed sections leave of the call's must minutes: 13 − 7 = 6", () => {
+		expect(FIXED_MUST_MINUTES).toBe(7);
+		expect(PLAN_MUST_MINUTES).toBe(MUST_MINUTES - FIXED_MUST_MINUTES);
 	});
 });
 
@@ -59,45 +68,128 @@ describe("review", () => {
 		]);
 	});
 
-	it("rejects must sections that overrun, whatever the model said", () => {
-		// 3 + 3 + 2 + 1 + 1 + 3 = 13, plus a must "unexpected-challenge" of 3: 16 of 13.
-		const sections = { ...plan().sections, "unexpected-challenge": section("rounding", 3) };
+	it("rejects must questions that overrun, whatever the model said", () => {
+		// 3 + 2 + 1 = 6, plus a second must walkthrough question of 3: 9 of 6.
+		const sections = {
+			...plan().sections,
+			"resume-walkthrough": { questions: [question("refunds", 3), question("payouts", 3)] },
+		};
 
 		expect(review(plan({ sections }))).toEqual([
 			{
 				key: "must-minutes",
-				rationale: `The must sections take 16 minutes, of at most ${MUST_MINUTES}.`,
+				rationale: `Your must questions take 9 minutes, of at most ${PLAN_MUST_MINUTES}.`,
 			},
 		]);
 	});
 
-	it("rejects a section of no minutes, or more than five", () => {
+	it("rejects a question of no minutes, or more than five", () => {
 		const sections = {
 			...plan().sections,
-			"working-environment": section("team", 0),
-			"reusable-abstraction": section("adapters", 6, "if-time"),
+			"ai-in-daily-work": { questions: [question("tooling", 0)] },
+			"technical-skills": { questions: [question("ledger", 2), question("queues", 6, "if-time")] },
 		};
 
-		expect(review(plan({ sections })).map(({ key }) => key)).toEqual(["section-minutes"]);
+		expect(review(plan({ sections })).map(({ key }) => key)).toEqual(["question-minutes"]);
 	});
 
-	it("rejects an order that does not open with the walkthrough, held as a must", () => {
-		const [first, second, ...rest] = ORDER;
-		if (first === undefined || second === undefined) throw new Error("ORDER has 8 sections");
+	it("rejects a section with no question", () => {
+		const sections = { ...plan().sections, "technical-skills": { questions: [] } };
 
-		expect(review(plan({ order: [second, first, ...rest] })).map(({ key }) => key)).toEqual([
-			"walkthrough-first",
-		]);
-		const sections = { ...plan().sections, "resume-walkthrough": section("refunds", 3, "if-time") };
-		expect(review(plan({ sections })).map(({ key }) => key)).toEqual(["walkthrough-first"]);
+		expect(review(plan({ sections }))).toContainEqual({
+			key: "every-section-asks",
+			rationale: "Sections with no question: technical-skills.",
+		});
 	});
 
-	it("rejects an order that skips or repeats a section", () => {
-		const skipped = ORDER.slice(0, -1);
+	it("rejects a walkthrough that does not open with a must question", () => {
+		const sections = {
+			...plan().sections,
+			"resume-walkthrough": { questions: [question("refunds", 3, "if-time")] },
+		};
 
-		expect(review(plan({ order: skipped })).map(({ key }) => key)).toEqual(["every-section-once"]);
-		expect(review(plan({ order: [...skipped, "feedback"] })).map(({ key }) => key)).toEqual([
-			"every-section-once",
+		expect(review(plan({ sections })).map(({ key }) => key)).toEqual(["walkthrough-opens"]);
+	});
+});
+
+describe("callPlan", () => {
+	it("holds Sonnet's sections in order, then our fixed ones", () => {
+		const sections = callPlan(plan());
+
+		expect(sections.map(({ name }) => name)).toEqual([
+			"resume-walkthrough",
+			"technical-skills",
+			"ai-in-daily-work",
+			"culture-fit",
+			"past-situations",
 		]);
+		expect(sections.slice(PLANNED_SECTIONS.length)).toEqual(FIXED_SECTIONS);
+		expect(sections.at(0)?.questions).toEqual([
+			{
+				question: "How did you approach refunds at Paymob?",
+				followUps: ["Why that way?", "What would you change?"],
+				listenFor: ["Concrete numbers and her own part in it."],
+				minutes: 3,
+				priority: "must",
+			},
+		]);
+	});
+
+	it("asks Mathew Lodge's three questions as he asks them, and fits the call's must minutes", () => {
+		const situations = callPlan(plan()).find(({ name }) => name === "past-situations");
+
+		expect(situations?.questions.map(({ question }) => question.split(".").at(0))).toEqual([
+			"Describe a time when a seemingly straightforward task revealed unexpected technical complexities",
+			"Share an example of an architectural decision you made, such as choosing a data structure, designing a module, or optimizing performance, that had a long-term impact",
+			"Describe a time you transformed a specific use case into a reusable abstraction, library, or internal tool",
+		]);
+		const must = callPlan(plan())
+			.flatMap(({ questions }) => questions)
+			.filter(({ priority }) => priority === "must")
+			.reduce((sum, { minutes }) => sum + minutes, 0);
+		expect(must).toBe(MUST_MINUTES);
+	});
+});
+
+describe("callSections", () => {
+	it("gives each section and question its position, each named by `id`", () => {
+		let next = 0;
+		const id = () => `id-${next++}`;
+
+		const sections = callSections(callPlan(plan()), id);
+
+		expect(sections.map(({ name, position }) => [name, position])).toEqual([
+			["resume-walkthrough", 0],
+			["technical-skills", 1],
+			["ai-in-daily-work", 2],
+			["culture-fit", 3],
+			["past-situations", 4],
+		]);
+		expect(sections.at(1)).toEqual({
+			id: "id-2",
+			name: "technical-skills",
+			position: 1,
+			questions: [
+				{
+					id: "id-3",
+					position: 0,
+					question: "How did you approach ledger at Paymob?",
+					priority: "must",
+					minutes: 2,
+				},
+				{
+					id: "id-4",
+					position: 1,
+					question: "How did you approach currency rounding at Paymob?",
+					priority: "if-time",
+					minutes: 3,
+				},
+			],
+		});
+		const ids = sections.flatMap(({ id, questions }) => [
+			id,
+			...questions.map((asked) => asked.id),
+		]);
+		expect(new Set(ids).size).toBe(next);
 	});
 });
