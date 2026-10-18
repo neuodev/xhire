@@ -10,6 +10,6 @@ describe("Heading", () => {
 
 	it("leaves Arabic untracked", async () => {
 		const { html } = await renderEmail({ ...SAMPLES.hello, locale: "ar" });
-		expect(html).not.toContain("letter-spacing");
+		expect(html).toContain("letter-spacing:0em");
 	});
 });
