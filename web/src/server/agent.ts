@@ -1,6 +1,12 @@
 "use server";
 
-import { type AgentEvent, models } from "@xhire/db/worker";
+import {
+	type AgentEvent,
+	type AgentSession,
+	type JobSnapshot,
+	models,
+	toJobSnapshot,
+} from "@xhire/db/worker";
 import { type AgentArgs, AgentMessageSchema } from "@xhire/workflows";
 import { AgentStream } from "@xhire/workflows/client";
 import { notFound } from "next/navigation";
@@ -9,6 +15,7 @@ import { z } from "zod";
 
 import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
 import { toLocale } from "@/i18n/config";
+import { jobLink } from "@/server/links";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -58,14 +65,49 @@ export async function decideForAgent(input: z.input<typeof DecisionSchema>): Pro
 	});
 }
 
+/** The most sessions the history lists. */
+const HISTORY_LIMIT = 30;
+
+/** The recruiter's latest sessions, the one with the latest event first. */
+export async function agentSessions(): Promise<AgentSession[]> {
+	const recruiter = await requireRecruiter();
+	return models.agents.sessions({ ...recruiter, limit: HISTORY_LIMIT });
+}
+
 /**
- * The session's events after the one at `after` (0 for all of them), in order: what the page
- * reads when it opens, and each time the stream says more were saved.
+ * What the page reads of a session: its events after the one at `after` (0 for all of them), in
+ * order, and every job the session brought in as it is now (null once the organization has no
+ * such job), for the page to mark a job card whose job has changed since. Read when the page
+ * opens, and each time the stream says more were saved.
  */
-export async function agentEvents(sessionId: string, after: number): Promise<AgentEvent[]> {
+export type AgentRead = { events: AgentEvent[]; jobs: Record<string, JobSnapshot | null> };
+
+export async function readAgent(sessionId: string, after: number): Promise<AgentRead> {
 	const recruiter = await requireRecruiter();
 	await findSession(recruiter, z.uuid().parse(sessionId));
-	return models.agents.events({ sessionId, after: z.int().nonnegative().parse(after) });
+	const from = z.int().nonnegative().parse(after);
+	const events = await models.agents.events({ sessionId, after: 0 });
+	const ids = new Set(events.flatMap(({ block }) => (block.kind === "job" ? [block.job.id] : [])));
+	const jobs = await Promise.all(
+		[...ids].map(
+			async (id): Promise<[string, JobSnapshot | null]> => [id, await currentJob(recruiter, id)],
+		),
+	);
+	return { events: events.filter((event) => event.seq > from), jobs: Object.fromEntries(jobs) };
+}
+
+/**
+ * The organization's job as it is now, as a job block keeps it (the engine's jobSnapshot, the
+ * same way); null when it has none.
+ */
+async function currentJob({ orgId }: Recruiter, jobId: string): Promise<JobSnapshot | null> {
+	const [job, budget] = await Promise.all([
+		models.jobs.details(orgId, jobId),
+		models.budgets.get(orgId, jobId),
+	]);
+	if (job === null || budget === null) return null;
+	const link = job.status === "draft" ? null : jobLink(job.code);
+	return toJobSnapshot({ job, caps: budget.caps, link });
 }
 
 /**

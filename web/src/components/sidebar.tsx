@@ -8,6 +8,7 @@ import {
 	FileText,
 	LayoutGrid,
 	type LucideIcon,
+	MousePointer2,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -31,6 +32,13 @@ export function RecruiterSidebar({ admin }: { admin: boolean }) {
 
 	return (
 		<Frame head={<Switcher />}>
+			<NavLink
+				to="rAgent"
+				current={["rAgent", "rAgentSession"]}
+				icon={MousePointer2}
+				label={t("agent")}
+				mirrored
+			/>
 			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
 			<NavLink to="rBilling" current={["rBilling"]} icon={Wallet} label={t("billing")} />
 			<NavLink to="rSettings" current={["rSettings"]} icon={Settings} label={t("settings")} />
@@ -172,13 +180,15 @@ type NavLinkProps = {
 	current: readonly RouteName[];
 	icon: LucideIcon;
 	label: string;
+	/** Whether the icon points along the line (the agent's cursor), so Arabic mirrors it. */
+	mirrored?: boolean;
 };
 
 /**
  * A link of the sidebar, marked while its page is the one shown, and from the moment it is
  * clicked while its page loads (see Pending): the click shows at once, before the page does.
  */
-function NavLink({ to, current, icon: Icon, label }: NavLinkProps) {
+function NavLink({ to, current, icon: Icon, label, mirrored = false }: NavLinkProps) {
 	const pathname = usePathname();
 	const active = current.some((name) => matchRoute(name, pathname));
 
@@ -189,7 +199,11 @@ function NavLink({ to, current, icon: Icon, label }: NavLinkProps) {
 			aria-current={active ? "page" : undefined}
 			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink has-data-pending:bg-hairline-soft has-data-pending:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
 		>
-			<Icon className="size-4" aria-hidden />
+			<Icon
+				data-mirrored={mirrored}
+				className="size-4 rtl:data-[mirrored=true]:-scale-x-100"
+				aria-hidden
+			/>
 			{label}
 			<Pending />
 		</Link>

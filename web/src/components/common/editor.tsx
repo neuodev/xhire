@@ -111,7 +111,10 @@ const EDITABLE: Record<NonNullable<Props["look"]>, string> = {
 	document: "editor min-h-60 text-body-lg text-ink focus:outline-none",
 };
 
-/** Markdown as the editor shows it, read-only: a published job's description. */
+/**
+ * Markdown as the editor shows it, read-only: a published job's description, our agent's reply.
+ * A new value replaces what it shows, as a reply does while it is written.
+ */
 export function Viewer({ value, label }: { value: string; label: string }) {
 	const editor = useEditor({
 		extensions: [
@@ -128,6 +131,12 @@ export function Viewer({ value, label }: { value: string; label: string }) {
 		immediatelyRender: false,
 		editorProps: { attributes: { "aria-label": label, class: "editor text-body-md text-ink" } },
 	});
+
+	useEffect(() => {
+		if (editor === null || editor.getMarkdown() === value) return;
+		editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+	}, [editor, value]);
+
 	return <EditorContent editor={editor} />;
 }
 

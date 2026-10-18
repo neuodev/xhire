@@ -178,6 +178,7 @@
 	},
 	"sidebar": {
 		"navigation": "Main",
+		"agent": "Agent",
 		"jobs": "Jobs",
 		"openings": "Jobs",
 		"applications": "Applications",
@@ -556,6 +557,118 @@
 			"draft": "Draft",
 			"open": "Open",
 			"closed": "Closed"
+		}
+	},
+	"agent": {
+		"title": "Agent",
+		"heading": "What should we get done?",
+		"intro": "The assistant drafts and publishes your jobs, reads their applicants and checks your credit.",
+		"recent": "Recent conversations",
+		"untitled": "New conversation",
+		"conversation": "Conversation",
+		"placeholder": "We're hiring a senior backend engineer in Cairo",
+		"send": "Send",
+		"reply": "The assistant's reply",
+		"thinking": "Thinking",
+		"thought": "Thought process",
+		"working": "The assistant is working on it",
+		"outdated": "Outdated",
+		"someJob": "a job",
+		"approve": "Approve",
+		"refuse": "Decline",
+		"declined": "Declined",
+		"failed": "Didn't work",
+		"noLimit": "no limit",
+		"missing": "Still missing: {fields}",
+		"consequences": {
+			"publish-job": "Candidates can apply as soon as it's live, and each stage charges your credit per candidate.",
+			"close-job": "Candidates can't apply anymore, and you can't reopen it. Its applications stay.",
+			"set-budget": "The job takes at most this many candidates through each stage, and only they are charged."
+		},
+		"errors": {
+			"failed": "We couldn't finish this. Send your message again.",
+			"too-many-steps": "This took too many steps, so the assistant stopped. Tell it how to go on."
+		},
+		"failures": {
+			"send": "We couldn't send your message. Try again.",
+			"decide": "We couldn't send your answer. Try again."
+		},
+		"tools": {
+			"get-guide": {
+				"doing": "Reading the guide to drafting a job",
+				"done": "Read the guide to drafting a job",
+				"do": "Read the guide to drafting a job"
+			},
+			"list-jobs": {
+				"doing": "Looking through the jobs",
+				"done": "Looked through {count, plural, one {{shown} job} other {{shown} jobs}}",
+				"do": "Look through the jobs"
+			},
+			"create-job": {
+				"doing": "Creating a draft",
+				"done": "Created a new draft",
+				"do": "Create a draft"
+			},
+			"get-job": {
+				"doing": "Reading <b>{role}</b>",
+				"done": "Read <b>{role}</b>",
+				"do": "Read <b>{role}</b>"
+			},
+			"update-job": {
+				"doing": "Updating <b>{role}</b>",
+				"done": "Updated <b>{role}</b>",
+				"do": "Update <b>{role}</b>"
+			},
+			"set-location": {
+				"doing": "Setting where <b>{role}</b> is based",
+				"done": "Set where <b>{role}</b> is based",
+				"do": "Set where <b>{role}</b> is based",
+				"matches": "Found several places named <b>{place}</b>"
+			},
+			"set-skills": {
+				"doing": "Setting the skills of <b>{role}</b>",
+				"done": "Set the skills of <b>{role}</b>",
+				"do": "Set the skills of <b>{role}</b>"
+			},
+			"set-budget": {
+				"doing": "Setting the budget of <b>{role}</b>",
+				"done": "Set the budget of <b>{role}</b>",
+				"do": "Set the budget of <b>{role}</b>",
+				"ask": "Set the budget of <b>{role}</b>?"
+			},
+			"publish-job": {
+				"doing": "Publishing <b>{role}</b>",
+				"done": "Published <b>{role}</b>",
+				"do": "Publish <b>{role}</b>",
+				"ask": "Publish <b>{role}</b>?",
+				"unready": "<b>{role}</b> isn't ready to publish"
+			},
+			"close-job": {
+				"doing": "Closing <b>{role}</b>",
+				"done": "Closed <b>{role}</b>",
+				"do": "Close <b>{role}</b>",
+				"ask": "Close <b>{role}</b>?"
+			},
+			"list-applicants": {
+				"doing": "Looking through the applicants to <b>{role}</b>",
+				"done": "Looked through {count, plural, one {{shown} applicant} other {{shown} applicants}} to <b>{role}</b>",
+				"do": "Look through the applicants to <b>{role}</b>"
+			},
+			"get-applicant": {
+				"doing": "Reading an application to <b>{role}</b>",
+				"done": "Read <b>{name}</b>'s application",
+				"do": "Read an application to <b>{role}</b>"
+			},
+			"get-billing": {
+				"doing": "Checking the credit",
+				"done": "Checked the credit",
+				"do": "Check the credit"
+			},
+			"unknown": {
+				"doing": "Working on a step",
+				"done": "Finished a step",
+				"do": "Finish a step"
+			}
 		}
 	},
 	"assistant": {

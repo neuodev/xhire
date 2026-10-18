@@ -25,6 +25,10 @@ export const ROUTES = {
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
 	rBilling: "/r/billing",
 	rSettings: "/r/settings",
+	// The recruiter's sessions with our agent: a new one, with the latest ones under it, and one
+	// session, its conversation so far.
+	rAgent: "/r/agent",
+	rAgentSession: "/r/agent/:id",
 	/**
 	 * The candidate's side, under /c: the open jobs to apply for, the jobs they applied to, their
 	 * profile (who they are, their experience and skills, their CVs), and settings.

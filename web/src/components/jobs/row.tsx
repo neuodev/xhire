@@ -79,6 +79,23 @@ function More({ count, label }: { count: number; label: string }) {
 	return <span className="text-body-sm text-mute">{label}</span>;
 }
 
+/**
+ * The job's status at a glance: blue (DESIGN.md's positive signal) while open, a hollow ring
+ * while still a draft, grey once closed. The word is there for screen readers and on hover.
+ */
+export function StatusDot({ status }: { status: ListedJob["status"] }) {
+	const t = useTranslations("dashboard.statuses");
+	return (
+		<span title={t(status)} className="flex size-3 shrink-0 items-center justify-center">
+			<span data-status={status} className={dot} />
+			<span className="sr-only">{t(status)}</span>
+		</span>
+	);
+}
+
+const dot =
+	"size-2 rounded-full data-[status=closed]:bg-mute data-[status=draft]:border data-[status=draft]:border-faint data-[status=open]:bg-link data-[status=open]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--link)_20%,transparent)]";
+
 /** How long ago the job went live, or for a draft was last edited, in the page's language. */
 export function When({ job }: { job: ListedJob }) {
 	const format = useFormatter();

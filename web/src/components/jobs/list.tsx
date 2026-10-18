@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { NextPage } from "@/components/jobs/paging";
-import { Basics, Skills, Title, When } from "@/components/jobs/row";
+import { Basics, Skills, StatusDot, Title, When } from "@/components/jobs/row";
 import { CopyLink, NoLink } from "@/components/jobs/share";
 import { type JobRow, type JobRows, listJobs } from "@/server/jobs";
 
@@ -63,24 +63,6 @@ function JobItem({ job }: { job: JobRow }) {
 		</li>
 	);
 }
-
-/**
- * The job's status at a glance: blue (DESIGN.md's positive signal) while open, a hollow ring
- * while still a draft, grey once closed. The word is there for screen readers and on hover.
- * It leads the time at the row's end.
- */
-function StatusDot({ status }: { status: JobRow["status"] }) {
-	const t = useTranslations("dashboard.statuses");
-	return (
-		<span title={t(status)} className="flex size-3 shrink-0 items-center justify-center">
-			<span data-status={status} className={dot} />
-			<span className="sr-only">{t(status)}</span>
-		</span>
-	);
-}
-
-const dot =
-	"size-2 rounded-full data-[status=closed]:bg-mute data-[status=draft]:border data-[status=draft]:border-faint data-[status=open]:bg-link data-[status=open]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--link)_20%,transparent)]";
 
 /** A draft has no public page yet, so its button is there but disabled. */
 function Share({ link }: { link: string | null }) {
