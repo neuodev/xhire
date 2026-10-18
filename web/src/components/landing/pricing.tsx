@@ -7,6 +7,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 
 import { ButtonLink } from "@/components/common/button";
 import { Hint } from "@/components/common/hint";
+import { Slider } from "@/components/common/slider";
+import { Stepper } from "@/components/common/stepper";
 import { Heading } from "@/components/landing/heading";
 import {
 	amount,
@@ -29,8 +31,6 @@ import {
 	RIVER_HEIGHT,
 	revealed,
 } from "@/components/landing/river";
-import { Slider } from "@/components/landing/slider";
-import { Stepper } from "@/components/landing/stepper";
 import { Discount } from "@/components/landing/tags";
 import { useClock } from "@/hooks/clock";
 import { useDirection } from "@/hooks/direction";

@@ -3,7 +3,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { type Locale, searchable } from "@xhire/common";
 import { type ChosenSkill, skillLabel } from "@xhire/db/schemas";
-import { Puzzle, X } from "lucide-react";
+import { Check, Plus, Puzzle, X } from "lucide-react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
@@ -139,6 +139,211 @@ export function SkillsInput({
 	);
 }
 
+type PropertyProps = {
+	id: string;
+	value: readonly SkillEntry[];
+	onChange(value: SkillEntry[]): void;
+	/** Where suggestions come from, as SkillsInput's. */
+	search(query: string): Promise<ChosenSkill[]>;
+	/** A sample skill, shown in the menu's search box while it is empty. */
+	placeholder: string;
+	invalid?: boolean;
+};
+
+/**
+ * A job's skills, as Linear shows an issue's labels: each a pill with its logo, then a +; a click
+ * on any of them opens a menu to change them. The menu searches as it is typed in; every skill on it has a
+ * checkbox, the chosen ones first and checked, so a skill is added or removed with a click;
+ * text spelled as none of them offers itself as a skill of its own (see saveDraft):
+ *   React chosen, nothing typed → ☑ React, ☐ TypeScript, ☐ Go, …
+ *   React chosen, "kub" typed   → ☐ Kubernetes, ☐ Kubeflow, + Add "kub"
+ */
+export function SkillsProperty({
+	id,
+	value,
+	onChange,
+	search: find,
+	placeholder,
+	invalid,
+}: PropertyProps) {
+	const t = useTranslations("skills");
+	const locale = toLocale(useLocale());
+	const [text, setText] = useState("");
+	const { results, loading, search } = useSearch(find);
+	const highlighted = useRef<SkillEntry | undefined>(undefined);
+	const row = useRef<HTMLDivElement>(null);
+	const entries = menuEntries({ value, results, text, locale });
+
+	function type(typed: string, details: Combobox.Root.ChangeEventDetails) {
+		if (details.reason === "item-press") return;
+		setText(typed);
+		search(typed);
+	}
+
+	// Enter with nothing highlighted adds the text as it is, as the + Add row would.
+	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+		if (event.key !== "Enter") return;
+		event.preventDefault();
+		const typed = text.trim();
+		if (highlighted.current !== undefined || typed === "") return;
+		const entry = { typed };
+		if (!value.some((existing) => entryKey(existing) === entryKey(entry)))
+			onChange([...value, entry]);
+	}
+
+	return (
+		<Combobox.Root
+			multiple
+			items={entries}
+			value={[...value]}
+			onValueChange={(chosen: SkillEntry[]) => onChange(chosen)}
+			inputValue={text}
+			onInputValueChange={type}
+			onItemHighlighted={(entry: SkillEntry | undefined) => {
+				highlighted.current = entry;
+			}}
+			itemToStringLabel={(entry: SkillEntry) => entryLabel(entry, locale)}
+			isItemEqualToValue={(item: SkillEntry, other: SkillEntry) =>
+				entryKey(item) === entryKey(other)
+			}
+			filter={null}
+		>
+			<div ref={row}>
+				<Combobox.Trigger
+					id={id}
+					aria-invalid={invalid === true}
+					data-track="edit-skills"
+					className="group flex max-w-full flex-wrap items-center gap-1.5 rounded-sm text-start outline-none focus-visible:ring-2 focus-visible:ring-hairline"
+				>
+					<Pills entries={value} locale={locale} />
+					<span className="flex h-7 items-center gap-1.5 rounded-pill px-2 text-body-sm text-mute hover:bg-hairline-soft hover:text-ink group-aria-invalid:text-error">
+						<Plus className="size-4" aria-hidden />
+						<AddLabel show={value.length === 0} label={t("add")} />
+					</span>
+				</Combobox.Trigger>
+			</div>
+			<Combobox.Portal>
+				<Combobox.Positioner anchor={row} align="start" sideOffset={6} className="z-50">
+					<Combobox.Popup className={menuPopup}>
+						<div className="flex items-center border-b border-hairline px-3">
+							<Combobox.Input
+								placeholder={placeholder}
+								aria-label={t("search")}
+								dir={textDirection(text)}
+								onKeyDown={onKeyDown}
+								className="h-10 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+							/>
+						</div>
+						<MenuLoading show={loading} />
+						<Combobox.List className={menuList}>
+							{(entry: SkillEntry) => (
+								<MenuEntry
+									key={entryKey(entry)}
+									entry={entry}
+									label={entryLabel(entry, locale)}
+									isNew={isNewSkill(entry, value)}
+								/>
+							)}
+						</Combobox.List>
+					</Combobox.Popup>
+				</Combobox.Positioner>
+			</Combobox.Portal>
+		</Combobox.Root>
+	);
+}
+
+/**
+ * What the menu lists for the text typed: the chosen skills it matches, then the search's other
+ * results, then, when nothing listed is spelled as typed, the text as a new skill.
+ *   chosen [React, Go], "go" typed, results [Go, Google Cloud]
+ *   → [Go, Google Cloud]  ("Go" is spelled as typed, so no new skill)
+ *   chosen [React], "acme sdk" typed, results [] → [{ typed: "acme sdk" }]
+ */
+function menuEntries({
+	value,
+	results,
+	text,
+	locale,
+}: {
+	value: readonly SkillEntry[];
+	results: readonly ChosenSkill[];
+	text: string;
+	locale: Locale;
+}): SkillEntry[] {
+	const typed = text.trim();
+	const query = searchable(typed);
+	const chosen = value.filter((entry) => searchable(entryLabel(entry, locale)).includes(query));
+	const others = results.filter((skill) => !value.some((entry) => entryKey(entry) === skill.id));
+	const listed = [...chosen, ...others];
+	const spelled = listed.some((entry) => searchable(entryLabel(entry, locale)) === query);
+	if (query === "" || spelled) return listed;
+	return [...listed, { typed }];
+}
+
+/** Whether an entry is text typed as a skill and not yet added: the menu's + Add row. */
+function isNewSkill(entry: SkillEntry, value: readonly SkillEntry[]): boolean {
+	if (!("typed" in entry)) return false;
+	return !value.some((chosen) => entryKey(chosen) === entryKey(entry));
+}
+
+/**
+ * The chosen skills as pills, in order, inside the menu's trigger: a click on any of them opens
+ * the menu, as on Linear's labels. Nothing while none is.
+ */
+function Pills({ entries, locale }: { entries: readonly SkillEntry[]; locale: Locale }) {
+	return entries.map((entry) => (
+		<Pill key={entryKey(entry)} entry={entry} label={entryLabel(entry, locale)} />
+	));
+}
+
+/** A chosen skill: its logo and name in a pill, lit up under the pointer. */
+function Pill({ entry, label }: { entry: SkillEntry; label: string }) {
+	return (
+		<span className="flex h-7 items-center gap-1.5 rounded-pill border border-hairline px-2.5 text-body-sm text-ink transition-colors hover:border-faint hover:bg-hairline-soft">
+			<SkillIcon url={entryIcon(entry)} />
+			<span dir="auto">{label}</span>
+		</span>
+	);
+}
+
+/** The +'s words, beside it only while no skill is chosen: "Add skills". */
+function AddLabel({ show, label }: { show: boolean; label: string }) {
+	if (!show) return null;
+	return <span>{label}</span>;
+}
+
+/**
+ * One skill in the menu: checked while chosen, as Linear checks a label. Text typed as a new
+ * skill instead reads "Add "acme sdk"" beside a +.
+ */
+function MenuEntry({ entry, label, isNew }: { entry: SkillEntry; label: string; isNew: boolean }) {
+	const t = useTranslations("skills");
+	if (isNew)
+		return (
+			<Combobox.Item value={entry} className={menuItem({ columns: "checkbox" })}>
+				<Plus className="size-4 text-mute" aria-hidden />
+				<span dir="auto" className="col-span-2 truncate text-start">
+					{t("create", { skill: label })}
+				</span>
+			</Combobox.Item>
+		);
+	return (
+		<Combobox.Item value={entry} className={menuItem({ columns: "checkbox" })}>
+			<span className="flex size-4 items-center justify-center rounded-sm border border-hairline group-data-selected:border-primary group-data-selected:bg-primary">
+				<Combobox.ItemIndicator>
+					<Check className="size-3 text-on-primary" strokeWidth={3} aria-hidden />
+				</Combobox.ItemIndicator>
+			</span>
+			<span className="flex items-center">
+				<SkillIcon url={entryIcon(entry)} />
+			</span>
+			<span dir="auto" className="truncate text-start">
+				{label}
+			</span>
+		</Combobox.Item>
+	);
+}
+
 type ChipsProps = {
 	entries: readonly SkillEntry[];
 	label(entry: SkillEntry): string;
@@ -204,7 +409,7 @@ function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 
 function Suggestion({ skill, label }: { skill: ChosenSkill; label: string }) {
 	return (
-		<Combobox.Item value={skill} className={menuItem}>
+		<Combobox.Item value={skill} className={menuItem()}>
 			<span className="col-start-1 flex items-center">
 				<SkillIcon url={skill.iconUrl} />
 			</span>

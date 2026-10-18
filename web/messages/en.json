@@ -149,8 +149,6 @@
 		},
 		"about": "About: {stage}",
 		"each": "{price} EGP per candidate",
-		"fewer": "Fewer: {stage}",
-		"more": "More: {stage}",
 		"free": "Free",
 		"currency": "EGP",
 		"full": "Full price",
@@ -296,9 +294,13 @@
 			}
 		}
 	},
+	"stepper": {
+		"fewer": "Fewer: {label}",
+		"more": "More: {label}"
+	},
 	"budget": {
-		"description": "The most candidates this job takes through each stage; leave a stage empty for no limit. Once the job has as many applicants as candidate analysis allows, it stops taking applications. Candidates past a later stage's limit wait.",
-		"placeholder": "100",
+		"off": "No limit on any stage: only the company's credit limits this job.",
+		"description": "The most candidates this job takes through each stage. Once it has as many applicants as candidate analysis allows, it stops taking applications; candidates past a later stage's limit wait.",
 		"each": "<price></price> per candidate",
 		"most": "Spends at most <amount></amount>",
 		"errors": {
@@ -535,6 +537,7 @@
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
+		"fillStaffSoftwareEngineer": "Fill with Digital Zone's Staff Software Engineer job",
 		"theme": "Theme: {theme}",
 		"language": "Language: {language}",
 		"signOut": "Sign out",
@@ -560,7 +563,9 @@
 		"send": "Send",
 		"connecting": "Connecting to the assistant…",
 		"thinking": "Thinking…",
-		"failed": "Couldn't reach the assistant. Refresh the page to try again."
+		"failed": "Couldn't reach the assistant. Refresh the page to try again.",
+		"agent": "Agent",
+		"close": "Close the assistant"
 	},
 	"call": {
 		"join": "Join now",
@@ -614,7 +619,10 @@
 		"saving": "Saving…"
 	},
 	"skills": {
-		"remove": "Remove {skill}"
+		"remove": "Remove {skill}",
+		"add": "Add skills",
+		"search": "Search skills",
+		"create": "Add “{skill}”"
 	},
 	"navbar": {
 		"breadcrumbs": "Breadcrumb"
@@ -803,9 +811,11 @@
 			"cancel": "Cancel"
 		},
 		"form": {
-			"title": "Job details",
 			"basics": "Basics",
-			"save": "Save",
+			"properties": "Job properties",
+			"saving": "Saving",
+			"saved": "Saved",
+			"saveFailed": "Couldn't save",
 			"publish": "Publish",
 			"required": "Required to publish.",
 			"conflict": "The assistant changed this while you were editing it.",

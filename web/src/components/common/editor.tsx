@@ -9,6 +9,7 @@ import {
 	useEditor,
 	useEditorState,
 } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import { kebab } from "@xhire/common";
 import {
@@ -22,7 +23,7 @@ import {
 	Unlink,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Input } from "@/components/common/input";
@@ -38,9 +39,17 @@ type Props = {
 	label: string;
 	placeholder: string;
 	invalid?: boolean;
+	/**
+	 * How it draws itself:
+	 *   field: a boxed field with its toolbar on top, as a form shows one;
+	 *   document: the page's own text, as Linear shows an issue's description: no box, and the
+	 *     toolbar floating over the selected text only.
+	 * Markdown shortcuts work in both: "## " a heading, "- " a list, "**bold**".
+	 */
+	look?: "field" | "document";
 };
 
-export function Editor({ value, onChange, label, placeholder, invalid }: Props) {
+export function Editor({ value, onChange, label, placeholder, invalid, look = "field" }: Props) {
 	const editor = useEditor({
 		extensions: [
 			StarterKit.configure({
@@ -66,7 +75,7 @@ export function Editor({ value, onChange, label, placeholder, invalid }: Props) 
 			attributes: {
 				"aria-label": label,
 				"aria-invalid": invalid === true ? "true" : "false",
-				class: "editor min-h-40 px-3 py-2 text-body-md text-ink focus:outline-none",
+				class: EDITABLE[look],
 			},
 		},
 		onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
@@ -78,6 +87,13 @@ export function Editor({ value, onChange, label, placeholder, invalid }: Props) 
 		editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
 	}, [editor, value]);
 
+	if (look === "document")
+		return (
+			<div>
+				<SelectionToolbar editor={editor} />
+				<EditorContent editor={editor} />
+			</div>
+		);
 	return (
 		<div
 			data-invalid={invalid === true}
@@ -88,6 +104,12 @@ export function Editor({ value, onChange, label, placeholder, invalid }: Props) 
 		</div>
 	);
 }
+
+/** The editable text's own style, by look: padded inside a field's box, bare as a document. */
+const EDITABLE: Record<NonNullable<Props["look"]>, string> = {
+	field: "editor min-h-40 px-3 py-2 text-body-md text-ink focus:outline-none",
+	document: "editor min-h-60 text-body-lg text-ink focus:outline-none",
+};
 
 /** Markdown as the editor shows it, read-only: a published job's description. */
 export function Viewer({ value, label }: { value: string; label: string }) {
@@ -109,7 +131,35 @@ export function Viewer({ value, label }: { value: string; label: string }) {
 	return <EditorContent editor={editor} />;
 }
 
+/** A field's toolbar, along its top: always there, a blank strip until the editor is ready. */
 function Toolbar({ editor }: { editor: TiptapEditor | null }) {
+	if (editor === null) return <div className="h-10 border-b border-hairline" />;
+	return (
+		<div role="toolbar" className="flex gap-1 border-b border-hairline p-1">
+			<FormatButtons editor={editor} />
+		</div>
+	);
+}
+
+/**
+ * A document's toolbar: floating over the selected text, and only while text is selected, as
+ * Linear's. The editor's own selection decides when it shows (tiptap's BubbleMenu).
+ */
+function SelectionToolbar({ editor }: { editor: TiptapEditor | null }) {
+	if (editor === null) return null;
+	return (
+		<BubbleMenu
+			editor={editor}
+			role="toolbar"
+			className="z-50 flex gap-1 rounded-md border border-hairline bg-canvas-elevated p-1 shadow-float"
+		>
+			<FormatButtons editor={editor} />
+		</BubbleMenu>
+	);
+}
+
+/** The formatting buttons, each pressed while the selection has its format, then the link's. */
+function FormatButtons({ editor }: { editor: TiptapEditor }) {
 	const t = useTranslations("editor");
 	const active = useEditorState({
 		editor,
@@ -122,7 +172,7 @@ function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 			link: editor?.isActive("link") === true,
 		}),
 	});
-	if (editor === null || active === null) return <div className="h-10 border-b border-hairline" />;
+	if (active === null) return null;
 
 	const actions: { name: Exclude<keyof typeof active, "link">; icon: LucideIcon; run(): void }[] = [
 		{ name: "bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
@@ -145,7 +195,7 @@ function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 	];
 
 	return (
-		<div role="toolbar" className="flex gap-1 border-b border-hairline p-1">
+		<>
 			{actions.map((action) => (
 				<ToolbarButton
 					key={action.name}
@@ -157,7 +207,7 @@ function Toolbar({ editor }: { editor: TiptapEditor | null }) {
 				/>
 			))}
 			<LinkButton editor={editor} active={active.link} />
-		</div>
+		</>
 	);
 }
 
@@ -199,7 +249,7 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 		setOpen(next);
 	}
 
-	function apply(event: FormEvent) {
+	function apply(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const url = normalizeUrl(href);
 		if (url === null) return;

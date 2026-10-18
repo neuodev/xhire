@@ -3,17 +3,24 @@ import type { ReactNode } from "react";
 
 import { isAdmin } from "@/auth/admin";
 import { requireRecruiter } from "@/auth/recruiter";
+import { AgentBar, AgentDock } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
 import { RecruiterSidebar } from "@/components/sidebar";
 
 /**
  * The recruiter's side: their organization's jobs and settings, beside their sidebar, which shows
- * one of our admins the way to /admin too.
+ * one of our admins the way to /admin too, and the bar under the page their agent is opened from.
  */
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
 	const recruiter = await requireRecruiter();
 	const admin = await showsAdmin(recruiter.userId);
-	return <Shell sidebar={<RecruiterSidebar admin={admin} />}>{children}</Shell>;
+	return (
+		<AgentDock>
+			<Shell sidebar={<RecruiterSidebar admin={admin} />} bar={<AgentBar />}>
+				{children}
+			</Shell>
+		</AgentDock>
+	);
 }
 
 /**

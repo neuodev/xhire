@@ -4,6 +4,8 @@ import { safeAsync } from "@xhire/common";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
+import { useLatest } from "@/hooks/latest";
+
 /**
  * How long a field waits after its last change before it saves: long enough to finish a word,
  * or the number being typed, short enough that it is saved by the time the next field is.
@@ -53,8 +55,7 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	// The number of the latest save, so the answer to an older one is ignored.
 	const latest = useRef(0);
 	// The latest `save`, which a caller may pass anew on every render.
-	const saveLatest = useRef(save);
-	saveLatest.current = save;
+	const saveLatest = useLatest(save);
 
 	const flush = useCallback(
 		async (next: T) => {
@@ -74,8 +75,7 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	);
 
 	// The flush the unmount cleanup calls: the latest one.
-	const flushLatest = useRef(flush);
-	flushLatest.current = flush;
+	const flushLatest = useLatest(flush);
 
 	function onChange(next: T) {
 		setValue(next);
@@ -100,6 +100,68 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	);
 
 	return { value, onChange, error, saving };
+}
+
+/** Where a form saving itself stands: nothing to save yet, saving, saved, or failed to. */
+export type SaveStatus = "idle" | "saving" | "saved" | "failed";
+
+/**
+ * A whole form that saves itself, as a Linear issue does: once its values have been still for
+ * AUTOSAVE_DELAY_MS after a change, it submits them. `submit` must stay the same function
+ * until the values change (useForm's does), so every change restarts the wait and nothing else
+ * does. While `paused` (a conflict waiting for the recruiter's pick, say) it waits. Leaving the
+ * page mid-wait saves at once; of two saves in flight, only the last one's answer shows.
+ */
+export function useFormAutosave({
+	dirty,
+	paused,
+	submit,
+}: {
+	/** Some field changed since the last save. */
+	dirty: boolean;
+	paused: boolean;
+	/** Saves the values; false when they are invalid and stay unsaved. */
+	submit(): Promise<boolean>;
+}): SaveStatus {
+	const [status, setStatus] = useState<SaveStatus>("idle");
+	// A change is waiting for its delay to pass.
+	const waiting = useRef(false);
+	// The number of the latest save, so the answer to an older one is ignored.
+	const latest = useRef(0);
+	// The latest submit, which the unmount cleanup calls.
+	const submitLatest = useLatest(submit);
+
+	useEffect(() => {
+		if (!dirty || paused) return;
+		waiting.current = true;
+		const timer = setTimeout(async () => {
+			waiting.current = false;
+			latest.current += 1;
+			const run = latest.current;
+			setStatus("saving");
+			const result = await safeAsync(submit);
+			if (run !== latest.current) return;
+			setStatus(saveStatus(result.errored(), result.errored() ? false : result.unwrap()));
+		}, AUTOSAVE_DELAY_MS);
+		return () => clearTimeout(timer);
+	}, [dirty, paused, submit]);
+
+	// Leaving the page saves what was still waiting.
+	useEffect(
+		() => () => {
+			if (waiting.current) void submitLatest.current();
+		},
+		[],
+	);
+
+	return status;
+}
+
+/** Where a finished save leaves the form: failed outright, unsaved for invalid values, or saved. */
+function saveStatus(errored: boolean, saved: boolean): SaveStatus {
+	if (errored) return "failed";
+	if (!saved) return "idle";
+	return "saved";
 }
 
 /**

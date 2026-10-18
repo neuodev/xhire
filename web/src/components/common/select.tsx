@@ -1,11 +1,11 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
-import { cx } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
 import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { control } from "@/components/common/input";
+import { type ControlLook, control } from "@/components/common/input";
 import { Skeleton } from "@/components/common/skeleton";
 
 /** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
@@ -29,6 +29,8 @@ type Props = {
 	/** Searches on the server instead of filtering the options here; always shows the search box. */
 	onSearch?(query: string): void;
 	invalid?: boolean;
+	/** How the trigger draws itself: an edged field, or a property's bare value (see control). */
+	look?: ControlLook;
 	className?: string;
 	"aria-label"?: string;
 };
@@ -49,6 +51,7 @@ export function Select({
 	loading,
 	onSearch,
 	invalid,
+	look,
 	className,
 	"aria-label": label,
 }: Props) {
@@ -68,6 +71,7 @@ export function Select({
 					aria-label={label}
 					aria-invalid={invalid === true}
 					className={control({
+						look,
 						className: "group flex h-9 items-center gap-2 text-start data-placeholder:text-faint",
 					})}
 				>
@@ -175,8 +179,25 @@ export function SearchBox({ show }: { show: boolean }) {
 export const menuPopup =
 	"flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-48 flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none";
 export const menuList = "overflow-y-auto overscroll-contain p-1 empty:hidden";
-export const menuItem =
-	"grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-hairline-soft";
+/**
+ * A row of a menu, highlighted under the pointer or the keyboard, laid out in columns:
+ *   icon     → an icon, then its label (a place, a command)
+ *   check    → an option, then at its end the check that marks it chosen (Select's, as Linear's)
+ *   checkbox → a checkbox, an icon, then its label (SkillsProperty's, as Linear's labels)
+ */
+export const menuItem = cva(
+	"grid cursor-default items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-hairline-soft",
+	{
+		variants: {
+			columns: {
+				icon: "grid-cols-[1rem_1fr]",
+				check: "grid-cols-[minmax(0,1fr)_1rem]",
+				checkbox: "group grid-cols-[1rem_1rem_minmax(0,1fr)]",
+			},
+		},
+		defaultVariants: { columns: "icon" },
+	},
+);
 
 /** Option-shaped rows while the options arrive. */
 export function MenuLoading({ show }: { show: boolean }) {
@@ -202,19 +223,22 @@ function Empty({ show }: { show: boolean }) {
 	);
 }
 
-/** One option in the menu, checked while chosen; shared with MultiSelect. */
+/**
+ * One option in the menu, as Linear lists them: its icon and label, and at the row's end a check
+ * while it is chosen; shared with MultiSelect.
+ */
 export function OptionItem({ option }: { option: Option }) {
 	return (
-		<Combobox.Item value={option} className={menuItem}>
-			<Combobox.ItemIndicator className="col-start-1">
-				<Check className="size-4" aria-hidden />
-			</Combobox.ItemIndicator>
-			<span className="col-start-2 flex min-w-0 items-center gap-2">
+		<Combobox.Item value={option} className={menuItem({ columns: "check" })}>
+			<span className="col-start-1 flex min-w-0 items-center gap-2">
 				<OptionIcon icon={option.icon} />
 				<span dir="auto" className="truncate text-start">
 					{option.label}
 				</span>
 			</span>
+			<Combobox.ItemIndicator className="col-start-2 text-ink">
+				<Check className="size-4" aria-hidden />
+			</Combobox.ItemIndicator>
 		</Combobox.Item>
 	);
 }

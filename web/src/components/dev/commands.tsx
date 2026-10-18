@@ -5,10 +5,11 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 import { menuItem, menuList } from "@/components/common/select";
 import { isDev } from "@/env";
+import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
 import { type Account, listAccounts, signInUrl } from "@/server/accounts";
@@ -41,8 +42,7 @@ export function Commands({ children }: { children: ReactNode }) {
 export function useCommand(command: Command): void {
 	const registry = use(CommandsContext);
 	// The latest run, so a command sees the component's current state without re-registering.
-	const latest = useRef(command.run);
-	latest.current = command.run;
+	const latest = useLatest(command.run);
 
 	const { id, label } = command;
 	useEffect(() => {
@@ -198,7 +198,7 @@ function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: 
 
 function CommandItem({ command, onRun }: { command: Command; onRun(command: Command): void }) {
 	return (
-		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem}>
+		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem()}>
 			<span dir="auto" className="col-span-2 truncate text-start">
 				{command.label}
 			</span>

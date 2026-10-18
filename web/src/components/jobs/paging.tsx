@@ -1,7 +1,7 @@
 "use client";
 
 import { safePromise } from "@xhire/common";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
 
@@ -20,8 +20,8 @@ type NextPageProps<Page> = {
  */
 export function NextPage<Page>({ from, load, onLoad, label }: NextPageProps<Page>) {
 	const end = useRef<HTMLLIElement>(null);
-	const loaded = useRef(onLoad);
-	loaded.current = onLoad;
+	// The latest onLoad, called from the observer without restarting it.
+	const loaded = useEffectEvent((page: Page) => onLoad(page));
 
 	useEffect(() => {
 		const element = end.current;
@@ -30,7 +30,7 @@ export function NextPage<Page>({ from, load, onLoad, label }: NextPageProps<Page
 			(entries) => {
 				if (!entries.some((entry) => entry.isIntersecting)) return;
 				observer.disconnect();
-				void loadPage(load(from), (page) => loaded.current(page));
+				void loadPage(load(from), loaded);
 			},
 			{ rootMargin: "100% 0px" },
 		);

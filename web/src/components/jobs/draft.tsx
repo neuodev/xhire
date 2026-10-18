@@ -7,20 +7,26 @@ import { RoomEvent, TokenSource } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef } from "react";
 
-import { Assistant } from "@/components/common/assistant";
+import { FloatingAssistant } from "@/components/common/assistant";
 import { useCommand } from "@/components/dev/commands";
-import { type SampleJob, SENIOR_FULL_STACK } from "@/components/dev/samples";
-import { JobForm } from "@/components/jobs/form";
+import {
+	type SampleJob,
+	SENIOR_FULL_STACK,
+	STAFF_SOFTWARE_ENGINEER,
+} from "@/components/dev/samples";
+import { type Form, JobForm, PublishButton } from "@/components/jobs/form";
 import { JobFormSchema, type JobForm as Values } from "@/components/jobs/schema";
 import { Navbar } from "@/components/navbar";
+import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { connect, getDraft, saveDraft } from "@/server/jobs";
 import { searchSkills } from "@/server/skills";
 
 /**
  * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
- * the assistant beside it. The agent's saves flow into the form as they happen; the
- * recruiter's saves are announced to the agent, so both work from the same draft.
+ * the assistant floating over it. The recruiter's changes save themselves and are announced to
+ * the agent; the agent's saves flow into the form as they happen, so both work from the same
+ * draft. Publish sits in the page's bar.
  *
  * A new job's draft (`isNew`, /r/jobs/new) is saved nowhere until the first save with something
  * in it, either side's, which creates the job; the address then becomes the job's own (see
@@ -75,21 +81,46 @@ export function JobDraft({
 		label: t("commands.fillSeniorFullStack"),
 		run: () => fill(form, SENIOR_FULL_STACK),
 	});
+	useCommand({
+		id: "fill-staff-software-engineer",
+		label: t("commands.fillStaffSoftwareEngineer"),
+		run: () => fill(form, STAFF_SOFTWARE_ENGINEER),
+	});
+
+	const status = useFormAutosave({
+		dirty: form.dirty.size > 0,
+		paused: Object.keys(form.conflicts).length > 0,
+		submit: form.submit,
+	});
 
 	const title = jobTitle(form.state.role, t("dashboard.untitled"));
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
-			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]} />
-			<div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem]">
-				<div className="min-h-0 overflow-y-auto">
-					<JobForm form={form} jobId={jobId} />
-				</div>
-				<div className="min-h-0 border-s border-hairline">
-					<Assistant session={session} title={t("job.assistant")} />
-				</div>
-			</div>
-		</div>
+		<>
+			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
+				<SaveNote status={status} />
+				<PublishButton form={form} jobId={jobId} />
+			</Navbar>
+			<JobForm form={form} />
+			<FloatingAssistant session={session} title={t("job.assistant")} />
+		</>
+	);
+}
+
+/** Where the draft's autosave stands, beside Publish: quiet until there is something to say. */
+function SaveNote({ status }: { status: SaveStatus }) {
+	const t = useTranslations("job.form");
+	if (status === "idle") return null;
+	if (status === "failed")
+		return (
+			<span role="status" className="text-body-sm text-error">
+				{t("saveFailed")}
+			</span>
+		);
+	return (
+		<span role="status" className="text-body-sm text-mute">
+			{t(status)}
+		</span>
 	);
 }
 
@@ -120,10 +151,7 @@ function jobTitle(role: string, untitled: string): string {
  * Puts every field of a sample job into the form, unsaved, as if the recruiter filled it in:
  * each skill picked from the suggestions, logo and all.
  */
-async function fill(
-	form: ReturnType<typeof useForm<typeof JobFormSchema>>,
-	sample: SampleJob,
-): Promise<void> {
+async function fill(form: Form, sample: SampleJob): Promise<void> {
 	const skills = await Promise.all(sample.skills.map(pickSkill));
 	form.set("role", sample.role);
 	form.set("description", sample.description);

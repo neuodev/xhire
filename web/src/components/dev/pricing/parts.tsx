@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/common/button";
-import { Slider } from "@/components/landing/slider";
+import { Slider } from "@/components/common/slider";
 
 /**
  * The small pieces the simulator is built from: a titled group of controls, a toggle, a

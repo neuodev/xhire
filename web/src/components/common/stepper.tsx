@@ -21,7 +21,7 @@ type Props = {
  * until it is a number within range, so a half-typed value never makes the river jump.
  */
 export function Stepper({ id, label, value, min, max, step, onChange }: Props) {
-	const t = useTranslations("pricing");
+	const t = useTranslations("stepper");
 	const [draft, setDraft] = useState<string | null>(null);
 	const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(next))));
 
@@ -58,7 +58,7 @@ export function Stepper({ id, label, value, min, max, step, onChange }: Props) {
 		>
 			<button
 				type="button"
-				aria-label={t("fewer", { stage: label })}
+				aria-label={t("fewer", { label })}
 				data-track={`fewer-${id}`}
 				disabled={value <= min}
 				onClick={() => set(value - step)}
@@ -78,7 +78,7 @@ export function Stepper({ id, label, value, min, max, step, onChange }: Props) {
 			/>
 			<button
 				type="button"
-				aria-label={t("more", { stage: label })}
+				aria-label={t("more", { label })}
 				data-track={`more-${id}`}
 				disabled={value >= max}
 				onClick={() => set(value + step)}

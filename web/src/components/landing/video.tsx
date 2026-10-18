@@ -9,9 +9,9 @@ import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Button } from "@/components/common/button";
+import { Slider } from "@/components/common/slider";
 import { type Scheme, VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
-import { Slider } from "@/components/landing/slider";
 import { Logo } from "@/components/logo";
 import { toLocale } from "@/i18n/config";
 import { toTheme } from "@/theme/config";
