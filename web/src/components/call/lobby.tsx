@@ -5,7 +5,7 @@ import { type CallTask, safePromise } from "@xhire/common";
 import type { LocalAudioTrack, LocalVideoTrack, Room } from "livekit-client";
 import { type LucideIcon, Mic, Video, Volume2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { platform } from "@/components/call/browser";
@@ -36,12 +36,14 @@ export function Lobby(props: Props) {
 
 /** Reports each new problem once, not every retry that meets it again. */
 function useBlocked(task: CallTask, problem: Problem | null): void {
-	const reason = problem?.reason;
-	const device = problem?.device;
+	const reported = useRef<string | null>(null);
 	useEffect(() => {
-		if (reason === undefined || device === undefined) return;
+		if (problem === null) return;
+		const { reason, device } = problem;
+		if (reported.current === `${reason}:${device}`) return;
+		reported.current = `${reason}:${device}`;
 		track("lobby-blocked", { task, reason, device, browser: platform().browser });
-	}, [task, reason, device]);
+	}, [task, problem]);
 }
 
 /** The camera and pickers on the start side, the title, checks and Join on the end side. */
