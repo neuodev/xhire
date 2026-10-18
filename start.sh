@@ -117,8 +117,9 @@ pnpm -s --filter @xhire/scripts vault
 
 # The local Temporal server's API key, this machine's own: signed with the key pair temporal-token
 # makes in .temporal/ on its first run, whose public half (jwks.json) docker-compose.yml gives the
-# server. Without jwks.json no key can be checked, so a new pair signs a new key. The engine and
-# web call the server with the same key.
+# server. Without jwks.json no key can be checked, so a new pair signs a new key. The engine, web
+# and the interviewer (which tells the application's workflow the interview ended) call the
+# server with the same key.
 if [[ -z "$(get_env .env TEMPORAL_API_KEY)" || ! -f .temporal/jwks.json ]]; then
 	echo "Signing this machine's Temporal API key..."
 	if [[ ! -f .temporal/jwks.json ]]; then rm -f .temporal/private.pem; fi
@@ -126,6 +127,7 @@ if [[ -z "$(get_env .env TEMPORAL_API_KEY)" || ! -f .temporal/jwks.json ]]; then
 fi
 copy_env .env engine/.env TEMPORAL_API_KEY
 copy_env .env web/.env.development.local TEMPORAL_API_KEY
+copy_env .env agents/.env TEMPORAL_API_KEY
 
 # The agent wakes Egress through the containers Worker with EGRESS_TOKEN, which both hold alike.
 make_secret containers/.dev.vars EGRESS_TOKEN
@@ -172,8 +174,8 @@ arm64 | aarch64) set_env .env WAHA_VARIANT gows-arm ;;
 *) set_env .env WAHA_VARIANT gows ;;
 esac
 
-# The engine queries web's local D1 database, a SQLite file Miniflare creates on the first
-# migration, under a hashed name: on a fresh checkout, migrations run first so it exists.
+# The engine and the interviewer query web's local D1 database, a SQLite file Miniflare creates on
+# the first migration, under a hashed name: on a fresh checkout, migrations run first so it exists.
 D1_DIR=web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject
 d1_file() {
 	find "$D1_DIR" -name '*.sqlite' ! -name metadata.sqlite 2>/dev/null | head -1
@@ -182,9 +184,11 @@ if [[ -z "$(d1_file)" ]]; then
 	echo "Creating the local D1 database..."
 	pnpm web migrate:local
 fi
-if [[ "$(get_env engine/.env D1_FILE)" != "../$(d1_file)" ]]; then
-	set_env engine/.env D1_FILE "../$(d1_file)"
-fi
+for dir in engine agents; do
+	if [[ "$(get_env $dir/.env D1_FILE)" != "../$(d1_file)" ]]; then
+		set_env $dir/.env D1_FILE "../$(d1_file)"
+	fi
+done
 
 # The engine reaches web's local R2 bucket through r2dev's S3 API, and caches Temporal payloads
 # in the compose Redis. Filled in for an engine/.env made before it did (see .env.example).

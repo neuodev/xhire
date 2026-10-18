@@ -25,7 +25,7 @@ async function verify(_request: Request, token?: string): Promise<AuthInfo | und
 
 	const agent = await verifyAgentToken(token);
 	if (agent !== null) {
-		return { token, clientId: "xhire-agent", scopes: [], extra: { kind: "agent", claims: agent } };
+		return { token, clientId: "xhire-agent", scopes: [], extra: { kind: "agent", ...agent } };
 	}
 
 	const recruiter = verifyClerkToken(await auth({ acceptsToken: "oauth_token" }), token);

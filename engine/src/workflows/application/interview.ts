@@ -1,10 +1,10 @@
 import { ActivityFailure, ApplicationFailure, log, uuid4 } from "@temporalio/workflow";
-import { type CallSection, type RequestMode, safeAsync } from "@xhire/common";
+import { type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
+import type { CallSection } from "@/interview/fixed";
 import {
 	afterAttempt,
-	callBrief,
 	callPlan,
 	callSections,
 	type Feedback,
@@ -186,9 +186,8 @@ async function recordSpent({ applicant, prompt }: Drafting, { answer, mode }: An
 }
 
 /**
- * Keeps the plan in the bucket, for the agent to hold the call by: with the call's brief and
- * sections (interview/plan.ts, `callBrief` and `callPlan`: Sonnet's sections, then ours), and
- * how it was made.
+ * Keeps the plan in the bucket, for the agent to hold the call by: with the call's sections
+ * (interview/plan.ts, `callPlan`: Sonnet's, then ours), and how it was made.
  */
 async function keep({ applicant, interviewId, prompt }: Drafting, plan: Plan): Promise<Written> {
 	const key = planKey(applicant.applicationId, interviewId);
@@ -199,7 +198,6 @@ async function keep({ applicant, interviewId, prompt }: Drafting, plan: Plan): P
 		prompt,
 		// The workflow's clock, which replays the same.
 		createdAt: Date.now(),
-		brief: callBrief(plan),
 		sections,
 		plan,
 	};

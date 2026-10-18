@@ -1,4 +1,9 @@
-import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/common";
+import {
+	type InterviewEndReason,
+	type InterviewKind,
+	type QuestionStatus,
+	safe,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { batch, db, type Tables } from "@/db";
@@ -51,7 +56,7 @@ export class Interviews {
 		}));
 		const questionRows = sections.flatMap(({ id: sectionId, questions }) =>
 			questions.map((question) =>
-				InterviewQuestionSchema.parse({
+				QuestionRowSchema.encode({
 					...question,
 					sectionId,
 					status: "pending",
@@ -168,7 +173,9 @@ export class Interviews {
 		return sections.map((section) =>
 			InterviewSectionSchema.parse({
 				...section,
-				questions: questions.filter(({ sectionId }) => sectionId === section.id),
+				questions: questions
+					.filter(({ sectionId }) => sectionId === section.id)
+					.map((row) => QuestionRowSchema.decode(row)),
 			}),
 		);
 	}
@@ -259,6 +266,30 @@ export class Interviews {
 		return row !== undefined;
 	}
 }
+
+/**
+ * A list of strings as a TEXT column keeps it, in JSON: decoded when a row is read, encoded when
+ * one is written. Text that is not JSON, or not a list of strings, fails the row:
+ *
+ *   decode '["Why that way?"]' → ["Why that way?"]
+ *   encode ["Why that way?"]   → '["Why that way?"]'
+ *   decode 'Why that way?'     → invalid_format (json)
+ */
+const StringListColumn = z.codec(z.string(), z.array(z.string()), {
+	decode: (text, payload) => {
+		const parsed = safe(() => JSON.parse(text));
+		if (parsed.succeeded()) return parsed.unwrap();
+		payload.issues.push({ code: "invalid_format", format: "json", input: text });
+		return z.NEVER;
+	},
+	encode: (list) => JSON.stringify(list),
+});
+
+/** A question as its row keeps it: its follow-ups and what to listen for as JSON text. */
+const QuestionRowSchema = InterviewQuestionSchema.extend({
+	followUps: StringListColumn,
+	listenFor: StringListColumn,
+});
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
 function sectionsOf(interviewId: string) {

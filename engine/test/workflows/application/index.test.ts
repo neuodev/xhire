@@ -16,7 +16,6 @@ import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
 import {
-	callBrief,
 	callPlan,
 	callSections,
 	PLAN_VERSION,
@@ -841,7 +840,6 @@ describe("the screening interview", () => {
 					model: "claude-sonnet-5-5",
 					prompt,
 					createdAt: expect.any(Number),
-					brief: callBrief(plan()),
 					sections: callPlan(plan()),
 					plan: plan(),
 				},

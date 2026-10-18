@@ -2,7 +2,6 @@ import "server-only";
 
 import {
 	AGENT_NAME,
-	type AgentMcp,
 	type AgentMetadata,
 	AgentMetadataSchema,
 	type OrgId,
@@ -13,7 +12,7 @@ import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-serve
 import { z } from "zod";
 
 import type { Locale } from "@/i18n/config";
-import { type AgentClaims, signAgentToken } from "@/mcp/token";
+import { signAgentToken } from "@/mcp/token";
 
 /** Read on use, so a missing setting breaks only the agent, not every page. */
 const LiveKitSchema = z.strictObject({
@@ -55,12 +54,6 @@ export async function agentConnection(
 	return { serverUrl: livekit.url, participantToken: await token.toJwt() };
 }
 
-/** Where the agent reaches this app's MCP server, with a token granting `claims` only. */
-export async function agentMcp(claims: AgentClaims): Promise<AgentMcp> {
-	const appUrl = AppUrlSchema.parse(process.env.APP_URL);
-	return { url: route("mcp", {}, { origin: appUrl }), token: await signAgentToken(claims) };
-}
-
 /** A recruiter's room about one job draft, with an MCP token for that job only. */
 export async function jobRoomConnection({
 	orgId,
@@ -73,10 +66,14 @@ export async function jobRoomConnection({
 	jobId: string;
 	locale: Locale;
 }): Promise<Connection> {
+	const appUrl = AppUrlSchema.parse(process.env.APP_URL);
 	return agentConnection(userId, {
 		task: "job-drafting",
 		jobId,
 		locale,
-		mcp: await agentMcp({ task: "job-drafting", orgId, jobId }),
+		mcp: {
+			url: route("mcp", {}, { origin: appUrl }),
+			token: await signAgentToken({ task: "job-drafting", orgId, jobId }),
+		},
 	});
 }

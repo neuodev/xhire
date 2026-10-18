@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	CallPlanSchema,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
 	InterviewProgressSchema,
+	InterviewUpdateSchema,
 	interviewProgress,
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
@@ -71,37 +71,13 @@ describe("interviewProgress", () => {
 	});
 });
 
-describe("CallPlanSchema", () => {
-	const plan = {
-		version: 1,
-		model: "claude-sonnet-5-5",
-		prompt: "prompts/0b6f/interviews/7c1e/plan.txt",
-		createdAt: 1,
-		brief: { job: "A backend role on payments.", candidate: "Four years on refunds." },
-		sections: [
-			{
-				name: "culture-fit",
-				questions: [
-					{
-						question: "How do you handle feedback?",
-						followUps: ["Tell me about one that changed how you work."],
-						listenFor: ["A concrete example."],
-						minutes: 2,
-						priority: "must",
-					},
-				],
-			},
-		],
-		plan: { checks: {} },
-	};
+describe("InterviewUpdateSchema", () => {
+	it("reads the progress, and the end with its reason", () => {
+		const progress = { kind: "progress", sections: [{ name: "culture-fit", status: "done" }] };
+		const ended = { kind: "ended", reason: "out-of-time" };
 
-	it("reads the plan the engine keeps, leaving the model's answer unread", () => {
-		expect(CallPlanSchema.parse(plan)).toEqual(plan);
-	});
-
-	it("rejects a plan with no brief, or a field it does not know", () => {
-		const { brief: _, ...briefless } = plan;
-		expect(CallPlanSchema.safeParse(briefless).success).toBe(false);
-		expect(CallPlanSchema.safeParse({ ...plan, extra: true }).success).toBe(false);
+		expect(InterviewUpdateSchema.parse(progress)).toEqual(progress);
+		expect(InterviewUpdateSchema.parse(ended)).toEqual(ended);
+		expect(InterviewUpdateSchema.safeParse({ kind: "ended", reason: "bored" }).success).toBe(false);
 	});
 });

@@ -3,8 +3,6 @@
  * metadata naming the task, which decides whether the agent talks by text or by voice.
  *
  *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
- *
- * `@/config` is imported first for agents/.env: LiveKit's CLI reads its URL and key pair from it.
  */
 import { fileURLToPath } from "node:url";
 import {
@@ -15,16 +13,18 @@ import {
 	defineAgent,
 	inference,
 	type JobContext,
+	type llm,
 	log,
 	metrics,
 	ServerOptions,
+	type voice,
 } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
 import { AGENT_NAME, AgentMetadataSchema, type Locale, once } from "@xhire/common";
 
-import "@/config";
+import { contextNote } from "@/context";
 import { claude, voiceModels } from "@/models";
-import { prepareTask, TASKS } from "@/tasks";
+import { type Plan, prepareTask, TASKS } from "@/tasks";
 
 /** The LLM of a text chat. */
 const TEXT_MODEL = "claude-sonnet-5-5";
@@ -79,6 +79,32 @@ async function voiceSession(locale: Locale): Promise<AgentSession> {
 	return session;
 }
 
+/**
+ * A task's agent: its instructions and tools, and its context (Plan.context), read again before
+ * each call to the model, including the one after a tool, and added to that call's prompt alone,
+ * so the conversation the session keeps never holds a stale copy. It goes after the conversation,
+ * in the user's turn and wrapped in CONTEXT_TAG, rather than in the system prompt: the
+ * instructions and the conversation before it stay the same from call to call, as a prompt cache
+ * needs.
+ */
+class TaskAgent extends Agent {
+	constructor(private readonly plan: Plan) {
+		super({ instructions: plan.instructions, tools: plan.tools });
+	}
+
+	override async llmNode(
+		chatCtx: llm.ChatContext,
+		toolCtx: llm.ToolContext,
+		modelSettings: voice.ModelSettings,
+	) {
+		const { context } = this.plan;
+		if (context === undefined) return Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings);
+		const withContext = chatCtx.copy();
+		withContext.addMessage({ role: "user", content: contextNote(context()) });
+		return Agent.default.llmNode(this, withContext, toolCtx, modelSettings);
+	}
+}
+
 /** The session a task talks in: a voice call, or a chat by text. */
 async function sessionFor({ voice, locale }: { voice: boolean; locale: Locale }) {
 	if (voice) return voiceSession(locale);
@@ -101,7 +127,7 @@ export default defineAgent({
 		// LiveKit drops a model's error silently until it repeats; the reply just never comes.
 		session.on(AgentSessionEventTypes.Error, ({ error }) => log().error(error, "model error"));
 		await session.start({
-			agent: new Agent({ instructions: plan.instructions, tools: plan.tools }),
+			agent: new TaskAgent(plan),
 			room: ctx.room,
 			inputOptions: { audioEnabled: voice },
 			outputOptions: { audioEnabled: voice },

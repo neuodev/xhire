@@ -73,6 +73,10 @@ export const InterviewQuestionSchema = z.strictObject({
 	priority: z.enum(QUESTION_PRIORITIES),
 	/** The minutes the plan gives it. */
 	minutes: z.number().int().positive(),
+	/** The follow-ups the agent digs into the answer with. */
+	followUps: z.array(z.string()),
+	/** What a strong answer shows, and a weak one: never said aloud; for judging the call later. */
+	listenFor: z.array(z.string()),
 	status: z.enum(QUESTION_STATUSES),
 	startedAt: z.number().int().nullable(),
 	endedAt: z.number().int().nullable(),
@@ -113,7 +117,7 @@ export type InterviewSection = z.infer<typeof InterviewSectionSchema>;
 /** A question as the plan gives it: pending, until the call reaches it. */
 export type NewInterviewQuestion = Pick<
 	InterviewQuestion,
-	"id" | "position" | "question" | "priority" | "minutes"
+	"id" | "position" | "question" | "priority" | "minutes" | "followUps" | "listenFor"
 >;
 
 /** A section as the plan gives it, with its questions. */

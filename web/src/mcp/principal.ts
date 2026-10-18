@@ -1,17 +1,17 @@
-import { UserIdSchema } from "@xhire/common";
+import { MCP_TASKS, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
-
-import { AgentClaimsSchema } from "@/mcp/token";
 
 /**
  * Who is calling /mcp, as established by the route's token check. It decides which tools
  * exist for the request (src/mcp/server.ts) and what they may touch.
  */
 export const PrincipalSchema = z.discriminatedUnion("kind", [
-	/** Our LiveKit agent, holding web's token for one task: what it grants is its claims. */
+	/** Our LiveKit agent, holding web's token for one task on one job. */
 	z.strictObject({
 		kind: z.literal("agent"),
-		claims: AgentClaimsSchema,
+		task: z.enum(MCP_TASKS),
+		orgId: OrgIdSchema,
+		jobId: z.uuid(),
 	}),
 	/**
 	 * A recruiter through an MCP client (Claude, ChatGPT), signed in with Clerk OAuth. Clerk's

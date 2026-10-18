@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { llm } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
-import { type Locale, VOICE_MODELS } from "@xhire/common";
+import { type Locale, once, VOICE_MODELS } from "@xhire/common";
 
 import { config } from "@/config";
 import * as speechmatics from "@/models/speechmatics";
@@ -13,18 +13,22 @@ import * as speechmatics from "@/models/speechmatics";
 const CLAUDE_RETRIES = 2;
 
 /**
- * The process's Claude client, keeping its connection open between turns: the SDK's default
- * closes it after 4 s idle, and reopening it delays each reply and often times out.
+ * The process's Claude client, made at the first call, keeping its connection open between
+ * turns: the SDK's default closes it after 4 s idle, and reopening it delays each reply and often
+ * times out.
  */
-const claudeClient = new Anthropic({
-	apiKey: config.anthropicApiKey,
-	httpAgent: new Agent({ keepAlive: true }),
-	maxRetries: CLAUDE_RETRIES,
-});
+const claudeClient = once(
+	() =>
+		new Anthropic({
+			apiKey: config.anthropic().apiKey,
+			httpAgent: new Agent({ keepAlive: true }),
+			maxRetries: CLAUDE_RETRIES,
+		}),
+);
 
 /** A Claude model, e.g. `claude("claude-haiku-5-5")`. */
 export function claude(model: string): llm.LLM {
-	return new anthropic.LLM({ model, client: claudeClient });
+	return new anthropic.LLM({ model, client: claudeClient() });
 }
 
 /**
@@ -37,12 +41,12 @@ export function claude(model: string): llm.LLM {
 export function voiceModels(locale: Locale) {
 	return {
 		stt: new speechmatics.STT({
-			apiKey: config.speechmaticsApiKey,
+			apiKey: config.speechmatics().apiKey,
 			locale,
 		}),
 		llm: claude(VOICE_MODELS.llm),
 		tts: new elevenlabs.TTS({
-			apiKey: config.elevenApiKey,
+			apiKey: config.eleven().apiKey,
 			model: "eleven_v4_turbo",
 			language: locale,
 		}),

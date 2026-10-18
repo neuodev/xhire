@@ -18,7 +18,7 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
-import { callBrief, callPlan, callSections, StoredPlanSchema } from "@/interview/plan";
+import { callPlan, callSections, StoredPlanSchema } from "@/interview/plan";
 import { revision } from "@/interview/prompt";
 
 /** The local bucket the engine reads and writes, set before the first read. */
@@ -263,7 +263,6 @@ describe("storePlan", () => {
 			model: "claude-sonnet-5-5",
 			prompt: "prompts/0b6f/interviews/7c1e/plan.txt",
 			createdAt: NOW,
-			brief: callBrief(plan()),
 			sections: callPlan(plan()),
 			plan: plan(),
 		};

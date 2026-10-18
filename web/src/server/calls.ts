@@ -5,7 +5,7 @@ import { getLocale } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
 import { toLocale } from "@/i18n/config";
-import { agentConnection, agentMcp, type Connection } from "@/server/livekit";
+import { agentConnection, type Connection } from "@/server/livekit";
 
 /**
  * Voice calls with our agent about one of the candidate's applications. Public endpoints, so
@@ -16,8 +16,7 @@ import { agentConnection, agentMcp, type Connection } from "@/server/livekit";
  * The screening interview the candidate was invited to, while it is open (@xhire/db,
  * interviewStanding): the page offers the call only then, and this checks again, as the
  * invitation may run out with the page open. Marks the interview started at the first join;
- * joining again after a dropped call holds the same interview. The agent gets an MCP token for
- * this interview only, to read its plan and mark it as the call goes (server/interviews.ts).
+ * joining again after a dropped call holds the same interview.
  */
 export async function connectScreening(applicationId: string): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
@@ -31,7 +30,6 @@ export async function connectScreening(applicationId: string): Promise<Connectio
 		applicationId,
 		interviewId: interview.id,
 		locale: toLocale(await getLocale()),
-		mcp: await agentMcp({ task: "screening-interview", applicationId, interviewId: interview.id }),
 	});
 }
 
