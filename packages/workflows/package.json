@@ -18,6 +18,7 @@
 		"test": "vitest run --coverage"
 	},
 	"dependencies": {
+		"@xhire/common": "workspace:*",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

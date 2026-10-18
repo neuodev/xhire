@@ -1,3 +1,4 @@
+import { INTERVIEW_END_REASONS } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -27,9 +28,16 @@ export const APPLICATION_SIGNAL = "application-event";
 /**
  * What happened to the application, one kind per event:
  * - applied: the candidate applied; screening starts.
+ * - interview-ended: our agent ended the screening interview, for this reason; its charge is
+ *   settled. web sends it when the agent calls its end_interview tool.
  */
 export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("applied") }),
+	z.strictObject({
+		kind: z.literal("interview-ended"),
+		interviewId: z.uuid(),
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
 ]);
 
 export type ApplicationEvent = z.infer<typeof ApplicationEventSchema>;

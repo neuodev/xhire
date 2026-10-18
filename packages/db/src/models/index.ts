@@ -3,6 +3,7 @@ import { Assessments } from "@/models/assessments";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
+import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Screenings } from "@/models/screenings";
@@ -18,6 +19,7 @@ export {
 	Budgets,
 	Candidates,
 	Cvs,
+	Interviews,
 	Jobs,
 	Locations,
 	Screenings,
@@ -34,6 +36,7 @@ export const models = {
 	budgets: new Budgets(),
 	candidates: new Candidates(),
 	cvs: new Cvs(),
+	interviews: new Interviews(),
 	jobs: new Jobs(),
 	locations: new Locations(),
 	screenings: new Screenings(),
