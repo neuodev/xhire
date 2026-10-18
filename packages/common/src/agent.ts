@@ -47,13 +47,13 @@ export type AgentMcp = z.infer<typeof McpSchema>;
  * A voice call with a candidate about one application: its prompt sets the rest. The
  * application names where the call's recordings go (recordings/<application id>/…).
  */
-function callSchema<const T extends string>(task: T) {
-	return z.strictObject({
+function callShape<const T extends string>(task: T) {
+	return {
 		task: z.literal(task),
 		applicationId: z.uuid(),
 		/** The candidate's interface language, which the agent greets them in. */
 		locale: z.enum(LOCALES),
-	});
+	};
 }
 
 /**
@@ -68,8 +68,12 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 		locale: z.enum(LOCALES),
 		mcp: McpSchema,
 	}),
-	callSchema("screening-interview"),
-	callSchema("technical-interview"),
+	z.strictObject({
+		...callShape("screening-interview"),
+		/** The interview the candidate was invited to, which the call holds by its plan. */
+		interviewId: z.uuid(),
+	}),
+	z.strictObject(callShape("technical-interview")),
 ]);
 
 export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;

@@ -38,6 +38,29 @@ export const InterviewSchema = z.strictObject({
 
 export type Interview = z.infer<typeof InterviewSchema>;
 
+/**
+ * Where an interview stands for the candidate, at a moment: not invited (no interview yet), open
+ * (they may join), expired (the invitation ran out), completed (the agent ended the call).
+ */
+export type InterviewStanding = "not-invited" | "open" | "expired" | "completed";
+
+/**
+ * Where `interview` stands at `now`, in ms since the epoch. An invitation past its expiresAt is
+ * expired at once, before the engine's timer marks it so, which may lag by seconds:
+ *
+ *   null                                          → not-invited
+ *   invited, expiresAt Oct 25, now Oct 20          → open
+ *   invited, expiresAt Oct 25, now Oct 26          → expired
+ *   expired                                       → expired
+ *   completed                                     → completed
+ */
+export function interviewStanding(interview: Interview | null, now: number): InterviewStanding {
+	if (interview === null) return "not-invited";
+	if (interview.status === "completed") return "completed";
+	if (interview.status === "expired" || now >= interview.expiresAt) return "expired";
+	return "open";
+}
+
 /** A question of a section, and where the call stands with it. */
 export const InterviewQuestionSchema = z.strictObject({
 	id: z.uuid(),

@@ -1,4 +1,4 @@
-import type { InterviewEndReason } from "@xhire/common";
+import type { InterviewEndReason, InterviewKind } from "@xhire/common";
 import { z } from "zod";
 
 import { batch, db, type Tables } from "@/db";
@@ -89,6 +89,38 @@ export class Interviews {
 			.where("id", "=", z.uuid().parse(id))
 			.where("status", "=", "invited")
 			.execute();
+	}
+
+	/**
+	 * The candidate joined the call: the moment it first started, kept from their first join, as
+	 * they may join again after a dropped call. Only an invited interview starts.
+	 */
+	async start({ id, startedAt }: { id: string; startedAt: number }): Promise<void> {
+		await db
+			.updateTable("interviews")
+			.set({ startedAt })
+			.where("id", "=", z.uuid().parse(id))
+			.where("status", "=", "invited")
+			.where("startedAt", "is", null)
+			.execute();
+	}
+
+	/** The application's interview of this kind; null before the candidate is invited to one. */
+	async ofApplication({
+		applicationId,
+		kind,
+	}: {
+		applicationId: string;
+		kind: InterviewKind;
+	}): Promise<Interview | null> {
+		const row = await db
+			.selectFrom("interviews")
+			.selectAll()
+			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("kind", "=", kind)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return InterviewSchema.parse(row);
 	}
 
 	/** The interview; null when there is none with this id. */

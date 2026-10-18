@@ -142,6 +142,38 @@ describe("Interviews", () => {
 		expect(await interviews.get(expiring.id)).toMatchObject({ status: "expired" });
 	});
 
+	it("starts an invited interview at the candidate's first join, and keeps that moment", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+
+		await interviews.start({ id: interview.id, startedAt: HOUR_MS });
+		await interviews.start({ id: interview.id, startedAt: 2 * HOUR_MS });
+
+		expect(await interviews.get(interview.id)).toMatchObject({ startedAt: HOUR_MS });
+
+		const other = await application();
+		const expired = invitation(other.applicationId);
+		await interviews.invite(expired);
+		await interviews.expire({ id: expired.id, endedAt: WEEK_MS });
+		await interviews.start({ id: expired.id, startedAt: WEEK_MS });
+		expect(await interviews.get(expired.id)).toMatchObject({ startedAt: null });
+	});
+
+	it("finds the application's interview of a kind, or none before the invitation", async () => {
+		const { applicationId } = await application();
+
+		expect(await interviews.ofApplication({ applicationId, kind: "screening" })).toBeNull();
+
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		expect(await interviews.ofApplication({ applicationId, kind: "screening" })).toMatchObject({
+			id: interview.id,
+			status: "invited",
+		});
+		expect(await interviews.ofApplication({ applicationId, kind: "technical" })).toBeNull();
+	});
+
 	it("finds no interview by an id it does not hold", async () => {
 		expect(await interviews.get(crypto.randomUUID())).toBeNull();
 	});

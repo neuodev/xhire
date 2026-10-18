@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
 import { Call } from "@/components/call/call";
-import { connectCall } from "@/server/calls";
+import { connectTechnical } from "@/server/calls";
 
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("interviews");
@@ -16,6 +16,10 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
 	await requireApplication(id);
 	const t = await getTranslations("interviews");
 	return (
-		<Call task="technical-interview" connect={connectCall.bind(null, id)} title={t("technical")} />
+		<Call
+			task="technical-interview"
+			connect={connectTechnical.bind(null, id)}
+			title={t("technical")}
+		/>
 	);
 }

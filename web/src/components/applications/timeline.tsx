@@ -1,7 +1,9 @@
+import { type Interview, type InterviewStanding, interviewStanding } from "@xhire/db/schemas";
 import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { CvLink } from "@/components/candidates/cv";
+import { ButtonLink } from "@/components/common/button";
 
 /**
  * The stages an application goes through, in order, as the landing page tells them: sent, then
@@ -10,24 +12,34 @@ import { CvLink } from "@/components/candidates/cv";
 const STAGES = ["applied", "screening", "call", "task", "interview"] as const;
 type Stage = (typeof STAGES)[number];
 
-/**
- * Where every application stands for now. Moving it along (and stopping it) is the engine's,
- * which does not run the stages yet, so this timeline only shows what comes.
- */
-const CURRENT: Stage = "screening";
+/** How far the application has got: the last stage done, and the one under way, if any. */
+type Progress = { done: Stage; current: Stage | null };
 
 /**
- * How a stage stands against the current one: behind it "done", at it "current", ahead of it
- * "next". With screening current: applied is done, screening current, the call, task and
- * interview next.
+ * How far the application has got, by where its screening call stands. The engine runs no stage
+ * past the call yet.
+ *
+ *   not invited  → applied done, screening under way
+ *   open         → screening done, the call under way
+ *   expired      → screening done, the call where it stopped
+ *   completed    → the call done, nothing under way
+ */
+const PROGRESS: Record<InterviewStanding, Progress> = {
+	"not-invited": { done: "applied", current: "screening" },
+	open: { done: "screening", current: "call" },
+	expired: { done: "screening", current: "call" },
+	completed: { done: "call", current: null },
+};
+
+/**
+ * How a stage stands: done, the current one, or still ahead. With the call open: applied and
+ * screening are done, the call current, the task and the interview next.
  */
 type Standing = "done" | "current" | "next";
 
-function standing(stage: Stage): Standing {
-	const index = STAGES.indexOf(stage);
-	const current = STAGES.indexOf(CURRENT);
-	if (index < current) return "done";
-	if (index === current) return "current";
+function standing(stage: Stage, { done, current }: Progress): Standing {
+	if (STAGES.indexOf(stage) <= STAGES.indexOf(done)) return "done";
+	if (stage === current) return "current";
 	return "next";
 }
 
@@ -35,15 +47,49 @@ function standing(stage: Stage): Standing {
 type Sent = { appliedAt: number; cvId: string; cvName: string };
 
 /**
- * Where the candidate's application to a job stands: each stage with what happens in it, the
- * ones done checked, the current one marked.
+ * Where the screening call stands, with what its stage tells: while open, until when and the
+ * page it is held on; once over, when the invitation ran out, or when the call ended.
  */
-export function Timeline({ sent }: { sent: Sent }) {
+export type CallProgress =
+	| { standing: "not-invited" }
+	| { standing: "open"; expiresAt: number; href: string }
+	| { standing: "expired"; expiresAt: number }
+	| { standing: "completed"; endedAt: number };
+
+/**
+ * The screening call's progress, from its interview (null before the invitation) at `now`
+ * (@xhire/db, interviewStanding): `href` is where it is held.
+ *
+ *   invited until Oct 25, now Oct 20      → { standing: "open", expiresAt: Oct 25, href }
+ *   invited until Oct 25, now Oct 26      → { standing: "expired", expiresAt: Oct 25 }
+ *   completed on Oct 21                   → { standing: "completed", endedAt: Oct 21 }
+ */
+export function callProgress(interview: Interview | null, now: number, href: string): CallProgress {
+	const standing = interviewStanding(interview, now);
+	if (interview === null || standing === "not-invited") return { standing: "not-invited" };
+	if (standing === "open") return { standing, expiresAt: interview.expiresAt, href };
+	if (standing === "expired") return { standing, expiresAt: interview.expiresAt };
+	if (interview.endedAt === null) throw new Error(`Interview ${interview.id} completed unended`);
+	return { standing, endedAt: interview.endedAt };
+}
+
+/**
+ * Where the candidate's application to a job stands: each stage with what happens in it, the
+ * ones done checked, the current one marked; the call's stage with its invitation.
+ */
+export function Timeline({ sent, call }: { sent: Sent; call: CallProgress }) {
 	const t = useTranslations("application");
+	const progress: Progress = PROGRESS[call.standing];
 	return (
 		<ol aria-label={t("title")} className="flex flex-col">
 			{STAGES.map((stage) => (
-				<Step key={stage} stage={stage} standing={standing(stage)} sent={sent} />
+				<Step
+					key={stage}
+					stage={stage}
+					standing={standing(stage, progress)}
+					sent={sent}
+					call={call}
+				/>
 			))}
 		</ol>
 	);
@@ -51,20 +97,21 @@ export function Timeline({ sent }: { sent: Sent }) {
 
 /**
  * One stage: its marker on the line joining the stages (which alone tells done, current and
- * next apart), its name, and what happens in it. The line runs down from each marker but the
- * last's.
+ * next apart), its name, what happens in it, and, for an open call, the way into it. The line
+ * runs down from each marker but the last's.
  */
-function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sent: Sent }) {
+function Step({
+	stage,
+	standing,
+	sent,
+	call,
+}: {
+	stage: Stage;
+	standing: Standing;
+	sent: Sent;
+	call: CallProgress;
+}) {
 	const t = useTranslations("application");
-	const format = useFormatter();
-	// Only the first stage's text uses these: "You applied on Oct 8, 2026 with cv.pdf.", the
-	// CV's name (its <cv> tag) opening the PDF.
-	const body = t.rich(`stages.${stage}.body`, {
-		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
-		name: sent.cvName,
-		cv: () => <CvLink id={sent.cvId} name={sent.cvName} className="text-ink underline" />,
-	});
-
 	return (
 		<li
 			aria-current={standing === "current" ? "step" : undefined}
@@ -77,9 +124,58 @@ function Step({ stage, standing, sent }: { stage: Stage; standing: Standing; sen
 			<Marker standing={standing} />
 			<div className="flex min-w-0 flex-col gap-1">
 				<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
-				<p className="text-body-sm text-body">{body}</p>
+				<Body stage={stage} sent={sent} call={call} />
+				<StartCall stage={stage} call={call} />
 			</div>
 		</li>
+	);
+}
+
+/**
+ * What happens in a stage. The first tells when it was sent: "You applied on Oct 8, 2026 with
+ * cv.pdf.", the CV's name (its <cv> tag) opening the PDF. The call's tells its invitation once
+ * there is one: "Your call is ready. Start it any time before Oct 25, 2026, 3:00 PM."
+ */
+function Body({ stage, sent, call }: { stage: Stage; sent: Sent; call: CallProgress }) {
+	const t = useTranslations("application");
+	const format = useFormatter();
+	if (stage === "call") return <CallBody call={call} />;
+	const body = t.rich(`stages.${stage}.body`, {
+		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
+		name: sent.cvName,
+		cv: () => <CvLink id={sent.cvId} name={sent.cvName} className="text-ink underline" />,
+	});
+	return <p className="text-body-sm text-body">{body}</p>;
+}
+
+/** What the call's stage tells, as the call stands; before the invitation, what the call is. */
+function CallBody({ call }: { call: CallProgress }) {
+	const t = useTranslations("application.stages.call");
+	const format = useFormatter();
+	const when = (at: number) => format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
+	function describe(progress: CallProgress): string {
+		switch (progress.standing) {
+			case "not-invited":
+				return t("body");
+			case "open":
+				return t("open", { date: when(progress.expiresAt) });
+			case "expired":
+				return t("expired", { date: when(progress.expiresAt) });
+			case "completed":
+				return t("completed", { date: when(progress.endedAt) });
+		}
+	}
+	return <p className="text-body-sm text-body">{describe(call)}</p>;
+}
+
+/** The way into the screening call, while it is open. */
+function StartCall({ stage, call }: { stage: Stage; call: CallProgress }) {
+	const t = useTranslations("application.stages.call");
+	if (stage !== "call" || call.standing !== "open") return null;
+	return (
+		<ButtonLink href={call.href} track="start-screening-call" className="mt-2 self-start">
+			{t("start")}
+		</ButtonLink>
 	);
 }
 

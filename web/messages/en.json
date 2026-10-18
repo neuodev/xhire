@@ -585,7 +585,13 @@
 	},
 	"interviews": {
 		"screening": "Screening interview",
-		"technical": "Technical interview"
+		"technical": "Technical interview",
+		"back": "Back",
+		"closed": {
+			"notInvited": "Your call is not ready yet. We invite you as soon as we have read your application.",
+			"expired": "The invitation to this call ended on {date}.",
+			"completed": "You finished this call on {date}."
+		}
 	},
 	"select": {
 		"search": "Search…",
@@ -676,7 +682,11 @@
 			},
 			"call": {
 				"title": "Screening call",
-				"body": "A 15-minute live call with our assistant about your experience and how you work."
+				"body": "A 15-minute live call with our assistant about your experience and how you work.",
+				"open": "Your call is ready. Start it any time before {date}.",
+				"expired": "The invitation to this call ended on {date}.",
+				"completed": "You finished the call on {date}.",
+				"start": "Start the call"
 			},
 			"task": {
 				"title": "Technical task",
