@@ -1,0 +1,16 @@
+# r2dev's image builds from the repository root (see Dockerfile); this keeps secrets,
+# installed dependencies and build output out of that context.
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars
+**/.dev.vars.*
+.temporal
+**/node_modules
+**/dist
+**/.next
+**/.open-next
+**/.turbo
+**/.wrangler
+**/coverage
+.git

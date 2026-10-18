@@ -2,6 +2,7 @@ packages:
   - "web"
   - "agents"
   - "invoker"
+  - "r2dev"
   - "engine"
   - "temporal"
   - "scripts"

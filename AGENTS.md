@@ -14,7 +14,9 @@ commit scope.
 - `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
   job-creation agent first, the interviewer later. Runs on the VPS next to LiveKit.
 - `invoker`: Cloudflare Worker that starts engine containers when Temporal's Worker
-  Controller asks for one.
+  Controller asks for one, and an interview's LiveKit Egress container when our agent does.
+- `r2dev`: the local stack's R2 over the S3 API, a Docker image that stores into web's local
+  bucket files, so LiveKit Egress's recordings land where web and the engine read.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
   `cloudflare-container` compute provider).
 - `scripts`: Node tooling, e.g. the Temporal token signer.
