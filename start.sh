@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts the whole local dev stack: Docker services (Temporal, MinIO, LiveKit), the local D1
+# Starts the whole local dev stack: Docker services (Temporal, r2dev, LiveKit), the local D1
 # database, and every workspace's dev task (web, engine, invoker, and later the agent).
 set -e
 

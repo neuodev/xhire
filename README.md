@@ -196,8 +196,8 @@ pnpm engine test
 pnpm web cf-typegen
 ```
 
-Local Temporal (server, UI at http://localhost:8080, MinIO standing in for R2) and LiveKit
-(ws://localhost:7880), which `./start.sh` also does:
+Local Temporal (server, UI at http://localhost:8080), r2dev standing in for R2's S3 API over
+web's local bucket, and LiveKit (ws://localhost:7880), which `./start.sh` also does:
 
 ```sh
 pnpm scripts build
