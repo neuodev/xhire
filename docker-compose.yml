@@ -1,7 +1,8 @@
 # Local stack: the custom Temporal server from ./temporal (SQLite persistence, archival to
 # the xhire bucket, Worker Controller enabled), a one-shot namespace bootstrap, and the Web UI;
-# LiveKit, Redis and Egress for calls; and r2dev, which stands in for R2's S3 API over web's
-# local bucket. On the VPS, Temporal archives to R2's xhire bucket the same way.
+# LiveKit and Redis for calls (Egress runs in containers the containers Worker starts, as on
+# production); and r2dev, which stands in for R2's S3 API over web's local bucket. On the VPS,
+# Temporal archives to R2's xhire bucket the same way.
 #
 # Clients authenticate with a JWT (`Authorization: Bearer …`, which is what the SDKs and
 # CLI send for an API key). Before the first `docker compose up`:
@@ -120,9 +121,9 @@ services:
   # Real-time rooms for our agent: job creation now, live interviews later. Signalling on
   # 7880 (ws://localhost:7880); media over one UDP port (7882) with TCP 7881 as fallback,
   # instead of the usual 50000-60000 range, which Docker publishes slowly. Media candidates
-  # advertise 127.0.0.1, so clients on this machine (the browser, and the agent run with
-  # `pnpm agent dev`) connect; a client in another container would not, which is why the
-  # agent runs on the host in development, and Egress shares this container's network. The VPS
+  # advertise this machine's network address (LIVEKIT_NODE_IP, which ./start.sh writes to .env
+  # on every run), the one address both clients on this machine (the browser, the agent) and
+  # containers (Egress) reach; 127.0.0.1 would mean a container itself. The VPS
   # uses host networking instead.
   livekit:
     image: livekit/livekit-server:v1.13.7
@@ -139,37 +140,17 @@ services:
       - "7880:7880"
       - "7881:7881"
       - "7882:7882/udp"
-      # Egress's health check, which lists its active egresses: Egress shares this container's
-      # network, so its port is published here. Loopback only.
-      - "127.0.0.1:9090:9090"
 
   # The bus between LiveKit and Egress: LiveKit sends each StartEgress request over it, and an
-  # Egress with room to spare takes it. On the VPS it is reachable from Cloudflare Containers,
-  # with TLS and a password; locally it is plaintext and stays on Docker's network.
+  # Egress with room to spare takes it. Egress runs in containers the containers Worker starts, here as on
+  # production, and reaches it at host.docker.internal:6379: published on loopback only, as
+  # it is plaintext locally. On the VPS it is behind TLS, with a password.
   redis:
     image: redis:8.8.3-alpine
     container_name: xhire-redis
     restart: unless-stopped
-
-  # Records interviews: an audio-only room composite (both voices in one file, without Chrome)
-  # and the candidate's camera track as it is, uploaded through r2dev to web's local `xhire`
-  # bucket. It joins rooms like a participant, so it shares LiveKit's network for the 127.0.0.1
-  # media candidates. On production it runs on Cloudflare Containers (invoker/), one per
-  # interview, and uploads to R2.
-  egress:
-    image: livekit/egress:v1.15.0
-    container_name: xhire-egress
-    restart: unless-stopped
-    network_mode: "service:livekit"
-    depends_on:
-      - livekit
-      - r2dev
-    environment:
-      - EGRESS_CONFIG_FILE=/etc/egress.yaml
-    configs:
-      - source: egress_config
-        target: /etc/egress.yaml
-        mode: 0444
+    ports:
+      - "127.0.0.1:6379:6379"
 
   # The UI cannot send a token, so it joins the temporal container's network and talks to
   # internal-frontend on loopback. If the temporal container restarts on its own, restart
@@ -195,37 +176,11 @@ configs:
           tcp_port: 7881
           udp_port: 7882
           use_external_ip: false
-          node_ip: 127.0.0.1
+          node_ip: ${LIVEKIT_NODE_IP:?set LIVEKIT_NODE_IP in .env to this machine's network address, as ./start.sh does}
       keys:
           devkey: secret
       redis:
           address: redis:6379
-      logging:
-          level: info
-
-  # Egress, with LiveKit's local key pair, uploading to r2dev as R2's stand-in; r2dev checks no
-  # credentials, but the S3 client signs every request, so it gets the same dev pair. Its health check
-  # (GET / on 9090) lists the active egresses, which is how the invoker tells, on production,
-  # that a container is idle and can stop. An interview that runs past the session limit ends
-  # its egress there, so a stuck room never records for ever.
-  egress_config:
-    content: |
-      api_key: devkey
-      api_secret: secret
-      ws_url: ws://127.0.0.1:7880
-      redis:
-          address: redis:6379
-      health_port: 9090
-      session_limits:
-          file_output_max_duration: 1h
-      storage:
-          s3:
-              access_key: devkey
-              secret: secret
-              region: auto
-              endpoint: http://r2dev:9100
-              bucket: xhire
-              force_path_style: true
       logging:
           level: info
 
@@ -432,7 +387,7 @@ configs:
       # existing costs nothing until you create a WCI that uses it. To use it, mount the file
       # on the temporal service: `./credential.json:/etc/temporal/credential.json:ro`.
       # Contents: {"type":"bearer","value":"<token>"} — the credential presented to the
-      # invoker's wake endpoint. It lives at a path, not inline, because dynamic config is
+      # containers Worker's wake endpoint. It lives at a path, not inline, because dynamic config is
       # plaintext on disk.
       workercontroller.compute_providers.cloudflare.credential_path:
         - value: /etc/temporal/credential.json

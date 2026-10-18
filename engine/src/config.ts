@@ -3,8 +3,8 @@ import { once } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * Locally the settings come from engine/.env (see .env.example); in production the invoker
- * sets them when it starts the container. loadEnvFile never overwrites a variable that is
+ * Locally the settings come from engine/.env (see .env.example); in production the containers
+ * Worker sets them when it starts the container. loadEnvFile never overwrites a variable that is
  * already set, so a real environment variable wins over the file.
  */
 const ENV_FILE = new URL("../.env", import.meta.url);

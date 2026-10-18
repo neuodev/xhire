@@ -57,5 +57,5 @@ CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
 CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:push
 ```
 
-and follow the rest of the procedure in `invoker/wrangler.jsonc`. Bump the build ID whenever
+and follow the rest of the procedure in `containers/wrangler.jsonc`. Bump the build ID whenever
 workflow code changes in a way that could break replay of a run started on the old build.

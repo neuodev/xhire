@@ -14,7 +14,7 @@ import type { Env } from "@/types";
  * the one it was woken for, and it is stopped only when its own health check lists no active
  * recording, never when "its" interview ends.
  *
- *   agent ──POST /egress {room}──▶ invoker ──▶ EgressContainer(room) starts, health port up
+ *   agent ──POST /egress {room}──▶ containers ──▶ EgressContainer(room) starts, health port up
  *   agent ──StartEgress──▶ LiveKit ──Redis──▶ any Egress ──upload──▶ R2 (xhire/recordings/…)
  *   every minute without a request: idle? ──▶ stop
  */
@@ -47,16 +47,25 @@ const EGRESS_ID = /^EG_/u;
 const HealthSchema = z.looseObject({ CpuLoad: z.number() });
 
 /**
- * Egress's settings for production, as the YAML it reads from EGRESS_CONFIG_BODY: JSON is YAML,
- * so no YAML library is needed. Recordings go to R2 over its S3 API, in the bucket web and the
- * engine use, under recordings/ (the agent names each file).
+ * Egress's settings, as the YAML it reads from EGRESS_CONFIG_BODY: JSON is YAML, so no YAML
+ * library is needed. Recordings go over the S3 API to the bucket web and the engine use, under
+ * recordings/ (the agent names each file). The Worker's vars say where everything is:
+ *
+ *                 production (top level)                     local (env.local)
+ *   LiveKit       wss://<the VPS>                            ws://host.docker.internal:7880
+ *   Redis         <the VPS>:6380, REDIS_TLS "true"           host.docker.internal:6379, "false"
+ *   S3 endpoint   https://<account>.r2.cloudflarestorage.com http://host.docker.internal:9100 (r2dev)
  */
 export function egressConfig(env: Env): string {
 	return JSON.stringify({
 		api_key: env.LIVEKIT_API_KEY,
 		api_secret: env.LIVEKIT_API_SECRET,
 		ws_url: env.LIVEKIT_URL,
-		redis: { address: env.REDIS_ADDRESS, password: env.REDIS_PASSWORD, use_tls: true },
+		redis: {
+			address: env.REDIS_ADDRESS,
+			password: env.REDIS_PASSWORD,
+			use_tls: env.REDIS_TLS === "true",
+		},
 		health_port: HEALTH_PORT,
 		session_limits: { file_output_max_duration: MAX_RECORDING },
 		cpu_cost: CPU_COST,
@@ -64,9 +73,9 @@ export function egressConfig(env: Env): string {
 			s3: {
 				access_key: env.R2_ACCESS_KEY_ID,
 				secret: env.R2_SECRET_ACCESS_KEY,
-				// R2 has one region, which the S3 API calls auto.
+				// R2 has one region, which the S3 API calls auto; r2dev takes any.
 				region: "auto",
-				endpoint: `https://${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+				endpoint: env.R2_S3_ENDPOINT,
 				bucket: env.R2_BUCKET,
 				force_path_style: true,
 			},

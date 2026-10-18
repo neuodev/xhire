@@ -26,7 +26,7 @@ export { recordUsage } from "@/activities/usage";
 
 /**
  * Answers with the build that ran it: a smoke test of the whole path, Temporal → Worker
- * Controller → invoker → container.
+ * Controller → the containers Worker → container.
  */
 export async function ping(name: string): Promise<string> {
 	return `pong ${name} from build ${BUILD_ID}`;

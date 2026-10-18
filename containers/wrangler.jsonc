@@ -1,37 +1,45 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "xhire-temporal-invoker",
+	// Starts our containers on demand: the engine's, when Temporal's Worker Controller asks, and
+	// an interview's Egress, when our agent does.
+	"name": "xhire-containers",
+	// The account that holds the xhire.net zone. wrangler needs it even to run containers locally,
+	// as a login can reach several accounts.
+	"account_id": "71ff617ac9880739917258ea4cde751b",
 	"main": "src/index.ts",
 	// Must not exceed the installed workerd runtime's date.
 	"compatibility_date": "2026-09-11",
 	"observability": { "enabled": true },
 
-	// Plain config; secrets (INVOKER_TOKEN, TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN, APIFY_TOKEN,
-	// GITHUB_TOKEN) go through `wrangler secret put`. Everything but INVOKER_TOKEN is passed on to the engine.
+	// Plain config; secrets (WORKER_CONTROLLER_TOKEN, TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN,
+	// APIFY_TOKEN, GITHUB_TOKEN) go through `wrangler secret put`. Everything but
+	// WORKER_CONTROLLER_TOKEN is passed on to the engine.
 	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
 	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
 	// The account is the one holding the xhire.net zone; the database and the bucket are web's
 	// `xhire`, which the engine reaches over Cloudflare's REST API (the token needs D1 Edit and
 	// Workers R2 Storage Write: it reads the CVs and writes the prompts Clef read).
 	//
-	// Egress (src/egress.ts) gets LIVEKIT_URL, REDIS_ADDRESS and the secrets EGRESS_TOKEN (the
-	// agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET, REDIS_PASSWORD,
-	// R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on
-	// `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
+	// Egress (src/egress.ts) gets LIVEKIT_URL, REDIS_ADDRESS, REDIS_TLS, R2_S3_ENDPOINT and the
+	// secrets EGRESS_TOKEN (the agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
+	// REDIS_PASSWORD, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read
+	// & Write on `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
 	"vars": {
 		"TEMPORAL_ADDRESS": "temporal.example.com:443",
 		"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
 		"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
 		"R2_BUCKET": "xhire",
+		"R2_S3_ENDPOINT": "https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
 		"LIVEKIT_URL": "wss://livekit.example.com",
-		"REDIS_ADDRESS": "redis.example.com:6380"
+		"REDIS_ADDRESS": "redis.example.com:6380",
+		"REDIS_TLS": "true"
 	},
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
 	// container class, so a new build ID means a new entry here plus a redeploy of
 	// this Worker. Retire an entry once its pinned workflows have drained.
 	//
-	// Names are derived by the invoker from the invoke request, so they must match. The
+	// Names are derived by this Worker from the invoke request, so they must match. The
 	// WCI's Worker Deployment name is therefore "engine":
 	//   application -> <deployment>-<build>       e.g. engine-v1
 	//   class       -> PascalCase of the same     e.g. EngineV1
@@ -100,5 +108,43 @@
 			"tag": "v2",
 			"new_sqlite_classes": ["EgressContainer"]
 		}
-	]
+	],
+
+	"env": {
+		// The local stack (`pnpm containers dev`, which `pnpm dev` runs): Egress in local Docker
+		// containers, as production runs it. The engine runs on this machine without this Worker,
+		// and its image sits in Cloudflare's registry, which wrangler would pull on start, so its
+		// class is bound with no container: nothing local invokes it. Its vars are the ones the
+		// local engine uses (engine/.env.example). Egress reaches the docker-compose stack through
+		// host.docker.internal, and LiveKit's media at the network address LiveKit advertises
+		// (LIVEKIT_NODE_IP). Containers, Durable Objects and vars are not inherited, so they are
+		// restated; the secrets come from .dev.vars (.dev.vars.example).
+		"local": {
+			"containers": [
+				{
+					"name": "egress",
+					"class_name": "EgressContainer",
+					"image": "docker.io/livekit/egress:v1.15.0",
+					"instance_type": "standard-1",
+					"max_instances": 20
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{ "name": "ENGINE_V1", "class_name": "EngineV1" },
+					{ "name": "EGRESS", "class_name": "EgressContainer" }
+				]
+			},
+			"vars": {
+				"TEMPORAL_ADDRESS": "localhost:7233",
+				"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
+				"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
+				"R2_BUCKET": "xhire",
+				"R2_S3_ENDPOINT": "http://host.docker.internal:9100",
+				"LIVEKIT_URL": "ws://host.docker.internal:7880",
+				"REDIS_ADDRESS": "host.docker.internal:6379",
+				"REDIS_TLS": "false"
+			}
+		}
+	}
 }

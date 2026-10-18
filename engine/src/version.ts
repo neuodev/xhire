@@ -4,7 +4,8 @@ import { z } from "zod";
 /**
  * Worker Versioning: Temporal pins each workflow to the build that started it. The
  * deployment is fixed; the build is build.json's `latest`, baked into the image, so the
- * image and the invoker's container class for it (invoker/wrangler.jsonc) always agree.
+ * image and the containers Worker's container class for it (containers/wrangler.jsonc) always
+ * agree.
  */
 export const DEPLOYMENT_NAME = "engine";
 

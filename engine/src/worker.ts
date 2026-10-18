@@ -3,8 +3,8 @@
  * and reads their results.
  *
  * In production the Worker Controller on our Temporal server notices a backlog on the task
- * queue and asks the invoker (invoker/) to start a container running this file. The worker
- * polls until Cloudflare stops the container (the invoker's sleepAfter), then drains
+ * queue and asks the containers Worker (containers/) to start a container running this file. The
+ * worker polls until Cloudflare stops the container (its class's sleepAfter), then drains
  * in-flight tasks on SIGTERM and exits.
  */
 import { existsSync } from "node:fs";

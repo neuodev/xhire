@@ -10,7 +10,7 @@
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",
 		"image:build": "docker build -f Dockerfile -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\") ..",
-		"image:push": "pnpm --dir ../invoker exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
+		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
 	},
 	"dependencies": {
 		"@octokit/rest": "22.0.1",
