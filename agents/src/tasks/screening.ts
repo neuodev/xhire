@@ -11,6 +11,7 @@ import {
 
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
+import { interviewClock, MINUTE_MS } from "@/interview/clock";
 import { interviewTools } from "@/interview/tools";
 import { record } from "@/recording";
 import type { Task } from "@/tasks";
@@ -45,11 +46,14 @@ const flow = section({
 		   - When the answer is vague or short, dig in with one of its follow-ups, or one of your own
 		     on what they said: at most two follow-ups a question.
 		   - Steer towards what a strong answer shows, but never hint at it.
-		   - Once it is answered, call finish-question with done, then move on.
+		   - Once it is answered, call finish-question with done: first your recap of the answer,
+		     then each point a strong answer shows and whether the answer showed it, then your
+		     check. Then move on.
 		4. Between sections, bridge in a short natural sentence, such as "Now, how do you use AI in
 		   your work?". Never name the plan, its sections, priorities or minutes.
-		5. Close: thank the candidate, say the team will review the interview and get back to them,
-		   and say goodbye. Then call end-interview, and say nothing more.
+		5. Close once every question is done or skipped (covered), or the time is up (see Time):
+		   thank the candidate, say the team will review the interview and get back to them, and
+		   say goodbye. Then call end-interview, and say nothing more.
 	`,
 });
 
@@ -62,7 +66,8 @@ const time = section({
 		- Keep each question near its minutes. When one runs well over, close it kindly and move on.
 		- Ask every must question. Ask an if-time question only when the minutes left cover it and
 		  the must questions after it; otherwise finish it as skipped without asking it.
-		- When the clock reaches ${SCREENING_MINUTES} minutes, close the call even with questions
+		- The time is up when the clock reaches ${SCREENING_MINUTES} minutes, or the minutes left no
+		  longer cover the must questions still to ask. Then close the call even with questions
 		  left: finish the question you are on, then call end-interview with out-of-time. The
 		  questions you did not reach stay as they are.
 	`,
@@ -208,9 +213,6 @@ function questionsOf(sections: readonly InterviewSection[]): InterviewQuestion[]
 	return sections.flatMap(({ questions }) => questions);
 }
 
-/** A minute, in ms. */
-const MINUTE_MS = 60_000;
-
 /**
  * The minutes already spent when the call opens: none at the first join; after a dropped call,
  * the minutes the plan gives the questions done before it, as the time talked is not kept.
@@ -221,21 +223,6 @@ function minutesSpent(sections: readonly InterviewSection[]): number {
 	return questionsOf(sections)
 		.filter(({ status }) => status === "done")
 		.reduce((sum, { minutes }) => sum + minutes, 0);
-}
-
-/**
- * The clock the agent reads before every reply, from the minutes spent before this call and the
- * moment it opened:
- *
- *   spent 5, opened 4.5 minutes ago → "Clock: 9 of 15 minutes used, 6 left."
- *   spent 0, opened 17 minutes ago  → "Clock: 17 of 15 minutes used, 0 left."
- */
-function clock(spent: number, openedAt: number): () => string {
-	return () => {
-		const used = spent + Math.floor((Date.now() - openedAt) / MINUTE_MS);
-		const left = Math.max(SCREENING_MINUTES - used, 0);
-		return `Clock: ${used} of ${SCREENING_MINUTES} minutes used, ${left} left.`;
-	};
 }
 
 /**
@@ -277,6 +264,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			appliedJob(applicationId),
 		]);
 		const spent = minutesSpent(sections);
+		const clock = interviewClock(spent, Date.now());
 		return {
 			instructions: instructions.render({
 				language: LANGUAGES[locale],
@@ -284,8 +272,8 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 				sections: planValues(sections),
 			}),
 			opening: opening(sections, LANGUAGES[locale]),
-			tools: interviewTools({ applicationId, interviewId, room: ctx.room }),
-			context: clock(spent, Date.now()),
+			tools: interviewTools({ applicationId, interviewId, room: ctx.room, clock }),
+			context: clock.text,
 			onStart(session) {
 				record(ctx, applicationId);
 				closeOnOvertime(ctx, session, spent);

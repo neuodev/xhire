@@ -9,6 +9,8 @@ import { z } from "zod";
 import { batch, db, type Tables } from "@/db";
 import {
 	type FinishedStatus,
+	type HeardPoint,
+	HeardPointSchema,
 	type Interview,
 	type InterviewNote,
 	InterviewNoteSchema,
@@ -23,7 +25,7 @@ import {
  * The interviews candidates are invited to, and their plans as the call follows them. The
  * engine invites, ends and expires them, each a step of the application workflow that Temporal
  * may retry, so each is safe to run again. The agent marks the questions and takes notes during
- * the call, through web's MCP tools, which may be called again after a dropped call.
+ * the call, and may mark one again after a dropped call.
  */
 
 /**
@@ -34,6 +36,7 @@ const FINISHED_FROM: Record<FinishedStatus, QuestionStatus[]> = {
 	done: ["in-progress"],
 	skipped: ["pending", "in-progress"],
 };
+
 export class Interviews {
 	/**
 	 * Invites the candidate: the interview, `invited`, and its sections and their questions,
@@ -59,6 +62,8 @@ export class Interviews {
 				QuestionRowSchema.encode({
 					...question,
 					sectionId,
+					recap: null,
+					heard: null,
 					status: "pending",
 					startedAt: null,
 					endedAt: null,
@@ -205,10 +210,11 @@ export class Interviews {
 
 	/**
 	 * The agent moves on from the question, as `status` says: done once it was asked, or skipped,
-	 * asked or not (FINISHED_FROM). A question of another interview, or one already finished,
-	 * stays as it is:
+	 * asked or not (FINISHED_FROM), with what it heard: its recap, and each listen-for point the
+	 * answer did or did not show. A question of another interview, or one already finished, stays
+	 * as it is:
 	 *
-	 *   in-progress, done     → done, endedAt set
+	 *   in-progress, done     → done, endedAt, recap and heard set
 	 *   pending, skipped      → skipped, endedAt set, startedAt still null
 	 *   pending, done         → pending (never asked)
 	 *   done, skipped         → done
@@ -218,15 +224,19 @@ export class Interviews {
 		questionId,
 		status,
 		endedAt,
+		recap,
+		heard,
 	}: {
 		interviewId: string;
 		questionId: string;
 		status: FinishedStatus;
 		endedAt: number;
+		recap: string;
+		heard: HeardPoint[];
 	}): Promise<void> {
 		await db
 			.updateTable("interviewQuestions")
-			.set({ status, endedAt })
+			.set({ status, endedAt, recap, heard: HeardColumn.encode(heard) })
 			.where("id", "=", z.uuid().parse(questionId))
 			.where("sectionId", "in", sectionsOf(interviewId))
 			.where("status", "in", FINISHED_FROM[status])
@@ -268,27 +278,37 @@ export class Interviews {
 }
 
 /**
- * A list of strings as a TEXT column keeps it, in JSON: decoded when a row is read, encoded when
- * one is written. Text that is not JSON, or not a list of strings, fails the row:
+ * A value of `schema` as a TEXT column keeps it, in JSON: decoded when a row is read, encoded
+ * when one is written. Text that is not JSON, or JSON `schema` rejects, fails the row:
  *
+ *   jsonColumn(z.array(z.string()))
  *   decode '["Why that way?"]' → ["Why that way?"]
  *   encode ["Why that way?"]   → '["Why that way?"]'
  *   decode 'Why that way?'     → invalid_format (json)
  */
-const StringListColumn = z.codec(z.string(), z.array(z.string()), {
-	decode: (text, payload) => {
-		const parsed = safe(() => JSON.parse(text));
-		if (parsed.succeeded()) return parsed.unwrap();
-		payload.issues.push({ code: "invalid_format", format: "json", input: text });
-		return z.NEVER;
-	},
-	encode: (list) => JSON.stringify(list),
-});
+function jsonColumn<T extends z.ZodType>(schema: T) {
+	return z.codec(z.string(), schema, {
+		decode: (text, payload) => {
+			const parsed = safe(() => JSON.parse(text));
+			if (parsed.succeeded()) return parsed.unwrap();
+			payload.issues.push({ code: "invalid_format", format: "json", input: text });
+			return z.NEVER;
+		},
+		encode: (value) => JSON.stringify(value),
+	});
+}
 
-/** A question as its row keeps it: its follow-ups and what to listen for as JSON text. */
+/** A list of strings, as followUps and listenFor keep theirs. */
+const StringListColumn = jsonColumn(z.array(z.string()));
+
+/** Each listen-for point, and whether the answer showed it, as heard keeps them. */
+const HeardColumn = jsonColumn(z.array(HeardPointSchema));
+
+/** A question as its row keeps it: its follow-ups, what to listen for and what was heard as JSON. */
 const QuestionRowSchema = InterviewQuestionSchema.extend({
 	followUps: StringListColumn,
 	listenFor: StringListColumn,
+	heard: HeardColumn.nullable(),
 });
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */

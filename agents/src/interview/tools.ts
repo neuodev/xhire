@@ -1,16 +1,26 @@
 import { llm } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
+	check,
+	type FailedCheck,
+	failedChecks,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_TOPIC,
+	type InterviewEndReason,
 	type InterviewUpdate,
 	interviewProgress,
 	type QuestionStatus,
 } from "@xhire/common";
-import { FINISHED_STATUSES } from "@xhire/db/node";
+import {
+	FINISHED_STATUSES,
+	type FinishedStatus,
+	type InterviewQuestion,
+	type InterviewSection,
+} from "@xhire/db/node";
 import { z } from "zod";
 
 import { models } from "@/database";
+import { type Clock, MINUTE_MS } from "@/interview/clock";
 import { workflows } from "@/workflows";
 
 /**
@@ -19,21 +29,53 @@ import { workflows } from "@/workflows";
  * comes from the agent's dispatch, never from the arguments, and each question the model names is
  * checked to be the interview's. Each mark tells the candidate's call the interview's progress
  * (INTERVIEW_TOPIC); the end tells it why, and closes the call.
+ *
+ * The decisions follow ARQ (@xhire/common, arq.ts): finishing a question, the model first recaps
+ * the answer and lists what it heard, then decides, then checks itself; our code reads the check
+ * back, and measures against the clock and the plan what the model cannot be trusted to
+ * (`finishRefusal`, `endRefusal`). A refusal is an error the model reads, and acts on.
  */
 
-/** The interview the call holds, and the room the candidate's call is in. */
-export type InterviewScope = { applicationId: string; interviewId: string; room: Room };
+/** The interview the call holds, the room the candidate's call is in, and the call's clock. */
+export type InterviewScope = {
+	applicationId: string;
+	interviewId: string;
+	room: Room;
+	clock: Clock;
+};
 
 const QuestionInput = z.strictObject({
 	questionId: z.uuid().describe("The question's id, as the plan gives it."),
 });
 
+/** Finishing a question, in ARQ's order: recap, evidence, the decision, then the check. */
 const FinishInput = QuestionInput.extend({
+	recap: z
+		.string()
+		.min(1)
+		.describe(
+			"Write this first. In one sentence of English: what the candidate said; for a question you skip, why you skip it.",
+		),
+	heard: z
+		.array(
+			z.strictObject({
+				point: z.string().min(1).describe("One of the question's 'A strong answer shows' points."),
+				shown: z.boolean().describe("Whether the candidate's answer showed it."),
+			}),
+		)
+		.describe(
+			"Each of the question's 'A strong answer shows' points, and whether the answer showed it. Empty for a question you skip without asking.",
+		),
 	status: z
 		.enum(FINISHED_STATUSES)
 		.describe(
 			"done: the candidate answered it. skipped: you move on without it, as time is short or it could not be answered.",
 		),
+	checks: z.strictObject({
+		dugIn: check(
+			"When the answer was vague or short, did you ask at least one follow-up before finishing it? Yes for a clear, full answer, or a question you skip.",
+		),
+	}),
 });
 
 const NoteInput = z.strictObject({
@@ -70,6 +112,93 @@ const MISMARKED: Record<QuestionStatus, string> = {
 	skipped: "This question was already skipped: go on to the next pending question.",
 };
 
+/** Every question of the plan, in order. */
+function questionsOf(sections: readonly InterviewSection[]): InterviewQuestion[] {
+	return sections.flatMap(({ questions }) => questions);
+}
+
+/** The interview's question; an error the model reads when it is not one of the interview's. */
+function findQuestion(sections: readonly InterviewSection[], questionId: string) {
+	const question = questionsOf(sections).find(({ id }) => id === questionId);
+	if (question === undefined)
+		throw new llm.ToolError("No such question in this interview: use an id from the plan.");
+	return question;
+}
+
+/**
+ * Whether the question has had its minutes since it was started:
+ *
+ *   started 4 minutes ago, 3 minutes → true
+ *   started 1 minute ago, 3 minutes  → false
+ *   never started                    → false
+ */
+function hadItsMinutes(question: InterviewQuestion, now: number): boolean {
+	if (question.startedAt === null) return false;
+	return now - question.startedAt >= question.minutes * MINUTE_MS;
+}
+
+/**
+ * Why our code refuses to finish the question as the model asks; null when it may. Only must
+ * questions are held to it, if-time ones being the model's to pace:
+ *
+ *   must, done, dugIn failed, 1 of its 3 minutes spent → "Ask one follow-up first: …"
+ *   must, done, dugIn failed, its 3 minutes spent       → null (time to move on)
+ *   must, skipped, never asked, 6 minutes left, 3 its   → "Ask it: …"
+ *   must, skipped, asked                                → null (they could not answer)
+ */
+function finishRefusal({
+	question,
+	status,
+	failed,
+	left,
+	now,
+}: {
+	question: InterviewQuestion;
+	status: FinishedStatus;
+	failed: readonly FailedCheck[];
+	left: number;
+	now: number;
+}): string | null {
+	if (question.priority !== "must") return null;
+	if (status === "done") {
+		const [vague] = failed;
+		if (vague === undefined || hadItsMinutes(question, now)) return null;
+		return `Ask one follow-up before finishing it, as its answer was vague: ${vague.rationale}`;
+	}
+	if (question.status !== "pending" || left < question.minutes) return null;
+	return `Must questions are asked while time is left, and ${left} minutes are: ask it, after start-question.`;
+}
+
+/**
+ * Why our code refuses to end the interview for this reason; null when it may:
+ *
+ *   covered, 2 questions not finished                  → "2 questions are not done or skipped…"
+ *   out-of-time, 6 minutes left, 3 of must questions   → "6 minutes are left…"
+ *   out-of-time, 2 minutes left, 3 of must questions   → null (they no longer fit)
+ *   candidate-asked                                    → null
+ */
+function endRefusal({
+	reason,
+	sections,
+	left,
+}: {
+	reason: InterviewEndReason;
+	sections: readonly InterviewSection[];
+	left: number;
+}): string | null {
+	const unfinished = questionsOf(sections).filter(
+		({ status }) => status === "pending" || status === "in-progress",
+	);
+	if (reason === "covered" && unfinished.length > 0)
+		return `${unfinished.length} questions are not done or skipped: finish or skip each, then end the interview.`;
+	const mustMinutes = unfinished
+		.filter(({ priority }) => priority === "must")
+		.reduce((sum, { minutes }) => sum + minutes, 0);
+	if (reason === "out-of-time" && left > 0 && mustMinutes <= left)
+		return `${left} minutes are left, enough for the must questions still to ask: go on with them, and skip what you will not ask.`;
+	return null;
+}
+
 /** Tells the candidate's call how the interview goes on (INTERVIEW_TOPIC). */
 async function tell(room: Room, update: InterviewUpdate): Promise<void> {
 	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(update)), {
@@ -80,20 +209,16 @@ async function tell(room: Room, update: InterviewUpdate): Promise<void> {
 
 /**
  * After marking a question: tells the candidate's call the interview's progress, and returns where
- * the question stands, for the model; an error it reads when the question is not the interview's,
- * or did not end up `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat
- * itself after a dropped call.
+ * the question stands, for the model; an error it reads when the question did not end up
+ * `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat itself after a
+ * dropped call.
  */
 async function marked(
 	{ interviewId, room }: InterviewScope,
 	{ questionId, wanted }: { questionId: string; wanted: QuestionStatus },
 ): Promise<{ status: QuestionStatus }> {
 	const sections = await models.interviews.sections(interviewId);
-	const question = sections
-		.flatMap(({ questions }) => questions)
-		.find(({ id }) => id === questionId);
-	if (question === undefined)
-		throw new llm.ToolError("No such question in this interview: use an id from the plan.");
+	const question = findQuestion(sections, questionId);
 	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
 	await tell(room, { kind: "progress", ...interviewProgress(sections) });
 	return { status: question.status };
@@ -101,7 +226,7 @@ async function marked(
 
 /** The interview's tools, for the model. */
 export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
-	const { applicationId, interviewId, room } = scope;
+	const { applicationId, interviewId, room, clock } = scope;
 	return [
 		llm.tool({
 			name: "start-question",
@@ -116,14 +241,22 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 		llm.tool({
 			name: "finish-question",
 			description:
-				"Mark the question you were on as done once the candidate has answered it, or as skipped when you move on without it. Do it before starting the next question. Returns where it stands.",
+				"Finish the question you were on: done once the candidate has answered it, or skipped when you move on without it. Recap what you heard first. Do it before starting the next question. Returns where it stands.",
 			parameters: FinishInput,
-			execute: async ({ questionId, status }) => {
+			execute: async ({ questionId, recap, heard, status, checks }) => {
+				const now = Date.now();
+				const sections = await models.interviews.sections(interviewId);
+				const question = findQuestion(sections, questionId);
+				const failed = failedChecks(checks);
+				const refused = finishRefusal({ question, status, failed, left: clock.left(), now });
+				if (refused !== null) throw new llm.ToolError(refused);
 				await models.interviews.finishQuestion({
 					interviewId,
 					questionId,
 					status,
-					endedAt: Date.now(),
+					endedAt: now,
+					recap,
+					heard,
 				});
 				return marked(scope, { questionId, wanted: status });
 			},
@@ -150,6 +283,9 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 				"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it.",
 			parameters: EndInput,
 			execute: async ({ reason }, { ctx }) => {
+				const sections = await models.interviews.sections(interviewId);
+				const refused = endRefusal({ reason, sections, left: clock.left() });
+				if (refused !== null) throw new llm.ToolError(refused);
 				await workflows().application.signal(applicationId, {
 					kind: "interview-ended",
 					interviewId,
