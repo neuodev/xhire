@@ -34,7 +34,7 @@ Rebuilt from the repository root with:
 
 ```sh
 rsvg-convert -w 386 brand/white/arabic.svg -o /tmp/ar.png
-rsvg-convert -w 262 brand/white/horizontal.svg -o /tmp/en.png
+rsvg-convert -w 182 brand/white/horizontal.svg -o /tmp/en.png
 for l in ar en; do pnpm -C web exec wrangler r2 object put xhire-assets/logo/white/$l.png --file /tmp/$l.png --content-type image/png --remote; done
 ```
 

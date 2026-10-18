@@ -25,10 +25,10 @@ const ASSETS_URL = "https://assets.xhire.net";
 /** White logos for the card's dark band, built from `brand/white`. */
 const LOGO_DIR = `${ASSETS_URL}/logo/white`;
 
-/** Shown size of each logo, `<locale>.png`: half the PNG, with a 29px mark in both. */
+/** Shown size of each logo, `<locale>.png`: half the PNG, with 29px tall letters in both. */
 const LOGO_SIZE_PX: Localized<{ width: number; height: number }> = {
 	ar: { width: 193, height: 40 },
-	en: { width: 131, height: 30 },
+	en: { width: 91, height: 30 },
 };
 
 /** The card's width in Outlook for Windows, which ignores CSS `max-width`. */
