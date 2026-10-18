@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+	<title>The link in another browser</title>
+	<rect x="64" y="50" width="104" height="24" rx="12" stroke="#6e6e6e"/>
+	<path d="M78 62h52" stroke="#6e6e6e"/>
+	<path d="M116 82c0 22 12 36 30 36M141 112l6 6-6 6" stroke="#52a8ff"/>
+	<rect x="156" y="106" width="104" height="24" rx="12" stroke="#ededed"/>
+	<path d="M170 118h52" stroke="#52a8ff"/>
+</svg>
