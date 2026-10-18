@@ -7,7 +7,7 @@ import { type Browser, browserName, platform, type System } from "@/components/c
 import type { Problem } from "@/components/call/problems";
 
 /** Where a block is lifted: a browser's site settings, or a system's privacy settings. */
-type Guide = "chromium" | "firefox" | Exclude<System, "other">;
+type Guide = "chromium" | "firefox" | Exclude<System, "mobile" | "other">;
 
 /** What went wrong, as a problem's heading. */
 export function Title({ problem }: { problem: Problem }) {
@@ -35,9 +35,8 @@ export function Remedy({ problem }: { problem: Problem }) {
 function guide({ reason }: Problem): Guide | null {
 	const { browser, system } = platform();
 	if (reason !== "blocked" && reason !== "system") return null;
-	if (system === "ios") return "ios";
 	if (reason === "blocked") return browser === "firefox" ? "firefox" : "chromium";
-	if (system === "other") return null;
+	if (system !== "macos" && system !== "windows") return null;
 	return system;
 }
 

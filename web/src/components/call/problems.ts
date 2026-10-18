@@ -8,6 +8,7 @@ import { safePromise } from "@xhire/common";
 import { platform } from "@/components/call/browser";
 
 /**
+ * - mobile: a phone or tablet; the call needs a computer.
  * - unsupported: a browser we do not support, or one that cannot use the camera at all.
  * - dismissed: the prompt closed without an answer; asking again shows it again.
  * - blocked: the browser refuses without asking; only its site settings can allow us.
@@ -17,6 +18,7 @@ import { platform } from "@/components/call/browser";
  * - other: anything else.
  */
 export type Reason =
+	| "mobile"
 	| "unsupported"
 	| "dismissed"
 	| "blocked"
@@ -44,6 +46,11 @@ const INPUTS = {
 
 /** The permissions the call needs. */
 const PERMISSIONS = Object.values(INPUTS).map(({ permission }) => permission);
+
+/** Whether this is a phone or tablet, which cannot join, before asking for any device. */
+export function mobile(): boolean {
+	return platform().system === "mobile";
+}
 
 /** Whether this browser cannot run the call, before asking for any device. */
 export function unsupported(): boolean {

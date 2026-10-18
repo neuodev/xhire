@@ -1065,6 +1065,7 @@
 		},
 		"help": {
 			"title": {
+				"mobile": "افتح الرابط من الكمبيوتر",
 				"unsupported": "افتح الرابط في Chrome",
 				"dismissed": "اسمح بالكاميرا والميكروفون",
 				"blocked": "المتصفح يمنع {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}",
@@ -1074,12 +1075,13 @@
 				"other": "لم نتمكن من فتح {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
 			},
 			"hint": {
+				"mobile": "المقابلة تعمل من الكمبيوتر فقط. انسخ الرابط وافتحه في Chrome أو Edge أو Firefox.",
 				"unsupported": "المقابلة تعمل على Chrome وEdge وFirefox.",
 				"blocked": "اسمح بـ{device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات الموقع في المتصفح.",
 				"dismissed": "المقابلة تحتاجهما معًا.",
 				"system": "اسمح لـ{browser} باستخدام {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}} من إعدادات جهازك.",
-				"missing": "وصّل {device, select, camera {كاميرا} microphone {ميكروفونًا} other {واحدًا}}، أو افتح الرابط من الموبايل.",
-				"in-use": "اقفله وحاول مرة أخرى.",
+				"missing": "وصّل {device, select, camera {كاميرا} microphone {ميكروفونًا} other {واحدًا}}، أو افتح الرابط من كمبيوتر آخر.",
+				"in-use": "اقفله، ثم حاول مرة أخرى.",
 				"other": "حاول مرة أخرى، أو أعد تشغيل المتصفح."
 			},
 			"close": "إغلاق",
@@ -1091,14 +1093,6 @@
 				"firefox": {
 					"first": "اضغط على <icon></icon> في شريط العنوان",
 					"second": "ألغِ المنع"
-				},
-				"ios": {
-					"first": "افتح الإعدادات، ثم {browser}",
-					"second": "فعّل {device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
-				},
-				"android": {
-					"first": "افتح الإعدادات › التطبيقات › {browser} › الأذونات",
-					"second": "اسمح بـ{device, select, camera {الكاميرا} microphone {الميكروفون} other {الكاميرا والميكروفون}}"
 				},
 				"macos": {
 					"first": "افتح إعدادات النظام › الخصوصية والأمن › {device, select, microphone {الميكروفون} other {الكاميرا}}",

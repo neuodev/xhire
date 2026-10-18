@@ -80,11 +80,12 @@ describe("detect", () => {
 	it.each([
 		["macOS", `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${CHROME}`, "macos"],
 		["Windows", `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CHROME}`, "windows"],
-		["Android", `Mozilla/5.0 (Linux; Android 14) ${CHROME}`, "android"],
+		["an Android phone as mobile", `Mozilla/5.0 (Linux; Android 14) ${CHROME} Mobile`, "mobile"],
+		["an Android tablet as mobile", `Mozilla/5.0 (Linux; Android 14; SM-X710) ${CHROME}`, "mobile"],
 		[
-			"iOS, though it says Mac OS X",
+			"an iPhone as mobile, though it says Mac OS X",
 			"Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) CriOS/130.0",
-			"ios",
+			"mobile",
 		],
 		["Linux as other", `Mozilla/5.0 (X11; Linux x86_64) ${CHROME}`, "other"],
 	])("reads %s", (_, userAgent, system) => {
