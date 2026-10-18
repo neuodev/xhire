@@ -53,14 +53,14 @@ async function resolveOrganization(userId: UserId, requested: string | undefined
 	const [only, ...others] = memberships;
 	if (only === undefined) throw new Error("You are not a member of any organization yet.");
 	if (others.length > 0)
-		throw new Error("You belong to several organizations: call list_organizations and pass one.");
+		throw new Error("You belong to several organizations: call list-organizations and pass one.");
 	return only.id;
 }
 
 const OrganizationInput = z
 	.string()
 	.optional()
-	.describe("The organization's id from list_organizations; only needed if you belong to several.");
+	.describe("The organization's id from list-organizations; only needed if you belong to several.");
 
 const JobInput = z.strictObject({ jobId: z.uuid(), organizationId: OrganizationInput });
 
@@ -76,14 +76,14 @@ export function recruiterTools(userId: UserId): Tool[] {
 
 	return [
 		defineTool({
-			name: "list_organizations",
+			name: "list-organizations",
 			description: "List the companies you recruit for on Xhire, with your role in each.",
 			input: z.strictObject({}),
 			readOnly: true,
 			run: () => listOrganizations(userId),
 		}),
 		defineTool({
-			name: "list_jobs",
+			name: "list-jobs",
 			description:
 				"List an organization's jobs, newest first: drafts, open and closed ones, a page at a time. Pass the result's `next` as `from` for the following page; it is null after the last.",
 			input: z.strictObject({
@@ -115,16 +115,16 @@ export function recruiterTools(userId: UserId): Tool[] {
 			},
 		}),
 		defineTool({
-			name: "get_job",
+			name: "get-job",
 			description: DESCRIPTIONS.get,
 			input: JobInput,
 			readOnly: true,
 			run: async ({ jobId, organizationId }) => readJob(await resolveScope(jobId, organizationId)),
 		}),
 		defineTool({
-			name: "create_job",
+			name: "create-job",
 			description:
-				"Start a new job as an empty draft, then fill it in with update_job and the set_* tools.",
+				"Start a new job as an empty draft, then fill it in with update-job and the set-* tools.",
 			input: z.strictObject({ organizationId: OrganizationInput }),
 			readOnly: false,
 			run: async ({ organizationId }) => {
@@ -134,7 +134,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 			},
 		}),
 		defineTool({
-			name: "update_job",
+			name: "update-job",
 			description: DESCRIPTIONS.update,
 			input: UpdateInput.extend(JobInput.shape),
 			readOnly: false,
@@ -142,7 +142,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 				updateJob(await resolveScope(jobId, organizationId), patch),
 		}),
 		defineTool({
-			name: "set_location",
+			name: "set-location",
 			description: DESCRIPTIONS.location,
 			input: LocationInput.extend(JobInput.shape),
 			readOnly: false,
@@ -150,7 +150,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 				setLocation(await resolveScope(jobId, organizationId), place),
 		}),
 		defineTool({
-			name: "set_skills",
+			name: "set-skills",
 			description: DESCRIPTIONS.skills,
 			input: SkillsInput.extend(JobInput.shape),
 			readOnly: false,
@@ -158,7 +158,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 				setSkills(await resolveScope(jobId, organizationId), args),
 		}),
 		defineTool({
-			name: "set_budget",
+			name: "set-budget",
 			description: DESCRIPTIONS.budget,
 			input: BudgetInput.extend(JobInput.shape),
 			readOnly: false,
@@ -166,7 +166,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 				setBudget(await resolveScope(jobId, organizationId), caps),
 		}),
 		defineTool({
-			name: "publish_job",
+			name: "publish-job",
 			description:
 				"Publish a complete draft: it gets its public link and starts taking applications. If something is still missing, nothing changes and the missing fields are returned.",
 			input: JobInput,
@@ -180,7 +180,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 			},
 		}),
 		defineTool({
-			name: "close_job",
+			name: "close-job",
 			description: "Close an open job: it stops taking applications.",
 			input: JobInput,
 			readOnly: false,

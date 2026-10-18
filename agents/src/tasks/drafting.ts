@@ -74,18 +74,18 @@ const saving = section({
 	title: "Saving",
 	body: `
 		- Save every detail in the same turn the recruiter gives it, before you reply:
-		  update_job for the title, seniority, employment type, workplace and description;
-		  set_location for the place; set_skills for the skills; set_budget for the budget.
+		  update-job for the title, seniority, employment type, workplace and description;
+		  set-location for the place; set-skills for the skills; set-budget for the budget.
 		- Save only what the recruiter said and the description and skills you drafted. Never
 		  guess any other field.
 		- The budget limits what the company spends, so save only the numbers the recruiter
 		  gives or agrees to. When they ask what a number costs, work it out from the prices
-		  set_budget lists.
-		- set_skills replaces the whole list, so always send every skill.
-		- When set_location returns matches, ask which one in one sentence, then save it by id.
+		  set-budget lists.
+		- set-skills replaces the whole list, so always send every skill.
+		- When set-location returns matches, ask which one in one sentence, then save it by id.
 		- Never say something is saved unless a tool call in this turn saved it. Do not announce
 		  tool calls or read saved content back; the recruiter sees the form update.
-		- When told the recruiter changed the draft, call get_job and continue from it.
+		- When told the recruiter changed the draft, call get-job and continue from it.
 		- When a tool fails, say so in one sentence and ask how to proceed.
 	`,
 });
@@ -130,7 +130,7 @@ export const drafting: Task<TaskMetadata<"job-drafting">> = {
 		ctx.addShutdownCallback(() => mcp.close());
 		const language = LANGUAGES[metadata.locale];
 		return {
-			instructions: instructions.render({ language, draft: await mcp.call("get_job") }),
+			instructions: instructions.render({ language, draft: await mcp.call("get-job") }),
 			opening: `In ${language}, in one or two short sentences: if the draft is empty, greet the recruiter and ask which role they are hiring for; otherwise, welcome them back and continue from the first step the draft is missing.`,
 			tools: mcp.tools,
 			// The recruiter saved changes themselves (e.g. in the job form): re-read them, so the
@@ -140,7 +140,7 @@ export const drafting: Task<TaskMetadata<"job-drafting">> = {
 					if (topic !== CHANGED_TOPIC) return;
 					session.generateReply({
 						instructions:
-							"The recruiter just edited the draft. Call get_job, then continue from the first step it is missing, in one short sentence, without repeating their changes.",
+							"The recruiter just edited the draft. Call get-job, then continue from the first step it is missing, in one short sentence, without repeating their changes.",
 					});
 				});
 			},
