@@ -1,7 +1,7 @@
 "use client";
 
 import { useMediaDeviceSelect } from "@livekit/components-react";
-import { type CallTask, safePromise } from "@xhire/common";
+import type { CallTask } from "@xhire/common";
 import type { LocalAudioTrack, LocalVideoTrack, Room } from "livekit-client";
 import { type LucideIcon, Mic, Video, Volume2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -13,7 +13,7 @@ import { MIRRORED } from "@/components/call/camera";
 import { Checklist } from "@/components/call/checklist";
 import { useVoice } from "@/components/call/checks";
 import { chime } from "@/components/call/chime";
-import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
+import { type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Access, Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { type Problem, type Reason, refused } from "@/components/call/problems";
@@ -23,15 +23,21 @@ import { Select } from "@/components/common/select";
 import { Skeleton } from "@/components/common/skeleton";
 import { useCopy } from "@/hooks/copy";
 
-type Props = { title: string; task: CallTask; room: Room; join: () => void };
+type Props = { title: string; task: CallTask; room: Room; join: (tracks: Tracks) => void };
 
-/** Before the call: the candidate checks their camera, mic and speaker, then joins. */
+/** Before the call: the candidate checks their camera, mic and speaker, then joins with them. */
 export function Lobby(props: Props) {
-	const { preview, retry } = usePreview();
+	const { preview, retry, handOver } = usePreview();
 	useBlocked(props.task, preview.state === "failed" ? preview.problem : null);
 	if (preview.state === "opening") return <Opening title={props.title} />;
 	if (preview.state === "failed") return <Trouble problem={preview.problem} retry={retry} />;
-	return <Ready {...props} tracks={preview} />;
+
+	function join(tracks: Tracks) {
+		handOver();
+		props.join(tracks);
+	}
+
+	return <Ready {...props} tracks={preview} join={join} />;
 }
 
 /** Reports each new problem once, not every retry that meets it again. */
@@ -175,17 +181,9 @@ function CopyLink() {
 function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) {
 	const t = useTranslations("call");
 	const voice = useVoice(tracks.microphone);
-	const [joining, setJoining] = useState(false);
 	useEffect(() => {
 		if (voice.heard) track("lobby-ready", { task });
 	}, [voice.heard, task]);
-
-	async function enter() {
-		setJoining(true);
-		// A device the room cannot switch to leaves it on the default one.
-		await safePromise(handOver(room, tracks));
-		join();
-	}
 
 	return (
 		<Shell>
@@ -196,7 +194,7 @@ function Ready({ title, task, room, join, tracks }: Props & { tracks: Tracks }) 
 			<Panel title={title}>
 				<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
 				<p className="text-body-md text-body">{t("recorded")}</p>
-				<Button size="lg" track="join-call" disabled={!voice.heard || joining} onClick={enter}>
+				<Button size="lg" track="join-call" disabled={!voice.heard} onClick={() => join(tracks)}>
 					{t("join")}
 				</Button>
 			</Panel>

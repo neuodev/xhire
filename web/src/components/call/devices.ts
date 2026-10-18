@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The lobby's camera and microphone: opened for the preview and its checks, then closed at Join,
- * which points the call at the same devices.
+ * The lobby's camera and microphone: opened for the preview and its checks, then handed to the
+ * call at Join, so the devices open only once.
  */
 
 import { safePromise } from "@xhire/common";
@@ -12,11 +12,10 @@ import {
 	type LocalAudioTrack,
 	type LocalTrack,
 	type LocalVideoTrack,
-	type Room,
 	Track,
 	TrackEvent,
 } from "livekit-client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
 	diagnose,
@@ -47,14 +46,18 @@ export type Preview =
 /**
  * Opens both devices at once, so the browser asks once, and tries again by itself when a problem
  * may have cleared or a device ends. Each retry opens again from the start, so the candidate sees
- * it happen.
+ * it happen. The devices close with the lobby, unless `handOver` gave them to the call.
  */
-export function usePreview(): { preview: Preview; retry: () => void } {
+export function usePreview(): { preview: Preview; retry: () => void; handOver: () => void } {
 	const [preview, setPreview] = useState<Preview>({ state: "opening" });
 	const [attempt, setAttempt] = useState(0);
+	const handedOver = useRef(false);
 	const retry = useCallback(() => {
 		setPreview({ state: "opening" });
 		setAttempt((count) => count + 1);
+	}, []);
+	const handOver = useCallback(() => {
+		handedOver.current = true;
 	}, []);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each attempt opens the devices again.
 	useEffect(() => {
@@ -65,11 +68,11 @@ export function usePreview(): { preview: Preview; retry: () => void } {
 		});
 		return () => {
 			mounted = false;
-			void opening.then(close);
+			if (!handedOver.current) void opening.then(close);
 		};
 	}, [attempt]);
 	useEffect(() => recover(preview, retry), [preview, retry]);
-	return { preview, retry };
+	return { preview, retry, handOver };
 }
 
 /** Whether the browser shows its prompt while the devices open. */
@@ -151,26 +154,4 @@ function onEnded({ camera, microphone }: Tracks, retry: () => void): () => void 
 		camera.off(TrackEvent.Ended, retry);
 		microphone.off(TrackEvent.Ended, retry);
 	};
-}
-
-/** Sets the room to open the devices the preview used, before it connects. */
-export async function handOver(room: Room, { camera, microphone }: Tracks): Promise<void> {
-	await Promise.all([
-		follow({ room, kind: "videoinput", track: camera }),
-		follow({ room, kind: "audioinput", track: microphone }),
-	]);
-}
-
-/** Sets the room's device of `kind` to the one `track` uses. */
-async function follow({
-	room,
-	kind,
-	track,
-}: {
-	room: Room;
-	kind: MediaDeviceKind;
-	track: LocalTrack;
-}): Promise<void> {
-	const id = await track.getDeviceId();
-	if (id !== undefined) await room.switchActiveDevice(kind, id, false);
 }
