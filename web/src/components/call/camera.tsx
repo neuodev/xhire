@@ -52,9 +52,12 @@ export function Camera() {
 }
 
 /**
- * The user's mirrored video, or an avatar while it is off. The video rounds its own corners, since
- * mirroring puts it on a layer the tile's clip can miss.
+ * A mirrored video filling its tile. It rounds its own corners: mirroring puts it on a layer the
+ * tile's clip can miss, which squares them at times.
  */
+export const MIRRORED = "absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover";
+
+/** The user's mirrored video, or an avatar while it is off. */
 function Feed() {
 	const { isCameraEnabled } = useLocalParticipant();
 	const { cameraTrack } = useSessionContext().local;
@@ -64,10 +67,5 @@ function Feed() {
 				<UserRound className="size-5 text-mute md:size-6" aria-hidden />
 			</span>
 		);
-	return (
-		<VideoTrack
-			trackRef={cameraTrack}
-			className="absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover"
-		/>
-	);
+	return <VideoTrack trackRef={cameraTrack} className={MIRRORED} />;
 }
