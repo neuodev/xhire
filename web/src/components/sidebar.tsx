@@ -108,20 +108,20 @@ export function AdminSidebar() {
 }
 
 /**
- * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. Its
- * head is level with the page's navbar, so the two hairlines meet as one, and the user's menu
- * (profile, sign out) sits at its foot.
+ * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. It
+ * sits on the canvas with no edge of its own, beside the page's raised panel (shell.tsx): its
+ * head, its links, and the user's menu (profile, sign out) at its foot.
  */
 function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	const t = useTranslations("sidebar");
 
 	return (
-		<aside className="hidden w-60 shrink-0 flex-col border-e border-hairline bg-canvas md:flex">
-			<div className="flex h-14 shrink-0 items-center border-b border-hairline px-3">{head}</div>
-			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 p-3">
+		<aside className="hidden w-60 shrink-0 flex-col bg-canvas md:flex">
+			<div className="flex h-14 shrink-0 items-center px-3">{head}</div>
+			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 px-3 py-1">
 				{children}
 			</nav>
-			<div className="border-t border-hairline p-3">
+			<div className="p-3">
 				<UserButton showName appearance={userButtonAppearance} />
 			</div>
 		</aside>

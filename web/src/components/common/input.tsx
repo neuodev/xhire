@@ -5,11 +5,26 @@ import { SavingSpinner, textSide } from "@/components/common/saving";
 
 /**
  * DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
- * control drawn as one (inputs, text areas, the select's trigger).
+ * control drawn as one (inputs, text areas, the select's trigger). Its look:
+ *   field: the input, edged, as a form shows it;
+ *   property: a value in a list of properties, as Linear shows an issue's: no edge or fill until
+ *     hovered, so the list reads as text that happens to be editable.
  */
 export const control = cva(
-	"w-full rounded-sm border border-hairline bg-canvas-elevated px-3 text-body-md text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
+	"w-full rounded-sm border text-body-md text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
+	{
+		variants: {
+			look: {
+				field: "border-hairline bg-canvas-elevated px-3",
+				property: "border-transparent bg-transparent px-2 hover:bg-hairline-soft",
+			},
+		},
+		defaultVariants: { look: "field" },
+	},
 );
+
+/** How a control draws itself (see control). */
+export type ControlLook = "field" | "property";
 
 /**
  * Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both

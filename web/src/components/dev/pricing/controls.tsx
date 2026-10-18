@@ -2,6 +2,7 @@
 
 import { LLM_MODELS, STT_MODELS, TTS_MODELS, type VoiceModels } from "@xhire/common";
 
+import { Slider } from "@/components/common/slider";
 import { egp, exactEgp, percent, share, whole } from "@/components/dev/pricing/format";
 import { Choice, Group, Setting } from "@/components/dev/pricing/parts";
 import {
@@ -19,7 +20,6 @@ import {
 	withSetting,
 	withVoice,
 } from "@/components/dev/pricing/scenario";
-import { Slider } from "@/components/landing/slider";
 import type { JobStage } from "@/cost/calc";
 import { callMinutes } from "@/cost/call";
 import { applicantsPerJob, grossMargins, shares } from "@/cost/job";

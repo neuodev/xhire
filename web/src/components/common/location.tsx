@@ -5,7 +5,12 @@ import { type ChosenLocation, locationLabel } from "@xhire/db/schemas";
 import { MapPin } from "lucide-react";
 import { useLocale } from "next-intl";
 
-import { control, roomForSpinner, textDirection } from "@/components/common/input";
+import {
+	type ControlLook,
+	control,
+	roomForSpinner,
+	textDirection,
+} from "@/components/common/input";
 import { SavingSpinner, textSide } from "@/components/common/saving";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
@@ -27,6 +32,8 @@ type Props = {
 	invalid?: boolean;
 	/** For a field that saves itself: true shows a spinner at the end of the text (see Input). */
 	saving?: boolean;
+	/** How the input draws itself: an edged field, or a property's bare value (see control). */
+	look?: ControlLook;
 };
 
 /**
@@ -42,6 +49,7 @@ export function LocationInput({
 	placeholder,
 	invalid,
 	saving,
+	look,
 }: Props) {
 	const locale = toLocale(useLocale());
 	const { results, loading, search } = useSearch(find);
@@ -76,7 +84,7 @@ export function LocationInput({
 					placeholder={placeholder}
 					dir={textDirection(value.text)}
 					aria-invalid={invalid === true}
-					className={control({ className: ["h-9", roomForSpinner(saving)] })}
+					className={control({ look, className: ["h-9", roomForSpinner(saving)] })}
 				/>
 				<SavingSpinner show={saving === true} />
 			</span>
@@ -107,7 +115,7 @@ export function LocationInput({
 
 function Suggestion({ location, label }: { location: ChosenLocation; label: string }) {
 	return (
-		<Combobox.Item value={location} className={menuItem}>
+		<Combobox.Item value={location} className={menuItem()}>
 			<MapPin className="col-start-1 size-4 text-mute" aria-hidden />
 			<span dir="auto" className="col-start-2 truncate text-start">
 				{label}

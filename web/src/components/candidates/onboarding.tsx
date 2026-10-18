@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 
 import { CvDrop, pickedProblem } from "@/components/candidates/cv";
 import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
@@ -41,7 +41,7 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 	});
 
 	// The CV is checked with the other fields, so every problem shows at once.
-	function submit(event: FormEvent<HTMLFormElement>) {
+	function submit(event: SubmitEvent<HTMLFormElement>) {
 		if (cv === null) setCvProblem("required");
 		form.handleSubmit(event);
 	}

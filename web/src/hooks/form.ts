@@ -1,7 +1,9 @@
 "use client";
 
-import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
+import { type SubmitEvent, useCallback, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
+
+import { useLatest } from "@/hooks/latest";
 
 /**
  * Form state validated by a zod schema: values, per-field errors (shown once the form has
@@ -40,6 +42,11 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 	const [conflicts, setConflicts] = useState<Partial<Values>>({});
 	// The values last known to be saved, which merge() compares the server's against.
 	const base = useRef<Values>(config.defaults);
+	// The values as last rendered, which a save that just answered compares its own against.
+	const latest = useLatest(state);
+	// The latest onSubmit, which a caller may pass anew on every render: submit stays the same
+	// function until the values change, so an autosave timer waits for the values alone.
+	const onSubmitLatest = useLatest(onSubmit);
 
 	const validate = useCallback(
 		(values: Values): FieldErrors<Values> => {
@@ -109,21 +116,25 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		[conflicts],
 	);
 
-	// True once the values were valid and submitted.
+	// True once the values were valid and submitted. A field changed again while they were
+	// saving stays changed, so it saves next.
 	const submit = useCallback(async (): Promise<boolean> => {
 		setSubmitted(true);
 		const found = validate(state);
 		setErrors(found);
 		if (Object.keys(found).length > 0) return false;
-		await onSubmit(state);
+		await onSubmitLatest.current(state);
 		base.current = state;
-		setDirty(new Set());
+		setDirty(
+			(current) =>
+				new Set([...current].filter((field) => !isEqual(latest.current[field], state[field]))),
+		);
 		setConflicts({});
 		return true;
-	}, [onSubmit, state, validate]);
+	}, [state, validate]);
 
 	const handleSubmit = useCallback(
-		(event: FormEvent<HTMLFormElement>) => {
+		(event: SubmitEvent<HTMLFormElement>) => {
 			event.preventDefault();
 			void submit();
 		},
