@@ -9,12 +9,6 @@ const SESSION = "default";
 /** WhatsApp's suffix for a person's chat id, e.g. `12025550123@c.us`. */
 const PERSON_CHAT = "@c.us";
 
-/**
- * Where our WAHA server is, with no trailing slash, and the key it takes, e.g.
- * `{ url: "http://localhost:3100", apiKey: "waha_…" }`.
- */
-export type WahaConnection = { url: string; apiKey: string };
-
 /** A WhatsApp text ready to send. */
 export type WhatsAppText = {
 	/** The recipient's number: country code and number, digits only, e.g. `12025550123`. */
@@ -39,32 +33,23 @@ export class WahaError extends Error {
 }
 
 /**
- * A client for our WAHA server, given where it is and its key once, for every request.
- * WAHA has no idempotency key, so retrying after a timeout can send a text twice.
+ * Sends WhatsApp texts through our WAHA server. It has no idempotency key, so a retry can send
+ * a text twice.
  *
  * @example
- * const waha = new Waha({ url: "http://localhost:3100", apiKey });
- * await waha.send({ to: "12025550123", text: "Your interview is tomorrow at 10" });
+ * await new Waha({ url: "http://localhost:3100", apiKey }).send({ to: "12025550123", text });
  */
 export class Waha {
-	constructor(private readonly connection: WahaConnection) {}
+	/** `url` has no trailing slash. */
+	constructor(private readonly connection: { url: string; apiKey: string }) {}
 
-	/** Sends the text; `signal` aborts it. Throws `WahaError` when WAHA rejects it. */
+	/** Sends the text; throws `WahaError` if WAHA rejects it. */
 	async send({ to, text }: WhatsAppText, { signal }: { signal?: AbortSignal } = {}) {
-		const chatId = `${to}${PERSON_CHAT}`;
-		await this.post("sendText", { session: SESSION, chatId, text }, signal);
-	}
-
-	/**
-	 * Posts the JSON body to `/api/<path>` with our key, e.g. `sendText` to
-	 * `http://localhost:3100/api/sendText`. Throws `WahaError` when WAHA rejects it.
-	 */
-	private async post(path: string, body: object, signal: AbortSignal | undefined) {
 		const { url, apiKey } = this.connection;
-		const response = await fetch(`${url}/api/${path}`, {
+		const response = await fetch(`${url}/api/sendText`, {
 			method: "POST",
 			headers: { "x-api-key": apiKey, "content-type": "application/json" },
-			body: JSON.stringify(body),
+			body: JSON.stringify({ session: SESSION, chatId: `${to}${PERSON_CHAT}`, text }),
 			signal,
 		});
 		if (response.ok) return;
