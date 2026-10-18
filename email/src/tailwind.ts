@@ -20,10 +20,20 @@ export const TAILWIND: TailwindConfig = {
 				"canvas-elevated": "#ffffff",
 			},
 			/**
-			 * Emails load no web fonts, so most clients show Arial. Each text sets `font-sans`,
-			 * since Outlook drops fonts in nested tables.
+			 * The reader's system font, since most clients load no web fonts. Each text sets
+			 * `font-sans`, since Outlook drops fonts in nested tables.
 			 */
-			fontFamily: { sans: ["Geist", '"IBM Plex Sans Arabic"', "Arial", "sans-serif"] },
+			fontFamily: {
+				sans: [
+					"-apple-system",
+					"BlinkMacSystemFont",
+					'"Segoe UI"',
+					"Roboto",
+					"Helvetica",
+					"Arial",
+					"sans-serif",
+				],
+			},
 			fontSize: {
 				"heading-md": ["20px", { lineHeight: "28px", fontWeight: "600" }],
 				"body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }],
