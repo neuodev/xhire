@@ -12,7 +12,7 @@ export class EngineContainer extends Container<Env> {
 	sleepAfter = "15m";
 
 	/**
-	 * Called over RPC by the invoker. Returns as soon as the start is accepted: the
+	 * Called over RPC by this Worker's fetch handler. Returns as soon as the start is accepted: the
 	 * compute provider treats a 2xx as "invocation accepted", not "engine running",
 	 * so blocking on the cold start would only burn the WCI's activity budget.
 	 *

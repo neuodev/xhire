@@ -4,8 +4,11 @@ import type { EngineContainer } from "@/container";
 import type { EgressContainer } from "@/egress";
 
 export interface Env {
-	/** Shared secret the compute provider presents. Set with `wrangler secret put`. */
-	INVOKER_TOKEN: string;
+	/**
+	 * Shared secret Temporal's Worker Controller (its cloudflare-container compute provider)
+	 * presents. Set with `wrangler secret put`.
+	 */
+	WORKER_CONTROLLER_TOKEN: string;
 
 	TEMPORAL_ADDRESS: string;
 	/**
@@ -34,22 +37,25 @@ export interface Env {
 	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
 
 	/**
-	 * Shared secret our LiveKit agent presents to POST /egress, apart from INVOKER_TOKEN so
-	 * neither caller can act as the other. Set with `wrangler secret put`.
+	 * Shared secret our LiveKit agent presents to POST /egress, apart from WORKER_CONTROLLER_TOKEN
+	 * so neither caller can act as the other. Set with `wrangler secret put`.
 	 */
 	EGRESS_TOKEN: string;
 
 	/**
-	 * What Egress reaches (src/egress.ts): LiveKit's server (wss://) and its key pair, the Redis
-	 * LiveKit hands recordings over, on the VPS behind TLS (host:port), and R2's S3 API, with an
-	 * R2 API token's key pair (Object Read & Write on R2_BUCKET). The keys, the secret and the
-	 * password are set with `wrangler secret put`.
+	 * What Egress reaches (src/egress.ts): LiveKit's server and its key pair; the Redis LiveKit
+	 * hands recordings over (host:port), behind TLS when REDIS_TLS is "true", as on the VPS; and
+	 * the S3 API of the bucket, R2's in production and r2dev's locally, with a key pair (an R2 API
+	 * token with Object Read & Write on R2_BUCKET). On production the keys, the secret and the
+	 * password are set with `wrangler secret put`; locally they come from .dev.vars.
 	 */
 	LIVEKIT_URL: string;
 	LIVEKIT_API_KEY: string;
 	LIVEKIT_API_SECRET: string;
 	REDIS_ADDRESS: string;
 	REDIS_PASSWORD: string;
+	REDIS_TLS: string;
+	R2_S3_ENDPOINT: string;
 	R2_ACCESS_KEY_ID: string;
 	R2_SECRET_ACCESS_KEY: string;
 

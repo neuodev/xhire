@@ -1,6 +1,6 @@
 #!/bin/bash
 # Starts the whole local dev stack: Docker services (Temporal, r2dev, LiveKit), the local D1
-# database, and every workspace's dev task (web, engine, invoker, and later the agent).
+# database, and every workspace's dev task (web, engine, agents, containers).
 set -e
 
 cd "$(dirname "$0")"
@@ -74,6 +74,33 @@ if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_API_KEY)" ]]; then
 	set_env "$WEB_ENV" TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
 fi
 
+# The containers Worker starts Egress in local Docker (its wrangler env.local), with its secrets
+# in containers/.dev.vars; the agent wakes it with the same EGRESS_TOKEN, made on the first run.
+# An agents/.env from before the Worker ran locally gets its address too.
+if [[ ! -f containers/.dev.vars ]]; then
+	echo "Creating containers/.dev.vars from containers/.dev.vars.example..."
+	cp containers/.dev.vars.example containers/.dev.vars
+fi
+if [[ -z "$(get_env containers/.dev.vars EGRESS_TOKEN)" ]]; then
+	set_env containers/.dev.vars EGRESS_TOKEN "$(openssl rand -hex 32)"
+fi
+if [[ "$(get_env agents/.env EGRESS_TOKEN)" != "$(get_env containers/.dev.vars EGRESS_TOKEN)" ]]; then
+	set_env agents/.env EGRESS_TOKEN "$(get_env containers/.dev.vars EGRESS_TOKEN)"
+fi
+if [[ -z "$(get_env agents/.env CONTAINERS_URL)" ]]; then
+	set_env agents/.env CONTAINERS_URL http://localhost:8788
+fi
+
+# LiveKit advertises this machine's network address for media (docker-compose.yml): the one
+# address both the browser and the Egress containers reach, where 127.0.0.1 would mean
+# a container itself. It changes with the network, so it is looked up on every run.
+NODE_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')"
+if [[ -z "$NODE_IP" ]]; then
+	echo "ERROR: no network address found for LiveKit's media. Connect to a network and try again." >&2
+	exit 1
+fi
+set_env .env LIVEKIT_NODE_IP "$NODE_IP"
+
 # The engine queries web's local D1 database, a SQLite file Miniflare creates on the first
 # migration, under a hashed name: on a fresh checkout, migrations run first so it exists.
 D1_DIR=web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject
@@ -119,7 +146,6 @@ pnpm engine dev:promote &
 # start meanwhile; only pending ones are applied, so every run is safe.
 pnpm web migrate:local &
 
-# Every workspace's dev task in parallel; one failing does not stop the others. Except the
-# invoker: locally the engine runs directly, nothing calls the invoker, and its containers
-# reference images in Cloudflare's registry, which needs an account to pull.
-pnpm turbo run dev --filter='!@xhire/invoker' --continue=always --concurrency=20
+# Every workspace's dev task in parallel; one failing does not stop the others. The containers
+# Worker's runs its local environment: Egress containers only, as the engine runs directly.
+pnpm turbo run dev --continue=always --concurrency=20

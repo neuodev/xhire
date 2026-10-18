@@ -30,7 +30,7 @@ export default {
 			return new Response("method not allowed", { status: 405 });
 		}
 		if (new URL(request.url).pathname === EGRESS_PATH) return wakeEgress(request, env);
-		if (!authorized(request, env.INVOKER_TOKEN)) {
+		if (!authorized(request, env.WORKER_CONTROLLER_TOKEN)) {
 			return new Response("forbidden", { status: 403 });
 		}
 

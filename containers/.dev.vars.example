@@ -1,0 +1,15 @@
+# The containers Worker's local secrets (`pnpm containers dev`, wrangler's env.local), for the
+# Egress containers it starts. ./start.sh copies this file to .dev.vars on the first run, and fills
+# EGRESS_TOKEN with the same value as agents/.env, so the agent can wake Egress.
+EGRESS_TOKEN=
+
+# The local LiveKit server's key pair, from docker-compose.yml.
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=secret
+
+# Local Redis has no password.
+REDIS_PASSWORD=
+
+# r2dev checks no credentials, but the S3 client signs every request, so it needs a pair.
+R2_ACCESS_KEY_ID=devkey
+R2_SECRET_ACCESS_KEY=secret

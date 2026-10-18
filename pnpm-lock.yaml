@@ -76,6 +76,28 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  containers:
+    dependencies:
+      '@cloudflare/containers':
+        specifier: 0.3.7
+        version: 0.3.7
+      '@xhire/common':
+        specifier: workspace:*
+        version: link:../packages/common
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260930.1
+        version: 5.20260930.1
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      wrangler:
+        specifier: 4.144.0
+        version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0)
+
   engine:
     dependencies:
       '@octokit/rest':
@@ -127,28 +149,6 @@ importers:
       vitest:
         specifier: 4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(@vitest/coverage-istanbul@4.1.11)(@vitest/coverage-v8@4.1.11)(vite@8.3.1(@types/node@24.19.0)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
-
-  invoker:
-    dependencies:
-      '@cloudflare/containers':
-        specifier: 0.3.7
-        version: 0.3.7
-      '@xhire/common':
-        specifier: workspace:*
-        version: link:../packages/common
-      zod:
-        specifier: 4.6.5
-        version: 4.6.5
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 5.20260930.1
-        version: 5.20260930.1
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      wrangler:
-        specifier: 4.144.0
-        version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0)
 
   packages/common:
     dependencies:
@@ -333,7 +333,7 @@ importers:
         version: 2.2.0
       '@opennextjs/cloudflare':
         specifier: 1.20.7
-        version: 1.20.7(next@16.3.7(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0))
+        version: 1.20.7(next@16.3.7(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.144.0(@cloudflare/workers-types@5.20261001.1)(@types/node@24.19.0))
       '@tiptap/core':
         specifier: 3.31.4
         version: 3.31.4(@tiptap/pm@3.31.4)
@@ -433,7 +433,7 @@ importers:
         version: 7.0.2
       wrangler:
         specifier: 4.144.0
-        version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0)
+        version: 4.144.0(@cloudflare/workers-types@5.20261001.1)(@types/node@24.19.0)
 
 packages:
 
@@ -8404,7 +8404,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.7(next@16.3.7(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0))':
+  '@opennextjs/cloudflare@1.20.7(next@16.3.7(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.144.0(@cloudflare/workers-types@5.20261001.1)(@types/node@24.19.0))':
     dependencies:
       '@ast-grep/napi': 0.40.5
       '@dotenvx/dotenvx': 1.31.0
@@ -8416,7 +8416,7 @@ snapshots:
       glob: 12.0.0
       next: 16.3.7(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@24.19.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       ts-tqdm: 0.8.6
-      wrangler: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@24.19.0)
+      wrangler: 4.144.0(@cloudflare/workers-types@5.20261001.1)(@types/node@24.19.0)
       yargs: 18.2.0
     transitivePeerDependencies:
       - encoding
@@ -12562,6 +12562,24 @@ snapshots:
       workerd: 1.20260926.1
     optionalDependencies:
       '@cloudflare/workers-types': 5.20260930.1
+      fsevents: 2.3.3
+    transitivePeerDependencies:
+      - '@types/node'
+      - bufferutil
+      - utf-8-validate
+
+  wrangler@4.144.0(@cloudflare/workers-types@5.20261001.1)(@types/node@24.19.0):
+    dependencies:
+      '@cloudflare/kv-asset-handler': 0.5.0
+      '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20260926.1)
+      blake3-wasm: 2.1.5
+      esbuild: 0.28.1
+      miniflare: 5.20260926.1-alpha(@types/node@24.19.0)
+      path-to-regexp: 6.3.0
+      unenv: 2.0.0-rc.24
+      workerd: 1.20260926.1
+    optionalDependencies:
+      '@cloudflare/workers-types': 5.20261001.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'

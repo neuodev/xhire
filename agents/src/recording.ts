@@ -36,10 +36,10 @@ import { config } from "@/config";
  * or VP9, .mp4 for H.264. A camera published again, as a new track (the browser rejoining after
  * a dropped connection), gets a file of its own.
  *
- * In production, Egress runs on Cloudflare Containers, one per interview, started on demand: each
- * recording first asks the invoker to wake the room's container (POST /egress), then tries to
- * start, a few times, while the fresh Egress registers with LiveKit. Locally there is no invoker,
- * and docker-compose's Egress is always running.
+ * Egress runs in containers the containers Worker starts on demand, one per interview: on
+ * Cloudflare in production, in local Docker in development (`pnpm containers dev`). Each
+ * recording first asks the Worker to wake the room's container (POST /egress), then tries to
+ * start, a few times, while the fresh Egress registers with LiveKit.
  *
  * A recording that fails to start is logged and the call goes on: the interview matters more
  * than its recording.
@@ -49,7 +49,7 @@ import { config } from "@/config";
 const egress = new EgressClient(config.livekitUrl, config.livekitApiKey, config.livekitApiSecret);
 
 /**
- * How long the invoker may take to wake a container, in ms: a cold start pulls Egress's 1.2 GB
+ * How long the containers Worker may take to wake a container, in ms: a cold start pulls Egress's 1.2 GB
  * image, which the container must be up from before its health port answers.
  */
 const WAKE_TIMEOUT_MS = 120_000;
@@ -63,22 +63,20 @@ const START_ATTEMPTS = 5;
 const RETRY_DELAY_MS = 2_000;
 
 /**
- * Wakes the room's Egress container through the invoker, and returns once Egress is up; does
- * nothing locally, where there is no invoker. Waking it again, for the room's next recording,
- * finds it running.
+ * Wakes the room's Egress container through the containers Worker, and returns once Egress is
+ * up. Waking it again, for the room's next recording, finds it running.
  */
 async function wake(room: string): Promise<void> {
-	const { egressInvoker } = config;
-	if (egressInvoker === null) return;
-	const response = await fetch(new URL("/egress", egressInvoker.url), {
+	const { containers } = config;
+	const response = await fetch(new URL("/egress", containers.url), {
 		method: "POST",
-		headers: { authorization: `Bearer ${egressInvoker.token}`, "content-type": "application/json" },
+		headers: { authorization: `Bearer ${containers.token}`, "content-type": "application/json" },
 		body: JSON.stringify({ room }),
 		signal: AbortSignal.timeout(WAKE_TIMEOUT_MS),
 	});
 	if (!response.ok)
 		throw new Error(
-			`The invoker could not wake Egress: ${response.status} ${await response.text()}`,
+			`The containers Worker could not wake Egress: ${response.status} ${await response.text()}`,
 		);
 }
 

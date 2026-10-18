@@ -76,8 +76,9 @@ agent about their jobs), and through our MCP server.
 flowchart TB
     subgraph CF[Cloudflare]
         WEB[web<br/>Next.js on OpenNext]
-        INV[invoker<br/>Worker]
+        CON[containers<br/>Worker]
         ENG[engine containers<br/>TypeScript, Temporal worker]
+        EGR[Egress containers<br/>one per interview]
         MCP[MCP server<br/>Worker]
         D1[(D1<br/>primary DB)]
         R2[(R2<br/>CVs, recordings,<br/>archives)]
@@ -86,29 +87,31 @@ flowchart TB
     subgraph VPS[Hostinger VPS]
         T[Temporal + UI]
         WAHA[WAHA<br/>WhatsApp]
-        LK[LiveKit<br/>+ Egress]
+        LK[LiveKit]
         AG[Interview agent]
     end
     WEB -->|start workflows| T
     MCP --> T
-    T -->|Worker Controller wake| INV --> ENG
+    T -->|Worker Controller wake| CON --> ENG
     ENG -->|poll tasks| T
     ENG --> D1 & R2 & KV
     ENG -->|notify| WAHA
     ENG -->|rooms, dispatch| LK
     AG <--> LK
-    LK -->|recordings| R2
+    AG -->|wake Egress| CON --> EGR
+    EGR -->|records rooms| LK
+    EGR -->|recordings| R2
 ```
 
 | Component | Where | Notes |
 | --- | --- | --- |
 | `web` | Cloudflare Workers (OpenNext) | Landing page and dashboard, Arabic and English, RTL. Its own server-side logic (auth, D1, validation); starts engine workflows and reads their results. |
 | `engine` | Cloudflare Containers | Our TypeScript backend. Every workflow and activity. Woken on demand, so idle costs nothing. |
-| `invoker` | Cloudflare Worker | Starts engine containers when Temporal's Worker Controller sees a backlog. |
+| `containers` | Cloudflare Worker | Starts our containers on demand: the engine's when Temporal's Worker Controller sees a backlog, an interview's Egress when the agent records it. |
 | `temporal` | VPS | Temporal server built with our fork of auto-scaled-workers (the `cloudflare-container` compute provider). |
 | Data | D1, R2, Workers KV | D1 is the primary database. R2 holds CVs, recordings and Temporal archives. |
 | WhatsApp | VPS ([WAHA](https://github.com/devlikeapro/waha)) | Our only notification channel, and a chat surface for our agent. |
-| Real-time | VPS ([LiveKit](https://livekit.io)) | Interview rooms and recording (Egress to R2). |
+| Real-time | VPS ([LiveKit](https://livekit.io)) | Interview rooms; recorded by Egress, on Cloudflare Containers, to R2. |
 | Auth | Clerk | Phone number only. Candidates are org-less. |
 
 **TypeScript throughout.** The engine was first written in Go for its small images and fast
@@ -117,11 +120,11 @@ web app and the agent sharing types and packages; a larger image (Node and the T
 SDK's native core) and slower cold starts are the accepted cost.
 
 **How engines wake.** Temporal's Worker Controller watches the task queue. On a backlog it
-POSTs to the `invoker`, which starts an engine container for the matching Worker Deployment
-Version. The container runs until Cloudflare stops it (the invoker's `sleepAfter`, 15
-minutes), then the engine drains in-flight tasks and exits, so idle containers stop costing
-money. Workflows are pinned to the build that started them (`engine/build.json`); see
-`invoker/wrangler.jsonc` for releasing a new version.
+POSTs to the `containers` Worker, which starts an engine container for the matching Worker
+Deployment Version. The container runs until Cloudflare stops it (the engine class's
+`sleepAfter`, 15 minutes), then the engine drains in-flight tasks and exits, so idle containers
+stop costing money. Workflows are pinned to the build that started them (`engine/build.json`);
+see `containers/wrangler.jsonc` for releasing a new version.
 
 Research behind these choices (meeting agents, Arabic models and their cost, VPS sizing,
 Cloudflare Containers) is in [docs/research.md](docs/research.md).
@@ -152,7 +155,7 @@ follows Eid.
 
 | Phase | Dates | Scope |
 | --- | --- | --- |
-| **0. Foundations** | 1 Oct – 16 Oct 2026 | Monorepo, CI. VPS provisioned: Temporal, Temporal UI, WAHA, LiveKit behind TLS. Invoker deployed; first engine version woken by the Worker Controller. D1 schema v0. Clerk phone sign-in. Arabic/English shell. |
+| **0. Foundations** | 1 Oct – 16 Oct 2026 | Monorepo, CI. VPS provisioned: Temporal, Temporal UI, WAHA, LiveKit behind TLS. The containers Worker (then named invoker) deployed; first engine version woken by the Worker Controller. D1 schema v0. Clerk phone sign-in. Arabic/English shell. |
 | **1. Jobs and applications** | 19 Oct – 13 Nov 2026 | Create a job by chatting with our agent. Public job pages and links. Candidate sign-up and application form, CV upload to R2. Recruiter dashboard v0. **MCP server v0** (read-only: jobs, candidates, stages). |
 | **2. Screening and WhatsApp** | 16 Nov – 4 Dec 2026 | Screening workflow over GitHub, Behance, LinkedIn and other URLs; the three outcomes; recruiter approval queue. WhatsApp notifications for every stage change. |
 | **3. Assessment** | 7 Dec – 24 Dec 2026 | Assessment generated per job (technical first), candidate submission, automated review and decision. |
