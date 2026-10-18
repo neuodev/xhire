@@ -1,4 +1,4 @@
-import { prompt, render, section } from "@xhire/common";
+import { type FailedCheck, prompt, render, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
@@ -7,7 +7,7 @@ import { INTERVIEW_MINUTES } from "@/interview/plan";
 import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 
 /**
- * What Sonnet reads to write the interview's plan (plan.ts). Two parts:
+ * What Sonnet reads to write the interview's plan (plan.ts). Three parts:
  *
  * - `instructions`, the system prompt: the same for every candidate, so it is cached. It says
  *   who the model is, what the interview is, and how to read the sources. The questions
@@ -16,6 +16,8 @@ import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
  *   their LinkedIn and GitHub (kept in the bucket by screening), and what the analysis found,
  *   rendered from the screenings' reports. The full repository texts stay out; the agent can
  *   read them during the call.
+ * - `revision`, only when Sonnet is asked again: after its last plan, the rules that plan broke,
+ *   and why, for it to fix (plan.ts, revisionSchema).
  */
 
 /** The system prompt: the same for every candidate. */
@@ -108,6 +110,33 @@ const sourcesPrompt = prompt(
 		title: "What the analysis found",
 		body: "{findings}",
 		variables: { findings: render.array(findings, "(nothing)", "\n\n") },
+	}),
+);
+
+/** A broken rule, as a bullet: "- grounded: The AI question is generic." */
+function brokenRule({ key, rationale }: FailedCheck): string {
+	return `- ${key}: ${rationale}`;
+}
+
+/**
+ * The message that asks Sonnet again, after its last plan: the rules that plan broke, and why.
+ *
+ *   revision.render({ failed: [{ key: "grounded", rationale: "The AI question is generic." }] })
+ *   → # Your last plan broke these rules
+ *     - grounded: The AI question is generic.
+ *     Write the plan again. …
+ */
+export const revision = prompt(
+	section({
+		title: "Your last plan broke these rules",
+		body: `
+			{failed}
+
+			Write the plan again. First, for each rule above, say what the last plan did wrong and
+			how this version fixes it; then write the whole plan, keeping what was right in the last
+			one and changing only what each fix needs.
+		`,
+		variables: { failed: render.array(brokenRule) },
 	}),
 );
 
