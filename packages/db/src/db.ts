@@ -172,6 +172,9 @@ export type Tables = {
 		/** JSON arrays of strings, written with JSON.stringify and read through the model's schema. */
 		followUps: string;
 		listenFor: string;
+		recap: string | null;
+		/** JSON, as followUps; null until the question is finished. */
+		heard: string | null;
 		status: InterviewQuestion["status"];
 		startedAt: number | null;
 		endedAt: number | null;

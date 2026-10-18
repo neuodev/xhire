@@ -63,16 +63,25 @@ function questionAt(interview: NewInterview, section: number, position: number):
 	return question.id;
 }
 
-/** Where the call stands with the interview's question: its status and moments. */
+/** Where the call stands with the interview's question: its status, moments and what was heard. */
 async function statusOf(interviewId: string, questionId: string) {
 	const sections = await interviews.sections(interviewId);
 	const question = sections
 		.flatMap(({ questions }) => questions)
 		.find(({ id }) => id === questionId);
 	if (question === undefined) throw new Error(`No question ${questionId}`);
-	const { status, startedAt, endedAt } = question;
-	return { status, startedAt, endedAt };
+	const { status, startedAt, endedAt, recap, heard } = question;
+	return { status, startedAt, endedAt, recap, heard };
 }
+
+/** What the agent heard of an answered question. */
+const ANSWERED = {
+	recap: "Led the refunds rewrite herself, with one other engineer.",
+	heard: [{ point: "Their own part in it.", shown: true }],
+};
+
+/** Why the agent skipped a question it never asked. */
+const UNASKED = { recap: "Skipped: time was short for an if-time question.", heard: [] };
 
 describe("Interviews", () => {
 	it("invites the candidate, once however many times it is asked", async () => {
@@ -98,7 +107,7 @@ describe("Interviews", () => {
 
 		await interviews.invite(interview);
 
-		const pending = { status: "pending", startedAt: null, endedAt: null };
+		const pending = { status: "pending", startedAt: null, endedAt: null, recap: null, heard: null };
 		expect(await interviews.sections(interview.id)).toEqual(
 			interview.sections.map(({ questions, ...section }) => ({
 				...section,
@@ -227,10 +236,12 @@ describe("Interviews", () => {
 			status: "in-progress",
 			startedAt: HOUR_MS,
 			endedAt: null,
+			recap: null,
+			heard: null,
 		});
 	});
 
-	it("finishes a question asked as done, and any unfinished one as skipped", async () => {
+	it("finishes a question asked as done, and any unfinished one as skipped, with what was heard", async () => {
 		const { applicationId } = await application();
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
@@ -239,18 +250,25 @@ describe("Interviews", () => {
 		const scope = { interviewId: interview.id, endedAt: 2 * HOUR_MS };
 
 		await interviews.startQuestion({ ...scope, questionId: asked, startedAt: HOUR_MS });
-		await interviews.finishQuestion({ ...scope, questionId: asked, status: "done" });
-		await interviews.finishQuestion({ ...scope, questionId: unasked, status: "skipped" });
+		await interviews.finishQuestion({ ...scope, ...ANSWERED, questionId: asked, status: "done" });
+		await interviews.finishQuestion({
+			...scope,
+			...UNASKED,
+			questionId: unasked,
+			status: "skipped",
+		});
 
 		expect(await statusOf(interview.id, asked)).toEqual({
 			status: "done",
 			startedAt: HOUR_MS,
 			endedAt: 2 * HOUR_MS,
+			...ANSWERED,
 		});
 		expect(await statusOf(interview.id, unasked)).toEqual({
 			status: "skipped",
 			startedAt: null,
 			endedAt: 2 * HOUR_MS,
+			...UNASKED,
 		});
 	});
 
@@ -261,16 +279,22 @@ describe("Interviews", () => {
 		const questionId = questionAt(interview, 0, 0);
 		const scope = { interviewId: interview.id, questionId };
 
-		await interviews.finishQuestion({ ...scope, status: "done", endedAt: HOUR_MS });
+		await interviews.finishQuestion({ ...scope, ...ANSWERED, status: "done", endedAt: HOUR_MS });
 		expect(await statusOf(interview.id, questionId)).toMatchObject({ status: "pending" });
 
-		await interviews.finishQuestion({ ...scope, status: "skipped", endedAt: HOUR_MS });
+		await interviews.finishQuestion({ ...scope, ...UNASKED, status: "skipped", endedAt: HOUR_MS });
 		await interviews.startQuestion({ ...scope, startedAt: 2 * HOUR_MS });
-		await interviews.finishQuestion({ ...scope, status: "done", endedAt: 2 * HOUR_MS });
+		await interviews.finishQuestion({
+			...scope,
+			...ANSWERED,
+			status: "done",
+			endedAt: 2 * HOUR_MS,
+		});
 		expect(await statusOf(interview.id, questionId)).toEqual({
 			status: "skipped",
 			startedAt: null,
 			endedAt: HOUR_MS,
+			...UNASKED,
 		});
 	});
 
@@ -285,6 +309,7 @@ describe("Interviews", () => {
 
 		await interviews.startQuestion({ interviewId: mine.id, questionId, startedAt: HOUR_MS });
 		await interviews.finishQuestion({
+			...UNASKED,
 			interviewId: mine.id,
 			questionId,
 			status: "skipped",

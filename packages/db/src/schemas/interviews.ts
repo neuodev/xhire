@@ -62,6 +62,14 @@ export function interviewStanding(interview: Interview | null, now: number): Int
 	return "open";
 }
 
+/** One of a question's listen-for points, and whether the candidate's answer showed it. */
+export const HeardPointSchema = z.strictObject({
+	point: z.string().min(1),
+	shown: z.boolean(),
+});
+
+export type HeardPoint = z.infer<typeof HeardPointSchema>;
+
 /** A question of a section, and where the call stands with it. */
 export const InterviewQuestionSchema = z.strictObject({
 	id: z.uuid(),
@@ -77,6 +85,10 @@ export const InterviewQuestionSchema = z.strictObject({
 	followUps: z.array(z.string()),
 	/** What a strong answer shows, and a weak one: never said aloud; for judging the call later. */
 	listenFor: z.array(z.string()),
+	/** The agent's recap of the answer as it finished the question, or why it skipped it. */
+	recap: z.string().nullable(),
+	/** Each listen-for point, and whether the answer showed it; null until it is finished. */
+	heard: z.array(HeardPointSchema).nullable(),
 	status: z.enum(QUESTION_STATUSES),
 	startedAt: z.number().int().nullable(),
 	endedAt: z.number().int().nullable(),
