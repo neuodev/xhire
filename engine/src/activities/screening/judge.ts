@@ -48,5 +48,5 @@ export async function judge({
 		ask({ state, questions, images }),
 		putObject({ key: prompt, bytes: encoder.encode(state), contentType: PROMPT_TYPE }),
 	]);
-	return { answers, prompt, request: { model: CLEF, prompt, ...tokens } };
+	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }

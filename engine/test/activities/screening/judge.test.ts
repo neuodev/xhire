@@ -42,6 +42,7 @@ describe("judge", () => {
 			prompt: "prompts/0b6f/cv.txt",
 			request: {
 				model: "clef",
+				mode: "direct",
 				prompt: "prompts/0b6f/cv.txt",
 				inputTokens: tokens("# Job"),
 				outputTokens: 0,

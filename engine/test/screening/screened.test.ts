@@ -4,6 +4,7 @@ import { type ModelRequest, spentOn } from "@/screening/screened";
 
 const request: ModelRequest = {
 	model: "clef",
+	mode: "direct",
 	prompt: "prompts/0b6f/cv.txt",
 	inputTokens: 4_526,
 	outputTokens: 0,

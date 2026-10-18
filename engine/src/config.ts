@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { once } from "@xhire/common";
+import { once, REQUEST_MODES } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -78,6 +78,25 @@ export const config = {
 				}),
 			])
 			.parse(bucketSettings()),
+	),
+
+	/**
+	 * Claude (clients/anthropic.ts), and how requests reach it (ANTHROPIC_MODE): through the
+	 * Batch API, at half price, answered within minutes to 24 hours, in production (`batch`, the
+	 * default); or straight to the Messages API, answered in the same call, in development
+	 * (`direct`), where nobody wants to wait.
+	 */
+	anthropic: once(() =>
+		z
+			.strictObject({
+				apiKey: z.string().min(1),
+				mode: z.enum(REQUEST_MODES).default("batch"),
+			})
+			// Left empty in .env, ANTHROPIC_MODE is unset: the default.
+			.parse({
+				apiKey: process.env.ANTHROPIC_API_KEY,
+				mode: process.env.ANTHROPIC_MODE || undefined,
+			}),
 	),
 
 	/** Apify runs the LinkedIn scrapers (activities/linkedin). */

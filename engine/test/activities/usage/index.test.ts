@@ -24,6 +24,7 @@ describe("recordUsage", () => {
 			task: "cv",
 			provider: "cloudflare",
 			model: "clef",
+			mode: "direct",
 			inputTokens: 4_526,
 			outputTokens: 0,
 			cacheWriteTokens: 0,

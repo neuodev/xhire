@@ -13,6 +13,7 @@
 		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
 	},
 	"dependencies": {
+		"@anthropic-ai/sdk": "0.135.0",
 		"@octokit/rest": "22.0.1",
 		"@temporalio/activity": "1.24.0",
 		"@temporalio/client": "1.24.0",

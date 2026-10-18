@@ -59,6 +59,15 @@ export type Model = keyof typeof MODELS;
 /** Fraction of the price left after Anthropic's Batch API discount. */
 export const BATCH_MULTIPLIER = 0.5;
 
+/**
+ * How a request reached its model: straight to the API, answered in the same call (`direct`;
+ * Clef always), or through Anthropic's Batch API, answered within 24 hours and billed at
+ * BATCH_MULTIPLIER of the list prices (`batch`).
+ */
+export const REQUEST_MODES = ["direct", "batch"] as const;
+
+export type RequestMode = (typeof REQUEST_MODES)[number];
+
 /** Prices are per million tokens. */
 const MILLION = 1_000_000;
 
@@ -71,15 +80,19 @@ export type Tokens = {
 };
 
 /**
- * What the tokens cost at these prices, in USD:
- *   26,050 input tokens of clef, at $0.24 per million → 26,050 × 0.24 / 1,000,000 = $0.006252
+ * What the tokens cost at these list prices, sent this way, in USD:
+ *   26,050 input tokens of clef, direct, at $0.24 per million
+ *     → 26,050 × 0.24 / 1,000,000 = $0.006252
+ *   10,000 input and 4,000 output tokens of claude-sonnet-5-5, batch, at $2 and $10
+ *     → (10,000 × 2 + 4,000 × 10) / 1,000,000 × 0.5 = $0.03
  */
-export function costOf(tokens: Tokens, prices: Prices): number {
-	return (
+export function costOf(tokens: Tokens, prices: Prices, mode: RequestMode): number {
+	const listed =
 		(tokens.inputTokens * prices.input +
 			tokens.outputTokens * prices.output +
 			tokens.cacheWriteTokens * prices.cacheWrite +
 			tokens.cacheReadTokens * prices.cacheRead) /
-		MILLION
-	);
+		MILLION;
+	if (mode === "batch") return listed * BATCH_MULTIPLIER;
+	return listed;
 }

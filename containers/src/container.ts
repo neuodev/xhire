@@ -35,6 +35,7 @@ export class EngineContainer extends Container<Env> {
 				CLOUDFLARE_API_TOKEN: this.env.CLOUDFLARE_API_TOKEN,
 				APIFY_TOKEN: this.env.APIFY_TOKEN,
 				GITHUB_TOKEN: this.env.GITHUB_TOKEN,
+				ANTHROPIC_API_KEY: this.env.ANTHROPIC_API_KEY,
 			},
 		});
 	}

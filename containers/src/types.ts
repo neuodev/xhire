@@ -19,8 +19,8 @@ export interface Env {
 
 	/**
 	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1, R2
-	 * and Workers AI on this account, Apify, and GitHub. The tokens are set with
-	 * `wrangler secret put`.
+	 * and Workers AI on this account, Apify, GitHub, and Claude (through the Batch API, as
+	 * ANTHROPIC_MODE is left unset). The tokens are set with `wrangler secret put`.
 	 */
 	CLOUDFLARE_ACCOUNT_ID: string;
 	D1_DATABASE_ID: string;
@@ -28,6 +28,7 @@ export interface Env {
 	CLOUDFLARE_API_TOKEN: string;
 	APIFY_TOKEN: string;
 	GITHUB_TOKEN: string;
+	ANTHROPIC_API_KEY: string;
 
 	/**
 	 * One binding per live Worker Deployment Version, named UPPER_SNAKE of
