@@ -185,7 +185,6 @@ export type Tables = {
 		id: string;
 		orgId: string;
 		userId: string;
-		jobId: string | null;
 		title: string | null;
 		createdAt: number;
 		updatedAt: number;

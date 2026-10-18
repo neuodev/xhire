@@ -1,3 +1,4 @@
+import { AgentWorkflow } from "@/client/agent";
 import { ApplicationWorkflow } from "@/client/application";
 import { type Connection, Temporal } from "@/client/temporal";
 
@@ -6,14 +7,18 @@ import { type Connection, Temporal } from "@/client/temporal";
  *
  *   const workflows = new Workflows({ url, apiKey });
  *   await workflows.application.signal(applicationId, { kind: "applied" });
+ *   await workflows.agent.send(args, { kind: "message", id, text });
  *
  * It holds no connection (each call is one HTTPS request), so it is cheap to make per
  * request, as a Worker must.
  */
 export class Workflows {
 	readonly application: ApplicationWorkflow;
+	readonly agent: AgentWorkflow;
 
 	constructor(connection: Connection) {
-		this.application = new ApplicationWorkflow(new Temporal(connection));
+		const temporal = new Temporal(connection);
+		this.application = new ApplicationWorkflow(temporal);
+		this.agent = new AgentWorkflow(temporal);
 	}
 }

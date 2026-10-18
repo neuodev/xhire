@@ -5,6 +5,14 @@
  */
 import { BUILD_ID } from "@/version";
 
+export {
+	askAgent,
+	nameAgentSession,
+	openAgentSession,
+	runAgentTool,
+	saveAgentEvents,
+	snapshotJob,
+} from "@/activities/agent";
 export { loadApplication } from "@/activities/application";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";
 export { judgeCv, readCv } from "@/activities/cv";
