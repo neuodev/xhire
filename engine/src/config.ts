@@ -131,6 +131,17 @@ export const config = {
 			.parse({ secretKey: process.env.CLERK_SECRET_KEY }),
 	),
 
+	/**
+	 * The agent's live stream (@xhire/workflows, stream.ts), which the agent's pages watch as it
+	 * writes: web's Worker (https://xhire.net), or locally web's explorer (http://localhost:8787);
+	 * and the secret web shares with the engine to publish to it.
+	 */
+	stream: once(() =>
+		z
+			.strictObject({ url: z.url({ protocol: /^https?$/u }), secret: z.string().min(1) })
+			.parse({ url: process.env.STREAM_URL, secret: process.env.STREAM_SECRET }),
+	),
+
 	/** Apify runs the LinkedIn scrapers (activities/linkedin). */
 	apify: once(() =>
 		z.strictObject({ token: z.string().min(1) }).parse({ token: process.env.APIFY_TOKEN }),

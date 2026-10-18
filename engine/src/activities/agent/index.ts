@@ -9,13 +9,15 @@ import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
 import type { AgentArgs } from "@xhire/workflows";
 import { z } from "zod";
 
+import { Draft } from "@/agent/draft";
 import { blocksOf, historyOf } from "@/agent/history";
 import { AGENT_MAX_TOKENS, AGENT_MODEL } from "@/agent/model";
 import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
 import { jobSnapshot } from "@/agent/tools/jobs";
 import { ToolError, toClaude } from "@/agent/tools/tool";
-import { ask, tokensOf } from "@/clients/anthropic";
+import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
+import { publish } from "@/clients/stream";
 
 /**
  * The agent workflow's activities, each one retry-safe step: opening the session in D1, asking
@@ -78,9 +80,15 @@ export async function snapshotJob({
 	return jobSnapshot(session.orgId, jobId);
 }
 
-/** Keeps the events, in order; ones kept already, by their ids, are left as they were. */
+/**
+ * Keeps the events, in order; ones kept already, by their ids, are left as they were. Then tells
+ * the session's pages, which read them from D1 (and drop the draft they replace).
+ */
 export async function saveAgentEvents(events: AgentEvent[]): Promise<void> {
 	await models.agents.append(events);
+	const last = events.at(-1);
+	if (last === undefined) return;
+	await publish(last.sessionId, [{ kind: "saved", seq: last.seq }]);
 }
 
 /** Names the session, as the history lists it. */
@@ -99,13 +107,15 @@ export type AgentAnswer = { blocks: AgentBlock[]; stopReason: StopReason | null;
 
 /**
  * Asks the model for its next turn, from the session as D1 keeps it: its instructions, its
- * tools, and every event so far. Asked directly, never batched: the recruiter is waiting. The
- * instructions, the tools and the conversation so far are cached, so each turn pays full price
- * only for what is new since the last.
+ * tools, and every event so far. Asked directly, never batched: the recruiter is waiting, and
+ * watches the turn being written, streamed to their page (Draft). The instructions, the tools and
+ * the conversation so far are cached, so each turn pays full price only for what is new since the
+ * last.
  */
 export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 	const events = await models.agents.events({ sessionId: args.sessionId, after: 0 });
-	const message = await ask({
+	const draft = new Draft(args.sessionId);
+	const request: ClaudeRequest = {
 		model: AGENT_MODEL,
 		max_tokens: AGENT_MAX_TOKENS,
 		thinking: { type: "adaptive", display: "summarized" },
@@ -118,7 +128,9 @@ export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 		],
 		tools: AGENT_TOOLS.map(toClaude),
 		messages: cachedUpToHere(historyOf(events)),
-	});
+	};
+	const message = await streamed(request, (event) => draft.see(event));
+	await draft.end();
 	return {
 		blocks: blocksOf(message.content),
 		stopReason: message.stop_reason,

@@ -32,6 +32,17 @@ export interface Env {
 	ANTHROPIC_API_KEY: string;
 
 	/**
+	 * What the agent reaches (engine/src/config.ts): the web app's origin, for its jobs' links;
+	 * Clerk, for applicants' names (the secret key, web's); and web's live stream of the agent's
+	 * sessions, with the secret web shares with the engine. The secrets are set with
+	 * `wrangler secret put`.
+	 */
+	APP_URL: string;
+	CLERK_SECRET_KEY: string;
+	STREAM_URL: string;
+	STREAM_SECRET: string;
+
+	/**
 	 * One binding per live Worker Deployment Version, named UPPER_SNAKE of
 	 * <deployment>-<build>. Adding a version means adding it here, in wrangler.jsonc,
 	 * and in the containerBindings map.

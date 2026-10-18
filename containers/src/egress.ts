@@ -51,7 +51,7 @@ const HealthSchema = z.looseObject({ CpuLoad: z.number() });
  * library is needed. Recordings go over the S3 API to the bucket web and the engine use, under
  * recordings/ (the agent names each file). The Worker's vars say where everything is:
  *
- *                 production (top level)                     local (env.local)
+ *                 production (wrangler.jsonc)                local (.dev.vars)
  *   LiveKit       wss://<the VPS>                            ws://host.docker.internal:7880
  *   Redis         <the VPS>:6380, REDIS_TLS "true"           host.docker.internal:6379, "false"
  *   S3 endpoint   https://<account>.r2.cloudflarestorage.com http://host.docker.internal:9100 (r2dev)

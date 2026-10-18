@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { streamedAnswer } from "@test/claude";
 import { check, safe, safePromise } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import {
 	outputFormat,
 	received,
 	send,
+	streamed,
 	submit,
 } from "@/clients/anthropic";
 
@@ -152,6 +154,54 @@ describe("ask", () => {
 		const limited = (await safePromise(ask(request))).error();
 		expect(limited).toBeInstanceOf(Error);
 		expect(limited).not.toBeInstanceOf(ApplicationFailure);
+	});
+});
+
+describe("streamed", () => {
+	it("hands over each event as Claude writes, and returns the whole message", async () => {
+		const fetch = serve([
+			{
+				method: "POST",
+				path: "/v1/messages",
+				response: () =>
+					streamedAnswer(
+						{
+							content: [{ type: "text", text: "Hello there" }],
+							stop_reason: "end_turn",
+							usage: {
+								input_tokens: 10,
+								output_tokens: 2,
+								cache_creation_input_tokens: null,
+								cache_read_input_tokens: null,
+							},
+						},
+						{ 0: ["Hello", " there"] },
+					),
+			},
+		]);
+		const seen: string[] = [];
+
+		const message = await streamed(request, (event) => seen.push(event.type));
+
+		expect(message.content).toMatchObject([{ type: "text", text: "Hello there" }]);
+		expect(message.stop_reason).toBe("end_turn");
+		expect(seen.filter((type) => type === "content_block_delta")).toHaveLength(2);
+		const [, init] = fetch.mock.calls.at(0) ?? [];
+		expect(JSON.parse(String(init?.body))).toMatchObject({ stream: true });
+	});
+
+	it("fails for good on a request the API rejects", async () => {
+		serve([
+			{
+				method: "POST",
+				path: "/v1/messages",
+				response: () => Response.json({ error: { message: "bad" } }, { status: 400 }),
+			},
+		]);
+
+		expect((await failureOf(streamed(request, () => undefined))).type).toBe(
+			"ClaudeRequestRejected",
+		);
 	});
 });
 

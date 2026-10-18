@@ -36,6 +36,10 @@ export class EngineContainer extends Container<Env> {
 				APIFY_TOKEN: this.env.APIFY_TOKEN,
 				GITHUB_TOKEN: this.env.GITHUB_TOKEN,
 				ANTHROPIC_API_KEY: this.env.ANTHROPIC_API_KEY,
+				APP_URL: this.env.APP_URL,
+				CLERK_SECRET_KEY: this.env.CLERK_SECRET_KEY,
+				STREAM_URL: this.env.STREAM_URL,
+				STREAM_SECRET: this.env.STREAM_SECRET,
 				// The payload codec's bucket, over R2's S3 API, and its Redis cache: Egress's own.
 				R2_S3_ENDPOINT: this.env.R2_S3_ENDPOINT,
 				R2_ACCESS_KEY_ID: this.env.R2_ACCESS_KEY_ID,

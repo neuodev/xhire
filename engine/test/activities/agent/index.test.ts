@@ -1,4 +1,5 @@
 import { session } from "@test/agent/fixtures";
+import { type Answer, streamedAnswer } from "@test/claude";
 import { memoryDb } from "@test/db";
 import { models } from "@xhire/db/node";
 import type { AgentEvent } from "@xhire/db/schemas";
@@ -17,9 +18,41 @@ beforeAll(() => {
 	memoryDb();
 });
 
+/** Where the test's live stream is. */
+const STREAM_URL = "http://localhost:8787";
+
+/**
+ * Stands in for Claude, which answers with `answer` streamed, and the live stream, which takes
+ * every publish; returns the mock to inspect both.
+ */
+function serve(answer: Answer = { content: [], stop_reason: "end_turn", usage: USAGE }) {
+	return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		if (String(input).startsWith(STREAM_URL)) return new Response(null, { status: 204 });
+		return streamedAnswer(answer, { 1: ["You have ", "no jobs yet."] });
+	});
+}
+
+/** What a turn took. */
+const USAGE = {
+	input_tokens: 100,
+	output_tokens: 20,
+	cache_creation_input_tokens: 3_000,
+	cache_read_input_tokens: null,
+};
+
+/** What was published to the live stream, one batch per publish. */
+function published(fetch: ReturnType<typeof serve>): unknown[] {
+	return fetch.mock.calls
+		.filter(([input]) => String(input).startsWith(STREAM_URL))
+		.map(([, init]) => JSON.parse(String(init?.body)));
+}
+
 beforeEach(() => {
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
 	vi.stubEnv("APP_URL", "https://xhire.net");
+	vi.stubEnv("STREAM_URL", STREAM_URL);
+	vi.stubEnv("STREAM_SECRET", "stream-secret");
+	serve();
 });
 
 afterEach(() => {
@@ -98,27 +131,14 @@ describe("askAgent", () => {
 		const args = session();
 		await openAgentSession({ args, now: 1 });
 		await saveAgentEvents([said(args.sessionId, 1, "How many jobs do we have?")]);
-		const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-			Response.json({
-				id: "msg_1",
-				type: "message",
-				role: "assistant",
-				model: "claude-sonnet-5-5",
-				content: [
-					{ type: "thinking", thinking: "List them.", signature: "sig" },
-					{ type: "tool_use", id: "toolu_01", name: "list-jobs", input: {} },
-				],
-				stop_reason: "tool_use",
-				stop_sequence: null,
-				stop_details: null,
-				usage: {
-					input_tokens: 100,
-					output_tokens: 20,
-					cache_creation_input_tokens: 3_000,
-					cache_read_input_tokens: null,
-				},
-			}),
-		);
+		const fetch = serve({
+			content: [
+				{ type: "thinking", thinking: "List them.", signature: "sig" },
+				{ type: "tool_use", id: "toolu_01", name: "list-jobs", input: {} },
+			],
+			stop_reason: "tool_use",
+			usage: USAGE,
+		});
 
 		const answer = await askAgent(args);
 
@@ -130,7 +150,8 @@ describe("askAgent", () => {
 			stopReason: "tool_use",
 			tokens: { inputTokens: 100, outputTokens: 20, cacheWriteTokens: 3_000, cacheReadTokens: 0 },
 		});
-		const [, init] = fetch.mock.calls.at(0) ?? [];
+		const [, init] =
+			fetch.mock.calls.find(([input]) => !String(input).startsWith(STREAM_URL)) ?? [];
 		const body = JSON.parse(String(init?.body));
 		expect(body).toMatchObject({
 			model: "claude-sonnet-5-5",
@@ -150,6 +171,47 @@ describe("askAgent", () => {
 			],
 		});
 		expect(body.tools.map((tool: { name: string }) => tool.name)).toContain("publish-job");
+	});
+
+	it("streams the turn to the session's pages as it is written, before it returns", async () => {
+		const args = session();
+		await openAgentSession({ args, now: 1 });
+		await saveAgentEvents([said(args.sessionId, 1, "How many jobs do we have?")]);
+		const fetch = serve({
+			content: [
+				{ type: "thinking", thinking: "List them.", signature: "sig" },
+				{ type: "text", text: "You have no jobs yet." },
+			],
+			stop_reason: "end_turn",
+			usage: USAGE,
+		});
+
+		await askAgent(args);
+
+		// The reply came in two pieces, joined as they arrived together.
+		expect(published(fetch).at(-1)).toEqual([
+			{ kind: "delta", draft: expect.any(String), index: 0, block: "thinking", text: "List them." },
+			{
+				kind: "delta",
+				draft: expect.any(String),
+				index: 1,
+				block: "text",
+				text: "You have no jobs yet.",
+			},
+		]);
+	});
+});
+
+describe("saveAgentEvents", () => {
+	it("tells the session's pages how far D1 has the session", async () => {
+		const args = session();
+		await openAgentSession({ args, now: 1 });
+		const fetch = serve();
+
+		await saveAgentEvents([said(args.sessionId, 1, "Hi"), said(args.sessionId, 2, "Anyone?")]);
+		await saveAgentEvents([]);
+
+		expect(published(fetch)).toEqual([[{ kind: "saved", seq: 2 }]]);
 	});
 });
 

@@ -4,6 +4,7 @@ import type {
 	JSONOutputFormat,
 	Message,
 	MessageCreateParamsNonStreaming,
+	MessageStreamEvent,
 } from "@anthropic-ai/sdk/resources/messages";
 import type { MessageBatchResult } from "@anthropic-ai/sdk/resources/messages/batches";
 import { ApplicationFailure } from "@temporalio/activity";
@@ -74,6 +75,21 @@ export async function send({ id, request }: { id: string; request: ClaudeRequest
 /** Asks the Messages API, which answers in the same call. */
 export async function ask(request: ClaudeRequest): Promise<Message> {
 	return await call(() => client().messages.create(request));
+}
+
+/**
+ * Asks the Messages API, streaming its answer: `see` gets each event as Claude writes it, and the
+ * whole message comes back once it ends, as `ask` would return it.
+ */
+export async function streamed(
+	request: ClaudeRequest,
+	see: (event: MessageStreamEvent) => void,
+): Promise<Message> {
+	return await call(async () => {
+		const stream = client().messages.stream(request);
+		for await (const event of stream) see(event);
+		return await stream.finalMessage();
+	});
 }
 
 /** Puts the request in a batch of its own, and returns the batch's id. */
