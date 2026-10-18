@@ -28,13 +28,14 @@ The SVGs are outlined, so none needs a font. The web app's icons live in `web/sr
 (`icon.svg`, `favicon.ico`, `apple-icon.png`) and the mark as a component in
 `web/src/components/logo.tsx`.
 
-Emails cannot show SVG, so they load PNGs from the `xhire-assets` bucket: `logo/ar.png` and
-`logo/en.png`, at twice their shown size. Rebuilt from the repository root with:
+Emails show the logo on a dark band and cannot show SVG, so they load white PNGs from the
+`xhire-assets` bucket: `logo/white/ar.png` and `logo/white/en.png`, at twice their shown size.
+Rebuilt from the repository root with:
 
 ```sh
-rsvg-convert -w 386 brand/black/arabic.svg -o /tmp/ar.png
-rsvg-convert -w 262 brand/black/horizontal.svg -o /tmp/en.png
-for l in ar en; do pnpm -C web exec wrangler r2 object put xhire-assets/logo/$l.png --file /tmp/$l.png --content-type image/png --remote; done
+rsvg-convert -w 386 brand/white/arabic.svg -o /tmp/ar.png
+rsvg-convert -w 262 brand/white/horizontal.svg -o /tmp/en.png
+for l in ar en; do pnpm -C web exec wrangler r2 object put xhire-assets/logo/white/$l.png --file /tmp/$l.png --content-type image/png --remote; done
 ```
 
 ## Rules

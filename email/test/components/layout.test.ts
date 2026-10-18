@@ -10,7 +10,7 @@ describe("Layout", () => {
 	it.each(LOCALES)("writes %s in its direction, with its logo", async (locale) => {
 		const { html } = await renderEmail({ ...SAMPLES.hello, locale });
 		expect(html).toContain(`dir="${DIRECTION[locale]}"`);
-		expect(html).toContain(`https://assets.xhire.net/logo/${locale}.png`);
+		expect(html).toContain(`https://assets.xhire.net/logo/white/${locale}.png`);
 	});
 
 	it("inlines every Tailwind class", async () => {

@@ -1,7 +1,18 @@
 /** The frame every email shares: the logo and content on a card, in the reader's language. */
 import type { Locale, Localized } from "@xhire/common";
 import type { ReactNode } from "react";
-import { Body, Container, Head, Html, Img, Link, Preview, Tailwind, Text } from "react-email";
+import {
+	Body,
+	Container,
+	Head,
+	Html,
+	Img,
+	Link,
+	Preview,
+	Section,
+	Tailwind,
+	Text,
+} from "react-email";
 import { MESSAGES } from "@/messages";
 import { TAILWIND } from "@/tailwind";
 
@@ -11,7 +22,10 @@ const SITE_URL = "https://xhire.net";
 /** The public xhire-assets R2 bucket. */
 const ASSETS_URL = "https://assets.xhire.net";
 
-/** Shown size of each logo, `logo/<locale>.png`: half the PNG, with a 29px mark in both. */
+/** White logos for the card's dark band, built from `brand/white`. */
+const LOGO_DIR = `${ASSETS_URL}/logo/white`;
+
+/** Shown size of each logo, `<locale>.png`: half the PNG, with a 29px mark in both. */
 const LOGO_SIZE_PX: Localized<{ width: number; height: number }> = {
 	ar: { width: 193, height: 40 },
 	en: { width: 131, height: 30 },
@@ -43,20 +57,29 @@ export function Layout({ locale, preview, children }: LayoutProps) {
 					<Container
 						dir={dir}
 						width={CARD_WIDTH_PX}
-						className="w-full rounded-md border border-solid border-hairline bg-canvas-elevated p-8"
+						className="w-full rounded-md border border-solid border-hairline bg-canvas-elevated"
 					>
-						<Img
-							src={`${ASSETS_URL}/logo/${locale}.png`}
-							{...LOGO_SIZE_PX[locale]}
-							alt={MESSAGES[locale].layout.name}
-							className="mb-6 h-auto max-w-full"
-						/>
-						{children}
+						<Band locale={locale} />
+						<Section className="p-8">{children}</Section>
 					</Container>
 					<Footer />
 				</Body>
 			</Tailwind>
 		</Html>
+	);
+}
+
+/** The card's dark top strip, with the logo aligned to the content's start. */
+function Band({ locale }: { locale: Locale }) {
+	return (
+		<Section className="rounded-t-md bg-primary px-8 py-6">
+			<Img
+				src={`${LOGO_DIR}/${locale}.png`}
+				{...LOGO_SIZE_PX[locale]}
+				alt={MESSAGES[locale].layout.name}
+				className="h-auto max-w-full"
+			/>
+		</Section>
 	);
 }
 
