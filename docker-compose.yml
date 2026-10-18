@@ -1,6 +1,7 @@
-# Local Temporal stack: the custom server from ./temporal (SQLite persistence, MinIO
-# archival, Worker Controller enabled), a one-shot namespace bootstrap, and the Web UI.
-# MinIO stands in for R2, which is S3-compatible and is the archival target on the VPS.
+# Local stack: the custom Temporal server from ./temporal (SQLite persistence, archival to
+# the xhire bucket, Worker Controller enabled), a one-shot namespace bootstrap, and the Web UI;
+# LiveKit, Redis and Egress for calls; and r2dev, which stands in for R2's S3 API over web's
+# local bucket. On the VPS, Temporal archives to R2's xhire bucket the same way.
 #
 # Clients authenticate with a JWT (`Authorization: Bearer …`, which is what the SDKs and
 # CLI send for an API key). Before the first `docker compose up`:
@@ -10,46 +11,11 @@
 name: xhire
 
 services:
-  # S3-compatible archival target for closed workflows. Console at http://localhost:9001
-  # (minioadmin / minioadmin).
-  minio:
-    image: minio/minio:RELEASE.2025-04-08T15-41-24Z
-    container_name: xhire-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # One bucket for all Temporal data; archived histories and visibility records live under
-  # the `archive/history` and `archive/visibility` prefixes.
-  minio-init:
-    image: minio/mc:RELEASE.2025-04-08T15-39-49Z
-    container_name: xhire-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        mc alias set local http://minio:9000 minioadmin minioadmin &&
-        mc mb --ignore-existing local/temporal-data
-    restart: "no"
-
-  # The local R2 over the S3 API (r2dev/), for Egress's uploads: it writes into web's local
-  # bucket, the files `pnpm web dev` keeps under web/.wrangler/state/v3/r2, so recordings sit in
-  # the same `xhire` bucket web's Worker and the engine read. That bucket exists once web has
-  # stored a first file (a CV upload). http://localhost:9100/xhire/<key> reads an object back.
+  # The local R2 over the S3 API (r2dev/): it stores into web's local bucket, the files
+  # `pnpm web dev` keeps under web/.wrangler/state/v3/r2, so everything sits in the one `xhire`
+  # bucket web's Worker and the engine read: Egress's recordings under recordings/, Temporal's
+  # archive under temporal/archive/. It creates the bucket when web has not yet, as Miniflare
+  # would. http://localhost:9100/xhire/<key> reads an object back.
   r2dev:
     build:
       context: .
@@ -74,8 +40,7 @@ services:
     container_name: xhire-temporal
     restart: unless-stopped
     depends_on:
-      minio-init:
-        condition: service_completed_successfully
+      - r2dev
     environment:
       - DB=sqlite
       # For the sqlite plugin these are file paths, not database names.
@@ -89,11 +54,13 @@ services:
       - TEMPORAL_BROADCAST_ADDRESS=127.0.0.1
       # internal-frontend is not in the server's default set.
       - TEMPORAL_SERVICES=frontend,internal-frontend,history,matching,worker
-      # AWS SDK credential chain, read by the s3store archival provider.
-      - AWS_REGION=us-east-1
-      - AWS_ACCESS_KEY_ID=minioadmin
-      - AWS_SECRET_ACCESS_KEY=minioadmin
-      - ARCHIVE_S3_ENDPOINT=http://minio:9000
+      # AWS SDK credential chain, read by the s3store archival provider: r2dev checks no
+      # credentials, but the SDK signs every request, so it gets the dev pair; R2's one region
+      # is `auto`.
+      - AWS_REGION=auto
+      - AWS_ACCESS_KEY_ID=devkey
+      - AWS_SECRET_ACCESS_KEY=secret
+      - ARCHIVE_S3_ENDPOINT=http://r2dev:9100
       # Without this the server renders its embedded template, whose archival provider is
       # filestore, so the s3 scheme never registers and `--history-uri s3://...` is rejected.
       - TEMPORAL_SERVER_CONFIG_FILE_PATH=/etc/temporal/config/config_template.yaml
@@ -120,10 +87,9 @@ services:
   # Creates the `default` namespace once the server is up; on later boots, re-applies the
   # settings so editing them here takes effect.
   #
-  # The archival URIs must not end in a slash: Temporal builds keys as
-  # `<uri-path>/<namespaceId>/...`, and MinIO rejects the resulting `//` with
-  # XMinioInvalidObjectName. A URI is immutable once set, so fixing a bad one means
-  # deleting and recreating the namespace.
+  # The archival URIs are s3://<bucket>/<prefix>, and must not end in a slash: Temporal builds
+  # keys as `<uri-path>/<namespaceId>/...`, and a `//` in a key is refused by S3 stores. A URI is
+  # immutable once set, so changing one means deleting and recreating the namespace.
   temporal-init:
     image: temporalio/admin-tools:1.32.0
     container_name: xhire-temporal-init
@@ -146,9 +112,9 @@ services:
         temporal operator namespace $$action -n default \
           --retention 30d \
           --history-archival-state enabled \
-          --history-uri s3://temporal-data/archive/history \
+          --history-uri s3://xhire/temporal/archive/history \
           --visibility-archival-state enabled \
-          --visibility-uri s3://temporal-data/archive/visibility
+          --visibility-uri s3://xhire/temporal/archive/visibility
     restart: "no"
 
   # Real-time rooms for our agent: job creation now, live interviews later. Signalling on
@@ -267,8 +233,8 @@ configs:
   # trimmed to the sqlite branch. Differences from upstream, to re-apply when bumping the
   # server version:
   #   - `archival:` and `namespaceDefaults:` use s3store instead of filestore, so closed
-  #     workflows archive into MinIO. Credentials come from the AWS SDK env vars on the
-  #     temporal service.
+  #     workflows archive into the xhire bucket, through r2dev. Credentials come from the AWS
+  #     SDK env vars on the temporal service.
   #   - `global.authorization` turns on the built-in JWT authorizer and claim mapper.
   #   - `services` adds internal-frontend and pins every role but frontend to loopback.
   temporal_config:
@@ -405,10 +371,10 @@ configs:
         archival:
           history:
             state: "enabled"
-            URI: "s3://temporal-data/archive/history"
+            URI: "s3://xhire/temporal/archive/history"
           visibility:
             state: "enabled"
-            URI: "s3://temporal-data/archive/visibility"
+            URI: "s3://xhire/temporal/archive/visibility"
       # === /FORK POINT ======================================================
 
       dynamicConfigClient:
@@ -473,8 +439,6 @@ configs:
 
 volumes:
   temporal_data:
-    driver: local
-  minio_data:
     driver: local
 
 # A fixed name, instead of compose's generated `<project>_default`, so containers from other
