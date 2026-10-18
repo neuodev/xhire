@@ -18,7 +18,7 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
-import { type Plan, StoredPlanSchema } from "@/interview/plan";
+import { callPlan, callSections, type Plan, StoredPlanSchema } from "@/interview/plan";
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -214,6 +214,7 @@ describe("storePlan", () => {
 			model: "claude-sonnet-5-5",
 			prompt: "prompts/0b6f/interviews/7c1e/plan.txt",
 			createdAt: NOW,
+			sections: callPlan(plan()),
 			plan: plan(),
 		};
 
@@ -226,9 +227,9 @@ describe("storePlan", () => {
 });
 
 describe("saveInterview, endInterview, expireInterview", () => {
-	it("invite the candidate in D1, then end the interview, or expire it", async () => {
+	it("invite the candidate in D1, with the plan's sections, then end the interview, or expire it", async () => {
 		const { applicationId } = await sara();
-		const invitation: Omit<NewInterview, "id"> = {
+		const invitation: Omit<NewInterview, "id" | "sections"> = {
 			applicationId,
 			kind: "screening",
 			plan: "interviews/0b6f/plan.json",
@@ -236,8 +237,13 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			expiresAt: NOW + 1,
 		};
 		const ended = crypto.randomUUID();
-		await saveInterview({ ...invitation, id: ended });
+		const call = callPlan(plan());
+		const sections = callSections(call, () => crypto.randomUUID());
+		await saveInterview({ ...invitation, id: ended, sections });
 
+		expect((await models.interviews.sections(ended)).map(({ name }) => name)).toEqual(
+			call.map(({ name }) => name),
+		);
 		await endInterview({ id: ended, reason: "covered", endedAt: NOW });
 
 		expect(await models.interviews.get(ended)).toMatchObject({
@@ -247,7 +253,12 @@ describe("saveInterview, endInterview, expireInterview", () => {
 
 		const other = await loadApplication(await application({ linkedin: "omar" }));
 		const expired = crypto.randomUUID();
-		await saveInterview({ ...invitation, applicationId: other.applicationId, id: expired });
+		await saveInterview({
+			...invitation,
+			applicationId: other.applicationId,
+			id: expired,
+			sections: [],
+		});
 		await expireInterview({ id: expired, endedAt: NOW + 1 });
 		expect(await models.interviews.get(expired)).toMatchObject({ status: "expired" });
 	});

@@ -15,7 +15,13 @@ import type { Applicant } from "@/activities/application";
 import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
-import type { PlanAnswer, StoredPlan } from "@/interview/plan";
+import {
+	callPlan,
+	callSections,
+	PLAN_VERSION,
+	type PlanAnswer,
+	type StoredPlan,
+} from "@/interview/plan";
 import type { ModelRequest } from "@/screening/screened";
 
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
@@ -829,22 +835,33 @@ describe("the screening interview", () => {
 			{
 				key,
 				plan: {
-					version: 1,
+					version: PLAN_VERSION,
 					model: "claude-sonnet-5-5",
 					prompt,
 					createdAt: expect.any(Number),
+					sections: callPlan(plan()),
 					plan: plan(),
 				},
 			},
 		]);
+		const uuid = expect.stringMatching(/^[0-9a-f-]{36}$/);
 		expect(interview).toEqual({
-			id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			id: uuid,
 			applicationId: held?.applicationId,
 			kind: "screening",
 			plan: key,
 			invitedAt: expect.any(Number),
 			expiresAt: interview.invitedAt + WEEK_MS,
+			sections: expect.any(Array),
 		});
+		// The call's sections, Sonnet's then ours, each with its questions, named by the workflow's uuid4.
+		expect(interview.sections).toEqual(
+			callSections(callPlan(plan()), () => "id").map(({ questions, ...section }) => ({
+				...section,
+				id: uuid,
+				questions: questions.map((asked) => ({ ...asked, id: uuid })),
+			})),
+		);
 
 		expect(usage.filter(({ phase }) => phase === "interview")).toEqual([
 			expect.objectContaining({

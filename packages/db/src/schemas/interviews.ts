@@ -1,9 +1,15 @@
-import { INTERVIEW_END_REASONS, INTERVIEW_KINDS } from "@xhire/common";
+import {
+	INTERVIEW_END_REASONS,
+	INTERVIEW_KINDS,
+	QUESTION_PRIORITIES,
+	QUESTION_STATUSES,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
  * The interviews a candidate is invited to (the interviews table): one of each kind per
- * application, from the invitation to its end.
+ * application, from the invitation to its end; and each interview's plan as the call follows
+ * it, its sections (interview_sections) and their questions (interview_questions).
  */
 
 /**
@@ -32,8 +38,50 @@ export const InterviewSchema = z.strictObject({
 
 export type Interview = z.infer<typeof InterviewSchema>;
 
-/** An invitation, as the engine makes one. */
+/** A question of a section, and where the call stands with it. */
+export const InterviewQuestionSchema = z.strictObject({
+	id: z.uuid(),
+	sectionId: z.uuid(),
+	/** Where it comes in its section: 0 first. */
+	position: z.number().int().nonnegative(),
+	/** The question, as the agent asks it. Never shown to the candidate. */
+	question: z.string().min(1),
+	priority: z.enum(QUESTION_PRIORITIES),
+	/** The minutes the plan gives it. */
+	minutes: z.number().int().positive(),
+	status: z.enum(QUESTION_STATUSES),
+	startedAt: z.number().int().nullable(),
+	endedAt: z.number().int().nullable(),
+});
+
+export type InterviewQuestion = z.infer<typeof InterviewQuestionSchema>;
+
+/** A section of an interview, in order, with its questions in order. */
+export const InterviewSectionSchema = z.strictObject({
+	id: z.uuid(),
+	interviewId: z.uuid(),
+	/** As the interview's plan names it: resume-walkthrough, culture-fit, … */
+	name: z.string().min(1),
+	/** Where it comes in the interview: 0 first. */
+	position: z.number().int().nonnegative(),
+	questions: z.array(InterviewQuestionSchema),
+});
+
+export type InterviewSection = z.infer<typeof InterviewSectionSchema>;
+
+/** A question as the plan gives it: pending, until the call reaches it. */
+export type NewInterviewQuestion = Pick<
+	InterviewQuestion,
+	"id" | "position" | "question" | "priority" | "minutes"
+>;
+
+/** A section as the plan gives it, with its questions. */
+export type NewInterviewSection = Pick<InterviewSection, "id" | "name" | "position"> & {
+	questions: NewInterviewQuestion[];
+};
+
+/** An invitation, as the engine makes one: the interview, and its sections from the plan. */
 export type NewInterview = Pick<
 	Interview,
 	"id" | "applicationId" | "kind" | "plan" | "invitedAt" | "expiresAt"
->;
+> & { sections: NewInterviewSection[] };

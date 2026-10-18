@@ -27,21 +27,26 @@ import { z } from "zod";
  */
 
 /** One rule, checked: why it holds or breaks, then whether it does. */
-const CheckSchema = z.strictObject({
+const checkShape = {
 	rationale: z
 		.string()
 		.describe("Briefly, where the answer above shows that this holds or breaks. Write this first."),
 	isSatisfied: z.boolean().describe("Whether it holds, as the rationale shows."),
-});
+};
 
-export type Check = z.infer<typeof CheckSchema>;
+export type Check = z.infer<z.ZodObject<typeof checkShape>>;
 
 /**
  * A check for one rule, phrased as a yes-or-no question the model answers about what it just
  * wrote: `check("Is every question open-ended?")`.
+ *
+ * A fresh object each time, never one shared schema described again: a JSON Schema built with
+ * shared definitions (`z.toJSONSchema(…, { reused: "ref" })`, as Anthropic's SDK builds it)
+ * would point every check at the one definition, and the question, its description, would be
+ * lost.
  */
 export function check(question: string) {
-	return CheckSchema.describe(question);
+	return z.strictObject(checkShape).describe(question);
 }
 
 /** A check the model said fails: its key in the checks, and the model's own reason. */

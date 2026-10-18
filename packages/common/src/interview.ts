@@ -26,3 +26,22 @@ export const INTERVIEW_END_REASONS = [
 ] as const;
 
 export type InterviewEndReason = (typeof INTERVIEW_END_REASONS)[number];
+
+/**
+ * An interview is held in sections, each a subset of its questions; which sections there are
+ * is each kind's plan's to say (the screening interview's: the engine's interview/plan.ts).
+ */
+
+/** Whether the agent always asks a question, or only while time is left. */
+export const QUESTION_PRIORITIES = ["must", "if-time"] as const;
+
+export type QuestionPriority = (typeof QUESTION_PRIORITIES)[number];
+
+/**
+ * Where a question stands during the call, as the agent marks it: pending (not reached),
+ * in-progress, done, or skipped (time ran out, or the agent moved on). A section is done once
+ * every question of it is done or skipped.
+ */
+export const QUESTION_STATUSES = ["pending", "in-progress", "done", "skipped"] as const;
+
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number];

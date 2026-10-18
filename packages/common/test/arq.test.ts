@@ -14,6 +14,19 @@ describe("check", () => {
 		expect(schema.additionalProperties).toBe(false);
 	});
 
+	it("keeps each check's question when several share a schema built with shared definitions", () => {
+		// As Anthropic's SDK builds a schema (zodOutputFormat): z.toJSONSchema with reused: "ref".
+		const checks = z.strictObject({
+			open: check("Is every question open-ended?"),
+			timed: check("Do the questions fit in 13 minutes?"),
+		});
+
+		const json = JSON.stringify(z.toJSONSchema(checks, { reused: "ref" }));
+
+		expect(json).toContain("Is every question open-ended?");
+		expect(json).toContain("Do the questions fit in 13 minutes?");
+	});
+
 	it("reads a check, and refuses one with a field it does not know", () => {
 		expect(open.parse({ rationale: "Each asks how.", isSatisfied: true })).toEqual({
 			rationale: "Each asks how.",

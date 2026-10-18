@@ -2,7 +2,10 @@ import { ActivityFailure, ApplicationFailure, log, uuid4 } from "@temporalio/wor
 import { type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
+import type { CallSection } from "@/interview/fixed";
 import {
+	callPlan,
+	callSections,
 	PLAN_MODEL,
 	PLAN_VERSION,
 	type PlanAnswer,
@@ -67,8 +70,8 @@ export async function invite(state: ApplicationState): Promise<void> {
 	const result = await safeAsync(async () => {
 		const applicant = await loadApplication(applicationId);
 		const interviewId = uuid4();
-		const plan = await writePlan(applicant, interviewId);
-		if (plan === null) return null;
+		const written = await writePlan(applicant, interviewId);
+		if (written === null) return null;
 		// The workflow's clock, which replays the same.
 		const invitedAt = Date.now();
 		const expiresAt = invitedAt + INVITATION_MS;
@@ -76,9 +79,11 @@ export async function invite(state: ApplicationState): Promise<void> {
 			id: interviewId,
 			applicationId,
 			kind: "screening",
-			plan,
+			plan: written.key,
 			invitedAt,
 			expiresAt,
+			// Named by the workflow's uuid4, which replays the same, so a retry writes the same rows.
+			sections: callSections(written.sections, uuid4),
 		});
 		return { id: interviewId, expiresAt };
 	});
@@ -98,9 +103,13 @@ export async function invite(state: ApplicationState): Promise<void> {
 /**
  * Writes the interview's plan: reads its sources, stores the text Sonnet reads, then asks Sonnet
  * up to MAX_PLAN_ATTEMPTS times, recording what each answer cost, and stores the first plan that
- * breaks no rule. The key of the plan stored, or null when none was.
+ * breaks no rule, with the call it makes (interview/plan.ts, `callPlan`: Sonnet's sections, then
+ * ours). The key it is stored under and the call's sections, or null when no plan was kept.
  */
-async function writePlan(applicant: Applicant, interviewId: string): Promise<string | null> {
+async function writePlan(
+	applicant: Applicant,
+	interviewId: string,
+): Promise<{ key: string; sections: CallSection[] } | null> {
 	const { applicationId } = applicant;
 	const message = await readPlanSources({ applicant, now: Date.now() });
 	const prompt = promptKey(applicationId, "interviews", interviewId, "plan");
@@ -124,15 +133,17 @@ async function writePlan(applicant: Applicant, interviewId: string): Promise<str
 			continue;
 		}
 		const key = planKey(applicationId, interviewId);
+		const sections = callPlan(planned.plan);
 		const plan: StoredPlan = {
 			version: PLAN_VERSION,
 			model: PLAN_MODEL,
 			prompt,
 			createdAt: now,
+			sections,
 			plan: planned.plan,
 		};
 		await storePlan({ key, plan });
-		return key;
+		return { key, sections };
 	}
 	return null;
 }
