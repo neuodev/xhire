@@ -1,8 +1,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "xhire",
-	// No account_id: wrangler reads the account that holds the xhire.net zone from
-	// CLOUDFLARE_ACCOUNT_ID: the deploy workflow sets it, and `pnpm web release` checks it is set.
+	// The account that holds the xhire.net zone.
+	"account_id": "71ff617ac9880739917258ea4cde751b",
 	"routes": [{ "pattern": "xhire.net", "custom_domain": true }],
 	// Written by `opennextjs-cloudflare build`.
 	"main": ".open-next/worker.js",
