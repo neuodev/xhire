@@ -1,6 +1,7 @@
 import { cx } from "class-variance-authority";
 import Image, { type StaticImageData } from "next/image";
 
+import access from "@/components/call/drawings/access.svg";
 import blocked from "@/components/call/drawings/blocked.svg";
 import busy from "@/components/call/drawings/busy.svg";
 import devices from "@/components/call/drawings/devices.svg";
@@ -43,6 +44,11 @@ export function Paused() {
  */
 const THEMED =
 	"invert hue-rotate-180 in-data-[theme=dark]:invert-0 in-data-[theme=dark]:hue-rotate-0 dark:in-data-[theme=system]:invert-0 dark:in-data-[theme=system]:hue-rotate-0";
+
+/** Our mark with the camera and the mic it asks for in orbit around it. */
+export function Access() {
+	return <Image src={access} alt="" className={cx("w-56", THEMED)} />;
+}
 
 /** A drawing as wide as its place allows; decorative, so hidden from screen readers. */
 function Picture({ src }: { src: StaticImageData }) {

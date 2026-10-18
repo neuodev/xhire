@@ -35,15 +35,6 @@ export const MICROPHONE = {
 	voiceIsolation: false,
 } satisfies AudioCaptureOptions;
 
-/**
- * How long a prompt can go unanswered, in milliseconds, before we suspect it is hidden: after a
- * few dismissals, Chrome shows only an icon in the address bar.
- */
-const PROMPT_HIDDEN_MS = 6000;
-
-/** The browser's prompt while the devices open: on screen, or likely hidden. */
-export type Prompt = "asking" | "hidden";
-
 /** Both devices, open and live. */
 export type Tracks = { camera: LocalVideoTrack; microphone: LocalAudioTrack };
 
@@ -81,23 +72,19 @@ export function usePreview(): { preview: Preview; retry: () => void } {
 	return { preview, retry };
 }
 
-/** The browser's prompt while the devices open, or null when it shows none. */
-export function usePrompt(): Prompt | null {
-	const [prompt, setPrompt] = useState<Prompt | null>(null);
+/** Whether the browser shows its prompt while the devices open. */
+export function usePrompt(): boolean {
+	const [asking, setAsking] = useState(false);
 	useEffect(() => {
-		let timer: ReturnType<typeof setTimeout> | undefined;
 		let mounted = true;
-		void prompting().then((asking) => {
-			if (!asking || !mounted) return;
-			setPrompt("asking");
-			timer = setTimeout(() => setPrompt("hidden"), PROMPT_HIDDEN_MS);
+		void prompting().then((prompts) => {
+			if (mounted) setAsking(prompts);
 		});
 		return () => {
 			mounted = false;
-			clearTimeout(timer);
 		};
 	}, []);
-	return prompt;
+	return asking;
 }
 
 /** Opens both devices, or says why they did not open. */

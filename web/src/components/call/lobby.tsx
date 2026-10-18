@@ -14,7 +14,7 @@ import { Checklist } from "@/components/call/checklist";
 import { useVoice } from "@/components/call/checks";
 import { chime } from "@/components/call/chime";
 import { handOver, type Tracks, usePreview, usePrompt } from "@/components/call/devices";
-import { Drawing } from "@/components/call/drawing";
+import { Access, Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { type Problem, type Reason, refused } from "@/components/call/problems";
 import { Voice } from "@/components/call/voice";
@@ -55,16 +55,19 @@ function Shell({ children }: { children: ReactNode }) {
 	);
 }
 
-/** The lobby's shape while the devices open. */
+/** While the devices open: the browser's prompt pointed out, or the lobby's shape when it asks nothing. */
 function Opening({ title }: { title: string }) {
+	if (!usePrompt()) return <Loading title={title} />;
+	return <Asking />;
+}
+
+/** The lobby's shape while the devices open. */
+function Loading({ title }: { title: string }) {
 	const t = useTranslations("call.lobby");
 	return (
 		<Shell>
 			<div role="status" className="flex flex-col gap-3">
-				<div className="relative">
-					<Skeleton className="aspect-video w-full rounded-lg" />
-					<Asking />
-				</div>
+				<Skeleton className="aspect-video w-full rounded-lg" />
 				<Skeleton className="h-9 w-full" />
 				<span className="sr-only">{t("opening")}</span>
 			</div>
@@ -76,15 +79,16 @@ function Opening({ title }: { title: string }) {
 	);
 }
 
-/** Points to the browser's prompt, then to its address bar icon once it may be hidden. */
+/** Points to the browser's prompt, a little above the middle at any height. */
 function Asking() {
 	const t = useTranslations("call.lobby");
-	const prompt = usePrompt();
-	if (prompt === null) return null;
 	return (
-		<p className="absolute inset-x-0 bottom-4 px-4 text-center text-body-md text-ink">
-			{t(prompt)}
-		</p>
+		<main className="grid flex-1 grid-rows-[2fr_auto_3fr] p-6">
+			<div className="row-start-2 flex flex-col items-center gap-3 text-center">
+				<Access />
+				<h1 className="max-w-md text-balance text-heading-lg text-ink">{t("ask")}</h1>
+			</div>
+		</main>
 	);
 }
 
