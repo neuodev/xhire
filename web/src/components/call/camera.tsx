@@ -7,9 +7,10 @@ import {
 	VideoTrack,
 } from "@livekit/components-react";
 import { cx } from "class-variance-authority";
+import type { LocalVideoTrack } from "livekit-client";
 import { UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Voice } from "@/components/call/voice";
@@ -55,7 +56,7 @@ export function Camera() {
  * A mirrored video filling its tile. It rounds its own corners: mirroring puts it on a layer the
  * tile's clip can miss, which squares them at times.
  */
-export const MIRRORED = "absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover";
+const MIRRORED = "absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover";
 
 /** The user's mirrored video, or an avatar while it is off. */
 function Feed() {
@@ -68,4 +69,25 @@ function Feed() {
 			</span>
 		);
 	return <VideoTrack trackRef={cameraTrack} className={MIRRORED} />;
+}
+
+/** The lobby's camera, mirrored as a mirror shows a face, with the user's voice in the corner. */
+export function Preview({ camera, speaking }: { camera: LocalVideoTrack; speaking: boolean }) {
+	const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+	useAttached(camera, video);
+	return (
+		<div className="relative aspect-video w-full overflow-hidden rounded-lg border border-hairline bg-canvas-elevated">
+			<video ref={setVideo} muted playsInline className={MIRRORED} />
+			<Voice speaking={speaking} />
+		</div>
+	);
+}
+
+/** Plays `camera` in `video` while both are there. */
+function useAttached(camera: LocalVideoTrack, video: HTMLVideoElement | null): void {
+	useEffect(() => {
+		if (video === null) return;
+		camera.attach(video);
+		return () => void camera.detach(video);
+	}, [camera, video]);
 }
