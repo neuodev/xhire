@@ -10,6 +10,7 @@ import type { Ending } from "@/components/call/call";
 import { Drawing, Paused } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
 import { diagnose, type Problem, trouble, watch } from "@/components/call/problems";
+import { Scene } from "@/components/call/scene";
 import { Button } from "@/components/common/button";
 import { useEver } from "@/hooks/ever";
 
@@ -69,24 +70,24 @@ function Cover({ left }: { left: number }) {
 			aria-labelledby={title}
 			className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-canvas p-6"
 		>
-			<div className="flex w-full max-w-sm flex-col items-start">
-				<div className="mb-7">
-					<Picture problem={problem} />
-				</div>
-				<div aria-live="assertive" className="flex flex-col items-start gap-2">
-					<h2 id={title} className="text-balance text-heading-md text-ink">
-						<Heading problem={problem} />
-					</h2>
-					<Advice problem={problem} />
-				</div>
-				<div className="mt-5 flex flex-col items-start gap-3">
-					<Button size="lg" track="resume-camera" disabled={turning} onClick={turnOn}>
-						<Video className="size-5" aria-hidden />
-						{t("resume")}
-					</Button>
-					<p className="text-body-sm text-mute">{t("ends", { time: clock(left) })}</p>
-				</div>
-			</div>
+			<Scene
+				live="assertive"
+				drawing={<Picture problem={problem} />}
+				actions={
+					<>
+						<Button size="lg" track="resume-camera" disabled={turning} onClick={turnOn}>
+							<Video className="size-5" aria-hidden />
+							{t("resume")}
+						</Button>
+						<p className="text-body-sm text-mute">{t("ends", { time: clock(left) })}</p>
+					</>
+				}
+			>
+				<h2 id={title} className="text-balance text-heading-md text-ink">
+					<Heading problem={problem} />
+				</h2>
+				<Advice problem={problem} />
+			</Scene>
 		</section>
 	);
 }
