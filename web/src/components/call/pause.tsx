@@ -67,22 +67,26 @@ function Cover({ left }: { left: number }) {
 	return (
 		<section
 			aria-labelledby={title}
-			className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-canvas p-6 text-center"
+			className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-canvas p-6"
 		>
-			<div className="w-full max-w-sm">
-				<Picture problem={problem} />
+			<div className="flex w-full max-w-sm flex-col items-start">
+				<div className="mb-7">
+					<Picture problem={problem} />
+				</div>
+				<div aria-live="assertive" className="flex flex-col items-start gap-2">
+					<h2 id={title} className="text-balance text-heading-md text-ink">
+						<Heading problem={problem} />
+					</h2>
+					<Advice problem={problem} />
+				</div>
+				<div className="mt-5 flex flex-col items-start gap-3">
+					<Button size="lg" track="resume-camera" disabled={turning} onClick={turnOn}>
+						<Video className="size-5" aria-hidden />
+						{t("resume")}
+					</Button>
+					<p className="text-body-sm text-mute">{t("ends", { time: clock(left) })}</p>
+				</div>
 			</div>
-			<div aria-live="assertive" className="flex max-w-sm flex-col items-center gap-2">
-				<h2 id={title} className="text-heading-md text-ink">
-					<Heading problem={problem} />
-				</h2>
-				<Advice problem={problem} />
-			</div>
-			<Button size="lg" track="resume-camera" disabled={turning} onClick={turnOn}>
-				<Video className="size-5" aria-hidden />
-				{t("resume")}
-			</Button>
-			<p className="text-body-sm text-mute">{t("ends", { time: clock(left) })}</p>
 		</section>
 	);
 }
@@ -103,7 +107,7 @@ function Heading({ problem }: { problem: Problem | null }) {
 /** Turn the camera on, or what fixes the problem. */
 function Advice({ problem }: { problem: Problem | null }) {
 	const t = useTranslations("call.pause");
-	if (problem === null) return <p className="text-body-md text-body">{t("hint")}</p>;
+	if (problem === null) return <p className="text-pretty text-body-lg text-body">{t("hint")}</p>;
 	return <Remedy problem={problem} />;
 }
 

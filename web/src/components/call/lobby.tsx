@@ -16,7 +16,7 @@ import { chime } from "@/components/call/chime";
 import { type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Access, Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
-import { type Problem, type Reason, refused } from "@/components/call/problems";
+import type { Problem, Reason } from "@/components/call/problems";
 import { Voice } from "@/components/call/voice";
 import { Button } from "@/components/common/button";
 import { Select } from "@/components/common/select";
@@ -88,54 +88,56 @@ function Loading({ title, room }: { title: string; room: Room }) {
 	);
 }
 
-/** Points to the browser's prompt, a little above the middle at any height. */
+/** While the browser's prompt is open: what it asks for. */
 function Asking() {
 	const t = useTranslations("call.lobby");
 	return (
-		<main className="grid flex-1 grid-rows-[2fr_auto_3fr] p-6">
-			<div className="row-start-2 flex flex-col items-center gap-3 text-center">
-				<Access />
-				<h1 className="max-w-md text-balance text-heading-lg text-ink">{t("ask")}</h1>
-			</div>
-		</main>
+		<Scene drawing={<Access />}>
+			<h1 className="text-balance text-heading-md text-ink">{t("ask")}</h1>
+			<p className="text-pretty text-body-lg text-body">{t("asking")}</p>
+		</Scene>
 	);
 }
 
-/** A problem's drawing, then what happened and what to do. */
+/** A problem's drawing, then what happened, and the button that fixes it. */
 function Trouble({ problem, retry }: { problem: Problem; retry: () => void }) {
 	return (
-		<Scene drawing={<Drawing problem={problem} />}>
-			<h1 className="text-heading-md text-ink">
+		<Scene
+			drawing={<Drawing problem={problem} />}
+			actions={<Fix problem={problem} retry={retry} />}
+		>
+			<h1 className="text-balance text-heading-md text-ink">
 				<Title problem={problem} />
 			</h1>
 			<Remedy problem={problem} />
-			<Continues problem={problem} />
-			<Fix problem={problem} retry={retry} />
 		</Scene>
 	);
 }
 
 /**
- * The drawing at its own 320px beside the text, the pair centred. A drawing is 16:9 with its subject
- * in the middle third, so stretched across the camera's column its empty sides would push the text
- * far from it.
+ * One column at the page's centre, every part on its start edge: the drawing, the text, then the
+ * actions, which take no space when there are none (a block has no button).
  */
-function Scene({ drawing, children }: { drawing: ReactNode; children: ReactNode }) {
+function Scene({
+	drawing,
+	children,
+	actions,
+}: {
+	drawing: ReactNode;
+	children: ReactNode;
+	actions?: ReactNode;
+}) {
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-6 overflow-y-auto p-6 md:flex-row md:gap-0">
-			<div className="w-full max-w-80 shrink-0">{drawing}</div>
-			<div aria-live="polite" className="flex max-w-sm flex-col items-start gap-4">
-				{children}
+		<main className="grid flex-1 place-items-center overflow-y-auto p-6">
+			<div className="flex w-full max-w-sm flex-col items-start">
+				<div className="mb-7">{drawing}</div>
+				<div aria-live="polite" className="flex flex-col items-start gap-2">
+					{children}
+				</div>
+				<div className="mt-5 empty:hidden">{actions}</div>
 			</div>
 		</main>
 	);
-}
-
-/** Allowing the devices in the browser's settings is watched, so the lobby goes on by itself. */
-function Continues({ problem }: { problem: Problem }) {
-	const t = useTranslations("call.lobby");
-	if (!refused(problem)) return null;
-	return <p className="text-body-md text-body">{t("continues")}</p>;
 }
 
 /**

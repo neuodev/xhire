@@ -74,7 +74,7 @@ function Body({ problem }: { problem: Problem | null }) {
 	if (problem === null) return null;
 	return (
 		<>
-			<div className="grid place-items-center">
+			<div className="mb-3">
 				<Drawing problem={problem} />
 			</div>
 			<Dialog.Title className="pe-8 text-heading-md text-ink">
