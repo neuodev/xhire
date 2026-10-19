@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-	<title>From a phone to a computer</title>
-	<rect x="80" y="56" width="34" height="60" rx="7" stroke="#6e6e6e"/>
-	<path d="M92 63h10" stroke="#6e6e6e"/>
-	<path d="M146 88h28M168 82l6 6-6 6" stroke="#52a8ff"/>
-	<rect x="192" y="58" width="64" height="42" rx="5" stroke="#ededed"/>
-	<path d="M182 112h84" stroke="#ededed"/>
-</svg>

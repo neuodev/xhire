@@ -14,7 +14,9 @@ export function Title({ problem }: { problem: Problem }) {
 /** What to do, in one line. */
 export function Remedy({ problem }: { problem: Problem }) {
 	const t = useTranslations("call.help.hint");
-	return <p className="text-body-md text-body">{t(message(problem), values(problem))}</p>;
+	return (
+		<p className="text-pretty text-body-lg text-body">{t(message(problem), values(problem))}</p>
+	);
 }
 
 /** The hint's values. Only a system block names the browser, read in the browser alone. */

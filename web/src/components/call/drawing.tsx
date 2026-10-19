@@ -1,56 +1,73 @@
 import { cx } from "class-variance-authority";
 import Image, { type StaticImageData } from "next/image";
+import { useLocale } from "next-intl";
 
-import access from "@/components/call/drawings/access.svg";
-import blocked from "@/components/call/drawings/blocked.svg";
-import busy from "@/components/call/drawings/busy.svg";
-import devices from "@/components/call/drawings/devices.svg";
-import missing from "@/components/call/drawings/missing.svg";
-import mobile from "@/components/call/drawings/mobile.svg";
-import paused from "@/components/call/drawings/paused.svg";
-import system from "@/components/call/drawings/system.svg";
-import unsupported from "@/components/call/drawings/unsupported.svg";
+import access from "@/components/call/drawings/ltr/access.svg";
+import busy from "@/components/call/drawings/ltr/busy.svg";
+import failed from "@/components/call/drawings/ltr/failed.svg";
+import missing from "@/components/call/drawings/ltr/missing.svg";
+import mobile from "@/components/call/drawings/ltr/mobile.svg";
+import paused from "@/components/call/drawings/ltr/paused.svg";
+import refused from "@/components/call/drawings/ltr/refused.svg";
+import system from "@/components/call/drawings/ltr/system.svg";
+import unsupported from "@/components/call/drawings/ltr/unsupported.svg";
+import accessRtl from "@/components/call/drawings/rtl/access.svg";
+import busyRtl from "@/components/call/drawings/rtl/busy.svg";
+import failedRtl from "@/components/call/drawings/rtl/failed.svg";
+import missingRtl from "@/components/call/drawings/rtl/missing.svg";
+import mobileRtl from "@/components/call/drawings/rtl/mobile.svg";
+import pausedRtl from "@/components/call/drawings/rtl/paused.svg";
+import refusedRtl from "@/components/call/drawings/rtl/refused.svg";
+import systemRtl from "@/components/call/drawings/rtl/system.svg";
+import unsupportedRtl from "@/components/call/drawings/rtl/unsupported.svg";
 import type { Problem, Reason } from "@/components/call/problems";
+import { direction, toLocale } from "@/i18n/config";
 
 /**
- * Line drawings, 16:9 like the camera they stand in for: ink for the subject, faint for the
- * scenery, link blue for what the candidate clicks or changes.
+ * A drawing in each reading direction: `ltr/` for English, and its mirror in `rtl/` for Arabic,
+ * so it leads from the start side either way.
  */
-const PROBLEMS: Record<Reason, StaticImageData> = {
-	mobile,
-	unsupported,
-	dismissed: blocked,
-	blocked,
-	system,
-	missing,
-	"in-use": busy,
-	other: devices,
+type Drawn = { ltr: StaticImageData; rtl: StaticImageData };
+
+/**
+ * Isometric line drawings in DESIGN.md's ink and greys, ink marking the fix; each moves one part
+ * slowly, and holds still under reduced motion. All share one scale, so a laptop is the same size
+ * in every one. A closed prompt and a block share one drawing, as they share one message.
+ */
+const PROBLEMS: Record<Reason, Drawn> = {
+	mobile: { ltr: mobile, rtl: mobileRtl },
+	unsupported: { ltr: unsupported, rtl: unsupportedRtl },
+	dismissed: { ltr: refused, rtl: refusedRtl },
+	blocked: { ltr: refused, rtl: refusedRtl },
+	system: { ltr: system, rtl: systemRtl },
+	missing: { ltr: missing, rtl: missingRtl },
+	"in-use": { ltr: busy, rtl: busyRtl },
+	other: { ltr: failed, rtl: failedRtl },
 };
 
 /** The problem's drawing. */
 export function Drawing({ problem }: { problem: Problem }) {
-	return <Picture src={PROBLEMS[problem.reason]} />;
+	return <Picture drawn={PROBLEMS[problem.reason]} />;
 }
 
-/** A camera with pause bars, for the call while the camera is off. */
+/** The laptop beside its webcam and a pause badge, for the call while the camera is off. */
 export function Paused() {
-	return <Picture src={paused} />;
+	return <Picture drawn={{ ltr: paused, rtl: pausedRtl }} />;
+}
+
+/** The laptop with the camera and mic it asks access for. */
+export function Access() {
+	return <Picture drawn={{ ltr: access, rtl: accessRtl }} />;
 }
 
 /**
- * The drawings are drawn in dark colours; on a light page, inverting them keeps the greys and
- * turning the hue back keeps the blue. The theme is <html>'s data-theme, or the device's under
- * "system".
+ * The drawings are drawn light; on a dark page, inverting them turns white faces black and ink
+ * lines white. The theme is <html>'s data-theme, or the device's under "system".
  */
-const THEMED =
-	"invert hue-rotate-180 in-data-[theme=dark]:invert-0 in-data-[theme=dark]:hue-rotate-0 dark:in-data-[theme=system]:invert-0 dark:in-data-[theme=system]:hue-rotate-0";
+const THEMED = "in-data-[theme=dark]:invert dark:in-data-[theme=system]:invert";
 
-/** Our mark with the camera and the mic it asks for in orbit around it. */
-export function Access() {
-	return <Image src={access} alt="" className={cx("w-56", THEMED)} />;
-}
-
-/** A drawing as wide as its place allows; decorative, so hidden from screen readers. */
-function Picture({ src }: { src: StaticImageData }) {
-	return <Image src={src} alt="" className={cx("w-full", THEMED)} />;
+/** A drawing at its own size, shrinking only on a narrow screen; decorative, so hidden from screen readers. */
+function Picture({ drawn }: { drawn: Drawn }) {
+	const src = drawn[direction(toLocale(useLocale()))];
+	return <Image src={src} alt="" className={cx("h-auto max-w-full", THEMED)} />;
 }
