@@ -4,7 +4,7 @@
  * reference, left in the run's history in the payload's place.
  *
  *   { metadata: { encoding: "binary/r2-offload-v1", "r2-bucket": "xhire",
- *     "r2-key": "payloads/7c1e…" }, data: <empty> }
+ *     "r2-key": "temporal/payloads/7c1e…" }, data: <empty> }
  */
 
 /**
