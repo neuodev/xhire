@@ -17,11 +17,19 @@ import { Workspaces } from "@/components/vault/workspaces";
 import { readVault } from "@/vault/read";
 
 /**
- * What the vault page reads from its URL: the environment, production unless it names another.
+ * What the vault page reads from its URL: the environment, production unless it names another,
+ * and whether to open the dialog making a token for it, as ./start.sh links to when a checkout
+ * has none.
  *   ?env=local → local;  nothing, or ?env=prod → production
+ *   ?env=local&token=new → local, the new token's dialog open;  ?token=old → closed
  */
 const SearchSchema = z.object({
 	env: z.enum(VAULT_ENVS).catch("production").default("production"),
+	token: z
+		.literal("new")
+		.optional()
+		.catch(undefined)
+		.transform((token) => token === "new"),
 });
 
 /**
@@ -39,7 +47,7 @@ export default async function VaultPage({
 }) {
 	const userId = await requireAdmin();
 	const t = await getTranslations("admin.vault");
-	const { env } = SearchSchema.parse(await searchParams);
+	const { env, token } = SearchSchema.parse(await searchParams);
 
 	return (
 		<>
@@ -55,15 +63,26 @@ export default async function VaultPage({
 					<EnvTabs env={env} />
 				</header>
 				<Suspense key={env} fallback={<VaultSkeleton />}>
-					<Contents env={env} userId={userId} />
+					<Contents env={env} userId={userId} newToken={token} />
 				</Suspense>
 			</section>
 		</>
 	);
 }
 
-/** The environment's settings and tokens, as the admin views them; without VAULT_KEY, what to set. */
-async function Contents({ env, userId }: { env: VaultEnv; userId: UserId }) {
+/**
+ * The environment's settings and tokens, as the admin views them, with the new token's dialog open
+ * when the URL asks for it; without VAULT_KEY, what to set.
+ */
+async function Contents({
+	env,
+	userId,
+	newToken,
+}: {
+	env: VaultEnv;
+	userId: UserId;
+	newToken: boolean;
+}) {
 	const vault = await readVault({ env, userId });
 	if (vault === null) return <NoKey />;
 	return (
@@ -75,7 +94,7 @@ async function Contents({ env, userId }: { env: VaultEnv; userId: UserId }) {
 				people={vault.people}
 			/>
 			<Workspaces workspaces={vault.workspaces} />
-			<Tokens env={env} tokens={vault.tokens} people={vault.people} />
+			<Tokens env={env} tokens={vault.tokens} people={vault.people} newToken={newToken} />
 		</>
 	);
 }

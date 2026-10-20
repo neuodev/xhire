@@ -81,11 +81,37 @@ for pair in "${ENV_FILES[@]}"; do
 	fi
 done
 
+# Opens an address in the browser, where this system has a way to: open on macOS, xdg-open on
+# Linux. Elsewhere it does nothing; the address is printed anyway.
+open_url() {
+	if [[ "$(uname)" == Darwin ]]; then
+		open "$1"
+	elif command -v xdg-open >/dev/null 2>&1; then
+		xdg-open "$1" >/dev/null 2>&1
+	fi
+}
+
+# The vault's token is the one setting a checkout cannot make itself: without it the keys to
+# outside services stay empty, and web and the agents fail. So the start stops here, saying where
+# the token goes, and opens the vault's local settings with the dialog that makes one
+# (/admin/vault?env=local&token=new).
+if [[ -z "$(get_env .env VAULT_TOKEN)" ]]; then
+	VAULT_URL="$(get_env .env VAULT_URL)"
+	NEW_TOKEN_URL="${VAULT_URL:-https://xhire.net}/admin/vault?env=local&token=new"
+	TOKEN_LINE="$(grep -n '^VAULT_TOKEN=' .env | cut -d: -f1)"
+	echo "ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside services." >&2
+	echo "  1. Make a token for local: $NEW_TOKEN_URL" >&2
+	echo "  2. Put it in .env${TOKEN_LINE:+:$TOKEN_LINE} as VAULT_TOKEN=…, and run ./start.sh again." >&2
+	echo "More in SETUP.md." >&2
+	open_url "$NEW_TOKEN_URL"
+	exit 1
+fi
+
 # Our vault's local settings, with the root .env's VAULT_TOKEN: every env file takes, for its
 # folder's workspace, the ones its example declares and it lacks or holds empty; a value it holds
 # is its own and stays (`pnpm -s --filter @xhire/scripts vault --skip-overrides` replaces those
-# too). Settings the vault lacks are never touched. Without a token, or the vault, the files keep
-# what they have. Direct pnpm, not `pnpm scripts vault`: turbo prefixes each output line.
+# too). Settings the vault lacks are never touched. When the vault cannot be reached, the files
+# keep what they have. Direct pnpm, not `pnpm scripts vault`: turbo prefixes each output line.
 pnpm scripts build
 pnpm -s --filter @xhire/scripts vault
 

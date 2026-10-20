@@ -10,16 +10,19 @@ import type { People } from "@/vault/read";
 /**
  * The environment's tokens, the newest first: each one's name and start (never the token), who
  * made it and when, when it last pulled, and the way to revoke it; a revoked one says when it
- * was. The way to make one heads the list.
+ * was. The way to make one heads the list, its dialog already open when `newToken` is set.
  */
 export function Tokens({
 	env,
 	tokens,
 	people,
+	newToken,
 }: {
 	env: VaultEnv;
 	tokens: VaultToken[];
 	people: People;
+	/** Whether the page opens with the new token's dialog open (/admin/vault?token=new). */
+	newToken: boolean;
 }) {
 	const t = useTranslations("admin.vault.tokens");
 	const place = useTranslations("admin.vault.envs")(env);
@@ -27,7 +30,7 @@ export function Tokens({
 		<Panel
 			title={t("title")}
 			description={t("description", { env: place })}
-			action={<CreateToken env={env} />}
+			action={<CreateToken env={env} startOpen={newToken} />}
 		>
 			<TokenList tokens={tokens} people={people} />
 		</Panel>

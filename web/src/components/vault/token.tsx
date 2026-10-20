@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { route, safeAsync } from "@xhire/common";
 import type { VaultEnv, VaultToken } from "@xhire/db/schemas";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -18,17 +18,25 @@ import { createToken, revokeToken } from "@/server/vault";
 /**
  * Makes a token that pulls the environment's settings: named for whose or what it is, then shown
  * this once, as the vault keeps only its hash. Closing the dialog forgets it.
+ *
+ * `startOpen` opens the dialog with the page, for the link ./start.sh gives a checkout without a
+ * token (/admin/vault?env=local&token=new). Closing it then takes `token=new` out of the address
+ * (the history's own entry, so the page is not read, nor its view logged, again), so a reload does
+ * not open it once more.
  */
-export function CreateToken({ env }: { env: VaultEnv }) {
+export function CreateToken({ env, startOpen }: { env: VaultEnv; startOpen: boolean }) {
 	const t = useTranslations("admin.vault");
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(startOpen);
 	const [opened, setOpened] = useState(0);
 	const [secret, setSecret] = useState<string | null>(null);
 	const place = t(`envs.${env}`);
 
 	function change(next: boolean) {
 		setOpen(next);
-		if (!next) setSecret(null);
+		if (next) return;
+		setSecret(null);
+		const address = route("adminVault", {}, { query: { env } });
+		if (startOpen) window.history.replaceState(null, "", address);
 	}
 
 	function start() {
