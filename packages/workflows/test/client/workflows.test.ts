@@ -60,6 +60,35 @@ describe("workflows.application.signal", () => {
 	});
 });
 
+describe("workflows.application.terminate", () => {
+	it("ends the application's open run over the HTTP API, saying why", async () => {
+		const fetch = respond(200, {});
+
+		expect(await workflows.application.terminate(applicationId, "Rewound")).toBe("terminated");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/terminate`,
+		);
+		expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer jwt" } });
+		expect(JSON.parse(String(init?.body))).toEqual({ reason: "Rewound" });
+	});
+
+	it("says not-running when no run is open, as Temporal answers 404", async () => {
+		respond(404, { code: 5, message: "workflow execution already completed" });
+
+		expect(await workflows.application.terminate(applicationId, "Rewound")).toBe("not-running");
+	});
+
+	it("throws with Temporal's message on any other refusal", async () => {
+		respond(403, { code: 7, message: "Request unauthorized." });
+
+		await expect(workflows.application.terminate(applicationId, "Rewound")).rejects.toThrow(
+			/HTTP 403.*Request unauthorized/,
+		);
+	});
+});
+
 describe("workflows.agent.send", () => {
 	const sessionId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 	const args = AgentArgsSchema.parse({

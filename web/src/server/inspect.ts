@@ -8,15 +8,23 @@ import { z } from "zod";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 import { bucket } from "@/server/bucket";
+import { workflows } from "@/server/workflows";
 
 /**
  * Development only: everything we hold on one application, for the applicant page's inspector
  * (components/dev/inspector.tsx), opened from the command palette. D1's rows as they are read,
  * and every file the engine kept in the bucket for it: each model request's text, schema and
  * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
- * interview's plan. A server action is an endpoint anyone can call, so each one refuses outside
- * `next dev`, and serves only an application to the recruiter's own organization's job.
+ * interview's plan. And rewinding it, to run its workflow again from the start
+ * (rewindApplication). A server action is an endpoint anyone can call, so each one refuses
+ * outside `next dev`, and serves only an application to the recruiter's own organization's job.
  */
+
+/** Why a rewound application's run was ended, as Temporal's history shows it. */
+const REWIND_REASON = "Rewound in development: everything it did is deleted, to run again";
+
+/** The most keys R2 deletes in one call. */
+const R2_DELETE_LIMIT = 1000;
 
 /** Which application: the job it is to, and its id. */
 const TargetSchema = z.strictObject({ jobId: z.uuid(), applicationId: z.uuid() });
@@ -77,6 +85,35 @@ export async function inspectApplication(target: Target): Promise<Inspection> {
 		listGroups(applicationId),
 	]);
 	return { records, groups };
+}
+
+/**
+ * Takes the application back to the moment the candidate applied, and runs its workflow again
+ * from there, as if for the first time:
+ *
+ *   1. its open run is ended, so nothing writes while the rest is deleted;
+ *   2. every row that run wrote is deleted from D1 (models.dev.rewindApplication);
+ *   3. every file it kept in the bucket is deleted: the prompts and the interviews' plans;
+ *   4. `applied` is sent again, which starts a fresh run: screening, then the invitation.
+ *
+ * The application, the candidate and their CV stay.
+ */
+export async function rewindApplication(target: Target): Promise<void> {
+	const { applicationId } = await allowed(target);
+	await workflows().application.terminate(applicationId, REWIND_REASON);
+	await models.dev.rewindApplication(applicationId);
+	await deleteFiles(applicationId);
+	await workflows().application.signal(applicationId, { kind: "applied" });
+}
+
+/** Deletes every file in the application's folders, as many keys a call as R2 takes. */
+async function deleteFiles(applicationId: string): Promise<void> {
+	const found = await Promise.all(folders(applicationId).map((folder) => listAll(folder)));
+	const keys = found.flat().map(({ key }) => key);
+	const calls = Array.from({ length: Math.ceil(keys.length / R2_DELETE_LIMIT) }, (_, call) =>
+		keys.slice(call * R2_DELETE_LIMIT, (call + 1) * R2_DELETE_LIMIT),
+	);
+	await Promise.all(calls.map((batch) => bucket().delete(batch)));
 }
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
