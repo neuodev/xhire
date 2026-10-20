@@ -1,12 +1,13 @@
 "use client";
 
 import { searchable } from "@xhire/common";
-import type { VaultEntry, VaultWorkspace } from "@xhire/db/schemas";
+import type { VaultEntry, VaultKind, VaultWorkspace } from "@xhire/db/schemas";
 import { EyeOff } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Input } from "@/components/common/input";
+import { Tooltip } from "@/components/common/tooltip";
 import { CopyValue } from "@/components/vault/copy";
 import { EditEntry } from "@/components/vault/edit";
 import { KIND_ICONS } from "@/components/vault/kinds";
@@ -147,27 +148,39 @@ function EntryRow({
 }
 
 /**
- * The name, after its kind's icon (named for screen readers), then the workspaces it is for; under
- * it the note, if any.
+ * The name, after its kind's icon; under it, lined up with the name, the workspaces it is for and
+ * its note. The name has its line to itself, so however many workspaces a setting is for, they
+ * wrap below it instead of squeezing it out of sight. A name cut short shows whole in a tooltip.
  */
 function Name({ entry }: { entry: VaultEntry }) {
-	const t = useTranslations("admin.vault");
-	const Icon = KIND_ICONS[entry.kind];
-	const kind = t(`kinds.${entry.kind}`);
 	return (
-		<div className="flex min-w-0 flex-col gap-0.5">
+		<div className="flex min-w-0 flex-col gap-1">
 			<span className="flex min-w-0 items-center gap-2">
-				<span title={kind} className="flex shrink-0 text-mute">
-					<Icon className="size-3.5" aria-hidden />
-					<span className="sr-only">{kind}</span>
-				</span>
-				<code dir="ltr" title={entry.name} className="truncate font-mono text-label-sm text-ink">
-					{entry.name}
-				</code>
-				<EntryWorkspaces names={entry.workspaces} />
+				<KindIcon kind={entry.kind} />
+				<Tooltip content={entry.name}>
+					<code dir="ltr" className="truncate font-mono text-label-sm text-ink">
+						{entry.name}
+					</code>
+				</Tooltip>
 			</span>
+			<EntryWorkspaces names={entry.workspaces} />
 			<Note note={entry.note} />
 		</div>
+	);
+}
+
+/** Secret or variable, as its icon: named in a tooltip, and for screen readers. */
+function KindIcon({ kind }: { kind: VaultKind }) {
+	const t = useTranslations("admin.vault");
+	const Icon = KIND_ICONS[kind];
+	const label = t(`kinds.${kind}`);
+	return (
+		<Tooltip content={label}>
+			<span className="flex shrink-0 text-mute">
+				<Icon className="size-3.5" aria-hidden />
+				<span className="sr-only">{label}</span>
+			</span>
+		</Tooltip>
 	);
 }
 
@@ -175,7 +188,7 @@ function Name({ entry }: { entry: VaultEntry }) {
 function EntryWorkspaces({ names }: { names: string[] }) {
 	if (names.length === 0) return null;
 	return (
-		<span className="flex shrink-0 flex-wrap gap-1">
+		<span className="flex flex-wrap gap-1 ps-5.5">
 			{names.map((name) => (
 				<WorkspaceTag key={name} name={name} />
 			))}
@@ -194,9 +207,11 @@ function WorkspaceTag({ name }: { name: string }) {
 function Note({ note }: { note: string | null }) {
 	if (note === null) return null;
 	return (
-		<span dir="auto" title={note} className="truncate ps-5.5 text-body-sm text-mute">
-			{note}
-		</span>
+		<Tooltip content={note}>
+			<span dir="auto" className="truncate ps-5.5 text-body-sm text-mute">
+				{note}
+			</span>
+		</Tooltip>
 	);
 }
 
@@ -210,21 +225,21 @@ function Value({ entry }: { entry: VaultEntry }) {
 	if (entry.value !== null)
 		return (
 			<span className="flex min-w-0 items-center gap-1">
-				<code
-					dir="ltr"
-					title={entry.value}
-					className="truncate text-start font-mono text-body-sm text-body"
-				>
-					{entry.value}
-				</code>
+				<Tooltip content={entry.value}>
+					<code dir="ltr" className="truncate text-start font-mono text-body-sm text-body">
+						{entry.value}
+					</code>
+				</Tooltip>
 				<CopyValue name={entry.name} value={entry.value} />
 			</span>
 		);
 	if (entry.hint !== null)
 		return (
-			<code dir="ltr" title={t("hintTitle")} className="font-mono text-body-sm text-mute">
-				••••{entry.hint}
-			</code>
+			<Tooltip content={t("hintTitle")}>
+				<code dir="ltr" className="font-mono text-body-sm text-mute">
+					••••{entry.hint}
+				</code>
+			</Tooltip>
 		);
 	return (
 		<span className="flex items-center gap-1.5 text-body-sm text-mute">

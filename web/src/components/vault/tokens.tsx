@@ -1,6 +1,7 @@
 import type { VaultEnv, VaultToken } from "@xhire/db/schemas";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
+import { Tooltip } from "@/components/common/tooltip";
 import { Panel } from "@/components/vault/entries";
 import { nameOf } from "@/components/vault/people";
 import { CreateToken, RevokeToken } from "@/components/vault/token";
@@ -57,12 +58,16 @@ function TokenRow({ token, people }: { token: VaultToken; people: People }) {
 		>
 			<div className="flex min-w-0 flex-1 flex-col gap-1">
 				<span className="flex min-w-0 items-center gap-2">
-					<span dir="auto" className="truncate text-label-sm text-ink">
-						{token.name}
-					</span>
-					<code dir="ltr" className="shrink-0 font-mono text-body-sm text-mute">
-						{token.hint}…
-					</code>
+					<Tooltip content={token.name}>
+						<span dir="auto" className="truncate text-label-sm text-ink">
+							{token.name}
+						</span>
+					</Tooltip>
+					<Tooltip content={t("tokens.hintTitle")}>
+						<code dir="ltr" className="shrink-0 font-mono text-body-sm text-mute">
+							{token.hint}…
+						</code>
+					</Tooltip>
 				</span>
 				<span className="truncate text-body-sm text-mute">
 					{t("tokens.made", { who, when: format.relativeTime(token.createdAt, now) })}

@@ -464,6 +464,7 @@
 				"made": "Made by {who} {when}",
 				"used": "last used {when}",
 				"unused": "never used",
+				"hintTitle": "Its first characters; the whole token was shown once, when it was made.",
 				"revoked": "Revoked {when}",
 				"revoke": "Revoke",
 				"revokeTitle": "Revoke {name}?",

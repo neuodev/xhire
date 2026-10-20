@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Tooltip } from "@/components/common/tooltip";
 import { Failure, FormActions } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
 import { removeEntry } from "@/server/vault";
@@ -35,16 +36,17 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 
 	return (
 		<>
-			<Button
-				variant="ghost"
-				size="icon"
-				track="remove-vault-entry"
-				aria-label={label}
-				title={label}
-				onClick={() => setOpen(true)}
-			>
-				<Trash2 className="size-4" aria-hidden />
-			</Button>
+			<Tooltip content={label}>
+				<Button
+					variant="ghost"
+					size="icon"
+					track="remove-vault-entry"
+					aria-label={label}
+					onClick={() => setOpen(true)}
+				>
+					<Trash2 className="size-4" aria-hidden />
+				</Button>
+			</Tooltip>
 			<Modal
 				open={open}
 				onOpenChange={setOpen}

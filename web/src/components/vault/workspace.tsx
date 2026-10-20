@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Tooltip } from "@/components/common/tooltip";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
 import { NEW_WORKSPACE, WorkspaceFormSchema } from "@/components/vault/schema";
@@ -105,18 +106,19 @@ export function WorkspaceChip({ workspace }: { workspace: VaultWorkspace }) {
 		<li className="flex flex-col gap-1">
 			<span className="inline-flex h-8 items-center gap-1 rounded-full border border-hairline bg-canvas ps-3 pe-1 text-body-md text-ink">
 				<code className="font-mono text-body-sm">{workspace.name}</code>
-				<Button
-					variant="ghost"
-					size="icon"
-					track="remove-vault-workspace"
-					aria-label={label}
-					title={label}
-					disabled={busy}
-					onClick={remove}
-					className="size-6"
-				>
-					<X className="size-3.5" aria-hidden />
-				</Button>
+				<Tooltip content={label}>
+					<Button
+						variant="ghost"
+						size="icon"
+						track="remove-vault-workspace"
+						aria-label={label}
+						disabled={busy}
+						onClick={remove}
+						className="size-6"
+					>
+						<X className="size-3.5" aria-hidden />
+					</Button>
+				</Tooltip>
 			</span>
 			<InUse show={kept} />
 		</li>

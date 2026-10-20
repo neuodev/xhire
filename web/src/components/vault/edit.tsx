@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Tooltip } from "@/components/common/tooltip";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
 import { WorkspacePicker } from "@/components/vault/picker";
@@ -40,16 +41,17 @@ export function EditEntry({
 
 	return (
 		<>
-			<Button
-				variant="ghost"
-				size="icon"
-				track="edit-vault-entry"
-				aria-label={label}
-				title={label}
-				onClick={start}
-			>
-				<Pencil className="size-4" aria-hidden />
-			</Button>
+			<Tooltip content={label}>
+				<Button
+					variant="ghost"
+					size="icon"
+					track="edit-vault-entry"
+					aria-label={label}
+					onClick={start}
+				>
+					<Pencil className="size-4" aria-hidden />
+				</Button>
+			</Tooltip>
 			<Modal open={open} onOpenChange={setOpen} title={label}>
 				<EditForm
 					key={opened}

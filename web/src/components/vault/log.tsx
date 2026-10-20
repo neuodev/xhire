@@ -3,6 +3,7 @@ import type { VaultAccess, VaultFilter } from "@xhire/db/schemas";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
+import { Tooltip } from "@/components/common/tooltip";
 import { nameOf } from "@/components/vault/people";
 import { queryOf } from "@/components/vault/query";
 import type { LogPage } from "@/vault/read";
@@ -194,9 +195,11 @@ function Client({ access }: { access: VaultAccess }) {
 function UserAgent({ value }: { value: string | null }) {
 	if (value === null) return null;
 	return (
-		<span dir="ltr" title={value} className="truncate text-start text-body-sm text-body">
-			{value}
-		</span>
+		<Tooltip content={value}>
+			<span dir="ltr" className="truncate text-start text-body-sm text-body">
+				{value}
+			</span>
+		</Tooltip>
 	);
 }
 
