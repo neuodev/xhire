@@ -6,14 +6,13 @@ import { JobDraft } from "@/components/jobs/draft";
 import type { JobForm } from "@/components/jobs/schema";
 
 /**
- * A new job: the draft's form with our agent beside it, all empty, and saved nowhere yet. The id
- * is drawn here but no job has it until something is written to it, by the recruiter's Save or
- * the agent's first save; the page then moves to the job's own (see JobDraft). Leaving before
- * that leaves nothing behind, and coming back draws a new id.
+ * A new job: the draft's form, empty, and no job yet. The first save with something in it creates
+ * the job, and the page moves to the job's own (see JobDraft); leaving before that leaves nothing
+ * behind.
  */
 export default async function NewJobPage() {
 	await requireRecruiter();
-	return <JobDraft jobId={crypto.randomUUID()} initial={EMPTY_JOB} isNew />;
+	return <JobDraft jobId={null} initial={EMPTY_JOB} />;
 }
 
 /** The form with nothing decided and no caps. */

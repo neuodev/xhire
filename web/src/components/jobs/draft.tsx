@@ -1,9 +1,9 @@
 "use client";
 
-import { route, searchable } from "@xhire/common";
+import { route, safeAsync, searchable } from "@xhire/common";
 import { skillLabel } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { useAgentSaves, useDockedJob } from "@/components/agent/dock";
 import { useCommand } from "@/components/dev/commands";
@@ -17,7 +17,7 @@ import { JobFormSchema, type JobForm as Values } from "@/components/jobs/schema"
 import { Navbar } from "@/components/navbar";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
-import { getDraft, saveDraft } from "@/server/jobs";
+import { createDraft, getDraft, saveDraft } from "@/server/jobs";
 import { searchSkills } from "@/server/skills";
 
 /**
@@ -27,39 +27,25 @@ import { searchSkills } from "@/server/skills";
  * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
  * page's bar.
  *
- * A new job's draft (`isNew`, /r/jobs/new) is saved nowhere until the first save with something
- * in it, which creates the job; the address then becomes the job's own (see showSaved). Saving it
- * untouched saves nothing, so no empty job is left behind.
+ * A new job's page (/r/jobs/new) has no job, `jobId` null, until the first save with something
+ * in it (see useDraftJob).
  */
-export function JobDraft({
-	jobId,
-	initial,
-	isNew,
-}: {
-	jobId: string;
-	initial: Values;
-	isNew: boolean;
-}) {
+export function JobDraft({ jobId: initialId, initial }: { jobId: string | null; initial: Values }) {
 	const t = useTranslations();
+	const job = useDraftJob({ jobId: initialId, initial });
+	const { jobId } = job;
 	useDockedJob({ jobId, opens: true });
-	// Whether the job exists: false on a new job's page until a save creates it.
-	const created = useRef(!isNew);
 
 	const form = useForm({
 		schema: JobFormSchema,
 		defaults: initial,
-		onSubmit: async (values) => {
-			if (!created.current && isUntouched(values, initial)) return;
-			await saveDraft(jobId, values);
-			created.current = true;
-			showSaved(jobId);
-		},
+		onSubmit: job.save,
 	});
 
 	// The agent saved something: take it into every field the recruiter is not editing.
 	const { merge } = form;
-	useAgentSaves(jobId, () => {
-		getDraft(jobId).then(merge, (error: unknown) => {
+	useAgentSaves(jobId, (saved) => {
+		getDraft(saved).then(merge, (error: unknown) => {
 			console.error("could not reload the draft", error);
 		});
 	});
@@ -87,7 +73,7 @@ export function JobDraft({
 		<>
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
 				<SaveNote status={status} />
-				<PublishButton form={form} jobId={jobId} />
+				<PublishButton form={form} savedId={job.savedId} />
 			</Navbar>
 			<JobForm form={form} />
 		</>
@@ -111,16 +97,54 @@ function SaveNote({ status }: { status: SaveStatus }) {
 	);
 }
 
+/** The draft's job, and how the form saves to it. */
+type DraftJob = {
+	/** The job's id; null on a new job's page until its first save created it. */
+	jobId: string | null;
+	save(values: Values): Promise<void>;
+	/** The id as it stands right after a save, before the page shows it: for Publish. */
+	savedId(): string | null;
+};
+
 /**
- * Moves a new job's page to the job's own address once a save has created it (/r/jobs/new →
- * /r/jobs/<id>), so a reload or a shared link opens the job. The history's own entry is
- * replaced, so the page is not read again and the form keeps what is being typed. Nothing on the
- * job's own page already.
+ * The draft's job. A new job's page (`jobId` null) has none until its first save with something
+ * in it, which creates the job (createDraft) and moves the page to its address; a save made while
+ * it is being created waits for it and writes to the same job. Saving it untouched (Publish
+ * before any change) saves nothing, so leaving the page leaves no empty job behind.
  */
-function showSaved(jobId: string): void {
-	const address = route("rJob", { id: jobId });
-	if (window.location.pathname === address) return;
-	window.history.replaceState(null, "", address);
+function useDraftJob({ jobId, initial }: { jobId: string | null; initial: Values }): DraftJob {
+	const [shown, setShown] = useState(jobId);
+	// The job's id, or its creation under way; null until the first save starts one.
+	const job = useRef<Promise<string> | null>(jobId === null ? null : Promise.resolve(jobId));
+	const saved = useRef(jobId);
+
+	async function save(values: Values): Promise<void> {
+		if (job.current !== null) return saveDraft(await job.current, values);
+		if (isUntouched(values, initial)) return;
+		const creating = createDraft(values);
+		job.current = creating;
+		const created = await safeAsync(() => creating);
+		if (created.errored()) {
+			// No job was made, so the next save tries again; this one fails as autosave shows.
+			job.current = null;
+			throw created.error();
+		}
+		const id = created.unwrap();
+		saved.current = id;
+		setShown(id);
+		showJob(id);
+	}
+
+	return { jobId: shown, save, savedId: () => saved.current };
+}
+
+/**
+ * Moves a new job's page to the job's own address once its first save created it (/r/jobs/new →
+ * /r/jobs/<id>), so a reload or a shared link opens the job. The history's own entry is
+ * replaced, so the page is not read again and the form keeps what is being typed.
+ */
+function showJob(jobId: string): void {
+	window.history.replaceState(null, "", route("rJob", { id: jobId }));
 }
 
 /** The form still holds what the page opened with: nothing typed, picked or merged in since. */

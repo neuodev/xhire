@@ -67,9 +67,10 @@ export function AgentDock({ children }: { children: ReactNode }) {
 
 /**
  * For a job's page: names its job to the agent while the page is shown, so every message carries
- * it, and opens the card with the page when `opens` (a draft, which the agent fills in).
+ * it, and opens the card with the page when `opens` (a draft, which the agent fills in). A new
+ * job's page names none until its first save created the job.
  */
-export function useDockedJob({ jobId, opens }: { jobId: string; opens: boolean }): void {
+export function useDockedJob({ jobId, opens }: { jobId: string | null; opens: boolean }): void {
 	const { setJobId, setOpen } = useDock();
 	useEffect(() => {
 		setJobId(jobId);
@@ -78,13 +79,16 @@ export function useDockedJob({ jobId, opens }: { jobId: string; opens: boolean }
 	}, [jobId, opens, setJobId, setOpen]);
 }
 
-/** Calls `onSaved` each time the agent saved something of the job, e.g. to show it again. */
-export function useAgentSaves(jobId: string, onSaved: () => void): void {
+/**
+ * Calls `onSaved` with the job's id each time the agent saved something of it, e.g. to show it
+ * again. Nothing while there is no job (a new job's page before its first save).
+ */
+export function useAgentSaves(jobId: string | null, onSaved: (jobId: string) => void): void {
 	const { listeners } = useDock();
 	const latest = useLatest(onSaved);
 	useEffect(() => {
 		const listener: SavesListener = (jobIds) => {
-			if (jobIds.has(jobId)) latest.current();
+			if (jobId !== null && jobIds.has(jobId)) latest.current(jobId);
 		};
 		listeners.add(listener);
 		return () => {

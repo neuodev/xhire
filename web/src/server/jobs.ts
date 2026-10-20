@@ -1,7 +1,7 @@
 "use server";
 
-import { type OrgId, orNull, route } from "@xhire/common";
-import { type ListedJob, type Missing, models, PUBLISH_FIELDS } from "@xhire/db/worker";
+import { type OrgId, orNull, route, type UserId } from "@xhire/common";
+import { type ListedJob, type Missing, models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
@@ -26,21 +26,6 @@ async function findDraft(jobId: string) {
 	const job = await models.jobs.get(orgId, id.data);
 	if (job === null || job.status !== "draft") notFound();
 	return { orgId, userId, job };
-}
-
-/**
- * The organization's draft with this id, or an id no job has yet (`job` null): a new job's
- * page, which the first save creates the job at (models.jobs.saveDraft). Not found for another
- * organization's job, or one no longer a draft.
- */
-async function findDraftOrNew(jobId: string) {
-	const { orgId, userId } = await requireRecruiter();
-	const id = z.uuid().safeParse(jobId);
-	if (!id.success) notFound();
-	const job = await models.jobs.get(orgId, id.data);
-	if (job === null && (await models.jobs.byId(id.data)) !== null) notFound();
-	if (job !== null && job.status !== "draft") notFound();
-	return { orgId, userId, id: id.data, job };
 }
 
 /**
@@ -97,13 +82,38 @@ export async function getDraft(jobId: string): Promise<JobForm> {
 }
 
 /**
- * Saves the whole draft in one transaction, then its budget's caps; a new job's first save
- * creates it. Typed skills and an address picked from no suggestion are resolved first: matched
- * to what we have, or added as the organization's own. Should the budget fail after the draft
- * saved, the next save writes both.
+ * Saves the whole draft in one transaction, then its budget's caps. Typed skills and an address
+ * picked from no suggestion are resolved first: matched to what we have, or added as the
+ * organization's own. Should the budget fail after the draft saved, the next save writes both.
  */
-export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm> {
-	const { orgId, userId, id } = await findDraftOrNew(jobId);
+export async function saveDraft(jobId: string, values: JobForm): Promise<void> {
+	const { orgId, userId, job } = await findDraft(jobId);
+	await writeDraft({ orgId, userId, id: job.id, values });
+}
+
+/**
+ * Creates a job from a new job's page, at its first save, and returns its id: until then the
+ * page has none, so leaving it untouched leaves no job behind.
+ */
+export async function createDraft(values: JobForm): Promise<string> {
+	const { orgId, userId } = await requireRecruiter();
+	const id = crypto.randomUUID();
+	await writeDraft({ orgId, userId, id, values });
+	return id;
+}
+
+/** Writes the form's values to the organization's draft, creating it when no job has the id. */
+async function writeDraft({
+	orgId,
+	userId,
+	id,
+	values,
+}: {
+	orgId: OrgId;
+	userId: UserId;
+	id: string;
+	values: JobForm;
+}): Promise<void> {
 	const form = JobFormSchema.parse(values);
 	const [locationId, skillIds] = await Promise.all([
 		resolveLocation(orgId, form.location),
@@ -126,19 +136,17 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 	});
 	if (!saved) notFound();
 	await models.budgets.set({ orgId, jobId: id, caps: toCaps(form.budget) });
-	return getDraft(id);
 }
 
 /**
  * Publishes a complete draft and returns its public link to share, or says what it still
- * lacks; nothing changes in that case. A new job's page never saved lacks everything.
+ * lacks; nothing changes in that case.
  */
 export async function publishJob(
 	jobId: string,
 ): Promise<{ published: true; link: string } | { published: false; missing: Missing[] }> {
-	const { orgId, id, job } = await findDraftOrNew(jobId);
-	if (job === null) return { published: false, missing: [...PUBLISH_FIELDS, "skills"] };
-	const result = await models.jobs.publish(orgId, id);
+	const { orgId, job } = await findDraft(jobId);
+	const result = await models.jobs.publish(orgId, job.id);
 	if (result === null) notFound();
 	if (!result.published) return { published: false, missing: result.missing };
 	return { published: true, link: jobLink(result.job.code) };
