@@ -40,7 +40,8 @@ export type AgentSession = {
  * a session not started yet, which its first message starts), and kept up to date from the live
  * stream: the turn as it is written, and the events each time the stream says D1 has more.
  * `jobId` is the job the page is about, sent with every message; `onStart` hears of a new
- * session once its first message is sent.
+ * session once its first message is sent; `onSaved` hears of the events D1 has since the page
+ * last read it, as it reads them.
  *
  * The stream is only an early view: when the page misses some of it (it connected late, its
  * connection dropped), it reads D1 again as it reconnects, and loses only the draft.
@@ -50,11 +51,13 @@ export function useAgentSession({
 	initial,
 	jobId,
 	onStart,
+	onSaved,
 }: {
 	sessionId: string;
 	initial: AgentRead | null;
 	jobId: string | null;
 	onStart?: (sessionId: string) => void;
+	onSaved?: (events: AgentEvent[]) => void;
 }): AgentSession {
 	const [read, setRead] = useState<AgentRead>(initial ?? { events: [], jobs: {} });
 	const [draft, setDraft] = useState<AgentStreamDraft[]>([]);
@@ -62,13 +65,16 @@ export function useAgentSession({
 	const [decided, setDecided] = useState<Record<string, boolean>>({});
 	const [failure, setFailure] = useState<AgentSession["failure"]>(null);
 	const [started, setStarted] = useState(initial !== null);
-	const latest = useLatest({ events: read.events, draft });
+	const latest = useLatest({ events: read.events, draft, onSaved });
 
 	// Reads what D1 has after the last event the page has.
 	const catchUp = useCallback(async () => {
-		const more = await safePromise(readAgent(sessionId, lastSeq(latest.current.events)));
+		const after = lastSeq(latest.current.events);
+		const more = await safePromise(readAgent(sessionId, after));
 		if (more.errored()) return;
+		const { events } = more.unwrap();
 		setRead((before) => joined(before, more.unwrap()));
+		if (events.length > 0) latest.current.onSaved?.(events);
 	}, [sessionId]);
 
 	// A batch from the stream: the draft takes its pieces at once; a save, once D1 is read, ends

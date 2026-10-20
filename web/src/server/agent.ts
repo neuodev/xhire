@@ -75,6 +75,17 @@ export async function agentSessions(): Promise<AgentSession[]> {
 }
 
 /**
+ * The recruiter's latest session and what D1 keeps of it, for the agent floating over their pages
+ * to carry on with; null before their first.
+ */
+export async function latestAgentSession(): Promise<{ id: string; read: AgentRead } | null> {
+	const recruiter = await requireRecruiter();
+	const [latest] = await models.agents.sessions({ ...recruiter, limit: 1 });
+	if (latest === undefined) return null;
+	return { id: latest.id, read: await readAgent(latest.id, 0) };
+}
+
+/**
  * What the page reads of a session: its events after the one at `after` (0 for all of them), in
  * order, and every job the session brought in as it is now (null once the organization has no
  * such job), for the page to mark a job card whose job has changed since. Read when the page

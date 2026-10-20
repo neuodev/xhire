@@ -1,6 +1,6 @@
 /**
- * Xhire's agent: one LiveKit worker for every task. Web dispatches it into a room with
- * metadata naming the task, which decides whether the agent talks by text or by voice.
+ * Xhire's agent: one LiveKit worker for every task, each a voice call with a candidate. Web
+ * dispatches it into a room with metadata naming the task.
  *
  *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
  */
@@ -23,11 +23,8 @@ import * as silero from "@livekit/agents-plugin-silero";
 import { AGENT_NAME, AgentMetadataSchema, type Locale, once } from "@xhire/common";
 
 import { contextNote } from "@/context";
-import { claude, voiceModels } from "@/models";
-import { type Plan, prepareTask, TASKS } from "@/tasks";
-
-/** The LLM of a text chat. */
-const TEXT_MODEL = "claude-sonnet-5-5";
+import { voiceModels } from "@/models";
+import { type Plan, prepareTask } from "@/tasks";
 
 /** Job processes kept booted and waiting, so a call does not wait for one to start. */
 const IDLE_PROCESSES = 1;
@@ -47,11 +44,6 @@ const LOGGED_METRICS = new Set<metrics.AgentMetrics["type"]>([
 
 /** Silero's VAD, loaded once per process: in prewarm, before its first call. */
 const loadVad = once(() => silero.VAD.load({ activationThreshold: VAD_THRESHOLD }));
-
-/** A chat by text alone. */
-function textSession(): AgentSession {
-	return new AgentSession({ llm: claude(TEXT_MODEL) });
-}
 
 /**
  * A voice call. LiveKit's turn detector hears when the user has finished; Silero's VAD lets them
@@ -105,12 +97,6 @@ class TaskAgent extends Agent {
 	}
 }
 
-/** The session a task talks in: a voice call, or a chat by text. */
-async function sessionFor({ voice, locale }: { voice: boolean; locale: Locale }) {
-	if (voice) return voiceSession(locale);
-	return textSession();
-}
-
 /** The agent LiveKit runs in each room it is dispatched to. */
 export default defineAgent({
 	prewarm: () => loadVad(),
@@ -118,20 +104,14 @@ export default defineAgent({
 		const metadata = AgentMetadataSchema.parse(JSON.parse(ctx.job.metadata));
 		await ctx.connect();
 
-		const voice = TASKS[metadata.task].mode === "voice";
 		const plan = await prepareTask(ctx, metadata);
-		const session = await sessionFor({ voice, locale: metadata.locale });
+		const session = await voiceSession(metadata.locale);
 		// The session closes itself after repeated model errors; end the job with it, so the agent
 		// leaves the room and the user's page shows the failure.
 		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));
 		// LiveKit drops a model's error silently until it repeats; the reply just never comes.
 		session.on(AgentSessionEventTypes.Error, ({ error }) => log().error(error, "model error"));
-		await session.start({
-			agent: new TaskAgent(plan),
-			room: ctx.room,
-			inputOptions: { audioEnabled: voice },
-			outputOptions: { audioEnabled: voice },
-		});
+		await session.start({ agent: new TaskAgent(plan), room: ctx.room });
 
 		session.generateReply({ instructions: plan.opening });
 		plan.onStart?.(session);

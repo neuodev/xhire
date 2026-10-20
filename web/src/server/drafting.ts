@@ -12,17 +12,14 @@ import {
 import { z } from "zod";
 
 /**
- * The operations that draft a job, shared by our agent's tools (scope from its token) and a
- * recruiter's tools in Claude (scope from a jobId checked against their organization). Each
- * returns the draft as saved afterwards, so the model always works from what is stored.
+ * The operations that draft a job, for a recruiter's tools in Claude (mcp/, scope from a jobId
+ * checked against their organization). Each returns the draft as saved afterwards, so the model
+ * always works from what is stored. Our own agent has its copy in the engine (agent/tools).
  */
 
 export type Scope = { orgId: OrgId; jobId: string };
 
-/**
- * Tool inputs, without any scope: the agent's tools use them as they are, a recruiter's add
- * a jobId.
- */
+/** Tool inputs, without any scope: a recruiter's tools add a jobId. */
 export const UpdateInput = z.strictObject({
 	role: z.string().min(1).nullable().optional().describe("The job title."),
 	description: z

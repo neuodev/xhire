@@ -56,7 +56,6 @@ export function callTask({
 		section({ title: "Goal", body: goal }),
 	);
 	return {
-		mode: "voice",
 		async prepare(ctx, { applicationId, locale }) {
 			return {
 				instructions: instructions.render({ language: LANGUAGES[locale] }),

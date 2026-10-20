@@ -1,5 +1,6 @@
 "use client";
 
+import type { AgentEvent } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 
@@ -24,22 +25,25 @@ import type { AgentRead } from "@/server/agent";
  *
  * `initial` is what D1 had as the page rendered: null for a session its first message starts,
  * which shows `empty` until then. `jobId` is the job the page is about, sent with every message
- * so the agent knows what "this job" means. `onStart` hears of a new session once it starts.
+ * so the agent knows what "this job" means. `onStart` hears of a new session once it starts;
+ * `onSaved`, of the events D1 has kept since the page last read it.
  */
 export function Conversation({
 	sessionId,
 	initial,
 	jobId,
 	onStart,
+	onSaved,
 	empty,
 }: {
 	sessionId: string;
 	initial: AgentRead | null;
 	jobId: string | null;
 	onStart?: (sessionId: string) => void;
+	onSaved?: (events: AgentEvent[]) => void;
 	empty?: ReactNode;
 }) {
-	const session = useAgentSession({ sessionId, initial, jobId, onStart });
+	const session = useAgentSession({ sessionId, initial, jobId, onStart, onSaved });
 	const items = itemsOf(session);
 	const conversation = { session, items, phase: phaseOf(items), titles: titlesOf(items) };
 	return (

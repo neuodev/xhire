@@ -572,6 +572,10 @@
 		"thinking": "Thinking",
 		"thought": "Thought process",
 		"working": "The assistant is working on it",
+		"loading": "Loading the conversation",
+		"close": "Close the assistant",
+		"newSession": "Start a new conversation",
+		"openPage": "Open the conversation in its page",
 		"outdated": "Outdated",
 		"someJob": "a job",
 		"approve": "Approve",
@@ -670,15 +674,6 @@
 				"do": "Finish a step"
 			}
 		}
-	},
-	"assistant": {
-		"placeholder": "We're hiring a senior software engineer in Cairo",
-		"send": "Send",
-		"connecting": "Connecting to the assistant…",
-		"thinking": "Thinking…",
-		"failed": "Couldn't reach the assistant. Refresh the page to try again.",
-		"agent": "Agent",
-		"close": "Close the assistant"
 	},
 	"call": {
 		"join": "Join now",
@@ -908,7 +903,6 @@
 		}
 	},
 	"job": {
-		"assistant": "Assistant",
 		"share": {
 			"title": "Your job is live",
 			"description": "Share this link with candidates. You can copy it again anytime from the jobs list.",

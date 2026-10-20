@@ -257,7 +257,6 @@ function opening(sections: readonly InterviewSection[], language: string): strin
 }
 
 export const screening: Task<TaskMetadata<"screening-interview">> = {
-	mode: "voice",
 	async prepare(ctx, { applicationId, interviewId, locale }) {
 		const [sections, details] = await Promise.all([
 			models.interviews.sections(interviewId),

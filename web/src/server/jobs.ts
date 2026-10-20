@@ -12,7 +12,6 @@ import { type JobForm, JobFormSchema, toJobForm } from "@/components/jobs/schema
 import { toLocale } from "@/i18n/config";
 import { resolveSkill } from "@/server/drafting";
 import { jobLink } from "@/server/links";
-import { type Connection, jobRoomConnection } from "@/server/livekit";
 
 /**
  * The job server actions. Every export of a "use server" file is a public endpoint the browser
@@ -84,17 +83,6 @@ export async function listJobs(from: string | null): Promise<JobRows> {
 function toRow(job: ListedJob): JobRow {
 	if (job.status === "draft") return { ...job, link: null };
 	return { ...job, link: jobLink(job.code) };
-}
-
-/**
- * The LiveKit connection for a draft's room, a new job's included: our agent's first save
- * creates it.
- */
-export async function connect(jobId: string): Promise<Connection> {
-	const { orgId, userId, id } = await findDraftOrNew(jobId);
-	// The agent opens the conversation in the language the recruiter is using the app in.
-	const locale = toLocale(await getLocale());
-	return jobRoomConnection({ orgId, userId, jobId: id, locale });
 }
 
 /** The draft and its budget as saved now, e.g. after our agent changed them. */

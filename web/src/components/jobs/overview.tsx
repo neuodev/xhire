@@ -2,6 +2,7 @@ import { type Locale, route } from "@xhire/common";
 import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { DockedJob } from "@/components/agent/dock";
 import { JobTabs } from "@/components/applicants/tabs";
 import { Viewer } from "@/components/common/editor";
 import { Section } from "@/components/common/section";
@@ -12,7 +13,8 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it. Its tabs lead to its applicants, and an open one can be closed.
+ * candidates can see it. Its tabs lead to its applicants, and an open one can be closed, by hand
+ * or by the agent, which it names the job to.
  */
 export async function Overview({ job, applicants }: { job: JobDetails; applicants: number }) {
 	const t = await getTranslations();
@@ -25,6 +27,7 @@ export async function Overview({ job, applicants }: { job: JobDetails; applicant
 			</Navbar>
 			<JobTabs jobId={job.id} count={applicants} current="overview" />
 			<Summary job={job} />
+			<DockedJob jobId={job.id} />
 		</>
 	);
 }
