@@ -47,7 +47,6 @@ export type ApplicationRunState = {
  *   state.apply({ kind: "applied" });  // true: applied
  *   state.apply({ kind: "applied" });  // false: already applied, nothing changes
  *   state.markScreened();              // screened
- *   state.apply({ kind: "rescreen" }); // true: screening runs again, then screened
  *   state.markInvited({ id, chargeId, expiresAt });
  *   state.apply({ kind: "interview-ended", interviewId: id, reason: "covered" });  // ending
  *   state.markClosed();                // completed
@@ -111,7 +110,6 @@ export class ApplicationState {
 	 */
 	apply(event: ApplicationEvent): boolean {
 		if (event.kind === "applied") return this.applyApplied();
-		if (event.kind === "rescreen") return this.applyRescreen();
 		if (event.kind === "interview-ended") return this.applyInterviewEnded(event);
 		throw ApplicationFailure.nonRetryable(
 			`The application workflow has no handling for the event ${JSON.stringify(event)}`,
@@ -126,16 +124,6 @@ export class ApplicationState {
 	private applyApplied(): boolean {
 		if (this.isApplied) return false;
 		this.isApplied = true;
-		return true;
-	}
-
-	/**
-	 * Screening is undone, so the main loop runs it again. Rejected until screening has run
-	 * once: before then it is running, or has yet to start.
-	 */
-	private applyRescreen(): boolean {
-		if (!this.isScreened) return false;
-		this.isScreened = false;
 		return true;
 	}
 

@@ -552,7 +552,6 @@
 	"inspect": {
 		"title": "Inspect the application",
 		"command": "Inspect the application",
-		"rescreen": "Screen the application again",
 		"database": "Database",
 		"bucket": "Bucket",
 		"noFiles": "No files yet.",
