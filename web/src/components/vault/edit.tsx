@@ -82,7 +82,7 @@ function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
 				type={secret ? "password" : "text"}
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
-				placeholder={t("form.valuePlaceholder")}
+				placeholder={t(`samples.${entry.kind}.value`)}
 				hint={t("form.keepValue")}
 				error={message(form.errors.value)}
 			/>
@@ -91,7 +91,7 @@ function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
 				label={t("form.note")}
 				value={form.state.note}
 				onValue={(value) => form.set("note", value)}
-				placeholder={t("form.notePlaceholder")}
+				placeholder={t(`samples.${entry.kind}.note`)}
 				error={message(form.errors.note)}
 			/>
 			<Failure message={failure} />

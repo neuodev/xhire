@@ -7,9 +7,9 @@ import { Button } from "@/components/common/button";
 import { useCopy } from "@/hooks/copy";
 
 /**
- * A value shown this once, a generated secret or a new token: a warning that it will not be
- * shown again, the value to select or copy, and the button copying it. It lives only in this
- * dialog's state: closing it drops the value, and session replays mask it as all text.
+ * A value shown this once, a new token: a warning that it will not be shown again, the value to
+ * select or copy, and the button copying it. It lives only in this dialog's state: closing it
+ * drops the value, and session replays mask it as all text.
  */
 export function OneTime({ value, track }: { value: string; track: string }) {
 	const t = useTranslations("admin.vault");

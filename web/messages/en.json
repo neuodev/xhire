@@ -369,27 +369,51 @@
 			"changed": "Changed by {who} {when}",
 			"someone": "Someone",
 			"edit": "Edit {name}",
-			"generate": "New value for {name}",
 			"remove": "Remove {name}",
 			"form": {
 				"addTitle": "Add a setting",
 				"name": "Name",
-				"namePlaceholder": "ANTHROPIC_API_KEY",
 				"kind": "Kind",
 				"value": "Value",
-				"valuePlaceholder": "https://xhire.net",
 				"keepValue": "Left empty, the saved value stays.",
 				"note": "Note (optional)",
-				"notePlaceholder": "The team key, from Anthropic's console",
 				"save": "Save"
 			},
-			"generateTitle": "Generate a new value for {name}?",
-			"generateDescription": "It replaces the saved value with 64 random hex characters. Anything still using the old value stops working.",
-			"generateConfirm": "Generate",
-			"generated": "New value for {name}",
+			"samples": {
+				"secret": {
+					"name": "ANTHROPIC_API_KEY",
+					"value": "sk-ant-api03-…",
+					"note": "The team key, from Anthropic's console"
+				},
+				"variable": {
+					"name": "APP_URL",
+					"value": "https://xhire.net",
+					"note": "Web's public address"
+				}
+			},
 			"removeTitle": "Remove {name}?",
 			"removeDescription": "Anything pulling {name} from {env} stops getting it. This can't be undone.",
 			"removeConfirm": "Remove",
+			"import": {
+				"open": "Import",
+				"title": "Import settings",
+				"description": "Paste an env file, one KEY=value per line. A name {env} already has takes the new value.",
+				"kindHint": "New settings are added as this kind; existing ones keep theirs.",
+				"settings": "Settings",
+				"placeholder": "ANTHROPIC_API_KEY=sk-ant-api03-…\nAPP_URL=https://xhire.net",
+				"summary": "New: {added} · Replaced: {replaced}",
+				"tooMany": "Import at most {max} settings at a time.",
+				"line": "Line {line}: {problem}",
+				"more": "And {count} more lines with problems.",
+				"submit": "Import",
+				"problems": {
+					"format": "Write it as KEY=value, with any quote closed.",
+					"name": "Use capital letters, digits and underscores, starting with a letter.",
+					"empty": "Give it a value.",
+					"tooLong": "This value is too long.",
+					"twice": "This name is set on an earlier line too."
+				}
+			},
 			"once": "Copy it now. It won't be shown again.",
 			"copy": "Copy",
 			"copied": "Copied",

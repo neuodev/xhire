@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { AddEntry } from "@/components/vault/add";
 import { EditEntry } from "@/components/vault/edit";
-import { GenerateValue } from "@/components/vault/generate";
+import { ImportEntries } from "@/components/vault/importer";
 import { KIND_ICONS } from "@/components/vault/kinds";
 import { nameOf } from "@/components/vault/people";
 import { RemoveEntry } from "@/components/vault/remove";
@@ -14,7 +14,7 @@ import type { People } from "@/vault/read";
 /**
  * An environment's settings, by name: each one's kind, its value when it is a variable (a
  * secret's never leaves the vault for this page), who changed it last and when, and its note,
- * with the actions on it. The way to add one heads the list.
+ * with the actions on it. The ways to import many from an env file, and to add one, head the list.
  */
 export function Entries({
 	env,
@@ -27,9 +27,19 @@ export function Entries({
 }) {
 	const t = useTranslations("admin.vault");
 	return (
-		<Panel title={t("entries")} action={<AddEntry env={env} />}>
+		<Panel title={t("entries")} action={<EntryActions env={env} entries={entries} />}>
 			<EntryList entries={entries} people={people} />
 		</Panel>
+	);
+}
+
+/** Importing many settings from an env file, and adding one. */
+function EntryActions({ env, entries }: { env: VaultEnv; entries: VaultEntry[] }) {
+	return (
+		<div className="flex shrink-0 items-center gap-2">
+			<ImportEntries env={env} names={entries.map((entry) => entry.name)} />
+			<AddEntry env={env} />
+		</div>
 	);
 }
 
@@ -91,7 +101,6 @@ function EntryRow({ entry, people }: { entry: VaultEntry; people: People }) {
 			</div>
 			<div className="flex shrink-0 items-center gap-1">
 				<EditEntry entry={entry} />
-				<GenerateValue entry={entry} />
 				<RemoveEntry entry={entry} />
 			</div>
 		</li>

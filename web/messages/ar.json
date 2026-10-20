@@ -366,27 +366,51 @@
 			"changed": "عدّله {who} {when}",
 			"someone": "شخص ما",
 			"edit": "تعديل {name}",
-			"generate": "قيمة جديدة لـ {name}",
 			"remove": "حذف {name}",
 			"form": {
 				"addTitle": "إضافة إعداد",
 				"name": "الاسم",
-				"namePlaceholder": "ANTHROPIC_API_KEY",
 				"kind": "النوع",
 				"value": "القيمة",
-				"valuePlaceholder": "https://xhire.net",
 				"keepValue": "إذا تُركت فارغة، تبقى القيمة المحفوظة.",
 				"note": "ملاحظة (اختيارية)",
-				"notePlaceholder": "مفتاح الفريق من لوحة Anthropic",
 				"save": "حفظ"
 			},
-			"generateTitle": "إنشاء قيمة جديدة لـ {name}؟",
-			"generateDescription": "تحل محل القيمة المحفوظة 64 حرفًا ست عشريًا عشوائيًا، ويتوقف كل ما يستخدم القيمة القديمة.",
-			"generateConfirm": "إنشاء",
-			"generated": "القيمة الجديدة لـ {name}",
+			"samples": {
+				"secret": {
+					"name": "ANTHROPIC_API_KEY",
+					"value": "sk-ant-api03-…",
+					"note": "مفتاح الفريق من لوحة Anthropic"
+				},
+				"variable": {
+					"name": "APP_URL",
+					"value": "https://xhire.net",
+					"note": "العنوان العام للموقع"
+				}
+			},
 			"removeTitle": "حذف {name}؟",
 			"removeDescription": "كل ما يسحب {name} من بيئة {env} لن يحصل عليه بعد الآن. لا يمكن التراجع عن الحذف.",
 			"removeConfirm": "حذف",
+			"import": {
+				"open": "استيراد",
+				"title": "استيراد إعدادات",
+				"description": "الصق ملف env، بإعداد KEY=value في كل سطر. الاسم الموجود في بيئة {env} يأخذ القيمة الجديدة.",
+				"kindHint": "تُضاف الإعدادات الجديدة بهذا النوع، وتحتفظ الموجودة بنوعها.",
+				"settings": "الإعدادات",
+				"placeholder": "ANTHROPIC_API_KEY=sk-ant-api03-…\nAPP_URL=https://xhire.net",
+				"summary": "جديدة: {added} · مستبدلة: {replaced}",
+				"tooMany": "استورد {max} إعدادًا على الأكثر في المرة الواحدة.",
+				"line": "السطر {line}: {problem}",
+				"more": "وأسطر أخرى بها مشكلات: {count}.",
+				"submit": "استيراد",
+				"problems": {
+					"format": "اكتبه بصيغة KEY=value، مع إغلاق أي علامة تنصيص.",
+					"name": "استخدم حروفًا إنجليزية كبيرة وأرقامًا وشرطة سفلية، على أن يبدأ بحرف.",
+					"empty": "أضف له قيمة.",
+					"tooLong": "هذه القيمة أطول من اللازم.",
+					"twice": "هذا الاسم مكتوب في سطر سابق أيضًا."
+				}
+			},
 			"once": "انسخها الآن، فلن تظهر مرة ثانية.",
 			"copy": "نسخ",
 			"copied": "تم النسخ",

@@ -1,27 +1,24 @@
 "use client";
 
 import { safeAsync } from "@xhire/common";
-import { VAULT_KINDS, type VaultEnv } from "@xhire/db/schemas";
+import type { VaultEnv } from "@xhire/db/schemas";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Field } from "@/components/common/field";
-import { Select } from "@/components/common/select";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
-import { KIND_ICONS } from "@/components/vault/kinds";
+import { KindSwitch } from "@/components/vault/kind";
 import { Modal } from "@/components/vault/modal";
 import { EntryFormSchema, NEW_ENTRY } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
 
-type Form = ReturnType<typeof useForm<typeof EntryFormSchema>>;
-
 /**
- * Adds a setting to the environment: its name, kind, value and an optional note. Each opening
- * starts a fresh form (a new key), so a value typed and cancelled is gone.
+ * Adds a setting to the environment: its kind first, as it decides how the value is entered and
+ * shown, then its name, value and an optional note. Each opening starts a fresh form (a new key),
+ * so a value typed and cancelled is gone.
  */
 export function AddEntry({ env }: { env: VaultEnv }) {
 	const t = useTranslations("admin.vault");
@@ -68,26 +65,34 @@ function AddForm({ env, onDone }: { env: VaultEnv; onDone(): void }) {
 		},
 	});
 
+	// The fields' samples follow the kind, so the name, value and note read as one setting.
+	const kind = form.state.kind;
+
 	return (
 		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+			<KindSwitch
+				name="vault-kind"
+				kind={kind}
+				onKind={(chosen) => form.set("kind", chosen)}
+				hint={t(`kindHints.${kind}`)}
+			/>
 			<TextField
 				id="vault-name"
 				label={t("form.name")}
 				code
 				value={form.state.name}
 				onValue={(value) => form.set("name", value.toUpperCase())}
-				placeholder={t("form.namePlaceholder")}
+				placeholder={t(`samples.${kind}.name`)}
 				error={message(form.errors.name)}
 			/>
-			<KindField form={form} />
 			<TextField
 				id="vault-value"
 				label={t("form.value")}
 				code
-				type={form.state.kind === "secret" ? "password" : "text"}
+				type={kind === "secret" ? "password" : "text"}
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
-				placeholder={t("form.valuePlaceholder")}
+				placeholder={t(`samples.${kind}.value`)}
 				error={message(form.errors.value)}
 			/>
 			<TextField
@@ -95,35 +100,11 @@ function AddForm({ env, onDone }: { env: VaultEnv; onDone(): void }) {
 				label={t("form.note")}
 				value={form.state.note}
 				onValue={(value) => form.set("note", value)}
-				placeholder={t("form.notePlaceholder")}
+				placeholder={t(`samples.${kind}.note`)}
 				error={message(form.errors.note)}
 			/>
 			<Failure message={failure} />
 			<FormActions label={t("form.save")} track="save-vault-entry" busy={busy} onCancel={onDone} />
 		</form>
-	);
-}
-
-/** Secret or variable: a secret is never shown once saved, a variable is. */
-function KindField({ form }: { form: Form }) {
-	const t = useTranslations("admin.vault");
-	const options = VAULT_KINDS.map((kind) => ({
-		value: kind,
-		label: t(`kinds.${kind}`),
-		icon: KIND_ICONS[kind],
-	}));
-	return (
-		<Field id="vault-kind" label={t("form.kind")}>
-			<Select
-				id="vault-kind"
-				value={form.state.kind}
-				options={options}
-				onChange={(value) => {
-					const kind = VAULT_KINDS.find((each) => each === value);
-					if (kind !== undefined) form.set("kind", kind);
-				}}
-			/>
-			<p className="text-body-sm text-mute">{t(`kindHints.${form.state.kind}`)}</p>
-		</Field>
 	);
 }

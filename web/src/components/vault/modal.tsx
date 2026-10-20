@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/common/button";
-import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
+import { dialogBackdrop, dialogPopup, dialogPopupWide } from "@/components/common/dialog";
 
 /**
  * DESIGN.md's dialog, as every vault form and confirmation opens in: its title, a close button,
@@ -18,12 +18,15 @@ export function Modal({
 	onOpenChange,
 	title,
 	description,
+	wide,
 	children,
 }: {
 	open: boolean;
 	onOpenChange(open: boolean): void;
 	title: string;
 	description?: string;
+	/** A wider dialog, scrolling within the page, for a form holding a file's worth of text. */
+	wide?: boolean;
 	children: ReactNode;
 }) {
 	const t = useTranslations("admin.vault");
@@ -31,7 +34,7 @@ export function Modal({
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
-				<Dialog.Popup className={dialogPopup}>
+				<Dialog.Popup className={wide === true ? dialogPopupWide : dialogPopup}>
 					<header className="flex items-center justify-between gap-4">
 						<Dialog.Title className="min-w-0 break-words text-heading-md text-ink">
 							{title}
