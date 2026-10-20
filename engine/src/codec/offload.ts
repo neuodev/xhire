@@ -1,9 +1,16 @@
 import type { Payload, PayloadCodec } from "@temporalio/common";
-import { temporal } from "@temporalio/proto";
+import proto from "@temporalio/proto";
 import { safe } from "@xhire/common";
 import { REFERENCE_ENCODING, REFERENCE_KEYS } from "@xhire/workflows";
 
 import type { PayloadCache } from "@/codec/cache";
+
+/**
+ * Temporal's protobuf types. The package is CommonJS whose entry re-exports another file, which
+ * hides its names from Node's ESM loader: `import { temporal }` fails as the worker starts, so
+ * the module comes in whole and `temporal` is read off it.
+ */
+const { temporal } = proto;
 
 /** The bucket the payloads' bytes are kept in, by key: R2 (clients/r2.ts). */
 export type PayloadStore = {
