@@ -20,7 +20,7 @@ web, which starts workflows; the deployment name (`engine`) is fixed in `src/ver
 ## Run locally
 
 `./start.sh` at the root runs everything. To run the engine alone, start the local Temporal
-stack (see the root README), create `.env` from `.env.example`, then:
+stack and fill `.env` ([SETUP.md](../SETUP.md); `./start.sh` does both), then:
 
 ```sh
 pnpm engine dev            # tsx watch, restarts on change

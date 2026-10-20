@@ -1,0 +1,129 @@
+# Setup
+
+How a checkout gets running: what to install, the one thing to ask for, and what `./start.sh`
+does with it.
+
+## Requirements
+
+Node 24 (`.nvmrc`), pnpm 11 (`corepack enable`), Docker Desktop, running, and Go 1.27 for the
+`temporal` server build. You also need to be a member of our admin organization in Clerk, to
+make a token in the vault.
+
+## First run
+
+```sh
+./start.sh
+```
+
+The first run makes every env file from its example, then stops: a checkout needs a token for
+our vault, and it has none yet. It prints where the token goes and opens the page that makes one:
+
+```
+ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside services.
+  1. Make a token for local: https://xhire.net/admin/vault?env=local&token=new
+  2. Put it in .env:19 as VAULT_TOKEN=…, and run ./start.sh again.
+```
+
+1. On that page (sign in first if asked), name the token for the machine (`Sara's laptop`) and
+   create it. It is shown once: copy it before closing the dialog.
+2. Put it in the root `.env` as `VAULT_TOKEN=xv_…`.
+3. Run `./start.sh` again. It fills the env files, starts the Docker services (Temporal, r2dev,
+   LiveKit, WAHA) and every workspace's dev task.
+
+Every later run does the same; only what is missing is filled in.
+
+## Where each setting comes from
+
+Each workspace has its own env file, made from its example:
+
+| Workspace  | Env file                     | Example                       |
+| ---------- | ---------------------------- | ----------------------------- |
+| (root)     | `.env`                       | `.env.example`                |
+| engine     | `engine/.env`                | `engine/.env.example`         |
+| agents     | `agents/.env`                | `agents/.env.example`         |
+| web        | `web/.env.development.local` | `web/.env.example`            |
+| containers | `containers/.dev.vars`       | `containers/.dev.vars.example` |
+
+Every setting comes from one of three places:
+
+- **The example**, version-controlled: the local stack's URLs and dev keys (LiveKit's
+  `devkey`/`secret`, r2dev's), and anything else the same on every machine. To change one for
+  everyone, change the example.
+- **The vault** ([/admin/vault](https://xhire.net/admin/vault), local environment): only the keys
+  to outside services. Each file takes the ones for its workspace (`engine/.env`: engine's), else
+  the ones for every workspace, and only those its example declares.
+- **This machine**: secrets nothing outside it needs, which `./start.sh` makes on the first run
+  and copies to every workspace that shares them.
+
+| Made per machine     | In                         | Copied to                               |
+| -------------------- | -------------------------- | --------------------------------------- |
+| `TEMPORAL_API_KEY`   | `.env`                     | `engine/.env`, web's                    |
+| `EGRESS_TOKEN`       | `containers/.dev.vars`     | `agents/.env`                           |
+| `VAULT_KEY`          | web's                      |                                         |
+| `AGENT_TOKEN_SECRET` | web's                      |                                         |
+| `WAHA_API_KEY`       | `.env`                     |                                         |
+
+`TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/`; the local Temporal
+server checks it against the public half (`.temporal/jwks.json`). Deleting `.temporal/` and
+running `./start.sh` again makes a new pair and key.
+
+`LIVEKIT_NODE_IP` (root `.env`) and `D1_FILE` (`engine/.env`) are looked up on every run, as
+they change with the network and the local database.
+
+## What the vault holds
+
+The local environment's keys to outside services, by workspace:
+
+| Workspace | Settings                                                         |
+| --------- | ---------------------------------------------------------------- |
+| web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `ADMIN_ORG_ID` |
+| agents    | `ANTHROPIC_API_KEY`, `SPEECHMATICS_API_KEY`, `ELEVEN_API_KEY`    |
+| engine    | `CLOUDFLARE_API_TOKEN`, `APIFY_TOKEN`, `GITHUB_TOKEN`            |
+
+`./start.sh` warns about each one still empty after the pull. A workspace starts without them
+but fails where it calls the service: web without Clerk's keys fails on every page, the agents
+exit on start, the engine's screening fails until its tokens are there.
+
+Adding a key for a new service: add it, empty, to the workspace's example (with a comment on
+where it comes from), add its value to the vault's local settings for that workspace, and add it
+to `VAULT_KEYS` in `start.sh` so a missing one is warned about.
+
+## Your own values
+
+A value an env file already holds is yours and stays: the vault fills only settings that are
+missing or empty, and never touches one it does not have. To point a workspace somewhere else
+(another LiveKit, your own Clerk instance), set the value in that workspace's env file.
+
+To take the vault's values over yours:
+
+```sh
+pnpm -s --filter @xhire/scripts vault --skip-overrides
+```
+
+The secrets made per machine are the exception: `./start.sh` copies them over whatever a file
+holds, as the workspaces sharing one must hold the same value.
+
+## Local services
+
+| Service     | Address                                  |
+| ----------- | ---------------------------------------- |
+| web         | http://localhost:3000                    |
+| Temporal    | localhost:7233 (gRPC), localhost:7243 (HTTP) |
+| Temporal UI | http://localhost:8080                    |
+| LiveKit     | ws://localhost:7880                      |
+| containers  | http://localhost:8788                    |
+| WAHA        | http://localhost:3100/dashboard          |
+
+WAHA needs your WhatsApp number linked once: see its comment in `docker-compose.yml`. Running
+the engine alone: [engine/README.md](engine/README.md).
+
+## Troubleshooting
+
+- **`VAULT_TOKEN pulls production's settings`**: the token was made on another environment's
+  tab. Make one on Local.
+- **`could not pull the vault: The vault at … answered 401`**: the token was revoked, or
+  mistyped. Make a new one.
+- **A setting is still empty after a pull**: the vault has no value for it in that workspace,
+  nor for every workspace; or the example does not declare it, so it is never asked for.
+- **Temporal rejects the engine's key**: the engine or web holds an old one. `./start.sh` copies
+  the root `.env`'s again; if `.temporal/` was deleted, it signs a new one first.
