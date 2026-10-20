@@ -1,6 +1,9 @@
+import { cx } from "class-variance-authority";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+
+import { Skeleton } from "@/components/common/skeleton";
 
 /** A step of the breadcrumb; the last one is the page itself. */
 export type Crumb = { label: string; href?: string };
@@ -13,9 +16,9 @@ export function Navbar({ crumbs, children }: { crumbs: readonly Crumb[]; childre
 	const t = useTranslations("navbar");
 
 	return (
-		<header className="sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas-elevated px-6">
+		<header className={BAR}>
 			<nav aria-label={t("breadcrumbs")} className="min-w-0">
-				<ol className="flex min-w-0 items-center gap-2 text-body-md">
+				<ol className={CRUMBS}>
 					{crumbs.map((crumb, index) => (
 						<CrumbItem key={crumb.label} crumb={crumb} last={index === crumbs.length - 1} />
 					))}
@@ -23,6 +26,66 @@ export function Navbar({ crumbs, children }: { crumbs: readonly Crumb[]; childre
 			</nav>
 			<div className="flex shrink-0 items-center gap-2">{children}</div>
 		</header>
+	);
+}
+
+/** The bar itself, the navbar and its skeleton alike. */
+const BAR =
+	"sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas-elevated px-6";
+
+/** The row of crumbs, the navbar and its skeleton alike. */
+const CRUMBS = "flex min-w-0 items-center gap-2 text-body-md";
+
+/**
+ * The navbar while its page loads, drawn as the navbar is: the same bar, and its crumbs with
+ * their separators, and its actions at the end (`children`). A crumb the loading page knows
+ * already (a fixed one, "Jobs") shows as it will; one it does not (a job's title, an applicant's
+ * name) is a skeleton in its place, null.
+ *
+ *   <NavbarSkeleton crumbs={[{ label: t("sidebar.jobs") }, null, null]} />
+ *   Jobs / ▭▭▭▭ / ▭▭▭▭
+ */
+export function NavbarSkeleton({
+	crumbs,
+	children,
+}: {
+	crumbs: readonly (Crumb | null)[];
+	children?: ReactNode;
+}) {
+	return (
+		<div aria-hidden className={BAR}>
+			<ol className={CRUMBS}>
+				<CrumbSkeletons crumbs={crumbs} />
+			</ol>
+			<div className="flex shrink-0 items-center gap-2">{children}</div>
+		</div>
+	);
+}
+
+/** One CrumbSkeleton per crumb, the last marked so; a crumb's place is its key, as it never moves. */
+function CrumbSkeletons({ crumbs }: { crumbs: readonly (Crumb | null)[] }) {
+	return crumbs.map((crumb, place) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: the crumbs keep their places while the page loads.
+		<CrumbSkeleton key={place} crumb={crumb} last={place === crumbs.length - 1} />
+	));
+}
+
+function CrumbSkeleton({ crumb, last }: { crumb: Crumb | null; last: boolean }) {
+	return (
+		<li className="flex min-w-0 items-center gap-2">
+			<CrumbSkeletonLabel crumb={crumb} last={last} />
+			<Separator show={!last} />
+		</li>
+	);
+}
+
+/** A known crumb as the navbar shows it, without its link; an unknown one as a skeleton. */
+function CrumbSkeletonLabel({ crumb, last }: { crumb: Crumb | null; last: boolean }) {
+	if (crumb === null) return <Skeleton className="h-4 w-28" />;
+	return (
+		<span dir="auto" className={cx("truncate", last ? "text-ink" : "text-body")}>
+			{crumb.label}
+		</span>
 	);
 }
 

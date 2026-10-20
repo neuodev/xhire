@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
+import { NavbarSkeleton } from "@/components/navbar";
 
 /** Keys for the placeholder lines, which have no ids of their own. */
 const LINES = ["one", "two", "three", "four"];
@@ -10,20 +11,23 @@ const LINES = ["one", "two", "three", "four"];
 export default function Loading() {
 	const t = useTranslations("billing");
 	return (
-		<section role="status" className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
-			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className="h-10 w-40" />
-			<Card>
-				<Skeleton className="h-10 w-48" />
-				<Skeleton className="h-4 w-64" />
-			</Card>
-			<Card>
-				<Lines />
-			</Card>
-			<Card>
-				<Lines />
-			</Card>
-		</section>
+		<>
+			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
+			<section role="status" className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
+				<span className="sr-only">{t("loading")}</span>
+				<Skeleton className="h-10 w-40" />
+				<Card>
+					<Skeleton className="h-10 w-48" />
+					<Skeleton className="h-4 w-64" />
+				</Card>
+				<Card>
+					<Lines />
+				</Card>
+				<Card>
+					<Lines />
+				</Card>
+			</section>
+		</>
 	);
 }
 
