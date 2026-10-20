@@ -14,8 +14,8 @@ describe("redisCache", () => {
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		const cache = redisCache(DOWN);
 
-		expect(await cache.get("payloads/7c1e")).toBeNull();
-		await cache.set("payloads/7c1e", new Uint8Array([1, 2, 3]));
+		expect(await cache.get("temporal/payloads/7c1e")).toBeNull();
+		await cache.set("temporal/payloads/7c1e", new Uint8Array([1, 2, 3]));
 		await cache.close();
 	});
 
@@ -23,7 +23,7 @@ describe("redisCache", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const cache = redisCache(DOWN);
 
-		await cache.set("payloads/7c1e", new Uint8Array(MAX_CACHED_BYTES + 1));
+		await cache.set("temporal/payloads/7c1e", new Uint8Array(MAX_CACHED_BYTES + 1));
 
 		expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("write failed"));
 		await cache.close();

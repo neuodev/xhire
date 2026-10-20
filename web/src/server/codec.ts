@@ -14,11 +14,11 @@ import { bucket } from "@/server/bucket";
  * only: no Node API, and not @temporalio/proto, too large for a Worker.
  *
  * The engine's payload codec (engine/src/codec/offload.ts) keeps a payload of 1 KiB or more in the
- * bucket, under payloads/<uuid>, as Temporal's protobuf bytes, and leaves only a reference to it
- * in the run's history:
+ * bucket, under temporal/payloads/<uuid>, as Temporal's protobuf bytes, and leaves only a
+ * reference to it in the run's history:
  *
  *   { metadata: { encoding: "binary/r2-offload-v1", "r2-bucket": "xhire",
- *     "r2-key": "payloads/7c1e…" }, data: <empty> }
+ *     "r2-key": "temporal/payloads/7c1e…" }, data: <empty> }
  *
  * The reference's format is the contract both share (@xhire/workflows, payloads.ts). Decoding
  * only: the UI never encodes.

@@ -23,9 +23,10 @@ export type PayloadStore = {
 /**
  * The payload codec every payload of the engine's runs passes through: workflow and activity
  * inputs and results, signals' events. A payload of OFFLOAD_BYTES or more is kept in the bucket
- * (PayloadStore), under payloads/<uuid>, and only a reference to it stays in the run's history; a
- * smaller one passes through as it is. Reading a reference back takes the bytes from Redis
- * (cache.ts) when it has them, from the bucket otherwise.
+ * (PayloadStore), under temporal/payloads/<uuid> beside Temporal's archive (temporal/archive/),
+ * and only a reference to it stays in the run's history; a smaller one passes through as it is.
+ * Reading a reference back takes the bytes from Redis (cache.ts) when it has them, from the
+ * bucket otherwise.
  *
  * So activities pass whatever they need through the workflow, a CV's text or a plan, however
  * large, and the history stays small: Temporal suggests continuing as new at some 4 MiB of it,
@@ -33,7 +34,7 @@ export type PayloadStore = {
  *
  *   encode([{ metadata: { encoding: "json/plain" }, data: <a 40 KB prompt> }])
  *   → [{ metadata: { encoding: "binary/r2-offload-v1", "r2-bucket": "xhire",
- *        "r2-key": "payloads/7c1e…" }, data: <empty> }]
+ *        "r2-key": "temporal/payloads/7c1e…" }, data: <empty> }]
  */
 
 /**
@@ -45,8 +46,12 @@ export const OFFLOAD_BYTES = 1024;
 /** How a reference is marked, and where it points: shared with web's codec server. */
 const { encoding: ENCODING, bucket: BUCKET, key: KEY } = REFERENCE_KEYS;
 
-/** Where offloaded payloads are kept in the bucket, apart from its other files. */
-const KEY_PREFIX = "payloads";
+/**
+ * Where offloaded payloads are kept in the bucket: with the rest of Temporal's, apart from its
+ * other files. A reference holds its whole key, so payloads kept under an earlier prefix still
+ * read back.
+ */
+const KEY_PREFIX = "temporal/payloads";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

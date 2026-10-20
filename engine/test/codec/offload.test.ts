@@ -79,7 +79,7 @@ describe("offloadCodec", () => {
 		expect(meta(reference, "r2-bucket")).toBe("xhire");
 		const key = meta(reference, "r2-key");
 		if (key === undefined) throw new Error("the reference should name its key");
-		expect(key).toMatch(/^payloads\/[0-9a-f-]{36}$/u);
+		expect(key).toMatch(/^temporal\/payloads\/[0-9a-f-]{36}$/u);
 		expect(store.objects.has(key)).toBe(true);
 		expect(cache.entries.get(key)).toEqual(store.objects.get(key));
 	});
