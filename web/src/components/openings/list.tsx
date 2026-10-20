@@ -95,14 +95,14 @@ function Empty({ filtered }: { filtered: boolean }) {
 }
 
 /**
- * An open job's row: its title, basics and skills, and when it went live, linking to its public
- * page, where the candidate applies.
+ * An open job's row: its title, basics and skills, and when it went live, linking to the job on
+ * the candidate's side, where they apply.
  */
 function Opening({ job }: { job: ListedJob }) {
 	return (
 		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">
 			<Link
-				href={route("posting", { code: job.code })}
+				href={route("cJob", { code: job.code })}
 				data-track="open-opening"
 				className="flex items-center gap-4 px-6 py-4"
 			>

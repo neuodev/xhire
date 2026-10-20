@@ -55,7 +55,7 @@ export async function apply(input: {
 	// Refused: the job filled up its budget's applications (just now, or before), or the CV went.
 	if (application === null) return (await models.budgets.isFull(job.id)) ? "closed" : "cvGone";
 	await workflows().application.signal(application.id, { kind: "applied" });
-	revalidatePath(route("posting", { code }));
+	revalidatePath(route("cJob", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));
 }

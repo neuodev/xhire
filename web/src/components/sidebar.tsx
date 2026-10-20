@@ -67,7 +67,7 @@ export function CandidateSidebar() {
 
 	return (
 		<Frame head={<Brand />}>
-			<NavLink to="cJobs" current={["cJobs", "posting"]} icon={Search} label={t("openings")} />
+			<NavLink to="cJobs" current={["cJobs", "cJob"]} icon={Search} label={t("openings")} />
 			<NavLink
 				to="cApplications"
 				current={["cApplications", "cApplication"]}

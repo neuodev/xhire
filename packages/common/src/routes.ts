@@ -34,6 +34,8 @@ export const ROUTES = {
 	 * profile (who they are, their experience and skills, their CVs), and settings.
 	 */
 	cJobs: "/c/jobs",
+	/** A published job as a signed-in candidate reads it, on their side: where they apply. */
+	cJob: "/c/jobs/:code",
 	cApplications: "/c/applications",
 	/** One of the candidate's applications: where it stands. */
 	cApplication: "/c/applications/:id",

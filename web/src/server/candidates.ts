@@ -228,5 +228,5 @@ async function nextPage(code: string): Promise<string> {
 	if (!JOB_CODE.test(code)) return route("cJobs");
 	const job = await models.jobs.getPublished(code);
 	if (job === null) return route("cJobs");
-	return route("posting", { code });
+	return route("cJob", { code });
 }
