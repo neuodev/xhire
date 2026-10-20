@@ -27,8 +27,8 @@ import {
  *   no GitHub given            → silence: no-github
  *   a username naming no user  → silence: unreadable
  *   otherwise                  → Clef picks the repositories and labels the pull requests,
- *                                side by side; then each picked repository is read closely,
- *                                one at a time, and all are judged at once
+ *                                side by side; then each picked repository is read closely
+ *                                and judged, all at once
  *
  * Whenever GitHub's rate limit stops a read, the run sleeps until GitHub says it may ask again,
  * then reads on (`withinLimits`, github/limits.ts).
@@ -54,14 +54,12 @@ export async function screenGithub({
 			prompt: promptKey(applicationId, "github", "pull-requests"),
 		}),
 	]);
-	// One repository read at a time: GitHub asks API clients not to send it requests at once, and
-	// its secondary rate limits stop those that burst (each read is three requests). The judging
-	// asks Clef, not GitHub, so all of it goes at once after.
-	const read: Read[] = [];
-	for (const repository of picked(profile.repositories, pick.answers))
-		read.push({ repository, code: await readCode(profile, repository) });
-	const judged = await Promise.all(read.map((each) => judge({ applicationId, ...each })));
-	const repositories = judged.flat();
+	const read = await Promise.all(
+		picked(profile.repositories, pick.answers).map((repository) =>
+			closely({ applicationId, profile, repository }),
+		),
+	);
+	const repositories = read.flat();
 
 	const report: GithubReport = {
 		silence: null,
@@ -145,6 +143,24 @@ function limitedUntil(error: Error): number | null {
 	const until = cause.details?.at(0);
 	if (typeof until !== "number") return null;
 	return until;
+}
+
+/**
+ * A picked repository read closely and judged, and what Clef read for it; none when it is gone
+ * or empty since it was listed. Every picked repository goes at once; a read GitHub's rate limit
+ * stops waits it out on its own (`withinLimits`), and the others go on.
+ */
+async function closely({
+	applicationId,
+	profile,
+	repository,
+}: {
+	applicationId: string;
+	profile: GithubProfile;
+	repository: Repository;
+}): Promise<Screened<RepositoryReport>[]> {
+	const code = await readCode(profile, repository);
+	return judge({ applicationId, repository, code });
 }
 
 /** A picked repository judged from its code, and what Clef read for it; none without code. */

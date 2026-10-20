@@ -645,10 +645,10 @@ describe("the application workflow", () => {
 		expect(github).toMatchObject({ repositories: [{ name: "ledger" }] });
 	});
 
-	it("reads the picked repositories from GitHub one at a time, and judges them after", async () => {
+	it("reads every picked repository from GitHub at once", async () => {
 		let reading = 0;
 		let most = 0;
-		const { activities, calls, allSaved } = stub({
+		const { activities, saved, allSaved } = stub({
 			readGithubProfile: async () =>
 				githubProfile({
 					repositories: [repository({ name: "ledger" }), repository({ name: "payouts" })],
@@ -662,7 +662,7 @@ describe("the application workflow", () => {
 			readGithubRepository: async ({ name }) => {
 				reading += 1;
 				most = Math.max(most, reading);
-				// Long enough for a second read to start, were the reads sent together.
+				// Long enough for the second read to start while the first is still under way.
 				await new Promise((resolve) => setTimeout(resolve, 20));
 				reading -= 1;
 				return code({ name });
@@ -671,14 +671,10 @@ describe("the application workflow", () => {
 
 		await run(activities, { kind: "applied" }, () => allSaved);
 
-		expect(most).toBe(1);
-		const github = calls.filter((name) => name.endsWith("GithubRepository"));
-		expect(github).toEqual([
-			"readGithubRepository",
-			"readGithubRepository",
-			"judgeGithubRepository",
-			"judgeGithubRepository",
-		]);
+		expect(most).toBe(2);
+		expect(report(saved, "github")).toMatchObject({
+			repositories: [{ name: "ledger" }, { name: "payouts" }],
+		});
 	});
 
 	it("cools down until GitHub's rate limit resets, then reads on", async () => {
