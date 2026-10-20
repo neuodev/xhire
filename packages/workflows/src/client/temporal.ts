@@ -56,20 +56,52 @@ export class Temporal {
 	}
 
 	/**
+	 * Ends the workflow's open run at once, wherever it stands: no cleanup runs in it, and an
+	 * activity under way is abandoned. Development's tools only (web/src/server/inspect.ts);
+	 * the product reaches workflows through signalWithStart alone. "not-running" when no run is
+	 * open, which Temporal answers with a 404: there was nothing to end.
+	 */
+	async terminate({
+		id,
+		reason,
+	}: {
+		id: string;
+		reason: string;
+	}): Promise<"terminated" | "not-running"> {
+		const path = `workflows/${encodeURIComponent(id)}/terminate`;
+		const response = await this.request(path, { reason });
+		if (response.status === HTTP_NOT_FOUND) return "not-running";
+		await answer(path, response);
+		return "terminated";
+	}
+
+	/**
 	 * Posts to a path under our namespace and returns the JSON answer; throws with Temporal's
 	 * own message when it refuses.
 	 */
 	private async post(path: string, body: object): Promise<unknown> {
+		return answer(path, await this.request(path, body));
+	}
+
+	/** Posts the body as JSON to a path under our namespace, with the JWT. */
+	private async request(path: string, body: object): Promise<Response> {
 		const { url, apiKey } = this.connection;
-		const response = await fetch(`${url}/api/v1/namespaces/${TEMPORAL_NAMESPACE}/${path}`, {
+		return fetch(`${url}/api/v1/namespaces/${TEMPORAL_NAMESPACE}/${path}`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
 			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
-		const text = await response.text();
-		if (!response.ok)
-			throw new Error(`Temporal refused POST ${path} (HTTP ${response.status}): ${text}`);
-		return JSON.parse(text);
 	}
+}
+
+/** What Temporal answers when the workflow has no open run. */
+const HTTP_NOT_FOUND = 404;
+
+/** The JSON a response holds; throws with Temporal's own message when it refused. */
+async function answer(path: string, response: Response): Promise<unknown> {
+	const text = await response.text();
+	if (!response.ok)
+		throw new Error(`Temporal refused POST ${path} (HTTP ${response.status}): ${text}`);
+	return JSON.parse(text);
 }
