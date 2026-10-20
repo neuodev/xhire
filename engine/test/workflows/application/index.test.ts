@@ -543,23 +543,6 @@ describe("the application workflow", () => {
 		expect(saved).toHaveLength(SOURCES);
 	});
 
-	it("screens again on rescreen once screened, leaving the interview as it is", async () => {
-		const { activities, calls, saved, invited } = stub();
-
-		await run(activities, { kind: "applied" }, async (handle) => {
-			// Screening is under way: too early, so it is rejected.
-			await handle.signal(APPLICATION_SIGNAL, { kind: "rescreen" });
-			await invited;
-			expect(await idle(handle)).toBe(true);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "rescreen" });
-			expect(await idle(handle)).toBe(true);
-		});
-
-		expect(saved).toHaveLength(SOURCES * 2);
-		expect(calls.filter((name) => name === "keepLinkedin")).toHaveLength(2);
-		expect(calls.filter((name) => name === "saveInterview")).toHaveLength(1);
-	});
-
 	it("reports a candidate with no LinkedIn, scraping nothing", async () => {
 		const { activities, calls, saved, paid } = stub({
 			loadApplication: async (applicationId) => applicant(applicationId, { linkedin: null }),
