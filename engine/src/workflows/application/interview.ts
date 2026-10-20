@@ -57,10 +57,24 @@ export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
 const UNANSWERED = "BatchRequestUnanswered";
 
 /**
+ * The failures that leave an attempt at the plan with none, for good (clients/anthropic.ts):
+ * Claude refused the request (a 400, such as a schema whose grammar is too large), declined to
+ * answer, ran out of tokens, or answered outside the schema. Sending the same again gives the
+ * same, so the candidate is not invited, as when no plan keeps every rule, and the application
+ * goes on rather than the run failing.
+ */
+const NO_PLAN = new Set([
+	"ClaudeRequestRejected",
+	"ClaudeRefused",
+	"ClaudeAnswerTruncated",
+	"ClaudeAnswerUnreadable",
+]);
+
+/**
  * The inviting phase: holds the stage's charge, writes the plan and invites the candidate. With
- * no plan kept after MAX_PLAN_ATTEMPTS (interview/plan.ts), the charge is cancelled and the
- * candidate not invited. Any other failure cancels the charge too, then fails the run as it
- * failed.
+ * no plan kept after MAX_PLAN_ATTEMPTS (interview/plan.ts), or none Claude could give (NO_PLAN),
+ * the charge is cancelled and the candidate not invited. Any other failure cancels the charge
+ * too, then fails the run as it failed.
  */
 export async function invite(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
@@ -130,15 +144,25 @@ async function writePlan(applicant: Applicant, interviewId: string): Promise<Wri
 /**
  * One attempt at the plan, then what follows it (interview/plan.ts, `afterAttempt`): keep it, or
  * ask again, with the plan Sonnet wrote and the rules it broke, until MAX_PLAN_ATTEMPTS are spent.
- * Every answer's cost is recorded, kept or not.
+ * Every answer's cost is recorded, kept or not. An attempt Claude can give no plan for (NO_PLAN)
+ * gives up at once: null, as when no attempt is left.
  *
  *   attempt 1 → a plan breaking "grounded" → attempt 2, told so → a plan breaking none → kept
+ *   attempt 1 → a plan breaking "must-minutes" → attempt 2, rejected with a 400 → null
  */
 async function draft(
 	drafting: Drafting,
 	{ attempt, feedback }: { attempt: number; feedback: Feedback },
 ): Promise<Plan | null> {
-	const answered = await askSonnet(drafting, feedback);
+	const asked = await safeAsync(() => askSonnet(drafting, feedback));
+	if (asked.errored()) {
+		const error = asked.error();
+		if (!noPlan(error)) throw error;
+		// The activity's own failure, Claude's answer, under the "Activity task failed" wrapper.
+		log.warn("Claude gave no plan", { attempt, error: error.cause?.message });
+		return null;
+	}
+	const answered = asked.unwrap();
 	if (answered !== null) await recordSpent(drafting, answered);
 	const answer = answered === null ? null : answered.answer;
 
@@ -203,6 +227,14 @@ async function keep({ applicant, interviewId, prompt }: Drafting, plan: Plan): P
 	};
 	await storePlan({ key, plan: stored });
 	return { key, sections };
+}
+
+/** Whether an activity failed with one of NO_PLAN's failures. */
+function noPlan(error: Error): error is ActivityFailure {
+	if (!(error instanceof ActivityFailure)) return false;
+	if (!(error.cause instanceof ApplicationFailure)) return false;
+	const { type } = error.cause;
+	return typeof type === "string" && NO_PLAN.has(type);
 }
 
 /** Whether an activity failed with BatchRequestUnanswered. */
