@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import type { Listed } from "@/listing";
+import { retryingIo } from "@/retry";
 
 /**
  * How Miniflare keeps a local R2 bucket on disk, under its state's r2/ folder (web's
@@ -141,7 +142,7 @@ export async function prepareBucket({
 	await mkdir(indexes, { recursive: true });
 	await mkdir(blobsDir({ dir, bucket }), { recursive: true });
 	const index = path.join(indexes, `${indexId(bucket)}.sqlite`);
-	withIndex(index, (database) => database.exec(SCHEMA));
+	await withIndex(index, (database) => database.exec(SCHEMA));
 	return index;
 }
 
@@ -154,19 +155,31 @@ export function blobId(uploaded: number): string {
 	return `${random}${uploaded.toString(HEX).padStart(BLOB_TIME_DIGITS, "0")}`;
 }
 
-/** Runs `use` on the index, opened for it alone, and closes it whatever happens. */
-function withIndex<T>(file: string, use: (index: DatabaseSync) => T): T {
-	const index = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
-	try {
-		return use(index);
-	} finally {
-		index.close();
-	}
+/**
+ * Runs `use` on the index, opened for it alone, and closes it whatever happens; again, after a
+ * pause, while SQLite fails to read or write the file (retry.ts). Every use is a single statement
+ * that gives the same when run again, so a retry never stores twice.
+ */
+function withIndex<T>(file: string, use: (index: DatabaseSync) => T): Promise<T> {
+	return retryingIo(() => {
+		const index = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
+		try {
+			return use(index);
+		} finally {
+			index.close();
+		}
+	});
 }
 
 /** The key's row in the index, or null when the bucket does not hold it. */
-export function readRow({ index, key }: { index: string; key: string }): ObjectRow | null {
-	const row = withIndex(index, (database) =>
+export async function readRow({
+	index,
+	key,
+}: {
+	index: string;
+	key: string;
+}): Promise<ObjectRow | null> {
+	const row = await withIndex(index, (database) =>
 		database
 			.prepare("SELECT blob_id, size, etag, http_metadata FROM _mf_objects WHERE key = ?")
 			.get(key),
@@ -191,8 +204,14 @@ const ListedRowSchema = z.strictObject({
  *   listRows({ index, prefix: "temporal/" }) → temporal/history/a, temporal/history/b, …
  *   listRows({ index, prefix: "" })          → every object
  */
-export function listRows({ index, prefix }: { index: string; prefix: string }): Listed[] {
-	const rows = withIndex(index, (database) =>
+export async function listRows({
+	index,
+	prefix,
+}: {
+	index: string;
+	prefix: string;
+}): Promise<Listed[]> {
+	const rows = await withIndex(index, (database) =>
 		database
 			.prepare(
 				"SELECT key, size, etag, uploaded FROM _mf_objects WHERE substr(key, 1, length(?)) = ? ORDER BY key",
@@ -206,7 +225,7 @@ export function listRows({ index, prefix }: { index: string; prefix: string }): 
  * Points the key at a blob already written, replacing the key's row if it had one, with the
  * columns Miniflare fills for an object stored in one go: no checksums or custom metadata.
  */
-export function writeRow({
+export async function writeRow({
 	index,
 	key,
 	blobId: blob,
@@ -222,9 +241,9 @@ export function writeRow({
 	etag: string;
 	uploaded: number;
 	contentType: string | null;
-}): void {
+}): Promise<void> {
 	const httpMetadata = contentType === null ? {} : { contentType };
-	withIndex(index, (database) =>
+	await withIndex(index, (database) =>
 		database
 			.prepare(
 				`INSERT OR REPLACE INTO _mf_objects
