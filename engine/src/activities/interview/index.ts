@@ -16,6 +16,7 @@ import {
 	type StoredPlan,
 } from "@/interview/plan";
 import { instructions, revision, type Screened, sources } from "@/interview/prompt";
+import { schemaKey } from "@/screening/prompts";
 
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
@@ -43,6 +44,15 @@ const PLAN_EFFORT = "medium";
 /** How the text Sonnet read, and the plan, are stored. */
 const TEXT_TYPE = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json";
+
+/** The indent the stored schema is written with, for a person to read it. */
+const JSON_INDENT = 2;
+
+/**
+ * The format Sonnet answers in, every time: the plan's JSON schema as the SDK sends it, which is
+ * also what is kept next to the text it reads (`storePlanPrompt`).
+ */
+const PLAN_FORMAT = outputFormat(PlanSchema);
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -106,9 +116,16 @@ async function readText(key: string | null | undefined): Promise<string | null> 
 	return decoder.decode(bytes);
 }
 
-/** Keeps the text Sonnet reads in the bucket, under the key the workflow names. */
+/**
+ * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON
+ * schema it answers in next to it (screening/prompts.ts, `schemaKey`).
+ */
 export async function storePlanPrompt({ key, text }: { key: string; text: string }): Promise<void> {
-	await putObject({ key, bytes: encoder.encode(text), contentType: TEXT_TYPE });
+	const schema = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
+	await Promise.all([
+		putObject({ key, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
+		putObject({ key: schemaKey(key), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
+	]);
 }
 
 /** What asking Sonnet for the plan did: answered at once (`direct`), or put it in a batch. */
@@ -157,7 +174,7 @@ function planRequest(message: string, feedback: Feedback): ClaudeRequest {
 		max_tokens: PLAN_MAX_TOKENS,
 		system: [{ type: "text", text: instructions.render(), cache_control: { type: "ephemeral" } }],
 		messages: conversation(message, feedback),
-		output_config: { effort: PLAN_EFFORT, format: outputFormat(PlanSchema) },
+		output_config: { effort: PLAN_EFFORT, format: PLAN_FORMAT },
 	};
 }
 
