@@ -8,15 +8,16 @@ import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { displayName } from "@/components/applicants/person";
-import { CvPreview, Profile } from "@/components/applicants/profile";
+import { Profile } from "@/components/applicants/profile";
 import { jobTitle, Skills } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { readPeople } from "@/server/people";
 
 const ParamsSchema = z.strictObject({ id: z.uuid(), applicationId: z.uuid() });
 
-// One applicant to one of the organization's jobs: their profile beside the CV they sent
-// (stacked on a phone, profile first). An application to another job is not found.
+// One applicant to one of the organization's jobs: their profile beside their skills (stacked
+// on a phone, profile first). The CV they sent is an icon among their links, opening over the
+// page only when asked for. An application to another job is not found.
 export default async function ApplicantPage({
 	params,
 }: {
@@ -47,7 +48,7 @@ export default async function ApplicantPage({
 					{ label: name },
 				]}
 			/>
-			<section className="mx-auto grid w-full max-w-6xl gap-6 px-8 py-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+			<section className="mx-auto grid w-full max-w-5xl gap-6 px-8 py-8 lg:grid-cols-2 lg:items-start">
 				<Link
 					href={applicants}
 					data-track="back-to-applicants"
@@ -56,14 +57,16 @@ export default async function ApplicantPage({
 					<ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
 					{t("applicants.back")}
 				</Link>
-				<div className="flex flex-col gap-6">
-					<Profile applicant={applicant} person={person} name={name} />
-					<Skills skills={applicant.skills} />
-				</div>
-				<CvPreview
-					src={route("rApplicantCv", { id: job.id, applicationId })}
-					name={applicant.cvName}
+				<Profile
+					applicant={applicant}
+					person={person}
+					name={name}
+					cv={{
+						src: route("rApplicantCv", { id: job.id, applicationId }),
+						name: applicant.cvName,
+					}}
 				/>
+				<Skills skills={applicant.skills} />
 			</section>
 		</>
 	);
