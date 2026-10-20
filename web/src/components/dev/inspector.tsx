@@ -3,7 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { safeAsync } from "@xhire/common";
 import { cx } from "class-variance-authority";
-import { Check, Copy, X } from "lucide-react";
+import { Copy, CopyCheck, Download, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -212,18 +212,27 @@ function Shown({
 	if (selection.kind === "record") {
 		const record = inspection.records.find(({ id }) => id === selection.id);
 		if (record === undefined) return null;
-		return <RecordView key={record.id} record={record} />;
+		return <RecordView key={record.id} target={target} record={record} />;
 	}
 	const group = inspection.groups.find(({ name }) => name === selection.name);
 	if (group === undefined) return null;
 	return <GroupView key={group.name} target={target} group={group} />;
 }
 
-function RecordView({ record }: { record: InspectedRecord }) {
+/**
+ * One of D1's records as a tree. It saves as the application's id and the record's, slashes as
+ * dashes: 7d3d…-screening-github.json.
+ */
+function RecordView({ target, record }: { target: Target; record: InspectedRecord }) {
 	const fold = useFold(TREE_OPEN);
+	const saved: Saved = {
+		name: `${target.applicationId}-${record.id.replaceAll("/", "-")}.json`,
+		text: JSON.stringify(record.value, null, 2),
+		type: JSON_TYPE,
+	};
 	return (
 		<div className="flex flex-col gap-3">
-			<ShownHeader title={record.id} copy={JSON.stringify(record.value, null, 2)}>
+			<ShownHeader title={record.id} saved={saved}>
 				<FoldAll value={record.value} fold={fold} />
 			</ShownHeader>
 			<Json value={record.value} fold={fold} />
@@ -286,7 +295,7 @@ function FileView({ target, file }: { target: Target; file: InspectedFile }) {
 	const size = t("size", { size: format.number(file.size, { numberingSystem: "latn" }) });
 	return (
 		<div className="flex flex-col gap-3">
-			<ShownHeader title={file.key} detail={size} copy={copyText(content)}>
+			<ShownHeader title={file.key} detail={size} saved={savedFile(file.key, content)}>
 				<FileFold content={content} fold={fold} />
 			</ShownHeader>
 			<Content content={content} fold={fold} />
@@ -314,28 +323,44 @@ function Content({ content, fold }: { content: Loaded<FileContent>; fold: Fold }
 	);
 }
 
-/** What the copy button copies of a file: its JSON laid out, or its text; nothing otherwise. */
-function copyText(content: Loaded<FileContent>): string | null {
+/** The media type a record, or a JSON file, saves as. */
+const JSON_TYPE = "application/json";
+
+/** The media type a prompt's text saves as. */
+const TEXT_TYPE = "text/plain";
+
+/** What is shown, as the copy and download buttons take it: its text, and the file it saves as. */
+type Saved = { name: string; text: string; type: string };
+
+/**
+ * A file once it is there, to copy and save: JSON laid out, text as it is; nothing while it
+ * loads, or for a file that is not text. It saves as its key, slashes as dashes:
+ *   prompts/7d3d…/github/pick.schema.json → prompts-7d3d…-github-pick.schema.json
+ */
+function savedFile(key: string, content: Loaded<FileContent>): Saved | null {
 	if (content.state !== "ready") return null;
 	const shown = content.value;
-	if (shown.kind === "json") return JSON.stringify(shown.value, null, 2);
-	if (shown.kind === "text") return shown.text;
+	const name = key.replaceAll("/", "-");
+	if (shown.kind === "json")
+		return { name, text: JSON.stringify(shown.value, null, 2), type: JSON_TYPE };
+	if (shown.kind === "text") return { name, text: shown.text, type: TEXT_TYPE };
 	return null;
 }
 
 /**
  * What is shown, by its id or key, with its actions in one row at the end: `children` (a tree's
- * expand and collapse all), then a button copying it whole once it is there.
+ * expand and collapse all), then buttons copying it whole and saving it to the downloads, once
+ * it is there.
  */
 function ShownHeader({
 	title,
 	detail,
-	copy,
+	saved,
 	children,
 }: {
 	title: string;
 	detail?: string;
-	copy: string | null;
+	saved: Saved | null;
 	children: ReactNode;
 }) {
 	return (
@@ -348,7 +373,8 @@ function ShownHeader({
 			</div>
 			<div className="flex shrink-0 items-center gap-1">
 				{children}
-				<CopyAll text={copy} />
+				<CopyAll saved={saved} />
+				<DownloadAll saved={saved} />
 			</div>
 		</header>
 	);
@@ -359,10 +385,10 @@ function Detail({ text }: { text: string | undefined }) {
 	return <p className="text-body-sm text-mute">{text}</p>;
 }
 
-function CopyAll({ text }: { text: string | null }) {
+function CopyAll({ saved }: { saved: Saved | null }) {
 	const t = useTranslations("inspect");
 	const { copied, copy } = useCopy();
-	if (text === null) return null;
+	if (saved === null) return null;
 	const label = t(copied ? "copied" : "copy");
 	return (
 		<Button
@@ -371,7 +397,7 @@ function CopyAll({ text }: { text: string | null }) {
 			track="inspect-copy"
 			aria-label={label}
 			title={label}
-			onClick={() => copy(text)}
+			onClick={() => copy(saved.text)}
 		>
 			<CopyIcon copied={copied} />
 		</Button>
@@ -379,8 +405,39 @@ function CopyAll({ text }: { text: string | null }) {
 }
 
 function CopyIcon({ copied }: { copied: boolean }) {
-	if (copied) return <Check className="size-4" />;
+	if (copied) return <CopyCheck className="size-4" />;
 	return <Copy className="size-4" />;
+}
+
+/** Saves what is shown as a file, which the browser puts in the downloads folder. */
+function DownloadAll({ saved }: { saved: Saved | null }) {
+	const t = useTranslations("inspect");
+	if (saved === null) return null;
+	return (
+		<Button
+			variant="ghost"
+			size="icon"
+			track="inspect-download"
+			aria-label={t("download")}
+			title={t("download")}
+			onClick={() => download(saved)}
+		>
+			<Download className="size-4" />
+		</Button>
+	);
+}
+
+/**
+ * Hands the text to the browser as a download under its name, through a link to it made for
+ * the moment; the link's URL is freed once the browser has taken the file.
+ */
+function download({ name, text, type }: Saved) {
+	const url = URL.createObjectURL(new Blob([text], { type }));
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = name;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url));
 }
 
 function Failed({ message }: { message: string }) {
