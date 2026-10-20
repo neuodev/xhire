@@ -74,6 +74,11 @@ if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_API_KEY)" ]]; then
 	set_env "$WEB_ENV" TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
 fi
 
+# The key the local /admin/vault seals its values under, made on the first run.
+if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" VAULT_KEY)" ]]; then
+	set_env "$WEB_ENV" VAULT_KEY "$(openssl rand -hex 32)"
+fi
+
 # The containers Worker starts Egress in local Docker (its wrangler env.local), with its secrets
 # in containers/.dev.vars; the agent wakes it with the same EGRESS_TOKEN, made on the first run.
 # An agents/.env from before the Worker ran locally gets its address too.

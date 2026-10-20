@@ -1,0 +1,173 @@
+"use client";
+
+import { safeAsync } from "@xhire/common";
+import type { VaultEnv, VaultToken } from "@xhire/db/schemas";
+import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { type FormEvent, useState } from "react";
+
+import { Button } from "@/components/common/button";
+import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
+import { Modal } from "@/components/vault/modal";
+import { OneTime } from "@/components/vault/reveal";
+import { NEW_TOKEN, TokenFormSchema } from "@/components/vault/schema";
+import { useForm } from "@/hooks/form";
+import { createToken, revokeToken } from "@/server/vault";
+
+/**
+ * Makes a token that pulls the environment's settings: named for whose or what it is, then shown
+ * this once, as the vault keeps only its hash. Closing the dialog forgets it.
+ */
+export function CreateToken({ env }: { env: VaultEnv }) {
+	const t = useTranslations("admin.vault");
+	const [open, setOpen] = useState(false);
+	const [opened, setOpened] = useState(0);
+	const [secret, setSecret] = useState<string | null>(null);
+	const place = t(`envs.${env}`);
+
+	function change(next: boolean) {
+		setOpen(next);
+		if (!next) setSecret(null);
+	}
+
+	function start() {
+		setOpened((count) => count + 1);
+		change(true);
+	}
+
+	return (
+		<>
+			<Button variant="secondary" track="create-vault-token" onClick={start}>
+				<Plus className="size-4" aria-hidden />
+				{t("tokens.create")}
+			</Button>
+			<Modal
+				open={open}
+				onOpenChange={change}
+				title={t(secret === null ? "tokens.createTitle" : "tokens.created", { env: place })}
+			>
+				<TokenStep
+					key={opened}
+					env={env}
+					secret={secret}
+					onSecret={setSecret}
+					onCancel={() => change(false)}
+				/>
+			</Modal>
+		</>
+	);
+}
+
+/** Naming the token, or the token made. */
+function TokenStep({
+	env,
+	secret,
+	onSecret,
+	onCancel,
+}: {
+	env: VaultEnv;
+	secret: string | null;
+	onSecret(secret: string): void;
+	onCancel(): void;
+}) {
+	if (secret !== null) return <OneTime value={secret} track="copy-vault-token" />;
+	return <TokenForm env={env} onSecret={onSecret} onCancel={onCancel} />;
+}
+
+function TokenForm({
+	env,
+	onSecret,
+	onCancel,
+}: {
+	env: VaultEnv;
+	onSecret(secret: string): void;
+	onCancel(): void;
+}) {
+	const t = useTranslations("admin.vault");
+	const router = useRouter();
+	const message = useErrorMessage();
+	const [busy, setBusy] = useState(false);
+	const [failed, setFailed] = useState(false);
+	const failure = failed ? t("errors.failed") : null;
+
+	const form = useForm({
+		schema: TokenFormSchema,
+		defaults: NEW_TOKEN,
+		onSubmit: async (values) => {
+			setBusy(true);
+			const made = await safeAsync(() => createToken({ env, form: values }));
+			setBusy(false);
+			setFailed(made.errored());
+			if (made.errored()) return;
+			onSecret(made.unwrap());
+			router.refresh();
+		},
+	});
+
+	return (
+		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+			<TextField
+				id="vault-token-name"
+				label={t("tokens.name")}
+				value={form.state.name}
+				onValue={(value) => form.set("name", value)}
+				placeholder={t("tokens.namePlaceholder")}
+				error={message(form.errors.name)}
+			/>
+			<Failure message={failure} />
+			<FormActions
+				label={t("tokens.createConfirm")}
+				track="confirm-create-vault-token"
+				busy={busy}
+				onCancel={onCancel}
+			/>
+		</form>
+	);
+}
+
+/** Revokes a token, once the admin confirms: it pulls nothing from then on. */
+export function RevokeToken({ token }: { token: VaultToken }) {
+	const t = useTranslations("admin.vault");
+	const router = useRouter();
+	const [open, setOpen] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [failed, setFailed] = useState(false);
+	const failure = failed ? t("errors.failed") : null;
+
+	async function revoke(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		setBusy(true);
+		const revoked = await safeAsync(() => revokeToken({ id: token.id }));
+		setBusy(false);
+		setFailed(revoked.errored());
+		if (revoked.errored()) return;
+		setOpen(false);
+		router.refresh();
+	}
+
+	return (
+		<>
+			<Button variant="secondary" track="revoke-vault-token" onClick={() => setOpen(true)}>
+				{t("tokens.revoke")}
+			</Button>
+			<Modal
+				open={open}
+				onOpenChange={setOpen}
+				title={t("tokens.revokeTitle", { name: token.name })}
+				description={t("tokens.revokeDescription")}
+			>
+				<form onSubmit={revoke} className="flex flex-col gap-4">
+					<Failure message={failure} />
+					<FormActions
+						label={t("tokens.revoke")}
+						track="confirm-revoke-vault-token"
+						busy={busy}
+						onCancel={() => setOpen(false)}
+						danger
+					/>
+				</form>
+			</Modal>
+		</>
+	);
+}

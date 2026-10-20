@@ -1,6 +1,9 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { asUserId, type OrgId, OrgIdSchema, type UserId } from "@xhire/common";
+import { asUserId, type OrgId, OrgIdSchema, orNull, type UserId } from "@xhire/common";
 import { notFound } from "next/navigation";
+import { cache } from "react";
+
+import type { Person } from "@/components/applicants/person";
 
 /**
  * Our own team: the members of one Clerk organization, named by ADMIN_ORG_ID, who run the
@@ -35,10 +38,35 @@ export async function requireAdmin(): Promise<UserId> {
 
 /** Whether the user is a member of our admin organization. */
 async function isAdmin(userId: UserId): Promise<boolean> {
+	return (await readAdmins()).has(userId);
+}
+
+/**
+ * The most members Clerk lists in one call, its own limit: our team is far smaller, so one call
+ * lists every admin.
+ */
+const MAX_ADMINS = 500;
+
+/**
+ * Every member of our admin organization, by user id, with their name and email: one call to
+ * Clerk per request, however many checks and names a page needs (React's cache), so the vault
+ * names who changed what without asking again.
+ */
+export const readAdmins = cache(async (): Promise<Map<string, Person>> => {
 	const clerk = await clerkClient();
 	const { data } = await clerk.organizations.getOrganizationMembershipList({
 		organizationId: adminOrgId(),
-		userId: [userId],
+		limit: MAX_ADMINS,
 	});
-	return data.length > 0;
-}
+	return new Map(
+		data.flatMap(({ publicUserData: user }) => {
+			if (user === null || user === undefined) return [];
+			const person: Person = {
+				name: orNull([user.firstName, user.lastName].filter((part) => part !== null).join(" ")),
+				email: user.identifier,
+				imageUrl: user.imageUrl,
+			};
+			return [[user.userId, person]];
+		}),
+	);
+});

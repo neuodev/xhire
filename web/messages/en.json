@@ -186,7 +186,8 @@
 		"profile": "Profile",
 		"billing": "Billing",
 		"settings": "Settings",
-		"companies": "Companies"
+		"companies": "Companies",
+		"vault": "Vault"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -339,6 +340,113 @@
 				"tooLarge": "Add at most {max} EGP at a time.",
 				"tooLong": "This is too long.",
 				"failed": "We couldn't add the credit. Try again."
+			}
+		},
+		"vault": {
+			"title": "Vault",
+			"loading": "Loading the vault",
+			"noKey": "The vault needs VAULT_KEY: 64 hex characters, from openssl rand -hex 32.",
+			"envs": {
+				"label": "Environment",
+				"production": "Production",
+				"staging": "Staging",
+				"local": "Local"
+			},
+			"kinds": {
+				"secret": "Secret",
+				"variable": "Variable"
+			},
+			"kindHints": {
+				"secret": "Never shown again once saved. It can be replaced, not read.",
+				"variable": "Shown here to every admin."
+			},
+			"entries": "Settings",
+			"add": "Add",
+			"empty": "No settings in this environment yet.",
+			"hidden": "Hidden",
+			"changed": "Changed by {who} {when}",
+			"someone": "Someone",
+			"edit": "Edit {name}",
+			"generate": "New value for {name}",
+			"remove": "Remove {name}",
+			"form": {
+				"addTitle": "Add a setting",
+				"name": "Name",
+				"namePlaceholder": "ANTHROPIC_API_KEY",
+				"kind": "Kind",
+				"value": "Value",
+				"valuePlaceholder": "https://xhire.net",
+				"keepValue": "Left empty, the saved value stays.",
+				"note": "Note (optional)",
+				"notePlaceholder": "The team key, from Anthropic's console",
+				"save": "Save"
+			},
+			"generateTitle": "Generate a new value for {name}?",
+			"generateDescription": "It replaces the saved value with 64 random hex characters. Anything still using the old value stops working.",
+			"generateConfirm": "Generate",
+			"generated": "New value for {name}",
+			"removeTitle": "Remove {name}?",
+			"removeDescription": "Anything pulling {name} from {env} stops getting it. This can't be undone.",
+			"removeConfirm": "Remove",
+			"once": "Copy it now. It won't be shown again.",
+			"copy": "Copy",
+			"copied": "Copied",
+			"cancel": "Cancel",
+			"close": "Close",
+			"tokens": {
+				"title": "Tokens",
+				"description": "A token pulls every setting in {env}, secrets included. ./start.sh reads local's from VAULT_TOKEN in the root .env.",
+				"create": "New token",
+				"createTitle": "New token for {env}",
+				"created": "Token for {env}",
+				"name": "Whose or what it is",
+				"namePlaceholder": "Ahmed's laptop",
+				"createConfirm": "Create",
+				"empty": "No tokens for this environment yet.",
+				"made": "Made by {who} {when}",
+				"used": "last used {when}",
+				"unused": "never used",
+				"revoked": "Revoked {when}",
+				"revoke": "Revoke",
+				"revokeTitle": "Revoke {name}?",
+				"revokeDescription": "It stops pulling settings at once. This can't be undone."
+			},
+			"errors": {
+				"required": "Fill this in.",
+				"nameFormat": "Use capital letters, digits and underscores, starting with a letter.",
+				"oneLine": "Keep it on one line.",
+				"tooLong": "This is too long.",
+				"taken": "{env} already has a setting by this name.",
+				"missing": "This setting was removed meanwhile.",
+				"failed": "We couldn't save this. Try again."
+			},
+			"log": {
+				"title": "Access log",
+				"loading": "Loading the access log",
+				"allEnvs": "All environments",
+				"allActions": "All actions",
+				"empty": "Nothing logged here yet.",
+				"time": "Time",
+				"who": "Who",
+				"action": "Action",
+				"from": "From",
+				"client": "Client",
+				"token": "Token: {name}",
+				"unknownToken": "Unknown token",
+				"actions": {
+					"view": "Viewed",
+					"pull": "Pulled",
+					"create": "Added",
+					"update": "Changed",
+					"generate": "Generated a value",
+					"delete": "Removed",
+					"create-token": "Made a token",
+					"revoke-token": "Revoked a token",
+					"deny": "Refused"
+				},
+				"pages": "Pages",
+				"previous": "Previous",
+				"next": "Next"
 			}
 		}
 	},

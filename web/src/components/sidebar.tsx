@@ -10,6 +10,7 @@ import {
 	Search,
 	Settings,
 	UserRound,
+	Vault,
 	Wallet,
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
@@ -58,8 +59,8 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin). It belongs to no company, so our logo heads it, leading
- * back to the companies.
+ * Our own team's navigation (/admin): the companies, and our vault. It belongs to no company, so
+ * our logo heads it, leading back to the companies.
  */
 export function AdminSidebar() {
 	const t = useTranslations("sidebar");
@@ -71,6 +72,12 @@ export function AdminSidebar() {
 				current={["admin", "adminCompany"]}
 				icon={Building2}
 				label={t("companies")}
+			/>
+			<NavLink
+				to="adminVault"
+				current={["adminVault", "adminVaultLog"]}
+				icon={Vault}
+				label={t("vault")}
 			/>
 		</Frame>
 	);

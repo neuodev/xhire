@@ -183,7 +183,8 @@
 		"profile": "الملف الشخصي",
 		"billing": "الرصيد",
 		"settings": "الإعدادات",
-		"companies": "الشركات"
+		"companies": "الشركات",
+		"vault": "الخزنة"
 	},
 	"openings": {
 		"title": "الوظائف",
@@ -336,6 +337,113 @@
 				"tooLarge": "أضف {max} ج.م على الأكثر في المرة الواحدة.",
 				"tooLong": "هذا أطول من اللازم.",
 				"failed": "لم نتمكن من إضافة الرصيد. حاول مرة أخرى."
+			}
+		},
+		"vault": {
+			"title": "الخزنة",
+			"loading": "جارٍ تحميل الخزنة",
+			"noKey": "تحتاج الخزنة إلى VAULT_KEY، وهو 64 حرفًا ست عشريًا من openssl rand -hex 32.",
+			"envs": {
+				"label": "البيئة",
+				"production": "الإنتاج",
+				"staging": "التجربة",
+				"local": "المحلية"
+			},
+			"kinds": {
+				"secret": "سرّي",
+				"variable": "متغيّر"
+			},
+			"kindHints": {
+				"secret": "لا يظهر مرة ثانية بعد حفظه. يمكن استبداله، لا قراءته.",
+				"variable": "يظهر هنا لكل المسؤولين."
+			},
+			"entries": "الإعدادات",
+			"add": "إضافة",
+			"empty": "لا توجد إعدادات في هذه البيئة بعد.",
+			"hidden": "مخفي",
+			"changed": "عدّله {who} {when}",
+			"someone": "شخص ما",
+			"edit": "تعديل {name}",
+			"generate": "قيمة جديدة لـ {name}",
+			"remove": "حذف {name}",
+			"form": {
+				"addTitle": "إضافة إعداد",
+				"name": "الاسم",
+				"namePlaceholder": "ANTHROPIC_API_KEY",
+				"kind": "النوع",
+				"value": "القيمة",
+				"valuePlaceholder": "https://xhire.net",
+				"keepValue": "إذا تُركت فارغة، تبقى القيمة المحفوظة.",
+				"note": "ملاحظة (اختيارية)",
+				"notePlaceholder": "مفتاح الفريق من لوحة Anthropic",
+				"save": "حفظ"
+			},
+			"generateTitle": "إنشاء قيمة جديدة لـ {name}؟",
+			"generateDescription": "تحل محل القيمة المحفوظة 64 حرفًا ست عشريًا عشوائيًا، ويتوقف كل ما يستخدم القيمة القديمة.",
+			"generateConfirm": "إنشاء",
+			"generated": "القيمة الجديدة لـ {name}",
+			"removeTitle": "حذف {name}؟",
+			"removeDescription": "كل ما يسحب {name} من بيئة {env} لن يحصل عليه بعد الآن. لا يمكن التراجع عن الحذف.",
+			"removeConfirm": "حذف",
+			"once": "انسخها الآن، فلن تظهر مرة ثانية.",
+			"copy": "نسخ",
+			"copied": "تم النسخ",
+			"cancel": "إلغاء",
+			"close": "إغلاق",
+			"tokens": {
+				"title": "مفاتيح الوصول",
+				"description": "يسحب مفتاح الوصول كل إعدادات بيئة {env}، والسرّية منها أيضًا. يقرأ ‎./start.sh مفتاح البيئة المحلية من VAULT_TOKEN في ملف ‎.env الرئيسي.",
+				"create": "مفتاح جديد",
+				"createTitle": "مفتاح وصول جديد لبيئة {env}",
+				"created": "مفتاح الوصول لبيئة {env}",
+				"name": "لمن أو لأي غرض",
+				"namePlaceholder": "لابتوب أحمد",
+				"createConfirm": "إنشاء",
+				"empty": "لا توجد مفاتيح وصول لهذه البيئة بعد.",
+				"made": "أنشأه {who} {when}",
+				"used": "آخر استخدام {when}",
+				"unused": "لم يُستخدم بعد",
+				"revoked": "أُبطل {when}",
+				"revoke": "إبطال",
+				"revokeTitle": "إبطال {name}؟",
+				"revokeDescription": "يتوقف عن سحب الإعدادات فورًا. لا يمكن التراجع عن الإبطال."
+			},
+			"errors": {
+				"required": "املأ هذا الحقل.",
+				"nameFormat": "استخدم حروفًا إنجليزية كبيرة وأرقامًا وشرطة سفلية، على أن يبدأ بحرف.",
+				"oneLine": "اجعلها في سطر واحد.",
+				"tooLong": "هذا أطول من اللازم.",
+				"taken": "يوجد في بيئة {env} إعداد بهذا الاسم.",
+				"missing": "حُذف هذا الإعداد في الأثناء.",
+				"failed": "لم نتمكن من الحفظ. جرّب مرة ثانية."
+			},
+			"log": {
+				"title": "سجل الوصول",
+				"loading": "جارٍ تحميل سجل الوصول",
+				"allEnvs": "كل البيئات",
+				"allActions": "كل الإجراءات",
+				"empty": "لا يوجد شيء في السجل هنا بعد.",
+				"time": "الوقت",
+				"who": "مَن",
+				"action": "الإجراء",
+				"from": "من أين",
+				"client": "البرنامج",
+				"token": "مفتاح: {name}",
+				"unknownToken": "مفتاح غير معروف",
+				"actions": {
+					"view": "عرض",
+					"pull": "سحب",
+					"create": "إضافة",
+					"update": "تعديل",
+					"generate": "إنشاء قيمة",
+					"delete": "حذف",
+					"create-token": "إنشاء مفتاح",
+					"revoke-token": "إبطال مفتاح",
+					"deny": "رفض"
+				},
+				"pages": "الصفحات",
+				"previous": "السابقة",
+				"next": "التالية"
 			}
 		}
 	},
