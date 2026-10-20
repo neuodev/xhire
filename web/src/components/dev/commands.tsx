@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
@@ -7,6 +8,8 @@ import { LoaderCircle, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/common/button";
+import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
 import { isDev } from "@/env";
 import { useLatest } from "@/hooks/latest";
@@ -22,6 +25,10 @@ import { themes } from "@/theme/config";
  * only while the component that registered it is on screen, so the list fits the page. The
  * palette's own commands (theme, language, sign out, and sign in as each of the development
  * instance's accounts) are there on every page.
+ *
+ * A dangerous command, one that deletes what cannot be got back (rewinding an application),
+ * asks first in a dialog of its own once the palette closes; choosing it with Shift held runs it
+ * at once.
  */
 
 export type Command = {
@@ -29,6 +36,8 @@ export type Command = {
 	label: string;
 	/** What the palette shows after the label, quieter, and finds the command by too. */
 	hint?: string;
+	/** Whether it deletes what cannot be got back, so the palette asks before running it. */
+	dangerous?: boolean;
 	run(): void | Promise<void>;
 };
 
@@ -50,11 +59,11 @@ export function useCommand(command: Command): void {
 	// The latest run, so a command sees the component's current state without re-registering.
 	const latest = useLatest(command.run);
 
-	const { id, label } = command;
+	const { id, label, dangerous } = command;
 	useEffect(() => {
 		if (registry === null) return;
-		return registry.register({ id, label, run: () => latest.current() });
-	}, [registry, id, label]);
+		return registry.register({ id, label, dangerous, run: () => latest.current() });
+	}, [registry, id, label, dangerous]);
 }
 
 function Palette({ children }: { children: ReactNode }) {
@@ -80,9 +89,18 @@ function Palette({ children }: { children: ReactNode }) {
 	}, []);
 
 	const { running, track } = useRunning();
+	const shift = useShiftHeld();
+	const [confirming, setConfirming] = useState<Command | null>(null);
+
+	/** Runs the chosen command, or asks first for a dangerous one chosen without Shift. */
+	function choose(command: Command) {
+		setOpen(false);
+		if (command.dangerous === true && !shift.current) return setConfirming(command);
+		run(command);
+	}
 
 	function run(command: Command) {
-		setOpen(false);
+		setConfirming(null);
 		const done = track(command);
 		Promise.resolve(command.run())
 			.catch((error: unknown) => {
@@ -95,12 +113,13 @@ function Palette({ children }: { children: ReactNode }) {
 		<CommandsContext value={registry}>
 			{children}
 			<Running runs={running} />
+			<Confirm command={confirming} onRun={run} onCancel={() => setConfirming(null)} />
 			<Dialog.Root open={open} onOpenChange={setOpen}>
 				<Dialog.Portal>
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
 					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
 						<Title />
-						<CommandList commands={[...commands, ...globals, ...accounts]} onRun={run} />
+						<CommandList commands={[...commands, ...globals, ...accounts]} onRun={choose} />
 					</Dialog.Popup>
 				</Dialog.Portal>
 			</Dialog.Root>
@@ -186,6 +205,88 @@ function useAccountCommands(open: boolean): Command[] {
 function organizationsHint({ organizations }: Account): { hint?: string } {
 	if (organizations.length === 0) return {};
 	return { hint: organizations.join(", ") };
+}
+
+/**
+ * Whether Shift is held, as a ref the palette reads when a command is chosen: by a click, or by
+ * Enter on the highlighted row, whose click the palette's list makes itself, without the key.
+ * Losing the window's focus lets it go, so a Shift released elsewhere is not held forever.
+ */
+function useShiftHeld() {
+	const held = useRef(false);
+	useEffect(() => {
+		const press = (event: KeyboardEvent) => {
+			held.current = event.shiftKey;
+		};
+		const release = () => {
+			held.current = false;
+		};
+		// Captured, before the palette's input sees the key, so nothing it stops is missed.
+		window.addEventListener("keydown", press, true);
+		window.addEventListener("keyup", press, true);
+		window.addEventListener("blur", release);
+		return () => {
+			window.removeEventListener("keydown", press, true);
+			window.removeEventListener("keyup", press, true);
+			window.removeEventListener("blur", release);
+		};
+	}, []);
+	return held;
+}
+
+/**
+ * The question a dangerous command asks before it runs: its name, that it cannot be undone, and
+ * how to skip the question next time. Run is the danger button; Escape, a click outside or Cancel
+ * runs nothing.
+ */
+function Confirm({
+	command,
+	onRun,
+	onCancel,
+}: {
+	command: Command | null;
+	onRun(command: Command): void;
+	onCancel(): void;
+}) {
+	const t = useTranslations("commands.confirm");
+	return (
+		<AlertDialog.Root open={command !== null} onOpenChange={(open) => open || onCancel()}>
+			<AlertDialog.Portal>
+				<AlertDialog.Backdrop className={dialogBackdrop} />
+				<AlertDialog.Popup className={dialogPopup}>
+					<AlertDialog.Title className="text-heading-md text-ink">
+						<ConfirmTitle command={command} />
+					</AlertDialog.Title>
+					<AlertDialog.Description className="-mt-2 text-body-md text-body">
+						{t("description")}
+					</AlertDialog.Description>
+					<div className="flex justify-end gap-2">
+						<AlertDialog.Close render={<Button variant="ghost" track="cancel-command" />}>
+							{t("cancel")}
+						</AlertDialog.Close>
+						<RunButton command={command} onRun={onRun} />
+					</div>
+				</AlertDialog.Popup>
+			</AlertDialog.Portal>
+		</AlertDialog.Root>
+	);
+}
+
+/** "Run “Rewind the application”?"; nothing while no command is asking. */
+function ConfirmTitle({ command }: { command: Command | null }) {
+	const t = useTranslations("commands.confirm");
+	if (command === null) return null;
+	return t("title", { label: command.label });
+}
+
+function RunButton({ command, onRun }: { command: Command | null; onRun(command: Command): void }) {
+	const t = useTranslations("commands.confirm");
+	if (command === null) return null;
+	return (
+		<Button variant="danger" track="confirm-command" onClick={() => onRun(command)}>
+			{t("run")}
+		</Button>
+	);
 }
 
 /** One run of a command, numbered, so the same command run twice shows twice. */

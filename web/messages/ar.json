@@ -544,7 +544,13 @@
 		"language": "اللغة: {language}",
 		"signOut": "تسجيل الخروج",
 		"signInAs": "الدخول بحساب {email}",
-		"signInAsNamed": "الدخول بحساب {name} ({email})"
+		"signInAsNamed": "الدخول بحساب {name} ({email})",
+		"confirm": {
+			"title": "تشغيل «{label}»؟",
+			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",
+			"cancel": "إلغاء",
+			"run": "تشغيل"
+		}
 	},
 	"inspect": {
 		"title": "فحص الطلب",
