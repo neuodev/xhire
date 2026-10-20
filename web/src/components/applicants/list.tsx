@@ -18,6 +18,7 @@ import { displayName, type Person } from "@/components/applicants/person";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Input } from "@/components/common/input";
 import { Select } from "@/components/common/select";
+import { Skeleton } from "@/components/common/skeleton";
 import { LinkField } from "@/components/jobs/share";
 import { toLocale } from "@/i18n/config";
 
@@ -61,6 +62,56 @@ export function ApplicantList({
 			</div>
 			<Rows jobId={jobId} rows={rows.filter((row) => matches(row.person, query))} query={query} />
 		</div>
+	);
+}
+
+/** Keys for the skeleton's rows, which have no ids of their own. */
+const SKELETON_ROWS = ["one", "two", "three", "four", "five"];
+
+/**
+ * The list while its page loads, drawn as the list is: the sort's label and the search beside
+ * it, then the table, its header as it will show and its rows' cells in the same columns.
+ */
+export function ApplicantListSkeleton() {
+	const t = useTranslations("applicants.sort");
+	return (
+		<div aria-hidden className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="flex items-center gap-2">
+					<span className="text-body-sm text-mute">{t("label")}</span>
+					<Skeleton className="h-9 w-40" />
+				</div>
+				<Skeleton className="h-9 w-full sm:w-64" />
+			</div>
+			<div className="overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
+				<Header />
+				<ul>
+					{SKELETON_ROWS.map((row) => (
+						<RowSkeleton key={row} />
+					))}
+				</ul>
+			</div>
+		</div>
+	);
+}
+
+/** A row while it loads: the photo, then a cell per column, as Row lays them out. */
+function RowSkeleton() {
+	return (
+		<li className="border-b border-hairline last:border-b-0">
+			<div className={cx("flex items-center gap-3 px-6 py-3", columns)}>
+				<Skeleton className="size-8 shrink-0 rounded-full!" />
+				<span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
+					<Skeleton className="h-4 w-36" />
+					<span className="flex gap-3 md:contents">
+						<Skeleton className="h-4 w-28" />
+						<Skeleton className="h-4 w-12" />
+						<Skeleton className="h-4 w-20" />
+						<Skeleton className="h-4 w-20" />
+					</span>
+				</span>
+			</div>
+		</li>
 	);
 }
 
