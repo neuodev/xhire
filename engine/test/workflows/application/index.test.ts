@@ -636,6 +636,42 @@ describe("the application workflow", () => {
 		expect(github).toMatchObject({ repositories: [{ name: "ledger" }] });
 	});
 
+	it("reads the picked repositories from GitHub one at a time, and judges them after", async () => {
+		let reading = 0;
+		let most = 0;
+		const { activities, calls, allSaved } = stub({
+			readGithubProfile: async () =>
+				githubProfile({
+					repositories: [repository({ name: "ledger" }), repository({ name: "payouts" })],
+				}),
+			pickGithubRepositories: async ({ prompt }) =>
+				judged(
+					{ "pick-1": { relevant: 0.9, skip: 0.1 }, "pick-2": { relevant: 0.8, skip: 0.2 } },
+					prompt,
+					TOKENS.pick,
+				),
+			readGithubRepository: async ({ name }) => {
+				reading += 1;
+				most = Math.max(most, reading);
+				// Long enough for a second read to start, were the reads sent together.
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				reading -= 1;
+				return code({ name });
+			},
+		});
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		expect(most).toBe(1);
+		const github = calls.filter((name) => name.endsWith("GithubRepository"));
+		expect(github).toEqual([
+			"readGithubRepository",
+			"readGithubRepository",
+			"judgeGithubRepository",
+			"judgeGithubRepository",
+		]);
+	});
+
 	it("reports a candidate with no GitHub, or a username naming no user, reading nothing more", async () => {
 		const none = stub({
 			loadApplication: async (applicationId) => applicant(applicationId, { github: null }),
