@@ -3,6 +3,7 @@ import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { callProgress } from "@/components/applications/timeline";
@@ -23,9 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function ScreeningPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
-	await requireApplication(id);
+	// Not found before anything is read, as reading the interview throws on an id no uuid.
+	if (!z.uuid().safeParse(id).success) notFound();
+	// The interview is read while the candidate is checked, not after; nothing of it is shown
+	// unless the check passes, as a failed check ends the page first.
+	const [, interview] = await Promise.all([
+		requireApplication(id),
+		models.interviews.ofApplication({ applicationId: id, kind: "screening" }),
+	]);
 	const t = await getTranslations("interviews");
-	const interview = await models.interviews.ofApplication({ applicationId: id, kind: "screening" });
 	const call = callProgress(interview, Date.now(), route("cScreeningInterview", { id }));
 	const back = route("cApplication", { id });
 	if (call.standing !== "open") return <Closed title={t("screening")} call={call} back={back} />;
