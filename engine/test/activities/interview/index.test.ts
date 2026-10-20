@@ -184,7 +184,7 @@ describe("askForPlan", () => {
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: plan(), failed: [], fixes: {}, tokens: TOKENS },
+			answer: { plan: plan(), failed: [], tokens: TOKENS },
 		});
 		const [request] = posted;
 		expect(request?.model).toBe("claude-sonnet-5-5");
@@ -211,35 +211,26 @@ describe("askForPlan", () => {
 		});
 	});
 
-	it("asked again, shows Sonnet its last plan and the rules it broke, and asks a fix to each first", async () => {
+	it("asked again, shows Sonnet its last plan and the rules it broke, in the first request's schema", async () => {
 		const failed = [{ key: "grounded", rationale: "The AI question is generic." }];
-		const fixes = {
-			grounded: {
-				whatWasWrong: "The AI question named nothing of hers.",
-				howThisVersionFixesIt: "It asks how she used AI on the ledger.",
-			},
-		};
-		const posted = serve({ fixes, ...plan() });
+		const posted = serve(plan());
 
-		const asked = await askForPlan({
+		const first = await askForPlan({ interviewId: INTERVIEW, message: "# Job", feedback: null });
+		const again = await askForPlan({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: { plan: plan(), failed },
 		});
 
-		expect(asked).toEqual({
-			kind: "answered",
-			answer: { plan: plan(), failed: [], fixes, tokens: TOKENS },
-		});
-		const [request] = posted;
-		expect(request?.messages).toEqual([
+		expect(first).toEqual(again);
+		const [asked, askedAgain] = posted;
+		expect(askedAgain?.messages).toEqual([
 			sourcesMessage("# Job"),
 			{ role: "assistant", content: JSON.stringify(plan()) },
 			{ role: "user", content: revision.render({ failed }) },
 		]);
-		const schema = JSON.stringify(request?.output_config.format);
-		expect(schema).toContain('"fixes"');
-		expect(schema).toContain("The AI question is generic.");
+		// The same schema, so the grammar Claude compiles grows with nothing the last plan broke.
+		expect(askedAgain?.output_config).toEqual(asked?.output_config);
 	});
 });
 
@@ -247,10 +238,9 @@ describe("collectPlan", () => {
 	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		expect(await collectPlan({ batchId: "msgbatch_1", feedback: null })).toEqual({
+		expect(await collectPlan({ batchId: "msgbatch_1" })).toEqual({
 			plan: plan(),
 			failed: [],
-			fixes: {},
 			tokens: TOKENS,
 		});
 	});

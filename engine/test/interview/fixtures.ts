@@ -126,6 +126,7 @@ export function plan(overrides: Partial<Plan> = {}): Plan {
 				question: "Who did you work with on the refunds service, and what was your part?",
 			},
 		],
+		mustMinutes: "resume-walkthrough 3, technical-skills 2, ai-in-daily-work 1",
 		sections: {
 			"resume-walkthrough": { questions: [question("refunds", 3)] },
 			"technical-skills": {
@@ -140,7 +141,6 @@ export function plan(overrides: Partial<Plan> = {}): Plan {
 			fair: { rationale: "The team claim is asked as curiosity.", isSatisfied: true },
 			lawful: { rationale: "Only the work is asked about.", isSatisfied: true },
 			leavesOurs: { rationale: "None asks about feedback or past situations.", isSatisfied: true },
-			timed: { rationale: "The must questions take 6 minutes.", isSatisfied: true },
 		},
 		...overrides,
 	};

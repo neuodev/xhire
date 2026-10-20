@@ -181,13 +181,12 @@ const PLAN_TOKENS = {
 };
 
 /** Sonnet's answer, a plan that breaks no rule, as askForPlan or collectPlan reads it. */
-const KEPT: PlanAnswer = { plan: plan(), failed: [], fixes: {}, tokens: PLAN_TOKENS };
+const KEPT: PlanAnswer = { plan: plan(), failed: [], tokens: PLAN_TOKENS };
 
 /** Sonnet's answer, a plan rejected for being generic. */
 const REJECTED: PlanAnswer = {
 	plan: plan(),
 	failed: [{ key: "grounded", rationale: "The AI question is generic." }],
-	fixes: {},
 	tokens: PLAN_TOKENS,
 };
 

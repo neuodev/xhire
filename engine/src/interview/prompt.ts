@@ -16,7 +16,7 @@ import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
  *   rendered from the screenings' reports. The full repository texts stay out; the agent can
  *   read them during the call.
  * - `revision`, only when Sonnet is asked again: after its last plan, the rules that plan broke,
- *   and why, for it to fix (plan.ts, revisionSchema).
+ *   and why, for it to fix in a plan of the same schema.
  */
 
 /** The system prompt: the same for every candidate. */
@@ -131,9 +131,9 @@ export const revision = prompt(
 		body: `
 			{failed}
 
-			Write the plan again. First, for each rule above, say what the last plan did wrong and
-			how this version fixes it; then write the whole plan, keeping what was right in the last
-			one and changing only what each fix needs.
+			Write the whole plan again. Keep what was right in the last one, and change only what
+			each rule above needs: when a rule is about time, share the must minutes out again first
+			(mustMinutes), then make the must questions fit, moving the rest to if-time.
 		`,
 		variables: { failed: render.array(brokenRule) },
 	}),

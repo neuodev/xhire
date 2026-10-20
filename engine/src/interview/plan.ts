@@ -29,14 +29,19 @@ import {
  * The schema follows ARQ (@xhire/common, arq.ts): its fields are asked in the order a careful
  * interviewer would prepare, and each field's description is the question. The model restates
  * the job and the candidate first, then lists the evidence (roles, projects, claims to check),
- * then writes each section's questions, one required key per section, and last checks its own
- * rules. `review` reads those checks back and measures what the model cannot be trusted to: the
- * minutes, and how the walkthrough opens. What the schema itself can enforce, it does: every
- * section is a required key, and holds at least one question (`section`).
+ * then shares the must minutes out between the sections, writes each section's questions to fit,
+ * one required key per section, and last checks its own rules. `review` reads those checks back
+ * and measures what the model cannot be trusted to: the minutes, and how the walkthrough opens.
+ * What the schema itself can enforce, it does: every section is a required key, and holds at
+ * least one question (`section`).
  */
 
-/** The version of the plan's schema and prompt, saved with each plan. */
-export const PLAN_VERSION = 1;
+/**
+ * The version of the plan's schema and prompt, saved with each plan. 2: the must minutes are
+ * shared out before the questions (mustMinutes), and the minutes are only measured, no longer
+ * a check of the model's.
+ */
+export const PLAN_VERSION = 2;
 
 /** The model that writes the plan. */
 export const PLAN_MODEL: Model = "claude-sonnet-5-5";
@@ -99,7 +104,7 @@ const QuestionSchema = z.strictObject({
 	priority: z
 		.enum(QUESTION_PRIORITIES)
 		.describe(
-			`must: always asked. if-time: asked only while time is left. Your must questions together take at most ${PLAN_MUST_MINUTES} minutes.`,
+			`must: always asked. if-time: asked only while time is left. A section's must questions together take the minutes you gave it in mustMinutes.`,
 		),
 });
 
@@ -132,6 +137,22 @@ const SectionsSchema = z.strictObject({
 		"AI in their everyday work: which tools, for what, and where they stop trusting it. One question.",
 	),
 });
+
+/**
+ * How the must minutes are shared between the sections, written before any question (ARQ), so
+ * the questions are written to fit the budget rather than checked against it afterwards. A plan
+ * that only checked at the end saw its must questions take 3 + 2 + 4 + 2 = 11 of 6 minutes, and
+ * could no longer change them.
+ *
+ * Text rather than a number per section: the plan's schema sits at the size of grammar Claude
+ * compiles, and three integer fields took it past (HTTP 400, "The compiled grammar is too large")
+ * where one string did not. What counts is measured from the questions (`review`).
+ */
+const MustMinutesSchema = z
+	.string()
+	.describe(
+		`Before writing any question: how many minutes each section's must questions will take, together at most ${PLAN_MUST_MINUTES}, such as "resume-walkthrough 3, technical-skills 2, ai-in-daily-work 1". Then write each section's must questions to fit its share, and mark the others if-time.`,
+	);
 
 /** The sections Sonnet plans, in the order the call holds them. */
 export const PLANNED_SECTIONS = SectionsSchema.keyof().options;
@@ -211,6 +232,7 @@ export const PlanSchema = z.strictObject({
 		.describe(
 			"What the call should clear up: where the sources disagree, and what the analysis found. Empty when there is nothing.",
 		),
+	mustMinutes: MustMinutesSchema,
 	sections: SectionsSchema,
 	checks: z.strictObject({
 		open: check("Is every question and follow-up open-ended, not answerable with a yes or a no?"),
@@ -229,9 +251,6 @@ export const PlanSchema = z.strictObject({
 		leavesOurs: check(
 			`Does no question or follow-up ask about what our own sections ask after yours: ${FIXED_TOPICS_TEXT}? Name any that comes close.`,
 		),
-		timed: check(
-			`Do your must questions fit in ${PLAN_MUST_MINUTES} minutes together, with each question within 1 to ${MAX_QUESTION_MINUTES} minutes?`,
-		),
 	}),
 });
 
@@ -246,53 +265,12 @@ export type Plan = z.infer<typeof PlanSchema>;
 export type Feedback = { plan: Plan; failed: FailedCheck[] } | null;
 
 /**
- * How Sonnet resolved one rule its last plan broke, written before the new plan (ARQ): what was
- * wrong, then how the new version fixes it.
+ * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), and
+ * the tokens it took. Asked again, Sonnet answers in the same schema: the broken rules are in the
+ * message (prompt.ts, `revision`), as a schema of its own per broken rule made the grammar Claude
+ * compiles from it too large to accept.
  */
-export type Fix = { whatWasWrong: string; howThisVersionFixesIt: string };
-
-/**
- * The schema of a plan written again: one required fix per rule the last plan broke, first, so
- * Sonnet reasons about each before it rewrites, then the plan as PlanSchema asks it. Each fix is
- * a fresh object, its rule and reason as its description (see @xhire/common's `check` for why).
- *
- *   revisionSchema([{ key: "grounded", rationale: "The AI question is generic." }])
- *   → { fixes: { grounded: { whatWasWrong, howThisVersionFixesIt } }, jobInMyOwnWords, … }
- */
-export function revisionSchema(failed: readonly FailedCheck[]) {
-	const fixes = Object.fromEntries(
-		failed.map(({ key, rationale }) => [
-			key,
-			z
-				.strictObject({
-					whatWasWrong: z
-						.string()
-						.describe("In your own words, what the last plan did that broke the rule."),
-					howThisVersionFixesIt: z
-						.string()
-						.describe("What you change in this version so that it holds, naming the question."),
-				})
-				.describe(`The rule "${key}", which the last plan broke: ${rationale}`),
-		]),
-	);
-	return z.strictObject({
-		fixes: z
-			.strictObject(fixes)
-			.describe("Before writing the plan again: for each rule the last plan broke, the fix."),
-		...PlanSchema.shape,
-	});
-}
-
-/**
- * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), how it
- * fixed the last plan's (empty on the first attempt), and the tokens it took.
- */
-export type PlanAnswer = {
-	plan: Plan;
-	failed: FailedCheck[];
-	fixes: Record<string, Fix>;
-	tokens: Tokens;
-};
+export type PlanAnswer = { plan: Plan; failed: FailedCheck[]; tokens: Tokens };
 
 /**
  * How many times Sonnet is asked for the plan before the candidate is not invited: once, then
