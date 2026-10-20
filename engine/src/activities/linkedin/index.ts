@@ -1,10 +1,13 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { safe } from "@xhire/common";
+import { models } from "@xhire/db/node";
 import { z } from "zod";
 
 import { dataUrl } from "@/activities/linkedin/image";
+import { type Scraped, scrapeRows } from "@/activities/linkedin/rows";
 import {
 	CommentSchema,
+	type NamedItem,
 	NamedSchema,
 	PostSchema,
 	ProfileSchema,
@@ -56,50 +59,73 @@ function parsed<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
 }
 
 /**
- * The profile, or null when HarvestAPI could not read one: a private profile, or a username
- * that names none. Screening then reports the LinkedIn as unreadable.
+ * The item the profile actor returned, as it returned it; null when HarvestAPI could not read
+ * one: a private profile, or a username that names none. Screening then reports the LinkedIn as
+ * unreadable. Only fetched here: keepLinkedin reads it.
  */
-export async function scrapeLinkedinProfile(username: string): Promise<Profile | null> {
+export async function scrapeLinkedinProfile(username: string): Promise<NamedItem | null> {
 	const items = await runActor(ACTOR.profile, {
 		profileScraperMode: PROFILE_MODE,
 		queries: [profileUrl(username)],
 	});
-	const item = items.at(0);
-	if (!NamedSchema.safeParse(item).success) return null;
-	return parsed(ProfileSchema, item, "profile");
+	const named = NamedSchema.safeParse(items.at(0));
+	if (!named.success) return null;
+	return named.data;
 }
 
 /**
- * Their posts from the last year, at most MAX_POSTS: their own, and the ones they shared with
- * their own commentary; a plain repost says nothing about them. A post with no text is left
- * out, so it never counts as activity.
+ * The items the posts actor returned, as it returned them: their posts from the last year, at
+ * most MAX_POSTS, their own and the ones they shared with their own commentary; a plain repost
+ * says nothing about them. Only fetched here: keepLinkedin reads them.
  */
-export async function scrapeLinkedinPosts(username: string): Promise<Post[]> {
-	const items = await runActor(ACTOR.posts, {
+export async function scrapeLinkedinPosts(username: string): Promise<unknown[]> {
+	return runActor(ACTOR.posts, {
 		targetUrls: [profileUrl(username)],
 		maxPosts: MAX_POSTS,
 		postedLimit: POSTED_WITHIN,
 		includeReposts: false,
 		includeQuotePosts: true,
 	});
-	return parsed(z.array(PostSchema), items, "posts")
-		.filter(({ text }) => text.trim().length > 0)
-		.slice(0, MAX_POSTS);
 }
 
 /**
- * Their comments on others' posts from the last year, at most MAX_COMMENTS, each with the post
- * it answers. A comment with no text is left out.
+ * The items the comments actor returned, as it returned them: their comments on others' posts
+ * from the last year, at most MAX_COMMENTS, each with the post it answers. Only fetched here:
+ * keepLinkedin reads them.
  */
-export async function scrapeLinkedinComments(username: string): Promise<Comment[]> {
-	const items = await runActor(ACTOR.comments, {
+export async function scrapeLinkedinComments(username: string): Promise<unknown[]> {
+	return runActor(ACTOR.comments, {
 		profiles: [profileUrl(username)],
 		maxItems: MAX_COMMENTS,
 		postedLimit: POSTED_WITHIN,
 	});
-	return parsed(z.array(CommentSchema), items, "comments")
-		.filter(({ text }) => text.trim().length > 0)
-		.slice(0, MAX_COMMENTS);
+}
+
+/** What screening reads of a LinkedIn: the profile, and the posts and comments with text. */
+export type LinkedinRead = { profile: Profile; posts: Post[]; comments: Comment[] };
+
+/**
+ * Reads what the three actors returned, keeps it all in D1 (the linkedin_* tables, every field
+ * of every item, in place of what an earlier screening kept), and gives what screening reads.
+ * The reading happens here, in an activity, so the workflow only passes the items on and never
+ * parses them, however often its history is replayed; and apart from the scrapes, so a failed
+ * write is tried again without paying Apify again.
+ *
+ * A post or comment with no text is kept, but left out of what screening reads, so it never
+ * counts as activity. Items in a shape we do not read fail without retry, keeping nothing.
+ */
+export async function keepLinkedin(scraped: Scraped): Promise<LinkedinRead> {
+	const read: LinkedinRead = {
+		profile: parsed(ProfileSchema, scraped.profile, "profile"),
+		posts: parsed(z.array(PostSchema), scraped.posts, "posts")
+			.filter(({ text }) => text.trim().length > 0)
+			.slice(0, MAX_POSTS),
+		comments: parsed(z.array(CommentSchema), scraped.comments, "comments")
+			.filter(({ text }) => text.trim().length > 0)
+			.slice(0, MAX_COMMENTS),
+	};
+	await models.linkedin.keep(scrapeRows(scraped));
+	return read;
 }
 
 /** The profile photo, as Clef takes it; null when there is none, or none we could fetch. */

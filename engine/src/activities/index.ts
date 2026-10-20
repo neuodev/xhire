@@ -35,6 +35,7 @@ export {
 } from "@/activities/interview";
 export {
 	judgeLinkedin,
+	keepLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,

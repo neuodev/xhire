@@ -134,6 +134,7 @@ export const {
 	expireInterview,
 	storePlanPrompt,
 	storePlan,
+	keepLinkedin,
 } = proxyActivities<typeof activities>(DATABASE);
 
 export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);

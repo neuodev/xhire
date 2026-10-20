@@ -51,7 +51,7 @@ function employmentType(label: string | null | undefined): EmploymentType | null
 	return known.success ? known.data : null;
 }
 
-const PositionSchema = z
+export const PositionSchema = z
 	.object({
 		position: z.string().nullish(),
 		companyName: z.string().nullish(),
@@ -71,7 +71,7 @@ const PositionSchema = z
 		}),
 	);
 
-const SchoolSchema = z
+export const SchoolSchema = z
 	.object({
 		schoolName: z.string().nullish(),
 		degree: z.string().nullish(),
@@ -91,7 +91,7 @@ const SchoolSchema = z
  * The relationship LinkedIn shows next to a recommendation is not in HarvestAPI's output;
  * Clef reads it from the text (linkedin/questions.ts, `relationship`).
  */
-const RecommendationSchema = z.object({
+export const RecommendationSchema = z.object({
 	givenBy: z.string().nullish(),
 	givenByHeadline: z.string().nullish(),
 	description: z.string().nullish(),
@@ -99,9 +99,12 @@ const RecommendationSchema = z.object({
 
 /**
  * An item is a profile when it names one; HarvestAPI answers a private or unknown profile
- * with an item that does not.
+ * with an item that does not. Loose, so a named item passes whole, every field kept.
  */
-export const NamedSchema = z.object({ publicIdentifier: z.string().min(1) });
+export const NamedSchema = z.looseObject({ publicIdentifier: z.string().min(1) });
+
+/** A profile item, whole: { publicIdentifier: "sara-ahmed", headline: "…", … }. */
+export type NamedItem = z.infer<typeof NamedSchema>;
 
 export const ProfileSchema = z
 	.object({
