@@ -1,7 +1,10 @@
+import { ActivityFailure, ApplicationFailure, log, sleep } from "@temporalio/workflow";
+import { safeAsync } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
+import { GITHUB_RATE_LIMITED } from "@/github/limits";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
@@ -26,6 +29,9 @@ import {
  *   otherwise                  → Clef picks the repositories and labels the pull requests,
  *                                side by side; then each picked repository is read closely,
  *                                one at a time, and all are judged at once
+ *
+ * Whenever GitHub's rate limit stops a read, the run sleeps until GitHub says it may ask again,
+ * then reads on (`withinLimits`, github/limits.ts).
  */
 export async function screenGithub({
 	applicationId,
@@ -33,7 +39,7 @@ export async function screenGithub({
 	github,
 }: Applicant): Promise<Screened<GithubReport>> {
 	if (github === null) return silenced("no-github");
-	const profile = await readGithubProfile(github);
+	const profile = await withinLimits(() => readGithubProfile(github));
 	if (profile === null) return silenced("unreadable");
 
 	const { pullRequests } = profile.openSource;
@@ -94,12 +100,51 @@ type Read = { repository: Repository; code: RepositoryCode | null };
 
 /** A picked repository's code, read closely (readGithubRepository). */
 function readCode(profile: GithubProfile, repository: Repository): Promise<RepositoryCode | null> {
-	return readGithubRepository({
-		owner: profile.username,
-		name: repository.name,
-		author: profile.id,
-		pushedAt: repository.pushedAt,
+	return withinLimits(() =>
+		readGithubRepository({
+			owner: profile.username,
+			name: repository.name,
+			author: profile.id,
+			pushedAt: repository.pushedAt,
+		}),
+	);
+}
+
+/**
+ * Calls a GitHub activity, cooling down whenever GitHub's rate limit stops it (github/limits.ts):
+ * the activity fails at once with GithubRateLimited, naming when GitHub may be asked again; the
+ * run sleeps until then, on a durable timer that costs nothing while it waits, and calls again,
+ * as often as it takes. Any other failure is thrown.
+ *
+ *   readGithubRepository → limited until 14:05 → sleep 14:02 to 14:05 → readGithubRepository → code
+ */
+async function withinLimits<T>(call: () => Promise<T>): Promise<T> {
+	const result = await safeAsync(call);
+	if (!result.errored()) return result.unwrap();
+	const error = result.error();
+	const until = limitedUntil(error);
+	if (until === null) throw error;
+	// The workflow's clock, which replays the same.
+	const wait = Math.max(until - Date.now(), 0);
+	log.info("GitHub's rate limit was reached: cooling down", {
+		until: new Date(until).toISOString(),
+		waitMs: wait,
 	});
+	await sleep(wait);
+	return withinLimits(call);
+}
+
+/**
+ * When GitHub may be asked again, in ms since the epoch, when GitHub's rate limit stopped the
+ * activity that failed with `error`; null for any other failure.
+ */
+function limitedUntil(error: Error): number | null {
+	if (!(error instanceof ActivityFailure)) return null;
+	const { cause } = error;
+	if (!(cause instanceof ApplicationFailure) || cause.type !== GITHUB_RATE_LIMITED) return null;
+	const until = cause.details?.at(0);
+	if (typeof until !== "number") return null;
+	return until;
 }
 
 /** A picked repository judged from its code, and what Clef read for it; none without code. */

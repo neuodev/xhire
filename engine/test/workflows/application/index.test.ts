@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { ApplicationFailure } from "@temporalio/activity";
+import { ApplicationFailure, Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { document } from "@test/cv/fixtures";
@@ -382,6 +382,15 @@ async function skipUntil(promise: Promise<void>): Promise<void> {
 	await promise;
 }
 
+/** How long GitHub's rate limit lasts in the cool-down test, in ms: half an hour. */
+const HALF_HOUR_MS = 30 * 60 * 1000;
+
+/** A second, in ms. */
+const SECOND_MS = 1000;
+
+/** How much shorter than the limit the workflow's timer may be, in seconds: the read's own time. */
+const CLOCK_SLACK_S = 60;
+
 /** How often, and how many times, `idle` reads the run's history. */
 const POLL_MS = 50;
 const POLLS = 100;
@@ -670,6 +679,44 @@ describe("the application workflow", () => {
 			"judgeGithubRepository",
 			"judgeGithubRepository",
 		]);
+	});
+
+	it("cools down until GitHub's rate limit resets, then reads on", async () => {
+		let reads = 0;
+		let timers: string[] = [];
+		const { activities, saved, allSaved } = stub({
+			readGithubRepository: async ({ name }) => {
+				reads += 1;
+				// The first read finds the hour's requests spent, until half an hour after it was
+				// scheduled, by the test server's clock, which the workflow keeps.
+				if (reads === 1) {
+					const now = Context.current().info.currentAttemptScheduledTimestampMs;
+					throw ApplicationFailure.nonRetryable(
+						"GitHub's rate limit was reached",
+						"GithubRateLimited",
+						now + HALF_HOUR_MS,
+					);
+				}
+				return code({ name });
+			},
+		});
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await skipUntil(allSaved);
+			const history = await handle.fetchHistory();
+			timers = (history.events ?? []).flatMap((event) => {
+				const timeout = event.timerStartedEventAttributes?.startToFireTimeout?.seconds;
+				return timeout === undefined || timeout === null ? [] : [String(timeout)];
+			});
+		});
+
+		expect(reads).toBe(2);
+		// The first timer is the cool-down: half an hour, less the moments between scheduling the
+		// read and its failure. (The invitation's week comes after.)
+		const coolDown = Number(timers.at(0));
+		expect(coolDown).toBeGreaterThan(HALF_HOUR_MS / SECOND_MS - CLOCK_SLACK_S);
+		expect(coolDown).toBeLessThanOrEqual(HALF_HOUR_MS / SECOND_MS);
+		expect(report(saved, "github")).toMatchObject({ repositories: [expect.anything()] });
 	});
 
 	it("reports a candidate with no GitHub, or a username naming no user, reading nothing more", async () => {

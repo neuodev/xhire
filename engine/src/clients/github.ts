@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
+import { GITHUB_RATE_LIMITED, retryAt } from "@/github/limits";
 
 /**
  * GitHub's GraphQL API, through Octokit, GitHub's own SDK. Screening reads public data only,
@@ -39,6 +40,15 @@ const AnswerSchema = z.object({
 const NOT_FOUND = "NOT_FOUND";
 
 /**
+ * The error of a query GraphQL's hourly points ran out for. GraphQL answers it with 200, not 403,
+ * and the reset in the headers, as REST does.
+ */
+const RATE_LIMITED = "RATE_LIMITED";
+
+/** A response's headers, as Octokit gives them: lower-case names. */
+type Headers = Record<string, unknown>;
+
+/**
  * Whether a zod schema reads exactly what a query answers: its input and the query's answer
  * (ResultOf) each assignable to the other. unknown when so; otherwise an object naming the
  * answer, which no schema is, so the call does not compile. A schema that drifts from its
@@ -67,7 +77,10 @@ export async function graphql<Q extends AnyQuery, S extends z.ZodType>(
 	);
 	if (result.errored()) throw rejected(result.error());
 
-	const { data, errors = [] } = AnswerSchema.parse(result.unwrap().data);
+	const answer = result.unwrap();
+	const { data, errors = [] } = AnswerSchema.parse(answer.data);
+	if (errors.some(({ type }) => type === RATE_LIMITED))
+		throw rateLimited({ headers: answer.headers, message: "GraphQL's points ran out" });
 	const failed = errors.filter(({ type }) => type !== NOT_FOUND);
 	if (failed.length > 0)
 		throw new Error(`GitHub's GraphQL failed: ${failed.map(({ message }) => message).join("; ")}`);
@@ -123,17 +136,18 @@ function octokit(): Octokit {
 }
 
 /**
- * The error the activity throws for a request GitHub refused. A rate limit answers 403 or 429
- * with Retry-After, or with no requests left: it passes, so it stays retryable, unlike any other
- * 403 (failure in clients/failure.ts). An error without a status (the network) is thrown as it
- * is.
+ * The error the activity throws for a request GitHub refused. A rate limit (`limited`) fails at
+ * once with GithubRateLimited, which the workflow waits out (github/limits.ts), rather than being
+ * sent again blindly by the activity's retry policy; any other 403 fails too (failure in
+ * clients/failure.ts). An error without a status (the network) is thrown as it is.
  */
 function rejected(error: Error): Error {
 	const parsed = RequestErrorSchema.safeParse(error);
 	if (!parsed.success) return error;
 	const { status, response } = parsed.data;
-	if (limited(response?.headers))
-		return new Error(`GitHub's rate limit was reached: ${error.message}`);
+	const headers = response?.headers;
+	if (headers !== undefined && limited({ status, headers, message: error.message }))
+		return rateLimited({ headers, message: error.message });
 	return failure({
 		service: "GitHub",
 		type: "GithubRequestRejected",
@@ -142,8 +156,36 @@ function rejected(error: Error): Error {
 	});
 }
 
-/** Whether GitHub's headers say the request was rate limited. */
-function limited(headers: Record<string, unknown> | undefined): boolean {
-	if (headers === undefined) return false;
-	return headers["retry-after"] !== undefined || headers["x-ratelimit-remaining"] === "0";
+/** The statuses GitHub refuses a rate-limited request with. */
+const LIMITED_STATUSES = new Set([403, 429]);
+
+/**
+ * Whether GitHub refused the request for its rate limit: a 403 or 429 with Retry-After, or with
+ * no request left, or saying so (a secondary limit may come with neither header).
+ */
+function limited({
+	status,
+	headers,
+	message,
+}: {
+	status: number;
+	headers: Headers;
+	message: string;
+}): boolean {
+	if (!LIMITED_STATUSES.has(status)) return false;
+	if (headers["retry-after"] !== undefined || headers["x-ratelimit-remaining"] === "0") return true;
+	return /rate limit/iu.test(message);
+}
+
+/**
+ * The failure a rate-limited request ends the activity in: no retry of its own, and when GitHub
+ * may be asked again as its detail (github/limits.ts, `retryAt`), for the workflow to wait out.
+ */
+function rateLimited({ headers, message }: { headers: Headers; message: string }): Error {
+	const until = retryAt(headers, Date.now());
+	return ApplicationFailure.nonRetryable(
+		`GitHub's rate limit was reached, until ${new Date(until).toISOString()}: ${message}`,
+		GITHUB_RATE_LIMITED,
+		until,
+	);
 }
