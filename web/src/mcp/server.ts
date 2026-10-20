@@ -18,7 +18,11 @@ export async function listTools(principal: Principal): Promise<Tool[]> {
 	// Our agent: one entry per task that reaches MCP (MCP_TASKS in @xhire/common).
 	switch (principal.task) {
 		case "job-drafting":
-			return draftingTools({ orgId: principal.orgId, jobId: principal.jobId });
+			return draftingTools({
+				orgId: principal.orgId,
+				userId: principal.userId,
+				jobId: principal.jobId,
+			});
 	}
 }
 

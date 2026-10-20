@@ -12,9 +12,11 @@ export const ROUTES = {
 	comingSoon: "/coming-soon",
 	/**
 	 * The recruiter's side, under /r: their organization's jobs, one job, its credit and what it
-	 * spent (billing), and settings.
+	 * spent (billing), and settings. A new job's page saves nothing until something is written
+	 * to it, then moves to the job's own.
 	 */
 	rJobs: "/r/jobs",
+	rNewJob: "/r/jobs/new",
 	rJob: "/r/jobs/:id",
 	// The people who applied to one of the organization's jobs, one of them, and the CV they
 	// sent (the PDF itself, for the recruiter to read).
