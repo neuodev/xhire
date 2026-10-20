@@ -3,7 +3,7 @@ import type { LinkedinReport } from "@xhire/db/schemas";
 import type { Applicant } from "@/activities/application";
 import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/facts";
-import { readRecommendations } from "@/linkedin/questions";
+import { answeredRecommendations, readRecommendations } from "@/linkedin/questions";
 import { promptKey } from "@/screening/prompts";
 import { type Screened, spentOn } from "@/screening/screened";
 import {
@@ -50,8 +50,7 @@ export async function screenLinkedin(
 	const report: LinkedinReport = {
 		silence: null,
 		flags: flags({ profile, posts, comments, seniority, experienceYears, now }),
-		recommendations: readRecommendations(profile),
-		answers: judgement.answers,
+		...answeredRecommendations(readRecommendations(profile), judgement.answers),
 		prompt: judgement.prompt,
 	};
 	return { report, spent: spentOn("linkedin", judgement) };

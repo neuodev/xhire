@@ -1,4 +1,5 @@
 import { choice, each, questions, render, when } from "@xhire/common";
+import type { LinkedinReport } from "@xhire/db/schemas";
 
 import type { CvDocument } from "@/cv/document";
 import {
@@ -54,6 +55,41 @@ export const hasImage = ({ image }: { image: string | null }) => image !== null;
 /** The recommendations Clef reads, at most MAX_RECOMMENDATIONS, in the profile's order. */
 export function readRecommendations(profile: Profile): Recommendation[] {
 	return profile.recommendations.slice(0, MAX_RECOMMENDATIONS);
+}
+
+type Answers = LinkedinReport["answers"];
+
+/**
+ * Clef's answers as the report keeps them: each recommendation with its two answers beside it
+ * (the nth's relationship-n and quality-n, null when Clef gave none), and the profile's own
+ * answers apart.
+ *   recommendations [Mona, Omar], answers { relationship-1, quality-1, relationship-2, photo }
+ *   → recommendations [Mona + relationship-1 + quality-1, Omar + relationship-2 + null],
+ *     answers { photo }
+ */
+export function answeredRecommendations(
+	recommendations: readonly Recommendation[],
+	answers: Answers,
+): Pick<LinkedinReport, "recommendations" | "answers"> {
+	const ids = recommendations.flatMap((_, index) => [
+		QUESTION.relationship(index + 1),
+		QUESTION.quality(index + 1),
+	]);
+	return {
+		recommendations: recommendations.map((recommendation, index) => ({
+			...recommendation,
+			relationship: answerTo(answers, QUESTION.relationship(index + 1)),
+			quality: answerTo(answers, QUESTION.quality(index + 1)),
+		})),
+		answers: Object.fromEntries(Object.entries(answers).filter(([id]) => !ids.includes(id))),
+	};
+}
+
+/** Clef's answer to the question; null when it gave none. */
+function answerTo(answers: Answers, id: string): Answers[string] | null {
+	const answer = answers[id];
+	if (answer === undefined) return null;
+	return answer;
 }
 
 const timeline = choice({

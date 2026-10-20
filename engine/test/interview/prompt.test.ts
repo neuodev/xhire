@@ -43,6 +43,12 @@ describe("sources", () => {
 		expect(text).toContain("- flag gap: from 2020-06, to 2021-04, months 10");
 		expect(text).toContain("- timeline-match: conflicting (70%)");
 		expect(text).toContain(
+			"- recommendation from Mona Adel (Engineering Manager at Paymob): relationship managed-directly (80%), quality relevant (70%)",
+		);
+		expect(text).toContain(
+			"- recommendation from an unnamed writer: relationship teammate (90%), quality not answered",
+		);
+		expect(text).toContain(
 			"repository ledger (https://github.com/sara/ledger): 200 of their commits, 90 source files, 30 test files, CI: GitHub Actions, conventional commits: most",
 		);
 		expect(text).toContain("repository ledger, tests: thorough (60%)");

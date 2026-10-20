@@ -199,11 +199,46 @@ const PERCENT = 100;
  */
 export function answerLines(answers: Record<string, Record<string, number>>): string[] {
 	return Object.entries(answers).flatMap(([question, probabilities]) => {
-		const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
-		if (best === undefined) return [];
-		const [option, probability] = best;
-		return [`${question}: ${option} (${Math.round(probability * PERCENT)}%)`];
+		const best = bestOption(probabilities);
+		if (best === null) return [];
+		return [`${question}: ${best}`];
 	});
+}
+
+/**
+ * The option Clef gave the highest probability, and that probability; null for no options.
+ *   { senior: 0.8, mid: 0.2 } → "senior (80%)"
+ */
+function bestOption(probabilities: Record<string, number>): string | null {
+	const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
+	if (best === undefined) return null;
+	const [option, probability] = best;
+	return `${option} (${Math.round(probability * PERCENT)}%)`;
+}
+
+/**
+ * A recommendation and Clef's two answers about it, on one line, its writer named so the two
+ * read as theirs:
+ *   recommendation from Oleg Smirnov (CTO at Aguru): relationship managed-directly (41%), quality relevant (66%)
+ *   recommendation from an unnamed writer: relationship not answered, quality generic (90%)
+ */
+function recommendationLine({
+	writer,
+	headline,
+	relationship,
+	quality,
+}: LinkedinReport["recommendations"][number]): string {
+	const from = writer === null ? "an unnamed writer" : writer;
+	const about = headline === null ? "" : ` (${headline})`;
+	return `recommendation from ${from}${about}: relationship ${answered(relationship)}, quality ${answered(quality)}`;
+}
+
+/** An answer's best option, or that Clef gave none. */
+function answered(answer: Record<string, number> | null): string {
+	if (answer === null) return "not answered";
+	const best = bestOption(answer);
+	if (best === null) return "not answered";
+	return best;
 }
 
 /** A flag and the facts behind it: "gap: from 2021-04, to 2022-01, months 9". */
@@ -220,11 +255,18 @@ function cvFindings(report: CvReport | null): string[] {
 	return answerLines(report.answers);
 }
 
-/** What screening the LinkedIn found: our code's flags, then Clef's answers. */
+/**
+ * What screening the LinkedIn found: our code's flags, Clef's answers about the profile, then
+ * each recommendation with its own.
+ */
 function linkedinFindings(report: LinkedinReport | null): string[] {
 	if (report === null) return ["not screened"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
-	return [...report.flags.map((flag) => `flag ${flagLine(flag)}`), ...answerLines(report.answers)];
+	return [
+		...report.flags.map((flag) => `flag ${flagLine(flag)}`),
+		...answerLines(report.answers),
+		...report.recommendations.map(recommendationLine),
+	];
 }
 
 /** What screening the GitHub found: activity, each repository read closely, open source. */
