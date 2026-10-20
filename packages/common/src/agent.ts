@@ -1,24 +1,10 @@
 import { z } from "zod";
 
-import { OrgIdSchema } from "@/ids";
-
 /**
  * The agent's LiveKit dispatch name. One generic agent; the task in its metadata sets its
  * goal.
  */
 export const AGENT_NAME = "agent";
-
-/**
- * The room data topic the agent publishes on after a tool changed something, so the
- * recruiter's page reloads what it shows (the draft preview) without polling.
- */
-export const REFRESH_TOPIC = "xhire-refresh";
-
-/**
- * The other way: the recruiter's page publishes on this topic after the recruiter saved
- * changes themselves, so the agent re-reads them instead of working from a stale copy.
- */
-export const CHANGED_TOPIC = "xhire-changed";
 
 /**
  * The topic the interviewer tells the candidate's call how the interview goes on
@@ -57,14 +43,6 @@ function callShape<const T extends string>(task: T) {
  */
 export const AgentMetadataSchema = z.discriminatedUnion("task", [
 	z.strictObject({
-		task: z.literal("job-drafting"),
-		/** The organization whose draft it is, which every read and write of it is scoped to. */
-		orgId: OrgIdSchema,
-		jobId: z.uuid(),
-		/** The recruiter's interface language, which the agent opens the conversation in. */
-		locale: z.enum(LOCALES),
-	}),
-	z.strictObject({
 		...callShape("screening-interview"),
 		/** The interview the candidate was invited to, which the call holds by its plan. */
 		interviewId: z.uuid(),
@@ -74,11 +52,11 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 
 export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;
 
-/** What web dispatches our LiveKit agent to do, e.g. `job-drafting`. */
+/** What web dispatches our LiveKit agent to do, e.g. `screening-interview`. */
 export type AgentTask = AgentMetadata["task"];
 
 /** A voice call with a candidate, about one application, e.g. `screening-interview`. */
 export type CallTask = Extract<AgentMetadata, { applicationId: string }>["task"];
 
-/** One task's metadata: `TaskMetadata<"job-drafting">` has the organization and the job. */
+/** One task's metadata: `TaskMetadata<"screening-interview">` has the interview it holds. */
 export type TaskMetadata<T extends AgentTask> = Extract<AgentMetadata, { task: T }>;

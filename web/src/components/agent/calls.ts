@@ -1,5 +1,5 @@
 import { STAGES } from "@xhire/common";
-import { type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
+import { type AgentEvent, type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { Call, Item } from "@/components/agent/items";
@@ -58,13 +58,33 @@ export function jobIdOf(call: Call): string | null {
 /** The job a call returned: as it is after the call, or as publish-job opened it. */
 export function jobOf(call: Call): JobSnapshot | null {
 	if (call.result === null || call.result.failed) return null;
-	const job = JobSnapshotSchema.safeParse(call.result.output);
+	return jobIn(call.result.output);
+}
+
+/** The job a tool's output holds, whole or as publish-job's `job`; null for none. */
+function jobIn(output: unknown): JobSnapshot | null {
+	const job = JobSnapshotSchema.safeParse(output);
 	if (job.success) return job.data;
 	const published = z
 		.looseObject({ published: z.literal(true), job: JobSnapshotSchema })
-		.safeParse(call.result.output);
+		.safeParse(output);
 	if (published.success) return published.data.job;
 	return null;
+}
+
+/**
+ * The jobs the events' tool calls changed or read, by id: every job tool returns the job as it is
+ * after the call, so a page showing one of them reads it again.
+ */
+export function jobsIn(events: AgentEvent[]): Set<string> {
+	return new Set(
+		events.flatMap(({ block }) => {
+			if (block.kind !== "tool-result" || block.failed) return [];
+			const job = jobIn(block.output);
+			if (job === null) return [];
+			return [job.id];
+		}),
+	);
 }
 
 /**

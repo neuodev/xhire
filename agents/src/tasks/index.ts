@@ -1,7 +1,6 @@
 import type { AgentSession, JobContext, llm } from "@livekit/agents";
 import type { AgentTask, TaskMetadata } from "@xhire/common";
 
-import { drafting } from "@/tasks/drafting";
 import { screening } from "@/tasks/screening";
 import { technical } from "@/tasks/technical";
 
@@ -24,12 +23,10 @@ export type Plan = {
 };
 
 /**
- * What the agent does in a room. A new task is a file here, its entry in TASKS, and its
- * metadata variant in @xhire/common.
+ * What the agent does in a room: a voice call. A new task is a file here, its entry in TASKS, and
+ * its metadata variant in @xhire/common.
  */
 export type Task<M> = {
-	/** `text` for a chat, `voice` for a call. */
-	mode: "text" | "voice";
 	prepare(ctx: JobContext, metadata: M): Promise<Plan>;
 };
 
@@ -38,7 +35,6 @@ type Tasks = { [T in AgentTask]: Task<TaskMetadata<T>> };
 
 /** The tasks by name. */
 export const TASKS: Tasks = {
-	"job-drafting": drafting,
 	"screening-interview": screening,
 	"technical-interview": technical,
 };

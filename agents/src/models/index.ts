@@ -27,7 +27,7 @@ const claudeClient = once(
 );
 
 /** A Claude model, e.g. `claude("claude-haiku-5-5")`. */
-export function claude(model: string): llm.LLM {
+function claude(model: string): llm.LLM {
 	return new anthropic.LLM({ model, client: claudeClient() });
 }
 

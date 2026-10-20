@@ -1,16 +1,8 @@
 import "server-only";
 
-import {
-	AGENT_NAME,
-	type AgentMetadata,
-	AgentMetadataSchema,
-	type OrgId,
-	type UserId,
-} from "@xhire/common";
+import { AGENT_NAME, type AgentMetadata, AgentMetadataSchema, type UserId } from "@xhire/common";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { z } from "zod";
-
-import type { Locale } from "@/i18n/config";
 
 /** Read on use, so a missing setting breaks only the agent, not every page. */
 const LiveKitSchema = z.strictObject({
@@ -47,19 +39,4 @@ export async function agentConnection(
 		],
 	});
 	return { serverUrl: livekit.url, participantToken: await token.toJwt() };
-}
-
-/** A recruiter's room about one job draft of their organization, which the agent drafts on. */
-export async function jobRoomConnection({
-	orgId,
-	userId,
-	jobId,
-	locale,
-}: {
-	orgId: OrgId;
-	userId: UserId;
-	jobId: string;
-	locale: Locale;
-}): Promise<Connection> {
-	return agentConnection(userId, { task: "job-drafting", orgId, jobId, locale });
 }

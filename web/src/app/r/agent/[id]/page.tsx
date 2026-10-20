@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { Conversation } from "@/components/agent/conversation";
-import { titleOf } from "@/components/agent/history";
+import { titleOf } from "@/components/agent/title";
 import { Navbar } from "@/components/navbar";
 import { readAgent } from "@/server/agent";
 

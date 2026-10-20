@@ -1,13 +1,11 @@
 "use client";
 
-import { type UseSessionReturn, useSession } from "@livekit/components-react";
-import { CHANGED_TOPIC, REFRESH_TOPIC, route, safePromise, searchable } from "@xhire/common";
+import { route, searchable } from "@xhire/common";
 import { skillLabel } from "@xhire/db/schemas";
-import { RoomEvent, TokenSource } from "livekit-client";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef } from "react";
+import { useRef } from "react";
 
-import { FloatingAssistant } from "@/components/common/assistant";
+import { useAgentSaves, useDockedJob } from "@/components/agent/dock";
 import { useCommand } from "@/components/dev/commands";
 import {
 	type SampleJob,
@@ -19,18 +17,19 @@ import { JobFormSchema, type JobForm as Values } from "@/components/jobs/schema"
 import { Navbar } from "@/components/navbar";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
-import { connect, getDraft, saveDraft } from "@/server/jobs";
+import { getDraft, saveDraft } from "@/server/jobs";
 import { searchSkills } from "@/server/skills";
 
 /**
- * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
- * the assistant floating over it. The recruiter's changes save themselves and are announced to
- * the agent; the agent's saves flow into the form as they happen, so both work from the same
- * draft. Publish sits in the page's bar.
+ * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in its
+ * card, which opens with the page and carries this job with every message. The recruiter's
+ * changes save themselves, and the agent reads the job again before it changes it; the agent's
+ * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
+ * page's bar.
  *
  * A new job's draft (`isNew`, /r/jobs/new) is saved nowhere until the first save with something
- * in it, either side's, which creates the job; the address then becomes the job's own (see
- * showSaved). Saving it untouched saves nothing, so no empty job is left behind.
+ * in it, which creates the job; the address then becomes the job's own (see showSaved). Saving it
+ * untouched saves nothing, so no empty job is left behind.
  */
 export function JobDraft({
 	jobId,
@@ -42,7 +41,7 @@ export function JobDraft({
 	isNew: boolean;
 }) {
 	const t = useTranslations();
-	const session = useJobSession(jobId);
+	useDockedJob({ jobId, opens: true });
 	// Whether the job exists: false on a new job's page until a save creates it.
 	const created = useRef(!isNew);
 
@@ -54,27 +53,16 @@ export function JobDraft({
 			await saveDraft(jobId, values);
 			created.current = true;
 			showSaved(jobId);
-			await announceChange(session);
 		},
 	});
 
 	// The agent saved something: take it into every field the recruiter is not editing.
 	const { merge } = form;
-	const { room } = session;
-	useEffect(() => {
-		function onData(_payload: Uint8Array, _from?: unknown, _kind?: unknown, topic?: string) {
-			if (topic !== REFRESH_TOPIC) return;
-			created.current = true;
-			showSaved(jobId);
-			getDraft(jobId).then(merge, (error: unknown) => {
-				console.error("could not reload the draft", error);
-			});
-		}
-		room.on(RoomEvent.DataReceived, onData);
-		return () => {
-			room.off(RoomEvent.DataReceived, onData);
-		};
-	}, [room, jobId, merge]);
+	useAgentSaves(jobId, () => {
+		getDraft(jobId).then(merge, (error: unknown) => {
+			console.error("could not reload the draft", error);
+		});
+	});
 
 	useCommand({
 		id: "fill-senior-full-stack",
@@ -102,7 +90,6 @@ export function JobDraft({
 				<PublishButton form={form} jobId={jobId} />
 			</Navbar>
 			<JobForm form={form} />
-			<FloatingAssistant session={session} title={t("job.assistant")} />
 		</>
 	);
 }
@@ -127,8 +114,8 @@ function SaveNote({ status }: { status: SaveStatus }) {
 /**
  * Moves a new job's page to the job's own address once a save has created it (/r/jobs/new →
  * /r/jobs/<id>), so a reload or a shared link opens the job. The history's own entry is
- * replaced, so the page is not read again and the room stays joined. Nothing on the job's own
- * page already.
+ * replaced, so the page is not read again and the form keeps what is being typed. Nothing on the
+ * job's own page already.
  */
 function showSaved(jobId: string): void {
 	const address = route("rJob", { id: jobId });
@@ -171,38 +158,4 @@ async function pickSkill(name: string): Promise<Values["skills"][number]> {
 	const match = found.find((skill) => searchable(skillLabel(skill, "en")) === searchable(name));
 	if (match === undefined) return { typed: name };
 	return match;
-}
-
-/**
- * The draft's LiveKit room, joined for as long as the page is open. Joining dispatches our
- * agent, which the token carries.
- */
-function useJobSession(jobId: string): UseSessionReturn {
-	const tokenSource = useMemo(() => TokenSource.literal(() => connect(jobId)), [jobId]);
-	const session = useSession(tokenSource);
-
-	const { start, end } = session;
-	useEffect(() => {
-		start({ tracks: { microphone: { enabled: false } } }).catch((error: unknown) => {
-			console.error("could not join the job's room", error);
-		});
-		return () => {
-			end();
-		};
-	}, [start, end]);
-
-	return session;
-}
-
-/**
- * Tells the agent the recruiter saved changes, so it re-reads them. Best effort: without the
- * agent in the room there is no one to tell.
- */
-async function announceChange(session: UseSessionReturn): Promise<void> {
-	await safePromise(
-		session.room.localParticipant.publishData(new TextEncoder().encode("changed"), {
-			reliable: true,
-			topic: CHANGED_TOPIC,
-		}),
-	);
 }

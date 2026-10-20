@@ -49,7 +49,7 @@ export const config = {
 			.parse({ url: process.env.CONTAINERS_URL, token: process.env.EGRESS_TOKEN }),
 	),
 
-	/** Claude, for job drafting and voice calls. */
+	/** Claude, which the voice calls think with. */
 	anthropic: once(() =>
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ANTHROPIC_API_KEY }),
 	),

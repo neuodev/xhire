@@ -6,6 +6,8 @@ import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
+import { titleOf } from "@/components/agent/title";
+
 /**
  * The recruiter's latest sessions with the agent, the one with the latest message first: each
  * row its title (its first message, until the agent names it) and how long ago it last moved,
@@ -50,10 +52,4 @@ function SessionRow({ session }: { session: AgentSession }) {
 			</Link>
 		</li>
 	);
-}
-
-/** The session's title, or what a session not named yet is called. */
-export function titleOf(session: AgentSession, untitled: string): string {
-	if (session.title === null) return untitled;
-	return session.title;
 }
