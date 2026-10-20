@@ -120,20 +120,23 @@ function folders(applicationId: string): string[] {
 }
 
 /**
- * D1's rows on the application, in the order the work happens: the application, its three
- * screenings, each interview with its plan's sections and the agent's notes, then what it cost
- * (model usage) and what it was charged (transactions). A screening or interview not there yet
+ * D1's rows on the application, in the order the work happens: the application, what screening
+ * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
+ * object), its three screenings, each interview with its plan's sections and the agent's notes,
+ * then what it cost (model usage) and what it was charged (transactions). A part not there yet
  * is left out.
  */
 async function readRecords(applicationId: string, applicant: unknown): Promise<InspectedRecord[]> {
-	const [application, screenings, interviews, usage, transactions] = await Promise.all([
+	const [application, linkedin, screenings, interviews, usage, transactions] = await Promise.all([
 		models.applications.byId(applicationId),
+		models.linkedin.ofApplication(applicationId),
 		Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
 		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
 		models.usage.ofApplication(applicationId),
 		models.transactions.ofApplication(applicationId),
 	]);
 	const found = [
+		...(linkedin === null ? [] : [{ id: "scraped/linkedin", value: linkedin }]),
 		...screenings.flatMap((screening) =>
 			screening === null ? [] : [{ id: `screening/${screening.source}`, value: screening }],
 		),
