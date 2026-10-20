@@ -1,26 +1,29 @@
 import { type ApplicantDetails, locationLabel } from "@xhire/db/schemas";
-import { Download, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ComponentType } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { type ContactKind, CopyContact } from "@/components/applicants/copy";
+import { type CvFile, CvLink } from "@/components/applicants/cv";
 import type { Person } from "@/components/applicants/person";
 import { useAmount, useSalaryText } from "@/components/applications/salary";
 import { GitHub, LinkedIn } from "@/components/brands";
 import { buttonVariants } from "@/components/common/button";
 import { toLocale } from "@/i18n/config";
 
-// An applicant's card: who they are, what they ask for, how to reach them, and their profiles
-// as a row of icons.
+// An applicant's card: who they are, what they ask for, how to reach them, and their CV and
+// profiles as a row of icons.
 export function Profile({
 	applicant,
 	person,
 	name,
+	cv,
 }: {
 	applicant: ApplicantDetails;
 	person: Person | null;
 	name: string;
+	cv: CvFile;
 }) {
 	const t = useTranslations("applicants");
 	const format = useFormatter();
@@ -50,7 +53,7 @@ export function Profile({
 					<CopyContact key={contact.kind} kind={contact.kind} value={contact.value} />
 				))}
 			</ul>
-			<Profiles links={profiles(applicant, t("portfolio"))} />
+			<Profiles cv={cv} links={profiles(applicant, t("portfolio"))} />
 		</section>
 	);
 }
@@ -101,11 +104,11 @@ function GreyLinkedIn({ className }: { className?: string }) {
 	return <LinkedIn className={className} mono />;
 }
 
-/** The profiles the applicant gave, as a row of grey icons, or nothing when they gave none. */
-function Profiles({ links }: { links: ProfileLink[] }) {
-	if (links.length === 0) return null;
+/** The applicant's CV, then the profiles they gave, as a row of grey icons. */
+function Profiles({ cv, links }: { cv: CvFile; links: ProfileLink[] }) {
 	return (
 		<ul className="-ms-2 flex items-center gap-1">
+			<CvLink cv={cv} />
 			{links.map((link) => (
 				<ProfileIcon key={link.label} link={link} />
 			))}
@@ -130,36 +133,5 @@ function ProfileIcon({ link }: { link: ProfileLink }) {
 				<Icon className="size-4.5" />
 			</a>
 		</li>
-	);
-}
-
-// The CV the applicant sent: its name opens it in a new tab, and a button downloads it. Wider
-// screens preview it inline; phone browsers can't show a PDF in a frame.
-export function CvPreview({ src, name }: { src: string; name: string }) {
-	const t = useTranslations("applicants");
-	return (
-		<section className="flex flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
-			<header className="flex items-center justify-between gap-4 border-hairline px-6 py-3 md:border-b">
-				<a
-					href={src}
-					target="_blank"
-					rel="noopener"
-					data-track="open-cv"
-					className="truncate text-label-sm text-ink hover:underline"
-				>
-					<bdi>{name}</bdi>
-				</a>
-				<a
-					href={src}
-					download={name}
-					data-track="download-cv"
-					className={buttonVariants({ variant: "secondary" })}
-				>
-					<Download className="size-4" aria-hidden />
-					{t("download")}
-				</a>
-			</header>
-			<iframe src={src} title={t("cv")} className="hidden h-[75vh] w-full md:block" />
-		</section>
 	);
 }
