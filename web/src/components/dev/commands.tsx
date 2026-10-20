@@ -24,7 +24,13 @@ import { themes } from "@/theme/config";
  * instance's accounts) are there on every page.
  */
 
-export type Command = { id: string; label: string; run(): void | Promise<void> };
+export type Command = {
+	id: string;
+	label: string;
+	/** What the palette shows after the label, quieter, and finds the command by too. */
+	hint?: string;
+	run(): void | Promise<void>;
+};
 
 type Registry = { register(command: Command): () => void };
 
@@ -165,8 +171,21 @@ function useAccountCommands(open: boolean): Command[] {
 	return accounts.map((account) => ({
 		id: `sign-in-${account.id}`,
 		label: label(account),
+		...organizationsHint(account),
 		run: () => switchTo(account),
 	}));
+}
+
+/**
+ * The account's organizations as its command's hint, so the palette shows whose company each
+ * recruiter is in, and typing a company's name finds them; none for an account in none:
+ *   ["Nile Labs"]            → { hint: "Nile Labs" }
+ *   ["Nile Labs", "Acme"]    → { hint: "Nile Labs, Acme" }
+ *   []                       → {}
+ */
+function organizationsHint({ organizations }: Account): { hint?: string } {
+	if (organizations.length === 0) return {};
+	return { hint: organizations.join(", ") };
 }
 
 /** One run of a command, numbered, so the same command run twice shows twice. */
@@ -226,7 +245,7 @@ function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: 
 	return (
 		<Autocomplete.Root
 			items={commands}
-			itemToStringValue={(command: Command) => command.label}
+			itemToStringValue={searchText}
 			inline
 			open
 			autoHighlight="always"
@@ -249,12 +268,35 @@ function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: 
 	);
 }
 
+/** What typing in the palette matches a command by: its label, and its hint when it has one. */
+function searchText({ label, hint }: Command): string {
+	if (hint === undefined) return label;
+	return `${label} ${hint}`;
+}
+
 function CommandItem({ command, onRun }: { command: Command; onRun(command: Command): void }) {
 	return (
 		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem()}>
-			<span dir="auto" className="col-span-2 truncate text-start">
-				{command.label}
+			<span className="col-span-2 flex min-w-0 items-center gap-3">
+				<span dir="auto" className="truncate text-start">
+					{command.label}
+				</span>
+				<Hint text={command.hint} />
 			</span>
 		</Autocomplete.Item>
+	);
+}
+
+/**
+ * A command's hint, at the end of its row, quieter than its label. The text's own direction is set
+ * inside, so an Arabic name still sits at the row's end: on the span pushed there, dir="rtl" would
+ * turn its start margin to the other side.
+ */
+function Hint({ text }: { text: string | undefined }) {
+	if (text === undefined) return null;
+	return (
+		<span className="ms-auto max-w-1/3 shrink-0 truncate text-body-sm text-mute">
+			<span dir="auto">{text}</span>
+		</span>
 	);
 }
