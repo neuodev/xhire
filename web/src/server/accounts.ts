@@ -23,6 +23,9 @@ const MAX_ACCOUNTS = 20;
  */
 const TICKET_SECONDS = 60;
 
+/** The most organizations the palette names for one account. */
+const MAX_ORGANIZATIONS = 10;
+
 /** An account of the development instance, as the palette lists it. */
 export type Account = {
 	id: string;
@@ -30,6 +33,11 @@ export type Account = {
 	name: string | null;
 	/** The primary email, or the user ID for an account without one. */
 	email: string;
+	/**
+	 * The names of the organizations the account belongs to: a recruiter's company; none for a
+	 * candidate, or a recruiter mid-onboarding.
+	 */
+	organizations: string[];
 };
 
 /**
@@ -45,12 +53,21 @@ export async function listAccounts(): Promise<Account[]> {
 		limit: MAX_ACCOUNTS,
 		orderBy: "-last_sign_in_at",
 	});
-	return data.filter((user) => user.id !== userId).map(toAccount);
+	return Promise.all(data.filter((user) => user.id !== userId).map(toAccount));
 }
 
-/** A Clerk user as the palette lists them. */
-function toAccount(user: User): Account {
-	return { id: user.id, name: nameOf(user), email: emailOf(user) };
+/** A Clerk user as the palette lists them, with the organizations they belong to. */
+async function toAccount(user: User): Promise<Account> {
+	const { data } = await (await clerkClient()).users.getOrganizationMembershipList({
+		userId: user.id,
+		limit: MAX_ORGANIZATIONS,
+	});
+	return {
+		id: user.id,
+		name: nameOf(user),
+		email: emailOf(user),
+		organizations: data.map((membership) => membership.organization.name),
+	};
 }
 
 /**
