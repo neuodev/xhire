@@ -546,6 +546,29 @@
 		"signInAs": "الدخول بحساب {email}",
 		"signInAsNamed": "الدخول بحساب {name} ({email})"
 	},
+	"inspect": {
+		"title": "فحص الطلب",
+		"command": "افحص الطلب",
+		"database": "قاعدة البيانات",
+		"bucket": "الـ Bucket",
+		"noFiles": "لا توجد ملفات بعد.",
+		"parts": {
+			"prompt": "Prompt",
+			"schema": "Schema",
+			"request": "Request",
+			"answer": "الإجابة",
+			"other": "ملف"
+		},
+		"size": "{size} بايت",
+		"binary": "ليس نصًا، لذلك لا يُعرض.",
+		"loading": "جارٍ التحميل",
+		"failed": "تعذّرت القراءة: {message}",
+		"expand": "افتح الكل",
+		"collapse": "اطوِ الكل",
+		"copy": "نسخ",
+		"copied": "تم النسخ",
+		"close": "إغلاق"
+	},
 	"dashboard": {
 		"title": "الوظائف",
 		"empty": "لا توجد وظائف بعد. اكتب أول وظيفة، أو خلّي المساعد يكتبها.",

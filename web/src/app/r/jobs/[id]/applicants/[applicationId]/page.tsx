@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireRecruiter } from "@/auth/recruiter";
 import { displayName } from "@/components/applicants/person";
 import { Profile } from "@/components/applicants/profile";
+import { Inspector } from "@/components/dev/inspector";
 import { jobTitle, Skills } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { readPeople } from "@/server/people";
@@ -68,6 +69,7 @@ export default async function ApplicantPage({
 				/>
 				<Skills skills={applicant.skills} />
 			</section>
+			<Inspector target={{ jobId: job.id, applicationId }} />
 		</>
 	);
 }

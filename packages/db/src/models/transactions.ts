@@ -201,6 +201,18 @@ export class Transactions {
 		return rows.map((row) => TransactionSchema.parse(row));
 	}
 
+	/** The charges for an application's stages, whatever became of them, the oldest first. */
+	async ofApplication(applicationId: string): Promise<Transaction[]> {
+		const rows = await db
+			.selectFrom("transactions")
+			.selectAll()
+			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.orderBy("createdAt")
+			.orderBy(rowid)
+			.execute();
+		return rows.map((row) => TransactionSchema.parse(row));
+	}
+
 	/**
 	 * What an organisation spent from `from` (inclusive) to `to` (exclusive), both in
 	 * milliseconds, per job and stage: its charges settled in that time. Pending and cancelled
