@@ -1,7 +1,13 @@
 "use client";
 
 import { MAX_CAP, route } from "@xhire/common";
-import { EMPLOYMENT_TYPES, type Missing, SENIORITIES, WORKPLACES } from "@xhire/db/schemas";
+import {
+	EMPLOYMENT_TYPES,
+	type Missing,
+	PUBLISH_FIELDS,
+	SENIORITIES,
+	WORKPLACES,
+} from "@xhire/db/schemas";
 import {
 	ArrowLeftRight,
 	Building,
@@ -101,8 +107,9 @@ const MISSING_FIELDS: Record<Missing, Name> = {
 /**
  * Publish, in the page's bar: saves what is waiting, then opens the job to candidates and shows
  * the link to share, or marks what it lacks. Closing the link goes back to the jobs list.
+ * `savedId` is the job's id once that save is done: on a new job's page, the one it just created.
  */
-export function PublishButton({ form, jobId }: { form: Form; jobId: string }) {
+export function PublishButton({ form, savedId }: { form: Form; savedId(): string | null }) {
 	const t = useTranslations("job.form");
 	const router = useRouter();
 	const [busy, setBusy] = useState(false);
@@ -112,7 +119,7 @@ export function PublishButton({ form, jobId }: { form: Form; jobId: string }) {
 		setBusy(true);
 		const saved = await form.submit();
 		if (!saved) return setBusy(false);
-		const result = await publishJob(jobId);
+		const result = await publishSaved(savedId());
 		if (result.published) return setLink(result.link);
 		setBusy(false);
 		form.fail(
@@ -129,6 +136,15 @@ export function PublishButton({ form, jobId }: { form: Form; jobId: string }) {
 			<Published link={link} onClose={() => router.push(route("rJobs"))} />
 		</>
 	);
+}
+
+/**
+ * What publishing the job answers; a new job's page with nothing saved has no job, which lacks
+ * everything.
+ */
+async function publishSaved(jobId: string | null): ReturnType<typeof publishJob> {
+	if (jobId === null) return { published: false, missing: [...PUBLISH_FIELDS, "skills"] };
+	return publishJob(jobId);
 }
 
 /** What a field shows under it: the change our agent made under the recruiter's edit, its error. */

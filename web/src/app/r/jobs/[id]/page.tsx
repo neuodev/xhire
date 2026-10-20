@@ -25,6 +25,5 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 	const budget = await models.budgets.get(orgId, job.id);
 	if (budget === null) notFound();
 	const locale = toLocale(await getLocale());
-	const initial = toJobForm({ job, caps: budget.caps, locale });
-	return <JobDraft jobId={job.id} initial={initial} isNew={false} />;
+	return <JobDraft jobId={job.id} initial={toJobForm({ job, caps: budget.caps, locale })} />;
 }
