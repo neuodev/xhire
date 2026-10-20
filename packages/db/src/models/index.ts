@@ -11,7 +11,7 @@ import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 import { Vault } from "@/models/vault";
 
-export { ACCESS_PAGE_SIZE } from "@/models/vault";
+export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 export {
 	Applications,
 	Assessments,

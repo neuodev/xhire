@@ -1,4 +1,5 @@
 import { route } from "@xhire/common";
+import { LOG_RETENTION_DAYS } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
 import { requireAdmin } from "@/auth/admin";
@@ -9,8 +10,9 @@ import { LogQuerySchema } from "@/components/vault/query";
 import { readLog } from "@/vault/read";
 
 /**
- * Every access to the vault, the newest first, a page at a time: who, what, to which setting,
- * from where. Filtered by environment and action from the URL.
+ * Every access to the vault in the last LOG_RETENTION_DAYS, the newest first, a page at a time:
+ * who, what, to which setting, from where. Filtered by environment and action from the URL. The
+ * days count is passed as text, so it keeps Western digits in Arabic.
  */
 export default async function VaultLogPage({
 	searchParams,
@@ -30,7 +32,12 @@ export default async function VaultLogPage({
 			/>
 			<section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-8 py-8">
 				<header className="flex flex-wrap items-center justify-between gap-4">
-					<h1 className="text-heading-lg text-ink">{t("log.title")}</h1>
+					<div className="flex flex-col gap-1">
+						<h1 className="text-heading-lg text-ink">{t("log.title")}</h1>
+						<p className="text-body-md text-body">
+							{t("log.retention", { days: String(LOG_RETENTION_DAYS) })}
+						</p>
+					</div>
 					<LogFilters filter={filter} />
 				</header>
 				<AccessLog log={log} filter={filter} page={page} />

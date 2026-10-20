@@ -422,6 +422,7 @@
 			},
 			"log": {
 				"title": "Access log",
+				"retention": "Every access to the vault in the last {days} days.",
 				"loading": "Loading the access log",
 				"allEnvs": "All environments",
 				"allActions": "All actions",

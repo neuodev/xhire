@@ -51,9 +51,10 @@ CREATE TABLE vault_tokens (
 	CHECK ((revoked_by IS NULL) = (revoked_at IS NULL))
 ) STRICT;
 
--- Every access to the vault, one row each, never deleted: who (an admin, or a token), what they
--- did, to which entry, and from where. Written in the same batch as the change it records, and
--- before any value is read, so nothing reaches anyone unlogged.
+-- Every access to the vault in the last 30 days, one row each: who (an admin, or a token), what
+-- they did, to which entry, and from where. Written in the same batch as the change it records,
+-- and before any value is read, so nothing reaches anyone unlogged; each such batch also deletes
+-- the rows older than 30 days (models/vault.ts, LOG_RETENTION_DAYS).
 --
 --   action        user_id     token_id  env         name               ip
 --   view          user_2Z8s…            production                     197.34.1.20
@@ -82,7 +83,7 @@ CREATE TABLE vault_access (
 	-- or the one an admin made or revoked.
 	token_id TEXT REFERENCES vault_tokens (id),
 	env TEXT CHECK (env IN ('production', 'staging', 'local')),
-	-- The entry, by name: it outlives the entry, as the log does.
+	-- The entry, by name, so the row outlives the entry.
 	name TEXT,
 	-- Where the request came from, as Cloudflare saw it: the client's IP, its country (ISO code),
 	-- its user agent, and the request's ray id to find it in Cloudflare's logs.

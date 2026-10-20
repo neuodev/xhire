@@ -43,7 +43,9 @@ import {
  *
  * Every method that reads or changes the vault logs it, with who and where from: a change in the
  * same batch as its log row, so one is never written without the other; a read after its log row
- * is written, so no value is read unlogged. An admin's methods take their user id and origin:
+ * is written, so no value is read unlogged. The log keeps the last LOG_RETENTION_DAYS: each batch
+ * that logs also deletes what is older (logged()), so it never needs a job of its own. An admin's
+ * methods take their user id and origin:
  *
  *   const key = await vaultKey(env.VAULT_KEY);
  *   await vault.create({ entry: { env: "local", name: "APP_URL", kind: "variable",
@@ -68,7 +70,7 @@ export class Vault {
 		origin: VaultOrigin;
 	}): Promise<VaultEntry[]> {
 		const where = z.enum(VAULT_ENVS).parse(env);
-		await record({ action: "view", userId, env: where, origin }).execute();
+		await logged([record({ action: "view", userId, env: where, origin })]);
 		const rows = await db
 			.selectFrom("vaultEntries")
 			.selectAll()
@@ -94,7 +96,7 @@ export class Vault {
 		const id = crypto.randomUUID();
 		const now = Date.now();
 		const sealed = await seal({ key, slot: { env, name }, value });
-		await batch([
+		await logged([
 			db
 				.insertInto("vaultEntries")
 				.values({
@@ -147,7 +149,7 @@ export class Vault {
 		const fields: Updateable<Tables["vaultEntries"]> = { updatedBy: userId, updatedAt: Date.now() };
 		if (value !== undefined) fields.sealed = await seal({ key, slot: { env, name }, value });
 		if (note !== undefined) fields.note = note;
-		await batch([
+		await logged([
 			record({
 				action: "update",
 				userId,
@@ -183,7 +185,7 @@ export class Vault {
 		const value = randomValue();
 		const sealed = await seal({ key, slot: { env, name }, value });
 		const now = Date.now();
-		await batch([
+		await logged([
 			db
 				.insertInto("vaultEntries")
 				.values({
@@ -220,7 +222,7 @@ export class Vault {
 		origin: VaultOrigin;
 	}): Promise<boolean> {
 		const { env, name } = VaultSlotSchema.parse(slot);
-		const [, removed] = await batch([
+		const [, removed] = await logged([
 			record({
 				action: "delete",
 				userId,
@@ -261,7 +263,7 @@ export class Vault {
 		const { name, env } = NewVaultTokenSchema.parse(token);
 		const { token: secret, hint } = newToken();
 		const id = crypto.randomUUID();
-		await batch([
+		await logged([
 			db.insertInto("vaultTokens").values({
 				id,
 				name,
@@ -306,7 +308,7 @@ export class Vault {
 			.select("id")
 			.where("id", "=", tokenId)
 			.where("revokedAt", "is", null);
-		await batch([
+		await logged([
 			record({
 				action: "revoke-token",
 				userId,
@@ -362,7 +364,7 @@ export class Vault {
 			.orderBy("name")
 			.execute();
 		// Logged before any value is opened: a pull whose log fails gives nothing.
-		await batch([
+		await logged([
 			db.updateTable("vaultTokens").set({ lastUsedAt: Date.now() }).where("id", "=", tokenId),
 			...pulled(rows).map((name) => record({ action: "pull", tokenId, env, name, origin })),
 		]);
@@ -413,6 +415,23 @@ export class Vault {
 
 /** How many accesses one page of the log holds. */
 export const ACCESS_PAGE_SIZE = 50;
+
+/** How long the log keeps an access, in days: the last month. */
+export const LOG_RETENTION_DAYS = 30;
+
+/** A day, in milliseconds. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Runs the queries as one batch, the access they log among them, and deletes the accesses older
+ * than LOG_RETENTION_DAYS in the same batch: the log rotates as it is written.
+ *   an access logged on 20 Oct deletes every one from before 20 Sep
+ * The queries' results come back in their order; the deletion's is last.
+ */
+function logged(queries: readonly Compilable[]) {
+	const oldest = Date.now() - LOG_RETENTION_DAYS * DAY_MS;
+	return batch([...queries, db.deleteFrom("vaultAccess").where("createdAt", "<", oldest)]);
+}
 
 /** One access to log: what was done, by whom, to what, from where. */
 type Logged = {
@@ -478,7 +497,7 @@ async function deny({
 	env: VaultEnv | null;
 	origin: VaultOrigin;
 }): Promise<null> {
-	await record({ action: "deny", tokenId, env, origin }).execute();
+	await logged([record({ action: "deny", tokenId, env, origin })]);
 	return null;
 }
 

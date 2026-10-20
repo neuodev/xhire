@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { vaultKey } from "@/cipher";
 import { db } from "@/db";
-import { ACCESS_PAGE_SIZE, Vault } from "@/models/vault";
+import { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS, Vault } from "@/models/vault";
 import type { NewVaultEntry, VaultEnv, VaultFilter, VaultOrigin, VaultSlot } from "@/schemas/vault";
 
 const vault = new Vault();
@@ -465,6 +465,40 @@ describe("Vault.pull", () => {
 		expect(await logOf(from)).toMatchObject([
 			{ action: "deny", tokenId: made.id, env: "local", userId: null },
 		]);
+	});
+});
+
+describe("the log's rotation", () => {
+	/** A day, in milliseconds. */
+	const DAY_MS = 24 * 60 * 60 * 1000;
+
+	/** A refused pull logged `days` ago, as if it were. */
+	async function deniedDaysAgo(days: number): Promise<VaultOrigin> {
+		const from = origin();
+		await db
+			.insertInto("vaultAccess")
+			.values({
+				id: crypto.randomUUID(),
+				action: "deny",
+				...from,
+				createdAt: Date.now() - days * DAY_MS,
+			})
+			.execute();
+		return from;
+	}
+
+	it("deletes what is older than the retention as it logs, and keeps the rest", async () => {
+		const expired = await deniedDaysAgo(LOG_RETENTION_DAYS + 1);
+		const kept = await deniedDaysAgo(LOG_RETENTION_DAYS - 1);
+		await vault.pull({ token: "xv_nope", key, origin: origin() });
+		expect(await logOf(expired)).toEqual([]);
+		expect(await logOf(kept)).toHaveLength(1);
+	});
+
+	it("rotates with a change too, in the change's batch", async () => {
+		const expired = await deniedDaysAgo(LOG_RETENTION_DAYS + 1);
+		await add();
+		expect(await logOf(expired)).toEqual([]);
 	});
 });
 
