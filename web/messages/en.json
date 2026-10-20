@@ -187,7 +187,9 @@
 		"billing": "Billing",
 		"settings": "Settings",
 		"companies": "Companies",
-		"vault": "Vault"
+		"vault": "Vault",
+		"admin": "Admin",
+		"platform": "Back to the platform"
 	},
 	"openings": {
 		"title": "Jobs",

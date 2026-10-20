@@ -36,8 +36,11 @@ export async function requireAdmin(): Promise<UserId> {
 	return user;
 }
 
-/** Whether the user is a member of our admin organization. */
-async function isAdmin(userId: UserId): Promise<boolean> {
+/**
+ * Whether the user is a member of our admin organization: for /admin's guard, and for the
+ * recruiter's sidebar, which shows our admins the way to /admin.
+ */
+export async function isAdmin(userId: UserId): Promise<boolean> {
 	return (await readAdmins()).has(userId);
 }
 

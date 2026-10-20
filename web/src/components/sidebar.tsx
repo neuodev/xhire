@@ -6,9 +6,11 @@ import {
 	Briefcase,
 	Building2,
 	FileText,
+	LayoutGrid,
 	type LucideIcon,
 	Search,
 	Settings,
+	ShieldCheck,
 	UserRound,
 	Vault,
 	Wallet,
@@ -22,9 +24,9 @@ import { Logo } from "@/components/logo";
 
 /**
  * The recruiter's navigation. The company switcher heads it: everything below is that
- * company's.
+ * company's. One of our admins (`admin`) also finds the way to /admin, at the foot of the links.
  */
-export function RecruiterSidebar() {
+export function RecruiterSidebar({ admin }: { admin: boolean }) {
 	const t = useTranslations("sidebar");
 
 	return (
@@ -32,7 +34,19 @@ export function RecruiterSidebar() {
 			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
 			<NavLink to="rBilling" current={["rBilling"]} icon={Wallet} label={t("billing")} />
 			<NavLink to="rSettings" current={["rSettings"]} icon={Settings} label={t("settings")} />
+			<ToAdmin show={admin} />
 		</Frame>
+	);
+}
+
+/** The way from the platform to /admin, at the foot of the links, for our admins only. */
+function ToAdmin({ show }: { show: boolean }) {
+	const t = useTranslations("sidebar");
+	if (!show) return null;
+	return (
+		<div className="mt-auto">
+			<NavLink to="admin" current={[]} icon={ShieldCheck} label={t("admin")} />
+		</div>
 	);
 }
 
@@ -59,8 +73,9 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin): the companies, and our vault. It belongs to no company, so
- * our logo heads it, leading back to the companies.
+ * Our own team's navigation (/admin): the companies, our vault, and the admin's settings. It
+ * belongs to no company, so our logo heads it, leading back to the companies; the way back to the
+ * platform sits at the foot of the links.
  */
 export function AdminSidebar() {
 	const t = useTranslations("sidebar");
@@ -79,6 +94,15 @@ export function AdminSidebar() {
 				icon={Vault}
 				label={t("vault")}
 			/>
+			<NavLink
+				to="adminSettings"
+				current={["adminSettings"]}
+				icon={Settings}
+				label={t("settings")}
+			/>
+			<div className="mt-auto">
+				<NavLink to="rJobs" current={[]} icon={LayoutGrid} label={t("platform")} />
+			</div>
 		</Frame>
 	);
 }

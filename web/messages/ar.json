@@ -184,7 +184,9 @@
 		"billing": "الرصيد",
 		"settings": "الإعدادات",
 		"companies": "الشركات",
-		"vault": "الخزنة"
+		"vault": "الخزنة",
+		"admin": "الإدارة",
+		"platform": "العودة إلى المنصة"
 	},
 	"openings": {
 		"title": "الوظائف",

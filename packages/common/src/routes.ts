@@ -43,12 +43,13 @@ export const ROUTES = {
 	/**
 	 * Our own team's side, under /admin: every company, and one company's credit and members; our
 	 * vault, each environment's settings and the tokens that pull them, and the log of every access
-	 * to it.
+	 * to it; and the admin's own settings (language, theme).
 	 */
 	admin: "/admin",
 	adminCompany: "/admin/companies/:id",
 	adminVault: "/admin/vault",
 	adminVaultLog: "/admin/vault/log",
+	adminSettings: "/admin/settings",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
 	mcp: "/mcp",
