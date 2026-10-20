@@ -110,7 +110,8 @@ describe("revision", () => {
 		expect(text).toContain(
 			"- grounded: The AI question is generic.\n- must-minutes: Your must questions take 9 minutes, of at most 6.",
 		);
-		expect(text).toContain("Write the plan again.");
+		expect(text).toContain("Write the whole plan again.");
+		expect(text).toContain("share the must minutes out again first");
 	});
 });
 

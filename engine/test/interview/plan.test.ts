@@ -16,7 +16,6 @@ import {
 	PlanSchema,
 	planKey,
 	review,
-	revisionSchema,
 } from "@/interview/plan";
 
 /** A rule the plan broke. */
@@ -25,7 +24,7 @@ const GENERIC = { key: "grounded", rationale: "The AI question is generic." };
 /** An answer whose plan breaks these rules; none for a plan to keep. */
 function answered(failed: PlanAnswer["failed"]): PlanAnswer {
 	const tokens = { inputTokens: 1, outputTokens: 1, cacheWriteTokens: 0, cacheReadTokens: 0 };
-	return { plan: plan(), failed, fixes: {}, tokens };
+	return { plan: plan(), failed, tokens };
 }
 
 describe("PlanSchema", () => {
@@ -39,9 +38,19 @@ describe("PlanSchema", () => {
 			"roles",
 			"projects",
 			"claimsToCheck",
+			"mustMinutes",
 			"sections",
 			"checks",
 		]);
+	});
+
+	it("has Sonnet share the must minutes out before it writes a question, and no longer check them itself", () => {
+		const json = JSON.stringify(outputFormat(PlanSchema).schema);
+
+		expect(json).toContain("will take, together at most 6");
+		// Text, not a number per section, which takes the schema past the grammar Claude compiles.
+		expect(json).toContain('"mustMinutes":{"type":"string"');
+		expect(Object.keys(plan().checks)).not.toContain("timed");
 	});
 
 	it("has Sonnet plan only the sections that depend on the candidate, each a required key", () => {
@@ -238,25 +247,6 @@ describe("callSections", () => {
 			...questions.map((asked) => asked.id),
 		]);
 		expect(new Set(ids).size).toBe(next);
-	});
-});
-
-describe("revisionSchema", () => {
-	it("asks a fix to each broken rule first, its rule and reason as the question, then the plan", () => {
-		const schema = revisionSchema([GENERIC]);
-		const json = JSON.stringify(outputFormat(schema).schema);
-
-		expect(Object.keys(schema.shape).at(0)).toBe("fixes");
-		expect(Object.keys(schema.shape).slice(1)).toEqual(Object.keys(PlanSchema.shape));
-		expect(json).toContain(
-			'The rule \\"grounded\\", which the last plan broke: The AI question is generic.',
-		);
-
-		const fixes = {
-			grounded: { whatWasWrong: "Generic.", howThisVersionFixesIt: "Names the ledger." },
-		};
-		expect(schema.safeParse({ fixes, ...plan() }).success).toBe(true);
-		expect(schema.safeParse({ fixes: {}, ...plan() }).success).toBe(false);
 	});
 });
 

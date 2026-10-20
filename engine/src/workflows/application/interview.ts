@@ -169,7 +169,7 @@ async function askSonnet(
 ): Promise<Answered | null> {
 	const asked = await askForPlan({ interviewId, message, feedback });
 	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
-	const collected = await safeAsync(() => collectPlan({ batchId: asked.batchId, feedback }));
+	const collected = await safeAsync(() => collectPlan({ batchId: asked.batchId }));
 	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
 	const error = collected.error();
 	if (unanswered(error)) return null;
