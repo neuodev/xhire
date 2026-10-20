@@ -4,6 +4,7 @@ import type { Applicant } from "@/activities/application";
 import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
+import type { RepositoryCode } from "@/github/repository";
 import { promptKey } from "@/screening/prompts";
 import { type Screened, spentOn } from "@/screening/screened";
 import {
@@ -23,8 +24,8 @@ import {
  *   no GitHub given            → silence: no-github
  *   a username naming no user  → silence: unreadable
  *   otherwise                  → Clef picks the repositories and labels the pull requests,
- *                                side by side; then each picked repository is read closely
- *                                and judged, all at once
+ *                                side by side; then each picked repository is read closely,
+ *                                one at a time, and all are judged at once
  */
 export async function screenGithub({
 	applicationId,
@@ -47,12 +48,14 @@ export async function screenGithub({
 			prompt: promptKey(applicationId, "github", "pull-requests"),
 		}),
 	]);
-	const read = await Promise.all(
-		picked(profile.repositories, pick.answers).map((repository) =>
-			closely({ applicationId, profile, repository }),
-		),
-	);
-	const repositories = read.flat();
+	// One repository read at a time: GitHub asks API clients not to send it requests at once, and
+	// its secondary rate limits stop those that burst (each read is three requests). The judging
+	// asks Clef, not GitHub, so all of it goes at once after.
+	const read: Read[] = [];
+	for (const repository of picked(profile.repositories, pick.answers))
+		read.push({ repository, code: await readCode(profile, repository) });
+	const judged = await Promise.all(read.map((each) => judge({ applicationId, ...each })));
+	const repositories = judged.flat();
 
 	const report: GithubReport = {
 		silence: null,
@@ -86,25 +89,27 @@ export async function screenGithub({
 /** A repository's report, as GitHub's report holds it. */
 type RepositoryReport = GithubReport["repositories"][number];
 
-/**
- * A picked repository read closely and judged, and what Clef read for it; none when it is gone
- * or empty since it was listed.
- */
-async function closely({
-	applicationId,
-	profile,
-	repository,
-}: {
-	applicationId: string;
-	profile: GithubProfile;
-	repository: Repository;
-}): Promise<Screened<RepositoryReport>[]> {
-	const code = await readGithubRepository({
+/** A picked repository and its code, read closely; null when it is gone or empty since listed. */
+type Read = { repository: Repository; code: RepositoryCode | null };
+
+/** A picked repository's code, read closely (readGithubRepository). */
+function readCode(profile: GithubProfile, repository: Repository): Promise<RepositoryCode | null> {
+	return readGithubRepository({
 		owner: profile.username,
 		name: repository.name,
 		author: profile.id,
 		pushedAt: repository.pushedAt,
 	});
+}
+
+/** A picked repository judged from its code, and what Clef read for it; none without code. */
+async function judge({
+	applicationId,
+	repository,
+	code,
+}: {
+	applicationId: string;
+} & Read): Promise<Screened<RepositoryReport>[]> {
 	if (code === null) return [];
 	const judgement = await judgeGithubRepository({
 		repository,
