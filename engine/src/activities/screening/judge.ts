@@ -34,9 +34,10 @@ const JSON_INDENT = 2;
 const encoder = new TextEncoder();
 
 /**
- * Asks Clef the questions over the text (`state`), and stores the text under `prompt` and the
- * questions next to it, all side by side. With no question, none: the answers are empty,
- * nothing is stored, and nothing is spent.
+ * Stores the text (`state`) under `prompt` and the questions next to it, then asks Clef the
+ * questions over the text: stored first, so a request Clef refuses or fails is kept for
+ * debugging too. With no question, neither: the answers are empty, nothing is stored, and
+ * nothing is spent.
  */
 export async function judge({
 	prompt,
@@ -53,10 +54,10 @@ export async function judge({
 }): Promise<Judgement> {
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
 	const schema = JSON.stringify(questions, null, JSON_INDENT);
-	const [{ answers, tokens }] = await Promise.all([
-		ask({ state, questions, images }),
+	await Promise.all([
 		putObject({ key: prompt, bytes: encoder.encode(state), contentType: PROMPT_TYPE }),
 		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: SCHEMA_TYPE }),
 	]);
+	const { answers, tokens } = await ask({ state, questions, images });
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }

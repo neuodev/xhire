@@ -56,6 +56,18 @@ describe("judge", () => {
 		expect(requests).toEqual([{ model: "clef", state: "# Job", questions, images: [] }]);
 	});
 
+	it("keeps the text and the questions even when Clef fails, for debugging", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			Response.json({ success: false, errors: [{ message: "Bad input" }] }, { status: 400 }),
+		);
+
+		const judging = judge({ prompt: "prompts/0b6f/failed.txt", state: "# Job", questions });
+
+		await expect(judging).rejects.toMatchObject({ type: "ClefRequestRejected" });
+		expect(text("prompts/0b6f/failed.txt")).toBe("# Job");
+		expect(text("prompts/0b6f/failed.schema.json")).not.toBeNull();
+	});
+
 	it("neither asks nor keeps anything with no question", async () => {
 		const requests = mockClef();
 

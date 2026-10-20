@@ -1,4 +1,5 @@
 import { session } from "@test/agent/fixtures";
+import { localBucket } from "@test/bucket";
 import { type Answer, streamedAnswer } from "@test/claude";
 import { memoryDb } from "@test/db";
 import { models } from "@xhire/db/node";
@@ -13,6 +14,9 @@ import {
 	saveAgentEvents,
 	snapshotJob,
 } from "@/activities/agent";
+
+/** The local bucket each turn's request is kept in. */
+const { text, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
 	memoryDb();
@@ -48,6 +52,7 @@ function published(fetch: ReturnType<typeof serve>): unknown[] {
 }
 
 beforeEach(() => {
+	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
 	vi.stubEnv("APP_URL", "https://xhire.net");
 	vi.stubEnv("STREAM_URL", STREAM_URL);
@@ -171,6 +176,26 @@ describe("askAgent", () => {
 			],
 		});
 		expect(body.tools.map((tool: { name: string }) => tool.name)).toContain("publish-job");
+		// Kept before it was sent, named by the one event the turn was asked after.
+		const stored = text(`prompts/agent/${args.sessionId}/turn-1.request.json`);
+		if (stored === null) throw new Error("The turn's request was not kept");
+		// What was sent, all of it but the `stream: true` the SDK adds.
+		expect({ ...JSON.parse(stored), stream: true }).toEqual(body);
+	});
+
+	it("keeps the turn's request even when the model fails it, for debugging", async () => {
+		const args = session();
+		await openAgentSession({ args, now: 1 });
+		await saveAgentEvents([said(args.sessionId, 1, "How many jobs do we have?")]);
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			Response.json(
+				{ type: "error", error: { type: "invalid_request_error", message: "Bad request" } },
+				{ status: 400 },
+			),
+		);
+
+		await expect(askAgent(args)).rejects.toMatchObject({ type: "ClaudeRequestRejected" });
+		expect(text(`prompts/agent/${args.sessionId}/turn-1.request.json`)).not.toBeNull();
 	});
 
 	it("streams the turn to the session's pages as it is written, before it returns", async () => {

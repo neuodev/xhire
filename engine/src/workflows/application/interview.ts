@@ -15,7 +15,7 @@ import {
 	planKey,
 	type StoredPlan,
 } from "@/interview/plan";
-import { promptKey } from "@/screening/prompts";
+import { promptKey, requestKey } from "@/screening/prompts";
 import type { Spent } from "@/screening/screened";
 import {
 	askForPlan,
@@ -154,7 +154,7 @@ async function draft(
 	drafting: Drafting,
 	{ attempt, feedback }: { attempt: number; feedback: Feedback },
 ): Promise<Plan | null> {
-	const asked = await safeAsync(() => askSonnet(drafting, feedback));
+	const asked = await safeAsync(() => askSonnet(drafting, { attempt, feedback }));
 	if (asked.errored()) {
 		const error = asked.error();
 		if (!noPlan(error)) throw error;
@@ -185,13 +185,16 @@ type Answered = { answer: PlanAnswer; mode: RequestMode };
 /**
  * One answer from Sonnet: at once (development), or batched and collected once its batch has
  * ended (production). Null when the batch ended without answering, which is worth asking again;
- * any other failure is thrown.
+ * any other failure is thrown. The attempt's whole request is kept first, under its own key:
+ *   attempt 2 → prompts/<application>/interviews/<id>/plan-attempt-2.request.json
  */
 async function askSonnet(
-	{ interviewId, message }: Drafting,
-	feedback: Feedback,
+	{ applicant, interviewId, message }: Drafting,
+	{ attempt, feedback }: { attempt: number; feedback: Feedback },
 ): Promise<Answered | null> {
-	const asked = await askForPlan({ interviewId, message, feedback });
+	const name = `plan-attempt-${attempt}`;
+	const kept = requestKey(promptKey(applicant.applicationId, "interviews", interviewId, name));
+	const asked = await askForPlan({ interviewId, message, feedback, requestKey: kept });
 	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
 	const collected = await safeAsync(() => collectPlan({ batchId: asked.batchId }));
 	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
