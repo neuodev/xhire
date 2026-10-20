@@ -7,6 +7,7 @@ import { CvDrop, pickedProblem } from "@/components/candidates/cv";
 import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
 import { type ProfileError, type ProfileForm, ProfileSchema } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
+import { Form } from "@/components/common/form";
 import { Section } from "@/components/common/section";
 import type { FieldState } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
@@ -52,15 +53,15 @@ export function OnboardingForm({ job, defaults }: { job: string; defaults: Profi
 	}
 
 	return (
-		<form onSubmit={submit} noValidate className="flex w-full max-w-2xl flex-col gap-6">
+		<Form onSubmit={submit} noValidate busy={busy} className="flex w-full max-w-2xl flex-col gap-6">
 			<ProfileFields fields={bindAll(form)} />
 			<Section title={t("profile.cv")}>
 				<CvDrop file={cv} problem={cvProblem} onPick={pick} />
 			</Section>
-			<Button type="submit" size="lg" track="save-profile" disabled={busy} className="self-end">
+			<Button type="submit" size="lg" track="save-profile" busy={busy} className="self-end">
 				{t("candidateOnboarding.submit")}
 			</Button>
-		</form>
+		</Form>
 	);
 }
 

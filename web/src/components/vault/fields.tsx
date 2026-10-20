@@ -75,17 +75,22 @@ export function Failure({ message }: { message: string | null }) {
 	);
 }
 
-/** The form's buttons, at its end: cancel, then the one sending it, held while it sends. */
+/**
+ * The form's buttons, at its end: cancel, then the one sending it, spinning while it sends
+ * (`busy`). `disabled` holds the send while the form is not ready to go.
+ */
 export function FormActions({
 	label,
 	track,
 	busy,
+	disabled,
 	onCancel,
 	danger,
 }: {
 	label: string;
 	track: string;
 	busy: boolean;
+	disabled?: boolean;
 	onCancel(): void;
 	danger?: boolean;
 }) {
@@ -99,7 +104,8 @@ export function FormActions({
 				type="submit"
 				variant={danger === true ? "danger" : "primary"}
 				track={track}
-				disabled={busy}
+				busy={busy}
+				disabled={disabled}
 			>
 				{label}
 			</Button>

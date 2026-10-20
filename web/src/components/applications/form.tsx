@@ -17,6 +17,7 @@ import type { ProfileError } from "@/components/candidates/schema";
 import { AmountInput } from "@/components/common/amount";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
+import { Form } from "@/components/common/form";
 import { type ApplyProblem, apply, uploadCv } from "@/server/applications";
 
 type Props = {
@@ -40,7 +41,8 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 	const [salary, setSalary] = useState<SalaryForm>({ min: "", max: "" });
 	const [salaryErrors, setSalaryErrors] = useState<SalaryErrors>({});
 	const [problem, setProblem] = useState<ApplyProblem | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [uploading, setUploading] = useState(false);
+	const [submitting, setSubmitting] = useState(false);
 
 	// Uploads the file picked and picks it. A file already on the list (the same file under the
 	// same name) is picked where it is, rather than added twice.
@@ -48,11 +50,11 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 		const found = pickedProblem(file);
 		setUploadProblem(found);
 		if (file === null || found !== undefined) return;
-		setBusy(true);
+		setUploading(true);
 		const data = new FormData();
 		data.set("cv", file);
 		const result = await uploadCv(data);
-		setBusy(false);
+		setUploading(false);
 		if ("problem" in result) return setUploadProblem(result.problem);
 		setCvs((current) => [result.cv, ...current.filter((cv) => cv.id !== result.cv.id)]);
 		setChosen(result.cv.id);
@@ -71,13 +73,13 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 		const read = readSalary(salary);
 		if ("errors" in read) return setSalaryErrors(read.errors);
 		setSalaryErrors({});
-		setBusy(true);
+		setSubmitting(true);
 		setProblem(await apply({ code, cvId: chosen, salary: read.salary }));
-		setBusy(false);
+		setSubmitting(false);
 	}
 
 	return (
-		<form onSubmit={submit} className="flex flex-col gap-4">
+		<Form onSubmit={submit} busy={uploading || submitting} className="flex flex-col gap-4">
 			<fieldset className="flex flex-col gap-2">
 				<legend className="mb-2 text-label-sm text-ink">{t("pickCv")}</legend>
 				{cvs.map((cv) => (
@@ -89,19 +91,20 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 					/>
 				))}
 			</fieldset>
-			<CvDrop file={null} problem={uploadProblem} onPick={upload} disabled={busy} />
+			<CvDrop file={null} problem={uploadProblem} onPick={upload} disabled={uploading} />
 			<SalaryFields value={salary} errors={salaryErrors} onChange={changeSalary} />
 			<Problem problem={problem} />
 			<Button
 				type="submit"
 				size="lg"
 				track="apply"
-				disabled={busy || chosen === null}
+				busy={submitting}
+				disabled={chosen === null}
 				className="self-start"
 			>
 				{t("submit")}
 			</Button>
-		</form>
+		</Form>
 	);
 }
 

@@ -129,7 +129,7 @@ export function PublishButton({ form, savedId }: { form: Form; savedId(): string
 
 	return (
 		<>
-			<Button track="publish-job" disabled={busy} onClick={publish}>
+			<Button track="publish-job" busy={busy} onClick={publish}>
 				<Globe className="size-4" aria-hidden />
 				{t("publish")}
 			</Button>

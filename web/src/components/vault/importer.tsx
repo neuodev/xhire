@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useMemo, useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Form } from "@/components/common/form";
 import { type Bulk, MAX_BULK_SETTINGS, readBulk } from "@/components/vault/bulk";
 import { EnvEditor } from "@/components/vault/editor";
 import { Failure, FormActions } from "@/components/vault/fields";
@@ -103,7 +104,7 @@ function ImportForm({
 	}
 
 	return (
-		<form onSubmit={submit} noValidate className="flex flex-col gap-4">
+		<Form onSubmit={submit} noValidate busy={busy} className="flex flex-col gap-4">
 			<KindSwitch
 				name="vault-import-kind"
 				kind={kind}
@@ -133,10 +134,11 @@ function ImportForm({
 			<FormActions
 				label={t("import.submit")}
 				track="confirm-import-vault-entries"
-				busy={busy || !ready(bulk)}
+				busy={busy}
+				disabled={!ready(bulk)}
 				onCancel={onDone}
 			/>
-		</form>
+		</Form>
 	);
 }
 

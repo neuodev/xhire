@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Form } from "@/components/common/form";
 import { Tooltip } from "@/components/common/tooltip";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
@@ -99,7 +100,7 @@ function EditForm({
 	});
 
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
 			<TextField
 				id="vault-value"
 				label={t("form.value")}
@@ -134,7 +135,7 @@ function EditForm({
 				busy={busy}
 				onCancel={onDone}
 			/>
-		</form>
+		</Form>
 	);
 }
 
