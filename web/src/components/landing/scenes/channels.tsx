@@ -4,7 +4,7 @@ import { Globe, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 
-import { LinkedIn } from "@/components/landing/brands";
+import { LinkedIn } from "@/components/brands";
 
 /** Where a job's link gets shared, each centred on its x on the stage. */
 export const CHANNELS = [

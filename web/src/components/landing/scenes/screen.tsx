@@ -3,7 +3,7 @@
 import { cx } from "class-variance-authority";
 import { Check, FileText, X } from "lucide-react";
 
-import { GitHub, LinkedIn } from "@/components/landing/brands";
+import { GitHub, LinkedIn } from "@/components/brands";
 import { clamp, phase, seeded } from "@/components/landing/motion";
 import { START } from "@/components/landing/prices";
 import { Avatar } from "@/components/landing/scenes/avatar";

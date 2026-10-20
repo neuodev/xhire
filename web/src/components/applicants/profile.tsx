@@ -1,14 +1,18 @@
 import { type ApplicantDetails, locationLabel } from "@xhire/db/schemas";
-import { Download, Link2, type LucideIcon, Mail, Phone } from "lucide-react";
+import { Download, Globe } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import type { ComponentType } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
+import { type ContactKind, CopyContact } from "@/components/applicants/copy";
 import type { Person } from "@/components/applicants/person";
 import { useAmount, useSalaryText } from "@/components/applications/salary";
+import { GitHub, LinkedIn } from "@/components/brands";
 import { buttonVariants } from "@/components/common/button";
 import { toLocale } from "@/i18n/config";
 
-// An applicant's card: who they are, what they ask for, and how to reach them.
+// An applicant's card: who they are, what they ask for, how to reach them, and their profiles
+// as a row of icons.
 export function Profile({
 	applicant,
 	person,
@@ -41,11 +45,12 @@ export function Profile({
 				<li>{salary}</li>
 				<li>{t("appliedOn", { date })}</li>
 			</ul>
-			<ul className="flex flex-col gap-2">
-				{contacts(applicant, email, t("portfolio")).map((contact) => (
-					<ContactLink key={contact.label} contact={contact} />
+			<ul className="-mx-2 flex flex-col items-start">
+				{contacts(applicant, email).map((contact) => (
+					<CopyContact key={contact.kind} kind={contact.kind} value={contact.value} />
 				))}
 			</ul>
+			<Profiles links={profiles(applicant, t("portfolio"))} />
 		</section>
 	);
 }
@@ -57,38 +62,72 @@ function Experience({ years }: { years: number | null }) {
 	return <li>{t("experience", { count: years, years: amount(years) })}</li>;
 }
 
-type Contact = { href: string; label: string; icon: LucideIcon };
-
-// The ways to reach the applicant that they filled in.
-function contacts(applicant: ApplicantDetails, email: string | null, portfolio: string) {
-	const { phone, github, linkedin, portfolio: site } = applicant;
-	const all: [string | null, (value: string) => Contact][] = [
-		[email, (value) => ({ href: `mailto:${value}`, label: value, icon: Mail })],
-		[phone, (value) => ({ href: `tel:${value}`, label: value, icon: Phone })],
-		[github, (value) => ({ href: `https://github.com/${value}`, label: "GitHub", icon: Link2 })],
-		[
-			linkedin,
-			(value) => ({ href: `https://www.linkedin.com/in/${value}`, label: "LinkedIn", icon: Link2 }),
-		],
-		[site, (value) => ({ href: value, label: portfolio, icon: Link2 })],
+/** The ways to reach the applicant that they filled in, their email and phone, to copy. */
+function contacts(applicant: ApplicantDetails, email: string | null) {
+	const all: { kind: ContactKind; value: string | null }[] = [
+		{ kind: "email", value: email },
+		{ kind: "phone", value: applicant.phone },
 	];
-	return all.flatMap(([value, toContact]) => (value === null ? [] : [toContact(value)]));
+	return all.flatMap(({ kind, value }) => (value === null ? [] : [{ kind, value }]));
 }
 
-function ContactLink({ contact }: { contact: Contact }) {
-	const Icon = contact.icon;
-	const external = contact.href.startsWith("https://");
+/**
+ * A link to where the applicant's work is: where it goes, its name (for screen readers and the
+ * tooltip, as it shows only its icon), and its icon (a lucide icon, or a brand's mark for
+ * GitHub and LinkedIn). Both kinds of icon hide themselves from screen readers.
+ */
+type ProfileLink = { href: string; label: string; icon: ComponentType<{ className?: string }> };
+
+/** Where the applicant's work is, shown as icons only: GitHub, LinkedIn, their portfolio. */
+function profiles(applicant: ApplicantDetails, portfolio: string) {
+	const { github, linkedin, portfolio: site } = applicant;
+	const all: [string | null, (value: string) => ProfileLink][] = [
+		[github, (value) => ({ href: `https://github.com/${value}`, label: "GitHub", icon: GitHub })],
+		[
+			linkedin,
+			(value) => ({
+				href: `https://www.linkedin.com/in/${value}`,
+				label: "LinkedIn",
+				icon: GreyLinkedIn,
+			}),
+		],
+		[site, (value) => ({ href: value, label: portfolio, icon: Globe })],
+	];
+	return all.flatMap(([value, toLink]) => (value === null ? [] : [toLink(value)]));
+}
+
+/** LinkedIn's mark in the text colour, greyed like the other links' icons, not in its blue. */
+function GreyLinkedIn({ className }: { className?: string }) {
+	return <LinkedIn className={className} mono />;
+}
+
+/** The profiles the applicant gave, as a row of grey icons, or nothing when they gave none. */
+function Profiles({ links }: { links: ProfileLink[] }) {
+	if (links.length === 0) return null;
+	return (
+		<ul className="-ms-2 flex items-center gap-1">
+			{links.map((link) => (
+				<ProfileIcon key={link.label} link={link} />
+			))}
+		</ul>
+	);
+}
+
+/** One profile as an icon-only link, opening in a new tab; its name is its tooltip. */
+function ProfileIcon({ link }: { link: ProfileLink }) {
+	const Icon = link.icon;
 	return (
 		<li>
 			<a
-				href={contact.href}
-				target={external ? "_blank" : undefined}
-				rel={external ? "noopener" : undefined}
+				href={link.href}
+				target="_blank"
+				rel="noopener"
+				aria-label={link.label}
+				title={link.label}
 				data-track="contact-applicant"
-				className="flex items-center gap-2 text-body-md text-ink hover:underline"
+				className={buttonVariants({ variant: "ghost", size: "icon" })}
 			>
-				<Icon className="size-4 shrink-0 text-mute" aria-hidden />
-				<bdi className="truncate">{contact.label}</bdi>
+				<Icon className="size-4.5" />
 			</a>
 		</li>
 	);
