@@ -49,6 +49,8 @@ export const ROUTES = {
 	adminCompany: "/admin/companies/:id",
 	adminVault: "/admin/vault",
 	adminVaultLog: "/admin/vault/log",
+	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
+	vault: "/vault",
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	/** A published job's public page, at its short code: the link recruiters share. */

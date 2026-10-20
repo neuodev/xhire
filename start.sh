@@ -64,8 +64,16 @@ if [[ -z "$(get_env engine/.env TEMPORAL_API_KEY)" ]]; then
 	set_env engine/.env TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
 fi
 
+# Our vault's local settings, with the root .env's VAULT_TOKEN: every workspace's env file takes
+# the ones its example declares and it lacks or holds another value for, unless the root .env
+# overrides them; web's env file is made, if need be. Without a token, or the vault, the files
+# keep what they have. Direct pnpm, not `pnpm scripts vault`: turbo prefixes each output line.
+pnpm scripts build
+pnpm -s --filter @xhire/scripts vault
+
 # Web signals the engine's workflows over Temporal's HTTP API, with the same key. Its env file
-# holds keys only you have (Clerk's), so it is filled in only once you have created it.
+# holds keys only you have (Clerk's, unless the vault has them), so it is filled in only once it
+# exists.
 WEB_ENV=web/.env.development.local
 if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_HTTP_URL)" ]]; then
 	set_env "$WEB_ENV" TEMPORAL_HTTP_URL http://localhost:7243

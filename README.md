@@ -186,6 +186,11 @@ build.
 ./start.sh        # the whole stack: Docker services, local D1, every dev task
 ```
 
+Settings come from our vault ([xhire.net/admin/vault](https://xhire.net/admin/vault)): make a
+token for the local environment there and put it in the root `.env` as `VAULT_TOKEN`.
+`./start.sh` then fills every workspace's env file from the vault on each run. A setting you set
+in the root `.env` overrides the vault's on your machine.
+
 ```sh
 pnpm install
 pnpm dev          # every workspace's dev task, through turbo
