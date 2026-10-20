@@ -186,10 +186,22 @@ build.
 ./start.sh        # the whole stack: Docker services, local D1, every dev task
 ```
 
-Settings come from our vault ([xhire.net/admin/vault](https://xhire.net/admin/vault)): make a
-token for the local environment there and put it in the root `.env` as `VAULT_TOKEN`.
-`./start.sh` then fills every workspace's env file from the vault on each run. A setting you set
-in the root `.env` overrides the vault's on your machine.
+A fresh checkout needs one thing: a token for the local environment, made in our vault
+([xhire.net/admin/vault](https://xhire.net/admin/vault)), in the root `.env` as `VAULT_TOKEN`
+(`./start.sh` makes `.env` on its first run; add the token and run it again). Each env file then
+takes every setting from one of three places:
+
+- **its example** (`engine/.env.example`, …), version-controlled: the local stack's URLs and dev
+  keys;
+- **the vault**: only the keys to outside services (Clerk, Anthropic, Cloudflare, …), for the
+  file's folder's workspace (`engine/.env`: engine's), else the ones for every workspace;
+- **this machine**: secrets `./start.sh` makes on the first run (Temporal's API key,
+  `EGRESS_TOKEN`, `VAULT_KEY`, `AGENT_TOKEN_SECRET`, `WAHA_API_KEY`) and copies to every
+  workspace that shares them.
+
+A value a file already holds is yours and stays; the vault fills only missing or empty settings
+(`pnpm -s --filter @xhire/scripts vault --skip-overrides` replaces them too), and never touches
+one it lacks. `./start.sh` warns about each outside service's key still empty.
 
 ```sh
 pnpm install
@@ -205,15 +217,10 @@ pnpm web cf-typegen
 ```
 
 Local Temporal (server, UI at http://localhost:8080), r2dev standing in for R2's S3 API over
-web's local bucket, and LiveKit (ws://localhost:7880), which `./start.sh` also does:
-
-```sh
-pnpm scripts build
-# Direct pnpm, not `pnpm scripts temporal-token`: turbo prefixes each output line, which
-# would corrupt the captured token.
-echo "TEMPORAL_API_KEY=$(pnpm -s --filter @xhire/scripts temporal-token)" > .env
-docker compose up -d
-```
+web's local bucket, and LiveKit (ws://localhost:7880), which `./start.sh` also starts with
+`docker compose up -d`. Temporal checks API keys against `.temporal/jwks.json`, this machine's
+key pair (`scripts/src/temporal-token.ts`); deleting `.temporal/` and running `./start.sh` again
+rotates the pair and the key.
 
 Running the engine against it: see [engine/README.md](engine/README.md).
 

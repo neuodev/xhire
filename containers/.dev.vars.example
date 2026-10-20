@@ -1,6 +1,7 @@
 # The containers Worker's local secrets (`pnpm containers dev`, wrangler's env.local), for the
 # Egress containers it starts. ./start.sh copies this file to .dev.vars on the first run, and fills
-# EGRESS_TOKEN with the same value as agents/.env, so the agent can wake Egress.
+# EGRESS_TOKEN with one made for this machine, the same as agents/.env's, so the agent can wake
+# Egress.
 EGRESS_TOKEN=
 
 # The local LiveKit server's key pair, from docker-compose.yml.

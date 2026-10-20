@@ -45,64 +45,89 @@ set_env() {
 	mv "$1.tmp" "$1"
 }
 
-# Env files are created from their .env.example on the first run. The Temporal API key is
-# signed by the key whose public half is .temporal/jwks.json, also created on the first
-# run; docker-compose.yml (.env) and the engine (engine/.env) both need it.
-for dir in . engine agents; do
-	if [[ ! -f "$dir/.env" ]]; then
-		echo "Creating $dir/.env from $dir/.env.example..."
-		cp "$dir/.env.example" "$dir/.env"
+# Writes KEY into an env file with a new random secret (64 hex characters), when it is empty:
+# a secret this machine keeps to itself.
+make_secret() {
+	if [[ -z "$(get_env "$1" "$2")" ]]; then
+		set_env "$1" "$2" "$(openssl rand -hex 32)"
+	fi
+}
+
+# Copies KEY from the env file FROM to the env file TO when they differ: copy_env FROM TO KEY. For
+# a secret two workspaces must hold alike, made in one of them.
+copy_env() {
+	if [[ "$(get_env "$2" "$3")" != "$(get_env "$1" "$3")" ]]; then
+		set_env "$2" "$3" "$(get_env "$1" "$3")"
+	fi
+}
+
+# Every workspace's env file, after the example it is made from on the first run. Each setting
+# comes from one of three places: its example, which holds the local stack's values (its URLs,
+# LiveKit's dev keys); the vault, which holds only the keys to outside services (Clerk,
+# Anthropic, …); or this machine, which makes its own secrets below.
+ENV_FILES=(
+	".env:.env.example"
+	"engine/.env:engine/.env.example"
+	"agents/.env:agents/.env.example"
+	"web/.env.development.local:web/.env.example"
+	"containers/.dev.vars:containers/.dev.vars.example"
+)
+for pair in "${ENV_FILES[@]}"; do
+	file="${pair%%:*}"
+	example="${pair#*:}"
+	if [[ ! -f "$file" ]]; then
+		echo "Creating $file from $example..."
+		cp "$example" "$file"
 	fi
 done
-if [[ -z "$(get_env .env TEMPORAL_API_KEY)" ]]; then
-	echo "Creating a Temporal API key..."
-	pnpm scripts build
-	# Direct pnpm, not `pnpm scripts temporal-token`: turbo prefixes each output line.
-	set_env .env TEMPORAL_API_KEY "$(pnpm -s --filter @xhire/scripts temporal-token)"
-fi
-if [[ -z "$(get_env engine/.env TEMPORAL_API_KEY)" ]]; then
-	set_env engine/.env TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
-fi
 
-# Our vault's local settings, with the root .env's VAULT_TOKEN: every workspace's env file takes
-# the ones its example declares and it lacks or holds another value for, unless the root .env
-# overrides them; web's env file is made, if need be. Without a token, or the vault, the files
-# keep what they have. Direct pnpm, not `pnpm scripts vault`: turbo prefixes each output line.
+# Our vault's local settings, with the root .env's VAULT_TOKEN: every env file takes, for its
+# folder's workspace, the ones its example declares and it lacks or holds empty; a value it holds
+# is its own and stays (`pnpm -s --filter @xhire/scripts vault --skip-overrides` replaces those
+# too). Settings the vault lacks are never touched. Without a token, or the vault, the files keep
+# what they have. Direct pnpm, not `pnpm scripts vault`: turbo prefixes each output line.
 pnpm scripts build
 pnpm -s --filter @xhire/scripts vault
 
-# Web signals the engine's workflows over Temporal's HTTP API, with the same key. Its env file
-# holds keys only you have (Clerk's, unless the vault has them), so it is filled in only once it
-# exists.
-WEB_ENV=web/.env.development.local
-if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_HTTP_URL)" ]]; then
-	set_env "$WEB_ENV" TEMPORAL_HTTP_URL http://localhost:7243
+# The local Temporal server's API key, this machine's own: signed with the key pair temporal-token
+# makes in .temporal/ on its first run, whose public half (jwks.json) docker-compose.yml gives the
+# server. Without jwks.json no key can be checked, so a new pair signs a new key. The engine and
+# web call the server with the same key.
+if [[ -z "$(get_env .env TEMPORAL_API_KEY)" || ! -f .temporal/jwks.json ]]; then
+	echo "Signing this machine's Temporal API key..."
+	if [[ ! -f .temporal/jwks.json ]]; then rm -f .temporal/private.pem; fi
+	set_env .env TEMPORAL_API_KEY "$(pnpm -s --filter @xhire/scripts temporal-token)"
 fi
-if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" TEMPORAL_API_KEY)" ]]; then
-	set_env "$WEB_ENV" TEMPORAL_API_KEY "$(get_env .env TEMPORAL_API_KEY)"
-fi
+copy_env .env engine/.env TEMPORAL_API_KEY
+copy_env .env web/.env.development.local TEMPORAL_API_KEY
 
-# The key the local /admin/vault seals its values under, made on the first run.
-if [[ -f "$WEB_ENV" && -z "$(get_env "$WEB_ENV" VAULT_KEY)" ]]; then
-	set_env "$WEB_ENV" VAULT_KEY "$(openssl rand -hex 32)"
-fi
+# The agent wakes Egress through the containers Worker with EGRESS_TOKEN, which both hold alike.
+make_secret containers/.dev.vars EGRESS_TOKEN
+copy_env containers/.dev.vars agents/.env EGRESS_TOKEN
 
-# The containers Worker starts Egress in local Docker (its wrangler env.local), with its secrets
-# in containers/.dev.vars; the agent wakes it with the same EGRESS_TOKEN, made on the first run.
-# An agents/.env from before the Worker ran locally gets its address too.
-if [[ ! -f containers/.dev.vars ]]; then
-	echo "Creating containers/.dev.vars from containers/.dev.vars.example..."
-	cp containers/.dev.vars.example containers/.dev.vars
-fi
-if [[ -z "$(get_env containers/.dev.vars EGRESS_TOKEN)" ]]; then
-	set_env containers/.dev.vars EGRESS_TOKEN "$(openssl rand -hex 32)"
-fi
-if [[ "$(get_env agents/.env EGRESS_TOKEN)" != "$(get_env containers/.dev.vars EGRESS_TOKEN)" ]]; then
-	set_env agents/.env EGRESS_TOKEN "$(get_env containers/.dev.vars EGRESS_TOKEN)"
-fi
-if [[ -z "$(get_env agents/.env CONTAINERS_URL)" ]]; then
-	set_env agents/.env CONTAINERS_URL http://localhost:8788
-fi
+# Web's own secrets: the key the local /admin/vault seals its values under, and the one that signs
+# the agent's token to /mcp.
+make_secret web/.env.development.local VAULT_KEY
+make_secret web/.env.development.local AGENT_TOKEN_SECRET
+
+# The key the local WAHA asks of every call, which docker-compose.yml will not start it without.
+make_secret .env WAHA_API_KEY
+
+# The keys to outside services, which only the vault holds: a workspace starts without them but
+# fails where it calls the service, so each one still empty is named here.
+VAULT_KEYS=(
+	"web/.env.development.local:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY ADMIN_ORG_ID"
+	"agents/.env:ANTHROPIC_API_KEY SPEECHMATICS_API_KEY ELEVEN_API_KEY"
+	"engine/.env:CLOUDFLARE_API_TOKEN APIFY_TOKEN GITHUB_TOKEN"
+)
+for pair in "${VAULT_KEYS[@]}"; do
+	file="${pair%%:*}"
+	for key in ${pair#*:}; do
+		if [[ -z "$(get_env "$file" "$key")" ]]; then
+			echo "WARNING: $file has no $key; add it to the vault's local settings (/admin/vault)." >&2
+		fi
+	done
+done
 
 # LiveKit advertises this machine's network address for media (docker-compose.yml): the one
 # address both the browser and the Egress containers reach, where 127.0.0.1 would mean
