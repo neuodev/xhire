@@ -976,6 +976,31 @@ describe("the screening interview", () => {
 		expect(charges.cancelled).toEqual(heldFor(charges, "screening-interview").map(({ id }) => id));
 	});
 
+	it("does not invite, and goes on, when Claude rejects the request for a plan", async () => {
+		let asked = 0;
+		const { activities, charges, interviews, usage, allSaved } = stub({
+			askForPlan: async () => {
+				asked += 1;
+				if (asked === 1) return { kind: "answered", answer: REJECTED };
+				throw ApplicationFailure.nonRetryable(
+					"Claude answered HTTP 400: The compiled grammar is too large",
+					"ClaudeRequestRejected",
+				);
+			},
+		});
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await allSaved;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(asked).toBe(2);
+		expect(interviews.saved).toEqual([]);
+		// The first answer was paid for; the rejected request cost nothing.
+		expect(usage.filter(({ phase }) => phase === "interview")).toHaveLength(1);
+		expect(charges.cancelled).toEqual(heldFor(charges, "screening-interview").map(({ id }) => id));
+	});
+
 	it("collects a batched plan once its batch has ended, at batch prices", async () => {
 		let polls = 0;
 		const { activities, usage, invited } = stub({
