@@ -6,7 +6,7 @@ import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage } from "@xhire/common";
+import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
 import type { ModelUsage, NewInterview, Screening, Transaction } from "@xhire/db/node";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -190,6 +190,12 @@ const REJECTED: PlanAnswer = {
 	tokens: PLAN_TOKENS,
 };
 
+/** The item the stubbed profile actor returned, whole: kept as it is. */
+const PROFILE_ITEM = { publicIdentifier: "sara-ahmed", followerCount: 812 };
+
+/** The one item the stubbed posts actor returned: a post with no text, kept all the same. */
+const POST_ITEM = { content: null, postedAt: { timestamp: 1 } };
+
 /** The text the stubbed readPlanSources gives Sonnet to read. */
 const PLAN_SOURCES = "# Job\n\nSenior Backend Engineer";
 
@@ -213,6 +219,7 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
+	const kept: Parameters<Activities["keepLinkedin"]>[0][] = [];
 	const saved: Screening[] = [];
 	const usage: ModelUsage[] = [];
 	const charges: { held: Transaction[]; settled: string[]; cancelled: string[] } = {
@@ -249,9 +256,13 @@ function stub(overrides: Partial<Activities> = {}) {
 		loadApplication: async (applicationId) => applicant(applicationId),
 		readCv: async () => cv,
 		judgeCv: async ({ prompt }) => judged(cvAnswers, prompt, TOKENS.cv),
-		scrapeLinkedinProfile: async () => profile(),
-		scrapeLinkedinPosts: async () => [],
+		scrapeLinkedinProfile: async () => PROFILE_ITEM,
+		scrapeLinkedinPosts: async () => [POST_ITEM],
 		scrapeLinkedinComments: async () => [],
+		keepLinkedin: async (scraped) => {
+			kept.push(scraped);
+			return { profile: profile(), posts: [], comments: [] };
+		},
 		judgeLinkedin: async ({ prompt }) => judged(answers, prompt, TOKENS.linkedin),
 		readGithubProfile: async () => githubProfile(),
 		pickGithubRepositories: async ({ prompt }) =>
@@ -303,6 +314,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	return {
 		activities: recorded,
 		calls,
+		kept,
 		saved,
 		usage,
 		charges,
@@ -465,6 +477,7 @@ describe("the application workflow", () => {
 		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
 		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
 		expect(linkedin.slice(3)).toEqual([
+			"keepLinkedin",
 			"judgeLinkedin",
 			"saveScreening",
 			"saveScreening",
@@ -566,6 +579,39 @@ describe("the application workflow", () => {
 
 		expect(report(saved, "linkedin")).toMatchObject({ silence: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
+		expect(calls).not.toContain("keepLinkedin");
+	});
+
+	it("hands what the actors returned to keepLinkedin, whole, before asking Clef", async () => {
+		const { activities, kept, allSaved } = stub();
+
+		await run(activities, { kind: "applied" }, () => allSaved);
+
+		expect(kept).toEqual([
+			{
+				applicationId: expect.any(String),
+				fetchedAt: expect.any(Number),
+				profile: PROFILE_ITEM,
+				posts: [POST_ITEM],
+				comments: [],
+			},
+		]);
+	});
+
+	it("keeps what was read even when Clef cannot be asked", async () => {
+		const { activities, calls, kept } = stub({
+			judgeLinkedin: async () => {
+				throw ApplicationFailure.nonRetryable("Clef is down", "ClefRequestRejected");
+			},
+		});
+
+		// The refusal ends the run, so the test waits for its end, failed as it is.
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await safePromise(handle.result());
+		});
+
+		expect(kept).toHaveLength(1);
+		expect(calls.indexOf("keepLinkedin")).toBeLessThan(calls.indexOf("judgeLinkedin"));
 	});
 
 	it("reports the GitHub: its levels, the pick, each picked repository, and its pull requests", async () => {

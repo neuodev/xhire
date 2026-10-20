@@ -2,11 +2,14 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
 import { ClefRequestSchema, clefResponse, isClef, tokens } from "@test/clef";
 import { document } from "@test/cv/fixtures";
+import { application, memoryDb } from "@test/db";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { models } from "@xhire/db/node";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	judgeLinkedin,
+	keepLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
@@ -73,19 +76,11 @@ afterEach(() => {
 });
 
 describe("scrapeLinkedinProfile", () => {
-	it("runs the profile actor on the candidate's profile and parses what it read", async () => {
-		const sent = serve({
-			items: {
-				"harvestapi/linkedin-profile-scraper": [
-					{ publicIdentifier: "sara-ahmed", headline: "Engineer" },
-				],
-			},
-		});
+	it("runs the profile actor on the candidate's profile and gives its item whole", async () => {
+		const item = { publicIdentifier: "sara-ahmed", headline: "Engineer", followerCount: 812 };
+		const sent = serve({ items: { "harvestapi/linkedin-profile-scraper": [item] } });
 
-		expect(await scrapeLinkedinProfile("sara-ahmed")).toMatchObject({
-			username: "sara-ahmed",
-			headline: "Engineer",
-		});
+		expect(await scrapeLinkedinProfile("sara-ahmed")).toEqual(item);
 		expect(sent.at(0)?.body).toEqual({
 			profileScraperMode: "Profile details no email ($4 per 1k)",
 			queries: ["https://www.linkedin.com/in/sara-ahmed"],
@@ -97,35 +92,14 @@ describe("scrapeLinkedinProfile", () => {
 
 		expect(await scrapeLinkedinProfile("nobody")).toBeNull();
 	});
-
-	it("fails without retry on a profile in a shape we do not read", async () => {
-		serve({
-			items: {
-				"harvestapi/linkedin-profile-scraper": [{ publicIdentifier: "sara-ahmed", skills: "Go" }],
-			},
-		});
-
-		const error = await scrapeLinkedinProfile("sara-ahmed").catch((e) => e);
-
-		expect(error).toBeInstanceOf(ApplicationFailure);
-		expect(error).toMatchObject({ nonRetryable: true, type: "LinkedinPayloadChanged" });
-	});
 });
 
 describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
-	it("read the last year's posts, their own and quoted, leaving out ones with no text", async () => {
-		const sent = serve({
-			items: {
-				"harvestapi/linkedin-profile-posts": [
-					{ content: "How we shard Postgres", postedAt: { timestamp: NOW } },
-					{ content: "  ", postedAt: { timestamp: NOW } },
-				],
-			},
-		});
+	it("run the posts actor over the last year's posts, their own and quoted, giving the items whole", async () => {
+		const items = [{ content: "How we shard Postgres", postedAt: { timestamp: NOW }, likes: 4 }];
+		const sent = serve({ items: { "harvestapi/linkedin-profile-posts": items } });
 
-		expect(await scrapeLinkedinPosts("sara-ahmed")).toEqual([
-			{ text: "How we shard Postgres", postedAt: NOW },
-		]);
+		expect(await scrapeLinkedinPosts("sara-ahmed")).toEqual(items);
 		expect(sent.at(0)?.body).toEqual({
 			targetUrls: ["https://www.linkedin.com/in/sara-ahmed"],
 			maxPosts: 20,
@@ -135,31 +109,89 @@ describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
 		});
 	});
 
-	it("read the last year's comments with the posts they answer", async () => {
-		const sent = serve({
-			items: {
-				"harvestapi/linkedin-profile-comments": [
-					{
-						commentary: "Agreed.",
-						createdAt: "2026-09-09T05:17:11.004Z",
-						post: { content: "Payments at scale" },
-					},
-				],
-			},
-		});
+	it("run the comments actor over the last year's comments, giving the items whole", async () => {
+		const items = [{ commentary: "Agreed.", createdAt: "2026-09-09T05:17:11.004Z" }];
+		const sent = serve({ items: { "harvestapi/linkedin-profile-comments": items } });
 
-		expect(await scrapeLinkedinComments("sara-ahmed")).toEqual([
-			{
-				text: "Agreed.",
-				postedAt: Date.parse("2026-09-09T05:17:11.004Z"),
-				post: "Payments at scale",
-			},
-		]);
+		expect(await scrapeLinkedinComments("sara-ahmed")).toEqual(items);
 		expect(sent.at(0)?.body).toEqual({
 			profiles: ["https://www.linkedin.com/in/sara-ahmed"],
 			maxItems: 20,
 			postedLimit: "year",
 		});
+	});
+});
+
+describe("keepLinkedin", () => {
+	beforeAll(() => {
+		memoryDb();
+	});
+
+	/** A profile item, with a field we do not read. */
+	const PROFILE = { publicIdentifier: "sara-ahmed", headline: "Engineer", followerCount: 812 };
+
+	it("gives what screening reads, leaving out posts and comments with no text", async () => {
+		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const comment = {
+			commentary: "Agreed.",
+			createdAt: "2026-09-09T05:17:11.004Z",
+			post: { content: "Payments at scale" },
+		};
+
+		const read = await keepLinkedin({
+			applicationId,
+			fetchedAt: 1,
+			profile: PROFILE,
+			posts: [
+				{ content: "How we shard Postgres", postedAt: { timestamp: NOW } },
+				{ content: "  ", postedAt: { timestamp: NOW } },
+			],
+			comments: [comment, { ...comment, commentary: null }],
+		});
+
+		expect(read.profile).toMatchObject({ username: "sara-ahmed", headline: "Engineer" });
+		expect(read.posts).toEqual([{ text: "How we shard Postgres", postedAt: NOW }]);
+		expect(read.comments).toEqual([
+			{ text: "Agreed.", postedAt: Date.parse(comment.createdAt), post: "Payments at scale" },
+		]);
+	});
+
+	it("keeps every item in D1, the ones with no text too, replacing an earlier keep", async () => {
+		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const post = { content: "Hello", postedAt: { timestamp: NOW }, likes: 4 };
+		const blank = { content: null, postedAt: { timestamp: NOW } };
+
+		await keepLinkedin({ applicationId, fetchedAt: 1, profile: PROFILE, posts: [], comments: [] });
+		await keepLinkedin({
+			applicationId,
+			fetchedAt: 2,
+			profile: PROFILE,
+			posts: [post, blank],
+			comments: [],
+		});
+
+		const kept = await models.linkedin.ofApplication(applicationId);
+		expect(kept).toMatchObject({ fetchedAt: 2, profile: { username: "sara-ahmed", raw: PROFILE } });
+		expect(kept?.posts).toEqual([
+			{ text: "Hello", postedAt: NOW, raw: post },
+			{ text: "", postedAt: NOW, raw: blank },
+		]);
+	});
+
+	it("fails without retry on items in a shape we do not read, keeping nothing", async () => {
+		const applicationId = await application({ linkedin: "sara-ahmed" });
+
+		const error = await keepLinkedin({
+			applicationId,
+			fetchedAt: 1,
+			profile: { publicIdentifier: "sara-ahmed", skills: "Go" },
+			posts: [],
+			comments: [],
+		}).catch((e) => e);
+
+		expect(error).toBeInstanceOf(ApplicationFailure);
+		expect(error).toMatchObject({ nonRetryable: true, type: "LinkedinPayloadChanged" });
+		expect(await models.linkedin.ofApplication(applicationId)).toBeNull();
 	});
 });
 

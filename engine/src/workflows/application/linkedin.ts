@@ -8,6 +8,7 @@ import { promptKey } from "@/screening/prompts";
 import { type Screened, spentOn } from "@/screening/screened";
 import {
 	judgeLinkedin,
+	keepLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
@@ -19,9 +20,13 @@ import {
  * scored: the report holds Clef's answers and the findings, and the request Clef took goes
  * beside it, to record what it cost.
  *
+ * The scrapes only fetch: keepLinkedin reads what the actors returned, keeps it in D1 whole and
+ * gives what screening reads, so this workflow parses nothing on replay. It runs before Clef is
+ * asked, so what was read is kept even when the judging fails.
+ *
  *   no LinkedIn given           → silence: no-linkedin
  *   a profile we cannot read    → silence: unreadable
- *   otherwise                   → posts and comments, then Clef, then the findings
+ *   otherwise                   → posts and comments, read and kept, then Clef, the findings
  */
 export async function screenLinkedin(
 	{ applicationId, brief, linkedin, experienceYears }: Applicant,
@@ -29,13 +34,21 @@ export async function screenLinkedin(
 	cv: CvDocument | null,
 ): Promise<Screened<LinkedinReport>> {
 	if (linkedin === null) return silenced("no-linkedin");
-	const profile = await scrapeLinkedinProfile(linkedin);
-	if (profile === null) return silenced("unreadable");
+	const item = await scrapeLinkedinProfile(linkedin);
+	if (item === null) return silenced("unreadable");
 
-	const [posts, comments] = await Promise.all([
+	const [postItems, commentItems] = await Promise.all([
 		scrapeLinkedinPosts(linkedin),
 		scrapeLinkedinComments(linkedin),
 	]);
+	const { profile, posts, comments } = await keepLinkedin({
+		applicationId,
+		// The workflow's clock, which replays the same: when the actors had all answered.
+		fetchedAt: Date.now(),
+		profile: item,
+		posts: postItems,
+		comments: commentItems,
+	});
 	const judgement = await judgeLinkedin({
 		brief,
 		profile,
