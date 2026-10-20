@@ -15,6 +15,7 @@ import type { AgentBlockKind } from "@/schemas/agents";
 import type { Assessment } from "@/schemas/assessments";
 import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
+import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
@@ -122,6 +123,61 @@ export type Tables = {
 		/** JSON text, written with JSON.stringify and read through the source's report schema. */
 		report: string;
 		createdAt: number;
+	};
+	/** Every linkedin_* table's `raw` is JSON text: the actor's object, whole. */
+	linkedinProfiles: {
+		applicationId: string;
+		username: string;
+		headline: string | null;
+		about: string | null;
+		photo: string | null;
+		registeredAt: number | null;
+		fetchedAt: number;
+		raw: string;
+	};
+	linkedinPositions: {
+		applicationId: string;
+		position: number;
+		title: string | null;
+		company: string | null;
+		employmentType: LinkedinEmploymentType | null;
+		description: string | null;
+		startMonth: string | null;
+		endMonth: string | null;
+		raw: string;
+	};
+	linkedinSchools: {
+		applicationId: string;
+		position: number;
+		name: string | null;
+		degree: string | null;
+		startMonth: string | null;
+		endMonth: string | null;
+		raw: string;
+	};
+	linkedinSkills: { applicationId: string; position: number; name: string; raw: string };
+	linkedinRecommendations: {
+		applicationId: string;
+		position: number;
+		writer: string | null;
+		headline: string | null;
+		text: string | null;
+		raw: string;
+	};
+	linkedinPosts: {
+		applicationId: string;
+		position: number;
+		text: string;
+		postedAt: number;
+		raw: string;
+	};
+	linkedinComments: {
+		applicationId: string;
+		position: number;
+		text: string;
+		postedAt: number;
+		post: string | null;
+		raw: string;
 	};
 	modelUsage: {
 		id: string;
