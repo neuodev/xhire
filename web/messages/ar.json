@@ -549,6 +549,7 @@
 	"inspect": {
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
+		"rescreen": "أعد فرز الطلب",
 		"database": "قاعدة البيانات",
 		"bucket": "الـ Bucket",
 		"noFiles": "لا توجد ملفات بعد.",

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 import { bucket } from "@/server/bucket";
+import { workflows } from "@/server/workflows";
 
 /**
  * Development only: everything we hold on one application, for the applicant page's inspector
@@ -77,6 +78,16 @@ export async function inspectApplication(target: Target): Promise<Inspection> {
 		listGroups(applicationId),
 	]);
 	return { records, groups };
+}
+
+/**
+ * Screens the application again: its workflow reads and judges its CV, LinkedIn and GitHub anew
+ * and replaces the reports (the `rescreen` event, @xhire/workflows). The workflow ignores it
+ * until the application has been screened once.
+ */
+export async function rescreenApplication(target: Target): Promise<void> {
+	const { applicationId } = await allowed(target);
+	await workflows().application.signal(applicationId, { kind: "rescreen" });
 }
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */

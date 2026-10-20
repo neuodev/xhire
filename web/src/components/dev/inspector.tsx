@@ -23,17 +23,19 @@ import {
 	type Inspection,
 	inspectApplication,
 	inspectFile,
+	rescreenApplication,
 } from "@/server/inspect";
 
 /**
  * Development only: everything we hold on one application, over the applicant's page, opened
- * by the command palette's (⌘K) one "Inspect the application", never from a button on the
- * page. Down its side, D1's rows
- * (the application, each screening's report, each interview with its sections and notes, model
- * usage, transactions) and the bucket's files, grouped by request (server/inspect.ts): each
- * model request's prompt, schema and whole request, attempt by attempt, failed ones too, and
- * each interview's plan beside its prompt. JSON shows as a tree that folds (dev/json.tsx), text
- * as it is. It reads everything again each time it opens; a file is read when it is shown.
+ * by the command palette's (⌘K) "Inspect the application", never from a button on the page.
+ * Down its side, D1's rows (the application, what screening scraped, each screening's report,
+ * each interview with its sections and notes, model usage, transactions) and the bucket's
+ * files, grouped by request (server/inspect.ts): each model request's prompt, schema and whole
+ * request, attempt by attempt, failed ones too, and each interview's plan beside its prompt.
+ * JSON shows as a tree that folds (dev/json.tsx), text as it is. It reads everything again each
+ * time it opens; a file is read when it is shown. The palette's "Screen the application again"
+ * has its workflow screen it anew (rescreenApplication).
  */
 
 /** Which application: the job it is to, and its id. */
@@ -60,6 +62,11 @@ function Panel({ target }: { target: Target }) {
 	const t = useTranslations("inspect");
 	const [open, setOpen] = useState(false);
 	useCommand({ id: "inspect-application", label: t("command"), run: () => setOpen(true) });
+	useCommand({
+		id: "rescreen-application",
+		label: t("rescreen"),
+		run: () => rescreenApplication(target),
+	});
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
 			<Dialog.Portal>
