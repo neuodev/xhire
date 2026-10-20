@@ -18,7 +18,8 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
-import { callPlan, callSections, StoredPlanSchema } from "@/interview/plan";
+import { outputFormat } from "@/clients/anthropic";
+import { callPlan, callSections, PlanSchema, StoredPlanSchema } from "@/interview/plan";
 import { revision } from "@/interview/prompt";
 
 /** The local bucket the engine reads and writes, set before the first read. */
@@ -165,10 +166,13 @@ describe("readPlanSources", () => {
 });
 
 describe("storePlanPrompt", () => {
-	it("keeps the text Sonnet reads under the key the workflow names", async () => {
+	it("keeps the text Sonnet reads under the key the workflow names, and the schema it answers in next to it", async () => {
 		await storePlanPrompt({ key: "prompts/0b6f/interviews/7c1e/plan.txt", text: "# Job" });
 
 		expect(text("prompts/0b6f/interviews/7c1e/plan.txt")).toBe("# Job");
+		const schema = text("prompts/0b6f/interviews/7c1e/plan.schema.json");
+		if (schema === null) throw new Error("The schema was not kept");
+		expect(JSON.parse(schema)).toEqual(outputFormat(PlanSchema).schema);
 	});
 });
 

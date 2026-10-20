@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { promptKey } from "@/screening/prompts";
+import { promptKey, schemaKey } from "@/screening/prompts";
 
 const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
 
@@ -16,5 +16,18 @@ describe("promptKey", () => {
 		expect(() => promptKey(APPLICATION, "..")).toThrow(/takes no part "\.\."/);
 		expect(() => promptKey(APPLICATION, "github/pick")).toThrow(/takes no part "github\/pick"/);
 		expect(() => promptKey("", "cv")).toThrow(/takes no part ""/);
+	});
+});
+
+describe("schemaKey", () => {
+	it("keeps a request's schema next to its text", () => {
+		expect(schemaKey(promptKey(APPLICATION, "cv"))).toBe(`prompts/${APPLICATION}/cv.schema.json`);
+		expect(schemaKey(promptKey(APPLICATION, "github", "repositories", "ledger.js"))).toBe(
+			`prompts/${APPLICATION}/github/repositories/ledger.js.schema.json`,
+		);
+	});
+
+	it("refuses a key that is not a prompt's", () => {
+		expect(() => schemaKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
 	});
 });

@@ -31,7 +31,7 @@ const questions: ClefQuestions = {
 };
 
 describe("judge", () => {
-	it("asks Clef over the text, keeps the text under the key, and answers with the request", async () => {
+	it("asks Clef over the text, keeps the text and the questions, and answers with the request", async () => {
 		const requests = mockClef({ seniority: { senior: 0.8, mid: 0.2 } });
 
 		const judged = await judge({ prompt: "prompts/0b6f/cv.txt", state: "# Job", questions });
@@ -50,6 +50,9 @@ describe("judge", () => {
 			},
 		});
 		expect(text("prompts/0b6f/cv.txt")).toBe("# Job");
+		const schema = text("prompts/0b6f/cv.schema.json");
+		if (schema === null) throw new Error("The questions were not kept");
+		expect(JSON.parse(schema)).toEqual(questions);
 		expect(requests).toEqual([{ model: "clef", state: "# Job", questions, images: [] }]);
 	});
 
@@ -60,6 +63,7 @@ describe("judge", () => {
 
 		expect(judged).toEqual({ answers: {}, prompt: null, request: null });
 		expect(text("prompts/0b6f/none.txt")).toBeNull();
+		expect(text("prompts/0b6f/none.schema.json")).toBeNull();
 		expect(requests).toEqual([]);
 	});
 });

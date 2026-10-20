@@ -2,12 +2,14 @@ import type { ClefQuestions } from "@xhire/common";
 
 import { type Answers, ask, CLEF } from "@/clients/clef";
 import { putObject } from "@/clients/r2";
+import { schemaKey } from "@/screening/prompts";
 import type { ModelRequest } from "@/screening/screened";
 
 /**
  * Asking Clef for a screening, as every judging activity does: the questions over the text,
  * and the text kept in the bucket, under the key the workflow names (screening/prompts.ts),
- * so a report holds the key, not the text.
+ * so a report holds the key, not the text. The questions, Clef's schema, are kept next to it
+ * (`schemaKey`).
  */
 
 /**
@@ -23,12 +25,18 @@ export type Judgement = {
 /** How the text Clef read is stored. */
 const PROMPT_TYPE = "text/plain; charset=utf-8";
 
+/** How the questions Clef answered are stored. */
+const SCHEMA_TYPE = "application/json";
+
+/** The indent the stored questions are written with, for a person to read them. */
+const JSON_INDENT = 2;
+
 const encoder = new TextEncoder();
 
 /**
- * Asks Clef the questions over the text (`state`), and stores the text under `prompt`, side by
- * side. With no question, neither: the answers are empty, nothing is stored, and nothing is
- * spent.
+ * Asks Clef the questions over the text (`state`), and stores the text under `prompt` and the
+ * questions next to it, all side by side. With no question, none: the answers are empty,
+ * nothing is stored, and nothing is spent.
  */
 export async function judge({
 	prompt,
@@ -44,9 +52,11 @@ export async function judge({
 	images?: string[];
 }): Promise<Judgement> {
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
+	const schema = JSON.stringify(questions, null, JSON_INDENT);
 	const [{ answers, tokens }] = await Promise.all([
 		ask({ state, questions, images }),
 		putObject({ key: prompt, bytes: encoder.encode(state), contentType: PROMPT_TYPE }),
+		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: SCHEMA_TYPE }),
 	]);
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }
