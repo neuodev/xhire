@@ -549,6 +549,29 @@
 		"signInAs": "Sign in as {email}",
 		"signInAsNamed": "Sign in as {name} ({email})"
 	},
+	"inspect": {
+		"title": "Inspect the application",
+		"command": "Inspect the application",
+		"database": "Database",
+		"bucket": "Bucket",
+		"noFiles": "No files yet.",
+		"parts": {
+			"prompt": "Prompt",
+			"schema": "Schema",
+			"request": "Request",
+			"answer": "Answer",
+			"other": "File"
+		},
+		"size": "{size} bytes",
+		"binary": "Not text, so not shown.",
+		"loading": "Loading",
+		"failed": "Couldn't read it: {message}",
+		"expand": "Expand all",
+		"collapse": "Collapse all",
+		"copy": "Copy",
+		"copied": "Copied",
+		"close": "Close"
+	},
 	"dashboard": {
 		"title": "Jobs",
 		"empty": "No jobs yet. Create one by hand, or let our assistant draft it with you.",

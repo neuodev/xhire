@@ -315,6 +315,29 @@ describe("Transactions.history", () => {
 	});
 });
 
+describe("Transactions.ofApplication", () => {
+	it("gives the application's charges, the oldest first, whatever became of them", async () => {
+		const applied = await application();
+		await grant(applied.orgId, 50_000);
+		const analysis = await hold(applied, "candidate-analysis");
+		const interview = await hold(applied, "screening-interview");
+		if (analysis === null || interview === null) throw new Error("the stages should be held");
+		await transactions.settle(analysis.id);
+		await transactions.cancel(interview.id);
+		await hold(await sameJob(applied), "candidate-analysis");
+
+		expect(await transactions.ofApplication(applied.applicationId)).toMatchObject([
+			{ id: analysis.id, stage: "candidate-analysis", status: "settled" },
+			{ id: interview.id, stage: "screening-interview", status: "cancelled" },
+		]);
+	});
+
+	it("gives nothing for an application with no charge, and refuses an id no uuid", async () => {
+		expect(await transactions.ofApplication(crypto.randomUUID())).toEqual([]);
+		await expect(transactions.ofApplication("nope")).rejects.toThrow();
+	});
+});
+
 describe("Transactions.usage", () => {
 	/** Holds and settles the stage for each application: each candidate gone through it. */
 	async function spend(stage: Stage, ...applied: Applied[]) {
