@@ -6,11 +6,12 @@ import { z } from "zod";
  * exist for the request (src/mcp/server.ts) and what they may touch.
  */
 export const PrincipalSchema = z.discriminatedUnion("kind", [
-	/** Our LiveKit agent, holding web's token for one task on one job. */
+	/** Our LiveKit agent, holding web's token for one task on one job, for one recruiter. */
 	z.strictObject({
 		kind: z.literal("agent"),
 		task: z.enum(MCP_TASKS),
 		orgId: OrgIdSchema,
+		userId: UserIdSchema,
 		jobId: z.uuid(),
 	}),
 	/**

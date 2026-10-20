@@ -21,7 +21,7 @@ our vault, and it has none yet. It prints where the token goes and opens the pag
 ```
 ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside services.
   1. Make a token for local: https://xhire.net/admin/vault?env=local&token=new
-  2. Put it in .env:19 as VAULT_TOKEN=…, and run ./start.sh again.
+  2. Put it in .env:23 as VAULT_TOKEN=…, and run ./start.sh again.
 ```
 
 1. On that page (sign in first if asked), name the token for the machine (`Sara's laptop`) and
@@ -67,8 +67,8 @@ Every setting comes from one of three places:
 server checks it against the public half (`.temporal/jwks.json`). Deleting `.temporal/` and
 running `./start.sh` again makes a new pair and key.
 
-`LIVEKIT_NODE_IP` (root `.env`) and `D1_FILE` (`engine/.env`) are looked up on every run, as
-they change with the network and the local database.
+`LIVEKIT_NODE_IP` and `WAHA_VARIANT` (root `.env`) and `D1_FILE` (`engine/.env`) are looked up
+on every run, as they change with the network, the machine's architecture and the local database.
 
 ## What the vault holds
 

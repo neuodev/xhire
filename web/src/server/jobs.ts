@@ -1,7 +1,7 @@
 "use server";
 
 import { type OrgId, orNull, route } from "@xhire/common";
-import { type ListedJob, type Missing, models } from "@xhire/db/worker";
+import { type ListedJob, type Missing, models, PUBLISH_FIELDS } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
@@ -27,6 +27,21 @@ async function findDraft(jobId: string) {
 	const job = await models.jobs.get(orgId, id.data);
 	if (job === null || job.status !== "draft") notFound();
 	return { orgId, userId, job };
+}
+
+/**
+ * The organization's draft with this id, or an id no job has yet (`job` null): a new job's
+ * page, which the first save creates the job at (models.jobs.saveDraft). Not found for another
+ * organization's job, or one no longer a draft.
+ */
+async function findDraftOrNew(jobId: string) {
+	const { orgId, userId } = await requireRecruiter();
+	const id = z.uuid().safeParse(jobId);
+	if (!id.success) notFound();
+	const job = await models.jobs.get(orgId, id.data);
+	if (job === null && (await models.jobs.byId(id.data)) !== null) notFound();
+	if (job !== null && job.status !== "draft") notFound();
+	return { orgId, userId, id: id.data, job };
 }
 
 /**
@@ -71,19 +86,15 @@ function toRow(job: ListedJob): JobRow {
 	return { ...job, link: jobLink(job.code) };
 }
 
-/** Starts a new job: an empty draft, which the recruiter fills in by hand or with our agent. */
-export async function createJob(): Promise<void> {
-	const { orgId, userId } = await requireRecruiter();
-	const job = await models.jobs.create(orgId, userId);
-	redirect(route("rJob", { id: job.id }));
-}
-
-/** The LiveKit connection for a draft's room. */
+/**
+ * The LiveKit connection for a draft's room, a new job's included: our agent's first save
+ * creates it.
+ */
 export async function connect(jobId: string): Promise<Connection> {
-	const { orgId, userId, job } = await findDraft(jobId);
+	const { orgId, userId, id } = await findDraftOrNew(jobId);
 	// The agent opens the conversation in the language the recruiter is using the app in.
 	const locale = toLocale(await getLocale());
-	return jobRoomConnection(orgId, userId, job.id, locale);
+	return jobRoomConnection({ orgId, userId, jobId: id, locale });
 }
 
 /** The draft and its budget as saved now, e.g. after our agent changed them. */
@@ -98,12 +109,13 @@ export async function getDraft(jobId: string): Promise<JobForm> {
 }
 
 /**
- * Saves the whole draft in one transaction, then its budget's caps. Typed skills and an address
- * picked from no suggestion are resolved first: matched to what we have, or added as the
- * organization's own. Should the budget fail after the draft saved, the next save writes both.
+ * Saves the whole draft in one transaction, then its budget's caps; a new job's first save
+ * creates it. Typed skills and an address picked from no suggestion are resolved first: matched
+ * to what we have, or added as the organization's own. Should the budget fail after the draft
+ * saved, the next save writes both.
  */
 export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm> {
-	const { orgId, userId, job } = await findDraft(jobId);
+	const { orgId, userId, id } = await findDraftOrNew(jobId);
 	const form = JobFormSchema.parse(values);
 	const [locationId, skillIds] = await Promise.all([
 		resolveLocation(orgId, form.location),
@@ -113,7 +125,7 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 	const saved = await models.jobs.saveDraft({
 		orgId,
 		createdBy: userId,
-		id: job.id,
+		id,
 		draft: {
 			role: orNull(form.role),
 			description: orNull(form.description),
@@ -125,19 +137,20 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<JobForm
 		},
 	});
 	if (!saved) notFound();
-	await models.budgets.set({ orgId, jobId: job.id, caps: toCaps(form.budget) });
-	return getDraft(job.id);
+	await models.budgets.set({ orgId, jobId: id, caps: toCaps(form.budget) });
+	return getDraft(id);
 }
 
 /**
  * Publishes a complete draft and returns its public link to share, or says what it still
- * lacks; nothing changes in that case.
+ * lacks; nothing changes in that case. A new job's page never saved lacks everything.
  */
 export async function publishJob(
 	jobId: string,
 ): Promise<{ published: true; link: string } | { published: false; missing: Missing[] }> {
-	const { orgId, job } = await findDraft(jobId);
-	const result = await models.jobs.publish(orgId, job.id);
+	const { orgId, id, job } = await findDraftOrNew(jobId);
+	if (job === null) return { published: false, missing: [...PUBLISH_FIELDS, "skills"] };
+	const result = await models.jobs.publish(orgId, id);
 	if (result === null) notFound();
 	if (!result.published) return { published: false, missing: result.missing };
 	return { published: true, link: jobLink(result.job.code) };

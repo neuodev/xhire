@@ -173,9 +173,10 @@ services:
   # > Linked devices (not the camera app), or POST /api/default/auth/request-code with
   # {"phoneNumber": "<country code and number>"} and type the code under "Link with phone
   # number instead". Both expire in about 2 minutes. The link survives restarts in the
-  # waha_data volume.
+  # waha_data volume. WAHA builds each tag for one architecture: `gows` for amd64, `gows-arm`
+  # for arm64 (Apple silicon), so WAHA_VARIANT picks this machine's.
   waha:
-    image: devlikeapro/waha:gows-2026.9.2
+    image: devlikeapro/waha:${WAHA_VARIANT:?set WAHA_VARIANT in .env to this machine's, as ./start.sh does}-2026.9.2
     container_name: xhire-waha
     restart: unless-stopped
     environment:

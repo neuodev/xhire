@@ -1,14 +1,15 @@
 import "server-only";
 
-import { MCP_TASKS, OrgIdSchema, safePromise } from "@xhire/common";
+import { MCP_TASKS, OrgIdSchema, safePromise, UserIdSchema } from "@xhire/common";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 
 /**
  * The token our LiveKit agent presents to /mcp. Web signs it when it dispatches the agent and
  * verifies it here, so the secret never leaves web; the agent only carries it. It grants one
- * task on one job, nothing else. jose rather than jsonwebtoken: it runs on Web Crypto, which
- * Cloudflare Workers have natively.
+ * task on one job, nothing else, for the recruiter in the room, who a new job is created by on
+ * its first save. jose rather than jsonwebtoken: it runs on Web Crypto, which Cloudflare
+ * Workers have natively.
  */
 const ISSUER = "xhire/web";
 const AUDIENCE = "xhire/mcp";
@@ -16,6 +17,7 @@ const AUDIENCE = "xhire/mcp";
 export const AgentClaimsSchema = z.strictObject({
 	task: z.enum(MCP_TASKS),
 	orgId: OrgIdSchema,
+	userId: UserIdSchema,
 	jobId: z.uuid(),
 });
 
@@ -53,7 +55,7 @@ export async function verifyAgentToken(token: string): Promise<AgentClaims | nul
 	);
 	if (verified.errored()) return null;
 
-	const { task, orgId, jobId } = verified.unwrap().payload;
-	const claims = AgentClaimsSchema.safeParse({ task, orgId, jobId });
+	const { task, orgId, userId, jobId } = verified.unwrap().payload;
+	const claims = AgentClaimsSchema.safeParse({ task, orgId, userId, jobId });
 	return claims.success ? claims.data : null;
 }

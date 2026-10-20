@@ -5,7 +5,7 @@ import { CHANGED_TOPIC, REFRESH_TOPIC, route, safePromise, searchable } from "@x
 import { skillLabel } from "@xhire/db/schemas";
 import { RoomEvent, TokenSource } from "livekit-client";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { Assistant } from "@/components/common/assistant";
 import { useCommand } from "@/components/dev/commands";
@@ -21,16 +21,33 @@ import { searchSkills } from "@/server/skills";
  * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in
  * the assistant beside it. The agent's saves flow into the form as they happen; the
  * recruiter's saves are announced to the agent, so both work from the same draft.
+ *
+ * A new job's draft (`isNew`, /r/jobs/new) is saved nowhere until the first save with something
+ * in it, either side's, which creates the job; the address then becomes the job's own (see
+ * showSaved). Saving it untouched saves nothing, so no empty job is left behind.
  */
-export function JobDraft({ jobId, initial }: { jobId: string; initial: Values }) {
+export function JobDraft({
+	jobId,
+	initial,
+	isNew,
+}: {
+	jobId: string;
+	initial: Values;
+	isNew: boolean;
+}) {
 	const t = useTranslations();
 	const session = useJobSession(jobId);
+	// Whether the job exists: false on a new job's page until a save creates it.
+	const created = useRef(!isNew);
 
 	const form = useForm({
 		schema: JobFormSchema,
 		defaults: initial,
 		onSubmit: async (values) => {
+			if (!created.current && isUntouched(values, initial)) return;
 			await saveDraft(jobId, values);
+			created.current = true;
+			showSaved(jobId);
 			await announceChange(session);
 		},
 	});
@@ -41,6 +58,8 @@ export function JobDraft({ jobId, initial }: { jobId: string; initial: Values })
 	useEffect(() => {
 		function onData(_payload: Uint8Array, _from?: unknown, _kind?: unknown, topic?: string) {
 			if (topic !== REFRESH_TOPIC) return;
+			created.current = true;
+			showSaved(jobId);
 			getDraft(jobId).then(merge, (error: unknown) => {
 				console.error("could not reload the draft", error);
 			});
@@ -72,6 +91,23 @@ export function JobDraft({ jobId, initial }: { jobId: string; initial: Values })
 			</div>
 		</div>
 	);
+}
+
+/**
+ * Moves a new job's page to the job's own address once a save has created it (/r/jobs/new →
+ * /r/jobs/<id>), so a reload or a shared link opens the job. The history's own entry is
+ * replaced, so the page is not read again and the room stays joined. Nothing on the job's own
+ * page already.
+ */
+function showSaved(jobId: string): void {
+	const address = route("rJob", { id: jobId });
+	if (window.location.pathname === address) return;
+	window.history.replaceState(null, "", address);
+}
+
+/** The form still holds what the page opened with: nothing typed, picked or merged in since. */
+function isUntouched(values: Values, initial: Values): boolean {
+	return JSON.stringify(values) === JSON.stringify(initial);
 }
 
 /** The job's role as it stands in the form, or what an untitled draft is called. */
