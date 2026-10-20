@@ -392,6 +392,14 @@ configs:
       system.forceSearchAttributesCacheRefreshOnRead:
         - value: true
 
+      # Pausing a workflow (and unpausing it): off by default upstream, as the API is still
+      # experimental. With it on, the namespace says it can, and the Temporal UI shows Pause
+      # Workflow and Unpause Workflow under a run's More Actions. A paused run gets no new
+      # workflow or activity tasks, its running activities pause, and it rejects queries and
+      # updates; signals and timers are still recorded, and act once it is unpaused.
+      frontend.WorkflowPauseEnabled:
+        - value: true
+
       # The Worker Controller. This is the whole reason the module builds a custom server
       # binary, so the local stack has it on — it is off by default upstream.
       workercontroller.enabled:
