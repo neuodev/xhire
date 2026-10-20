@@ -50,7 +50,7 @@ describe("prepareBucket", () => {
 
 	it("leaves a bucket web already uses as it is", async () => {
 		const { dir, index } = localState("xhire");
-		writeRow({
+		await writeRow({
 			index,
 			key: "cvs/a.pdf",
 			blobId: "b1",
@@ -61,21 +61,29 @@ describe("prepareBucket", () => {
 		});
 
 		expect(await prepareBucket({ dir, bucket: "xhire" })).toBe(index);
-		expect(readRow({ index, key: "cvs/a.pdf" })).toMatchObject({ blobId: "b1" });
+		expect(await readRow({ index, key: "cvs/a.pdf" })).toMatchObject({ blobId: "b1" });
 	});
 });
 
 describe("listRows", () => {
-	it("lists the keys under a prefix in byte order, and every key for an empty prefix", () => {
+	it("lists the keys under a prefix in byte order, and every key for an empty prefix", async () => {
 		const { index } = localState("xhire");
 		for (const key of ["temporal/b", "temporal/a", "temporal-other", "recordings/x"])
-			writeRow({ index, key, blobId: key, size: 1, etag: "e", uploaded: 7, contentType: null });
+			await writeRow({
+				index,
+				key,
+				blobId: key,
+				size: 1,
+				etag: "e",
+				uploaded: 7,
+				contentType: null,
+			});
 
-		expect(listRows({ index, prefix: "temporal/" })).toEqual([
+		expect(await listRows({ index, prefix: "temporal/" })).toEqual([
 			{ key: "temporal/a", size: 1, etag: "e", uploaded: 7 },
 			{ key: "temporal/b", size: 1, etag: "e", uploaded: 7 },
 		]);
-		expect(listRows({ index, prefix: "" }).map(({ key }) => key)).toEqual([
+		expect((await listRows({ index, prefix: "" })).map(({ key }) => key)).toEqual([
 			"recordings/x",
 			"temporal-other",
 			"temporal/a",
@@ -85,24 +93,32 @@ describe("listRows", () => {
 });
 
 describe("readRow and writeRow", () => {
-	it("write a row Miniflare reads, and read it back", () => {
+	it("write a row Miniflare reads, and read it back", async () => {
 		const { index } = localState("xhire");
 		const row = { blobId: "b1", size: 5, etag: "5d41", contentType: "audio/ogg" };
 
-		writeRow({ index, key: "a.ogg", uploaded: 0, ...row });
+		await writeRow({ index, key: "a.ogg", uploaded: 0, ...row });
 
-		expect(readRow({ index, key: "a.ogg" })).toEqual(row);
+		expect(await readRow({ index, key: "a.ogg" })).toEqual(row);
 	});
 
-	it("keep no content type when none was given", () => {
+	it("keep no content type when none was given", async () => {
 		const { index } = localState("xhire");
 
-		writeRow({ index, key: "a", blobId: "b1", size: 1, etag: "e", uploaded: 0, contentType: null });
+		await writeRow({
+			index,
+			key: "a",
+			blobId: "b1",
+			size: 1,
+			etag: "e",
+			uploaded: 0,
+			contentType: null,
+		});
 
-		expect(readRow({ index, key: "a" })).toMatchObject({ contentType: null });
+		expect(await readRow({ index, key: "a" })).toMatchObject({ contentType: null });
 	});
 
-	it("read a key the bucket does not hold as null", () => {
-		expect(readRow({ index: localState("xhire").index, key: "nothing" })).toBeNull();
+	it("read a key the bucket does not hold as null", async () => {
+		expect(await readRow({ index: localState("xhire").index, key: "nothing" })).toBeNull();
 	});
 });

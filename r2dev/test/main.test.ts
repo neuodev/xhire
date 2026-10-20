@@ -27,6 +27,20 @@ describe("main", () => {
 		expect(log).toHaveBeenCalledWith("HEAD /xhire 200");
 	});
 
+	it("logs the code it exits with", async () => {
+		vi.stubEnv("R2_DIR", localState("xhire").dir);
+		vi.stubEnv("R2_BUCKET", "xhire");
+		vi.stubEnv("PORT", "0");
+		const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+		const { server, logExit } = await import("@/main");
+		server.close();
+		process.off("exit", logExit);
+		logExit(1);
+
+		expect(log).toHaveBeenCalledWith("r2dev exits with code 1");
+	});
+
 	it("refuses to start without its settings", async () => {
 		vi.stubEnv("R2_DIR", "");
 		vi.stubEnv("R2_BUCKET", "xhire");

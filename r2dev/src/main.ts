@@ -48,3 +48,15 @@ server.listen(settings.port, () =>
 		`r2dev serves ${settings.dir} (${settings.name}) at ${JSON.stringify(server.address())}`,
 	),
 );
+
+/**
+ * The line `docker logs` shows as r2dev stops on its own: an uncaught error (after its stack), or
+ * process.exit. A crash in native code (SQLite's) and a kill by signal end it before any of its
+ * code runs, so neither logs; `docker events --filter container=xhire-r2dev` records their
+ * exit code. Restarting silently is how the container hid its crashes before.
+ */
+export function logExit(code: number): void {
+	console.log(`r2dev exits with code ${code}`);
+}
+
+process.on("exit", logExit);

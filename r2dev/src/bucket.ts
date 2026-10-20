@@ -59,8 +59,8 @@ export class Bucket {
 		const uploaded = Date.now();
 		const blob = blobId(uploaded);
 		const written = await writeChunks({ file: path.join(this.blobs, blob), chunks });
-		const previous = readRow({ index, key });
-		writeRow({ index, key, blobId: blob, uploaded, contentType, ...written });
+		const previous = await readRow({ index, key });
+		await writeRow({ index, key, blobId: blob, uploaded, contentType, ...written });
 		if (previous?.blobId) await rm(path.join(this.blobs, previous.blobId), { force: true });
 		return written;
 	}
@@ -70,7 +70,7 @@ export class Bucket {
 	 * stored in parts (a large upload made through web's Worker) has no single blob, and fails.
 	 */
 	async get(key: string): Promise<Found | null> {
-		const row = readRow({ index: await this.index(), key });
+		const row = await readRow({ index: await this.index(), key });
 		if (row === null) return null;
 		const { blobId: blob, size, etag, contentType } = row;
 		if (blob === null)
