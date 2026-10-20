@@ -30,9 +30,14 @@ export const APPLICATION_SIGNAL = "application-event";
  * - applied: the candidate applied; screening starts.
  * - interview-ended: our agent ended the screening interview, for this reason; its charge is
  *   settled. The agent sends it when it closes the call (agents/src/interview/tools.ts).
+ * - rescreen: screen the application again, once it has been screened: its CV, LinkedIn and
+ *   GitHub read and judged anew, the reports replaced. Nothing else is redone: the interview,
+ *   if any, stays as it is, and the stage is not charged twice. Sent from development's command
+ *   palette (web/src/server/inspect.ts).
  */
 export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("applied") }),
+	z.strictObject({ kind: z.literal("rescreen") }),
 	z.strictObject({
 		kind: z.literal("interview-ended"),
 		interviewId: z.uuid(),

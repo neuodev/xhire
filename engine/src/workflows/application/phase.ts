@@ -45,6 +45,7 @@ const INTERVIEW_PHASES = {
  *   yes      no        none        screening
  *   yes      yes       none        inviting
  *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
+ *   yes      no        invited     screening: rescreen, then back to invited
  */
 export function phaseOf(state: ApplicationState): ApplicationPhase {
 	if (!state.applied) return "awaiting-application";

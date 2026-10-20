@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/workflow";
 import type { InterviewEndReason } from "@xhire/common";
 import type { ApplicationEvent } from "@xhire/workflows";
 
@@ -46,6 +47,7 @@ export type ApplicationRunState = {
  *   state.apply({ kind: "applied" });  // true: applied
  *   state.apply({ kind: "applied" });  // false: already applied, nothing changes
  *   state.markScreened();              // screened
+ *   state.apply({ kind: "rescreen" }); // true: screening runs again, then screened
  *   state.markInvited({ id, chargeId, expiresAt });
  *   state.apply({ kind: "interview-ended", interviewId: id, reason: "covered" });  // ending
  *   state.markClosed();                // completed
@@ -104,24 +106,52 @@ export class ApplicationState {
 
 	/**
 	 * Applies the event if it fits the state, and says whether it did. One that does not fit
-	 * changes nothing: a second `applied`, from a request retried after a timeout, is rejected,
-	 * so the candidate is not screened again; so is the end of an interview the candidate is
-	 * not invited to, or one already ended or expired.
+	 * changes nothing. Each kind has its own method, saying when it fits. A kind with none is a
+	 * bug no retry fixes: the run fails, without retry.
 	 */
 	apply(event: ApplicationEvent): boolean {
-		switch (event.kind) {
-			case "applied":
-				if (this.isApplied) return false;
-				this.isApplied = true;
-				return true;
-			case "interview-ended": {
-				const interview = this.interviewState;
-				if (interview?.status !== "invited" || interview.id !== event.interviewId) return false;
-				const { id, chargeId } = interview;
-				this.interviewState = { status: "ending", id, chargeId, reason: event.reason };
-				return true;
-			}
-		}
+		if (event.kind === "applied") return this.applyApplied();
+		if (event.kind === "rescreen") return this.applyRescreen();
+		if (event.kind === "interview-ended") return this.applyInterviewEnded(event);
+		throw ApplicationFailure.nonRetryable(
+			`The application workflow has no handling for the event ${JSON.stringify(event)}`,
+			"UnexpectedApplicationEvent",
+		);
+	}
+
+	/**
+	 * The candidate applied: screening starts. Only the first counts: a second, from a request
+	 * retried after a timeout, is rejected, so the candidate is not screened again.
+	 */
+	private applyApplied(): boolean {
+		if (this.isApplied) return false;
+		this.isApplied = true;
+		return true;
+	}
+
+	/**
+	 * Screening is undone, so the main loop runs it again. Rejected until screening has run
+	 * once: before then it is running, or has yet to start.
+	 */
+	private applyRescreen(): boolean {
+		if (!this.isScreened) return false;
+		this.isScreened = false;
+		return true;
+	}
+
+	/**
+	 * The agent ended the interview: it is ending, its charge to settle. Rejected for an
+	 * interview the candidate is not invited to, or one already ended or expired.
+	 */
+	private applyInterviewEnded({
+		interviewId,
+		reason,
+	}: Extract<ApplicationEvent, { kind: "interview-ended" }>): boolean {
+		const interview = this.interviewState;
+		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
+		const { id, chargeId } = interview;
+		this.interviewState = { status: "ending", id, chargeId, reason };
+		return true;
 	}
 
 	/** Screening has run and its results are saved. */

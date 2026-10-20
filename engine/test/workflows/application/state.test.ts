@@ -46,6 +46,29 @@ describe("ApplicationState", () => {
 		expect(state.toObject()).toEqual(before);
 	});
 
+	it("screens again on rescreen, once screened, keeping the interview as it is", () => {
+		const state = invited();
+
+		expect(state.apply({ kind: "rescreen" })).toBe(true);
+		expect(state.screened).toBe(false);
+		expect(state.interview).toMatchObject({ status: "invited", id: interviewId });
+		state.markScreened();
+		expect(state.screened).toBe(true);
+	});
+
+	it("rejects rescreen before screening has run, or while it runs again", () => {
+		const fresh = ApplicationState.initial(applicationId);
+		const screening = ApplicationState.initial(applicationId);
+		screening.apply({ kind: "applied" });
+		const rescreening = invited();
+		rescreening.apply({ kind: "rescreen" });
+
+		expect(fresh.apply({ kind: "rescreen" })).toBe(false);
+		expect(screening.apply({ kind: "rescreen" })).toBe(false);
+		expect(rescreening.apply({ kind: "rescreen" })).toBe(false);
+		expect(fresh.applied).toBe(false);
+	});
+
 	it("hands the next run everything it knows", () => {
 		const state = invited();
 
