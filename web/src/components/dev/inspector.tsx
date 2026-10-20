@@ -65,6 +65,7 @@ function Panel({ target }: { target: Target }) {
 	useCommand({
 		id: "rewind-application",
 		label: t("rewind"),
+		dangerous: true,
 		run: () => rewindApplication(target),
 	});
 	return (
