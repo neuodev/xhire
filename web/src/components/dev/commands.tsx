@@ -3,9 +3,9 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
-import { Search } from "lucide-react";
+import { LoaderCircle, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { menuItem, menuList } from "@/components/common/select";
 import { isDev } from "@/env";
@@ -73,16 +73,22 @@ function Palette({ children }: { children: ReactNode }) {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, []);
 
+	const { running, track } = useRunning();
+
 	function run(command: Command) {
 		setOpen(false);
-		Promise.resolve(command.run()).catch((error: unknown) => {
-			console.error(`the command "${command.id}" failed`, error);
-		});
+		const done = track(command);
+		Promise.resolve(command.run())
+			.catch((error: unknown) => {
+				console.error(`the command "${command.id}" failed`, error);
+			})
+			.finally(done);
 	}
 
 	return (
 		<CommandsContext value={registry}>
 			{children}
+			<Running runs={running} />
 			<Dialog.Root open={open} onOpenChange={setOpen}>
 				<Dialog.Portal>
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
@@ -161,6 +167,53 @@ function useAccountCommands(open: boolean): Command[] {
 		label: label(account),
 		run: () => switchTo(account),
 	}));
+}
+
+/** One run of a command, numbered, so the same command run twice shows twice. */
+type Run = { key: number; label: string };
+
+/** The commands still running, and track(), which adds one and returns what removes it. */
+function useRunning(): { running: Run[]; track(command: Command): () => void } {
+	const [running, setRunning] = useState<Run[]>([]);
+	const count = useRef(0);
+
+	function track(command: Command): () => void {
+		count.current += 1;
+		const key = count.current;
+		setRunning((current) => [...current, { key, label: command.label }]);
+		return () => setRunning((current) => current.filter((run) => run.key !== key));
+	}
+
+	return { running, track };
+}
+
+/**
+ * The commands still running, at the foot of the screen above the agent's bar: the palette closes
+ * as a command starts, and some take a while (filling a job looks up each of its skills).
+ */
+function Running({ runs }: { runs: Run[] }) {
+	if (runs.length === 0) return null;
+	return (
+		<div
+			role="status"
+			className="pointer-events-none fixed inset-x-0 bottom-14 z-50 mx-auto flex w-fit max-w-lg flex-col gap-1"
+		>
+			{runs.map((run) => (
+				<RunningCommand key={run.key} label={run.label} />
+			))}
+		</div>
+	);
+}
+
+function RunningCommand({ label }: { label: string }) {
+	return (
+		<div className="flex items-center gap-2 rounded-md border border-hairline bg-canvas-elevated px-3 py-2 text-body-sm text-ink shadow-float">
+			<LoaderCircle className="size-4 shrink-0 animate-spin text-mute" aria-hidden />
+			<span dir="auto" className="truncate">
+				{label}
+			</span>
+		</div>
+	);
 }
 
 function Title() {
