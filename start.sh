@@ -165,6 +165,13 @@ if [[ -z "$NODE_IP" ]]; then
 fi
 set_env .env LIVEKIT_NODE_IP "$NODE_IP"
 
+# WAHA builds each image tag for one architecture (docker-compose.yml), so the local one is
+# picked for this machine's: arm64 on Apple silicon, amd64 elsewhere.
+case "$(uname -m)" in
+arm64 | aarch64) set_env .env WAHA_VARIANT gows-arm ;;
+*) set_env .env WAHA_VARIANT gows ;;
+esac
+
 # The engine queries web's local D1 database, a SQLite file Miniflare creates on the first
 # migration, under a hashed name: on a fresh checkout, migrations run first so it exists.
 D1_DIR=web/.wrangler/state/v3/d1/miniflare-D1DatabaseObject

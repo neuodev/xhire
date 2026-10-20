@@ -54,13 +54,21 @@ export async function agentConnection(
 	return { serverUrl: livekit.url, participantToken: await token.toJwt() };
 }
 
-/** A recruiter's room about one job draft, with an MCP token for that job only. */
-export async function jobRoomConnection(
-	orgId: OrgId,
-	userId: UserId,
-	jobId: string,
-	locale: Locale,
-): Promise<Connection> {
+/**
+ * A recruiter's room about one job draft, with an MCP token for that job only. The token names
+ * the recruiter too, whom a new job is created by on the agent's first save.
+ */
+export async function jobRoomConnection({
+	orgId,
+	userId,
+	jobId,
+	locale,
+}: {
+	orgId: OrgId;
+	userId: UserId;
+	jobId: string;
+	locale: Locale;
+}): Promise<Connection> {
 	const appUrl = AppUrlSchema.parse(process.env.APP_URL);
 	return agentConnection(userId, {
 		task: "job-drafting",
@@ -68,7 +76,7 @@ export async function jobRoomConnection(
 		locale,
 		mcp: {
 			url: route("mcp", {}, { origin: appUrl }),
-			token: await signAgentToken({ task: "job-drafting", orgId, jobId }),
+			token: await signAgentToken({ task: "job-drafting", orgId, userId, jobId }),
 		},
 	});
 }
