@@ -35,9 +35,9 @@ function since(pushedAt: number): string {
 /**
  * Their repository `owner/name`, read closely, with the commits of `author` (their node id,
  * GithubProfile.id) from the COMMIT_WINDOW_YEARS before its last push (`pushedAt`). Null when
- * it is gone or empty since it was listed. Its three requests go one after another, as GitHub
- * asks of API clients: the tree, then the commits (not asked for a repository gone), then the
- * files chosen from the tree.
+ * it is gone or empty since it was listed. The tree and the commits are asked for together, then
+ * the files chosen from the tree; a request GitHub's rate limit refuses fails the activity for
+ * the workflow to wait out (clients/github.ts).
  */
 export async function readGithubRepository({
 	owner,
@@ -50,16 +50,15 @@ export async function readGithubRepository({
 	author: string;
 	pushedAt: number;
 }): Promise<RepositoryCode | null> {
-	const tree = await rest(
-		(github) => github.rest.git.getTree({ owner, repo: name, tree_sha: "HEAD", recursive: "true" }),
-		TreeDataSchema,
-	);
+	const [tree, history] = await Promise.all([
+		rest(
+			(github) =>
+				github.rest.git.getTree({ owner, repo: name, tree_sha: "HEAD", recursive: "true" }),
+			TreeDataSchema,
+		),
+		graphql(COMMITS, { owner, name, author, since: since(pushedAt) }, CommitsDataSchema),
+	]);
 	if (tree === null) return null;
-	const history = await graphql(
-		COMMITS,
-		{ owner, name, author, since: since(pushedAt) },
-		CommitsDataSchema,
-	);
 
 	const chosen = choose(tree.files);
 	const wanted = [chosen.readme, ...chosen.manifests, ...chosen.sources, ...chosen.tests].flatMap(
