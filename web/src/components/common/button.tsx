@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
@@ -37,22 +38,39 @@ export const buttonVariants = cva(
 /** `track` is the stable id analytics reports a click under (join-waitlist), as data-track. */
 type ButtonStyle = VariantProps<typeof buttonVariants> & { track?: string };
 
+/**
+ * `busy` is for a button whose action is under way (a form submitting): it spins a loader before
+ * its label and is disabled until the action is done, so it is not pressed twice.
+ */
 export function Button({
 	variant,
 	size,
 	className,
 	track,
 	type = "button",
+	busy = false,
+	disabled,
+	children,
 	...props
-}: ButtonStyle & ComponentProps<"button">) {
+}: ButtonStyle & ComponentProps<"button"> & { busy?: boolean }) {
 	return (
 		<button
 			type={type}
 			data-track={track}
 			className={buttonVariants({ variant, size, className })}
+			disabled={busy || disabled}
+			aria-busy={busy}
 			{...props}
-		/>
+		>
+			<Spinner show={busy} />
+			{children}
+		</button>
 	);
+}
+
+function Spinner({ show }: { show: boolean }) {
+	if (!show) return null;
+	return <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />;
 }
 
 /** A link styled as a button, for navigation; Button is for actions. */

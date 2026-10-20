@@ -9,11 +9,12 @@ import { GRANT_ERRORS, GrantFormSchema, MAX_GRANT_EGP, NEW_GRANT } from "@/compo
 import { AmountInput } from "@/components/common/amount";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
+import { Form } from "@/components/common/form";
 import { Input } from "@/components/common/input";
 import { useForm } from "@/hooks/form";
 import { grantCredit } from "@/server/admin";
 
-type Form = ReturnType<typeof useForm<typeof GrantFormSchema>>;
+type GrantForm = ReturnType<typeof useForm<typeof GrantFormSchema>>;
 
 /**
  * Gives a company free credit: an amount in whole pounds and why. Once granted, the page
@@ -50,18 +51,18 @@ function Grant({ companyId, onGranted }: { companyId: string; onGranted: () => v
 	});
 
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
 			<AmountField form={form} />
 			<NoteField form={form} />
 			<Failed show={failed} />
-			<Button type="submit" track="grant-credit" disabled={busy} className="self-start">
+			<Button type="submit" track="grant-credit" busy={busy} className="self-start">
 				{t("submit")}
 			</Button>
-		</form>
+		</Form>
 	);
 }
 
-function AmountField({ form }: { form: Form }) {
+function AmountField({ form }: { form: GrantForm }) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (
@@ -77,7 +78,7 @@ function AmountField({ form }: { form: Form }) {
 	);
 }
 
-function NoteField({ form }: { form: Form }) {
+function NoteField({ form }: { form: GrantForm }) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (

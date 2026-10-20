@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
+import { Form } from "@/components/common/form";
 import { Input } from "@/components/common/input";
 import { type Option, Select } from "@/components/common/select";
 import {
@@ -20,7 +21,7 @@ import {
 import { useForm } from "@/hooks/form";
 import { createOrganization } from "@/server/organizations";
 
-type Form = ReturnType<typeof useForm<typeof OrganizationSchema>>;
+type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
 
 /**
  * A recruiter's company, at onboarding: its name, website and size. Submitting creates its
@@ -55,19 +56,24 @@ export function OrganizationForm() {
 	});
 
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex w-full max-w-md flex-col gap-4">
+		<Form
+			onSubmit={form.handleSubmit}
+			noValidate
+			busy={busy}
+			className="flex w-full max-w-md flex-col gap-4"
+		>
 			<NameField form={form} />
 			<WebsiteField form={form} />
 			<SizeField form={form} />
 			<Failed show={failed} />
-			<Button type="submit" size="lg" track="create-company" disabled={busy} className="mt-2">
+			<Button type="submit" size="lg" track="create-company" busy={busy} className="mt-2">
 				{t("submit")}
 			</Button>
-		</form>
+		</Form>
 	);
 }
 
-function NameField({ form }: { form: Form }) {
+function NameField({ form }: { form: CompanyForm }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
 	return (
@@ -88,7 +94,7 @@ function NameField({ form }: { form: Form }) {
  * Like every Input, the placeholder follows the page (on the right in Arabic) and the website,
  * once typed, takes its own direction: "nilelabs.com" reads left to right from the left.
  */
-function WebsiteField({ form }: { form: Form }) {
+function WebsiteField({ form }: { form: CompanyForm }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
 	return (
@@ -106,7 +112,7 @@ function WebsiteField({ form }: { form: Form }) {
 	);
 }
 
-function SizeField({ form }: { form: Form }) {
+function SizeField({ form }: { form: CompanyForm }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
 	const options: Option[] = COMPANY_SIZES.map((size) => ({

@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Form } from "@/components/common/form";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { KindSwitch } from "@/components/vault/kind";
 import { Modal } from "@/components/vault/modal";
@@ -78,7 +79,7 @@ function AddForm({
 	const kind = form.state.kind;
 
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
 			<KindSwitch
 				name="vault-kind"
 				kind={kind}
@@ -122,6 +123,6 @@ function AddForm({
 			/>
 			<Failure message={failure} />
 			<FormActions label={t("form.save")} track="save-vault-entry" busy={busy} onCancel={onDone} />
-		</form>
+		</Form>
 	);
 }

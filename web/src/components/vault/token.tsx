@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Form } from "@/components/common/form";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
 import { OneTime } from "@/components/vault/reveal";
@@ -114,7 +115,7 @@ function TokenForm({
 	});
 
 	return (
-		<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-4">
+		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
 			<TextField
 				id="vault-token-name"
 				label={t("tokens.name")}
@@ -130,7 +131,7 @@ function TokenForm({
 				busy={busy}
 				onCancel={onCancel}
 			/>
-		</form>
+		</Form>
 	);
 }
 
@@ -165,7 +166,7 @@ export function RevokeToken({ token }: { token: VaultToken }) {
 				title={t("tokens.revokeTitle", { name: token.name })}
 				description={t("tokens.revokeDescription")}
 			>
-				<form onSubmit={revoke} className="flex flex-col gap-4">
+				<Form onSubmit={revoke} busy={busy} className="flex flex-col gap-4">
 					<Failure message={failure} />
 					<FormActions
 						label={t("tokens.revoke")}
@@ -174,7 +175,7 @@ export function RevokeToken({ token }: { token: VaultToken }) {
 						onCancel={() => setOpen(false)}
 						danger
 					/>
-				</form>
+				</Form>
 			</Modal>
 		</>
 	);
