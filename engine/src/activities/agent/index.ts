@@ -17,12 +17,20 @@ import { AGENT_TOOLS, findTool } from "@/agent/tools";
 import { jobSnapshot } from "@/agent/tools/jobs";
 import { ToolError, toClaude } from "@/agent/tools/tool";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
+import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
+import { promptKey, requestKey } from "@/screening/prompts";
 
 /**
  * The agent workflow's activities, each one retry-safe step: opening the session in D1, asking
  * the model for its next turn, running one tool call, and keeping events and the session's title.
  */
+
+/** How a turn's request is kept: indented, for a person to read it. */
+const JSON_TYPE = "application/json";
+const JSON_INDENT = 2;
+
+const encoder = new TextEncoder();
 
 /**
  * Where a run starts from: how many events the session has, whether it is named, and the last
@@ -111,6 +119,10 @@ export type AgentAnswer = { blocks: AgentBlock[]; stopReason: StopReason | null;
  * watches the turn being written, streamed to their page (Draft). The instructions, the tools and
  * the conversation so far are cached, so each turn pays full price only for what is new since the
  * last.
+ *
+ * The whole request is kept in the bucket first, for debugging, a turn that fails too: under the
+ * session, named by the events it was asked after, so a retried turn writes over its own file.
+ *   12 events so far → prompts/agent/<session id>/turn-12.request.json
  */
 export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 	const events = await models.agents.events({ sessionId: args.sessionId, after: 0 });
@@ -129,6 +141,11 @@ export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 		tools: AGENT_TOOLS.map(toClaude),
 		messages: cachedUpToHere(historyOf(events)),
 	};
+	await putObject({
+		key: requestKey(promptKey("agent", args.sessionId, `turn-${events.length}`)),
+		bytes: encoder.encode(JSON.stringify(request, null, JSON_INDENT)),
+		contentType: JSON_TYPE,
+	});
 	const message = await streamed(request, (event) => draft.see(event));
 	await draft.end();
 	return {

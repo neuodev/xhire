@@ -137,17 +137,27 @@ export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"
  * the request goes in a batch, which collectPlan collects. `interviewId` names the request in its
  * batch. With `feedback`, Sonnet writes the plan again, fixing the rules its last plan broke
  * (`planRequest`).
+ *
+ * The whole request, as sent (the instructions, the conversation and the schema), is kept under
+ * `requestKey` first (screening/prompts.ts), one per attempt, so a request Claude refuses is kept
+ * for debugging too.
  */
 export async function askForPlan({
 	interviewId,
 	message,
 	feedback,
+	requestKey,
 }: {
 	interviewId: string;
 	message: string;
 	feedback: Feedback;
+	/** Where to keep the request: prompts/<application>/interviews/<id>/plan-attempt-<n>.request.json. */
+	requestKey: string;
 }): Promise<Asked> {
-	const sent = await send({ id: interviewId, request: planRequest(message, feedback) });
+	const request = planRequest(message, feedback);
+	const kept = JSON.stringify(request, null, JSON_INDENT);
+	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
+	const sent = await send({ id: interviewId, request });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: read(sent.message) };
 }

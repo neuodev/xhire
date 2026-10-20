@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { promptKey, schemaKey } from "@/screening/prompts";
+import { promptKey, requestKey, schemaKey } from "@/screening/prompts";
 
 const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
 
@@ -29,5 +29,17 @@ describe("schemaKey", () => {
 
 	it("refuses a key that is not a prompt's", () => {
 		expect(() => schemaKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
+		expect(() => requestKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
+	});
+});
+
+describe("requestKey", () => {
+	it("keeps a whole request next to its text, for a plan's attempt or an agent's turn", () => {
+		expect(requestKey(promptKey(APPLICATION, "interviews", "7c1e", "plan-attempt-2"))).toBe(
+			`prompts/${APPLICATION}/interviews/7c1e/plan-attempt-2.request.json`,
+		);
+		expect(requestKey(promptKey("agent", "8e76", "turn-12"))).toBe(
+			"prompts/agent/8e76/turn-12.request.json",
+		);
 	});
 });

@@ -30,6 +30,17 @@ const NOW = Date.UTC(2026, 9, 18);
 
 const INTERVIEW = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 
+/** Where the plan's first and second requests are kept, as the workflow names them. */
+const REQUEST = "prompts/0b6f/interviews/7c1e/plan-attempt-1.request.json";
+const REQUEST_AGAIN = "prompts/0b6f/interviews/7c1e/plan-attempt-2.request.json";
+
+/** What the bucket keeps under the key, which must be there. */
+function kept(key: string): string {
+	const found = text(key);
+	if (found === null) throw new Error(`Nothing is kept under ${key}`);
+	return found;
+}
+
 /** What the stand-in API bills for each answer. */
 const USAGE = {
 	input_tokens: 9_000,
@@ -184,6 +195,7 @@ describe("askForPlan", () => {
 			interviewId: INTERVIEW,
 			message: "# Job\n\nSara",
 			feedback: null,
+			requestKey: REQUEST,
 		});
 
 		expect(asked).toEqual({
@@ -191,6 +203,8 @@ describe("askForPlan", () => {
 			answer: { plan: plan(), failed: [], tokens: TOKENS },
 		});
 		const [request] = posted;
+		// The whole request, as sent: what the test reads of the body, and the rest of it.
+		expect(JSON.parse(kept(REQUEST))).toMatchObject({ ...request, max_tokens: 16_000 });
 		expect(request?.model).toBe("claude-sonnet-5-5");
 		expect(request?.system.at(0)?.cache_control).toEqual({ type: "ephemeral" });
 		expect(request?.output_config).toMatchObject({
@@ -207,7 +221,12 @@ describe("askForPlan", () => {
 		};
 		serve(plan({ checks }));
 
-		const asked = await askForPlan({ interviewId: INTERVIEW, message: "# Job", feedback: null });
+		const asked = await askForPlan({
+			interviewId: INTERVIEW,
+			message: "# Job",
+			feedback: null,
+			requestKey: REQUEST,
+		});
 
 		expect(asked).toMatchObject({
 			kind: "answered",
@@ -219,11 +238,17 @@ describe("askForPlan", () => {
 		const failed = [{ key: "grounded", rationale: "The AI question is generic." }];
 		const posted = serve(plan());
 
-		const first = await askForPlan({ interviewId: INTERVIEW, message: "# Job", feedback: null });
+		const first = await askForPlan({
+			interviewId: INTERVIEW,
+			message: "# Job",
+			feedback: null,
+			requestKey: REQUEST,
+		});
 		const again = await askForPlan({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: { plan: plan(), failed },
+			requestKey: REQUEST_AGAIN,
 		});
 
 		expect(first).toEqual(again);
@@ -235,6 +260,29 @@ describe("askForPlan", () => {
 		]);
 		// The same schema, so the grammar Claude compiles grows with nothing the last plan broke.
 		expect(askedAgain?.output_config).toEqual(asked?.output_config);
+		// Each attempt's request is kept under its own key.
+		expect(JSON.parse(kept(REQUEST_AGAIN))).toMatchObject({ ...askedAgain });
+	});
+
+	it("keeps the request even when Claude refuses it, for debugging", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			Response.json(
+				{ type: "error", error: { type: "invalid_request_error", message: "Grammar too large" } },
+				{ status: 400 },
+			),
+		);
+
+		const asking = askForPlan({
+			interviewId: INTERVIEW,
+			message: "# Job",
+			feedback: null,
+			requestKey: REQUEST,
+		});
+
+		await expect(asking).rejects.toMatchObject({ type: "ClaudeRequestRejected" });
+		expect(JSON.parse(kept(REQUEST))).toMatchObject({
+			messages: [sourcesMessage("# Job")],
+		});
 	});
 });
 

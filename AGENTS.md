@@ -76,6 +76,14 @@ workspace needs its own entry in the root `package.json` scripts.
   slots that move workflows forward. Read state where it is written instead: D1, which
   activities update, or the run's history, read directly (`handle.fetchHistory()`).
 
+## Models
+
+- Every request to a model (Claude, Clef) keeps what it sends in R2, under `prompts/`, before
+  it is sent, so a request that fails or is refused is kept as well as one that answers: they
+  are what we debug from. Next to the text (`.txt`), its schema (`.schema.json`), and for
+  Claude the whole request as sent (`.request.json`), one per attempt or turn
+  (`engine/src/screening/prompts.ts`). A new call to a model does the same.
+
 ## Editing files
 
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`.
