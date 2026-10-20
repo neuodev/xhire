@@ -1,7 +1,7 @@
 "use client";
 
 import { safeAsync } from "@xhire/common";
-import type { VaultEnv, VaultKind } from "@xhire/db/schemas";
+import type { VaultEntry, VaultEnv, VaultKind, VaultWorkspace } from "@xhire/db/schemas";
 import { FileUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -13,17 +13,27 @@ import { EnvEditor } from "@/components/vault/editor";
 import { Failure, FormActions } from "@/components/vault/fields";
 import { KindSwitch } from "@/components/vault/kind";
 import { Modal } from "@/components/vault/modal";
+import { WorkspacePicker } from "@/components/vault/picker";
 import { importEntries } from "@/server/vault";
 
 /** How many problems the form lists by line; the rest are counted. */
 const PROBLEMS_SHOWN = 5;
 
 /**
- * Imports many settings at once from an env file pasted into a code editor (editor.tsx), read as
- * it is typed: how many are new and how many replace one the environment has, and each line's
- * problem. Nothing is sent while a line has one. Each opening starts empty (a new key).
+ * Imports many settings at once from an env file pasted into a code editor (editor.tsx), for one
+ * workspace or every one, read as it is typed: how many are new and how many replace an entry for
+ * exactly that workspace, and each line's problem. Nothing is sent while a line has one. Each
+ * opening starts empty (a new key).
  */
-export function ImportEntries({ env, names }: { env: VaultEnv; names: string[] }) {
+export function ImportEntries({
+	env,
+	entries,
+	workspaces,
+}: {
+	env: VaultEnv;
+	entries: VaultEntry[];
+	workspaces: VaultWorkspace[];
+}) {
 	const t = useTranslations("admin.vault");
 	const [open, setOpen] = useState(false);
 	const [opened, setOpened] = useState(0);
@@ -46,30 +56,48 @@ export function ImportEntries({ env, names }: { env: VaultEnv; names: string[] }
 				title={t("import.title")}
 				description={t("import.description", { env: t(`envs.${env}`) })}
 			>
-				<ImportForm key={opened} env={env} names={names} onDone={() => setOpen(false)} />
+				<ImportForm
+					key={opened}
+					env={env}
+					entries={entries}
+					workspaces={workspaces}
+					onDone={() => setOpen(false)}
+				/>
 			</Modal>
 		</>
 	);
 }
 
-function ImportForm({ env, names, onDone }: { env: VaultEnv; names: string[]; onDone(): void }) {
+function ImportForm({
+	env,
+	entries,
+	workspaces,
+	onDone,
+}: {
+	env: VaultEnv;
+	entries: VaultEntry[];
+	workspaces: VaultWorkspace[];
+	onDone(): void;
+}) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const [text, setText] = useState("");
 	const [kind, setKind] = useState<VaultKind>("secret");
+	const [workspace, setWorkspace] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const bulk = useMemo(() => readBulk(text), [text]);
-	const failure = failed ? t("errors.failed") : null;
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!ready(bulk)) return;
 		setBusy(true);
-		const imported = await safeAsync(() => importEntries({ env, kind, text }));
+		const imported = await safeAsync(() => importEntries({ env, kind, workspace, text }));
 		setBusy(false);
-		setFailed(imported.errored());
-		if (imported.errored()) return;
+		if (imported.errored()) return setFailure(t("errors.failed"));
+		const outcome = imported.unwrap();
+		if ("taken" in outcome)
+			return setFailure(t("import.taken", { names: outcome.taken.join(", ") }));
 		router.refresh();
 		onDone();
 	}
@@ -82,6 +110,14 @@ function ImportForm({ env, names, onDone }: { env: VaultEnv; names: string[]; on
 				onKind={setKind}
 				hint={t("import.kindHint")}
 			/>
+			<WorkspacePicker
+				label={t("workspaces.importLabel")}
+				hint={t("workspaces.importHint")}
+				workspaces={workspaces}
+				chosen={listOf(workspace)}
+				onChosen={(chosen) => setWorkspace(onlyOf(chosen))}
+				several={false}
+			/>
 			<div className="flex flex-col gap-1.5">
 				<span className="text-label-sm text-ink">{t("import.settings")}</span>
 				<EnvEditor
@@ -91,7 +127,7 @@ function ImportForm({ env, names, onDone }: { env: VaultEnv; names: string[]; on
 					onChange={setText}
 				/>
 			</div>
-			<Summary bulk={bulk} names={names} />
+			<Summary bulk={bulk} entries={entries} workspace={workspace} />
 			<Problems bulk={bulk} />
 			<Failure message={failure} />
 			<FormActions
@@ -113,11 +149,43 @@ function ready(bulk: Bulk): boolean {
 	return bulk.problems.length === 0 && count > 0 && count <= MAX_BULK_SETTINGS;
 }
 
+/** The import's workspace as the picker's list: none for every workspace. */
+function listOf(workspace: string | null): string[] {
+	if (workspace === null) return [];
+	return [workspace];
+}
+
+/** The picker's one workspace, or null for every workspace. */
+function onlyOf(chosen: string[]): string | null {
+	const first = chosen.at(0);
+	if (first === undefined) return null;
+	return first;
+}
+
 /**
- * How many settings are new and how many replace one the environment has; or, past the limit,
- * that there are too many. Counts are passed as text, so they keep Western digits in Arabic.
+ * Whether the entry is for exactly the import's workspace: that one alone, or, for every
+ * workspace, none.
+ *   ["web"], "web" → true;  [], null → true;  ["web", "engine"], "web" → false
  */
-function Summary({ bulk, names }: { bulk: Bulk; names: string[] }) {
+function forExactly(entry: VaultEntry, workspace: string | null): boolean {
+	if (workspace === null) return entry.workspaces.length === 0;
+	return entry.workspaces.length === 1 && entry.workspaces.includes(workspace);
+}
+
+/**
+ * How many settings are new and how many replace the entry for exactly the import's workspace;
+ * or, past the limit, that there are too many. Counts are passed as text, so they keep Western
+ * digits in Arabic.
+ */
+function Summary({
+	bulk,
+	entries,
+	workspace,
+}: {
+	bulk: Bulk;
+	entries: VaultEntry[];
+	workspace: string | null;
+}) {
 	const t = useTranslations("admin.vault.import");
 	if (bulk.settings.length === 0) return null;
 	if (bulk.settings.length > MAX_BULK_SETTINGS)
@@ -126,6 +194,7 @@ function Summary({ bulk, names }: { bulk: Bulk; names: string[] }) {
 				{t("tooMany", { max: String(MAX_BULK_SETTINGS) })}
 			</p>
 		);
+	const names = entries.filter((entry) => forExactly(entry, workspace)).map((entry) => entry.name);
 	const replaced = bulk.settings.filter((setting) => names.includes(setting.name)).length;
 	const added = bulk.settings.length - replaced;
 	return (

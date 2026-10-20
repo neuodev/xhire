@@ -1,7 +1,7 @@
 "use client";
 
 import { safeAsync } from "@xhire/common";
-import type { VaultEnv } from "@xhire/db/schemas";
+import type { VaultEnv, VaultWorkspace } from "@xhire/db/schemas";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -11,16 +11,17 @@ import { Button } from "@/components/common/button";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { KindSwitch } from "@/components/vault/kind";
 import { Modal } from "@/components/vault/modal";
+import { WorkspacePicker } from "@/components/vault/picker";
 import { EntryFormSchema, NEW_ENTRY } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
 
 /**
  * Adds a setting to the environment: its kind first, as it decides how the value is entered and
- * shown, then its name, value and an optional note. Each opening starts a fresh form (a new key),
- * so a value typed and cancelled is gone.
+ * shown, then its name, value, the workspaces it is for (none, every one) and an optional note.
+ * Each opening starts a fresh form (a new key), so a value typed and cancelled is gone.
  */
-export function AddEntry({ env }: { env: VaultEnv }) {
+export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: VaultWorkspace[] }) {
 	const t = useTranslations("admin.vault");
 	const [open, setOpen] = useState(false);
 	const [opened, setOpened] = useState(0);
@@ -37,13 +38,21 @@ export function AddEntry({ env }: { env: VaultEnv }) {
 				{t("add")}
 			</Button>
 			<Modal open={open} onOpenChange={setOpen} title={t("form.addTitle")}>
-				<AddForm key={opened} env={env} onDone={() => setOpen(false)} />
+				<AddForm key={opened} env={env} workspaces={workspaces} onDone={() => setOpen(false)} />
 			</Modal>
 		</>
 	);
 }
 
-function AddForm({ env, onDone }: { env: VaultEnv; onDone(): void }) {
+function AddForm({
+	env,
+	workspaces,
+	onDone,
+}: {
+	env: VaultEnv;
+	workspaces: VaultWorkspace[];
+	onDone(): void;
+}) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
@@ -94,6 +103,14 @@ function AddForm({ env, onDone }: { env: VaultEnv; onDone(): void }) {
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${kind}.value`)}
 				error={message(form.errors.value)}
+			/>
+			<WorkspacePicker
+				label={t("workspaces.label")}
+				hint={t("workspaces.hint")}
+				workspaces={workspaces}
+				chosen={form.state.workspaces}
+				onChosen={(chosen) => form.set("workspaces", chosen)}
+				several
 			/>
 			<TextField
 				id="vault-note"

@@ -169,6 +169,8 @@ export type Tables = {
 		id: string;
 		env: VaultEnv;
 		name: string;
+		/** 1 when it is for some workspaces only (vaultEntryWorkspaces), 0 for every one. */
+		scoped: number;
 		kind: VaultKind;
 		/** The value, encrypted (cipher.ts). */
 		sealed: string;
@@ -177,6 +179,15 @@ export type Tables = {
 		createdAt: number;
 		updatedBy: string;
 		updatedAt: number;
+	};
+	vaultWorkspaces: {
+		name: string;
+		createdBy: string;
+		createdAt: number;
+	};
+	vaultEntryWorkspaces: {
+		entryId: string;
+		workspace: string;
 	};
 	vaultTokens: {
 		id: string;
@@ -197,6 +208,7 @@ export type Tables = {
 		tokenId: string | null;
 		env: VaultEnv | null;
 		name: string | null;
+		workspace: string | null;
 		ip: string | null;
 		country: string | null;
 		userAgent: string | null;

@@ -14,7 +14,7 @@ import { MAX_VALUE_LENGTH, VaultNameSchema } from "@xhire/db/schemas";
  */
 
 /** What can be wrong with a line, as the key of its message (vault.import.problems.*). */
-export const BULK_PROBLEMS = ["format", "name", "empty", "tooLong", "twice"] as const;
+export const BULK_PROBLEMS = ["format", "name", "tooLong", "twice"] as const;
 
 export type BulkProblem = (typeof BULK_PROBLEMS)[number];
 
@@ -37,11 +37,12 @@ export type Bulk = {
 const NOTHING: BulkLine = { setting: null, problem: null };
 
 /**
- * A line that sets something: optional `export `, the name, `=` with any space around it, and the
- * rest (the value, maybe quoted, maybe with a comment after).
- *   "export APP_URL = https://x.net" → name "APP_URL", rest "https://x.net"
+ * A line that sets something: optional `export `, the name, `=` with any space before it, and the
+ * rest as written, its leading space kept, as a comment needs a space before its `#`.
+ *   "export APP_URL = https://x.net" → name "APP_URL", rest " https://x.net"
+ *   "A= # none"                      → name "A", rest " # none"
  */
-const SETTING_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/u;
+const SETTING_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/u;
 
 /** The paste, read. A name set twice is a problem on its second line, not a silent overwrite. */
 export function readBulk(text: string): Bulk {
@@ -60,7 +61,8 @@ export function readBulk(text: string): Bulk {
  * One line, read.
  *   "", "# Clerk"         → nothing
  *   "APP_URL=https://x"   → { APP_URL: "https://x" }
- *   "APP_URL="            → problem "empty"
+ *   "REDIS_PASSWORD="     → { REDIS_PASSWORD: "" }   (empty is a value too)
+ *   "A= # none"           → { A: "" }
  *   "app_url=x"           → problem "name"
  *   "just words"          → problem "format"
  */
@@ -76,27 +78,30 @@ function readLine(line: string): BulkLine {
 }
 
 /**
- * The value in the rest of a setting's line; null when a quote is left open or text follows one.
- *   `https://x.net`    → "https://x.net"
+ * The value in the rest of a setting's line, everything after `=`; null when a quote is left open
+ * or text follows one. A `#` starts a comment only after a space, as in bash.
+ *   ` https://x.net`   → "https://x.net"
  *   `eu # Frankfurt`   → "eu"
+ *   ` # none`, ``      → ""          (empty, with or without a comment)
+ *   `#abc`             → "#abc"      (no space before the #: part of the value)
  *   `"a b # c"`        → "a b # c"   (a quoted value keeps its #)
- *   `'it' # note`      → "it"
+ *   ` 'it' # note`     → "it"
  *   `"open`, `"a"b`    → null
  */
 function readValue(rest: string): string | null {
-	const quote = rest.at(0);
-	if (quote !== '"' && quote !== "'") return rest.replace(/\s+#.*$/u, "").trimEnd();
-	const close = rest.indexOf(quote, 1);
+	const text = rest.trimStart();
+	const quote = text.at(0);
+	if (quote !== '"' && quote !== "'") return rest.replace(/\s+#.*$/u, "").trim();
+	const close = text.indexOf(quote, 1);
 	if (close === -1) return null;
-	const after = rest.slice(close + 1).trim();
+	const after = text.slice(close + 1).trim();
 	if (after !== "" && !after.startsWith("#")) return null;
-	return rest.slice(1, close);
+	return text.slice(1, close);
 }
 
 /** The setting, or what is wrong with it: its name, then its value. */
 function checked(setting: BulkSetting): BulkLine {
 	if (!VaultNameSchema.safeParse(setting.name).success) return { setting: null, problem: "name" };
-	if (setting.value === "") return { setting: null, problem: "empty" };
 	if (setting.value.length > MAX_VALUE_LENGTH) return { setting: null, problem: "tooLong" };
 	return { setting, problem: null };
 }

@@ -9,7 +9,7 @@ import {
 } from "kysely";
 import { z } from "zod";
 
-import { hashToken, newToken, randomValue, seal, unseal } from "@/cipher";
+import { hashToken, newToken, seal, unseal } from "@/cipher";
 import { batch, db, rowid, type Tables } from "@/db";
 import {
 	type NewVaultEntry,
@@ -24,22 +24,35 @@ import {
 	VaultChangeSchema,
 	type VaultEntry,
 	VaultEntrySchema,
+	VaultEntryWorkspacesSchema,
 	type VaultEnv,
 	type VaultFilter,
 	VaultFilterSchema,
+	VaultNameSchema,
 	type VaultOrigin,
 	VaultOriginSchema,
 	type VaultPull,
-	type VaultSlot,
-	VaultSlotSchema,
+	VaultPullNamesSchema,
+	VaultPullSchema,
 	type VaultToken,
 	VaultTokenSchema,
+	type VaultWorkspace,
+	VaultWorkspaceNameSchema,
+	VaultWorkspaceSchema,
 } from "@/schemas/vault";
 
 /**
- * Our vault (vault_entries, vault_tokens, vault_access; see migrations/0027_vault.sql): each
- * environment's settings, encrypted under the key the caller gives (cipher.ts, from VAULT_KEY),
- * the tokens that pull them, and the log of every access.
+ * Our vault (vault_entries, vault_workspaces, vault_entry_workspaces, vault_tokens, vault_access;
+ * see migrations/0027_vault.sql and 0028_vault_workspaces.sql): each environment's settings,
+ * encrypted under the key the caller gives (cipher.ts, from VAULT_KEY), each for some of the
+ * workspaces our admins declare or for every one, the tokens that pull them, and the log of every
+ * access.
+ *
+ * A workspace never has two values for one name: an environment holds a name once for every
+ * workspace, and in entries for some whose workspaces do not overlap. The database holds the
+ * first (a unique index); the second spans rows no constraint sees, so every write here checks it
+ * first (clashes()), and two admins writing the same name at the same moment could still slip
+ * past it.
  *
  * Every method that reads or changes the vault logs it, with who and where from: a change in the
  * same batch as its log row, so one is never written without the other; a read after its log row
@@ -48,15 +61,16 @@ import {
  * methods take their user id and origin:
  *
  *   const key = await vaultKey(env.VAULT_KEY);
- *   await vault.create({ entry: { env: "local", name: "APP_URL", kind: "variable",
- *     value: "http://localhost:3000", note: null }, key, userId, origin });
- *   await vault.pull({ token: "xv_3fA9…", key, origin })
- *   → { env: "local", values: { APP_URL: "http://localhost:3000" } }
+ *   await vault.create({ entry: { env: "local", name: "LIVEKIT_URL", workspaces: ["agents"],
+ *     kind: "variable", value: "ws://livekit:7880", note: null }, key, userId, origin });
+ *   await vault.pull({ token: "xv_3fA9…", workspace: "agents", names: ["LIVEKIT_URL"], key, origin })
+ *   → { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" } }
  */
 export class Vault {
 	/**
-	 * The environment's entries, by name, as the admin pages list them: a variable's value, a
-	 * secret's name only. Logged as the admin's view of the environment.
+	 * The environment's entries, by name, the one for every workspace first, as the admin pages list
+	 * them: a variable's value, a secret's hint, and the workspaces each is for. Logged as the
+	 * admin's view of the environment.
 	 */
 	async entries({
 		env,
@@ -71,16 +85,25 @@ export class Vault {
 	}): Promise<VaultEntry[]> {
 		const where = z.enum(VAULT_ENVS).parse(env);
 		await logged([record({ action: "view", userId, env: where, origin })]);
-		const rows = await db
-			.selectFrom("vaultEntries")
-			.selectAll()
-			.where("env", "=", where)
-			.orderBy("name")
-			.execute();
-		return Promise.all(rows.map((row) => entryOf(row, key)));
+		const [rows, workspaces] = await Promise.all([
+			db
+				.selectFrom("vaultEntries")
+				.selectAll()
+				.where("env", "=", where)
+				.orderBy("name")
+				.orderBy("scoped")
+				.orderBy("createdAt")
+				.execute(),
+			workspacesIn(where),
+		]);
+		return Promise.all(rows.map((row) => entryOf({ row, workspaces, key })));
 	}
 
-	/** Adds the entry, as the admin, and gives it; null when its environment has one by its name. */
+	/**
+	 * Adds the entry, as the admin, and gives it; "taken" when one of its workspaces already has a
+	 * value for its name in its environment (or, for every workspace, when one is for every
+	 * workspace already). Its workspaces must be declared.
+	 */
 	async create({
 		entry,
 		key,
@@ -91,48 +114,37 @@ export class Vault {
 		key: CryptoKey;
 		userId: UserId;
 		origin: VaultOrigin;
-	}): Promise<VaultEntry | null> {
-		const { env, name, kind, value, note } = NewVaultEntrySchema.parse(entry);
+	}): Promise<VaultEntry | "taken"> {
+		const { env, name, workspaces, kind, value, note } = NewVaultEntrySchema.parse(entry);
+		if (await clashes({ env, name, workspaces, except: null })) return "taken";
 		const id = crypto.randomUUID();
 		const now = Date.now();
-		const sealed = await seal({ key, slot: { env, name }, value });
 		await logged([
-			db
-				.insertInto("vaultEntries")
-				.values({
-					id,
-					env,
-					name,
-					kind,
-					sealed,
-					note,
-					createdBy: userId,
-					createdAt: now,
-					updatedBy: userId,
-					updatedAt: now,
-				})
-				.onConflict((conflict) => conflict.columns(["env", "name"]).doNothing()),
-			record({
-				action: "create",
-				userId,
+			db.insertInto("vaultEntries").values({
+				id,
 				env,
 				name,
-				origin,
-				when: exists(db.selectFrom("vaultEntries").select("id").where("id", "=", id)),
+				scoped: scopedOf(workspaces),
+				kind,
+				sealed: await seal({ key, slot: { env, name }, value }),
+				note,
+				createdBy: userId,
+				createdAt: now,
+				updatedBy: userId,
+				updatedAt: now,
 			}),
+			...workspaces.map((workspace) =>
+				db.insertInto("vaultEntryWorkspaces").values({ entryId: id, workspace }),
+			),
+			record({ action: "create", userId, env, name, origin }),
 		]);
-		const row = await db
-			.selectFrom("vaultEntries")
-			.selectAll()
-			.where("id", "=", id)
-			.executeTakeFirst();
-		if (row === undefined) return null;
-		return entryOf(row, key);
+		return this.entry({ id, key });
 	}
 
 	/**
-	 * Changes the entry's value, its note, or both, as the admin, and gives it; null when there is
-	 * no such entry. Its kind stays as it is.
+	 * Changes the entry's value, its note, its workspaces, or some of them, as the admin, and gives
+	 * it; "missing" when there is no such entry, "taken" when one of its new workspaces already has
+	 * a value for its name. Its kind stays as it is.
 	 */
 	async update({
 		change,
@@ -144,96 +156,149 @@ export class Vault {
 		key: CryptoKey;
 		userId: UserId;
 		origin: VaultOrigin;
-	}): Promise<VaultEntry | null> {
-		const { env, name, value, note } = VaultChangeSchema.parse(change);
+	}): Promise<VaultEntry | "missing" | "taken"> {
+		const { id, value, note, workspaces } = VaultChangeSchema.parse(change);
+		const found = await byId(id).selectAll().executeTakeFirst();
+		if (found === undefined) return "missing";
+		const { env, name } = found;
+		if (workspaces !== undefined && (await clashes({ env, name, workspaces, except: id })))
+			return "taken";
 		const fields: Updateable<Tables["vaultEntries"]> = { updatedBy: userId, updatedAt: Date.now() };
 		if (value !== undefined) fields.sealed = await seal({ key, slot: { env, name }, value });
 		if (note !== undefined) fields.note = note;
+		if (workspaces !== undefined) fields.scoped = scopedOf(workspaces);
 		await logged([
-			record({
-				action: "update",
-				userId,
-				env,
-				name,
-				origin,
-				when: exists(slotted({ env, name }).select("id")),
-			}),
-			db.updateTable("vaultEntries").set(fields).where("env", "=", env).where("name", "=", name),
+			record({ action: "update", userId, env, name, origin, when: exists(byId(id).select("id")) }),
+			db.updateTable("vaultEntries").set(fields).where("id", "=", id),
+			...movedTo({ id, workspaces }),
 		]);
-		const row = await slotted({ env, name }).selectAll().executeTakeFirst();
-		if (row === undefined) return null;
-		return entryOf(row, key);
+		return this.entry({ id, key });
 	}
 
-	/**
-	 * Makes a fresh random value (cipher.ts's randomValue) for the entry, as the admin, and gives
-	 * it with the entry: the only time it is shown. A new entry is a secret, with no note; an
-	 * existing one keeps its kind and note.
-	 */
-	async generate({
-		slot,
-		key,
-		userId,
-		origin,
-	}: {
-		slot: VaultSlot;
-		key: CryptoKey;
-		userId: UserId;
-		origin: VaultOrigin;
-	}): Promise<{ entry: VaultEntry; value: string }> {
-		const { env, name } = VaultSlotSchema.parse(slot);
-		const value = randomValue();
-		const sealed = await seal({ key, slot: { env, name }, value });
-		const now = Date.now();
-		await logged([
-			db
-				.insertInto("vaultEntries")
-				.values({
-					id: crypto.randomUUID(),
-					env,
-					name,
-					kind: "secret",
-					sealed,
-					note: null,
-					createdBy: userId,
-					createdAt: now,
-					updatedBy: userId,
-					updatedAt: now,
-				})
-				.onConflict((conflict) =>
-					conflict
-						.columns(["env", "name"])
-						.doUpdateSet({ sealed, updatedBy: userId, updatedAt: now }),
-				),
-			record({ action: "generate", userId, env, name, origin }),
-		]);
-		const row = await slotted({ env, name }).selectAll().executeTakeFirstOrThrow();
-		return { entry: await entryOf(row, key), value };
-	}
-
-	/** Removes the entry, as the admin; false when there is no such entry. */
+	/** Removes the entry, as the admin, and the workspaces it was for; false when there is none. */
 	async remove({
-		slot,
+		id,
 		userId,
 		origin,
 	}: {
-		slot: VaultSlot;
+		id: string;
 		userId: UserId;
 		origin: VaultOrigin;
 	}): Promise<boolean> {
-		const { env, name } = VaultSlotSchema.parse(slot);
-		const [, removed] = await logged([
-			record({
-				action: "delete",
-				userId,
-				env,
-				name,
-				origin,
-				when: exists(slotted({ env, name }).select("id")),
-			}),
-			db.deleteFrom("vaultEntries").where("env", "=", env).where("name", "=", name),
+		const found = await byId(z.uuid().parse(id)).selectAll().executeTakeFirst();
+		if (found === undefined) return false;
+		const { env, name } = found;
+		const [, , removed] = await logged([
+			record({ action: "delete", userId, env, name, origin, when: exists(byId(id).select("id")) }),
+			db.deleteFrom("vaultEntryWorkspaces").where("entryId", "=", id),
+			db.deleteFrom("vaultEntries").where("id", "=", id),
 		]);
 		return removed !== undefined && removed.changes > 0;
+	}
+
+	/**
+	 * Where an entry for the name and exactly these workspaces is in the environment: its id when
+	 * there is one, "free" when one can be added, "taken" when another entry of the name is for some
+	 * of them. How an import decides, for each setting, whether to add or replace.
+	 *   LIVEKIT_URL for agents there: agents → { id }; web → "free"; agents, web → "taken"
+	 */
+	async locate({
+		env,
+		name,
+		workspaces,
+	}: {
+		env: VaultEnv;
+		name: string;
+		workspaces: readonly string[];
+	}): Promise<{ id: string } | "free" | "taken"> {
+		const where = z.enum(VAULT_ENVS).parse(env);
+		const wanted = VaultEntryWorkspacesSchema.parse(workspaces);
+		const [rows, taken] = await Promise.all([
+			db
+				.selectFrom("vaultEntries")
+				.select("id")
+				.where("env", "=", where)
+				.where("name", "=", VaultNameSchema.parse(name))
+				.execute(),
+			workspacesIn(where),
+		]);
+		const same = rows.find((row) => sameWorkspaces(workspacesOf(taken, row.id), wanted));
+		if (same !== undefined) return { id: same.id };
+		if (await clashes({ env: where, name, workspaces: wanted, except: null })) return "taken";
+		return "free";
+	}
+
+	/** Every workspace our admins declared, by name. */
+	async workspaces(): Promise<VaultWorkspace[]> {
+		const rows = await db.selectFrom("vaultWorkspaces").selectAll().orderBy("name").execute();
+		return rows.map((row) => VaultWorkspaceSchema.parse(row));
+	}
+
+	/**
+	 * Declares a workspace, as the admin, in every environment, and gives it; null when there is
+	 * one by its name.
+	 */
+	async createWorkspace({
+		name,
+		userId,
+		origin,
+	}: {
+		name: string;
+		userId: UserId;
+		origin: VaultOrigin;
+	}): Promise<VaultWorkspace | null> {
+		const workspace = VaultWorkspaceNameSchema.parse(name);
+		const [, inserted] = await logged([
+			// Before the insert, so it sees whether the workspace was already there.
+			record({
+				action: "create-workspace",
+				userId,
+				workspace,
+				origin,
+				when: notExists(declared(workspace).select("name")),
+			}),
+			db
+				.insertInto("vaultWorkspaces")
+				.values({ name: workspace, createdBy: userId, createdAt: Date.now() })
+				.onConflict((conflict) => conflict.column("name").doNothing()),
+		]);
+		if (inserted === undefined || inserted.changes === 0) return null;
+		const row = await declared(workspace).selectAll().executeTakeFirstOrThrow();
+		return VaultWorkspaceSchema.parse(row);
+	}
+
+	/**
+	 * Removes a workspace, as the admin: "removed"; "in-use" while any entry is for it, which must
+	 * stop being first; "missing" when there is no such workspace.
+	 */
+	async removeWorkspace({
+		name,
+		userId,
+		origin,
+	}: {
+		name: string;
+		userId: UserId;
+		origin: VaultOrigin;
+	}): Promise<"removed" | "in-use" | "missing"> {
+		const workspace = VaultWorkspaceNameSchema.parse(name);
+		const used = await db
+			.selectFrom("vaultEntryWorkspaces")
+			.select("entryId")
+			.where("workspace", "=", workspace)
+			.executeTakeFirst();
+		if (used !== undefined) return "in-use";
+		const [, removed] = await logged([
+			record({
+				action: "delete-workspace",
+				userId,
+				workspace,
+				origin,
+				when: exists(declared(workspace).select("name")),
+			}),
+			db.deleteFrom("vaultWorkspaces").where("name", "=", workspace),
+		]);
+		if (removed === undefined || removed.changes === 0) return "missing";
+		return "removed";
 	}
 
 	/** Every token, the newest first, revoked ones too. */
@@ -332,23 +397,34 @@ export class Vault {
 	}
 
 	/**
-	 * Every entry's value in the token's environment, secrets too: how ./start.sh fills local env
-	 * files. Each entry pulled is logged, under the token, before any is read; a pull of an empty
-	 * environment is logged once, with no name. An unknown or revoked token gets null, and the
+	 * The values of the named entries in the token's environment, for one workspace, secrets too:
+	 * how ./start.sh fills each env file, asking for its folder's workspace and the names the file
+	 * declares. Each name gets the entry's for that workspace, else the one for every workspace; a
+	 * pull for no workspace (null) gets only those. A name with neither is left out. Each entry
+	 * pulled is logged, under the token and with the workspace, before any is read; a pull that
+	 * finds none is logged once, with no name. An unknown or revoked token gets null, and the
 	 * attempt is logged as a denial.
 	 *
-	 *   pull({ token: "xv_3fA9…" }) → { env: "local", values: { APP_URL: "http://…", … } }
-	 *   pull({ token: "xv_nope" })  → null
+	 *   LIVEKIT_URL for every workspace "ws://localhost:7880", for agents "ws://livekit:7880"
+	 *   pull({ workspace: "agents", names: ["LIVEKIT_URL"] }) → { LIVEKIT_URL: "ws://livekit:7880" }
+	 *   pull({ workspace: "web", names: ["LIVEKIT_URL"] })    → { LIVEKIT_URL: "ws://localhost:7880" }
+	 *   pull({ token: "xv_nope", … })                        → null
 	 */
 	async pull({
 		token,
+		workspace,
+		names,
 		key,
 		origin,
 	}: {
 		token: string;
+		workspace: string | null;
+		names: readonly string[];
 		key: CryptoKey;
 		origin: VaultOrigin;
 	}): Promise<VaultPull | null> {
+		const wanted = new Set(VaultPullNamesSchema.parse(names));
+		const asked = VaultWorkspaceNameSchema.nullable().parse(workspace);
 		const found = await db
 			.selectFrom("vaultTokens")
 			.selectAll()
@@ -357,24 +433,34 @@ export class Vault {
 		if (found === undefined) return deny({ tokenId: null, env: null, origin });
 		if (found.revokedAt !== null) return deny({ tokenId: found.id, env: found.env, origin });
 		const { id: tokenId, env } = found;
-		const rows = await db
-			.selectFrom("vaultEntries")
-			.select(["name", "sealed"])
-			.where("env", "=", env)
-			.orderBy("name")
-			.execute();
+		const [rows, workspaces] = await Promise.all([
+			db
+				.selectFrom("vaultEntries")
+				.select(["id", "name", "sealed"])
+				.where("env", "=", env)
+				.orderBy("name")
+				.execute(),
+			workspacesIn(env),
+		]);
+		// Filtered here rather than in SQL: D1 binds at most 100 parameters to a query.
+		const chosen = [...wanted]
+			.sort()
+			.map((name) => chosenFor({ name, workspace: asked, rows, workspaces }))
+			.filter((row) => row !== null);
 		// Logged before any value is opened: a pull whose log fails gives nothing.
 		await logged([
 			db.updateTable("vaultTokens").set({ lastUsedAt: Date.now() }).where("id", "=", tokenId),
-			...pulled(rows).map((name) => record({ action: "pull", tokenId, env, name, origin })),
+			...pulled(chosen).map((name) =>
+				record({ action: "pull", tokenId, env, name, workspace: asked, origin }),
+			),
 		]);
 		const values = await Promise.all(
-			rows.map(async ({ name, sealed }) => [
+			chosen.map(async ({ name, sealed }) => [
 				name,
 				await unseal({ key, slot: { env, name }, sealed }),
 			]),
 		);
-		return { env, values: Object.fromEntries(values) };
+		return VaultPullSchema.parse({ env, workspace: asked, values: Object.fromEntries(values) });
 	}
 
 	/**
@@ -411,6 +497,15 @@ export class Vault {
 			more: rows.length > ACCESS_PAGE_SIZE,
 		};
 	}
+
+	/**
+	 * The entry just written, by its id, as the admin pages see it; throws when it is gone, which only
+	 * another admin removing it that very moment could make so.
+	 */
+	private async entry({ id, key }: { id: string; key: CryptoKey }): Promise<VaultEntry> {
+		const row = await byId(id).selectAll().executeTakeFirstOrThrow();
+		return entryOf({ row, workspaces: await workspacesIn(row.env), key });
+	}
 }
 
 /** How many accesses one page of the log holds. */
@@ -440,6 +535,7 @@ type Logged = {
 	tokenId?: string | null;
 	env?: VaultEnv | null;
 	name?: string | null;
+	workspace?: string | null;
 	origin: VaultOrigin;
 	/** Logs it only when this holds as the statement runs: when the change it records happens. */
 	when?: Expression<SqlBool>;
@@ -453,6 +549,7 @@ const ACCESS_COLUMNS = [
 	"tokenId",
 	"env",
 	"name",
+	"workspace",
 	"ip",
 	"country",
 	"userAgent",
@@ -465,7 +562,7 @@ const ACCESS_COLUMNS = [
  * when the condition holds, so a batch logs a change only if it is made:
  *   record({ action: "delete", …, when: exists(entry) })  → logged only if the entry was there
  */
-function record({ action, userId, tokenId, env, name, origin, when }: Logged) {
+function record({ action, userId, tokenId, env, name, workspace, origin, when }: Logged) {
 	const row: Selectable<Tables["vaultAccess"]> = {
 		id: crypto.randomUUID(),
 		action,
@@ -473,6 +570,7 @@ function record({ action, userId, tokenId, env, name, origin, when }: Logged) {
 		tokenId: orNull(tokenId),
 		env: orNull(env),
 		name: orNull(name),
+		workspace: orNull(workspace),
 		...VaultOriginSchema.parse(origin),
 		createdAt: Date.now(),
 	};
@@ -506,28 +604,179 @@ function exists(query: Compilable & Expression<unknown>): Expression<SqlBool> {
 	return expressionBuilder<Tables, never>().exists(query);
 }
 
-/** The entry in the slot, to select from or test for. */
-function slotted({ env, name }: VaultSlot) {
-	return db.selectFrom("vaultEntries").where("env", "=", env).where("name", "=", name);
+/** Whether the query finds no row, as a condition for record()'s `when`. */
+function notExists(query: Compilable & Expression<unknown>): Expression<SqlBool> {
+	return expressionBuilder<Tables, never>().not(exists(query));
+}
+
+/** The entry by its id, to select from or test for. */
+function byId(id: string) {
+	return db.selectFrom("vaultEntries").where("id", "=", id);
+}
+
+/** The declared workspace by its name, to select from or test for. */
+function declared(name: string) {
+	return db.selectFrom("vaultWorkspaces").where("name", "=", name);
+}
+
+/** The scoped column for an entry for these workspaces: 1 for some, 0 for every one (none). */
+function scopedOf(workspaces: readonly string[]): number {
+	if (workspaces.length === 0) return 0;
+	return 1;
 }
 
 /**
- * The names a pull logs: each entry's, or one null for an empty environment, so even a pull that
- * found nothing is on record.
+ * The workspaces of each entry in the environment, by the entry's id, by name; an entry for every
+ * workspace has none, and is missing.
+ *   { "3f2a…": ["engine", "web"], "9b1e…": ["agents"] }
+ */
+async function workspacesIn(env: VaultEnv): Promise<Map<string, string[]>> {
+	const rows = await db
+		.selectFrom("vaultEntryWorkspaces")
+		.innerJoin("vaultEntries", "vaultEntries.id", "vaultEntryWorkspaces.entryId")
+		.select(["vaultEntryWorkspaces.entryId", "vaultEntryWorkspaces.workspace"])
+		.where("vaultEntries.env", "=", env)
+		.orderBy("vaultEntryWorkspaces.workspace")
+		.execute();
+	return rows.reduce(
+		(byEntry, { entryId, workspace }) =>
+			byEntry.set(entryId, [...workspacesOf(byEntry, entryId), workspace]),
+		new Map<string, string[]>(),
+	);
+}
+
+/**
+ * Whether two lists of workspaces, each sorted, are the same.
+ *   ["engine", "web"], ["engine", "web"] → true;  ["web"], [] → false
+ */
+function sameWorkspaces(first: readonly string[], second: readonly string[]): boolean {
+	return first.join(",") === second.join(",");
+}
+
+/** The entry's workspaces, from workspacesIn(); none (every workspace) when it is missing there. */
+function workspacesOf(byEntry: ReadonlyMap<string, string[]>, id: string): string[] {
+	const workspaces = byEntry.get(id);
+	if (workspaces === undefined) return [];
+	return workspaces;
+}
+
+/**
+ * Whether an entry for these workspaces would give one of them a second value for the name: an
+ * entry for every workspace (none) clashes with another for every workspace; one for some, with
+ * another for any of them. `except` is the entry being changed, which does not clash with itself.
+ *   LIVEKIT_URL for agents there; adding LIVEKIT_URL for agents, web → clashes
+ *   LIVEKIT_URL for agents there; adding LIVEKIT_URL for every workspace → does not
+ */
+async function clashes({
+	env,
+	name,
+	workspaces,
+	except,
+}: {
+	env: VaultEnv;
+	name: string;
+	workspaces: readonly string[];
+	except: string | null;
+}): Promise<boolean> {
+	const others = (
+		await db
+			.selectFrom("vaultEntries")
+			.select(["id", "scoped"])
+			.where("env", "=", env)
+			.where("name", "=", name)
+			.execute()
+	).filter((row) => row.id !== except);
+	if (workspaces.length === 0) return others.some((row) => row.scoped === 0);
+	const taken = await workspacesIn(env);
+	return others.some((row) =>
+		workspacesOf(taken, row.id).some((workspace) => workspaces.includes(workspace)),
+	);
+}
+
+/**
+ * The statements moving an entry to new workspaces: its old ones removed, the new ones added;
+ * none when its workspaces stay.
+ */
+function movedTo({ id, workspaces }: { id: string; workspaces: string[] | undefined }) {
+	if (workspaces === undefined) return [];
+	return [
+		db.deleteFrom("vaultEntryWorkspaces").where("entryId", "=", id),
+		...workspaces.map((workspace) =>
+			db.insertInto("vaultEntryWorkspaces").values({ entryId: id, workspace }),
+		),
+	];
+}
+
+/**
+ * The entry a pull gives a workspace for the name: the one for that workspace, else the one for
+ * every workspace; null when there is neither.
+ */
+function chosenFor({
+	name,
+	workspace,
+	rows,
+	workspaces,
+}: {
+	name: string;
+	workspace: string | null;
+	rows: { id: string; name: string; sealed: string }[];
+	workspaces: Map<string, string[]>;
+}): { name: string; sealed: string } | null {
+	const named = rows.filter((row) => row.name === name);
+	const own = named.find(
+		(row) => workspace !== null && workspaces.get(row.id)?.includes(workspace),
+	);
+	if (own !== undefined) return own;
+	const everyone = named.find((row) => !workspaces.has(row.id));
+	if (everyone !== undefined) return everyone;
+	return null;
+}
+
+/**
+ * The names a pull logs: each entry's pulled, or one null for a pull that found none, so even that
+ * is on record.
  */
 function pulled(rows: { name: string }[]): (string | null)[] {
 	if (rows.length === 0) return [null];
 	return rows.map((row) => row.name);
 }
 
-/** An entry as the admin pages see it: a variable's value opened, a secret's never. */
-async function entryOf(
-	{ sealed, ...row }: Selectable<Tables["vaultEntries"]>,
-	key: CryptoKey,
-): Promise<VaultEntry> {
-	if (row.kind === "secret") return VaultEntrySchema.parse({ ...row, value: null });
+/**
+ * An entry as the admin pages see it: a variable's value; a secret's hint, its value never leaving
+ * this function; and the workspaces it is for.
+ */
+async function entryOf({
+	row: { sealed, scoped: _, ...row },
+	workspaces,
+	key,
+}: {
+	row: Selectable<Tables["vaultEntries"]>;
+	workspaces: Map<string, string[]>;
+	key: CryptoKey;
+}): Promise<VaultEntry> {
 	const value = await unseal({ key, slot: row, sealed });
-	return VaultEntrySchema.parse({ ...row, value });
+	const entry = { ...row, workspaces: workspacesOf(workspaces, row.id) };
+	if (row.kind === "secret")
+		return VaultEntrySchema.parse({ ...entry, value: null, hint: hintOf(value) });
+	return VaultEntrySchema.parse({ ...entry, value, hint: null });
+}
+
+/** How many of a secret's last characters its hint shows. */
+const HINT_CHARACTERS = 4;
+
+/**
+ * The shortest secret that gets a hint: 4 characters of a shorter one would give away too much.
+ */
+const MIN_HINTED_LENGTH = 16;
+
+/**
+ * A secret's hint: its last HINT_CHARACTERS, when it is long enough.
+ *   "sk-ant-api03-…-a1b2" (100 characters) → "a1b2"
+ *   "hunter2" (7)                          → null
+ */
+function hintOf(secret: string): string | null {
+	if (secret.length < MIN_HINTED_LENGTH) return null;
+	return secret.slice(-HINT_CHARACTERS);
 }
 
 /** A token as the admin pages see it: never its hash. */

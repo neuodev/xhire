@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hashToken, newToken, randomValue, seal, TOKEN_PREFIX, unseal, vaultKey } from "@/cipher";
+import { hashToken, newToken, type Slot, seal, TOKEN_PREFIX, unseal, vaultKey } from "@/cipher";
 
 /** A VAULT_KEY, as `openssl rand -hex 32` makes one. */
 const HEX_KEY = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -8,7 +8,7 @@ const HEX_KEY = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f
 /** Another one, which did not seal what the first did. */
 const OTHER_HEX_KEY = "a".repeat(64);
 
-const slot = { env: "local", name: "APP_URL" };
+const slot: Slot = { env: "local", name: "APP_URL" };
 
 describe("vaultKey", () => {
 	it("loads 64 hex characters, in either case", async () => {
@@ -79,14 +79,6 @@ describe("seal and unseal", () => {
 		await expect(unseal({ key, slot, sealed })).rejects.toThrow(
 			"The vault's local APP_URL is not a sealed value",
 		);
-	});
-});
-
-describe("randomValue", () => {
-	it("makes 64 hex characters, different every time", () => {
-		const first = randomValue();
-		expect(first).toMatch(/^[0-9a-f]{64}$/);
-		expect(randomValue()).not.toBe(first);
 	});
 });
 

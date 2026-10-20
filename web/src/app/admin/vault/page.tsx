@@ -13,6 +13,7 @@ import { Entries } from "@/components/vault/entries";
 import { EnvTabs } from "@/components/vault/envs";
 import { VaultSkeleton } from "@/components/vault/skeleton";
 import { Tokens } from "@/components/vault/tokens";
+import { Workspaces } from "@/components/vault/workspaces";
 import { readVault } from "@/vault/read";
 
 /**
@@ -67,7 +68,13 @@ async function Contents({ env, userId }: { env: VaultEnv; userId: UserId }) {
 	if (vault === null) return <NoKey />;
 	return (
 		<>
-			<Entries env={env} entries={vault.entries} people={vault.people} />
+			<Entries
+				env={env}
+				entries={vault.entries}
+				workspaces={vault.workspaces}
+				people={vault.people}
+			/>
+			<Workspaces workspaces={vault.workspaces} />
 			<Tokens env={env} tokens={vault.tokens} people={vault.people} />
 		</>
 	);

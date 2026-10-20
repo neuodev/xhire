@@ -120,19 +120,34 @@ function What({ access }: { access: VaultAccess }) {
 	);
 }
 
+/**
+ * What the access touched, each part when it has one: the setting's name, its environment, and
+ * the workspace (the one a pull asked for, or one an admin added or removed).
+ *   pull of LIVEKIT_URL for agents → "LIVEKIT_URL  Local  agents"
+ */
 function Target({ access }: { access: VaultAccess }) {
-	const t = useTranslations("admin.vault");
-	if (access.env === null) return null;
-	const place = t(`envs.${access.env}`);
-	if (access.name === null) return <span className="text-body-sm text-mute">{place}</span>;
 	return (
 		<span className="flex flex-wrap items-center gap-x-1.5 text-body-sm text-mute">
-			<code dir="ltr" className="font-mono text-body">
-				{access.name}
-			</code>
-			<span>{place}</span>
+			<Code text={access.name} />
+			<Place env={access.env} />
+			<Code text={access.workspace} />
 		</span>
 	);
+}
+
+function Code({ text }: { text: string | null }) {
+	if (text === null) return null;
+	return (
+		<code dir="ltr" className="font-mono text-body">
+			{text}
+		</code>
+	);
+}
+
+function Place({ env }: { env: VaultAccess["env"] }) {
+	const t = useTranslations("admin.vault.envs");
+	if (env === null) return null;
+	return <span>{t(env)}</span>;
 }
 
 /** The IP, then its country by name. */

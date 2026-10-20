@@ -99,18 +99,18 @@ const TONES = HighlightStyle.define([
 
 /**
  * The editor in DESIGN.md's code-block look, in light and dark alike through the theme's CSS
- * variables: Geist Mono at the body size, the canvas behind it, line numbers stepped back.
+ * variables: Geist Mono at the body size (14px on 20px lines), the canvas behind it, and the line
+ * numbers stepped back in faint grey with no rule beside them, which next to the caret read as a
+ * second one. The text and the numbers' column both fill the editor's height, empty or not.
  */
 const LOOK = EditorView.theme({
 	"&": { backgroundColor: "transparent", color: "var(--ink)", fontSize: "14px" },
 	"&.cm-focused": { outline: "none" },
-	".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "20px", minHeight: "12rem" },
-	".cm-content": { caretColor: "var(--ink)", padding: "10px 0" },
-	".cm-gutters": {
-		backgroundColor: "transparent",
-		borderInlineEnd: "1px solid var(--hairline)",
-		color: "var(--faint)",
-	},
+	".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "20px" },
+	".cm-content, .cm-gutter": { minHeight: "12rem" },
+	".cm-content": { caretColor: "var(--ink)", padding: "10px 12px 10px 0" },
+	".cm-gutters": { backgroundColor: "transparent", border: "none", color: "var(--faint)" },
+	".cm-lineNumbers .cm-gutterElement": { padding: "0 12px" },
 	".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--mute)" },
 	".cm-placeholder": { color: "var(--faint)" },
 	"&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {

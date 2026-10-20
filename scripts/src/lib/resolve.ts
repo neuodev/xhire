@@ -1,69 +1,48 @@
 /**
- * What a local env file gets from the vault, and from our overrides, as ./start.sh fills them
- * (src/vault.ts). For each setting the file's example declares, in order:
+ * What a local env file takes from the vault, as ./start.sh fills them (src/vault.ts). The file is
+ * its own override: a setting it already holds a value for stays, and only a setting it lacks, or
+ * holds empty, takes the vault's. With `skipOverrides` (--skip-overrides), every setting the vault
+ * has takes its value, whatever the file holds. Either way, a setting the vault does not have is
+ * never touched, so nothing set only locally is ever dropped.
  *
- *   1. the root .env's value, when it sets one: our override, for this machine only;
- *   2. else the vault's local value;
- *   3. else the file keeps whatever it has.
- *
- * Only a value that differs from the file's is a change. So a setting the file lacks, or holds
- * another value for, takes the vault's, unless the root .env says otherwise:
- *
- *   example: APP_URL, ANTHROPIC_API_KEY, CODEC_SECRET
- *   root .env: APP_URL=http://localhost:4000
- *   vault: { APP_URL: "http://localhost:3000", ANTHROPIC_API_KEY: "sk-ant-new" }
- *   file: APP_URL=http://localhost:3000, ANTHROPIC_API_KEY=sk-ant-old, CODEC_SECRET=9f3a…
- *   → APP_URL from the override, ANTHROPIC_API_KEY from the vault; CODEC_SECRET stays
+ *   example declares: APP_URL, ANTHROPIC_API_KEY, CODEC_SECRET, REDIS_PASSWORD
+ *   vault: { APP_URL: "http://localhost:3000", ANTHROPIC_API_KEY: "sk-ant-new", REDIS_PASSWORD: "" }
+ *   file: APP_URL=http://localhost:4000, ANTHROPIC_API_KEY=, CODEC_SECRET=9f3a…
+ *   → ANTHROPIC_API_KEY and REDIS_PASSWORD from the vault; APP_URL and CODEC_SECRET stay
+ *   → with skipOverrides, APP_URL too; CODEC_SECRET still stays, as the vault has none
  */
-
-/** Where a change came from: the root .env, or the vault. */
-export type Source = "override" | "vault";
-
-/** A setting's new value, and where it came from. */
-export type Change = { value: string; source: Source };
-
 export function resolve({
 	keys,
-	overrides,
 	vault,
 	current,
+	skipOverrides,
 }: {
 	/** The settings the file's example declares. */
 	keys: Iterable<string>;
-	/** The root .env's settings that have a value. */
-	overrides: ReadonlyMap<string, string>;
-	/** The vault's local settings, by name. */
+	/** The vault's values for the file's workspace, by name. */
 	vault: Readonly<Record<string, string>>;
 	/** The file's settings as they are. */
 	current: ReadonlyMap<string, string>;
-}): Map<string, Change> {
+	/** Whether the vault's values replace the file's, instead of filling only what it lacks. */
+	skipOverrides: boolean;
+}): Map<string, string> {
 	return new Map(
 		[...keys].flatMap((key) => {
-			const change = wanted({ key, overrides, vault });
-			if (change === null || current.get(key) === change.value) return [];
-			return [[key, change]];
+			const pulled = vault[key];
+			if (pulled === undefined) return [];
+			const held = current.get(key);
+			if (held === pulled) return [];
+			if (!skipOverrides && overrides(held)) return [];
+			return [[key, pulled]];
 		}),
 	);
 }
 
-/** The value the setting should have, and from where; null when neither source has one. */
-function wanted({
-	key,
-	overrides,
-	vault,
-}: {
-	key: string;
-	overrides: ReadonlyMap<string, string>;
-	vault: Readonly<Record<string, string>>;
-}): Change | null {
-	const override = overrides.get(key);
-	if (override !== undefined) return { value: override, source: "override" };
-	const pulled = vault[key];
-	if (pulled !== undefined) return { value: pulled, source: "vault" };
-	return null;
-}
-
-/** The settings that have a value: an empty one (`KEY=`) sets nothing. */
-export function setOnly(settings: ReadonlyMap<string, string>): Map<string, string> {
-	return new Map([...settings].filter(([, value]) => value !== ""));
+/**
+ * Whether the file's value for a setting is its own, which the vault's does not replace: any
+ * value but none or empty.
+ *   "http://localhost:4000" → true;  "", undefined → false
+ */
+function overrides(held: string | undefined): boolean {
+	return held !== undefined && held !== "";
 }

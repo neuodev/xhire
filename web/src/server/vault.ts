@@ -7,8 +7,8 @@ import {
 	VAULT_KINDS,
 	type VaultEnv,
 	type VaultKind,
-	VaultNameSchema,
 	type VaultOrigin,
+	VaultWorkspaceNameSchema,
 } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -16,7 +16,12 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/auth/admin";
 import { type BulkSetting, MAX_BULK_SETTINGS, readBulk } from "@/components/vault/bulk";
-import { ChangeFormSchema, EntryFormSchema, TokenFormSchema } from "@/components/vault/schema";
+import {
+	ChangeSchema,
+	EntryFormSchema,
+	TokenFormSchema,
+	WorkspaceFormSchema,
+} from "@/components/vault/schema";
 import { readVaultKey } from "@/vault/key";
 import { originOf } from "@/vault/origin";
 
@@ -30,8 +35,8 @@ import { originOf } from "@/vault/origin";
 const EnvSchema = z.enum(VAULT_ENVS);
 
 /**
- * Adds an entry to the environment: true once saved, "taken" when the environment already has
- * one by its name.
+ * Adds an entry to the environment, for the workspaces picked (none, every workspace): true once
+ * saved, "taken" when one of them already has a value for its name there.
  */
 export async function addEntry({
 	env,
@@ -42,77 +47,98 @@ export async function addEntry({
 }): Promise<true | "taken"> {
 	const userId = await requireAdmin();
 	const key = await requireKey();
-	const { name, kind, value, note } = EntryFormSchema.parse(form);
+	const { name, kind, value, workspaces, note } = EntryFormSchema.parse(form);
 	const entry = await models.vault.create({
-		entry: { env: EnvSchema.parse(env), name, kind, value, note: orNull(note) },
+		entry: { env: EnvSchema.parse(env), name, workspaces, kind, value, note: orNull(note) },
 		key,
 		userId,
 		origin: originOf(await headers()),
 	});
-	if (entry === null) return "taken";
+	if (entry === "taken") return "taken";
 	revalidatePath(route("adminVault"));
 	return true;
 }
 
 /**
- * Changes an entry's note, and its value when a new one is given: true once saved, "missing"
- * when it was removed meanwhile.
+ * Changes an entry's note and workspaces, and its value when a new one is given: true once saved,
+ * "missing" when it was removed meanwhile, "taken" when one of its new workspaces already has a
+ * value for its name.
  */
 export async function changeEntry({
-	env,
-	name,
+	id,
 	form,
 }: {
-	env: string;
-	name: string;
+	id: string;
 	form: unknown;
-}): Promise<true | "missing"> {
+}): Promise<true | "missing" | "taken"> {
 	const userId = await requireAdmin();
 	const key = await requireKey();
-	const { value, note } = ChangeFormSchema.parse(form);
+	const { value, workspaces, note } = ChangeSchema.parse(form);
 	const entry = await models.vault.update({
-		change: {
-			env: EnvSchema.parse(env),
-			name: VaultNameSchema.parse(name),
-			...newValue(value),
-			note: orNull(note),
-		},
+		change: { id, ...newValue(value), workspaces, note: orNull(note) },
 		key,
 		userId,
 		origin: originOf(await headers()),
 	});
-	if (entry === null) return "missing";
+	if (entry === "missing" || entry === "taken") return entry;
 	revalidatePath(route("adminVault"));
 	return true;
 }
 
+/** What an import did: how many settings it added and replaced, or the names it could not take. */
+export type Imported = { added: number; replaced: number } | { taken: string[] };
+
 /**
- * Imports a pasted env file's settings into the environment (components/vault/bulk.ts reads it):
- * a name the environment lacks is added as the kind given, one it has takes the new value and
- * keeps its kind. Each is logged as an add or a change. Nothing is saved while the paste has a
- * problem, sets nothing, or sets more than MAX_BULK_SETTINGS; the import's form shows those
- * first, so here they are an error.
- *   "A=1\nB=2", with B already there → { added: 1, replaced: 1 }
+ * Imports a pasted env file's settings into the environment (components/vault/bulk.ts reads it),
+ * for one workspace, or every workspace (null): a name with an entry for exactly that takes the
+ * new value and keeps its kind; one without is added as the kind given. When any name has an entry
+ * for some workspaces overlapping it, nothing is saved, and those names come back. Each setting
+ * saved is logged as an add or a change. A paste with a problem, setting nothing, or setting more
+ * than MAX_BULK_SETTINGS is an error here: the import's form shows those first.
+ *   "A=1\nB=2" for web, with B there for web → { added: 1, replaced: 1 }
+ *   "A=1" for web, with A there for web and engine → { taken: ["A"] }
  */
 export async function importEntries({
 	env,
 	kind,
+	workspace,
 	text,
 }: {
 	env: string;
 	kind: string;
+	workspace: string | null;
 	text: string;
-}): Promise<{ added: number; replaced: number }> {
+}): Promise<Imported> {
 	const userId = await requireAdmin();
 	const key = await requireKey();
 	const where = EnvSchema.parse(env);
 	const as = z.enum(VAULT_KINDS).parse(kind);
+	const workspaces = workspacesOf(VaultWorkspaceNameSchema.nullable().parse(workspace));
 	const { settings, problems } = readBulk(z.string().parse(text));
 	if (problems.length > 0 || settings.length === 0 || settings.length > MAX_BULK_SETTINGS)
 		throw new Error("The import has problems; its form shows them before sending");
+	const places = await Promise.all(
+		settings.map(async (setting) => ({
+			setting,
+			place: await models.vault.locate({ env: where, name: setting.name, workspaces }),
+		})),
+	);
+	const taken = places.filter(({ place }) => place === "taken");
+	if (taken.length > 0) return { taken: taken.map(({ setting }) => setting.name) };
 	const origin = originOf(await headers());
 	const outcomes = await Promise.all(
-		settings.map((setting) => importOne({ env: where, kind: as, setting, key, userId, origin })),
+		places.map(({ setting, place }) =>
+			importOne({
+				env: where,
+				kind: as,
+				workspaces,
+				setting,
+				id: idOf(place),
+				key,
+				userId,
+				origin,
+			}),
+		),
 	);
 	revalidatePath(route("adminVault"));
 	return {
@@ -121,40 +147,84 @@ export async function importEntries({
 	};
 }
 
-/** Adds the setting, or, when its name is taken, gives that entry its value. */
+/**
+ * Saves one setting of an import where it goes: a change to its entry (`id`), or, with none, a new
+ * one.
+ */
 async function importOne({
 	env,
 	kind,
+	workspaces,
 	setting,
+	id,
 	key,
 	userId,
 	origin,
 }: {
 	env: VaultEnv;
 	kind: VaultKind;
+	workspaces: string[];
 	setting: BulkSetting;
+	id: string | null;
 	key: CryptoKey;
 	userId: UserId;
 	origin: VaultOrigin;
 }): Promise<"added" | "replaced"> {
 	const { name, value } = setting;
-	const entry = { env, name, kind, value, note: null };
-	const added = await models.vault.create({ entry, key, userId, origin });
-	if (added !== null) return "added";
-	await models.vault.update({ change: { env, name, value }, key, userId, origin });
+	if (id === null) {
+		const entry = { env, name, workspaces, kind, value, note: null };
+		await models.vault.create({ entry, key, userId, origin });
+		return "added";
+	}
+	await models.vault.update({ change: { id, value }, key, userId, origin });
 	return "replaced";
 }
 
+/** The entry an import's setting replaces: its id; null for one it adds ("free"). */
+function idOf(place: { id: string } | "free" | "taken"): string | null {
+	if (typeof place === "string") return null;
+	return place.id;
+}
+
 /** Removes an entry; removing one already gone changes nothing. */
-export async function removeEntry({ env, name }: { env: string; name: string }): Promise<null> {
+export async function removeEntry({ id }: { id: string }): Promise<null> {
 	const userId = await requireAdmin();
-	await models.vault.remove({
-		slot: { env: EnvSchema.parse(env), name: VaultNameSchema.parse(name) },
+	await models.vault.remove({ id, userId, origin: originOf(await headers()) });
+	revalidatePath(route("adminVault"));
+	return null;
+}
+
+/** Declares a workspace, in every environment: true once saved, "taken" when there is one. */
+export async function addWorkspace({ form }: { form: unknown }): Promise<true | "taken"> {
+	const userId = await requireAdmin();
+	const { name } = WorkspaceFormSchema.parse(form);
+	const made = await models.vault.createWorkspace({
+		name,
+		userId,
+		origin: originOf(await headers()),
+	});
+	if (made === null) return "taken";
+	revalidatePath(route("adminVault"));
+	return true;
+}
+
+/**
+ * Removes a workspace: "removed"; "in-use" while an entry is for it; "missing" when it was
+ * removed meanwhile.
+ */
+export async function removeWorkspace({
+	name,
+}: {
+	name: string;
+}): Promise<"removed" | "in-use" | "missing"> {
+	const userId = await requireAdmin();
+	const removed = await models.vault.removeWorkspace({
+		name,
 		userId,
 		origin: originOf(await headers()),
 	});
 	revalidatePath(route("adminVault"));
-	return null;
+	return removed;
 }
 
 /**
@@ -188,8 +258,14 @@ async function requireKey(): Promise<CryptoKey> {
 	return key;
 }
 
-/** The change's value: an empty field keeps the one the entry has. */
-function newValue(value: string): { value?: string } {
-	if (value === "") return {};
+/** The change's value: null keeps the one the entry has; anything else, empty too, replaces it. */
+function newValue(value: string | null): { value?: string } {
+	if (value === null) return {};
 	return { value };
+}
+
+/** An import's one workspace as an entry's list of them: none for every workspace. */
+function workspacesOf(workspace: string | null): string[] {
+	if (workspace === null) return [];
+	return [workspace];
 }

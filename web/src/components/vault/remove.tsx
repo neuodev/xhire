@@ -25,7 +25,7 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	async function remove(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
-		const removed = await safeAsync(() => removeEntry({ env: entry.env, name: entry.name }));
+		const removed = await safeAsync(() => removeEntry({ id: entry.id }));
 		setBusy(false);
 		setFailed(removed.errored());
 		if (removed.errored()) return;

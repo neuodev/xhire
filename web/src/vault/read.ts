@@ -8,6 +8,7 @@ import {
 	type VaultEnv,
 	type VaultFilter,
 	type VaultToken,
+	type VaultWorkspace,
 } from "@xhire/db/worker";
 import { headers } from "next/headers";
 
@@ -26,8 +27,16 @@ import { originOf } from "@/vault/origin";
 /** People by user id, as Clerk knows them; one whose account is gone is missing. */
 export type People = Record<string, Person>;
 
-/** One environment's page: its entries, its tokens (newest first), and who changed them. */
-export type VaultPage = { entries: VaultEntry[]; tokens: VaultToken[]; people: People };
+/**
+ * One environment's page: its entries, every declared workspace, its tokens (newest first), and
+ * who changed them.
+ */
+export type VaultPage = {
+	entries: VaultEntry[];
+	workspaces: VaultWorkspace[];
+	tokens: VaultToken[];
+	people: People;
+};
 
 /** A page of the log, whether there is a later one, and the people and tokens it names. */
 export type LogPage = {
@@ -48,8 +57,9 @@ export async function readVault({
 	const key = await readVaultKey();
 	if (key === null) return null;
 	const origin = originOf(await headers());
-	const [entries, tokens] = await Promise.all([
+	const [entries, workspaces, tokens] = await Promise.all([
 		models.vault.entries({ env, key, userId, origin }),
+		models.vault.workspaces(),
 		models.vault.tokens(),
 	]);
 	const own = tokens.filter((token) => token.env === env);
@@ -57,7 +67,7 @@ export async function readVault({
 		...entries.map((entry) => entry.updatedBy),
 		...own.flatMap((token) => [token.createdBy, token.revokedBy]),
 	];
-	return { entries, tokens: own, people: await peopleOf(ids) };
+	return { entries, workspaces, tokens: own, people: await peopleOf(ids) };
 }
 
 /** A page of the log, from 1, filtered as asked. */

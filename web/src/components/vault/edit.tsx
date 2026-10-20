@@ -1,7 +1,7 @@
 "use client";
 
 import { safeAsync } from "@xhire/common";
-import type { VaultEntry } from "@xhire/db/schemas";
+import type { VaultEntry, VaultWorkspace } from "@xhire/db/schemas";
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,16 +10,24 @@ import { useState } from "react";
 import { Button } from "@/components/common/button";
 import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
 import { Modal } from "@/components/vault/modal";
+import { WorkspacePicker } from "@/components/vault/picker";
 import { type ChangeForm, ChangeFormSchema } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { changeEntry } from "@/server/vault";
 
 /**
- * Changes a setting's value, its note, or both. A secret's value field starts empty, as the
- * secret is never sent here, and left empty keeps the saved one; a variable's starts with its
- * value. Each opening starts from the setting as it is now.
+ * Changes a setting's value, the workspaces it is for, its note, or any of them. A secret's value
+ * field starts empty, as the secret is never sent here, and left empty keeps the saved one; a
+ * variable's starts with its value, and whatever it holds is saved, empty too. Each opening starts
+ * from the setting as it is now.
  */
-export function EditEntry({ entry }: { entry: VaultEntry }) {
+export function EditEntry({
+	entry,
+	workspaces,
+}: {
+	entry: VaultEntry;
+	workspaces: VaultWorkspace[];
+}) {
 	const t = useTranslations("admin.vault");
 	const [open, setOpen] = useState(false);
 	const [opened, setOpened] = useState(0);
@@ -43,13 +51,26 @@ export function EditEntry({ entry }: { entry: VaultEntry }) {
 				<Pencil className="size-4" aria-hidden />
 			</Button>
 			<Modal open={open} onOpenChange={setOpen} title={label}>
-				<EditForm key={opened} entry={entry} onDone={() => setOpen(false)} />
+				<EditForm
+					key={opened}
+					entry={entry}
+					workspaces={workspaces}
+					onDone={() => setOpen(false)}
+				/>
 			</Modal>
 		</>
 	);
 }
 
-function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
+function EditForm({
+	entry,
+	workspaces,
+	onDone,
+}: {
+	entry: VaultEntry;
+	workspaces: VaultWorkspace[];
+	onDone(): void;
+}) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
@@ -62,12 +83,14 @@ function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
 		defaults: defaultsOf(entry),
 		onSubmit: async (values) => {
 			setBusy(true);
-			const changed = await safeAsync(() =>
-				changeEntry({ env: entry.env, name: entry.name, form: values }),
-			);
+			const change = { ...values, value: sentValue(entry, values.value) };
+			const changed = await safeAsync(() => changeEntry({ id: entry.id, form: change }));
 			setBusy(false);
 			if (changed.errored()) return setFailure(t("errors.failed"));
-			if (changed.unwrap() === "missing") return setFailure(t("errors.missing"));
+			const outcome = changed.unwrap();
+			if (outcome === "missing") return setFailure(t("errors.missing"));
+			if (outcome === "taken")
+				return setFailure(t("errors.taken", { env: t(`envs.${entry.env}`) }));
 			router.refresh();
 			onDone();
 		},
@@ -83,8 +106,16 @@ function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${entry.kind}.value`)}
-				hint={t("form.keepValue")}
+				hint={secret ? t("form.keepValue") : undefined}
 				error={message(form.errors.value)}
+			/>
+			<WorkspacePicker
+				label={t("workspaces.label")}
+				hint={t("workspaces.hint")}
+				workspaces={workspaces}
+				chosen={form.state.workspaces}
+				onChosen={(chosen) => form.set("workspaces", chosen)}
+				several
 			/>
 			<TextField
 				id="vault-note"
@@ -105,9 +136,22 @@ function EditForm({ entry, onDone }: { entry: VaultEntry; onDone(): void }) {
 	);
 }
 
-/** The form as it opens: a variable's value, a secret's never; the note, or nothing. */
+/**
+ * The value the form sends: a variable's field as it is, emptied too; a secret's, or null to keep
+ * the saved one when the field is left empty, as it starts.
+ *   variable, ""      → ""        (now empty)
+ *   secret, ""        → null      (kept)
+ *   secret, "sk-new"  → "sk-new"
+ */
+function sentValue(entry: VaultEntry, value: string): string | null {
+	if (entry.kind === "secret" && value === "") return null;
+	return value;
+}
+
+/** The form as it opens: a variable's value, a secret's never; its workspaces; its note, or none. */
 function defaultsOf(entry: VaultEntry): ChangeForm {
 	const note = entry.note === null ? "" : entry.note;
-	if (entry.value === null) return { value: "", note };
-	return { value: entry.value, note };
+	const { workspaces } = entry;
+	if (entry.value === null) return { value: "", workspaces, note };
+	return { value: entry.value, workspaces, note };
 }

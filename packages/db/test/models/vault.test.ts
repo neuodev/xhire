@@ -4,9 +4,18 @@ import { describe, expect, it } from "vitest";
 import { vaultKey } from "@/cipher";
 import { db } from "@/db";
 import { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS, Vault } from "@/models/vault";
-import type { NewVaultEntry, VaultEnv, VaultFilter, VaultOrigin, VaultSlot } from "@/schemas/vault";
+import type {
+	NewVaultEntry,
+	VaultEntry,
+	VaultEnv,
+	VaultFilter,
+	VaultOrigin,
+} from "@/schemas/vault";
 
 const vault = new Vault();
+
+/** What a pull asks for when the test is about something else (a refusal, the log). */
+const NAMES = ["APP_URL"];
 
 /** The key every test seals under. */
 const key = await vaultKey("0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0");
@@ -29,6 +38,14 @@ function newName(): string {
 	return `KEY_${crypto.randomUUID().replaceAll("-", "").toUpperCase()}`;
 }
 
+/** Declares a workspace no other test uses, "ws-3f9a…", and gives its name. */
+async function workspace(): Promise<string> {
+	const name = `ws-${crypto.randomUUID().slice(0, 8)}`;
+	const made = await vault.createWorkspace({ name, userId: newUserId(), origin: origin() });
+	if (made === null) throw new Error("the workspace should have been declared");
+	return made.name;
+}
+
 /** The log rows of one request, by its ray id, oldest first. */
 function logOf(from: VaultOrigin) {
 	return db
@@ -39,23 +56,27 @@ function logOf(from: VaultOrigin) {
 		.execute();
 }
 
-/** Adds an entry under a fresh name, as a fresh admin. */
+/** Adds an entry, under a fresh name unless given one, as a fresh admin. */
 async function add({
 	env = "local",
+	name = newName(),
+	workspaces = [],
 	kind = "variable",
 	value = "http://localhost:3000",
 }: {
 	env?: VaultEnv;
+	name?: string;
+	workspaces?: string[];
 	kind?: NewVaultEntry["kind"];
 	value?: string;
-} = {}) {
+} = {}): Promise<VaultEntry> {
 	const entry = await vault.create({
-		entry: { env, name: newName(), kind, value, note: null },
+		entry: { env, name, workspaces, kind, value, note: null },
 		key,
 		userId: newUserId(),
 		origin: origin(),
 	});
-	if (entry === null) throw new Error("the entry should have been added");
+	if (entry === "taken") throw new Error("the entry should have been added");
 	return entry;
 }
 
@@ -68,8 +89,22 @@ function token(env: VaultEnv) {
 	});
 }
 
+/** Pulls the names for the workspace with a fresh token for the environment. */
+async function pull({
+	env,
+	workspace,
+	names,
+}: {
+	env: VaultEnv;
+	workspace: string | null;
+	names: string[];
+}) {
+	const { secret } = await token(env);
+	return vault.pull({ token: secret, workspace, names, key, origin: origin() });
+}
+
 describe("Vault.create", () => {
-	it("adds a variable, shows its value, and logs it as the admin's", async () => {
+	it("adds a variable for every workspace, shows its value, and logs it as the admin's", async () => {
 		const userId = newUserId();
 		const from = origin();
 		const name = newName();
@@ -77,6 +112,7 @@ describe("Vault.create", () => {
 			entry: {
 				env: "staging",
 				name,
+				workspaces: [],
 				kind: "variable",
 				value: "https://staging.xhire.net",
 				note: "Web's origin",
@@ -88,8 +124,10 @@ describe("Vault.create", () => {
 		expect(entry).toMatchObject({
 			env: "staging",
 			name,
+			workspaces: [],
 			kind: "variable",
 			value: "https://staging.xhire.net",
+			hint: null,
 			note: "Web's origin",
 			createdBy: userId,
 			updatedBy: userId,
@@ -101,6 +139,7 @@ describe("Vault.create", () => {
 				tokenId: null,
 				env: "staging",
 				name,
+				workspace: null,
 				ip: "197.34.1.20",
 				country: "EG",
 				userAgent: "curl/8.7.1",
@@ -108,9 +147,21 @@ describe("Vault.create", () => {
 		]);
 	});
 
+	it("adds an entry for some workspaces, which it lists by name", async () => {
+		const [web, engine] = [await workspace(), await workspace()];
+		const entry = await add({ workspaces: [web, engine] });
+		expect(entry.workspaces).toEqual([web, engine].sort());
+	});
+
+	it("shows a long secret only by its last 4 characters", async () => {
+		const entry = await add({ kind: "secret", value: "sk-ant-api03-abcdefgh-a1b2" });
+		expect(entry).toMatchObject({ value: null, hint: "a1b2" });
+	});
+
 	it("adds a secret without ever showing it, and keeps it encrypted", async () => {
 		const entry = await add({ kind: "secret", value: "sk-ant-plain" });
-		expect(entry.value).toBeNull();
+		// 12 characters: too short to give any of it away.
+		expect(entry).toMatchObject({ value: null, hint: null });
 		const row = await db
 			.selectFrom("vaultEntries")
 			.select("sealed")
@@ -119,33 +170,54 @@ describe("Vault.create", () => {
 		expect(row.sealed).not.toContain("sk-ant-plain");
 	});
 
-	it("adds nothing, and logs nothing, when the environment has the name", async () => {
-		const entry = await add();
+	it("keeps an empty value", async () => {
+		expect(await add({ value: "" })).toMatchObject({ value: "", hint: null });
+	});
+
+	it("gives the same name different values for workspaces that do not overlap", async () => {
+		const [web, agents] = [await workspace(), await workspace()];
+		const name = newName();
+		await add({ name });
+		await add({ name, workspaces: [web] });
+		await add({ name, workspaces: [agents] });
+		const rows = await db
+			.selectFrom("vaultEntries")
+			.select("id")
+			.where("name", "=", name)
+			.execute();
+		expect(rows).toHaveLength(3);
+	});
+
+	it.each([
+		["for every workspace twice", [], []],
+		["for a workspace twice", ["a"], ["a"]],
+		["for overlapping workspaces", ["a"], ["a", "b"]],
+	])("adds nothing, and logs nothing, %s", async (_, first, second) => {
+		const [a, b] = [await workspace(), await workspace()];
+		const named = (list: string[]) => list.map((each) => (each === "a" ? a : b));
+		const name = newName();
+		await add({ name, workspaces: named(first) });
 		const from = origin();
 		const again = await vault.create({
-			entry: { env: "local", name: entry.name, kind: "secret", value: "other", note: null },
+			entry: {
+				env: "local",
+				name,
+				workspaces: named(second),
+				kind: "secret",
+				value: "x",
+				note: null,
+			},
 			key,
 			userId: newUserId(),
 			origin: from,
 		});
-		expect(again).toBeNull();
+		expect(again).toBe("taken");
 		expect(await logOf(from)).toEqual([]);
 	});
 
 	it("takes the same name in another environment", async () => {
 		const entry = await add({ env: "local" });
-		const other = await vault.create({
-			entry: {
-				env: "production",
-				name: entry.name,
-				kind: "variable",
-				value: "https://xhire.net",
-				note: null,
-			},
-			key,
-			userId: newUserId(),
-			origin: origin(),
-		});
+		const other = await add({ env: "production", name: entry.name, value: "https://xhire.net" });
 		expect(other).toMatchObject({
 			env: "production",
 			name: entry.name,
@@ -156,11 +228,13 @@ describe("Vault.create", () => {
 	it.each([
 		["a lower case name", { name: "app_url" }],
 		["a value with a line break", { value: "one\ntwo" }],
-		["an empty value", { value: "" }],
+		["a workspace twice", { workspaces: ["web", "web"] }],
+		["a workspace not in kebab-case", { workspaces: ["Web"] }],
 	])("refuses %s", async (_, wrong) => {
 		const entry: NewVaultEntry = {
 			env: "local",
 			name: newName(),
+			workspaces: [],
 			kind: "variable",
 			value: "v",
 			note: null,
@@ -170,23 +244,24 @@ describe("Vault.create", () => {
 			vault.create({ entry, key, userId: newUserId(), origin: origin() }),
 		).rejects.toThrow();
 	});
+
+	it("refuses a workspace no one declared", async () => {
+		await expect(add({ workspaces: ["never-declared"] })).rejects.toThrow();
+	});
 });
 
 describe("Vault.entries", () => {
-	it("lists the environment's entries by name, variables' values only, and logs the view", async () => {
-		const secret = await add({ env: "production", kind: "secret" });
-		const variable = await add({ env: "production", value: "https://xhire.net" });
+	it("lists the environment's entries by name, for every workspace first, and logs the view", async () => {
+		const web = await workspace();
+		const name = newName();
+		const scoped = await add({ env: "production", name, workspaces: [web], kind: "secret" });
+		const everyone = await add({ env: "production", name, value: "https://xhire.net" });
 		await add({ env: "staging" });
 		const userId = newUserId();
 		const from = origin();
 		const entries = await vault.entries({ env: "production", key, userId, origin: from });
-		const mine = entries.filter((entry) => [secret.id, variable.id].includes(entry.id));
-		expect(mine).toEqual(
-			[secret, variable].sort((first, second) => first.name.localeCompare(second.name)),
-		);
 		expect(entries.every((entry) => entry.env === "production")).toBe(true);
-		expect(mine.find((entry) => entry.id === secret.id)?.value).toBeNull();
-		expect(mine.find((entry) => entry.id === variable.id)?.value).toBe("https://xhire.net");
+		expect(entries.filter((entry) => entry.name === name)).toEqual([everyone, scoped]);
 		expect(await logOf(from)).toMatchObject([
 			{ action: "view", userId, env: "production", name: null },
 		]);
@@ -199,14 +274,13 @@ describe("Vault.update", () => {
 		const userId = newUserId();
 		const from = origin();
 		const updated = await vault.update({
-			change: { env: "local", name: entry.name, value: "http://localhost:4000" },
+			change: { id: entry.id, value: "http://localhost:4000" },
 			key,
 			userId,
 			origin: from,
 		});
 		expect(updated).toMatchObject({
 			value: "http://localhost:4000",
-			note: null,
 			kind: "variable",
 			createdBy: entry.createdBy,
 			updatedBy: userId,
@@ -217,7 +291,7 @@ describe("Vault.update", () => {
 	it("replaces a secret's value without showing it", async () => {
 		const entry = await add({ kind: "secret", value: "old" });
 		const updated = await vault.update({
-			change: { env: "local", name: entry.name, value: "new" },
+			change: { id: entry.id, value: "new" },
 			key,
 			userId: newUserId(),
 			origin: origin(),
@@ -225,17 +299,28 @@ describe("Vault.update", () => {
 		expect(updated).toMatchObject({ kind: "secret", value: null });
 	});
 
+	it("empties a value", async () => {
+		const entry = await add();
+		const updated = await vault.update({
+			change: { id: entry.id, value: "" },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(updated).toMatchObject({ value: "" });
+	});
+
 	it("sets and clears the note, keeping the value", async () => {
 		const entry = await add();
 		const noted = await vault.update({
-			change: { env: "local", name: entry.name, note: "  From Clerk's dashboard  " },
+			change: { id: entry.id, note: "  From Clerk's dashboard  " },
 			key,
 			userId: newUserId(),
 			origin: origin(),
 		});
 		expect(noted).toMatchObject({ note: "From Clerk's dashboard", value: entry.value });
 		const cleared = await vault.update({
-			change: { env: "local", name: entry.name, note: null },
+			change: { id: entry.id, note: null },
 			key,
 			userId: newUserId(),
 			origin: origin(),
@@ -243,97 +328,157 @@ describe("Vault.update", () => {
 		expect(cleared).toMatchObject({ note: null, value: entry.value });
 	});
 
-	it("gives null, and logs nothing, when there is no such entry", async () => {
-		const from = origin();
+	it("moves an entry to other workspaces, and back to every one", async () => {
+		const [web, agents] = [await workspace(), await workspace()];
+		const entry = await add({ workspaces: [web] });
+		const moved = await vault.update({
+			change: { id: entry.id, workspaces: [agents] },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(moved).toMatchObject({ workspaces: [agents], value: entry.value });
+		const everyone = await vault.update({
+			change: { id: entry.id, workspaces: [] },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(everyone).toMatchObject({ workspaces: [] });
+	});
+
+	it("keeps an entry's workspaces when a change does not name them", async () => {
+		const web = await workspace();
+		const entry = await add({ workspaces: [web] });
 		const updated = await vault.update({
-			change: { env: "local", name: newName(), value: "v" },
+			change: { id: entry.id, value: "x" },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(updated).toMatchObject({ workspaces: [web] });
+	});
+
+	it("refuses, and logs nothing for, workspaces another entry of the name is for", async () => {
+		const [web, agents] = [await workspace(), await workspace()];
+		const name = newName();
+		await add({ name, workspaces: [web] });
+		const entry = await add({ name, workspaces: [agents] });
+		const from = origin();
+		const moved = await vault.update({
+			change: { id: entry.id, workspaces: [agents, web] },
 			key,
 			userId: newUserId(),
 			origin: from,
 		});
-		expect(updated).toBeNull();
+		expect(moved).toBe("taken");
+		expect(await logOf(from)).toEqual([]);
+	});
+
+	it("gives missing, and logs nothing, when there is no such entry", async () => {
+		const from = origin();
+		const updated = await vault.update({
+			change: { id: crypto.randomUUID(), value: "v" },
+			key,
+			userId: newUserId(),
+			origin: from,
+		});
+		expect(updated).toBe("missing");
 		expect(await logOf(from)).toEqual([]);
 	});
 
 	it("refuses a change that changes nothing", async () => {
 		const entry = await add();
 		await expect(
-			vault.update({
-				change: { env: "local", name: entry.name },
-				key,
-				userId: newUserId(),
-				origin: origin(),
-			}),
-		).rejects.toThrow("A change sets a value, a note, or both");
-	});
-});
-
-describe("Vault.generate", () => {
-	it("makes a new secret, shows its value this once, and logs it", async () => {
-		const userId = newUserId();
-		const from = origin();
-		const name = newName();
-		const { entry, value } = await vault.generate({
-			slot: { env: "staging", name },
-			key,
-			userId,
-			origin: from,
-		});
-		expect(value).toMatch(/^[0-9a-f]{64}$/);
-		expect(entry).toMatchObject({ env: "staging", name, kind: "secret", value: null, note: null });
-		expect(await logOf(from)).toMatchObject([{ action: "generate", userId, env: "staging", name }]);
-		const { secret } = await token("staging");
-		const pulled = await vault.pull({ token: secret, key, origin: origin() });
-		expect(pulled?.values[name]).toBe(value);
-	});
-
-	it("replaces an existing entry's value, keeping its kind and note", async () => {
-		const entry = await vault.create({
-			entry: { env: "local", name: newName(), kind: "variable", value: "old", note: "Kept" },
-			key,
-			userId: newUserId(),
-			origin: origin(),
-		});
-		if (entry === null) throw new Error("the entry should have been added");
-		const userId = newUserId();
-		const { entry: replaced, value } = await vault.generate({
-			slot: { env: "local", name: entry.name },
-			key,
-			userId,
-			origin: origin(),
-		});
-		expect(replaced).toMatchObject({
-			id: entry.id,
-			kind: "variable",
-			value,
-			note: "Kept",
-			createdBy: entry.createdBy,
-			updatedBy: userId,
-		});
+			vault.update({ change: { id: entry.id }, key, userId: newUserId(), origin: origin() }),
+		).rejects.toThrow("A change sets a value, a note, workspaces, or some of them");
 	});
 });
 
 describe("Vault.remove", () => {
-	it("removes the entry, as the admin, and logs it", async () => {
-		const entry = await add();
+	it("removes the entry and its workspaces, as the admin, and logs it", async () => {
+		const web = await workspace();
+		const entry = await add({ workspaces: [web] });
 		const userId = newUserId();
 		const from = origin();
-		const slot: VaultSlot = { env: "local", name: entry.name };
-		expect(await vault.remove({ slot, userId, origin: from })).toBe(true);
+		expect(await vault.remove({ id: entry.id, userId, origin: from })).toBe(true);
 		expect(await logOf(from)).toMatchObject([{ action: "delete", userId, name: entry.name }]);
 		const left = await db
-			.selectFrom("vaultEntries")
-			.select("id")
-			.where("id", "=", entry.id)
+			.selectFrom("vaultEntryWorkspaces")
+			.select("entryId")
+			.where("entryId", "=", entry.id)
 			.executeTakeFirst();
 		expect(left).toBeUndefined();
 	});
 
 	it("gives false, and logs nothing, when there is no such entry", async () => {
 		const from = origin();
-		const slot: VaultSlot = { env: "local", name: newName() };
-		expect(await vault.remove({ slot, userId: newUserId(), origin: from })).toBe(false);
+		expect(await vault.remove({ id: crypto.randomUUID(), userId: newUserId(), origin: from })).toBe(
+			false,
+		);
 		expect(await logOf(from)).toEqual([]);
+	});
+});
+
+describe("Vault.locate", () => {
+	it("finds the entry for exactly the workspaces, else says whether one can be added", async () => {
+		const [agents, web] = [await workspace(), await workspace()];
+		const name = newName();
+		const entry = await add({ name, workspaces: [agents] });
+		const locate = (workspaces: string[]) => vault.locate({ env: "local", name, workspaces });
+		expect(await locate([agents])).toEqual({ id: entry.id });
+		expect(await locate([web])).toBe("free");
+		expect(await locate([])).toBe("free");
+		expect(await locate([web, agents])).toBe("taken");
+	});
+});
+
+describe("Vault workspaces", () => {
+	it("declares a workspace, lists it, and logs it", async () => {
+		const userId = newUserId();
+		const from = origin();
+		const name = `ws-${crypto.randomUUID().slice(0, 8)}`;
+		const made = await vault.createWorkspace({ name, userId, origin: from });
+		expect(made).toMatchObject({ name, createdBy: userId });
+		expect((await vault.workspaces()).map((each) => each.name)).toContain(name);
+		expect(await logOf(from)).toMatchObject([
+			{ action: "create-workspace", userId, workspace: name, env: null },
+		]);
+	});
+
+	it("gives null, and logs nothing, for a workspace already declared", async () => {
+		const name = await workspace();
+		const from = origin();
+		expect(await vault.createWorkspace({ name, userId: newUserId(), origin: from })).toBeNull();
+		expect(await logOf(from)).toEqual([]);
+	});
+
+	it("keeps a workspace an entry is for", async () => {
+		const name = await workspace();
+		await add({ workspaces: [name] });
+		const from = origin();
+		expect(await vault.removeWorkspace({ name, userId: newUserId(), origin: from })).toBe("in-use");
+		expect(await logOf(from)).toEqual([]);
+	});
+
+	it("removes a workspace no entry is for, and logs it", async () => {
+		const name = await workspace();
+		const userId = newUserId();
+		const from = origin();
+		expect(await vault.removeWorkspace({ name, userId, origin: from })).toBe("removed");
+		expect((await vault.workspaces()).map((each) => each.name)).not.toContain(name);
+		expect(await logOf(from)).toMatchObject([
+			{ action: "delete-workspace", userId, workspace: name },
+		]);
+	});
+
+	it("gives missing for a workspace no one declared", async () => {
+		const removed = await vault.removeWorkspace({
+			name: "never-declared",
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(removed).toBe("missing");
 	});
 });
 
@@ -408,50 +553,110 @@ describe("Vault.revokeToken", () => {
 });
 
 describe("Vault.pull", () => {
-	it("gives every value in the token's environment, secrets too, and logs each", async () => {
+	it("gives the named values in the token's environment, secrets too, and logs each", async () => {
 		const secret = await add({ env: "staging", kind: "secret", value: "sk-ant-staging" });
 		const variable = await add({ env: "staging", value: "https://staging.xhire.net" });
 		const elsewhere = await add({ env: "local" });
 		const { token: made, secret: pulling } = await token("staging");
 		const from = origin();
-		const pulled = await vault.pull({ token: pulling, key, origin: from });
-		if (pulled === null) throw new Error("the token should have pulled");
-		expect(pulled.env).toBe("staging");
-		expect(pulled.values).toMatchObject({
-			[secret.name]: "sk-ant-staging",
-			[variable.name]: "https://staging.xhire.net",
+		const names = [secret.name, variable.name, elsewhere.name];
+		const pulled = await vault.pull({ token: pulling, workspace: null, names, key, origin: from });
+		expect(pulled).toEqual({
+			env: "staging",
+			workspace: null,
+			values: { [secret.name]: "sk-ant-staging", [variable.name]: "https://staging.xhire.net" },
 		});
-		expect(pulled.values).not.toHaveProperty(elsewhere.name);
 		const log = await logOf(from);
 		expect(log.every((row) => row.action === "pull" && row.tokenId === made.id)).toBe(true);
 		expect(log.every((row) => row.userId === null && row.env === "staging")).toBe(true);
-		expect(log.map((row) => row.name)).toEqual(
-			expect.arrayContaining([secret.name, variable.name]),
-		);
-		expect(log).toHaveLength(Object.keys(pulled.values).length);
+		expect(log.map((row) => row.name).sort()).toEqual([secret.name, variable.name].sort());
 		const [used] = (await vault.tokens()).filter((each) => each.id === made.id);
 		expect(used?.lastUsedAt).toEqual(expect.any(Number));
 	});
 
-	it("logs a pull that found nothing once, with no name", async () => {
-		// Production emptied: the tests before this one are done with it, and none after use it.
-		const { secret } = await vault.createToken({
-			token: { name: "Empty", env: "production" },
-			userId: newUserId(),
-			origin: origin(),
-		});
-		await db.deleteFrom("vaultEntries").where("env", "=", "production").execute();
+	it("gives a workspace its own value, else the one for every workspace", async () => {
+		const [agents, web, engine] = [await workspace(), await workspace(), await workspace()];
+		const name = newName();
+		await add({ env: "staging", name, value: "ws://localhost:7880" });
+		await add({ env: "staging", name, workspaces: [agents, engine], value: "ws://livekit:7880" });
+		const forAgents = await pull({ env: "staging", workspace: agents, names: [name] });
+		expect(forAgents?.values).toEqual({ [name]: "ws://livekit:7880" });
+		const forEngine = await pull({ env: "staging", workspace: engine, names: [name] });
+		expect(forEngine?.values).toEqual({ [name]: "ws://livekit:7880" });
+		const forWeb = await pull({ env: "staging", workspace: web, names: [name] });
+		expect(forWeb?.values).toEqual({ [name]: "ws://localhost:7880" });
+		const forNone = await pull({ env: "staging", workspace: null, names: [name] });
+		expect(forNone?.values).toEqual({ [name]: "ws://localhost:7880" });
+	});
+
+	it("gives other workspaces nothing for a name only some workspaces have", async () => {
+		const [web, engine] = [await workspace(), await workspace()];
+		const name = newName();
+		await add({ env: "staging", name, workspaces: [web] });
+		expect((await pull({ env: "staging", workspace: engine, names: [name] }))?.values).toEqual({});
+		expect((await pull({ env: "staging", workspace: null, names: [name] }))?.values).toEqual({});
+	});
+
+	it("logs the workspace a pull asked for", async () => {
+		const web = await workspace();
+		const entry = await add({ env: "staging" });
+		const { secret } = await token("staging");
 		const from = origin();
-		expect(await vault.pull({ token: secret, key, origin: from })).toEqual({
-			env: "production",
-			values: {},
+		await vault.pull({ token: secret, workspace: web, names: [entry.name], key, origin: from });
+		expect(await logOf(from)).toMatchObject([{ action: "pull", name: entry.name, workspace: web }]);
+	});
+
+	it("gives, and logs, nothing that was not asked for", async () => {
+		const asked = await add({ env: "staging" });
+		const other = await add({ env: "staging" });
+		const { secret } = await token("staging");
+		const from = origin();
+		const pulled = await vault.pull({
+			token: secret,
+			workspace: null,
+			names: [asked.name],
+			key,
+			origin: from,
 		});
+		expect(pulled?.values).not.toHaveProperty(other.name);
+		expect((await logOf(from)).map((row) => row.name)).toEqual([asked.name]);
+	});
+
+	it("logs a pull that found nothing once, with no name", async () => {
+		const { secret } = await token("production");
+		const from = origin();
+		const pulled = await vault.pull({
+			token: secret,
+			workspace: null,
+			names: [newName()],
+			key,
+			origin: from,
+		});
+		expect(pulled).toEqual({ env: "production", workspace: null, values: {} });
 		expect(await logOf(from)).toMatchObject([{ action: "pull", name: null, env: "production" }]);
+	});
+
+	it.each([
+		["no names", { names: [] }],
+		["a name no env file could hold", { names: ["app-url"] }],
+		["a workspace not in kebab-case", { names: NAMES, workspace: "Web" }],
+	])("refuses a pull asking for %s", async (_, asked) => {
+		const { secret } = await token("local");
+		await expect(
+			vault.pull({ token: secret, workspace: null, key, origin: origin(), ...asked }),
+		).rejects.toThrow();
 	});
 
 	it("refuses an unknown token, and logs the denial", async () => {
 		const from = origin();
-		expect(await vault.pull({ token: "xv_nope", key, origin: from })).toBeNull();
+		const pulled = await vault.pull({
+			token: "xv_nope",
+			workspace: null,
+			names: NAMES,
+			key,
+			origin: from,
+		});
+		expect(pulled).toBeNull();
 		expect(await logOf(from)).toMatchObject([
 			{ action: "deny", userId: null, tokenId: null, env: null, name: null, ip: "197.34.1.20" },
 		]);
@@ -461,7 +666,14 @@ describe("Vault.pull", () => {
 		const { token: made, secret } = await token("local");
 		await vault.revokeToken({ id: made.id, userId: newUserId(), origin: origin() });
 		const from = origin();
-		expect(await vault.pull({ token: secret, key, origin: from })).toBeNull();
+		const pulled = await vault.pull({
+			token: secret,
+			workspace: null,
+			names: NAMES,
+			key,
+			origin: from,
+		});
+		expect(pulled).toBeNull();
 		expect(await logOf(from)).toMatchObject([
 			{ action: "deny", tokenId: made.id, env: "local", userId: null },
 		]);
@@ -490,7 +702,7 @@ describe("the log's rotation", () => {
 	it("deletes what is older than the retention as it logs, and keeps the rest", async () => {
 		const expired = await deniedDaysAgo(LOG_RETENTION_DAYS + 1);
 		const kept = await deniedDaysAgo(LOG_RETENTION_DAYS - 1);
-		await vault.pull({ token: "xv_nope", key, origin: origin() });
+		await vault.pull({ token: "xv_nope", workspace: null, names: NAMES, key, origin: origin() });
 		expect(await logOf(expired)).toEqual([]);
 		expect(await logOf(kept)).toHaveLength(1);
 	});
@@ -507,7 +719,7 @@ describe("Vault.access", () => {
 		const rays: (string | null)[] = [];
 		// One after another, so the log's order is theirs.
 		for (const from of Array.from({ length: ACCESS_PAGE_SIZE + 1 }, origin)) {
-			await vault.pull({ token: "xv_nope", key, origin: from });
+			await vault.pull({ token: "xv_nope", workspace: null, names: NAMES, key, origin: from });
 			rays.push(from.ray);
 		}
 		const filter: VaultFilter = { env: null, action: "deny" };

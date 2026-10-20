@@ -1,14 +1,26 @@
-import { MAX_NAME_LENGTH, MAX_NOTE_LENGTH, MAX_VALUE_LENGTH, VAULT_KINDS } from "@xhire/db/schemas";
+import {
+	MAX_NAME_LENGTH,
+	MAX_NOTE_LENGTH,
+	MAX_VALUE_LENGTH,
+	MAX_WORKSPACE_LENGTH,
+	VAULT_KINDS,
+} from "@xhire/db/schemas";
 import { z } from "zod";
 
 /**
  * The vault's forms, as an admin fills them in, checked in the browser as they are sent and
  * again by the server actions (server/vault.ts). An empty note is no note; an empty value, when
- * changing an entry, keeps the one it has.
+ * changing a secret, keeps the one it has; no workspaces is every workspace.
  */
 
 /** What can be wrong with a field, as the key of its message (vault.errors.*). */
-export const VAULT_ERRORS = ["required", "nameFormat", "oneLine", "tooLong"] as const;
+export const VAULT_ERRORS = [
+	"required",
+	"nameFormat",
+	"workspaceFormat",
+	"oneLine",
+	"tooLong",
+] as const;
 
 export type VaultError = (typeof VAULT_ERRORS)[number];
 
@@ -33,25 +45,51 @@ const ValueField = z
 
 const NoteField = z.string().trim().max(MAX_NOTE_LENGTH, error("tooLong"));
 
-/** A new entry: its name, kind and value, and what it is for (optional). */
+/** The workspaces an entry is for, picked from the declared ones; none is every workspace. */
+const WorkspacesField = z.array(z.string());
+
+/**
+ * A new entry: its name, kind and value, the workspaces it is for, and what it is for (optional).
+ * The value may be empty: `REDIS_PASSWORD=` is a setting too.
+ */
 export const EntryFormSchema = z.strictObject({
 	name: NameField,
 	kind: z.enum(VAULT_KINDS),
-	value: ValueField.min(1, error("required")),
+	value: ValueField,
+	workspaces: WorkspacesField,
 	note: NoteField,
 });
 
 export type EntryForm = z.infer<typeof EntryFormSchema>;
 
-export const NEW_ENTRY: EntryForm = { name: "", kind: "secret", value: "", note: "" };
+export const NEW_ENTRY: EntryForm = {
+	name: "",
+	kind: "secret",
+	value: "",
+	workspaces: [],
+	note: "",
+};
 
-/** A change to an entry: a new value (empty keeps the one it has), and its note. */
+/** A change to an entry, as its form holds it: the value field's text, its workspaces, its note. */
 export const ChangeFormSchema = z.strictObject({
 	value: ValueField,
+	workspaces: WorkspacesField,
 	note: NoteField,
 });
 
 export type ChangeForm = z.infer<typeof ChangeFormSchema>;
+
+/**
+ * A change as the form sends it: the new value, or null to keep the saved one (a secret's empty
+ * field, as its value is never shown to start from), its workspaces, and the note.
+ */
+export const ChangeSchema = z.strictObject({
+	value: ValueField.nullable(),
+	workspaces: WorkspacesField,
+	note: NoteField,
+});
+
+export type Change = z.infer<typeof ChangeSchema>;
 
 /** A new token: whose or what it is. */
 export const TokenFormSchema = z.strictObject({
@@ -61,3 +99,20 @@ export const TokenFormSchema = z.strictObject({
 export type TokenForm = z.infer<typeof TokenFormSchema>;
 
 export const NEW_TOKEN: TokenForm = { name: "" };
+
+/**
+ * A new workspace: its name, lower kebab-case from a letter.
+ *   "web", "job-board" → valid;  "Web", "job_board" → "workspaceFormat"
+ */
+export const WorkspaceFormSchema = z.strictObject({
+	name: z
+		.string()
+		.trim()
+		.min(1, error("required"))
+		.max(MAX_WORKSPACE_LENGTH, error("tooLong"))
+		.regex(/^[a-z][a-z0-9-]*$/u, error("workspaceFormat")),
+});
+
+export type WorkspaceForm = z.infer<typeof WorkspaceFormSchema>;
+
+export const NEW_WORKSPACE: WorkspaceForm = { name: "" };

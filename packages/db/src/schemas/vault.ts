@@ -2,14 +2,38 @@ import { UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * Our vault (migrations/0027_vault.sql): the settings each environment runs with, the tokens
- * that pull them, and the log of every access to either.
+ * Our vault (migrations/0027_vault.sql, 0028_vault_workspaces.sql): the settings each environment
+ * runs with, the tokens that pull them, and the log of every access to either.
  */
 
 /** The environments the vault keeps settings for. */
 export const VAULT_ENVS = ["production", "staging", "local"] as const;
 
 export type VaultEnv = (typeof VAULT_ENVS)[number];
+
+/** The longest a workspace's name is, in characters. */
+export const MAX_WORKSPACE_LENGTH = 64;
+
+/**
+ * A workspace's name, as our admins declare it: lower kebab-case, from a letter. A setting is for
+ * some workspaces within its environment, or for every one; one for a workspace takes the place
+ * of the one for every workspace there. ./start.sh gives each env file its folder's workspace
+ * (engine/.env, "engine").
+ *   "web", "engine", "job-board" → valid;  "Web", "2fa", "job_board" → invalid
+ */
+export const VaultWorkspaceNameSchema = z
+	.string()
+	.max(MAX_WORKSPACE_LENGTH)
+	.regex(/^[a-z][a-z0-9-]*$/);
+
+/** A workspace our admins declared, and who did when. */
+export const VaultWorkspaceSchema = z.strictObject({
+	name: VaultWorkspaceNameSchema,
+	createdBy: UserIdSchema,
+	createdAt: z.number().int(),
+});
+
+export type VaultWorkspace = z.infer<typeof VaultWorkspaceSchema>;
 
 /** A secret is never shown once saved; a variable's value is. */
 export const VAULT_KINDS = ["secret", "variable"] as const;
@@ -22,11 +46,14 @@ export type VaultKind = (typeof VAULT_KINDS)[number];
  *   pull          a token read one entry's value, as ./start.sh does
  *   create        an admin added an entry
  *   update        an admin changed an entry's value or note
- *   generate      an admin had a fresh random value made for an entry
+ *   generate      an admin had a fresh random value made for an entry (no longer offered; kept for
+ *                 the rows that record it)
  *   delete        an admin removed an entry
- *   create-token  an admin made a token
- *   revoke-token  an admin revoked a token
- *   deny          a pull was refused: its token is unknown or revoked
+ *   create-token      an admin made a token
+ *   revoke-token      an admin revoked a token
+ *   create-workspace  an admin declared a workspace
+ *   delete-workspace  an admin removed one
+ *   deny              a pull was refused: its token is unknown or revoked
  */
 export const VAULT_ACTIONS = [
 	"view",
@@ -37,6 +64,8 @@ export const VAULT_ACTIONS = [
 	"delete",
 	"create-token",
 	"revoke-token",
+	"create-workspace",
+	"delete-workspace",
 	"deny",
 ] as const;
 
@@ -66,26 +95,41 @@ export const VaultNameSchema = z
 	.regex(/^[A-Z][A-Z0-9_]*$/);
 
 /**
- * An entry's value: one line, as an env file holds it, so it is never empty and has no line
- * breaks. A multi-line value (a PEM key) is saved with its breaks escaped, as \n.
+ * An entry's value: one line, as an env file holds it, so it has no line breaks; empty is a value
+ * too (`REDIS_PASSWORD=` for a local Redis with none). A multi-line value (a PEM key) is saved
+ * with its breaks escaped, as \n.
  */
 export const VaultValueSchema = z
 	.string()
-	.min(1)
 	.max(MAX_VALUE_LENGTH)
-	.regex(/^[^\r\n]+$/);
+	.regex(/^[^\r\n]*$/);
 
 /** What an entry is for, or a token's whose it is: trimmed, never empty. */
 const NoteSchema = z.string().trim().min(1).max(MAX_NOTE_LENGTH);
+
+/**
+ * The workspaces an entry is for, each once, by name; none for every workspace.
+ *   ["engine", "web"] → for engine and web;  [] → for every workspace
+ */
+export const VaultEntryWorkspacesSchema = z
+	.array(VaultWorkspaceNameSchema)
+	.refine((names) => new Set(names).size === names.length, "Each workspace once")
+	.transform((names) => [...names].sort());
 
 /** An entry as the admin pages see it: a secret's value is never read out of the vault for them. */
 export const VaultEntrySchema = z.strictObject({
 	id: z.uuid(),
 	env: z.enum(VAULT_ENVS),
 	name: VaultNameSchema,
+	workspaces: VaultEntryWorkspacesSchema,
 	kind: z.enum(VAULT_KINDS),
 	/** A variable's value; null for a secret. */
 	value: VaultValueSchema.nullable(),
+	/**
+	 * A secret's last characters, to tell it apart without showing it ("a1b2" of "sk-…a1b2"); null
+	 * for a variable, and for a secret too short to give any of it away (models/vault.ts).
+	 */
+	hint: z.string().min(1).nullable(),
 	note: NoteSchema.nullable(),
 	createdBy: UserIdSchema,
 	createdAt: z.number().int(),
@@ -95,33 +139,37 @@ export const VaultEntrySchema = z.strictObject({
 
 export type VaultEntry = z.infer<typeof VaultEntrySchema>;
 
-/** A new entry, as an admin adds it. */
+/** A new entry, as an admin adds it: for the workspaces given, or, with none, for every one. */
 export const NewVaultEntrySchema = z.strictObject({
 	env: z.enum(VAULT_ENVS),
 	name: VaultNameSchema,
+	workspaces: VaultEntryWorkspacesSchema,
 	kind: z.enum(VAULT_KINDS),
 	value: VaultValueSchema,
 	note: NoteSchema.nullable(),
 });
 
-export type NewVaultEntry = z.infer<typeof NewVaultEntrySchema>;
+export type NewVaultEntry = z.input<typeof NewVaultEntrySchema>;
 
 /**
- * A change to an entry: a new value, a new note (null to clear it), or both; what is left out is
- * kept. Its kind stays: a secret turned variable would show its value.
+ * A change to an entry, by its id: a new value, a new note (null to clear it), new workspaces, or
+ * any of them; what is left out is kept. Its kind stays: a secret turned variable would show its
+ * value.
  */
 export const VaultChangeSchema = z
 	.strictObject({
-		env: z.enum(VAULT_ENVS),
-		name: VaultNameSchema,
+		id: z.uuid(),
 		value: VaultValueSchema.optional(),
 		note: NoteSchema.nullable().optional(),
+		workspaces: VaultEntryWorkspacesSchema.optional(),
 	})
-	.refine((change) => change.value !== undefined || change.note !== undefined, {
-		message: "A change sets a value, a note, or both",
-	});
+	.refine(
+		(change) =>
+			change.value !== undefined || change.note !== undefined || change.workspaces !== undefined,
+		{ message: "A change sets a value, a note, workspaces, or some of them" },
+	);
 
-export type VaultChange = z.infer<typeof VaultChangeSchema>;
+export type VaultChange = z.input<typeof VaultChangeSchema>;
 
 /** A token, as the admin pages list it: never the token itself, which only its maker saw. */
 export const VaultTokenSchema = z.strictObject({
@@ -179,6 +227,8 @@ export const VaultAccessSchema = z.strictObject({
 	tokenId: z.uuid().nullable(),
 	env: z.enum(VAULT_ENVS).nullable(),
 	name: z.string().nullable(),
+	/** The workspace a pull asked for, or our admins added or removed; null otherwise. */
+	workspace: z.string().nullable(),
 	ip: z.string().nullable(),
 	country: z.string().nullable(),
 	userAgent: z.string().nullable(),
@@ -188,16 +238,28 @@ export const VaultAccessSchema = z.strictObject({
 
 export type VaultAccess = z.infer<typeof VaultAccessSchema>;
 
-/** Where an entry lives: its environment and name, unique together. */
-export const VaultSlotSchema = z.strictObject({
+/**
+ * What a token's pull gives: its environment, the workspace it asked for (null for none), and the
+ * values of the names it asked for there, by name: each the entry's for that workspace, else the
+ * one for every workspace.
+ *   { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" } }
+ */
+export const VaultPullSchema = z.strictObject({
 	env: z.enum(VAULT_ENVS),
-	name: VaultNameSchema,
+	workspace: VaultWorkspaceNameSchema.nullable(),
+	values: z.record(VaultNameSchema, VaultValueSchema),
 });
 
-export type VaultSlot = z.infer<typeof VaultSlotSchema>;
+export type VaultPull = z.infer<typeof VaultPullSchema>;
 
-/** What a token's pull gives: its environment, and every entry's value there, by name. */
-export type VaultPull = { env: VaultEnv; values: Record<string, string> };
+/** The most names one pull asks for: every env file of ours together declares far fewer. */
+export const MAX_PULL_NAMES = 500;
+
+/**
+ * The names a pull asks for: at least one, each a valid name, at most MAX_PULL_NAMES.
+ *   ["APP_URL", "CLERK_SECRET_KEY"] → valid;  [], ["app-url"] → invalid
+ */
+export const VaultPullNamesSchema = z.array(VaultNameSchema).min(1).max(MAX_PULL_NAMES);
 
 /** Which accesses the log shows: one environment's, one action's, or every one (null). */
 export const VaultFilterSchema = z.strictObject({

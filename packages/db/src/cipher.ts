@@ -2,8 +2,8 @@
  * The vault's cryptography (models/vault.ts), on Web Crypto, which Workers and Node both have.
  *
  * Values are sealed with AES-256-GCM under VAULT_KEY, a fresh 12-byte IV each time, and bound to
- * their slot (environment and name) as additional data: a value copied into another row fails
- * to open, as a tampered one does.
+ * their slot (environment and name) as additional data: a value copied into another setting's row
+ * fails to open, as a tampered one does.
  *
  *   await seal({ key, slot: { env: "local", name: "APP_URL" }, value: "http://localhost:3000" })
  *   → "q1w2e3r4t5y6u7i8.Zm9vYmFy…"   (base64 IV, a dot, base64 ciphertext and tag)
@@ -17,7 +17,7 @@ const KEY_BYTES = 32;
 /** AES-GCM's recommended IV length, in bytes. */
 const IV_BYTES = 12;
 
-/** How many random bytes a token or a generated value carries: 256 bits. */
+/** How many random bytes a token carries: 256 bits. */
 const RANDOM_BYTES = 32;
 
 /** What every token starts with, so one is recognised wherever it turns up (a log, a paste). */
@@ -88,11 +88,6 @@ export async function unseal({
 	return decoder.decode(value);
 }
 
-/** A fresh random value for a secret, as `openssl rand -hex 32` makes: 64 hex characters. */
-export function randomValue(): string {
-	return toHex(crypto.getRandomValues(new Uint8Array(RANDOM_BYTES)));
-}
-
 /**
  * A fresh token, and its hint:
  *   { token: "xv_3fA9kQ2z…" (46 characters), hint: "xv_3fA9kQ2z" }
@@ -114,7 +109,11 @@ export async function hashToken(token: string): Promise<string> {
 	return toHex(new Uint8Array(digest));
 }
 
-/** The slot as the additional data a value is bound to: "local/APP_URL". */
+/**
+ * The slot as the additional data a value is bound to: its env and name, not its workspaces, which
+ * can change without the value being sealed again.
+ *   { env: "local", name: "APP_URL" } → "local/APP_URL"
+ */
 function bound({ env, name }: Slot): Uint8Array {
 	return encoder.encode(`${env}/${name}`);
 }
