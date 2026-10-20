@@ -60,14 +60,18 @@ Every setting comes from one of three places:
 | `TEMPORAL_API_KEY`   | `.env`                     | `engine/.env`, web's, `agents/.env`     |
 | `EGRESS_TOKEN`       | `containers/.dev.vars`     | `agents/.env`                           |
 | `VAULT_KEY`          | web's                      |                                         |
+| `CODEC_SECRET`       | web's                      | `.env`, in `TEMPORAL_CODEC_ENDPOINT`    |
+| `STREAM_SECRET`      | web's                      | `engine/.env`                           |
 | `WAHA_API_KEY`       | `.env`                     |                                         |
 
 `TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/`; the local Temporal
 server checks it against the public half (`.temporal/jwks.json`). Deleting `.temporal/` and
 running `./start.sh` again makes a new pair and key.
 
-`LIVEKIT_NODE_IP` and `WAHA_VARIANT` (root `.env`) and `D1_FILE` (`engine/.env`) are looked up
-on every run, as they change with the network, the machine's architecture and the local database.
+`LIVEKIT_NODE_IP` and `WAHA_VARIANT` (root `.env`) and `D1_FILE` (`engine/.env`, `agents/.env`)
+are looked up on every run, as they change with the network, the machine's architecture and the
+local database. A setting added to an example since a file was made is added to the file, with
+the example's value.
 
 ## What the vault holds
 
@@ -77,7 +81,7 @@ The local environment's keys to outside services, by workspace:
 | --------- | ---------------------------------------------------------------- |
 | web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `ADMIN_ORG_ID` |
 | agents    | `ANTHROPIC_API_KEY`, `SPEECHMATICS_API_KEY`, `ELEVEN_API_KEY`    |
-| engine    | `CLOUDFLARE_API_TOKEN`, `APIFY_TOKEN`, `GITHUB_TOKEN`            |
+| engine    | `CLOUDFLARE_API_TOKEN`, `ANTHROPIC_API_KEY`, `CLERK_SECRET_KEY`, `APIFY_TOKEN`, `GITHUB_TOKEN` |
 
 `./start.sh` warns about each one still empty after the pull. A workspace starts without them
 but fails where it calls the service: web without Clerk's keys fails on every page, the agents
