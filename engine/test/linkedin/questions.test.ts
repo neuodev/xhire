@@ -3,7 +3,12 @@ import { NOW, profile, recommendation } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { MAX_RECOMMENDATIONS, TIMELINE, TITLES } from "@/linkedin/criteria";
-import { linkedinQuestions, QUESTION, readRecommendations } from "@/linkedin/questions";
+import {
+	answeredRecommendations,
+	linkedinQuestions,
+	QUESTION,
+	readRecommendations,
+} from "@/linkedin/questions";
 
 /** A profile with no CV to compare, no activity, no recommendations, and no photo sent. */
 const quiet = { cv: null, posts: [], comments: [], recommendations: [], image: null };
@@ -52,6 +57,47 @@ describe("linkedinQuestions", () => {
 		expect(
 			Object.keys(linkedinQuestions.render({ ...quiet, cv, recommendations: read })),
 		).toHaveLength(22);
+	});
+});
+
+describe("answeredRecommendations", () => {
+	it("puts each recommendation's two answers beside it, and keeps the profile's apart", () => {
+		const answers = {
+			"timeline-match": { consistent: 1 },
+			"relationship-1": { "managed-directly": 0.7, senior: 0.3 },
+			"quality-1": { relevant: 1 },
+			"relationship-2": { teammate: 1 },
+			"quality-2": { generic: 1 },
+			photo: { professional: 1 },
+		};
+
+		expect(
+			answeredRecommendations([recommendation("Mona"), recommendation("Omar")], answers),
+		).toEqual({
+			recommendations: [
+				{
+					...recommendation("Mona"),
+					relationship: { "managed-directly": 0.7, senior: 0.3 },
+					quality: { relevant: 1 },
+				},
+				{ ...recommendation("Omar"), relationship: { teammate: 1 }, quality: { generic: 1 } },
+			],
+			answers: { "timeline-match": { consistent: 1 }, photo: { professional: 1 } },
+		});
+	});
+
+	it("gives null for an answer Clef did not give, and nothing for no recommendations", () => {
+		const { recommendations } = answeredRecommendations([recommendation("Mona")], {
+			"quality-1": { specific: 1 },
+		});
+
+		expect(recommendations).toEqual([
+			{ ...recommendation("Mona"), relationship: null, quality: { specific: 1 } },
+		]);
+		expect(answeredRecommendations([], { photo: { casual: 1 } })).toEqual({
+			recommendations: [],
+			answers: { photo: { casual: 1 } },
+		});
 	});
 });
 

@@ -9,11 +9,29 @@ export const cvReport: CvReport = {
 	prompt: "prompts/0b6f/cv.txt",
 };
 
-/** What screening her LinkedIn found: a gap, and how her timeline matches her CV. */
+/**
+ * What screening her LinkedIn found: a gap, how her timeline matches her CV, and two
+ * recommendations, the second unnamed and without a quality answer.
+ */
 export const linkedinReport: LinkedinReport = {
 	silence: null,
 	flags: [{ flag: "gap", facts: { from: "2020-06", to: "2021-04", months: 10 } }],
-	recommendations: [],
+	recommendations: [
+		{
+			writer: "Mona Adel",
+			headline: "Engineering Manager at Paymob",
+			text: "I managed Sara for two years; she rebuilt our payouts service.",
+			relationship: { "managed-directly": 0.8, teammate: 0.2 },
+			quality: { relevant: 0.7, generic: 0.3 },
+		},
+		{
+			writer: null,
+			headline: null,
+			text: "Great to work with.",
+			relationship: { teammate: 0.9, other: 0.1 },
+			quality: null,
+		},
+	],
 	answers: { "timeline-match": { consistent: 0.3, conflicting: 0.7 } },
 	prompt: "prompts/0b6f/linkedin.txt",
 };

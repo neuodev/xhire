@@ -4,10 +4,16 @@ import { z } from "zod";
 export const SCREENING_SOURCES = ["linkedin", "cv", "github"] as const;
 
 /**
- * What Clef answered, by question id: each option's probability, summing to 1.
+ * What Clef answered to one question: each option's probability, summing to 1.
+ *   { engaged: 0.7, expert: 0.3 }
+ */
+const AnswerSchema = z.record(z.string(), z.number().min(0).max(1));
+
+/**
+ * What Clef answered, by question id.
  *   { "activity": { engaged: 0.7, expert: 0.3 }, "timeline-match": { consistent: 1 } }
  */
-const AnswersSchema = z.record(z.string(), z.record(z.string(), z.number().min(0).max(1)));
+const AnswersSchema = z.record(z.string(), AnswerSchema);
 
 /**
  * The key, in the bucket, of the text Clef read: kept there, not in the report, as it can run to
@@ -45,8 +51,12 @@ const FlagSchema = z.strictObject({
 });
 
 /**
- * A recommendation Clef was asked about, whole, as LinkedIn shows it, in the order asked: the
- * first is the one its `relationship-1` and `quality-1` answers are about.
+ * A recommendation Clef was asked about, whole, as LinkedIn shows it, in the order asked, with
+ * Clef's two answers about it beside it (asked as relationship-n and quality-n, the nth
+ * recommendation; migrations/0029 moved them here from the report's answers):
+ *   { writer: "Oleg Smirnov", headline: "CTO at Aguru", text: "Ahmed is …",
+ *     relationship: { "managed-directly": 0.41, senior: 0.28, … },
+ *     quality: { relevant: 0.66, specific: 0.32, generic: 0.02 } }
  */
 const RecommendationSchema = z.strictObject({
 	/** Null when LinkedIn does not name them. */
@@ -55,6 +65,10 @@ const RecommendationSchema = z.strictObject({
 	headline: z.string().nullable(),
 	/** The recommendation, in full: Clef reads it cut at 1,500 characters. */
 	text: z.string(),
+	/** Who its writer was to the candidate (RELATIONSHIPS); null when Clef did not answer. */
+	relationship: AnswerSchema.nullable(),
+	/** How specific it is, and how relevant to the job (QUALITY); null when Clef did not answer. */
+	quality: AnswerSchema.nullable(),
 });
 
 export const LinkedinReportSchema = z.strictObject({
@@ -62,6 +76,7 @@ export const LinkedinReportSchema = z.strictObject({
 	silence: z.enum(LINKEDIN_SILENCES).nullable(),
 	flags: z.array(FlagSchema),
 	recommendations: z.array(RecommendationSchema),
+	/** Clef's answers about the profile as a whole: the timeline, titles, activity and photo. */
 	answers: AnswersSchema,
 	/** The text Clef read: the job, the profile and the CV. */
 	prompt: PromptSchema,

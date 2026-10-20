@@ -24,13 +24,11 @@ const linkedin: LinkedinReport = {
 			writer: "Mona Adel",
 			headline: "Engineering Manager at Paymob",
 			text: "I managed Sara for two years; she rebuilt our payouts service.",
+			relationship: { "managed-directly": 1 },
+			quality: { specific: 0.6, relevant: 0.4 },
 		},
 	],
-	answers: {
-		"timeline-match": { consistent: 0.9, "minor-differences": 0.1 },
-		"relationship-1": { "managed-directly": 1 },
-		"quality-1": { specific: 0.6, relevant: 0.4 },
-	},
+	answers: { "timeline-match": { consistent: 0.9, "minor-differences": 0.1 } },
 	prompt: "prompts/0b6f/linkedin.txt",
 };
 
