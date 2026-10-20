@@ -15,6 +15,12 @@ const QUERY = gql
 /** What QUERY answers, read exactly. */
 const ViewerSchema = z.strictObject({ user: z.strictObject({ login: z.string() }).nullable() });
 
+/** When GitHub's limit resets, in seconds since the epoch, as X-RateLimit-Reset gives it. */
+const RESET_S = 1_800_000_000;
+
+/** The clock, in ms since the epoch, while a test fixes it. */
+const NOW = Date.UTC(2026, 9, 20, 17, 0);
+
 /** Runs QUERY for `login`; a failure is returned, to inspect. */
 function run(login = "sara") {
 	return graphql(QUERY, { login }, ViewerSchema).catch((error: unknown) => error);
@@ -112,15 +118,50 @@ describe("graphql", () => {
 		expect(error).toMatchObject({ nonRetryable: true, type: "GithubRequestRejected" });
 	});
 
-	it("lets Temporal retry a rate limit, though GitHub answers it with 403", async () => {
-		respond(403, { message: "API rate limit exceeded" }, { "x-ratelimit-remaining": "0" });
+	it("stops at a rate limit, naming GitHub's reset for the workflow to wait out", async () => {
+		respond(
+			403,
+			{ message: "API rate limit exceeded" },
+			{ "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_S) },
+		);
 
 		const error = await run();
 
-		expect(error).not.toBeInstanceOf(ApplicationFailure);
+		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({
-			message: expect.stringMatching(/GitHub's rate limit was reached/),
+			nonRetryable: true,
+			type: "GithubRateLimited",
+			details: [RESET_S * 1000 + 1000],
 		});
+	});
+
+	it("stops at a secondary limit, waiting what Retry-After says, or a minute", async () => {
+		vi.spyOn(Date, "now").mockReturnValue(NOW);
+		respond(429, { message: "Too many requests" }, { "retry-after": "30" });
+		expect(await run()).toMatchObject({ type: "GithubRateLimited", details: [NOW + 30_000] });
+
+		vi.mocked(globalThis.fetch).mockRestore();
+		respond(403, { message: "You have exceeded a secondary rate limit" });
+		expect(await run()).toMatchObject({ type: "GithubRateLimited", details: [NOW + 60_000] });
+	});
+
+	it("stops when GraphQL's points run out, which GitHub answers with 200", async () => {
+		respond(
+			200,
+			{ data: null, errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
+			{ "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_S) },
+		);
+
+		expect(await run()).toMatchObject({
+			type: "GithubRateLimited",
+			details: [RESET_S * 1000 + 1000],
+		});
+	});
+
+	it("refuses any other 403 for good, such as a token without access", async () => {
+		respond(403, { message: "Resource not accessible by personal access token" });
+
+		expect(await run()).toMatchObject({ nonRetryable: true, type: "GithubRequestRejected" });
 	});
 
 	it("lets Temporal retry a passing failure, such as a query GitHub gave up on", async () => {
