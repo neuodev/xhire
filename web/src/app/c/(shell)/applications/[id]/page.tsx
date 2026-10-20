@@ -80,7 +80,7 @@ async function Header({ title, application }: { title: string; application: Appl
 				/>
 			</div>
 			<ButtonLink
-				href={route("posting", { code: application.job.code })}
+				href={route("cJob", { code: application.job.code })}
 				variant="secondary"
 				track="view-job"
 			>

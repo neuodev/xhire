@@ -49,5 +49,5 @@ function jobCode(value: string | string[] | undefined): string {
 
 function returnTo(job: string): string {
 	if (job === "") return route("cJobs");
-	return route("posting", { code: job });
+	return route("cJob", { code: job });
 }
