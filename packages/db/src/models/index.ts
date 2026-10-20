@@ -9,7 +9,9 @@ import { Screenings } from "@/models/screenings";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
+import { Vault } from "@/models/vault";
 
+export { ACCESS_PAGE_SIZE } from "@/models/vault";
 export {
 	Applications,
 	Assessments,
@@ -22,6 +24,7 @@ export {
 	Skills,
 	Transactions,
 	Usage,
+	Vault,
 };
 
 /** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
@@ -37,4 +40,5 @@ export const models = {
 	skills: new Skills(),
 	transactions: new Transactions(),
 	usage: new Usage(),
+	vault: new Vault(),
 };

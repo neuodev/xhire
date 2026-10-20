@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+
+import { hashToken, newToken, randomValue, seal, TOKEN_PREFIX, unseal, vaultKey } from "@/cipher";
+
+/** A VAULT_KEY, as `openssl rand -hex 32` makes one. */
+const HEX_KEY = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
+
+/** Another one, which did not seal what the first did. */
+const OTHER_HEX_KEY = "a".repeat(64);
+
+const slot = { env: "local", name: "APP_URL" };
+
+describe("vaultKey", () => {
+	it("loads 64 hex characters, in either case", async () => {
+		await expect(vaultKey(HEX_KEY)).resolves.toBeDefined();
+		await expect(vaultKey(HEX_KEY.toUpperCase())).resolves.toBeDefined();
+	});
+
+	it.each([
+		["too short", "ab".repeat(31)],
+		["too long", "ab".repeat(33)],
+		["not hex", "zz".repeat(32)],
+		["empty", ""],
+	])("refuses a key that is %s", async (_, hex) => {
+		await expect(vaultKey(hex)).rejects.toThrow("VAULT_KEY must be 64 hex characters");
+	});
+});
+
+describe("seal and unseal", () => {
+	it("give back what was sealed", async () => {
+		const key = await vaultKey(HEX_KEY);
+		const sealed = await seal({ key, slot, value: "http://localhost:3000" });
+		expect(sealed).not.toContain("localhost");
+		await expect(unseal({ key, slot, sealed })).resolves.toBe("http://localhost:3000");
+	});
+
+	it("seal the same value differently each time, with a fresh IV", async () => {
+		const key = await vaultKey(HEX_KEY);
+		const first = await seal({ key, slot, value: "same" });
+		const second = await seal({ key, slot, value: "same" });
+		expect(first).not.toBe(second);
+	});
+
+	it("keep values of any length and script", async () => {
+		const key = await vaultKey(HEX_KEY);
+		const value = `clé 🔑 ${"x".repeat(10_000)}`;
+		const sealed = await seal({ key, slot, value });
+		await expect(unseal({ key, slot, sealed })).resolves.toBe(value);
+	});
+
+	it("refuse to open under another key", async () => {
+		const sealed = await seal({ key: await vaultKey(HEX_KEY), slot, value: "secret" });
+		const other = await vaultKey(OTHER_HEX_KEY);
+		await expect(unseal({ key: other, slot, sealed })).rejects.toThrow();
+	});
+
+	it.each([
+		["environment", { env: "production", name: "APP_URL" }],
+		["name", { env: "local", name: "CLERK_SECRET_KEY" }],
+	])("refuse to open a value moved to another %s", async (_, moved) => {
+		const key = await vaultKey(HEX_KEY);
+		const sealed = await seal({ key, slot, value: "secret" });
+		await expect(unseal({ key, slot: moved, sealed })).rejects.toThrow();
+	});
+
+	it("refuse to open a value changed since", async () => {
+		const key = await vaultKey(HEX_KEY);
+		const sealed = await seal({ key, slot, value: "secret" });
+		const [iv, data] = sealed.split(".");
+		const flipped = `${data?.startsWith("A") ? "B" : "A"}${data?.slice(1)}`;
+		await expect(unseal({ key, slot, sealed: `${iv}.${flipped}` })).rejects.toThrow();
+	});
+
+	it.each([
+		["no dot", "abc"],
+		["two dots", "a.b.c"],
+	])("refuse what is not a sealed value: %s", async (_, sealed) => {
+		const key = await vaultKey(HEX_KEY);
+		await expect(unseal({ key, slot, sealed })).rejects.toThrow(
+			"The vault's local APP_URL is not a sealed value",
+		);
+	});
+});
+
+describe("randomValue", () => {
+	it("makes 64 hex characters, different every time", () => {
+		const first = randomValue();
+		expect(first).toMatch(/^[0-9a-f]{64}$/);
+		expect(randomValue()).not.toBe(first);
+	});
+});
+
+describe("newToken", () => {
+	it("makes a base64url token after the prefix, and its hint", () => {
+		const { token, hint } = newToken();
+		expect(token).toMatch(/^xv_[A-Za-z0-9_-]{43}$/);
+		expect(hint).toBe(token.slice(0, TOKEN_PREFIX.length + 8));
+		expect(newToken().token).not.toBe(token);
+	});
+});
+
+describe("hashToken", () => {
+	it("gives the token's SHA-256 in hex, the same every time", async () => {
+		await expect(hashToken("abc")).resolves.toBe(
+			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+		);
+		await expect(hashToken("abc")).resolves.toBe(await hashToken("abc"));
+	});
+});
