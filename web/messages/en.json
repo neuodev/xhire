@@ -249,6 +249,8 @@
 		"back": "Back to applicants",
 		"portfolio": "Portfolio",
 		"cv": "CV",
+		"copy": "Copy",
+		"copied": "Copied",
 		"download": "Download"
 	},
 	"loading": {
