@@ -186,6 +186,9 @@ build.
 ./start.sh        # the whole stack: Docker services, local D1, every dev task
 ```
 
+A fresh checkout needs a token from our vault; `./start.sh` says so and opens the page to make
+one. Where each setting comes from, and what to do when one is missing: [SETUP.md](SETUP.md).
+
 ```sh
 pnpm install
 pnpm dev          # every workspace's dev task, through turbo
@@ -198,18 +201,5 @@ pnpm web dev
 pnpm engine test
 pnpm web cf-typegen
 ```
-
-Local Temporal (server, UI at http://localhost:8080), r2dev standing in for R2's S3 API over
-web's local bucket, and LiveKit (ws://localhost:7880), which `./start.sh` also does:
-
-```sh
-pnpm scripts build
-# Direct pnpm, not `pnpm scripts temporal-token`: turbo prefixes each output line, which
-# would corrupt the captured token.
-echo "TEMPORAL_API_KEY=$(pnpm -s --filter @xhire/scripts temporal-token)" > .env
-docker compose up -d
-```
-
-Running the engine against it: see [engine/README.md](engine/README.md).
 
 Working agreements (commits, code style, i18n, dependencies) are in [AGENTS.md](AGENTS.md).

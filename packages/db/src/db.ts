@@ -18,6 +18,7 @@ import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 import type { Transaction } from "@/schemas/transactions";
 import type { ModelUsage } from "@/schemas/usage";
+import type { VaultAction, VaultEnv, VaultKind } from "@/schemas/vault";
 
 /**
  * The tables as Kysely sees them, mirroring migrations/. Columns are camelCase here and
@@ -163,6 +164,56 @@ export type Tables = {
 		stage: Transaction["stage"];
 		createdAt: number;
 		resolvedAt: number | null;
+	};
+	vaultEntries: {
+		id: string;
+		env: VaultEnv;
+		name: string;
+		/** 1 when it is for some workspaces only (vaultEntryWorkspaces), 0 for every one. */
+		scoped: number;
+		kind: VaultKind;
+		/** The value, encrypted (cipher.ts). */
+		sealed: string;
+		note: string | null;
+		createdBy: string;
+		createdAt: number;
+		updatedBy: string;
+		updatedAt: number;
+	};
+	vaultWorkspaces: {
+		name: string;
+		createdBy: string;
+		createdAt: number;
+	};
+	vaultEntryWorkspaces: {
+		entryId: string;
+		workspace: string;
+	};
+	vaultTokens: {
+		id: string;
+		name: string;
+		env: VaultEnv;
+		hash: string;
+		hint: string;
+		createdBy: string;
+		createdAt: number;
+		lastUsedAt: number | null;
+		revokedBy: string | null;
+		revokedAt: number | null;
+	};
+	vaultAccess: {
+		id: string;
+		action: VaultAction;
+		userId: string | null;
+		tokenId: string | null;
+		env: VaultEnv | null;
+		name: string | null;
+		workspace: string | null;
+		ip: string | null;
+		country: string | null;
+		userAgent: string | null;
+		ray: string | null;
+		createdAt: number;
 	};
 };
 

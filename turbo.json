@@ -62,6 +62,10 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"vault": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"egypt": {
 			"dependsOn": ["^build"],
 			"cache": false

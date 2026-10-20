@@ -9,5 +9,6 @@ import { setDb } from "@/database";
 
 setDb(() => env.DB);
 
+export { TOKEN_PREFIX, vaultKey } from "@/cipher";
 export * from "@/models";
 export * from "@/schemas";

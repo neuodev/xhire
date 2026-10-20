@@ -55,6 +55,8 @@ workspace needs its own entry in the root `package.json` scripts.
 - Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
   `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
   shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
+- Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives
+  in `web/messages/ar.json`.
 - Prefer declarative code to imperative code.
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named
   constant whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never
@@ -73,26 +75,6 @@ workspace needs its own entry in the root `package.json` scripts.
   run's history when it is not cached: its cost grows with the run, and it takes the worker
   slots that move workflows forward. Read state where it is written instead: D1, which
   activities update, or the run's history, read directly (`handle.fetchHistory()`).
-
-## Go: one edit at a time, explained
-
-Go is left only in `temporal` (the server build). The people on this project are not
-experienced Go programmers. When writing or changing Go:
-
-- Make one focused edit at a time. Do not batch unrelated Go changes into a single step.
-- After each edit, explain it in the conversation:
-  - **Syntax**: any construct a TypeScript developer would not recognise (pointers and `&`,
-    receivers, multiple return values, `defer`, goroutines and channels, `select`,
-    interfaces satisfied implicitly, struct embedding, `:=` vs `var`, zero values).
-  - **Methodology**: what the code does and how it fits the surrounding package.
-  - **Why this way**: the trade-off, and what the obvious alternative would have cost.
-  - **Idiomatic Go**: how an experienced Go developer would write it, and the convention
-    behind it (errors as values, small interfaces, accept interfaces and return structs,
-    `internal/` packages, table-driven tests, no getters/setters).
-- Prefer the standard library. Add a dependency only when the standard library clearly
-  falls short, and say why.
-- Code must pass `gofmt`, `go vet ./...` and `go test ./...` (`pnpm typecheck` and
-  `pnpm test` run these through turbo).
 
 ## Editing files
 

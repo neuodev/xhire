@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { Navbar } from "@/components/navbar";
 
 /**
- * A settings page, recruiter's or candidate's: its navbar and title over the settings it holds,
- * one after another. The page guards its own access.
+ * A settings page, recruiter's, candidate's or admin's: its navbar and title over the settings it
+ * holds, one after another. The page guards its own access.
  */
 export async function Settings({ children }: { children: ReactNode }) {
 	const t = await getTranslations("settings");

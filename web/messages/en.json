@@ -186,7 +186,10 @@
 		"profile": "Profile",
 		"billing": "Billing",
 		"settings": "Settings",
-		"companies": "Companies"
+		"companies": "Companies",
+		"vault": "Vault",
+		"admin": "Admin",
+		"platform": "Back to the platform"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -339,6 +342,174 @@
 				"tooLarge": "Add at most {max} EGP at a time.",
 				"tooLong": "This is too long.",
 				"failed": "We couldn't add the credit. Try again."
+			}
+		},
+		"vault": {
+			"title": "Vault",
+			"loading": "Loading the vault",
+			"noKey": "The vault needs VAULT_KEY: 64 hex characters, from openssl rand -hex 32.",
+			"envs": {
+				"label": "Environment",
+				"production": "Production",
+				"staging": "Staging",
+				"local": "Local"
+			},
+			"kinds": {
+				"secret": "Secret",
+				"variable": "Variable"
+			},
+			"kindHints": {
+				"secret": "Never shown again once saved. It can be replaced, not read.",
+				"variable": "Shown here to every admin."
+			},
+			"entries": "Settings",
+			"add": "Add",
+			"empty": "No settings in this environment yet.",
+			"search": {
+				"label": "Search settings by name, workspace or note",
+				"placeholder": "LIVEKIT_URL",
+				"none": "No setting matches this search."
+			},
+			"hidden": "Hidden",
+			"emptyValue": "Empty",
+			"hintTitle": "Its last 4 characters; the rest is never shown.",
+			"copyValue": "Copy {name}'s value",
+			"columns": {
+				"name": "Name",
+				"value": "Value",
+				"changed": "Changed",
+				"actions": "Actions"
+			},
+			"someone": "Someone",
+			"edit": "Edit {name}",
+			"remove": "Remove {name}",
+			"form": {
+				"addTitle": "Add a setting",
+				"name": "Name",
+				"kind": "Kind",
+				"value": "Value",
+				"keepValue": "Left empty, the saved value stays.",
+				"note": "Note (optional)",
+				"save": "Save"
+			},
+			"samples": {
+				"secret": {
+					"name": "ANTHROPIC_API_KEY",
+					"value": "sk-ant-api03-…",
+					"note": "The team key, from Anthropic's console"
+				},
+				"variable": {
+					"name": "APP_URL",
+					"value": "https://xhire.net",
+					"note": "Web's public address"
+				}
+			},
+			"removeTitle": "Remove {name}?",
+			"removeDescription": "Anything pulling {name} from {env} stops getting it. This can't be undone.",
+			"removeConfirm": "Remove",
+			"import": {
+				"open": "Import",
+				"title": "Import settings",
+				"description": "Paste an env file, one KEY=value per line. A name {env} already has takes the new value.",
+				"kindHint": "New settings are added as this kind; existing ones keep theirs.",
+				"settings": "Settings",
+				"placeholder": "ANTHROPIC_API_KEY=sk-ant-api03-…",
+				"summary": "New: {added} · Replaced: {replaced}",
+				"tooMany": "Import at most {max} settings at a time.",
+				"taken": "Nothing was saved: these names already have a setting for workspaces that overlap this one: {names}.",
+				"line": "Line {line}: {problem}",
+				"more": "And {count} more lines with problems.",
+				"submit": "Import",
+				"problems": {
+					"format": "Write it as KEY=value, with any quote closed.",
+					"name": "Use capital letters, digits and underscores, starting with a letter.",
+					"tooLong": "This value is too long.",
+					"twice": "This name is set on an earlier line too."
+				}
+			},
+			"once": "Copy it now. It won't be shown again.",
+			"copy": "Copy",
+			"copied": "Copied",
+			"cancel": "Cancel",
+			"close": "Close",
+			"workspaces": {
+				"title": "Workspaces",
+				"description": "A setting can be for some workspaces only; one for none is for every workspace, unless one for that workspace takes its place. ./start.sh gives each env file its folder's workspace: engine/.env is engine's.",
+				"empty": "No workspaces yet.",
+				"add": "New workspace",
+				"addTitle": "New workspace",
+				"name": "Name",
+				"namePlaceholder": "engine",
+				"nameHint": "In every environment. Name it after the folder whose env file it fills.",
+				"taken": "There is a workspace by this name already.",
+				"remove": "Remove {name}",
+				"inUse": "A setting is for it. Move or remove that setting first.",
+				"label": "Workspaces",
+				"hint": "With none picked, it is for every workspace.",
+				"importLabel": "Workspace",
+				"importHint": "Every setting in the paste is for this workspace.",
+				"every": "Every workspace",
+				"noneDeclared": "No workspaces declared yet: this is for every workspace."
+			},
+			"tokens": {
+				"title": "Tokens",
+				"description": "A token pulls every setting in {env}, secrets included. ./start.sh reads local's from VAULT_TOKEN in the root .env.",
+				"create": "New token",
+				"createTitle": "New token for {env}",
+				"created": "Token for {env}",
+				"name": "Whose or what it is",
+				"namePlaceholder": "Ahmed's laptop",
+				"createConfirm": "Create",
+				"empty": "No tokens for this environment yet.",
+				"made": "Made by {who} {when}",
+				"used": "last used {when}",
+				"unused": "never used",
+				"hintTitle": "Its first characters; the whole token was shown once, when it was made.",
+				"revoked": "Revoked {when}",
+				"revoke": "Revoke",
+				"revokeTitle": "Revoke {name}?",
+				"revokeDescription": "It stops pulling settings at once. This can't be undone."
+			},
+			"errors": {
+				"required": "Fill this in.",
+				"nameFormat": "Use capital letters, digits and underscores, starting with a letter.",
+				"workspaceFormat": "Use small letters, digits and hyphens, starting with a letter.",
+				"oneLine": "Keep it on one line.",
+				"tooLong": "This is too long.",
+				"taken": "{env} already has a setting by this name for one of these workspaces.",
+				"missing": "This setting was removed meanwhile.",
+				"failed": "We couldn't save this. Try again."
+			},
+			"log": {
+				"title": "Access log",
+				"retention": "Every access to the vault in the last {days} days.",
+				"loading": "Loading the access log",
+				"allEnvs": "All environments",
+				"allActions": "All actions",
+				"empty": "Nothing logged here yet.",
+				"time": "Time",
+				"who": "Who",
+				"action": "Action",
+				"from": "From",
+				"client": "Client",
+				"token": "Token: {name}",
+				"unknownToken": "Unknown token",
+				"actions": {
+					"view": "Viewed",
+					"pull": "Pulled",
+					"create": "Added",
+					"update": "Changed",
+					"generate": "Generated a value",
+					"delete": "Removed",
+					"create-token": "Made a token",
+					"revoke-token": "Revoked a token",
+					"create-workspace": "Added a workspace",
+					"delete-workspace": "Removed a workspace",
+					"deny": "Refused"
+				},
+				"pages": "Pages",
+				"previous": "Previous",
+				"next": "Next"
 			}
 		}
 	},
