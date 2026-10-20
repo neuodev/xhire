@@ -55,6 +55,8 @@ workspace needs its own entry in the root `package.json` scripts.
 - Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
   `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
   shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
+- Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives
+  in `web/messages/ar.json`.
 - Prefer declarative code to imperative code.
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named
   constant whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never
