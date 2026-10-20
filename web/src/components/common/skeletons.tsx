@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
+import { type Crumb, NavbarSkeleton } from "@/components/navbar";
 
 /**
  * The parts a page's loading.tsx builds its skeleton from, in the shape of the page on its way:
@@ -16,21 +17,22 @@ const KEYS = ["one", "two", "three", "four", "five", "six"];
 const WIDTHS = { wide: "max-w-5xl", narrow: "max-w-3xl" } as const;
 
 /**
- * A dashboard page while it loads: the navbar's bar and a crumb, then the page's column with a
- * title and `children`. Screen readers hear that it is loading; the rest is hidden from them.
+ * A dashboard page while it loads: the navbar as the page draws it, with its crumbs, those known
+ * already as text and the rest as skeletons, null (NavbarSkeleton), then the page's column with
+ * a title and `children`. Screen readers hear that it is loading; the rest is hidden from them.
  */
 export function PageSkeleton({
+	crumbs,
 	width = "wide",
 	children,
 }: {
+	crumbs: readonly (Crumb | null)[];
 	width?: keyof typeof WIDTHS;
 	children: ReactNode;
 }) {
 	return (
 		<>
-			<div className="flex h-14 shrink-0 items-center border-b border-hairline px-6">
-				<Skeleton className="h-4 w-32" />
-			</div>
+			<NavbarSkeleton crumbs={crumbs} />
 			<ColumnSkeleton width={width}>{children}</ColumnSkeleton>
 		</>
 	);
