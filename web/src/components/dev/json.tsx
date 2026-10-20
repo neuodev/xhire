@@ -102,9 +102,9 @@ function Node({
 		);
 	}
 	return (
-		<details open={depth < open} className="group">
+		<details open={depth < open}>
 			<summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm hover:bg-hairline-soft [&::-webkit-details-marker]:hidden">
-				<ChevronRight className="size-4 shrink-0 text-mute transition-transform group-open:rotate-90" />
+				<Chevron />
 				<Label label={label} />
 				<span className="text-faint">{summary(value, entries.length)}</span>
 			</summary>
@@ -114,6 +114,17 @@ function Node({
 				))}
 			</div>
 		</details>
+	);
+}
+
+/**
+ * A row's fold marker, turned down while its own <details> is open. It asks of its own row
+ * (details[open] > summary > it), not of any open row above it as Tailwind's group-open would:
+ * inside an open row, a folded child would otherwise point down too.
+ */
+function Chevron() {
+	return (
+		<ChevronRight className="size-4 shrink-0 text-mute transition-transform [details[open]>summary>&]:rotate-90" />
 	);
 }
 
