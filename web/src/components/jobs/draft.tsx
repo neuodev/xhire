@@ -22,7 +22,7 @@ import { searchSkills } from "@/server/skills";
 
 /**
  * One draft, edited two ways at once: by hand in the form, and by chatting with our agent in its
- * card, which opens with the page and carries this job with every message. The recruiter's
+ * card, opened from the page's bar, which carries this job with every message. The recruiter's
  * changes save themselves, and the agent reads the job again before it changes it; the agent's
  * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
  * page's bar.
@@ -34,7 +34,7 @@ export function JobDraft({ jobId: initialId, initial }: { jobId: string | null; 
 	const t = useTranslations();
 	const job = useDraftJob({ jobId: initialId, initial });
 	const { jobId } = job;
-	useDockedJob({ jobId, opens: true });
+	useDockedJob(jobId);
 
 	const form = useForm({
 		schema: JobFormSchema,

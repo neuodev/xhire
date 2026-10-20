@@ -67,16 +67,15 @@ export function AgentDock({ children }: { children: ReactNode }) {
 
 /**
  * For a job's page: names its job to the agent while the page is shown, so every message carries
- * it, and opens the card with the page when `opens` (a draft, which the agent fills in). A new
- * job's page names none until its first save created the job.
+ * it. The card stays as the recruiter left it: a page never opens it. A new job's page names none
+ * until its first save created the job.
  */
-export function useDockedJob({ jobId, opens }: { jobId: string | null; opens: boolean }): void {
-	const { setJobId, setOpen } = useDock();
+export function useDockedJob(jobId: string | null): void {
+	const { setJobId } = useDock();
 	useEffect(() => {
 		setJobId(jobId);
-		if (opens) setOpen(true);
 		return () => setJobId(null);
-	}, [jobId, opens, setJobId, setOpen]);
+	}, [jobId, setJobId]);
 }
 
 /**
@@ -103,7 +102,7 @@ export function useAgentSaves(jobId: string | null, onSaved: (jobId: string) => 
  */
 export function DockedJob({ jobId }: { jobId: string }) {
 	const router = useRouter();
-	useDockedJob({ jobId, opens: false });
+	useDockedJob(jobId);
 	useAgentSaves(jobId, () => router.refresh());
 	return null;
 }
