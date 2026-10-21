@@ -9,6 +9,7 @@ import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
 import { Linkedin } from "@/models/linkedin";
 import { Locations } from "@/models/locations";
+import { Questions } from "@/models/questions";
 import { Screenings } from "@/models/screenings";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
@@ -28,6 +29,7 @@ export {
 	Jobs,
 	Linkedin,
 	Locations,
+	Questions,
 	Screenings,
 	Skills,
 	Transactions,
@@ -48,6 +50,7 @@ export const models = {
 	jobs: new Jobs(),
 	linkedin: new Linkedin(),
 	locations: new Locations(),
+	questions: new Questions(),
 	screenings: new Screenings(),
 	skills: new Skills(),
 	transactions: new Transactions(),

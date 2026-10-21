@@ -17,6 +17,7 @@ import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
+import type { Question } from "@/schemas/questions";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 import type { Transaction } from "@/schemas/transactions";
@@ -266,6 +267,27 @@ export type Tables = {
 		stage: Stage;
 		maxCandidates: number;
 		updatedAt: number;
+	};
+	questions: {
+		id: string;
+		source: Question["source"];
+		sourceId: string;
+		number: string | null;
+		title: string;
+		difficulty: Question["difficulty"];
+		/** JSON text, written with JSON.stringify and read through QuestionSchema. */
+		tags: string;
+		statement: string;
+		officialSolution: string | null;
+	};
+	questionSolutions: {
+		id: string;
+		questionId: string;
+		sourceId: string;
+		title: string;
+		author: string;
+		upvotes: number;
+		content: string;
 	};
 	transactions: {
 		id: string;
