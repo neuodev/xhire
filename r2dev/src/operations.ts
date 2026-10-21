@@ -5,8 +5,9 @@ import type { Uploads } from "@/uploads";
 import { completed, initiated, listed, partNumbers, quoted } from "@/xml";
 
 /**
- * The S3 operations r2dev answers: the ones LiveKit Egress uploads recordings with, and the ones
- * Temporal archives closed workflows with and reads them back, path-style
+ * The S3 operations r2dev answers: the ones LiveKit Egress uploads recordings with, the ones
+ * Temporal archives closed workflows with and reads them back, and the ones leetcode:backup
+ * stores questions with and clears those gone, path-style
  * (http://r2dev:9100/<bucket>/<key>). Each is told apart by its method, whether it names a key,
  * and its query:
  *
@@ -17,11 +18,12 @@ import { completed, initiated, listed, partNumbers, quoted } from "@/xml";
  *   PUT    /xhire/<key>?partNumber=1&uploadId=…    upload-part
  *   POST   /xhire/<key>?uploadId=…                 complete-multipart-upload
  *   DELETE /xhire/<key>?uploadId=…                 abort-multipart-upload
+ *   DELETE /xhire/<key>                            delete-object
  *   HEAD   /xhire/<key>                            head-object
  *   GET    /xhire/<key>                            get-object
  *
- * Any other request (the older ListObjects, deleting or copying an object) matches none, and
- * the server answers S3's NotImplemented.
+ * Any other request (the older ListObjects, deleting many objects at once, or copying one)
+ * matches none, and the server answers S3's NotImplemented.
  */
 
 const OK = 200;
@@ -149,8 +151,8 @@ async function describe(
 
 /**
  * Every operation, in the order a call is matched against them: the first that matches answers.
- * upload-part comes before put-object, as both are a PUT on a key and only the query tells them
- * apart.
+ * upload-part comes before put-object, and abort-multipart-upload before delete-object, as each
+ * pair shares a method on a key and only the query tells them apart.
  */
 export const OPERATIONS: Operation[] = [
 	{
@@ -228,6 +230,14 @@ export const OPERATIONS: Operation[] = [
 		matches: ({ method, key, query }) => key !== "" && method === "DELETE" && query.has("uploadId"),
 		answer: async ({ query }, { uploads }) => {
 			await uploads.abort(required(query, "uploadId"));
+			return { status: NO_CONTENT, headers: {} };
+		},
+	},
+	{
+		name: "delete-object",
+		matches: ({ method, key }) => key !== "" && method === "DELETE",
+		answer: async ({ key }, { bucket }) => {
+			await bucket.delete(key);
 			return { status: NO_CONTENT, headers: {} };
 		},
 	},

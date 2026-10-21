@@ -19,6 +19,7 @@ describe("operationOf", () => {
 		["PUT", "/xhire/a.ogg?partNumber=1&uploadId=u1", "upload-part"],
 		["POST", "/xhire/a.ogg?uploadId=u1", "complete-multipart-upload"],
 		["DELETE", "/xhire/a.ogg?uploadId=u1", "abort-multipart-upload"],
+		["DELETE", "/xhire/a.ogg", "delete-object"],
 		["HEAD", "/xhire/a.ogg", "head-object"],
 		["GET", "/xhire/a.ogg", "get-object"],
 	])("tells %s %s is %s", (method, target, name) => {
@@ -28,7 +29,7 @@ describe("operationOf", () => {
 	it.each([
 		["GET", "/xhire"],
 		["GET", "/xhire?prefix=temporal/"],
-		["DELETE", "/xhire/a.ogg"],
+		["POST", "/xhire?delete"],
 		["PUT", "/xhire"],
 	])("answers no %s %s", (method, target) => {
 		expect(operationOf(call(method, target))).toBeUndefined();

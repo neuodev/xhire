@@ -3,7 +3,15 @@ import path from "node:path";
 
 import { type Written, writeChunks } from "@/files";
 import type { Listed } from "@/listing";
-import { blobId, blobsDir, listRows, prepareBucket, readRow, writeRow } from "@/miniflare";
+import {
+	blobId,
+	blobsDir,
+	deleteRow,
+	listRows,
+	prepareBucket,
+	readRow,
+	writeRow,
+} from "@/miniflare";
 
 /**
  * One bucket in Miniflare's files (miniflare.ts), so web's Worker, the engine and r2dev all see
@@ -17,6 +25,7 @@ import { blobId, blobsDir, listRows, prepareBucket, readRow, writeRow } from "@/
  *   // { file: "…/xhire/blobs/9836…", size: 482113, etag: "5d41…", contentType: "audio/ogg" }
  *   await bucket.get("nothing")   // null
  *   await bucket.list("recordings/")   // every object under recordings/, sorted by key
+ *   await bucket.delete("recordings/0b6f…/audio.ogg")   // its row, then its blob
  */
 
 /** An object to read: the file holding its bytes, with its size, ETag and content type. */
@@ -76,6 +85,18 @@ export class Bucket {
 		if (blob === null)
 			throw new Error(`${key} was stored in parts by Miniflare, which r2dev does not read`);
 		return { file: path.join(this.blobs, blob), size, etag, contentType };
+	}
+
+	/**
+	 * Removes the object under the key: first its row in the index, then its blob, so a reader
+	 * never finds a row without its bytes. A key the bucket does not hold is no error, as in S3.
+	 */
+	async delete(key: string): Promise<void> {
+		const index = await this.index();
+		const row = await readRow({ index, key });
+		if (row === null) return;
+		await deleteRow({ index, key });
+		if (row.blobId) await rm(path.join(this.blobs, row.blobId), { force: true });
 	}
 
 	/** Every object whose key starts with the prefix, sorted by key; "" lists them all. */

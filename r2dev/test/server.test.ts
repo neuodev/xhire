@@ -174,11 +174,21 @@ describe("s3", () => {
 		expect(await code(late)).toBe("NoSuchUpload");
 	});
 
+	it("deletes an object, after which it is not found", async () => {
+		const url = await start();
+		await fetch(`${url}/xhire/a.txt`, { method: "PUT", body: "a" });
+
+		const deleted = await fetch(`${url}/xhire/a.txt`, { method: "DELETE" });
+
+		expect(deleted.status).toBe(204);
+		expect((await fetch(`${url}/xhire/a.txt`)).status).toBe(404);
+	});
+
 	it("answers NoSuchKey for a missing object, and NotImplemented for a call it does not know", async () => {
 		const url = await start();
 
 		const missing = await fetch(`${url}/xhire/nothing`);
-		const unknown = await fetch(`${url}/xhire/a.txt`, { method: "DELETE" });
+		const unknown = await fetch(`${url}/xhire?delete`, { method: "POST" });
 
 		expect([missing.status, await code(missing)]).toEqual([404, "NoSuchKey"]);
 		expect([unknown.status, await code(unknown)]).toEqual([501, "NotImplemented"]);
