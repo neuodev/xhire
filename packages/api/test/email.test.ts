@@ -56,7 +56,8 @@ describe("send", () => {
 		const error = await cloudflare.send(email).catch((e) => e);
 
 		expect(error).toMatchObject({
-			name: "EmailRequestRejected",
+			name: "RequestRejected",
+			service: "Cloudflare Email",
 			status: 400,
 			detail: JSON.stringify(body),
 		});
