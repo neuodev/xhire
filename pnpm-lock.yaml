@@ -216,6 +216,9 @@ importers:
 
   packages/api:
     dependencies:
+      '@octokit/rest':
+        specifier: 22.0.1
+        version: 22.0.1
       '@xhire/common':
         specifier: workspace:*
         version: link:../common
