@@ -4,7 +4,16 @@ import { DatabaseSync } from "node:sqlite";
 import { emptyState, localState } from "@test/state";
 import { describe, expect, it } from "vitest";
 
-import { blobId, blobsDir, indexId, listRows, prepareBucket, readRow, writeRow } from "@/miniflare";
+import {
+	blobId,
+	blobsDir,
+	deleteRow,
+	indexId,
+	listRows,
+	prepareBucket,
+	readRow,
+	writeRow,
+} from "@/miniflare";
 
 describe("blobId", () => {
 	it("is 32 random bytes, then the time in ms over 16 hex digits", () => {
@@ -120,5 +129,20 @@ describe("readRow and writeRow", () => {
 
 	it("read a key the bucket does not hold as null", async () => {
 		expect(await readRow({ index: localState("xhire").index, key: "nothing" })).toBeNull();
+	});
+});
+
+describe("deleteRow", () => {
+	it("takes the key's row out, and leaves the others and a key never held alone", async () => {
+		const { index } = localState("xhire");
+		const row = { blobId: "b1", size: 1, etag: "e", uploaded: 0, contentType: null };
+		await writeRow({ index, key: "a", ...row });
+		await writeRow({ index, key: "b", ...row, blobId: "b2" });
+
+		await deleteRow({ index, key: "a" });
+		await deleteRow({ index, key: "nothing" });
+
+		expect(await readRow({ index, key: "a" })).toBeNull();
+		expect(await readRow({ index, key: "b" })).toMatchObject({ blobId: "b2" });
 	});
 });

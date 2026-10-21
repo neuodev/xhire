@@ -41,6 +41,20 @@ describe("Bucket", () => {
 		expect(await bucket.get("a.txt")).toMatchObject({ etag: md5("two"), contentType: null });
 	});
 
+	it("deletes an object: its row and its blob, and a key it does not hold is no error", async () => {
+		const { dir, blobs } = localState("xhire");
+		const bucket = new Bucket({ dir, name: "xhire" });
+		await bucket.put({ key: "a.txt", chunks: chunks("one"), contentType: null });
+		await bucket.put({ key: "b.txt", chunks: chunks("two"), contentType: null });
+
+		await bucket.delete("a.txt");
+		await bucket.delete("nothing");
+
+		expect(await bucket.get("a.txt")).toBeNull();
+		expect(await bucket.get("b.txt")).toMatchObject({ etag: md5("two") });
+		expect(blobs()).toHaveLength(1);
+	});
+
 	it("reads a key it does not hold as null", async () => {
 		const { dir } = localState("xhire");
 

@@ -221,6 +221,13 @@ export async function listRows({
 	return z.array(ListedRowSchema).parse(rows);
 }
 
+/** Takes the key's row out of the index; a key the bucket does not hold is left as it is. */
+export async function deleteRow({ index, key }: { index: string; key: string }): Promise<void> {
+	await withIndex(index, (database) =>
+		database.prepare("DELETE FROM _mf_objects WHERE key = ?").run(key),
+	);
+}
+
 /**
  * Points the key at a blob already written, replacing the key's row if it had one, with the
  * columns Miniflare fills for an object stored in one go: no checksums or custom metadata.
