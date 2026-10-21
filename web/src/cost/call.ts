@@ -1,6 +1,6 @@
 /**
- * Stage 2: the screening call. A short live voice call in which the candidate walks through
- * their experience and answers questions on it. It sits between screening and the
+ * Stage 2: the screening interview. A short live video interview in which the candidate
+ * walks through their experience and answers questions on it. It sits between screening and the
  * assessment: only candidates who pass it get the take-home.
  *
  * The interview's agent holds it (interview.ts builds both with `voiceCall`), so a minute of
@@ -28,7 +28,7 @@ export const callMinutes = { least: 15, usual: 15, most: 30 };
 /** A screening call of `minutes` minutes on the given voice models. */
 export function screeningCall({ minutes, voice }: { minutes: number; voice: VoiceModels }): Stage {
 	return voiceCall({
-		name: "Screening call",
+		name: "Screening interview",
 		minutes,
 		voice,
 		plan: {

@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * where there is no hover, and with Enter or Space from the keyboard. A popover rather than
  * a tooltip for that reason: Base UI's tooltip never opens on touch.
  *
- *   <Hint label="About: Screening call">A 15-minute voice call …</Hint>
+ *   <Hint label="About: Screening interview">A 15-minute live video interview …</Hint>
  *
  * `label` names the button for screen readers; `children` is the explanation; `track` is the
  * id analytics reports opening it under.

@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("technical") };
 }
 
-/** The technical interview: a voice call with our agent about one of the candidate's applications. */
+/** The technical interview: a live video interview with our agent about one of the candidate's applications. */
 export default async function InterviewPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
 	await requireApplication(id);

@@ -137,7 +137,7 @@ function Applicants({ scenario, onChange }: Props) {
 	);
 }
 
-// --- Screening call ---------------------------------------------------------------------
+// --- Screening interview ----------------------------------------------------------------
 
 /**
  * How long the screening call runs. A longer call costs more per candidate (speech and voice
@@ -146,8 +146,8 @@ function Applicants({ scenario, onChange }: Props) {
 function CallLength({ scenario, onChange }: Props) {
 	return (
 		<Group
-			title="Screening call"
-			note="A short call on the candidate's experience. Only those who pass it get the assessment."
+			title="Screening interview"
+			note="A short live video interview on the candidate's experience. Only those who pass it get the assessment."
 		>
 			<Setting
 				label={`${scenario.callMinutes} minutes`}

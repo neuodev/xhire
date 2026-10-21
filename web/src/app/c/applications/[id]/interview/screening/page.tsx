@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The screening interview: a voice call with our agent about one of the candidate's
+ * The screening interview: a live video interview with our agent about one of the candidate's
  * applications, held while its invitation is open (server/calls.ts, connectScreening checks
  * again), showing its topics from where the interview stands. Otherwise, why it cannot be held,
  * and the way back to the application.

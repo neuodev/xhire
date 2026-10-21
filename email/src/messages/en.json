@@ -13,7 +13,7 @@
 	"interview": {
 		"subject": "Your interview is ready",
 		"greeting": "Hi {name}",
-		"body": "A voice interview with the assistant. Start it whenever you like.",
+		"body": "A live video interview with the assistant. Start it whenever you like.",
 		"start": "Start the interview"
 	}
 }

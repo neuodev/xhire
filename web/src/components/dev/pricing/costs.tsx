@@ -22,7 +22,7 @@ export function Costs({ outcome }: { outcome: Outcome }) {
 /**
  * A stage's items, each with its share of the stage's cost.
  *
- *   Screening call: 20.42 EGP per candidate
+ *   Screening interview: 20.42 EGP per candidate
  *   Speech-to-text   11.13 EGP, 55%   ($0.0133 a minute × 15 minutes, at 55.65 EGP a dollar)
  */
 function StageCosts({ stage }: { stage: Stage }) {

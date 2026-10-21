@@ -1,7 +1,7 @@
 {
 	"metadata": {
 		"title": "Xhire: AI-native hiring",
-		"description": "Screen, assess and interview every applicant with AI, in Arabic and English.",
+		"description": "Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough.",
 		"previewAlt": "The Xhire logo"
 	},
 	"logo": {
@@ -45,23 +45,23 @@
 			},
 			"apply": {
 				"title": "We start the moment they apply",
-				"body": "No waiting for the posting to close. Every applicant starts right away, all 300 of them."
+				"body": "No waiting for the posting to close. Every applicant starts right away, even hundreds of them."
 			},
 			"screen": {
-				"title": "We read every CV",
-				"body": "We check each CV, GitHub and LinkedIn. Whoever fits moves on to the screening call."
+				"title": "We analyse every applicant",
+				"body": "We check each CV, GitHub and LinkedIn against the job. Whoever fits moves on to the screening interview."
 			},
 			"call": {
-				"title": "A screening call about their experience",
-				"body": "The assistant calls each candidate for 15 minutes about their CV. Whoever passes moves on to the task."
+				"title": "A screening interview about their experience",
+				"body": "The assistant interviews each candidate on live video for 15 minutes about their CV. Whoever passes moves on to the assessment."
 			},
 			"task": {
-				"title": "A task from the job itself",
+				"title": "An assessment from the job itself",
 				"body": "Each candidate solves a task from the real work. We judge the solution and their grasp of it, even if AI helped."
 			},
 			"interview": {
-				"title": "An interview with every candidate",
-				"body": "The assistant runs a voice interview with each one, in Arabic or English, at a time they pick. Fifty can run at once."
+				"title": "A technical interview with every candidate",
+				"body": "The assistant interviews each one on live video, at a time they pick, with no limit on how many run at once. Every interview is recorded, with a report."
 			},
 			"shortlist": {
 				"title": "The best five, ranked with reasons",
@@ -76,18 +76,18 @@
 			"site": "Careers page"
 		},
 		"applicants": "applicants",
-		"task": "Technical task",
+		"task": "Assessment",
 		"review": "review",
 		"submitted": "Submitted",
 		"flagged": "Weak solution",
-		"voice": "Voice interview",
+		"voice": "Technical interview",
 		"questions": {
 			"ar": "حدّثني عن آخر مشروع عملت عليه.",
 			"en": "Walk me through the last project you shipped."
 		},
 		"call": {
-			"label": "Screening call",
-			"called": "called"
+			"label": "Screening interview",
+			"called": "interviewed"
 		},
 		"shortlist": "Shortlist",
 		"best": "Best",
@@ -95,8 +95,8 @@
 		"sent": "Offer sent to Mariam",
 		"meter": {
 			"applied": "applied",
-			"call": "called",
-			"task": "on the task",
+			"call": "screened",
+			"task": "on the assessment",
 			"interview": "interviewed",
 			"best": "best"
 		},
@@ -118,27 +118,27 @@
 		"stages": {
 			"applied": {
 				"count": "applied",
-				"control": "Screening applicants",
-				"line": "Candidate screening",
+				"control": "Candidate analysis",
+				"line": "Candidate analysis",
 				"about": "We read every applicant's CV, LinkedIn and, for tech roles, GitHub, and score each one against the job."
 			},
 			"call": {
-				"count": "get a call",
-				"control": "Screening call",
-				"line": "Screening call",
-				"about": "A 15-minute call about the candidate's experience. Those who pass take the task."
+				"count": "get a screening interview",
+				"control": "Screening interview",
+				"line": "Screening interview",
+				"about": "A 15-minute live video interview about the candidate's experience. Those who pass take the assessment."
 			},
 			"task": {
-				"count": "take the task",
-				"control": "Technical task",
-				"line": "Technical task",
+				"count": "take the assessment",
+				"control": "Assessment",
+				"line": "Assessment",
 				"about": "The candidate solves a take-home task, and we score it against the task's criteria."
 			},
 			"interview": {
 				"count": "interviewed",
-				"control": "Interview",
-				"line": "Interview",
-				"about": "A one-hour voice interview, technical and behavioural, with a report and evidence for each score."
+				"control": "Technical interview",
+				"line": "Technical interview",
+				"about": "A one-hour live video interview, technical and behavioural, recorded, with a report and evidence for each score."
 			},
 			"shortlist": {
 				"count": "shortlisted",
@@ -738,9 +738,9 @@
 		"technical": "Technical interview",
 		"back": "Back",
 		"closed": {
-			"notInvited": "Your call is not ready yet. We invite you as soon as we have read your application.",
-			"expired": "The invitation to this call ended on {date}.",
-			"completed": "You finished this call on {date}."
+			"notInvited": "Your interview is not ready yet. We invite you as soon as we have read your application.",
+			"expired": "The invitation to this interview ended on {date}.",
+			"completed": "You finished this interview on {date}."
 		},
 		"topicsLabel": "Interview topics",
 		"topics": {
@@ -838,24 +838,24 @@
 				"body": "You applied on {date} with <cv>{name}</cv>."
 			},
 			"screening": {
-				"title": "Screening",
+				"title": "Candidate analysis",
 				"body": "We read your CV, LinkedIn and GitHub against what the job asks for."
 			},
 			"call": {
-				"title": "Screening call",
-				"body": "A 15-minute live call with our assistant about your experience and how you work.",
-				"open": "Your call is ready. Start it any time before {date}.",
-				"expired": "The invitation to this call ended on {date}.",
-				"completed": "You finished the call on {date}.",
-				"start": "Start the call"
+				"title": "Screening interview",
+				"body": "A 15-minute live video interview with our assistant about your experience and how you work.",
+				"open": "Your interview is ready. Start it any time before {date}.",
+				"expired": "The invitation to this interview ended on {date}.",
+				"completed": "You finished the interview on {date}.",
+				"start": "Start the interview"
 			},
 			"task": {
-				"title": "Technical task",
+				"title": "Assessment",
 				"body": "A task from the job's real work, solved in your own time."
 			},
 			"interview": {
-				"title": "Interview",
-				"body": "A one-hour live technical interview with our assistant."
+				"title": "Technical interview",
+				"body": "A one-hour live video interview with our assistant on the job's technical work."
 			}
 		}
 	},
