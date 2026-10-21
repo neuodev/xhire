@@ -13,6 +13,7 @@ export * from "@/schemas/interviews";
 export * from "@/schemas/jobs";
 export * from "@/schemas/linkedin";
 export * from "@/schemas/locations";
+export * from "@/schemas/questions";
 export * from "@/schemas/screenings";
 export * from "@/schemas/skills";
 export * from "@/schemas/transactions";
