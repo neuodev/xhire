@@ -78,6 +78,30 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"leetcode:scrape": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"leetcode:premium": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"leetcode:package": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"leetcode:backup": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"leetcode:sync": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"leetcode:indexing": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"image:build": {
 			"cache": false,
 			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]

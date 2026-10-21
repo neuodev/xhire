@@ -11,6 +11,9 @@
  * new one at the end, so comments, blank lines and the order of the file stay as they were.
  */
 
+import { existsSync } from "node:fs";
+import { z } from "zod";
+
 /** A line that sets something: a key (letters, digits, underscores, not from a digit), `=`, a value. */
 const SETTING = /^[A-Za-z_][A-Za-z0-9_]*=/u;
 
@@ -98,4 +101,17 @@ function updated(line: string, updates: ReadonlyMap<string, string>): string {
 	const value = updates.get(key);
 	if (value === undefined) return line;
 	return lineOf([key, value]);
+}
+
+/**
+ * Settings from scripts/.env: loads it, then parses what `read` takes from process.env with the
+ * schema. Exits naming what is missing.
+ */
+export function settings<T extends z.ZodType>(schema: T, read: () => unknown): z.output<T> {
+	const file = new URL("../../.env", import.meta.url);
+	if (existsSync(file)) process.loadEnvFile(file);
+	const parsed = schema.safeParse(read());
+	if (parsed.success) return parsed.data;
+	console.error(`${z.prettifyError(parsed.error)}\nfill in scripts/.env (see .env.example)`);
+	process.exit(1);
 }
