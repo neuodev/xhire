@@ -1,5 +1,5 @@
 /**
- * Stage 4: the interview. A one-hour live voice interview, technical and behavioural, run
+ * Stage 4: the technical interview. A one-hour live video interview, technical and behavioural, run
  * by our LiveKit agent: speech-to-text → Claude → text-to-speech. It must be fluent in
  * Arabic, so we cost every interview as an Arabic one.
  *

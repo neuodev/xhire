@@ -6,12 +6,19 @@ lives in `ar.json` and `en.json`: web's in `web/messages/`, the emails' in `emai
 
 ## Positioning
 
-- **What we are:** the AI hiring agent for recruiters in Egypt and the Gulf.
+- **What we believe:** ATS is dead. Hiring software shouldn't track the work anymore; it
+  should do it, end to end. This is the line we open with when there is room for a stance.
+- **What we are:** the AI hiring agent for recruiters.
+- **What we don't market:** where we sell or which languages we speak. Copy never names a
+  country or region as our market (Egypt, the Gulf, MENA) and never sells Arabic or English
+  as a feature, alone or together ("in Arabic and English"). The promise is speed and the best
+  hire; region and language are not part of it. What a screen needs to work is not marketing
+  and stays: the locale switch, a candidate's interview language, a sample job in Cairo.
 - **What we promise:** speed. A job posted today is filled this week.
 - **What speed buys:** the best candidate, not the first one who is good enough. Companies
   settle because hiring is slow; we take away the reason to settle.
 - **Where we sit:** after the job boards, not against them. They bring the applicants; we
-  tell the recruiter who to hire.
+  do the work an ATS only tracks, and tell the recruiter who to hire.
 
 ## Brand lines
 
@@ -22,6 +29,20 @@ lives in `ar.json` and `en.json`: web's in `web/messages/`, the emails' in `emai
 
 They are `home.slogan` and `home.tagline`, and the page title and description repeat them.
 They are the only lines that speak fully in Egyptian Arabic (see below).
+
+## The product, as copy describes it
+
+- **Four stages, always by these names:** candidate analysis (تحليل المرشح), screening
+  interview (المقابلة المبدئية), assessment (الاختبار العملي), technical interview (المقابلة
+  التقنية). Never "screening call", "technical task" or a bare "interview" for a stage.
+- **Every interview is a live video interview**, recorded, with a report. Never "voice
+  interview", "call" for the stage, or "phone screen": the candidate sits in a meeting with our
+  agent, camera on. Inside the meeting's own controls "call" is fine («اخرج من المكالمة»).
+- **Every applicant at once.** We interview all of them at the same time; nobody waits for a
+  slot. Scale is "hundreds", not an exact count ("300", "fifty at once") a reader stops on.
+- **Each stage by what the recruiter gets**, not how it works: "You never open a CV that
+  doesn't fit", "You see who can actually do it", "You only meet the finalists".
+- **Where jobs are shared:** LinkedIn, Wuzzuf, social media, WhatsApp or a careers page.
 
 ## Principles
 
@@ -35,6 +56,13 @@ They are the only lines that speak fully in Egyptian Arabic (see below).
 4. **One reader, one voice.** When the product speaks it is "we" (لم نتمكن من الوصول إلى
    المساعد). Our agent is "the assistant" (المساعد). English addresses the reader as "you"; Arabic
    does not (see "Who speaks" below).
+5. **The recruiter's words.** No startup or HR jargon a recruiter wouldn't say ("design
+   partner", "ICP", "pipeline velocity"): say what happens ("Want in on the private beta?").
+6. **Cut until it would break.** One line per stage; a paragraph that explains how goes, the
+   claim stays. Never use the same word twice in a line ("track the work… do it", not "…do
+   the work").
+7. **The product, not the founder.** Copy about Xhire sells Xhire: no founder background,
+   past employers or credentials.
 
 ## Arabic
 
@@ -114,4 +142,6 @@ speaks as "we". What belongs to the reader is named as they would name it, in th
 - Read the Arabic aloud: would a recruiter in Cairo say it, and would one in Riyadh read it
   without stumbling?
 - No heavy Egyptian marker outside the brand lines.
+- It doesn't sell a region or a language (see "Positioning").
+- Stages and interviews are named as in "The product, as copy describes it".
 - It names an action or a time, not an adjective.
