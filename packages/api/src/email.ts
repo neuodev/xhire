@@ -1,5 +1,7 @@
-import { safe, safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
+
+import { send } from "@/http";
 
 /**
  * Cloudflare Email Service, over Cloudflare's REST API; the token needs Email Sending: Edit.
@@ -36,21 +38,6 @@ export type Email = {
 	replyTo?: string;
 };
 
-/** A send Cloudflare refused; the caller decides on a retry from its status. */
-export class EmailRequestRejected extends Error {
-	override readonly name = "EmailRequestRejected";
-	/** The HTTP status, e.g. 400. */
-	readonly status: number;
-	/** Cloudflare's response body, e.g. its error JSON. */
-	readonly detail: string;
-
-	constructor({ status, detail }: { status: number; detail: string }) {
-		super(`Cloudflare Email answered HTTP ${status}: ${detail}`);
-		this.status = status;
-		this.detail = detail;
-	}
-}
-
 /**
  * Sends our email through Cloudflare, from the account that holds xhire.net.
  *
@@ -62,43 +49,29 @@ export class CloudflareEmail {
 	constructor(private readonly auth: { accountId: string; token: string }) {}
 
 	/**
-	 * Sends the email and returns its id; throws `EmailRequestRejected` if Cloudflare refuses.
-	 * Any other failure throws an error saying which step failed, the original as its cause: the
-	 * request never answered (a network failure, or `signal` aborting it), its body broke off
-	 * mid-read, or Cloudflare accepted but answered without an id (e.g. an HTML page from a
-	 * proxy).
+	 * Sends the email and returns its id. Fails as `send` in http.ts does, or when Cloudflare
+	 * accepts but answers without an id (e.g. an HTML page from a proxy).
 	 */
 	async send(
 		{ to, subject, html, text, replyTo }: Email,
 		{ signal }: { signal?: AbortSignal } = {},
 	) {
-		const response = await safePromise(
-			fetch(endpoint(this.auth.accountId), {
+		const { status, body } = await send({
+			service: "Cloudflare Email",
+			url: endpoint(this.auth.accountId),
+			init: {
 				method: "POST",
 				headers: {
 					authorization: `Bearer ${this.auth.token}`,
 					"content-type": "application/json",
 				},
-				body: JSON.stringify({
-					from: FROM,
-					to,
-					subject,
-					html,
-					text,
-					reply_to: replyTo,
-				}),
+				body: JSON.stringify({ from: FROM, to, subject, html, text, reply_to: replyTo }),
 				signal,
-			}),
-		).unwrap("Cloudflare Email did not answer");
+			},
+		});
 
-		const detail = await safePromise(response.text()).unwrap(
-			`Cloudflare Email's HTTP ${response.status} answer broke off mid-read`,
-		);
-
-		if (!response.ok) throw new EmailRequestRejected({ status: response.status, detail });
-
-		return safe(() => ResponseSchema.parse(JSON.parse(detail))).unwrap(
-			`Cloudflare Email answered HTTP ${response.status} with no message id: ${detail}`,
+		return safe(() => ResponseSchema.parse(JSON.parse(body))).unwrap(
+			`Cloudflare Email answered HTTP ${status} with no message id: ${body}`,
 		).result.message_id;
 	}
 }
