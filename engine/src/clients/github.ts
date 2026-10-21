@@ -1,6 +1,6 @@
 import { Octokit } from "@octokit/rest";
 import { ApplicationFailure } from "@temporalio/activity";
-import { type AnyQuery, type ResultOf, safeAsync, type VariablesOf } from "@xhire/common";
+import { type AnyQuery, type Reads, safeAsync, type VariablesOf } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -47,19 +47,6 @@ const RATE_LIMITED = "RATE_LIMITED";
 
 /** A response's headers, as Octokit gives them: lower-case names. */
 type Headers = Record<string, unknown>;
-
-/**
- * Whether a zod schema reads exactly what a query answers: its input and the query's answer
- * (ResultOf) each assignable to the other. unknown when so; otherwise an object naming the
- * answer, which no schema is, so the call does not compile. A schema that drifts from its
- * query (a field selected but not read, or read but not selected, or null where the schema
- * says it never is) fails here, not on GitHub's answer.
- */
-type Reads<S extends z.ZodType, Q extends AnyQuery> = [ResultOf<Q>] extends [z.input<S>]
-	? [z.input<S>] extends [ResultOf<Q>]
-		? unknown
-		: { "the schema does not read all the query answers": ResultOf<Q> }
-	: { "the schema reads what the query does not answer, or not as it answers it": ResultOf<Q> };
 
 /**
  * Runs the query with its variables, and parses its data with `schema`, which must read
