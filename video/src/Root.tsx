@@ -1,7 +1,5 @@
 import type { ComponentType } from "react";
-import { Composition, Folder, Still } from "remotion";
-import { Cover } from "@/projects/cover";
-import { CoverPropsSchema, LAYOUTS, WIDTH } from "@/projects/cover/components/layout";
+import { Composition, Folder } from "remotion";
 import { Explainer } from "@/projects/explainer";
 import { Assessment } from "@/projects/explainer/components/assessment";
 import { Call } from "@/projects/explainer/components/call";
@@ -32,24 +30,6 @@ export function Root() {
 					{...version}
 				/>
 			))}
-			<Folder name="cover">
-				<Still
-					id="cover-profile"
-					component={Cover}
-					schema={CoverPropsSchema}
-					defaultProps={{ format: "profile", theme: "light" }}
-					width={WIDTH}
-					height={LAYOUTS.profile.height}
-				/>
-				<Still
-					id="cover-company"
-					component={Cover}
-					schema={CoverPropsSchema}
-					defaultProps={{ format: "company", theme: "light" }}
-					width={WIDTH}
-					height={LAYOUTS.company.height}
-				/>
-			</Folder>
 		</>
 	);
 }
