@@ -7,13 +7,14 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { CURATED_FOLDER } from "@xhire/db/node";
 
 import { ASSESSMENT, LIBRARY, readAssessment } from "@/assessments/copy";
 import type { Bucket } from "@/lib/buckets";
 import { slugs } from "@/lib/files";
 
 /** Where the assessments are in a bucket. */
-export const PREFIX = "assessments/curated";
+export const PREFIX = CURATED_FOLDER;
 
 /** Each file's content type, by extension; a data file of any other type is stored as bytes. */
 const CONTENT_TYPES: Record<string, string> = { json: "application/json" };

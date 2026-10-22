@@ -60,6 +60,12 @@
 		{
 			"binding": "PUBLIC_BUCKET",
 			"bucket_name": "xhire-assets"
+		},
+		// The curated assessments' files, under assessments/curated/. Local in development; to
+		// read the production library instead, add "remote": true.
+		{
+			"binding": "LIBRARY",
+			"bucket_name": "xhire"
 		}
 	],
 	// The agent's live stream (src/stream): one Session per agent session, by its id. It reads

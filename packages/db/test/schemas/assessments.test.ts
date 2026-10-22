@@ -1,7 +1,7 @@
 import { newCuratedAssessment } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { CuratedAssessmentSchema } from "@/schemas/assessments";
+import { CuratedAssessmentSchema, curatedFile } from "@/schemas/assessments";
 
 /** An assessment.json, as `overrides` change it. */
 function file(overrides: object = {}) {
@@ -23,5 +23,13 @@ describe("CuratedAssessmentSchema", () => {
 		["a field the format lacks", { slug: "prepaid-wallet-metering-api" }],
 	])("refuses %s", (_, overrides) => {
 		expect(CuratedAssessmentSchema.safeParse(file(overrides)).success).toBe(false);
+	});
+});
+
+describe("curatedFile", () => {
+	it("keeps each assessment's files in its own folder", () => {
+		expect(curatedFile("recommender", "data/sales.csv")).toBe(
+			"assessments/curated/recommender/data/sales.csv",
+		);
 	});
 });
