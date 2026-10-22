@@ -442,7 +442,12 @@ describe("Jobs.update", () => {
 		const job = await jobs.create(orgId, newUserId());
 		const curated = newCuratedAssessment();
 		await assessments.upsertCurated([curated]);
-		const other = await assessments.create({ orgId: newOrgId(), title: "O", focus: "O" });
+		const other = await assessments.create({
+			orgId: newOrgId(),
+			createdBy: newUserId(),
+			title: "O",
+			focus: "O",
+		});
 
 		expect(await jobs.update(orgId, job.id, { assessmentId: curated.id })).toMatchObject({
 			assessmentId: curated.id,
@@ -590,6 +595,7 @@ describe("Jobs.details", () => {
 		const job = await completeDraft(orgId);
 		const assessment = await assessments.create({
 			orgId,
+			createdBy: newUserId(),
 			title: "Frontend take-home",
 			focus: "React performance",
 		});
