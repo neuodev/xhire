@@ -22,16 +22,13 @@ import {
 	IMAGES,
 	ImagesSchema,
 	PACKAGED,
-	PART,
 	PLAYGROUND,
 	PLAYGROUNDS,
 	PlaygroundsSchema,
 	QUESTION,
 	QuestionSchema,
-	read,
-	save,
-	slugs,
 } from "@/leetcode/copy";
+import { PART, read, save, slugs } from "@/lib/files";
 
 /** Markdown's name for a code block's language, where LeetCode's differs. */
 const FENCES: Record<string, string> = {
