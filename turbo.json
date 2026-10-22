@@ -102,6 +102,18 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"assessments:backup": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"assessments:sync": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"assessments:indexing": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"image:build": {
 			"cache": false,
 			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]
