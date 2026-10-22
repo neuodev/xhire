@@ -24,10 +24,9 @@ import {
 	QUESTION,
 	type Question,
 	QuestionSchema,
-	read,
-	save,
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
+import { read, save } from "@/lib/files";
 import { retrying } from "@/lib/retry";
 
 /** The most upvoted community solutions kept per question. */

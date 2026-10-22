@@ -7,14 +7,11 @@
  *   tmp/questions/<slug>/  package: question.json, its links pointing at the images beside it
  */
 
-import { existsSync } from "node:fs";
-import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
 import { z } from "zod";
 
-/** The repository's root, from scripts/dist/leetcode. */
-export const ROOT = path.resolve(import.meta.dirname, "../../..");
+import { ROOT } from "@/lib/root";
 
 /** Each question as fetch saves it. */
 export const FETCHED = path.join(ROOT, "tmp/leetcode");
@@ -30,9 +27,6 @@ export const PLAYGROUNDS = "playgrounds.json";
 
 /** The image file each link in a fetched question shows, by link; null for one not downloaded. */
 export const IMAGES = "images.json";
-
-/** What a file or folder is written as until it is whole. */
-export const PART = ".part";
 
 /** The image types we keep, by extension. */
 export const IMAGE_TYPES: Record<string, string> = {
@@ -100,24 +94,4 @@ export function imageLinks(question: Question): string[] {
 export function playgroundIds(question: Question): string[] {
 	const texts = solutions(question);
 	return [...new Set(texts.flatMap((text) => [...text.matchAll(PLAYGROUND)].map(([, id]) => id)))];
-}
-
-/** The JSON file, parsed with the schema. */
-export async function read<T extends z.ZodType>(file: string, schema: T): Promise<z.output<T>> {
-	return schema.parse(JSON.parse(await readFile(file, "utf8")));
-}
-
-/** Saves the value as JSON, through a temporary file so an interrupted run never leaves half. */
-export async function save(file: string, value: unknown): Promise<void> {
-	await writeFile(`${file}${PART}`, JSON.stringify(value));
-	await rename(`${file}${PART}`, file);
-}
-
-/** The questions in the folder by slug: its whole subfolders. */
-export async function slugs(dir: string): Promise<string[]> {
-	if (!existsSync(dir)) return [];
-	const entries = await readdir(dir, { withFileTypes: true });
-	return entries
-		.filter((entry) => entry.isDirectory() && !entry.name.endsWith(PART))
-		.map(({ name }) => name);
 }
