@@ -278,16 +278,7 @@ export type Tables = {
 		/** JSON text, written with JSON.stringify and read through QuestionSchema. */
 		tags: string;
 		statement: string;
-		officialSolution: string | null;
-	};
-	questionSolutions: {
-		id: string;
-		questionId: string;
-		sourceId: string;
-		title: string;
-		author: string;
-		upvotes: number;
-		content: string;
+		solution: string | null;
 	};
 	transactions: {
 		id: string;

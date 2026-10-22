@@ -8,7 +8,15 @@ import { type Database, models, type NewQuestion, remote, setDb } from "@xhire/d
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
-import { PACKAGED, QUESTION, QuestionSchema, ROOT, read, slugs } from "@/leetcode/copy";
+import {
+	PACKAGED,
+	QUESTION,
+	type Question,
+	QuestionSchema,
+	ROOT,
+	read,
+	slugs,
+} from "@/leetcode/copy";
 import { settings } from "@/lib/env";
 
 /** The most text, in bytes, one batch sends to D1: 5 MB. */
@@ -42,7 +50,18 @@ async function connect(production: boolean): Promise<() => Promise<void>> {
 	return dispose;
 }
 
-/** The packaged question as the database holds it, its solutions included. */
+/**
+ * The question's write-up (for a premium one, doocs's or kamyu's), else its most upvoted
+ * community solution; null when it has neither. With no write-up and community solutions
+ * upvoted 12 and 40, it is the one upvoted 40; on a tie, the first listed.
+ */
+function solution({ officialSolution, communitySolutions }: Question): string | null {
+	if (officialSolution !== null) return officialSolution;
+	const [top] = communitySolutions.toSorted((a, b) => b.upvotes - a.upvotes);
+	return top?.content ?? null;
+}
+
+/** The packaged question as the database holds it, its solution included. */
 async function row(slug: string): Promise<NewQuestion> {
 	const question = await read(path.join(PACKAGED, slug, QUESTION), QuestionSchema);
 	return {
@@ -53,11 +72,7 @@ async function row(slug: string): Promise<NewQuestion> {
 		difficulty: question.difficulty,
 		tags: question.tags.map(({ name }) => name),
 		statement: question.statement,
-		officialSolution: question.officialSolution,
-		solutions: question.communitySolutions.map(({ id, ...solution }) => ({
-			...solution,
-			sourceId: String(id),
-		})),
+		solution: solution(question),
 	};
 }
 
@@ -81,7 +96,7 @@ function batches(rows: readonly NewQuestion[]): NewQuestion[][] {
 }
 
 /**
- * Adds every packaged question to the database with its solutions, or updates it, keeping its
+ * Adds every packaged question to the database with its solution, or updates it, keeping its
  * id. Each batch is all or nothing; a run that fails partway leaves the batches before it
  * written, and running it again finishes the rest. Returns how many it indexed.
  */

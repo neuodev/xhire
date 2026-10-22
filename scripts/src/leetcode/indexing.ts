@@ -1,9 +1,8 @@
 /**
  * Writes the packaged questions in tmp/questions to D1: a row per question in questions, its
- * statement and official solution included, and a row per community solution in
- * question_solutions. Images stay in R2.
+ * statement and solution included. Images stay in R2.
  *
- * - Adds new questions and updates the rest, keeping their ids; replaces each one's solutions.
+ * - Adds new questions and updates the rest, keeping their ids.
  * - Never deletes a question: one removed from tmp/questions keeps its row.
  * - Writes in batches of about 5 MB, each all or nothing; a failed run is finished by running
  *   it again.
