@@ -15,7 +15,10 @@
 		"leetcode:package": "node dist/leetcode/package.js",
 		"leetcode:backup": "node dist/leetcode/backup.js",
 		"leetcode:sync": "node dist/leetcode/sync.js",
-		"leetcode:indexing": "node dist/leetcode/indexing.js"
+		"leetcode:indexing": "node dist/leetcode/indexing.js",
+		"assessments:backup": "node dist/assessments/backup.js",
+		"assessments:sync": "node dist/assessments/sync.js",
+		"assessments:indexing": "node dist/assessments/indexing.js"
 	},
 	"devDependencies": {
 		"@types/node": "24.19.0",
