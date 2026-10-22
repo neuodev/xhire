@@ -1,4 +1,4 @@
--- The technical interview questions recruiters pick from, statement and solutions included,
+-- The technical interview questions recruiters pick from, statement and solution included,
 -- written by `pnpm scripts leetcode:indexing` from the packaged questions. Their images, and a
 -- backup of each question as one file, stay in R2 under questions/<source>/<source_id>/, e.g.
 -- questions/leetcode/two-sum/question.json, written by `pnpm scripts leetcode:backup`.
@@ -16,22 +16,7 @@ CREATE TABLE questions (
 	-- HTML, its examples and constraints included. Images are linked by their file name in R2,
 	-- next to question.json.
 	statement TEXT NOT NULL,
-	-- Its source's own write-up in Markdown; null when it has none.
-	official_solution TEXT,
+	-- Markdown, its code included; null when it has none.
+	solution TEXT,
 	UNIQUE (source, source_id)
-) STRICT;
-
--- The solutions people posted for a question, a row each, in Markdown with their code. Indexing
--- a question again replaces its solutions, so one its source deleted is gone here too.
-CREATE TABLE question_solutions (
-	id TEXT PRIMARY KEY,
-	question_id TEXT NOT NULL REFERENCES questions (id) ON DELETE CASCADE,
-	-- The solution's id at its source, e.g. 3619262 on LeetCode.
-	source_id TEXT NOT NULL,
-	title TEXT NOT NULL,
-	-- Its author's username at its source, e.g. rahulvarma5297.
-	author TEXT NOT NULL,
-	upvotes INTEGER NOT NULL CHECK (upvotes >= 0),
-	content TEXT NOT NULL,
-	UNIQUE (question_id, source_id)
 ) STRICT;
