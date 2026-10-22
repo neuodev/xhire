@@ -8,6 +8,7 @@ import {
 	CamelCasePlugin,
 	type Compilable,
 	createQueryId,
+	expressionBuilder,
 	type Generated,
 	Kysely,
 	sql,
@@ -64,7 +65,11 @@ export type Tables = {
 		id: string;
 		/** The organization a generated one is for: "org_2Z8s…"; null for a curated one, shared. */
 		orgId: string | null;
-		/** A curated one's folder, locally and in R2: "sticky-notes-board"; null for a generated one. */
+		/** The recruiter who made a company's: "user_2Z8s…"; null for a curated one. */
+		createdBy: string | null;
+		/** The curated one a company's was made from, whose folder holds its data files; null if from scratch. */
+		basedOn: string | null;
+		/** A curated one's folder, locally and in R2: "sticky-notes-board"; null for a company's. */
 		slug: string | null;
 		/** The public take-home a curated one was rewritten from; null for a generated one. */
 		url: string | null;
@@ -766,6 +771,9 @@ const camelCase = new CamelCasePlugin();
 
 /** The Kysely instance every model queries through, on D1 (dialect.ts). */
 export const db = new Kysely<Tables>({ dialect: d1, plugins: [camelCase] });
+
+/** Builds conditions that stand alone, outside any one query, to share between statements. */
+export const expr = expressionBuilder<Tables, keyof Tables>();
 
 /** Insertion order: breaks ties between rows created in the same millisecond. */
 export const rowid = sql<number>`rowid`;
