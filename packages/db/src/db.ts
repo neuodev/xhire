@@ -46,13 +46,23 @@ export type Tables = {
 	assessments: {
 		id: string;
 		orgId: string | null;
-		source: Assessment["source"];
+		slug: string | null;
+		url: string | null;
 		title: string;
 		focus: string;
 		instructions: string | null;
 		durationMinutes: number | null;
-		provider: string | null;
-		providerAssessmentId: string | null;
+		category: Assessment["category"];
+		difficulty: Assessment["difficulty"];
+		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		tags: string | null;
+		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		levels: string | null;
+		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		rubric: string | null;
+		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		dataFiles: string | null;
+		quality: number | null;
 		createdAt: number;
 		updatedAt: number;
 	};

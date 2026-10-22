@@ -1,5 +1,6 @@
-import { newOrgId } from "@test/fixtures";
+import { newCuratedAssessment, newOrgId } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
+import { db } from "@/db";
 import { Assessments } from "@/models/assessments";
 
 const assessments = new Assessments();
@@ -8,120 +9,55 @@ describe("Assessments.create", () => {
 	it("creates a generated assessment owned by the organization", async () => {
 		const orgId = newOrgId();
 		const assessment = await assessments.create({
-			source: "generated",
 			orgId,
 			title: "Backend take-home",
 			focus: "Go concurrency and API design",
 		});
 
 		expect(assessment).toMatchObject({
-			source: "generated",
 			orgId,
+			url: null,
 			title: "Backend take-home",
 			focus: "Go concurrency and API design",
 			instructions: null,
 			durationMinutes: null,
-			provider: null,
-			providerAssessmentId: null,
 		});
 		expect(assessment.createdAt).toBe(assessment.updatedAt);
 	});
 
-	it("creates a library assessment with no owner", async () => {
-		const assessment = await assessments.create({
-			source: "library",
-			title: "React fundamentals",
-			focus: "Components, state and effects",
-			instructions: "Build a searchable list.",
-			durationMinutes: 90,
-		});
-
-		expect(assessment).toMatchObject({
-			source: "library",
-			orgId: null,
-			instructions: "Build a searchable list.",
-			durationMinutes: 90,
-		});
-	});
-
-	it("creates an external assessment with its provider", async () => {
-		const orgId = newOrgId();
-		const assessment = await assessments.create({
-			source: "external",
-			orgId,
-			title: "Algorithms",
-			focus: "Data structures",
-			provider: "hackerrank",
-			providerAssessmentId: "hr-123",
-		});
-
-		expect(assessment).toMatchObject({
-			source: "external",
-			orgId,
-			provider: "hackerrank",
-			providerAssessmentId: "hr-123",
-		});
-	});
-
 	it("rejects a non-positive duration", async () => {
 		await expect(
-			assessments.create({
-				source: "generated",
-				orgId: newOrgId(),
-				title: "Quiz",
-				focus: "SQL",
-				durationMinutes: 0,
-			}),
+			assessments.create({ orgId: newOrgId(), title: "Quiz", focus: "SQL", durationMinutes: 0 }),
 		).rejects.toThrow(/CHECK constraint failed/);
 	});
 });
 
 describe("Assessments.get and list", () => {
-	it("shows an organization its own assessments and the library, never another's", async () => {
+	it("shows an organization its own assessments and the curated ones, never another's", async () => {
 		const mine = newOrgId();
-		const theirs = newOrgId();
-		const own = await assessments.create({
-			source: "generated",
-			orgId: mine,
-			title: "Own",
-			focus: "Own focus",
-		});
-		const library = await assessments.create({
-			source: "library",
-			title: "Library",
-			focus: "Shared focus",
-		});
+		const own = await assessments.create({ orgId: mine, title: "Own", focus: "Own focus" });
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
 		const other = await assessments.create({
-			source: "generated",
-			orgId: theirs,
+			orgId: newOrgId(),
 			title: "Other",
 			focus: "Other focus",
 		});
 
 		expect(await assessments.get(mine, own.id)).toEqual(own);
-		expect(await assessments.get(mine, library.id)).toEqual(library);
+		expect(await assessments.get(mine, curated.id)).toMatchObject({ id: curated.id });
 		expect(await assessments.get(mine, other.id)).toBeNull();
 
 		const listed = await assessments.list(mine);
 		expect(listed.map((assessment) => assessment.id)).toContain(own.id);
-		expect(listed.map((assessment) => assessment.id)).toContain(library.id);
+		expect(listed.map((assessment) => assessment.id)).toContain(curated.id);
 		expect(listed.map((assessment) => assessment.id)).not.toContain(other.id);
 	});
 
 	it("lists newest first", async () => {
 		const orgId = newOrgId();
-		const first = await assessments.create({
-			source: "generated",
-			orgId,
-			title: "First",
-			focus: "First",
-		});
-		const second = await assessments.create({
-			source: "generated",
-			orgId,
-			title: "Second",
-			focus: "Second",
-		});
+		const first = await assessments.create({ orgId, title: "First", focus: "First" });
+		const second = await assessments.create({ orgId, title: "Second", focus: "Second" });
 
 		const owned = (await assessments.list(orgId)).filter(
 			(assessment) => assessment.orgId === orgId,
@@ -134,7 +70,6 @@ describe("Assessments.update", () => {
 	it("changes only the fields in the patch, and clears fields set to null", async () => {
 		const orgId = newOrgId();
 		const assessment = await assessments.create({
-			source: "generated",
 			orgId,
 			title: "Draft",
 			focus: "Focus",
@@ -155,21 +90,70 @@ describe("Assessments.update", () => {
 		});
 	});
 
-	it("returns null for the library and for another organization's assessment", async () => {
+	it("returns null for a curated assessment and another organization's", async () => {
 		const orgId = newOrgId();
-		const library = await assessments.create({
-			source: "library",
-			title: "Library",
-			focus: "Shared",
-		});
-		const other = await assessments.create({
-			source: "generated",
-			orgId: newOrgId(),
-			title: "Other",
-			focus: "Other",
-		});
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
+		const other = await assessments.create({ orgId: newOrgId(), title: "Other", focus: "Other" });
 
-		expect(await assessments.update(orgId, library.id, { title: "Mine now" })).toBeNull();
+		expect(await assessments.update(orgId, curated.id, { title: "Mine now" })).toBeNull();
 		expect(await assessments.update(orgId, other.id, { title: "Mine now" })).toBeNull();
+	});
+});
+
+describe("Assessments.upsertCurated", () => {
+	it("adds assessments every organization sees", async () => {
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
+
+		expect(await assessments.get(newOrgId(), curated.id)).toMatchObject({
+			...curated,
+			orgId: null,
+		});
+	});
+
+	it("updates an assessment indexed before, keeping its createdAt", async () => {
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
+		const orgId = newOrgId();
+		const first = await assessments.get(orgId, curated.id);
+
+		await assessments.upsertCurated([{ ...curated, quality: 5, tags: ["money"] }]);
+
+		expect(await assessments.get(orgId, curated.id)).toMatchObject({
+			quality: 5,
+			tags: ["money"],
+			createdAt: first?.createdAt,
+		});
+	});
+
+	it("never overwrites an organization's assessment with the same id", async () => {
+		const orgId = newOrgId();
+		const own = await assessments.create({ orgId, title: "Own", focus: "Own" });
+
+		await assessments.upsertCurated([{ ...newCuratedAssessment(), id: own.id }]);
+
+		expect(await assessments.get(orgId, own.id)).toEqual(own);
+	});
+
+	it("indexes nothing for no assessments", async () => {
+		await expect(assessments.upsertCurated([])).resolves.toBeUndefined();
+	});
+
+	it("keeps each kind to its own columns", async () => {
+		const now = Date.now();
+		const row = { title: "Quiz", focus: "SQL", createdAt: now, updatedAt: now };
+		const insert = (columns: { orgId?: string; url?: string; quality?: number }) =>
+			db.insertInto("assessments").values({ ...row, ...columns, id: crypto.randomUUID() });
+
+		await expect(insert({ url: "https://github.com/acme/quiz" }).execute()).rejects.toThrow(
+			/CHECK constraint failed/,
+		);
+		await expect(insert({ orgId: newOrgId(), quality: 4 }).execute()).rejects.toThrow(
+			/CHECK constraint failed/,
+		);
+		await expect(
+			insert({ orgId: newOrgId(), url: "https://github.com/acme/quiz" }).execute(),
+		).rejects.toThrow(/CHECK constraint failed/);
 	});
 });

@@ -1,4 +1,4 @@
-import { newOrgId, newUserId } from "@test/fixtures";
+import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
@@ -437,22 +437,18 @@ describe("Jobs.update", () => {
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ locationId: own.id });
 	});
 
-	it("accepts the organization's own and library assessments, not another's", async () => {
+	it("accepts the organization's own and curated assessments, not another's", async () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
-		const library = await assessments.create({ source: "library", title: "L", focus: "L" });
-		const other = await assessments.create({
-			source: "generated",
-			orgId: newOrgId(),
-			title: "O",
-			focus: "O",
-		});
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
+		const other = await assessments.create({ orgId: newOrgId(), title: "O", focus: "O" });
 
-		expect(await jobs.update(orgId, job.id, { assessmentId: library.id })).toMatchObject({
-			assessmentId: library.id,
+		expect(await jobs.update(orgId, job.id, { assessmentId: curated.id })).toMatchObject({
+			assessmentId: curated.id,
 		});
 		expect(await jobs.update(orgId, job.id, { assessmentId: other.id })).toBeNull();
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: library.id });
+		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: curated.id });
 	});
 
 	it("returns null for another organization's job and for a published job", async () => {
@@ -593,7 +589,6 @@ describe("Jobs.details", () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
 		const assessment = await assessments.create({
-			source: "generated",
 			orgId,
 			title: "Frontend take-home",
 			focus: "React performance",
@@ -687,12 +682,13 @@ describe("Jobs.saveDraft", async () => {
 	it("leaves the job's assessment as it is", async () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
-		const library = await assessments.create({ source: "library", title: "L", focus: "L" });
-		await jobs.update(orgId, job.id, { assessmentId: library.id });
+		const curated = newCuratedAssessment();
+		await assessments.upsertCurated([curated]);
+		await jobs.update(orgId, job.id, { assessmentId: curated.id });
 
 		await save(orgId, job.id, draftOf());
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: library.id });
+		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: curated.id });
 	});
 
 	it("clears what the draft leaves undecided", async () => {

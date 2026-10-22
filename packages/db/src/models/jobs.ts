@@ -530,7 +530,7 @@ function usableLocation(orgId: OrgId, locationId: string | null) {
 	return locationsAvailable(orgId, locationId);
 }
 
-/** A job may point only at an assessment it can see: its organization's own or the library's. */
+/** A job may point only at an assessment it can see: its organization's own or a curated one. */
 function canUseAssessment(orgId: OrgId, assessmentId: string | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof assessmentId !== "string") return eb.lit(true);

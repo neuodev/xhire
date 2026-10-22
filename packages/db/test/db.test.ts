@@ -4,11 +4,16 @@ import { describe, expect, it } from "vitest";
 import { batch, db } from "@/db";
 import { d1 } from "@/dialect";
 
-/** An insert of a library assessment: a row any test can write, with no organization. */
+/** An insert of a generated assessment: a row any test can write. */
 function insertAssessment(id: string, title: string, createdAt: number) {
-	return db
-		.insertInto("assessments")
-		.values({ id, source: "library", title, focus: title, createdAt, updatedAt: createdAt });
+	return db.insertInto("assessments").values({
+		id,
+		orgId: "org_test",
+		title,
+		focus: title,
+		createdAt,
+		updatedAt: createdAt,
+	});
 }
 
 describe("db", () => {
