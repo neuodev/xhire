@@ -51,7 +51,7 @@ describe("Assessments.create", () => {
 	});
 });
 
-describe("Assessments.get and list", () => {
+describe("Assessments.get and library", () => {
 	it("shows an organization its own assessments and the curated ones, never another's", async () => {
 		const mine = newOrgId();
 		const own = await fromScratch(mine);
@@ -62,7 +62,7 @@ describe("Assessments.get and list", () => {
 		expect(await assessments.get(mine, indexed.id)).toMatchObject({ id: indexed.id });
 		expect(await assessments.get(mine, other.id)).toBeNull();
 
-		const ids = (await assessments.list(mine)).map((assessment) => assessment.id);
+		const ids = (await assessments.library(mine)).map((assessment) => assessment.id);
 		expect(ids).toContain(own.id);
 		expect(ids).toContain(indexed.id);
 		expect(ids).not.toContain(other.id);
@@ -74,9 +74,28 @@ describe("Assessments.get and list", () => {
 		const indexed = await curated();
 		const second = await fromScratch(orgId, "Second");
 
-		const ids = (await assessments.list(orgId)).map((assessment) => assessment.id);
+		const ids = (await assessments.library(orgId)).map((assessment) => assessment.id);
 		expect(ids.slice(0, 2)).toEqual([second.id, first.id]);
 		expect(ids.indexOf(indexed.id)).toBeGreaterThan(1);
+	});
+
+	it("summarizes each, without its instructions or rubric", async () => {
+		const orgId = newOrgId();
+		const own = await fromScratch(orgId);
+		const library = await assessments.library(orgId);
+
+		expect(library.find((assessment) => assessment.id === own.id)).toEqual({
+			id: own.id,
+			orgId,
+			createdBy: own.createdBy,
+			title: own.title,
+			focus: own.focus,
+			durationMinutes: null,
+			category: null,
+			difficulty: null,
+			tags: null,
+			quality: null,
+		});
 	});
 });
 

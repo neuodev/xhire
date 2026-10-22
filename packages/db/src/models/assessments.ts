@@ -8,8 +8,11 @@ import {
 	type Assessment,
 	AssessmentPatchSchema,
 	AssessmentSchema,
+	type AssessmentSummary,
+	AssessmentSummarySchema,
 	type NewAssessment,
 	type NewCuratedAssessment,
+	SUMMARY_COLUMNS,
 } from "@/schemas/assessments";
 
 /** How many times an edit runs before giving up on a draft that keeps changing under it. */
@@ -53,17 +56,17 @@ export class Assessments {
 		return row === undefined ? null : AssessmentSchema.parse(row);
 	}
 
-	/** The organization's own assessments, then the curated ones, each newest first. */
-	async list(orgId: OrgId): Promise<Assessment[]> {
+	/** What the organization can choose from: its own, then the curated ones, each newest first. */
+	async library(orgId: OrgId): Promise<AssessmentSummary[]> {
 		const rows = await db
 			.selectFrom("assessments")
-			.selectAll()
+			.select(SUMMARY_COLUMNS)
 			.where(visibleTo(orgId))
 			.orderBy(sql`org_id IS NULL`)
 			.orderBy("createdAt", "desc")
 			.orderBy(rowid, "desc")
 			.execute();
-		return z.array(AssessmentSchema).parse(rows);
+		return z.array(AssessmentSummarySchema).parse(rows);
 	}
 
 	/**

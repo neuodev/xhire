@@ -23,6 +23,8 @@ import { Vault } from "@/models/vault";
  * Its classes, for a caller that builds its own; `models` holds one of each.
  */
 
+export { suggest } from "@/models/assessments/suggestions";
+
 /** The vault log's page size and how long it keeps a row, which its pages show. */
 export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 

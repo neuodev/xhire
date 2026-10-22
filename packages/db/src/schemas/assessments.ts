@@ -161,47 +161,80 @@ export type NewCuratedAssessment = CuratedAssessment & { slug: string };
 const timestamps = { createdAt: z.int(), updatedAt: z.int() };
 const { shape } = CuratedAssessmentSchema;
 
+/**
+ * A company's own, made by one of its recruiters: a copy of one of ours (basedOn), or made from
+ * scratch, whose content is null until our AI has generated it.
+ */
+const CompanyRowSchema = z.strictObject({
+	id: z.uuid(),
+	orgId: OrgIdSchema,
+	createdBy: UserIdSchema,
+	basedOn: z.uuid().nullable(),
+	title: z.string(),
+	focus: z.string(),
+	instructions: z.string().nullable(),
+	durationMinutes: z.int().positive().nullable(),
+	slug: z.null(),
+	url: z.null(),
+	category: shape.category.nullable(),
+	difficulty: shape.difficulty.nullable(),
+	tags: json(shape.tags).nullable(),
+	levels: json(shape.levels).nullable(),
+	rubric: json(shape.rubric).nullable(),
+	dataFiles: json(shape.dataFiles).nullable(),
+	quality: z.null(),
+	...timestamps,
+});
+
+/** Curated, shared by every organization; its lists are stored as JSON text. */
+const CuratedRowSchema = CuratedAssessmentSchema.extend({
+	orgId: z.null(),
+	createdBy: z.null(),
+	basedOn: z.null(),
+	slug: z.string(),
+	tags: json(shape.tags),
+	levels: json(shape.levels),
+	rubric: json(shape.rubric),
+	dataFiles: json(shape.dataFiles),
+	...timestamps,
+});
+
 /** A row of either kind; each carries only its own columns, as the table's CHECK keeps them. */
-export const AssessmentSchema = z.union([
-	/**
-	 * A company's own, made by one of its recruiters: a copy of one of ours (basedOn), or made from
-	 * scratch, whose content is null until our AI has generated it.
-	 */
-	z.strictObject({
-		id: z.uuid(),
-		orgId: OrgIdSchema,
-		createdBy: UserIdSchema,
-		basedOn: z.uuid().nullable(),
-		title: z.string(),
-		focus: z.string(),
-		instructions: z.string().nullable(),
-		durationMinutes: z.int().positive().nullable(),
-		slug: z.null(),
-		url: z.null(),
-		category: shape.category.nullable(),
-		difficulty: shape.difficulty.nullable(),
-		tags: json(shape.tags).nullable(),
-		levels: json(shape.levels).nullable(),
-		rubric: json(shape.rubric).nullable(),
-		dataFiles: json(shape.dataFiles).nullable(),
-		quality: z.null(),
-		...timestamps,
-	}),
-	/** Curated, shared by every organization; its lists are stored as JSON text. */
-	CuratedAssessmentSchema.extend({
-		orgId: z.null(),
-		createdBy: z.null(),
-		basedOn: z.null(),
-		slug: z.string(),
-		tags: json(shape.tags),
-		levels: json(shape.levels),
-		rubric: json(shape.rubric),
-		dataFiles: json(shape.dataFiles),
-		...timestamps,
-	}),
-]);
+export const AssessmentSchema = z.union([CompanyRowSchema, CuratedRowSchema]);
 
 export type Assessment = z.infer<typeof AssessmentSchema>;
+
+/** What a list of assessments shows of each; its instructions and rubric are read one by one. */
+const SUMMARY = {
+	id: true,
+	orgId: true,
+	createdBy: true,
+	title: true,
+	focus: true,
+	durationMinutes: true,
+	category: true,
+	difficulty: true,
+	tags: true,
+	quality: true,
+} as const;
+
+export const AssessmentSummarySchema = z.union([
+	CompanyRowSchema.pick(SUMMARY),
+	CuratedRowSchema.pick(SUMMARY),
+]);
+
+export type AssessmentSummary = z.infer<typeof AssessmentSummarySchema>;
+
+/** The columns a summary reads. */
+export const SUMMARY_COLUMNS = CompanyRowSchema.pick(SUMMARY).keyof().options;
+
+/** Where the curated assessments sit in R2, one folder each by slug. */
+export const CURATED_FOLDER = "assessments/curated";
+
+/** A curated assessment's file in R2: assessments/curated/<slug>/<path>. */
+export function curatedFile(slug: string, path: string): string {
+	return `${CURATED_FOLDER}/${slug}/${path}`;
+}
 
 /** The most checks an assessment grades against; our longest rubric has 19. */
 export const MAX_CHECKS = 25;
