@@ -1,5 +1,7 @@
 import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 
+import type { NewCuratedAssessment } from "@/schemas/assessments";
+
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /**
@@ -23,4 +25,25 @@ export function newSha256(): string {
 
 export function newUserId(): UserId {
 	return UserIdSchema.parse(clerkId("user_"));
+}
+
+/** A curated assessment to index, with a fresh id and folder. */
+export function newCuratedAssessment(): NewCuratedAssessment {
+	const id = crypto.randomUUID();
+	return {
+		id,
+		slug: `prepaid-wallet-metering-api-${id}`,
+		title: "Prepaid wallet metering API",
+		focus: "Wallet API under concurrent calls",
+		instructions: "## Context\n\nA metering service.",
+		durationMinutes: 390,
+		category: "backend",
+		difficulty: "hard",
+		tags: ["rest-api", "concurrency"],
+		levels: ["senior"],
+		rubric: ["Creating an account yields a balance of 0."],
+		quality: 4,
+		url: "https://github.com/acme/wallet-take-home",
+		dataFiles: ["data/usage.csv"],
+	};
 }
