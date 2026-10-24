@@ -1,0 +1,53 @@
+import type { Root } from "hast";
+import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import type { ComponentProps } from "react";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
+
+/**
+ * Markdown as a document shows it, read-only: a job's description, an assessment's brief, our
+ * agent's reply. It renders on the server as plain HTML in the editor's own style (.editor), so
+ * what is read is what was written. Raw HTML in it is dropped, never rendered.
+ */
+
+/** How text is set: at a form field's size, or at a document's. */
+export type Look = "field" | "document";
+
+/** The text's style by look, the editor's included. */
+export const TEXT: Record<Look, string> = {
+	field: "editor text-body-md text-ink",
+	document: "editor text-body-lg text-ink",
+};
+
+/** Markdown with GitHub's autolinks, strikethrough and tables, into HTML. */
+const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
+
+/** The blocks that take their direction from their own text, as the editor's do. */
+const BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"]);
+
+/** The value as it reads, set in its look. */
+export function Markdown({ value, look = "field" }: { value: string; look?: Look }) {
+	return (
+		<div className={TEXT[look]}>
+			{toJsxRuntime(treeOf(value), { Fragment, jsx, jsxs, components: { a: Link } })}
+		</div>
+	);
+}
+
+/** The value's HTML, each block in its own text's direction: Arabic and English side by side. */
+function treeOf(value: string): Root {
+	const tree = processor.runSync(processor.parse(value));
+	visit(tree, "element", (node) => {
+		if (BLOCKS.has(node.tagName)) node.properties.dir = "auto";
+	});
+	return tree;
+}
+
+/** A link, opened in a new tab without telling the site where it came from. */
+function Link(props: ComponentProps<"a">) {
+	return <a {...props} target="_blank" rel="noopener noreferrer nofollow" />;
+}

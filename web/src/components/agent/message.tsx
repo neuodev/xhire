@@ -4,7 +4,7 @@ import type { AgentError } from "@xhire/db/schemas";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Viewer } from "@/components/common/editor";
+import { Markdown } from "@/components/common/markdown";
 
 /** The conversation's words: the recruiter's messages, the agent's replies and thoughts, errors. */
 
@@ -26,10 +26,9 @@ export function UserMessage({ text, pending }: { text: string; pending: boolean 
 
 /** The agent's reply, in Markdown, across the column; it fills in while it is written. */
 export function Reply({ text }: { text: string }) {
-	const t = useTranslations("agent");
 	return (
 		<li>
-			<Viewer value={text} label={t("reply")} />
+			<Markdown value={text} />
 		</li>
 	);
 }

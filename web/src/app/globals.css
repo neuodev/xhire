@@ -217,9 +217,10 @@
 }
 
 /*
- * The rich-text editor's content (src/components/common/editor.tsx). Tailwind resets every
- * element, so the Markdown structure is drawn back here with the design tokens. Lists use
- * logical padding, so their markers sit at the start of the line in Arabic and English.
+ * Markdown, as the editor writes it and as it reads (src/components/common/editor.tsx and
+ * markdown.tsx). Tailwind resets every element, so the Markdown structure is drawn back here
+ * with the design tokens. Lists use logical padding, so their markers sit at the start of the
+ * line in Arabic and English.
  */
 .editor {
 	& > * + * {

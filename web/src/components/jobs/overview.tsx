@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { DockedJob } from "@/components/agent/dock";
 import { JobTabs } from "@/components/applicants/tabs";
-import { Viewer } from "@/components/common/editor";
+import { Markdown } from "@/components/common/markdown";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
@@ -61,11 +61,13 @@ export async function Summary({ job }: { job: JobDetails }) {
 	);
 }
 
+/** The job's title: its role, or what an untitled one is called. */
 export function jobTitle(role: string | null, untitled: string): string {
 	if (role === null) return untitled;
 	return role;
 }
 
+/** The job's fixed-set fields and where it is based, each left out while unset. */
 async function Basics({ job }: { job: JobDetails }) {
 	const t = await getTranslations("job.form");
 	const locale = toLocale(await getLocale());
@@ -100,6 +102,7 @@ function choiceLabel<T extends string>(
 	return label(value);
 }
 
+/** Where the job is based, in the page's language, or null for nowhere (a remote job). */
 function placeLabel(location: JobDetails["location"], locale: Locale): string | null {
 	if (location === null) return null;
 	return locationLabel(location, locale);
@@ -118,16 +121,18 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 	);
 }
 
+/** The job's description, in Markdown; none while it has none. */
 async function Description({ description }: { description: string | null }) {
 	const t = await getTranslations("job.form");
 	if (description === null) return null;
 	return (
 		<Section title={t("description")}>
-			<Viewer value={description} label={t("description")} />
+			<Markdown value={description} />
 		</Section>
 	);
 }
 
+/** The skills, each with its logo; none while there are none. */
 export async function Skills({ skills }: { skills: ChosenSkill[] }) {
 	const t = await getTranslations("job.form");
 	const locale = toLocale(await getLocale());
@@ -144,6 +149,7 @@ export async function Skills({ skills }: { skills: ChosenSkill[] }) {
 	);
 }
 
+/** A skill as a label: its logo, then its name. */
 function Skill({ skill, label }: { skill: ChosenSkill; label: string }) {
 	return (
 		<li className="flex h-6 items-center gap-1.5 rounded-sm bg-hairline-soft px-1.5 text-body-sm text-ink">
