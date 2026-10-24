@@ -1,5 +1,5 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { asUserId, type OrgId, OrgIdSchema, orNull, type UserId } from "@xhire/common";
+import { asUserId, type OrgId, OrgIdSchema, orNull, safeAsync, type UserId } from "@xhire/common";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
@@ -7,8 +7,8 @@ import type { Person } from "@/components/applicants/person";
 
 /**
  * The management organization: our own team, as one Clerk organization, named by ADMIN_ORG_ID.
- * Its members run the platform from /admin (each company's credit, the vault, the blog). Being
- * in it is all that counts: any member, whatever their
+ * Its members run the platform from /admin (each company's credit, the vault, the blog) and edit
+ * the blog's posts from their pages. Being in it is all that counts: any member, whatever their
  * role in it (Clerk's org:admin or org:member), is in management. We add someone by inviting them
  * to that organization in Clerk's dashboard, and remove them by removing them from it.
  *
@@ -44,6 +44,21 @@ export async function requireManagement(): Promise<UserId> {
  */
 export async function inManagement(userId: UserId): Promise<boolean> {
 	return (await readManagement()).has(userId);
+}
+
+/**
+ * Whether whoever reads the page is in management, for a public page that offers them more (a
+ * blog post's Edit). Signed out is false without asking Clerk; not knowing (ADMIN_ORG_ID unset,
+ * Clerk failing) is false too, so the page still renders for everyone.
+ */
+export async function readerInManagement(): Promise<boolean> {
+	const { userId } = await auth();
+	if (userId === null) return false;
+	const user = asUserId(userId);
+	if (user === null) return false;
+	const member = await safeAsync(() => inManagement(user));
+	if (member.errored()) return false;
+	return member.unwrap();
 }
 
 /**
