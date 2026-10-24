@@ -1,8 +1,10 @@
 /**
  * The images our admins upload for a post (its preview image, the pictures in its text), as the
  * editor checks them before sending and the upload action again on arrival: each type we take,
- * its size, and the key it is stored under in xhire-assets.
+ * its size, and the key it is stored under in xhire-assets; how one is written into a post; and
+ * how the library of every one uploaded is searched.
  */
+import { searchable } from "@xhire/common";
 
 /**
  * The image types a post takes, and each one's extension in its key. SVG is ours to trust: only
@@ -42,6 +44,18 @@ export function imageProblem(file: { type: string; size: number }): ImageProblem
 }
 
 /**
+ * An image's alt text, from the name of the file it was uploaded as: without its extension, or
+ * the brackets Markdown's alt text cannot hold.
+ *   "team photo.png" → "team photo";  "[draft] v2.final.jpg" → "draft v2.final"
+ */
+export function altOf(name: string): string {
+	return name.replace(/\.[^.]+$/, "").replace(/[[\]]/g, "");
+}
+
+/** Where the blog's images are in xhire-assets: a folder per post. */
+export const BLOG_ASSETS = "blog/";
+
+/**
  * A new image's key in xhire-assets: in the post's folder, under a random name, so it is never
  * overwritten and its address can be cached for good. Throws for a type imageProblem refuses.
  *   (post "3f9a…", "image/png") → "blog/3f9a…/8c2e4d6f-….png"
@@ -49,5 +63,19 @@ export function imageProblem(file: { type: string; size: number }): ImageProblem
 export function imageKey({ postId, type }: { postId: string; type: string }): string {
 	const extension = IMAGE_TYPES[type];
 	if (extension === undefined) throw new Error(`${type} is not an image type a post takes`);
-	return `blog/${postId}/${crypto.randomUUID()}.${extension}`;
+	return `${BLOG_ASSETS}${postId}/${crypto.randomUUID()}.${extension}`;
+}
+
+/** An image in the library: its key in xhire-assets, its name, and when it was uploaded (ms). */
+export type LibraryImage = { key: string; name: string; uploadedAt: number };
+
+/**
+ * The library's images whose name holds what is searched for, whatever its case or accents,
+ * newest first as they come; every one for an empty search.
+ *   ([team photo.png, Café menu.jpg], "cafe") → [Café menu.jpg]
+ */
+export function searchImages(images: LibraryImage[], query: string): LibraryImage[] {
+	const wanted = searchable(query.trim());
+	if (wanted === "") return images;
+	return images.filter((image) => searchable(image.name).includes(wanted));
 }

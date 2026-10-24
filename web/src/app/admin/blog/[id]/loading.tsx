@@ -20,8 +20,7 @@ export default function Loading() {
 				<span className="sr-only">{t("editor.loading")}</span>
 				<div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-12">
 					<Skeleton className="h-10 w-2/3" />
-					<Skeleton className="h-6 w-1/2" />
-					<div className="flex flex-col gap-3 border-hairline border-t pt-6">
+					<div className="flex flex-col gap-3 pt-2">
 						{LINES.map((line) => (
 							<Skeleton key={line} className="h-4 w-full" />
 						))}
@@ -32,6 +31,10 @@ export default function Loading() {
 						{PROPERTIES.map((property) => (
 							<PropertySkeleton key={property} />
 						))}
+					</div>
+					<div className="flex flex-col gap-2">
+						<Skeleton className="h-3 w-20" />
+						<Skeleton className="h-12 w-full" />
 					</div>
 					<Skeleton className="aspect-[40/21] w-full rounded-md" />
 				</div>

@@ -3,7 +3,7 @@
 import { safeAsync } from "@xhire/common";
 import { ImageUp } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ChangeEvent, type RefObject, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { IMAGE_TYPES, type ImageProblem, imageProblem } from "@/blog/images";
 import { assetUrl } from "@/blog/posts";
@@ -11,42 +11,42 @@ import { Button } from "@/components/common/button";
 import { uploadImage } from "@/server/posts";
 
 /** Each problem's message, under admin.blog.editor. */
-const PROBLEMS: Record<ImageProblem | "failed", string> = {
+const PROBLEMS: Record<ImageProblem | "failed" | "unsaved", string> = {
 	"image-type": "imageType",
 	"image-size": "imageSize",
 	failed: "uploadFailed",
+	unsaved: "uploadUnsaved",
+};
+
+/** An image upload's state, and the upload itself. */
+export type ImageUpload = {
+	busy: boolean;
+	/** What went wrong with the last upload, in the page's language; null when nothing did. */
+	problem: string | null;
+	/** Uploads the file and gives its key in xhire-assets; null when it could not (see problem). */
+	upload(file: File): Promise<string | null>;
 };
 
 /**
- * Uploads an image for the post to xhire-assets, from a file picked with the button, checked
- * here first (imageProblem) and on the server again, and gives its key (onUpload). The button
- * spins while the file goes up; a problem shows under it. Nothing uploads while the post has no
- * id yet (`postId` null, a new post not saved yet): its button is disabled until it has one.
+ * Uploads images for the post to xhire-assets, each checked here first (imageProblem) and on the
+ * server again. Nothing uploads while the post has no id yet (`postId` null: a new post with
+ * nothing written in it), as an image is stored in its post's folder.
  */
-export function useImageUpload({
-	postId,
-	onUpload,
-}: {
-	postId: string | null;
-	onUpload(key: string): void;
-}): {
-	busy: boolean;
-	problem: string | null;
-	pick(): void;
-	input: {
-		ref: RefObject<HTMLInputElement | null>;
-		onChange(event: ChangeEvent<HTMLInputElement>): void;
-	};
-} {
+export function useImageUpload(postId: string | null): ImageUpload {
 	const t = useTranslations("admin.blog.editor");
-	const ref = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
 
-	async function upload(file: File) {
-		if (postId === null) return;
-		const local = imageProblem(file);
-		if (local !== null) return setProblem(t(PROBLEMS[local]));
+	async function upload(file: File): Promise<string | null> {
+		if (postId === null) {
+			setProblem(t(PROBLEMS.unsaved));
+			return null;
+		}
+		const found = imageProblem(file);
+		if (found !== null) {
+			setProblem(t(PROBLEMS[found]));
+			return null;
+		}
 		setProblem(null);
 		setBusy(true);
 		const data = new FormData();
@@ -54,21 +54,69 @@ export function useImageUpload({
 		data.set("image", file);
 		const uploaded = await safeAsync(() => uploadImage(data));
 		setBusy(false);
-		if (uploaded.errored()) return setProblem(t(PROBLEMS.failed));
+		if (uploaded.errored()) {
+			setProblem(t(PROBLEMS.failed));
+			return null;
+		}
 		const answer = uploaded.unwrap();
-		if (typeof answer === "string") return setProblem(t(PROBLEMS[answer]));
-		onUpload(answer.key);
+		if (typeof answer === "string") {
+			setProblem(t(PROBLEMS[answer]));
+			return null;
+		}
+		return answer.key;
 	}
 
-	function onChange(event: ChangeEvent<HTMLInputElement>) {
-		const file = event.target.files?.item(0);
-		// The same file may be picked again after a failure.
-		event.target.value = "";
-		if (file === null || file === undefined) return;
-		void upload(file);
-	}
+	return { busy, problem, upload };
+}
 
-	return { busy, problem, pick: () => ref.current?.click(), input: { ref, onChange } };
+/**
+ * A quiet button picking an image from the device, through a hidden file input that takes the
+ * image types a post does, and handing it over (onPick). It spins while `busy`.
+ */
+export function ImagePicker({
+	label,
+	track,
+	busy,
+	disabled,
+	describedBy,
+	onPick,
+}: {
+	label: string;
+	track: string;
+	busy: boolean;
+	disabled?: boolean;
+	describedBy?: string;
+	onPick(file: File): void;
+}) {
+	const input = useRef<HTMLInputElement>(null);
+	return (
+		<>
+			<Button
+				variant="ghost"
+				track={track}
+				busy={busy}
+				disabled={disabled}
+				aria-describedby={describedBy}
+				onClick={() => input.current?.click()}
+				className="-ms-3"
+			>
+				<ImageUp className="size-4" aria-hidden />
+				{label}
+			</Button>
+			<input
+				ref={input}
+				type="file"
+				accept={Object.keys(IMAGE_TYPES).join(",")}
+				hidden
+				onChange={(event) => {
+					const file = event.target.files?.item(0);
+					// The same file may be picked again after a failure.
+					event.target.value = "";
+					if (file !== null && file !== undefined) onPick(file);
+				}}
+			/>
+		</>
+	);
 }
 
 /**
@@ -88,8 +136,13 @@ export function PreviewImage({
 }) {
 	const t = useTranslations("admin.blog.editor");
 	const id = useId();
-	const upload = useImageUpload({ postId, onUpload: onChange });
+	const { busy, problem, upload } = useImageUpload(postId);
 	const label = image === null ? t("upload") : t("replace");
+
+	async function pick(file: File) {
+		const key = await upload(file);
+		if (key !== null) onChange(key);
+	}
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -98,27 +151,16 @@ export function PreviewImage({
 			</span>
 			<Preview image={image} />
 			<div>
-				<Button
-					variant="ghost"
+				<ImagePicker
+					label={label}
 					track="upload-post-image"
-					busy={upload.busy}
+					busy={busy}
 					disabled={postId === null}
-					aria-describedby={id}
-					onClick={upload.pick}
-					className="-ms-3"
-				>
-					<ImageUp className="size-4" aria-hidden />
-					{label}
-				</Button>
-				<input
-					ref={upload.input.ref}
-					type="file"
-					accept={Object.keys(IMAGE_TYPES).join(",")}
-					hidden
-					onChange={upload.input.onChange}
+					describedBy={id}
+					onPick={(file) => void pick(file)}
 				/>
 			</div>
-			<Problem message={upload.problem} />
+			<UploadProblem message={problem} />
 			<p className="text-body-sm text-faint">{t("imageHint")}</p>
 		</div>
 	);
@@ -137,7 +179,8 @@ function Preview({ image }: { image: string | null }) {
 	);
 }
 
-function Problem({ message }: { message: string | null }) {
+/** What went wrong with the last upload; nothing when nothing did. */
+export function UploadProblem({ message }: { message: string | null }) {
 	if (message === null) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">

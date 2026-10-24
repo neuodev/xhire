@@ -8,7 +8,13 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { requireAdmin } from "@/auth/admin";
-import { type ImageProblem, imageKey, imageProblem } from "@/blog/images";
+import {
+	BLOG_ASSETS,
+	type ImageProblem,
+	imageKey,
+	imageProblem,
+	type LibraryImage,
+} from "@/blog/images";
 import { isReady, type PostProblems, postProblems } from "@/blog/publish";
 import { NewPostSchema, PostFormSchema } from "@/components/posts/schema";
 import { BLOG_TAG } from "@/server/blog";
@@ -147,6 +153,41 @@ export async function uploadImage(data: FormData): Promise<{ key: string } | Ima
 			contentType: image.type,
 			cacheControl: `public, max-age=${IMAGE_MAX_AGE_SECONDS}, immutable`,
 		},
+		// Its name, for the library to find it by: percent-encoded, as R2 keeps metadata as
+		// headers, which take ASCII only (an Arabic file name).
+		customMetadata: { name: encodeURIComponent(image.name) },
 	});
 	return { key };
+}
+
+/** The most images the library lists at once: R2's most per listing, far more than we upload. */
+const LIBRARY_LIMIT = 1000;
+
+/**
+ * Every image uploaded for the blog's posts, any post's, newest first, as the editor's image
+ * library lists them to embed again: each by its key and the name it was uploaded under (its
+ * key's file name for one uploaded before names were kept).
+ *   → [{ key: "blog/3f9a…/8c2e….png", name: "team photo.png", uploadedAt: 1767225600000 }, …]
+ */
+export async function listImages(): Promise<LibraryImage[]> {
+	await requireAdmin();
+	const listed = await publicBucket().list({
+		prefix: BLOG_ASSETS,
+		include: ["customMetadata"],
+		limit: LIBRARY_LIMIT,
+	});
+	return listed.objects
+		.map((object) => ({
+			key: object.key,
+			name: nameOf(object),
+			uploadedAt: object.uploaded.getTime(),
+		}))
+		.sort((a, b) => b.uploadedAt - a.uploadedAt);
+}
+
+/** The name an image was uploaded under, else its key's file name. */
+function nameOf(object: R2Object): string {
+	const name = object.customMetadata?.name;
+	if (name !== undefined) return decodeURIComponent(name);
+	return object.key.slice(object.key.lastIndexOf("/") + 1);
 }

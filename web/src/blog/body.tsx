@@ -1,5 +1,6 @@
 import type { Root } from "hast";
 import { type Components, toJsxRuntime } from "hast-util-to-jsx-runtime";
+import { Info, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -62,15 +63,41 @@ function Anchor({ href, children, ...props }: ComponentProps<"a">) {
 }
 
 /**
- * A callout (`<Callout tone="note">`): an aside in the reading's flow, on the hairline well; a
- * warning's edge in the warning colour.
+ * A callout's frame, as Linear draws one: a quiet block on a soft background, its icon at the
+ * start of its first line and its text beside it at the paragraph's size, snug inside. A note is
+ * on the hairline grey, a warning on a wash of the warning's colour. Its `data-tone` picks which
+ * (`<aside data-tone="warning">`). The post's editor draws its callouts in the same frame.
  */
-function Callout(props: ComponentProps<"aside">) {
+export const CALLOUT_FRAME =
+	"group flex gap-2.5 rounded-md bg-hairline-soft px-3 py-2 text-body-lg text-ink data-[tone=warning]:bg-warning/8";
+
+/**
+ * Where a callout's text goes, beside its icon: its paragraphs closer together than the post's,
+ * over the margins each brings of its own (a paragraph's my-5), hence important.
+ */
+export const CALLOUT_TEXT = "min-w-0 flex-1 [&>*]:my-0! [&>*+*]:mt-2!";
+
+/**
+ * A callout's icon, by the tone on its frame (CALLOUT_FRAME's `data-tone`): ⓘ in muted grey for
+ * a note, ⚠ in the warning's colour for a warning. Both are drawn, and the frame's tone shows one,
+ * so neither needs to know the tone itself.
+ */
+export function CalloutIcon() {
 	return (
-		<aside
-			{...props}
-			className="my-6 rounded-md border border-hairline bg-hairline-soft px-5 py-1 data-[tone=warning]:border-warning"
-		/>
+		<span aria-hidden contentEditable={false} className="flex h-6 shrink-0 items-center">
+			<Info className="size-4 text-mute group-data-[tone=warning]:hidden" />
+			<TriangleAlert className="hidden size-4 text-warning group-data-[tone=warning]:block" />
+		</span>
+	);
+}
+
+/** A callout (`<Callout tone="note">`) in the post, in its frame (CALLOUT_FRAME). */
+function Callout({ children, ...props }: ComponentProps<"aside">) {
+	return (
+		<aside {...props} className={`my-6 ${CALLOUT_FRAME}`}>
+			<CalloutIcon />
+			<div className={CALLOUT_TEXT}>{children}</div>
+		</aside>
 	);
 }
 

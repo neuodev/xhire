@@ -11,7 +11,11 @@ export default async function AdminPostPage({ params }: { params: Promise<{ id: 
 	await requireAdmin();
 	const id = z.uuid().safeParse((await params).id);
 	if (!id.success) notFound();
-	const [post, tags] = await Promise.all([models.posts.get(id.data), models.posts.tags()]);
+	const [post, tags, posts] = await Promise.all([
+		models.posts.get(id.data),
+		models.posts.tags(),
+		models.posts.list(),
+	]);
 	if (post === null) notFound();
 	return (
 		<PostEditor
@@ -19,6 +23,7 @@ export default async function AdminPostPage({ params }: { params: Promise<{ id: 
 			initial={toPostForm(post)}
 			published={post.revisionId !== null}
 			tags={tags}
+			others={posts.filter((other) => other.id !== post.id)}
 		/>
 	);
 }

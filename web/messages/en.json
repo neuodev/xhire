@@ -352,6 +352,35 @@
 				"descriptionPlaceholder": "What a week of hiring looks like, day by day.",
 				"body": "Post",
 				"bodyPlaceholder": "We post the job on Monday and hire on Friday.",
+				"menu": {
+					"label": "Insert",
+					"commands": "Insert",
+					"posts": "Link to a post",
+					"nothing": "Nothing matches.",
+					"items": {
+						"image": "Image",
+						"note": "Note",
+						"warning": "Warning",
+						"heading2": "Heading",
+						"heading3": "Subheading",
+						"bullets": "Bulleted list",
+						"numbers": "Numbered list",
+						"quote": "Quote",
+						"table": "Table",
+						"code": "Code block",
+						"divider": "Divider"
+					}
+				},
+				"library": {
+					"title": "Images",
+					"search": "Search images",
+					"searchPlaceholder": "team photo",
+					"upload": "Upload from computer",
+					"failed": "We couldn't load the images. Try again.",
+					"empty": "No images yet. Upload the first one.",
+					"noMatches": "No images match this search."
+				},
+				"uploadUnsaved": "Write something first: the post saves, then takes images.",
 				"language": "Language",
 				"languages": {
 					"ar": "Arabic",

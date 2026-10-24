@@ -1,21 +1,28 @@
 "use client";
 
 import { LOCALES, type Locale, route, safeAsync } from "@xhire/common";
-import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, type PostText } from "@xhire/db/schemas";
+import {
+	MAX_DESCRIPTION_LENGTH,
+	MAX_TITLE_LENGTH,
+	type PostSummary,
+	type PostText,
+} from "@xhire/db/schemas";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useRef, useState } from "react";
+import { createContext, type ReactNode, type RefObject, use, useRef, useState } from "react";
 
+import { inLanguage } from "@/blog/posts";
 import type { PostProblems } from "@/blog/publish";
 import { slugOf } from "@/blog/slug";
 import { Button } from "@/components/common/button";
 import { control, textDirection } from "@/components/common/input";
 import { Navbar } from "@/components/navbar";
-import { PreviewImage } from "@/components/posts/image";
+import { PreviewImage, UploadProblem, useImageUpload } from "@/components/posts/image";
+import { ImageLibrary, type LibraryAnchor } from "@/components/posts/library";
 import { PublishButton, PublishProblems, ViewPost } from "@/components/posts/publish";
 import { EMPTY_TEXT, type PostForm, PostFormSchema } from "@/components/posts/schema";
-import { Source } from "@/components/posts/source";
 import { TagsProperty } from "@/components/posts/tags";
+import { type LinkablePost, Writer, type WriterHandle } from "@/components/posts/writer";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { createPost, savePost } from "@/server/posts";
@@ -31,6 +38,8 @@ type Editing = {
 	postId: string | null;
 	/** Sets the language's text fields given, leaving the rest. */
 	setText(change: Partial<PostText>): void;
+	/** The blog's other posts, titled in the language being edited, for the @ menu to link to. */
+	posts: LinkablePost[];
 };
 
 const EditingContext = createContext<Editing | null>(null);
@@ -43,9 +52,9 @@ function useEditing(): Editing {
 
 /**
  * A post, edited as Linear edits an issue, as the job's draft is (components/jobs/form.tsx): the
- * post is a document, its title the page's heading, its description and its MDX the text under
- * it, with no boxes; its address, languages, tags and preview image are properties in a column
- * beside it. Every change saves itself a moment later, and the navbar says how saving goes.
+ * post is a document, its title the page's heading and its MDX the text under it, with no boxes;
+ * its language, address, description, tags and preview image are properties in a column beside
+ * it. Every change saves itself a moment later, and the navbar says how saving goes.
  *
  * The new post page (/admin/blog/new) has no post, `postId` null, until its first save with
  * something in it (see useDraftPost). Its address follows its title (slugOf) until edited, as it
@@ -56,12 +65,15 @@ export function PostEditor({
 	initial,
 	published,
 	tags,
+	others,
 }: {
 	postId: string | null;
 	initial: PostForm;
 	published: boolean;
 	/** The tags the blog's posts use, by language, which the tags' menu suggests. */
 	tags: Record<Locale, string[]>;
+	/** The blog's other posts, which the @ menu links to. */
+	others: PostSummary[];
 }) {
 	const t = useTranslations("admin.blog");
 	const post = useDraftPost({ postId: initialId, initial });
@@ -100,6 +112,7 @@ export function PostEditor({
 		setLocale,
 		postId: post.id,
 		setText,
+		posts: linkable(others, locale),
 	};
 	// The slug the public reads the post at, once it is published; null while it is not.
 	const [live, setLive] = useState<string | null>(published ? initial.slug : null);
@@ -130,10 +143,7 @@ export function PostEditor({
 			<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
 				<article lang={locale} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-12">
 					<PublishProblems problems={problems} />
-					<TitleField />
-					<DescriptionField />
-					<TextsError />
-					<BodyField />
+					<Document />
 				</article>
 				<aside
 					aria-label={t("editor.properties")}
@@ -143,6 +153,7 @@ export function PostEditor({
 						<LanguageProperty />
 						<AddressProperty onEdit={() => setOwnSlug(true)} />
 					</div>
+					<DescriptionField />
 					<TagsField suggestions={tags[locale]} />
 					<PreviewImage
 						key={locale}
@@ -192,22 +203,34 @@ function TitleField() {
 	);
 }
 
-/** The language's description, the line under the title, growing with what is written. */
+/**
+ * The language's description, among the properties, as the job's skills sit: its label over a
+ * bare text area growing with what is written. It shows under the title on the post's page and
+ * card, and in a shared link's preview; a post publishes without one.
+ */
 function DescriptionField() {
 	const t = useTranslations("admin.blog.editor");
 	const { form, locale, setText } = useEditing();
 	const { description } = textOf(form.state, locale);
 	return (
-		<textarea
-			aria-label={t("description")}
-			rows={1}
-			maxLength={MAX_DESCRIPTION_LENGTH}
-			placeholder={t("descriptionPlaceholder")}
-			dir={textDirection(description)}
-			value={description}
-			onChange={(event) => setText({ description: event.target.value })}
-			className="field-sizing-content w-full resize-none bg-transparent text-body text-body-lg outline-none placeholder:text-faint"
-		/>
+		<div className="flex flex-col gap-2">
+			<label htmlFor="post-description" className="text-body-sm text-mute">
+				{t("description")}
+			</label>
+			<textarea
+				id="post-description"
+				rows={2}
+				maxLength={MAX_DESCRIPTION_LENGTH}
+				placeholder={t("descriptionPlaceholder")}
+				dir={textDirection(description)}
+				value={description}
+				onChange={(event) => setText({ description: event.target.value })}
+				className={control({
+					look: "property",
+					className: "field-sizing-content -mx-2 w-auto resize-none py-1.5",
+				})}
+			/>
+		</div>
 	);
 }
 
@@ -223,17 +246,84 @@ function TextsError() {
 	);
 }
 
-/** The language's MDX, under its description; each language its own editor. */
-function BodyField() {
-	const t = useTranslations("admin.blog.editor");
-	const { form, locale, setText } = useEditing();
+/**
+ * The document column, the post as it will read: the language's title, then its body.
+ *
+ * An image comes from the library (ImageLibrary), which the @ menu's Image opens where the @ was:
+ * the blog's images to embed again, or one to upload, which takes the @'s place. Pasting or
+ * dropping an image into the text uploads it directly; what goes wrong with an upload shows
+ * above the title, or in the library while it is open.
+ */
+function Document() {
+	const { postId } = useEditing();
+	const images = useImageUpload(postId);
+	const writer = useRef<WriterHandle>(null);
+	// The library while it is open: where in the post the image it gives goes, and where it shows.
+	const [library, setLibrary] = useState<{ at: number; anchor: LibraryAnchor } | null>(null);
+
+	function openAt(at: number) {
+		const anchor = writer.current?.anchorAt(at);
+		if (anchor === undefined || anchor === null) return;
+		setLibrary({ at, anchor });
+	}
+
+	function close() {
+		setLibrary(null);
+		writer.current?.focus();
+	}
+
+	// An upload's problem shows in the library while it is open, else above the title.
+	const pageProblem = library === null ? images.problem : null;
+	const anchor = library === null ? null : library.anchor;
+
 	return (
-		<div className="border-hairline border-t pt-6">
-			<Source
+		<>
+			<UploadProblem message={pageProblem} />
+			<TitleField />
+			<TextsError />
+			<BodyField writer={writer} upload={images.upload} onLibrary={openAt} />
+			<ImageLibrary
+				open={library !== null}
+				anchor={anchor}
+				uploading={images.busy}
+				problem={images.problem}
+				onPick={(image) => {
+					if (library !== null) writer.current?.embedImage(image, library.at);
+					setLibrary(null);
+				}}
+				onUpload={(file) => {
+					if (library !== null) writer.current?.insertImage(file, library.at);
+					setLibrary(null);
+				}}
+				onClose={close}
+			/>
+		</>
+	);
+}
+
+/** The language's MDX, under its title; each language its own editor. */
+function BodyField({
+	writer,
+	upload,
+	onLibrary,
+}: {
+	writer: RefObject<WriterHandle | null>;
+	upload(file: File): Promise<string | null>;
+	onLibrary(at: number): void;
+}) {
+	const t = useTranslations("admin.blog.editor");
+	const { form, locale, posts, setText } = useEditing();
+	return (
+		<div className="pt-2">
+			<Writer
 				key={locale}
+				ref={writer}
 				label={t("body")}
 				placeholder={t("bodyPlaceholder")}
 				initial={textOf(form.state, locale).body}
+				posts={posts}
+				upload={upload}
+				onLibrary={onLibrary}
 				onChange={(body) => setText({ body })}
 			/>
 		</div>
@@ -445,6 +535,18 @@ function textOf(form: PostForm, locale: Locale): PostText {
 	const text = form.texts[locale];
 	if (text === undefined) throw new Error(`The post holds no ${locale} text`);
 	return text;
+}
+
+/**
+ * The posts the @ menu links to, each titled in the language given, else in the one it has;
+ * those with no title in either are left out, as nothing would name them.
+ */
+function linkable(posts: PostSummary[], locale: Locale): LinkablePost[] {
+	return posts.flatMap((post) => {
+		const titled = inLanguage(post.titles, locale);
+		if (titled === null || titled.text.trim() === "") return [];
+		return [{ title: titled.text, slug: post.slug }];
+	});
 }
 
 /** The title as the navbar shows it: "Untitled" while it has none. */

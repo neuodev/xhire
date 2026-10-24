@@ -259,3 +259,101 @@
 		pointer-events: none;
 	}
 }
+
+/*
+ * A blog post's editor (src/components/posts/writer.tsx), on top of .editor: the post as its
+ * page reads it (src/blog/body.tsx), so what is written is what is published.
+ */
+.post-editor {
+	font-size: 16px;
+	line-height: 28px;
+	color: var(--body);
+	& > * + * {
+		margin-block-start: 20px;
+	}
+	& h2 {
+		margin-block-start: 40px;
+		font-size: 20px;
+		line-height: 28px;
+		font-weight: 600;
+		color: var(--ink);
+	}
+	& h3,
+	& h4 {
+		margin-block-start: 28px;
+		font-size: 16px;
+		line-height: 24px;
+		font-weight: 600;
+		color: var(--ink);
+	}
+	& strong {
+		color: var(--ink);
+	}
+	& em {
+		font-style: normal;
+		font-weight: 500;
+		color: var(--ink);
+	}
+	& li > p {
+		margin: 0;
+	}
+	& li + li {
+		margin-block-start: 8px;
+	}
+	& blockquote {
+		border-inline-start: 2px solid var(--hairline);
+		padding-inline-start: 16px;
+		color: var(--mute);
+	}
+	& hr {
+		border-color: var(--hairline);
+	}
+	& code {
+		border-radius: 6px;
+		background: var(--hairline-soft);
+		padding: 2px 4px;
+		font-family: var(--font-mono);
+		font-size: 14px;
+		color: var(--ink);
+	}
+	& pre {
+		direction: ltr;
+		overflow-x: auto;
+		border: 1px solid var(--hairline);
+		border-radius: 12px;
+		background: var(--canvas-elevated);
+		padding: 16px;
+		& code {
+			background: transparent;
+			padding: 0;
+		}
+	}
+	& img {
+		display: block;
+		max-width: 100%;
+		border: 1px solid var(--hairline);
+		border-radius: 12px;
+	}
+	& img.ProseMirror-selectednode {
+		outline: 2px solid var(--link);
+		outline-offset: 2px;
+	}
+	/* A callout draws itself, in the post's own frame (src/blog/body.tsx, CALLOUT_FRAME). */
+	& table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 14px;
+		& th,
+		& td {
+			border: 1px solid var(--hairline);
+			padding: 8px 12px;
+			text-align: start;
+			vertical-align: top;
+		}
+		& th {
+			background: var(--hairline-soft);
+			font-weight: 600;
+			color: var(--ink);
+		}
+	}
+}

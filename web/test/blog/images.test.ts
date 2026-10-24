@@ -1,6 +1,36 @@
 import { describe, expect, it } from "vitest";
 
-import { IMAGE_TYPES, imageKey, imageProblem, MAX_IMAGE_BYTES } from "@/blog/images";
+import {
+	altOf,
+	IMAGE_TYPES,
+	imageKey,
+	imageProblem,
+	type LibraryImage,
+	MAX_IMAGE_BYTES,
+	searchImages,
+} from "@/blog/images";
+
+describe("searchImages", () => {
+	const team: LibraryImage = { key: "blog/a/1.png", name: "team photo.png", uploadedAt: 2 };
+	const menu: LibraryImage = { key: "blog/a/2.jpg", name: "Café menu.jpg", uploadedAt: 1 };
+
+	it("finds the images whose name holds the search, whatever its case or accents", () => {
+		expect(searchImages([team, menu], "CAFE")).toEqual([menu]);
+		expect(searchImages([team, menu], "photo")).toEqual([team]);
+		expect(searchImages([team, menu], "logo")).toEqual([]);
+	});
+
+	it("lists every image for an empty search", () => {
+		expect(searchImages([team, menu], "  ")).toEqual([team, menu]);
+	});
+});
+
+describe("altOf", () => {
+	it("names the image by its file, without its extension or brackets", () => {
+		expect(altOf("team photo.png")).toBe("team photo");
+		expect(altOf("[draft] v2.final.jpg")).toBe("draft v2.final");
+	});
+});
 
 describe("imageProblem", () => {
 	it("takes every image type a post takes, up to MAX_IMAGE_BYTES", () => {

@@ -19,12 +19,8 @@ export default async function NewPostPage() {
 		slug: `post-${crypto.randomUUID().slice(0, 8)}`,
 		texts: { [locale]: EMPTY_TEXT },
 	};
+	const [tags, others] = await Promise.all([models.posts.tags(), models.posts.list()]);
 	return (
-		<PostEditor
-			postId={null}
-			initial={initial}
-			published={false}
-			tags={await models.posts.tags()}
-		/>
+		<PostEditor postId={null} initial={initial} published={false} tags={tags} others={others} />
 	);
 }
