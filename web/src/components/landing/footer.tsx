@@ -12,17 +12,23 @@ const SUPPORT = "support@xhire.net";
 
 type Item = { href: string; label: string; track: string };
 
+/** The landing page's booking section, from wherever the footer is (the blog too). */
+const DEMO = `${route("home")}#demo`;
+
 /**
- * DESIGN.md's footer: what we are and a way to see it, the page's sections, the ways in and how
- * to reach us, over a bar with the year and the language.
+ * DESIGN.md's footer: what we are and a way to see it, the landing page's sections and the blog,
+ * the ways in and how to reach us, over a bar with the year and the language.
  */
 export async function Footer() {
 	const t = await getTranslations();
-	const product: Item[] = SECTIONS.map((id) => ({
-		href: `#${id}`,
-		label: t(`home.sections.${id}`),
-		track: id,
-	}));
+	const product: Item[] = [
+		...SECTIONS.map((id) => ({
+			href: `${route("home")}#${id}`,
+			label: t(`home.sections.${id}`),
+			track: id,
+		})),
+		{ href: route("blog"), label: t("blog.title"), track: "blog" },
+	];
 	const account: Item[] = [
 		{ href: route("signUp"), label: t("home.cta"), track: "join-waitlist" },
 		{ href: route("signIn"), label: t("home.signIn"), track: "sign-in" },
@@ -36,7 +42,7 @@ export async function Footer() {
 						<Logo className="text-xl" />
 					</Link>
 					<p className="max-w-xs text-body-md text-body">{t("footer.about")}</p>
-					<ButtonLink href="#demo" variant="secondary" track="book-demo">
+					<ButtonLink href={DEMO} variant="secondary" track="book-demo">
 						{t("home.sections.demo")}
 					</ButtonLink>
 				</div>
@@ -96,7 +102,7 @@ async function Contact() {
 				<Mail className="size-4 text-mute" aria-hidden />
 				{SUPPORT}
 			</a>
-			<Link href="#demo" data-track="book-demo" className="text-body-md text-body hover:text-ink">
+			<Link href={DEMO} data-track="book-demo" className="text-body-md text-body hover:text-ink">
 				{t("footer.call")}
 			</Link>
 		</div>

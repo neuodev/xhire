@@ -111,6 +111,11 @@ export function parse(source: string): Parse {
 	const markdown = parsed.unwrap();
 	const problems = checkMarkdown(markdown);
 	const tree = processor.runSync(markdown);
+	// Where each element came from in the source: the page has no use for it, and the cache
+	// would keep it for every node.
+	visit(tree, (node) => {
+		delete node.position;
+	});
 	const headings = shapeHtml(tree);
 	const words = textOf(tree).split(/\s+/).filter(Boolean).length;
 	return {

@@ -40,27 +40,37 @@ export async function Header() {
 	);
 }
 
+/**
+ * The landing page's sections, then the blog. A section's link names the landing page, so it
+ * leads there from the blog too, and only scrolls on the landing page itself.
+ */
 async function Sections() {
-	const t = await getTranslations("home.sections");
+	const t = await getTranslations();
 
 	return (
 		<nav className="hidden items-center gap-1 md:flex">
 			{SECTIONS.map((section) => (
-				<Section key={section} id={section} label={t(section)} />
+				<Section
+					key={section}
+					href={`${route("home")}#${section}`}
+					track={section}
+					label={t(`home.sections.${section}`)}
+				/>
 			))}
+			<Section href={route("blog")} track="blog" label={t("blog.title")} />
 		</nav>
 	);
 }
 
-function Section({ id, label }: { id: string; label: string }) {
+function Section({ href, track, label }: { href: string; track: string; label: string }) {
 	return (
-		<a
-			href={`#${id}`}
-			data-track={id}
+		<Link
+			href={href}
+			data-track={track}
 			className="rounded-pill px-3 py-1.5 text-body-md text-body transition-colors hover:bg-hairline-soft hover:text-ink"
 		>
 			{label}
-		</a>
+		</Link>
 	);
 }
 

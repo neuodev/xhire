@@ -31,13 +31,26 @@
 			"binding": "DB",
 			"database_name": "xhire",
 			"migrations_dir": "../packages/db/migrations"
+		},
+		// OpenNext's tag cache (open-next.config.ts): the same database, through the binding its
+		// code reads, holding when each of Next's cache tags was revalidated (0032_revalidations.sql).
+		{
+			"binding": "NEXT_TAG_CACHE_D1",
+			"database_name": "xhire",
+			"migrations_dir": "../packages/db/migrations"
 		}
 	],
 	// Our files, private and served only through the app, each kind under its own prefix:
-	// cvs/<user id>/<cv id>.pdf for candidates' CVs.
+	// cvs/<user id>/<cv id>.pdf for candidates' CVs. NEXT_INC_CACHE_R2_BUCKET is the same bucket
+	// for OpenNext's incremental cache (open-next.config.ts): what Next caches, such as the blog's
+	// posts, under incremental-cache/.
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
+			"bucket_name": "xhire"
+		},
+		{
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
 			"bucket_name": "xhire"
 		}
 	],

@@ -164,6 +164,16 @@
 		"call": "Talk to the team",
 		"rights": "© {year} Xhire. All rights reserved."
 	},
+	"blog": {
+		"title": "Blog",
+		"metaTitle": "Xhire blog",
+		"description": "Notes on hiring, and on building Xhire.",
+		"empty": "No posts yet. Check back soon.",
+		"back": "All posts",
+		"contents": "On this page",
+		"minutes": "{shown} min read",
+		"loading": "Loading the blog"
+	},
 	"booking": {
 		"eyebrow": "Book a demo",
 		"title": "See Xhire on your job",
