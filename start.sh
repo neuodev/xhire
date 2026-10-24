@@ -168,7 +168,7 @@ make_secret .env WAHA_API_KEY
 # The keys to outside services, which only the vault holds: a workspace starts without them but
 # fails where it calls the service, so each one still empty is named here.
 VAULT_KEYS=(
-	"web/.env.development.local:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY ADMIN_ORG_ID"
+	"web/.env.development.local:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY MANAGEMENT_ORG_ID"
 	"agents/.env:ANTHROPIC_API_KEY SPEECHMATICS_API_KEY ELEVEN_API_KEY"
 	"engine/.env:CLOUDFLARE_API_TOKEN ANTHROPIC_API_KEY CLERK_SECRET_KEY APIFY_TOKEN GITHUB_TOKEN"
 )

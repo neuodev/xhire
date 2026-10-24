@@ -79,7 +79,7 @@ The local environment's keys to outside services, by workspace:
 
 | Workspace | Settings                                                         |
 | --------- | ---------------------------------------------------------------- |
-| web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `ADMIN_ORG_ID` |
+| web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `MANAGEMENT_ORG_ID` |
 | agents    | `ANTHROPIC_API_KEY`, `SPEECHMATICS_API_KEY`, `ELEVEN_API_KEY`    |
 | engine    | `CLOUDFLARE_API_TOKEN`, `ANTHROPIC_API_KEY`, `CLERK_SECRET_KEY`, `APIFY_TOKEN`, `GITHUB_TOKEN` |
 
