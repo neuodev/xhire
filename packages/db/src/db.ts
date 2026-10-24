@@ -1,4 +1,4 @@
-import type { Stage } from "@xhire/common";
+import type { Locale, Stage } from "@xhire/common";
 import {
 	CamelCasePlugin,
 	type Compilable,
@@ -342,6 +342,45 @@ export type Tables = {
 		lastUsedAt: number | null;
 		revokedBy: string | null;
 		revokedAt: number | null;
+	};
+	posts: {
+		id: string;
+		slug: string;
+		revisionId: string | null;
+		publishAt: number | null;
+		createdBy: string;
+		createdAt: number;
+		updatedBy: string;
+		updatedAt: number;
+	};
+	postDrafts: {
+		postId: string;
+		locale: Locale;
+		title: string;
+		description: string;
+		/** JSON text, written and read through the model's TagsColumn. */
+		tags: string;
+		/** The preview image's key in xhire-assets; null until one is uploaded. */
+		image: string | null;
+		body: string;
+		updatedBy: string;
+		updatedAt: number;
+	};
+	postRevisions: {
+		id: string;
+		postId: string;
+		createdBy: string;
+		createdAt: number;
+	};
+	postRevisionTexts: {
+		revisionId: string;
+		locale: Locale;
+		title: string;
+		description: string;
+		/** JSON text, as postDrafts.tags. */
+		tags: string;
+		image: string;
+		body: string;
 	};
 	vaultAccess: {
 		id: string;
