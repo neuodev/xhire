@@ -10,6 +10,12 @@ export const ROUTES = {
 	onboarding: "/onboarding",
 	/** Where the waitlist lands before launch. */
 	comingSoon: "/coming-soon",
+	/** Our blog: every published post, one post, and both as an RSS feed. */
+	blog: "/blog",
+	blogPost: "/blog/:slug",
+	blogFeed: "/blog/feed.xml",
+	/** Every public page, for search engines. */
+	sitemap: "/sitemap.xml",
 	/**
 	 * The recruiter's side, under /r: their organization's jobs, one job, its credit and what it
 	 * spent (billing), and settings. A new job's page saves nothing until something is written

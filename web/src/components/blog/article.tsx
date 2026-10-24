@@ -1,0 +1,85 @@
+import { type Locale, route } from "@xhire/common";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+
+import { Body } from "@/blog/body";
+import { Contents } from "@/components/blog/contents";
+import { Cover } from "@/components/blog/cover";
+import { PostDate, ReadingTime, Tags } from "@/components/blog/meta";
+import { direction } from "@/i18n/config";
+import type { BlogPost, BlogText } from "@/server/blog";
+
+/**
+ * A post, read in one of its languages (`locale`, which may not be the page's: an English
+ * reader of a post written only in Arabic reads it in Arabic, right to left): the way back to
+ * the list, its title over its preview image, then its body beside its table of contents, which
+ * stays in view on wide screens and gives way to the text on narrow ones.
+ */
+export async function Article({
+	post,
+	locale,
+	text,
+}: {
+	post: BlogPost;
+	locale: Locale;
+	text: BlogText;
+}) {
+	const t = await getTranslations({ locale, namespace: "blog" });
+	return (
+		<div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-6 py-12 md:py-16">
+			<Back />
+			<article lang={locale} dir={direction(locale)} className="flex flex-col gap-10">
+				<Hero post={post} locale={locale} text={text} />
+				<Cover image={text.image} eager className="rounded-lg border border-hairline" />
+				<div className="grid grid-cols-1 gap-12 lg:grid-cols-[220px_minmax(0,1fr)]">
+					<aside className="hidden lg:block">
+						<div className="sticky top-24">
+							<Contents headings={text.headings} label={t("contents")} />
+						</div>
+					</aside>
+					<div className="max-w-3xl">
+						<Body tree={text.tree} />
+					</div>
+				</div>
+			</article>
+		</div>
+	);
+}
+
+/** Back to every post, in the page's language; its arrow points back in either direction. */
+async function Back() {
+	const t = await getTranslations("blog");
+	return (
+		<Link
+			href={route("blog")}
+			data-track="blog-back"
+			className="flex w-fit items-center gap-2 text-body text-body-md hover:text-ink"
+		>
+			<ArrowLeft aria-hidden className="size-4 rtl:-scale-x-100" />
+			{t("back")}
+		</Link>
+	);
+}
+
+/** A post's head: its topics, title and description, and when it went public and its length. */
+function Hero({ post, locale, text }: { post: BlogPost; locale: Locale; text: BlogText }) {
+	return (
+		<header className="flex max-w-4xl flex-col gap-4">
+			<Tags tags={text.tags} />
+			<h1 className="text-balance text-heading-lg text-ink md:text-display-xl">{text.title}</h1>
+			<Description text={text.description} />
+			<p className="flex flex-wrap items-center gap-2 text-body-md text-mute">
+				<PostDate publishAt={post.publishAt} locale={locale} />
+				<span aria-hidden>·</span>
+				<ReadingTime minutes={text.minutes} locale={locale} />
+			</p>
+		</header>
+	);
+}
+
+/** A post's description, under its title, when it has one. */
+function Description({ text }: { text: string }) {
+	if (text.trim() === "") return null;
+	return <p className="max-w-3xl text-body text-body-lg">{text}</p>;
+}

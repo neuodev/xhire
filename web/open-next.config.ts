@@ -1,7 +1,17 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import d1NextTagCache from "@opennextjs/cloudflare/overrides/tag-cache/d1-next-tag-cache";
 
 /**
- * Defaults for now. Incremental cache (R2) and tag cache (D1) are wired here once pages
- * use ISR or revalidateTag.
+ * Where Next's cache lives on Cloudflare (wrangler.jsonc's bindings):
+ *   - incrementalCache: what unstable_cache keeps (the blog's posts, parsed), in R2, under
+ *     incremental-cache/ in our bucket;
+ *   - tagCache: when each cache tag was revalidated, in D1, so a server action's updateTag
+ *     ("blog" once a post is published) reaches every Worker at once.
+ * No queue: it revalidates stale pages in the background, and every page here renders on
+ * request, as the root layout reads the visitor's cookies.
  */
-export default defineCloudflareConfig();
+export default defineCloudflareConfig({
+	incrementalCache: r2IncrementalCache,
+	tagCache: d1NextTagCache,
+});

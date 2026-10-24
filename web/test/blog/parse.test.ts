@@ -25,6 +25,10 @@ describe("parse", () => {
 		expect(html(table)).toContain("<td>Cairo</td>");
 	});
 
+	it("keeps no source positions in the tree", () => {
+		expect(JSON.stringify(treeOf("## Why\n\nWe **hire**."))).not.toContain("position");
+	});
+
 	it("gives each heading an id, and the table of contents its sections", () => {
 		const { post } = parse("## Why we hire\n\n### Why\n\n#### Deep\n\n## Why");
 
