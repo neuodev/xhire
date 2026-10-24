@@ -1,0 +1,212 @@
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import { Editor } from "@/components/common/editor";
+import { textDirection } from "@/components/common/input";
+import { Markdown } from "@/components/common/markdown";
+import { Skeleton } from "@/components/common/skeleton";
+
+/**
+ * A record laid out as Linear lays out an issue: a document, its title the page's heading and its
+ * text under it, beside a column of its properties. Each part edits itself when given `onChange`
+ * and reads otherwise, so a draft and what it publishes are one page:
+ *
+ *   <Document properties={<Properties label="Job properties">…</Properties>}>
+ *     <DocumentTitle value="Backend engineer" />
+ *     <DocumentBody value={description} onChange={save} label="Description" … />
+ *   </Document>
+ */
+
+/** A part's value, read-only, or editable with what editing it needs. */
+type Part<Editable = unknown> = { value: string } & (Reading | (Editing & Editable));
+
+/** Read-only: nothing changes it. */
+type Reading = { onChange?: undefined };
+
+type Editing = {
+	onChange(value: string): void;
+	/** What it holds, for screen readers. */
+	label: string;
+	/** A sample of what goes in it, shown while it is empty. */
+	placeholder: string;
+	invalid: boolean;
+	/** What shows under it: its error, or the agent's change under the recruiter's edit. */
+	notes: ReactNode;
+};
+
+/** The page: the document's parts in a centred column, and its properties beside them. */
+export function Document({ properties, children }: { properties: ReactNode; children: ReactNode }) {
+	return (
+		<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
+			<article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
+				{children}
+			</article>
+			{properties}
+		</div>
+	);
+}
+
+/** The title's style, written or read. */
+const TITLE = "text-heading-lg text-ink";
+
+/** The title, as the page's heading: written in place while editable, read otherwise. */
+export function DocumentTitle(props: Part<{ id?: string; maxLength?: number }>) {
+	if (props.onChange === undefined)
+		return (
+			<h1 dir="auto" className={TITLE}>
+				{props.value}
+			</h1>
+		);
+	const { id, value, onChange, maxLength, label, placeholder, invalid, notes } = props;
+	return (
+		<div className="flex flex-col gap-1.5">
+			<input
+				id={id}
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
+				maxLength={maxLength}
+				placeholder={placeholder}
+				aria-label={label}
+				aria-invalid={invalid}
+				dir={textDirection(value)}
+				className={`w-full bg-transparent outline-none placeholder:text-faint ${TITLE}`}
+			/>
+			{notes}
+		</div>
+	);
+}
+
+/** The text under the title, in Markdown: the editor while editable, the text as it reads otherwise. */
+export function DocumentBody(props: Part) {
+	if (props.onChange === undefined) return <Markdown look="document" value={props.value} />;
+	const { value, onChange, label, placeholder, invalid, notes } = props;
+	return (
+		<div className="flex flex-col gap-1.5">
+			<Editor
+				look="document"
+				value={value}
+				onChange={onChange}
+				label={label}
+				placeholder={placeholder}
+				invalid={invalid}
+			/>
+			{notes}
+		</div>
+	);
+}
+
+/** The column beside the document, its groups of properties apart; under it on a narrow screen. */
+const COLUMN = "flex flex-col gap-8 border-t border-hairline px-5 py-8 lg:border-t-0 lg:border-s";
+
+/** The document's properties, in their column. */
+export function Properties({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<aside aria-label={label} className={COLUMN}>
+			{children}
+		</aside>
+	);
+}
+
+/** A group of properties, one a row, close together. */
+export function PropertyRows({ children }: { children: ReactNode }) {
+	return <div className="flex flex-col gap-1">{children}</div>;
+}
+
+/** Where a property's value sits: beside its label, or under it (a list of skills). */
+const LAYOUTS = {
+	row: "grid min-h-9 grid-cols-[7rem_minmax(0,1fr)] items-center gap-2",
+	stack: "flex flex-col gap-2",
+} as const;
+
+/**
+ * A property: its label, muted, its value in its layout, then its notes. A property with no value
+ * (null) is left out.
+ */
+export function Property({
+	label,
+	id,
+	layout = "row",
+	notes,
+	children,
+}: {
+	label: string;
+	/** The id of the control holding its value, which the label names. */
+	id?: string;
+	layout?: keyof typeof LAYOUTS;
+	/** What shows under it: its error, or the agent's change under the recruiter's edit. */
+	notes?: ReactNode;
+	children: ReactNode;
+}) {
+	if (children === null) return null;
+	return (
+		<div className="flex flex-col gap-1">
+			<div className={LAYOUTS[layout]}>
+				<Label id={id}>{label}</Label>
+				<Value>{children}</Value>
+			</div>
+			{notes}
+		</div>
+	);
+}
+
+/** The label's style. */
+const LABEL = "truncate text-body-sm text-mute";
+
+/** A property's label, naming its control when it has one. */
+function Label({ id, children }: { id: string | undefined; children: string }) {
+	if (id === undefined) return <span className={LABEL}>{children}</span>;
+	return (
+		<label htmlFor={id} className={LABEL}>
+			{children}
+		</label>
+	);
+}
+
+/** A value read as text, padded to line up with a select's; a control as it is. */
+function Value({ children }: { children: ReactNode }) {
+	if (typeof children !== "string") return children;
+	return (
+		<span dir="auto" className="truncate px-2 text-body-md text-ink">
+			{children}
+		</span>
+	);
+}
+
+/** Keys for the text's placeholder lines. */
+const LINES = ["one", "two", "three"];
+
+/**
+ * A document while it loads: its title and lines of its text, its properties' labels beside them.
+ * Screen readers hear that it is loading.
+ */
+export function DocumentSkeleton({ properties }: { properties: readonly string[] }) {
+	const t = useTranslations("loading");
+	return (
+		<Document properties={<PropertiesSkeleton labels={properties} />}>
+			<span role="status" className="sr-only">
+				{t("page")}
+			</span>
+			<Skeleton className="h-8 w-2/3" />
+			<div className="flex flex-col gap-3">
+				{LINES.map((line) => (
+					<Skeleton key={line} className="h-4 w-full" />
+				))}
+			</div>
+		</Document>
+	);
+}
+
+/** The properties' labels, each beside the shape of its value. */
+function PropertiesSkeleton({ labels }: { labels: readonly string[] }) {
+	return (
+		<div aria-hidden className={COLUMN}>
+			<PropertyRows>
+				{labels.map((label) => (
+					<Property key={label} label={label}>
+						<Skeleton className="h-4 w-24" />
+					</Property>
+				))}
+			</PropertyRows>
+		</div>
+	);
+}

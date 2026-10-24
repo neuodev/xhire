@@ -1163,8 +1163,8 @@
 			"cancel": "Cancel"
 		},
 		"form": {
-			"basics": "Basics",
 			"properties": "Job properties",
+			"status": "Status",
 			"saving": "Saving",
 			"saved": "Saved",
 			"saveFailed": "Couldn't save",

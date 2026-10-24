@@ -1,18 +1,18 @@
 import { useTranslations } from "next-intl";
 
-import { CardSkeleton, PageSkeleton } from "@/components/common/skeletons";
+import { JobSkeleton } from "@/components/jobs/skeleton";
+import { NavbarSkeleton } from "@/components/navbar";
 
 /**
  * A job while it loads, draft or published: the navbar (Jobs, then the job's title, not known
- * yet), its title, then its parts as cards (the basics, the description, the skills).
+ * yet), then its document.
  */
 export default function Loading() {
 	const t = useTranslations("sidebar");
 	return (
-		<PageSkeleton crumbs={[{ label: t("jobs") }, null]}>
-			<CardSkeleton lines={2} />
-			<CardSkeleton lines={4} />
-			<CardSkeleton lines={1} />
-		</PageSkeleton>
+		<>
+			<NavbarSkeleton crumbs={[{ label: t("jobs") }, null]} />
+			<JobSkeleton />
+		</>
 	);
 }

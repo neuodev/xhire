@@ -1,10 +1,18 @@
 import { type Locale, route } from "@xhire/common";
 import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
 import { DockedJob } from "@/components/agent/dock";
 import { JobTabs } from "@/components/applicants/tabs";
-import { Markdown } from "@/components/common/markdown";
+import {
+	Document,
+	DocumentBody,
+	DocumentTitle,
+	Properties,
+	Property,
+	PropertyRows,
+} from "@/components/common/document";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
@@ -26,7 +34,7 @@ export async function Overview({ job, applicants }: { job: JobDetails; applicant
 				<Close job={job} />
 			</Navbar>
 			<JobTabs jobId={job.id} count={applicants} current="overview" />
-			<Summary job={job} />
+			<JobView job={job} />
 			<DockedJob jobId={job.id} />
 		</>
 	);
@@ -39,25 +47,18 @@ function Close({ job }: { job: JobDetails }) {
 }
 
 /**
- * The job as candidates and recruiters read it: its title and status, basics, description and
- * skills. Shared by the dashboard and the job's public page.
+ * The job as recruiters and candidates read it: its draft's document, read-only, its status and
+ * fields beside it. Shared by the dashboard and the job's pages for candidates, which add the way
+ * to apply under its description (`children`).
  */
-export async function Summary({ job }: { job: JobDetails }) {
-	const t = await getTranslations();
-	const title = jobTitle(job.role, t("dashboard.untitled"));
-
+export async function JobView({ job, children }: { job: JobDetails; children?: ReactNode }) {
+	const t = await getTranslations("dashboard");
 	return (
-		<div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 py-8">
-			<header className="flex items-center justify-between gap-4">
-				<h1 className="text-heading-lg text-ink">
-					<bdi>{title}</bdi>
-				</h1>
-				<span className="text-label-sm text-mute">{t(`dashboard.statuses.${job.status}`)}</span>
-			</header>
-			<Basics job={job} />
+		<Document properties={<JobProperties job={job} />}>
+			<DocumentTitle value={jobTitle(job.role, t("untitled"))} />
 			<Description description={job.description} />
-			<Skills skills={job.skills} />
-		</div>
+			{children}
+		</Document>
 	);
 }
 
@@ -67,29 +68,33 @@ export function jobTitle(role: string | null, untitled: string): string {
 	return role;
 }
 
-/** The job's fixed-set fields and where it is based, each left out while unset. */
-async function Basics({ job }: { job: JobDetails }) {
-	const t = await getTranslations("job.form");
-	const locale = toLocale(await getLocale());
+/** The job's description; none while it has none. */
+function Description({ description }: { description: string | null }) {
+	if (description === null) return null;
+	return <DocumentBody value={description} />;
+}
 
+/** The job's status and fields beside its document, each left out while unset, then its skills. */
+async function JobProperties({ job }: { job: JobDetails }) {
+	const t = await getTranslations();
+	const locale = toLocale(await getLocale());
 	return (
-		<Section title={t("basics")}>
-			<dl className="grid gap-4 md:grid-cols-3">
-				<Fact
-					label={t("seniority")}
-					value={choiceLabel(job.seniority, (value) => t(`seniorities.${value}`))}
-				/>
-				<Fact
-					label={t("employmentType")}
-					value={choiceLabel(job.employmentType, (value) => t(`employmentTypes.${value}`))}
-				/>
-				<Fact
-					label={t("workplace")}
-					value={choiceLabel(job.workplace, (value) => t(`workplaces.${value}`))}
-				/>
-				<Fact label={t("location")} value={placeLabel(job.location, locale)} />
-			</dl>
-		</Section>
+		<Properties label={t("job.form.properties")}>
+			<PropertyRows>
+				<Property label={t("job.form.status")}>{t(`dashboard.statuses.${job.status}`)}</Property>
+				<Property label={t("job.form.seniority")}>
+					{choiceLabel(job.seniority, (value) => t(`job.form.seniorities.${value}`))}
+				</Property>
+				<Property label={t("job.form.employmentType")}>
+					{choiceLabel(job.employmentType, (value) => t(`job.form.employmentTypes.${value}`))}
+				</Property>
+				<Property label={t("job.form.workplace")}>
+					{choiceLabel(job.workplace, (value) => t(`job.form.workplaces.${value}`))}
+				</Property>
+				<Property label={t("job.form.location")}>{placeLabel(job.location, locale)}</Property>
+			</PropertyRows>
+			<JobSkills skills={job.skills} label={t("job.form.skills")} locale={locale} />
+		</Properties>
 	);
 }
 
@@ -108,31 +113,25 @@ function placeLabel(location: JobDetails["location"], locale: Locale): string | 
 	return locationLabel(location, locale);
 }
 
-/** One labelled value; a field left empty (a remote job's address) is not shown. */
-function Fact({ label, value }: { label: string; value: string | null }) {
-	if (value === null) return null;
+/** The job's skills, under their label; left out while it has none. */
+function JobSkills({
+	skills,
+	label,
+	locale,
+}: {
+	skills: ChosenSkill[];
+	label: string;
+	locale: Locale;
+}) {
+	if (skills.length === 0) return null;
 	return (
-		<div className="flex flex-col gap-1">
-			<dt className="text-body-sm text-mute">{label}</dt>
-			<dd className="text-body-md text-ink">
-				<bdi>{value}</bdi>
-			</dd>
-		</div>
+		<Property label={label} layout="stack">
+			<SkillList skills={skills} locale={locale} />
+		</Property>
 	);
 }
 
-/** The job's description, in Markdown; none while it has none. */
-async function Description({ description }: { description: string | null }) {
-	const t = await getTranslations("job.form");
-	if (description === null) return null;
-	return (
-		<Section title={t("description")}>
-			<Markdown value={description} />
-		</Section>
-	);
-}
-
-/** The skills, each with its logo; none while there are none. */
+/** Skills as a titled card, as an applicant's page shows theirs; none while there are none. */
 export async function Skills({ skills }: { skills: ChosenSkill[] }) {
 	const t = await getTranslations("job.form");
 	const locale = toLocale(await getLocale());
@@ -140,12 +139,19 @@ export async function Skills({ skills }: { skills: ChosenSkill[] }) {
 
 	return (
 		<Section title={t("skills")}>
-			<ul className="flex flex-wrap gap-2">
-				{skills.map((skill) => (
-					<Skill key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
-				))}
-			</ul>
+			<SkillList skills={skills} locale={locale} />
 		</Section>
+	);
+}
+
+/** Skills as labels, each its logo then its name. */
+function SkillList({ skills, locale }: { skills: ChosenSkill[]; locale: Locale }) {
+	return (
+		<ul className="flex flex-wrap gap-2">
+			{skills.map((skill) => (
+				<Skill key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
+			))}
+		</ul>
 	);
 }
 

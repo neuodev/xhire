@@ -4,24 +4,26 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { ApplyForm } from "@/components/applications/form";
 import { ButtonLink } from "@/components/common/button";
 import { Section } from "@/components/common/section";
-import { Summary } from "@/components/jobs/overview";
+import { JobView } from "@/components/jobs/overview";
 import type { Posting, Step } from "@/server/postings";
 
 /**
  * A published job, as both its pages show it (the public one and the candidate's): whether it
- * still takes applications, the job itself, then the visitor's step on the way to applying (see
- * Step), none for a recruiter or a closed job they did not apply to.
+ * still takes applications, then its document, with the visitor's step on the way to applying
+ * under its description (see Step); none for a recruiter, or a closed job they did not apply to.
  */
 export function JobPosting({ posting, step }: { posting: Posting; step: Step | null }) {
 	return (
 		<>
 			<Closed show={!posting.open} />
-			<Summary job={posting.details} />
-			<Apply step={step} code={posting.code} />
+			<JobView job={posting.details}>
+				<Apply step={step} code={posting.code} />
+			</JobView>
 		</>
 	);
 }
 
+/** That the job no longer takes applications, across the top of the page; nothing while it does. */
 async function Closed({ show }: { show: boolean }) {
 	const t = await getTranslations("posting");
 	if (!show) return null;
@@ -35,26 +37,24 @@ async function Closed({ show }: { show: boolean }) {
 	);
 }
 
-/** The application, below the job: the visitor's step, in Summary's column. */
+/** The application, under the job's description: the visitor's step; nothing without one. */
 async function Apply({ step, code }: { step: Step | null; code: string }) {
 	const t = await getTranslations();
 	if (step === null) return null;
-
-	// Summary's column, continuing below it: its bottom padding is the gap between sections.
 	return (
-		<div className="mx-auto w-full max-w-5xl px-8 pb-8">
-			<Section title={t(sectionTitle(step))}>
-				<StepBody step={step} code={code} />
-			</Section>
-		</div>
+		<Section title={t(sectionTitle(step))}>
+			<StepBody step={step} code={code} />
+		</Section>
 	);
 }
 
+/** The step's title: the application once made, else the way to apply. */
 function sectionTitle(step: Step): "application.title" | "posting.apply.title" {
 	if (step.name === "applied") return "application.title";
 	return "posting.apply.title";
 }
 
+/** What the step holds: the application made, the form to apply, or the way to get there. */
 function StepBody({ step, code }: { step: Step; code: string }) {
 	if (step.name === "applied") return <Applied id={step.id} appliedAt={step.appliedAt} />;
 	if (step.name === "apply") return <ApplyForm code={code} cvs={step.cvs} />;

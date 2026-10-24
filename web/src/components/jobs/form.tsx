@@ -31,8 +31,14 @@ import { createContext, type ReactNode, use, useState } from "react";
 import { BudgetFields } from "@/components/budgets/fields";
 import { BUDGET_ERRORS } from "@/components/budgets/schema";
 import { Button } from "@/components/common/button";
-import { Editor } from "@/components/common/editor";
-import { textDirection } from "@/components/common/input";
+import {
+	Document,
+	DocumentBody,
+	DocumentTitle,
+	Properties,
+	Property,
+	PropertyRows,
+} from "@/components/common/document";
 import { LocationInput } from "@/components/common/location";
 import { type Option, Select } from "@/components/common/select";
 import { SkillsProperty } from "@/components/common/skills";
@@ -43,50 +49,33 @@ import { publishJob } from "@/server/jobs";
 import { searchLocations } from "@/server/locations";
 import { searchSkills } from "@/server/skills";
 
+/** The draft's form (hooks/form.ts), on JobFormSchema. */
 export type Form = ReturnType<typeof useForm<typeof JobFormSchema>>;
+
+/** A field of the form. */
 type Name = keyof Values;
 
 /**
- * The job, edited as Linear edits an issue: the job is a document, its title the page's heading
- * and its description the text under it, with no boxes; its fields are properties in a column
- * beside it, each a bare value until hovered; its budget a switch at the column's foot. Every
- * change saves itself (see JobDraft). Our agent edits the same draft from its card: its changes
- * appear here live.
+ * The job, edited as its document (common/document.tsx): its title the page's heading and its
+ * description the text under it, with no boxes; its fields properties in a column beside it, each
+ * a bare value until hovered; its budget a switch at the column's foot. Every change saves itself
+ * (see JobDraft). Our agent edits the same draft from its card: its changes appear here live.
  */
 export function JobForm({ form }: { form: Form }) {
-	const t = useTranslations("job.form");
-	const choices = useChoices();
 	return (
 		<FormContext value={form}>
-			<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
-				<article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-12">
-					<TitleField />
-					<DescriptionField />
-				</article>
-				<aside
-					aria-label={t("properties")}
-					className="flex flex-col gap-8 border-t border-hairline px-5 py-8 lg:border-t-0 lg:border-s"
-				>
-					<div className="flex flex-col gap-1">
-						<ChoiceProperty name="seniority" options={choices.seniority} sample="senior" />
-						<ChoiceProperty
-							name="employmentType"
-							options={choices.employmentType}
-							sample="full-time"
-						/>
-						<ChoiceProperty name="workplace" options={choices.workplace} sample="hybrid" />
-						<LocationProperty />
-					</div>
-					<SkillsField />
-					<BudgetField />
-				</aside>
-			</div>
+			<Document properties={<JobProperties />}>
+				<TitleField />
+				<DescriptionField />
+			</Document>
 		</FormContext>
 	);
 }
 
+/** The form, for every part of it; null outside <JobForm>. */
 const FormContext = createContext<Form | null>(null);
 
+/** The form, for a part of it; throws outside <JobForm>, a bug. */
 function useJobForm(): Form {
 	const form = use(FormContext);
 	if (form === null) throw new Error("useJobForm must be used inside <JobForm>");
@@ -115,6 +104,7 @@ export function PublishButton({ form, savedId }: { form: Form; savedId(): string
 	const [busy, setBusy] = useState(false);
 	const [link, setLink] = useState<string | null>(null);
 
+	/** Saves, then publishes: the link to share once published, each field it lacks marked otherwise. */
 	async function publish() {
 		setBusy(true);
 		const saved = await form.submit();
@@ -159,6 +149,7 @@ function Notes({ name, error }: { name: Name; error?: string }) {
 	);
 }
 
+/** A field's error, in red under it; nothing while it is fine. */
 function FieldError({ message }: { message: string | undefined }) {
 	if (message === undefined) return null;
 	return (
@@ -192,19 +183,15 @@ function TitleField() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
 	return (
-		<div className="flex flex-col gap-1.5">
-			<input
-				id="role"
-				value={form.state.role}
-				onChange={(event) => form.set("role", event.target.value)}
-				placeholder={t("rolePlaceholder")}
-				aria-label={t("role")}
-				aria-invalid={form.errors.role !== undefined}
-				dir={textDirection(form.state.role)}
-				className="w-full bg-transparent text-heading-lg text-ink outline-none placeholder:text-faint"
-			/>
-			<Notes name="role" />
-		</div>
+		<DocumentTitle
+			id="role"
+			value={form.state.role}
+			onChange={(role) => form.set("role", role)}
+			label={t("role")}
+			placeholder={t("rolePlaceholder")}
+			invalid={form.errors.role !== undefined}
+			notes={<Notes name="role" />}
+		/>
 	);
 }
 
@@ -213,36 +200,46 @@ function DescriptionField() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
 	return (
-		<div className="flex flex-col gap-1.5">
-			<Editor
-				look="document"
-				value={form.state.description}
-				onChange={(value) => form.set("description", value)}
-				label={t("description")}
-				placeholder={t("descriptionPlaceholder")}
-				invalid={form.errors.description !== undefined}
-			/>
-			<Notes name="description" />
-		</div>
+		<DocumentBody
+			value={form.state.description}
+			onChange={(description) => form.set("description", description)}
+			label={t("description")}
+			placeholder={t("descriptionPlaceholder")}
+			invalid={form.errors.description !== undefined}
+			notes={<Notes name="description" />}
+		/>
 	);
 }
 
-/** A property of the job: its label, muted, and its value, then its notes. */
-function Property({ name, children }: { name: Name; children: ReactNode }) {
+/** The job's fields beside its document: the fixed-set ones and its place, its skills, its budget. */
+function JobProperties() {
+	const t = useTranslations("job.form");
+	const choices = useChoices();
+	return (
+		<Properties label={t("properties")}>
+			<PropertyRows>
+				<ChoiceProperty name="seniority" options={choices.seniority} sample="senior" />
+				<ChoiceProperty name="employmentType" options={choices.employmentType} sample="full-time" />
+				<ChoiceProperty name="workplace" options={choices.workplace} sample="hybrid" />
+				<LocationProperty />
+			</PropertyRows>
+			<SkillsField />
+			<BudgetField />
+		</Properties>
+	);
+}
+
+/** A property of the job, labelled with its field's name, its notes under it. */
+function JobProperty({ name, children }: { name: Name; children: ReactNode }) {
 	const t = useTranslations("job.form");
 	return (
-		<div className="flex flex-col gap-1">
-			<div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-2">
-				<label htmlFor={name} className="truncate text-body-sm text-mute">
-					{t(name)}
-				</label>
-				{children}
-			</div>
-			<Notes name={name} />
-		</div>
+		<Property id={name} label={t(name)} notes={<Notes name={name} />}>
+			{children}
+		</Property>
 	);
 }
 
+/** The fields picked from a fixed set. */
 type ChoiceName = "seniority" | "employmentType" | "workplace";
 
 /**
@@ -287,6 +284,7 @@ function ChoiceProperty({
 }) {
 	const form = useJobForm();
 
+	/** Sets the field to the option picked, typed as the field's own; cleared, to none. */
 	function choose(value: string | null) {
 		if (name === "seniority") return form.set(name, matchOption(SENIORITIES, value));
 		if (name === "employmentType") return form.set(name, matchOption(EMPLOYMENT_TYPES, value));
@@ -294,7 +292,7 @@ function ChoiceProperty({
 	}
 
 	return (
-		<Property name={name}>
+		<JobProperty name={name}>
 			<Select
 				id={name}
 				look="property"
@@ -305,7 +303,7 @@ function ChoiceProperty({
 				onChange={choose}
 				invalid={form.errors[name] !== undefined}
 			/>
-		</Property>
+		</JobProperty>
 	);
 }
 
@@ -324,7 +322,7 @@ function LocationProperty() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
 	return (
-		<Property name="location">
+		<JobProperty name="location">
 			<LocationInput
 				id="location"
 				look="property"
@@ -334,7 +332,7 @@ function LocationProperty() {
 				placeholder={t("locationPlaceholder")}
 				invalid={form.errors.location !== undefined}
 			/>
-		</Property>
+		</JobProperty>
 	);
 }
 
@@ -343,10 +341,7 @@ function SkillsField() {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
 	return (
-		<div className="flex flex-col gap-2">
-			<label htmlFor="skills" className="text-body-sm text-mute">
-				{t("skills")}
-			</label>
+		<Property id="skills" label={t("skills")} layout="stack" notes={<Notes name="skills" />}>
 			<SkillsProperty
 				id="skills"
 				value={form.state.skills}
@@ -355,8 +350,7 @@ function SkillsField() {
 				placeholder={t("skillsPlaceholder")}
 				invalid={form.errors.skills !== undefined}
 			/>
-			<Notes name="skills" />
-		</div>
+		</Property>
 	);
 }
 
@@ -379,7 +373,13 @@ function BudgetField() {
 	);
 }
 
-/** The budget's error in the page's language; undefined when there is none. */
+/**
+ * The budget's error in the page's language; undefined when there is none. Any other error is
+ * shown as it is.
+ *
+ *   "tooLarge"  → "At most 10,000 candidates per stage."
+ *   "Required." → "Required."
+ */
 function budgetError(
 	error: string | undefined,
 	t: ReturnType<typeof useTranslations>,
