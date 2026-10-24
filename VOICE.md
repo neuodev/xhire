@@ -128,6 +128,9 @@ speaks as "we". What belongs to the reader is named as they would name it, in th
 - A Latin run that must read left to right inside Arabic (a phone number) starts with a
   left-to-right mark (`‎`).
 - Product and format names stay in Latin script: GitHub, LinkedIn, PDF, React.
+- Technical terms and job titles stay in English, as engineers say them: Backend, Frontend,
+  Full-stack, Mobile, DevOps, AI, Machine learning, NLP, System design, Database, Senior Software
+  Engineer. Never transliterated (الباك إند) or translated (تعلّم الآلة).
 
 ## English
 
