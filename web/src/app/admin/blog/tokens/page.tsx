@@ -5,13 +5,14 @@ import { getTranslations } from "next-intl/server";
 
 import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
+import { CreateBlogToken } from "@/components/posts/token";
 import { BlogTokens } from "@/components/posts/tokens";
 import { readTeam } from "@/server/team";
 
 /**
- * The blog's publishing tokens, under the blog in the navbar: the keys other apps (xsocial, any
- * Micropub client) publish to it with, each acting as the member who made it, and the way to make
- * and revoke them. Read on every visit.
+ * The blog's publishing tokens, under the blog in the navbar, with the way to make one at its
+ * end: the keys other apps (xsocial, any Micropub client) publish to it with, each acting as the
+ * member who made it, listed across the page as Linear lists. Read on every visit.
  */
 export default async function BlogTokensPage() {
 	await requireManagement();
@@ -25,10 +26,10 @@ export default async function BlogTokensPage() {
 		<div className="flex min-h-full flex-col">
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
-			/>
-			<section className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
-				<BlogTokens tokens={tokens} team={team} />
-			</section>
+			>
+				<CreateBlogToken />
+			</Navbar>
+			<BlogTokens tokens={tokens} team={team} />
 		</div>
 	);
 }

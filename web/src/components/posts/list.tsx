@@ -1,123 +1,164 @@
-import { route } from "@xhire/common";
+import { LOCALES, route } from "@xhire/common";
 import { hasChanges, type PostSummary, postStatus } from "@xhire/db/schemas";
+import { CircleCheck, CircleDashed, Clock } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { inLanguage } from "@/blog/posts";
+import { Empty, EmptyCards } from "@/components/common/empty";
+import {
+	ChipLink,
+	ListBar,
+	ListHeader,
+	ListNone,
+	ListRows,
+	rowVariants,
+} from "@/components/common/list";
+import { Tooltip } from "@/components/common/tooltip";
 import { NewPost } from "@/components/posts/create";
 import { toLocale } from "@/i18n/config";
 
 /**
- * Every post, the last changed first, each a row linking to its editor: its title, its address,
- * where it stands, and when it was last changed. `now` is the moment the page rendered, which
- * tells a scheduled post from a public one.
+ * The blog's posts in /admin/blog, as a Linear list across the page: chips filtering them by where
+ * they stand, each with how many it holds, a group row saying how many are shown and in what
+ * order, then one dense row per post, the last changed first, each opening its editor.
+ *
+ *   (All 12) (Drafts 3) (Scheduled 1) (Published 8)
+ *   12 posts   The last changed first.
+ *   ◌  How we hire in a week   /blog/hiring-in-a-week                  AR EN   11 Oct
+ *   ✓  Hiring in Egypt          /blog/hiring-in-egypt   Unpublished changes   EN   9 Oct
  */
-export function PostRows({ posts, now }: { posts: PostSummary[]; now: number }) {
+
+/** Where a post can stand, in the chips' order. */
+export const POST_STATUSES = ["draft", "scheduled", "published"] as const;
+
+/** Where a post stands, as the chips filter by it. */
+export type PostStatus = (typeof POST_STATUSES)[number];
+
+/**
+ * Every post, or those of one status (`status`, null for all), under their chips and group row.
+ * `now` is the moment the page rendered, which tells a scheduled post from a public one.
+ */
+export function PostList({
+	posts,
+	status,
+	now,
+}: {
+	posts: PostSummary[];
+	status: PostStatus | null;
+	now: number;
+}) {
+	const t = useTranslations("admin.blog");
+
+	/** The posts the chip shown holds: all of them, or those of its status. */
+	const shown = posts.filter((post) => status === null || postStatus(post, now) === status);
+
 	return (
-		<ul className="flex flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
-			{posts.map((post) => (
-				<PostRow key={post.id} post={post} now={now} />
-			))}
-		</ul>
+		<section className="flex flex-col">
+			<ListBar>
+				<ChipLink
+					href={route("adminBlog")}
+					label={t("filters.all")}
+					count={posts.length}
+					active={status === null}
+					track="filter-posts"
+				/>
+				{POST_STATUSES.map((each) => (
+					<StatusChip key={each} status={each} posts={posts} now={now} active={status === each} />
+				))}
+			</ListBar>
+			<ListHeader count={t("count", { count: shown.length })} detail={t("order")} />
+			<Rows posts={shown} now={now} />
+		</section>
 	);
 }
 
-function PostRow({ post, now }: { post: PostSummary; now: number }) {
+/** A status's chip: its posts' count, linking to the list of them. */
+function StatusChip({
+	status,
+	posts,
+	now,
+	active,
+}: {
+	status: PostStatus;
+	posts: PostSummary[];
+	now: number;
+	active: boolean;
+}) {
+	const t = useTranslations("admin.blog.filters");
+	return (
+		<ChipLink
+			href={route("adminBlog", {}, { query: { status } })}
+			label={t(status)}
+			count={posts.filter((post) => postStatus(post, now) === status).length}
+			active={active}
+			track="filter-posts"
+		/>
+	);
+}
+
+/** The posts' rows, or a line saying the chip holds none. */
+function Rows({ posts, now }: { posts: PostSummary[]; now: number }) {
 	const t = useTranslations("admin.blog");
+	if (posts.length === 0) return <ListNone text={t("none")} />;
+	return (
+		<ListRows>
+			{posts.map((post) => (
+				<PostRow key={post.id} post={post} now={now} />
+			))}
+		</ListRows>
+	);
+}
+
+/**
+ * A post, as one dense line linking to its editor: where it stands, as an icon; its title and
+ * address; that its drafts hold changes the public does not read yet; the languages it is
+ * written in; and the day it was last changed.
+ */
+function PostRow({ post, now }: { post: PostSummary; now: number }) {
 	const format = useFormatter();
 	return (
-		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">
+		<li>
 			<Link
 				href={route("adminPost", { id: post.id })}
 				data-track="open-post"
-				className="flex items-center justify-between gap-4 px-6 py-4"
+				className={rowVariants()}
 			>
-				<span className="flex min-w-0 flex-col gap-1">
-					<Title post={post} />
-					<span className="flex flex-wrap items-center gap-2 text-body-sm text-mute">
-						<code dir="ltr" className="font-mono">
-							/blog/{post.slug}
-						</code>
-						<span aria-hidden>·</span>
-						<span>
-							{t("updated", {
-								date: format.dateTime(post.updatedAt, {
-									dateStyle: "medium",
-									numberingSystem: "latn",
-								}),
-							})}
-						</span>
-					</span>
+				<StatusIcon status={postStatus(post, now)} />
+				<Title post={post} />
+				<span dir="ltr" className="min-w-0 flex-1 truncate text-body-sm text-faint">
+					/blog/{post.slug}
 				</span>
-				<span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-					<Changed show={hasChanges(post)} />
-					<Status status={postStatus(post, now)} />
+				<Changed show={hasChanges(post)} />
+				<Languages post={post} />
+				<span className="w-14 shrink-0 text-end text-body-sm text-mute">
+					{format.dateTime(post.updatedAt, {
+						day: "numeric",
+						month: "short",
+						numberingSystem: "latn",
+					})}
 				</span>
 			</Link>
 		</li>
 	);
 }
 
-/**
- * The page while the blog has no post, as Linear introduces an empty page: in the middle of the
- * space under the navbar, a narrow block of its picture, its name, what it is for, and the way
- * to start the first post, aligned to the block's start.
- */
-export function EmptyBlog() {
-	const t = useTranslations("admin.blog");
-	return (
-		<section className="flex flex-1 items-center justify-center px-8 py-16">
-			<div className="flex w-full max-w-sm flex-col items-start">
-				<EmptyPosts />
-				<h1 className="mt-5 font-semibold text-body-lg text-ink">{t("title")}</h1>
-				<p className="mt-2 text-body text-body-md">{t("intro")}</p>
-				<div className="mt-5">
-					<NewPost />
-				</div>
-			</div>
-		</section>
-	);
-}
+/** Each status's icon, as Linear marks an issue's: dashed for a draft, a clock, a check. */
+const STATUS_ICONS = { draft: CircleDashed, scheduled: Clock, published: CircleCheck };
 
-/**
- * Three post cards stacked, the front one with its image, title and lines of text, and a plus
- * badge at its corner, cut out of the page behind it. Drawn in the text colour on the theme's
- * own surfaces, so it suits light and dark alike. Its view is cropped to the drawing, strokes
- * included (x and y from 9.25), so its edge lines up with the text under it.
- */
-function EmptyPosts() {
+/** Where the post stands, as its icon, named by its tooltip. */
+function StatusIcon({ status }: { status: PostStatus }) {
+	const t = useTranslations("admin.blog.status");
+	const Icon = STATUS_ICONS[status];
 	return (
-		<svg
-			width="80"
-			height="71"
-			viewBox="9.25 9.25 144.5 128.5"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			className="text-mute"
-		>
-			<rect x="26" y="10" width="96" height="70" rx="8" fill="var(--hairline-soft)" opacity=".5" />
-			<rect
-				x="18"
-				y="20"
-				width="112"
-				height="80"
-				rx="8"
-				fill="var(--hairline-soft)"
-				opacity=".75"
-			/>
-			<rect x="10" y="32" width="128" height="90" rx="8" fill="var(--hairline-soft)" />
-			<rect x="22" y="44" width="36" height="28" rx="4" opacity=".6" />
-			<line x1="68" y1="50" x2="122" y2="50" strokeWidth="3" />
-			<line x1="68" y1="64" x2="110" y2="64" strokeDasharray="4 5" opacity=".5" />
-			<line x1="22" y1="90" x2="124" y2="90" strokeDasharray="4 5" opacity=".5" />
-			<line x1="22" y1="104" x2="94" y2="104" strokeDasharray="4 5" opacity=".5" />
-			<circle cx="138" cy="122" r="15" fill="var(--canvas-elevated)" />
-			<path d="M138 115 v14 M131 122 h14" />
-		</svg>
+		<Tooltip content={t(status)}>
+			<span
+				data-status={status}
+				className="flex shrink-0 text-mute data-[status=published]:text-link data-[status=scheduled]:text-warning"
+			>
+				<Icon className="size-4" aria-label={t(status)} />
+			</span>
+		</Tooltip>
 	);
 }
 
@@ -127,23 +168,12 @@ function Title({ post }: { post: PostSummary }) {
 	const shown = inLanguage(post.titles, toLocale(useLocale()));
 	const title = shown?.text.trim();
 	if (shown === null || title === undefined || title === "")
-		return <span className="truncate text-label-sm text-mute">{t("untitled")}</span>;
+		return (
+			<span className="max-w-[45%] shrink-0 truncate text-body-md text-mute">{t("untitled")}</span>
+		);
 	return (
-		<span lang={shown.locale} className="truncate text-label-sm text-ink">
+		<span lang={shown.locale} className="max-w-[45%] shrink-0 truncate text-body-md text-ink">
 			<bdi>{title}</bdi>
-		</span>
-	);
-}
-
-/** Where the post stands, as a pill: ink once it is public, outlined before. */
-function Status({ status }: { status: "draft" | "scheduled" | "published" }) {
-	const t = useTranslations("admin.blog.status");
-	return (
-		<span
-			data-status={status}
-			className="rounded-full border border-hairline px-2.5 py-0.5 text-body-sm text-body data-[status=published]:border-ink data-[status=published]:bg-primary data-[status=published]:text-on-primary"
-		>
-			{t(status)}
 		</span>
 	);
 }
@@ -152,5 +182,45 @@ function Status({ status }: { status: "draft" | "scheduled" | "published" }) {
 function Changed({ show }: { show: boolean }) {
 	const t = useTranslations("admin.blog.status");
 	if (!show) return null;
-	return <span className="text-body-sm text-warning">{t("changed")}</span>;
+	return <span className="shrink-0 text-body-sm text-warning">{t("changed")}</span>;
+}
+
+/** The languages the post is written in, each a small tag: AR EN. */
+function Languages({ post }: { post: PostSummary }) {
+	return (
+		<span className="flex shrink-0 gap-1">
+			{LOCALES.filter((locale) => post.titles[locale] !== undefined).map((locale) => (
+				<Language key={locale} locale={locale} />
+			))}
+		</span>
+	);
+}
+
+function Language({ locale }: { locale: string }) {
+	return (
+		<span className="rounded-sm border border-hairline px-1.5 font-mono text-body-sm text-mute uppercase">
+			{locale}
+		</span>
+	);
+}
+
+/** The page while the blog has no post: the blog introduced, and the way to start the first. */
+export function EmptyBlog() {
+	const t = useTranslations("admin.blog");
+	return (
+		<Empty picture={<EmptyPosts />} title={t("title")} intro={t("intro")} action={<NewPost />} />
+	);
+}
+
+/** Post cards stacked (EmptyCards), the front one with its image, title and lines of text. */
+function EmptyPosts() {
+	return (
+		<EmptyCards>
+			<rect x="22" y="44" width="36" height="28" rx="4" opacity=".6" />
+			<line x1="68" y1="50" x2="122" y2="50" strokeWidth="3" />
+			<line x1="68" y1="64" x2="110" y2="64" strokeDasharray="4 5" opacity=".5" />
+			<line x1="22" y1="90" x2="124" y2="90" strokeDasharray="4 5" opacity=".5" />
+			<line x1="22" y1="104" x2="94" y2="104" strokeDasharray="4 5" opacity=".5" />
+		</EmptyCards>
+	);
 }

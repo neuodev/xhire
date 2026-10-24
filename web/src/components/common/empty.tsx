@@ -1,0 +1,69 @@
+import type { ReactNode } from "react";
+
+/**
+ * A page while it has nothing to list, as Linear introduces an empty page: in the middle of the
+ * space under the navbar, a narrow block of its picture, its name, what it is for, and the way
+ * to make the first, aligned to the block's start.
+ *   <Empty picture={<EmptyPosts />} title="Blog" intro="Posts are written here…" action={<NewPost />} />
+ */
+export function Empty({
+	picture,
+	title,
+	intro,
+	action,
+}: {
+	picture: ReactNode;
+	title: string;
+	intro: string;
+	action: ReactNode;
+}) {
+	return (
+		<section className="flex flex-1 items-center justify-center px-8 py-16">
+			<div className="flex w-full max-w-sm flex-col items-start">
+				{picture}
+				<h1 className="mt-5 font-semibold text-body-lg text-ink">{title}</h1>
+				<p className="mt-2 text-body text-body-md">{intro}</p>
+				<div className="mt-5">{action}</div>
+			</div>
+		</section>
+	);
+}
+
+/**
+ * Three cards stacked, the front one holding `children` (what the page lists, drawn in its
+ * 128 × 90 face, from x 10 and y 32), and a plus badge at its corner, cut out of the page behind
+ * it. Drawn in the text colour on the theme's own surfaces, so it suits light and dark alike. Its
+ * view is cropped to the drawing, strokes included (x and y from 9.25), so its edge lines up with
+ * the text under it.
+ */
+export function EmptyCards({ children }: { children: ReactNode }) {
+	return (
+		<svg
+			width="80"
+			height="71"
+			viewBox="9.25 9.25 144.5 128.5"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+			className="text-mute"
+		>
+			<rect x="26" y="10" width="96" height="70" rx="8" fill="var(--hairline-soft)" opacity=".5" />
+			<rect
+				x="18"
+				y="20"
+				width="112"
+				height="80"
+				rx="8"
+				fill="var(--hairline-soft)"
+				opacity=".75"
+			/>
+			<rect x="10" y="32" width="128" height="90" rx="8" fill="var(--hairline-soft)" />
+			{children}
+			<circle cx="138" cy="122" r="15" fill="var(--canvas-elevated)" />
+			<path d="M138 115 v14 M131 122 h14" />
+		</svg>
+	);
+}
