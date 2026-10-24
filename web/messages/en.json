@@ -882,6 +882,21 @@
 				"do": "Set the budget of <b>{role}</b>",
 				"ask": "Set the budget of <b>{role}</b>?"
 			},
+			"find-assessments": {
+				"doing": "Looking for assessments for <b>{role}</b>",
+				"done": "Found {count, plural, one {{shown} assessment} other {{shown} assessments}} for <b>{role}</b>",
+				"do": "Look for assessments for <b>{role}</b>"
+			},
+			"choose-assessment": {
+				"doing": "Choosing an assessment for <b>{role}</b>",
+				"done": "Chose an assessment for <b>{role}</b>",
+				"do": "Choose an assessment for <b>{role}</b>"
+			},
+			"edit-assessment": {
+				"doing": "Editing the assessment of <b>{role}</b>",
+				"done": "Edited the assessment of <b>{role}</b>",
+				"do": "Edit the assessment of <b>{role}</b>"
+			},
 			"publish-job": {
 				"doing": "Publishing <b>{role}</b>",
 				"done": "Published <b>{role}</b>",

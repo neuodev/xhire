@@ -1,4 +1,5 @@
 import { getApplicant, listApplicants } from "@/agent/tools/applicants";
+import { chooseAssessment, editAssessment, findAssessments } from "@/agent/tools/assessments";
 import { getBilling } from "@/agent/tools/billing";
 import { getGuide } from "@/agent/tools/guides";
 import {
@@ -16,10 +17,10 @@ import type { AgentTool } from "@/agent/tools/tool";
 
 /**
  * Every tool our agent has: what a recruiter does by hand in the dashboard. Jobs (list, create,
- * read, draft, publish, close), their applicants (list, read) and the company's billing (read);
- * and the guides to tasks it reads before starting one. The ones that wait for the recruiter's
- * decision are listed in @xhire/workflows (AGENT_CONFIRM_TOOLS), which the workflow and the page
- * read too.
+ * read, draft, publish, close), a draft's assessment (find, choose, edit), their applicants
+ * (list, read) and the company's billing (read); and the guides to tasks it reads before
+ * starting one. The ones that wait for the recruiter's decision are listed in @xhire/workflows
+ * (AGENT_CONFIRM_TOOLS), which the workflow and the page read too.
  */
 export const AGENT_TOOLS: readonly AgentTool[] = [
 	getGuide,
@@ -30,6 +31,9 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
 	setLocation,
 	setSkills,
 	setBudget,
+	findAssessments,
+	chooseAssessment,
+	editAssessment,
 	publishJob,
 	closeJob,
 	listApplicants,

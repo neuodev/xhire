@@ -21,6 +21,7 @@ import { DraftSteps } from "@/components/jobs/steps";
 import { Navbar } from "@/components/navbar";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
+import { getDraftAssessment } from "@/server/assessments";
 import { createDraft, getDraft, saveDraft } from "@/server/jobs";
 import { searchSkills } from "@/server/skills";
 
@@ -31,9 +32,9 @@ import { searchSkills } from "@/server/skills";
  * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
  * page's bar.
  *
- * Its assessment is a step of its own (`tab` opens one), saving itself the same way. A new job's
- * page (/r/jobs/new) has no job, `jobId` null, until the first save with something in it, or an
- * assessment chosen (see useDraftJob).
+ * Its assessment is a step of its own (`tab` opens one), saving itself the same way, the agent's
+ * changes to it flowing in too. A new job's page (/r/jobs/new) has no job, `jobId` null, until
+ * the first save with something in it, or an assessment chosen (see useDraftJob).
  */
 export function JobDraft({
 	jobId: initialId,
@@ -60,14 +61,6 @@ export function JobDraft({
 		onSubmit: job.save,
 	});
 
-	/** The agent saved something: take it into every field the recruiter is not editing. */
-	const { merge } = form;
-	useAgentSaves(jobId, (saved) => {
-		getDraft(saved).then(merge, (error: unknown) => {
-			console.error("could not reload the draft", error);
-		});
-	});
-
 	/** Commands in the palette that fill the form with a sample job, for trying the page out. */
 	useCommand({
 		id: "fill-senior-full-stack",
@@ -90,6 +83,20 @@ export function JobDraft({
 	/** Its assessment, saving itself the same way, and the library it is chosen from. */
 	const draft = useAssessment({ initial: assessment, ensureJob: () => job.ensure(form.state) });
 	const library = useLibrary(jobId);
+
+	/**
+	 * The agent saved something: take it into every field the recruiter is not editing, the job's
+	 * and its assessment's.
+	 */
+	const { merge } = form;
+	useAgentSaves(jobId, (saved) => {
+		getDraft(saved).then(merge, (error: unknown) => {
+			console.error("could not reload the draft", error);
+		});
+		getDraftAssessment(saved).then(draft.take, (error: unknown) => {
+			console.error("could not reload the assessment", error);
+		});
+	});
 
 	const title = jobTitle(form.state.role, t("dashboard.untitled"));
 
