@@ -27,16 +27,22 @@ import { type SubmitEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Input } from "@/components/common/input";
+import { type Look, TEXT } from "@/components/common/markdown";
 
 /**
- * A rich-text editor whose value is Markdown, as it is stored. Every paragraph takes its own
- * direction from its text (textDirection "auto"), so Arabic and English paragraphs sit side by
- * side correctly whichever way the page runs.
+ * A rich-text editor whose value is Markdown, as it is stored, and read back by Markdown
+ * (common/markdown.tsx) in the same style. Every paragraph takes its own direction from its text
+ * (textDirection "auto"), so Arabic and English paragraphs sit side by side whichever way the
+ * page runs.
  */
+
 type Props = {
+	/** The Markdown being edited. */
 	value: string;
 	onChange(value: string): void;
+	/** What it holds, for screen readers. */
 	label: string;
+	/** A sample of what goes in it, shown while it is empty. */
 	placeholder: string;
 	invalid?: boolean;
 	/**
@@ -46,9 +52,10 @@ type Props = {
 	 *     toolbar floating over the selected text only.
 	 * Markdown shortcuts work in both: "## " a heading, "- " a list, "**bold**".
 	 */
-	look?: "field" | "document";
+	look?: Look;
 };
 
+/** The editor, in its look; a value saved elsewhere replaces what it holds. */
 export function Editor({ value, onChange, label, placeholder, invalid, look = "field" }: Props) {
 	const editor = useEditor({
 		extensions: [
@@ -81,7 +88,7 @@ export function Editor({ value, onChange, label, placeholder, invalid, look = "f
 		onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
 	});
 
-	// A value saved elsewhere (our agent) replaces the content, unless the user is typing in it.
+	/** A value saved elsewhere (our agent) replaces the content, unless the user is typing in it. */
 	useEffect(() => {
 		if (editor === null || editor.isFocused || editor.getMarkdown() === value) return;
 		editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
@@ -105,40 +112,11 @@ export function Editor({ value, onChange, label, placeholder, invalid, look = "f
 	);
 }
 
-/** The editable text's own style, by look: padded inside a field's box, bare as a document. */
-const EDITABLE: Record<NonNullable<Props["look"]>, string> = {
-	field: "editor min-h-40 px-3 py-2 text-body-md text-ink focus:outline-none",
-	document: "editor min-h-60 text-body-lg text-ink focus:outline-none",
+/** The editable text's style, by look: Markdown's own, padded in a field's box, bare as a document. */
+const EDITABLE: Record<Look, string> = {
+	field: `${TEXT.field} min-h-40 px-3 py-2 focus:outline-none`,
+	document: `${TEXT.document} min-h-60 focus:outline-none`,
 };
-
-/**
- * Markdown as the editor shows it, read-only: a published job's description, our agent's reply.
- * A new value replaces what it shows, as a reply does while it is written.
- */
-export function Viewer({ value, label }: { value: string; label: string }) {
-	const editor = useEditor({
-		extensions: [
-			StarterKit.configure({
-				heading: { levels: [2, 3] },
-				link: { HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } },
-			}),
-			Markdown,
-		],
-		content: value,
-		contentType: "markdown",
-		textDirection: "auto",
-		editable: false,
-		immediatelyRender: false,
-		editorProps: { attributes: { "aria-label": label, class: "editor text-body-md text-ink" } },
-	});
-
-	useEffect(() => {
-		if (editor === null || editor.getMarkdown() === value) return;
-		editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
-	}, [editor, value]);
-
-	return <EditorContent editor={editor} />;
-}
 
 /** A field's toolbar, along its top: always there, a blank strip until the editor is ready. */
 function Toolbar({ editor }: { editor: TiptapEditor | null }) {
@@ -170,6 +148,8 @@ function SelectionToolbar({ editor }: { editor: TiptapEditor | null }) {
 /** The formatting buttons, each pressed while the selection has its format, then the link's. */
 function FormatButtons({ editor }: { editor: TiptapEditor }) {
 	const t = useTranslations("editor");
+
+	/** Which formats the selection has, read again as it moves. */
 	const active = useEditorState({
 		editor,
 		selector: ({ editor }) => ({
@@ -183,6 +163,7 @@ function FormatButtons({ editor }: { editor: TiptapEditor }) {
 	});
 	if (active === null) return null;
 
+	/** Each format's button: its name, as its label and analytics id, its icon, and its toggle. */
 	const actions: { name: Exclude<keyof typeof active, "link">; icon: LucideIcon; run(): void }[] = [
 		{ name: "bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
 		{ name: "italic", icon: Italic, run: () => editor.chain().focus().toggleItalic().run() },
@@ -221,13 +202,17 @@ function FormatButtons({ editor }: { editor: TiptapEditor }) {
 }
 
 type ToolbarButtonProps = {
+	/** Its name, said by its tooltip and to screen readers. */
 	label: string;
+	/** Its analytics id: format-bold. */
 	track: string;
 	icon: LucideIcon;
+	/** Whether the selection has its format. */
 	pressed: boolean;
 	onClick(): void;
 };
 
+/** A format's icon button, pressed while the selection has the format. */
 function ToolbarButton({ label, track, icon: Icon, pressed, onClick }: ToolbarButtonProps) {
 	return (
 		<Button
@@ -253,11 +238,13 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 	const [open, setOpen] = useState(false);
 	const [href, setHref] = useState("");
 
+	/** Opens on the link under the cursor, or an empty URL; closes as it is. */
 	function toggle(next: boolean) {
 		if (next) setHref(currentHref(editor));
 		setOpen(next);
 	}
 
+	/** Links the URL typed, once it is one (normalizeUrl). */
 	function apply(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const url = normalizeUrl(href);
@@ -266,6 +253,7 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 		setOpen(false);
 	}
 
+	/** Unlinks the whole link under the cursor, its text kept. */
 	function remove() {
 		editor.chain().focus().extendMarkRange("link").unsetLink().run();
 		setOpen(false);
@@ -316,6 +304,7 @@ function LinkButton({ editor, active }: { editor: TiptapEditor; active: boolean 
 	);
 }
 
+/** Unlinks the link under the cursor; shown only on one. */
 function RemoveLink({ show, onClick }: { show: boolean; onClick(): void }) {
 	const t = useTranslations("editor");
 	if (!show) return null;
@@ -343,6 +332,10 @@ function currentHref(editor: TiptapEditor): string {
 /**
  * A link target as typed: `example.com` means https; only web and mail links are allowed.
  * Null when it is not one.
+ *
+ *   "example.com"          → "https://example.com"
+ *   "mailto:hi@xhire.net"  → "mailto:hi@xhire.net"
+ *   "javascript:alert(1)"  → null
  */
 function normalizeUrl(input: string): string | null {
 	const trimmed = input.trim();
@@ -353,6 +346,10 @@ function normalizeUrl(input: string): string | null {
 	return url;
 }
 
+/**
+ * Links the selection, or the whole link under the cursor, to `href`. With nothing selected and
+ * no link there, the URL goes in as its own linked text.
+ */
 function setLink(editor: TiptapEditor, href: string) {
 	if (editor.state.selection.empty && !editor.isActive("link")) {
 		editor
