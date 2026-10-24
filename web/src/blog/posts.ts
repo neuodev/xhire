@@ -4,14 +4,24 @@
  */
 import { LOCALES, type Locale } from "@xhire/common";
 
+import { isDev } from "@/env";
+
 /** The public xhire-assets bucket's address, where every image a post shows is served from. */
 export const ASSETS_ORIGIN = "https://assets.xhire.net";
 
 /**
- * A file's address in xhire-assets, from its key.
+ * Where xhire-assets is read under `next dev`: its local copy, which uploads in development
+ * write to, served by app/dev/assets.
+ */
+export const DEV_ASSETS_PATH = "/dev/assets";
+
+/**
+ * A file's address in xhire-assets, from its key; under `next dev`, its local copy's.
  *   "blog/3f9a…/8c2e….png" → "https://assets.xhire.net/blog/3f9a…/8c2e….png"
+ *                             "/dev/assets/blog/3f9a…/8c2e….png" (next dev)
  */
 export function assetUrl(key: string): string {
+	if (isDev()) return `${DEV_ASSETS_PATH}/${key}`;
 	return `${ASSETS_ORIGIN}/${key}`;
 }
 

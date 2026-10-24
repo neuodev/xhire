@@ -52,6 +52,13 @@
 		{
 			"binding": "NEXT_INC_CACHE_R2_BUCKET",
 			"bucket_name": "xhire"
+		},
+		// Our public files, served as they are at https://assets.xhire.net: the blog's images,
+		// blog/<post id>/<random id>.<extension>, uploaded from /admin/blog. Under `next dev`, a
+		// local copy, which app/dev/assets serves, so testing never writes to the real one.
+		{
+			"binding": "PUBLIC_BUCKET",
+			"bucket_name": "xhire-assets"
 		}
 	],
 	// The agent's live stream (src/stream): one Session per agent session, by its id. It reads
