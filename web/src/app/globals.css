@@ -252,6 +252,34 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
+	/* Code reads left to right in either language. */
+	& code:not(pre > code) {
+		font-family: var(--font-mono);
+		font-size: 0.875em;
+		direction: ltr;
+		unicode-bidi: isolate;
+		padding: 1px 4px;
+		border: 1px solid var(--hairline);
+		border-radius: 4px;
+		background: var(--hairline-soft);
+	}
+	/* DESIGN.md's code-block. Its code scrolls inside it, so the corners clip the scrollbar. */
+	& pre {
+		direction: ltr;
+		overflow: hidden;
+		border: 1px solid var(--hairline);
+		border-radius: var(--radius-md);
+		background: var(--canvas-elevated);
+		color: var(--ink);
+		font-family: var(--font-mono);
+		font-size: 14px;
+		line-height: 20px;
+	}
+	& pre > code {
+		display: block;
+		overflow-x: auto;
+		padding: 16px;
+	}
 	/* Tiptap's placeholder, shown in the first empty paragraph. That paragraph is dir="auto"
 	   with no text, which resolves to left-to-right; it follows the page instead, so the
 	   placeholder sits and reads the page's way. */
