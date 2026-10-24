@@ -1,10 +1,17 @@
 import { type Locale, route } from "@xhire/common";
-import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
+import {
+	type Assessment,
+	type ChosenSkill,
+	type JobDetails,
+	locationLabel,
+	skillLabel,
+} from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { DockedJob } from "@/components/agent/dock";
-import { JobTabs } from "@/components/applicants/tabs";
+import { type JobTab, JobTabs } from "@/components/applicants/tabs";
+import { AssessmentDocument } from "@/components/assessments/document";
 import {
 	Document,
 	DocumentBody,
@@ -21,10 +28,20 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it. Its tabs lead to its applicants, and an open one can be closed, by hand
- * or by the agent, which it names the job to.
+ * candidates can see it, and so is its assessment, on a tab of its own. Its tabs lead to its
+ * applicants, and an open one can be closed, by hand or by the agent, which it names the job to.
  */
-export async function Overview({ job, applicants }: { job: JobDetails; applicants: number }) {
+export async function Overview({
+	job,
+	applicants,
+	assessment,
+	tab,
+}: {
+	job: JobDetails;
+	applicants: number;
+	assessment: Assessment | null;
+	tab: Extract<JobTab, "overview" | "assessment">;
+}) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
 
@@ -33,11 +50,26 @@ export async function Overview({ job, applicants }: { job: JobDetails; applicant
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
 				<Close job={job} />
 			</Navbar>
-			<JobTabs jobId={job.id} count={applicants} current="overview" />
-			<JobView job={job} />
+			<JobTabs jobId={job.id} count={applicants} current={tab} assessment={assessment !== null} />
+			<TabPanel job={job} assessment={assessment} tab={tab} />
 			<DockedJob jobId={job.id} />
 		</>
 	);
+}
+
+/** The tab shown: the assessment, when the job has one, or the job. */
+function TabPanel({
+	job,
+	assessment,
+	tab,
+}: {
+	job: JobDetails;
+	assessment: Assessment | null;
+	tab: JobTab;
+}) {
+	if (tab === "assessment" && assessment !== null)
+		return <AssessmentDocument assessment={assessment} />;
+	return <JobView job={job} />;
 }
 
 /** The button that closes the job, shown only while it is open. */

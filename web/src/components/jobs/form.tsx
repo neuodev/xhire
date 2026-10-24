@@ -28,6 +28,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useState } from "react";
 
+import { type AssessmentMissing, isAssessmentMissing } from "@/components/assessments/form";
 import { BudgetFields } from "@/components/budgets/fields";
 import { BUDGET_ERRORS } from "@/components/budgets/schema";
 import { Button } from "@/components/common/button";
@@ -58,13 +59,14 @@ type Name = keyof Values;
 /**
  * The job, edited as its document (common/document.tsx): its title the page's heading and its
  * description the text under it, with no boxes; its fields properties in a column beside it, each
- * a bare value until hovered; its budget a switch at the column's foot. Every change saves itself
- * (see JobDraft). Our agent edits the same draft from its card: its changes appear here live.
+ * a bare value until hovered; its budget a switch at the column's foot; the draft's `steps` over
+ * it. Every change saves itself (see JobDraft). Our agent edits the same draft from its card: its
+ * changes appear here live.
  */
-export function JobForm({ form }: { form: Form }) {
+export function JobForm({ form, steps }: { form: Form; steps: ReactNode }) {
 	return (
 		<FormContext value={form}>
-			<Document properties={<JobProperties />}>
+			<Document header={steps} properties={<JobProperties />}>
 				<TitleField />
 				<DescriptionField />
 			</Document>
@@ -82,8 +84,11 @@ function useJobForm(): Form {
 	return form;
 }
 
+/** What publishing can find missing on the job's own step. */
+type JobMissing = Exclude<Missing, AssessmentMissing>;
+
 /** Where each field missing for publication is edited. */
-const MISSING_FIELDS: Record<Missing, Name> = {
+const MISSING_FIELDS: Record<JobMissing, Name> = {
 	role: "role",
 	description: "description",
 	seniority: "seniority",
@@ -94,27 +99,43 @@ const MISSING_FIELDS: Record<Missing, Name> = {
 };
 
 /**
- * Publish, in the page's bar: saves what is waiting, then opens the job to candidates and shows
- * the link to share, or marks what it lacks. Closing the link goes back to the jobs list.
+ * Publish, in the page's bar: saves what is waiting, the job's and its assessment's (`flush`),
+ * then opens the job to candidates and shows the link to share, or marks what it lacks, handing
+ * what the assessment lacks to `onMissing`. Closing the link goes back to the jobs list.
  * `savedId` is the job's id once that save is done: on a new job's page, the one it just created.
  */
-export function PublishButton({ form, savedId }: { form: Form; savedId(): string | null }) {
+export function PublishButton({
+	form,
+	savedId,
+	flush,
+	onMissing,
+}: {
+	form: Form;
+	savedId(): string | null;
+	flush(): Promise<boolean>;
+	onMissing(missing: AssessmentMissing | null): void;
+}) {
 	const t = useTranslations("job.form");
 	const router = useRouter();
 	const [busy, setBusy] = useState(false);
 	const [link, setLink] = useState<string | null>(null);
 
-	/** Saves, then publishes: the link to share once published, each field it lacks marked otherwise. */
+	/**
+	 * Saves, then publishes: the link to share once published; otherwise each field it lacks
+	 * marked, and the first thing the assessment lacks handed on.
+	 */
 	async function publish() {
 		setBusy(true);
-		const saved = await form.submit();
+		const saved = (await form.submit()) && (await flush());
 		if (!saved) return setBusy(false);
 		const result = await publishSaved(savedId());
 		if (result.published) return setLink(result.link);
 		setBusy(false);
-		form.fail(
-			Object.fromEntries(result.missing.map((missing) => [MISSING_FIELDS[missing], t("required")])),
+		const job = result.missing.filter(
+			(missing): missing is JobMissing => !isAssessmentMissing(missing),
 		);
+		form.fail(Object.fromEntries(job.map((missing) => [MISSING_FIELDS[missing], t("required")])));
+		onMissing(firstOf(result.missing.filter(isAssessmentMissing)));
 	}
 
 	return (
@@ -126,6 +147,13 @@ export function PublishButton({ form, savedId }: { form: Form; savedId(): string
 			<Published link={link} onClose={() => router.push(route("rJobs"))} />
 		</>
 	);
+}
+
+/** The first of a list, or null for none. */
+function firstOf<T>(items: readonly T[]): T | null {
+	const first = items.at(0);
+	if (first === undefined) return null;
+	return first;
 }
 
 /**

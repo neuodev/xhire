@@ -1,7 +1,8 @@
-import { newOrgId, newSha256, newUserId } from "@test/fixtures";
+import { newCuratedAssessment, newOrgId, newSha256, newUserId } from "@test/fixtures";
 import type { OrgId, UserId } from "@xhire/common";
 
 import { Applications } from "@/models/applications";
+import { Assessments } from "@/models/assessments";
 import { Candidates } from "@/models/candidates";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
@@ -12,6 +13,7 @@ import type { Job } from "@/schemas/jobs";
 /** Rows the model tests build on, made through the models as the app makes them. */
 
 const applications = new Applications();
+const assessments = new Assessments();
 const candidates = new Candidates();
 const jobs = new Jobs();
 const locations = new Locations();
@@ -65,12 +67,20 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 	return { orgId, jobId: open.id, applicationId: applied.id };
 }
 
+/** A curated assessment with one check, indexed: what a job needs to be published. Its id. */
+export async function graded(): Promise<string> {
+	const assessment = newCuratedAssessment();
+	await assessments.upsertCurated([assessment]);
+	return assessment.id;
+}
+
 /** A complete job, published unless asked to stay a draft. */
 export async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
 	const draft = await jobs.create(orgId, newUserId());
-	const [place, react] = await Promise.all([
+	const [place, react, assessmentId] = await Promise.all([
 		locations.find(orgId, "New Cairo"),
 		skills.find(orgId, "React"),
+		graded(),
 	]);
 	if (place === null || react === null) throw new Error("New Cairo and React should be seeded");
 	await jobs.setSkills(orgId, draft.id, [react.id]);
@@ -81,6 +91,7 @@ export async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
 		employmentType: "full-time",
 		workplace: "hybrid",
 		locationId: place.id,
+		assessmentId,
 	});
 	if (!publish) return draft;
 	const result = await jobs.publish(orgId, draft.id);

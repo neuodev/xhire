@@ -12,12 +12,14 @@ import { useLatest } from "@/hooks/latest";
  * them, and a field the user changed keeps their value and records a conflict to resolve.
  */
 
+/** A form's schema, the values it starts from, and how it saves them. */
 type Config<Schema extends z.ZodObject> = {
 	schema: Schema;
 	defaults: z.infer<Schema>;
 	onSubmit: (values: z.infer<Schema>) => void | Promise<void>;
 };
 
+/** Each field's error, by field; a field without one is fine. */
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 /** The same value, compared by content: fields hold strings, enums and arrays of records. */
@@ -25,6 +27,7 @@ function isEqual(a: unknown, b: unknown): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The form: its values, errors, changed fields and conflicts, and the ways to change them. */
 export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 	type Values = z.infer<Schema>;
 	type Field = keyof Values;
@@ -40,12 +43,14 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 	const [submitted, setSubmitted] = useState(false);
 	const [dirty, setDirty] = useState<ReadonlySet<Field>>(new Set());
 	const [conflicts, setConflicts] = useState<Partial<Values>>({});
-	// The values last known to be saved, which merge() compares the server's against.
+	/** The values last known to be saved, which merge() compares the server's against. */
 	const base = useRef<Values>(config.defaults);
-	// The values as last rendered, which a save that just answered compares its own against.
+	/** The values as last rendered, which a save that just answered compares its own against. */
 	const latest = useLatest(state);
-	// The latest onSubmit, which a caller may pass anew on every render: submit stays the same
-	// function until the values change, so an autosave timer waits for the values alone.
+	/**
+	 * The latest onSubmit, which a caller may pass anew on every render: submit stays the same
+	 * function until the values change, so an autosave timer waits for the values alone.
+	 */
 	const onSubmitLatest = useLatest(onSubmit);
 
 	const validate = useCallback(
@@ -74,8 +79,10 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		[submitted, validate],
 	);
 
-	// Takes values just saved elsewhere. Untouched fields follow them; a touched field keeps
-	// the user's value, and becomes a conflict if the saved value changed under it.
+	/**
+	 * Takes values just saved elsewhere. Untouched fields follow them; a touched field keeps the
+	 * user's value, and becomes a conflict if the saved value changed under it.
+	 */
 	const merge = useCallback(
 		(saved: Values) => {
 			setState((current) => {
@@ -95,7 +102,7 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		[fields, dirty],
 	);
 
-	// Settles a conflict: "theirs" takes the saved value, "mine" keeps the user's.
+	/** Settles a conflict: "theirs" takes the saved value, "mine" keeps the user's. */
 	const resolve = useCallback(
 		(field: Field, choice: "theirs" | "mine") => {
 			const theirs = conflicts[field];
@@ -116,8 +123,10 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		[conflicts],
 	);
 
-	// True once the values were valid and submitted. A field changed again while they were
-	// saving stays changed, so it saves next.
+	/**
+	 * True once the values were valid and submitted. A field changed again while they were saving
+	 * stays changed, so it saves next.
+	 */
 	const submit = useCallback(async (): Promise<boolean> => {
 		setSubmitted(true);
 		const found = validate(state);
@@ -141,10 +150,20 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		[submit],
 	);
 
-	// Errors found elsewhere, e.g. what publishing reports missing.
+	/** Errors found elsewhere, e.g. what publishing reports missing. */
 	const fail = useCallback((found: FieldErrors<Values>) => {
 		setSubmitted(true);
 		setErrors(found);
+	}, []);
+
+	/** Starts over from these values, as saved: another record took the form's place. */
+	const reset = useCallback((values: Values) => {
+		setState(values);
+		base.current = values;
+		setDirty(new Set());
+		setConflicts({});
+		setErrors({});
+		setSubmitted(false);
 	}, []);
 
 	return {
@@ -159,5 +178,6 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		submit,
 		handleSubmit,
 		fail,
+		reset,
 	};
 }

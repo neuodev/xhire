@@ -23,6 +23,7 @@ type Part<Editable = unknown> = { value: string } & (Reading | (Editing & Editab
 /** Read-only: nothing changes it. */
 type Reading = { onChange?: undefined };
 
+/** Editable: how a change saves, and what it needs while edited. */
 type Editing = {
 	onChange(value: string): void;
 	/** What it holds, for screen readers. */
@@ -34,15 +35,37 @@ type Editing = {
 	notes: ReactNode;
 };
 
-/** The page: the document's parts in a centred column, and its properties beside them. */
-export function Document({ properties, children }: { properties: ReactNode; children: ReactNode }) {
+/**
+ * The page: `header` over the document (a draft's steps, its actions), the document's parts in a
+ * centred column, and its properties beside them.
+ */
+export function Document({
+	header,
+	properties,
+	children,
+}: {
+	header?: ReactNode;
+	properties: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
 			<article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
+				<Header>{header}</Header>
 				{children}
 			</article>
 			{properties}
 		</div>
+	);
+}
+
+/** The row over the document, its parts at either end; none without any. */
+function Header({ children }: { children: ReactNode }) {
+	if (children === undefined) return null;
+	return (
+		<header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			{children}
+		</header>
 	);
 }
 
@@ -176,13 +199,19 @@ function Value({ children }: { children: ReactNode }) {
 const LINES = ["one", "two", "three"];
 
 /**
- * A document while it loads: its title and lines of its text, its properties' labels beside them.
- * Screen readers hear that it is loading.
+ * A document while it loads: `header`, its title and lines of its text, its properties' labels
+ * beside them. Screen readers hear that it is loading.
  */
-export function DocumentSkeleton({ properties }: { properties: readonly string[] }) {
+export function DocumentSkeleton({
+	header,
+	properties,
+}: {
+	header?: ReactNode;
+	properties: readonly string[];
+}) {
 	const t = useTranslations("loading");
 	return (
-		<Document properties={<PropertiesSkeleton labels={properties} />}>
+		<Document header={header} properties={<PropertiesSkeleton labels={properties} />}>
 			<span role="status" className="sr-only">
 				{t("page")}
 			</span>
