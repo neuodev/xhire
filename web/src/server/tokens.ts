@@ -17,7 +17,7 @@ import { TokenFormSchema } from "@/components/vault/schema";
 /**
  * Makes a token named for whose or what it is, as the member, and gives it: the one time anyone
  * sees it, as only its hash is kept.
- *   { form: { name: "xsocial" } } → "xb_Lr7Wq0aP…"
+ *   { form: { name: "Xsocial" } } → "xb_Lr7Wq0aP…"
  */
 export async function createBlogToken({ form }: { form: unknown }): Promise<string> {
 	const userId = await requireManagement();

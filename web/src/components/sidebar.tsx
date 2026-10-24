@@ -6,6 +6,7 @@ import {
 	Briefcase,
 	Building2,
 	FileText,
+	KeyRound,
 	LayoutGrid,
 	type LucideIcon,
 	MousePointer2,
@@ -82,9 +83,9 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin): the companies, our vault, our blog, and the admin's settings. It
- * belongs to no company, so our logo heads it, leading back to the companies; the way back to the
- * platform sits at the foot of the links.
+ * Our own team's navigation (/admin): the companies, our vault, our blog with its publishing
+ * tokens under it, and the admin's settings. It belongs to no company, so our logo heads it,
+ * leading back to the companies; the way back to the platform sits at the foot of the links.
  */
 export function AdminSidebar() {
 	const t = useTranslations("sidebar");
@@ -106,9 +107,18 @@ export function AdminSidebar() {
 			<NavLink
 				to="adminBlog"
 				current={["adminBlog", "adminPost"]}
+				except={["adminBlogTokens"]}
 				icon={Newspaper}
 				label={t("blog")}
 			/>
+			<SubLinks>
+				<NavLink
+					to="adminBlogTokens"
+					current={["adminBlogTokens"]}
+					icon={KeyRound}
+					label={t("blogTokens")}
+				/>
+			</SubLinks>
 			<NavLink
 				to="adminSettings"
 				current={["adminSettings"]}
@@ -156,6 +166,7 @@ const userButtonAppearance = {
 	},
 };
 
+/** The recruiter's companies, to switch between or create one: Clerk's, as wide as the sidebar. */
 function Switcher() {
 	return (
 		<OrganizationSwitcher
@@ -181,11 +192,29 @@ function Brand({ to = "cJobs" }: { to?: StaticRouteName }) {
 	);
 }
 
+/**
+ * The links under another, as Linear nests a team's pages: indented, along a hairline from the
+ * link above.
+ *   Blog
+ *   │ Publishing tokens
+ */
+function SubLinks({ children }: { children: ReactNode }) {
+	return <div className="ms-4 flex flex-col gap-1 border-s border-hairline ps-2">{children}</div>;
+}
+
 type NavLinkProps = {
+	/** Where it leads. */
 	to: StaticRouteName;
 	/** The routes this link is current on: its own, and the pages under it. */
 	current: readonly RouteName[];
+	/**
+	 * Routes among `current`'s that a link of their own (SubLinks) marks instead: the blog's
+	 * tokens match its posts' /admin/blog/:id.
+	 */
+	except?: readonly RouteName[];
+	/** Its icon, before its label. */
 	icon: LucideIcon;
+	/** Its name. */
 	label: string;
 	/** Whether the icon points along the line (the agent's cursor), so Arabic mirrors it. */
 	mirrored?: boolean;
@@ -195,15 +224,22 @@ type NavLinkProps = {
  * A link of the sidebar, marked while its page is the one shown, and from the moment it is
  * clicked while its page loads (see Pending): the click shows at once, before the page does.
  */
-function NavLink({ to, current, icon: Icon, label, mirrored = false }: NavLinkProps) {
+function NavLink({ to, current, except = [], icon: Icon, label, mirrored = false }: NavLinkProps) {
 	const pathname = usePathname();
-	const active = current.some((name) => matchRoute(name, pathname));
+
+	/**
+	 * Whether its page is shown: one of its routes matches, and none a link of its own marks.
+	 *   Blog on /admin/blog/3f9a… → current;  on /admin/blog/tokens → not (Publishing tokens is)
+	 */
+	const matches = (names: readonly RouteName[]) => names.some((name) => matchRoute(name, pathname));
+	const active = matches(current) && !matches(except);
+	const marked = active ? "page" : undefined;
 
 	return (
 		<Link
 			href={route(to)}
 			data-track={kebab(to)}
-			aria-current={active ? "page" : undefined}
+			aria-current={marked}
 			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink has-data-pending:bg-hairline-soft has-data-pending:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
 		>
 			<Icon
