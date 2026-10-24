@@ -32,26 +32,27 @@
 			"database_name": "xhire",
 			"migrations_dir": "../packages/db/migrations"
 		},
-		// OpenNext's tag cache (open-next.config.ts): the same database, through the binding its
-		// code reads, holding when each of Next's cache tags was revalidated (0032_revalidations.sql).
+		// OpenNext's tag cache (open-next.config.ts): when each of Next's cache tags was revalidated.
+		// A database of its own, as none of it is ours to keep, whose one table (revalidations) is
+		// OpenNext's: `opennextjs-cloudflare deploy` and `preview` create it if it is missing.
 		{
 			"binding": "NEXT_TAG_CACHE_D1",
-			"database_name": "xhire",
-			"migrations_dir": "../packages/db/migrations"
+			"database_name": "xhire-cache"
 		}
 	],
-	// Our files, private and served only through the app, each kind under its own prefix:
-	// cvs/<user id>/<cv id>.pdf for candidates' CVs. NEXT_INC_CACHE_R2_BUCKET is the same bucket
-	// for OpenNext's incremental cache (open-next.config.ts): what Next caches, such as the blog's
-	// posts, under incremental-cache/.
 	"r2_buckets": [
+		// Our files, private and served only through the app, each kind under its own prefix:
+		// cvs/<user id>/<cv id>.pdf for candidates' CVs.
 		{
 			"binding": "BUCKET",
 			"bucket_name": "xhire"
 		},
+		// OpenNext's incremental cache (open-next.config.ts): what Next caches, such as the blog's
+		// posts, under incremental-cache/<build id>/. A bucket of its own, as none of it is ours to
+		// keep: emptying it only makes the next visits read the database again.
 		{
 			"binding": "NEXT_INC_CACHE_R2_BUCKET",
-			"bucket_name": "xhire"
+			"bucket_name": "xhire-cache"
 		},
 		// Our public files, served as they are at https://assets.xhire.net: the blog's images,
 		// blog/<post id>/<random id>.<extension>, uploaded from /admin/blog. Under `next dev`, a
