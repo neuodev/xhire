@@ -50,8 +50,15 @@ workspace needs its own entry in the root `package.json` scripts.
   case and calculation.
 - Document with JSDoc (`/** … */`), so an editor shows it on hover: every function, class,
   method, type, constant and field gets its comment as JSDoc directly above it, and a file's
-  overview is a JSDoc block at its top. A `//` comment is only for a note inside a body about
-  the lines that follow.
+  overview is a JSDoc block at its top.
+- Document inside bodies the same way: each group of lines that computes or decides something
+  gets a JSDoc block directly above it, saying what it is, with an example in real values for
+  every calculation (`4 steps → (1200 − 2 × 80 − 3 × 60) / 4 = 215 px`). A body too long to
+  document this way is split into small named functions. `//` is only for a one-line aside (a
+  tool directive, a pointer elsewhere).
+- Migrate as you go: much of the code predates this way of documenting. A change that touches
+  a file brings the whole file up to it (its docs, its examples, and its bodies documented group
+  by group) in the same change, ahead of the change itself.
 - Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
   `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
   shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
