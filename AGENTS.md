@@ -89,6 +89,12 @@ workspace needs its own entry in the root `package.json` scripts.
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`.
   Bash is for running things: builds, tests, git, searches.
 
+## Running things
+
+- Never start a dev server (`pnpm dev`, `pnpm web dev`, `next dev`, `wrangler dev`) or the
+  local stack. The user runs them; verify with typecheck, tests and lint, and hand them the
+  command for anything that needs the app running.
+
 ## Docs
 
 - A doc (any Markdown file we write) never exceeds 250 lines, whatever it costs. When an
