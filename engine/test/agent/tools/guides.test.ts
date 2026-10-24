@@ -17,6 +17,6 @@ describe("get-guide", () => {
 		);
 
 		expect(guide).toMatch(/^# Drafting a job\n\nTo create a job, call create-job/u);
-		expect(guide).toContain("7. Done: say the job is ready, and offer to publish it.");
+		expect(guide).toContain("8. Done: say the job is ready, and offer to publish it.");
 	});
 });

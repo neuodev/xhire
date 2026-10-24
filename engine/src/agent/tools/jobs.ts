@@ -1,6 +1,7 @@
 import { MAX_CAP, mergeCaps, type OrgId, route, stagePriceList } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import {
+	type AssessmentSummary,
 	chosenLocation,
 	EMPLOYMENT_TYPES,
 	type Job,
@@ -25,15 +26,15 @@ import { config } from "@/config";
  */
 
 /** A job's id, as the model sends it. */
-const JobId = z
+export const JobId = z
 	.uuid()
 	.describe("The job's id, from list-jobs, create-job, or the job the recruiter is looking at.");
 
 /** What a write that changed nothing tells the model: the job is published, or not there. */
-const NOT_A_DRAFT = "This job is no longer a draft, so its details cannot be changed.";
+export const NOT_A_DRAFT = "This job is no longer a draft, so its details cannot be changed.";
 
 /** What the model is told of a job it cannot reach. */
-const NO_SUCH_JOB = "No such job in this organisation.";
+export const NO_SUCH_JOB = "No such job in this organisation.";
 
 /** The most jobs list-jobs returns. */
 const LIST_LIMIT = 50;
@@ -62,6 +63,39 @@ async function readJob(orgId: OrgId, jobId: string): Promise<JobSnapshot> {
 	const snapshot = await jobSnapshot(orgId, jobId);
 	if (snapshot === null) throw new ToolError(NO_SUCH_JOB);
 	return snapshot;
+}
+
+/** An assessment as the model reads it in a list: what it tests, its level and time, and whose. */
+export function assessmentView(assessment: AssessmentSummary) {
+	return {
+		id: assessment.id,
+		title: assessment.title,
+		focus: assessment.focus,
+		category: assessment.category,
+		difficulty: assessment.difficulty,
+		durationMinutes: assessment.durationMinutes,
+		/** The company's own, rather than one of ours. */
+		company: assessment.orgId !== null,
+	};
+}
+
+/**
+ * The job as saved now, and its assessment whole, the brief candidates read and the checks we
+ * grade them against; null while it has none.
+ */
+export async function readJobAndAssessment(orgId: OrgId, jobId: string) {
+	const [job, saved] = await Promise.all([readJob(orgId, jobId), models.jobs.get(orgId, jobId)]);
+	if (saved === null) throw new ToolError(NO_SUCH_JOB);
+	return { job, assessment: await assessmentOf(orgId, saved.assessmentId) };
+}
+
+/** The assessment a job uses, whole, as the model reads it; null for none. */
+async function assessmentOf(orgId: OrgId, assessmentId: string | null) {
+	if (assessmentId === null) return null;
+	const assessment = await models.assessments.get(orgId, assessmentId);
+	if (assessment === null) return null;
+	const { instructions, rubric } = assessment;
+	return { ...assessmentView(assessment), instructions, rubric };
 }
 
 /** A place a name partly matches, for the recruiter to pick from by its id. */
@@ -108,6 +142,7 @@ async function resolveSkill(orgId: OrgId, name: string): Promise<string> {
 /** A stage's cap as set-budget takes it: a count, null to lift it, left out to keep it. */
 const CapInput = z.number().int().min(0).max(MAX_CAP).nullable().optional();
 
+/** list-jobs: the organisation's jobs, newest first. */
 export const listJobs = tool({
 	name: "list-jobs",
 	description: `List the organisation's jobs, newest first, at most ${LIST_LIMIT}: each with its id, status (draft, open or closed), role and skills.`,
@@ -126,6 +161,7 @@ export const listJobs = tool({
 	},
 });
 
+/** create-job: a new, empty draft. */
 export const createJob = tool({
 	name: "create-job",
 	description:
@@ -137,14 +173,16 @@ export const createJob = tool({
 	},
 });
 
+/** get-job: a job and its assessment, as saved now. */
 export const getJob = tool({
 	name: "get-job",
 	description:
-		"Read a job as it is saved now: its status, fields, location, skills, budget and public link. Fields not yet decided are null, and so is a stage with no cap in the budget.",
+		"Read a job as it is saved now: its status, fields, location, skills, budget and public link, and its assessment whole, null while it has none. Fields not yet decided are null, and so is a stage with no cap in the budget.",
 	input: z.strictObject({ jobId: JobId }),
-	run: ({ session }, { jobId }) => readJob(session.orgId, jobId),
+	run: ({ session }, { jobId }) => readJobAndAssessment(session.orgId, jobId),
 });
 
+/** update-job: a draft's fields. */
 export const updateJob = tool({
 	name: "update-job",
 	description:
@@ -169,6 +207,7 @@ export const updateJob = tool({
 	},
 });
 
+/** set-location: where a draft is based, matched to our places. */
 export const setLocation = tool({
 	name: "set-location",
 	description:
@@ -193,6 +232,7 @@ export const setLocation = tool({
 	},
 });
 
+/** set-skills: a draft's skills, matched to our catalogue. */
 export const setSkills = tool({
 	name: "set-skills",
 	description:
@@ -211,6 +251,7 @@ export const setSkills = tool({
 	},
 });
 
+/** set-budget: the most candidates a draft takes through each stage, once the recruiter approves. */
 export const setBudget = tool({
 	name: "set-budget",
 	description: `Save a draft's budget: the most candidates it takes through each stage, in candidate analysis, screening interview, assessment and technical interview order. Send only the stages that changed; send null to lift a stage's cap, so only the company's credit limits it. Each candidate a stage takes is charged at its price: ${stagePriceList()}. The recruiter approves the call before it runs. Only drafts can change.`,
@@ -242,10 +283,11 @@ export const setBudget = tool({
 /** What publish-job answers: the job, opened, or what the draft still lacks. */
 type Published = { published: true; job: JobSnapshot } | { published: false; missing: Missing[] };
 
+/** publish-job: opens a complete draft to candidates, once the recruiter approves. */
 export const publishJob = tool({
 	name: "publish-job",
 	description:
-		"Publish a complete draft: it opens to candidates, its public link goes live, and each stage charges the company's credit per candidate. When the draft lacks a field, nothing is published and the missing fields come back. The recruiter approves the call before it runs.",
+		"Publish a complete draft: it opens to candidates, its public link goes live, and each stage charges the company's credit per candidate. When the draft lacks a field, its skills, an assessment or a check to grade, nothing is published and what it lacks comes back. The recruiter approves the call before it runs.",
 	input: z.strictObject({ jobId: JobId }),
 	async run({ session }, { jobId }): Promise<Published> {
 		const result = await models.jobs.publish(session.orgId, jobId);
@@ -257,6 +299,7 @@ export const publishJob = tool({
 	},
 });
 
+/** close-job: stops an open job taking applications, for good, once the recruiter approves. */
 export const closeJob = tool({
 	name: "close-job",
 	description:
