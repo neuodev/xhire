@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Posts } from "@/models/posts";
-import type { Post, PostText } from "@/schemas/posts";
+import { MAX_TITLE_LENGTH, type Post, type PostText } from "@/schemas/posts";
 
 const posts = new Posts();
 
@@ -38,7 +38,13 @@ async function start({
 	slug?: string;
 	locale?: Locale;
 } = {}): Promise<Post> {
-	const post = await posts.create({ slug, locale, userId: newUserId() });
+	const post = await posts.create({
+		slug,
+		locale,
+		title: "",
+		description: "",
+		userId: newUserId(),
+	});
 	if (post === "taken") throw new Error("a fresh slug should be free");
 	return post;
 }
@@ -64,11 +70,17 @@ async function publish(id: string, publishAt: number | null = null): Promise<Pos
 }
 
 describe("Posts.create", () => {
-	it("starts an unpublished post with an empty draft in the language given", async () => {
+	it("starts an unpublished post with its title and description in the language given", async () => {
 		const userId = newUserId();
 		const slug = newSlug();
 
-		const post = await posts.create({ slug, locale: "ar", userId });
+		const post = await posts.create({
+			slug,
+			locale: "ar",
+			title: "Hiring in a week",
+			description: "How a week goes.",
+			userId,
+		});
 
 		expect(post).toMatchObject({
 			slug,
@@ -77,7 +89,14 @@ describe("Posts.create", () => {
 			createdBy: userId,
 			updatedBy: userId,
 			drafts: {
-				ar: { title: "", description: "", tags: [], image: null, body: "", updatedBy: userId },
+				ar: {
+					title: "Hiring in a week",
+					description: "How a week goes.",
+					tags: [],
+					image: null,
+					body: "",
+					updatedBy: userId,
+				},
 			},
 		});
 		expect(await posts.get(typeof post === "string" ? "" : post.id)).toEqual(post);
@@ -87,13 +106,18 @@ describe("Posts.create", () => {
 		const { slug } = await start();
 		const before = await posts.list();
 
-		expect(await posts.create({ slug, locale: "en", userId: newUserId() })).toBe("taken");
+		expect(
+			await posts.create({ slug, locale: "en", title: "", description: "", userId: newUserId() }),
+		).toBe("taken");
 		expect(await posts.list()).toHaveLength(before.length);
 	});
 
-	it("rejects a slug that is not lower-case words joined by hyphens", async () => {
+	it("rejects a slug that is not lower-case words joined by hyphens, or a title too long", async () => {
+		const fields = { locale: "en" as const, description: "", userId: newUserId() };
+
+		await expect(posts.create({ ...fields, slug: "Hiring_In_Egypt", title: "" })).rejects.toThrow();
 		await expect(
-			posts.create({ slug: "Hiring_In_Egypt", locale: "en", userId: newUserId() }),
+			posts.create({ ...fields, slug: newSlug(), title: "x".repeat(MAX_TITLE_LENGTH + 1) }),
 		).rejects.toThrow();
 	});
 });
@@ -367,6 +391,39 @@ describe("Posts.restore", () => {
 			}),
 		).toBeNull();
 		expect(await posts.get(post.id)).toEqual(before);
+	});
+});
+
+describe("Posts.tags", () => {
+	it("lists every tag the drafts use, by language, each once, in order", async () => {
+		const first = await written("en");
+		const second = await written("ar", "en");
+		const tagged = (title: string, tags: string[]) => ({ ...text(title), tags });
+		const [zebra, apple] = [`Zebra ${newSlug()}`, `Apple ${newSlug()}`];
+		await posts.saveDraft({
+			id: first.id,
+			locale: "en",
+			text: tagged("One", [zebra, apple]),
+			userId: newUserId(),
+		});
+		await posts.saveDraft({
+			id: second.id,
+			locale: "en",
+			text: tagged("Two", [apple]),
+			userId: newUserId(),
+		});
+		await posts.saveDraft({
+			id: second.id,
+			locale: "ar",
+			text: tagged("Three", [zebra]),
+			userId: newUserId(),
+		});
+
+		const tags = await posts.tags();
+
+		expect(tags.en.filter((tag) => [zebra, apple].includes(tag))).toEqual([apple, zebra]);
+		expect(tags.ar).toContain(zebra);
+		expect(tags.ar).not.toContain(apple);
 	});
 });
 
