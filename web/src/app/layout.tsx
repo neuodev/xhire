@@ -90,6 +90,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 			lang={locale}
 			dir={dir}
 			data-theme={theme}
+			data-scroll-behavior="smooth"
 			className={`${geist.variable} ${geistMono.variable} ${plexArabic.variable}`}
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
