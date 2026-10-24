@@ -5,26 +5,34 @@ import type { VaultEnv, VaultWorkspace } from "@xhire/db/schemas";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Form } from "@/components/common/form";
-import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
-import { KindSwitch } from "@/components/vault/kind";
-import { Modal } from "@/components/vault/modal";
-import { WorkspacePicker } from "@/components/vault/picker";
+import {
+	Modal,
+	ModalActions,
+	ModalLine,
+	ModalNote,
+	ModalProperties,
+	ModalTitleInput,
+	noteOf,
+} from "@/components/common/modal";
+import { useErrorMessage } from "@/components/vault/fields";
+import { KindChips } from "@/components/vault/kind";
+import { WorkspaceChips } from "@/components/vault/picker";
 import { EntryFormSchema, NEW_ENTRY } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
 
 /**
- * Adds a setting to the environment: its kind first, as it decides how the value is entered and
- * shown, then its name, value, the workspaces it is for (none, every one) and an optional note.
- * Each opening starts a fresh form (a new key), so a value typed and cancelled is gone.
+ * Adds a setting to the environment: the page's primary action, in its navbar, and the dialog it
+ * opens, fresh each time (a new key), so a value typed and cancelled is gone.
  */
 export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: VaultWorkspace[] }) {
 	const t = useTranslations("admin.vault");
 	const [open, setOpen] = useState(false);
+
+	/** How many times it was opened, which keys the form so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
 	function start() {
@@ -38,27 +46,43 @@ export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: Vault
 				<Plus className="size-4" aria-hidden />
 				{t("add")}
 			</Button>
-			<Modal open={open} onOpenChange={setOpen} title={t("form.addTitle")}>
-				<AddForm key={opened} env={env} workspaces={workspaces} onDone={() => setOpen(false)} />
-			</Modal>
+			<AddForm key={opened} env={env} workspaces={workspaces} open={open} onOpenChange={setOpen} />
 		</>
 	);
 }
 
+/**
+ * The setting as Linear writes an issue: its name as the title, in mono and upper case as it is
+ * typed; its value and note on the lines under it; what its kind means, or why it can't be saved;
+ * then its kind and workspaces as chips. The samples follow the kind, so the name, value and note
+ * read as one setting.
+ *   [Vault › Production › Add a setting]
+ *   ANTHROPIC_API_KEY
+ *   sk-ant-api03-…
+ *   The team key, from Anthropic's console
+ *   Never shown again once saved. It can be replaced, not read.
+ *   [⚿ Secret] [◇ Variable]   [agents] [engine] [web]  Every workspace
+ *   ─────────────────────────────── (Cancel) (Save)
+ */
 function AddForm({
 	env,
 	workspaces,
-	onDone,
+	open,
+	onOpenChange,
 }: {
 	env: VaultEnv;
 	workspaces: VaultWorkspace[];
-	onDone(): void;
+	open: boolean;
+	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
+
+	/** The name's field, which the dialog focuses as it opens. */
+	const field = useRef<HTMLDivElement>(null);
 
 	const form = useForm({
 		schema: EntryFormSchema,
@@ -71,58 +95,66 @@ function AddForm({
 			if (added.unwrap() === "taken")
 				return setFailure(t("errors.taken", { env: t(`envs.${env}`) }));
 			router.refresh();
-			onDone();
+			onOpenChange(false);
 		},
 	});
 
-	// The fields' samples follow the kind, so the name, value and note read as one setting.
-	const kind = form.state.kind;
+	const { kind } = form.state;
+	const errors = [form.errors.name, form.errors.value, form.errors.note].map(message);
+	const note = noteOf({ errors, failed: failure, hint: t(`kindHints.${kind}`) });
 
 	return (
-		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
-			<KindSwitch
-				name="vault-kind"
-				kind={kind}
-				onKind={(chosen) => form.set("kind", chosen)}
-				hint={t(`kindHints.${kind}`)}
-			/>
-			<TextField
-				id="vault-name"
-				label={t("form.name")}
-				code
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			crumbs={[t("title"), t(`envs.${env}`), t("form.addTitle")]}
+			onSubmit={form.handleSubmit}
+			busy={busy}
+			initialFocus={field}
+			footer={
+				<ModalActions
+					label={t("form.save")}
+					track="save-vault-entry"
+					busy={busy}
+					onCancel={() => onOpenChange(false)}
+				/>
+			}
+		>
+			<ModalTitleInput
+				ref={field}
 				value={form.state.name}
 				onValue={(value) => form.set("name", value.toUpperCase())}
 				placeholder={t(`samples.${kind}.name`)}
-				error={message(form.errors.name)}
+				label={t("form.name")}
+				invalid={errors.at(0) !== undefined}
+				mono
 			/>
-			<TextField
-				id="vault-value"
+			<ModalLine
 				label={t("form.value")}
-				code
-				type={kind === "secret" ? "password" : "text"}
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${kind}.value`)}
-				error={message(form.errors.value)}
+				invalid={errors.at(1) !== undefined}
+				secret={kind === "secret"}
+				mono
 			/>
-			<WorkspacePicker
-				label={t("workspaces.label")}
-				hint={t("workspaces.hint")}
-				workspaces={workspaces}
-				chosen={form.state.workspaces}
-				onChosen={(chosen) => form.set("workspaces", chosen)}
-				several
-			/>
-			<TextField
-				id="vault-note"
+			<ModalLine
 				label={t("form.note")}
 				value={form.state.note}
 				onValue={(value) => form.set("note", value)}
 				placeholder={t(`samples.${kind}.note`)}
-				error={message(form.errors.note)}
+				invalid={errors.at(2) !== undefined}
 			/>
-			<Failure message={failure} />
-			<FormActions label={t("form.save")} track="save-vault-entry" busy={busy} onCancel={onDone} />
-		</Form>
+			<ModalNote text={note.text} tone={note.tone} />
+			<ModalProperties>
+				<KindChips kind={kind} onKind={(chosen) => form.set("kind", chosen)} />
+				<WorkspaceChips
+					workspaces={workspaces}
+					chosen={form.state.workspaces}
+					onChosen={(chosen) => form.set("workspaces", chosen)}
+					several
+				/>
+			</ModalProperties>
+		</Modal>
 	);
 }

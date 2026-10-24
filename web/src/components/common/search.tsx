@@ -1,0 +1,91 @@
+"use client";
+
+import { Search } from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+
+/**
+ * A list's search as Linear's "Find in view": hidden until ⌘F (Ctrl+F off a Mac) asks for it, which
+ * shows it at the end of the row it sits in (a list's bar of chips, a navbar), focused, its edge in
+ * the link blue; it stays while it holds a search. Escape empties and hides it, `onClear` told; a
+ * field left empty hides when it loses the focus. Enter runs `onEnter`, for a search the server
+ * runs (the companies').
+ *
+ *   (Production) (Staging) (Local)          ⌘F →          (Production) … [⌕ LIVEKIT_URL    ]
+ *
+ * While its page is open, ⌘F finds in the list rather than the browser's page.
+ */
+export function FindField({
+	label,
+	placeholder,
+	value,
+	onValue,
+	onEnter,
+	onClear,
+}: {
+	/** What it searches, for screen readers, as nothing labels it on screen. */
+	label: string;
+	placeholder: string;
+	value: string;
+	onValue(value: string): void;
+	onEnter?(): void;
+	onClear?(): void;
+}) {
+	const field = useRef<HTMLInputElement>(null);
+	const [asked, setAsked] = useState(false);
+	const open = asked || value !== "";
+
+	/** ⌘F or Ctrl+F shows the field and focuses it, instead of the browser's find. */
+	useEffect(() => {
+		function onShortcut(event: globalThis.KeyboardEvent) {
+			if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== FIND_KEY) return;
+			event.preventDefault();
+			setAsked(true);
+			field.current?.focus();
+		}
+		window.addEventListener("keydown", onShortcut);
+		return () => window.removeEventListener("keydown", onShortcut);
+	}, []);
+
+	/** Escape empties and hides it; Enter runs the search, when the server runs it. */
+	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+		if (event.nativeEvent.isComposing) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			onValue("");
+			setAsked(false);
+			onClear?.();
+		}
+		if (event.key === "Enter" && onEnter !== undefined) {
+			event.preventDefault();
+			onEnter();
+		}
+	}
+
+	if (!open) return null;
+	return (
+		<span className="relative ms-auto w-56 shrink-0">
+			<Search
+				className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-mute"
+				aria-hidden
+			/>
+			<input
+				ref={field}
+				// biome-ignore lint/a11y/noAutofocus: it shows because ⌘F asked to type a search.
+				autoFocus
+				type="search"
+				aria-label={label}
+				value={value}
+				onChange={(event) => onValue(event.target.value)}
+				onKeyDown={onKeyDown}
+				onBlur={() => setAsked(false)}
+				placeholder={placeholder}
+				autoComplete="off"
+				spellCheck={false}
+				className="h-7 w-full rounded-sm border border-hairline bg-transparent ps-7 pe-2 text-body-sm text-ink placeholder:text-faint focus:border-link focus:outline-none"
+			/>
+		</span>
+	);
+}
+
+/** The key that, with ⌘ or Ctrl, asks for the search: F, as the browser's find. */
+const FIND_KEY = "f";

@@ -204,7 +204,10 @@
 		"admin": "Admin",
 		"platform": "Back to the platform",
 		"blog": "Blog",
-		"blogTokens": "Publishing tokens"
+		"blogTokens": "Publishing tokens",
+		"vaultTokens": "Tokens",
+		"vaultWorkspaces": "Workspaces",
+		"vaultLog": "Access log"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -522,7 +525,9 @@
 			"search": "Search",
 			"searchPlaceholder": "Nile Labs",
 			"empty": "No company matches this search.",
-			"summary": "{members, plural, one {# member} other {# members}} · joined {joined}",
+			"count": "{count, plural, =0 {No companies} one {# company} other {# companies}}",
+			"order": "The newest first.",
+			"members": "{count, plural, one {# member} other {# members}}",
 			"pages": "Pages",
 			"page": "Page {page} of {pages}",
 			"previous": "Previous",
@@ -559,7 +564,6 @@
 			"loading": "Loading the vault",
 			"noKey": "The vault needs VAULT_KEY: 64 hex characters, from openssl rand -hex 32.",
 			"envs": {
-				"label": "Environment",
 				"production": "Production",
 				"staging": "Staging",
 				"local": "Local"
@@ -572,7 +576,6 @@
 				"secret": "Never shown again once saved. It can be replaced, not read.",
 				"variable": "Shown here to every admin."
 			},
-			"entries": "Settings",
 			"add": "Add",
 			"empty": "No settings in this environment yet.",
 			"search": {
@@ -582,14 +585,10 @@
 			},
 			"hidden": "Hidden",
 			"emptyValue": "Empty",
-			"hintTitle": "Its last 4 characters; the rest is never shown.",
 			"copyValue": "Copy {name}'s value",
-			"columns": {
-				"name": "Name",
-				"value": "Value",
-				"changed": "Changed",
-				"actions": "Actions"
-			},
+			"count": "{count, plural, =0 {No settings} one {# setting} other {# settings}}",
+			"order": "{env}'s, by name.",
+			"changedBy": "Changed by {who} {when}",
 			"someone": "Someone",
 			"edit": "Edit {name}",
 			"remove": "Remove {name}",
@@ -621,7 +620,6 @@
 				"open": "Import",
 				"title": "Import settings",
 				"description": "Paste an env file, one KEY=value per line. A name {env} already has takes the new value.",
-				"kindHint": "New settings are added as this kind; existing ones keep theirs.",
 				"settings": "Settings",
 				"placeholder": "ANTHROPIC_API_KEY=sk-ant-api03-…",
 				"summary": "New: {added} · Replaced: {replaced}",
@@ -640,12 +638,13 @@
 			"once": "Copy it now. It won't be shown again.",
 			"copy": "Copy",
 			"copied": "Copied",
-			"cancel": "Cancel",
-			"close": "Close",
 			"workspaces": {
 				"title": "Workspaces",
 				"description": "A setting can be for some workspaces only; one for none is for every workspace, unless one for that workspace takes its place. ./start.sh gives each env file its folder's workspace: engine/.env is engine's.",
 				"empty": "No workspaces yet.",
+				"count": "{count, plural, =0 {No workspaces} one {# workspace} other {# workspaces}}",
+				"loading": "Loading the workspaces",
+				"declared": "Declared by {who} {when}",
 				"add": "New workspace",
 				"addTitle": "New workspace",
 				"name": "Name",
@@ -655,15 +654,13 @@
 				"remove": "Remove {name}",
 				"inUse": "A setting is for it. Move or remove that setting first.",
 				"label": "Workspaces",
-				"hint": "With none picked, it is for every workspace.",
-				"importLabel": "Workspace",
-				"importHint": "Every setting in the paste is for this workspace.",
-				"every": "Every workspace",
-				"noneDeclared": "No workspaces declared yet: this is for every workspace."
+				"every": "Every workspace"
 			},
 			"tokens": {
 				"title": "Tokens",
-				"description": "These tokens pull every setting in {env}, secrets included, and maybe other environments' too. ./start.sh pulls local's with VAULT_TOKEN in the root .env.",
+				"description": "Each pulls every setting in its environments, secrets included. ./start.sh pulls local's with VAULT_TOKEN in the root .env.",
+				"count": "{count, plural, one {# token} other {# tokens}}",
+				"loading": "Loading the tokens",
 				"create": "New token",
 				"createTitle": "New token",
 				"created": "Your new token",
@@ -672,16 +669,17 @@
 				"envs": "Environments",
 				"envsHint": "It pulls every setting in each one picked, secrets included.",
 				"createConfirm": "Create",
-				"empty": "No tokens for this environment yet.",
 				"pulls": "Pulls {envs}",
-				"made": "made by {who} {when}",
+				"made": "Made by {who} {when}",
+				"revokeName": "Revoke {name}",
 				"used": "last used {when}",
 				"unused": "never used",
 				"hintTitle": "Its first characters; the whole token was shown once, when it was made.",
 				"revoked": "Revoked {when}",
 				"revoke": "Revoke",
 				"revokeTitle": "Revoke {name}?",
-				"revokeDescription": "It stops pulling settings at once, in every environment. This can't be undone."
+				"revokeDescription": "It stops pulling settings at once, in every environment. This can't be undone.",
+				"done": "Done"
 			},
 			"errors": {
 				"required": "Fill this in.",
@@ -700,11 +698,8 @@
 				"allEnvs": "All environments",
 				"allActions": "All actions",
 				"empty": "Nothing logged here yet.",
-				"time": "Time",
-				"who": "Who",
+				"page": "Page {page}",
 				"action": "Action",
-				"from": "From",
-				"client": "Client",
 				"token": "Token: {name}",
 				"unknownToken": "Unknown token",
 				"actions": {
@@ -728,6 +723,8 @@
 	},
 	"settings": {
 		"title": "Settings",
+		"loading": "Loading the settings",
+		"interface": "Interface",
 		"language": "Language",
 		"languageHint": "The language the platform speaks to you in.",
 		"theme": "Theme",
@@ -978,7 +975,8 @@
 		"breadcrumbs": "Breadcrumb"
 	},
 	"modal": {
-		"close": "Close"
+		"close": "Close",
+		"cancel": "Cancel"
 	},
 	"editor": {
 		"bold": "Bold",

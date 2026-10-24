@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { cva } from "class-variance-authority";
 import { ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -38,6 +39,7 @@ export function Modal({
 	onSubmit,
 	busy,
 	initialFocus,
+	wide = false,
 }: {
 	open: boolean;
 	onOpenChange(open: boolean): void;
@@ -52,16 +54,15 @@ export function Modal({
 	busy?: boolean;
 	/** What it focuses as it opens (its title field); its first button otherwise. */
 	initialFocus?: RefObject<HTMLElement | null>;
+	/** Wider, for what holds a file's worth of text (the vault's import). */
+	wide?: boolean;
 }) {
 	const t = useTranslations("modal");
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-				<Dialog.Popup
-					initialFocus={initialFocus}
-					className="fixed inset-x-0 top-[14vh] z-50 mx-auto flex w-[calc(100%-2rem)] max-w-xl flex-col rounded-md border border-hairline bg-canvas-elevated text-ink shadow-float outline-none"
-				>
+				<Dialog.Popup initialFocus={initialFocus} className={popupVariants({ wide })}>
 					<header className="flex items-center justify-between gap-3 px-4 pt-3">
 						<Crumbs crumbs={crumbs} />
 						<Dialog.Close
@@ -72,7 +73,9 @@ export function Modal({
 						</Dialog.Close>
 					</header>
 					<Content onSubmit={onSubmit} busy={busy === true}>
-						<div className="flex flex-col gap-2 px-4 pt-3 pb-4">{children}</div>
+						<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4 pt-3 pb-4">
+							{children}
+						</div>
 						<footer className="flex justify-end gap-2 border-t border-hairline px-4 py-3">
 							{footer}
 						</footer>
@@ -82,6 +85,19 @@ export function Modal({
 		</Dialog.Root>
 	);
 }
+
+/**
+ * The dialog's box, high on the page: 576 px wide, or 768 px for a wide one, never past the
+ * page's edges less 1 rem each side. What it holds scrolls past 60% of the page's height.
+ *   popupVariants() → max-w-xl;  popupVariants({ wide: true }) → max-w-3xl
+ */
+const popupVariants = cva(
+	"fixed inset-x-0 top-[14vh] z-50 mx-auto flex w-[calc(100%-2rem)] flex-col rounded-md border border-hairline bg-canvas-elevated text-ink shadow-float outline-none",
+	{
+		variants: { wide: { true: "max-w-3xl", false: "max-w-xl" } },
+		defaultVariants: { wide: false },
+	},
+);
 
 /** What the dialog holds and its footer: a form when it sends one, else as they are. */
 function Content({
@@ -149,6 +165,7 @@ export function ModalTitleInput({
 	placeholder,
 	label,
 	invalid,
+	mono = false,
 }: {
 	ref: RefObject<HTMLDivElement | null>;
 	value: string;
@@ -157,14 +174,20 @@ export function ModalTitleInput({
 	/** What it is, for screen readers, as nothing labels it on screen. */
 	label: string;
 	invalid: boolean;
+	/** Set in mono, left to right, for a name from code (a setting's, a workspace's). */
+	mono?: boolean;
 }) {
 	/**
 	 * The text the field shows, put there only when it is not what it shows already (a reset to
-	 * empty), so typing keeps its caret where it is.
+	 * empty, or what was typed changed by its owner, as a setting's name is upper-cased), so plain
+	 * typing keeps its caret where it is. Changed while typed in, the caret goes back to its end.
+	 *   typing "app_u" in a setting's name → value "APP_U" → the field shows APP_U, caret after U
 	 */
 	useLayoutEffect(() => {
 		const field = ref.current;
-		if (field !== null && field.innerText !== value) field.innerText = value;
+		if (field === null || field.innerText === value) return;
+		field.innerText = value;
+		if (document.activeElement === field) caretToEnd(field);
 	}, [ref, value]);
 
 	return (
@@ -182,12 +205,136 @@ export function ModalTitleInput({
 			data-placeholder={placeholder}
 			data-empty={value === ""}
 			spellCheck={false}
-			dir="auto"
+			dir={mono ? "ltr" : "auto"}
+			data-mono={mono}
 			onInput={(event) => onValue(oneLine(event.currentTarget.innerText))}
 			onKeyDown={submitOnEnter}
-			className="w-full overflow-hidden whitespace-nowrap text-heading-md text-ink outline-none data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]"
+			className="w-full overflow-hidden whitespace-nowrap text-start text-heading-md text-ink outline-none data-[mono=true]:font-mono data-[empty=true]:before:text-faint data-[empty=true]:before:content-[attr(data-placeholder)]"
 		/>
 	);
+}
+
+/**
+ * A line under the title field, as Linear's description sits under an issue's title: no box, no
+ * label on screen (`label` names it for screen readers), its placeholder saying what goes there.
+ * `mono` sets it left to right in mono, for a value from an env file; `secret` hides what is
+ * typed. Enter sends its form, as an input's does.
+ *   <ModalLine label="Value" value={value} onValue={setValue} placeholder="https://xhire.net" mono />
+ *
+ * A secret is still a text input, its characters drawn as dots by CSS (-webkit-text-security),
+ * never type="password": password managers offer themselves on any password field, and iCloud
+ * Passwords heeds no attribute that says not to (autocomplete, data-1p-ignore, data-lpignore).
+ * Firefox draws no dots: a secret shows there as it is typed.
+ */
+export function ModalLine({
+	label,
+	value,
+	onValue,
+	placeholder,
+	invalid,
+	mono = false,
+	secret = false,
+}: {
+	label: string;
+	value: string;
+	onValue(value: string): void;
+	placeholder: string;
+	invalid: boolean;
+	mono?: boolean;
+	secret?: boolean;
+}) {
+	return (
+		<input
+			type="text"
+			aria-label={label}
+			aria-invalid={invalid}
+			value={value}
+			onChange={(event) => onValue(event.target.value)}
+			placeholder={placeholder}
+			autoComplete="off"
+			spellCheck={false}
+			data-1p-ignore
+			data-lpignore="true"
+			dir={mono ? "ltr" : "auto"}
+			data-mono={mono}
+			data-secret={secret}
+			className="w-full bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono data-[secret=true]:[-webkit-text-security:disc]"
+		/>
+	);
+}
+
+/** The row of property chips under a dialog's fields, as Linear's sit under an issue's text. */
+export function ModalProperties({ children }: { children: ReactNode }) {
+	return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">{children}</div>;
+}
+
+/**
+ * A form dialog's footer: the way out, then the button sending it, spinning while it sends;
+ * `danger` for one that cannot be undone, `disabled` while the form is not ready to go.
+ *   <ModalActions label="Create" track="confirm-create-vault-token" busy={busy} onCancel={close} />
+ */
+export function ModalActions({
+	label,
+	track,
+	busy,
+	onCancel,
+	disabled = false,
+	danger = false,
+}: {
+	label: string;
+	/** The send button's analytics id; the cancel button's is it, after "cancel-". */
+	track: string;
+	busy: boolean;
+	onCancel(): void;
+	disabled?: boolean;
+	danger?: boolean;
+}) {
+	const t = useTranslations("modal");
+	const variant = danger ? "danger" : "primary";
+	return (
+		<>
+			<Button variant="ghost" track={`cancel-${track}`} onClick={onCancel}>
+				{t("cancel")}
+			</Button>
+			<Button type="submit" variant={variant} track={track} busy={busy} disabled={disabled}>
+				{label}
+			</Button>
+		</>
+	);
+}
+
+/** The line under a dialog's fields, and its tone. */
+export type Note = { text: string; tone: "mute" | "error" };
+
+/**
+ * The line under a dialog's fields: the first field's error, else why saving failed, both in red,
+ * else what the form does, in grey.
+ *   ({ errors: [undefined, "Fill this in."] }) → { text: "Fill this in.", tone: "error" }
+ *   ({ errors: [], failed: null, hint: "It pulls…" }) → { text: "It pulls…", tone: "mute" }
+ */
+export function noteOf({
+	errors,
+	failed,
+	hint,
+}: {
+	errors: readonly (string | undefined)[];
+	failed: string | null;
+	hint: string;
+}): Note {
+	const error = errors.find((each) => each !== undefined);
+	if (error !== undefined) return { text: error, tone: "error" };
+	if (failed !== null) return { text: failed, tone: "error" };
+	return { text: hint, tone: "mute" };
+}
+
+/** Puts the caret at the end of the field's text. */
+function caretToEnd(field: HTMLElement) {
+	const range = document.createRange();
+	range.selectNodeContents(field);
+	range.collapse(false);
+	const selection = window.getSelection();
+	selection?.removeAllRanges();
+	selection?.addRange(range);
 }
 
 /**

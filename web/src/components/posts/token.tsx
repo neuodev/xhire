@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Modal, ModalNote, ModalTitleInput } from "@/components/common/modal";
+import { Modal, ModalNote, ModalTitleInput, noteOf } from "@/components/common/modal";
 import { useErrorMessage } from "@/components/vault/fields";
 import { NEW_TOKEN, TokenFormSchema } from "@/components/vault/schema";
 import { useCopy } from "@/hooks/copy";
@@ -97,7 +97,7 @@ function TokenForm({
 
 	/** Under the name: why it is wrong, else why saving failed, else what a token does. */
 	const error = message(form.errors.name);
-	const note = noteOf({ error, failed: failed ? t("failed") : null, hint: t("note") });
+	const note = noteOf({ errors: [error], failed: failed ? t("failed") : null, hint: t("note") });
 
 	return (
 		<Modal
@@ -133,26 +133,6 @@ function TokenForm({
 			<ModalNote text={note.text} tone={note.tone} />
 		</Modal>
 	);
-}
-
-/**
- * The line under the name: its error, else why saving failed, both in red, else what a token
- * does, in grey.
- *   ({ error: "Fill this in." }) → { text: "Fill this in.", tone: "error" }
- *   ({ hint: "Writes and…" })    → { text: "Writes and…", tone: "mute" }
- */
-function noteOf({
-	error,
-	failed,
-	hint,
-}: {
-	error: string | undefined;
-	failed: string | null;
-	hint: string;
-}): { text: string; tone: "mute" | "error" } {
-	if (error !== undefined) return { text: error, tone: "error" };
-	if (failed !== null) return { text: failed, tone: "error" };
-	return { text: hint, tone: "mute" };
 }
 
 /**

@@ -113,11 +113,12 @@ export const VaultTokenFormSchema = TokenFormSchema.extend({
 export type VaultTokenForm = z.infer<typeof VaultTokenFormSchema>;
 
 /**
- * A new vault token's form as it opens, from an environment's page: no name yet, pulling that
- * one.
- *   newVaultToken("local") → { name: "", envs: ["local"] }
+ * A new vault token's form as it opens: no name yet, pulling the environment the link names, or
+ * none picked yet.
+ *   newVaultToken("local") → { name: "", envs: ["local"] };  newVaultToken(null) → { …, envs: [] }
  */
-export function newVaultToken(env: VaultEnv): VaultTokenForm {
+export function newVaultToken(env: VaultEnv | null): VaultTokenForm {
+	if (env === null) return { ...NEW_TOKEN, envs: [] };
 	return { ...NEW_TOKEN, envs: [env] };
 }
 

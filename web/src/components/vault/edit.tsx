@@ -8,11 +8,18 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Form } from "@/components/common/form";
+import {
+	Modal,
+	ModalActions,
+	ModalLine,
+	ModalNote,
+	ModalProperties,
+	noteOf,
+} from "@/components/common/modal";
 import { Tooltip } from "@/components/common/tooltip";
-import { Failure, FormActions, TextField, useErrorMessage } from "@/components/vault/fields";
-import { Modal } from "@/components/vault/modal";
-import { WorkspacePicker } from "@/components/vault/picker";
+import { useErrorMessage } from "@/components/vault/fields";
+import { KIND_ICONS } from "@/components/vault/kinds";
+import { WorkspaceChips } from "@/components/vault/picker";
 import { type ChangeForm, ChangeFormSchema } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { changeEntry } from "@/server/vault";
@@ -49,30 +56,44 @@ export function EditEntry({
 					track="edit-vault-entry"
 					aria-label={label}
 					onClick={start}
+					className="size-7"
 				>
 					<Pencil className="size-4" aria-hidden />
 				</Button>
 			</Tooltip>
-			<Modal open={open} onOpenChange={setOpen} title={label}>
-				<EditForm
-					key={opened}
-					entry={entry}
-					workspaces={workspaces}
-					onDone={() => setOpen(false)}
-				/>
-			</Modal>
+			<EditForm
+				key={opened}
+				entry={entry}
+				workspaces={workspaces}
+				open={open}
+				onOpenChange={setOpen}
+			/>
 		</>
 	);
 }
 
+/**
+ * The setting as Linear opens an issue: its name as the title, which stays; its value and note
+ * on the lines under it; what leaving a secret's value empty does, or why it can't be saved; then
+ * its kind, which stays, and its workspaces as chips.
+ *   [Vault › Production › ANTHROPIC_API_KEY]
+ *   ANTHROPIC_API_KEY
+ *   sk-ant-api03-…                             (a secret's field starts empty, its sample shown)
+ *   The team key, from Anthropic's console
+ *   Left empty, the saved value stays.
+ *   ⚿ Secret   [agents] [✓ engine] [web]
+ *   ─────────────────────────────── (Cancel) (Save)
+ */
 function EditForm({
 	entry,
 	workspaces,
-	onDone,
+	open,
+	onOpenChange,
 }: {
 	entry: VaultEntry;
 	workspaces: VaultWorkspace[];
-	onDone(): void;
+	open: boolean;
+	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
@@ -80,6 +101,7 @@ function EditForm({
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const secret = entry.kind === "secret";
+	const Icon = KIND_ICONS[entry.kind];
 
 	const form = useForm({
 		schema: ChangeFormSchema,
@@ -95,47 +117,67 @@ function EditForm({
 			if (outcome === "taken")
 				return setFailure(t("errors.taken", { env: t(`envs.${entry.env}`) }));
 			router.refresh();
-			onDone();
+			onOpenChange(false);
 		},
 	});
 
+	/**
+	 * Under the fields: a field's error, else why saving failed, else, for a secret, whose field
+	 * starts empty, that leaving it so keeps the saved value; for a variable, that it shows here.
+	 */
+	const errors = [form.errors.value, form.errors.note].map(message);
+	const hint = secret ? t("form.keepValue") : t("kindHints.variable");
+	const note = noteOf({ errors, failed: failure, hint });
+
 	return (
-		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
-			<TextField
-				id="vault-value"
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			crumbs={[t("title"), t(`envs.${entry.env}`), entry.name]}
+			onSubmit={form.handleSubmit}
+			busy={busy}
+			footer={
+				<ModalActions
+					label={t("form.save")}
+					track="change-vault-entry"
+					busy={busy}
+					onCancel={() => onOpenChange(false)}
+				/>
+			}
+		>
+			<p dir="ltr" className="truncate text-start font-mono text-heading-md text-ink">
+				{entry.name}
+			</p>
+			<ModalLine
 				label={t("form.value")}
-				code
-				type={secret ? "password" : "text"}
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${entry.kind}.value`)}
-				hint={secret ? t("form.keepValue") : undefined}
-				error={message(form.errors.value)}
+				invalid={errors.at(0) !== undefined}
+				secret={secret}
+				mono
 			/>
-			<WorkspacePicker
-				label={t("workspaces.label")}
-				hint={t("workspaces.hint")}
-				workspaces={workspaces}
-				chosen={form.state.workspaces}
-				onChosen={(chosen) => form.set("workspaces", chosen)}
-				several
-			/>
-			<TextField
-				id="vault-note"
+			<ModalLine
 				label={t("form.note")}
 				value={form.state.note}
 				onValue={(value) => form.set("note", value)}
 				placeholder={t(`samples.${entry.kind}.note`)}
-				error={message(form.errors.note)}
+				invalid={errors.at(1) !== undefined}
 			/>
-			<Failure message={failure} />
-			<FormActions
-				label={t("form.save")}
-				track="change-vault-entry"
-				busy={busy}
-				onCancel={onDone}
-			/>
-		</Form>
+			<ModalNote text={note.text} tone={note.tone} />
+			<ModalProperties>
+				<span className="flex h-6 items-center gap-1.5 text-label-sm text-mute">
+					<Icon className="size-3.5" aria-hidden />
+					{t(`kinds.${entry.kind}`)}
+				</span>
+				<WorkspaceChips
+					workspaces={workspaces}
+					chosen={form.state.workspaces}
+					onChosen={(chosen) => form.set("workspaces", chosen)}
+					several
+				/>
+			</ModalProperties>
+		</Modal>
 	);
 }
 

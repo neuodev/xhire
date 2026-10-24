@@ -204,6 +204,7 @@ export async function addWorkspace({ form }: { form: unknown }): Promise<true | 
 		origin: originOf(await headers()),
 	});
 	if (made === null) return "taken";
+	revalidatePath(route("adminVaultWorkspaces"));
 	revalidatePath(route("adminVault"));
 	return true;
 }
@@ -223,6 +224,7 @@ export async function removeWorkspace({
 		userId,
 		origin: originOf(await headers()),
 	});
+	revalidatePath(route("adminVaultWorkspaces"));
 	revalidatePath(route("adminVault"));
 	return removed;
 }
@@ -239,7 +241,7 @@ export async function createToken({ form }: { form: unknown }): Promise<string> 
 		userId,
 		origin: originOf(await headers()),
 	});
-	revalidatePath(route("adminVault"));
+	revalidatePath(route("adminVaultTokens"));
 	return secret;
 }
 
@@ -247,7 +249,7 @@ export async function createToken({ form }: { form: unknown }): Promise<string> 
 export async function revokeToken({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
 	await models.vault.revokeToken({ id, userId, origin: originOf(await headers()) });
-	revalidatePath(route("adminVault"));
+	revalidatePath(route("adminVaultTokens"));
 	return null;
 }
 

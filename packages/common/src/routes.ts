@@ -63,12 +63,14 @@ export const ROUTES = {
 	cCv: "/c/cvs/:id",
 	/**
 	 * Our own team's side, under /admin: every company, and one company's credit and members; our
-	 * vault, each environment's settings and the tokens that pull them, and the log of every access
-	 * to it; and the admin's own settings (language, theme).
+	 * vault, each environment's settings, the tokens that pull them, the workspaces they are for,
+	 * and the log of every access to it; and the admin's own settings (language, theme).
 	 */
 	admin: "/admin",
 	adminCompany: "/admin/companies/:id",
 	adminVault: "/admin/vault",
+	adminVaultTokens: "/admin/vault/tokens",
+	adminVaultWorkspaces: "/admin/vault/workspaces",
 	adminVaultLog: "/admin/vault/log",
 	adminSettings: "/admin/settings",
 	/**

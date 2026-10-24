@@ -106,9 +106,9 @@ const KEY_POSE = "rotate(-45) scale(.85)";
  * dashed shadow, and the key floating over it. Drawn in the text colour on the theme's own
  * surfaces, so it suits light and dark alike. Its view is cropped to the drawing, strokes
  * included (the plates' sides at 80 ± 47.31, less half a stroke: x from 31.95 to 128.05), so its
- * edge lines up with the text under it.
+ * edge lines up with the text under it. The vault's tokens page shows it too, while it has none.
  */
-function EmptyTokens() {
+export function EmptyTokens() {
 	return (
 		<svg
 			width="80"
