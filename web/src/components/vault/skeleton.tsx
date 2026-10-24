@@ -2,8 +2,10 @@ import { useTranslations } from "next-intl";
 
 import { Skeleton } from "@/components/common/skeleton";
 
-/** Keys for the placeholder rows, which have no ids of their own. */
+/** Keys for the settings' placeholder rows, which have no ids of their own. */
 const ENTRIES = ["one", "two", "three", "four"];
+
+/** Keys for the tokens' placeholder rows. */
 const TOKENS = ["one", "two"];
 
 /**
@@ -21,7 +23,11 @@ export function VaultSkeleton() {
 	);
 }
 
-function PanelSkeleton({ rows }: { rows: string[] }) {
+/**
+ * A panel of rows in its shape while it loads: its heading and button, then a placeholder row for
+ * each of `rows`, the keys they render under. The blog's publishing tokens load in one too.
+ */
+export function PanelSkeleton({ rows }: { rows: string[] }) {
 	return (
 		<div className="flex flex-col gap-4 rounded-md border border-hairline bg-canvas-elevated p-6">
 			<div className="flex items-center justify-between">
@@ -37,6 +43,7 @@ function PanelSkeleton({ rows }: { rows: string[] }) {
 	);
 }
 
+/** One row while it loads: its two lines of text, and its button. */
 function RowSkeleton() {
 	return (
 		<li className="flex items-center justify-between gap-4 border-b border-hairline py-3 last:border-b-0">

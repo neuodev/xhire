@@ -4,9 +4,12 @@
  * use. A pattern's `:name` segments are its parameters; route() requires exactly those.
  */
 export const ROUTES = {
+	/** The landing page. */
 	home: "/",
+	/** Signing in, and creating an account. */
 	signIn: "/sign-in",
 	signUp: "/sign-up",
+	/** A new account's first steps: which side they are on, and their organization. */
 	onboarding: "/onboarding",
 	/** Where the waitlist lands before launch. */
 	comingSoon: "/coming-soon",
@@ -24,15 +27,19 @@ export const ROUTES = {
 	rJobs: "/r/jobs",
 	rNewJob: "/r/jobs/new",
 	rJob: "/r/jobs/:id",
-	// The people who applied to one of the organization's jobs, one of them, and the CV they
-	// sent (the PDF itself, for the recruiter to read).
+	/**
+	 * The people who applied to one of the organization's jobs, one of them, and the CV they sent
+	 * (the PDF itself, for the recruiter to read).
+	 */
 	rApplicants: "/r/jobs/:id/applicants",
 	rApplicant: "/r/jobs/:id/applicants/:applicationId",
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
 	rBilling: "/r/billing",
 	rSettings: "/r/settings",
-	// The recruiter's sessions with our agent: a new one, with the latest ones under it, and one
-	// session, its conversation so far.
+	/**
+	 * The recruiter's sessions with our agent: a new one, with the latest ones under it, and one
+	 * session, its conversation so far.
+	 */
 	rAgent: "/r/agent",
 	rAgentSession: "/r/agent/:id",
 	/**
@@ -66,13 +73,15 @@ export const ROUTES = {
 	adminSettings: "/admin/settings",
 	/**
 	 * Our blog's posts, a new post (saving nothing until something is written, then moving to the
-	 * post's own), and one post's editor.
+	 * post's own), one post's editor, and the tokens other apps publish to it with.
 	 */
 	adminBlog: "/admin/blog",
 	adminNewPost: "/admin/blog/new",
 	adminPost: "/admin/blog/:id",
+	adminBlogTokens: "/admin/blog/tokens",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
+	/** Our MCP server, and the metadata that tells a client how to sign in to it. */
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	/** A published job's public page, at its short code: the link recruiters share. */
@@ -81,6 +90,7 @@ export const ROUTES = {
 	join: "/:code/join",
 } as const;
 
+/** A route's name: "rJob". */
 export type RouteName = keyof typeof ROUTES;
 
 /** The parameter names in a pattern: "/r/jobs/:id" gives "id". */
@@ -90,6 +100,7 @@ type ParamNames<Pattern extends string> = Pattern extends `${string}:${infer Nam
 		? Name
 		: never;
 
+/** A route's parameters, each a string: "rApplicant" takes { id, applicationId }. */
 export type RouteParams<Name extends RouteName> = Record<ParamNames<(typeof ROUTES)[Name]>, string>;
 
 /** The routes with no parameters, e.g. for navigation links. */
@@ -97,7 +108,9 @@ export type StaticRouteName = {
 	[Name in RouteName]: [ParamNames<(typeof ROUTES)[Name]>] extends [never] ? Name : never;
 }[RouteName];
 
+/** What a path can carry besides its parameters. */
 export type RouteOptions = {
+	/** The query, encoded: { env: "local" } → "?env=local". */
 	query?: Record<string, string>;
 	/** A full URL on this origin instead of a path, e.g. for links sent outside the app. */
 	origin?: string;
@@ -108,25 +121,37 @@ type RouteArgs<Name extends RouteName> = [ParamNames<(typeof ROUTES)[Name]>] ext
 	? [params?: RouteParams<Name>, options?: RouteOptions]
 	: [params: RouteParams<Name>, options?: RouteOptions];
 
+/** A `:name` segment of a pattern, its name captured: ":applicationId" → "applicationId". */
 const PARAM = /:([A-Za-z]\w*)/g;
 
+/**
+ * The route's path, its parameters filled in and encoded, with the query and origin if given:
+ *   route("rJob", { id: "a b/c" })                          → "/r/jobs/a%20b%2Fc"
+ *   route("mcp", {}, { query: { a: "1" }, origin: "https://xhire.net/" })
+ *   → "https://xhire.net/mcp?a=1"
+ */
 export function route<Name extends RouteName>(name: Name, ...args: RouteArgs<Name>): string;
 export function route(
 	name: RouteName,
 	params: Record<string, string> = {},
 	options: RouteOptions = {},
 ): string {
+	/** Each `:name` replaced by its value, encoded; a missing one throws. */
 	const path = ROUTES[name].replace(PARAM, (_, param: string) => {
 		const value = params[param];
 		if (value === undefined) throw new Error(`Route ${name} needs :${param}`);
 		return encodeURIComponent(value);
 	});
+
+	/** The query after it, then the origin before it, without its trailing slashes. */
 	const withQuery = appendQuery(path, options.query);
 	if (options.origin === undefined) return withQuery;
 	return `${options.origin.replace(/\/+$/, "")}${withQuery}`;
 }
 
 /**
+ * The path with the query after it, none when it is empty:
+ *   ("/admin/vault", { env: "local" }) → "/admin/vault?env=local";  ("/r/jobs/1", {}) → "/r/jobs/1"
  * Plain string encoding rather than URLSearchParams: this package declares no runtime's
  * globals, since Node, Workers and browsers all import it.
  */
@@ -139,8 +164,12 @@ function appendQuery(path: string, query: Record<string, string> | undefined): s
 	return `${path}?${pairs.join("&")}`;
 }
 
-/** Whether a path is this route, with any parameter values and an optional trailing slash. */
+/**
+ * Whether a path is this route, with any parameter values and an optional trailing slash:
+ *   ("rJob", "/r/jobs/3f9a/") → true;  ("rJob", "/r/jobs/3f9a/applicants") → false
+ */
 export function matchRoute(name: RouteName, path: string): boolean {
+	/** The pattern as a regular expression, each parameter one segment: "/r/jobs/[^/]+". */
 	const pattern = ROUTES[name].replace(PARAM, "[^/]+").replace(/\/$/, "");
 	return new RegExp(`^${pattern}/?$`).test(path);
 }

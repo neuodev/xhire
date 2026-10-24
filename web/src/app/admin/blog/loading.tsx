@@ -6,12 +6,16 @@ import { NavbarSkeleton } from "@/components/navbar";
 /** Keys for the placeholder rows, which have no ids of their own. */
 const ROWS = ["one", "two", "three", "four"];
 
-/** The blog's posts while they load: the navbar with its button, the title and rows in their shape. */
+/**
+ * The blog's posts while they load: the navbar with its key and button, the title and rows in
+ * their shape.
+ */
 export default function Loading() {
 	const t = useTranslations("admin.blog");
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]}>
+				<Skeleton className="size-8 rounded-pill" />
 				<Skeleton className="h-8 w-28 rounded-pill" />
 			</NavbarSkeleton>
 			<section role="status" className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
@@ -27,6 +31,7 @@ export default function Loading() {
 	);
 }
 
+/** One post's row while it loads: its title and address, and its status. */
 function RowSkeleton() {
 	return (
 		<li className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4 last:border-b-0">

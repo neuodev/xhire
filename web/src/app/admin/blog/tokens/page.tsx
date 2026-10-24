@@ -1,0 +1,42 @@
+import { route, type UserId } from "@xhire/common";
+import type { BlogToken } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
+import { getTranslations } from "next-intl/server";
+
+import { requireManagement } from "@/auth/management";
+import { Navbar } from "@/components/navbar";
+import { BlogTokens } from "@/components/posts/tokens";
+import { readTeam } from "@/server/team";
+
+/**
+ * The blog's publishing tokens, under the blog in the navbar: the keys other apps (xsocial, any
+ * Micropub client) publish to it with, each acting as the member who made it, and the way to make
+ * and revoke them. Read on every visit.
+ */
+export default async function BlogTokensPage() {
+	await requireManagement();
+	const t = await getTranslations("admin.blog");
+
+	/** Every token, the newest first, and who made each, by name. */
+	const tokens = await models.blog.tokens();
+	const team = await readTeam(makersOf(tokens));
+
+	return (
+		<div className="flex min-h-full flex-col">
+			<Navbar
+				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
+			/>
+			<section className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
+				<BlogTokens tokens={tokens} team={team} />
+			</section>
+		</div>
+	);
+}
+
+/**
+ * Who made the tokens, each once, for readTeam to name the ones who have left management since:
+ *   tokens by Sara, Sara, Omar → [Sara, Omar]
+ */
+function makersOf(tokens: BlogToken[]): UserId[] {
+	return [...new Set(tokens.map(({ createdBy }) => createdBy))];
+}

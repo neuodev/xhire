@@ -6,21 +6,25 @@ import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { NewPost } from "@/components/posts/create";
 import { EmptyBlog, PostRows } from "@/components/posts/list";
+import { TokensLink } from "@/components/posts/tokens";
 
 /**
- * Our blog's posts, as management writes them, the way to start one in the navbar: every post,
- * the last changed first, each opening its editor; until there is one, the page introduces the
- * blog instead, in the middle of the space under the navbar. Read on every visit, not from the
- * public blog's cache.
+ * Our blog's posts, as management writes them, with the way to its publishing tokens and to start
+ * a post in the navbar: every post, the last changed first, each opening its editor; until there
+ * is one, the page introduces the blog instead, in the middle of the space under the navbar. Read
+ * on every visit, not from the public blog's cache.
  */
 export default async function AdminBlogPage() {
 	await requireManagement();
 	const t = await getTranslations("admin.blog");
+
+	/** Every post, drafts too, the last changed first. */
 	const posts = await models.posts.list();
 
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
+				<TokensLink />
 				<NewPost variant="ghost" />
 			</Navbar>
 			<Posts posts={posts} title={t("title")} />
