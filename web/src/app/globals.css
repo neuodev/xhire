@@ -121,6 +121,15 @@
 		scrollbar-color: var(--hairline) transparent;
 	}
 
+	/* A link to a place on the page (a post's table of contents, the landing page's sections)
+	   glides there, unless the visitor asks for less motion. data-scroll-behavior on <html> (the
+	   root layout) tells Next to jump, not glide, when it moves to another page. */
+	@media (prefers-reduced-motion: no-preference) {
+		html {
+			scroll-behavior: smooth;
+		}
+	}
+
 	/* Tailwind v4 leaves buttons with the default cursor; every clickable control shows the
 	   pointer, except while disabled. */
 	button:not(:disabled),
