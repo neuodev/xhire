@@ -36,7 +36,8 @@ describe("namesOf", () => {
 		expect(namesOf(["Sara Adel"], "en")).toBe("Sara Adel");
 		expect(namesOf(["Sara", "Omar"], "en")).toBe("Sara and Omar");
 		expect(namesOf(["Sara", "Omar", "Mona"], "en")).toBe("Sara, Omar, and Mona");
-		// Arabic joins each name with "and" (U+0648) on it.
-		expect(namesOf(["Sara", "Omar", "Mona"], "ar")).toBe("Sara وOmar وMona");
+		// Arabic joins each name with "and", the letter waw (U+0648), set on the name.
+		const and = String.fromCodePoint(0x0648);
+		expect(namesOf(["Sara", "Omar", "Mona"], "ar")).toBe(`Sara ${and}Omar ${and}Mona`);
 	});
 });
