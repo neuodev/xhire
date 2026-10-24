@@ -25,6 +25,11 @@ export async function PostList({ posts }: { posts: PublishedSummary[] }) {
  * A post's card, DESIGN.md's feature card: its preview image, topics, title, description and
  * date, in the reader's language when the post has it, else in its own, and in that
  * language's direction. The whole card is the link.
+ *
+ * Hovered, it lifts the way Linear's and Vercel's cards do, quietly: its border and surface
+ * brighten a step (hairline → faint, elevated → hairline-soft, which shows in the dark theme,
+ * where a shadow does not), the image zooms in a little within its frame (3%, unless the reader
+ * asks for less motion), and the title is underlined.
  */
 async function PostCard({ post }: { post: PublishedSummary }) {
 	const shown = inLanguage(post.texts, toLocale(await getLocale()));
@@ -38,12 +43,19 @@ async function PostCard({ post }: { post: PublishedSummary }) {
 				data-track="blog-post"
 				lang={locale}
 				dir={direction(locale)}
-				className="flex h-full flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated transition-shadow hover:shadow-float"
+				className="group flex h-full flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated transition-[border-color,background-color,box-shadow] duration-200 hover:border-faint hover:bg-hairline-soft hover:shadow-float focus-visible:outline-2 focus-visible:outline-link focus-visible:outline-offset-2"
 			>
-				<Cover image={text.image} className="border-hairline border-b" />
+				<div className="overflow-hidden border-hairline border-b">
+					<Cover
+						image={text.image}
+						className="transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03]"
+					/>
+				</div>
 				<div className="flex flex-1 flex-col gap-3 p-6">
 					<Tags tags={text.tags} />
-					<h2 className="text-heading-md text-ink">{text.title}</h2>
+					<h2 className="text-heading-md text-ink underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-faint">
+						{text.title}
+					</h2>
 					<Description text={text.description} />
 					<p className="mt-auto pt-2 text-body-sm text-mute">
 						<PostDate publishAt={post.publishAt} locale={locale} />
