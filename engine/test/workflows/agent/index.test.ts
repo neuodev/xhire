@@ -16,12 +16,19 @@ import type * as real from "@/activities";
 import type { AgentAnswer } from "@/activities/agent";
 import { bundlerOptions } from "@/bundler";
 
+/** The workflows, bundled for the test's worker as the engine bundles them. */
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
+
+/** The task queue the test's workers poll. */
 const TASK_QUEUE = "agent-test";
 
+/** The engine's activities, which each test stubs. */
 type Activities = typeof real;
 
+/** The time-skipping test server, started once for the file. */
 let env: TestWorkflowEnvironment;
+
+/** The workflows' bundled code, built once for the file. */
 let bundle: string;
 
 beforeAll(async () => {
@@ -33,6 +40,7 @@ afterAll(async () => {
 	await env.teardown();
 });
 
+/** The draft's id. */
 const JOB_ID = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
 
 /** The draft the recruiter is looking at, as snapshotJob reads it. */
@@ -144,14 +152,26 @@ function kinds(events: readonly AgentEvent[]): string[] {
 	});
 }
 
-/** How often, and how many times, `until` looks. */
+/** How often `until` looks, in milliseconds. */
 const POLL_MS = 20;
+
+/** How many times `until` and `skipUntil` look: 250 × 20 ms = 5 s of real time for `until`. */
 const POLLS = 250;
 
 /** Waits until `done` holds, looking every POLL_MS. */
 async function until(done: () => boolean): Promise<void> {
 	for (let poll = 0; poll < POLLS && !done(); poll++)
 		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+	if (!done()) throw new Error("It never happened");
+}
+
+/**
+ * Waits until `done` holds, moving the test server's clock on a second between looks: for what
+ * the workflow waits for on its own clock, as the waits between an activity's attempts, however
+ * late each is set. POLLS looks pass 250 seconds of its time, well short of an idle hour.
+ */
+async function skipUntil(done: () => boolean): Promise<void> {
+	for (let poll = 0; poll < POLLS && !done(); poll++) await env.sleep("1 second");
 	if (!done()) throw new Error("It never happened");
 }
 
@@ -341,10 +361,7 @@ describe("the agent workflow", () => {
 		const { activities, events } = stub([new Error("Claude is overloaded")]);
 
 		await run(activities, message("Hi"), async () => {
-			// Past the waits between the model's attempts, on the test server's clock.
-			await until(() => events.length === 1);
-			await env.sleep("1 minute");
-			await until(() => events.length === 2);
+			await skipUntil(() => events.length === 2);
 
 			expect(events.at(1)?.block).toEqual({ kind: "error", reason: "failed" });
 		});
