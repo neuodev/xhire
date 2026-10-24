@@ -708,6 +708,7 @@
 		"empty": "No matching commands.",
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"fillStaffSoftwareEngineer": "Fill with Digital Zone's Staff Software Engineer job",
+		"fillPost": "Fill with the post “{title}”",
 		"theme": "Theme: {theme}",
 		"language": "Language: {language}",
 		"signOut": "Sign out",

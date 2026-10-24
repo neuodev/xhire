@@ -18,6 +18,7 @@ import type { PostProblems } from "@/blog/publish";
 import { slugOf } from "@/blog/slug";
 import { Button } from "@/components/common/button";
 import { control, textDirection } from "@/components/common/input";
+import { type Filled, SampleCommands } from "@/components/dev/fill";
 import { Navbar } from "@/components/navbar";
 import { AuthorsProperty } from "@/components/posts/authors";
 import { HistoryDialog } from "@/components/posts/history";
@@ -193,6 +194,18 @@ function Editor({
 	});
 
 	/**
+	 * In development, the palette filled the post with a sample article (SampleCommands): the
+	 * editor opens on it as on a restored version, at the post's own address once the new post
+	 * page made one.
+	 *   filled post "p_123" → /admin/blog/p_123, the editor opened afresh on its form
+	 */
+	function onFilled({ id, form: filled }: Filled) {
+		onCreated(id);
+		window.history.replaceState(null, "", route("adminPost", { id }));
+		onRestored(filled);
+	}
+
+	/**
 	 * Sets the language's text fields given, leaving the rest, and keeps the address following the
 	 * title until the writer made it their own.
 	 *   editing "en", { title: "Hiring in Egypt" } → texts.en.title "Hiring in Egypt", slug
@@ -235,6 +248,13 @@ function Editor({
 
 	return (
 		<EditingContext value={editing}>
+			<SampleCommands
+				postId={post.id}
+				slug={form.state.slug}
+				authors={form.state.authors}
+				texts={form.state.texts}
+				onFilled={onFilled}
+			/>
 			<Navbar crumbs={crumbs}>
 				<SaveNote status={status} />
 				<ViewPost live={live} />

@@ -705,6 +705,7 @@
 		"empty": "لا توجد أوامر مطابقة.",
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"fillStaffSoftwareEngineer": "املأ بوظيفة Staff Software Engineer من Digital Zone",
+		"fillPost": "املأ بمقالة «{title}»",
 		"theme": "المظهر: {theme}",
 		"language": "اللغة: {language}",
 		"signOut": "تسجيل الخروج",
