@@ -3,7 +3,6 @@ import { Mail } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import { ButtonLink } from "@/components/common/button";
 import { SECTIONS } from "@/components/landing/header";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
@@ -16,13 +15,17 @@ type Item = { href: string; label: string; track: string };
 const DEMO = `${route("home")}#demo`;
 
 /**
- * DESIGN.md's footer: what we are and a way to see it, the landing page's sections and the blog,
- * the ways in and how to reach us, over a bar with the year and the language.
+ * DESIGN.md's footer, in two rows. Above, what we are at the start (the logo over our tagline)
+ * and the links at the end, in even columns side by side: the landing page's sections and the
+ * blog, the ways in, and how to reach us. Below, the year at the start and the language at the
+ * end. On phones the brand sits over the columns, which wrap two to a row.
+ *
+ * Every link is here once: the demo section is Contact's "Talk to the team", not a section too.
  */
 export async function Footer() {
 	const t = await getTranslations();
 	const product: Item[] = [
-		...SECTIONS.map((id) => ({
+		...SECTIONS.filter((id) => id !== "demo").map((id) => ({
 			href: `${route("home")}#${id}`,
 			label: t(`home.sections.${id}`),
 			track: id,
@@ -36,30 +39,34 @@ export async function Footer() {
 
 	return (
 		<footer className="border-t border-hairline">
-			<div className="mx-auto grid max-w-6xl gap-10 px-6 pt-16 pb-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-				<div className="flex flex-col items-start gap-4">
-					<Link href={route("home")} aria-label={t("logo.home")} data-track="home">
-						<Logo className="text-xl" />
-					</Link>
-					<p className="max-w-xs text-body-md text-body">{t("footer.about")}</p>
-					<ButtonLink href={DEMO} variant="secondary" track="book-demo">
-						{t("home.sections.demo")}
-					</ButtonLink>
+			<div className="mx-auto flex max-w-6xl flex-col gap-16 px-6 pt-16 pb-8">
+				<div className="flex flex-col gap-12 lg:flex-row lg:justify-between">
+					<Brand />
+					<div className="grid grid-cols-2 gap-x-16 gap-y-10 sm:grid-cols-3">
+						<Column title={t("footer.product")} items={product} />
+						<Column title={t("footer.account")} items={account} />
+						<Contact />
+					</div>
 				</div>
-				<Column title={t("footer.product")} items={product} />
-				<Column title={t("footer.account")} items={account} />
-				<Contact />
-			</div>
-			<div className="mx-auto flex max-w-6xl items-center justify-between gap-4 border-t border-hairline px-6 py-4 text-body-sm text-mute">
-				<span>{t("footer.rights", { year: new Date().getFullYear() })}</span>
-				<div className="flex items-center gap-2">
+				<div className="flex items-center justify-between gap-4 text-body-sm text-mute">
+					<span>{t("footer.rights", { year: new Date().getFullYear() })}</span>
 					<Language />
-					<span dir="ltr" className="font-mono">
-						xhire.net
-					</span>
 				</div>
 			</div>
 		</footer>
+	);
+}
+
+/** The logo, home, over our tagline. */
+async function Brand() {
+	const t = await getTranslations();
+	return (
+		<div className="flex max-w-sm flex-col items-start gap-4">
+			<Link href={route("home")} aria-label={t("logo.home")} data-track="home">
+				<Logo className="text-xl" />
+			</Link>
+			<p className="text-body-md text-body">{t("home.tagline")}</p>
+		</div>
 	);
 }
 
@@ -79,7 +86,7 @@ function ItemLink({ item }: { item: Item }) {
 		<Link
 			href={item.href}
 			data-track={item.track}
-			className="text-body-md text-body hover:text-ink"
+			className="w-fit text-body-md text-body hover:text-ink"
 		>
 			{item.label}
 		</Link>
@@ -102,7 +109,11 @@ async function Contact() {
 				<Mail className="size-4 text-mute" aria-hidden />
 				{SUPPORT}
 			</a>
-			<Link href={DEMO} data-track="book-demo" className="text-body-md text-body hover:text-ink">
+			<Link
+				href={DEMO}
+				data-track="book-demo"
+				className="w-fit text-body-md text-body hover:text-ink"
+			>
 				{t("footer.call")}
 			</Link>
 		</div>
