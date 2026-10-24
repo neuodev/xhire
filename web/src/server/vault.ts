@@ -19,7 +19,7 @@ import { type BulkSetting, MAX_BULK_SETTINGS, readBulk } from "@/components/vaul
 import {
 	ChangeSchema,
 	EntryFormSchema,
-	TokenFormSchema,
+	VaultTokenFormSchema,
 	WorkspaceFormSchema,
 } from "@/components/vault/schema";
 import { readVaultKey } from "@/vault/key";
@@ -204,6 +204,7 @@ export async function addWorkspace({ form }: { form: unknown }): Promise<true | 
 		origin: originOf(await headers()),
 	});
 	if (made === null) return "taken";
+	revalidatePath(route("adminVaultWorkspaces"));
 	revalidatePath(route("adminVault"));
 	return true;
 }
@@ -223,23 +224,24 @@ export async function removeWorkspace({
 		userId,
 		origin: originOf(await headers()),
 	});
+	revalidatePath(route("adminVaultWorkspaces"));
 	revalidatePath(route("adminVault"));
 	return removed;
 }
 
 /**
- * Makes a token that pulls the environment's entries, and returns it: the one time anyone sees
- * it, as the vault keeps only its hash.
+ * Makes a token that pulls the entries of the environments its form picks, and returns it: the
+ * one time anyone sees it, as the vault keeps only its hash.
  */
-export async function createToken({ env, form }: { env: string; form: unknown }): Promise<string> {
+export async function createToken({ form }: { form: unknown }): Promise<string> {
 	const userId = await requireManagement();
-	const { name } = TokenFormSchema.parse(form);
+	const { name, envs } = VaultTokenFormSchema.parse(form);
 	const { secret } = await models.vault.createToken({
-		token: { name, env: EnvSchema.parse(env) },
+		token: { name, envs },
 		userId,
 		origin: originOf(await headers()),
 	});
-	revalidatePath(route("adminVault"));
+	revalidatePath(route("adminVaultTokens"));
 	return secret;
 }
 
@@ -247,7 +249,7 @@ export async function createToken({ env, form }: { env: string; form: unknown })
 export async function revokeToken({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
 	await models.vault.revokeToken({ id, userId, origin: originOf(await headers()) });
-	revalidatePath(route("adminVault"));
+	revalidatePath(route("adminVaultTokens"));
 	return null;
 }
 

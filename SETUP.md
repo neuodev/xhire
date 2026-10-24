@@ -20,12 +20,13 @@ our vault, and it has none yet. It prints where the token goes and opens the pag
 
 ```
 ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside services.
-  1. Make a token for local: https://xhire.net/admin/vault?env=local&token=new
+  1. Make a token for local: https://xhire.net/admin/vault/tokens?env=local&token=new
   2. Put it in .env:28 as VAULT_TOKEN=…, and run ./start.sh again.
 ```
 
 1. On that page (sign in first if asked), name the token for the machine (`Sara's laptop`) and
-   create it. It is shown once: copy it before closing the dialog.
+   create it, with Local picked (and another environment too only if this machine pulls its
+   settings). It is shown once: copy it before closing the dialog.
 2. Put it in the root `.env` as `VAULT_TOKEN=xv_…`.
 3. Run `./start.sh` again. It fills the env files, starts the Docker services (Temporal, r2dev,
    LiveKit, WAHA) and every workspace's dev task.
@@ -120,12 +121,23 @@ holds, as the workspaces sharing one must hold the same value.
 WAHA needs your WhatsApp number linked once: see its comment in `docker-compose.yml`. Running
 the engine alone: [engine/README.md](engine/README.md).
 
+## Releasing web
+
+Every push to `main` releases web (`.github/workflows/deploy.yml`), with the GitHub production
+environment's `VAULT_TOKEN` secret, a token pulling Production alone. To release from this
+machine, `pnpm web release` does the same, with production's settings from the vault and no env
+file's. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with Local and Production
+picked, and put it there in place of a Local-only one.
+
+The settings it takes, and whether each is a secret or a variable, are `SETTINGS` in
+[web/scripts/deploy.ts](web/scripts/deploy.ts): each must be in the vault's Production settings,
+for web or for every workspace, of that kind, or the release stops before sending anything. The
+Worker ends up with exactly those; `VAULT_KEY` is the only secret it keeps of its own.
+
 ## Troubleshooting
 
-- **`VAULT_TOKEN pulls production's settings`**: the token was made on another environment's
-  tab. Make one on Local.
-- **`could not pull the vault: The vault at … answered 401`**: the token was revoked, or
-  mistyped. Make a new one.
+- **`could not pull the vault: The vault at … answered 401`**: the token was revoked, mistyped,
+  or does not pull Local. Make a new one, with Local picked.
 - **A setting is still empty after a pull**: the vault has no value for it in that workspace,
   nor for every workspace; or the example does not declare it, so it is never asked for.
 - **Temporal rejects the engine's key**: the engine or web holds an old one. `./start.sh` copies

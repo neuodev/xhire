@@ -608,14 +608,12 @@ export type Tables = {
 		/** The workspace, by name (vaultWorkspaces): "agents". */
 		workspace: string;
 	};
-	/** The keys that pull an environment's vault entries, as ./start.sh does (0027_vault.sql). */
+	/** The keys that pull vault entries, as ./start.sh does (0027_vault.sql). */
 	vaultTokens: {
 		/** A UUID. */
 		id: string;
 		/** Whose or what it is: "Ahmed's laptop". */
 		name: string;
-		/** The environment it pulls: "local". */
-		env: VaultEnv;
 		/** The token's SHA-256, in hex: all that is kept of it. */
 		hash: string;
 		/** The token's start, to tell it apart: "xv_3fA9kQ2z". */
@@ -630,6 +628,13 @@ export type Tables = {
 		revokedBy: string | null;
 		/** When it was revoked, in milliseconds; null while it works. */
 		revokedAt: number | null;
+	};
+	/** The environments each vault token pulls, one row each (0037_vault_token_envs.sql). */
+	vaultTokenEnvs: {
+		/** The token (vaultTokens). */
+		tokenId: string;
+		/** One environment it pulls: "local". */
+		env: VaultEnv;
 	};
 	/** The keys other apps publish to the blog with (0036_blog_tokens.sql). */
 	blogTokens: {

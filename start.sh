@@ -108,11 +108,11 @@ open_url() {
 
 # The vault's token is the one setting a checkout cannot make itself: without it the keys to
 # outside services stay empty, and web and the agents fail. So the start stops here, saying where
-# the token goes, and opens the vault's local settings with the dialog that makes one
-# (/admin/vault?env=local&token=new).
+# the token goes, and opens the vault's tokens with the dialog that makes one, Local picked
+# (/admin/vault/tokens?env=local&token=new).
 if [[ -z "$(get_env .env VAULT_TOKEN)" ]]; then
 	VAULT_URL="$(get_env .env VAULT_URL)"
-	NEW_TOKEN_URL="${VAULT_URL:-https://xhire.net}/admin/vault?env=local&token=new"
+	NEW_TOKEN_URL="${VAULT_URL:-https://xhire.net}/admin/vault/tokens?env=local&token=new"
 	TOKEN_LINE="$(grep -n '^VAULT_TOKEN=' .env | cut -d: -f1)"
 	echo "ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside services." >&2
 	echo "  1. Make a token for local: $NEW_TOKEN_URL" >&2

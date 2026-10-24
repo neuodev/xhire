@@ -7,12 +7,10 @@
 		"explorer": "mkdir -p .open-next/assets && wrangler dev --config wrangler.jsonc scripts/explorer.ts --env-file .env.development.local --port 8787 --inspector-port 9229 --ip 127.0.0.1",
 		"build": "next build",
 		"preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-		"deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
 		"release": "node scripts/deploy.ts",
 		"typecheck": "pnpm cf-typegen && next typegen && tsc --noEmit && tsc --noEmit -p test",
 		"test": "vitest run --coverage",
 		"cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-		"secrets": "wrangler secret bulk .dev.vars",
 		"migrate:local": "wrangler d1 migrations apply xhire --local </dev/null",
 		"nuke:local": "rm -rf .wrangler/state/v3/d1"
 	},

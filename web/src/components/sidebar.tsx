@@ -3,6 +3,7 @@
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import {
+	Boxes,
 	Briefcase,
 	Building2,
 	FileText,
@@ -11,6 +12,7 @@ import {
 	type LucideIcon,
 	MousePointer2,
 	Newspaper,
+	ScrollText,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -83,8 +85,8 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin): the companies, our vault, our blog with its publishing
- * tokens under it, and the admin's settings. It belongs to no company, so our logo heads it,
+ * Our own team's navigation (/admin): the companies, our vault with its tokens, workspaces and
+ * access log under it, our blog with its publishing tokens under it, and the admin's settings. It belongs to no company, so our logo heads it,
  * leading back to the companies; the way back to the platform sits at the foot of the links.
  */
 export function AdminSidebar() {
@@ -98,12 +100,27 @@ export function AdminSidebar() {
 				icon={Building2}
 				label={t("companies")}
 			/>
-			<NavLink
-				to="adminVault"
-				current={["adminVault", "adminVaultLog"]}
-				icon={Vault}
-				label={t("vault")}
-			/>
+			<NavLink to="adminVault" current={["adminVault"]} icon={Vault} label={t("vault")} />
+			<SubLinks>
+				<NavLink
+					to="adminVaultTokens"
+					current={["adminVaultTokens"]}
+					icon={KeyRound}
+					label={t("vaultTokens")}
+				/>
+				<NavLink
+					to="adminVaultWorkspaces"
+					current={["adminVaultWorkspaces"]}
+					icon={Boxes}
+					label={t("vaultWorkspaces")}
+				/>
+				<NavLink
+					to="adminVaultLog"
+					current={["adminVaultLog"]}
+					icon={ScrollText}
+					label={t("vaultLog")}
+				/>
+			</SubLinks>
 			<NavLink
 				to="adminBlog"
 				current={["adminBlog", "adminPost"]}

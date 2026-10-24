@@ -3,7 +3,9 @@ import {
 	MAX_NOTE_LENGTH,
 	MAX_VALUE_LENGTH,
 	MAX_WORKSPACE_LENGTH,
+	VAULT_ENVS,
 	VAULT_KINDS,
+	type VaultEnv,
 } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -91,7 +93,7 @@ export const ChangeSchema = z.strictObject({
 
 export type Change = z.infer<typeof ChangeSchema>;
 
-/** A new token: whose or what it is. */
+/** A new token, the vault's or the blog's (components/posts/token.tsx): whose or what it is. */
 export const TokenFormSchema = z.strictObject({
 	name: z.string().trim().min(1, error("required")).max(MAX_NOTE_LENGTH, error("tooLong")),
 });
@@ -99,6 +101,26 @@ export const TokenFormSchema = z.strictObject({
 export type TokenForm = z.infer<typeof TokenFormSchema>;
 
 export const NEW_TOKEN: TokenForm = { name: "" };
+
+/**
+ * A new vault token: its name, and the environments it pulls, at least one. The form holds its
+ * send until one is picked, so `required` here only meets a request made by hand.
+ */
+export const VaultTokenFormSchema = TokenFormSchema.extend({
+	envs: z.array(z.enum(VAULT_ENVS)).min(1, error("required")),
+});
+
+export type VaultTokenForm = z.infer<typeof VaultTokenFormSchema>;
+
+/**
+ * A new vault token's form as it opens: no name yet, pulling the environment the link names, or
+ * none picked yet.
+ *   newVaultToken("local") → { name: "", envs: ["local"] };  newVaultToken(null) → { …, envs: [] }
+ */
+export function newVaultToken(env: VaultEnv | null): VaultTokenForm {
+	if (env === null) return { ...NEW_TOKEN, envs: [] };
+	return { ...NEW_TOKEN, envs: [env] };
+}
 
 /**
  * A new workspace: its name, lower kebab-case from a letter.

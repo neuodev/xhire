@@ -1,86 +1,132 @@
 import type { VaultEnv, VaultToken } from "@xhire/db/schemas";
+import { KeyRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
+import { Empty } from "@/components/common/empty";
+import {
+	ListHeader,
+	ListRows,
+	RowActions,
+	RowDate,
+	RowText,
+	rowVariants,
+} from "@/components/common/list";
 import { Tooltip } from "@/components/common/tooltip";
-import { Panel } from "@/components/vault/entries";
+import { EmptyTokens } from "@/components/posts/tokens";
+import { By } from "@/components/vault/by";
 import { nameOf } from "@/components/vault/people";
 import { CreateToken, RevokeToken } from "@/components/vault/token";
 import type { People } from "@/vault/read";
 
 /**
- * The environment's tokens, the newest first: each one's name and start (never the token), who
- * made it and when, when it last pulled, and the way to revoke it; a revoked one says when it
- * was. The way to make one heads the list, its dialog already open when `newToken` is set.
+ * The vault's tokens in /admin/vault/tokens, as a Linear list across the page: a group row saying
+ * how many there are and what they do, then one dense row per token, the newest first; until there
+ * is one, the page introduces them instead, with the way to make the first.
+ *
+ *   2 tokens   Each pulls every setting in its environments, secrets included…
+ *   ⚿  Ahmed's laptop  xv_hskyETUo…  Pulls Production and Local · never used       ⊘  (A)  20 Oct
+ *   ⚿  CI  xv_9dKe31Vm…  Pulls Production · Revoked 3 days ago                        (S)   2 Oct
  */
-export function Tokens({
-	env,
+export function TokenList({
 	tokens,
 	people,
-	newToken,
+	env,
 }: {
-	env: VaultEnv;
 	tokens: VaultToken[];
 	people: People;
-	/** Whether the page opens with the new token's dialog open (/admin/vault?token=new). */
-	newToken: boolean;
+	/** The environment the new token's dialog starts with picked, when the link names one. */
+	env: VaultEnv | null;
 }) {
 	const t = useTranslations("admin.vault.tokens");
-	const place = useTranslations("admin.vault.envs")(env);
+	if (tokens.length === 0) return <NoTokens env={env} />;
 	return (
-		<Panel
-			title={t("title")}
-			description={t("description", { env: place })}
-			action={<CreateToken env={env} startOpen={newToken} />}
-		>
-			<TokenList tokens={tokens} people={people} />
-		</Panel>
+		<section className="flex flex-col">
+			<ListHeader count={t("count", { count: tokens.length })} detail={t("description")} />
+			<ListRows>
+				{tokens.map((token) => (
+					<TokenRow key={token.id} token={token} people={people} />
+				))}
+			</ListRows>
+		</section>
 	);
 }
 
-function TokenList({ tokens, people }: { tokens: VaultToken[]; people: People }) {
+/**
+ * The page while there is no token, as the blog's tokens page is: what tokens are for, and the
+ * way to make the first. Its dialog never opens with the page: the navbar's does, for ?token=new.
+ */
+function NoTokens({ env }: { env: VaultEnv | null }) {
 	const t = useTranslations("admin.vault.tokens");
-	if (tokens.length === 0) return <p className="text-body-md text-body">{t("empty")}</p>;
 	return (
-		<ul className="flex flex-col">
-			{tokens.map((token) => (
-				<TokenRow key={token.id} token={token} people={people} />
-			))}
-		</ul>
+		<Empty
+			picture={<EmptyTokens />}
+			title={t("title")}
+			intro={t("description")}
+			action={<CreateToken env={env} startOpen={false} />}
+		/>
 	);
 }
 
+/**
+ * One token, as one dense line, as xsocial lists its leads: its key; its name and start (never the
+ * token), then the environments it pulls and when it last pulled, or was revoked, in grey; on
+ * hover, the way to revoke a live one; who made it; and the day they did.
+ */
 function TokenRow({ token, people }: { token: VaultToken; people: People }) {
 	const t = useTranslations("admin.vault");
 	const format = useFormatter();
 	const now = useNow();
 	const who = nameOf({ people, userId: token.createdBy, unknown: t("someone") });
+	const made = t("tokens.made", { who, when: format.relativeTime(token.createdAt, now) });
 	return (
-		<li
-			data-revoked={token.revokedAt !== null}
-			className="flex items-center gap-4 border-b border-hairline py-3 last:border-b-0 data-[revoked=true]:opacity-60"
-		>
-			<div className="flex min-w-0 flex-1 flex-col gap-1">
-				<span className="flex min-w-0 items-center gap-2">
-					<Tooltip content={token.name}>
-						<span dir="auto" className="truncate text-label-sm text-ink">
-							{token.name}
-						</span>
-					</Tooltip>
-					<Tooltip content={t("tokens.hintTitle")}>
-						<code dir="ltr" className="shrink-0 font-mono text-body-sm text-mute">
-							{token.hint}…
-						</code>
-					</Tooltip>
-				</span>
-				<span className="truncate text-body-sm text-mute">
-					{t("tokens.made", { who, when: format.relativeTime(token.createdAt, now) })}
-					{" · "}
-					<Used token={token} />
-				</span>
-			</div>
-			<TokenState token={token} />
+		<li className={rowVariants({ muted: token.revokedAt !== null })}>
+			<KeyRound className="size-4 shrink-0 text-mute" aria-hidden />
+			<RowText name={<TokenName token={token} />}>
+				<Envs token={token} />
+				{" · "}
+				<TokenState token={token} />
+			</RowText>
+			<RowActions>
+				<Revoke token={token} />
+			</RowActions>
+			<By people={people} userId={token.createdBy} label={made} />
+			<RowDate at={token.createdAt} />
 		</li>
 	);
+}
+
+/** The token's name, then its start in faint mono, the whole of which was shown once. */
+function TokenName({ token }: { token: VaultToken }) {
+	const t = useTranslations("admin.vault.tokens");
+	return (
+		<span className="flex max-w-[45%] shrink-0 items-center gap-2">
+			<span dir="auto" className="truncate text-body-md text-ink">
+				<bdi>{token.name}</bdi>
+			</span>
+			<Tooltip content={t("hintTitle")}>
+				<code dir="ltr" className="shrink-0 font-mono text-body-sm text-faint">
+					{token.hint}…
+				</code>
+			</Tooltip>
+		</span>
+	);
+}
+
+/** The way to revoke a live token; none for one revoked already. */
+function Revoke({ token }: { token: VaultToken }) {
+	if (token.revokedAt !== null) return null;
+	return <RevokeToken token={token} />;
+}
+
+/**
+ * The environments it pulls, by name, in the page's language:
+ *   ["production", "local"] → "Production and Local"
+ */
+function Envs({ token }: { token: VaultToken }) {
+	const t = useTranslations("admin.vault");
+	const format = useFormatter();
+	const names = token.envs.map((env) => t(`envs.${env}`));
+	return t("tokens.pulls", { envs: format.list(names) });
 }
 
 /** When it last pulled, or that it never has. */
@@ -92,15 +138,11 @@ function Used({ token }: { token: VaultToken }) {
 	return t("used", { when: format.relativeTime(token.lastUsedAt, now) });
 }
 
-/** The way to revoke a live token; when a revoked one was. */
+/** When a live token last pulled, or that it never has; when a revoked one was revoked. */
 function TokenState({ token }: { token: VaultToken }) {
 	const t = useTranslations("admin.vault.tokens");
 	const format = useFormatter();
 	const now = useNow();
-	if (token.revokedAt === null) return <RevokeToken token={token} />;
-	return (
-		<span className="shrink-0 text-body-sm text-mute">
-			{t("revoked", { when: format.relativeTime(token.revokedAt, now) })}
-		</span>
-	);
+	if (token.revokedAt === null) return <Used token={token} />;
+	return t("revoked", { when: format.relativeTime(token.revokedAt, now) });
 }

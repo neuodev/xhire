@@ -80,16 +80,16 @@ async function add({
 	return entry;
 }
 
-/** Makes a token for the environment, as a fresh admin. */
-function token(env: VaultEnv) {
+/** Makes a token for the environments, as a fresh admin. */
+function token(...envs: VaultEnv[]) {
 	return vault.createToken({
-		token: { name: "Ahmed's laptop", env },
+		token: { name: "Ahmed's laptop", envs },
 		userId: newUserId(),
 		origin: origin(),
 	});
 }
 
-/** Pulls the names for the workspace with a fresh token for the environment. */
+/** Pulls the names for the workspace with a fresh token for the environment, naming it. */
 async function pull({
 	env,
 	workspace,
@@ -100,7 +100,13 @@ async function pull({
 	names: string[];
 }) {
 	const { secret } = await token(env);
-	return vault.pull({ token: secret, workspace, names, key, origin: origin() });
+	return vault.pull({ token: secret, env, workspace, names, key, origin: origin() });
+}
+
+/** The values a pull gave; throws when it was refused. */
+function valuesOf(pulled: Awaited<ReturnType<typeof vault.pull>>) {
+	if (pulled === null || pulled === "ambiguous") throw new Error("the pull should have worked");
+	return pulled.values;
 }
 
 describe("Vault.create", () => {
@@ -487,14 +493,14 @@ describe("Vault.createToken", () => {
 		const userId = newUserId();
 		const from = origin();
 		const { token: made, secret } = await vault.createToken({
-			token: { name: "  CI  ", env: "staging" },
+			token: { name: "  CI  ", envs: ["staging"] },
 			userId,
 			origin: from,
 		});
 		expect(secret).toMatch(/^xv_[A-Za-z0-9_-]{43}$/);
 		expect(made).toMatchObject({
 			name: "CI",
-			env: "staging",
+			envs: ["staging"],
 			hint: secret.slice(0, 11),
 			createdBy: userId,
 			lastUsedAt: null,
@@ -512,19 +518,53 @@ describe("Vault.createToken", () => {
 			{ action: "create-token", userId, tokenId: made.id, env: "staging", name: null },
 		]);
 	});
+
+	it("makes a token for several environments, in their order, and logs it in each", async () => {
+		const from = origin();
+		const { token: made } = await vault.createToken({
+			token: { name: "Ahmed's laptop", envs: ["local", "production"] },
+			userId: newUserId(),
+			origin: from,
+		});
+		expect(made.envs).toEqual(["production", "local"]);
+		const log = await logOf(from);
+		expect(log.map((row) => row.env).sort()).toEqual(["local", "production"]);
+		expect(log.every((row) => row.action === "create-token" && row.tokenId === made.id)).toBe(true);
+	});
+
+	it.each<[string, VaultEnv[]]>([
+		["no environment", []],
+		["one environment twice", ["local", "local"]],
+	])("refuses a token for %s", async (_, envs) => {
+		await expect(
+			vault.createToken({ token: { name: "CI", envs }, userId: newUserId(), origin: origin() }),
+		).rejects.toThrow();
+	});
 });
 
 describe("Vault.tokens", () => {
-	it("lists every token, the newest first, without hashes", async () => {
+	it("lists every token, the newest first, with its environments, without hashes", async () => {
 		const { token: first } = await token("local");
-		const { token: second } = await token("production");
+		const { token: second } = await token("production", "staging");
 		const tokens = await vault.tokens();
 		const mine = tokens.filter((each) => [first.id, second.id].includes(each.id));
 		expect(mine).toEqual([second, first]);
+		expect(mine.map((each) => each.envs)).toEqual([["production", "staging"], ["local"]]);
 	});
 });
 
 describe("Vault.revokeToken", () => {
+	it("revokes a token for several environments, and logs it once in each", async () => {
+		const { token: made } = await token("local", "production");
+		const from = origin();
+		await vault.revokeToken({ id: made.id, userId: newUserId(), origin: from });
+		const log = await logOf(from);
+		expect(log.map((row) => [row.action, row.env]).sort()).toEqual([
+			["revoke-token", "local"],
+			["revoke-token", "production"],
+		]);
+	});
+
 	it("revokes the token, as the admin, once, and logs it once", async () => {
 		const { token: made } = await token("local");
 		const userId = newUserId();
@@ -560,11 +600,19 @@ describe("Vault.pull", () => {
 		const { token: made, secret: pulling } = await token("staging");
 		const from = origin();
 		const names = [secret.name, variable.name, elsewhere.name];
-		const pulled = await vault.pull({ token: pulling, workspace: null, names, key, origin: from });
+		const pulled = await vault.pull({
+			token: pulling,
+			env: "staging",
+			workspace: null,
+			names,
+			key,
+			origin: from,
+		});
 		expect(pulled).toEqual({
 			env: "staging",
 			workspace: null,
 			values: { [secret.name]: "sk-ant-staging", [variable.name]: "https://staging.xhire.net" },
+			kinds: { [secret.name]: "secret", [variable.name]: "variable" },
 		});
 		const log = await logOf(from);
 		expect(log.every((row) => row.action === "pull" && row.tokenId === made.id)).toBe(true);
@@ -580,21 +628,21 @@ describe("Vault.pull", () => {
 		await add({ env: "staging", name, value: "ws://localhost:7880" });
 		await add({ env: "staging", name, workspaces: [agents, engine], value: "ws://livekit:7880" });
 		const forAgents = await pull({ env: "staging", workspace: agents, names: [name] });
-		expect(forAgents?.values).toEqual({ [name]: "ws://livekit:7880" });
+		expect(valuesOf(forAgents)).toEqual({ [name]: "ws://livekit:7880" });
 		const forEngine = await pull({ env: "staging", workspace: engine, names: [name] });
-		expect(forEngine?.values).toEqual({ [name]: "ws://livekit:7880" });
+		expect(valuesOf(forEngine)).toEqual({ [name]: "ws://livekit:7880" });
 		const forWeb = await pull({ env: "staging", workspace: web, names: [name] });
-		expect(forWeb?.values).toEqual({ [name]: "ws://localhost:7880" });
+		expect(valuesOf(forWeb)).toEqual({ [name]: "ws://localhost:7880" });
 		const forNone = await pull({ env: "staging", workspace: null, names: [name] });
-		expect(forNone?.values).toEqual({ [name]: "ws://localhost:7880" });
+		expect(valuesOf(forNone)).toEqual({ [name]: "ws://localhost:7880" });
 	});
 
 	it("gives other workspaces nothing for a name only some workspaces have", async () => {
 		const [web, engine] = [await workspace(), await workspace()];
 		const name = newName();
 		await add({ env: "staging", name, workspaces: [web] });
-		expect((await pull({ env: "staging", workspace: engine, names: [name] }))?.values).toEqual({});
-		expect((await pull({ env: "staging", workspace: null, names: [name] }))?.values).toEqual({});
+		expect(valuesOf(await pull({ env: "staging", workspace: engine, names: [name] }))).toEqual({});
+		expect(valuesOf(await pull({ env: "staging", workspace: null, names: [name] }))).toEqual({});
 	});
 
 	it("logs the workspace a pull asked for", async () => {
@@ -602,7 +650,14 @@ describe("Vault.pull", () => {
 		const entry = await add({ env: "staging" });
 		const { secret } = await token("staging");
 		const from = origin();
-		await vault.pull({ token: secret, workspace: web, names: [entry.name], key, origin: from });
+		await vault.pull({
+			token: secret,
+			env: "staging",
+			workspace: web,
+			names: [entry.name],
+			key,
+			origin: from,
+		});
 		expect(await logOf(from)).toMatchObject([{ action: "pull", name: entry.name, workspace: web }]);
 	});
 
@@ -613,12 +668,13 @@ describe("Vault.pull", () => {
 		const from = origin();
 		const pulled = await vault.pull({
 			token: secret,
+			env: "staging",
 			workspace: null,
 			names: [asked.name],
 			key,
 			origin: from,
 		});
-		expect(pulled?.values).not.toHaveProperty(other.name);
+		expect(valuesOf(pulled)).not.toHaveProperty(other.name);
 		expect((await logOf(from)).map((row) => row.name)).toEqual([asked.name]);
 	});
 
@@ -627,13 +683,77 @@ describe("Vault.pull", () => {
 		const from = origin();
 		const pulled = await vault.pull({
 			token: secret,
+			env: "production",
 			workspace: null,
 			names: [newName()],
 			key,
 			origin: from,
 		});
-		expect(pulled).toEqual({ env: "production", workspace: null, values: {} });
+		expect(pulled).toEqual({ env: "production", workspace: null, values: {}, kinds: {} });
 		expect(await logOf(from)).toMatchObject([{ action: "pull", name: null, env: "production" }]);
+	});
+
+	it("pulls each environment of a token for several, as asked", async () => {
+		const name = newName();
+		await add({ env: "local", name, value: "http://localhost:3000" });
+		await add({ env: "production", name, value: "https://xhire.net" });
+		const { secret } = await token("local", "production");
+		const asking = { token: secret, workspace: null, names: [name], key };
+		const local = await vault.pull({ ...asking, env: "local", origin: origin() });
+		expect(local).toMatchObject({ env: "local", values: { [name]: "http://localhost:3000" } });
+		const from = origin();
+		const production = await vault.pull({ ...asking, env: "production", origin: from });
+		expect(production).toMatchObject({
+			env: "production",
+			values: { [name]: "https://xhire.net" },
+		});
+		expect(await logOf(from)).toMatchObject([{ action: "pull", name, env: "production" }]);
+	});
+
+	it("pulls a token's only environment when the pull names none", async () => {
+		const entry = await add({ env: "staging", value: "https://staging.xhire.net" });
+		const { secret } = await token("staging");
+		const pulled = await vault.pull({
+			token: secret,
+			env: null,
+			workspace: null,
+			names: [entry.name],
+			key,
+			origin: origin(),
+		});
+		expect(pulled).toMatchObject({ env: "staging", values: { [entry.name]: entry.value } });
+	});
+
+	it("gives ambiguous, and logs nothing, when a token for several names no environment", async () => {
+		const { secret } = await token("local", "production");
+		const from = origin();
+		const pulled = await vault.pull({
+			token: secret,
+			env: null,
+			workspace: null,
+			names: NAMES,
+			key,
+			origin: from,
+		});
+		expect(pulled).toBe("ambiguous");
+		expect(await logOf(from)).toEqual([]);
+	});
+
+	it("refuses an environment the token does not pull, and logs the denial in it", async () => {
+		const { token: made, secret } = await token("local");
+		const from = origin();
+		const pulled = await vault.pull({
+			token: secret,
+			env: "production",
+			workspace: null,
+			names: NAMES,
+			key,
+			origin: from,
+		});
+		expect(pulled).toBeNull();
+		expect(await logOf(from)).toMatchObject([
+			{ action: "deny", tokenId: made.id, env: "production", name: null },
+		]);
 	});
 
 	it.each([
@@ -643,7 +763,7 @@ describe("Vault.pull", () => {
 	])("refuses a pull asking for %s", async (_, asked) => {
 		const { secret } = await token("local");
 		await expect(
-			vault.pull({ token: secret, workspace: null, key, origin: origin(), ...asked }),
+			vault.pull({ token: secret, env: null, workspace: null, key, origin: origin(), ...asked }),
 		).rejects.toThrow();
 	});
 
@@ -651,6 +771,7 @@ describe("Vault.pull", () => {
 		const from = origin();
 		const pulled = await vault.pull({
 			token: "xv_nope",
+			env: null,
 			workspace: null,
 			names: NAMES,
 			key,
@@ -668,6 +789,7 @@ describe("Vault.pull", () => {
 		const from = origin();
 		const pulled = await vault.pull({
 			token: secret,
+			env: null,
 			workspace: null,
 			names: NAMES,
 			key,
@@ -702,7 +824,14 @@ describe("the log's rotation", () => {
 	it("deletes what is older than the retention as it logs, and keeps the rest", async () => {
 		const expired = await deniedDaysAgo(LOG_RETENTION_DAYS + 1);
 		const kept = await deniedDaysAgo(LOG_RETENTION_DAYS - 1);
-		await vault.pull({ token: "xv_nope", workspace: null, names: NAMES, key, origin: origin() });
+		await vault.pull({
+			token: "xv_nope",
+			env: null,
+			workspace: null,
+			names: NAMES,
+			key,
+			origin: origin(),
+		});
 		expect(await logOf(expired)).toEqual([]);
 		expect(await logOf(kept)).toHaveLength(1);
 	});
@@ -719,7 +848,14 @@ describe("Vault.access", () => {
 		const rays: (string | null)[] = [];
 		// One after another, so the log's order is theirs.
 		for (const from of Array.from({ length: ACCESS_PAGE_SIZE + 1 }, origin)) {
-			await vault.pull({ token: "xv_nope", workspace: null, names: NAMES, key, origin: from });
+			await vault.pull({
+				token: "xv_nope",
+				env: null,
+				workspace: null,
+				names: NAMES,
+				key,
+				origin: from,
+			});
 			rays.push(from.ray);
 		}
 		const filter: VaultFilter = { env: null, action: "deny" };

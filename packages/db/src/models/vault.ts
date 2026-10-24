@@ -28,6 +28,7 @@ import {
 	type VaultEnv,
 	type VaultFilter,
 	VaultFilterSchema,
+	type VaultKind,
 	VaultNameSchema,
 	type VaultOrigin,
 	VaultOriginSchema,
@@ -42,11 +43,11 @@ import {
 } from "@/schemas/vault";
 
 /**
- * Our vault (vault_entries, vault_workspaces, vault_entry_workspaces, vault_tokens, vault_access;
- * see migrations/0027_vault.sql and 0028_vault_workspaces.sql): each environment's settings,
- * encrypted under the key the caller gives (cipher.ts, from VAULT_KEY), each for some of the
- * workspaces our admins declare or for every one, the tokens that pull them, and the log of every
- * access.
+ * Our vault (vault_entries, vault_workspaces, vault_entry_workspaces, vault_tokens,
+ * vault_token_envs, vault_access; see migrations/0027_vault.sql, 0028_vault_workspaces.sql and
+ * 0037_vault_token_envs.sql): each environment's settings, encrypted under the key the caller gives
+ * (cipher.ts, from VAULT_KEY), each for some of the workspaces our admins declare or for every one,
+ * the tokens that pull them, each from one environment or several, and the log of every access.
  *
  * A workspace never has two values for one name: an environment holds a name once for every
  * workspace, and in entries for some whose workspaces do not overlap. The database holds the
@@ -63,8 +64,10 @@ import {
  *   const key = await vaultKey(env.VAULT_KEY);
  *   await vault.create({ entry: { env: "local", name: "LIVEKIT_URL", workspaces: ["agents"],
  *     kind: "variable", value: "ws://livekit:7880", note: null }, key, userId, origin });
- *   await vault.pull({ token: "xv_3fA9…", workspace: "agents", names: ["LIVEKIT_URL"], key, origin })
- *   → { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" } }
+ *   await vault.pull({ token: "xv_3fA9…", env: "local", workspace: "agents",
+ *     names: ["LIVEKIT_URL"], key, origin })
+ *   → { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" },
+ *       kinds: { LIVEKIT_URL: "variable" } }
  */
 export class Vault {
 	/**
@@ -301,20 +304,26 @@ export class Vault {
 		return "removed";
 	}
 
-	/** Every token, the newest first, revoked ones too. */
+	/** Every token, the newest first, revoked ones too, each with the environments it pulls. */
 	async tokens(): Promise<VaultToken[]> {
-		const rows = await db
-			.selectFrom("vaultTokens")
-			.selectAll()
-			.orderBy("createdAt", "desc")
-			.orderBy(rowid, "desc")
-			.execute();
-		return rows.map(tokenOf);
+		const [rows, envs] = await Promise.all([
+			db
+				.selectFrom("vaultTokens")
+				.selectAll()
+				.orderBy("createdAt", "desc")
+				.orderBy(rowid, "desc")
+				.execute(),
+			db.selectFrom("vaultTokenEnvs").selectAll().execute(),
+		]);
+		return rows.map((row) => tokenOf({ row, envs: envsOf({ rows: envs, tokenId: row.id }) }));
 	}
 
 	/**
-	 * Makes a token for the environment, as the admin, and gives it with the token itself: the
-	 * only time that is shown, as only its hash is kept.
+	 * Makes a token for the environments, as the admin, and gives it with the token itself: the
+	 * only time that is shown, as only its hash is kept. Logged once in each environment, so each
+	 * one's log shows who can pull from it.
+	 *   createToken({ token: { name: "Ahmed's laptop", envs: ["local", "production"] }, … })
+	 *   → { token: { envs: ["production", "local"], hint: "xv_3fA9kQ2z", … }, secret: "xv_3fA9…" }
 	 */
 	async createToken({
 		token,
@@ -325,32 +334,28 @@ export class Vault {
 		userId: UserId;
 		origin: VaultOrigin;
 	}): Promise<{ token: VaultToken; secret: string }> {
-		const { name, env } = NewVaultTokenSchema.parse(token);
+		const { name, envs } = NewVaultTokenSchema.parse(token);
 		const { token: secret, hint } = newToken();
 		const id = crypto.randomUUID();
 		await logged([
 			db.insertInto("vaultTokens").values({
 				id,
 				name,
-				env,
 				hash: await hashToken(secret),
 				hint,
 				createdBy: userId,
 				createdAt: Date.now(),
 			}),
-			record({ action: "create-token", userId, tokenId: id, env, origin }),
+			...envs.map((env) => db.insertInto("vaultTokenEnvs").values({ tokenId: id, env })),
+			...envs.map((env) => record({ action: "create-token", userId, tokenId: id, env, origin })),
 		]);
-		const row = await db
-			.selectFrom("vaultTokens")
-			.selectAll()
-			.where("id", "=", id)
-			.executeTakeFirstOrThrow();
-		return { token: tokenOf(row), secret };
+		return { token: await this.token(id), secret };
 	}
 
 	/**
-	 * Revokes the token, as the admin, and gives it; null when there is no such token. Revoking
-	 * one already revoked changes nothing, and logs nothing.
+	 * Revokes the token, as the admin, in every environment it pulls, and gives it; null when there
+	 * is no such token. Logged once in each of them; revoking one already revoked changes nothing,
+	 * and logs nothing.
 	 */
 	async revokeToken({
 		id,
@@ -364,103 +369,127 @@ export class Vault {
 		const tokenId = z.uuid().parse(id);
 		const found = await db
 			.selectFrom("vaultTokens")
-			.selectAll()
+			.select("id")
 			.where("id", "=", tokenId)
 			.executeTakeFirst();
 		if (found === undefined) return null;
+		const { envs } = await this.token(tokenId);
 		const live = db
 			.selectFrom("vaultTokens")
 			.select("id")
 			.where("id", "=", tokenId)
 			.where("revokedAt", "is", null);
 		await logged([
-			record({
-				action: "revoke-token",
-				userId,
-				tokenId,
-				env: found.env,
-				origin,
-				when: exists(live),
-			}),
+			...envs.map((env) =>
+				record({ action: "revoke-token", userId, tokenId, env, origin, when: exists(live) }),
+			),
 			db
 				.updateTable("vaultTokens")
 				.set({ revokedBy: userId, revokedAt: Date.now() })
 				.where("id", "=", tokenId)
 				.where("revokedAt", "is", null),
 		]);
-		const row = await db
-			.selectFrom("vaultTokens")
-			.selectAll()
-			.where("id", "=", tokenId)
-			.executeTakeFirstOrThrow();
-		return tokenOf(row);
+		return this.token(tokenId);
 	}
 
 	/**
-	 * The values of the named entries in the token's environment, for one workspace, secrets too:
-	 * how ./start.sh fills each env file, asking for its folder's workspace and the names the file
-	 * declares. Each name gets the entry's for that workspace, else the one for every workspace; a
-	 * pull for no workspace (null) gets only those. A name with neither is left out. Each entry
-	 * pulled is logged, under the token and with the workspace, before any is read; a pull that
-	 * finds none is logged once, with no name. An unknown or revoked token gets null, and the
-	 * attempt is logged as a denial.
+	 * The values of the named entries in one of the token's environments, for one workspace,
+	 * secrets too, with each one's kind: how ./start.sh fills each env file, asking for local, its
+	 * folder's workspace and the names the file declares, and how a release pulls production's.
+	 * Each name gets the entry's for that workspace, else the one for every workspace; a pull for
+	 * no workspace (null) gets only those. A name with neither is left out. Each entry pulled is
+	 * logged, under the token and with the environment and workspace, before any is read; a pull
+	 * that finds none is logged once, with no name.
+	 *
+	 * The environment may be left out (null) when the token pulls only one; a token pulling several
+	 * then gets "ambiguous", logged as nothing, as nothing was read. An unknown or revoked token, or
+	 * one that does not pull the environment asked for, gets null, and the attempt is logged as a
+	 * denial.
 	 *
 	 *   LIVEKIT_URL for every workspace "ws://localhost:7880", for agents "ws://livekit:7880"
-	 *   pull({ workspace: "agents", names: ["LIVEKIT_URL"] }) → { LIVEKIT_URL: "ws://livekit:7880" }
-	 *   pull({ workspace: "web", names: ["LIVEKIT_URL"] })    → { LIVEKIT_URL: "ws://localhost:7880" }
-	 *   pull({ token: "xv_nope", … })                        → null
+	 *   pull({ env: "local", workspace: "agents", names: ["LIVEKIT_URL"] })
+	 *     → { values: { LIVEKIT_URL: "ws://livekit:7880" }, kinds: { LIVEKIT_URL: "variable" }, … }
+	 *   pull({ env: "local", workspace: "web", … }) → { values: { LIVEKIT_URL: "ws://localhost:7880" }, … }
+	 *   a token for local only:         pull({ env: null, … })         → local's, as above
+	 *   a token for local, production:  pull({ env: null, … })         → "ambiguous"
+	 *   a token for local only:         pull({ env: "production", … }) → null
+	 *   pull({ token: "xv_nope", … })                                  → null
 	 */
 	async pull({
 		token,
+		env,
 		workspace,
 		names,
 		key,
 		origin,
 	}: {
 		token: string;
+		env: VaultEnv | null;
 		workspace: string | null;
 		names: readonly string[];
 		key: CryptoKey;
 		origin: VaultOrigin;
-	}): Promise<VaultPull | null> {
+	}): Promise<VaultPull | "ambiguous" | null> {
 		const wanted = new Set(VaultPullNamesSchema.parse(names));
 		const asked = VaultWorkspaceNameSchema.nullable().parse(workspace);
+		const askedEnv = z.enum(VAULT_ENVS).nullable().parse(env);
+
+		/**
+		 * The token, and the environment it pulls: the one asked for, else its only one. Refused
+		 * when unknown, revoked, or not pulling that environment, logged under the environment it
+		 * would have pulled (null when that cannot be told).
+		 */
 		const found = await db
 			.selectFrom("vaultTokens")
-			.selectAll()
+			.select(["id", "revokedAt"])
 			.where("hash", "=", await hashToken(z.string().parse(token)))
 			.executeTakeFirst();
-		if (found === undefined) return deny({ tokenId: null, env: null, origin });
-		if (found.revokedAt !== null) return deny({ tokenId: found.id, env: found.env, origin });
-		const { id: tokenId, env } = found;
+		if (found === undefined) return deny({ tokenId: null, env: askedEnv, origin });
+		const { id: tokenId } = found;
+		const { envs } = await this.token(tokenId);
+		const pulling = askedEnv ?? soleOf(envs);
+		if (found.revokedAt !== null) return deny({ tokenId, env: pulling, origin });
+		if (pulling === null) return "ambiguous";
+		if (!envs.includes(pulling)) return deny({ tokenId, env: pulling, origin });
+
+		/** The entry each name gets in that environment, for the workspace. */
 		const [rows, workspaces] = await Promise.all([
 			db
 				.selectFrom("vaultEntries")
-				.select(["id", "name", "sealed"])
-				.where("env", "=", env)
+				.select(["id", "name", "kind", "sealed"])
+				.where("env", "=", pulling)
 				.orderBy("name")
 				.execute(),
-			workspacesIn(env),
+			workspacesIn(pulling),
 		]);
 		// Filtered here rather than in SQL: D1 binds at most 100 parameters to a query.
 		const chosen = [...wanted]
 			.sort()
 			.map((name) => chosenFor({ name, workspace: asked, rows, workspaces }))
 			.filter((row) => row !== null);
+
 		// Logged before any value is opened: a pull whose log fails gives nothing.
 		await logged([
 			db.updateTable("vaultTokens").set({ lastUsedAt: Date.now() }).where("id", "=", tokenId),
 			...pulled(chosen).map((name) =>
-				record({ action: "pull", tokenId, env, name, workspace: asked, origin }),
+				record({ action: "pull", tokenId, env: pulling, name, workspace: asked, origin }),
 			),
 		]);
+
+		/** Each entry's value, opened, and its kind, by name. */
 		const values = await Promise.all(
 			chosen.map(async ({ name, sealed }) => [
 				name,
-				await unseal({ key, slot: { env, name }, sealed }),
+				await unseal({ key, slot: { env: pulling, name }, sealed }),
 			]),
 		);
-		return VaultPullSchema.parse({ env, workspace: asked, values: Object.fromEntries(values) });
+		const kinds = chosen.map(({ name, kind }) => [name, kind]);
+		return VaultPullSchema.parse({
+			env: pulling,
+			workspace: asked,
+			values: Object.fromEntries(values),
+			kinds: Object.fromEntries(kinds),
+		});
 	}
 
 	/**
@@ -505,6 +534,15 @@ export class Vault {
 	private async entry({ id, key }: { id: string; key: CryptoKey }): Promise<VaultEntry> {
 		const row = await byId(id).selectAll().executeTakeFirstOrThrow();
 		return entryOf({ row, workspaces: await workspacesIn(row.env), key });
+	}
+
+	/** The token by its id, with its environments; throws when there is none. */
+	private async token(id: string): Promise<VaultToken> {
+		const [row, envs] = await Promise.all([
+			db.selectFrom("vaultTokens").selectAll().where("id", "=", id).executeTakeFirstOrThrow(),
+			db.selectFrom("vaultTokenEnvs").selectAll().where("tokenId", "=", id).execute(),
+		]);
+		return tokenOf({ row, envs: envsOf({ rows: envs, tokenId: id }) });
 	}
 }
 
@@ -707,6 +745,9 @@ function movedTo({ id, workspaces }: { id: string; workspaces: string[] | undefi
 	];
 }
 
+/** An entry as a pull reads it: enough to choose it, open it, and say its kind. */
+type PulledRow = { id: string; name: string; kind: VaultKind; sealed: string };
+
 /**
  * The entry a pull gives a workspace for the name: the one for that workspace, else the one for
  * every workspace; null when there is neither.
@@ -719,9 +760,9 @@ function chosenFor({
 }: {
 	name: string;
 	workspace: string | null;
-	rows: { id: string; name: string; sealed: string }[];
+	rows: PulledRow[];
 	workspaces: Map<string, string[]>;
-}): { name: string; sealed: string } | null {
+}): PulledRow | null {
 	const named = rows.filter((row) => row.name === name);
 	const own = named.find(
 		(row) => workspace !== null && workspaces.get(row.id)?.includes(workspace),
@@ -779,9 +820,39 @@ function hintOf(secret: string): string | null {
 	return secret.slice(-HINT_CHARACTERS);
 }
 
-/** A token as the admin pages see it: never its hash. */
-function tokenOf({ hash: _, ...row }: Selectable<Tables["vaultTokens"]>): VaultToken {
-	return VaultTokenSchema.parse(row);
+/** A token as the admin pages see it, with the environments it pulls: never its hash. */
+function tokenOf({
+	row: { hash: _, ...row },
+	envs,
+}: {
+	row: Selectable<Tables["vaultTokens"]>;
+	envs: VaultEnv[];
+}): VaultToken {
+	return VaultTokenSchema.parse({ ...row, envs });
+}
+
+/**
+ * The environments one token pulls, from vault_token_envs' rows.
+ *   rows (9b1e…, local), (9b1e…, production), (4c7d…, production); 9b1e… → ["local", "production"]
+ */
+function envsOf({
+	rows,
+	tokenId,
+}: {
+	rows: Selectable<Tables["vaultTokenEnvs"]>[];
+	tokenId: string;
+}): VaultEnv[] {
+	return rows.filter((row) => row.tokenId === tokenId).map((row) => row.env);
+}
+
+/**
+ * The environment a pull that names none gets: the token's only one; null when it pulls several.
+ *   ["local"] → "local";  ["production", "local"] → null
+ */
+function soleOf(envs: readonly VaultEnv[]): VaultEnv | null {
+	const [only, ...others] = envs;
+	if (only === undefined || others.length > 0) return null;
+	return only;
 }
 
 /** The admin's id as the log keeps it: checked, or null when a token acted. */

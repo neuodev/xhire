@@ -20,7 +20,8 @@ import { originOf } from "@/vault/origin";
 
 /**
  * What /admin/vault's pages read, for the member of management signed in (the caller has checked
- * them with requireManagement). Reading an environment's entries is an access the vault logs,
+ * them with requireManagement): an environment's settings, the tokens, the workspaces, and the
+ * access log, each page its own. Reading an environment's entries is an access the vault logs,
  * under the member and the request's origin. Everyone who acted comes with their name from Clerk.
  */
 
@@ -28,15 +29,20 @@ import { originOf } from "@/vault/origin";
 export type People = Record<string, Person>;
 
 /**
- * One environment's page: its entries, every declared workspace, its tokens (newest first), and
- * who changed them.
+ * One environment's settings page: its entries, every declared workspace (to pick from when
+ * adding or importing), and who changed them.
  */
 export type VaultPage = {
 	entries: VaultEntry[];
 	workspaces: VaultWorkspace[];
-	tokens: VaultToken[];
 	people: People;
 };
+
+/** The tokens page: every token, the newest first, and who made or revoked them. */
+export type TokensPage = { tokens: VaultToken[]; people: People };
+
+/** The workspaces page: every declared workspace, by name, and who declared them. */
+export type WorkspacesPage = { workspaces: VaultWorkspace[]; people: People };
 
 /** A page of the log, whether there is a later one, and the people and tokens it names. */
 export type LogPage = {
@@ -46,7 +52,7 @@ export type LogPage = {
 	tokens: Record<string, VaultToken>;
 };
 
-/** The environment's page, as the member views it; null when VAULT_KEY is not set. */
+/** The environment's settings, as the member views them; null when VAULT_KEY is not set. */
 export async function readVault({
 	env,
 	userId,
@@ -57,17 +63,26 @@ export async function readVault({
 	const key = await readVaultKey();
 	if (key === null) return null;
 	const origin = originOf(await headers());
-	const [entries, workspaces, tokens] = await Promise.all([
+	const [entries, workspaces] = await Promise.all([
 		models.vault.entries({ env, key, userId, origin }),
 		models.vault.workspaces(),
-		models.vault.tokens(),
 	]);
-	const own = tokens.filter((token) => token.env === env);
-	const ids = [
-		...entries.map((entry) => entry.updatedBy),
-		...own.flatMap((token) => [token.createdBy, token.revokedBy]),
-	];
-	return { entries, workspaces, tokens: own, people: await peopleOf(ids) };
+	const people = await peopleOf(entries.map((entry) => entry.updatedBy));
+	return { entries, workspaces, people };
+}
+
+/** Every token, with whoever made or revoked one; no value is read, so nothing is logged. */
+export async function readTokens(): Promise<TokensPage> {
+	const tokens = await models.vault.tokens();
+	const ids = tokens.flatMap((token) => [token.createdBy, token.revokedBy]);
+	return { tokens, people: await peopleOf(ids) };
+}
+
+/** Every declared workspace, with whoever declared one. */
+export async function readWorkspaces(): Promise<WorkspacesPage> {
+	const workspaces = await models.vault.workspaces();
+	const people = await peopleOf(workspaces.map((workspace) => workspace.createdBy));
+	return { workspaces, people };
 }
 
 /** A page of the log, from 1, filtered as asked. */

@@ -8,13 +8,17 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Form } from "@/components/common/form";
+import { Modal, ModalActions, ModalNote } from "@/components/common/modal";
 import { Tooltip } from "@/components/common/tooltip";
-import { Failure, FormActions } from "@/components/vault/fields";
-import { Modal } from "@/components/vault/modal";
 import { removeEntry } from "@/server/vault";
 
-/** Removes a setting from its environment, once the admin confirms. */
+/**
+ * Removes a setting from its environment, once the admin confirms, in Linear's dialog: what
+ * removing it does, as it can't be undone, and the way to do it.
+ *   [Vault › Production › Remove APP_URL?]
+ *   Anything pulling APP_URL from Production stops getting it. This can't be undone.
+ *   ─────────────────────────────── (Cancel) (Remove)
+ */
 export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
@@ -23,7 +27,9 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	const [failed, setFailed] = useState(false);
 	const label = t("remove", { name: entry.name });
 	const failure = failed ? t("errors.failed") : null;
+	const env = t(`envs.${entry.env}`);
 
+	/** Removes it, then reads the page again; a failure stays in the dialog. */
 	async function remove(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
@@ -44,6 +50,7 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 					track="remove-vault-entry"
 					aria-label={label}
 					onClick={() => setOpen(true)}
+					className="size-7"
 				>
 					<Trash2 className="size-4" aria-hidden />
 				</Button>
@@ -51,19 +58,23 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 			<Modal
 				open={open}
 				onOpenChange={setOpen}
-				title={t("removeTitle", { name: entry.name })}
-				description={t("removeDescription", { name: entry.name, env: t(`envs.${entry.env}`) })}
-			>
-				<Form onSubmit={remove} busy={busy} className="flex flex-col gap-4">
-					<Failure message={failure} />
-					<FormActions
+				crumbs={[t("title"), env, t("removeTitle", { name: entry.name })]}
+				onSubmit={remove}
+				busy={busy}
+				footer={
+					<ModalActions
 						label={t("removeConfirm")}
 						track="confirm-remove-vault-entry"
 						busy={busy}
 						onCancel={() => setOpen(false)}
 						danger
 					/>
-				</Form>
+				}
+			>
+				<p className="text-body-md text-body">
+					{t("removeDescription", { name: entry.name, env })}
+				</p>
+				<ModalNote text={failure} tone="error" />
 			</Modal>
 		</>
 	);

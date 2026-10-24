@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useFormatter } from "next-intl";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
 
@@ -26,9 +27,11 @@ export function ListBar({ children }: { children: ReactNode }) {
 }
 
 /**
- * A chip of the bar: a link to the list filtered, with how many it holds after its label, filled
+ * A chip of the bar: a link to the list filtered, with how many it holds after its label when it
+ * is told (a list that does not count them, as the vault's environments, leaves it out), filled
  * while it is the one shown.
  *   <ChipLink href="/admin/blog?status=draft" label="Drafts" count={3} active={false} track="…" />
+ *   <ChipLink href="/admin/vault?env=local" label="Local" active track="…" />
  */
 export function ChipLink({
 	href,
@@ -36,12 +39,15 @@ export function ChipLink({
 	count,
 	active,
 	track,
+	onClick,
 }: {
 	href: string;
 	label: string;
-	count: number;
+	count?: number;
 	active: boolean;
 	track: string;
+	/** Run on a click, for a list that leads there itself (the vault's, in a transition). */
+	onClick?(event: MouseEvent<HTMLAnchorElement>): void;
 }) {
 	/** The chip of the list shown is the current page's. */
 	const current = active ? "page" : undefined;
@@ -50,12 +56,19 @@ export function ChipLink({
 			href={href}
 			data-track={track}
 			aria-current={current}
+			onClick={onClick}
 			className="flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
 		>
 			{label}
-			<span className="text-faint">{count}</span>
+			<Count count={count} />
 		</Link>
 	);
+}
+
+/** How many a chip holds, in grey; nothing when it is not told. */
+function Count({ count }: { count: number | undefined }) {
+	if (count === undefined) return null;
+	return <span className="text-faint">{count}</span>;
 }
 
 /**
@@ -89,6 +102,63 @@ export const rowVariants = cva(
 		defaultVariants: { muted: false },
 	},
 );
+
+/**
+ * A row's text: its name, then what it says about it in grey, taking the room the row's end
+ * leaves, so the grey runs on until it is cut with an ellipsis.
+ *   <RowText name={<span>APP_URL</span>}>https://xhire.net · Web's public address</RowText>
+ */
+export function RowText({ name, children }: { name: ReactNode; children: ReactNode }) {
+	return (
+		<span className="flex min-w-0 flex-1 items-center gap-2.5">
+			{name}
+			<span dir="auto" className="min-w-0 flex-1 truncate text-body-sm text-mute">
+				{children}
+			</span>
+		</span>
+	);
+}
+
+/**
+ * A row's actions, small icon buttons that show while the row is hovered or one of them has the
+ * focus, as Linear's do.
+ */
+export function RowActions({ children }: { children: ReactNode }) {
+	return (
+		<span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+			{children}
+		</span>
+	);
+}
+
+/**
+ * The day a row's item is from, at its end: short, in Western digits, lined up in a column; the
+ * whole date on hover. With `time`, the hour and minute too, in a wider column.
+ *   1761300000000 → "24 Oct";  with time → "24 Oct, 13:37"
+ */
+export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
+	const format = useFormatter();
+	const short = format.dateTime(at, {
+		day: "numeric",
+		month: "short",
+		...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
+		numberingSystem: "latn",
+	});
+	return (
+		<time
+			dateTime={new Date(at).toISOString()}
+			title={format.dateTime(at, {
+				dateStyle: "full",
+				timeStyle: "short",
+				numberingSystem: "latn",
+			})}
+			data-time={time}
+			className="w-14 shrink-0 text-end text-body-sm text-mute tabular-nums data-[time=true]:w-28"
+		>
+			{short}
+		</time>
+	);
+}
 
 /**
  * A list in its shape while it loads: its chips' bar when it has one (a key per chip), its group

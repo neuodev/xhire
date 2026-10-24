@@ -27,8 +27,11 @@ export type CompanyRow = {
 	balance: Balance;
 };
 
-/** A page of the list, its number (from 1), and how many pages there are. */
-export type CompanyPage = { companies: CompanyRow[]; page: number; pages: number };
+/**
+ * A page of the list, its number (from 1), how many pages there are, and how many companies the
+ * search finds across them.
+ */
+export type CompanyPage = { companies: CompanyRow[]; page: number; pages: number; total: number };
 
 /** Someone in a company, as Clerk knows them; null where their account has none. */
 export type Member = {
@@ -80,7 +83,12 @@ export async function listCompanies({
 			balance,
 		};
 	});
-	return { companies, page, pages: Math.max(1, Math.ceil(totalCount / COMPANIES_PER_PAGE)) };
+	return {
+		companies,
+		page,
+		pages: Math.max(1, Math.ceil(totalCount / COMPANIES_PER_PAGE)),
+		total: totalCount,
+	};
 }
 
 /**

@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
-import { CompanyList, CompanySearch } from "@/components/admin/companies";
+import { CompanyList } from "@/components/admin/companies";
+import { CompanySearch } from "@/components/admin/search";
 import { Navbar } from "@/components/navbar";
 import { listCompanies } from "@/server/companies";
 
@@ -17,7 +18,10 @@ const SearchSchema = z.object({
 	page: z.coerce.number().int().positive().catch(1),
 });
 
-/** Every company on the platform, newest first, a page at a time, found by name. */
+/**
+ * Every company on the platform, newest first, a page at a time, as a Linear list across the
+ * page, found by name with the search in the navbar.
+ */
 export default async function AdminPage({
 	searchParams,
 }: {
@@ -29,15 +33,11 @@ export default async function AdminPage({
 	const list = await listCompanies({ query, page });
 
 	return (
-		<>
-			<Navbar crumbs={[{ label: t("title") }]} />
-			<section className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
-				<header className="flex flex-wrap items-center justify-between gap-4">
-					<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-					<CompanySearch query={query} />
-				</header>
-				<CompanyList list={list} query={query} />
-			</section>
-		</>
+		<div className="flex min-h-full flex-col">
+			<Navbar crumbs={[{ label: t("title") }]}>
+				<CompanySearch query={query} />
+			</Navbar>
+			<CompanyList list={list} query={query} />
+		</div>
 	);
 }

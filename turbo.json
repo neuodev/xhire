@@ -39,14 +39,15 @@
 		"release": {
 			"cache": false,
 			"dependsOn": ["typecheck", "test"],
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
+			"passThroughEnv": [
+				"CLOUDFLARE_ACCOUNT_ID",
+				"CLOUDFLARE_API_TOKEN",
+				"VAULT_TOKEN",
+				"VAULT_URL"
+			]
 		},
 		"cf-typegen": {
 			"cache": false
-		},
-		"secrets": {
-			"cache": false,
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
 		},
 		"migrate:local": {
 			"cache": false

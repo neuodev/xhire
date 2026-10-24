@@ -8,13 +8,11 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useMemo, useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { Form } from "@/components/common/form";
+import { Modal, ModalActions, ModalNote, ModalProperties } from "@/components/common/modal";
 import { type Bulk, MAX_BULK_SETTINGS, readBulk } from "@/components/vault/bulk";
 import { EnvEditor } from "@/components/vault/editor";
-import { Failure, FormActions } from "@/components/vault/fields";
-import { KindSwitch } from "@/components/vault/kind";
-import { Modal } from "@/components/vault/modal";
-import { WorkspacePicker } from "@/components/vault/picker";
+import { KindChips } from "@/components/vault/kind";
+import { WorkspaceChips } from "@/components/vault/picker";
 import { importEntries } from "@/server/vault";
 
 /** How many problems the form lists by line; the rest are counted. */
@@ -37,6 +35,8 @@ export function ImportEntries({
 }) {
 	const t = useTranslations("admin.vault");
 	const [open, setOpen] = useState(false);
+
+	/** How many times it was opened, which keys the form so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
 	function start() {
@@ -50,35 +50,41 @@ export function ImportEntries({
 				<FileUp className="size-4" aria-hidden />
 				{t("import.open")}
 			</Button>
-			<Modal
-				wide
+			<ImportForm
+				key={opened}
+				env={env}
+				entries={entries}
+				workspaces={workspaces}
 				open={open}
 				onOpenChange={setOpen}
-				title={t("import.title")}
-				description={t("import.description", { env: t(`envs.${env}`) })}
-			>
-				<ImportForm
-					key={opened}
-					env={env}
-					entries={entries}
-					workspaces={workspaces}
-					onDone={() => setOpen(false)}
-				/>
-			</Modal>
+			/>
 		</>
 	);
 }
 
+/**
+ * The import in Linear's wide dialog: what it does; the env file, in its editor; how many
+ * settings are new and how many replace one, and each line's problem; then the kind new ones are
+ * added as and the workspace they are for, as chips.
+ *   [Vault › Production › Import settings]
+ *   Paste an env file, one KEY=value per line. A name Production already has takes the new value.
+ *   ┌ 1  APP_URL=https://xhire.net                                  ┐
+ *   New: 1 · Replaced: 0
+ *   [⚿ Secret] [◇ Variable]   [✓ Every workspace] [agents] [engine]
+ *   ─────────────────────────────── (Cancel) (Import)
+ */
 function ImportForm({
 	env,
 	entries,
 	workspaces,
-	onDone,
+	open,
+	onOpenChange,
 }: {
 	env: VaultEnv;
 	entries: VaultEntry[];
 	workspaces: VaultWorkspace[];
-	onDone(): void;
+	open: boolean;
+	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
@@ -88,7 +94,9 @@ function ImportForm({
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const bulk = useMemo(() => readBulk(text), [text]);
+	const place = t(`envs.${env}`);
 
+	/** Imports the paste once it is ready; a refusal or failure stays in the dialog. */
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!ready(bulk)) return;
@@ -100,45 +108,47 @@ function ImportForm({
 		if ("taken" in outcome)
 			return setFailure(t("import.taken", { names: outcome.taken.join(", ") }));
 		router.refresh();
-		onDone();
+		onOpenChange(false);
 	}
 
 	return (
-		<Form onSubmit={submit} noValidate busy={busy} className="flex flex-col gap-4">
-			<KindSwitch
-				name="vault-import-kind"
-				kind={kind}
-				onKind={setKind}
-				hint={t("import.kindHint")}
-			/>
-			<WorkspacePicker
-				label={t("workspaces.importLabel")}
-				hint={t("workspaces.importHint")}
-				workspaces={workspaces}
-				chosen={listOf(workspace)}
-				onChosen={(chosen) => setWorkspace(onlyOf(chosen))}
-				several={false}
-			/>
-			<div className="flex flex-col gap-1.5">
-				<span className="text-label-sm text-ink">{t("import.settings")}</span>
-				<EnvEditor
-					label={t("import.settings")}
-					placeholder={t("import.placeholder")}
-					describe={(problem) => t(`import.problems.${problem}`)}
-					onChange={setText}
+		<Modal
+			wide
+			open={open}
+			onOpenChange={onOpenChange}
+			crumbs={[t("title"), place, t("import.title")]}
+			onSubmit={submit}
+			busy={busy}
+			footer={
+				<ModalActions
+					label={t("import.submit")}
+					track="confirm-import-vault-entries"
+					busy={busy}
+					disabled={!ready(bulk)}
+					onCancel={() => onOpenChange(false)}
 				/>
-			</div>
+			}
+		>
+			<ModalNote text={t("import.description", { env: place })} />
+			<EnvEditor
+				label={t("import.settings")}
+				placeholder={t("import.placeholder")}
+				describe={(problem) => t(`import.problems.${problem}`)}
+				onChange={setText}
+			/>
 			<Summary bulk={bulk} entries={entries} workspace={workspace} />
 			<Problems bulk={bulk} />
-			<Failure message={failure} />
-			<FormActions
-				label={t("import.submit")}
-				track="confirm-import-vault-entries"
-				busy={busy}
-				disabled={!ready(bulk)}
-				onCancel={onDone}
-			/>
-		</Form>
+			<ModalNote text={failure} tone="error" />
+			<ModalProperties>
+				<KindChips kind={kind} onKind={setKind} />
+				<WorkspaceChips
+					workspaces={workspaces}
+					chosen={listOf(workspace)}
+					onChosen={(chosen) => setWorkspace(onlyOf(chosen))}
+					several={false}
+				/>
+			</ModalProperties>
+		</Modal>
 	);
 }
 

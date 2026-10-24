@@ -2,8 +2,9 @@ import { UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * Our vault (migrations/0027_vault.sql, 0028_vault_workspaces.sql): the settings each environment
- * runs with, the tokens that pull them, and the log of every access to either.
+ * Our vault (migrations/0027_vault.sql, 0028_vault_workspaces.sql, 0037_vault_token_envs.sql): the
+ * settings each environment runs with, the tokens that pull them (each from one environment or
+ * several), and the log of every access to either.
  */
 
 /** The environments the vault keeps settings for. */
@@ -43,7 +44,7 @@ export type VaultKind = (typeof VAULT_KINDS)[number];
 /**
  * What an access did:
  *   view          an admin listed an environment's entries (variables' values, secrets' names)
- *   pull          a token read one entry's value, as ./start.sh does
+ *   pull          a token read one entry's value, as ./start.sh and a release do
  *   create        an admin added an entry
  *   update        an admin changed an entry's value or note
  *   generate      an admin had a fresh random value made for an entry (no longer offered; kept for
@@ -53,7 +54,8 @@ export type VaultKind = (typeof VAULT_KINDS)[number];
  *   revoke-token      an admin revoked a token
  *   create-workspace  an admin declared a workspace
  *   delete-workspace  an admin removed one
- *   deny              a pull was refused: its token is unknown or revoked
+ *   deny              a pull was refused: its token is unknown, revoked, or does not pull the
+ *                     environment asked for
  */
 export const VAULT_ACTIONS = [
 	"view",
@@ -171,11 +173,21 @@ export const VaultChangeSchema = z
 
 export type VaultChange = z.input<typeof VaultChangeSchema>;
 
+/**
+ * The environments a token pulls: at least one, each once, in VAULT_ENVS' order.
+ *   ["local", "production"] → ["production", "local"];  [], ["local", "local"] → invalid
+ */
+export const VaultTokenEnvsSchema = z
+	.array(z.enum(VAULT_ENVS))
+	.min(1)
+	.refine((envs) => new Set(envs).size === envs.length, "Each environment once")
+	.transform((envs) => VAULT_ENVS.filter((env) => envs.includes(env)));
+
 /** A token, as the admin pages list it: never the token itself, which only its maker saw. */
 export const VaultTokenSchema = z.strictObject({
 	id: z.uuid(),
 	name: NoteSchema,
-	env: z.enum(VAULT_ENVS),
+	envs: VaultTokenEnvsSchema,
 	/** The token's start, e.g. "xv_3fA9kQ2z", to tell it apart. */
 	hint: z.string().min(1),
 	createdBy: UserIdSchema,
@@ -187,13 +199,13 @@ export const VaultTokenSchema = z.strictObject({
 
 export type VaultToken = z.infer<typeof VaultTokenSchema>;
 
-/** A new token, as an admin names it. */
+/** A new token, as an admin names it, and the environments it pulls. */
 export const NewVaultTokenSchema = z.strictObject({
 	name: NoteSchema,
-	env: z.enum(VAULT_ENVS),
+	envs: VaultTokenEnvsSchema,
 });
 
-export type NewVaultToken = z.infer<typeof NewVaultTokenSchema>;
+export type NewVaultToken = z.input<typeof NewVaultTokenSchema>;
 
 /** One of an origin's fields: null when the request did not carry it; a long one is cut. */
 const OriginFieldSchema = z
@@ -239,15 +251,18 @@ export const VaultAccessSchema = z.strictObject({
 export type VaultAccess = z.infer<typeof VaultAccessSchema>;
 
 /**
- * What a token's pull gives: its environment, the workspace it asked for (null for none), and the
- * values of the names it asked for there, by name: each the entry's for that workspace, else the
- * one for every workspace.
- *   { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" } }
+ * What a token's pull gives: the environment it pulled, the workspace it asked for (null for
+ * none), and the values of the names it asked for there, by name, each the entry's for that
+ * workspace, else the one for every workspace, with each one's kind, so a deploy knows which to
+ * send as a secret.
+ *   { env: "local", workspace: "agents", values: { LIVEKIT_URL: "ws://livekit:7880" },
+ *     kinds: { LIVEKIT_URL: "variable" } }
  */
 export const VaultPullSchema = z.strictObject({
 	env: z.enum(VAULT_ENVS),
 	workspace: VaultWorkspaceNameSchema.nullable(),
 	values: z.record(VaultNameSchema, VaultValueSchema),
+	kinds: z.record(VaultNameSchema, z.enum(VAULT_KINDS)),
 });
 
 export type VaultPull = z.infer<typeof VaultPullSchema>;

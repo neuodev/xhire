@@ -1,27 +1,24 @@
-import { route, type UserId } from "@xhire/common";
-import { VAULT_ENVS, type VaultEnv } from "@xhire/db/schemas";
-import { ScrollText } from "lucide-react";
+import { route } from "@xhire/common";
+import { VAULT_ENVS } from "@xhire/db/schemas";
+import { redirect } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
-import { ButtonLink } from "@/components/common/button";
+import { ListNone } from "@/components/common/list";
 import { Navbar } from "@/components/navbar";
-import { Entries } from "@/components/vault/entries";
-import { EnvTabs } from "@/components/vault/envs";
-import { VaultSkeleton } from "@/components/vault/skeleton";
-import { Tokens } from "@/components/vault/tokens";
-import { Workspaces } from "@/components/vault/workspaces";
+import { AddEntry } from "@/components/vault/add";
+import { EntryList } from "@/components/vault/entries";
+import { ImportEntries } from "@/components/vault/importer";
 import { readVault } from "@/vault/read";
 
 /**
  * What the vault page reads from its URL: the environment, production unless it names another,
- * and whether to open the dialog making a token for it, as ./start.sh links to when a checkout
- * has none.
+ * and whether it was sent to make a token, as ./start.sh's link from before tokens had a page of
+ * their own (/admin/vault?env=local&token=new) still is.
  *   ?env=local → local;  nothing, or ?env=prod → production
- *   ?env=local&token=new → local, the new token's dialog open;  ?token=old → closed
+ *   ?env=local&token=new → the tokens page, the new token's dialog open for local
  */
 const SearchSchema = z.object({
 	env: z.enum(VAULT_ENVS).catch("production").default("production"),
@@ -33,12 +30,14 @@ const SearchSchema = z.object({
 });
 
 /**
- * Our vault, one environment at a time: its settings, secrets and variables, to add, change,
- * generate and remove, and the tokens that pull them. Every visit is logged as the member's view of
- * the environment; the access log is a link away.
+ * Our vault, one environment at a time: its settings, secrets and variables, as a Linear list
+ * across the page, to add, import, change and remove; its tokens, workspaces and access log are
+ * pages of their own, under it in the sidebar. Every visit is logged as the member's view of the
+ * environment.
  *
- * The title and the environments render at once; the environment's contents stream in behind a
- * skeleton, keyed by the environment, so picking another shows the switch the moment it is clicked.
+ * The first visit loads behind the page's skeleton (loading.tsx). Picking another environment
+ * loads it in a transition (EntryList), so the page stays as it is and only the list under the
+ * chips shows its skeleton until the environment's settings arrive.
  */
 export default async function VaultPage({
 	searchParams,
@@ -46,64 +45,36 @@ export default async function VaultPage({
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	const userId = await requireManagement();
-	const t = await getTranslations("admin.vault");
 	const { env, token } = SearchSchema.parse(await searchParams);
+	if (token) redirect(route("adminVaultTokens", {}, { query: { env, token: "new" } }));
 
-	return (
-		<>
-			<Navbar crumbs={[{ label: t("title") }]}>
-				<ButtonLink href={route("adminVaultLog")} variant="secondary" track="open-vault-log">
-					<ScrollText className="size-4" aria-hidden />
-					{t("log.title")}
-				</ButtonLink>
-			</Navbar>
-			<section className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
-				<header className="flex flex-wrap items-center justify-between gap-4">
-					<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-					<EnvTabs env={env} />
-				</header>
-				<Suspense key={env} fallback={<VaultSkeleton />}>
-					<Contents env={env} userId={userId} newToken={token} />
-				</Suspense>
-			</section>
-		</>
-	);
-}
-
-/**
- * The environment's settings and tokens, as the admin views them, with the new token's dialog open
- * when the URL asks for it; without VAULT_KEY, what to set.
- */
-async function Contents({
-	env,
-	userId,
-	newToken,
-}: {
-	env: VaultEnv;
-	userId: UserId;
-	newToken: boolean;
-}) {
+	const t = await getTranslations("admin.vault");
 	const vault = await readVault({ env, userId });
 	if (vault === null) return <NoKey />;
+
 	return (
-		<>
-			<Entries
+		<div className="flex min-h-full flex-col">
+			<Navbar crumbs={[{ label: t("title") }]}>
+				<ImportEntries env={env} entries={vault.entries} workspaces={vault.workspaces} />
+				<AddEntry env={env} workspaces={vault.workspaces} />
+			</Navbar>
+			<EntryList
 				env={env}
 				entries={vault.entries}
 				workspaces={vault.workspaces}
 				people={vault.people}
 			/>
-			<Workspaces workspaces={vault.workspaces} />
-			<Tokens env={env} tokens={vault.tokens} people={vault.people} newToken={newToken} />
-		</>
+		</div>
 	);
 }
 
+/** The vault without its key: the navbar, and what to set. */
 function NoKey() {
 	const t = useTranslations("admin.vault");
 	return (
-		<p className="rounded-md border border-warning bg-canvas-elevated p-6 text-body-md text-ink">
-			{t("noKey")}
-		</p>
+		<div className="flex min-h-full flex-col">
+			<Navbar crumbs={[{ label: t("title") }]} />
+			<ListNone text={t("noKey")} />
+		</div>
 	);
 }
