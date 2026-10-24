@@ -35,7 +35,8 @@ import {
  * migrations/0033_posts.sql). Our admins write each language's draft, saved as they type, and
  * publish them together as a revision, which the public then reads:
  *
- *   const post = await posts.create({ slug: "hiring-in-egypt", locale: "en", userId });
+ *   const post = await posts.create({ slug: "hiring-in-egypt", locale: "en",
+ *     title: "Hiring in Egypt", description: "", userId });
  *   await posts.saveDraft({ id: post.id, locale: "en", text, userId });
  *   await posts.publish({ id: post.id, userId, publishAt: null });   // public now
  *   await posts.findPublished("hiring-in-egypt")   → its live revision, in English
@@ -45,20 +46,26 @@ import {
  */
 export class Posts {
 	/**
-	 * Starts a post at the slug, with an empty draft in the language given, as the admin; "taken"
-	 * when another post has the slug.
+	 * Starts a post at the slug, with a draft in the language given holding its title and
+	 * description (either may be empty) and nothing else yet, as the admin; "taken" when another
+	 * post has the slug.
 	 */
 	async create({
 		slug,
 		locale,
+		title,
+		description,
 		userId,
 	}: {
 		slug: string;
 		locale: Locale;
+		title: string;
+		description: string;
 		userId: UserId;
 	}): Promise<Post | "taken"> {
 		const id = crypto.randomUUID();
 		const now = Date.now();
+		const text = PostTextSchema.parse({ ...EMPTY_TEXT, title, description });
 		const [created] = await batch([
 			db
 				.insertInto("posts")
@@ -74,7 +81,7 @@ export class Posts {
 				})
 				.onConflict((conflict) => conflict.column("slug").doNothing()),
 			// Only when the post went in: it selects the post's row.
-			writeDraft({ id, locale, text: EMPTY_TEXT, userId, now }),
+			writeDraft({ id, locale, text, userId, now }),
 		]);
 		if (created === undefined || created.changes === 0) return "taken";
 		return this.found(id);
@@ -363,6 +370,24 @@ export class Posts {
 	}
 
 	/**
+	 * Every tag a post's draft uses, by language, each once, in alphabetical order: what the
+	 * editor suggests, so a topic is spelled one way across the blog.
+	 *   → { ar: […], en: ["Hiring", "Interviews"] }
+	 */
+	async tags(): Promise<Record<Locale, string[]>> {
+		const { rows } = await sql<{ locale: string; tag: string }>`
+			select distinct post_drafts.locale as locale, tag.value as tag
+			from post_drafts, json_each(post_drafts.tags) as tag
+			order by tag.value`.execute(db);
+		const parsed = z
+			.array(z.strictObject({ locale: z.enum(LOCALES), tag: z.string() }))
+			.parse(rows);
+		const tagsIn = (locale: Locale) =>
+			parsed.filter((row) => row.locale === locale).map(({ tag }) => tag);
+		return { ar: tagsIn("ar"), en: tagsIn("en") };
+	}
+
+	/**
 	 * Every published post, as the public list shows it, without bodies: the latest to go public
 	 * first, scheduled ones included (see the class's note).
 	 */
@@ -432,7 +457,7 @@ async function withDrafts(row: Selectable<Tables["posts"]>): Promise<Post> {
 	});
 }
 
-/** A new language's draft, before anything is written in it. */
+/** A new post's draft, before anything but its title and description is written in it. */
 const EMPTY_TEXT: PostText = { title: "", description: "", tags: [], image: null, body: "" };
 
 /** post_drafts' columns, in the order writeDraft and restore select them. */

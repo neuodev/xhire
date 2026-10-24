@@ -33,10 +33,10 @@ export const MAX_TAG_LENGTH = 40;
  *   "hiring-in-egypt", "2026-salaries" → valid
  *   "Hiring", "hiring_in_egypt", "-hiring", "hiring--egypt", "" → invalid
  */
-export const PostSlugSchema = z
-	.string()
-	.max(MAX_SLUG_LENGTH)
-	.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const POST_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A post's slug (POST_SLUG), at most MAX_SLUG_LENGTH characters. */
+export const PostSlugSchema = z.string().max(MAX_SLUG_LENGTH).regex(POST_SLUG);
 
 /**
  * A language's topics, each trimmed, once, and never empty.

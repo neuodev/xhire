@@ -64,6 +64,13 @@ export const ROUTES = {
 	adminVault: "/admin/vault",
 	adminVaultLog: "/admin/vault/log",
 	adminSettings: "/admin/settings",
+	/**
+	 * Our blog's posts, a new post (saving nothing until something is written, then moving to the
+	 * post's own), and one post's editor.
+	 */
+	adminBlog: "/admin/blog",
+	adminNewPost: "/admin/blog/new",
+	adminPost: "/admin/blog/:id",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
 	mcp: "/mcp",

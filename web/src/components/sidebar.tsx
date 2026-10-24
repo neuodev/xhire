@@ -9,6 +9,7 @@ import {
 	LayoutGrid,
 	type LucideIcon,
 	MousePointer2,
+	Newspaper,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -81,7 +82,7 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin): the companies, our vault, and the admin's settings. It
+ * Our own team's navigation (/admin): the companies, our vault, our blog, and the admin's settings. It
  * belongs to no company, so our logo heads it, leading back to the companies; the way back to the
  * platform sits at the foot of the links.
  */
@@ -101,6 +102,12 @@ export function AdminSidebar() {
 				current={["adminVault", "adminVaultLog"]}
 				icon={Vault}
 				label={t("vault")}
+			/>
+			<NavLink
+				to="adminBlog"
+				current={["adminBlog", "adminPost"]}
+				icon={Newspaper}
+				label={t("blog")}
 			/>
 			<NavLink
 				to="adminSettings"

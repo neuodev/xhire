@@ -198,7 +198,8 @@
 		"companies": "Companies",
 		"vault": "Vault",
 		"admin": "Admin",
-		"platform": "Back to the platform"
+		"platform": "Back to the platform",
+		"blog": "Blog"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -323,6 +324,84 @@
 		}
 	},
 	"admin": {
+		"blog": {
+			"title": "Blog",
+			"loading": "Loading the posts",
+			"intro": "Posts are written here, in Arabic, English or both, and go public at xhire.net/blog once published. Each keeps every version it was published as.",
+			"untitled": "Untitled",
+			"updated": "Updated {date}",
+			"status": {
+				"draft": "Draft",
+				"scheduled": "Scheduled",
+				"published": "Published",
+				"changed": "Unpublished changes"
+			},
+			"new": {
+				"title": "New post"
+			},
+			"slug": {
+				"invalid": "Use lower-case letters and digits, in words joined by hyphens.",
+				"taken": "Another post has this address."
+			},
+			"editor": {
+				"loading": "Loading the post",
+				"properties": "Post properties",
+				"title": "Title",
+				"titlePlaceholder": "How we hire in a week",
+				"description": "Description",
+				"descriptionPlaceholder": "What a week of hiring looks like, day by day.",
+				"body": "Post",
+				"bodyPlaceholder": "We post the job on Monday and hire on Friday.",
+				"language": "Language",
+				"languages": {
+					"ar": "Arabic",
+					"en": "English"
+				},
+				"addLanguage": "Add {language}",
+				"removeLanguage": "Remove {language}",
+				"confirmRemove": "Remove the {language} text? What was published in it stays public until the post is published again.",
+				"cancel": "Cancel",
+				"address": "Address",
+				"tags": "Tags",
+				"tagsPlaceholder": "Interviews",
+				"addTags": "Add tags",
+				"searchTags": "Search tags",
+				"createTag": "Add “{tag}”",
+				"noTags": "No tags yet. Type one to add it.",
+				"image": "Preview image",
+				"imageHint": "1200×630. PNG, JPEG, WebP, GIF or SVG, up to 5 MB.",
+				"upload": "Upload image",
+				"replace": "Replace image",
+				"imageType": "Use a PNG, JPEG, WebP, GIF or SVG.",
+				"imageSize": "The image is over 5 MB. Choose a smaller one.",
+				"uploadFailed": "We couldn't upload the image. Try again.",
+				"saving": "Saving",
+				"saved": "Saved",
+				"failed": "Couldn't save",
+				"invalid": "Not saved: a field is too long, or a tag repeats.",
+				"publish": "Publish",
+				"publishChanges": "Publish changes",
+				"publishFailed": "Couldn't publish",
+				"view": "View post",
+				"problems": {
+					"title": "Not published yet",
+					"missing": {
+						"title": "Add a title.",
+						"image": "Add a preview image.",
+						"body": "Write the post."
+					},
+					"mdx": {
+						"syntax": "Line {line}: this isn't valid MDX. {detail}",
+						"expression": "Line {line}: “{detail}” in braces is code, which a post can't run.",
+						"import": "Line {line}: a post can't import or export.",
+						"element": "Line {line}: “{detail}” isn't a tag posts can use. They take Markdown and Callout.",
+						"attribute": "Line {line}: “{detail}” doesn't take these attributes.",
+						"placement": "Line {line}: put “{detail}” on a line of its own.",
+						"heading": "Line {line}: start sections at ##. The title is the post's only #."
+					}
+				}
+			}
+		},
 		"companies": {
 			"title": "Companies",
 			"loading": "Loading companies",
