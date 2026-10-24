@@ -14,6 +14,12 @@ import { z } from "zod";
 
 import { BudgetFormSchema, toBudgetForm } from "@/components/budgets/schema";
 
+/** A draft's tabs: the job, and the assessment its candidates take. */
+export const DRAFT_TABS = ["job", "assessment"] as const;
+
+/** One of a draft's tabs. */
+export type DraftTab = (typeof DRAFT_TABS)[number];
+
 /**
  * The job form's values: what the recruiter edits and what Save sends. Text fields are
  * strings, empty while undecided; the server stores empty as null.
@@ -36,6 +42,7 @@ export const JobFormSchema = z.strictObject({
 	budget: BudgetFormSchema,
 });
 
+/** The job form's values (JobFormSchema). */
 export type JobForm = z.infer<typeof JobFormSchema>;
 
 /** A form field shows an undecided value as empty text. */

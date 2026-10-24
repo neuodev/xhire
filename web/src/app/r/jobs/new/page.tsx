@@ -1,18 +1,27 @@
 import { byStage } from "@xhire/db/schemas";
+import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { toBudgetForm } from "@/components/budgets/schema";
 import { JobDraft } from "@/components/jobs/draft";
-import type { JobForm } from "@/components/jobs/schema";
+import { DRAFT_TABS, type JobForm } from "@/components/jobs/schema";
 
 /**
  * A new job: the draft's form, empty, and no job yet. The first save with something in it creates
  * the job, and the page moves to the job's own (see JobDraft); leaving before that leaves nothing
  * behind.
  */
-export default async function NewJobPage() {
+export default async function NewJobPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ tab?: string }>;
+}) {
 	await requireRecruiter();
-	return <JobDraft jobId={null} initial={EMPTY_JOB} />;
+	const tab = z
+		.enum(DRAFT_TABS)
+		.catch("job")
+		.parse((await searchParams).tab);
+	return <JobDraft jobId={null} initial={EMPTY_JOB} assessment={null} tab={tab} />;
 }
 
 /** The form with nothing decided and no caps. */

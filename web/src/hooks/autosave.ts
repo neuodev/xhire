@@ -24,6 +24,7 @@ export type FieldState<T> = {
 	saving: boolean;
 };
 
+/** A field saving itself: where it starts, what it accepts, and how it saves. */
 type Config<T> = {
 	/** The value the field starts from, as saved. */
 	initial: T;
@@ -50,13 +51,14 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	const [value, setValue] = useState(initial);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const [saving, setSaving] = useState(false);
-	// The change waiting for its delay to pass, and its timer; null while none waits.
+	/** The change waiting for its delay to pass, and its timer; null while none waits. */
 	const waiting = useRef<{ value: T; timer: ReturnType<typeof setTimeout> } | null>(null);
-	// The number of the latest save, so the answer to an older one is ignored.
+	/** The number of the latest save, so the answer to an older one is ignored. */
 	const latest = useRef(0);
-	// The latest `save`, which a caller may pass anew on every render.
+	/** The latest `save`, which a caller may pass anew on every render. */
 	const saveLatest = useLatest(save);
 
+	/** Saves the value once the schema accepts it, showing the latest save's answer only. */
 	const flush = useCallback(
 		async (next: T) => {
 			const parsed = schema.safeParse(next);
@@ -74,9 +76,10 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 		[schema, failed],
 	);
 
-	// The flush the unmount cleanup calls: the latest one.
+	/** The flush the unmount cleanup calls: the latest one. */
 	const flushLatest = useLatest(flush);
 
+	/** Shows the value, and restarts the wait before it saves. */
 	function onChange(next: T) {
 		setValue(next);
 		const previous = waiting.current;
@@ -88,7 +91,7 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 		waiting.current = { value: next, timer };
 	}
 
-	// Leaving the page saves what was still waiting.
+	/** Leaving the page saves what was still waiting. */
 	useEffect(
 		() => () => {
 			const pending = waiting.current;
@@ -124,13 +127,18 @@ export function useFormAutosave({
 	submit(): Promise<boolean>;
 }): SaveStatus {
 	const [status, setStatus] = useState<SaveStatus>("idle");
-	// A change is waiting for its delay to pass.
+	/** A change is waiting for its delay to pass. */
 	const waiting = useRef(false);
-	// The number of the latest save, so the answer to an older one is ignored.
+	/** The number of the latest save, so the answer to an older one is ignored. */
 	const latest = useRef(0);
-	// The latest submit, which the unmount cleanup calls.
+	/**
+	 * The latest submit, which the unmount cleanup calls, and whether anything is still unsaved: a
+	 * change saved early (before a choice that replaces the values) leaves nothing to save.
+	 */
 	const submitLatest = useLatest(submit);
+	const dirtyLatest = useLatest(dirty);
 
+	/** Submits once the values are still for AUTOSAVE_DELAY_MS, showing the latest save's outcome. */
 	useEffect(() => {
 		if (!dirty || paused) return;
 		waiting.current = true;
@@ -146,10 +154,10 @@ export function useFormAutosave({
 		return () => clearTimeout(timer);
 	}, [dirty, paused, submit]);
 
-	// Leaving the page saves what was still waiting.
+	/** Leaving the page saves what was still waiting. */
 	useEffect(
 		() => () => {
-			if (waiting.current) void submitLatest.current();
+			if (waiting.current && dirtyLatest.current) void submitLatest.current();
 		},
 		[],
 	);

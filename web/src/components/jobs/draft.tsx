@@ -1,11 +1,14 @@
 "use client";
 
 import { route, safeAsync, searchable } from "@xhire/common";
-import { skillLabel } from "@xhire/db/schemas";
+import { type Assessment, skillLabel } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useAgentSaves, useDockedJob } from "@/components/agent/dock";
+import { combined, type DraftAssessment, useAssessment } from "@/components/assessments/form";
+import { type LibraryState, useLibrary } from "@/components/assessments/library";
+import { AssessmentTab } from "@/components/assessments/tab";
 import { useCommand } from "@/components/dev/commands";
 import {
 	type SampleJob,
@@ -13,7 +16,8 @@ import {
 	STAFF_SOFTWARE_ENGINEER,
 } from "@/components/dev/samples";
 import { type Form, JobForm, PublishButton } from "@/components/jobs/form";
-import { JobFormSchema, type JobForm as Values } from "@/components/jobs/schema";
+import { type DraftTab, JobFormSchema, type JobForm as Values } from "@/components/jobs/schema";
+import { DraftSteps } from "@/components/jobs/steps";
 import { Navbar } from "@/components/navbar";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
@@ -27,22 +31,36 @@ import { searchSkills } from "@/server/skills";
  * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
  * page's bar.
  *
- * A new job's page (/r/jobs/new) has no job, `jobId` null, until the first save with something
- * in it (see useDraftJob).
+ * Its assessment is a step of its own (`tab` opens one), saving itself the same way. A new job's
+ * page (/r/jobs/new) has no job, `jobId` null, until the first save with something in it, or an
+ * assessment chosen (see useDraftJob).
  */
-export function JobDraft({ jobId: initialId, initial }: { jobId: string | null; initial: Values }) {
+export function JobDraft({
+	jobId: initialId,
+	initial,
+	assessment,
+	tab: initialTab,
+}: {
+	jobId: string | null;
+	initial: Values;
+	assessment: Assessment | null;
+	tab: DraftTab;
+}) {
 	const t = useTranslations();
 	const job = useDraftJob({ jobId: initialId, initial });
 	const { jobId } = job;
+	const [tab, setTab] = useState(initialTab);
 	useDockedJob(jobId);
+	useTabUrl(jobId, tab);
 
+	/** The job's own form, saving to the job. */
 	const form = useForm({
 		schema: JobFormSchema,
 		defaults: initial,
 		onSubmit: job.save,
 	});
 
-	// The agent saved something: take it into every field the recruiter is not editing.
+	/** The agent saved something: take it into every field the recruiter is not editing. */
 	const { merge } = form;
 	useAgentSaves(jobId, (saved) => {
 		getDraft(saved).then(merge, (error: unknown) => {
@@ -50,6 +68,7 @@ export function JobDraft({ jobId: initialId, initial }: { jobId: string | null; 
 		});
 	});
 
+	/** Commands in the palette that fill the form with a sample job, for trying the page out. */
 	useCommand({
 		id: "fill-senior-full-stack",
 		label: t("commands.fillSeniorFullStack"),
@@ -61,23 +80,78 @@ export function JobDraft({ jobId: initialId, initial }: { jobId: string | null; 
 		run: () => fill(form, STAFF_SOFTWARE_ENGINEER),
 	});
 
+	/** The job saves itself, waiting while the agent's change to a field is undecided. */
 	const status = useFormAutosave({
 		dirty: form.dirty.size > 0,
 		paused: Object.keys(form.conflicts).length > 0,
 		submit: form.submit,
 	});
 
+	/** Its assessment, saving itself the same way, and the library it is chosen from. */
+	const draft = useAssessment({ initial: assessment, ensureJob: () => job.ensure(form.state) });
+	const library = useLibrary(jobId);
+
 	const title = jobTitle(form.state.role, t("dashboard.untitled"));
 
 	return (
 		<>
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
-				<SaveNote status={status} />
-				<PublishButton form={form} savedId={job.savedId} />
+				<SaveNote status={combined(status, draft.status)} />
+				<PublishButton
+					form={form}
+					savedId={job.savedId}
+					flush={draft.flush}
+					onMissing={draft.setMissing}
+				/>
 			</Navbar>
-			<JobForm form={form} />
+			<TabPanel
+				tab={tab}
+				form={form}
+				draft={draft}
+				library={library}
+				steps={<DraftSteps current={tab} onChange={setTab} flagged={flagged(draft)} />}
+			/>
 		</>
 	);
+}
+
+/** The step open: the job's document, or its assessment's. */
+function TabPanel({
+	tab,
+	form,
+	draft,
+	library,
+	steps,
+}: {
+	tab: DraftTab;
+	form: Form;
+	draft: DraftAssessment;
+	library: LibraryState;
+	steps: ReactNode;
+}) {
+	if (tab === "assessment") return <AssessmentTab draft={draft} library={library} steps={steps} />;
+	return <JobForm form={form} steps={steps} />;
+}
+
+/**
+ * Keeps the address on the draft and its tab (/r/jobs/<id>?tab=assessment), so a reload or a
+ * shared link opens them: a new job's page moves to the job's own once it exists. The
+ * history's own entry is replaced, so the page is not read again and the form keeps what is
+ * being typed.
+ */
+function useTabUrl(jobId: string | null, tab: DraftTab): void {
+	useEffect(() => {
+		const query = tab === "job" ? undefined : { tab };
+		const path =
+			jobId === null ? route("rNewJob", {}, { query }) : route("rJob", { id: jobId }, { query });
+		window.history.replaceState(null, "", path);
+	}, [jobId, tab]);
+}
+
+/** The steps with something to fix: the assessment's, after Publish or an invalid edit. */
+function flagged(draft: DraftAssessment): DraftTab[] {
+	if (draft.missing !== null || Object.keys(draft.form.errors).length > 0) return ["assessment"];
+	return [];
 }
 
 /** Where the draft's autosave stands, beside Publish: quiet until there is something to say. */
@@ -102,25 +176,27 @@ type DraftJob = {
 	/** The job's id; null on a new job's page until its first save created it. */
 	jobId: string | null;
 	save(values: Values): Promise<void>;
+	/** The job's id, creating it with these values on a new job's page. */
+	ensure(values: Values): Promise<string>;
 	/** The id as it stands right after a save, before the page shows it: for Publish. */
 	savedId(): string | null;
 };
 
 /**
  * The draft's job. A new job's page (`jobId` null) has none until its first save with something
- * in it, which creates the job (createDraft) and moves the page to its address; a save made while
- * it is being created waits for it and writes to the same job. Saving it untouched (Publish
- * before any change) saves nothing, so leaving the page leaves no empty job behind.
+ * in it, or an assessment chosen, which creates the job (createDraft); a save made while it is
+ * being created waits for it and writes to the same job. Saving it untouched (Publish before any
+ * change) saves nothing, so leaving the page leaves no empty job behind.
  */
 function useDraftJob({ jobId, initial }: { jobId: string | null; initial: Values }): DraftJob {
 	const [shown, setShown] = useState(jobId);
-	// The job's id, or its creation under way; null until the first save starts one.
+	/** The job's id, or its creation under way; null until the first save starts one. */
 	const job = useRef<Promise<string> | null>(jobId === null ? null : Promise.resolve(jobId));
+	/** The id once a save made it, before the page shows it. */
 	const saved = useRef(jobId);
 
-	async function save(values: Values): Promise<void> {
-		if (job.current !== null) return saveDraft(await job.current, values);
-		if (isUntouched(values, initial)) return;
+	/** Creates the job with these values, and returns its id. */
+	async function create(values: Values): Promise<string> {
 		const creating = createDraft(values);
 		job.current = creating;
 		const created = await safeAsync(() => creating);
@@ -132,19 +208,23 @@ function useDraftJob({ jobId, initial }: { jobId: string | null; initial: Values
 		const id = created.unwrap();
 		saved.current = id;
 		setShown(id);
-		showJob(id);
+		return id;
 	}
 
-	return { jobId: shown, save, savedId: () => saved.current };
-}
+	/** Saves to the job, creating it on the first save with something in it. */
+	async function save(values: Values): Promise<void> {
+		if (job.current !== null) return saveDraft(await job.current, values);
+		if (isUntouched(values, initial)) return;
+		await create(values);
+	}
 
-/**
- * Moves a new job's page to the job's own address once its first save created it (/r/jobs/new →
- * /r/jobs/<id>), so a reload or a shared link opens the job. The history's own entry is
- * replaced, so the page is not read again and the form keeps what is being typed.
- */
-function showJob(jobId: string): void {
-	window.history.replaceState(null, "", route("rJob", { id: jobId }));
+	/** The job's id, creating the job if there is none yet. */
+	function ensure(values: Values): Promise<string> {
+		if (job.current !== null) return job.current;
+		return create(values);
+	}
+
+	return { jobId: shown, save, ensure, savedId: () => saved.current };
 }
 
 /** The form still holds what the page opened with: nothing typed, picked or merged in since. */

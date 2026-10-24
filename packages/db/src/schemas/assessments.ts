@@ -4,7 +4,7 @@ import { z } from "zod";
 import { json } from "@/schemas/names";
 
 /** The work a curated assessment mainly tests; everything else it touches goes in its tags. */
-const CATEGORIES = [
+export const CATEGORIES = [
 	"backend",
 	"frontend",
 	"full-stack",
@@ -22,7 +22,7 @@ const CATEGORIES = [
 ] as const;
 
 /** easy fits a junior, medium a mid-level engineer, hard a senior. */
-const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 
 /** The levels a brief may name itself for. */
 const LEVELS = ["junior", "mid", "senior"] as const;

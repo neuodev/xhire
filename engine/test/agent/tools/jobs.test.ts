@@ -1,5 +1,5 @@
 import { session } from "@test/agent/fixtures";
-import { memoryDb } from "@test/db";
+import { graded, memoryDb } from "@test/db";
 import { models } from "@xhire/db/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,10 @@ async function draft(context = { session: session(), id: crypto.randomUUID() }) 
 	return { context, jobId: job.id };
 }
 
-/** The fields a draft needs to be published, and its skills, for an on-site job in Maadi. */
+/**
+ * The fields a draft needs to be published, its skills and its assessment, for an on-site job in
+ * Maadi.
+ */
 async function complete({ context, jobId }: Awaited<ReturnType<typeof draft>>) {
 	await updateJob.run(context, {
 		jobId,
@@ -43,6 +46,7 @@ async function complete({ context, jobId }: Awaited<ReturnType<typeof draft>>) {
 	});
 	await setLocation.run(context, { jobId, place: "Maadi" });
 	await setSkills.run(context, { jobId, skills: ["TypeScript", "Go"] });
+	await models.jobs.update(context.session.orgId, jobId, { assessmentId: await graded() });
 }
 
 describe("create-job", () => {
@@ -166,6 +170,7 @@ describe("publish-job", () => {
 				"employmentType",
 				"workplace",
 				"locationId",
+				"assessmentId",
 				"skills",
 			],
 		});
