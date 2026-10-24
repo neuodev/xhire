@@ -17,7 +17,8 @@
  * vault cannot be reached, the files keep what they have, and the start goes on.
  *
  * Usage: pnpm -s --filter @xhire/scripts vault [--skip-overrides]
- *   reads VAULT_TOKEN (made in /admin/vault, for local) and VAULT_URL from the root .env
+ *   reads VAULT_TOKEN (made in /admin/vault for local, alone or with other environments; it asks
+ *   for local's only) and VAULT_URL from the root .env
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -112,11 +113,16 @@ async function pulled({
 	if (source === null || names.length === 0) return {};
 	const { url, token } = source;
 	const { workspace } = target;
-	const result = await safeAsync(() => pull({ url, token, workspace, names }));
+	const result = await safeAsync(() => pull({ url, token, env: LOCAL, workspace, names }));
 	if (result.errored()) {
 		console.error(`${target.file}: could not pull the vault: ${result.error().message}`);
 		return {};
 	}
+
+	/**
+	 * What came back, kept only when it is local's: a vault from before tokens pulled several
+	 * environments ignores `env` and answers with the token's own.
+	 */
 	const { env, values } = result.unwrap();
 	if (env !== LOCAL) {
 		console.error(`VAULT_TOKEN pulls ${env}'s settings; a checkout takes only ${LOCAL}'s.`);

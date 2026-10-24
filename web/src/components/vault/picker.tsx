@@ -37,6 +37,7 @@ export function WorkspacePicker({
 					<Pill
 						key={name}
 						label={name}
+						track={PICK_TRACK}
 						pressed={chosen.includes(name)}
 						onPress={() => onChosen(toggled({ chosen, name, several }))}
 					/>
@@ -60,15 +61,33 @@ function EveryPill({
 }) {
 	const t = useTranslations("admin.vault.workspaces");
 	if (!show) return null;
-	return <Pill label={t("every")} pressed={pressed} onPress={onPress} />;
+	return <Pill label={t("every")} track={PICK_TRACK} pressed={pressed} onPress={onPress} />;
 }
 
-function Pill({ label, pressed, onPress }: { label: string; pressed: boolean; onPress(): void }) {
+/** The analytics id of a workspace's pill. */
+const PICK_TRACK = "vault-pick-workspace";
+
+/**
+ * One choice as DESIGN.md's category pill, pressed or not, with a check while pressed: a
+ * workspace here, an environment in the new token's form.
+ */
+export function Pill({
+	label,
+	track,
+	pressed,
+	onPress,
+}: {
+	label: string;
+	/** Its analytics id (data-track). */
+	track: string;
+	pressed: boolean;
+	onPress(): void;
+}) {
 	return (
 		<button
 			type="button"
 			aria-pressed={pressed}
-			data-track="vault-pick-workspace"
+			data-track={track}
 			onClick={onPress}
 			className="flex h-8 items-center gap-1.5 rounded-full border border-hairline bg-canvas-elevated px-3 text-button-md text-body transition-colors hover:text-ink aria-pressed:border-ink aria-pressed:bg-primary aria-pressed:text-on-primary"
 		>

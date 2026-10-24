@@ -8,9 +8,10 @@ import { CreateToken, RevokeToken } from "@/components/vault/token";
 import type { People } from "@/vault/read";
 
 /**
- * The environment's tokens, the newest first: each one's name and start (never the token), who
- * made it and when, when it last pulled, and the way to revoke it; a revoked one says when it
- * was. The way to make one heads the list, its dialog already open when `newToken` is set.
+ * The tokens that pull the environment, alone or with others, the newest first: each one's name
+ * and start (never the token), the environments it pulls, who made it and when, when it last
+ * pulled, and the way to revoke it; a revoked one says when it was. The way to make one heads the
+ * list, its dialog already open when `newToken` is set.
  */
 export function Tokens({
 	env,
@@ -73,6 +74,8 @@ function TokenRow({ token, people }: { token: VaultToken; people: People }) {
 					</Tooltip>
 				</span>
 				<span className="truncate text-body-sm text-mute">
+					<Envs token={token} />
+					{" · "}
 					{t("tokens.made", { who, when: format.relativeTime(token.createdAt, now) })}
 					{" · "}
 					<Used token={token} />
@@ -81,6 +84,17 @@ function TokenRow({ token, people }: { token: VaultToken; people: People }) {
 			<TokenState token={token} />
 		</li>
 	);
+}
+
+/**
+ * The environments it pulls, by name, in the page's language:
+ *   ["production", "local"] → "Pulls Production and Local"
+ */
+function Envs({ token }: { token: VaultToken }) {
+	const t = useTranslations("admin.vault");
+	const format = useFormatter();
+	const names = token.envs.map((env) => t(`envs.${env}`));
+	return t("tokens.pulls", { envs: format.list(names) });
 }
 
 /** When it last pulled, or that it never has. */

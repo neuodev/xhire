@@ -19,7 +19,7 @@ import { type BulkSetting, MAX_BULK_SETTINGS, readBulk } from "@/components/vaul
 import {
 	ChangeSchema,
 	EntryFormSchema,
-	TokenFormSchema,
+	VaultTokenFormSchema,
 	WorkspaceFormSchema,
 } from "@/components/vault/schema";
 import { readVaultKey } from "@/vault/key";
@@ -228,14 +228,14 @@ export async function removeWorkspace({
 }
 
 /**
- * Makes a token that pulls the environment's entries, and returns it: the one time anyone sees
- * it, as the vault keeps only its hash.
+ * Makes a token that pulls the entries of the environments its form picks, and returns it: the
+ * one time anyone sees it, as the vault keeps only its hash.
  */
-export async function createToken({ env, form }: { env: string; form: unknown }): Promise<string> {
+export async function createToken({ form }: { form: unknown }): Promise<string> {
 	const userId = await requireManagement();
-	const { name } = TokenFormSchema.parse(form);
+	const { name, envs } = VaultTokenFormSchema.parse(form);
 	const { secret } = await models.vault.createToken({
-		token: { name, env: EnvSchema.parse(env) },
+		token: { name, envs },
 		userId,
 		origin: originOf(await headers()),
 	});

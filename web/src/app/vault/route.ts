@@ -1,55 +1,72 @@
 import {
 	models,
 	TOKEN_PREFIX,
+	VAULT_ENVS,
 	VaultPullNamesSchema,
 	VaultWorkspaceNameSchema,
 } from "@xhire/db/worker";
+import { z } from "zod";
 
 import { readVaultKey } from "@/vault/key";
 import { originOf } from "@/vault/origin";
 
 /**
- * GET /vault?workspace=…&names=…: the named settings in a token's environment, for one workspace,
- * secrets included, as ./start.sh pulls each env file's (pnpm scripts vault): its folder's
- * workspace, and the names it declares. The token, made in /admin/vault, comes as a bearer; the
- * names, comma-separated; the workspace may be left out, for the settings for every workspace only.
+ * GET /vault?env=…&workspace=…&names=…: the named settings in one of a token's environments, for
+ * one workspace, secrets included, each with its kind: how ./start.sh pulls each env file's local
+ * settings (pnpm scripts vault), its folder's workspace and the names it declares, and how
+ * `pnpm web release` pulls production's. The token, made in /admin/vault, comes as a bearer; the
+ * names, comma-separated. The workspace may be left out, for the settings for every workspace
+ * only; the environment too, when the token pulls only one.
  *
  *   curl -H "Authorization: Bearer xv_3fA9…" \
- *     "https://xhire.net/vault?workspace=agents&names=LIVEKIT_URL,APP_URL"
- *   → 200 { "env": "local", "workspace": "agents", "values": { "LIVEKIT_URL": "ws://…", … } }
+ *     "https://xhire.net/vault?env=local&workspace=agents&names=LIVEKIT_URL,APP_URL"
+ *   → 200 { "env": "local", "workspace": "agents", "values": { "LIVEKIT_URL": "ws://…", … },
+ *           "kinds": { "LIVEKIT_URL": "variable", … } }
  *
  * Each name gets the setting for the workspace, else the one for every workspace; one with
- * neither is left out. Each setting pulled is logged under the token, with the workspace and the
- * request's IP, country, user agent and ray id. No names, or a malformed name or workspace, is a
- * 400, before the vault is touched; no token, or an unknown or revoked one, a 401, logged as a
- * denial. Nothing here is cached anywhere: every response is no-store.
+ * neither is left out. Each setting pulled is logged under the token, with the environment, the
+ * workspace and the request's IP, country, user agent and ray id. No names, or a malformed name,
+ * workspace or environment, is a 400, before the vault is touched, as is leaving the environment
+ * out with a token for several; no token, an unknown or revoked one, or one that does not pull
+ * the environment, a 401, logged as a denial. Nothing here is cached anywhere: every response is
+ * no-store.
  */
 export async function GET(request: Request): Promise<Response> {
 	const key = await readVaultKey();
 	if (key === null) return answer({ error: "The vault has no VAULT_KEY" }, UNAVAILABLE);
+
+	/** What the query asks for, each part checked before the vault is touched. */
 	const url = new URL(request.url);
 	const names = VaultPullNamesSchema.safeParse(namesOf(url));
 	const workspace = VaultWorkspaceNameSchema.nullable().safeParse(
 		url.searchParams.get("workspace"),
 	);
-	if (!names.success || !workspace.success)
-		return answer(
-			{
-				error:
-					"Ask for the settings by name, for a workspace or none: ?workspace=web&names=APP_URL,…",
-			},
-			BAD_REQUEST,
-		);
+	const env = z.enum(VAULT_ENVS).nullable().safeParse(url.searchParams.get("env"));
+	if (!names.success || !workspace.success || !env.success)
+		return answer({ error: MALFORMED }, BAD_REQUEST);
+
 	const pulled = await models.vault.pull({
 		token: bearerOf(request.headers),
+		env: env.data,
 		workspace: workspace.data,
 		names: names.data,
 		key,
 		origin: originOf(request.headers),
 	});
-	if (pulled === null) return answer({ error: "Unknown or revoked token" }, UNAUTHORIZED);
+	if (pulled === null) return answer({ error: REFUSED }, UNAUTHORIZED);
+	if (pulled === "ambiguous") return answer({ error: AMBIGUOUS }, BAD_REQUEST);
 	return answer(pulled, OK);
 }
+
+/** What a malformed query is told. */
+const MALFORMED =
+	"Ask for the settings by name, in an environment, for a workspace or none: ?env=local&workspace=web&names=APP_URL,…";
+
+/** What a token that may not pull is told. */
+const REFUSED = "Unknown or revoked token, or one that does not pull this environment";
+
+/** What a token for several environments is told when the query names none. */
+const AMBIGUOUS = `This token pulls several environments: name one, ?env=${VAULT_ENVS.join("|")}`;
 
 const OK = 200;
 const BAD_REQUEST = 400;

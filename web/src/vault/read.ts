@@ -28,8 +28,8 @@ import { originOf } from "@/vault/origin";
 export type People = Record<string, Person>;
 
 /**
- * One environment's page: its entries, every declared workspace, its tokens (newest first), and
- * who changed them.
+ * One environment's page: its entries, every declared workspace, the tokens that pull it, alone or
+ * with others (newest first), and who changed them.
  */
 export type VaultPage = {
 	entries: VaultEntry[];
@@ -62,7 +62,7 @@ export async function readVault({
 		models.vault.workspaces(),
 		models.vault.tokens(),
 	]);
-	const own = tokens.filter((token) => token.env === env);
+	const own = tokens.filter((token) => token.envs.includes(env));
 	const ids = [
 		...entries.map((entry) => entry.updatedBy),
 		...own.flatMap((token) => [token.createdBy, token.revokedBy]),

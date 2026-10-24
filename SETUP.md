@@ -25,7 +25,8 @@ ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside se
 ```
 
 1. On that page (sign in first if asked), name the token for the machine (`Sara's laptop`) and
-   create it. It is shown once: copy it before closing the dialog.
+   create it, with Local picked (and another environment too only if this machine pulls its
+   settings). It is shown once: copy it before closing the dialog.
 2. Put it in the root `.env` as `VAULT_TOKEN=xv_…`.
 3. Run `./start.sh` again. It fills the env files, starts the Docker services (Temporal, r2dev,
    LiveKit, WAHA) and every workspace's dev task.
@@ -122,10 +123,8 @@ the engine alone: [engine/README.md](engine/README.md).
 
 ## Troubleshooting
 
-- **`VAULT_TOKEN pulls production's settings`**: the token was made on another environment's
-  tab. Make one on Local.
-- **`could not pull the vault: The vault at … answered 401`**: the token was revoked, or
-  mistyped. Make a new one.
+- **`could not pull the vault: The vault at … answered 401`**: the token was revoked, mistyped,
+  or does not pull Local. Make a new one, with Local picked.
 - **A setting is still empty after a pull**: the vault has no value for it in that workspace,
   nor for every workspace; or the example does not declare it, so it is never asked for.
 - **Temporal rejects the engine's key**: the engine or web holds an old one. `./start.sh` copies
