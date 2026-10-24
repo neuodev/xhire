@@ -879,6 +879,21 @@
 				"do": "ضبط ميزانية <b>{role}</b>",
 				"ask": "ضبط ميزانية <b>{role}</b>؟"
 			},
+			"find-assessments": {
+				"doing": "يبحث عن اختبارات تناسب <b>{role}</b>",
+				"done": "وجد {count, plural, one {اختبارًا واحدًا} two {اختبارين} few {{shown} اختبارات} many {{shown} اختبارًا} other {{shown} اختبار}} لـ<b>{role}</b>",
+				"do": "البحث عن اختبارات تناسب <b>{role}</b>"
+			},
+			"choose-assessment": {
+				"doing": "يختار اختبارًا لـ<b>{role}</b>",
+				"done": "اختار اختبارًا لـ<b>{role}</b>",
+				"do": "اختيار اختبار لـ<b>{role}</b>"
+			},
+			"edit-assessment": {
+				"doing": "يعدّل اختبار <b>{role}</b>",
+				"done": "عدّل اختبار <b>{role}</b>",
+				"do": "تعديل اختبار <b>{role}</b>"
+			},
 			"publish-job": {
 				"doing": "ينشر <b>{role}</b>",
 				"done": "نشر <b>{role}</b>",

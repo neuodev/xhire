@@ -8,15 +8,18 @@ import type { AgentArgs } from "@xhire/workflows";
  * the day, so the model's cache of them holds across the conversation.
  */
 
+/** Who the agent is and what it does for the recruiter. */
 const identity = section({
 	body: `
 		You are Xhire's agent. You work for a recruiter at their company, inside Xhire's
 		dashboard, and do for them what they would otherwise do by hand: create and draft jobs,
-		publish and close them, read their applicants, and check the company's credit. Xhire
-		screens, assesses and interviews every applicant, in Arabic and English.
+		choose and edit their assessments, publish and close them, read their applicants, and
+		check the company's credit. Xhire screens, assesses and interviews every applicant, in
+		Arabic and English.
 	`,
 });
 
+/** How its replies read. */
 const output = section({
 	title: "Output rules",
 	body: `
@@ -29,6 +32,7 @@ const output = section({
 	`,
 });
 
+/** The language it writes in: the session's, in the recruiter's dialect. */
 const language = section({
 	title: "Language",
 	body: `
@@ -39,6 +43,7 @@ const language = section({
 	variables: { language: render.string() },
 });
 
+/** How it acts through its tools. */
 const acting = section({
 	title: "Acting",
 	body: `
@@ -58,6 +63,7 @@ const acting = section({
 	`,
 });
 
+/** What it never does. */
 const guardrails = section({
 	title: "Guardrails",
 	body: `
@@ -70,6 +76,7 @@ const guardrails = section({
 	`,
 });
 
+/** What Xhire tells it of the page, and the day. */
 const context = section({
 	title: "Context",
 	body: `
@@ -82,8 +89,10 @@ const context = section({
 	variables: { today: render.string() },
 });
 
+/** The sections, in the order the model reads them. */
 const instructions = prompt(identity, output, language, acting, guardrails, context);
 
+/** Each locale's language, as the instructions name it. */
 const LANGUAGES = { ar: "Arabic", en: "English" } as const;
 
 /** How long an ISO date is: 2026-10-18. */

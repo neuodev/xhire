@@ -73,7 +73,7 @@ describe("update-job, set-location, set-skills", () => {
 		const made = await draft();
 
 		await complete(made);
-		const job = await getJob.run(made.context, { jobId: made.jobId });
+		const { job } = await getJob.run(made.context, { jobId: made.jobId });
 
 		expect(job).toMatchObject({
 			role: "Staff Software Engineer",
@@ -91,11 +91,11 @@ describe("update-job, set-location, set-skills", () => {
 		if (!("matches" in offered)) throw new Error("Nasr should match several places");
 		const [first] = offered.matches;
 		if (first === undefined) throw new Error("a match expected");
-		expect((await getJob.run(context, { jobId })).location).toBeNull();
+		expect((await getJob.run(context, { jobId })).job.location).toBeNull();
 
 		await setLocation.run(context, { jobId, place: "Nasr", locationId: first.id });
 
-		expect((await getJob.run(context, { jobId })).location?.id).toBe(first.id);
+		expect((await getJob.run(context, { jobId })).job.location?.id).toBe(first.id);
 	});
 
 	it("adds a place and a skill it does not know as the organisation's own", async () => {

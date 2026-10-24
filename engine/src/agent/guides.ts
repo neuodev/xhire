@@ -19,10 +19,14 @@ const jobDrafting = section({
 		   involves and what the ideal candidate brings. Save it, then ask what to change.
 		5. Skills: propose five to eight skills for the role, most important first. Save them,
 		   then ask what to change.
-		6. Budget: offer to set the most candidates the job takes through each stage: candidate
+		6. Assessment: the take-home candidates do after the screening interview, chosen from our
+		   library and editable. Offer the best fits from find-assessments, each in one line, and
+		   choose the one the recruiter picks. Then offer to change its title, brief, time or the
+		   checks we grade against, which candidates never see; publishing needs at least one.
+		7. Budget: offer to set the most candidates the job takes through each stage: candidate
 		   analysis, the screening interview, the assessment and the technical interview. It is
 		   optional; without it, only the company's credit limits the job.
-		7. Done: say the job is ready, and offer to publish it.
+		8. Done: say the job is ready, and offer to publish it.
 		Save every detail in the same turn the recruiter gives it, before you reply; details for
 		a later step are saved at once, and that step skipped when you reach it. Save only what
 		the recruiter said and the description and skills you drafted; never guess any other

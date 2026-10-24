@@ -14,6 +14,7 @@ import type { Call, Item } from "@/components/agent/items";
 /** Where a call stands: running, done, refused by the recruiter, or failed. */
 export type CallState = "running" | "done" | "refused" | "failed";
 
+/** Where the call stands, from the recruiter's decision on it and its result. */
 export function stateOf(call: Call): CallState {
 	if (call.decision === false) return "refused";
 	if (call.result === null) return "running";
@@ -31,6 +32,9 @@ export const TOOLS = [
 	"set-location",
 	"set-skills",
 	"set-budget",
+	"find-assessments",
+	"choose-assessment",
+	"edit-assessment",
 	"publish-job",
 	"close-job",
 	"list-applicants",
@@ -38,8 +42,10 @@ export const TOOLS = [
 	"get-billing",
 ] as const;
 
+/** A tool the page words, or "unknown". */
 export type Tool = (typeof TOOLS)[number] | "unknown";
 
+/** The tool a call is to, as the page words it. */
 export function toolOf(call: Call): Tool {
 	const tool = TOOLS.find((known) => known === call.tool);
 	if (tool === undefined) return "unknown";
@@ -61,14 +67,15 @@ export function jobOf(call: Call): JobSnapshot | null {
 	return jobIn(call.result.output);
 }
 
-/** The job a tool's output holds, whole or as publish-job's `job`; null for none. */
+/**
+ * The job a tool's output holds, whole or as its `job` (publish-job's, or beside the job's
+ * assessment); null for none.
+ */
 function jobIn(output: unknown): JobSnapshot | null {
 	const job = JobSnapshotSchema.safeParse(output);
 	if (job.success) return job.data;
-	const published = z
-		.looseObject({ published: z.literal(true), job: JobSnapshotSchema })
-		.safeParse(output);
-	if (published.success) return published.data.job;
+	const held = z.looseObject({ job: JobSnapshotSchema }).safeParse(output);
+	if (held.success) return held.data.job;
 	return null;
 }
 
@@ -108,7 +115,7 @@ export function valuesOf(call: Call): {
 	};
 }
 
-/** How many a call found: the jobs it listed, or every applicant to a job. */
+/** How many a call found: the jobs or assessments it listed, or every applicant to a job. */
 function countOf(jobs: unknown[] | undefined, applicants: { total: number } | undefined) {
 	if (jobs !== undefined) return jobs.length;
 	if (applicants !== undefined) return applicants.total;
@@ -124,6 +131,7 @@ export const JOB_FIELDS = [
 	"workplace",
 ] as const;
 
+/** The fields an update-job call sent, in the form's order. */
 export function fieldsOf(call: Call): (typeof JOB_FIELDS)[number][] {
 	const input = z.looseObject({}).safeParse(call.input);
 	if (!input.success) return [];
@@ -166,6 +174,7 @@ export function titlesOf(items: Item[]): Map<string, string | null> {
 	return new Map(items.flatMap(titled));
 }
 
+/** The jobs an item names, with their titles: a job card's, a call's job, or the jobs it listed. */
 function titled(item: Item): [string, string | null][] {
 	if (item.kind === "job") return [[item.job.id, item.job.role]];
 	if (item.kind !== "tool") return [];

@@ -86,8 +86,8 @@ function toPatch(values: AssessmentValues, saved: AssessmentValues): AssessmentP
  * A draft's assessment, edited by hand: every change saves itself, and the server answers with
  * the assessment as it now stands, the company's own copy after the first edit of ours. Choosing
  * another or restoring ours saves any edit waiting first, so it never lands on the next one, and
- * a save answering after the switch is ignored. `ensureJob` is the draft's id, creating it on a
- * new job's page.
+ * a save answering after the switch is ignored. What our agent saves comes in through `take`.
+ * `ensureJob` is the draft's id, creating it on a new job's page.
  */
 export function useAssessment({
 	initial,
@@ -122,14 +122,22 @@ export function useAssessment({
 		return form.submit();
 	}
 
-	/** Saves what waits, then puts the assessment `act` answers in the form's place. */
-	async function replace(act: (jobId: string) => Promise<Assessment>) {
-		await flush();
-		const next = await act(await ensureJob());
-		switches.current += 1;
+	/**
+	 * Takes the assessment as saved elsewhere: by our agent, or by choosing or restoring one. The
+	 * same one edited fills the fields not being edited; another one starts the form over.
+	 */
+	function take(next: Assessment | null) {
 		setAssessment(next);
 		setMissing(null);
+		if (isEdited(assessment, next)) return form.merge(toValues(next));
+		switches.current += 1;
 		form.reset(toValues(next));
+	}
+
+	/** Saves what waits, then takes the assessment `act` answers. */
+	async function replace(act: (jobId: string) => Promise<Assessment>) {
+		await flush();
+		take(await act(await ensureJob()));
 	}
 
 	return {
@@ -140,9 +148,22 @@ export function useAssessment({
 		missing,
 		setMissing,
 		flush,
+		take,
 		choose: (id: string) => replace((jobId) => chooseAssessment(jobId, id)),
 		restore: () => replace(restoreAssessment),
 	};
+}
+
+/**
+ * Whether `next` is `current` as edited since: the same one, or the company's copy an edit made
+ * of ours.
+ *
+ *   ours "a1" → the company's "c1" made of it (basedOn "a1"): edited
+ *   the company's "c1" → ours "a1" (restored): another one
+ */
+function isEdited(current: Assessment | null, next: Assessment | null): boolean {
+	if (current === null || next === null) return false;
+	return next.id === current.id || next.basedOn === current.id;
 }
 
 /** A draft's assessment as it is edited (useAssessment). */
