@@ -1,7 +1,7 @@
 import { safeAsync, type UserId } from "@xhire/common";
 import type { ReactNode } from "react";
 
-import { isAdmin } from "@/auth/admin";
+import { inManagement } from "@/auth/management";
 import { requireRecruiter } from "@/auth/recruiter";
 import { AgentBar, AgentDock } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
@@ -9,7 +9,8 @@ import { RecruiterSidebar } from "@/components/sidebar";
 
 /**
  * The recruiter's side: their organization's jobs and settings, beside their sidebar, which shows
- * one of our admins the way to /admin too, and the bar under the page their agent is opened from.
+ * a member of management the way to /admin too, and the bar under the page their agent is opened
+ * from.
  */
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
 	const recruiter = await requireRecruiter();
@@ -28,7 +29,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
  * hides it rather than breaking the recruiter's side; /admin checks again on its own.
  */
 async function showsAdmin(userId: UserId): Promise<boolean> {
-	const admin = await safeAsync(() => isAdmin(userId));
-	if (admin.errored()) return false;
-	return admin.unwrap();
+	const member = await safeAsync(() => inManagement(userId));
+	if (member.errored()) return false;
+	return member.unwrap();
 }

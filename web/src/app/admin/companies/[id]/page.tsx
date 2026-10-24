@@ -2,7 +2,7 @@ import { asOrgId, route } from "@xhire/common";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { CompanyCredit, Members } from "@/components/admin/company";
 import { History } from "@/components/billing/history";
 import { Usage } from "@/components/billing/usage";
@@ -11,11 +11,11 @@ import { USAGE_DAYS } from "@/server/billing";
 import { readCompany } from "@/server/companies";
 
 /**
- * One company, for our admins: its credit and the way to give it more, its members, what it
+ * One company, for management: its credit and the way to give it more, its members, what it
  * spent per job and stage lately, and its latest transactions, as its recruiters see them.
  */
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
-	await requireAdmin();
+	await requireManagement();
 	const t = await getTranslations("admin");
 	const orgId = asOrgId((await params).id);
 	if (orgId === null) notFound();

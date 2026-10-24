@@ -2,19 +2,19 @@ import type { PostSummary } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { NewPost } from "@/components/posts/create";
 import { EmptyBlog, PostRows } from "@/components/posts/list";
 
 /**
- * Our blog's posts, as our admins write them, the way to start one in the navbar: every post,
+ * Our blog's posts, as management writes them, the way to start one in the navbar: every post,
  * the last changed first, each opening its editor; until there is one, the page introduces the
  * blog instead, in the middle of the space under the navbar. Read on every visit, not from the
  * public blog's cache.
  */
 export default async function AdminBlogPage() {
-	await requireAdmin();
+	await requireManagement();
 	const t = await getTranslations("admin.blog");
 	const posts = await models.posts.list();
 

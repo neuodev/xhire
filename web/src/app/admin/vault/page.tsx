@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { ButtonLink } from "@/components/common/button";
 import { Navbar } from "@/components/navbar";
 import { Entries } from "@/components/vault/entries";
@@ -34,7 +34,7 @@ const SearchSchema = z.object({
 
 /**
  * Our vault, one environment at a time: its settings, secrets and variables, to add, change,
- * generate and remove, and the tokens that pull them. Every visit is logged as the admin's view of
+ * generate and remove, and the tokens that pull them. Every visit is logged as the member's view of
  * the environment; the access log is a link away.
  *
  * The title and the environments render at once; the environment's contents stream in behind a
@@ -45,7 +45,7 @@ export default async function VaultPage({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const t = await getTranslations("admin.vault");
 	const { env, token } = SearchSchema.parse(await searchParams);
 

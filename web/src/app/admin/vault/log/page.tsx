@@ -2,7 +2,7 @@ import { route } from "@xhire/common";
 import { LOG_RETENTION_DAYS } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { LogFilters } from "@/components/vault/filters";
 import { AccessLog } from "@/components/vault/log";
@@ -19,7 +19,7 @@ export default async function VaultLogPage({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-	await requireAdmin();
+	await requireManagement();
 	const t = await getTranslations("admin.vault");
 	const { env, action, page } = LogQuerySchema.parse(await searchParams);
 	const filter = { env, action };

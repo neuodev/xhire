@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { CompanyList, CompanySearch } from "@/components/admin/companies";
 import { Navbar } from "@/components/navbar";
 import { listCompanies } from "@/server/companies";
@@ -23,7 +23,7 @@ export default async function AdminPage({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-	await requireAdmin();
+	await requireManagement();
 	const t = await getTranslations("admin.companies");
 	const { query, page } = SearchSchema.parse(await searchParams);
 	const list = await listCompanies({ query, page });
