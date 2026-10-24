@@ -19,7 +19,7 @@ import {
 } from "@/components/common/modal";
 import { useErrorMessage } from "@/components/vault/fields";
 import { KindChips } from "@/components/vault/kind";
-import { WorkspaceChips } from "@/components/vault/picker";
+import { WorkspacesProperty } from "@/components/vault/picker";
 import { EntryFormSchema, NEW_ENTRY } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
@@ -148,11 +148,10 @@ function AddForm({
 			<ModalNote text={note.text} tone={note.tone} />
 			<ModalProperties>
 				<KindChips kind={kind} onKind={(chosen) => form.set("kind", chosen)} />
-				<WorkspaceChips
+				<WorkspacesProperty
 					workspaces={workspaces}
 					chosen={form.state.workspaces}
 					onChosen={(chosen) => form.set("workspaces", chosen)}
-					several
 				/>
 			</ModalProperties>
 		</Modal>

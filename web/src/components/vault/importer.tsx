@@ -12,17 +12,17 @@ import { Modal, ModalActions, ModalNote, ModalProperties } from "@/components/co
 import { type Bulk, MAX_BULK_SETTINGS, readBulk } from "@/components/vault/bulk";
 import { EnvEditor } from "@/components/vault/editor";
 import { KindChips } from "@/components/vault/kind";
-import { WorkspaceChips } from "@/components/vault/picker";
+import { WorkspacesProperty } from "@/components/vault/picker";
 import { importEntries } from "@/server/vault";
 
 /** How many problems the form lists by line; the rest are counted. */
 const PROBLEMS_SHOWN = 5;
 
 /**
- * Imports many settings at once from an env file pasted into a code editor (editor.tsx), for one
- * workspace or every one, read as it is typed: how many are new and how many replace an entry for
- * exactly that workspace, and each line's problem. Nothing is sent while a line has one. Each
- * opening starts empty (a new key).
+ * Imports many settings at once from an env file pasted into a code editor (editor.tsx), for the
+ * workspaces picked, or every one, read as it is typed: how many are new and how many replace an
+ * entry for exactly those workspaces, and each line's problem. Nothing is sent while a line has
+ * one. Each opening starts empty (a new key).
  */
 export function ImportEntries({
 	env,
@@ -65,12 +65,12 @@ export function ImportEntries({
 /**
  * The import in Linear's wide dialog: what it does; the env file, in its editor; how many
  * settings are new and how many replace one, and each line's problem; then the kind new ones are
- * added as and the workspace they are for, as chips.
+ * added as, as chips, and the workspaces they are for, as pills.
  *   [Vault › Production › Import settings]
  *   Paste an env file, one KEY=value per line. A name Production already has takes the new value.
  *   ┌ 1  APP_URL=https://xhire.net                                  ┐
  *   New: 1 · Replaced: 0
- *   [⚿ Secret] [◇ Variable]   [✓ Every workspace] [agents] [engine]
+ *   [⚿ Secret] [◇ Variable]   (agents) (engine) +
  *   ─────────────────────────────── (Cancel) (Import)
  */
 function ImportForm({
@@ -90,7 +90,7 @@ function ImportForm({
 	const router = useRouter();
 	const [text, setText] = useState("");
 	const [kind, setKind] = useState<VaultKind>("secret");
-	const [workspace, setWorkspace] = useState<string | null>(null);
+	const [chosen, setChosen] = useState<string[]>([]);
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const bulk = useMemo(() => readBulk(text), [text]);
@@ -101,7 +101,7 @@ function ImportForm({
 		event.preventDefault();
 		if (!ready(bulk)) return;
 		setBusy(true);
-		const imported = await safeAsync(() => importEntries({ env, kind, workspace, text }));
+		const imported = await safeAsync(() => importEntries({ env, kind, workspaces: chosen, text }));
 		setBusy(false);
 		if (imported.errored()) return setFailure(t("errors.failed"));
 		const outcome = imported.unwrap();
@@ -136,17 +136,12 @@ function ImportForm({
 				describe={(problem) => t(`import.problems.${problem}`)}
 				onChange={setText}
 			/>
-			<Summary bulk={bulk} entries={entries} workspace={workspace} />
+			<Summary bulk={bulk} entries={entries} chosen={chosen} />
 			<Problems bulk={bulk} />
 			<ModalNote text={failure} tone="error" />
 			<ModalProperties>
 				<KindChips kind={kind} onKind={setKind} />
-				<WorkspaceChips
-					workspaces={workspaces}
-					chosen={listOf(workspace)}
-					onChosen={(chosen) => setWorkspace(onlyOf(chosen))}
-					several={false}
-				/>
+				<WorkspacesProperty workspaces={workspaces} chosen={chosen} onChosen={setChosen} />
 			</ModalProperties>
 		</Modal>
 	);
@@ -161,42 +156,30 @@ function ready(bulk: Bulk): boolean {
 	return bulk.problems.length === 0 && count > 0 && count <= MAX_BULK_SETTINGS;
 }
 
-/** The import's workspace as the picker's list: none for every workspace. */
-function listOf(workspace: string | null): string[] {
-	if (workspace === null) return [];
-	return [workspace];
-}
-
-/** The picker's one workspace, or null for every workspace. */
-function onlyOf(chosen: string[]): string | null {
-	const first = chosen.at(0);
-	if (first === undefined) return null;
-	return first;
-}
-
 /**
- * Whether the entry is for exactly the import's workspace: that one alone, or, for every
- * workspace, none.
- *   ["web"], "web" → true;  [], null → true;  ["web", "engine"], "web" → false
+ * Whether the entry is for exactly the import's workspaces, in any order: the same ones, or, for
+ * every workspace, none.
+ *   ["web"], ["web"] → true;  [], [] → true;  ["engine", "web"], ["web", "engine"] → true
+ *   ["engine", "web"], ["web"] → false
  */
-function forExactly(entry: VaultEntry, workspace: string | null): boolean {
-	if (workspace === null) return entry.workspaces.length === 0;
-	return entry.workspaces.length === 1 && entry.workspaces.includes(workspace);
+function forExactly(entry: VaultEntry, chosen: readonly string[]): boolean {
+	if (entry.workspaces.length !== chosen.length) return false;
+	return chosen.every((name) => entry.workspaces.includes(name));
 }
 
 /**
- * How many settings are new and how many replace the entry for exactly the import's workspace;
+ * How many settings are new and how many replace the entry for exactly the import's workspaces;
  * or, past the limit, that there are too many. Counts are passed as text, so they keep Western
  * digits in Arabic.
  */
 function Summary({
 	bulk,
 	entries,
-	workspace,
+	chosen,
 }: {
 	bulk: Bulk;
 	entries: VaultEntry[];
-	workspace: string | null;
+	chosen: string[];
 }) {
 	const t = useTranslations("admin.vault.import");
 	if (bulk.settings.length === 0) return null;
@@ -206,7 +189,7 @@ function Summary({
 				{t("tooMany", { max: String(MAX_BULK_SETTINGS) })}
 			</p>
 		);
-	const names = entries.filter((entry) => forExactly(entry, workspace)).map((entry) => entry.name);
+	const names = entries.filter((entry) => forExactly(entry, chosen)).map((entry) => entry.name);
 	const replaced = bulk.settings.filter((setting) => names.includes(setting.name)).length;
 	const added = bulk.settings.length - replaced;
 	return (
