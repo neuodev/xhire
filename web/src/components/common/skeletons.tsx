@@ -38,8 +38,8 @@ export function PageSkeleton({
 	);
 }
 
-/** The page's column while it loads, with no navbar: for a page without one (a public job). */
-export function ColumnSkeleton({
+/** The page's column while it loads: its title, then `children`. */
+function ColumnSkeleton({
 	width = "wide",
 	children,
 }: {
@@ -82,6 +82,7 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
 	);
 }
 
+/** A row: its title and detail, then a short value at its end. */
 function RowSkeleton() {
 	return (
 		<li className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4 last:border-b-0">
