@@ -1,20 +1,23 @@
 import { type Locale, route } from "@xhire/common";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PenLine } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { readerInManagement } from "@/auth/management";
 import { Body } from "@/blog/body";
 import { Contents } from "@/components/blog/contents";
 import { Cover } from "@/components/blog/cover";
 import { PostDate, ReadingTime, Tags } from "@/components/blog/meta";
+import { ButtonLink } from "@/components/common/button";
 import { direction } from "@/i18n/config";
 import type { BlogPost, BlogText } from "@/server/blog";
 
 /**
  * A post, read in one of its languages (`locale`, which may not be the page's: an English
  * reader of a post written only in Arabic reads it in Arabic, right to left): the way back to
- * the list, its title over its preview image, then its body beside its table of contents, which
- * stays in view on wide screens and gives way to the text on narrow ones.
+ * the list (and, for management, to its editor), its title over its preview image, then its
+ * body beside its table of contents, which stays in view on wide screens and gives way to the
+ * text on narrow ones.
  */
 export async function Article({
 	post,
@@ -28,7 +31,10 @@ export async function Article({
 	const t = await getTranslations({ locale, namespace: "blog" });
 	return (
 		<div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-6 py-12 md:py-16">
-			<Back />
+			<nav className="flex h-5 items-center justify-between gap-4">
+				<Back />
+				<EditPost postId={post.id} />
+			</nav>
 			<article lang={locale} dir={direction(locale)} className="flex flex-col gap-10">
 				<Hero post={post} locale={locale} text={text} />
 				<Cover image={text.image} eager className="rounded-lg border border-hairline" />
@@ -62,7 +68,29 @@ async function Back() {
 	);
 }
 
-/** A post's head: its topics, title and description, and when it went public and its length. */
+/**
+ * The way to the post's editor in /admin, for members of the management organization only, in
+ * any role (anyone else sees nothing): a
+ * small button at the end of the row the way back starts, as Linear offers it on a document. It
+ * keeps to that row's height, so the page does not move for whoever sees it.
+ */
+async function EditPost({ postId }: { postId: string }) {
+	if (!(await readerInManagement())) return null;
+	const t = await getTranslations("blog");
+	return (
+		<ButtonLink
+			href={route("adminPost", { id: postId })}
+			variant="secondary"
+			track="blog-edit"
+			className="-my-1.5 h-7 px-2.5"
+		>
+			<PenLine aria-hidden className="size-3.5 text-mute" />
+			{t("edit")}
+		</ButtonLink>
+	);
+}
+
+/** A post's head:its topics, title and description, and when it went public and its length. */
 function Hero({ post, locale, text }: { post: BlogPost; locale: Locale; text: BlogText }) {
 	return (
 		<header className="flex max-w-4xl flex-col gap-4">
