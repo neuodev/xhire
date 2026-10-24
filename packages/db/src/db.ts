@@ -1,3 +1,8 @@
+/**
+ * The database as Kysely sees it: every table's columns (`Tables`), the Kysely instance the
+ * models query through (`db`), and `batch()`, which runs several writes atomically on D1.
+ * Plus `rowid` and `matchRank()`, the two pieces of SQL the models order by.
+ */
 import type { Locale, Stage } from "@xhire/common";
 import {
 	CamelCasePlugin,
@@ -30,380 +35,731 @@ import type { VaultAction, VaultEnv, VaultKind } from "@/schemas/vault";
  * with the models' zod schemas: these types describe the SQL, not what comes back from it.
  */
 export type Tables = {
+	/** Places jobs and candidates are in: Egypt's, seeded, and organizations' own (0001_init.sql). */
 	locations: {
+		/** A UUID. */
 		id: string;
+		/** "governorate" or "district" from our seeded list (0002_egypt.sql), or "custom". */
 		kind: Location["kind"];
+		/** The governorate a district lies in; null for any other kind. */
 		parentId: string | null;
+		/** The organization that added a custom place: "org_2Z8s…"; null for the seeded list. */
 		orgId: string | null;
-		/** JSON text, written with JSON.stringify and read through LocationSchema. */
+		/** Its name per language, as JSON text (LocationSchema): {"ar": …, "en": "Cairo"}. */
 		name: string;
+		/** Other spellings per language, as JSON text: {"ar": [], "en": ["Madinet Nasr"]}. */
 		aliases: Generated<string>;
+		/** Every name and alias, normalized by searchable() in @xhire/common: "… nasr city". */
 		search: string;
+		/** Its latitude, from -90 to 90: 30.0444; null when unknown, as is its longitude. */
 		latitude: number | null;
+		/** Its longitude, from -180 to 180: 31.2357; null when unknown, as is its latitude. */
 		longitude: number | null;
+		/** When it was added, in milliseconds. */
 		createdAt: number;
 	};
+	/** Take-homes: curated by us, or generated for an organization (0032_curated_assessments.sql). */
 	assessments: {
+		/** A UUID. */
 		id: string;
+		/** The organization a generated one is for: "org_2Z8s…"; null for a curated one, shared. */
 		orgId: string | null;
+		/** A curated one's folder, locally and in R2: "sticky-notes-board"; null for a generated one. */
 		slug: string | null;
+		/** The public take-home a curated one was rewritten from; null for a generated one. */
 		url: string | null;
+		/** Its title: "Sticky Notes Board". */
 		title: string;
+		/** What it tests, in the recruiter's words. */
 		focus: string;
+		/** Markdown shown to the candidate; null for a generated one until it is generated. */
 		instructions: string | null;
+		/** The expected time to complete, in minutes: 240; null when untimed. */
 		durationMinutes: number | null;
+		/** The work it mainly tests: "backend", "data-engineering"; null for a generated one. */
 		category: Assessment["category"];
+		/** "easy" fits a junior, "medium" a mid-level, "hard" a senior; null for a generated one. */
 		difficulty: Assessment["difficulty"];
-		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		/** Its topics, as JSON text read through AssessmentSchema: ["rest-api", "concurrency"]. */
 		tags: string | null;
-		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		/** The levels its brief names, as JSON text read through AssessmentSchema: ["senior"]. */
 		levels: string | null;
-		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		/** The grader's checks, as JSON text read through AssessmentSchema; never shown. */
 		rubric: string | null;
-		/** JSON text, written with JSON.stringify and read through AssessmentSchema. */
+		/** The data files the candidate receives, as JSON text: ["data/sales.csv"]. */
 		dataFiles: string | null;
+		/** How well it holds up as a take-home, from 1 to 5; null for a generated one. */
 		quality: number | null;
+		/** When it was added, in milliseconds. */
 		createdAt: number;
+		/** When it last changed, in milliseconds. */
 		updatedAt: number;
 	};
+	/** Organizations' jobs, drafted with our agent, then opened and closed (0001_init.sql). */
 	jobs: {
+		/** A UUID. */
 		id: string;
+		/** The organization hiring: "org_2Z8s…". */
 		orgId: string;
+		/** Its public link's code, xhire.net/<code>: seven base62 characters, "aB3dE9x", for life. */
 		code: string;
+		/** The recruiter who drafted it: "user_2Z8s…". */
 		createdBy: string;
+		/** "draft" until published, then "open", then "closed". */
 		status: Generated<Job["status"]>;
+		/** Its title: "Senior Backend Engineer"; null while a draft lacks it. */
 		role: string | null;
+		/** Markdown; null while a draft lacks it. */
 		description: string | null;
+		/** "intern", "junior", "mid", "senior", "lead" or "principal"; null while a draft lacks it. */
 		seniority: Job["seniority"];
+		/** "full-time", "part-time", "contract" or "internship"; null while a draft lacks it. */
 		employmentType: Job["employmentType"];
+		/** "on-site", "hybrid" or "remote"; null while a draft lacks it. */
 		workplace: Job["workplace"];
+		/** Where it is based (locations); null for a remote job open anywhere. */
 		locationId: string | null;
+		/** The take-home it sends candidates (assessments); null for none. */
 		assessmentId: string | null;
+		/** When it was drafted, in milliseconds. */
 		createdAt: number;
+		/** When it last changed, in milliseconds. */
 		updatedAt: number;
+		/** When it was published, in milliseconds; null while a draft. */
 		publishedAt: number | null;
+		/** When it was closed, in milliseconds; null unless closed. */
 		closedAt: number | null;
 	};
+	/** Skills: our catalogue (0003_skills.sql) and organizations' own (0001_init.sql). */
 	skills: {
+		/** A UUID. */
 		id: string;
+		/** "catalog" for our seeded catalogue, "custom" for an organization's own. */
 		kind: Skill["kind"];
+		/** The organization that added a custom skill: "org_2Z8s…"; null for the catalogue. */
 		orgId: string | null;
-		/** JSON text, written with JSON.stringify and read through SkillSchema. */
+		/** Its name per language, as JSON text (SkillSchema): {"ar": null, "en": "React"}. */
 		name: string;
+		/** Other ways people write it, per language, as JSON text: {"ar": [], "en": ["ReactJS"]}. */
 		aliases: Generated<string>;
+		/** Every name and alias, normalized by searchable(): "typescript ts type script". */
 		search: string;
+		/** Its logo: "https://cdn.simpleicons.org/typescript"; null for a skill with no brand. */
 		iconUrl: string | null;
+		/** When it was added, in milliseconds. */
 		createdAt: number;
 	};
-	jobSkills: { jobId: string; skillId: string; position: number };
+	/** The skills a job asks for, in the order the recruiter listed them (0001_init.sql). */
+	jobSkills: {
+		/** The job (jobs). */
+		jobId: string;
+		/** The skill (skills). */
+		skillId: string;
+		/** Its place in the job's list: 0 first. */
+		position: number;
+	};
+	/** Candidates' profiles, one per Clerk user, filled in at onboarding (0005_candidates.sql). */
 	candidates: {
+		/** Their Clerk user id: "user_2Z8s…". */
 		userId: string;
+		/** E.164: "+201001234567"; null only for those 0009 dropped, until they save it again. */
 		phone: string | null;
+		/** Where they live, on our list of Egypt's places, never an organization's own. */
 		locationId: string;
+		/** Their GitHub username, github.com/<github>: "sara-ali"; null when not given. */
 		github: string | null;
+		/** Their LinkedIn username, linkedin.com/in/<linkedin>: "sara-ali"; null when not given. */
 		linkedin: string | null;
+		/** Their portfolio, as an https URL: "https://behance.net/sara"; null when not given. */
 		portfolio: string | null;
+		/** Whole years of work in their field, 0 to 50; null only for those onboarded before 0008. */
 		experienceYears: number | null;
+		/** When they onboarded, in milliseconds. */
 		createdAt: number;
+		/** When their profile last changed, in milliseconds. */
 		updatedAt: number;
 	};
-	candidateSkills: { userId: string; skillId: string; position: number };
-	cvs: {
-		id: string;
+	/** A candidate's catalogue skills, strongest first (0008_candidate_experience.sql). */
+	candidateSkills: {
+		/** The candidate (candidates): "user_2Z8s…". */
 		userId: string;
+		/** The skill (skills), from our catalogue only. */
+		skillId: string;
+		/** Its place in their list: 0 first, their strongest. */
+		position: number;
+	};
+	/** Candidates' CVs, PDFs in the CVS bucket, one picked per application (0005_candidates.sql). */
+	cvs: {
+		/** A UUID. */
+		id: string;
+		/** The candidate (candidates): "user_2Z8s…". */
+		userId: string;
+		/** The file's key in the CVS bucket: "cvs/user_2Z8s…/3f9a….pdf". */
 		key: string;
+		/** The file's name as uploaded: "sara-ali-backend.pdf". */
 		name: string;
+		/** The file's size, in bytes: 182044. */
 		size: number;
+		/** The file's SHA-256, in lower-case hex; null only for CVs uploaded before 0006. */
 		sha256: string | null;
+		/** When it was uploaded, in milliseconds. */
 		createdAt: number;
+		/** When they removed it from their list, in milliseconds; null while it is on it. */
 		removedAt: Generated<number | null>;
 	};
+	/** Candidates' applications, one per candidate per job (0012_application_salary.sql). */
 	applications: {
+		/** A UUID. */
 		id: string;
+		/** The job (jobs). */
 		jobId: string;
+		/** The candidate (candidates): "user_2Z8s…". */
 		userId: string;
+		/** The CV as sent (cvs), kept here even once removed from their list. */
 		cvId: string;
+		/** The salary asked, in whole EGP a month, from: 20000. */
 		salaryMin: number;
+		/** The salary asked, in whole EGP a month, up to: 25000; salaryMin's for one figure. */
 		salaryMax: number;
+		/** When they applied, in milliseconds. */
 		createdAt: number;
 	};
+	/** What screening found about an application, one row per source (0013_screenings.sql). */
 	screenings: {
+		/** The application (applications). */
 		applicationId: string;
+		/** The source read: "linkedin", "cv" or "github". */
 		source: Screening["source"];
+		/** The version of the source's algorithm that wrote the row: 1. */
 		version: number;
-		/** JSON text, written with JSON.stringify and read through the source's report schema. */
+		/** Clef's answers and our measures, as JSON text read through the source's report schema. */
 		report: string;
+		/** When it was screened, in milliseconds. */
 		createdAt: number;
 	};
-	/** Every linkedin_* table's `raw` is JSON text: the actor's object, whole. */
+	/** A candidate's LinkedIn profile, as screening read it for an application (0030_linkedin.sql). */
 	linkedinProfiles: {
+		/** The application (applications); deleting the row takes every other linkedin_* row. */
 		applicationId: string;
+		/** The name in its address, linkedin.com/in/<username>: "sara-ali". */
 		username: string;
+		/** Their headline: "Backend Engineer at Paymob"; null when none. */
 		headline: string | null;
+		/** Their About section; null when empty. */
 		about: string | null;
+		/** The photo's URL; null when none. */
 		photo: string | null;
+		/** When the account was created, in milliseconds; null when unknown. */
 		registeredAt: number | null;
+		/** When the actors ran, in milliseconds. */
 		fetchedAt: number;
+		/** The profile actor's item, whole, its lists included, as JSON text. */
 		raw: string;
 	};
+	/** A position in a profile's experience section (0030_linkedin.sql). */
 	linkedinPositions: {
+		/** The profile (linkedinProfiles). */
 		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
 		position: number;
+		/** Its title: "Senior Backend Engineer"; null when none. */
 		title: string | null;
+		/** The company: "Paymob"; null when none. */
 		company: string | null;
+		/** "full-time", "freelance", …; null when none is stated or its label is a localised one. */
 		employmentType: LinkedinEmploymentType | null;
+		/** What they did there; null when none. */
 		description: string | null;
+		/** The month it started: "2024-04"; null when none. */
 		startMonth: string | null;
+		/** The month it ended: "2025-01"; null while it is current. */
 		endMonth: string | null;
+		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
+	/** A school in a profile's education section (0030_linkedin.sql). */
 	linkedinSchools: {
+		/** The profile (linkedinProfiles). */
 		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
 		position: number;
+		/** The school: "Cairo University"; null when none. */
 		name: string | null;
+		/** The degree: "BSc, Computer Science"; null when none. */
 		degree: string | null;
+		/** The month it started: "2016-09"; null when none. */
 		startMonth: string | null;
+		/** The month it ended: "2020-07"; null when none. */
 		endMonth: string | null;
+		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
-	linkedinSkills: { applicationId: string; position: number; name: string; raw: string };
+	/** A skill a profile lists (0030_linkedin.sql). */
+	linkedinSkills: {
+		/** The profile (linkedinProfiles). */
+		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
+		position: number;
+		/** The skill: "TypeScript". */
+		name: string;
+		/** The actor's object, whole, as JSON text. */
+		raw: string;
+	};
+	/** A recommendation a profile received, those with no text too (0030_linkedin.sql). */
 	linkedinRecommendations: {
+		/** The profile (linkedinProfiles). */
 		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
 		position: number;
+		/** Who wrote it: "Mona Hassan"; null when unknown. */
 		writer: string | null;
+		/** The writer's headline: "Engineering Manager at Paymob"; null when none. */
 		headline: string | null;
+		/** What they wrote; null when it has no text. */
 		text: string | null;
+		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
+	/** A profile's own posts and commented shares, from the last year (0030_linkedin.sql). */
 	linkedinPosts: {
+		/** The profile (linkedinProfiles). */
 		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
 		position: number;
+		/** The post's text; empty when it has none. */
 		text: string;
+		/** When it was posted, in milliseconds. */
 		postedAt: number;
+		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
+	/** A profile's comments on others' posts, from the last year (0030_linkedin.sql). */
 	linkedinComments: {
+		/** The profile (linkedinProfiles). */
 		applicationId: string;
+		/** Its place in the actor's list: 0 first. */
 		position: number;
+		/** The comment's text. */
 		text: string;
+		/** When it was posted, in milliseconds. */
 		postedAt: number;
+		/** The text of the post it is on; null when that has none. */
 		post: string | null;
+		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
+	/** What each request to a model cost, one row per request (0026_usage_agent.sql). */
 	modelUsage: {
+		/** A UUID from the engine's workflow, so recording it again writes the same row. */
 		id: string;
+		/** The organization charged for it: "org_2Z8s…". */
 		orgId: string;
+		/** The job it was spent on; null for none, or once the job is deleted. */
 		jobId: string | null;
+		/** The application it was spent on; null for none, or once the application is deleted. */
 		applicationId: string | null;
+		/** The agent session it was spent in; null for the other phases, or once it is gone. */
 		sessionId: string | null;
+		/** The phase it was spent in: "screening", "interview" or "agent". */
 		phase: ModelUsage["phase"];
+		/** The task within the phase: screening's "github-repository", the agent's "agent-turn". */
 		task: string;
+		/** "cloudflare", which runs Clef, or "anthropic", which runs Claude. */
 		provider: ModelUsage["provider"];
+		/** The model, by the name we call it: "clef", "claude-sonnet-5-5". */
 		model: string;
+		/** "direct", answered in the same call, or "batch", Anthropic's Batch API at half price. */
 		mode: ModelUsage["mode"];
+		/** The input tokens: 10000. */
 		inputTokens: number;
+		/** The output tokens: 4000. */
 		outputTokens: number;
+		/** The tokens written to the prompt cache. */
 		cacheWriteTokens: number;
+		/** The tokens read from the prompt cache. */
 		cacheReadTokens: number;
+		/** The model's list price for input, in USD per million tokens: 2. */
 		inputPrice: number;
+		/** The model's list price for output, in USD per million tokens: 10. */
 		outputPrice: number;
+		/** The model's list price for cache writes, in USD per million tokens. */
 		cacheWritePrice: number;
+		/** The model's list price for cache reads, in USD per million tokens. */
 		cacheReadPrice: number;
+		/**
+		 * What was billed, in USD: the tokens at those prices, halved for a batch. A batch of
+		 * 10,000 input and 4,000 output tokens → (10,000 × 2 + 4,000 × 10) / 1,000,000 × 0.5 = 0.03.
+		 */
 		costUsd: number;
+		/** The key, in the bucket, of the text the model read: "prompts/<application id>/….txt". */
 		prompt: string | null;
+		/** When the request was made, in milliseconds. */
 		createdAt: number;
 	};
+	/** Candidates' interviews, one of each kind per application (0020_interviews.sql). */
 	interviews: {
+		/** A UUID from the engine's workflow. */
 		id: string;
+		/** The application (applications). */
 		applicationId: string;
+		/** "screening" or "technical". */
 		kind: Interview["kind"];
+		/** "invited", then "completed" by the agent or "expired". */
 		status: Interview["status"];
+		/** The plan's key in the bucket: "interviews/<application id>/<id>/plan.json". */
 		plan: string;
+		/** When the engine invited them, in milliseconds. */
 		invitedAt: number;
+		/** The last moment they may join, in milliseconds: seven days after invitedAt. */
 		expiresAt: number;
+		/** When the candidate first joined, in milliseconds; null until they do. */
 		startedAt: number | null;
+		/** When it was completed or expired, in milliseconds; null while invited. */
 		endedAt: number | null;
+		/** Why the agent ended it: "covered", "out-of-time", …; null unless completed. */
 		endReason: Interview["endReason"];
 	};
+	/** An interview plan's sections, in the order the call takes them (0021_interview_sections.sql). */
 	interviewSections: {
+		/** A UUID from the engine's workflow, so writing the plan again writes the same row. */
 		id: string;
+		/** The interview (interviews). */
 		interviewId: string;
+		/** As the plan names it: "resume-walkthrough"; web names it in the candidate's language. */
 		name: string;
+		/** Its place in the interview: 0 first. */
 		position: number;
 	};
+	/** A section's questions, and where the call stands with each (0021_interview_sections.sql). */
 	interviewQuestions: {
+		/** A UUID from the engine's workflow, so writing the plan again writes the same row. */
 		id: string;
+		/** The section (interviewSections). */
 		sectionId: string;
+		/** Its place in its section: 0 first. */
 		position: number;
+		/** The question, as the agent asks it; never shown to the candidate. */
 		question: string;
+		/** "must", always asked, or "if-time", asked only while time is left. */
 		priority: InterviewQuestion["priority"];
+		/** The minutes the plan gives it: 3. */
 		minutes: number;
-		/** JSON arrays of strings, written with JSON.stringify and read through the model's schema. */
+		/** Follow-ups to dig in with, as a JSON array (the model's schema): ["Why that way?"]. */
 		followUps: string;
+		/** What a strong answer shows, never said aloud, as followUps: ["Concrete numbers"]. */
 		listenFor: string;
+		/** The agent's one-sentence recap of the answer, or why it skipped it; null until finished. */
 		recap: string | null;
-		/** JSON, as followUps; null until the question is finished. */
+		/** Whether it showed each listenFor point: [{"point":"…","shown":true}]; null until finished. */
 		heard: string | null;
+		/** "pending", "in-progress", "done" or "skipped". */
 		status: InterviewQuestion["status"];
+		/** When it was first asked, in milliseconds; null while pending. */
 		startedAt: number | null;
+		/** When it was done or skipped, in milliseconds; null until then. */
 		endedAt: number | null;
 	};
+	/** Recruiters' conversations with our agent, one workflow each (0025_agent_sessions.sql). */
 	agentSessions: {
+		/** A UUID; its workflow is agent-<id>. */
 		id: string;
+		/** The recruiter's organization: "org_2Z8s…". */
 		orgId: string;
+		/** The recruiter talking to the agent: "user_2Z8s…". */
 		userId: string;
+		/** What the history lists it as; null until the agent names it after the first exchange. */
 		title: string | null;
+		/** When it was started, in milliseconds. */
 		createdAt: number;
+		/** The time of its latest event, in milliseconds, which orders the history. */
 		updatedAt: number;
 	};
+	/** Everything said and done in a session, in order, one block each (0025_agent_sessions.sql). */
 	agentEvents: {
+		/** A UUID from the engine's workflow. */
 		id: string;
+		/** The session (agentSessions). */
 		sessionId: string;
+		/** Its place in the session, from 1, counted by the workflow so a retry keeps its own. */
 		seq: number;
+		/** The block's kind: "user-message", "tool-call", "thinking", …. */
 		kind: AgentBlockKind;
-		/** JSON text: the block without its kind, read through the model's schema. */
+		/** JSON text: the block without its kind, read through the model's schema: {"text":"Hi"}. */
 		body: string;
+		/** When it happened, in milliseconds. */
 		createdAt: number;
 	};
+	/** The agent's notes on an interview, never shown to the candidate (0022_interview_notes.sql). */
 	interviewNotes: {
+		/** A UUID. */
 		id: string;
+		/** The interview (interviews). */
 		interviewId: string;
+		/** The question it is about (interviewQuestions); null for the interview as a whole. */
 		questionId: string | null;
+		/** The note, in the agent's words. */
 		text: string;
+		/** When it was taken, in milliseconds. */
 		createdAt: number;
 	};
+	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */
 	jobBudgets: {
+		/** The job (jobs). */
 		jobId: string;
+		/** The stage capped: "candidate-analysis", "assessment", …. */
 		stage: Stage;
+		/** The cap, in candidates; 0 takes no one. 100 on candidate-analysis turns the 101st away. */
 		maxCandidates: number;
+		/** When the recruiter last set it, in milliseconds. */
 		updatedAt: number;
 	};
+	/** The technical interview questions recruiters pick from (0031_questions.sql). */
 	questions: {
+		/** A UUID. */
 		id: string;
+		/** "leetcode" or "custom". */
 		source: Question["source"];
+		/** The question's id at its source: LeetCode's slug, "two-sum". */
 		sourceId: string;
+		/** The number its source shows it under: "1" for Two Sum; null for a custom question. */
 		number: string | null;
+		/** Its title: "Two Sum". */
 		title: string;
+		/** "easy", "medium" or "hard". */
 		difficulty: Question["difficulty"];
-		/** JSON text, written with JSON.stringify and read through QuestionSchema. */
+		/** Its topics, as JSON text read through QuestionSchema: ["Array", "Hash Table"]. */
 		tags: string;
+		/** HTML, examples and constraints included; images are linked by their file name in R2. */
 		statement: string;
+		/** Markdown, its code included; null when it has none. */
 		solution: string | null;
 	};
+	/** The credit ledger: each movement of an organization's credit (0016_transactions.sql). */
 	transactions: {
+		/** A UUID. */
 		id: string;
+		/** The organization whose credit moved: "org_2Z8s…". */
 		orgId: string;
+		/** "purchase", "grant" or "charge". */
 		kind: Transaction["kind"];
+		/** Who moved it: "gateway" for a purchase, "system", or "admin" for an admin's grant. */
 		source: Transaction["source"];
+		/** "pending", then "settled" or "cancelled"; a grant is settled when it is made. */
 		status: Transaction["status"];
+		/** Signed whole piastres, 100 to the pound: +50000 adds 500 EGP, -800 takes 8 EGP. */
 		amount: number;
+		/** The gateway a purchase went through: "paymob"; null for other sources. */
 		gateway: string | null;
+		/** The payment's id at the gateway; null for other sources. */
 		gatewayReference: string | null;
+		/** The admin who gave a grant: "user_2Z8s…"; null for other sources. */
 		actorId: string | null;
+		/** Why the admin gave it; null for other sources. */
 		note: string | null;
+		/** The job a charge was for; null for other kinds, or once the job is deleted. */
 		jobId: string | null;
+		/** The application a charge was for; null for other kinds, or once it is deleted. */
 		applicationId: string | null;
+		/** The stage a charge pays for: "assessment"; null for other kinds. */
 		stage: Transaction["stage"];
+		/** When it was made, in milliseconds. */
 		createdAt: number;
+		/** When it was settled or cancelled, in milliseconds; null while pending. */
 		resolvedAt: number | null;
 	};
+	/** Our vault's settings, encrypted, per environment and workspaces (0028_vault_workspaces.sql). */
 	vaultEntries: {
+		/** A UUID. */
 		id: string;
+		/** "production", "staging" or "local". */
 		env: VaultEnv;
+		/** As an env file names it: "ANTHROPIC_API_KEY". */
 		name: string;
 		/** 1 when it is for some workspaces only (vaultEntryWorkspaces), 0 for every one. */
 		scoped: number;
+		/** "secret", never shown on the admin pages, or "variable". */
 		kind: VaultKind;
-		/** The value, encrypted (cipher.ts). */
+		/** The value, encrypted and bound to its env and name (cipher.ts): "3q2+7w….Yk9…". */
 		sealed: string;
+		/** What it is for, or where it came from; null for none. */
 		note: string | null;
+		/** The admin who made it: "user_2Z8s…". */
 		createdBy: string;
+		/** When it was made, in milliseconds. */
 		createdAt: number;
+		/** The admin who last changed it. */
 		updatedBy: string;
+		/** When it last changed, in milliseconds. */
 		updatedAt: number;
 	};
+	/** The workspaces vault entries can be for, the same in every env (0028_vault_workspaces.sql). */
 	vaultWorkspaces: {
+		/** Lower kebab-case, from a letter: "web", "job-board". */
 		name: string;
+		/** The admin who declared it: "user_2Z8s…". */
 		createdBy: string;
+		/** When it was declared, in milliseconds. */
 		createdAt: number;
 	};
+	/** The workspaces a scoped vault entry is for (0028_vault_workspaces.sql). */
 	vaultEntryWorkspaces: {
+		/** The entry (vaultEntries). */
 		entryId: string;
+		/** The workspace, by name (vaultWorkspaces): "agents". */
 		workspace: string;
 	};
+	/** The keys that pull an environment's vault entries, as ./start.sh does (0027_vault.sql). */
 	vaultTokens: {
+		/** A UUID. */
 		id: string;
+		/** Whose or what it is: "Ahmed's laptop". */
 		name: string;
+		/** The environment it pulls: "local". */
 		env: VaultEnv;
+		/** The token's SHA-256, in hex: all that is kept of it. */
 		hash: string;
+		/** The token's start, to tell it apart: "xv_3fA9kQ2z". */
 		hint: string;
+		/** The admin who made it: "user_2Z8s…". */
 		createdBy: string;
+		/** When it was made, in milliseconds. */
 		createdAt: number;
+		/** When it last pulled, in milliseconds; null until it has. */
 		lastUsedAt: number | null;
+		/** Who revoked it; null while it works. */
 		revokedBy: string | null;
+		/** When it was revoked, in milliseconds; null while it works. */
 		revokedAt: number | null;
 	};
+	/** The keys other apps publish to the blog with (0036_blog_tokens.sql). */
+	blogTokens: {
+		/** A UUID. */
+		id: string;
+		/** Whose or what it is: "xsocial". */
+		name: string;
+		/** The token's SHA-256, in hex: all that is kept of it. */
+		hash: string;
+		/** The token's start, to tell it apart: "xb_Lr7Wq0aP". */
+		hint: string;
+		/** The member of management who made it, and whom it acts as. */
+		createdBy: string;
+		/** When it was made, in milliseconds. */
+		createdAt: number;
+		/** When it last reached the blog; null until it has. */
+		lastUsedAt: number | null;
+		/** Who revoked it; null while it works. */
+		revokedBy: string | null;
+		/** When it was revoked; null while it works. */
+		revokedAt: number | null;
+	};
+	/** Our blog's posts, one per slug (0033_posts.sql). */
 	posts: {
+		/** A UUID. */
 		id: string;
+		/** Its address, xhire.net/blog/<slug>, the same in every language: "hiring-in-egypt". */
 		slug: string;
+		/** The revision the public reads (postRevisions); null while unpublished. */
 		revisionId: string | null;
+		/** When it is public from, in milliseconds: 1767225600000 (Jan 1st, 2026); null unpublished. */
 		publishAt: number | null;
-		/** JSON text, written and read through the model's AuthorIdsColumn. */
+		/** Its authors' user ids in byline order, as JSON text (AuthorIdsColumn): ["user_2a…"]. */
 		authors: Generated<string>;
+		/** The admin who started it: "user_2Z8s…". */
 		createdBy: string;
+		/** When it was started, in milliseconds. */
 		createdAt: number;
+		/** Who last changed it: a draft, its slug, or publishing. */
 		updatedBy: string;
+		/** When it last changed, in milliseconds. */
 		updatedAt: number;
 	};
+	/** A post's working copy in one language, saved as it is typed (0033_posts.sql). */
 	postDrafts: {
+		/** The post (posts). */
 		postId: string;
+		/** "ar" or "en". */
 		locale: Locale;
+		/** Its title; may be empty while drafted. */
 		title: string;
+		/** One or two sentences under the title, in the list and a shared link's preview. */
 		description: string;
-		/** JSON text, written and read through the model's TagsColumn. */
+		/** Its topics, as JSON text read through the model's TagsColumn: ["Hiring", "Egypt"]. */
 		tags: string;
-		/** The preview image's key in xhire-assets; null until one is uploaded. */
+		/** The preview image's key in xhire-assets: "blog/3f9a…/8c2e….png"; null until uploaded. */
 		image: string | null;
+		/** The post itself, as MDX. */
 		body: string;
+		/** Who last saved it: "user_2Z8s…". */
 		updatedBy: string;
+		/** When it was last saved, in milliseconds. */
 		updatedAt: number;
 	};
+	/** A post as it was published, never changed once written (0033_posts.sql). */
 	postRevisions: {
+		/** A UUID. */
 		id: string;
+		/** The post (posts). */
 		postId: string;
-		/** JSON text, written and read through the model's AuthorsColumn. */
+		/** Its byline as published, as JSON text (AuthorsColumn): [{"id": "user_2a…", "name": "Sara"}]. */
 		authors: Generated<string>;
+		/** The admin who published it: "user_2Z8s…". */
 		createdBy: string;
+		/** When it was published, in milliseconds. */
 		createdAt: number;
 	};
+	/** A revision's copy of each language's draft, as postDrafts held it (0033_posts.sql). */
 	postRevisionTexts: {
+		/** The revision (postRevisions). */
 		revisionId: string;
+		/** "ar" or "en". */
 		locale: Locale;
+		/** Its title; never empty. */
 		title: string;
+		/** One or two sentences under the title, as postDrafts.description. */
 		description: string;
 		/** JSON text, as postDrafts.tags. */
 		tags: string;
+		/** The preview image's key in xhire-assets, as postDrafts.image; never empty. */
 		image: string;
+		/** The post itself, as MDX; never empty. */
 		body: string;
 	};
+	/** Every access to the vault in the last 30 days, one row each (0028_vault_workspaces.sql). */
 	vaultAccess: {
+		/** A UUID. */
 		id: string;
+		/** What was done: "view", "pull", "create-token", "deny", …. */
 		action: VaultAction;
+		/** The admin who did it: "user_2Z8s…"; null for a pull or a denial, which a token did. */
 		userId: string | null;
+		/** The token that pulled, that a denial refused, or that an admin made or revoked. */
 		tokenId: string | null;
+		/** The environment acted on: "local"; null when none. */
 		env: VaultEnv | null;
+		/** The entry, by name so the row outlives it: "ANTHROPIC_API_KEY"; null when none. */
 		name: string | null;
+		/** The workspace a pull asked for or an admin added or removed: "web"; null when none. */
 		workspace: string | null;
+		/** The client's IP, as Cloudflare saw it: "197.34.1.20". */
 		ip: string | null;
+		/** The client's country, as an ISO code: "EG". */
 		country: string | null;
+		/** The client's user agent. */
 		userAgent: string | null;
+		/** The request's Cloudflare ray id, to find it in Cloudflare's logs. */
 		ray: string | null;
+		/** When it happened, in milliseconds. */
 		createdAt: number;
 	};
 };
 
+/**
+ * Maps names between TypeScript's camelCase and SQL's snake_case, both ways: `orgId` ↔
+ * `org_id`. One instance, shared by `db` and by batch(), which runs outside Kysely.
+ */
 const camelCase = new CamelCasePlugin();
 
+/** The Kysely instance every model queries through, on D1 (dialect.ts). */
 export const db = new Kysely<Tables>({ dialect: d1, plugins: [camelCase] });
 
 /** Insertion order: breaks ties between rows created in the same millisecond. */
@@ -414,12 +770,25 @@ export const rowid = sql<number>`rowid`;
  * names (0), at the start of a word (1), anywhere (2). For `orderBy`.
  */
 export function matchRank(column: string, text: string) {
+	/** The column, quoted as an identifier: "skills.search" → `"skills"."search"`. */
 	const ref = sql.ref(column);
+
+	/**
+	 * The rank, from the first pattern that matches. For text "react":
+	 *   "react native" matches `react%`        → 0
+	 *   "learn react"  matches `% react%`      → 1
+	 *   "preact"       matches neither         → 2
+	 */
 	return sql<number>`case when ${ref} like ${`${text}%`} then 0 when ${ref} like ${`% ${text}%`} then 1 else 2 end`;
 }
 
 /** What one query of a batch returned, and how many rows it changed. */
-export type BatchResult = { rows: UnknownRow[]; changes: number };
+export type BatchResult = {
+	/** The rows it returned, with camelCase keys: [{ id: "3f9a…", orgId: "org_2Z8s…" }]. */
+	rows: UnknownRow[];
+	/** The rows it inserted, updated or deleted: 3 for three job skills written. */
+	changes: number;
+};
 
 /**
  * Runs the queries as one atomic batch: all of them, or none if one fails. D1 cannot hold a
@@ -428,9 +797,19 @@ export type BatchResult = { rows: UnknownRow[]; changes: number };
  * camelCase keys here, as Kysely's own results are.
  */
 export async function batch(queries: readonly Compilable[]): Promise<BatchResult[]> {
+	/**
+	 * Each query compiled to SQL and its parameters, and sent to D1 as one batch: a job and
+	 * its three skills → four statements, one result each, in the queries' order.
+	 */
 	const results = await database
 		.db()
 		.batch<UnknownRow>(queries.map((query) => prepare(query.compile())));
+
+	/**
+	 * Each result's rows renamed as Kysely's would be, next to its changes:
+	 * { results: [{ org_id: "org_2Z8s…" }], meta: { changes: 1 } }
+	 *   → { rows: [{ orgId: "org_2Z8s…" }], changes: 1 }
+	 */
 	return Promise.all(
 		results.map(async ({ results: rows, meta }) => {
 			const result = await camelCase.transformResult({

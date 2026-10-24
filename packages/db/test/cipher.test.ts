@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { hashToken, newToken, type Slot, seal, TOKEN_PREFIX, unseal, vaultKey } from "@/cipher";
 
+/**
+ * Our cryptography (src/cipher.ts): the vault's key, sealing and opening its values, and the
+ * tokens the vault and the blog are reached with.
+ */
+
 /** A VAULT_KEY, as `openssl rand -hex 32` makes one. */
 const HEX_KEY = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
 
 /** Another one, which did not seal what the first did. */
 const OTHER_HEX_KEY = "a".repeat(64);
 
+/** Where every value here is sealed for. */
 const slot: Slot = { env: "local", name: "APP_URL" };
 
 describe("vaultKey", () => {
@@ -88,6 +94,12 @@ describe("newToken", () => {
 		expect(token).toMatch(/^xv_[A-Za-z0-9_-]{43}$/);
 		expect(hint).toBe(token.slice(0, TOKEN_PREFIX.length + 8));
 		expect(newToken().token).not.toBe(token);
+	});
+
+	it("takes another prefix, which its hint keeps too", () => {
+		const { token, hint } = newToken("xb_");
+		expect(token).toMatch(/^xb_[A-Za-z0-9_-]{43}$/);
+		expect(hint).toBe(token.slice(0, "xb_".length + 8));
 	});
 });
 

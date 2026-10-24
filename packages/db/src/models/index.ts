@@ -1,6 +1,7 @@
 import { Agents } from "@/models/agents";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
+import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
@@ -17,11 +18,19 @@ import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 import { Vault } from "@/models/vault";
 
+/**
+ * The models, one per domain, each over the database plugged in: every query lives in one of them.
+ * Its classes, for a caller that builds its own; `models` holds one of each.
+ */
+
+/** The vault log's page size and how long it keeps a row, which its pages show. */
 export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
+
 export {
 	Agents,
 	Applications,
 	Assessments,
+	Blog,
 	Budgets,
 	Candidates,
 	Cvs,
@@ -44,6 +53,7 @@ export const models = {
 	agents: new Agents(),
 	applications: new Applications(),
 	assessments: new Assessments(),
+	blog: new Blog(),
 	budgets: new Budgets(),
 	candidates: new Candidates(),
 	cvs: new Cvs(),
