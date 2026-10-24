@@ -1,5 +1,8 @@
 import type { Locale } from "@xhire/common";
+import type { PostAuthor } from "@xhire/db/schemas";
 import { getFormatter, getTranslations } from "next-intl/server";
+
+import { namesOf } from "@/blog/authors";
 
 /**
  * A post's details, in the language the post is read in (`locale`), as they sit within its text,
@@ -22,6 +25,26 @@ export async function ReadingTime({ minutes, locale }: { minutes: number; locale
 	const format = await getFormatter({ locale });
 	const shown = format.number(minutes, { numberingSystem: "latn" });
 	return <span>{t("minutes", { count: minutes, shown })}</span>;
+}
+
+/**
+ * Who wrote a post, before its date: their names in the post's language (namesOf), in ink, then
+ * the dot before the date. Nothing for a post with no authors (one published before they were
+ * kept).
+ *   [Sara, Omar] → "Sara Adel and Omar Nabil ·"
+ */
+export function Byline({ authors, locale }: { authors: PostAuthor[]; locale: Locale }) {
+	if (authors.length === 0) return null;
+	const names = namesOf(
+		authors.map((author) => author.name),
+		locale,
+	);
+	return (
+		<>
+			<span className="text-ink">{names}</span>
+			<span aria-hidden>·</span>
+		</>
+	);
 }
 
 /** A post's topics, as DESIGN.md's mono eyebrow: "HIRING · EGYPT". */

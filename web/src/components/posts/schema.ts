@@ -5,6 +5,7 @@ import {
 	MAX_TITLE_LENGTH,
 	POST_SLUG,
 	type Post,
+	PostAuthorIdsSchema,
 	type PostText,
 	PostTextSchema,
 } from "@xhire/db/schemas";
@@ -24,9 +25,13 @@ export const SlugFieldSchema = z
 	.max(MAX_SLUG_LENGTH, "slug.invalid")
 	.regex(POST_SLUG, "slug.invalid");
 
-/** A post as its editor holds it: its address, and its text in each language it is written in. */
+/**
+ * A post as its editor holds it: its address, its authors (user ids, in the byline's order), and
+ * its text in each language it is written in.
+ */
 export const PostFormSchema = z.strictObject({
 	slug: SlugFieldSchema,
+	authors: PostAuthorIdsSchema,
 	texts: z
 		.partialRecord(z.enum(LOCALES), PostTextSchema)
 		.refine((texts) => Object.keys(texts).length > 0, "languages.none"),
@@ -48,7 +53,7 @@ export const NewPostSchema = z.strictObject({
 /** A language's text before anything is written in it. */
 export const EMPTY_TEXT: PostText = { title: "", description: "", tags: [], image: null, body: "" };
 
-/** A post, as its editor opens it: its address and each language's text. */
+/** A post, as its editor opens it: its address, its authors and each language's text. */
 export function toPostForm(post: Post): PostForm {
 	const texts: Partial<Record<Locale, PostText>> = {};
 	for (const locale of LOCALES) {
@@ -57,5 +62,5 @@ export function toPostForm(post: Post): PostForm {
 		const { title, description, tags, image, body } = draft;
 		texts[locale] = { title, description, tags, image, body };
 	}
-	return { slug: post.slug, texts };
+	return { slug: post.slug, authors: post.authors, texts };
 }

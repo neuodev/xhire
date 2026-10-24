@@ -2,8 +2,8 @@ import { LOCALES, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * Our blog's posts (migrations/0033_posts.sql): each language's draft, the revisions published
- * from them, and the one the public reads.
+ * Our blog's posts (migrations/0033_posts.sql, 0035_post_authors.sql): each language's draft, its
+ * authors, the revisions published from them, and the one the public reads.
  */
 
 /** The longest slug, in characters. */
@@ -26,6 +26,30 @@ export const MAX_TAGS = 5;
 
 /** The longest tag, in characters. */
 export const MAX_TAG_LENGTH = 40;
+
+/** The most authors a post names. */
+export const MAX_AUTHORS = 10;
+
+/**
+ * A post's authors as its editor assigns them, by user id, in the order its byline names them,
+ * each once.
+ *   ["user_2a…", "user_9f…"] → valid;  ["user_2a…", "user_2a…"] → invalid
+ */
+export const PostAuthorIdsSchema = z
+	.array(UserIdSchema)
+	.max(MAX_AUTHORS)
+	.refine((ids) => new Set(ids).size === ids.length, "Each author once");
+
+/**
+ * An author as a published version names them: by their name as it was when it was published.
+ *   { id: "user_2a…", name: "Sara Adel" }
+ */
+export const PostAuthorSchema = z.strictObject({
+	id: UserIdSchema,
+	name: z.string().trim().min(1),
+});
+
+export type PostAuthor = z.infer<typeof PostAuthorSchema>;
 
 /**
  * A post's address, xhire.net/blog/<slug>: lower-case letters and digits, in words joined by
@@ -104,6 +128,8 @@ export const PostSchema = z.strictObject({
 	 * while it is unpublished.
 	 */
 	publishAt: z.number().int().nullable(),
+	/** Who its byline will name, by user id, in order; the one who started it, at first. */
+	authors: PostAuthorIdsSchema,
 	drafts: z.partialRecord(z.enum(LOCALES), PostDraftSchema),
 	createdBy: UserIdSchema,
 	createdAt: z.number().int(),
@@ -187,6 +213,8 @@ export const PublishedPostSchema = z.strictObject({
 	publishAt: z.number().int(),
 	/** When the version read was published: the post's last update. */
 	revisedAt: z.number().int(),
+	/** Who its byline names, in order, as they were when it was published; none before authors. */
+	authors: z.array(PostAuthorSchema),
 	texts: z.partialRecord(z.enum(LOCALES), PublishedTextSchema),
 });
 

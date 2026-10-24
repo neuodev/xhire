@@ -1,13 +1,14 @@
 "use server";
 
-import { LOCALES, type Locale } from "@xhire/common";
-import type { PostText } from "@xhire/db/schemas";
+import { LOCALES, type Locale, type UserId } from "@xhire/common";
+import { type PostAuthor, PostAuthorSchema, type PostText } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { updateTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
+import { bylineOf } from "@/blog/authors";
 import {
 	BLOG_ASSETS,
 	type ImageProblem,
@@ -19,13 +20,14 @@ import { isReady, type PostProblems, postProblems } from "@/blog/publish";
 import { NewPostSchema, PostFormSchema } from "@/components/posts/schema";
 import { BLOG_TAG } from "@/server/blog";
 import { publicBucket } from "@/server/bucket";
+import { readPeople } from "@/server/people";
 
 /**
  * Management's actions on the blog's posts, from /admin/blog. Every export of a "use server" file
  * is a public endpoint the browser can call, so each checks the caller is in management, and
- * nothing else is exported from here. One that changes what the public reads expires the blog's cache
- * (BLOG_TAG), so the next visit reads it again; a draft's changes stay out of it until the post
- * is published.
+ * nothing else is exported from here. One that changes what the public reads expires the blog's
+ * cache (BLOG_TAG), so the next visit reads it again; a draft's changes stay out of it until the
+ * post is published.
  */
 
 /**
@@ -44,8 +46,8 @@ export async function createPost({ form }: { form: unknown }): Promise<{ id: str
 }
 
 /**
- * Saves the post as its editor holds it, as the writer: its slug, each language's draft, and the
- * languages it no longer has, writing only what changed. The public reads none of the drafts
+ * Saves the post as its editor holds it, as the writer: its slug, its authors, each language's
+ * draft, and the languages it no longer has, writing only what changed. The public reads none of the drafts
  * until the post is published; a published post's new slug moves it on the blog at once, and
  * its old address stops working. "taken" when another post has the slug, and nothing else is
  * saved. A post that does not exist is a 404.
@@ -58,7 +60,7 @@ export async function savePost({
 	form: unknown;
 }): Promise<"taken" | null> {
 	const userId = await requireManagement();
-	const { slug, texts } = PostFormSchema.parse(form);
+	const { slug, authors, texts } = PostFormSchema.parse(form);
 	const post = await models.posts.get(z.uuid().parse(id));
 	if (post === null) notFound();
 
@@ -68,6 +70,8 @@ export async function savePost({
 		if (renamed === "taken") return "taken";
 		if (renamed.revisionId !== null) updateTag(BLOG_TAG);
 	}
+	if (JSON.stringify(authors) !== JSON.stringify(post.authors))
+		await models.posts.setAuthors({ id: post.id, authors, userId });
 	for (const locale of LOCALES) {
 		const text = texts[locale];
 		const draft = post.drafts[locale];
@@ -94,10 +98,10 @@ function textOf({ title, description, tags, image, body }: PostText): PostText {
 
 /**
  * Publishes the post as its drafts stand, as the writer: the public reads every language of it
- * at once, at the date it was first published (or now, the first time), and the blog's cache is
- * expired, so the next visit shows it. What stops it instead (postProblems: a field a language
- * lacks, a problem in its MDX) is given back, and nothing is published. A post that does not
- * exist is a 404.
+ * at once, at the date it was first published (or now, the first time), by its authors as they
+ * are named now (byline), and the blog's cache is expired, so the next visit shows it. What
+ * stops it instead (postProblems: a field a language lacks, a problem in its MDX) is given back,
+ * and nothing is published. A post that does not exist is a 404.
  *   all ready → { published: true, slug: "hiring-in-egypt" }
  *   no image  → { published: false, problems: { en: { missing: ["image"], mdx: [] } } }
  */
@@ -117,13 +121,28 @@ export async function publishPost({
 	const problems = postProblems(texts);
 	if (!isReady(problems)) return { published: false, problems };
 
-	const published = await models.posts.publish({ id: post.id, userId, publishAt: null });
+	const published = await models.posts.publish({
+		id: post.id,
+		userId,
+		publishAt: null,
+		authors: await byline(post.authors),
+	});
 	if (published === "missing") notFound();
 	// postProblems checked what publish checks, and more: only a draft emptied in between, by
 	// another writer, gets here, and publishing again shows what it lacks.
 	if (published === "incomplete") throw new Error("A draft changed while the post was published");
 	updateTag(BLOG_TAG);
 	return { published: true, slug: published.slug };
+}
+
+/**
+ * The byline a post publishes with: its authors, in order, by the names Clerk has for them now.
+ * One Clerk no longer knows, or who has no name there, is left out (bylineOf). No authors, no
+ * call.
+ */
+async function byline(authors: UserId[]): Promise<PostAuthor[]> {
+	const people = await readPeople(authors);
+	return bylineOf(authors, people).map((author) => PostAuthorSchema.parse(author));
 }
 
 /**

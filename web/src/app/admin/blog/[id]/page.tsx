@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireManagement } from "@/auth/management";
 import { PostEditor } from "@/components/posts/editor";
 import { toPostForm } from "@/components/posts/schema";
+import { readTeam } from "@/server/team";
 
 /** One post's editor; a 404 for a post that does not exist. */
 export default async function AdminPostPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,7 @@ export default async function AdminPostPage({ params }: { params: Promise<{ id: 
 		models.posts.list(),
 	]);
 	if (post === null) notFound();
+	const team = await readTeam(post.authors);
 	return (
 		<PostEditor
 			postId={post.id}
@@ -24,6 +26,7 @@ export default async function AdminPostPage({ params }: { params: Promise<{ id: 
 			published={post.revisionId !== null}
 			tags={tags}
 			others={posts.filter((other) => other.id !== post.id)}
+			team={team}
 		/>
 	);
 }
