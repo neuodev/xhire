@@ -5,10 +5,10 @@ import {
 	models,
 	VAULT_ENVS,
 	VAULT_KINDS,
+	VaultEntryWorkspacesSchema,
 	type VaultEnv,
 	type VaultKind,
 	type VaultOrigin,
-	VaultWorkspaceNameSchema,
 } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -90,30 +90,31 @@ export type Imported = { added: number; replaced: number } | { taken: string[] }
 
 /**
  * Imports a pasted env file's settings into the environment (components/vault/bulk.ts reads it),
- * for one workspace, or every workspace (null): a name with an entry for exactly that takes the
- * new value and keeps its kind; one without is added as the kind given. When any name has an entry
- * for some workspaces overlapping it, nothing is saved, and those names come back. Each setting
- * saved is logged as an add or a change. A paste with a problem, setting nothing, or setting more
- * than MAX_BULK_SETTINGS is an error here: the import's form shows those first.
+ * for the workspaces given, or every workspace (none): a name with an entry for exactly those
+ * takes the new value and keeps its kind; one without is added as the kind given. When any name
+ * has an entry for some workspaces overlapping them, nothing is saved, and those names come back.
+ * Each setting saved is logged as an add or a change. A paste with a problem, setting nothing, or
+ * setting more than MAX_BULK_SETTINGS is an error here: the import's form shows those first.
  *   "A=1\nB=2" for web, with B there for web → { added: 1, replaced: 1 }
  *   "A=1" for web, with A there for web and engine → { taken: ["A"] }
+ *   "A=1" for engine and web, with A there for web and engine → { added: 0, replaced: 1 }
  */
 export async function importEntries({
 	env,
 	kind,
-	workspace,
+	workspaces: asked,
 	text,
 }: {
 	env: string;
 	kind: string;
-	workspace: string | null;
+	workspaces: string[];
 	text: string;
 }): Promise<Imported> {
 	const userId = await requireManagement();
 	const key = await requireKey();
 	const where = EnvSchema.parse(env);
 	const as = z.enum(VAULT_KINDS).parse(kind);
-	const workspaces = workspacesOf(VaultWorkspaceNameSchema.nullable().parse(workspace));
+	const workspaces = VaultEntryWorkspacesSchema.parse(asked);
 	const { settings, problems } = readBulk(z.string().parse(text));
 	if (problems.length > 0 || settings.length === 0 || settings.length > MAX_BULK_SETTINGS)
 		throw new Error("The import has problems; its form shows them before sending");
@@ -264,10 +265,4 @@ async function requireKey(): Promise<CryptoKey> {
 function newValue(value: string | null): { value?: string } {
 	if (value === null) return {};
 	return { value };
-}
-
-/** An import's one workspace as an entry's list of them: none for every workspace. */
-function workspacesOf(workspace: string | null): string[] {
-	if (workspace === null) return [];
-	return [workspace];
 }

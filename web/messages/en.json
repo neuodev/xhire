@@ -654,7 +654,10 @@
 				"remove": "Remove {name}",
 				"inUse": "A setting is for it. Move or remove that setting first.",
 				"label": "Workspaces",
-				"every": "Every workspace"
+				"every": "Every workspace",
+				"search": "Find or add a workspace",
+				"create": "Add workspace \"{name}\"",
+				"none": "No workspaces yet. Type a name to add one."
 			},
 			"tokens": {
 				"title": "Tokens",

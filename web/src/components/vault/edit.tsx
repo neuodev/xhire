@@ -19,7 +19,7 @@ import {
 import { Tooltip } from "@/components/common/tooltip";
 import { useErrorMessage } from "@/components/vault/fields";
 import { KIND_ICONS } from "@/components/vault/kinds";
-import { WorkspaceChips } from "@/components/vault/picker";
+import { WorkspacesProperty } from "@/components/vault/picker";
 import { type ChangeForm, ChangeFormSchema } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { changeEntry } from "@/server/vault";
@@ -170,11 +170,10 @@ function EditForm({
 					<Icon className="size-3.5" aria-hidden />
 					{t(`kinds.${entry.kind}`)}
 				</span>
-				<WorkspaceChips
+				<WorkspacesProperty
 					workspaces={workspaces}
 					chosen={form.state.workspaces}
 					onChosen={(chosen) => form.set("workspaces", chosen)}
-					several
 				/>
 			</ModalProperties>
 		</Modal>
