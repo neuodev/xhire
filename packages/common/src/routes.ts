@@ -81,6 +81,11 @@ export const ROUTES = {
 	adminBlogTokens: "/admin/blog/tokens",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
+	/**
+	 * The blog's Micropub endpoint, where other apps (xsocial, any Micropub client) write and
+	 * publish posts with a publishing token (POST, GET ?q=…, Bearer).
+	 */
+	micropub: "/micropub",
 	/** Our MCP server, and the metadata that tells a client how to sign in to it. */
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
