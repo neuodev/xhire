@@ -86,6 +86,8 @@ export const ROUTES = {
 	 * publish posts with a publishing token (POST, GET ?q=…, Bearer).
 	 */
 	micropub: "/micropub",
+	/** Its media endpoint, where they upload an image before a post names it (POST, multipart). */
+	micropubMedia: "/micropub/media",
 	/** Our MCP server, and the metadata that tells a client how to sign in to it. */
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",

@@ -141,7 +141,7 @@ function limitOf(asked: string | null): number | Refusal {
  * The bearer token in the Authorization header; null when there is none.
  *   "Bearer xb_3fA9…" → "xb_3fA9…";  "Basic …", none → null
  */
-function bearerOf(headers: Headers): string | null {
+export function bearerOf(headers: Headers): string | null {
 	const token = headers
 		.get("authorization")
 		?.match(/^Bearer\s+(\S+)$/u)
@@ -280,7 +280,7 @@ function formRead({
  * A form's token: its access_token field, else the bearer; null with neither, refused with both.
  *   ("xb_1", null) → "xb_1";  (undefined, "xb_2") → "xb_2";  ("xb_1", "xb_2") → invalid_request
  */
-function tokenOf({
+export function tokenOf({
 	field,
 	header,
 }: {
