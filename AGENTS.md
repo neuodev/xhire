@@ -178,6 +178,8 @@ workspace needs its own entry in the root `package.json` scripts.
   `20,000`, never `20000`. Number inputs format as they are typed, with `react-number-format`.
 - Every feature ships with its analytics: a `data-track` id on each new button and link, and
   an event in `web/src/analytics/client.ts` for anything else worth measuring.
+- Other apps write the blog's posts over Micropub, a contract they rely on:
+  [docs/micropub.md](docs/micropub.md). A change to how posts are written or read there updates it.
 
 ## Dependencies
 
