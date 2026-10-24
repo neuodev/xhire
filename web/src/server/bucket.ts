@@ -6,3 +6,11 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 export function bucket(): R2Bucket {
 	return getCloudflareContext().env.BUCKET;
 }
+
+/**
+ * Our public bucket, xhire-assets (wrangler.jsonc's PUBLIC_BUCKET): what it holds, anyone reads
+ * at https://assets.xhire.net. Its local copy under `next dev`.
+ */
+export function publicBucket(): R2Bucket {
+	return getCloudflareContext().env.PUBLIC_BUCKET;
+}

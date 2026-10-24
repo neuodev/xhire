@@ -1,10 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { assetUrl, inLanguage, isPublic } from "@/blog/posts";
 
 describe("assetUrl", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it("is the file's address in xhire-assets", () => {
 		expect(assetUrl("blog/a/b.png")).toBe("https://assets.xhire.net/blog/a/b.png");
+	});
+
+	it("is its local copy's under next dev", () => {
+		vi.stubEnv("NODE_ENV", "development");
+
+		expect(assetUrl("blog/a/b.png")).toBe("/dev/assets/blog/a/b.png");
 	});
 });
 
