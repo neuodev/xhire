@@ -1,10 +1,11 @@
 import "server-only";
 
-import { LOCALES, type Locale, type UserId } from "@xhire/common";
+import { LOCALES, type Locale, route, type UserId } from "@xhire/common";
 import type { BlogPublisher, Post, PostText } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 
 import { inManagement } from "@/auth/management";
+import { imageKey } from "@/blog/images";
 import { assetUrl } from "@/blog/posts";
 import { isReady, postProblems } from "@/blog/publish";
 import { EMPTY_TEXT, type PostForm, toPostForm } from "@/components/posts/schema";
@@ -29,9 +30,11 @@ import {
 	whenOf,
 	withEntry,
 } from "@/micropub/entry";
+import { MEDIA_FOLDER } from "@/micropub/media";
 import type { Command, Query } from "@/micropub/request";
 import { sourceOf } from "@/micropub/source";
 import { type Change, changedText } from "@/micropub/update";
+import { storeImage } from "@/server/images";
 import { appOrigin } from "@/server/links";
 import {
 	deletePostAs,
@@ -52,6 +55,7 @@ import {
  *   create  h-entry, post-status published  → the post, published; 201, Location: its address
  *   update  { replace: { name: […] } }       → its draft changed, published again if it was live
  *   delete  { url }                          → the post, every language, gone; 204
+ *   media   an image (app/micropub/media)    → in xhire-assets; 201, Location: its address
  */
 
 /** Where this app is, and where xhire-assets is, as the requests name them. */
@@ -325,7 +329,7 @@ async function remove(url: string): Promise<"done" | Refusal> {
 
 /** A query, as its answer. */
 export async function runQuery(query: Query): Promise<Response> {
-	if (query.q === "config") return answered(CONFIG);
+	if (query.q === "config") return answered(configOf(addresses().origin));
 	if (query.q === "syndicate-to") return answered({ "syndicate-to": [] });
 	if (query.url === null) return answered({ items: await sources(query) });
 
@@ -352,14 +356,39 @@ function sourceLanguage(post: Post, lang: Locale | null): Locale {
 }
 
 /**
- * What q=config says the endpoint does: nothing syndicated, articles only, and the queries it
- * answers.
+ * What q=config says the endpoint does: where its media endpoint is, nothing syndicated, articles
+ * only, and the queries it answers.
+ *   → { "media-endpoint": "https://xhire.net/micropub/media", "syndicate-to": [], … }
  */
-const CONFIG = {
-	"syndicate-to": [],
-	"post-types": [{ type: "article", name: "Article" }],
-	q: ["config", "syndicate-to", "source"],
-};
+function configOf(origin: string) {
+	return {
+		"media-endpoint": route("micropubMedia", {}, { origin }),
+		"syndicate-to": [],
+		"post-types": [{ type: "article", name: "Article" }],
+		q: ["config", "syndicate-to", "source"],
+	};
+}
+
+/**
+ * Stores an image uploaded to the media endpoint, already checked (readUpload), and gives its
+ * full address, which a create or update then sends as its featured image or photo.
+ *   team.png → "https://assets.xhire.net/blog/media/8c2e4d6f-….png"
+ */
+export async function storeUpload(image: File): Promise<string> {
+	const key = imageKey({ postId: MEDIA_FOLDER, type: image.type });
+	await storeImage({ key, image });
+	return assetAddress(key);
+}
+
+/**
+ * A file's full address in xhire-assets, from its key; under `next dev`, its local copy's on this
+ * app.
+ *   "blog/media/8c2e….png" → "https://assets.xhire.net/blog/media/8c2e….png"
+ *                             "http://localhost:3000/dev/assets/blog/media/8c2e….png" (next dev)
+ */
+function assetAddress(key: string): string {
+	return new URL(assetUrl(key), addresses().origin).toString();
+}
 
 /**
  * Every post's source, the last changed first, each language of it its own item (only the one
@@ -400,7 +429,7 @@ function sourceFor({
 			locale,
 			text,
 			url: postUrl(origin, post.slug),
-			assetUrl: (key) => new URL(assetUrl(key), origin).toString(),
+			assetUrl: assetAddress,
 		},
 		asked,
 	);
