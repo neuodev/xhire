@@ -14,8 +14,9 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # vars.* and secrets.* resolve from this GitHub environment: variables hold public values,
-    # secrets hold credentials.
+    # vars.* and secrets.* resolve from this GitHub environment. It holds only what reaches
+    # Cloudflare and our vault: web's own settings are production's in the vault (/admin/vault),
+    # which the release pulls.
     environment:
       name: production
       url: https://xhire.net
@@ -24,10 +25,8 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # Also inlined into the client bundle at build time, so the build needs it too.
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-      # Mixpanel's project token, read only at build time (web/src/analytics/client.ts).
-      NEXT_PUBLIC_MIXPANEL_TOKEN: ${{ vars.NEXT_PUBLIC_MIXPANEL_TOKEN }}
+      # A vault token pulling Production alone, made in /admin/vault/tokens for this workflow.
+      VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -57,34 +56,9 @@ jobs:
       - name: Type check and test
         run: pnpm turbo run typecheck test --filter=@xhire/web...
 
-      # Production's web/.dev.vars, rebuilt from the environment, for `pnpm web secrets`.
-      - name: Write web/.dev.vars
-        working-directory: web
-        env:
-          APP_URL: ${{ vars.APP_URL }}
-          LIVEKIT_URL: ${{ vars.LIVEKIT_URL }}
-          TEMPORAL_HTTP_URL: ${{ vars.TEMPORAL_HTTP_URL }}
-          MANAGEMENT_ORG_ID: ${{ vars.MANAGEMENT_ORG_ID }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
-          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
-          TEMPORAL_API_KEY: ${{ secrets.TEMPORAL_API_KEY }}
-          CODEC_SECRET: ${{ secrets.CODEC_SECRET }}
-        run: |
-          for key in NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY APP_URL LIVEKIT_URL TEMPORAL_HTTP_URL \
-            MANAGEMENT_ORG_ID CLERK_SECRET_KEY LIVEKIT_API_KEY LIVEKIT_API_SECRET TEMPORAL_API_KEY \
-            CODEC_SECRET; do
-            if [ -z "${!key}" ]; then echo "::error::$key is not set on the production environment"; exit 1; fi
-            printf '%s=%s\n' "$key" "${!key}" >> .dev.vars
-          done
-
-      # Secrets first, so the new code never starts without a value it reads.
-      - name: Update the Worker's secrets
-        run: pnpm web secrets
-
-      # Before the deploy, so the new code never runs against an old schema.
-      - name: Apply database migrations
-        run: pnpm --filter @xhire/web exec wrangler d1 migrations apply xhire --remote
-
-      - name: Build and deploy
-        run: pnpm web deploy
+      # The release a machine runs (web/scripts/deploy.ts): production's settings from the vault,
+      # checked; the migrations; the build; the Worker deployed with its variables and secrets in
+      # one version; and the secrets the vault no longer gives it deleted. Its typecheck and tests
+      # are the step above's, cached.
+      - name: Release
+        run: pnpm web release

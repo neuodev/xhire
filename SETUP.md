@@ -123,9 +123,11 @@ the engine alone: [engine/README.md](engine/README.md).
 
 ## Releasing web
 
-`pnpm web release` deploys web to production from this machine, with production's settings
-from the vault and no env file's. The root `.env`'s `VAULT_TOKEN` must pull Production: make one
-with Local and Production picked, and put it there in place of a Local-only one.
+Every push to `main` releases web (`.github/workflows/deploy.yml`), with the GitHub production
+environment's `VAULT_TOKEN` secret, a token pulling Production alone. To release from this
+machine, `pnpm web release` does the same, with production's settings from the vault and no env
+file's. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with Local and Production
+picked, and put it there in place of a Local-only one.
 
 The settings it takes, and whether each is a secret or a variable, are `SETTINGS` in
 [web/scripts/deploy.ts](web/scripts/deploy.ts): each must be in the vault's Production settings,
