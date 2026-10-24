@@ -12,7 +12,6 @@
 		"typecheck": "pnpm cf-typegen && next typegen && tsc --noEmit && tsc --noEmit -p test",
 		"test": "vitest run --coverage",
 		"cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-		"secrets": "wrangler secret bulk .dev.vars",
 		"migrate:local": "wrangler d1 migrations apply xhire --local </dev/null",
 		"nuke:local": "rm -rf .wrangler/state/v3/d1"
 	},

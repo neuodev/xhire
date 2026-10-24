@@ -121,6 +121,17 @@ holds, as the workspaces sharing one must hold the same value.
 WAHA needs your WhatsApp number linked once: see its comment in `docker-compose.yml`. Running
 the engine alone: [engine/README.md](engine/README.md).
 
+## Releasing web
+
+`pnpm web release` deploys web to production from this machine, with production's settings
+from the vault and no env file's. The root `.env`'s `VAULT_TOKEN` must pull Production: make one
+with Local and Production picked, and put it there in place of a Local-only one.
+
+The settings it takes, and whether each is a secret or a variable, are `SETTINGS` in
+[web/scripts/deploy.ts](web/scripts/deploy.ts): each must be in the vault's Production settings,
+for web or for every workspace, of that kind, or the release stops before sending anything. The
+Worker ends up with exactly those; `VAULT_KEY` is the only secret it keeps of its own.
+
 ## Troubleshooting
 
 - **`could not pull the vault: The vault at … answered 401`**: the token was revoked, mistyped,
