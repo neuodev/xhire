@@ -1,0 +1,21 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"incremental": false,
+		// Replaces the base `paths`, so `@/` and `@brand/` are restated; `@test/` reaches test helpers.
+		"paths": {
+			"@/*": ["../src/*"],
+			"@brand/*": ["../../brand/*"],
+			"@test/*": ["./*"]
+		}
+	},
+	// cloudflare-env.d.ts types the bindings from worker.ts, whose build output opennext.d.ts types.
+	"include": [
+		"./**/*.ts",
+		"./**/*.tsx",
+		"../cloudflare-env.d.ts",
+		"../opennext.d.ts",
+		"../vitest.config.ts"
+	]
+}
