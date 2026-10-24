@@ -174,6 +174,10 @@
 		"minutes": "{shown} min read",
 		"loading": "Loading the blog"
 	},
+	"calendar": {
+		"previous": "Previous month",
+		"next": "Next month"
+	},
 	"booking": {
 		"eyebrow": "Book a demo",
 		"title": "See Xhire on your job",
@@ -416,6 +420,44 @@
 				"publish": "Publish",
 				"publishChanges": "Publish changes",
 				"publishFailed": "Couldn't publish",
+				"publishNow": "Publish now",
+				"publishOptions": "Publish options",
+				"schedule": "Schedule…",
+				"reschedule": "Reschedule…",
+				"status": "Status",
+				"scheduling": {
+					"title": "Schedule post",
+					"time": "Time",
+					"when": "Goes public on {date} at {time} ({zone}).",
+					"tooLate": "No time left today. Pick another day.",
+					"cancel": "Cancel",
+					"schedule": "Schedule"
+				},
+				"manage": {
+					"label": "Post options",
+					"history": "Version history",
+					"unpublish": "Unpublish",
+					"delete": "Delete post",
+					"cancel": "Cancel",
+					"unpublishTitle": "Unpublish this post?",
+					"unpublishDescription": "It comes off the blog, its feed and the sitemap now. Its drafts and versions stay, to publish again.",
+					"deleteTitle": "Delete this post?",
+					"deleteDescription": "Its drafts and every version it was published as go for good. Its images stay in the library.",
+					"failed": "That didn't go through. Try again."
+				},
+				"history": {
+					"title": "Version history",
+					"description": "Every version this post was published as. Restoring one puts it back in the editor; the blog keeps showing the live one until you publish again.",
+					"loading": "Loading the versions",
+					"empty": "Not published yet. Each version you publish shows here.",
+					"failed": "We couldn't load the versions. Try again.",
+					"live": "Live",
+					"someone": "Someone who left the team",
+					"restore": "Restore",
+					"confirm": "Restore this version? It replaces what's in the editor now.",
+					"cancel": "Cancel",
+					"restoreFailed": "Couldn't restore this version. Try again."
+				},
 				"view": "View post",
 				"problems": {
 					"title": "Not published yet",

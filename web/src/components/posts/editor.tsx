@@ -6,9 +6,10 @@ import {
 	MAX_TITLE_LENGTH,
 	type PostSummary,
 	type PostText,
+	postStatus,
 } from "@xhire/db/schemas";
 import { Plus, Trash2 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { createContext, type ReactNode, type RefObject, use, useRef, useState } from "react";
 
 import type { TeamMember } from "@/blog/authors";
@@ -19,22 +20,38 @@ import { Button } from "@/components/common/button";
 import { control, textDirection } from "@/components/common/input";
 import { Navbar } from "@/components/navbar";
 import { AuthorsProperty } from "@/components/posts/authors";
+import { HistoryDialog } from "@/components/posts/history";
 import { PreviewImage, UploadProblem, useImageUpload } from "@/components/posts/image";
 import { ImageLibrary, type LibraryAnchor } from "@/components/posts/library";
+import { PostMenu } from "@/components/posts/manage";
 import { PublishButton, PublishProblems, ViewPost } from "@/components/posts/publish";
-import { EMPTY_TEXT, type PostForm, PostFormSchema } from "@/components/posts/schema";
+import {
+	EMPTY_TEXT,
+	type LivePost,
+	type PostForm,
+	PostFormSchema,
+} from "@/components/posts/schema";
 import { TagsProperty } from "@/components/posts/tags";
-import { type LinkablePost, Writer, type WriterHandle } from "@/components/posts/writer";
+import {
+	type LinkablePost,
+	type PostImage,
+	Writer,
+	type WriterHandle,
+} from "@/components/posts/writer";
 import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { createPost, savePost } from "@/server/posts";
 
+/** The post's form (hooks/form.ts), on PostFormSchema: its values, errors, and how it saves. */
 type Form = ReturnType<typeof useForm<typeof PostFormSchema>>;
 
 /** The editor's form, the language being edited, and the post's id, for every part of it. */
 type Editing = {
+	/** The post's form, every language's text in it. */
 	form: Form;
+	/** The language being edited: "ar" or "en". */
 	locale: Locale;
+	/** Opens another language the post is written in. */
 	setLocale(locale: Locale): void;
 	/** Null on the new post page until its first save created the post. */
 	postId: string | null;
@@ -44,8 +61,10 @@ type Editing = {
 	posts: LinkablePost[];
 };
 
+/** What the editor shares with its parts (Editing); null outside <PostEditor>. */
 const EditingContext = createContext<Editing | null>(null);
 
+/** The editor's form and language, for a part of it; throws outside <PostEditor>, a bug. */
 function useEditing(): Editing {
 	const editing = use(EditingContext);
 	if (editing === null) throw new Error("useEditing must be used inside <PostEditor>");
@@ -61,18 +80,24 @@ function useEditing(): Editing {
  * The new post page (/admin/blog/new) has no post, `postId` null, until its first save with
  * something in it (see useDraftPost). Its address follows its title (slugOf) until edited, as it
  * does on any post never published: once published, it is a link people keep.
+ *
+ * In the navbar, Publish publishes it now or schedules it (PublishButton), and its menu (…)
+ * holds its version history, Unpublish and Delete (PostMenu). Restoring a version opens the
+ * editor afresh on it: this keeps what outlives that, the post's id (a new post's, once its
+ * first save made one) and what the public reads of it (`live`).
  */
 export function PostEditor({
-	postId: initialId,
+	postId,
 	initial,
-	published,
+	live,
 	tags,
 	others,
 	team,
 }: {
 	postId: string | null;
 	initial: PostForm;
-	published: boolean;
+	/** What the public reads of the post; null while it is unpublished. */
+	live: LivePost | null;
 	/** The tags the blog's posts use, by language, which the tags' menu suggests. */
 	tags: Record<Locale, string[]>;
 	/** The blog's other posts, which the @ menu links to. */
@@ -80,15 +105,76 @@ export function PostEditor({
 	/** Who can be named the post's author (server/team.ts). */
 	team: TeamMember[];
 }) {
-	const t = useTranslations("admin.blog");
-	const post = useDraftPost({ postId: initialId, initial });
-	const [locale, setLocale] = useState<Locale>(firstLocale(initial));
-	// Whether the address is the admin's own, which stops it following the title: a new post's
-	// follows it; a saved one's, unless it was published or set by hand.
-	const [ownSlug, setOwnSlug] = useState(
-		initialId !== null && (published || initial.slug !== suggestSlug(initial, "")),
-	);
+	/**
+	 * What outlives a restore: the post's id, set once the new post page's first save made it, and
+	 * what the public reads of it, changed by publishing or unpublishing.
+	 */
+	const [id, setId] = useState(postId);
+	const [shown, setShown] = useState(live);
 
+	/**
+	 * The form the editor opens on, and how many times a restore opened it afresh: its key, so
+	 * each restore mounts a new Editor.
+	 *   { times: 0, form: initial } → a restore → { times: 1, form: restored }
+	 */
+	const [opened, setOpened] = useState({ times: 0, form: initial });
+
+	return (
+		<Editor
+			key={opened.times}
+			postId={id}
+			initial={opened.form}
+			live={shown}
+			tags={tags}
+			others={others}
+			team={team}
+			onCreated={setId}
+			onLive={setShown}
+			onRestored={(form) => setOpened((current) => ({ times: current.times + 1, form }))}
+		/>
+	);
+}
+
+/** The editor itself (see PostEditor), on one form: a restore replaces it with another. */
+function Editor({
+	postId: initialId,
+	initial,
+	live,
+	tags,
+	others,
+	team,
+	onCreated,
+	onLive,
+	onRestored,
+}: {
+	postId: string | null;
+	initial: PostForm;
+	live: LivePost | null;
+	tags: Record<Locale, string[]>;
+	others: PostSummary[];
+	team: TeamMember[];
+	/** The new post page's first save made the post, with this id. */
+	onCreated(id: string): void;
+	/** What the public reads changed: published, scheduled, or unpublished (null). */
+	onLive(live: LivePost | null): void;
+	/** A version was restored: the editor opens afresh on the post as it now is. */
+	onRestored(form: PostForm): void;
+}) {
+	const t = useTranslations("admin.blog");
+	const post = useDraftPost({ postId: initialId, initial, onCreated });
+
+	/**
+	 * The editor's own state: the language it opens on (the post's first), whether the address is
+	 * the writer's own (ownSlugAtOpen), and whether the version history is open.
+	 */
+	const [locale, setLocale] = useState<Locale>(firstLocale(initial));
+	const [ownSlug, setOwnSlug] = useState(ownSlugAtOpen({ postId: initialId, live, initial }));
+	const [history, setHistory] = useState(false);
+
+	/**
+	 * The form, saving to the post. When another post has its address, nothing saved: the address
+	 * shows why, and the save throws, so the navbar says it failed.
+	 */
 	const form = useForm({
 		schema: PostFormSchema,
 		defaults: initial,
@@ -98,19 +184,31 @@ export function PostEditor({
 			throw new Error("Another post has this address");
 		},
 	});
+
+	/** Saves the form a moment after each change, and where that stands, for the navbar. */
 	const status = useFormAutosave({
 		dirty: form.dirty.size > 0,
 		paused: false,
 		submit: form.submit,
 	});
 
+	/**
+	 * Sets the language's text fields given, leaving the rest, and keeps the address following the
+	 * title until the writer made it their own.
+	 *   editing "en", { title: "Hiring in Egypt" } → texts.en.title "Hiring in Egypt", slug
+	 *   "hiring-in-egypt"; the same with the address their own → the slug as it was
+	 */
 	function setText(change: Partial<PostText>) {
+		/** The language's text with the change over it, beside the other languages' as they were. */
 		const texts = { ...form.state.texts, [locale]: { ...textOf(form.state, locale), ...change } };
 		form.set("texts", texts);
+
+		/** A new title suggests a new address, else the post's first one (initial.slug) stays. */
 		if (!ownSlug && change.title !== undefined)
 			form.set("slug", suggestSlug({ ...form.state, texts }, initial.slug));
 	}
 
+	/** What every part of the editor reads, the @ menu's posts titled in the language edited. */
 	const editing: Editing = {
 		form,
 		locale,
@@ -119,10 +217,17 @@ export function PostEditor({
 		setText,
 		posts: linkable(others, locale),
 	};
-	// The slug the public reads the post at, once it is published; null while it is not.
-	const [live, setLive] = useState<string | null>(published ? initial.slug : null);
-	// What stopped the last Publish; null until one was stopped, or once one went through.
+
+	/** What stopped the last Publish; null until one was stopped, or once one went through. */
 	const [problems, setProblems] = useState<PostProblems | null>(null);
+
+	/** The version the public reads, which the history marks; null while unpublished. */
+	const liveId = live === null ? null : live.revisionId;
+
+	/**
+	 * The navbar's trail: the blog's posts, then this one by its title in the language edited.
+	 *   Blog › Hiring in Egypt;  with no title yet → Blog › Untitled
+	 */
 	const crumbs = [
 		{ label: t("title"), href: route("adminBlog") },
 		{ label: titleOrUntitled(textOf(form.state, locale).title, t("untitled")) },
@@ -132,58 +237,216 @@ export function PostEditor({
 		<EditingContext value={editing}>
 			<Navbar crumbs={crumbs}>
 				<SaveNote status={status} />
-				<ViewPost slug={live} />
+				<ViewPost live={live} />
 				<PublishButton
-					live={live !== null}
+					live={live}
 					texts={form.state.texts}
 					save={form.submit}
 					savedId={post.savedId}
 					onProblems={setProblems}
-					onPublished={(slug) => {
+					onPublished={(published) => {
 						setProblems(null);
-						setLive(slug);
+						onLive(published);
 					}}
 				/>
+				<PostMenu
+					postId={post.id}
+					live={live}
+					onHistory={() => setHistory(true)}
+					onUnpublished={() => onLive(null)}
+				/>
 			</Navbar>
+			<History
+				open={history}
+				postId={post.id}
+				liveId={liveId}
+				team={team}
+				save={form.submit}
+				onRestored={onRestored}
+				onClose={() => setHistory(false)}
+			/>
 			<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
 				<article lang={locale} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-12">
 					<PublishProblems problems={problems} />
 					<Document />
 				</article>
-				<aside
-					aria-label={t("editor.properties")}
-					className="flex flex-col gap-8 border-hairline border-t px-5 py-8 lg:border-s lg:border-t-0"
-				>
-					<div className="flex flex-col gap-1">
-						<LanguageProperty />
-						<AddressProperty onEdit={() => setOwnSlug(true)} />
-					</div>
-					<AuthorsField team={team} />
-					<DescriptionField />
-					<TagsField suggestions={tags[locale]} />
-					<PreviewImage
-						key={locale}
-						postId={post.id}
-						image={textOf(form.state, locale).image}
-						onChange={(image) => setText({ image })}
-					/>
-					<RemoveLanguage />
-				</aside>
+				<Properties live={live} tags={tags} team={team} onAddressEdit={() => setOwnSlug(true)} />
 			</div>
 		</EditingContext>
 	);
 }
 
-/** Where saving stands, in the navbar: quiet until there is something to say. */
+/**
+ * Whether the post's address is the writer's own when the editor opens, which stops it following
+ * the title: a new post's follows it; a saved one's too, unless it was published or set by hand
+ * (it is not what its titles suggest).
+ *   new post → false;  published → true;  draft "Hiring in Egypt" at "hiring-in-egypt" → false;
+ *   the same draft at "hiring" → true
+ */
+function ownSlugAtOpen({
+	postId,
+	live,
+	initial,
+}: {
+	postId: string | null;
+	live: LivePost | null;
+	initial: PostForm;
+}): boolean {
+	if (postId === null) return false;
+	if (live !== null) return true;
+	return initial.slug !== suggestSlug(initial, "");
+}
+
+/**
+ * The post's properties, in their column (PROPERTIES_COLUMN): its status, language and address
+ * together, then its authors, description, tags, preview image, and the way to remove the
+ * language being edited.
+ */
+function Properties({
+	live,
+	tags,
+	team,
+	onAddressEdit,
+}: {
+	live: LivePost | null;
+	/** The tags the blog's posts use, by language; the language being edited's are suggested. */
+	tags: Record<Locale, string[]>;
+	team: TeamMember[];
+	/** The writer edited the address, which makes it their own. */
+	onAddressEdit(): void;
+}) {
+	const t = useTranslations("admin.blog");
+	const { form, locale, postId, setText } = useEditing();
+	return (
+		<aside aria-label={t("editor.properties")} className={PROPERTIES_COLUMN}>
+			<div className="flex flex-col gap-1">
+				<StatusProperty live={live} />
+				<LanguageProperty />
+				<AddressProperty onEdit={onAddressEdit} />
+			</div>
+			<AuthorsField team={team} />
+			<DescriptionField />
+			<TagsField suggestions={tags[locale]} />
+			<PreviewImage
+				key={locale}
+				postId={postId}
+				image={textOf(form.state, locale).image}
+				onChange={(image) => setText({ image })}
+			/>
+			<RemoveLanguage />
+		</aside>
+	);
+}
+
+/**
+ * The properties' column, beside the document on wide screens and under it on narrow ones. Wide,
+ * it stays in view while the document scrolls, as Linear's issue properties do: stuck under the
+ * navbar (top-12, its 48px), as tall as the pane the page scrolls in (the screen less the
+ * navbar's 3rem, the shell's 0.5rem margin above the pane and its 2px of border), scrolling on
+ * its own should it hold more.
+ *   height: 100dvh − (3rem + 0.5rem) − 2px = 100dvh − 3.5rem − 2px
+ */
+const PROPERTIES_COLUMN =
+	"flex flex-col gap-8 border-hairline border-t px-5 py-8 lg:sticky lg:top-12 lg:h-[calc(100dvh-3.5rem-2px)] lg:self-start lg:overflow-y-auto lg:border-s lg:border-t-0";
+
+/**
+ * The version history, once there is a post to have one: on the new post page, from its first
+ * save.
+ */
+function History({
+	postId,
+	...props
+}: Omit<Parameters<typeof HistoryDialog>[0], "postId"> & { postId: string | null }) {
+	if (postId === null) return null;
+	return <HistoryDialog postId={postId} {...props} />;
+}
+
+/**
+ * Where the post stands, the first of its properties, on one line as Linear shows an issue's
+ * status: its dot and word, then, muted, the date that goes with it (when a scheduled post goes
+ * public, or when a published one did), cut with an ellipsis should the column be too narrow.
+ * Dates short, in the page's language, Western digits.
+ *   ● Draft  ·  ● Scheduled  Oct 30, 9:00 AM  ·  ● Published  Oct 24, 2026
+ */
+function StatusProperty({ live }: { live: LivePost | null }) {
+	const t = useTranslations("admin.blog");
+
+	/**
+	 * The status, from when the post goes (or went) public, against now.
+	 *   unpublished → "draft";  publishAt tomorrow → "scheduled";  publishAt yesterday → "published"
+	 */
+	const publishAt = live === null ? null : live.publishAt;
+	const status = postStatus({ publishAt }, Date.now());
+
+	return (
+		<Property label={t("editor.status")}>
+			<span
+				data-status={status}
+				className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink before:size-2 before:shrink-0 before:rounded-full before:bg-faint data-[status=published]:before:bg-link data-[status=scheduled]:before:bg-warning"
+			>
+				{t(`status.${status}`)}
+				<StatusDate status={status} publishAt={publishAt} />
+			</span>
+		</Property>
+	);
+}
+
+/**
+ * The status's date, muted: a scheduled post's day and time, a published post's day; nothing for
+ * a draft.
+ *   scheduled → "Oct 30, 9:00 AM";  published → "Oct 24, 2026"
+ */
+function StatusDate({
+	status,
+	publishAt,
+}: {
+	status: "draft" | "scheduled" | "published";
+	publishAt: number | null;
+}) {
+	const format = useFormatter();
+	if (status === "draft" || publishAt === null) return null;
+
+	/**
+	 * The date, short and in Western digits, with what the status adds to its month and day
+	 * (STATUS_DATES).
+	 *   scheduled, 30 October 2026 09:00 → "Oct 30, 9:00 AM"
+	 */
+	const date = format.dateTime(publishAt, {
+		...STATUS_DATES[status],
+		month: "short",
+		day: "numeric",
+		numberingSystem: "latn",
+	});
+
+	return <span className="truncate text-mute">{date}</span>;
+}
+
+/**
+ * What a status's date shows besides its month and day: a scheduled post's time, as it is soon;
+ * a published post's year, as it may be long ago.
+ *   scheduled → "Oct 30, 9:00 AM";  published → "Oct 24, 2026"
+ */
+const STATUS_DATES = {
+	scheduled: { hour: "numeric", minute: "2-digit" },
+	published: { year: "numeric" },
+} as const;
+
+/**
+ * Where saving stands, in the navbar: quiet until there is something to say.
+ *   "idle" → nothing;  "saving" → "Saving…", muted;  "failed" → its message, in red
+ */
 function SaveNote({ status }: { status: SaveStatus }) {
 	const t = useTranslations("admin.blog.editor");
 	if (status === "idle") return null;
+
+	/** A failed save is said in red, as it needs the writer to act. */
 	if (status === "failed")
 		return (
 			<span role="status" className="text-body-sm text-error">
 				{t("failed")}
 			</span>
 		);
+
 	return (
 		<span role="status" className="text-body-sm text-mute">
 			{t(status)}
@@ -264,21 +527,43 @@ function Document() {
 	const { postId } = useEditing();
 	const images = useImageUpload(postId);
 	const writer = useRef<WriterHandle>(null);
-	// The library while it is open: where in the post the image it gives goes, and where it shows.
+
+	/**
+	 * The library while it is open: where in the post the image it gives goes, and where on the
+	 * screen it shows; null while it is closed.
+	 *   the @ typed at position 120 → { at: 120, anchor: the @'s place on the screen }
+	 */
 	const [library, setLibrary] = useState<{ at: number; anchor: LibraryAnchor } | null>(null);
 
+	/** Opens the library at `at` in the post, by the place it has on the screen; none, no library. */
 	function openAt(at: number) {
 		const anchor = writer.current?.anchorAt(at);
 		if (anchor === undefined || anchor === null) return;
 		setLibrary({ at, anchor });
 	}
 
+	/** Closes the library, back to writing where the writer was. */
 	function close() {
 		setLibrary(null);
 		writer.current?.focus();
 	}
 
-	// An upload's problem shows in the library while it is open, else above the title.
+	/** Embeds an image the blog has where the library was opened, and closes it. */
+	function embed(image: PostImage) {
+		if (library !== null) writer.current?.embedImage(image, library.at);
+		setLibrary(null);
+	}
+
+	/** Uploads a file from the device where the library was opened, and closes it. */
+	function insert(file: File) {
+		if (library !== null) writer.current?.insertImage(file, library.at);
+		setLibrary(null);
+	}
+
+	/**
+	 * An upload's problem shows in the library while it is open, else above the title; and the
+	 * library's place, none while it is closed.
+	 */
 	const pageProblem = library === null ? images.problem : null;
 	const anchor = library === null ? null : library.anchor;
 
@@ -293,14 +578,8 @@ function Document() {
 				anchor={anchor}
 				uploading={images.busy}
 				problem={images.problem}
-				onPick={(image) => {
-					if (library !== null) writer.current?.embedImage(image, library.at);
-					setLibrary(null);
-				}}
-				onUpload={(file) => {
-					if (library !== null) writer.current?.insertImage(file, library.at);
-					setLibrary(null);
-				}}
+				onPick={embed}
+				onUpload={insert}
 				onClose={close}
 			/>
 		</>
@@ -343,8 +622,10 @@ function Property({
 	error,
 	children,
 }: {
+	/** The id of the value's control, which the label names. */
 	id?: string;
 	label: string;
+	/** What is wrong with the value, said under it; none while it is fine. */
 	error?: string;
 	children: ReactNode;
 }) {
@@ -361,6 +642,7 @@ function Property({
 	);
 }
 
+/** What is wrong with a property, in red under it; nothing while it is fine. */
 function PropertyError({ message }: { message: string | undefined }) {
 	if (message === undefined) return null;
 	return (
@@ -377,9 +659,15 @@ function PropertyError({ message }: { message: string | undefined }) {
 function LanguageProperty() {
 	const t = useTranslations("admin.blog.editor");
 	const { form, locale, setLocale } = useEditing();
+
+	/**
+	 * The languages the post holds a text in, and those it does not, in LOCALES' order.
+	 *   texts { ar: {…} } → written ["ar"], missing ["en"]
+	 */
 	const written = LOCALES.filter((each) => form.state.texts[each] !== undefined);
 	const missing = LOCALES.filter((each) => form.state.texts[each] === undefined);
 
+	/** Adds a language with an empty text, and opens it. */
 	function add(added: Locale) {
 		form.set("texts", { ...form.state.texts, [added]: EMPTY_TEXT });
 		setLocale(added);
@@ -420,7 +708,19 @@ function LanguageProperty() {
 function AddressProperty({ onEdit }: { onEdit(): void }) {
 	const t = useTranslations("admin.blog");
 	const { form } = useEditing();
+
+	/** What is wrong with the address, in words; none while it is fine. */
 	const error = form.errors.slug === undefined ? undefined : t(slugMessage(form.errors.slug));
+
+	/**
+	 * Typing the address makes it the writer's own, and keeps it lower-case.
+	 *   "Hiring-In-Egypt" → "hiring-in-egypt"
+	 */
+	function edit(typed: string) {
+		onEdit();
+		form.set("slug", typed.toLowerCase());
+	}
+
 	return (
 		<Property id="post-slug" label={t("editor.address")} error={error}>
 			<span
@@ -437,10 +737,7 @@ function AddressProperty({ onEdit }: { onEdit(): void }) {
 					spellCheck={false}
 					aria-invalid={error !== undefined}
 					value={form.state.slug}
-					onChange={(event) => {
-						onEdit();
-						form.set("slug", event.target.value.toLowerCase());
-					}}
+					onChange={(event) => edit(event.target.value)}
 					className="min-w-0 flex-1 bg-transparent text-ink outline-none"
 				/>
 			</span>
@@ -448,7 +745,10 @@ function AddressProperty({ onEdit }: { onEdit(): void }) {
 	);
 }
 
-/** The key of a slug's problem under admin.blog: another post's, or not lower-case words. */
+/**
+ * The key of a slug's problem under admin.blog: another post's, or not lower-case words.
+ *   "slug.taken" → "slug.taken";  "slug.invalid" (Hiring!, say) → "slug.invalid"
+ */
 function slugMessage(error: string): "slug.taken" | "slug.invalid" {
 	if (error === "slug.taken") return "slug.taken";
 	return "slug.invalid";
@@ -510,10 +810,17 @@ function RemoveLanguage() {
 	const t = useTranslations("admin.blog.editor");
 	const { form, locale, setLocale } = useEditing();
 	const [asking, setAsking] = useState(false);
+
+	/**
+	 * The other language the post is written in, which opens once this one is removed; none, and
+	 * there is nothing to remove.
+	 *   editing "ar" of { ar, en } → "en";  editing "ar" of { ar } → nothing shown
+	 */
 	const other = LOCALES.find((each) => each !== locale && form.state.texts[each] !== undefined);
 	if (other === undefined) return null;
 	const language = t(`languages.${locale}`);
 
+	/** Drops the language's text from the form, opens `then`, and stops asking. */
 	function remove(then: Locale) {
 		const texts = { ...form.state.texts };
 		delete texts[locale];
@@ -522,6 +829,7 @@ function RemoveLanguage() {
 		setAsking(false);
 	}
 
+	/** Until asked, a quiet button; asked, the question, with Remove and Cancel. */
 	if (!asking)
 		return (
 			<div className="mt-auto">
@@ -559,6 +867,7 @@ function RemoveLanguage() {
  * The language's text in the form. The editor only ever edits a language the post holds (adding
  * one sets its text and opens it in the same render), so one it does not hold is a bug, and
  * throws.
+ *   texts { ar: {…}, en: {…} }, "en" → texts.en;  texts { ar: {…} }, "en" → throws
  */
 function textOf(form: PostForm, locale: Locale): PostText {
 	const text = form.texts[locale];
@@ -569,6 +878,9 @@ function textOf(form: PostForm, locale: Locale): PostText {
 /**
  * The posts the @ menu links to, each titled in the language given, else in the one it has;
  * those with no title in either are left out, as nothing would name them.
+ *   "en", [{ titles: { ar: "…", en: "Hiring in Egypt" }, slug: "hiring-in-egypt" }]
+ *     → [{ title: "Hiring in Egypt", slug: "hiring-in-egypt" }];
+ *   "en", [{ titles: { ar: "…" }, … }] → titled in Arabic;  [{ titles: { en: " " }, … }] → []
  */
 function linkable(posts: PostSummary[], locale: Locale): LinkablePost[] {
 	return posts.flatMap((post) => {
@@ -578,13 +890,20 @@ function linkable(posts: PostSummary[], locale: Locale): LinkablePost[] {
 	});
 }
 
-/** The title as the navbar shows it: "Untitled" while it has none. */
+/**
+ * The title as the navbar shows it: "Untitled" while it has none.
+ *   "Hiring in Egypt" → "Hiring in Egypt";  "" or "  " → "Untitled"
+ */
 function titleOrUntitled(title: string, untitled: string): string {
 	if (title.trim() === "") return untitled;
 	return title;
 }
 
-/** The first language the post is written in, as its editor opens on. */
+/**
+ * The first language the post is written in, in LOCALES' order, as its editor opens on; a post
+ * with none is a bug, and throws.
+ *   texts { ar, en } → "ar";  texts { en } → "en";  texts {} → throws
+ */
 function firstLocale(form: PostForm): Locale {
 	const found = LOCALES.find((locale) => form.texts[locale] !== undefined);
 	if (found === undefined) throw new Error("A post is written in one language at least");
@@ -597,13 +916,18 @@ function firstLocale(form: PostForm): Locale {
  *   { ar: "…", en: "Hiring in Egypt" } → "hiring-in-egypt";  { ar: "…" } → fallback
  */
 function suggestSlug(form: PostForm, fallback: string): string {
-	for (const locale of LOCALES) {
+	/**
+	 * Each written language's title as a slug, in LOCALES' order, and the first that is one.
+	 *   { ar: "…", en: "Hiring in Egypt" } → ["", "hiring-in-egypt"] → "hiring-in-egypt"
+	 */
+	const suggested = LOCALES.flatMap((locale) => {
 		const text = form.texts[locale];
-		if (text === undefined) continue;
-		const slug = slugOf(text.title);
-		if (slug !== "") return slug;
-	}
-	return fallback;
+		if (text === undefined) return [];
+		return [slugOf(text.title)];
+	}).find((slug) => slug !== "");
+
+	if (suggested === undefined) return fallback;
+	return suggested;
 }
 
 /** The post being edited, and how the form saves to it. */
@@ -625,37 +949,54 @@ type DraftPost = {
 function useDraftPost({
 	postId,
 	initial,
+	onCreated,
 }: {
 	postId: string | null;
 	initial: PostForm;
+	/** The first save made the post, with this id. */
+	onCreated(id: string): void;
 }): DraftPost {
+	/** The post's id as the editor shows it: null on the new post page until it is made. */
 	const [shown, setShown] = useState(postId);
-	// The post's id, or its creation under way ("taken" when its address was); null until the
-	// first save starts one.
+
+	/**
+	 * The post's id, or its creation under way ("taken" when its address was); null until the
+	 * first save starts one.
+	 *   a saved post "p_123" → Promise of "p_123";  the new post page → null
+	 */
 	const creation = useRef<Promise<string | "taken"> | null>(
 		postId === null ? null : Promise.resolve(postId),
 	);
 
+	/**
+	 * The id the form saves to: the post's, once made or being made; else the first save creates
+	 * it, and the page moves to its address.
+	 *   the new post page's first save → createPost → "p_123", the page at /admin/blog/p_123
+	 */
 	async function idFor(values: PostForm): Promise<string | "taken"> {
 		const pending = creation.current;
 		if (pending !== null) return pending;
-		const locale = firstLocale(values);
-		const { title, description } = textOf(values, locale);
-		const creating = createPost({ form: { slug: values.slug, locale, title, description } }).then(
-			(answer) => (answer === "taken" ? "taken" : answer.id),
-		);
+		const creating = startCreating(values);
 		creation.current = creating;
 		const created = await safeAsync(() => creating);
-		// No post was made, so the next save tries again.
+
+		/** No post was made, so the next save tries again. */
 		if (created.errored() || created.unwrap() === "taken") creation.current = null;
 		if (created.errored()) throw created.error();
 		const id = created.unwrap();
 		if (id === "taken") return id;
+
+		/** The post is made: the editor names it, and the page moves to its address. */
 		setShown(id);
+		onCreated(id);
 		window.history.replaceState(null, "", route("adminPost", { id }));
 		return id;
 	}
 
+	/**
+	 * Saves the form to the post. The new post page saves nothing until something is written in
+	 * it, so leaving it untouched leaves no empty post behind.
+	 */
 	async function save(values: PostForm): Promise<"taken" | null> {
 		if (creation.current === null && isUntouched(values, initial)) return null;
 		const id = await idFor(values);
@@ -663,6 +1004,10 @@ function useDraftPost({
 		return savePost({ id, form: values });
 	}
 
+	/**
+	 * The post's id once its creation is done: none before the first save, or when the address it
+	 * was made at was taken.
+	 */
 	async function savedId(): Promise<string | null> {
 		const pending = creation.current;
 		if (pending === null) return null;
@@ -674,7 +1019,23 @@ function useDraftPost({
 	return { id: shown, save, savedId };
 }
 
-/** The form still holds what the page opened with: nothing written since. */
+/**
+ * Starts creating the post from the form: at its address, in its first language, with that
+ * language's title and description; its id, or "taken" when another post has the address.
+ *   { slug: "hiring-in-egypt", texts: { en: { title: "Hiring in Egypt", … } } } → "p_123"
+ */
+function startCreating(values: PostForm): Promise<string | "taken"> {
+	const locale = firstLocale(values);
+	const { title, description } = textOf(values, locale);
+	return createPost({ form: { slug: values.slug, locale, title, description } }).then((answer) =>
+		answer === "taken" ? "taken" : answer.id,
+	);
+}
+
+/**
+ * The form still holds what the page opened with: nothing written since.
+ *   the page's form as it opened → true;  a letter typed in the title → false
+ */
 function isUntouched(values: PostForm, initial: PostForm): boolean {
 	return JSON.stringify(values) === JSON.stringify(initial);
 }

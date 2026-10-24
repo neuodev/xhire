@@ -1,9 +1,11 @@
 "use client";
 
+import { Menu } from "@base-ui/react/menu";
 import { LOCALES, type Locale, route, safeAsync } from "@xhire/common";
-import { ExternalLink, Globe } from "lucide-react";
+import { postStatus } from "@xhire/db/schemas";
+import { CalendarClock, ChevronDown, ExternalLink, Globe } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { Problem } from "@/blog/parse";
 import {
@@ -14,15 +16,89 @@ import {
 	type TextProblems,
 } from "@/blog/publish";
 import { Button, ButtonLink } from "@/components/common/button";
-import type { PostForm } from "@/components/posts/schema";
+import { menuItem, menuList, menuPopup } from "@/components/common/select";
+import { Tooltip } from "@/components/common/tooltip";
+import { ScheduleDialog } from "@/components/posts/schedule";
+import type { LivePost, PostForm } from "@/components/posts/schema";
 import { publishPost } from "@/server/posts";
 
 /**
- * Publish, in the navbar: saves what is waiting, then puts the post on the blog as its drafts
- * stand, or reports what stops it (onProblems). Once the post is public it reads "Publish
- * changes": publishing again puts the drafts' changes live, at the date it was first published.
- * `save` is the form's save (false while its values are invalid), and `savedId` the post's id
- * once saved, null while a new post has nothing in it yet.
+ * What Publish does, by where the post stands (postStatus):
+ *   draft      Publish: public now; its chevron schedules it (Schedule…)
+ *   scheduled  Publish now: public now, not at its time; its chevron moves the time, and puts the
+ *              drafts' changes in (Reschedule…)
+ *   published  Publish changes: the drafts' changes, public at once, still dated as first
+ *              published; no chevron, as a public post's date stays
+ */
+const ACTIONS = {
+	draft: { label: "publish", when: "keep", schedule: "schedule" },
+	scheduled: { label: "publishNow", when: "now", schedule: "reschedule" },
+	published: { label: "publishChanges", when: "keep", schedule: null },
+} as const;
+
+/**
+ * When a Publish makes the post public, as publishPost takes it: "keep" its time (now for a
+ * draft, the first publish's date for a public post), "now" in place of a time scheduled, or the
+ * moment scheduled, in ms since the epoch.
+ *   "keep";  "now";  1793430000000 (31 October 2026, 9:00 in Cairo)
+ */
+type When = "keep" | "now" | number;
+
+/**
+ * What a Publish came to:
+ *   unsaved    the form's values are invalid, or its save failed: nothing was published
+ *   failed     publishPost failed: the post stands as it did
+ *   stopped    something stops the post being published (problems), a new post with nothing
+ *              in it yet included
+ *   published  the post is public, or will be at its time (live)
+ */
+type Outcome =
+	| { kind: "unsaved" }
+	| { kind: "failed" }
+	| { kind: "stopped"; problems: PostProblems }
+	| { kind: "published"; live: LivePost };
+
+/**
+ * Saves what is waiting, then publishes the post as its drafts stand, `when` given; or says what
+ * stopped it. A new post that is still empty has no id to publish (savedId gives null): its
+ * problems are its texts', found here, as the server has no post to find them in.
+ *   save → false                          → { kind: "unsaved" }
+ *   savedId → null, texts lack an image   → { kind: "stopped", problems: { ar: { missing: ["image"], … } } }
+ *   publishPost → { published: true, … }  → { kind: "published", live }
+ */
+async function saveAndPublish({
+	when,
+	texts,
+	save,
+	savedId,
+}: {
+	when: When;
+	texts: PostForm["texts"];
+	save(): Promise<boolean>;
+	savedId(): Promise<string | null>;
+}): Promise<Outcome> {
+	/** Saved first, so what is published is what the editor shows; an invalid form stops here. */
+	const saved = await safeAsync(save);
+	if (saved.errored() || !saved.unwrap()) return { kind: "unsaved" };
+
+	/** The post's id: none for a new post with nothing in it, which cannot be published yet. */
+	const id = await savedId();
+	if (id === null) return { kind: "stopped", problems: postProblems(texts) };
+
+	/** Published on the server, which answers with the post as it is live, or what stops it. */
+	const published = await safeAsync(() => publishPost({ id, when }));
+	if (published.errored()) return { kind: "failed" };
+	const answer = published.unwrap();
+	if (answer.published) return { kind: "published", live: answer.live };
+	return { kind: "stopped", problems: answer.problems };
+}
+
+/**
+ * Publish, in the navbar, as a split icon button (ACTIONS), what it does in its tooltip and read
+ * out to screen readers, as every navbar action is an icon: saves what is waiting, then puts the
+ * post on the blog as its drafts stand, now or at the time scheduled, or reports what stops it
+ * (onProblems). `save` is the form's save (false while its values are invalid), and `savedId`
+ * the post's id once saved, null while a new post has nothing in it yet.
  */
 export function PublishButton({
 	live,
@@ -32,47 +108,152 @@ export function PublishButton({
 	onProblems,
 	onPublished,
 }: {
-	live: boolean;
+	live: LivePost | null;
 	texts: PostForm["texts"];
 	save(): Promise<boolean>;
 	savedId(): Promise<string | null>;
 	onProblems(problems: PostProblems): void;
-	onPublished(slug: string): void;
+	onPublished(live: LivePost): void;
 }) {
 	const t = useTranslations("admin.blog.editor");
+
+	/**
+	 * Where a Publish stands: `busy` from the click until it is answered, `failed` once publishPost
+	 * failed (cleared by the next try), and `scheduling` while the schedule's dialog is open.
+	 */
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
-	const label = live ? t("publishChanges") : t("publish");
+	const [scheduling, setScheduling] = useState(false);
 
-	async function publish() {
+	/**
+	 * When the post is public from, and so what Publish does (ACTIONS): null for a draft.
+	 *   publishAt null            → draft:     "publish", its chevron "schedule"
+	 *   publishAt tomorrow 9:00   → scheduled: "publishNow", its chevron "reschedule"
+	 *   publishAt last week       → published: "publishChanges", no chevron
+	 */
+	const publishAt = live?.publishAt ?? null;
+	const action = ACTIONS[postStatus({ publishAt }, Date.now())];
+
+	/**
+	 * Publish's own spinner: while a Publish runs from the button itself, not from the schedule's
+	 * dialog, whose Schedule button spins instead.
+	 *   busy, scheduling → false;  busy, not scheduling → true
+	 */
+	const spinning = busy && !scheduling;
+
+	/**
+	 * Saves and publishes the post (saveAndPublish), then reports what came of it. The schedule's
+	 * dialog stays open on an invalid form, so its time is not lost, and closes on anything else.
+	 */
+	async function publish(when: When) {
+		/** Busy from the click, and the last failure cleared, as this try starts afresh. */
 		setBusy(true);
 		setFailed(false);
-		const saved = await safeAsync(save);
-		if (saved.errored() || !saved.unwrap()) return setBusy(false);
-		const id = await savedId();
-		if (id === null) {
-			setBusy(false);
-			return onProblems(postProblems(texts));
-		}
-		const published = await safeAsync(() => publishPost({ id }));
+		const outcome = await saveAndPublish({ when, texts, save, savedId });
+
+		/** Answered: no longer busy, and the dialog closed unless nothing was saved. */
 		setBusy(false);
-		if (published.errored()) return setFailed(true);
-		const answer = published.unwrap();
-		if (answer.published) return onPublished(answer.slug);
-		onProblems(answer.problems);
+		if (outcome.kind === "unsaved") return;
+		setScheduling(false);
+
+		/** What came of it, told where it shows: the failure here, the rest to the editor. */
+		if (outcome.kind === "failed") return setFailed(true);
+		if (outcome.kind === "published") return onPublished(outcome.live);
+		onProblems(outcome.problems);
 	}
 
 	return (
 		<>
 			<Failed show={failed} />
-			<Button track="publish-post" busy={busy} onClick={publish}>
-				<Globe className="size-4" aria-hidden />
-				{label}
-			</Button>
+			<div className="flex">
+				<Tooltip content={t(action.label)}>
+					<Button
+						size="icon"
+						track="publish-post"
+						aria-label={t(action.label)}
+						busy={spinning}
+						disabled={busy}
+						className="data-[split=true]:rounded-e-none"
+						data-split={action.schedule !== null}
+						onClick={() => publish(action.when)}
+					>
+						<Idle busy={spinning}>
+							<Globe className="size-4" aria-hidden />
+						</Idle>
+					</Button>
+				</Tooltip>
+				<ScheduleMenu
+					item={action.schedule}
+					disabled={busy}
+					onSchedule={() => setScheduling(true)}
+				/>
+			</div>
+			<ScheduleDialog
+				open={scheduling}
+				publishAt={publishAt}
+				busy={busy}
+				onSchedule={(moment) => publish(moment)}
+				onClose={() => setScheduling(false)}
+			/>
 		</>
 	);
 }
 
+/**
+ * Publish's chevron, a menu of one: Schedule… for a draft, Reschedule… for a scheduled post,
+ * each opening the schedule (onSchedule). Nothing for a public post.
+ */
+function ScheduleMenu({
+	item,
+	disabled,
+	onSchedule,
+}: {
+	item: "schedule" | "reschedule" | null;
+	disabled: boolean;
+	onSchedule(): void;
+}) {
+	const t = useTranslations("admin.blog.editor");
+	if (item === null) return null;
+	return (
+		<Menu.Root>
+			<Tooltip content={t("publishOptions")}>
+				<Menu.Trigger
+					disabled={disabled}
+					aria-label={t("publishOptions")}
+					render={
+						<Button
+							size="icon"
+							track="publish-options"
+							className="w-6 rounded-s-none border-on-primary/20 border-s"
+						/>
+					}
+				>
+					<ChevronDown className="size-3.5" aria-hidden />
+				</Menu.Trigger>
+			</Tooltip>
+			<Menu.Portal>
+				<Menu.Positioner align="end" sideOffset={6} className="z-50">
+					<Menu.Popup className={menuPopup}>
+						<div className={menuList}>
+							<Menu.Item className={menuItem()} data-track={item} onClick={onSchedule}>
+								<CalendarClock className="size-4 text-mute" aria-hidden />
+								{t(item)}
+							</Menu.Item>
+						</div>
+					</Menu.Popup>
+				</Menu.Positioner>
+			</Menu.Portal>
+		</Menu.Root>
+	);
+}
+
+/** A button's icon while it is idle: a busy button shows its spinner in its place. */
+function Idle({ busy, children }: { busy: boolean; children: ReactNode }) {
+	if (busy) return null;
+	return children;
+}
+
+/** That the last Publish failed, beside the button: "Couldn't publish". */
 function Failed({ show }: { show: boolean }) {
 	const t = useTranslations("admin.blog.editor");
 	if (!show) return null;
@@ -83,21 +264,27 @@ function Failed({ show }: { show: boolean }) {
 	);
 }
 
-/** The post on the blog, in a new tab, once it is public there; nothing before. */
-export function ViewPost({ slug }: { slug: string | null }) {
+/**
+ * The post on the blog, in a new tab, as an icon named by its tooltip, once it is public there;
+ * nothing before, a scheduled post's time included, as the blog does not show it yet.
+ */
+export function ViewPost({ live }: { live: LivePost | null }) {
 	const t = useTranslations("admin.blog.editor");
-	if (slug === null) return null;
+	if (live === null || postStatus(live, Date.now()) !== "published") return null;
 	return (
-		<ButtonLink
-			href={route("blogPost", { slug })}
-			target="_blank"
-			rel="noopener"
-			variant="ghost"
-			track="view-post"
-		>
-			<ExternalLink className="size-4" aria-hidden />
-			{t("view")}
-		</ButtonLink>
+		<Tooltip content={t("view")}>
+			<ButtonLink
+				href={route("blogPost", { slug: live.slug })}
+				target="_blank"
+				rel="noopener"
+				variant="ghost"
+				size="icon"
+				track="view-post"
+				aria-label={t("view")}
+			>
+				<ExternalLink className="size-4" aria-hidden />
+			</ButtonLink>
+		</Tooltip>
 	);
 }
 
@@ -108,6 +295,12 @@ export function ViewPost({ slug }: { slug: string | null }) {
 export function PublishProblems({ problems }: { problems: PostProblems | null }) {
 	const t = useTranslations("admin.blog.editor.problems");
 	if (problems === null || isReady(problems)) return null;
+
+	/**
+	 * The languages with something in the way, in LOCALES' order, each with what it found; a
+	 * language with nothing in the way is not in `problems`, and is left out.
+	 *   { en: { missing: ["image"], mdx: [] } } → [{ locale: "en", found: { missing: ["image"], … } }]
+	 */
 	const languages = LOCALES.flatMap((locale): { locale: Locale; found: TextProblems }[] => {
 		const found = problems[locale];
 		if (found === undefined) return [];
