@@ -14,7 +14,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { type BulkSetting, MAX_BULK_SETTINGS, readBulk } from "@/components/vault/bulk";
 import {
 	ChangeSchema,
@@ -26,10 +26,10 @@ import { readVaultKey } from "@/vault/key";
 import { originOf } from "@/vault/origin";
 
 /**
- * Our admins' actions on the vault (/admin/vault). Every export of a "use server" file is a
- * public endpoint the browser can call, so each re-checks the admin and parses what it is sent;
- * the vault logs each one under them, with the request's origin. A secret's value never comes
- * back from here; only a new token does, once, to the admin who made it.
+ * Management's actions on the vault (/admin/vault). Every export of a "use server" file is a
+ * public endpoint the browser can call, so each re-checks the caller is in management and parses
+ * what it is sent; the vault logs each one under them, with the request's origin. A secret's
+ * value never comes back from here; only a new token does, once, to the member who made it.
  */
 
 const EnvSchema = z.enum(VAULT_ENVS);
@@ -45,7 +45,7 @@ export async function addEntry({
 	env: string;
 	form: unknown;
 }): Promise<true | "taken"> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const key = await requireKey();
 	const { name, kind, value, workspaces, note } = EntryFormSchema.parse(form);
 	const entry = await models.vault.create({
@@ -71,7 +71,7 @@ export async function changeEntry({
 	id: string;
 	form: unknown;
 }): Promise<true | "missing" | "taken"> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const key = await requireKey();
 	const { value, workspaces, note } = ChangeSchema.parse(form);
 	const entry = await models.vault.update({
@@ -109,7 +109,7 @@ export async function importEntries({
 	workspace: string | null;
 	text: string;
 }): Promise<Imported> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const key = await requireKey();
 	const where = EnvSchema.parse(env);
 	const as = z.enum(VAULT_KINDS).parse(kind);
@@ -188,7 +188,7 @@ function idOf(place: { id: string } | "free" | "taken"): string | null {
 
 /** Removes an entry; removing one already gone changes nothing. */
 export async function removeEntry({ id }: { id: string }): Promise<null> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	await models.vault.remove({ id, userId, origin: originOf(await headers()) });
 	revalidatePath(route("adminVault"));
 	return null;
@@ -196,7 +196,7 @@ export async function removeEntry({ id }: { id: string }): Promise<null> {
 
 /** Declares a workspace, in every environment: true once saved, "taken" when there is one. */
 export async function addWorkspace({ form }: { form: unknown }): Promise<true | "taken"> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const { name } = WorkspaceFormSchema.parse(form);
 	const made = await models.vault.createWorkspace({
 		name,
@@ -217,7 +217,7 @@ export async function removeWorkspace({
 }: {
 	name: string;
 }): Promise<"removed" | "in-use" | "missing"> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const removed = await models.vault.removeWorkspace({
 		name,
 		userId,
@@ -232,7 +232,7 @@ export async function removeWorkspace({
  * it, as the vault keeps only its hash.
  */
 export async function createToken({ env, form }: { env: string; form: unknown }): Promise<string> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const { name } = TokenFormSchema.parse(form);
 	const { secret } = await models.vault.createToken({
 		token: { name, env: EnvSchema.parse(env) },
@@ -245,7 +245,7 @@ export async function createToken({ env, form }: { env: string; form: unknown })
 
 /** Revokes a token: it pulls nothing from then on. */
 export async function revokeToken({ id }: { id: string }): Promise<null> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	await models.vault.revokeToken({ id, userId, origin: originOf(await headers()) });
 	revalidatePath(route("adminVault"));
 	return null;

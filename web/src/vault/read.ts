@@ -12,16 +12,16 @@ import {
 } from "@xhire/db/worker";
 import { headers } from "next/headers";
 
-import { readAdmins } from "@/auth/admin";
+import { readManagement } from "@/auth/management";
 import type { Person } from "@/components/applicants/person";
 import { readPeople } from "@/server/people";
 import { readVaultKey } from "@/vault/key";
 import { originOf } from "@/vault/origin";
 
 /**
- * What /admin/vault's pages read, for the admin signed in (the caller has checked them with
- * requireAdmin). Reading an environment's entries is an access the vault logs, under the admin
- * and the request's origin. Everyone who acted comes with their name from Clerk.
+ * What /admin/vault's pages read, for the member of management signed in (the caller has checked
+ * them with requireManagement). Reading an environment's entries is an access the vault logs,
+ * under the member and the request's origin. Everyone who acted comes with their name from Clerk.
  */
 
 /** People by user id, as Clerk knows them; one whose account is gone is missing. */
@@ -46,7 +46,7 @@ export type LogPage = {
 	tokens: Record<string, VaultToken>;
 };
 
-/** The environment's page, as the admin views it; null when VAULT_KEY is not set. */
+/** The environment's page, as the member views it; null when VAULT_KEY is not set. */
 export async function readVault({
 	env,
 	userId,
@@ -91,19 +91,22 @@ export async function readLog({
 }
 
 /**
- * The people with these ids, each once; nulls are skipped. Admins come from the list the admin
- * check already read (readAdmins), so a page asks Clerk nothing more; only someone who has left
- * our team since is looked up.
+ * The people with these ids, each once; nulls are skipped. Management's members come from the
+ * list the management check already read (readManagement), so a page asks Clerk nothing more;
+ * only someone who has left our team since is looked up.
  */
 async function peopleOf(ids: (string | null)[]): Promise<People> {
-	const admins = await readAdmins();
+	const members = await readManagement();
 	const userIds = [...new Set(ids)].map(userIdOf).filter((id) => id !== null);
-	const former = await formerAdmins(userIds.filter((id) => !admins.has(id)));
-	return Object.fromEntries([...admins, ...former]);
+	const former = await formerMembers(userIds.filter((id) => !members.has(id)));
+	return Object.fromEntries([...members, ...former]);
 }
 
-/** People who acted in the vault but are no longer admins, from Clerk; none, without a call. */
-async function formerAdmins(userIds: UserId[]): Promise<Map<string, Person>> {
+/**
+ * People who acted in the vault but are no longer in management, from Clerk; none, without a
+ * call.
+ */
+async function formerMembers(userIds: UserId[]): Promise<Map<string, Person>> {
 	if (userIds.length === 0) return new Map();
 	return readPeople(userIds);
 }

@@ -7,7 +7,7 @@ import { updateTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import {
 	BLOG_ASSETS,
 	type ImageProblem,
@@ -21,22 +21,22 @@ import { BLOG_TAG } from "@/server/blog";
 import { publicBucket } from "@/server/bucket";
 
 /**
- * Our admins' actions on the blog's posts, from /admin/blog. Every export of a "use server" file
- * is a public endpoint the browser can call, so each checks the admin, and nothing else is
- * exported from here. One that changes what the public reads expires the blog's cache
+ * Management's actions on the blog's posts, from /admin/blog. Every export of a "use server" file
+ * is a public endpoint the browser can call, so each checks the caller is in management, and
+ * nothing else is exported from here. One that changes what the public reads expires the blog's cache
  * (BLOG_TAG), so the next visit reads it again; a draft's changes stay out of it until the post
  * is published.
  */
 
 /**
- * Starts a post at the slug, with the first language's title and description, as the admin, and
+ * Starts a post at the slug, with the first language's title and description, as the writer, and
  * gives its id: the new post page's first save, which savePost then completes. "taken" when
  * another post has the slug.
  *   { slug: "hiring-in-egypt", locale: "en", title: "Hiring in Egypt", description: "" }
  *   → { id: "3f9a…" }
  */
 export async function createPost({ form }: { form: unknown }): Promise<{ id: string } | "taken"> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const { slug, locale, title, description } = NewPostSchema.parse(form);
 	const post = await models.posts.create({ slug, locale, title, description, userId });
 	if (post === "taken") return "taken";
@@ -44,7 +44,7 @@ export async function createPost({ form }: { form: unknown }): Promise<{ id: str
 }
 
 /**
- * Saves the post as its editor holds it, as the admin: its slug, each language's draft, and the
+ * Saves the post as its editor holds it, as the writer: its slug, each language's draft, and the
  * languages it no longer has, writing only what changed. The public reads none of the drafts
  * until the post is published; a published post's new slug moves it on the blog at once, and
  * its old address stops working. "taken" when another post has the slug, and nothing else is
@@ -57,7 +57,7 @@ export async function savePost({
 	id: string;
 	form: unknown;
 }): Promise<"taken" | null> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const { slug, texts } = PostFormSchema.parse(form);
 	const post = await models.posts.get(z.uuid().parse(id));
 	if (post === null) notFound();
@@ -93,7 +93,7 @@ function textOf({ title, description, tags, image, body }: PostText): PostText {
 }
 
 /**
- * Publishes the post as its drafts stand, as the admin: the public reads every language of it
+ * Publishes the post as its drafts stand, as the writer: the public reads every language of it
  * at once, at the date it was first published (or now, the first time), and the blog's cache is
  * expired, so the next visit shows it. What stops it instead (postProblems: a field a language
  * lacks, a problem in its MDX) is given back, and nothing is published. A post that does not
@@ -106,7 +106,7 @@ export async function publishPost({
 }: {
 	id: string;
 }): Promise<{ published: true; slug: string } | { published: false; problems: PostProblems }> {
-	const userId = await requireAdmin();
+	const userId = await requireManagement();
 	const post = await models.posts.get(z.uuid().parse(id));
 	if (post === null) notFound();
 	const texts: Partial<Record<Locale, PostText>> = {};
@@ -120,7 +120,7 @@ export async function publishPost({
 	const published = await models.posts.publish({ id: post.id, userId, publishAt: null });
 	if (published === "missing") notFound();
 	// postProblems checked what publish checks, and more: only a draft emptied in between, by
-	// another admin, gets here, and publishing again shows what it lacks.
+	// another writer, gets here, and publishing again shows what it lacks.
 	if (published === "incomplete") throw new Error("A draft changed while the post was published");
 	updateTag(BLOG_TAG);
 	return { published: true, slug: published.slug };
@@ -134,13 +134,13 @@ const IMAGE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
 /**
  * Uploads an image for a post (its preview image, or a picture in its text) to xhire-assets, as
- * the admin, and gives its key; what is wrong with it otherwise. A post that does not exist is a
+ * the writer, and gives its key; what is wrong with it otherwise. A post that does not exist is a
  * 404. The form sends the post's id as `postId` and the file as `image`:
  *   a 200 KB PNG for post 3f9a… → { key: "blog/3f9a…/8c2e….png" }
  *   a PDF                       → "image-type"
  */
 export async function uploadImage(data: FormData): Promise<{ key: string } | ImageProblem> {
-	await requireAdmin();
+	await requireManagement();
 	const postId = z.uuid().parse(data.get("postId"));
 	const image = z.instanceof(File).parse(data.get("image"));
 	const problem = imageProblem(image);
@@ -170,7 +170,7 @@ const LIBRARY_LIMIT = 1000;
  *   → [{ key: "blog/3f9a…/8c2e….png", name: "team photo.png", uploadedAt: 1767225600000 }, …]
  */
 export async function listImages(): Promise<LibraryImage[]> {
-	await requireAdmin();
+	await requireManagement();
 	const listed = await publicBucket().list({
 		prefix: BLOG_ASSETS,
 		include: ["customMetadata"],

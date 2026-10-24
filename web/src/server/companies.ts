@@ -8,8 +8,8 @@ import { type Billing, readBilling } from "@/server/billing";
 
 /**
  * The companies on the platform, as /admin reads them: their Clerk organizations, ours among
- * them, with each one's credit from our ledger. The caller has checked the admin
- * (requireAdmin).
+ * them, with each one's credit from our ledger. The caller has checked they are in management
+ * (requireManagement).
  */
 
 /** Companies per page of /admin's list. */

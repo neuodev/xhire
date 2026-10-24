@@ -2,13 +2,13 @@ import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { requireAdmin } from "@/auth/admin";
+import { requireManagement } from "@/auth/management";
 import { PostEditor } from "@/components/posts/editor";
 import { toPostForm } from "@/components/posts/schema";
 
 /** One post's editor; a 404 for a post that does not exist. */
 export default async function AdminPostPage({ params }: { params: Promise<{ id: string }> }) {
-	await requireAdmin();
+	await requireManagement();
 	const id = z.uuid().safeParse((await params).id);
 	if (!id.success) notFound();
 	const [post, tags, posts] = await Promise.all([
