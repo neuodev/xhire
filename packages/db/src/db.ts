@@ -348,6 +348,8 @@ export type Tables = {
 		slug: string;
 		revisionId: string | null;
 		publishAt: number | null;
+		/** JSON text, written and read through the model's AuthorIdsColumn. */
+		authors: Generated<string>;
 		createdBy: string;
 		createdAt: number;
 		updatedBy: string;
@@ -369,6 +371,8 @@ export type Tables = {
 	postRevisions: {
 		id: string;
 		postId: string;
+		/** JSON text, written and read through the model's AuthorsColumn. */
+		authors: Generated<string>;
 		createdBy: string;
 		createdAt: number;
 	};

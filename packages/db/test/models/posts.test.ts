@@ -1,12 +1,20 @@
 import { newUserId } from "@test/fixtures";
 import type { Locale } from "@xhire/common";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { Posts } from "@/models/posts";
-import { MAX_TITLE_LENGTH, type Post, type PostText } from "@/schemas/posts";
+import { MAX_TITLE_LENGTH, type Post, type PostAuthor, type PostText } from "@/schemas/posts";
 
 const posts = new Posts();
+
+/** An author as a published byline names them. */
+function author(name: string): PostAuthor {
+	return { id: newUserId(), name };
+}
+
+/** A second, in milliseconds. */
+const SECOND_MS = 1000;
 
 /** A day, in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -64,13 +72,13 @@ function draftsOf(postId: string) {
 
 /** Publishes the post; it must be published. */
 async function publish(id: string, publishAt: number | null = null): Promise<Post> {
-	const published = await posts.publish({ id, userId: newUserId(), publishAt });
+	const published = await posts.publish({ id, userId: newUserId(), publishAt, authors: [] });
 	if (typeof published === "string") throw new Error(`the post should publish: ${published}`);
 	return published;
 }
 
 describe("Posts.create", () => {
-	it("starts an unpublished post with its title and description in the language given", async () => {
+	it("starts an unpublished post by its starter, with its title and description in the language given", async () => {
 		const userId = newUserId();
 		const slug = newSlug();
 
@@ -86,6 +94,7 @@ describe("Posts.create", () => {
 			slug,
 			revisionId: null,
 			publishAt: null,
+			authors: [userId],
 			createdBy: userId,
 			updatedBy: userId,
 			drafts: {
@@ -213,6 +222,41 @@ describe("Posts.removeDraft", () => {
 	});
 });
 
+describe("Posts.setAuthors", () => {
+	it("assigns the authors in the order given, as the user", async () => {
+		const post = await start();
+		const [first, second, userId] = [newUserId(), newUserId(), newUserId()];
+
+		const assigned = await posts.setAuthors({ id: post.id, authors: [second, first], userId });
+
+		expect(assigned).toMatchObject({ authors: [second, first], updatedBy: userId });
+		expect((await posts.get(post.id))?.authors).toEqual([second, first]);
+	});
+
+	it("takes no authors at all", async () => {
+		const post = await start();
+
+		expect(
+			(await posts.setAuthors({ id: post.id, authors: [], userId: newUserId() }))?.authors,
+		).toEqual([]);
+	});
+
+	it("rejects an author given twice", async () => {
+		const post = await start();
+		const twice = newUserId();
+
+		await expect(
+			posts.setAuthors({ id: post.id, authors: [twice, twice], userId: newUserId() }),
+		).rejects.toThrow();
+	});
+
+	it("assigns no unknown post's authors", async () => {
+		expect(
+			await posts.setAuthors({ id: crypto.randomUUID(), authors: [], userId: newUserId() }),
+		).toBeNull();
+	});
+});
+
 describe("Posts.rename", () => {
 	it("moves the post to another slug, as the admin", async () => {
 		const post = await start();
@@ -255,7 +299,7 @@ describe("Posts.publish", () => {
 		const userId = newUserId();
 		const before = Date.now();
 
-		const published = await posts.publish({ id: post.id, userId, publishAt: null });
+		const published = await posts.publish({ id: post.id, userId, publishAt: null, authors: [] });
 
 		if (typeof published === "string") throw new Error(published);
 		expect(published.revisionId).not.toBeNull();
@@ -270,6 +314,15 @@ describe("Posts.publish", () => {
 				createdAt: published.updatedAt,
 			},
 		]);
+	});
+
+	it("names the authors given in the revision's byline, in their order", async () => {
+		const post = await written("en");
+		const byline = [author("Sara Adel"), author("Omar Nabil")];
+
+		await posts.publish({ id: post.id, userId: newUserId(), publishAt: null, authors: byline });
+
+		expect((await posts.findPublished(post.slug))?.authors).toEqual(byline);
 	});
 
 	it("keeps the date it was first published at when published again", async () => {
@@ -300,16 +353,21 @@ describe("Posts.publish", () => {
 				userId: newUserId(),
 			});
 
-			expect(await posts.publish({ id: post.id, userId: newUserId(), publishAt: null })).toBe(
-				"incomplete",
-			);
+			expect(
+				await posts.publish({ id: post.id, userId: newUserId(), publishAt: null, authors: [] }),
+			).toBe("incomplete");
 			expect(await posts.revisions(post.id)).toEqual([]);
 		}
 	});
 
 	it("publishes no unknown post", async () => {
 		expect(
-			await posts.publish({ id: crypto.randomUUID(), userId: newUserId(), publishAt: null }),
+			await posts.publish({
+				id: crypto.randomUUID(),
+				userId: newUserId(),
+				publishAt: null,
+				authors: [],
+			}),
 		).toBe("missing");
 	});
 });
@@ -377,6 +435,27 @@ describe("Posts.restore", () => {
 		expect(restored?.revisionId).toBe(first.revisionId);
 	});
 
+	it("assigns the authors the revision's byline named, in its order", async () => {
+		const post = await written("en");
+		const byline = [author("Sara Adel"), author("Omar Nabil")];
+		const published = await posts.publish({
+			id: post.id,
+			userId: newUserId(),
+			publishAt: null,
+			authors: byline,
+		});
+		if (typeof published === "string") throw new Error(published);
+		await posts.setAuthors({ id: post.id, authors: [newUserId()], userId: newUserId() });
+
+		const restored = await posts.restore({
+			id: post.id,
+			revisionId: published.revisionId ?? "",
+			userId: newUserId(),
+		});
+
+		expect(restored?.authors).toEqual(byline.map(({ id }) => id));
+	});
+
 	it("restores no other post's revision, and leaves the drafts as they are", async () => {
 		const post = await written("en");
 		const other = await written("en");
@@ -428,10 +507,20 @@ describe("Posts.tags", () => {
 });
 
 describe("Posts.list", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("lists every post, the last changed first, with its titles and whether it changed", async () => {
+		// A second between writes, so none shares a millisecond with the one before.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const start = Date.now();
 		const draft = await written("ar", "en");
+		vi.setSystemTime(start + SECOND_MS);
 		const live = await written("en");
+		vi.setSystemTime(start + 2 * SECOND_MS);
 		await publish(live.id);
+		vi.setSystemTime(start + 3 * SECOND_MS);
 		await posts.saveDraft({ id: live.id, locale: "en", text: text("Edited"), userId: newUserId() });
 
 		const listed = (await posts.list()).filter(({ id }) => [draft.id, live.id].includes(id));
@@ -495,6 +584,7 @@ describe("Posts.findPublished", () => {
 			slug: post.slug,
 			publishAt: published.publishAt,
 			revisedAt: published.updatedAt,
+			authors: [],
 			texts: { en: text("In en") },
 		});
 	});

@@ -14,6 +14,9 @@ import { batch, db, type Tables } from "@/db";
 import {
 	isPublishable,
 	type Post,
+	type PostAuthor,
+	PostAuthorIdsSchema,
+	PostAuthorSchema,
 	PostDraftSchema,
 	type PostRevision,
 	PostRevisionSchema,
@@ -32,14 +35,16 @@ import {
 
 /**
  * Our blog (posts, post_drafts, post_revisions, post_revision_texts; see
- * migrations/0033_posts.sql). Our admins write each language's draft, saved as they type, and
- * publish them together as a revision, which the public then reads:
+ * migrations/0033_posts.sql and 0035_post_authors.sql). Management writes each language's draft,
+ * saved as it is typed, assigns the post's authors (its starter, at first), and publishes them
+ * together as a revision, which the public then reads:
  *
  *   const post = await posts.create({ slug: "hiring-in-egypt", locale: "en",
- *     title: "Hiring in Egypt", description: "", userId });
+ *     title: "Hiring in Egypt", description: "", userId });   // authors: [userId]
  *   await posts.saveDraft({ id: post.id, locale: "en", text, userId });
- *   await posts.publish({ id: post.id, userId, publishAt: null });   // public now
- *   await posts.findPublished("hiring-in-egypt")   → its live revision, in English
+ *   await posts.setAuthors({ id: post.id, authors: [userId, otherId], userId });
+ *   await posts.publish({ id: post.id, userId, publishAt: null, authors: [sara, omar] });
+ *   await posts.findPublished("hiring-in-egypt")   → its live revision, in English, by Sara and Omar
  *
  * The public's reads give scheduled posts too, with the time they go public: a page caches what
  * it reads, past the moment a scheduled post goes public, so it hides them itself until then.
@@ -47,8 +52,8 @@ import {
 export class Posts {
 	/**
 	 * Starts a post at the slug, with a draft in the language given holding its title and
-	 * description (either may be empty) and nothing else yet, as the admin; "taken" when another
-	 * post has the slug.
+	 * description (either may be empty) and nothing else yet, as the user, who is its author;
+	 * "taken" when another post has the slug.
 	 */
 	async create({
 		slug,
@@ -74,6 +79,7 @@ export class Posts {
 					slug: PostSlugSchema.parse(slug),
 					revisionId: null,
 					publishAt: null,
+					authors: AuthorIdsColumn.encode([userId]),
 					createdBy: userId,
 					createdAt: now,
 					updatedBy: userId,
@@ -183,6 +189,35 @@ export class Posts {
 	}
 
 	/**
+	 * Assigns the post's authors, as the user, in the order its byline will name them (none
+	 * leaves it with no byline), and gives the post; null for an unknown post. The public reads
+	 * them once the post is published again.
+	 *   { authors: ["user_2a…", "user_9f…"] } → the post, by both
+	 */
+	async setAuthors({
+		id,
+		authors,
+		userId,
+	}: {
+		id: string;
+		authors: string[];
+		userId: UserId;
+	}): Promise<Post | null> {
+		const assigned = await db
+			.updateTable("posts")
+			.set({
+				authors: AuthorIdsColumn.encode(PostAuthorIdsSchema.parse(authors)),
+				updatedBy: userId,
+				updatedAt: Date.now(),
+			})
+			.where("id", "=", id)
+			.returning("id")
+			.executeTakeFirst();
+		if (assigned === undefined) return null;
+		return this.found(id);
+	}
+
+	/**
 	 * Moves the post to another slug, as the admin; "missing" for an unknown post, "taken" when
 	 * another post has the slug. Links to the old one stop working.
 	 */
@@ -220,16 +255,20 @@ export class Posts {
 	 *   unpublished,  publishAt null           → public now
 	 *   published Jan 1st, publishAt null      → the new version, still dated Jan 1st
 	 *   any,          publishAt next Monday    → scheduled for next Monday
-	 * "missing" for an unknown post, "incomplete" when a draft has no title, preview image or body.
+	 * The revision's byline is `authors`, as the caller found them (the post's authors, by the
+	 * names they have now). "missing" for an unknown post, "incomplete" when a draft has no title,
+	 * preview image or body.
 	 */
 	async publish({
 		id,
 		userId,
 		publishAt,
+		authors,
 	}: {
 		id: string;
 		userId: UserId;
 		publishAt: number | null;
+		authors: PostAuthor[];
 	}): Promise<Post | "missing" | "incomplete"> {
 		const post = await this.get(id);
 		if (post === null) return "missing";
@@ -245,9 +284,13 @@ export class Posts {
 			.int()
 			.parse(publishAt ?? post.publishAt ?? now);
 		await batch([
-			db
-				.insertInto("postRevisions")
-				.values({ id: revisionId, postId: id, createdBy: userId, createdAt: now }),
+			db.insertInto("postRevisions").values({
+				id: revisionId,
+				postId: id,
+				authors: AuthorsColumn.encode(authors),
+				createdBy: userId,
+				createdAt: now,
+			}),
 			db
 				.insertInto("postRevisionTexts")
 				.columns(["revisionId", "locale", "title", "description", "tags", "image", "body"])
@@ -319,9 +362,10 @@ export class Posts {
 	}
 
 	/**
-	 * Replaces every draft with the revision's copy, as the admin, and gives the post; the
-	 * languages the revision did not have go. Null for an unknown post, or a revision of another.
-	 * The public still reads what was live until it is published again.
+	 * Replaces every draft with the revision's copy, and the authors with its byline's, as the
+	 * admin, and gives the post; the languages the revision did not have go. Null for an unknown
+	 * post, or a revision of another. The public still reads what was live until it is published
+	 * again.
 	 */
 	async restore({
 		id,
@@ -363,7 +407,12 @@ export class Posts {
 						.where("postRevisions.id", "=", revisionId)
 						.where("postRevisions.postId", "=", id),
 				),
-			touch({ id, userId, now }).where(ofPost),
+			touch({ id, userId, now })
+				.set({
+					// The byline's ids, in its order: [{ id: "user_2a…", … }] → ["user_2a…"].
+					authors: sql<string>`(select json_group_array(author) from (select json_extract(value, '$.id') as author from post_revisions, json_each(post_revisions.authors) where post_revisions.id = ${revisionId} order by key))`,
+				})
+				.where(ofPost),
 		]);
 		if (touched === undefined || touched.changes === 0) return null;
 		return this.found(id);
@@ -435,6 +484,7 @@ function selectPost(id: string) {
 			"slug",
 			"revisionId",
 			"publishAt",
+			"authors",
 			"createdBy",
 			"createdAt",
 			"updatedBy",
@@ -451,7 +501,7 @@ async function withDrafts(row: Selectable<Tables["posts"]>): Promise<Post> {
 		.where("postId", "=", row.id)
 		.execute();
 	const parsed = z.array(DraftRowSchema).parse(drafts);
-	return PostSchema.parse({
+	return PostRowSchema.parse({
 		...row,
 		drafts: Object.fromEntries(parsed.map(({ locale, ...draft }) => [locale, draft])),
 	});
@@ -475,6 +525,12 @@ const DRAFT_COLUMNS = [
 
 /** A post's tags, as post_drafts and post_revision_texts keep them: a JSON array. */
 const TagsColumn = jsonColumn(PostTagsSchema);
+
+/** A post's authors, as posts keeps them: a JSON array of user ids. */
+const AuthorIdsColumn = jsonColumn(PostAuthorIdsSchema);
+
+/** A revision's byline, as post_revisions keeps it: a JSON array of authors. */
+const AuthorsColumn = jsonColumn(z.array(PostAuthorSchema));
 
 /**
  * Writes a language's draft of the post, replacing the one there: only when the post exists, as
@@ -540,8 +596,17 @@ function selectPublished() {
 	return db
 		.selectFrom("posts")
 		.innerJoin("postRevisions", "postRevisions.id", "posts.revisionId")
-		.select(["posts.id", "posts.slug", "posts.publishAt", "postRevisions.createdAt as revisedAt"]);
+		.select([
+			"posts.id",
+			"posts.slug",
+			"posts.publishAt",
+			"postRevisions.createdAt as revisedAt",
+			"postRevisions.authors",
+		]);
 }
+
+/** A posts row with its drafts, as get() reads it: its authors are a JSON array. */
+const PostRowSchema = PostSchema.extend({ authors: AuthorIdsColumn });
 
 /** A post_drafts row, as get() selects it. */
 const DraftRowSchema = PostDraftSchema.extend({ locale: z.enum(LOCALES), tags: TagsColumn });
@@ -556,12 +621,14 @@ const RevisionRowSchema = PostRevisionSchema.extend({
 	locales: jsonColumn(PostRevisionSchema.shape.locales),
 });
 
-/** A row of published(): its texts are a JSON object, by locale. */
+/** A row of published(): its texts are a JSON object, by locale, its authors a JSON array. */
 const PublishedSummaryRowSchema = PublishedSummarySchema.extend({
+	authors: AuthorsColumn,
 	texts: jsonColumn(PublishedSummarySchema.shape.texts),
 });
 
-/** A row of findPublished(): its texts are a JSON object, by locale. */
+/** A row of findPublished(): its texts are a JSON object, by locale, its authors a JSON array. */
 const PublishedPostRowSchema = PublishedPostSchema.extend({
+	authors: AuthorsColumn,
 	texts: jsonColumn(PublishedPostSchema.shape.texts),
 });

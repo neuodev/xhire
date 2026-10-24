@@ -7,7 +7,7 @@ import { readerInManagement } from "@/auth/management";
 import { Body } from "@/blog/body";
 import { Contents } from "@/components/blog/contents";
 import { Cover } from "@/components/blog/cover";
-import { PostDate, ReadingTime, Tags } from "@/components/blog/meta";
+import { Byline, PostDate, ReadingTime, Tags } from "@/components/blog/meta";
 import { ButtonLink } from "@/components/common/button";
 import { direction } from "@/i18n/config";
 import type { BlogPost, BlogText } from "@/server/blog";
@@ -90,7 +90,10 @@ async function EditPost({ postId }: { postId: string }) {
 	);
 }
 
-/** A post's head:its topics, title and description, and when it went public and its length. */
+/**
+ * A post's head: its topics, title and description, then who wrote it, when it went public and
+ * its length.
+ */
 function Hero({ post, locale, text }: { post: BlogPost; locale: Locale; text: BlogText }) {
 	return (
 		<header className="flex max-w-4xl flex-col gap-4">
@@ -98,6 +101,7 @@ function Hero({ post, locale, text }: { post: BlogPost; locale: Locale; text: Bl
 			<h1 className="text-balance text-heading-lg text-ink md:text-display-xl">{text.title}</h1>
 			<Description text={text.description} />
 			<p className="flex flex-wrap items-center gap-2 text-body-md text-mute">
+				<Byline authors={post.authors} locale={locale} />
 				<PostDate publishAt={post.publishAt} locale={locale} />
 				<span aria-hidden>·</span>
 				<ReadingTime minutes={text.minutes} locale={locale} />

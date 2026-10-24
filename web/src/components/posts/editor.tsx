@@ -11,12 +11,14 @@ import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, type RefObject, use, useRef, useState } from "react";
 
+import type { TeamMember } from "@/blog/authors";
 import { inLanguage } from "@/blog/posts";
 import type { PostProblems } from "@/blog/publish";
 import { slugOf } from "@/blog/slug";
 import { Button } from "@/components/common/button";
 import { control, textDirection } from "@/components/common/input";
 import { Navbar } from "@/components/navbar";
+import { AuthorsProperty } from "@/components/posts/authors";
 import { PreviewImage, UploadProblem, useImageUpload } from "@/components/posts/image";
 import { ImageLibrary, type LibraryAnchor } from "@/components/posts/library";
 import { PublishButton, PublishProblems, ViewPost } from "@/components/posts/publish";
@@ -53,8 +55,8 @@ function useEditing(): Editing {
 /**
  * A post, edited as Linear edits an issue, as the job's draft is (components/jobs/form.tsx): the
  * post is a document, its title the page's heading and its MDX the text under it, with no boxes;
- * its language, address, description, tags and preview image are properties in a column beside
- * it. Every change saves itself a moment later, and the navbar says how saving goes.
+ * its language, address, authors, description, tags and preview image are properties in a column
+ * beside it. Every change saves itself a moment later, and the navbar says how saving goes.
  *
  * The new post page (/admin/blog/new) has no post, `postId` null, until its first save with
  * something in it (see useDraftPost). Its address follows its title (slugOf) until edited, as it
@@ -66,6 +68,7 @@ export function PostEditor({
 	published,
 	tags,
 	others,
+	team,
 }: {
 	postId: string | null;
 	initial: PostForm;
@@ -74,6 +77,8 @@ export function PostEditor({
 	tags: Record<Locale, string[]>;
 	/** The blog's other posts, which the @ menu links to. */
 	others: PostSummary[];
+	/** Who can be named the post's author (server/team.ts). */
+	team: TeamMember[];
 }) {
 	const t = useTranslations("admin.blog");
 	const post = useDraftPost({ postId: initialId, initial });
@@ -153,6 +158,7 @@ export function PostEditor({
 						<LanguageProperty />
 						<AddressProperty onEdit={() => setOwnSlug(true)} />
 					</div>
+					<AuthorsField team={team} />
 					<DescriptionField />
 					<TagsField suggestions={tags[locale]} />
 					<PreviewImage
@@ -446,6 +452,29 @@ function AddressProperty({ onEdit }: { onEdit(): void }) {
 function slugMessage(error: string): "slug.taken" | "slug.invalid" {
 	if (error === "slug.taken") return "slug.taken";
 	return "slug.invalid";
+}
+
+/**
+ * The post's authors, in every language alike, as its tags sit: their label over them, then the
+ * pills and the menu changing them (AuthorsProperty). Whoever starts a post is its author; the
+ * byline the public reads changes once the post is published again.
+ */
+function AuthorsField({ team }: { team: TeamMember[] }) {
+	const t = useTranslations("admin.blog.editor");
+	const { form } = useEditing();
+	return (
+		<div className="flex flex-col gap-2">
+			<label htmlFor="post-authors" className="text-body-sm text-mute">
+				{t("authors")}
+			</label>
+			<AuthorsProperty
+				id="post-authors"
+				value={form.state.authors}
+				team={team}
+				onChange={(authors) => form.set("authors", authors)}
+			/>
+		</div>
+	);
 }
 
 /**
