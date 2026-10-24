@@ -88,7 +88,7 @@ export const DRAFT_FIELDS = [
 	"assessmentId",
 ] as const;
 
-/** The fields a job needs before it can be published. Not its assessment, for now. */
+/** The fields a job needs before it can be published. */
 export const PUBLISH_FIELDS = [
 	"role",
 	"description",
@@ -96,12 +96,13 @@ export const PUBLISH_FIELDS = [
 	"employmentType",
 	"workplace",
 	"locationId",
+	"assessmentId",
 ] as const;
 
 export type JobPatch = Partial<Pick<Job, (typeof DRAFT_FIELDS)[number]>>;
 
-/** What a draft still lacks before it can be published. */
-export type Missing = (typeof PUBLISH_FIELDS)[number] | "skills";
+/** What a draft still lacks before it can be published: a field, its skills, or a check to grade. */
+export type Missing = (typeof PUBLISH_FIELDS)[number] | "skills" | "rubric";
 
 /**
  * A whole draft as the recruiter's form saves it: every field (null for undecided), including

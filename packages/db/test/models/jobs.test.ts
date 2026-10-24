@@ -1,4 +1,5 @@
 import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
+import { graded } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
@@ -50,7 +51,7 @@ const [react, typescript, go] = await Promise.all([
 /** A draft with every field and skill filled in, ready to publish. */
 async function completeDraft(orgId: OrgId): Promise<Job> {
 	const job = await jobs.create(orgId, newUserId());
-	const location = await seededPlace("New Cairo");
+	const [location, assessmentId] = await Promise.all([seededPlace("New Cairo"), graded()]);
 	await jobs.setSkills(orgId, job.id, [react.id, typescript.id]);
 	const updated = await jobs.update(orgId, job.id, {
 		role: "Senior Frontend Engineer",
@@ -59,6 +60,7 @@ async function completeDraft(orgId: OrgId): Promise<Job> {
 		employmentType: "full-time",
 		workplace: "hybrid",
 		locationId: location.id,
+		assessmentId,
 	});
 	if (updated === null) throw new Error("the draft should have been updated");
 	return updated;
@@ -539,6 +541,7 @@ describe("Jobs.publish", () => {
 				"employmentType",
 				"workplace",
 				"locationId",
+				"assessmentId",
 				"skills",
 			],
 		});
@@ -554,7 +557,7 @@ describe("Jobs.publish", () => {
 		expect(result).toMatchObject({ published: true, job: { workplace: "remote" } });
 	});
 
-	it("opens a complete draft to candidates, with no assessment needed", async () => {
+	it("opens a complete draft to candidates", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
 		expect(await jobs.getPublished(job.code)).toBeNull();
@@ -563,10 +566,25 @@ describe("Jobs.publish", () => {
 
 		expect(result).toMatchObject({
 			published: true,
-			job: { status: "open", code: job.code, assessmentId: null },
+			job: { status: "open", code: job.code, assessmentId: job.assessmentId },
 		});
 		const open = await jobs.getPublished(job.code);
 		expect(open?.publishedAt).toBeTypeOf("number");
+	});
+
+	it.each([
+		["has none yet", null],
+		["grades nothing", []],
+	])("requires a check to grade against, when its assessment %s", async (_, rubric) => {
+		const orgId = newOrgId();
+		const createdBy = newUserId();
+		const job = await completeDraft(orgId);
+		const own = await assessments.create({ orgId, createdBy, title: "Ours", focus: "Ours" });
+		await jobs.update(orgId, job.id, { assessmentId: own.id });
+		if (rubric !== null)
+			await assessments.edit({ orgId, jobId: job.id, createdBy, patch: { rubric } });
+
+		expect(await jobs.publish(orgId, job.id)).toEqual({ published: false, missing: ["rubric"] });
 	});
 
 	it("returns null for another organization's job and for a job already published", async () => {

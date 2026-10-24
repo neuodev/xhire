@@ -234,6 +234,7 @@
 		"tabs": {
 			"label": "Job",
 			"overview": "Overview",
+			"assessment": "Assessment",
 			"applicants": "Applicants"
 		},
 		"sort": {
@@ -1185,6 +1186,8 @@
 			"skills": "Skills",
 			"skillsPlaceholder": "React",
 			"budget": "Budget",
+			"assessmentId": "Assessment",
+			"rubric": "What we grade",
 			"seniorities": {
 				"intern": "Intern",
 				"junior": "Junior",
@@ -1205,6 +1208,91 @@
 				"remote": "Remote"
 			}
 		}
+	},
+	"assessment": {
+		"tabs": {
+			"label": "Steps",
+			"job": "Job",
+			"assessment": "Assessment"
+		},
+		"company": "Your company",
+		"change": "Choose another assessment",
+		"restore": "Undo all edits",
+		"title": "Title",
+		"titlePlaceholder": "API rate limiter",
+		"instructions": "Instructions",
+		"instructionsPlaceholder": "Build a small HTTP API that limits each client to 10 requests a second.",
+		"properties": "Assessment properties",
+		"level": "Level",
+		"time": "Duration",
+		"category": "Category",
+		"files": "Attachments",
+		"locked": "Candidates have this version, so it can't be edited.",
+		"duration": {
+			"hours": "{shown} h",
+			"minutes": "{shown} min",
+			"both": "{hours} {minutes}"
+		},
+		"categories": {
+			"backend": "Backend",
+			"frontend": "Frontend",
+			"full-stack": "Full-stack",
+			"mobile": "Mobile",
+			"devops": "DevOps",
+			"security": "Security",
+			"ai-engineering": "AI engineering",
+			"ml": "Machine learning",
+			"deep-learning": "Deep learning",
+			"nlp": "NLP",
+			"computer-vision": "Computer vision",
+			"data-science": "Data science",
+			"data-engineering": "Data engineering",
+			"data-analytics": "Data analytics"
+		},
+		"errors": {
+			"required": "Required.",
+			"tooLong": "Longer than {max} characters. Shorten it."
+		},
+		"rubric": {
+			"title": "What we grade",
+			"hidden": "Hidden from candidates",
+			"description": "We grade each submission against these checks.",
+			"check": "Check {number}",
+			"placeholder": "Returns 429 once a client goes over its limit",
+			"add": "Add a check",
+			"remove": "Remove check {number}",
+			"empty": "No checks yet. Publishing needs at least one."
+		},
+		"empty": {
+			"title": "No assessment yet",
+			"body": "Candidates who pass the screening interview take it, and we grade every submission. Any assessment in the library can be edited.",
+			"suggested": "Suggested for this job",
+			"unready": "We suggest assessments once the job has a role and skills.",
+			"browse": "Browse library",
+			"count": "{count, plural, one {{shown} assessment} other {{shown} assessments}}",
+			"use": "Use",
+			"loading": "Loading suggestions"
+		},
+		"library": {
+			"title": "Assessment library",
+			"search": "Search assessments",
+			"searchPlaceholder": "rate limiter",
+			"anyCategory": "Any category",
+			"anyLevel": "Any level",
+			"suggested": "Suggested for this job",
+			"all": "All assessments",
+			"results": "Results",
+			"noResults": "No assessments match “{query}”.",
+			"noMatch": "No assessments match these filters.",
+			"clear": "Clear filters",
+			"loading": "Loading the library",
+			"previewFailed": "We couldn't load this assessment.",
+			"use": "Use this assessment",
+			"cancel": "Cancel"
+		},
+		"failed": "We couldn't load the library. The job is saved.",
+		"useFailed": "We couldn't add this assessment. Try again.",
+		"retry": "Try again"
 	},
 	"notFound": {
 		"eyebrow": "404",

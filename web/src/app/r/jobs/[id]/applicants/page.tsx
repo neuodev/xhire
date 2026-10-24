@@ -13,10 +13,10 @@ import { Navbar } from "@/components/navbar";
 import { jobLink } from "@/server/links";
 import { readPeople } from "@/server/people";
 
-// ?sort= as one of APPLICANT_SORTS; anything else is the default, newest first.
+/** ?sort= as one of APPLICANT_SORTS; anything else is the default, newest first. */
 const SortSchema = z.enum(APPLICANT_SORTS).catch("newest");
 
-// The people who applied to a published job. A draft has none, so it is not found.
+/** The people who applied to a published job. A draft has none, so it is not found. */
 export default async function ApplicantsPage({
 	params,
 	searchParams,
@@ -50,7 +50,12 @@ export default async function ApplicantsPage({
 					{ label: jobTitle(job.role, t("dashboard.untitled")) },
 				]}
 			/>
-			<JobTabs jobId={job.id} count={rows.length} current="applicants" />
+			<JobTabs
+				jobId={job.id}
+				count={rows.length}
+				current="applicants"
+				assessment={job.assessmentId !== null}
+			/>
 			<section className="mx-auto w-full max-w-5xl px-8 py-8">
 				<ApplicantList jobId={job.id} rows={rows} sort={sort} link={link} />
 			</section>

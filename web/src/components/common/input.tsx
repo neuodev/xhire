@@ -5,7 +5,7 @@ import { SavingSpinner, textSide } from "@/components/common/saving";
 
 /**
  * DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
- * control drawn as one (inputs, text areas, the select's trigger). Its look:
+ * control drawn as one (inputs, the select's trigger). Its look:
  *   field: the input, edged, as a form shows it;
  *   property: a value in a list of properties, as Linear shows an issue's: no edge or fill until
  *     hovered, so the list reads as text that happens to be editable.
@@ -36,6 +36,7 @@ export function textDirection(value: ComponentProps<"input">["value"]): "auto" |
 	return "auto";
 }
 
+/** An input's own props, and whether its value is saving. */
 type InputProps = ComponentProps<"input"> & {
 	/**
 	 * For an input whose value saves itself: true shows a spinner at the end of its text while it
@@ -44,6 +45,7 @@ type InputProps = ComponentProps<"input"> & {
 	saving?: boolean;
 };
 
+/** A text input in DESIGN.md's field, in its own text's direction, its saving spinner at its end. */
 export function Input({ className, saving, ...props }: InputProps) {
 	const input = (
 		<input
@@ -65,14 +67,4 @@ export function Input({ className, saving, ...props }: InputProps) {
 export function roomForSpinner(saving: boolean | undefined): string | null {
 	if (saving === undefined) return null;
 	return "pe-9";
-}
-
-export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
-	return (
-		<textarea
-			dir={textDirection(props.value)}
-			className={control({ className: ["py-2", className] })}
-			{...props}
-		/>
-	);
 }

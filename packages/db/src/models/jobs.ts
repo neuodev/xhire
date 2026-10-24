@@ -20,9 +20,11 @@ import {
 	type PublishResult,
 } from "@/schemas/jobs";
 import { type Location, LocationSchema } from "@/schemas/locations";
+import { json } from "@/schemas/names";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
 const FocusSchema = z.strictObject({ focus: z.string() });
+const RubricSchema = z.strictObject({ rubric: json(z.array(z.string())).nullable() });
 
 /** A skill row with the job it belongs to, as a page of jobs reads them. */
 const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
@@ -450,12 +452,16 @@ export class Jobs {
 		const job = await this.get(orgId, id);
 		if (job === null || job.status !== "draft") return null;
 
-		const skills = await this.skills(id);
+		const [skills, checks] = await Promise.all([
+			this.skills(id),
+			this.checks(orgId, job.assessmentId),
+		]);
 		// A remote job open anywhere has no location.
 		const missing: Missing[] = PUBLISH_FIELDS.filter(
 			(key) => job[key] === null && !(key === "locationId" && job.workplace === "remote"),
 		);
 		if (skills.length === 0) missing.push("skills");
+		if (checks === 0) missing.push("rubric");
 		if (missing.length > 0) return { published: false, missing };
 
 		const now = Date.now();
@@ -504,6 +510,19 @@ export class Jobs {
 			.where(visibleTo(orgId))
 			.executeTakeFirst();
 		return FocusSchema.parse(row).focus;
+	}
+
+	/** How many checks the job's assessment grades against; null for a job with none. */
+	private async checks(orgId: OrgId, id: string | null): Promise<number | null> {
+		if (id === null) return null;
+		const row = await db
+			.selectFrom("assessments")
+			.select("rubric")
+			.where("id", "=", id)
+			.where(visibleTo(orgId))
+			.executeTakeFirst();
+		const { rubric } = RubricSchema.parse(row);
+		return rubric === null ? 0 : rubric.length;
 	}
 }
 

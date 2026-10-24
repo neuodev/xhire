@@ -57,7 +57,7 @@
 			},
 			"task": {
 				"title": "اختبار عملي من الوظيفة نفسها",
-				"body": "يحل كل مرشح مهمة من عمل الوظيفة الحقيقي، ونقيّم جودة الحل وفهمه له، حتى لو استعان بالذكاء الاصطناعي."
+				"body": "يحل كل مرشح مهمة من عمل الوظيفة الحقيقي، ونقيّم جودة الحل وفهمه له، حتى لو استعان بالـ AI."
 			},
 			"interview": {
 				"title": "مقابلة تقنية مع كل مرشح",
@@ -104,7 +104,7 @@
 			"mariam": { "name": "مريم حسن", "reason": "أفضل حل في الاختبار وأوضح إجابات في المقابلة" },
 			"sara": { "name": "سارة عادل", "reason": "أقوى مشاريع على GitHub" },
 			"youssef": { "name": "يوسف طارق", "reason": "خبرة طويلة في Node.js" },
-			"nada": { "name": "ندى سامي", "reason": "إجابات قوية في تصميم الأنظمة" },
+			"nada": { "name": "ندى سامي", "reason": "إجابات قوية في System design" },
 			"karim": { "name": "كريم فؤاد", "reason": "أسرع في حل المشكلات" }
 		}
 	},
@@ -231,6 +231,7 @@
 		"tabs": {
 			"label": "الوظيفة",
 			"overview": "نظرة عامة",
+			"assessment": "الاختبار العملي",
 			"applicants": "المتقدمون"
 		},
 		"sort": {
@@ -763,7 +764,7 @@
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
 		"rewind": "أرجِع الطلب إلى البداية",
-		"database": "قاعدة البيانات",
+		"database": "الـ Database",
 		"bucket": "الـ Bucket",
 		"noFiles": "لا توجد ملفات بعد.",
 		"parts": {
@@ -805,7 +806,7 @@
 		"recent": "آخر المحادثات",
 		"untitled": "محادثة جديدة",
 		"conversation": "المحادثة",
-		"placeholder": "محتاجين مهندس باك إند أول في القاهرة",
+		"placeholder": "محتاجين Senior Backend Engineer في القاهرة",
 		"send": "إرسال",
 		"thinking": "يفكّر",
 		"thought": "خطوات التفكير",
@@ -1171,17 +1172,19 @@
 			"useTheirs": "استخدام نسخته",
 			"keepMine": "الاحتفاظ بنسختي",
 			"role": "المسمى الوظيفي",
-			"rolePlaceholder": "مهندس برمجيات أول",
+			"rolePlaceholder": "Senior Software Engineer",
 			"seniority": "المستوى",
 			"employmentType": "نوع الدوام",
 			"workplace": "مكان العمل",
 			"location": "العنوان",
 			"locationPlaceholder": "مدينة نصر، القاهرة",
 			"description": "الوصف",
-			"descriptionPlaceholder": "نبني منصة دفع يستخدمها ملايين المصريين، ومحتاجين مهندس يقود فريق الباك إند.",
+			"descriptionPlaceholder": "نبني منصة دفع يستخدمها ملايين المصريين، ومحتاجين مهندس يقود فريق الـ Backend.",
 			"skills": "المهارات",
 			"skillsPlaceholder": "React",
 			"budget": "الميزانية",
+			"assessmentId": "الاختبار العملي",
+			"rubric": "ما نقيّمه",
 			"seniorities": {
 				"intern": "متدرّب",
 				"junior": "مبتدئ",
@@ -1202,6 +1205,91 @@
 				"remote": "عن بُعد"
 			}
 		}
+	},
+	"assessment": {
+		"tabs": {
+			"label": "الخطوات",
+			"job": "الوظيفة",
+			"assessment": "الاختبار العملي"
+		},
+		"company": "شركتي",
+		"change": "اختيار اختبار آخر",
+		"restore": "إلغاء كل التعديلات",
+		"title": "العنوان",
+		"titlePlaceholder": "API rate limiter",
+		"instructions": "تعليمات الاختبار",
+		"instructionsPlaceholder": "محتاجين HTTP API صغيرة تسمح لكل عميل بـ 10 طلبات في الثانية.",
+		"properties": "خصائص الاختبار",
+		"level": "المستوى",
+		"time": "المدة",
+		"category": "المجال",
+		"files": "المرفقات",
+		"locked": "وصلت هذه النسخة للمرشحين، فلا يمكن تعديلها.",
+		"duration": {
+			"hours": "{count, plural, one {ساعة} two {ساعتان} few {{shown} ساعات} other {{shown} ساعة}}",
+			"minutes": "{shown} دقيقة",
+			"both": "{hours} و{minutes}"
+		},
+		"categories": {
+			"backend": "Backend",
+			"frontend": "Frontend",
+			"full-stack": "Full-stack",
+			"mobile": "Mobile",
+			"devops": "DevOps",
+			"security": "Security",
+			"ai-engineering": "AI engineering",
+			"ml": "Machine learning",
+			"deep-learning": "Deep learning",
+			"nlp": "NLP",
+			"computer-vision": "Computer vision",
+			"data-science": "Data science",
+			"data-engineering": "Data engineering",
+			"data-analytics": "Data analytics"
+		},
+		"errors": {
+			"required": "مطلوب.",
+			"tooLong": "أطول من {max} حرف. اختصره."
+		},
+		"rubric": {
+			"title": "ما نقيّمه",
+			"hidden": "لا يراه المرشحون",
+			"description": "نقيّم كل حل على هذه البنود.",
+			"check": "البند {number}",
+			"placeholder": "يرد بالحالة 429 بعد تجاوز العميل للحد",
+			"add": "إضافة بند",
+			"remove": "حذف البند {number}",
+			"empty": "لا توجد بنود بعد، والنشر يحتاج بندًا على الأقل."
+		},
+		"empty": {
+			"title": "لا يوجد اختبار عملي بعد",
+			"body": "يحله كل من يجتاز المقابلة المبدئية، ونقيّم كل حل. واختبارات المكتبة قابلة للتعديل.",
+			"suggested": "مقترحة لهذه الوظيفة",
+			"unready": "نقترح اختبارات بعد إضافة المسمى الوظيفي والمهارات.",
+			"browse": "تصفّح المكتبة",
+			"count": "{count, plural, one {اختبار واحد} two {اختباران} few {{shown} اختبارات} many {{shown} اختبارًا} other {{shown} اختبار}}",
+			"use": "استخدام",
+			"loading": "جارٍ تحميل الاقتراحات"
+		},
+		"library": {
+			"title": "مكتبة الاختبارات",
+			"search": "البحث في الاختبارات",
+			"searchPlaceholder": "rate limiter",
+			"anyCategory": "كل المجالات",
+			"anyLevel": "كل المستويات",
+			"suggested": "مقترحة لهذه الوظيفة",
+			"all": "كل الاختبارات",
+			"results": "النتائج",
+			"noResults": "لا توجد اختبارات تطابق «{query}».",
+			"noMatch": "لا توجد اختبارات تطابق هذه الفلاتر.",
+			"clear": "مسح الفلاتر",
+			"loading": "جارٍ تحميل المكتبة",
+			"previewFailed": "لم نتمكن من تحميل الاختبار.",
+			"use": "استخدام هذا الاختبار",
+			"cancel": "إلغاء"
+		},
+		"failed": "لم نتمكن من تحميل المكتبة، والوظيفة محفوظة.",
+		"useFailed": "لم نتمكن من إضافة الاختبار. حاول مرة أخرى.",
+		"retry": "حاول مرة أخرى"
 	},
 	"notFound": {
 		"eyebrow": "404",

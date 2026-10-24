@@ -32,6 +32,30 @@ function clerkId(prefix: string): string {
 	return prefix + Array.from(bytes, (byte) => BASE62.charAt(byte % BASE62.length)).join("");
 }
 
+/** A curated backend assessment with one check, indexed: what a job needs to be published. */
+export async function graded(): Promise<string> {
+	const id = crypto.randomUUID();
+	await models.assessments.upsertCurated([
+		{
+			id,
+			slug: `rate-limiter-${id}`,
+			title: "API rate limiter",
+			focus: "Per-client limits on a REST API",
+			instructions: "## Context\n\nLimit each client to 10 requests a second.",
+			durationMinutes: 240,
+			category: "backend",
+			difficulty: "hard",
+			tags: ["rest-api", "concurrency"],
+			levels: [],
+			rubric: ["Returns 429 once a client goes over its limit."],
+			quality: 4,
+			url: "https://github.com/acme/rate-limiter",
+			dataFiles: [],
+		},
+	]);
+	return id;
+}
+
 /**
  * An application, made through the models as the app makes one: a candidate with this
  * LinkedIn, and this GitHub or none, applying to a published senior backend job asking for
@@ -46,9 +70,10 @@ export async function application({
 }): Promise<string> {
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
 	const userId = UserIdSchema.parse(clerkId("user_"));
-	const [maadi, react] = await Promise.all([
+	const [maadi, react, assessmentId] = await Promise.all([
 		models.locations.find(null, "Maadi"),
 		models.skills.find(orgId, "React"),
+		graded(),
 	]);
 	if (maadi === null || react === null) throw new Error("Maadi and React should be seeded");
 
@@ -76,6 +101,7 @@ export async function application({
 		employmentType: "full-time",
 		workplace: "hybrid",
 		locationId: maadi.id,
+		assessmentId,
 	});
 	const published = await models.jobs.publish(orgId, draft.id);
 	if (published?.published !== true) throw new Error("the job should have been published");
