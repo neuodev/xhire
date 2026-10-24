@@ -13,8 +13,12 @@ import { RecruiterSidebar } from "@/components/sidebar";
  * from.
  */
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
+	/** The recruiter, who must be one to see this side (see requireRecruiter). */
 	const recruiter = await requireRecruiter();
+
+	/** Whether they are in management too, which shows them the way to /admin. */
 	const admin = await showsAdmin(recruiter.userId);
+
 	return (
 		<AgentDock>
 			<Shell sidebar={<RecruiterSidebar admin={admin} />} bar={<AgentBar />}>
@@ -25,8 +29,9 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 }
 
 /**
- * Whether the sidebar shows the way to /admin. Not knowing (ADMIN_ORG_ID unset, Clerk failing)
- * hides it rather than breaking the recruiter's side; /admin checks again on its own.
+ * Whether the sidebar shows the way to /admin. Not knowing (MANAGEMENT_ORG_ID unset, Clerk
+ * failing) hides it rather than breaking the recruiter's side; /admin checks again on its own.
+ *   a member of management → true;  any other recruiter, or Clerk down → false
  */
 async function showsAdmin(userId: UserId): Promise<boolean> {
 	const member = await safeAsync(() => inManagement(userId));
