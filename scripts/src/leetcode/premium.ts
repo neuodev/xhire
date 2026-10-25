@@ -24,6 +24,7 @@ import {
 	IMAGE,
 	IMAGES,
 	ImagesSchema,
+	original,
 	PLAYGROUNDS,
 	QUESTION,
 	type Question,
@@ -161,8 +162,8 @@ async function kamyuSolution(slug: string, kamyu: Set<string>): Promise<string |
 
 /** Whether the question has a solution with something in it. */
 function solved(question: Question): boolean {
-	if (question.officialSolution?.trim()) return true;
-	return question.communitySolutions.some(({ content }) => content.trim());
+	if (question.officialSolution !== null && original(question.officialSolution).trim()) return true;
+	return question.communitySolutions.some(({ content }) => original(content).trim());
 }
 
 /**
@@ -203,7 +204,7 @@ async function fetchPremium(summary: leetcode.QuestionSummary, { doocs, kamyu }:
 	await mkdir(folder, { recursive: true });
 	const imagesFile = path.join(folder, IMAGES);
 	const images = existsSync(imagesFile) ? await read(imagesFile, ImagesSchema) : {};
-	const pending = links([statement, solution ?? ""]).filter((link) => !(link in images));
+	const pending = links([original(statement), solution ?? ""]).filter((link) => !(link in images));
 	const writeupFile = doocsWriteup?.path ?? null;
 	const downloaded = await downloadImages({
 		slug,

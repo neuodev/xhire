@@ -3,24 +3,24 @@
 import path from "node:path";
 import { models, type NewQuestion } from "@xhire/db/node";
 
-import { PACKAGED, QUESTION, type Question, QuestionSchema } from "@/leetcode/copy";
+import { type Converted, ConvertedSchema, PACKAGED, QUESTION } from "@/leetcode/copy";
 import { writeInBatches } from "@/lib/database";
 import { read, slugs } from "@/lib/files";
 
 /**
  * The question's write-up (for a premium one, doocs's or kamyu's), else its most upvoted
- * community solution; null when it has neither. With no write-up and community solutions
- * upvoted 12 and 40, it is the one upvoted 40; on a tie, the first listed.
+ * community solution, as Markdown; null when it has neither. With no write-up and community
+ * solutions upvoted 12 and 40, it is the one upvoted 40; on a tie, the first listed.
  */
-function solution({ officialSolution, communitySolutions }: Question): string | null {
-	if (officialSolution !== null) return officialSolution;
+function solution({ officialSolution, communitySolutions }: Converted): string | null {
+	if (officialSolution !== null) return officialSolution.md;
 	const [top] = communitySolutions.toSorted((a, b) => b.upvotes - a.upvotes);
-	return top?.content ?? null;
+	return top?.content.md ?? null;
 }
 
-/** The packaged question as the database holds it, its solution included. */
+/** The packaged question as the database holds it, in Markdown, its solution included. */
 async function row(slug: string): Promise<NewQuestion> {
-	const question = await read(path.join(PACKAGED, slug, QUESTION), QuestionSchema);
+	const question = await read(path.join(PACKAGED, slug, QUESTION), ConvertedSchema);
 	return {
 		source: "leetcode",
 		sourceId: question.slug,
@@ -28,7 +28,7 @@ async function row(slug: string): Promise<NewQuestion> {
 		title: question.title,
 		difficulty: question.difficulty,
 		tags: question.tags.map(({ name }) => name),
-		statement: question.statement,
+		statement: question.statement.md,
 		solution: solution(question),
 	};
 }

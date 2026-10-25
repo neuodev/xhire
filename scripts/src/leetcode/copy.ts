@@ -3,7 +3,8 @@
  * files, their shapes, and the links a question's text holds.
  *
  *   tmp/leetcode/<slug>/   scrape, premium: question.json as its source has it, playgrounds.json,
- *                          images.json, and the images, named by a hash of their URL
+ *                          images.json, and the images, named by a hash of their URL; then
+ *                          html to markdown (outside this repo) adds each text's Markdown
  *   tmp/questions/<slug>/  package: question.json, its links pointing at the images beside it
  */
 
@@ -44,8 +45,17 @@ export const PLAYGROUND =
 /** An image's link, in HTML (`<img src="…"`) or Markdown (`![…](…)`): what precedes it, then it. */
 export const IMAGE = /(<img\b[^>]*?\bsrc="|!\[[^\]]*\]\(\s*<?)([^"\s)>]+)/gi;
 
-/** A question with its official solution and most upvoted community ones. */
-export const QuestionSchema = z.strictObject({
+/** A community solution, as its source has it. */
+const CommunitySolutionSchema = z.strictObject({
+	id: z.int(),
+	title: z.string(),
+	author: z.string(),
+	upvotes: z.int(),
+	content: z.string(),
+});
+
+/** A question with its official solution and most upvoted community ones, as fetched. */
+const FetchedSchema = z.strictObject({
 	id: z.string(),
 	slug: z.string(),
 	title: z.string(),
@@ -53,19 +63,42 @@ export const QuestionSchema = z.strictObject({
 	tags: z.array(z.strictObject({ name: z.string(), slug: z.string() })),
 	statement: z.string(),
 	officialSolution: z.string().nullable(),
-	communitySolutions: z.array(
-		z.strictObject({
-			id: z.int(),
-			title: z.string(),
-			author: z.string(),
-			upvotes: z.int(),
-			content: z.string(),
-		}),
-	),
+	communitySolutions: z.array(CommunitySolutionSchema),
 }) satisfies z.ZodType<leetcode.Question & { communitySolutions: leetcode.CommunitySolution[] }>;
 
-/** A question as question.json holds it. */
+/** A statement once converted (html to markdown, outside this repo): its HTML, and as Markdown. */
+const StatementSchema = z.strictObject({ html: z.string(), md: z.string() });
+
+/** A solution once converted: as fetched, and as tidied Markdown. */
+const SolutionSchema = z.strictObject({ original: z.string(), md: z.string() });
+
+/** A question as question.json holds it: as fetched, or converted, text by text. */
+export const QuestionSchema = FetchedSchema.extend({
+	statement: z.union([z.string(), StatementSchema]),
+	officialSolution: z.union([z.string(), SolutionSchema]).nullable(),
+	communitySolutions: z.array(
+		CommunitySolutionSchema.extend({ content: z.union([z.string(), SolutionSchema]) }),
+	),
+});
+
+/** See QuestionSchema. */
 export type Question = z.output<typeof QuestionSchema>;
+
+/** A question converted whole, as package and indexing need it. */
+export const ConvertedSchema = FetchedSchema.extend({
+	statement: StatementSchema,
+	officialSolution: SolutionSchema.nullable(),
+	communitySolutions: z.array(CommunitySolutionSchema.extend({ content: SolutionSchema })),
+});
+
+/** See ConvertedSchema. */
+export type Converted = z.output<typeof ConvertedSchema>;
+
+/** A text as its source has it, converted or not. */
+export function original(text: string | z.output<typeof StatementSchema | typeof SolutionSchema>) {
+	if (typeof text === "string") return text;
+	return "html" in text ? text.html : text.original;
+}
 
 /** playgrounds.json: each playground's code per language by id, null for one deleted. */
 export const PlaygroundsSchema = z.record(
@@ -78,15 +111,14 @@ export const ImagesSchema = z.record(z.string(), z.string().nullable());
 
 /** The text of the question's solutions: its official one, if any, then the community's. */
 function solutions(question: Question): string[] {
-	return [
-		question.officialSolution,
-		...question.communitySolutions.map(({ content }) => content),
-	].filter((text) => text !== null);
+	return [question.officialSolution, ...question.communitySolutions.map(({ content }) => content)]
+		.filter((text) => text !== null)
+		.map(original);
 }
 
 /** Every image link the question's statement and solutions hold, once each. */
 export function imageLinks(question: Question): string[] {
-	const texts = [question.statement, ...solutions(question)];
+	const texts = [original(question.statement), ...solutions(question)];
 	return [...new Set(texts.flatMap((text) => [...text.matchAll(IMAGE)].map(([, , link]) => link)))];
 }
 

@@ -1,7 +1,10 @@
-import { newWord } from "@test/fixtures";
+import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
+import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
+import { ourQuestion } from "@test/seed";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
+import { Jobs } from "@/models/jobs";
 import { Questions } from "@/models/questions";
 import {
 	type NewQuestion,
@@ -10,22 +13,8 @@ import {
 	QuestionSchema,
 } from "@/schemas/questions";
 
+const jobs = new Jobs();
 const questions = new Questions();
-
-/** Two Sum with its solution, under a source id no other test uses, with `changes`. */
-function question(changes: Partial<NewQuestion> = {}): NewQuestion {
-	return {
-		source: "leetcode",
-		sourceId: crypto.randomUUID(),
-		number: "1",
-		title: "Two Sum",
-		difficulty: "easy",
-		tags: ["Array", "Hash Table"],
-		statement: "<p>Given an array of integers <code>nums</code></p>",
-		solution: "## Approach 1: Brute Force",
-		...changes,
-	};
-}
 
 /** The question's row, or undefined if it is not indexed. */
 async function indexed({ source, sourceId }: NewQuestion) {
@@ -40,16 +29,24 @@ async function indexed({ source, sourceId }: NewQuestion) {
 }
 
 describe("Questions.upsert", () => {
-	it("indexes a question with its statement and solution", async () => {
-		const twoSum = question();
+	it("indexes a question of ours with its statement and solution", async () => {
+		const twoSum = newQuestion();
 
 		await questions.upsert([twoSum]);
 
-		expect(await indexed(twoSum)).toEqual({ ...twoSum, id: expect.any(String) });
+		expect(await indexed(twoSum)).toEqual({
+			...twoSum,
+			id: expect.any(String),
+			orgId: null,
+			createdBy: null,
+			basedOn: null,
+			createdAt: expect.any(Number),
+			updatedAt: expect.any(Number),
+		});
 	});
 
 	it("indexes a question with no solution or number", async () => {
-		const custom = question({ source: "custom", number: null, solution: null });
+		const custom = newQuestion({ source: "custom", number: null, solution: null });
 
 		await questions.upsert([custom]);
 
@@ -57,25 +54,25 @@ describe("Questions.upsert", () => {
 	});
 
 	it("updates a question indexed before, keeping its id", async () => {
-		const twoSum = question();
+		const twoSum = newQuestion();
 		await questions.upsert([twoSum]);
 		const before = await indexed(twoSum);
 
-		const renamed = question({
+		const renamed = newQuestion({
 			sourceId: twoSum.sourceId,
 			title: "Two Sum II",
 			difficulty: "medium",
 			tags: ["Array"],
-			statement: "<p>A sorted array</p>",
+			statement: "A sorted array",
 			solution: null,
 		});
 		await questions.upsert([renamed]);
 
-		expect(await indexed(twoSum)).toEqual({ ...renamed, id: before?.id });
+		expect(await indexed(twoSum)).toMatchObject({ ...renamed, id: before?.id });
 	});
 
 	it("indexes several questions in one batch", async () => {
-		const added = [question(), question()];
+		const added = [newQuestion(), newQuestion()];
 
 		await questions.upsert(added);
 
@@ -90,20 +87,23 @@ describe("Questions.upsert", () => {
 /** No filter, on the first page, as the list opens. */
 const ANY: QuestionFilters = { query: "", difficulty: null, topic: null, page: 1 };
 
-/** The titles of a page's questions, in order. */
+/** The titles of a page of our questions, in order. */
 async function titles(filters: QuestionFilters): Promise<string[]> {
-	return (await questions.list(filters)).questions.map(({ title }) => title);
+	return (await questions.list(null, filters)).questions.map(({ title }) => title);
 }
 
 describe("Questions.get", () => {
-	it("reads a question whole, and null for none", async () => {
-		const twoSum = question();
-		await questions.upsert([twoSum]);
-		const row = await indexed(twoSum);
-		if (row === undefined) throw new Error("the question should be indexed");
+	it("reads ours to anyone, a company's copy to its organization only, and null for none", async () => {
+		const orgId = newOrgId();
+		const ours = await ourQuestion();
+		const copy = await companyCopy({ orgId, jobId: (await draftAsking(orgId, ours.id)).id });
 
-		expect(await questions.get(row.id)).toEqual(row);
-		expect(await questions.get(crypto.randomUUID())).toBeNull();
+		expect(await questions.get(null, ours.id)).toEqual(ours);
+		expect(await questions.get(newOrgId(), ours.id)).toEqual(ours);
+		expect(await questions.get(orgId, copy.id)).toEqual(copy);
+		expect(await questions.get(newOrgId(), copy.id)).toBeNull();
+		expect(await questions.get(null, copy.id)).toBeNull();
+		expect(await questions.get(null, crypto.randomUUID())).toBeNull();
 	});
 });
 
@@ -111,10 +111,10 @@ describe("Questions.list", () => {
 	it("lists in the source's order by number, custom ones last", async () => {
 		const word = newWord();
 		await questions.upsert([
-			question({ number: "10", title: `${word} ten` }),
-			question({ source: "custom", number: null, title: `${word} custom` }),
-			question({ number: "9", title: `${word} nine` }),
-			question({ number: "2", title: `${word} two` }),
+			newQuestion({ number: "10", title: `${word} ten` }),
+			newQuestion({ source: "custom", number: null, title: `${word} custom` }),
+			newQuestion({ number: "9", title: `${word} nine` }),
+			newQuestion({ number: "2", title: `${word} two` }),
 		]);
 
 		expect(await titles({ ...ANY, query: word })).toEqual([
@@ -125,13 +125,31 @@ describe("Questions.list", () => {
 		]);
 	});
 
+	it("lists an organization's own copies first, never another's, and ours only for null", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		await questions.upsert([newQuestion({ title: `${word} ours` })]);
+		const { questions: found } = await questions.list(null, { ...ANY, query: word });
+		const id = found.at(0)?.id;
+		if (id === undefined) throw new Error("the question should be listed");
+		const other = newOrgId();
+		const copied = { title: `${word} copy` };
+		await edit({ orgId, jobId: (await draftAsking(orgId, id)).id }, copied);
+		await edit({ orgId: other, jobId: (await draftAsking(other, id)).id }, copied);
+
+		const listed = await questions.list(orgId, { ...ANY, query: word });
+		expect(listed.questions.map(({ orgId: owner }) => owner)).toEqual([orgId, null]);
+		expect(await titles({ ...ANY, query: word })).toEqual([`${word} ours`]);
+	});
+
 	it("summarizes each, without its statement or solution", async () => {
 		const word = newWord();
-		await questions.upsert([question({ title: word })]);
+		await questions.upsert([newQuestion({ title: word })]);
 
-		expect((await questions.list({ ...ANY, query: word })).questions).toEqual([
+		expect((await questions.list(null, { ...ANY, query: word })).questions).toEqual([
 			{
 				id: expect.any(String),
+				orgId: null,
 				number: "1",
 				title: word,
 				difficulty: "easy",
@@ -144,13 +162,13 @@ describe("Questions.list", () => {
 		const word = newWord();
 		const topic = newWord();
 		await questions.upsert([
-			question({ title: `${word} two sum`, tags: [topic] }),
-			question({ title: `${word} three sum`, difficulty: "medium", tags: [topic] }),
-			question({ title: `${word} two pointers`, difficulty: "hard" }),
+			newQuestion({ title: `${word} two sum`, tags: [topic] }),
+			newQuestion({ title: `${word} three sum`, difficulty: "medium", tags: [topic] }),
+			newQuestion({ title: `${word} two pointers`, difficulty: "hard" }),
 		]);
 
 		expect(await titles({ ...ANY, query: `${word} sum two` })).toEqual([`${word} two sum`]);
-		const medium = await questions.list({ ...ANY, query: word, topic, difficulty: "medium" });
+		const medium = await questions.list(null, { ...ANY, query: word, topic, difficulty: "medium" });
 		expect(medium.questions.map(({ title }) => title)).toEqual([`${word} three sum`]);
 		expect(medium).toMatchObject({ total: 1, counts: { easy: 1, medium: 1, hard: 0 } });
 	});
@@ -158,20 +176,20 @@ describe("Questions.list", () => {
 	it("pages through the matches, and shows the last page for one past it", async () => {
 		const word = newWord();
 		const many = Array.from({ length: QUESTIONS_PER_PAGE + 1 }, (_, index) =>
-			question({ number: String(index + 1), title: `${word} ${index + 1}` }),
+			newQuestion({ number: String(index + 1), title: `${word} ${index + 1}` }),
 		);
 		await questions.upsert(many);
 
-		const first = await questions.list({ ...ANY, query: word });
+		const first = await questions.list(null, { ...ANY, query: word });
 		expect(first).toMatchObject({ total: QUESTIONS_PER_PAGE + 1, page: 1, pages: 2 });
 		expect(first.questions).toHaveLength(QUESTIONS_PER_PAGE);
-		const past = await questions.list({ ...ANY, query: word, page: 9 });
+		const past = await questions.list(null, { ...ANY, query: word, page: 9 });
 		expect(past).toMatchObject({ page: 2, pages: 2 });
 		expect(past.questions.map(({ title }) => title)).toEqual([`${word} ${QUESTIONS_PER_PAGE + 1}`]);
 	});
 
 	it("gives one empty page when nothing matches", async () => {
-		expect(await questions.list({ ...ANY, query: newWord() })).toEqual({
+		expect(await questions.list(null, { ...ANY, query: newWord() })).toEqual({
 			questions: [],
 			total: 0,
 			page: 1,
@@ -184,11 +202,75 @@ describe("Questions.list", () => {
 describe("Questions.topics", () => {
 	it("lists every topic once, alphabetically", async () => {
 		const topic = newWord();
-		await questions.upsert([question({ tags: [topic, "Array"] }), question({ tags: [topic] })]);
+		await questions.upsert([
+			newQuestion({ tags: [topic, "Array"] }),
+			newQuestion({ tags: [topic] }),
+		]);
 
 		const topics = await questions.topics();
 
 		expect(topics.filter((each) => each === topic)).toHaveLength(1);
 		expect(topics).toEqual([...topics].sort());
+	});
+});
+
+describe("Questions.restore", () => {
+	it("points the draft back at ours, and keeps the company's copy", async () => {
+		const orgId = newOrgId();
+		const ours = await ourQuestion();
+		const draft = await draftAsking(orgId, ours.id);
+		const copy = await companyCopy({ orgId, jobId: draft.id });
+
+		expect(await questions.restore({ orgId, jobId: draft.id })).toEqual(ours);
+		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: ours.id });
+		expect(await questions.get(orgId, copy.id)).toMatchObject({ title: "Ours now" });
+	});
+
+	it("returns null for one of ours and for a published job", async () => {
+		const orgId = newOrgId();
+		const ours = await ourQuestion();
+		const draft = await draftAsking(orgId, ours.id);
+		const copy = await companyCopy({ orgId, jobId: (await draftAsking(orgId, ours.id)).id });
+		const open = await publishedAsking(orgId, copy.id);
+
+		for (const { id } of [draft, open])
+			expect(await questions.restore({ orgId, jobId: id })).toBeNull();
+	});
+});
+
+describe("the questions table", () => {
+	it("keeps ours and a company's copy each to its own columns", async () => {
+		const ours = await ourQuestion();
+		const now = Date.now();
+		const row = {
+			title: "Two Sum",
+			difficulty: "easy" as const,
+			tags: "[]",
+			statement: "Given an array",
+			createdAt: now,
+			updatedAt: now,
+		};
+		const copy = { orgId: newOrgId(), createdBy: newUserId(), basedOn: ours.id };
+		const rejected = [
+			{},
+			{ source: "leetcode" as const, sourceId: "two-sum", createdBy: newUserId() },
+			{ ...copy, basedOn: null },
+			{ ...copy, source: "leetcode" as const },
+			{ ...copy, number: "1" },
+		];
+
+		await expect(
+			db
+				.insertInto("questions")
+				.values({ ...row, ...copy, id: crypto.randomUUID() })
+				.execute(),
+		).resolves.toBeDefined();
+		for (const columns of rejected)
+			await expect(
+				db
+					.insertInto("questions")
+					.values({ ...row, ...columns, id: crypto.randomUUID() })
+					.execute(),
+			).rejects.toThrow(/CHECK constraint failed/);
 	});
 });

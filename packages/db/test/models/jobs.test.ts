@@ -1,10 +1,12 @@
 import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
-import { graded } from "@test/seed";
+import { companyCopy, draftAsking } from "@test/questions";
+import { graded, ourQuestion } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
+import { Questions } from "@/models/questions";
 import { Skills } from "@/models/skills";
 import {
 	type Draft,
@@ -27,6 +29,7 @@ const jobs = new Jobs();
 const assessments = new Assessments();
 const ours = assessments.curated;
 const locations = new Locations();
+const questions = new Questions();
 const skills = new Skills();
 
 /** A place from our seeded list. */
@@ -461,6 +464,27 @@ describe("Jobs.update", () => {
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: published.id });
 	});
 
+	it("accepts our questions and the organization's own copies, not another's", async () => {
+		const orgId = newOrgId();
+		const other = newOrgId();
+		const job = await jobs.create(orgId, newUserId());
+		const question = await ourQuestion();
+		const copy = await companyCopy({ orgId, jobId: (await draftAsking(orgId, question.id)).id });
+		const theirs = await companyCopy({
+			orgId: other,
+			jobId: (await draftAsking(other, question.id)).id,
+		});
+
+		expect(await jobs.update(orgId, job.id, { questionId: question.id })).toMatchObject({
+			questionId: question.id,
+		});
+		expect(await jobs.update(orgId, job.id, { questionId: copy.id })).toMatchObject({
+			questionId: copy.id,
+		});
+		expect(await jobs.update(orgId, job.id, { questionId: theirs.id })).toBeNull();
+		expect(await jobs.get(orgId, job.id)).toMatchObject({ questionId: copy.id });
+	});
+
 	it("returns null for another organization's job and for a published job", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
@@ -594,6 +618,36 @@ describe("Jobs.publish", () => {
 		});
 		expect(copy?.title).not.toBe("Edited by us");
 		expect(copy?.rubric).toEqual((await ours.get(source))?.rubric);
+	});
+
+	it("gives the job its own copy of our question, so editing ours never reaches its candidates", async () => {
+		const orgId = newOrgId();
+		const job = await completeDraft(orgId);
+		const question = await ourQuestion();
+		await jobs.update(orgId, job.id, { questionId: question.id });
+
+		const result = await jobs.publish(orgId, job.id);
+		if (!result?.published) throw new Error("the draft should have been published");
+		const copyId = result.job.questionId;
+
+		expect(copyId).not.toBe(question.id);
+		if (copyId === null) throw new Error("the job should keep a question");
+		expect(await questions.get(orgId, copyId)).toMatchObject({
+			orgId,
+			basedOn: question.id,
+			createdBy: job.createdBy,
+			statement: question.statement,
+			solution: question.solution,
+		});
+	});
+
+	it("keeps the organization's own question as it is", async () => {
+		const orgId = newOrgId();
+		const job = await completeDraft(orgId);
+		await jobs.update(orgId, job.id, { questionId: (await ourQuestion()).id });
+		const copy = await companyCopy({ orgId, jobId: job.id });
+
+		expect(await jobs.publish(orgId, job.id)).toMatchObject({ job: { questionId: copy.id } });
 	});
 
 	it("keeps a custom assessment, which no admin edits, as it is", async () => {
