@@ -27,9 +27,10 @@ export function Rubric(props: RubricProps) {
 
 /** The checks, numbered, read-only. */
 function CheckList({ checks }: { checks: string[] | null }) {
+	const count = checks === null ? 0 : checks.length;
 	return (
 		<RubricSection>
-			<ol className={WELL}>
+			<ol data-wide={count >= TWO_DIGITS} className={WELL}>
 				<Empty show={checks === null || checks.length === 0} />
 				{checks?.map((check, index) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a check is its place in the list.
@@ -83,8 +84,12 @@ function CheckEditor({
 
 	return (
 		<RubricSection>
-			<ol aria-invalid={error !== undefined} className={WELL}>
-				<Empty show={checks.length === 0} />
+			<ol
+				data-wide={checks.length >= TWO_DIGITS}
+				aria-invalid={error !== undefined}
+				className={WELL}
+			>
+				<Empty show={checks.length === 0} onStart={() => insert(0)} />
 				{checks.map((check, index) => (
 					<Check
 						// biome-ignore lint/suspicious/noArrayIndexKey: a check is its place in the list.
@@ -110,17 +115,21 @@ function CheckEditor({
 	);
 }
 
-/** The well the checks sit on, apart from the brief. */
+/** The first check numbered in two digits, which widens every row's number column. */
+const TWO_DIGITS = 10;
+
+/** The well the checks sit on, apart from the brief; `data-wide` once a number takes two digits. */
 const WELL =
-	"flex flex-col rounded-md bg-hairline-soft p-1.5 aria-invalid:outline-1 aria-invalid:outline-error";
+	"group/well flex flex-col rounded-md bg-hairline-soft p-1 aria-invalid:outline-1 aria-invalid:outline-error";
 
 /**
- * A check's row: its number, its text, and room for its remove button, laid out in the check's
- * own direction; an empty one follows the page. Its text starts on its own side: a list item
- * otherwise aligns as its list does, right in an Arabic page.
+ * A check's row: its number in a column as wide as the longest number's digits, so a lone "1"
+ * lines up with the well's edge and the + under it, then its text and room for its remove button.
+ * It is laid out in the check's own direction; an empty one follows the page. Its text starts on
+ * its own side: a list item otherwise aligns as its list does, right in an Arabic page.
  */
 const ROW =
-	"group grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-1 rounded-sm px-1 text-start";
+	"group grid grid-cols-[1ch_minmax(0,1fr)_2rem] items-start gap-1.5 px-1.5 text-start group-data-[wide=true]/well:grid-cols-[2ch_minmax(0,1fr)_2rem]";
 
 /** The section's heading, its hint saying candidates never see the checks, over its content. */
 function RubricSection({ children }: { children: ReactNode }) {
@@ -140,8 +149,8 @@ function RubricSection({ children }: { children: ReactNode }) {
 }
 
 /**
- * One check, written in a box that grows with it, removed by the button at its end, which a hover
- * shows. Only the check being written is lit, so two lit ones never touch.
+ * One check, written in a box that grows with it on the well's grey, removed by the button at its
+ * end, which hovering or writing it shows.
  */
 function Check({
 	number,
@@ -173,7 +182,7 @@ function Check({
 	}
 
 	return (
-		<li dir={textSide(undefined, value)} className={`${ROW} focus-within:bg-canvas-elevated`}>
+		<li dir={textSide(undefined, value)} className={ROW}>
 			<CheckNumber value={number} />
 			<textarea
 				ref={(element) => {
@@ -212,11 +221,26 @@ function CheckNumber({ value }: { value: number }) {
 	);
 }
 
-/** In place of the checks while there are none. */
-function Empty({ show }: { show: boolean }) {
+/** The line in place of the checks, in grey, where a check's text would start. */
+const EMPTY = "p-1.5 text-body-md text-mute";
+
+/** In place of the checks while there are none; given `onStart`, a click there writes the first. */
+function Empty({ show, onStart }: { show: boolean; onStart?(): void }) {
 	const t = useTranslations("assessment.rubric");
 	if (!show) return null;
-	return <li className="px-2 py-1.5 text-body-md text-mute">{t("empty")}</li>;
+	if (onStart === undefined) return <li className={EMPTY}>{t("empty")}</li>;
+	return (
+		<li>
+			<button
+				type="button"
+				data-track="start-checks"
+				onClick={onStart}
+				className={`${EMPTY} w-full cursor-text text-start`}
+			>
+				{t("empty")}
+			</button>
+		</li>
+	);
 }
 
 /** Adds a check at the end, until there are MAX_CHECKS: a +, named by its tooltip. */
