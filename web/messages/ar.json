@@ -1240,7 +1240,6 @@
 		"level": "المستوى",
 		"time": "المدة",
 		"category": "المجال",
-		"files": "المرفقات",
 		"locked": "وصلت هذه النسخة للمرشحين، فلا يمكن تعديلها.",
 		"duration": {
 			"hours": "{count, plural, one {ساعة} two {ساعتان} few {{shown} ساعات} other {{shown} ساعة}}",
