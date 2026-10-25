@@ -3,6 +3,7 @@ import type { ThemedToken } from "shiki/core";
 
 import { CopyCode } from "@/components/common/copy";
 import type { Language } from "@/editor/code";
+import { piecesOf, type Shift } from "@/editor/shifted";
 
 /**
  * A code block as we show it read-only, the same everywhere: in a reply, a document, a published
@@ -96,7 +97,7 @@ function LanguageName({ language }: { language: Language | null }) {
  *   "a\nb" in two lines → [a tokens] "\n" [b tokens]
  */
 function Lines({ code, lines }: { code: string; lines: ThemedToken[][] | null }) {
-	if (lines === null) return code;
+	if (lines === null) return <Shifted text={code} />;
 	const last = lines.length - 1;
 	return lines.map((tokens, index) => (
 		// biome-ignore lint/suspicious/noArrayIndexKey: a line is its place in the code.
@@ -116,10 +117,31 @@ function Line({ tokens, ends }: { tokens: ThemedToken[]; ends: boolean }) {
 	);
 }
 
+/** One token, in its colour. */
 function Token({ token }: { token: ThemedToken }) {
-	return <span style={{ color: token.color }}>{token.content}</span>;
+	return (
+		<span style={{ color: token.color }}>
+			<Shifted text={token.content} />
+		</span>
+	);
 }
 
+/** Text, its raised and lowered runs set as superscripts and subscripts (editor/shifted.ts). */
+function Shifted({ text }: { text: string }) {
+	return piecesOf(text).map((piece, index) => (
+		// biome-ignore lint/suspicious/noArrayIndexKey: a piece is its place in the text.
+		<Piece key={index} piece={piece} />
+	));
+}
+
+/** A plain part as it is; a run as its element: { sup "31" } → <sup>31</sup>. */
+function Piece({ piece }: { piece: string | Shift }) {
+	if (typeof piece === "string") return piece;
+	const Tag = piece.tag;
+	return <Tag>{piece.plain}</Tag>;
+}
+
+/** The break after a line, unless it is the last. */
 function LineBreak({ show }: { show: boolean }) {
 	if (!show) return null;
 	return "\n";

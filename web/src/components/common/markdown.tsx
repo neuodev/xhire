@@ -1,4 +1,4 @@
-import type { Root } from "hast";
+import type { Element, ElementContent, Root } from "hast";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { ComponentProps } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
@@ -7,12 +7,13 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 
 import { blockIn, languageClass } from "@/blog/code";
 import { Formula } from "@/components/common/formula";
 import { ViewedCode } from "@/editor/block";
 import { languageOf } from "@/editor/code";
+import { piecesOf } from "@/editor/shifted";
 
 /**
  * Markdown as a document shows it, read-only: a job's description, an assessment's brief, our
@@ -60,13 +61,41 @@ export function Markdown({
 	);
 }
 
-/** The value's HTML, each block in its own text's direction: Arabic and English side by side. */
+/**
+ * The value's HTML, each block in its own text's direction, Arabic and English side by side, and
+ * its raised and lowered runs set as superscripts and subscripts (editor/shifted.ts). Code blocks
+ * and formulas are left as written, for Pre and Code to read whole.
+ */
 function treeOf(value: string, processor: typeof mathProcessor): Root {
 	const tree = processor.runSync(processor.parse(value));
 	visit(tree, "element", (node) => {
 		if (BLOCKS.has(node.tagName)) node.properties.dir = "auto";
+		if (isLiteral(node)) return SKIP;
+		node.children = node.children.flatMap(shifted);
 	});
 	return tree;
+}
+
+/** Whether an element's text is read whole: a code block's, or a formula's (language-math). */
+function isLiteral({ tagName, properties: { className } }: Element): boolean {
+	return tagName === "pre" || (Array.isArray(className) && className.includes(`language-${MATH}`));
+}
+
+/**
+ * A text node as its pieces, each run its element; anything else as it is.
+ *   "10⁵" → "10", <sup>5</sup>
+ */
+function shifted(node: ElementContent): ElementContent[] {
+	if (node.type !== "text") return [node];
+	return piecesOf(node.value).map((piece) => {
+		if (typeof piece === "string") return { type: "text", value: piece };
+		return {
+			type: "element",
+			tagName: piece.tag,
+			properties: {},
+			children: [{ type: "text", value: piece.plain }],
+		};
+	});
 }
 
 /** A link, opened in a new tab without telling the site where it came from. */
