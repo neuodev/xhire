@@ -99,7 +99,7 @@ export function TagsProperty({
 					{value.map((tag) => (
 						<Pill key={tag} tag={tag} />
 					))}
-					<span className="flex h-7 items-center gap-1.5 rounded-pill px-2 text-body-sm text-mute hover:bg-hairline-soft hover:text-ink">
+					<span className="flex h-7 items-center gap-1.5 text-body-sm text-mute hover:text-ink">
 						<Plus className="size-4" aria-hidden />
 						<AddLabel show={value.length === 0} label={t("addTags")} />
 					</span>

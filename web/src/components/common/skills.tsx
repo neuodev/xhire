@@ -216,7 +216,7 @@ export function SkillsProperty({
 					className="group flex max-w-full flex-wrap items-center gap-1.5 rounded-sm text-start outline-none focus-visible:ring-2 focus-visible:ring-hairline"
 				>
 					<Pills entries={value} locale={locale} />
-					<span className="flex h-7 items-center gap-1.5 rounded-pill px-2 text-body-sm text-mute hover:bg-hairline-soft hover:text-ink group-aria-invalid:text-error">
+					<span className="flex h-7 items-center gap-1.5 text-body-sm text-mute hover:text-ink group-aria-invalid:text-error">
 						<Plus className="size-4" aria-hidden />
 						<AddLabel show={value.length === 0} label={t("add")} />
 					</span>
