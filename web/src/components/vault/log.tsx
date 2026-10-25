@@ -248,7 +248,7 @@ function PageLink({
 		<Link
 			href={route("adminVaultLog", {}, { query: { ...queryOf(filter), page: String(page) } })}
 			data-track="vault-log-page"
-			className="flex h-7 items-center rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink"
+			className="flex h-7 items-center rounded-pill px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink"
 		>
 			{label}
 		</Link>

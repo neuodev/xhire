@@ -65,7 +65,7 @@ export function ChipLink({ href, label, hint, active, track, onClick }: ChipLink
 			data-track={track}
 			aria-current={current}
 			onClick={onClick}
-			className="flex h-7 items-center rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
+			className="flex h-7 items-center rounded-pill px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
 		>
 			{label}
 			<Hint hint={hint} />
@@ -231,7 +231,7 @@ function ChipsSkeleton({ chips }: { chips: string[] | undefined }) {
 	return (
 		<ListBar>
 			{chips.map((chip) => (
-				<Skeleton key={chip} className="h-7 w-20 rounded-sm" />
+				<Skeleton key={chip} className="h-7 w-20 rounded-pill" />
 			))}
 		</ListBar>
 	);
