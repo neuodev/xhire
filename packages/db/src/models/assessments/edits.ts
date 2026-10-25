@@ -1,9 +1,9 @@
 /**
- * The batch an edit to a draft's assessment runs. Ours never change, and neither does one another
- * job uses, so jobs never share an edit: such an edit first copies it into the company's own, made
- * by the recruiter, and points the draft at the copy. A company assessment only this draft uses
- * changes in place. Every statement is guarded, so an edit racing another job's change writes
- * nothing.
+ * The batch an edit to a draft's assessment runs. A recruiter never changes ours (only our admins
+ * do), nor one another job uses, so jobs never share an edit: such an edit first copies it into
+ * the company's own, made by the recruiter, and points the draft at the copy. A company assessment
+ * only this draft uses changes in place. Every statement is guarded, so an edit racing another
+ * job's change writes nothing.
  */
 
 import type { OrgId, UserId } from "@xhire/common";
@@ -30,7 +30,6 @@ const CONTENT = [
 	"category",
 	"difficulty",
 	"tags",
-	"levels",
 	"rubric",
 ] as const;
 
@@ -73,6 +72,46 @@ function editable(scope: JobScope, assessmentId: string): Expression<SqlBool> {
 }
 
 /**
+ * Copies `source` into a new assessment of the organization's with this id, based on the one of
+ * ours `basedOn`. Writes nothing once the draft no longer uses the source. Used by edits and by
+ * Jobs.publish.
+ */
+export function copyAssessment({
+	scope,
+	createdBy,
+	source,
+	basedOn,
+	id,
+	now,
+}: {
+	scope: JobScope;
+	createdBy: UserId;
+	source: string;
+	basedOn: string | null;
+	id: string;
+	now: number;
+}): Compilable {
+	return db
+		.insertInto("assessments")
+		.columns(["id", "orgId", "createdBy", "basedOn", ...CONTENT, "createdAt", "updatedAt"])
+		.expression(
+			db
+				.selectFrom("assessments")
+				.select((eb) => [
+					eb.val(id).as("id"),
+					eb.val(scope.orgId).as("orgId"),
+					eb.val(createdBy).as("createdBy"),
+					eb.val(basedOn).as("basedOn"),
+					...CONTENT,
+					eb.val(now).as("createdAt"),
+					eb.val(now).as("updatedAt"),
+				])
+				.where("id", "=", source)
+				.where(expr.exists(draftUsing(scope, source))),
+		);
+}
+
+/**
  * The statements copying the draft's assessment into a new company one with this id, based on the
  * curated one the source is or was made from, and pointing the draft at it. Nothing is written
  * when the draft no longer uses the source.
@@ -90,24 +129,14 @@ function copyOf({
 }): Compilable[] {
 	const basedOn = source.orgId === null ? source.id : source.basedOn;
 	const stillUsed = expr.exists(draftUsing(edit, source.id));
-	const copy = db
-		.insertInto("assessments")
-		.columns(["id", "orgId", "createdBy", "basedOn", ...CONTENT, "createdAt", "updatedAt"])
-		.expression(
-			db
-				.selectFrom("assessments")
-				.select((eb) => [
-					eb.val(id).as("id"),
-					eb.val(edit.orgId).as("orgId"),
-					eb.val(edit.createdBy).as("createdBy"),
-					eb.val(basedOn).as("basedOn"),
-					...CONTENT,
-					eb.val(now).as("createdAt"),
-					eb.val(now).as("updatedAt"),
-				])
-				.where("id", "=", source.id)
-				.where(stillUsed),
-		);
+	const copy = copyAssessment({
+		scope: edit,
+		createdBy: edit.createdBy,
+		source: source.id,
+		basedOn,
+		id,
+		now,
+	});
 	const repoint = db
 		.updateTable("jobs")
 		.set({ assessmentId: id, updatedAt: now })

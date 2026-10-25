@@ -4,10 +4,12 @@ import { newCuratedAssessment, newUserId } from "@test/fixtures";
 import { job } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { Assessments } from "@/models/assessments";
+import { Curated } from "@/models/assessments/curated";
 import { Jobs } from "@/models/jobs";
 import type { Assessment, AssessmentPatch } from "@/schemas/assessments";
 
 const assessments = new Assessments();
+const ours = new Curated();
 const jobs = new Jobs();
 
 /** An organization's job, by id. */
@@ -16,7 +18,7 @@ type Scope = { orgId: OrgId; jobId: string };
 /** A curated assessment with three checks, indexed. */
 export async function curated() {
 	const assessment = { ...newCuratedAssessment(), rubric: ["Returns 429", "Refills", "Tests"] };
-	await assessments.upsertCurated([assessment]);
+	await ours.add([assessment]);
 	return assessment;
 }
 

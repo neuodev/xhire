@@ -1,3 +1,8 @@
+/**
+ * A recruiter's assessments: their company's own, and ours, which they choose for a job and edit
+ * copies of (models/assessments/edits.ts). Our admins manage ours in models/assessments/curated.ts.
+ */
+
 import type { OrgId } from "@xhire/common";
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
@@ -11,16 +16,42 @@ import {
 	type AssessmentSummary,
 	AssessmentSummarySchema,
 	type NewAssessment,
-	type NewCuratedAssessment,
 	SUMMARY_COLUMNS,
 } from "@/schemas/assessments";
 
 /** How many times an edit runs before giving up on a draft that keeps changing under it. */
 const EDIT_ATTEMPTS = 2;
 
-/** What an organization can see: its own assessments and the curated ones, shared by everyone. */
+/**
+ * What an organization can read: what it can choose, and one of ours taken back to a draft that
+ * one of its jobs or copies still uses, so the job keeps it and a copy keeps its files.
+ */
 export function visibleTo(orgId: OrgId): Expression<SqlBool> {
-	return expr.or([expr("assessments.orgId", "=", orgId), expr("assessments.orgId", "is", null)]);
+	return expr.or([
+		listedTo(orgId),
+		expr.exists(
+			expr
+				.selectFrom("jobs")
+				.select("jobs.id")
+				.whereRef("jobs.assessmentId", "=", "assessments.id")
+				.where("jobs.orgId", "=", orgId),
+		),
+		expr.exists(
+			expr
+				.selectFrom("assessments as copies")
+				.select("id")
+				.whereRef("copies.basedOn", "=", "assessments.id")
+				.where("copies.orgId", "=", orgId),
+		),
+	]);
+}
+
+/** What an organization can choose for a job: its own assessments and our published ones. */
+export function listedTo(orgId: OrgId): Expression<SqlBool> {
+	return expr.or([
+		expr("assessments.orgId", "=", orgId),
+		expr.and([expr("assessments.orgId", "is", null), expr("assessments.status", "=", "published")]),
+	]);
 }
 
 export class Assessments {
@@ -45,7 +76,7 @@ export class Assessments {
 		return AssessmentSchema.parse(row);
 	}
 
-	/** An assessment the organization owns, or a curated one. */
+	/** An assessment the organization can read (see visibleTo); null otherwise. */
 	async get(orgId: OrgId, id: string): Promise<Assessment | null> {
 		const row = await db
 			.selectFrom("assessments")
@@ -56,12 +87,12 @@ export class Assessments {
 		return row === undefined ? null : AssessmentSchema.parse(row);
 	}
 
-	/** What the organization can choose from: its own, then the curated ones, each newest first. */
+	/** What the organization can choose from: its own, then our published ones, each newest first. */
 	async library(orgId: OrgId): Promise<AssessmentSummary[]> {
 		const rows = await db
 			.selectFrom("assessments")
 			.select(SUMMARY_COLUMNS)
-			.where(visibleTo(orgId))
+			.where(listedTo(orgId))
 			.orderBy(sql`org_id IS NULL`)
 			.orderBy("createdAt", "desc")
 			.orderBy(rowid, "desc")
@@ -94,6 +125,7 @@ export class Assessments {
 	 * assessments made from one of ours.
 	 */
 	async restore({ orgId, jobId }: JobScope): Promise<Assessment | null> {
+		/** The one of ours the draft's assessment was made from, when it is the company's own. */
 		const basedOn = (eb: ExpressionBuilder<Tables, "jobs">) =>
 			eb
 				.selectFrom("assessments")
@@ -111,50 +143,6 @@ export class Assessments {
 			.executeTakeFirst();
 		if (row === undefined || row.assessmentId === null) return null;
 		return this.get(orgId, row.assessmentId);
-	}
-
-	/**
-	 * Indexes the curated assessments. One indexed before, by id, is updated and keeps its
-	 * createdAt; an id an organization's assessment holds is left as it is. One batch: all of
-	 * them, or none. One statement per row, as D1 binds at most 100 values a statement.
-	 */
-	async upsertCurated(assessments: readonly NewCuratedAssessment[]): Promise<void> {
-		if (assessments.length === 0) return;
-		const now = Date.now();
-		await batch(
-			assessments.map((assessment) =>
-				db
-					.insertInto("assessments")
-					.values({
-						...assessment,
-						tags: JSON.stringify(assessment.tags),
-						levels: JSON.stringify(assessment.levels),
-						rubric: JSON.stringify(assessment.rubric),
-						createdAt: now,
-						updatedAt: now,
-					})
-					.onConflict((conflict) =>
-						conflict
-							.column("id")
-							.doUpdateSet((eb) => ({
-								slug: eb.ref("excluded.slug"),
-								url: eb.ref("excluded.url"),
-								title: eb.ref("excluded.title"),
-								focus: eb.ref("excluded.focus"),
-								instructions: eb.ref("excluded.instructions"),
-								durationMinutes: eb.ref("excluded.durationMinutes"),
-								category: eb.ref("excluded.category"),
-								difficulty: eb.ref("excluded.difficulty"),
-								tags: eb.ref("excluded.tags"),
-								levels: eb.ref("excluded.levels"),
-								rubric: eb.ref("excluded.rubric"),
-								quality: eb.ref("excluded.quality"),
-								updatedAt: eb.ref("excluded.updatedAt"),
-							}))
-							.where("assessments.orgId", "is", null),
-					),
-			),
-		);
 	}
 
 	/** The assessment the organization's draft uses; null for no draft or no assessment. */

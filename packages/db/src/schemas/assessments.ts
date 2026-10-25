@@ -24,6 +24,12 @@ export const CATEGORIES = [
 /** easy fits a junior, medium a mid-level engineer, hard a senior. */
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 
+/** Whether one of ours reaches recruiters: only a published one does. */
+export const CURATED_STATUSES = ["draft", "published"] as const;
+
+/** One of CURATED_STATUSES. */
+export type CuratedStatus = (typeof CURATED_STATUSES)[number];
+
 /** The levels a brief may name itself for. */
 const LEVELS = ["junior", "mid", "senior"] as const;
 
@@ -143,12 +149,16 @@ export const CuratedAssessmentSchema = z.strictObject({
 	url: z.url(),
 });
 
+/** A curated assessment, as its assessment.json holds it. */
 export type CuratedAssessment = z.infer<typeof CuratedAssessmentSchema>;
 
 /** A curated assessment to index: its assessment.json, and the folder it sits in. */
 export type NewCuratedAssessment = CuratedAssessment & { slug: string };
 
+/** When a row was added and last changed, in milliseconds. */
 const timestamps = { createdAt: z.int(), updatedAt: z.int() };
+
+/** An assessment.json's fields, which the rows below reuse. */
 const { shape } = CuratedAssessmentSchema;
 
 /**
@@ -166,30 +176,51 @@ const CompanyRowSchema = z.strictObject({
 	durationMinutes: z.int().positive().nullable(),
 	slug: z.null(),
 	url: z.null(),
+	status: z.null(),
 	category: shape.category.nullable(),
 	difficulty: shape.difficulty.nullable(),
 	tags: json(shape.tags).nullable(),
-	levels: json(shape.levels).nullable(),
 	rubric: json(shape.rubric).nullable(),
 	quality: z.null(),
 	...timestamps,
 });
 
-/** Curated, shared by every organization; its lists are stored as JSON text. */
-const CuratedRowSchema = CuratedAssessmentSchema.extend({
+/**
+ * One of ours recruiters choose from; its lists are JSON text. One we wrote has no folder (`slug`)
+ * or `url`. Its assessment.json's levels are not kept: its level follows its difficulty.
+ */
+const PublishedRowSchema = CuratedAssessmentSchema.omit({ levels: true }).extend({
 	orgId: z.null(),
 	createdBy: z.null(),
 	basedOn: z.null(),
-	slug: z.string(),
+	slug: z.string().nullable(),
+	url: shape.url.nullable(),
+	status: z.literal("published"),
 	tags: json(shape.tags),
-	levels: json(shape.levels),
 	rubric: json(shape.rubric),
 	...timestamps,
 });
 
-/** A row of either kind; each carries only its own columns, as the table's CHECK keeps them. */
-export const AssessmentSchema = z.union([CompanyRowSchema, CuratedRowSchema]);
+/** One of ours not yet published, or taken back; it may lack what publishing needs. */
+const DraftRowSchema = PublishedRowSchema.extend({
+	status: z.literal("draft"),
+	instructions: shape.instructions.nullable(),
+	durationMinutes: shape.durationMinutes.nullable(),
+	category: shape.category.nullable(),
+	difficulty: shape.difficulty.nullable(),
+	quality: shape.quality.nullable(),
+});
 
+/** One of ours, published or a draft. */
+export const CuratedRowSchema = z.union([PublishedRowSchema, DraftRowSchema]);
+
+/** One of ours, as its row holds it. */
+export type CuratedRow = z.infer<typeof CuratedRowSchema>;
+
+/** A row of any kind; each carries only its own columns, as the table's CHECK keeps them. */
+export const AssessmentSchema = z.union([CompanyRowSchema, PublishedRowSchema, DraftRowSchema]);
+
+/** An assessment of any kind, as its row holds it. */
 export type Assessment = z.infer<typeof AssessmentSchema>;
 
 /** What a list of assessments shows of each; its instructions and rubric are read one by one. */
@@ -206,11 +237,14 @@ const SUMMARY = {
 	quality: true,
 } as const;
 
+/** An assessment in brief; a job keeps one of ours taken back to a draft, so drafts too. */
 export const AssessmentSummarySchema = z.union([
 	CompanyRowSchema.pick(SUMMARY),
-	CuratedRowSchema.pick(SUMMARY),
+	PublishedRowSchema.pick(SUMMARY),
+	DraftRowSchema.pick(SUMMARY),
 ]);
 
+/** An assessment as the library lists it. */
 export type AssessmentSummary = z.infer<typeof AssessmentSummarySchema>;
 
 /** The columns a summary reads. */
@@ -228,8 +262,10 @@ export const MAX_ASSESSMENT_TITLE_LENGTH = 120;
 /** The most characters in the instructions; our longest has about 9,400. */
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
 
-/** The shortest and longest time an assessment may ask for, in minutes: 30 minutes to 16 hours. */
+/** The shortest time an assessment may ask for, in minutes. */
 export const MIN_DURATION_MINUTES = 30;
+
+/** The longest time an assessment may ask for, in minutes: 16 hours. */
 export const MAX_DURATION_MINUTES = 960;
 
 /**
@@ -246,6 +282,7 @@ export const AssessmentPatchSchema = z.strictObject({
 	rubric: z.array(z.string().trim().min(1).max(MAX_CHECK_LENGTH)).max(MAX_CHECKS).optional(),
 });
 
+/** A recruiter's edit to an assessment. */
 export type AssessmentPatch = z.infer<typeof AssessmentPatchSchema>;
 
 /** A company's assessment to make from scratch; our AI generates its instructions later. */
@@ -257,3 +294,68 @@ export type NewAssessment = {
 	instructions?: string | null;
 	durationMinutes?: number | null;
 };
+
+/**
+ * An admin's edit to one of ours: a recruiter's, plus what only we set.
+ *   { category: "backend", difficulty: "medium", quality: 4, tags: ["rest-api"] }
+ */
+export const CuratedPatchSchema = AssessmentPatchSchema.extend({
+	category: shape.category.optional(),
+	difficulty: shape.difficulty.optional(),
+	quality: shape.quality.optional(),
+	tags: shape.tags.optional(),
+});
+
+/** An admin's edit to one of ours. */
+export type CuratedPatch = z.infer<typeof CuratedPatchSchema>;
+
+/** What one of ours needs to be published, in the editor's order. */
+export const CURATED_REQUIREMENTS = [
+	"title",
+	"focus",
+	"instructions",
+	"rubric",
+	"category",
+	"difficulty",
+	"durationMinutes",
+	"quality",
+] as const;
+
+/** One of CURATED_REQUIREMENTS. */
+export type CuratedRequirement = (typeof CURATED_REQUIREMENTS)[number];
+
+/** Publishing one of ours: done, or what it lacks. */
+export type CuratedPublishResult =
+	| { published: true; assessment: CuratedRow }
+	| { published: false; missing: CuratedRequirement[] };
+
+/** One of ours as the admin's list shows it. */
+export const CuratedSummarySchema = DraftRowSchema.pick({
+	id: true,
+	title: true,
+	focus: true,
+	category: true,
+	difficulty: true,
+	quality: true,
+	updatedAt: true,
+}).extend({ status: z.enum(CURATED_STATUSES) });
+
+/** See CuratedSummarySchema. */
+export type CuratedSummary = z.infer<typeof CuratedSummarySchema>;
+
+/** The admin's list filters; null for any. */
+export type CuratedFilters = {
+	query: string;
+	status: CuratedStatus | null;
+	category: (typeof CATEGORIES)[number] | null;
+	difficulty: (typeof DIFFICULTIES)[number] | null;
+};
+
+/** The admin's list: the matches, and each status's count. */
+export type CuratedList = {
+	assessments: CuratedSummary[];
+	counts: Record<CuratedStatus, number>;
+};
+
+/** Drafts using one of ours, which its edits reach, and published jobs with it or a copy. */
+export type CuratedUsage = { drafts: number; published: number };

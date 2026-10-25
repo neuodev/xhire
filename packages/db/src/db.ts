@@ -3,14 +3,16 @@
  * models query through (`db`), and `batch()`, which runs several writes atomically on D1.
  * Plus `rowid` and `matchRank()`, the two pieces of SQL the models order by.
  */
-import type { Locale, Stage } from "@xhire/common";
+import { type Locale, type Stage, searchable } from "@xhire/common";
 import {
 	CamelCasePlugin,
 	type Compilable,
 	createQueryId,
+	type Expression,
 	expressionBuilder,
 	type Generated,
 	Kysely,
+	type SqlBool,
 	sql,
 	type UnknownRow,
 } from "kysely";
@@ -18,7 +20,7 @@ import {
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
-import type { Assessment } from "@/schemas/assessments";
+import type { Assessment, CuratedStatus } from "@/schemas/assessments";
 import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
@@ -59,7 +61,7 @@ export type Tables = {
 		/** When it was added, in milliseconds. */
 		createdAt: number;
 	};
-	/** Take-homes: curated by us, or generated for an organization (0032_curated_assessments.sql). */
+	/** Take-homes: curated by us, or an organization's own (0040_assessment_drafts.sql). */
 	assessments: {
 		/** A UUID. */
 		id: string;
@@ -69,10 +71,12 @@ export type Tables = {
 		createdBy: string | null;
 		/** The curated one a company's was made from; null if from scratch. */
 		basedOn: string | null;
-		/** A curated one's folder, locally and in R2: "sticky-notes-board"; null for a company's. */
+		/** A curated one's folder in R2: "sticky-notes-board"; null for a company's or one we wrote. */
 		slug: string | null;
-		/** The public take-home a curated one was rewritten from; null for a generated one. */
+		/** The take-home a curated one was rewritten from; null for a company's or one we wrote. */
 		url: string | null;
+		/** Whether a curated one reaches recruiters: "draft" or "published"; null for a company's. */
+		status: CuratedStatus | null;
 		/** Its title: "Sticky Notes Board". */
 		title: string;
 		/** What it tests, in the recruiter's words. */
@@ -87,8 +91,6 @@ export type Tables = {
 		difficulty: Assessment["difficulty"];
 		/** Its topics, as JSON text read through AssessmentSchema: ["rest-api", "concurrency"]. */
 		tags: string | null;
-		/** The levels its brief names, as JSON text read through AssessmentSchema: ["senior"]. */
-		levels: string | null;
 		/** The grader's checks, as JSON text read through AssessmentSchema; never shown. */
 		rubric: string | null;
 		/** How well it holds up as a take-home, from 1 to 5; null for a generated one. */
@@ -775,6 +777,17 @@ export const expr = expressionBuilder<Tables, keyof Tables>();
 
 /** Insertion order: breaks ties between rows created in the same millisecond. */
 export const rowid = sql<number>`rowid`;
+
+/**
+ * Whether `text` holds every word typed (see searchable), each anywhere; true for none.
+ *   "rate limit" matches "rate-limiter service"
+ */
+export function hasWords(text: Expression<string>, query: string): Expression<SqlBool> {
+	const words = searchable(query)
+		.split(" ")
+		.filter((word) => word !== "");
+	return expr.and(words.map((word) => expr(text, "like", `%${word}%`)));
+}
 
 /**
  * How well a `search` column matches a searchable() text, best first: at the start of the

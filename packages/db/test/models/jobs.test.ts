@@ -3,6 +3,7 @@ import { graded } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
+import { Curated } from "@/models/assessments/curated";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Skills } from "@/models/skills";
@@ -25,6 +26,7 @@ afterEach(() => {
 
 const jobs = new Jobs();
 const assessments = new Assessments();
+const ours = new Curated();
 const locations = new Locations();
 const skills = new Skills();
 
@@ -439,11 +441,12 @@ describe("Jobs.update", () => {
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ locationId: own.id });
 	});
 
-	it("accepts the organization's own and curated assessments, not another's", async () => {
+	it("accepts the organization's own and our published assessments, not another's or a draft of ours", async () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
-		const curated = newCuratedAssessment();
-		await assessments.upsertCurated([curated]);
+		const published = newCuratedAssessment();
+		await ours.add([published]);
+		const draft = await ours.create({ title: "Unfinished" });
 		const other = await assessments.create({
 			orgId: newOrgId(),
 			createdBy: newUserId(),
@@ -451,11 +454,12 @@ describe("Jobs.update", () => {
 			focus: "O",
 		});
 
-		expect(await jobs.update(orgId, job.id, { assessmentId: curated.id })).toMatchObject({
-			assessmentId: curated.id,
+		expect(await jobs.update(orgId, job.id, { assessmentId: published.id })).toMatchObject({
+			assessmentId: published.id,
 		});
 		expect(await jobs.update(orgId, job.id, { assessmentId: other.id })).toBeNull();
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: curated.id });
+		expect(await jobs.update(orgId, job.id, { assessmentId: draft.id })).toBeNull();
+		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: published.id });
 	});
 
 	it("returns null for another organization's job and for a published job", async () => {
@@ -564,12 +568,39 @@ describe("Jobs.publish", () => {
 
 		const result = await jobs.publish(orgId, job.id);
 
-		expect(result).toMatchObject({
-			published: true,
-			job: { status: "open", code: job.code, assessmentId: job.assessmentId },
-		});
+		expect(result).toMatchObject({ published: true, job: { status: "open", code: job.code } });
 		const open = await jobs.getPublished(job.code);
 		expect(open?.publishedAt).toBeTypeOf("number");
+	});
+
+	it("gives the job its own copy of ours, so editing ours never reaches its candidates", async () => {
+		const orgId = newOrgId();
+		const job = await completeDraft(orgId);
+		const source = job.assessmentId;
+		if (source === null) throw new Error("the draft should have an assessment");
+
+		const result = await jobs.publish(orgId, job.id);
+		if (!result?.published) throw new Error("the draft should have been published");
+		const copyId = result.job.assessmentId;
+		await ours.update(source, { title: "Edited by us" });
+
+		expect(copyId).not.toBe(source);
+		if (copyId === null) throw new Error("the job should keep an assessment");
+		const copy = await assessments.get(orgId, copyId);
+		expect(copy).toMatchObject({ orgId, basedOn: source, createdBy: job.createdBy });
+		expect(copy?.title).not.toBe("Edited by us");
+		expect(copy?.rubric).toEqual((await ours.get(source))?.rubric);
+	});
+
+	it("keeps the organization's own assessment, which no admin edits, as it is", async () => {
+		const orgId = newOrgId();
+		const createdBy = newUserId();
+		const job = await completeDraft(orgId);
+		const own = await assessments.create({ orgId, createdBy, title: "Ours", focus: "Ours" });
+		await jobs.update(orgId, job.id, { assessmentId: own.id });
+		await assessments.edit({ orgId, jobId: job.id, createdBy, patch: { rubric: ["Tests"] } });
+
+		expect(await jobs.publish(orgId, job.id)).toMatchObject({ job: { assessmentId: own.id } });
 	});
 
 	it.each([
@@ -707,7 +738,7 @@ describe("Jobs.saveDraft", async () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
 		const curated = newCuratedAssessment();
-		await assessments.upsertCurated([curated]);
+		await ours.add([curated]);
 		await jobs.update(orgId, job.id, { assessmentId: curated.id });
 
 		await save(orgId, job.id, draftOf());
