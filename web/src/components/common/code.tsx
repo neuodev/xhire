@@ -20,12 +20,13 @@ export const CODE_FRAME =
 	"group/code relative overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-start";
 
 /**
- * The language and copy button, floating over the block's top end. Shown while the block is
- * hovered, edited (`data-editing` on the frame) or its menu is open; always on a touch screen,
- * which cannot hover.
+ * The language and copy button, floating over the block's top end without a frame of their own:
+ * the block's fill only hides the code scrolling under them. Shown while the block is hovered,
+ * edited (`data-editing` on the frame) or its menu is open; always on a touch screen, which
+ * cannot hover.
  */
 export const CODE_CORNER =
-	"absolute end-1.5 top-1.5 flex items-center rounded-md border border-hairline bg-canvas-elevated font-sans text-body-sm text-mute opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 group-data-[editing=true]/code:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
+	"absolute end-1.5 top-1.5 flex items-center rounded-pill bg-canvas-elevated font-sans text-body-sm text-mute opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 group-data-[editing=true]/code:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
 
 /** The line numbers, then the code, which scrolls alone. */
 export const CODE_BODY = "flex font-mono text-body-md";
