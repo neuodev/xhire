@@ -365,7 +365,7 @@
 				"scheduled": "المجدولة",
 				"published": "المنشورة"
 			},
-			"count": "{count, plural, one {مقالة واحدة} two {مقالتان} few {# مقالات} other {# مقالة}}",
+			"count": "{count, plural, one {مقالة واحدة} two {مقالتان} few {{shown} مقالات} other {{shown} مقالة}}",
 			"order": "الأحدث تعديلًا أولًا.",
 			"none": "لا توجد مقالات هنا.",
 			"tokens": {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { inLanguage } from "@/blog/posts";
+import { useAmount } from "@/components/applications/salary";
 import { Empty, EmptyCards } from "@/components/common/empty";
 import {
 	ChipLink,
@@ -19,10 +20,10 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * The blog's posts in /admin/blog, as a Linear list across the page: chips filtering them by where
- * they stand, each with how many it holds, a group row saying how many are shown and in what
+ * they stand, how many each holds on hover, a group row saying how many are shown and in what
  * order, then one dense row per post, the last changed first, each opening its editor.
  *
- *   (All 12) (Drafts 3) (Scheduled 1) (Published 8)
+ *   (All) (Drafts) (Scheduled) (Published)
  *   12 posts   The last changed first.
  *   ◌  How we hire in a week   /blog/hiring-in-a-week                  AR EN   11 Oct
  *   ✓  Hiring in Egypt          /blog/hiring-in-egypt   Unpublished changes   EN   9 Oct
@@ -48,6 +49,7 @@ export function PostList({
 	now: number;
 }) {
 	const t = useTranslations("admin.blog");
+	const amount = useAmount();
 
 	/** The posts the chip shown holds: all of them, or those of its status. */
 	const shown = posts.filter((post) => status === null || postStatus(post, now) === status);
@@ -58,7 +60,7 @@ export function PostList({
 				<ChipLink
 					href={route("adminBlog")}
 					label={t("filters.all")}
-					count={posts.length}
+					hint={t("count", { count: posts.length, shown: amount(posts.length) })}
 					active={status === null}
 					track="filter-posts"
 				/>
@@ -66,13 +68,19 @@ export function PostList({
 					<StatusChip key={each} status={each} posts={posts} now={now} active={status === each} />
 				))}
 			</ListBar>
-			<ListHeader count={t("count", { count: shown.length })} detail={t("order")} />
+			<ListHeader
+				count={t("count", { count: shown.length, shown: amount(shown.length) })}
+				detail={t("order")}
+			/>
 			<Rows posts={shown} now={now} />
 		</section>
 	);
 }
 
-/** A status's chip: its posts' count, linking to the list of them. */
+/**
+ * A status's chip, linking to the list of its posts, how many on hover:
+ *   draft, 3 of the posts → "Drafts", "3 posts" on hover
+ */
 function StatusChip({
 	status,
 	posts,
@@ -84,12 +92,17 @@ function StatusChip({
 	now: number;
 	active: boolean;
 }) {
-	const t = useTranslations("admin.blog.filters");
+	const t = useTranslations("admin.blog");
+	const amount = useAmount();
+
+	/** How many of the posts stand there. */
+	const count = posts.filter((post) => postStatus(post, now) === status).length;
+
 	return (
 		<ChipLink
 			href={route("adminBlog", {}, { query: { status } })}
-			label={t(status)}
-			count={posts.filter((post) => postStatus(post, now) === status).length}
+			label={t(`filters.${status}`)}
+			hint={t("count", { count, shown: amount(count) })}
 			active={active}
 			track="filter-posts"
 		/>
@@ -117,6 +130,8 @@ function Rows({ posts, now }: { posts: PostSummary[]; now: number }) {
 function PostRow({ post, now }: { post: PostSummary; now: number }) {
 	const t = useTranslations("admin.blog.status");
 	const format = useFormatter();
+
+	/** Where the post stands now: a draft, scheduled, or published. */
 	const status = postStatus(post, now);
 	return (
 		<li>
@@ -178,6 +193,7 @@ function Languages({ post }: { post: PostSummary }) {
 	);
 }
 
+/** A language the post is written in, as its code in a small tag: "ar" → AR. */
 function Language({ locale }: { locale: string }) {
 	return (
 		<span className="rounded-sm border border-hairline px-1.5 font-mono text-body-sm text-mute uppercase">

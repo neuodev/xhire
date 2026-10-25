@@ -365,7 +365,7 @@
 				"scheduled": "Scheduled",
 				"published": "Published"
 			},
-			"count": "{count, plural, one {# post} other {# posts}}",
+			"count": "{count, plural, one {{shown} post} other {{shown} posts}}",
 			"order": "The last changed first.",
 			"none": "No posts here.",
 			"tokens": {
