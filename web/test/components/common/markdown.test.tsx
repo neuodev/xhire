@@ -39,6 +39,19 @@ describe("Markdown", () => {
 		expect(math).not.toContain("\\sum");
 	});
 
+	it("sets raised and lowered runs as superscripts and subscripts, code included", () => {
+		const html = render("For xᵢ in `[-2³¹, 2³¹ - 1]`:\n\n```\n10⁹ + 7\n```");
+
+		expect(html).toContain(
+			"For x<sub>i</sub> in <code>[-2<sup>31</sup>, 2<sup>31</sup> - 1]</code>",
+		);
+		expect(html).toContain("<code>10<sup>9</sup> + 7</code>");
+	});
+
+	it("leaves a formula's text whole for KaTeX", () => {
+		expect(renderInEnglish(<Markdown value="$$x²$$" math />)).not.toContain("<sup>");
+	});
+
 	it("draws a code block as every one of ours is, its language named", () => {
 		const html = render("```py\nprint(1)\n```");
 

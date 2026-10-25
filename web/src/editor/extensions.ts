@@ -2,12 +2,16 @@ import { Extension, type Extensions } from "@tiptap/core";
 import CodeBlock from "@tiptap/extension-code-block";
 import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
+import type { Node } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { createHighlightPlugin } from "prosemirror-highlight";
 
 import { EditableCode } from "@/editor/block";
 import { parser } from "@/editor/code";
+import { runsIn } from "@/editor/shifted";
 
 /**
  * What every text of ours is written and read with: a job's description, an assessment's brief,
@@ -41,6 +45,7 @@ export function textExtensions({
 			tabSize: TAB_SIZE,
 		}),
 		Highlight,
+		Shifted,
 		Markdown.configure({ markedOptions: { gfm: true } }),
 	];
 }
@@ -68,3 +73,56 @@ const Highlight = Extension.create({
 	name: "codeHighlight",
 	addProseMirrorPlugins: () => [createHighlightPlugin({ parser })],
 });
+
+/**
+ * Sets every raised or lowered run (editor/shifted.ts) as a superscript or subscript while the
+ * text keeps its characters: the run is hidden, and its element drawn after it. Found again only
+ * when the text changes.
+ */
+const Shifted = Extension.create({
+	name: "shifted",
+	addProseMirrorPlugins: () => [
+		new Plugin<DecorationSet>({
+			state: {
+				init: (_, { doc }) => shiftedIn(doc),
+				apply: (transaction, set) => (transaction.docChanged ? shiftedIn(transaction.doc) : set),
+			},
+			props: {
+				decorations(state) {
+					return this.getState(state);
+				},
+			},
+		}),
+	],
+});
+
+/** Hides a run's characters, keeping them in the text and under the caret. */
+const HIDDEN = { class: "text-[0px]" };
+
+/**
+ * Every run in the document, as its decorations: in "10⁵" at 4, the ⁵ from 6 to 7 hidden, and
+ * <sup>5</sup> drawn at 7, in the run's marks so a code span stays one box.
+ */
+function shiftedIn(doc: Node): DecorationSet {
+	const decorations: Decoration[] = [];
+	doc.descendants((node, pos) => {
+		if (node.text === undefined) return;
+		for (const { tag, plain, from, to } of runsIn(node.text))
+			decorations.push(
+				Decoration.inline(pos + from, pos + to, HIDDEN),
+				Decoration.widget(pos + to, () => shiftedElement(tag, plain), {
+					side: -1,
+					marks: node.marks,
+					key: `${tag}:${plain}`,
+				}),
+			);
+	});
+	return DecorationSet.create(doc, decorations);
+}
+
+/** A run's element: ("sup", "5") → <sup>5</sup>. */
+function shiftedElement(tag: string, plain: string): HTMLElement {
+	const element = document.createElement(tag);
+	element.textContent = plain;
+	return element;
+}

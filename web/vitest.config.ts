@@ -17,7 +17,12 @@ export default defineConfig({
 		coverage: {
 			provider: "v8",
 			/** What is tested here is tested whole; the run fails below 100%. */
-			include: ["src/blog/**/*.{ts,tsx}", "src/micropub/**/*.ts", "src/editor/code.ts"],
+			include: [
+				"src/blog/**/*.{ts,tsx}",
+				"src/micropub/**/*.ts",
+				"src/editor/code.ts",
+				"src/editor/shifted.ts",
+			],
 			thresholds: { 100: true },
 		},
 	},
