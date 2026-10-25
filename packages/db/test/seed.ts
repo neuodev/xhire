@@ -1,4 +1,11 @@
-import { newCuratedAssessment, newOrgId, newSha256, newUserId } from "@test/fixtures";
+import {
+	newCuratedAssessment,
+	newOrgId,
+	newQuestion,
+	newSha256,
+	newUserId,
+	newWord,
+} from "@test/fixtures";
 import type { OrgId, UserId } from "@xhire/common";
 
 import { Applications } from "@/models/applications";
@@ -6,9 +13,11 @@ import { Curated } from "@/models/assessments/curated";
 import { Candidates } from "@/models/candidates";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
+import { Questions } from "@/models/questions";
 import { Skills } from "@/models/skills";
 import type { Cv } from "@/schemas/cvs";
 import type { Job } from "@/schemas/jobs";
+import type { Question } from "@/schemas/questions";
 
 /** Rows the model tests build on, made through the models as the app makes them. */
 
@@ -17,6 +26,7 @@ const candidates = new Candidates();
 const ours = new Curated();
 const jobs = new Jobs();
 const locations = new Locations();
+const questions = new Questions();
 const skills = new Skills();
 
 /** What a test can change about a candidate; the rest stays as candidate() sets it. */
@@ -72,6 +82,18 @@ export async function graded(): Promise<string> {
 	const assessment = newCuratedAssessment();
 	await ours.add([assessment]);
 	return assessment.id;
+}
+
+/** One of our questions, indexed under a title no other test uses. */
+export async function ourQuestion(): Promise<Question> {
+	const title = newWord();
+	await questions.upsert([newQuestion({ title })]);
+	const filters = { query: title, difficulty: null, topic: null, page: 1 };
+	const found = (await questions.list(null, filters)).questions.at(0);
+	if (found === undefined) throw new Error("the question should be indexed");
+	const question = await questions.get(null, found.id);
+	if (question === null) throw new Error("the question should be readable");
+	return question;
 }
 
 /** A complete job, published unless asked to stay a draft. */

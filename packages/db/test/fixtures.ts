@@ -1,6 +1,7 @@
 import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 
 import type { NewCuratedAssessment } from "@/schemas/assessments";
+import type { NewQuestion } from "@/schemas/questions";
 
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
@@ -30,6 +31,21 @@ export function newWord(): string {
 
 export function newUserId(): UserId {
 	return UserIdSchema.parse(clerkId("user_"));
+}
+
+/** Two Sum with its solution, to index under a source id no other test uses, with `changes`. */
+export function newQuestion(changes: Partial<NewQuestion> = {}): NewQuestion {
+	return {
+		source: "leetcode",
+		sourceId: crypto.randomUUID(),
+		number: "1",
+		title: "Two Sum",
+		difficulty: "easy",
+		tags: ["Array", "Hash Table"],
+		statement: "Given an array of integers `nums`",
+		solution: "## Approach 1: Brute force",
+		...changes,
+	};
 }
 
 /** A curated assessment to index, with a fresh id and folder. */

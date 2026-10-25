@@ -128,6 +128,8 @@ export type Tables = {
 		locationId: string | null;
 		/** The take-home it sends candidates (assessments); null for none. */
 		assessmentId: string | null;
+		/** The question its technical interview asks (questions); null for none. */
+		questionId: string | null;
 		/** When it was drafted, in milliseconds. */
 		createdAt: number;
 		/** When it last changed, in milliseconds. */
@@ -520,15 +522,21 @@ export type Tables = {
 		/** When the recruiter last set it, in milliseconds. */
 		updatedAt: number;
 	};
-	/** The technical interview questions recruiters pick from (0031_questions.sql). */
+	/** Technical questions: ours, and companies' copies of them (0041_job_questions.sql). */
 	questions: {
 		/** A UUID. */
 		id: string;
-		/** "leetcode" or "custom". */
+		/** The organization that owns it: "org_2Z8s…"; null for one of ours, shared. */
+		orgId: string | null;
+		/** The recruiter who made a company's: "user_2Z8s…"; null for one of ours. */
+		createdBy: string | null;
+		/** The one of ours a company's was copied from, whose folder holds its images; null for ours. */
+		basedOn: string | null;
+		/** "leetcode" or "custom"; null for a company's. */
 		source: Question["source"];
-		/** The question's id at its source: LeetCode's slug, "two-sum". */
-		sourceId: string;
-		/** The number its source shows it under: "1" for Two Sum; null for a custom question. */
+		/** One of ours' id at its source: LeetCode's slug, "two-sum"; null for a company's. */
+		sourceId: string | null;
+		/** The number its source shows it under: "1" for Two Sum; null for a custom or company's one. */
 		number: string | null;
 		/** Its title: "Two Sum". */
 		title: string;
@@ -536,10 +544,14 @@ export type Tables = {
 		difficulty: Question["difficulty"];
 		/** Its topics, as JSON text read through QuestionSchema: ["Array", "Hash Table"]. */
 		tags: string;
-		/** HTML, examples and constraints included; images are linked by their file name in R2. */
+		/** Markdown, examples and constraints included; images are linked by their file name in R2. */
 		statement: string;
-		/** Markdown, its code included; null when it has none. */
+		/** Markdown, its code included; null when it has none. Never shown to the candidate. */
 		solution: string | null;
+		/** When it was added, in milliseconds. */
+		createdAt: number;
+		/** When it last changed, in milliseconds. */
+		updatedAt: number;
 	};
 	/** The credit ledger: each movement of an organization's credit (0016_transactions.sql). */
 	transactions: {

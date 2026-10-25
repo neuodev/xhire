@@ -25,6 +25,7 @@ export const JobSchema = z.strictObject({
 	workplace: z.enum(WORKPLACES).nullable(),
 	locationId: z.uuid().nullable(),
 	assessmentId: z.uuid().nullable(),
+	questionId: z.uuid().nullable(),
 	createdAt: z.int(),
 	updatedAt: z.int(),
 	publishedAt: z.int().nullable(),
@@ -77,7 +78,7 @@ export const NO_FILTERS: OpeningFilters = {
 	skillIds: [],
 };
 
-/** The fields our agent drafts. The rest are set by the lifecycle (publish, close). */
+/** The fields a draft sets. The rest are set by the lifecycle (publish, close). */
 export const DRAFT_FIELDS = [
 	"role",
 	"description",
@@ -86,6 +87,7 @@ export const DRAFT_FIELDS = [
 	"workplace",
 	"locationId",
 	"assessmentId",
+	"questionId",
 ] as const;
 
 /** The fields a job needs before it can be published. */
@@ -106,9 +108,10 @@ export type Missing = (typeof PUBLISH_FIELDS)[number] | "skills" | "rubric";
 
 /**
  * A whole draft as the recruiter's form saves it: every field (null for undecided), including
- * where the job is based, and its skills in order. Its assessment is left as it is.
+ * where the job is based, and its skills in order. Its assessment and question are left as they
+ * are.
  */
-export type Draft = Required<Omit<JobPatch, "assessmentId">> & {
+export type Draft = Required<Omit<JobPatch, "assessmentId" | "questionId">> & {
 	skillIds: readonly string[];
 };
 
