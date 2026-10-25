@@ -24,7 +24,7 @@ const EDIT_ATTEMPTS = 2;
 
 /**
  * What an organization can read: what it can choose, and one of ours taken back to a draft that
- * one of its jobs or copies still uses, so the job keeps it and a copy keeps its files.
+ * one of its jobs still uses, so the job keeps it.
  */
 export function visibleTo(orgId: OrgId): Expression<SqlBool> {
 	return expr.or([
@@ -35,13 +35,6 @@ export function visibleTo(orgId: OrgId): Expression<SqlBool> {
 				.select("jobs.id")
 				.whereRef("jobs.assessmentId", "=", "assessments.id")
 				.where("jobs.orgId", "=", orgId),
-		),
-		expr.exists(
-			expr
-				.selectFrom("assessments as copies")
-				.select("id")
-				.whereRef("copies.basedOn", "=", "assessments.id")
-				.where("copies.orgId", "=", orgId),
 		),
 	]);
 }

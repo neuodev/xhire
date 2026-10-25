@@ -87,7 +87,6 @@ describe("Curated.create and update", () => {
 			quality: null,
 			tags: ["queues"],
 			rubric: [],
-			dataFiles: [],
 		});
 	});
 

@@ -70,7 +70,7 @@ describe("Assessments.get and library", () => {
 		expect(ids).not.toContain(other.id);
 	});
 
-	it("lists no draft of ours, and reads one only while a job or copy uses it", async () => {
+	it("lists no draft of ours, and reads one only while a job uses it, not a copy", async () => {
 		const orgId = newOrgId();
 		const draft = await ours.create({ title: "Unfinished" });
 		const taken = await curated();
@@ -85,7 +85,7 @@ describe("Assessments.get and library", () => {
 		expect(ids).not.toContain(taken.id);
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: taken.id });
 		expect(await assessments.get(orgId, taken.id)).toMatchObject({ status: "draft" });
-		expect(await assessments.get(orgId, copied.id)).toMatchObject({ status: "draft" });
+		expect(await assessments.get(orgId, copied.id)).toBeNull();
 		expect(await assessments.get(orgId, draft.id)).toBeNull();
 		expect(await assessments.get(newOrgId(), taken.id)).toBeNull();
 	});
@@ -151,7 +151,7 @@ describe("the assessments table", () => {
 		const now = Date.now();
 		const row = { title: "Quiz", focus: "SQL", createdAt: now, updatedAt: now };
 		const company = { orgId: newOrgId(), createdBy: newUserId() };
-		const draft = { tags: "[]", rubric: "[]", dataFiles: "[]", status: "draft" as const };
+		const draft = { tags: "[]", rubric: "[]", status: "draft" as const };
 		const rejected = [
 			{ url: "https://github.com/acme/quiz" },
 			{ orgId: newOrgId() },
@@ -161,7 +161,6 @@ describe("the assessments table", () => {
 			{ ...draft, status: null },
 			{ ...draft, status: "published" as const },
 			{ ...draft, slug: "quiz" },
-			{ ...draft, dataFiles: '["data/sales.csv"]' },
 		];
 
 		await expect(
