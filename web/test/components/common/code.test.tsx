@@ -25,6 +25,18 @@ describe("CodeBlock", () => {
 		expect(html.slice(html.indexOf("<code>")).match(/\n/g)).toHaveLength(2);
 	});
 
+	it("sets a raised run in a coloured line as a superscript", async () => {
+		const python = language("py");
+		await load(python);
+		const code = "MOD = 10⁹ + 7";
+		const html = renderInEnglish(
+			<CodeBlock code={code} language={python} lines={tokensOf(code, python)} />,
+		);
+
+		expect(html).toContain("<sup>9</sup>");
+		expect(html).not.toContain("⁹");
+	});
+
 	it("shows its code as typed while it has nothing to colour it with", () => {
 		const html = renderInEnglish(
 			<CodeBlock code="SELECT 1;" language={language("sql")} lines={null} />,
