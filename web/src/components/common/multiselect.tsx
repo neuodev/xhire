@@ -1,10 +1,10 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
+import { cx } from "class-variance-authority";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { control } from "@/components/common/input";
 import {
 	MenuLoading,
 	menuList,
@@ -12,6 +12,7 @@ import {
 	type Option,
 	OptionItem,
 	SearchBox,
+	selectTrigger,
 } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 
@@ -77,12 +78,7 @@ function Menu({ label, value, onChange, className, items, loading, onSearch }: M
 			<Combobox.Trigger
 				aria-label={label}
 				data-chosen={value.length > 0}
-				className={control({
-					className: [
-						"flex h-9 items-center gap-2 text-start text-body data-[chosen=true]:text-ink",
-						className,
-					],
-				})}
+				className={cx(selectTrigger, "h-9 text-body data-[chosen=true]:text-ink", className)}
 			>
 				<Summary label={label} value={value} />
 				<ChevronDown className="size-4 shrink-0 text-mute" aria-hidden />
