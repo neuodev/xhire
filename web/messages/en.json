@@ -1243,7 +1243,6 @@
 		"level": "Level",
 		"time": "Duration",
 		"category": "Category",
-		"files": "Attachments",
 		"locked": "Candidates have this version, so it can't be edited.",
 		"duration": {
 			"hours": "{shown} h",

@@ -50,7 +50,6 @@ export async function graded(): Promise<string> {
 			rubric: ["Returns 429 once a client goes over its limit."],
 			quality: 4,
 			url: "https://github.com/acme/rate-limiter",
-			dataFiles: [],
 		},
 	]);
 	return id;
