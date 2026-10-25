@@ -11,7 +11,6 @@ export function AssessmentNarrowing({ filters }: { filters: CuratedFilters }) {
 	return (
 		<span className="ms-auto flex items-center gap-1">
 			<NarrowBy
-				size="sm"
 				value={{ category: filters.category, level: filters.difficulty }}
 				onChange={({ category, level }) =>
 					router.push(

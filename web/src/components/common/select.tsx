@@ -28,8 +28,8 @@ type Props = {
 	/** Searches on the server instead of filtering the options here; always shows the search box. */
 	onSearch?(query: string): void;
 	invalid?: boolean;
-	/** The trigger's height: 36px as a field, 28px where it sits in a strip (a code block's). */
-	size?: "md" | "sm";
+	/** The trigger's height: compact (28px), or 36px as a field among text inputs. */
+	size?: "sm" | "md";
 	className?: string;
 	"aria-label"?: string;
 };
@@ -50,7 +50,7 @@ export function Select({
 	loading,
 	onSearch,
 	invalid,
-	size = "md",
+	size = "sm",
 	className,
 	"aria-label": label,
 }: Props) {
@@ -74,13 +74,13 @@ export function Select({
 				>
 					<span
 						data-clearable={clearable === true && chosen !== null}
-						className="flex min-w-0 flex-1 items-center gap-2 data-[clearable=true]:pe-7"
+						className="flex min-w-0 flex-1 items-center gap-1.5 data-[clearable=true]:pe-6"
 					>
 						<Combobox.Value>
 							{(option: Option | null) => <Chosen option={option} placeholder={placeholder} />}
 						</Combobox.Value>
 					</span>
-					<ChevronDown className="size-4 shrink-0 text-mute" aria-hidden />
+					<ChevronDown className="size-3.5 shrink-0 text-mute" aria-hidden />
 				</Combobox.Trigger>
 				<Clear show={clearable === true} />
 			</div>
@@ -101,15 +101,16 @@ export function Select({
 }
 
 /**
- * A select's trigger, as Linear draws its menus': a chip filled at rest with a faint edge, its fill
- * stronger once hovered. Its 8px corners are an exception to DESIGN.md's 6px, for selects only.
- * Shared with MultiSelect, which sets its own text colour.
+ * A select's trigger, as Linear draws its menus': a compact chip filled at rest with a faint edge,
+ * its value inset 8px and a small chevron 6px from its end, 4px apart, its fill stronger while
+ * hovered or open. Its 10px corners are an exception to DESIGN.md's 6px, for selects only. Shared
+ * with MultiSelect, which sets its own text colour and height.
  */
 export const selectTrigger =
-	"group flex w-full items-center gap-2 rounded-[8px] border border-hairline bg-hairline-soft px-2.5 text-start text-body-md transition-colors hover:bg-hairline focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50";
+	"group flex w-full cursor-pointer items-center gap-1 rounded-[10px] border border-hairline bg-hairline-soft ps-2 pe-1.5 text-start text-body-md transition-colors hover:bg-hairline focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hairline";
 
-/** The trigger's height by its size: h-9 is 36px, h-7 28px. */
-const HEIGHTS: Record<NonNullable<Props["size"]>, string> = { md: "h-9", sm: "h-7" };
+/** The trigger's height by its size: h-7 is 28px, h-9 36px. */
+const HEIGHTS: Record<NonNullable<Props["size"]>, string> = { sm: "h-7", md: "h-9" };
 
 /**
  * Filtering only by what is typed in our own search box: null turns Base UI's off. Without
@@ -157,9 +158,9 @@ function Clear({ show }: { show: boolean }) {
 		<Combobox.Clear
 			aria-label={t("clear")}
 			title={t("clear")}
-			className="absolute inset-y-0 end-8 my-auto flex size-6 items-center justify-center rounded-sm text-mute hover:bg-hairline hover:text-ink"
+			className="absolute inset-y-0 end-6 my-auto flex size-5 items-center justify-center rounded-[6px] text-mute hover:bg-hairline hover:text-ink"
 		>
-			<X className="size-3.5" aria-hidden />
+			<X className="size-3" aria-hidden />
 		</Combobox.Clear>
 	);
 }
