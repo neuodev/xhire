@@ -4,10 +4,10 @@ import { route, safeAsync } from "@xhire/common";
 import {
 	CATEGORIES,
 	CURATED_REQUIREMENTS,
+	type CuratedAssessment,
 	type CuratedPatch,
 	CuratedPatchSchema,
 	type CuratedRequirement,
-	type CuratedRow,
 	DIFFICULTIES,
 	isUnset,
 	MAX_ASSESSMENT_TITLE_LENGTH,
@@ -26,11 +26,11 @@ import {
 	removeCurated,
 	unpublishCurated,
 	updateCurated,
-} from "@/server/curated";
+} from "@/server/assessments/curated";
 
 /**
- * The schema of what an admin edits of one of ours, its errors in the page's language. A published
- * one is live, so its text and checks are never emptied; a draft's may be, while it is written.
+ * The schema of what an admin edits of a curated assessment, its errors in the page's language. A
+ * published one is live, so its text and checks are never emptied; a draft's may be, while written.
  */
 function useSchema(published: boolean) {
 	const t = useTranslations();
@@ -65,8 +65,8 @@ function useSchema(published: boolean) {
 /** What an admin edits, as the form holds it. */
 type Values = z.infer<ReturnType<typeof useSchema>>;
 
-/** One of ours as the form shows it; empty for a new one. */
-function toValues(row: CuratedRow | null): Values {
+/** A curated assessment as the form shows it; empty for a new one. */
+function toValues(row: CuratedAssessment | null): Values {
 	if (row === null)
 		return {
 			title: "",
@@ -119,24 +119,24 @@ function toPatch(values: Values, saved: Values): CuratedPatch {
 }
 
 /**
- * One of ours, edited by an admin: every change saves itself, live at once on a published one. A
- * new one (`initial` null) has no row until its first save with something in it, which creates the
- * draft and moves the page to its address; a save made meanwhile waits for it. What Publish finds
- * missing shows on each field until it is filled.
+ * A curated assessment, edited by an admin: every change saves itself, live at once on a published
+ * one. A new one (`initial` null) has no row until its first save with something in it, which
+ * creates the draft and moves the page to its address; a save made meanwhile waits for it. What
+ * Publish finds missing shows on each field until it is filled.
  */
-export function useCurated(initial: CuratedRow | null) {
+export function useCurated(initial: CuratedAssessment | null) {
 	const t = useTranslations("job.form");
 	const [row, setRow] = useState(initial);
 	const [missing, setMissing] = useState<CuratedRequirement[]>([]);
 	const published = row?.status === "published";
 
 	/** The row as saved, or its creation under way; null until a new one's first save. */
-	const created = useRef<Promise<CuratedRow> | null>(
+	const created = useRef<Promise<CuratedAssessment> | null>(
 		initial === null ? null : Promise.resolve(initial),
 	);
 
 	/** Writes the patch: a new one's first creates the draft, and the page moves to its address. */
-	async function write(patch: CuratedPatch): Promise<CuratedRow> {
+	async function write(patch: CuratedPatch): Promise<CuratedAssessment> {
 		const pending = created.current;
 		if (pending !== null) return updateCurated({ id: (await pending).id, patch });
 		const creating = createCurated(patch);
@@ -206,5 +206,5 @@ export function useCurated(initial: CuratedRow | null) {
 	return { row, form, status, published, errorOf, publish, unpublish, remove };
 }
 
-/** One of ours as its editor edits it (useCurated). */
+/** A curated assessment as its editor edits it (useCurated). */
 export type Editing = ReturnType<typeof useCurated>;

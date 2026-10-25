@@ -1,13 +1,12 @@
-import { companyCopy, curated, draftUsing, publishedUsing } from "@test/assessments";
+import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
 import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { Assessments } from "@/models/assessments";
-import { Curated } from "@/models/assessments/curated";
 import type { CuratedFilters, CuratedPatch } from "@/schemas/assessments";
 
 const assessments = new Assessments();
-const ours = new Curated();
+const ours = assessments.curated;
 
 /** Everything publishing needs. */
 const COMPLETE = {
@@ -31,6 +30,7 @@ describe("Curated.add", () => {
 
 		expect(await assessments.get(newOrgId(), indexed.id)).toEqual({
 			...indexed,
+			kind: "curated",
 			status: "published",
 			orgId: null,
 			createdBy: null,
@@ -58,7 +58,7 @@ describe("Curated.add", () => {
 		);
 	});
 
-	it("never overwrites an organization's assessment with the same id", async () => {
+	it("never overwrites a custom one with the same id", async () => {
 		const orgId = newOrgId();
 		const own = await assessments.create({ orgId, createdBy: newUserId(), title: "O", focus: "O" });
 
@@ -73,10 +73,11 @@ describe("Curated.add", () => {
 });
 
 describe("Curated.create and update", () => {
-	it("creates a draft of ours with what the patch sets, empty otherwise", async () => {
+	it("creates a curated draft with what the patch sets, empty otherwise", async () => {
 		const draft = await ours.create({ title: "Webhook delivery", tags: ["queues"] });
 
 		expect(draft).toMatchObject({
+			kind: "curated",
 			status: "draft",
 			slug: null,
 			url: null,
@@ -108,13 +109,13 @@ describe("Curated.create and update", () => {
 		expect(edited?.updatedAt).toBeGreaterThanOrEqual(draft.updatedAt);
 	});
 
-	it("returns one of ours as it is for an edit that sets nothing", async () => {
+	it("returns a curated one as it is for an edit that sets nothing", async () => {
 		const draft = await ours.create({ title: "Webhook delivery" });
 
 		expect(await ours.update(draft.id, {})).toEqual(draft);
 	});
 
-	it("returns null for a company's assessment and for no assessment", async () => {
+	it("returns null for a custom one and for no assessment", async () => {
 		const orgId = newOrgId();
 		const own = await assessments.create({ orgId, createdBy: newUserId(), title: "O", focus: "O" });
 
@@ -183,7 +184,7 @@ describe("Curated.publish and unpublish", () => {
 		});
 	});
 
-	it("returns null for a company's assessment and for no assessment", async () => {
+	it("returns null for a custom one and for no assessment", async () => {
 		const own = await assessments.create({
 			orgId: newOrgId(),
 			createdBy: newUserId(),
@@ -217,7 +218,7 @@ describe("Curated.remove", () => {
 		const copied = await curated();
 		const orgId = newOrgId();
 		await draftUsing(orgId, used.id);
-		await companyCopy({ orgId, jobId: (await draftUsing(orgId, copied.id)).id });
+		await customCopy({ orgId, jobId: (await draftUsing(orgId, copied.id)).id });
 		await ours.unpublish(used.id);
 		await ours.unpublish(copied.id);
 
@@ -229,7 +230,7 @@ describe("Curated.remove", () => {
 });
 
 describe("Curated.list", () => {
-	it("lists ours matching every word, the last changed first, with each status's count", async () => {
+	it("lists those matching every word, last changed first, with each status's count", async () => {
 		const word = newWord();
 		const first = await ours.create({ ...COMPLETE, title: `${word} rate limiter` });
 		await ours.publish(first.id);
@@ -268,7 +269,7 @@ describe("Curated.list", () => {
 		expect(drafts.counts).toEqual({ draft: 1, published: 1 });
 	});
 
-	it("narrows by level, and lists no company's assessment", async () => {
+	it("narrows by level, and lists no custom one", async () => {
 		const word = newWord();
 		const hard = await ours.create({ title: word, difficulty: "hard" });
 		await ours.create({ title: word, difficulty: "easy" });
@@ -286,7 +287,7 @@ describe("Curated.list", () => {
 });
 
 describe("Curated.usage", () => {
-	it("counts the drafts using one of ours and the published jobs with it or a copy", async () => {
+	it("counts the drafts using a curated one and the published jobs with it or a copy", async () => {
 		const source = await curated();
 		await draftUsing(newOrgId(), source.id);
 		await publishedUsing(newOrgId(), source.id);

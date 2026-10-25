@@ -1,24 +1,22 @@
-import { companyCopy, curated, draftUsing, publishedUsing } from "@test/assessments";
+import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
 import { newOrgId, newUserId } from "@test/fixtures";
 import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Assessments } from "@/models/assessments";
-import { Curated } from "@/models/assessments/curated";
 import { Jobs } from "@/models/jobs";
 
 const assessments = new Assessments();
-const ours = new Curated();
 const jobs = new Jobs();
 
-/** A company's assessment made from scratch in the organization. */
+/** A custom assessment made from scratch in the organization. */
 function fromScratch(orgId: OrgId, title = "Own") {
 	return assessments.create({ orgId, createdBy: newUserId(), title, focus: title });
 }
 
 describe("Assessments.create", () => {
-	it("creates a company's assessment made by the recruiter", async () => {
+	it("creates a custom assessment made by the recruiter, with no tags or checks", async () => {
 		const orgId = newOrgId();
 		const createdBy = newUserId();
 		const assessment = await assessments.create({
@@ -29,6 +27,7 @@ describe("Assessments.create", () => {
 		});
 
 		expect(assessment).toMatchObject({
+			kind: "custom",
 			orgId,
 			createdBy,
 			basedOn: null,
@@ -36,32 +35,39 @@ describe("Assessments.create", () => {
 			title: "Backend take-home",
 			instructions: null,
 			durationMinutes: null,
+			tags: [],
+			rubric: [],
 		});
 		expect(assessment.createdAt).toBe(assessment.updatedAt);
 	});
 
-	it("rejects a non-positive duration", async () => {
-		await expect(
-			assessments.create({
-				orgId: newOrgId(),
-				createdBy: newUserId(),
-				title: "Quiz",
-				focus: "SQL",
-				durationMinutes: 0,
-			}),
-		).rejects.toThrow(/CHECK constraint failed/);
+	it("rejects a time that is not whole hours from 1 to 20", async () => {
+		/** In minutes: none, 1.5 hours, and 21 hours. */
+		for (const durationMinutes of [0, 90, 1260])
+			await expect(
+				assessments.create({
+					orgId: newOrgId(),
+					createdBy: newUserId(),
+					title: "Quiz",
+					focus: "SQL",
+					durationMinutes,
+				}),
+			).rejects.toThrow(/CHECK constraint failed/);
 	});
 });
 
 describe("Assessments.get and library", () => {
-	it("shows an organization its own assessments and the curated ones, never another's", async () => {
+	it("shows an organization its custom ones and the curated ones, never another's", async () => {
 		const mine = newOrgId();
 		const own = await fromScratch(mine);
 		const indexed = await curated();
 		const other = await fromScratch(newOrgId(), "Other");
 
 		expect(await assessments.get(mine, own.id)).toEqual(own);
-		expect(await assessments.get(mine, indexed.id)).toMatchObject({ id: indexed.id });
+		expect(await assessments.get(mine, indexed.id)).toMatchObject({
+			id: indexed.id,
+			kind: "curated",
+		});
 		expect(await assessments.get(mine, other.id)).toBeNull();
 
 		const ids = (await assessments.library(mine)).map((assessment) => assessment.id);
@@ -70,15 +76,15 @@ describe("Assessments.get and library", () => {
 		expect(ids).not.toContain(other.id);
 	});
 
-	it("lists no draft of ours, and reads one only while a job uses it, not a copy", async () => {
+	it("lists no curated draft, and reads one only while a job uses it, not a copy", async () => {
 		const orgId = newOrgId();
-		const draft = await ours.create({ title: "Unfinished" });
+		const draft = await assessments.curated.create({ title: "Unfinished" });
 		const taken = await curated();
 		const copied = await curated();
 		const job = await draftUsing(orgId, taken.id);
-		await companyCopy({ orgId, jobId: (await draftUsing(orgId, copied.id)).id });
-		await ours.unpublish(taken.id);
-		await ours.unpublish(copied.id);
+		await customCopy({ orgId, jobId: (await draftUsing(orgId, copied.id)).id });
+		await assessments.curated.unpublish(taken.id);
+		await assessments.curated.unpublish(copied.id);
 
 		const ids = (await assessments.library(orgId)).map((assessment) => assessment.id);
 		expect(ids).not.toContain(draft.id);
@@ -90,7 +96,7 @@ describe("Assessments.get and library", () => {
 		expect(await assessments.get(newOrgId(), taken.id)).toBeNull();
 	});
 
-	it("lists the organization's own first, then the curated ones, each newest first", async () => {
+	it("lists the custom ones first, then the curated ones, each newest first", async () => {
 		const orgId = newOrgId();
 		const first = await fromScratch(orgId, "First");
 		const indexed = await curated();
@@ -108,25 +114,24 @@ describe("Assessments.get and library", () => {
 
 		expect(library.find((assessment) => assessment.id === own.id)).toEqual({
 			id: own.id,
-			orgId,
-			createdBy: own.createdBy,
+			kind: "custom",
 			title: own.title,
 			focus: own.focus,
 			durationMinutes: null,
 			category: null,
 			difficulty: null,
-			tags: null,
+			tags: [],
 			quality: null,
 		});
 	});
 });
 
 describe("Assessments.restore", () => {
-	it("points the draft back at the curated one, and keeps the company's", async () => {
+	it("points the draft back at the curated one, and keeps the custom one", async () => {
 		const orgId = newOrgId();
 		const source = await curated();
 		const draft = await draftUsing(orgId, source.id);
-		const copy = await companyCopy({ orgId, jobId: draft.id });
+		const copy = await customCopy({ orgId, jobId: draft.id });
 
 		expect(await assessments.restore({ orgId, jobId: draft.id })).toMatchObject({ id: source.id });
 		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
@@ -137,7 +142,7 @@ describe("Assessments.restore", () => {
 		const orgId = newOrgId();
 		const source = await curated();
 		const scratch = await fromScratch(orgId);
-		const copy = await companyCopy({ orgId, jobId: (await draftUsing(orgId, source.id)).id });
+		const copy = await customCopy({ orgId, jobId: (await draftUsing(orgId, source.id)).id });
 		const drafts = await Promise.all([source.id, scratch.id].map((id) => draftUsing(orgId, id)));
 		const open = await publishedUsing(orgId, copy.id);
 
@@ -147,28 +152,38 @@ describe("Assessments.restore", () => {
 });
 
 describe("the assessments table", () => {
-	it("keeps each kind to its own columns, and a published one of ours complete", async () => {
+	it("keeps each kind to its own columns, and a published curated one complete", async () => {
 		const now = Date.now();
-		const row = { title: "Quiz", focus: "SQL", createdAt: now, updatedAt: now };
-		const company = { orgId: newOrgId(), createdBy: newUserId() };
-		const draft = { tags: "[]", rubric: "[]", status: "draft" as const };
+		const row = {
+			title: "Quiz",
+			focus: "SQL",
+			tags: "[]",
+			rubric: "[]",
+			createdAt: now,
+			updatedAt: now,
+		};
+		const draft = { kind: "curated" as const, status: "draft" as const };
+		const custom = { kind: "custom" as const, orgId: newOrgId(), createdBy: newUserId() };
 		const rejected = [
-			{ url: "https://github.com/acme/quiz" },
-			{ orgId: newOrgId() },
-			{ ...company, quality: 4 },
-			{ ...company, url: "https://github.com/acme/quiz" },
-			{ ...company, status: "draft" as const },
 			{ ...draft, status: null },
 			{ ...draft, status: "published" as const },
+			{ ...draft, orgId: newOrgId() },
+			{ ...draft, createdBy: newUserId() },
 			{ ...draft, slug: "quiz" },
+			{ ...custom, orgId: null },
+			{ ...custom, createdBy: null },
+			{ ...custom, status: "draft" as const },
+			{ ...custom, quality: 4 },
+			{ ...custom, url: "https://github.com/acme/quiz" },
 		];
 
-		await expect(
-			db
-				.insertInto("assessments")
-				.values({ ...row, ...draft, id: crypto.randomUUID() })
-				.execute(),
-		).resolves.toBeDefined();
+		for (const columns of [draft, custom])
+			await expect(
+				db
+					.insertInto("assessments")
+					.values({ ...row, ...columns, id: crypto.randomUUID() })
+					.execute(),
+			).resolves.toBeDefined();
 		for (const columns of rejected)
 			await expect(
 				db

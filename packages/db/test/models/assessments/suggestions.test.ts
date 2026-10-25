@@ -1,18 +1,16 @@
-import { newOrgId, newUserId } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { type JobTerms, SUGGESTIONS, suggest } from "@/models/assessments/suggestions";
 import type { AssessmentSummary } from "@/schemas/assessments";
 
 /** A curated assessment's summary. */
-type Curated = Extract<AssessmentSummary, { orgId: null }>;
+type Curated = Extract<AssessmentSummary, { kind: "curated" }>;
 
 /** A curated assessment's summary, a hard backend one unless changed. */
 function curated(fields: Partial<Curated> = {}): Curated {
 	return {
 		id: crypto.randomUUID(),
-		orgId: null,
-		createdBy: null,
+		kind: "curated",
 		title: "Wallet API",
 		focus: "Concurrent calls",
 		durationMinutes: 240,
@@ -24,18 +22,17 @@ function curated(fields: Partial<Curated> = {}): Curated {
 	};
 }
 
-/** A company's assessment made from scratch, with no tags or difficulty yet. */
+/** A custom assessment made from scratch, with no tags or difficulty yet. */
 function own(title: string): AssessmentSummary {
 	return {
 		id: crypto.randomUUID(),
-		orgId: newOrgId(),
-		createdBy: newUserId(),
+		kind: "custom",
 		title,
 		focus: title,
 		durationMinutes: null,
 		category: null,
 		difficulty: null,
-		tags: null,
+		tags: [],
 		quality: null,
 	};
 }
@@ -63,7 +60,7 @@ describe("suggest", () => {
 		expect(suggest([one, two], job("Backend engineer", null, ["Payments"]))).toEqual(ids(two, one));
 	});
 
-	it("puts the company's own first, then a difficulty fitting the seniority, then quality", () => {
+	it("puts custom ones first, then a difficulty fitting the seniority, then quality", () => {
 		const best = curated({ quality: 5, difficulty: "easy" });
 		const fits = curated({ quality: 2 });
 		const good = curated({ quality: 4, difficulty: "easy" });

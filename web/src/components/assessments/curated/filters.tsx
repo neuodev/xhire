@@ -2,9 +2,8 @@
 
 import type { CuratedFilters } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
-
+import { CategorySchema, LevelSchema, listHref } from "@/components/assessments/curated/address";
 import { NarrowBy } from "@/components/assessments/library";
-import { CategorySchema, LevelSchema, listHref } from "@/components/curated/address";
 
 /** The category and level the list is narrowed to, at the end of its bar of chips. */
 export function AssessmentNarrowing({ filters }: { filters: CuratedFilters }) {

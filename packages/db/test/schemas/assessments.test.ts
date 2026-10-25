@@ -1,7 +1,7 @@
 import { newCuratedAssessment } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { CuratedAssessmentSchema } from "@/schemas/assessments";
+import { AssessmentFileSchema } from "@/schemas/assessments";
 
 /** An assessment.json, as `overrides` change it. */
 function file(overrides: object = {}) {
@@ -9,16 +9,18 @@ function file(overrides: object = {}) {
 	return { ...assessment, ...overrides };
 }
 
-describe("CuratedAssessmentSchema", () => {
+describe("AssessmentFileSchema", () => {
 	it("accepts an assessment.json", () => {
-		expect(CuratedAssessmentSchema.safeParse(file()).success).toBe(true);
+		expect(AssessmentFileSchema.safeParse(file()).success).toBe(true);
 	});
 
 	it.each([
 		["a tag off the list", { tags: ["blockchain"] }],
 		["a level off the list", { levels: ["staff"] }],
+		["a time in part hours", { durationMinutes: 270 }],
+		["a time over 20 hours", { durationMinutes: 1260 }],
 		["a field the format lacks", { slug: "prepaid-wallet-metering-api" }],
 	])("refuses %s", (_, overrides) => {
-		expect(CuratedAssessmentSchema.safeParse(file(overrides)).success).toBe(false);
+		expect(AssessmentFileSchema.safeParse(file(overrides)).success).toBe(false);
 	});
 });

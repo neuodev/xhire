@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
-import { AssessmentEditor } from "@/components/curated/editor";
+import { AssessmentEditor } from "@/components/assessments/curated/editor";
 
 /**
- * One of ours in its editor, with the jobs using it; a 404 for none, a company's, or an id that is
- * not one.
+ * A curated assessment in its editor, with the jobs using it; a 404 for none, a custom one, or an
+ * id that is not one.
  *   /admin/assessments/3f9a… → the editor;  /admin/assessments/rate-limiter → 404
  */
 export default async function AdminAssessmentPage({ params }: { params: Promise<{ id: string }> }) {

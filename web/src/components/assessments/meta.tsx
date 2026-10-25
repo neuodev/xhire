@@ -3,10 +3,10 @@ import { useTranslations } from "next-intl";
 
 import { labelOf, useLabels } from "@/components/assessments/labels";
 
-/** Marks one of the company's own assessments, wherever ours are listed beside it. */
-export function CompanyTag({ assessment }: { assessment: Pick<AssessmentSummary, "orgId"> }) {
+/** Marks a custom assessment, the company's own, wherever curated ones are listed beside it. */
+export function CompanyTag({ assessment }: { assessment: Pick<AssessmentSummary, "kind"> }) {
 	const t = useTranslations("assessment");
-	if (assessment.orgId === null) return null;
+	if (assessment.kind === "curated") return null;
 	return (
 		<span className="shrink-0 rounded-pill bg-hairline-soft px-2 text-body-sm text-body">
 			{t("company")}

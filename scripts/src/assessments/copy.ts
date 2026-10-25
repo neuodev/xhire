@@ -5,7 +5,7 @@
  */
 
 import path from "node:path";
-import { type CuratedAssessment, CuratedAssessmentSchema } from "@xhire/db/node";
+import { type AssessmentFile, AssessmentFileSchema } from "@xhire/db/node";
 
 import { read } from "@/lib/files";
 import { ROOT } from "@/lib/root";
@@ -17,6 +17,6 @@ export const LIBRARY = path.join(ROOT, "tmp/assessments");
 export const ASSESSMENT = "assessment.json";
 
 /** The assessment in the folder, checked against the format. */
-export function readAssessment(slug: string): Promise<CuratedAssessment> {
-	return read(path.join(LIBRARY, slug, ASSESSMENT), CuratedAssessmentSchema);
+export function readAssessment(slug: string): Promise<AssessmentFile> {
+	return read(path.join(LIBRARY, slug, ASSESSMENT), AssessmentFileSchema);
 }

@@ -7,6 +7,7 @@ import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
 import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
+import { ASSESSMENT_KINDS } from "@/schemas/assessments";
 import {
 	type Draft,
 	type Job,
@@ -27,14 +28,14 @@ import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 /** A job's assessment as its details read it: what it tests. */
 const FocusSchema = z.strictObject({ focus: z.string() });
 
-/** A job's assessment as publishing reads it: its owner (null for ours) and its checks. */
+/** A job's assessment as publishing reads it: its kind and its checks. */
 const GradingSchema = z.strictObject({
-	orgId: z.string().nullable(),
-	rubric: json(z.array(z.string())).nullable(),
+	kind: z.enum(ASSESSMENT_KINDS),
+	rubric: json(z.array(z.string())),
 });
 
-/** How many checks a job's assessment grades against, and whether it is one of ours. */
-type Grading = { checks: number; ours: boolean };
+/** How many checks a job's assessment grades against, and whether it is curated. */
+type Grading = { checks: number; curated: boolean };
 
 /** A skill row with the job it belongs to, as a page of jobs reads them. */
 const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
@@ -474,22 +475,23 @@ export class Jobs {
 		if (grading?.checks === 0) missing.push("rubric");
 		if (missing.length > 0) return { published: false, missing };
 
-		const row = await this.open(job, grading?.ours === true);
+		const row = await this.open(job, grading?.curated === true);
 		// A concurrent call published it, or changed its assessment, since the read.
 		if (row === undefined) return null;
 		return { published: true, job: JobSchema.parse(row) };
 	}
 
 	/**
-	 * Opens the draft as read; undefined if it changed since. One of ours is first copied into the
-	 * company's own, which the job then uses, so our edits never reach its candidates.
+	 * Opens the draft as read; undefined if it changed since. A curated assessment is first copied
+	 * into a custom one, the company's own, which the job then uses, so our edits never reach its
+	 * candidates.
 	 */
-	private async open(job: Job, ours: boolean): Promise<UnknownRow | undefined> {
+	private async open(job: Job, curated: boolean): Promise<UnknownRow | undefined> {
 		const now = Date.now();
 		const opened = { status: "open", publishedAt: now, updatedAt: now } as const;
 		const scope = { orgId: job.orgId, id: job.id };
-		/** The company's own, or none: the job opens as it is. */
-		if (!ours || job.assessmentId === null)
+		/** A custom one, or none: the job opens as it is. */
+		if (!curated || job.assessmentId === null)
 			return db
 				.updateTable("jobs")
 				.set(opened)
@@ -497,7 +499,7 @@ export class Jobs {
 				.returningAll()
 				.executeTakeFirst();
 
-		/** Ours: the copy, then the job opened on it, in one batch, only while the job still uses ours. */
+		/** A curated one: the copy, then the job opened on it, in one batch, while it still uses it. */
 		const copy = crypto.randomUUID();
 		const [, open] = await batch([
 			copyAssessment({
@@ -554,17 +556,17 @@ export class Jobs {
 		return FocusSchema.parse(row).focus;
 	}
 
-	/** The job's assessment's checks, and whether it is one of ours; null for none. */
+	/** The job's assessment's checks, and whether it is curated; null for none. */
 	private async grading(orgId: OrgId, id: string | null): Promise<Grading | null> {
 		if (id === null) return null;
 		const row = await db
 			.selectFrom("assessments")
-			.select(["orgId", "rubric"])
+			.select(["kind", "rubric"])
 			.where("id", "=", id)
 			.where(visibleTo(orgId))
 			.executeTakeFirst();
-		const { orgId: owner, rubric } = GradingSchema.parse(row);
-		return { checks: rubric === null ? 0 : rubric.length, ours: owner === null };
+		const { kind, rubric } = GradingSchema.parse(row);
+		return { checks: rubric.length, curated: kind === "curated" };
 	}
 }
 

@@ -1,7 +1,8 @@
 /**
- * Our own assessments (no organization's), managed in /admin. Each is a draft until published,
- * and only published ones reach recruiters (see listedTo). A job keeps one that goes back to a
- * draft, and a published job has its own copy (see Jobs.publish), so edits never reach it.
+ * The curated assessments, ours, as our admins manage them in /admin: models.assessments.curated.
+ * Each is a draft until published, and only published ones reach recruiters (see listedTo). A job
+ * keeps one that goes back to a draft, and a published job has its own copy (see Jobs.publish),
+ * so edits never reach it.
  */
 
 import { type Expression, type SqlBool, sql } from "kysely";
@@ -10,13 +11,13 @@ import { z } from "zod";
 import { batch, db, expr, hasWords, rowid } from "@/db";
 import {
 	CURATED_REQUIREMENTS,
+	type CuratedAssessment,
+	CuratedAssessmentSchema,
 	type CuratedFilters,
 	type CuratedList,
 	type CuratedPatch,
 	CuratedPatchSchema,
 	type CuratedPublishResult,
-	type CuratedRow,
-	CuratedRowSchema,
 	type CuratedStatus,
 	CuratedSummarySchema,
 	type CuratedUsage,
@@ -24,13 +25,13 @@ import {
 	type NewCuratedAssessment,
 } from "@/schemas/assessments";
 
-/** The jobs one of ours reaches, as usage() counts them. */
+/** The jobs a curated assessment reaches, as usage() counts them. */
 const UsageSchema = z.strictObject({ drafts: z.number(), published: z.number() });
 
-/** An assessment of ours: one of no organization. */
-const OURS = expr("assessments.orgId", "is", null);
+/** An assessment of the curated kind. */
+const CURATED = expr("assessments.kind", "=", "curated");
 
-/** A new draft of ours: a patch, empty where it sets nothing. */
+/** A new curated draft: a patch, empty where it sets nothing. */
 const NewDraftSchema = CuratedPatchSchema.extend({
 	title: CuratedPatchSchema.shape.title.default(""),
 	focus: CuratedPatchSchema.shape.focus.default(""),
@@ -38,10 +39,13 @@ const NewDraftSchema = CuratedPatchSchema.extend({
 	rubric: CuratedPatchSchema.shape.rubric.default([]),
 });
 
-/** Ours matching every word of the query in the title, focus or tags, and the category and level. */
+/**
+ * The curated ones matching every word of the query in the title, focus or tags, and the
+ * category and level.
+ */
 function matching({ query, category, difficulty }: CuratedFilters): Expression<SqlBool> {
 	return expr.and([
-		OURS,
+		CURATED,
 		hasWords(sql<string>`lower(title || ' ' || focus || ' ' || tags)`, query),
 		...(category === null ? [] : [expr("assessments.category", "=", category)]),
 		...(difficulty === null ? [] : [expr("assessments.difficulty", "=", difficulty)]),
@@ -57,7 +61,7 @@ function empties({ title, focus, instructions, rubric }: CuratedPatch): boolean 
 }
 
 /** A patch as columns, its lists as the JSON text the table stores. */
-function columnsOf<Patch extends CuratedPatch>({ tags, rubric, ...fields }: Patch) {
+function columnsOf({ tags, rubric, ...fields }: CuratedPatch) {
 	return {
 		...fields,
 		tags: tags === undefined ? undefined : JSON.stringify(tags),
@@ -65,26 +69,26 @@ function columnsOf<Patch extends CuratedPatch>({ tags, rubric, ...fields }: Patc
 	};
 }
 
-/** A row read as one of ours; null for none. */
-function curatedOrNull(row: unknown): CuratedRow | null {
-	return row === undefined ? null : CuratedRowSchema.parse(row);
+/** A row read as a curated assessment; null for none. */
+function curatedOrNull(row: unknown): CuratedAssessment | null {
+	return row === undefined ? null : CuratedAssessmentSchema.parse(row);
 }
 
 export class Curated {
-	/** One of ours; null for none, or a company's. */
-	async get(id: string): Promise<CuratedRow | null> {
+	/** A curated assessment; null for none, or a custom one. */
+	async get(id: string): Promise<CuratedAssessment | null> {
 		const row = await db
 			.selectFrom("assessments")
 			.selectAll()
 			.where("id", "=", id)
-			.where(OURS)
+			.where(CURATED)
 			.executeTakeFirst();
 		return curatedOrNull(row);
 	}
 
 	/**
-	 * Ours matching the filters, last changed first, and each status's count under the other
-	 * filters, so the counts stay put whichever status is picked.
+	 * The curated ones matching the filters, last changed first, and each status's count under the
+	 * other filters, so the counts stay put whichever status is picked.
 	 */
 	async list(filters: CuratedFilters): Promise<CuratedList> {
 		const rows = await db
@@ -103,7 +107,7 @@ export class Curated {
 		};
 	}
 
-	/** The drafts using one of ours, and the published jobs using it or a copy of it. */
+	/** The drafts using a curated assessment, and the published jobs using it or a copy of it. */
 	async usage(id: string): Promise<CuratedUsage> {
 		const copies = db.selectFrom("assessments").select("id").where("basedOn", "=", id);
 		const row = await db
@@ -117,35 +121,39 @@ export class Curated {
 		return UsageSchema.parse(row);
 	}
 
-	/** A new draft of ours with the patch's fields, and no folder. */
-	async create(patch: CuratedPatch): Promise<CuratedRow> {
+	/** A new curated draft with the patch's fields, and no folder. */
+	async create(patch: CuratedPatch): Promise<CuratedAssessment> {
+		const { tags, rubric, ...fields } = NewDraftSchema.parse(patch);
 		const now = Date.now();
 		const row = await db
 			.insertInto("assessments")
 			.values({
-				...columnsOf(NewDraftSchema.parse(patch)),
+				...fields,
 				id: crypto.randomUUID(),
+				kind: "curated",
 				status: "draft",
+				tags: JSON.stringify(tags),
+				rubric: JSON.stringify(rubric),
 				createdAt: now,
 				updatedAt: now,
 			})
 			.returningAll()
 			.executeTakeFirst();
-		return CuratedRowSchema.parse(row);
+		return CuratedAssessmentSchema.parse(row);
 	}
 
 	/**
-	 * Edits one of ours; a published one's edit reaches recruiters at once. Null for none, or for
-	 * an edit that would empty a published one's text or checks.
+	 * Edits a curated assessment; a published one's edit reaches recruiters at once. Null for none,
+	 * or for an edit that would empty a published one's text or checks.
 	 */
-	async update(id: string, patch: CuratedPatch): Promise<CuratedRow | null> {
+	async update(id: string, patch: CuratedPatch): Promise<CuratedAssessment | null> {
 		const parsed = CuratedPatchSchema.parse(patch);
 		if (Object.keys(parsed).length === 0) return this.get(id);
 		const row = await db
 			.updateTable("assessments")
 			.set({ ...columnsOf(parsed), updatedAt: Date.now() })
 			.where("id", "=", id)
-			.where(OURS)
+			.where(CURATED)
 			.$if(empties(parsed), (query) => query.where("status", "=", "draft"))
 			.returningAll()
 			.executeTakeFirst();
@@ -153,7 +161,7 @@ export class Curated {
 	}
 
 	/**
-	 * Publishes a draft of ours, or says what it lacks, in the editor's order. Null for none, or
+	 * Publishes a curated draft, or says what it lacks, in the editor's order. Null for none, or
 	 * when a concurrent call published it first.
 	 *   no time or quality → { published: false, missing: ["durationMinutes", "quality"] }
 	 */
@@ -171,17 +179,17 @@ export class Curated {
 		return { published: true, assessment: published };
 	}
 
-	/** Takes one of ours back to a draft; jobs using it keep it. Null for no published one. */
-	unpublish(id: string): Promise<CuratedRow | null> {
+	/** Takes a curated one back to a draft; jobs using it keep it. Null for no published one. */
+	unpublish(id: string): Promise<CuratedAssessment | null> {
 		return this.move(id, "draft");
 	}
 
-	/** Deletes a draft of ours that no job uses and no company copied. False when it can't. */
+	/** Deletes a curated draft that no job uses and no company copied. False when it can't. */
 	async remove(id: string): Promise<boolean> {
 		const removed = await db
 			.deleteFrom("assessments")
 			.where("id", "=", id)
-			.where(OURS)
+			.where(CURATED)
 			.where("status", "=", "draft")
 			.where(({ exists, not, selectFrom }) =>
 				not(exists(selectFrom("jobs").select("id").where("assessmentId", "=", id))),
@@ -209,6 +217,7 @@ export class Curated {
 					.insertInto("assessments")
 					.values({
 						...assessment,
+						kind: "curated",
 						status: "published",
 						tags: JSON.stringify(tags),
 						rubric: JSON.stringify(rubric),
@@ -221,13 +230,13 @@ export class Curated {
 		return results.reduce((added, { changes }) => added + changes, 0);
 	}
 
-	/** Moves one of ours to `status` from the other; null when it is not there to move. */
-	private async move(id: string, status: CuratedStatus): Promise<CuratedRow | null> {
+	/** Moves a curated assessment to `status` from the other; null when it is not there to move. */
+	private async move(id: string, status: CuratedStatus): Promise<CuratedAssessment | null> {
 		const row = await db
 			.updateTable("assessments")
 			.set({ status, updatedAt: Date.now() })
 			.where("id", "=", id)
-			.where(OURS)
+			.where(CURATED)
 			.where("status", "<>", status)
 			.returningAll()
 			.executeTakeFirst();

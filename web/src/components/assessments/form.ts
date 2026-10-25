@@ -40,7 +40,7 @@ function useSchema() {
 			title: text(MAX_ASSESSMENT_TITLE_LENGTH),
 			/** Markdown, from the rich-text editor. */
 			instructions: text(MAX_INSTRUCTIONS_LENGTH),
-			/** Null only for a company's assessment our AI has not generated yet. */
+			/** Null only for a custom one made from scratch, given no time yet. */
 			durationMinutes: z.int().nullable(),
 			/** In order; a blank line is dropped when saved. */
 			rubric: z.array(z.string().max(MAX_CHECK_LENGTH)).max(MAX_CHECKS),
@@ -59,14 +59,14 @@ function toValues(assessment: Assessment | null): AssessmentValues {
 		title: assessment.title,
 		instructions: assessment.instructions === null ? "" : assessment.instructions,
 		durationMinutes: assessment.durationMinutes,
-		rubric: assessment.rubric === null ? [] : assessment.rubric,
+		rubric: assessment.rubric,
 	};
 }
 
 /**
  * The edit the values make to the assessment as saved: only the fields that changed, the blank
- * checks left out. A field left as stored is never sent, so a curated one longer than a recruiter
- * may set (MAX_DURATION_MINUTES) still saves a new title.
+ * checks left out. A field left as stored is never sent, so an edit to a curated one copies it
+ * with only what the recruiter changed.
  *
  *   title "Rate limiter", checks ["Returns 429", " "] over "API rate limiter", ["Returns 429"]
  *     → { title: "Rate limiter" }
@@ -84,10 +84,10 @@ function toPatch(values: AssessmentValues, saved: AssessmentValues): AssessmentP
 
 /**
  * A draft's assessment, edited by hand: every change saves itself, and the server answers with
- * the assessment as it now stands, the company's own copy after the first edit of ours. Choosing
- * another or restoring ours saves any edit waiting first, so it never lands on the next one, and
- * a save answering after the switch is ignored. What our agent saves comes in through `take`.
- * `ensureJob` is the draft's id, creating it on a new job's page.
+ * the assessment as it now stands, a custom copy after the first edit of a curated one. Choosing
+ * another or restoring the curated one saves any edit waiting first, so it never lands on the next
+ * one, and a save answering after the switch is ignored. What our agent saves comes in through
+ * `take`. `ensureJob` is the draft's id, creating it on a new job's page.
  */
 export function useAssessment({
 	initial,
@@ -155,11 +155,11 @@ export function useAssessment({
 }
 
 /**
- * Whether `next` is `current` as edited since: the same one, or the company's copy an edit made
- * of ours.
+ * Whether `next` is `current` as edited since: the same one, or the custom copy an edit made of a
+ * curated one.
  *
- *   ours "a1" → the company's "c1" made of it (basedOn "a1"): edited
- *   the company's "c1" → ours "a1" (restored): another one
+ *   curated "a1" → custom "c1" copied from it (basedOn "a1"): edited
+ *   custom "c1" → curated "a1" (restored): another one
  */
 function isEdited(current: Assessment | null, next: Assessment | null): boolean {
 	if (current === null || next === null) return false;

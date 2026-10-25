@@ -1,4 +1,4 @@
-import { companyCopy, curated, draftUsing, edit, publishedUsing } from "@test/assessments";
+import { curated, customCopy, draftUsing, edit, publishedUsing } from "@test/assessments";
 import { newOrgId, newUserId } from "@test/fixtures";
 import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
@@ -17,7 +17,7 @@ const assessments = new Assessments();
 const jobs = new Jobs();
 
 describe("an edit to a draft's assessment", () => {
-	it("makes the company's own copy of a curated one, made by the recruiter", async () => {
+	it("makes a custom copy of a curated one, made by the recruiter", async () => {
 		const orgId = newOrgId();
 		const createdBy = newUserId();
 		const source = await curated();
@@ -31,6 +31,7 @@ describe("an edit to a draft's assessment", () => {
 		});
 
 		expect(copy).toMatchObject({
+			kind: "custom",
 			orgId,
 			createdBy,
 			basedOn: source.id,
@@ -48,10 +49,10 @@ describe("an edit to a draft's assessment", () => {
 		});
 	});
 
-	it("changes a company's assessment only the draft uses in place", async () => {
+	it("changes a custom one only the draft uses in place", async () => {
 		const orgId = newOrgId();
 		const draft = await draftUsing(orgId, (await curated()).id);
-		const copy = await companyCopy({ orgId, jobId: draft.id });
+		const copy = await customCopy({ orgId, jobId: draft.id });
 
 		const edited = await edit({ orgId, jobId: draft.id }, { durationMinutes: 300 });
 
@@ -62,10 +63,10 @@ describe("an edit to a draft's assessment", () => {
 	it.each([
 		["a draft", draftUsing],
 		["a published job", publishedUsing],
-	])("copies a company's assessment %s also uses, which keeps it unchanged", async (_, using) => {
+	])("copies a custom one %s also uses, which keeps it unchanged", async (_, using) => {
 		const orgId = newOrgId();
 		const source = await curated();
-		const copy = await companyCopy({ orgId, jobId: (await draftUsing(orgId, source.id)).id });
+		const copy = await customCopy({ orgId, jobId: (await draftUsing(orgId, source.id)).id });
 		const other = await using(orgId, copy.id);
 		const draft = await draftUsing(orgId, copy.id);
 
@@ -85,7 +86,7 @@ describe("an edit to a draft's assessment", () => {
 
 		expect(await edit({ orgId, jobId: draft.id }, {})).toMatchObject({
 			id: source.id,
-			orgId: null,
+			kind: "curated",
 		});
 	});
 

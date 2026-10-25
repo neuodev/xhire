@@ -20,7 +20,7 @@ import {
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
-import type { Assessment, CuratedStatus } from "@/schemas/assessments";
+import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
 import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
@@ -61,40 +61,42 @@ export type Tables = {
 		/** When it was added, in milliseconds. */
 		createdAt: number;
 	};
-	/** Take-homes: curated by us, or an organization's own (0040_assessment_drafts.sql). */
+	/** Take-homes of two kinds, curated and custom (0043_assessment_kinds.sql). */
 	assessments: {
 		/** A UUID. */
 		id: string;
-		/** The organization a generated one is for: "org_2Z8s…"; null for a curated one, shared. */
-		orgId: string | null;
-		/** The recruiter who made a company's: "user_2Z8s…"; null for a curated one. */
-		createdBy: string | null;
-		/** The curated one a company's was made from; null if from scratch. */
-		basedOn: string | null;
-		/** A curated one's folder in R2: "sticky-notes-board"; null for a company's or one we wrote. */
-		slug: string | null;
-		/** The take-home a curated one was rewritten from; null for a company's or one we wrote. */
-		url: string | null;
-		/** Whether a curated one reaches recruiters: "draft" or "published"; null for a company's. */
-		status: CuratedStatus | null;
+		/** "curated": ours, which every company chooses from; "custom": a company's own. */
+		kind: AssessmentKind;
 		/** Its title: "Sticky Notes Board". */
 		title: string;
 		/** What it tests, in the recruiter's words. */
 		focus: string;
-		/** Markdown shown to the candidate; null for a generated one until it is generated. */
+		/** Markdown shown to the candidate; null until written. */
 		instructions: string | null;
-		/** The expected time to complete, in minutes: 240; null when untimed. */
+		/** The time candidates have, in minutes, as whole hours: 240; null until set. */
 		durationMinutes: number | null;
-		/** The work it mainly tests: "backend", "data-engineering"; null for a generated one. */
+		/** The work it mainly tests: "backend", "data-engineering"; null until set. */
 		category: Assessment["category"];
-		/** "easy" fits a junior, "medium" a mid-level, "hard" a senior; null for a generated one. */
+		/** "easy" fits a junior, "medium" a mid-level, "hard" a senior; null until set. */
 		difficulty: Assessment["difficulty"];
 		/** Its topics, as JSON text read through AssessmentSchema: ["rest-api", "concurrency"]. */
-		tags: string | null;
+		tags: string;
 		/** The grader's checks, as JSON text read through AssessmentSchema; never shown. */
-		rubric: string | null;
-		/** How well it holds up as a take-home, from 1 to 5; null for a generated one. */
+		rubric: string;
+		/** Whether a curated one reaches recruiters: "draft" or "published"; null for a custom one. */
+		status: CuratedStatus | null;
+		/** A curated one's R2 folder: "sticky-notes-board"; null for a custom one or one we wrote. */
+		slug: string | null;
+		/** The take-home a curated one was rewritten from; null for a custom one or one we wrote. */
+		url: string | null;
+		/** How well a curated one holds up as a take-home, from 1 to 5; null for a custom one. */
 		quality: number | null;
+		/** The organization owning a custom one: "org_2Z8s…"; null for a curated one. */
+		orgId: string | null;
+		/** The recruiter who made a custom one: "user_2Z8s…"; null for a curated one. */
+		createdBy: string | null;
+		/** The curated one a custom one was copied from; null otherwise, as for one from scratch. */
+		basedOn: string | null;
 		/** When it was added, in milliseconds. */
 		createdAt: number;
 		/** When it last changed, in milliseconds. */

@@ -41,7 +41,7 @@ export function newCuratedAssessment(): NewCuratedAssessment {
 		title: "Prepaid wallet metering API",
 		focus: "Wallet API under concurrent calls",
 		instructions: "## Context\n\nA metering service.",
-		durationMinutes: 390,
+		durationMinutes: 360,
 		category: "backend",
 		difficulty: "hard",
 		tags: ["rest-api", "concurrency"],
