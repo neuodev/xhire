@@ -26,7 +26,43 @@ export const QuestionSchema = z.strictObject({
 	solution: z.string().nullable(),
 });
 
+/** A question, as its row holds it. */
 export type Question = z.infer<typeof QuestionSchema>;
+
+/** One of DIFFICULTIES. */
+type Difficulty = Question["difficulty"];
 
 /** A question to index: all of it but our id, which the index gives it. */
 export type NewQuestion = Omit<Question, "id">;
+
+/** How many questions a page of the admin's list holds. */
+export const QUESTIONS_PER_PAGE = 50;
+
+/** A question as the admin's list shows it. */
+export const QuestionSummarySchema = QuestionSchema.pick({
+	id: true,
+	number: true,
+	title: true,
+	difficulty: true,
+	tags: true,
+});
+
+/** See QuestionSummarySchema. */
+export type QuestionSummary = z.infer<typeof QuestionSummarySchema>;
+
+/** The admin's list filters, null for any, and its page from 1. */
+export type QuestionFilters = {
+	query: string;
+	difficulty: Difficulty | null;
+	topic: string | null;
+	page: number;
+};
+
+/** A page of the admin's list, the total and page count, and each difficulty's count. */
+export type QuestionPage = {
+	questions: QuestionSummary[];
+	total: number;
+	page: number;
+	pages: number;
+	counts: Record<Difficulty, number>;
+};
