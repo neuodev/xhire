@@ -12,7 +12,7 @@ import { batch, db, rowid, type Tables } from "@/db";
 import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
 import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
-import { visibleTo as questionVisibleTo } from "@/models/questions";
+import { listedTo as questionListedTo, visibleTo as questionVisibleTo } from "@/models/questions";
 import { copyQuestion } from "@/models/questions/edits";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
 import { ASSESSMENT_KINDS } from "@/schemas/assessments";
@@ -623,7 +623,10 @@ function copyOfOurs(ours: boolean, source: string | null) {
 	return { source, basedOn: source, id: crypto.randomUUID() };
 }
 
-/** A job may be given only a question its organization can read: ours, or its own copy. */
+/**
+ * A job may be given only a question its organization can choose: one of our published ones, or
+ * its own copy (see listedTo).
+ */
 function canUseQuestion(orgId: OrgId, questionId: string | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof questionId !== "string") return eb.lit(true);
@@ -632,7 +635,7 @@ function canUseQuestion(orgId: OrgId, questionId: string | null | undefined) {
 				.selectFrom("questions")
 				.select("id")
 				.where("id", "=", questionId)
-				.where(questionVisibleTo(orgId)),
+				.where(questionListedTo(orgId)),
 		);
 	};
 }
