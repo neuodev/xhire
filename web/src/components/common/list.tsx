@@ -1,9 +1,10 @@
 import { cva } from "class-variance-authority";
-import { CircleCheck, CircleDashed, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Clock } from "lucide-react";
 import Link from "next/link";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 
+import { Button, ButtonLink } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
 import { Tooltip } from "@/components/common/tooltip";
 
@@ -251,4 +252,70 @@ function RowSkeleton() {
 /** What a list says while it holds nothing: a line, centred, in grey. */
 export function ListNone({ text }: { text: string }) {
 	return <p className="px-6 py-14 text-center text-body-md text-mute">{text}</p>;
+}
+
+/** The paging under a list's rows' props. */
+type ListPagingProps = {
+	/** The page shown, from 1. */
+	page: number;
+	/** How many pages the list has. */
+	pages: number;
+	/** A page's address: 2 → "/admin?page=2". */
+	href(page: number): string;
+	/** Its links' analytics id, as `data-track`. */
+	track: string;
+};
+
+/**
+ * The way to the pages around this one, under a list's rows: which page this is, between links to
+ * the page before and after, dimmed where there is none; nothing while the list fits on one page.
+ *   page 1 of 76 → ‹ (dimmed)  Page 1 of 76  ›
+ */
+export function ListPaging({ page, pages, href, track }: ListPagingProps) {
+	const t = useTranslations("paging");
+	const format = useFormatter();
+
+	/** A page number in Western digits: 1200 → "1,200". */
+	const shown = (value: number) => format.number(value, { numberingSystem: "latn" });
+	if (pages === 1) return null;
+	return (
+		<nav
+			aria-label={t("label")}
+			className="flex items-center justify-center gap-2 border-t border-hairline px-6 py-3"
+		>
+			<PageLink to={page - 1} pages={pages} href={href} track={track} label={t("previous")}>
+				<ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
+			</PageLink>
+			<span className="text-body-sm text-mute tabular-nums">
+				{t("page", { page: shown(page), pages: shown(pages) })}
+			</span>
+			<PageLink to={page + 1} pages={pages} href={href} track={track} label={t("next")}>
+				<ChevronRight className="size-4 rtl:-scale-x-100" aria-hidden />
+			</PageLink>
+		</nav>
+	);
+}
+
+/** A link to page `to`, its icon named by `label` in a tooltip; dimmed when there is no such page. */
+function PageLink({
+	to,
+	pages,
+	href,
+	track,
+	label,
+	children,
+}: Omit<ListPagingProps, "page"> & { to: number; label: string; children: ReactNode }) {
+	if (to < 1 || to > pages)
+		return (
+			<Button variant="ghost" size="icon" disabled aria-label={label}>
+				{children}
+			</Button>
+		);
+	return (
+		<Tooltip content={label}>
+			<ButtonLink href={href(to)} track={track} variant="ghost" size="icon" aria-label={label}>
+				{children}
+			</ButtonLink>
+		</Tooltip>
+	);
 }

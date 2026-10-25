@@ -105,7 +105,7 @@ export function QuestionLibrary({
 			onClose={onClose}
 			query={filters.query}
 			onQuery={(query) => setFilters({ ...filters, query })}
-			filters={<NarrowBy filters={filters} onChange={setFilters} />}
+			filters={<LibraryNarrowBy filters={filters} onChange={setFilters} />}
 			count={pages.total}
 			status={questions.length === 0 ? pages.status : "ready"}
 			onRetry={retry}
@@ -132,16 +132,41 @@ async function statementOf(id: string): Promise<string> {
 	return (await getQuestion(id)).statement;
 }
 
-/** The difficulty and topic to narrow the list to, each clearable. */
-function NarrowBy({ filters, onChange }: { filters: Filters; onChange(filters: Filters): void }) {
-	const t = useTranslations("question");
+/** The difficulty and topic to narrow the library to, its topics loaded once it shows them. */
+function LibraryNarrowBy({
+	filters,
+	onChange,
+}: {
+	filters: Filters;
+	onChange(filters: Filters): void;
+}) {
 	const topics = useLoaded("topics", getTopics);
+	const loaded = topics.status === "ready" ? topics.value : [];
+	return <NarrowBy filters={filters} topics={loaded} onChange={onChange} />;
+}
+
+/** What NarrowBy narrows a list of questions to: a difficulty and a topic, null for any. */
+type Narrowing = Pick<QuestionFilters, "difficulty" | "topic">;
+
+/**
+ * The selects narrowing a list of questions to a difficulty and one of `topics`, each clearable,
+ * keeping the list's other filters: the library's, and our admins' list's in its bar of chips.
+ */
+export function NarrowBy<Narrowed extends Narrowing>({
+	filters,
+	topics,
+	onChange,
+}: {
+	filters: Narrowed;
+	topics: string[];
+	onChange(filters: Narrowed): void;
+}) {
+	const t = useTranslations("question");
 	const difficulties = QUESTION_DIFFICULTIES.map((value) => ({
 		value,
 		label: t(`difficulties.${value}`),
 	}));
-	const topicOptions =
-		topics.status === "ready" ? topics.value.map((topic) => ({ value: topic, label: topic })) : [];
+	const topicOptions = topics.map((topic) => ({ value: topic, label: topic }));
 	return (
 		<>
 			<Select
@@ -166,7 +191,7 @@ function NarrowBy({ filters, onChange }: { filters: Filters; onChange(filters: F
 }
 
 /** The difficulty a select picked; null for any. */
-function difficultyOf(value: string | null): Filters["difficulty"] {
+function difficultyOf(value: string | null): Narrowing["difficulty"] {
 	return QUESTION_DIFFICULTIES.find((difficulty) => difficulty === value) ?? null;
 }
 

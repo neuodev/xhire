@@ -556,6 +556,9 @@
 			"title": "الأسئلة التقنية",
 			"loading": "جارٍ تحميل الأسئلة",
 			"new": "سؤال جديد",
+			"count": "{count, plural, =0 {لا توجد أسئلة} one {سؤال واحد} two {سؤالان} few {{shown} أسئلة} many {{shown} سؤالًا} other {{shown} سؤال}}",
+			"order": "حسب الرقم.",
+			"none": "لا توجد أسئلة هنا.",
 			"editor": {
 				"leetcode": "LeetCode #{number}",
 				"solutionPlaceholder": "نحفظ مكان كل رقم في map، ولما نلاقي target - number فيه نرجّع المكانين."
@@ -596,11 +599,7 @@
 			"empty": "لا توجد شركة تطابق هذا البحث.",
 			"count": "{count, plural, =0 {لا توجد شركات} one {شركة واحدة} two {شركتان} few {# شركات} many {# شركة} other {# شركة}}",
 			"order": "الأحدث أولًا.",
-			"members": "{count, plural, one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}",
-			"pages": "الصفحات",
-			"page": "صفحة {page} من {pages}",
-			"previous": "السابقة",
-			"next": "التالية"
+			"members": "{count, plural, one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}"
 		},
 		"company": {
 			"loading": "جارٍ تحميل الشركة",
@@ -1040,6 +1039,12 @@
 			"culture-fit": "أسلوب العمل",
 			"past-situations": "مواقف من العمل"
 		}
+	},
+	"paging": {
+		"label": "الصفحات",
+		"page": "صفحة {page} من {pages}",
+		"previous": "السابقة",
+		"next": "التالية"
 	},
 	"select": {
 		"search": "ابحث…",
