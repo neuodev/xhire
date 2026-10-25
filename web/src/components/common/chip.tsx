@@ -49,7 +49,7 @@ export function ToggleChip({
  *   chipVariants() → a chip;  chipVariants({ mono: true }) → its label in mono
  */
 const chipVariants = cva(
-	"flex h-6 shrink-0 items-center gap-1.5 rounded-sm border border-hairline px-2 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-link aria-pressed:border-transparent aria-pressed:bg-hairline aria-pressed:text-ink",
+	"flex h-6 shrink-0 items-center gap-1.5 rounded-pill border border-hairline px-2 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-link aria-pressed:border-transparent aria-pressed:bg-hairline aria-pressed:text-ink",
 	{
 		variants: { mono: { true: "font-mono", false: "" } },
 		defaultVariants: { mono: false },
