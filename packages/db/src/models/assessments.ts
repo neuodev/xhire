@@ -8,9 +8,10 @@ import type { OrgId } from "@xhire/common";
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
-import { batch, db, expr, rowid, type Tables } from "@/db";
+import { db, expr, rowid, type Tables } from "@/db";
 import { Curated } from "@/models/assessments/curated";
-import { type Edit, editBatch, type JobScope } from "@/models/assessments/edits";
+import { type Edit, editBatch } from "@/models/assessments/edits";
+import { editDraft, type JobScope } from "@/models/drafts";
 import {
 	type Assessment,
 	AssessmentPatchSchema,
@@ -20,9 +21,6 @@ import {
 	type NewCustomAssessment,
 	SUMMARY_COLUMNS,
 } from "@/schemas/assessments";
-
-/** How many times an edit runs before giving up on a draft that keeps changing under it. */
-const EDIT_ATTEMPTS = 2;
 
 /**
  * What an organization can read: what it can choose, and a curated one taken back to a draft that
@@ -116,15 +114,12 @@ export class Assessments {
 	 */
 	async edit(edit: Edit): Promise<Assessment | null> {
 		const patch = AssessmentPatchSchema.parse(edit.patch);
-		for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
-			const source = await this.ofDraft(edit);
-			if (source === null || Object.keys(patch).length === 0) return source;
-
-			const { target, queries, update } = await editBatch({ edit, patch, source });
-			const results = await batch(queries);
-			if (results.at(queries.indexOf(update))?.changes === 1) return this.get(edit.orgId, target);
-		}
-		return null;
+		return editDraft({
+			empty: Object.keys(patch).length === 0,
+			source: () => this.ofDraft(edit),
+			batchOver: (source) => editBatch({ edit, patch, source }),
+			get: (id) => this.get(edit.orgId, id),
+		});
 	}
 
 	/**

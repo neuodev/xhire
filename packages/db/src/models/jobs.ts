@@ -1,11 +1,19 @@
 import type { OrgId, UserId } from "@xhire/common";
-import { type Compilable, type ExpressionBuilder, sql, type UnknownRow } from "kysely";
+import {
+	type Compilable,
+	type ExpressionBuilder,
+	type SqlBool,
+	sql,
+	type UnknownRow,
+} from "kysely";
 import { z } from "zod";
 
 import { batch, db, rowid, type Tables } from "@/db";
 import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
 import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
+import { visibleTo as questionVisibleTo } from "@/models/questions";
+import { copyQuestion } from "@/models/questions/edits";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
 import { ASSESSMENT_KINDS } from "@/schemas/assessments";
 import {
@@ -361,11 +369,11 @@ export class Jobs {
 
 	/**
 	 * Changes a draft's fields; fields the patch leaves out are kept. Null when the
-	 * organization has no draft with this id, or the location or assessment is not one it can
-	 * use.
+	 * organization has no draft with this id, or the location, assessment or question is not one
+	 * it can use.
 	 */
 	async update(orgId: OrgId, id: string, patch: JobPatch): Promise<Job | null> {
-		const { locationId, assessmentId } = patch;
+		const { locationId, assessmentId, questionId } = patch;
 		const row = await db
 			.updateTable("jobs")
 			.set({
@@ -376,11 +384,13 @@ export class Jobs {
 				workplace: patch.workplace,
 				locationId,
 				assessmentId,
+				questionId,
 				updatedAt: Date.now(),
 			})
 			.where(isOwnDraft({ orgId, id }))
 			.where(canUseLocation(orgId, locationId))
 			.where(canUseAssessment(orgId, assessmentId))
+			.where(canUseQuestion(orgId, questionId))
 			.returningAll()
 			.executeTakeFirst();
 		return row === undefined ? null : JobSchema.parse(row);
@@ -463,9 +473,10 @@ export class Jobs {
 		const job = await this.get(orgId, id);
 		if (job === null || job.status !== "draft") return null;
 
-		const [skills, grading] = await Promise.all([
+		const [skills, grading, ourQuestion] = await Promise.all([
 			this.skills(id),
 			this.grading(orgId, job.assessmentId),
+			this.isOurQuestion(orgId, job.questionId),
 		]);
 		// A remote job open anywhere has no location.
 		const missing: Missing[] = PUBLISH_FIELDS.filter(
@@ -475,49 +486,59 @@ export class Jobs {
 		if (grading?.checks === 0) missing.push("rubric");
 		if (missing.length > 0) return { published: false, missing };
 
-		const row = await this.open(job, grading?.curated === true);
-		// A concurrent call published it, or changed its assessment, since the read.
+		const row = await this.open(job, {
+			assessment: grading?.curated === true,
+			question: ourQuestion,
+		});
+		// A concurrent call published it, or changed its assessment or question, since the read.
 		if (row === undefined) return null;
 		return { published: true, job: JobSchema.parse(row) };
 	}
 
 	/**
-	 * Opens the draft as read; undefined if it changed since. A curated assessment is first copied
-	 * into a custom one, the company's own, which the job then uses, so our edits never reach its
-	 * candidates.
+	 * Opens the draft as read; undefined if it changed since. Its assessment when curated, and its
+	 * question when ours, are first copied into the company's own, which the job then uses, so our
+	 * edits never reach its candidates. One batch: the copies, then the job opened on them.
 	 */
-	private async open(job: Job, curated: boolean): Promise<UnknownRow | undefined> {
+	private async open(
+		job: Job,
+		ours: { assessment: boolean; question: boolean },
+	): Promise<UnknownRow | undefined> {
 		const now = Date.now();
-		const opened = { status: "open", publishedAt: now, updatedAt: now } as const;
-		const scope = { orgId: job.orgId, id: job.id };
-		/** A custom one, or none: the job opens as it is. */
-		if (!curated || job.assessmentId === null)
-			return db
-				.updateTable("jobs")
-				.set(opened)
-				.where(isOwnDraft(scope))
-				.returningAll()
-				.executeTakeFirst();
+		const made = { scope: { orgId: job.orgId, jobId: job.id }, createdBy: job.createdBy, now };
+		const assessment = copyOfOurs(ours.assessment, job.assessmentId);
+		const question = copyOfOurs(ours.question, job.questionId);
+		const copies = [
+			...(assessment === null ? [] : [copyAssessment({ ...made, ...assessment })]),
+			...(question === null ? [] : [copyQuestion({ ...made, ...question })]),
+		];
+		const open = db
+			.updateTable("jobs")
+			.set({
+				status: "open",
+				publishedAt: now,
+				updatedAt: now,
+				assessmentId: assessment?.id,
+				questionId: question?.id,
+			})
+			.where(isOwnDraft({ orgId: job.orgId, id: job.id }))
+			.where(sql<SqlBool>`assessment_id IS ${job.assessmentId}`)
+			.where(sql<SqlBool>`question_id IS ${job.questionId}`)
+			.returningAll();
+		const results = await batch([...copies, open]);
+		return results.at(-1)?.rows.at(0);
+	}
 
-		/** A curated one: the copy, then the job opened on it, in one batch, while it still uses it. */
-		const copy = crypto.randomUUID();
-		const [, open] = await batch([
-			copyAssessment({
-				scope: { orgId: job.orgId, jobId: job.id },
-				createdBy: job.createdBy,
-				source: job.assessmentId,
-				basedOn: job.assessmentId,
-				id: copy,
-				now,
-			}),
-			db
-				.updateTable("jobs")
-				.set({ ...opened, assessmentId: copy })
-				.where(isOwnDraft(scope))
-				.where("assessmentId", "=", job.assessmentId)
-				.returningAll(),
-		]);
-		return open?.rows.at(0);
+	/** Whether the job's question is one of ours, which publishing copies; false for none. */
+	private async isOurQuestion(orgId: OrgId, id: string | null): Promise<boolean> {
+		if (id === null) return false;
+		const row = await db
+			.selectFrom("questions")
+			.select("orgId")
+			.where("id", "=", id)
+			.where(questionVisibleTo(orgId))
+			.executeTakeFirst();
+		return row !== undefined && row.orgId === null;
 	}
 
 	/**
@@ -591,6 +612,29 @@ function canUseLocation(orgId: OrgId, locationId: string | null | undefined) {
 function usableLocation(orgId: OrgId, locationId: string | null) {
 	if (locationId === null) return null;
 	return locationsAvailable(orgId, locationId);
+}
+
+/**
+ * The copy publishing makes of one of ours: its source, which it is based on, and its id; null
+ * when the job keeps what it has.
+ */
+function copyOfOurs(ours: boolean, source: string | null) {
+	if (!ours || source === null) return null;
+	return { source, basedOn: source, id: crypto.randomUUID() };
+}
+
+/** A job may be given only a question its organization can read: ours, or its own copy. */
+function canUseQuestion(orgId: OrgId, questionId: string | null | undefined) {
+	return (eb: ExpressionBuilder<Tables, "jobs">) => {
+		if (typeof questionId !== "string") return eb.lit(true);
+		return eb.exists(
+			db
+				.selectFrom("questions")
+				.select("id")
+				.where("id", "=", questionId)
+				.where(questionVisibleTo(orgId)),
+		);
+	};
 }
 
 /** A job may be given only an assessment its organization can choose (see listedTo). */

@@ -6,20 +6,21 @@
  * edit racing another job's change writes nothing.
  */
 
-import type { OrgId, UserId } from "@xhire/common";
+import type { UserId } from "@xhire/common";
 import type { Compilable, Expression, SqlBool } from "kysely";
 
 import { db, expr } from "@/db";
+import {
+	type DraftEdit,
+	draftUsing,
+	type EditBatch,
+	type JobScope,
+	othersUsing,
+} from "@/models/drafts";
 import type { Assessment, AssessmentPatch } from "@/schemas/assessments";
 
-/** An organization's job, by id. */
-export type JobScope = { orgId: OrgId; jobId: string };
-
 /** An edit to the assessment of an organization's draft, made by one of its recruiters. */
-export type Edit = JobScope & { createdBy: UserId; patch: AssessmentPatch };
-
-/** The batch, the assessment it edits, and the statement whose change says it did. */
-type EditBatch = { target: string; queries: Compilable[]; update: Compilable };
+export type Edit = DraftEdit<AssessmentPatch>;
 
 /** What a copy takes from its source. */
 const CONTENT = [
@@ -33,33 +34,13 @@ const CONTENT = [
 	"rubric",
 ] as const;
 
-/** The organization's draft with this id, while it uses this assessment. */
-function draftUsing({ orgId, jobId }: JobScope, assessmentId: string) {
-	return db
-		.selectFrom("jobs")
-		.select("id")
-		.where("id", "=", jobId)
-		.where("orgId", "=", orgId)
-		.where("status", "=", "draft")
-		.where("assessmentId", "=", assessmentId);
-}
-
-/** The jobs other than the draft using this assessment, drafts and published alike. */
-function othersUsing({ jobId }: JobScope, assessmentId: string) {
-	return db
-		.selectFrom("jobs")
-		.select("id")
-		.where("assessmentId", "=", assessmentId)
-		.where("id", "<>", jobId);
-}
-
 /**
  * Whether the draft may change this assessment in place: the draft uses it, it is the
  * organization's own, and no other job uses it.
  */
 function editable(scope: JobScope, assessmentId: string): Expression<SqlBool> {
 	return expr.and([
-		expr.exists(draftUsing(scope, assessmentId)),
+		expr.exists(draftUsing(scope, "assessmentId", assessmentId)),
 		expr.exists(
 			db
 				.selectFrom("assessments")
@@ -67,7 +48,7 @@ function editable(scope: JobScope, assessmentId: string): Expression<SqlBool> {
 				.where("id", "=", assessmentId)
 				.where("orgId", "=", scope.orgId),
 		),
-		expr.not(expr.exists(othersUsing(scope, assessmentId))),
+		expr.not(expr.exists(othersUsing(scope, "assessmentId", assessmentId))),
 	]);
 }
 
@@ -108,7 +89,7 @@ export function copyAssessment({
 					eb.val(now).as("updatedAt"),
 				])
 				.where("id", "=", source)
-				.where(expr.exists(draftUsing(scope, source))),
+				.where(expr.exists(draftUsing(scope, "assessmentId", source))),
 		);
 }
 
@@ -129,7 +110,7 @@ function copyOf({
 	now: number;
 }): Compilable[] {
 	const basedOn = source.kind === "curated" ? source.id : source.basedOn;
-	const stillUsed = expr.exists(draftUsing(edit, source.id));
+	const stillUsed = expr.exists(draftUsing(edit, "assessmentId", source.id));
 	const copy = copyAssessment({
 		scope: edit,
 		createdBy: edit.createdBy,
@@ -160,7 +141,8 @@ export async function editBatch({
 	patch: AssessmentPatch;
 	source: Assessment;
 }): Promise<EditBatch> {
-	const shared = (await othersUsing(edit, source.id).executeTakeFirst()) !== undefined;
+	const shared =
+		(await othersUsing(edit, "assessmentId", source.id).executeTakeFirst()) !== undefined;
 	const copy = source.kind === "curated" || shared;
 	const target = copy ? crypto.randomUUID() : source.id;
 	const now = Date.now();

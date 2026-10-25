@@ -7,6 +7,8 @@
  * - Packages a question again only when its files in tmp/leetcode changed since, e.g. once
  *   premium finds its solution.
  * - Writes nothing if any question in tmp/leetcode is missing a file; run scrape or premium first.
+ * - Writes nothing if a question to package lacks its Markdown, which it names; run html to
+ *   markdown (outside this repo) first.
  *
  * Usage: pnpm scripts leetcode:package
  */
@@ -17,6 +19,7 @@ import path from "node:path";
 import type { leetcode } from "@xhire/api";
 
 import {
+	ConvertedSchema,
 	FETCHED,
 	IMAGE,
 	IMAGES,
@@ -73,18 +76,23 @@ function withCode(text: string, codes: Record<string, leetcode.PlaygroundCode[] 
 async function packageQuestion(slug: string) {
 	const from = path.join(FETCHED, slug);
 	const [question, codes, images] = await Promise.all([
-		read(path.join(from, QUESTION), QuestionSchema),
+		read(path.join(from, QUESTION), ConvertedSchema),
 		read(path.join(from, PLAYGROUNDS), PlaygroundsSchema),
 		read(path.join(from, IMAGES), ImagesSchema),
 	]);
 	const rewrite = (text: string) => withCode(withImages(text, images), codes);
+	const solution = ({ original, md }: { original: string; md: string }) => ({
+		original: rewrite(original),
+		md: rewrite(md),
+	});
+	const { html, md } = question.statement;
 	const packaged = {
 		...question,
-		statement: withImages(question.statement, images),
-		officialSolution: question.officialSolution && rewrite(question.officialSolution),
-		communitySolutions: question.communitySolutions.map((solution) => ({
-			...solution,
-			content: rewrite(solution.content),
+		statement: { html: withImages(html, images), md: withImages(md, images) },
+		officialSolution: question.officialSolution && solution(question.officialSolution),
+		communitySolutions: question.communitySolutions.map((each) => ({
+			...each,
+			content: solution(each.content),
 		})),
 	};
 
@@ -124,7 +132,21 @@ if (unfinished.length > 0) {
 	process.exit(1);
 }
 
+/** Whether every text of the fetched question has its Markdown. */
+async function converted(slug: string): Promise<boolean> {
+	const question = await read(path.join(FETCHED, slug, QUESTION), QuestionSchema);
+	return ConvertedSchema.safeParse(question).success;
+}
+
 const stale = await Promise.all(fetched.map(outdated));
 const pending = fetched.filter((_, index) => stale.at(index));
+const ready = await Promise.all(pending.map(converted));
+const unconverted = pending.filter((_, index) => !ready.at(index));
+if (unconverted.length > 0) {
+	console.error(
+		`${unconverted.length} questions lack their Markdown, run html to markdown: ${unconverted.join(", ")}`,
+	);
+	process.exit(1);
+}
 for (const slug of pending) await packageQuestion(slug);
 console.log(`packaged ${pending.length} questions, ${fetched.length} in all`);
