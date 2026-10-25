@@ -27,6 +27,18 @@ describe("Markdown", () => {
 		);
 	});
 
+	it("sets $$ math as formulas only when asked, and leaves a single $ a dollar", () => {
+		const value = "Each costs $100, in $$O(n^2)$$ time.\n\n$$\n\\sum_i x_i\n$$";
+
+		const plain = render(value);
+		const math = renderInEnglish(<Markdown value={value} math />);
+
+		expect(plain).toContain("$$O(n^2)$$");
+		expect(math).toContain("Each costs $100, in ");
+		expect(math).not.toContain("O(n^2)");
+		expect(math).not.toContain("\\sum");
+	});
+
 	it("draws a code block as every one of ours is, its language named", () => {
 		const html = render("```py\nprint(1)\n```");
 
