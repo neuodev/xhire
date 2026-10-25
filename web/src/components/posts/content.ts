@@ -8,18 +8,18 @@ import {
 import Image from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
-import { Markdown } from "@tiptap/markdown";
-import StarterKit from "@tiptap/starter-kit";
 
 import { escapeBraces } from "@/blog/braces";
 import { CALLOUT_TONES, type CalloutTone } from "@/blog/parse";
+import { textExtensions } from "@/editor/extensions";
 
 /**
  * What a post's editor holds, and how it reads and writes it as the MDX the post is stored and
- * published as (blog/parse.ts reads it back): headings from ## (the title is the post's only #),
- * paragraphs with bold, italic, struck, code and links, lists, quotes, code blocks, rules,
- * GitHub's tables, images (each a block, which the post shows as a figure, its title the
- * caption) and our Callout. Nothing else exists in the editor, so nothing else reaches the post.
+ * published as (blog/parse.ts reads it back): our shared text (editor/extensions.ts), its
+ * headings from ## (the title is the post's only #) down to ####, its code blocks highlighted by
+ * their language; and on top of it GitHub's tables, images (each a block, which the post shows
+ * as a figure, its title the caption) and our Callout. Nothing else exists in the editor, so
+ * nothing else reaches the post.
  *
  *   ## Why a week                         → a heading
  *   We **hire** in a {week}.              → "We **hire** in a \{week\}." (MDX would run {week})
@@ -43,21 +43,10 @@ export function contentExtensions({
 	const callout =
 		calloutView === undefined ? Callout : Callout.extend({ addNodeView: () => calloutView });
 	return [
-		StarterKit.configure({
-			heading: { levels: [2, 3, 4] },
-			// Markdown has no underline.
-			underline: false,
-			link: {
-				openOnClick: false,
-				autolink: true,
-				defaultProtocol: "https",
-				protocols: ["http", "https", "mailto"],
-			},
-		}),
+		...textExtensions({ headings: [2, 3, 4] }),
 		Image.configure({ inline: false }),
 		TableKit,
 		callout,
-		Markdown.configure({ markedOptions: { gfm: true } }),
 		Placeholder.configure({ placeholder }),
 	];
 }

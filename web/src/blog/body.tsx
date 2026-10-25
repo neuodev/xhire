@@ -5,6 +5,10 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 
+import { blockIn, languageClass } from "@/blog/code";
+import { CodeBlock } from "@/components/common/code";
+import { languageOf, tokensOf } from "@/editor/code";
+
 /**
  * A post's body, from its parsed tree (blog/parse.ts), in DESIGN.md's type: on the post's page
  * and in the editor's preview alike, so the preview is the page. Each HTML element a post can
@@ -101,10 +105,7 @@ function Callout({ children, ...props }: ComponentProps<"aside">) {
 	);
 }
 
-/**
- * Code, which a post rarely holds: Geist Mono, left to right whatever the post's language, and
- * plain, as nothing is highlighted. A block's inline style is reset by its `pre`.
- */
+/** Code in a line of text: Geist Mono, left to right whatever the post's language. */
 function Code(props: ComponentProps<"code">) {
 	return (
 		<code
@@ -115,14 +116,27 @@ function Code(props: ComponentProps<"code">) {
 	);
 }
 
-function Pre(props: ComponentProps<"pre">) {
-	return (
-		<pre
-			{...props}
-			dir="ltr"
-			className="my-6 overflow-x-auto rounded-md border border-hairline bg-canvas-elevated p-4 font-mono text-body-md text-ink [&>code]:bg-transparent [&>code]:p-0"
-		/>
-	);
+/**
+ * A code block, as every code block of ours is drawn (components/common/code.tsx): its language
+ * named at its top and its code highlighted, the page having loaded the grammar first (Article);
+ * plain in no language, or one we do not highlight. Anything else a `pre` could hold is drawn as
+ * it came, in the block's type.
+ */
+function Pre({ children, ...props }: ComponentProps<"pre">) {
+	const block = blockIn(children);
+	if (block === null)
+		return (
+			<pre
+				{...props}
+				dir="ltr"
+				className="my-6 overflow-x-auto p-4 font-mono text-body-md text-ink"
+			>
+				{children}
+			</pre>
+		);
+	const language = languageOf(languageClass(block.className));
+	const lines = language === null ? null : tokensOf(block.code, language);
+	return <CodeBlock code={block.code} language={language} lines={lines} className="my-6" />;
 }
 
 /** An image in the text, lazily loaded: the post's own figure (an image alone in its paragraph) frames it. */

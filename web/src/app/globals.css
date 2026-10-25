@@ -28,6 +28,20 @@
 	--cyan: #50e3c2;
 	--violet: #7928ca;
 	--pink: #ff0080;
+	/* Code's colours, which Shiki gives each token (src/editor/code.ts) and the vault's editor
+	   reads too: DESIGN.md's "ink-and-accent palette", keywords violet, functions blue, strings
+	   amber, numbers and constants magenta, the rest ink and greys. */
+	--code-foreground: var(--ink);
+	--code-background: var(--canvas-elevated);
+	--code-token-keyword: light-dark(#7928ca, #c472fb);
+	--code-token-function: var(--link);
+	--code-token-string: light-dark(#ab570a, #f5a623);
+	--code-token-string-expression: var(--code-token-string);
+	--code-token-constant: light-dark(#eb367f, #ff6eb4);
+	--code-token-parameter: var(--ink);
+	--code-token-punctuation: var(--body);
+	--code-token-comment: var(--mute);
+	--code-token-link: var(--link);
 }
 
 :root[data-theme="light"] {
@@ -252,8 +266,9 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
-	/* Code reads left to right in either language. */
-	& code:not(pre > code) {
+	/* Code in a line of text reads left to right in either language. A code block draws itself
+	   (src/components/common/code.tsx). */
+	& code:not(pre code) {
 		font-family: var(--font-mono);
 		font-size: 0.875em;
 		direction: ltr;
@@ -262,23 +277,6 @@
 		border: 1px solid var(--hairline);
 		border-radius: 4px;
 		background: var(--hairline-soft);
-	}
-	/* DESIGN.md's code-block. Its code scrolls inside it, so the corners clip the scrollbar. */
-	& pre {
-		direction: ltr;
-		overflow: hidden;
-		border: 1px solid var(--hairline);
-		border-radius: var(--radius-md);
-		background: var(--canvas-elevated);
-		color: var(--ink);
-		font-family: var(--font-mono);
-		font-size: 14px;
-		line-height: 20px;
-	}
-	& pre > code {
-		display: block;
-		overflow-x: auto;
-		padding: 16px;
 	}
 	/* Tiptap's placeholder, shown in the first empty paragraph. That paragraph is dir="auto"
 	   with no text, which resolves to left-to-right; it follows the page instead, so the
@@ -346,25 +344,13 @@
 	& hr {
 		border-color: var(--hairline);
 	}
-	& code {
+	/* As a post draws code in a line (src/blog/body.tsx); a block draws itself. */
+	& code:not(pre code) {
+		border: 0;
 		border-radius: 6px;
-		background: var(--hairline-soft);
 		padding: 2px 4px;
-		font-family: var(--font-mono);
 		font-size: 14px;
 		color: var(--ink);
-	}
-	& pre {
-		direction: ltr;
-		overflow-x: auto;
-		border: 1px solid var(--hairline);
-		border-radius: 12px;
-		background: var(--canvas-elevated);
-		padding: 16px;
-		& code {
-			background: transparent;
-			padding: 0;
-		}
 	}
 	& img {
 		display: block;

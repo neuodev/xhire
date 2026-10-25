@@ -8,6 +8,10 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 
+import { blockIn, languageClass } from "@/blog/code";
+import { ViewedCode } from "@/editor/block";
+import { languageOf } from "@/editor/code";
+
 /**
  * Markdown as a document shows it, read-only: a job's description, an assessment's brief, our
  * agent's reply. It renders on the server as plain HTML in the editor's own style (.editor), so
@@ -33,7 +37,7 @@ const BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquo
 export function Markdown({ value, look = "field" }: { value: string; look?: Look }) {
 	return (
 		<div className={TEXT[look]}>
-			{toJsxRuntime(treeOf(value), { Fragment, jsx, jsxs, components: { a: Link } })}
+			{toJsxRuntime(treeOf(value), { Fragment, jsx, jsxs, components: { a: Link, pre: Pre } })}
 		</div>
 	);
 }
@@ -50,4 +54,11 @@ function treeOf(value: string): Root {
 /** A link, opened in a new tab without telling the site where it came from. */
 function Link(props: ComponentProps<"a">) {
 	return <a {...props} target="_blank" rel="noopener noreferrer nofollow" />;
+}
+
+/** A code block, drawn as every one of ours is (common/code.tsx); anything else a `pre` holds as it came. */
+function Pre({ children, ...props }: ComponentProps<"pre">) {
+	const block = blockIn(children);
+	if (block === null) return <pre {...props}>{children}</pre>;
+	return <ViewedCode code={block.code} language={languageOf(languageClass(block.className))} />;
 }
