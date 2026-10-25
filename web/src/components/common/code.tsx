@@ -31,8 +31,11 @@ export const CODE_CORNER =
 /** The line numbers, then the code, which scrolls alone. */
 export const CODE_BODY = "flex font-mono text-body-md";
 
-/** The code itself, 12px from the frame, tighter than DESIGN.md's 16px. */
-export const CODE_TEXT = "min-w-0 flex-1 overflow-x-auto py-3 pe-3 text-ink";
+/**
+ * The code itself, 12px from the frame, tighter than DESIGN.md's 16px. Its whitespace, as the line
+ * numbers', is important: Tiptap's own unlayered styles would otherwise wrap it in the editor.
+ */
+export const CODE_TEXT = "min-w-0 flex-1 overflow-x-auto py-3 pe-3 text-ink whitespace-pre!";
 
 /**
  * A block of code, its tokens in their colours, its language and copy button in its corner;
@@ -79,7 +82,7 @@ export function LineNumbers({ code }: { code: string }) {
 		<div
 			aria-hidden
 			contentEditable={false}
-			className="shrink-0 p-3 text-end whitespace-pre text-faint tabular-nums select-none"
+			className="shrink-0 p-3 text-end whitespace-pre! text-faint tabular-nums select-none"
 		>
 			{numbers.join("\n")}
 		</div>
