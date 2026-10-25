@@ -3,7 +3,7 @@
 import { route, safeAsync } from "@xhire/common";
 import {
 	CATEGORIES,
-	type CuratedRow,
+	type CuratedAssessment,
 	type CuratedUsage,
 	DIFFICULTIES,
 	MAX_ASSESSMENT_TITLE_LENGTH,
@@ -16,6 +16,8 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { useAmount } from "@/components/applications/salary";
+import { CategorySchema, LevelSchema } from "@/components/assessments/curated/address";
+import { type Editing, useCurated } from "@/components/assessments/curated/form";
 import { FieldError } from "@/components/assessments/document";
 import { HoursField } from "@/components/assessments/hours";
 import { useLabels } from "@/components/assessments/labels";
@@ -35,8 +37,6 @@ import { control, textDirection } from "@/components/common/input";
 import { SaveNote } from "@/components/common/saving";
 import { type Option, Select } from "@/components/common/select";
 import { Tooltip } from "@/components/common/tooltip";
-import { CategorySchema, LevelSchema } from "@/components/curated/address";
-import { type Editing, useCurated } from "@/components/curated/form";
 import { Navbar } from "@/components/navbar";
 import { TagsProperty } from "@/components/posts/tags";
 
@@ -54,8 +54,9 @@ const SAMPLE = {
 const TagsSchema = z.array(z.enum(TAGS));
 
 /**
- * One of ours, edited as a recruiter edits their draft's (components/assessments/document.tsx):
- * its title the heading, its brief under it, then what we grade, with its properties beside them.
+ * A curated assessment, edited as a recruiter edits their draft's
+ * (components/assessments/document.tsx): its title the heading, its brief under it, then what we
+ * grade, with its properties beside them.
  * Every change saves itself, live at once on a published one, and the navbar says how saving goes
  * beside Publish or Unpublish. `usage` counts the jobs using it, which keep a draft from deletion.
  */
@@ -63,7 +64,7 @@ export function AssessmentEditor({
 	initial,
 	usage,
 }: {
-	initial: CuratedRow | null;
+	initial: CuratedAssessment | null;
 	usage: CuratedUsage;
 }) {
 	const t = useTranslations("admin.assessments");

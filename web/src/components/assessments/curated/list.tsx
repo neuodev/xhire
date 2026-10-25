@@ -10,6 +10,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { useAmount } from "@/components/applications/salary";
+import { listHref } from "@/components/assessments/curated/address";
+import { AssessmentNarrowing } from "@/components/assessments/curated/filters";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import {
 	ChipLink,
@@ -23,8 +25,6 @@ import {
 	rowVariants,
 } from "@/components/common/list";
 import { Tooltip } from "@/components/common/tooltip";
-import { listHref } from "@/components/curated/address";
-import { AssessmentNarrowing } from "@/components/curated/filters";
 
 /**
  * Our assessments in /admin/assessments, as a Linear list across the page: chips filtering them by

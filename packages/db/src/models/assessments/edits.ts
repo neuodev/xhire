@@ -1,9 +1,9 @@
 /**
- * The batch an edit to a draft's assessment runs. A recruiter never changes ours (only our admins
- * do), nor one another job uses, so jobs never share an edit: such an edit first copies it into
- * the company's own, made by the recruiter, and points the draft at the copy. A company assessment
- * only this draft uses changes in place. Every statement is guarded, so an edit racing another
- * job's change writes nothing.
+ * The batch an edit to a draft's assessment runs. A recruiter never changes a curated one (only
+ * our admins do), nor one another job uses, so jobs never share an edit: such an edit first copies
+ * it into a custom one, the company's own, made by the recruiter, and points the draft at the
+ * copy. A custom one only this draft uses changes in place. Every statement is guarded, so an
+ * edit racing another job's change writes nothing.
  */
 
 import type { OrgId, UserId } from "@xhire/common";
@@ -72,9 +72,9 @@ function editable(scope: JobScope, assessmentId: string): Expression<SqlBool> {
 }
 
 /**
- * Copies `source` into a new assessment of the organization's with this id, based on the one of
- * ours `basedOn`. Writes nothing once the draft no longer uses the source. Used by edits and by
- * Jobs.publish.
+ * Copies `source` into a new custom assessment of the organization's with this id, based on the
+ * curated one `basedOn`. Writes nothing once the draft no longer uses the source. Used by edits
+ * and by Jobs.publish.
  */
 export function copyAssessment({
 	scope,
@@ -93,12 +93,13 @@ export function copyAssessment({
 }): Compilable {
 	return db
 		.insertInto("assessments")
-		.columns(["id", "orgId", "createdBy", "basedOn", ...CONTENT, "createdAt", "updatedAt"])
+		.columns(["id", "kind", "orgId", "createdBy", "basedOn", ...CONTENT, "createdAt", "updatedAt"])
 		.expression(
 			db
 				.selectFrom("assessments")
 				.select((eb) => [
 					eb.val(id).as("id"),
+					eb.val("custom").as("kind"),
 					eb.val(scope.orgId).as("orgId"),
 					eb.val(createdBy).as("createdBy"),
 					eb.val(basedOn).as("basedOn"),
@@ -112,8 +113,8 @@ export function copyAssessment({
 }
 
 /**
- * The statements copying the draft's assessment into a new company one with this id, based on the
- * curated one the source is or was made from, and pointing the draft at it. Nothing is written
+ * The statements copying the draft's assessment into a new custom one with this id, based on the
+ * curated one the source is or was copied from, and pointing the draft at it. Nothing is written
  * when the draft no longer uses the source.
  */
 function copyOf({
@@ -127,7 +128,7 @@ function copyOf({
 	id: string;
 	now: number;
 }): Compilable[] {
-	const basedOn = source.orgId === null ? source.id : source.basedOn;
+	const basedOn = source.kind === "curated" ? source.id : source.basedOn;
 	const stillUsed = expr.exists(draftUsing(edit, source.id));
 	const copy = copyAssessment({
 		scope: edit,
@@ -160,7 +161,7 @@ export async function editBatch({
 	source: Assessment;
 }): Promise<EditBatch> {
 	const shared = (await othersUsing(edit, source.id).executeTakeFirst()) !== undefined;
-	const copy = source.orgId === null || shared;
+	const copy = source.kind === "curated" || shared;
 	const target = copy ? crypto.randomUUID() : source.id;
 	const now = Date.now();
 	const update = db

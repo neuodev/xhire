@@ -4,12 +4,10 @@ import { newCuratedAssessment, newUserId } from "@test/fixtures";
 import { job } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { Assessments } from "@/models/assessments";
-import { Curated } from "@/models/assessments/curated";
 import { Jobs } from "@/models/jobs";
 import type { Assessment, AssessmentPatch } from "@/schemas/assessments";
 
 const assessments = new Assessments();
-const ours = new Curated();
 const jobs = new Jobs();
 
 /** An organization's job, by id. */
@@ -18,7 +16,7 @@ type Scope = { orgId: OrgId; jobId: string };
 /** A curated assessment with three checks, indexed. */
 export async function curated() {
 	const assessment = { ...newCuratedAssessment(), rubric: ["Returns 429", "Refills", "Tests"] };
-	await ours.add([assessment]);
+	await assessments.curated.add([assessment]);
 	return assessment;
 }
 
@@ -42,8 +40,8 @@ export function edit(scope: Scope, patch: AssessmentPatch): Promise<Assessment |
 	return assessments.edit({ ...scope, createdBy: newUserId(), patch });
 }
 
-/** The draft's assessment, made the company's own by an edit retitling it "Ours now". */
-export async function companyCopy(scope: Scope): Promise<Assessment> {
+/** The draft's assessment, made a custom one by an edit retitling it "Ours now". */
+export async function customCopy(scope: Scope): Promise<Assessment> {
 	const copy = await edit(scope, { title: "Ours now" });
 	if (copy === null) throw new Error("the edit should have copied the assessment");
 	return copy;

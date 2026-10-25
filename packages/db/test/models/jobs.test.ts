@@ -3,7 +3,6 @@ import { graded } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Assessments } from "@/models/assessments";
-import { Curated } from "@/models/assessments/curated";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Skills } from "@/models/skills";
@@ -26,7 +25,7 @@ afterEach(() => {
 
 const jobs = new Jobs();
 const assessments = new Assessments();
-const ours = new Curated();
+const ours = assessments.curated;
 const locations = new Locations();
 const skills = new Skills();
 
@@ -441,7 +440,7 @@ describe("Jobs.update", () => {
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ locationId: own.id });
 	});
 
-	it("accepts the organization's own and our published assessments, not another's or a draft of ours", async () => {
+	it("accepts a published curated one, not another organization's or a curated draft", async () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
 		const published = newCuratedAssessment();
@@ -573,7 +572,7 @@ describe("Jobs.publish", () => {
 		expect(open?.publishedAt).toBeTypeOf("number");
 	});
 
-	it("gives the job its own copy of ours, so editing ours never reaches its candidates", async () => {
+	it("gives the job a custom copy of a curated one, which our edits never reach", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
 		const source = job.assessmentId;
@@ -587,12 +586,17 @@ describe("Jobs.publish", () => {
 		expect(copyId).not.toBe(source);
 		if (copyId === null) throw new Error("the job should keep an assessment");
 		const copy = await assessments.get(orgId, copyId);
-		expect(copy).toMatchObject({ orgId, basedOn: source, createdBy: job.createdBy });
+		expect(copy).toMatchObject({
+			kind: "custom",
+			orgId,
+			basedOn: source,
+			createdBy: job.createdBy,
+		});
 		expect(copy?.title).not.toBe("Edited by us");
 		expect(copy?.rubric).toEqual((await ours.get(source))?.rubric);
 	});
 
-	it("keeps the organization's own assessment, which no admin edits, as it is", async () => {
+	it("keeps a custom assessment, which no admin edits, as it is", async () => {
 		const orgId = newOrgId();
 		const createdBy = newUserId();
 		const job = await completeDraft(orgId);

@@ -5,13 +5,13 @@ import { getTranslations } from "next-intl/server";
 
 import { requireManagement } from "@/auth/management";
 import { ListSearch } from "@/components/admin/search";
+import { FiltersSchema, listParams } from "@/components/assessments/curated/address";
+import { AssessmentList } from "@/components/assessments/curated/list";
 import { ButtonLink } from "@/components/common/button";
-import { FiltersSchema, listParams } from "@/components/curated/address";
-import { AssessmentList } from "@/components/curated/list";
 import { Navbar } from "@/components/navbar";
 
 /**
- * Our assessments, drafts and published, as a Linear list across the page, filtered by the
+ * The curated assessments, drafts and published, as a Linear list across the page, filtered by the
  * address (?status=draft&category=backend&level=hard&query=rate), each opening its editor; the
  * search and the way to start one are in the navbar. Read on every visit.
  */

@@ -74,8 +74,8 @@ export function assessmentView(assessment: AssessmentSummary) {
 		category: assessment.category,
 		difficulty: assessment.difficulty,
 		durationMinutes: assessment.durationMinutes,
-		/** The company's own, rather than one of ours. */
-		company: assessment.orgId !== null,
+		/** A custom one, the company's own, rather than one of our curated ones. */
+		company: assessment.kind === "custom",
 	};
 }
 

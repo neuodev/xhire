@@ -49,8 +49,8 @@ function words(texts: readonly (string | null)[]): Set<string> {
 }
 
 /**
- * The ids of the assessments that fit the job best, at most SUGGESTIONS: the company's own
- * first, then by the job's words each matches, a difficulty fitting its seniority, and quality.
+ * The ids of the assessments that fit the job best, at most SUGGESTIONS: the custom ones first,
+ * then by the job's words each matches, a difficulty fitting its seniority, and quality.
  * One that matches none of its words is never suggested, so a job with no role or skills yet
  * gets none.
  */
@@ -59,14 +59,14 @@ export function suggest(assessments: readonly AssessmentSummary[], job: JobTerms
 	const difficulty = job.seniority === null ? null : DIFFICULTY[job.seniority];
 	return assessments
 		.map((assessment) => {
-			const { id, orgId, title, focus, category, tags, quality } = assessment;
+			const { id, kind, title, focus, category, tags, quality } = assessment;
 			const found = words([title, focus, category, tags].flat());
 			return {
 				id,
-				own: Number(orgId !== null),
+				own: Number(kind === "custom"),
 				matches: wanted.filter((word) => found.has(word)).length,
 				fits: Number(difficulty !== null && assessment.difficulty === difficulty),
-				// Only curated assessments have a quality, and the company's own sort apart from them.
+				// Only curated assessments have a quality, and custom ones sort apart from them.
 				quality: quality ?? 0,
 			};
 		})

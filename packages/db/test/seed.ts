@@ -2,7 +2,7 @@ import { newCuratedAssessment, newOrgId, newSha256, newUserId } from "@test/fixt
 import type { OrgId, UserId } from "@xhire/common";
 
 import { Applications } from "@/models/applications";
-import { Curated } from "@/models/assessments/curated";
+import { Assessments } from "@/models/assessments";
 import { Candidates } from "@/models/candidates";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
@@ -13,8 +13,8 @@ import type { Job } from "@/schemas/jobs";
 /** Rows the model tests build on, made through the models as the app makes them. */
 
 const applications = new Applications();
+const assessments = new Assessments();
 const candidates = new Candidates();
-const ours = new Curated();
 const jobs = new Jobs();
 const locations = new Locations();
 const skills = new Skills();
@@ -70,7 +70,7 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 /** A curated assessment with one check, indexed: what a job needs to be published. Its id. */
 export async function graded(): Promise<string> {
 	const assessment = newCuratedAssessment();
-	await ours.add([assessment]);
+	await assessments.curated.add([assessment]);
 	return assessment.id;
 }
 
