@@ -7,22 +7,24 @@ import { useAmount } from "@/components/applications/salary";
 import { Skeleton } from "@/components/common/skeleton";
 
 /** A published job's tab. */
-export type JobTab = "overview" | "assessment" | "applicants";
+export type JobTab = "overview" | "assessment" | "question" | "applicants";
 
 /**
- * A published job's tabs: its overview, its assessment when it has one (`assessment`), and its
- * applicants with their count.
+ * A published job's tabs: its overview, its assessment and technical question when it has them
+ * (`assessment`, `question`), and its applicants with their count.
  */
 export function JobTabs({
 	jobId,
 	count,
 	current,
 	assessment,
+	question,
 }: {
 	jobId: string;
 	count: number;
 	current: JobTab;
 	assessment: boolean;
+	question: boolean;
 }) {
 	const t = useTranslations("applicants.tabs");
 	const amount = useAmount();
@@ -32,7 +34,8 @@ export function JobTabs({
 			<Tab href={route("rJob", { id: jobId })} current={current === "overview"}>
 				{t("overview")}
 			</Tab>
-			<AssessmentTab jobId={jobId} show={assessment} current={current === "assessment"} />
+			<LinkedTab jobId={jobId} tab="assessment" show={assessment} current={current} />
+			<LinkedTab jobId={jobId} tab="question" show={question} current={current} />
 			<Tab href={route("rApplicants", { id: jobId })} current={current === "applicants"}>
 				{t("applicants")}
 				<span className="rounded-pill bg-hairline-soft px-2 text-body-sm text-body">
@@ -63,27 +66,29 @@ export function JobTabsSkeleton({ current }: { current: "overview" | "applicants
 }
 
 /** The row of tabs, the tabs and their skeleton alike. */
-export const TABS = "mx-auto flex w-full max-w-5xl gap-2 px-8 pt-4";
+const TABS = "mx-auto flex w-full max-w-5xl gap-2 px-8 pt-4";
 
 /** A tab, the current one filled; links, buttons and their skeleton alike. */
 export const TAB =
 	"flex h-8 items-center gap-2 rounded-pill px-3 text-button-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink aria-selected:bg-hairline-soft aria-selected:text-ink";
 
-/** The assessment's tab, for a job that has one. */
-function AssessmentTab({
+/** The tab of what the job links, its assessment or its question, for a job that has it. */
+function LinkedTab({
 	jobId,
+	tab,
 	show,
 	current,
 }: {
 	jobId: string;
+	tab: "assessment" | "question";
 	show: boolean;
-	current: boolean;
+	current: JobTab;
 }) {
 	const t = useTranslations("applicants.tabs");
 	if (!show) return null;
 	return (
-		<Tab href={route("rJob", { id: jobId }, { query: { tab: "assessment" } })} current={current}>
-			{t("assessment")}
+		<Tab href={route("rJob", { id: jobId }, { query: { tab } })} current={current === tab}>
+			{t(tab)}
 		</Tab>
 	);
 }

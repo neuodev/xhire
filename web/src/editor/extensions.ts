@@ -1,5 +1,6 @@
 import { Extension, type Extensions } from "@tiptap/core";
 import CodeBlock from "@tiptap/extension-code-block";
+import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,10 +16,18 @@ import { parser } from "@/editor/code";
  * by their language. The blog's editor adds its own blocks on top (components/posts/content.ts).
  *
  * `headings` are the levels a text may hold: [2, 3] under a page's own title, [2, 3, 4] in a
- * post. A deeper one, typed or pasted, takes the first level.
+ * post. A deeper one, typed or pasted, takes the first level. With `images`, it keeps the images
+ * in its lines, as a question's statement shows them.
  */
-export function textExtensions({ headings }: { headings: HeadingLevel[] }): Extensions {
+export function textExtensions({
+	headings,
+	images = false,
+}: {
+	headings: HeadingLevel[];
+	images?: boolean;
+}): Extensions {
 	return [
+		...(images ? [Image.configure({ inline: true })] : []),
 		StarterKit.configure({
 			heading: { levels: headings },
 			// Markdown has no underline, so nothing could keep it.

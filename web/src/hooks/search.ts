@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDebounced } from "@/hooks/debounce";
 
 /** How long typing has to pause before a search goes out. */
-const SEARCH_DELAY_MS = 200;
+export const SEARCH_DELAY_MS = 200;
 
 /**
  * Searches as the user types, once typing pauses, keeping only the latest search's results:

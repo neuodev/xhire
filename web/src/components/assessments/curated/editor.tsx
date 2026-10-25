@@ -18,7 +18,6 @@ import { z } from "zod";
 import { useAmount } from "@/components/applications/salary";
 import { CategorySchema, LevelSchema } from "@/components/assessments/curated/address";
 import { type Editing, useCurated } from "@/components/assessments/curated/form";
-import { FieldError } from "@/components/assessments/document";
 import { HoursField } from "@/components/assessments/hours";
 import { useLabels } from "@/components/assessments/labels";
 import { Rubric } from "@/components/assessments/rubric";
@@ -33,6 +32,7 @@ import {
 	PropertyRows,
 	StatusValue,
 } from "@/components/common/document";
+import { FieldError } from "@/components/common/field";
 import { control, textDirection } from "@/components/common/input";
 import { SaveNote } from "@/components/common/saving";
 import { type Option, Select } from "@/components/common/select";

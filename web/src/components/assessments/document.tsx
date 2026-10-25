@@ -1,22 +1,17 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
 import { type Assessment, MAX_ASSESSMENT_TITLE_LENGTH } from "@xhire/db/schemas";
-import { ArrowLeftRight, Lock, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { DraftAssessment } from "@/components/assessments/form";
 import { HoursField } from "@/components/assessments/hours";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import { AssessmentProperties } from "@/components/assessments/properties";
 import { Rubric } from "@/components/assessments/rubric";
-import { Button } from "@/components/common/button";
-import { Document, DocumentBody, DocumentTitle } from "@/components/common/document";
-import { Tooltip } from "@/components/common/tooltip";
-
-/** What editing a draft's assessment needs: its form, the draft's steps, and choosing another. */
-type Editing = { draft: DraftAssessment; steps: ReactNode; onChange(): void };
+import { Document, DocumentBody } from "@/components/common/document";
+import { FieldError } from "@/components/common/field";
+import { type Editing, headerEditing, LinkedHeader, LinkedTitle } from "@/components/jobs/linked";
 
 /** What each part reads: the assessment, and its draft's form while it is edited. */
 type PartProps = { assessment: Assessment; draft: DraftAssessment | undefined };
@@ -32,101 +27,25 @@ export function AssessmentDocument({
 	editing,
 }: {
 	assessment: Assessment;
-	editing?: Editing;
+	editing?: Editing<DraftAssessment>;
 }) {
 	const labels = useLabels();
 	const draft = editing?.draft;
 	const time = timeOf({ assessment, draft, labels });
 	return (
 		<Document
-			header={<Header assessment={assessment} editing={editing} />}
+			header={<LinkedHeader kind="assessment" editing={headerEditing(assessment, editing)} />}
 			properties={<AssessmentProperties assessment={assessment} time={time} />}
 		>
-			<Title assessment={assessment} draft={draft} />
+			<LinkedTitle
+				kind="assessment"
+				title={assessment.title}
+				form={draft?.form}
+				maxLength={MAX_ASSESSMENT_TITLE_LENGTH}
+			/>
 			<Instructions assessment={assessment} draft={draft} />
 			<Checks assessment={assessment} draft={draft} />
 		</Document>
-	);
-}
-
-/**
- * Over a draft's: its steps, then restoring ours and choosing another. Over a published one: that
- * it is locked.
- */
-function Header({ assessment, editing }: { assessment: Assessment; editing: Editing | undefined }) {
-	const t = useTranslations("assessment");
-	if (editing === undefined)
-		return (
-			<p className="flex w-full items-center gap-2 rounded-sm bg-hairline-soft px-3 py-2 text-body-sm text-body">
-				<Lock className="size-3.5 shrink-0" aria-hidden />
-				{t("locked")}
-			</p>
-		);
-	return (
-		<>
-			{editing.steps}
-			<span className="flex items-center gap-1">
-				<Restore draft={editing.draft} assessment={assessment} />
-				<Tooltip content={t("change")}>
-					<Button
-						variant="ghost"
-						size="icon"
-						track="change-assessment"
-						aria-label={t("change")}
-						onClick={editing.onChange}
-					>
-						<ArrowLeftRight className="size-4" aria-hidden />
-					</Button>
-				</Tooltip>
-			</span>
-		</>
-	);
-}
-
-/** Points the job back at ours, for a company's copy of one; the copy stays the company's. */
-function Restore({ draft, assessment }: { draft: DraftAssessment; assessment: Assessment }) {
-	const t = useTranslations("assessment");
-	const [busy, setBusy] = useState(false);
-	if (assessment.basedOn === null) return null;
-
-	/** Restores ours, the button waiting until it is done. */
-	async function restore() {
-		setBusy(true);
-		await safeAsync(draft.restore);
-		setBusy(false);
-	}
-
-	return (
-		<Tooltip content={t("restore")}>
-			<Button
-				variant="ghost"
-				size="icon"
-				track="restore-assessment"
-				aria-label={t("restore")}
-				disabled={busy}
-				onClick={restore}
-			>
-				<RotateCcw className="size-4" aria-hidden />
-			</Button>
-		</Tooltip>
-	);
-}
-
-/** The title, as the page's heading: written in place on a draft. */
-function Title({ assessment, draft }: PartProps) {
-	const t = useTranslations("assessment");
-	if (draft === undefined) return <DocumentTitle value={assessment.title} />;
-	const { form } = draft;
-	return (
-		<DocumentTitle
-			value={form.state.title}
-			onChange={(title) => form.set("title", title)}
-			maxLength={MAX_ASSESSMENT_TITLE_LENGTH}
-			label={t("title")}
-			placeholder={t("titlePlaceholder")}
-			invalid={form.errors.title !== undefined}
-			notes={<FieldError message={form.errors.title} />}
-		/>
 	);
 }
 
@@ -178,15 +97,5 @@ function timeOf({
 			minutes={form.state.durationMinutes}
 			onChange={(minutes) => form.set("durationMinutes", minutes)}
 		/>
-	);
-}
-
-/** A field's error, in red under it; nothing while it is fine. */
-export function FieldError({ message }: { message: string | undefined }) {
-	if (message === undefined) return null;
-	return (
-		<p role="alert" className="text-body-sm text-error">
-			{message}
-		</p>
 	);
 }

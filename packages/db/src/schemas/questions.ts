@@ -4,16 +4,16 @@ import { z } from "zod";
 import { json } from "@/schemas/names";
 
 /** Where one of ours comes from: LeetCode, or a tech lead of ours. */
-const QUESTION_SOURCES = ["leetcode", "custom"] as const;
+export const QUESTION_SOURCES = ["leetcode", "custom"] as const;
 
 /** How hard a question is. */
-const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export const QUESTION_DIFFICULTIES = ["easy", "medium", "hard"] as const;
 
 /** What every question holds, ours or a company's. Its images are in R2. */
 const CONTENT = {
 	id: z.uuid(),
 	title: z.string().min(1),
-	difficulty: z.enum(DIFFICULTIES),
+	difficulty: z.enum(QUESTION_DIFFICULTIES),
 	/** Its topics, e.g. `["Array", "Hash Table"]`. */
 	tags: json(z.array(z.string())),
 	/** Markdown, its examples and constraints included. */
@@ -54,7 +54,7 @@ export const QuestionSchema = z.union([OurRowSchema, CompanyRowSchema]);
 /** A question, as its row holds it. */
 export type Question = z.infer<typeof QuestionSchema>;
 
-/** One of DIFFICULTIES. */
+/** One of QUESTION_DIFFICULTIES. */
 type Difficulty = Question["difficulty"];
 
 /** A question to index: one of ours, without what indexing gives it. */
@@ -62,6 +62,15 @@ export type NewQuestion = Omit<
 	z.infer<typeof OurRowSchema>,
 	"id" | "orgId" | "createdBy" | "basedOn" | "createdAt" | "updatedAt"
 >;
+
+/** One of our questions' files in R2, its images among them: questions/leetcode/two-sum/<file>. */
+export function questionFile(
+	source: (typeof QUESTION_SOURCES)[number],
+	sourceId: string,
+	file: string,
+): string {
+	return `questions/${source}/${sourceId}/${file}`;
+}
 
 /** How many questions a page of a list holds. */
 export const QUESTIONS_PER_PAGE = 50;
@@ -89,12 +98,15 @@ export type QuestionSummary = z.infer<typeof QuestionSummarySchema>;
 export const QUESTION_SUMMARY_COLUMNS = OurRowSchema.pick(SUMMARY).keyof().options;
 
 /** A list's filters, null for any, and its page from 1. */
-export type QuestionFilters = {
-	query: string;
-	difficulty: Difficulty | null;
-	topic: string | null;
-	page: number;
-};
+export const QuestionFiltersSchema = z.strictObject({
+	query: z.string(),
+	difficulty: z.enum(QUESTION_DIFFICULTIES).nullable(),
+	topic: z.string().nullable(),
+	page: z.int().min(1),
+});
+
+/** See QuestionFiltersSchema. */
+export type QuestionFilters = z.infer<typeof QuestionFiltersSchema>;
 
 /** A page of a list, the total and page count, and each difficulty's count. */
 export type QuestionPage = {
