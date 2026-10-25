@@ -1045,7 +1045,9 @@
 		"applyLink": "إضافة الرابط",
 		"removeLink": "حذف الرابط",
 		"language": "لغة الكود",
-		"plainText": "نص عادي"
+		"plainText": "نص عادي",
+		"copy": "نسخ الكود",
+		"copied": "تم النسخ"
 	},
 	"posting": {
 		"closed": "انتهى التقديم على هذه الوظيفة.",

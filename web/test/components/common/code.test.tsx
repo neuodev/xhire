@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderInEnglish } from "@test/intl";
 import { describe, expect, it } from "vitest";
 
 import { CodeBlock } from "@/components/common/code";
@@ -12,37 +12,43 @@ function language(id: string): Language {
 }
 
 describe("CodeBlock", () => {
-	it("names its language at its top and colours its lines, a line break between each", async () => {
+	it("names its language in its corner and colours its lines, a line break between each", async () => {
 		const json = language("json");
 		await load(json);
 		const code = '{\n  "a": 1\n}';
-		const html = renderToStaticMarkup(
+		const html = renderInEnglish(
 			<CodeBlock code={code} language={json} lines={tokensOf(code, json)} />,
 		);
 
-		expect(html).toContain(">JSON</div>");
+		expect(html).toContain(">JSON</span>");
 		expect(html).toContain('<span style="color:var(--code-token-constant)">1</span>');
-		expect(html.match(/\n/g)).toHaveLength(2);
+		expect(html.slice(html.indexOf("<code>")).match(/\n/g)).toHaveLength(2);
 	});
 
 	it("shows its code as typed while it has nothing to colour it with", () => {
-		const html = renderToStaticMarkup(
+		const html = renderInEnglish(
 			<CodeBlock code="SELECT 1;" language={language("sql")} lines={null} />,
 		);
 
-		expect(html).toContain(">SQL</div>");
+		expect(html).toContain(">SQL</span>");
 		expect(html).toContain("<code>SELECT 1;</code>");
 	});
 
-	it("has no top strip in no language, its code 16px from every edge", () => {
-		const html = renderToStaticMarkup(<CodeBlock code="ls" language={null} lines={null} />);
+	it("names no language for plain text, but still offers to copy it", () => {
+		const html = renderInEnglish(<CodeBlock code="ls" language={null} lines={null} />);
 
-		expect(html).not.toContain("</div><pre");
-		expect(html).toContain('data-headless="true"');
+		expect(html).not.toContain('<span class="px-2">');
+		expect(html).toContain('aria-label="Copy the code"');
+	});
+
+	it("numbers its lines, a last empty one too", () => {
+		const html = renderInEnglish(<CodeBlock code={"a\nb\n"} language={null} lines={null} />);
+
+		expect(html).toMatch(/>1\n2\n3<\/div>/);
 	});
 
 	it("reads left to right in either language", () => {
-		const html = renderToStaticMarkup(<CodeBlock code="ls" language={null} lines={null} />);
+		const html = renderInEnglish(<CodeBlock code="ls" language={null} lines={null} />);
 
 		expect(html).toMatch(/^<div dir="ltr"/);
 	});

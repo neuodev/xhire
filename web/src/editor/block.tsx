@@ -1,13 +1,26 @@
 "use client";
 
 import type { Node } from "@tiptap/pm/model";
-import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
-import { cx } from "class-variance-authority";
+import {
+	type Editor,
+	NodeViewContent,
+	NodeViewWrapper,
+	type ReactNodeViewProps,
+	useEditorState,
+} from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { CODE_FRAME, CODE_HEAD, CODE_TEXT, CodeBlock } from "@/components/common/code";
+import {
+	CODE_BODY,
+	CODE_CORNER,
+	CODE_FRAME,
+	CODE_TEXT,
+	CodeBlock,
+	LineNumbers,
+} from "@/components/common/code";
+import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
 import {
 	isReady,
@@ -36,16 +49,17 @@ export function languageIn(node: Node): Language | null {
 }
 
 /**
- * A code block in the editor: its language in the corner, a menu to search and pick another or
- * clear it back to plain text, and the code under it. The corner is not text, so the caret never
- * lands in it.
+ * A code block in the editor: in its corner, a menu to search and pick its language or clear it
+ * back to plain text, and a copy button; then the code beside its line numbers. Neither is text,
+ * so the caret never lands in them.
  */
-export function EditableCode({ node, updateAttributes }: ReactNodeViewProps) {
+export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNodeViewProps) {
 	const t = useTranslations("editor");
 	const language = languageIn(node);
+	const editing = useEditorState({ editor, selector: () => holdsCaret(editor, node, getPos()) });
 	return (
-		<NodeViewWrapper dir="ltr" className={CODE_FRAME}>
-			<div contentEditable={false} className={cx(CODE_HEAD, "px-1")}>
+		<NodeViewWrapper dir="ltr" data-editing={editing} className={CODE_FRAME}>
+			<div contentEditable={false} className={CODE_CORNER}>
 				<Select
 					value={language === null ? null : language.id}
 					options={OPTIONS}
@@ -57,12 +71,27 @@ export function EditableCode({ node, updateAttributes }: ReactNodeViewProps) {
 					size="sm"
 					aria-label={t("language")}
 				/>
+				<CopyCode code={node.textContent} />
 			</div>
-			<pre className={CODE_TEXT}>
-				<NodeViewContent<"code"> as="code" />
-			</pre>
+			<div className={CODE_BODY}>
+				<LineNumbers code={node.textContent} />
+				<pre className={CODE_TEXT}>
+					<NodeViewContent<"code"> as="code" />
+				</pre>
+			</div>
 		</NodeViewWrapper>
 	);
+}
+
+/**
+ * Whether the caret, or the whole selection, is inside the block at `pos` while the editor has
+ * the focus; its content runs from `pos + 1` to `pos + node.nodeSize - 1`.
+ *   a block at 10 of size 6 → a caret at 11 to 15 is inside it, one at 10 or 16 is not
+ */
+function holdsCaret(editor: Editor, node: Node, pos: number | undefined) {
+	if (!editor.isFocused || pos === undefined) return false;
+	const { from, to } = editor.state.selection;
+	return from > pos && to < pos + node.nodeSize;
 }
 
 /** A code block outside the editor: highlighted once its grammar loads, plain until then. */

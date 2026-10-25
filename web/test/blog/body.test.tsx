@@ -1,3 +1,4 @@
+import { renderInEnglish } from "@test/intl";
 import type { Root } from "hast";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { loadAll } from "@/editor/code";
 function render(source: string): string {
 	const { post } = parse(source);
 	if (post === null) throw new Error("the source should parse");
-	return renderToStaticMarkup(<Body tree={post.tree} />);
+	return renderInEnglish(<Body tree={post.tree} />);
 }
 
 /** A post with every element Body styles. */
@@ -93,7 +94,7 @@ describe("Body", () => {
 		await loadAll(["ts"]);
 		const html = render("```ts\nconst a = 1;\n```");
 
-		expect(html).toContain(">TypeScript</div>");
+		expect(html).toContain(">TypeScript</span>");
 		expect(html).toContain('<span style="color:var(--code-token-keyword)">const</span>');
 		// Markdown's closing line break is not a line of code.
 		expect(html).toMatch(/;<\/span><\/code>/);
@@ -102,7 +103,7 @@ describe("Body", () => {
 	it("names a block's language but leaves it plain while its grammar is not loaded", () => {
 		const html = render("```rust\nfn main() {}\n```");
 
-		expect(html).toContain(">Rust</div>");
+		expect(html).toContain(">Rust</span>");
 		expect(html).toContain("<code>fn main() {}</code>");
 	});
 
@@ -110,7 +111,7 @@ describe("Body", () => {
 		for (const fence of ["```", "```brainfuck"]) {
 			const html = render(`${fence}\n+++\n\`\`\``);
 			expect(html).toContain("<code>+++</code>");
-			expect(html).not.toContain("text-mute");
+			expect(html).not.toContain('<span class="px-2">');
 		}
 	});
 
