@@ -10,12 +10,18 @@ import { Skeleton } from "@/components/common/skeleton";
 /** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
 export type Option = { value: string; label: string; icon?: LucideIcon };
 
+/** What the field shows while nothing is chosen: an option without its value. */
 export type Placeholder = Omit<Option, "value">;
 
+/** A Select's props. */
 type Props = {
+	/** The trigger's id, for a label pointing at it. */
 	id?: string;
+	/** The chosen option's value; null while none is. */
 	value: string | null;
+	/** What can be chosen, in the order listed. */
 	options: readonly Option[];
+	/** Told the value chosen, or null once the choice is cleared. */
 	onChange(value: string | null): void;
 	/** A sample choice shown faintly while nothing is chosen: its label, and its icon if it has one. */
 	placeholder?: Placeholder;
@@ -27,10 +33,13 @@ type Props = {
 	loading?: boolean;
 	/** Searches on the server instead of filtering the options here; always shows the search box. */
 	onSearch?(query: string): void;
+	/** Edges the trigger in the error colour. */
 	invalid?: boolean;
 	/** The trigger's height: compact (28px), or 36px as a field among text inputs. */
 	size?: "sm" | "md";
+	/** Classes for the field's wrapper, e.g. its width. */
 	className?: string;
+	/** Names the field when no label points at it. */
 	"aria-label"?: string;
 };
 
@@ -54,6 +63,7 @@ export function Select({
 	className,
 	"aria-label": label,
 }: Props) {
+	/** The option chosen, which the field shows; null while none is. */
 	const chosen = findOption(options, value);
 	return (
 		<Combobox.Root
@@ -143,6 +153,7 @@ function Chosen({ option, placeholder }: { option: Option | null; placeholder?: 
 	);
 }
 
+/** An option's icon, muted (faint for the placeholder's); nothing for an option without one. */
 function OptionIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
 	if (Icon === undefined) return null;
 	return (
@@ -187,7 +198,10 @@ export function SearchBox({ show }: { show: boolean }) {
  */
 export const menuPopup =
 	"flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-48 flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none";
+
+/** The menu's options, scrolling within it; gone while it lists none. */
 export const menuList = "overflow-y-auto overscroll-contain p-1 empty:hidden";
+
 /**
  * A row of a menu, highlighted under the pointer or the keyboard, laid out in columns:
  *   icon     → an icon, then its label (a place, a command)
@@ -222,6 +236,7 @@ export function MenuLoading({ show }: { show: boolean }) {
 	);
 }
 
+/** The note that nothing matches what was searched; hidden while options load. */
 function Empty({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;

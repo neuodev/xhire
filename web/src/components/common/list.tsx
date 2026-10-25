@@ -9,10 +9,10 @@ import { Tooltip } from "@/components/common/tooltip";
 
 /**
  * A list view, as Linear lays one out across its panel, under the navbar: a bar of chips that
- * filter it, a group row saying how many it holds and in what order, then one dense row per item,
- * edge to edge, with hairlines between them.
+ * filter it (how many each holds on hover), a group row saying how many it holds and in what
+ * order, then one dense row per item, edge to edge, with hairlines between them.
  *
- *   (All 12) (Drafts 3) (Scheduled 1) (Published 8)
+ *   (All) (Drafts) (Scheduled) (Published)
  *   ─────────────────────────────────────────────────────────────
  *   12 posts   The last changed first.
  *   ○  How we hire in a week   /blog/hiring          EN AR   11 Oct
@@ -28,49 +28,57 @@ export function ListBar({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A chip of the bar: a link to the list filtered, with how many it holds after its label when it
- * is told (a list that does not count them, as the vault's environments, leaves it out), filled
- * while it is the one shown.
- *   <ChipLink href="/admin/blog?status=draft" label="Drafts" count={3} active={false} track="…" />
- *   <ChipLink href="/admin/vault?env=local" label="Local" active track="…" />
- */
-export function ChipLink({
-	href,
-	label,
-	count,
-	active,
-	track,
-	onClick,
-}: {
+/** A chip of the bar's props. */
+type ChipLinkProps = {
+	/** The list it filters to. */
 	href: string;
+	/** What it filters to: "Drafts". */
 	label: string;
-	count?: number;
+	/**
+	 * What it holds, in a tooltip on hover and to screen readers, never on the chip: "3 posts". A
+	 * list that does not count them (the vault's environments) leaves it out.
+	 */
+	hint?: string;
+	/** Fills it, as the chip of the list shown. */
 	active: boolean;
+	/** Its analytics id, as `data-track`. */
 	track: string;
 	/** Run on a click, for a list that leads there itself (the vault's, in a transition). */
 	onClick?(event: MouseEvent<HTMLAnchorElement>): void;
-}) {
+};
+
+/**
+ * A chip of the bar: a link to the list filtered, its label only, what it holds on hover when it
+ * is told, filled while it is the one shown.
+ *   <ChipLink href="/admin/blog?status=draft" label="Drafts" hint="3 posts" active={false} track="…" />
+ *   <ChipLink href="/admin/vault?env=local" label="Local" active track="…" />
+ */
+export function ChipLink({ href, label, hint, active, track, onClick }: ChipLinkProps) {
 	/** The chip of the list shown is the current page's. */
 	const current = active ? "page" : undefined;
-	return (
+
+	/** The chip's link: its label, then its hint for screen readers only. */
+	const link = (
 		<Link
 			href={href}
 			data-track={track}
 			aria-current={current}
 			onClick={onClick}
-			className="flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
+			className="flex h-7 items-center rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
 		>
 			{label}
-			<Count count={count} />
+			<Hint hint={hint} />
 		</Link>
 	);
+
+	if (hint === undefined) return link;
+	return <Tooltip content={hint}>{link}</Tooltip>;
 }
 
-/** How many a chip holds, in grey; nothing when it is not told. */
-function Count({ count }: { count: number | undefined }) {
-	if (count === undefined) return null;
-	return <span className="text-faint">{count}</span>;
+/** What a chip holds, to screen readers; nothing when it is not told. */
+function Hint({ hint }: { hint: string | undefined }) {
+	if (hint === undefined) return null;
+	return <span className="sr-only">, {hint}</span>;
 }
 
 /**
@@ -161,6 +169,8 @@ export function RowActions({ children }: { children: ReactNode }) {
  */
 export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
 	const format = useFormatter();
+
+	/** The day shown: "24 Oct", or "24 Oct, 13:37" with its time. */
 	const short = format.dateTime(at, {
 		day: "numeric",
 		month: "short",
