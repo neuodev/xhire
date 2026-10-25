@@ -67,7 +67,6 @@ export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNo
 					placeholder={{ label: t("plainText") }}
 					clearable
 					searchable
-					look="property"
 					size="sm"
 					aria-label={t("language")}
 				/>

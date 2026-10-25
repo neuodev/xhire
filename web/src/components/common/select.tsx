@@ -5,7 +5,6 @@ import { cva, cx } from "class-variance-authority";
 import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { type ControlLook, control } from "@/components/common/input";
 import { Skeleton } from "@/components/common/skeleton";
 
 /** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
@@ -29,8 +28,6 @@ type Props = {
 	/** Searches on the server instead of filtering the options here; always shows the search box. */
 	onSearch?(query: string): void;
 	invalid?: boolean;
-	/** How the trigger draws itself: an edged field, or a property's bare value (see control). */
-	look?: ControlLook;
 	/** The trigger's height: 36px as a field, 28px where it sits in a strip (a code block's). */
 	size?: "md" | "sm";
 	className?: string;
@@ -53,15 +50,15 @@ export function Select({
 	loading,
 	onSearch,
 	invalid,
-	look,
 	size = "md",
 	className,
 	"aria-label": label,
 }: Props) {
+	const chosen = findOption(options, value);
 	return (
 		<Combobox.Root
 			items={options}
-			value={findOption(options, value)}
+			value={chosen}
 			onValueChange={(option) => onChange(option === null ? null : option.value)}
 			itemToStringLabel={(option: Option) => option.label}
 			isItemEqualToValue={(item: Option, selected: Option) => item.value === selected.value}
@@ -73,16 +70,10 @@ export function Select({
 					id={id}
 					aria-label={label}
 					aria-invalid={invalid === true}
-					className={control({
-						look,
-						className: cx(
-							"group flex items-center gap-2 text-start data-placeholder:text-faint",
-							HEIGHTS[size],
-						),
-					})}
+					className={cx(selectTrigger, "text-ink data-placeholder:text-faint", HEIGHTS[size])}
 				>
 					<span
-						data-clearable={clearable === true}
+						data-clearable={clearable === true && chosen !== null}
 						className="flex min-w-0 flex-1 items-center gap-2 data-[clearable=true]:pe-7"
 					>
 						<Combobox.Value>
@@ -108,6 +99,14 @@ export function Select({
 		</Combobox.Root>
 	);
 }
+
+/**
+ * A select's trigger, as Linear draws its menus': a chip filled at rest with a faint edge, its fill
+ * stronger once hovered. Its 8px corners are an exception to DESIGN.md's 6px, for selects only.
+ * Shared with MultiSelect, which sets its own text colour.
+ */
+export const selectTrigger =
+	"group flex w-full items-center gap-2 rounded-[8px] border border-hairline bg-hairline-soft px-2.5 text-start text-body-md transition-colors hover:bg-hairline focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50";
 
 /** The trigger's height by its size: h-9 is 36px, h-7 28px. */
 const HEIGHTS: Record<NonNullable<Props["size"]>, string> = { md: "h-9", sm: "h-7" };
@@ -158,7 +157,7 @@ function Clear({ show }: { show: boolean }) {
 		<Combobox.Clear
 			aria-label={t("clear")}
 			title={t("clear")}
-			className="absolute inset-y-0 end-8 my-auto flex size-6 items-center justify-center rounded-sm text-mute hover:bg-hairline-soft hover:text-ink"
+			className="absolute inset-y-0 end-8 my-auto flex size-6 items-center justify-center rounded-sm text-mute hover:bg-hairline hover:text-ink"
 		>
 			<X className="size-3.5" aria-hidden />
 		</Combobox.Clear>

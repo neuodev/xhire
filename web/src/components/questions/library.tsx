@@ -145,8 +145,6 @@ function NarrowBy({ filters, onChange }: { filters: Filters; onChange(filters: F
 	return (
 		<>
 			<Select
-				look="property"
-				className="w-40"
 				value={filters.difficulty}
 				options={difficulties}
 				placeholder={{ label: t("library.anyDifficulty") }}
@@ -155,8 +153,6 @@ function NarrowBy({ filters, onChange }: { filters: Filters; onChange(filters: F
 				aria-label={t("difficulty")}
 			/>
 			<Select
-				look="property"
-				className="w-48"
 				value={filters.topic}
 				options={topicOptions}
 				placeholder={{ label: t("library.anyTopic") }}
