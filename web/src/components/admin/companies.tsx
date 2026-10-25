@@ -7,6 +7,7 @@ import { Money } from "@/components/billing/money";
 import {
 	ListHeader,
 	ListNone,
+	ListPaging,
 	ListRows,
 	RowDate,
 	RowText,
@@ -22,7 +23,7 @@ import type { CompanyPage, CompanyRow } from "@/server/companies";
  *   8 companies   The newest first.
  *   ▦  Xhire               1 member                 0 EGP   Oct 17
  *   ▦  Ghait Foundation    1 member           102,432 EGP    Oct 2
- *                    ‹ Previous   Page 1 of 2   Next ›
+ *                          ‹  Page 1 of 2  ›
  */
 
 /** A page of companies under their group row, then the way to the pages around it. */
@@ -32,7 +33,12 @@ export function CompanyList({ list, query }: { list: CompanyPage; query: string 
 		<section className="flex flex-col">
 			<ListHeader count={t("count", { count: list.total })} detail={t("order")} />
 			<Companies companies={list.companies} />
-			<Paging list={list} query={query} />
+			<ListPaging
+				page={list.page}
+				pages={list.pages}
+				href={(page) => route("admin", {}, { query: { query, page: String(page) } })}
+				track="companies-page"
+			/>
 		</section>
 	);
 }
@@ -79,50 +85,5 @@ function CompanyItem({ company }: { company: CompanyRow }) {
 				<RowDate at={company.createdAt} />
 			</Link>
 		</li>
-	);
-}
-
-/**
- * The links to the page before and after this one, each only where there is one, around which
- * page this is, under the rows; nothing while every company fits on one page.
- */
-function Paging({ list, query }: { list: CompanyPage; query: string }) {
-	const t = useTranslations("admin.companies");
-	if (list.pages === 1) return null;
-	return (
-		<nav
-			aria-label={t("pages")}
-			className="flex items-center justify-between gap-4 border-t border-hairline px-6 py-2.5"
-		>
-			<PageLink page={list.page - 1} pages={list.pages} query={query} label={t("previous")} />
-			<span className="text-body-sm text-mute">
-				{t("page", { page: list.page, pages: list.pages })}
-			</span>
-			<PageLink page={list.page + 1} pages={list.pages} query={query} label={t("next")} />
-		</nav>
-	);
-}
-
-/** A link to page `page` of the same search; an empty spot when there is no such page. */
-function PageLink({
-	page,
-	pages,
-	query,
-	label,
-}: {
-	page: number;
-	pages: number;
-	query: string;
-	label: string;
-}) {
-	if (page < 1 || page > pages) return <span />;
-	return (
-		<Link
-			href={route("admin", {}, { query: { query, page: String(page) } })}
-			data-track="companies-page"
-			className="flex h-7 items-center rounded-sm px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink"
-		>
-			{label}
-		</Link>
 	);
 }

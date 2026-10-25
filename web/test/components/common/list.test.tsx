@@ -1,7 +1,7 @@
 import { renderInEnglish } from "@test/intl";
 import { describe, expect, it } from "vitest";
 
-import { ChipLink } from "@/components/common/list";
+import { ChipLink, ListPaging } from "@/components/common/list";
 
 describe("ChipLink", () => {
 	it("shows only its label, what it holds left to its tooltip and screen readers", () => {
@@ -19,5 +19,35 @@ describe("ChipLink", () => {
 		expect(html).toContain(">Local</a>");
 		expect(html).toContain('aria-current="page"');
 		expect(html).toContain('data-track="env"');
+	});
+});
+
+describe("ListPaging", () => {
+	/** A page's address in these tests. */
+	const href = (page: number) => `/admin?page=${page}`;
+
+	it("says which page this is, in Western digits, between links to its neighbours", () => {
+		const html = renderInEnglish(
+			<ListPaging page={2} pages={1200} href={href} track="questions-page" />,
+		);
+
+		expect(html).toContain("Page 2 of 1,200");
+		expect(html).toContain('href="/admin?page=1"');
+		expect(html).toContain('href="/admin?page=3"');
+		expect(html).toContain('data-track="questions-page"');
+	});
+
+	it("dims the way past either end", () => {
+		const first = renderInEnglish(<ListPaging page={1} pages={3} href={href} track="t" />);
+		const last = renderInEnglish(<ListPaging page={3} pages={3} href={href} track="t" />);
+
+		expect(first).toContain('disabled="" aria-busy="false" aria-label="Previous"');
+		expect(first).toContain('href="/admin?page=2"');
+		expect(last).toContain('disabled="" aria-busy="false" aria-label="Next"');
+		expect(last).not.toContain('href="/admin?page=4"');
+	});
+
+	it("shows nothing while the list fits on one page", () => {
+		expect(renderInEnglish(<ListPaging page={1} pages={1} href={href} track="t" />)).toBe("");
 	});
 });

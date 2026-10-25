@@ -556,6 +556,9 @@
 			"title": "Questions",
 			"loading": "Loading the questions",
 			"new": "New question",
+			"count": "{count, plural, =0 {No questions} one {{shown} question} other {{shown} questions}}",
+			"order": "By number.",
+			"none": "No questions here.",
 			"editor": {
 				"leetcode": "LeetCode #{number}",
 				"solutionPlaceholder": "Keep each number's index in a map; once target - number is in it, return both indices."
@@ -596,11 +599,7 @@
 			"empty": "No company matches this search.",
 			"count": "{count, plural, =0 {No companies} one {# company} other {# companies}}",
 			"order": "The newest first.",
-			"members": "{count, plural, one {# member} other {# members}}",
-			"pages": "Pages",
-			"page": "Page {page} of {pages}",
-			"previous": "Previous",
-			"next": "Next"
+			"members": "{count, plural, one {# member} other {# members}}"
 		},
 		"company": {
 			"loading": "Loading the company",
@@ -1040,6 +1039,12 @@
 			"culture-fit": "How you like to work",
 			"past-situations": "Situations from your work"
 		}
+	},
+	"paging": {
+		"label": "Pages",
+		"page": "Page {page} of {pages}",
+		"previous": "Previous",
+		"next": "Next"
 	},
 	"select": {
 		"search": "Search…",
