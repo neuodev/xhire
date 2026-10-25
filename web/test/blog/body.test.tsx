@@ -1,8 +1,10 @@
+import type { Root } from "hast";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { Body } from "@/blog/body";
 import { parse } from "@/blog/parse";
+import { loadAll } from "@/editor/code";
 
 /** The post's body as its page renders it, for a source that must parse. */
 function render(source: string): string {
@@ -84,6 +86,52 @@ describe("Body", () => {
 
 	it("reads code left to right, whatever the post's language", () => {
 		expect(render("Run `pnpm dev`.")).toContain('<code dir="ltr"');
+		expect(render("```\nls\n```")).toContain('<div dir="ltr"');
+	});
+
+	it("names a code block's language and colours its code, once its grammar is loaded", async () => {
+		await loadAll(["ts"]);
+		const html = render("```ts\nconst a = 1;\n```");
+
+		expect(html).toContain(">TypeScript</div>");
+		expect(html).toContain('<span style="color:var(--code-token-keyword)">const</span>');
+		// Markdown's closing line break is not a line of code.
+		expect(html).toMatch(/;<\/span><\/code>/);
+	});
+
+	it("names a block's language but leaves it plain while its grammar is not loaded", () => {
+		const html = render("```rust\nfn main() {}\n```");
+
+		expect(html).toContain(">Rust</div>");
+		expect(html).toContain("<code>fn main() {}</code>");
+	});
+
+	it("leaves a block in no language, or one we do not highlight, plain and unnamed", () => {
+		for (const fence of ["```", "```brainfuck"]) {
+			const html = render(`${fence}\n+++\n\`\`\``);
+			expect(html).toContain("<code>+++</code>");
+			expect(html).not.toContain("text-mute");
+		}
+	});
+
+	it("draws an empty block", () => {
+		expect(render("```ts\n```")).toContain("<code></code>");
+	});
+
+	it("draws anything else a pre holds as it came", () => {
+		const tree: Root = {
+			type: "root",
+			children: [
+				{
+					type: "element",
+					tagName: "pre",
+					properties: {},
+					children: [{ type: "text", value: "as written" }],
+				},
+			],
+		};
+
+		expect(renderToStaticMarkup(<Body tree={tree} />)).toContain(">as written</pre>");
 	});
 
 	it("loads images lazily", () => {

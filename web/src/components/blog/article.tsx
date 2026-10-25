@@ -5,10 +5,12 @@ import { getTranslations } from "next-intl/server";
 
 import { readerInManagement } from "@/auth/management";
 import { Body } from "@/blog/body";
+import { codeLanguages } from "@/blog/code";
 import { Contents } from "@/components/blog/contents";
 import { Cover } from "@/components/blog/cover";
 import { Byline, PostDate, ReadingTime, Tags } from "@/components/blog/meta";
 import { ButtonLink } from "@/components/common/button";
+import { loadAll } from "@/editor/code";
 import { direction } from "@/i18n/config";
 import type { BlogPost, BlogText } from "@/server/blog";
 
@@ -29,6 +31,8 @@ export async function Article({
 	text: BlogText;
 }) {
 	const t = await getTranslations({ locale, namespace: "blog" });
+	/** The grammars of the languages its code is in, so Body draws it highlighted. */
+	await loadAll(codeLanguages(text.tree));
 	return (
 		<div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-6 py-12 md:py-16">
 			<nav className="flex h-5 items-center justify-between gap-4">

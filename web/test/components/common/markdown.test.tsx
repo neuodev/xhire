@@ -26,4 +26,11 @@ describe("Markdown", () => {
 			'<a href="https://xhire.net" target="_blank" rel="noopener noreferrer nofollow">xhire</a>',
 		);
 	});
+
+	it("draws a code block as every one of ours is, its language named", () => {
+		const html = render("```py\nprint(1)\n```");
+
+		expect(html).toContain(">Python</div>");
+		expect(html).toContain("<code>print(1)</code>");
+	});
 });
