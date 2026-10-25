@@ -1005,7 +1005,9 @@
 		"link": "Link",
 		"linkPlaceholder": "https://xhire.net",
 		"applyLink": "Add the link",
-		"removeLink": "Remove the link"
+		"removeLink": "Remove the link",
+		"language": "Code language",
+		"plainText": "Plain text"
 	},
 	"posting": {
 		"closed": "This job is no longer accepting applications.",

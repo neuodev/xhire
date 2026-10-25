@@ -31,6 +31,8 @@ type Props = {
 	invalid?: boolean;
 	/** How the trigger draws itself: an edged field, or a property's bare value (see control). */
 	look?: ControlLook;
+	/** The trigger's height: 36px as a field, 28px where it sits in a strip (a code block's). */
+	size?: "md" | "sm";
 	className?: string;
 	"aria-label"?: string;
 };
@@ -52,6 +54,7 @@ export function Select({
 	onSearch,
 	invalid,
 	look,
+	size = "md",
 	className,
 	"aria-label": label,
 }: Props) {
@@ -72,7 +75,10 @@ export function Select({
 					aria-invalid={invalid === true}
 					className={control({
 						look,
-						className: "group flex h-9 items-center gap-2 text-start data-placeholder:text-faint",
+						className: cx(
+							"group flex items-center gap-2 text-start data-placeholder:text-faint",
+							HEIGHTS[size],
+						),
 					})}
 				>
 					<span
@@ -102,6 +108,9 @@ export function Select({
 		</Combobox.Root>
 	);
 }
+
+/** The trigger's height by its size: h-9 is 36px, h-7 28px. */
+const HEIGHTS: Record<NonNullable<Props["size"]>, string> = { md: "h-9", sm: "h-7" };
 
 /**
  * Filtering only by what is typed in our own search box: null turns Base UI's off. Without

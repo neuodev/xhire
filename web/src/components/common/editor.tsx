@@ -2,7 +2,6 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { Placeholder } from "@tiptap/extensions";
-import { Markdown } from "@tiptap/markdown";
 import {
 	EditorContent,
 	type Editor as TiptapEditor,
@@ -10,7 +9,6 @@ import {
 	useEditorState,
 } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import StarterKit from "@tiptap/starter-kit";
 import { kebab } from "@xhire/common";
 import {
 	Bold,
@@ -28,6 +26,7 @@ import { type SubmitEvent, useEffect, useState } from "react";
 import { Button } from "@/components/common/button";
 import { Input } from "@/components/common/input";
 import { type Look, TEXT } from "@/components/common/markdown";
+import { textExtensions } from "@/editor/extensions";
 
 /**
  * A rich-text editor whose value is Markdown, as it is stored, and read back by Markdown
@@ -35,6 +34,9 @@ import { type Look, TEXT } from "@/components/common/markdown";
  * (textDirection "auto"), so Arabic and English paragraphs sit side by side whichever way the
  * page runs.
  */
+
+/** What the editor holds: headings under the page's own title, at two levels. */
+const EXTENSIONS = textExtensions({ headings: [2, 3] });
 
 type Props = {
 	/** The Markdown being edited. */
@@ -58,21 +60,7 @@ type Props = {
 /** The editor, in its look; a value saved elsewhere replaces what it holds. */
 export function Editor({ value, onChange, label, placeholder, invalid, look = "field" }: Props) {
 	const editor = useEditor({
-		extensions: [
-			StarterKit.configure({
-				heading: { levels: [2, 3] },
-				// Typed or pasted URLs become links; a click edits rather than follows them.
-				link: {
-					openOnClick: false,
-					autolink: true,
-					defaultProtocol: "https",
-					protocols: ["http", "https", "mailto"],
-					HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
-				},
-			}),
-			Markdown,
-			Placeholder.configure({ placeholder }),
-		],
+		extensions: [...EXTENSIONS, Placeholder.configure({ placeholder })],
 		content: value,
 		contentType: "markdown",
 		textDirection: "auto",

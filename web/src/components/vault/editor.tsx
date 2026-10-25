@@ -25,18 +25,26 @@ export function EnvEditor({
 }: {
 	/** What the editor is, for screen readers. */
 	label: string;
+	/** A sample of the lines that go in it, shown faintly while it is empty. */
 	placeholder: string;
 	/** A problem's message in the page's language. */
 	describe(problem: BulkProblem): string;
+	/** Hears the whole text after each change. */
 	onChange(text: string): void;
 }) {
+	/** Where the editor mounts. */
 	const host = useRef<HTMLDivElement>(null);
-	// The latest callbacks, for the editor made once on mount.
+
+	/** The latest callbacks, for the editor made once on mount. */
 	const latest = useRef({ describe, onChange });
 	useEffect(() => {
 		latest.current = { describe, onChange };
 	});
 
+	/**
+	 * The editor, made once: numbered lines, undo, the env file's mode in our code colours,
+	 * wrapped lines, the placeholder, and its problems drawn as the text changes.
+	 */
 	useEffect(() => {
 		if (host.current === null) return;
 		const view = new EditorView({
@@ -90,11 +98,14 @@ function diagnosticsOf(view: EditorView, describe: (problem: BulkProblem) => str
 	});
 }
 
-/** The tones of DESIGN.md's code block: names in ink, values in the link blue, comments faint. */
+/**
+ * The env file in the colours of every code block of ours (--code-*, globals.css): names in
+ * ink, values as strings, comments grey.
+ */
 const TONES = HighlightStyle.define([
-	{ tag: tags.definition(tags.variableName), color: "var(--ink)" },
-	{ tag: tags.quote, color: "var(--link)" },
-	{ tag: tags.comment, color: "var(--faint)" },
+	{ tag: tags.definition(tags.variableName), color: "var(--code-foreground)" },
+	{ tag: tags.quote, color: "var(--code-token-string)" },
+	{ tag: tags.comment, color: "var(--code-token-comment)" },
 ]);
 
 /**

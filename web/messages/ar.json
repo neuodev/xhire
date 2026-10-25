@@ -1002,7 +1002,9 @@
 		"link": "رابط",
 		"linkPlaceholder": "https://xhire.net",
 		"applyLink": "إضافة الرابط",
-		"removeLink": "حذف الرابط"
+		"removeLink": "حذف الرابط",
+		"language": "لغة الكود",
+		"plainText": "نص عادي"
 	},
 	"posting": {
 		"closed": "انتهى التقديم على هذه الوظيفة.",
