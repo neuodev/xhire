@@ -15,12 +15,12 @@ import {
 	type CuratedPatch,
 	CuratedPatchSchema,
 	type CuratedPublishResult,
-	type CuratedRequirement,
 	type CuratedRow,
 	CuratedRowSchema,
 	type CuratedStatus,
 	CuratedSummarySchema,
 	type CuratedUsage,
+	isUnset,
 	type NewCuratedAssessment,
 } from "@/schemas/assessments";
 
@@ -49,13 +49,11 @@ function matching({ query, category, difficulty }: CuratedFilters): Expression<S
 }
 
 /**
- * Whether the assessment lacks a requirement for publishing.
- *   title "" → true;  rubric [] → true;  quality null → true;  quality 4 → false
+ * Whether the patch empties text or checks a published one needs.
+ *   { title: "" } → true;  { rubric: [] } → true;  { title: "Rate limiter" } → false
  */
-function lacks(assessment: CuratedRow, requirement: CuratedRequirement): boolean {
-	const value = assessment[requirement];
-	if (Array.isArray(value) || typeof value === "string") return value.length === 0;
-	return value === null;
+function empties({ title, focus, instructions, rubric }: CuratedPatch): boolean {
+	return [title, focus, instructions, rubric].some((value) => value?.length === 0);
 }
 
 /** A patch as columns, its lists as the JSON text the table stores. */
@@ -138,7 +136,7 @@ export class Curated {
 
 	/**
 	 * Edits one of ours; a published one's edit reaches recruiters at once. Null for none, or for
-	 * an edit that would leave a published one with nothing to grade.
+	 * an edit that would empty a published one's text or checks.
 	 */
 	async update(id: string, patch: CuratedPatch): Promise<CuratedRow | null> {
 		const parsed = CuratedPatchSchema.parse(patch);
@@ -148,7 +146,7 @@ export class Curated {
 			.set({ ...columnsOf(parsed), updatedAt: Date.now() })
 			.where("id", "=", id)
 			.where(OURS)
-			.$if(parsed.rubric?.length === 0, (query) => query.where("status", "=", "draft"))
+			.$if(empties(parsed), (query) => query.where("status", "=", "draft"))
 			.returningAll()
 			.executeTakeFirst();
 		return curatedOrNull(row);
@@ -164,7 +162,7 @@ export class Curated {
 		if (assessment === null) return null;
 		if (assessment.status === "published") return { published: true, assessment };
 
-		const missing = CURATED_REQUIREMENTS.filter((requirement) => lacks(assessment, requirement));
+		const missing = CURATED_REQUIREMENTS.filter((requirement) => isUnset(assessment[requirement]));
 		if (missing.length > 0) return { published: false, missing };
 
 		// The table's CHECK refuses one an edit emptied since the read.

@@ -17,7 +17,7 @@ import { AssessmentProperties } from "@/components/assessments/properties";
 import { Rubric } from "@/components/assessments/rubric";
 import { Button } from "@/components/common/button";
 import { Document, DocumentBody, DocumentTitle } from "@/components/common/document";
-import { Select } from "@/components/common/select";
+import { type Placeholder, Select } from "@/components/common/select";
 import { Tooltip } from "@/components/common/tooltip";
 
 /** The steps a time is picked in, in minutes: 30 minutes, an hour, an hour and a half… */
@@ -179,16 +179,33 @@ function timeOf({
 	draft,
 	labels,
 }: PartProps & { labels: ReturnType<typeof useLabels> }): ReactNode {
-	if (draft !== undefined) return <TimeSelect draft={draft} />;
-	return labelOf(assessment.durationMinutes, labels.duration);
+	if (draft === undefined) return labelOf(assessment.durationMinutes, labels.duration);
+	const { form } = draft;
+	return (
+		<TimeSelect
+			minutes={form.state.durationMinutes}
+			onChange={(minutes) => form.set("durationMinutes", minutes)}
+		/>
+	);
 }
 
-/** The time the assessment asks for, picked in TIME_STEP_MINUTES steps. */
-function TimeSelect({ draft }: { draft: DraftAssessment }) {
+/**
+ * The time an assessment asks for, picked in TIME_STEP_MINUTES steps; a `placeholder` sample
+ * while it has none.
+ */
+export function TimeSelect({
+	minutes,
+	onChange,
+	placeholder,
+	invalid,
+}: {
+	minutes: number | null;
+	onChange(minutes: number): void;
+	placeholder?: Placeholder;
+	invalid?: boolean;
+}) {
 	const t = useTranslations("assessment");
 	const labels = useLabels();
-	const { form } = draft;
-	const minutes = form.state.durationMinutes;
 	const options = times(minutes).map((step) => ({
 		value: String(step),
 		label: labels.duration(step),
@@ -197,7 +214,7 @@ function TimeSelect({ draft }: { draft: DraftAssessment }) {
 
 	/** Sets the time picked; the select offers no way to clear it. */
 	function pick(picked: string | null) {
-		if (picked !== null) form.set("durationMinutes", Number(picked));
+		if (picked !== null) onChange(Number(picked));
 	}
 
 	return (
@@ -206,6 +223,8 @@ function TimeSelect({ draft }: { draft: DraftAssessment }) {
 			value={value}
 			options={options}
 			onChange={pick}
+			placeholder={placeholder}
+			invalid={invalid}
 			aria-label={t("time")}
 		/>
 	);
@@ -228,7 +247,7 @@ function times(current: number | null): number[] {
 }
 
 /** A field's error, in red under it; nothing while it is fine. */
-function FieldError({ message }: { message: string | undefined }) {
+export function FieldError({ message }: { message: string | undefined }) {
 	if (message === undefined) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">

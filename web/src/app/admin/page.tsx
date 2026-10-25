@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { CompanyList } from "@/components/admin/companies";
-import { CompanySearch } from "@/components/admin/search";
+import { ListSearch } from "@/components/admin/search";
 import { Navbar } from "@/components/navbar";
 import { listCompanies } from "@/server/companies";
 
@@ -35,7 +35,12 @@ export default async function AdminPage({
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
-				<CompanySearch query={query} />
+				<ListSearch
+					to="admin"
+					query={query}
+					label={t("search")}
+					placeholder={t("searchPlaceholder")}
+				/>
 			</Navbar>
 			<CompanyList list={list} query={query} />
 		</div>

@@ -172,6 +172,28 @@ export function Property({
 	);
 }
 
+/**
+ * A status as a property's value, as Linear shows an issue's: its dot (grey, amber while
+ * scheduled, blue once published), its word, then what goes with it (a date).
+ *   ● Draft  ● Scheduled Oct 30, 9:00 AM  ● Published
+ */
+export function StatusValue({
+	status,
+	children,
+}: {
+	status: "draft" | "scheduled" | "published";
+	children: ReactNode;
+}) {
+	return (
+		<span
+			data-status={status}
+			className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink before:size-2 before:shrink-0 before:rounded-full before:bg-faint data-[status=published]:before:bg-link data-[status=scheduled]:before:bg-warning"
+		>
+			{children}
+		</span>
+	);
+}
+
 /** The label's style. */
 const LABEL = "truncate text-body-sm text-mute";
 
