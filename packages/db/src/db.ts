@@ -67,7 +67,7 @@ export type Tables = {
 		orgId: string | null;
 		/** The recruiter who made a company's: "user_2Z8s…"; null for a curated one. */
 		createdBy: string | null;
-		/** The curated one a company's was made from, whose folder holds its data files; null if from scratch. */
+		/** The curated one a company's was made from; null if from scratch. */
 		basedOn: string | null;
 		/** A curated one's folder, locally and in R2: "sticky-notes-board"; null for a company's. */
 		slug: string | null;
@@ -91,8 +91,6 @@ export type Tables = {
 		levels: string | null;
 		/** The grader's checks, as JSON text read through AssessmentSchema; never shown. */
 		rubric: string | null;
-		/** The data files the candidate receives, as JSON text: ["data/sales.csv"]. */
-		dataFiles: string | null;
 		/** How well it holds up as a take-home, from 1 to 5; null for a generated one. */
 		quality: number | null;
 		/** When it was added, in milliseconds. */

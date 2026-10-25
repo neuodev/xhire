@@ -130,7 +130,6 @@ export class Assessments {
 						tags: JSON.stringify(assessment.tags),
 						levels: JSON.stringify(assessment.levels),
 						rubric: JSON.stringify(assessment.rubric),
-						dataFiles: JSON.stringify(assessment.dataFiles),
 						createdAt: now,
 						updatedAt: now,
 					})
@@ -149,7 +148,6 @@ export class Assessments {
 								tags: eb.ref("excluded.tags"),
 								levels: eb.ref("excluded.levels"),
 								rubric: eb.ref("excluded.rubric"),
-								dataFiles: eb.ref("excluded.dataFiles"),
 								quality: eb.ref("excluded.quality"),
 								updatedAt: eb.ref("excluded.updatedAt"),
 							}))

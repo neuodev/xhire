@@ -120,14 +120,6 @@ const TAGS = [
 	"game-logic",
 ] as const;
 
-/**
- * A data file's path in the source repository, kept as is in the assessment's folder:
- * `data/sales.csv`. It must stay in that folder: `/etc/passwd`, `../x.csv` and `data//x.csv` fail.
- */
-const DataFileSchema = z
-	.string()
-	.refine((file) => file.split("/").every((segment) => !["", ".", ".."].includes(segment)));
-
 /** A curated assessment, as its assessment.json holds it and indexing writes it. */
 export const CuratedAssessmentSchema = z.strictObject({
 	id: z.uuid(),
@@ -149,8 +141,6 @@ export const CuratedAssessmentSchema = z.strictObject({
 	quality: z.int().min(1).max(5),
 	/** The take-home it was rewritten from. */
 	url: z.url(),
-	/** The data files the candidate receives; empty when there are none. */
-	dataFiles: z.array(DataFileSchema),
 });
 
 export type CuratedAssessment = z.infer<typeof CuratedAssessmentSchema>;
@@ -181,7 +171,6 @@ const CompanyRowSchema = z.strictObject({
 	tags: json(shape.tags).nullable(),
 	levels: json(shape.levels).nullable(),
 	rubric: json(shape.rubric).nullable(),
-	dataFiles: json(shape.dataFiles).nullable(),
 	quality: z.null(),
 	...timestamps,
 });
@@ -195,7 +184,6 @@ const CuratedRowSchema = CuratedAssessmentSchema.extend({
 	tags: json(shape.tags),
 	levels: json(shape.levels),
 	rubric: json(shape.rubric),
-	dataFiles: json(shape.dataFiles),
 	...timestamps,
 });
 
@@ -227,14 +215,6 @@ export type AssessmentSummary = z.infer<typeof AssessmentSummarySchema>;
 
 /** The columns a summary reads. */
 export const SUMMARY_COLUMNS = CompanyRowSchema.pick(SUMMARY).keyof().options;
-
-/** Where the curated assessments sit in R2, one folder each by slug. */
-export const CURATED_FOLDER = "assessments/curated";
-
-/** A curated assessment's file in R2: assessments/curated/<slug>/<path>. */
-export function curatedFile(slug: string, path: string): string {
-	return `${CURATED_FOLDER}/${slug}/${path}`;
-}
 
 /** The most checks an assessment grades against; our longest rubric has 19. */
 export const MAX_CHECKS = 25;
