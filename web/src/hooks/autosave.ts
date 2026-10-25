@@ -10,7 +10,7 @@ import { useLatest } from "@/hooks/latest";
  * How long a field waits after its last change before it saves: long enough to finish a word,
  * or the number being typed, short enough that it is saved by the time the next field is.
  */
-export const AUTOSAVE_DELAY_MS = 800;
+const AUTOSAVE_DELAY_MS = 800;
 
 /**
  * One field's value and what goes with it: its error (the key of its message) and whether it is
@@ -107,6 +107,20 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 
 /** Where a form saving itself stands: nothing to save yet, saving, saved, or failed to. */
 export type SaveStatus = "idle" | "saving" | "saved" | "failed";
+
+/** Which status a page saving several forms shows: a failure first, then a save under way. */
+const SHOWN_FIRST: Record<SaveStatus, number> = { failed: 0, saving: 1, saved: 2, idle: 3 };
+
+/**
+ * Where several forms' saves stand together, as one note shows it.
+ *   saved, saving, idle → saving;  saved, failed → failed;  idle, idle → idle
+ */
+export function combined(first: SaveStatus, ...rest: SaveStatus[]): SaveStatus {
+	return rest.reduce(
+		(shown, status) => (SHOWN_FIRST[status] < SHOWN_FIRST[shown] ? status : shown),
+		first,
+	);
+}
 
 /**
  * A whole form that saves itself, as a Linear issue does: once its values have been still for

@@ -1,13 +1,17 @@
 "use client";
 
 import { route, safeAsync, searchable } from "@xhire/common";
-import { type Assessment, skillLabel } from "@xhire/db/schemas";
+import { type Assessment, type Missing, skillLabel } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useAgentSaves, useDockedJob } from "@/components/agent/dock";
-import { combined, type DraftAssessment, useAssessment } from "@/components/assessments/form";
-import { type LibraryState, useLibrary } from "@/components/assessments/library";
+import {
+	type DraftAssessment,
+	isAssessmentMissing,
+	useAssessment,
+} from "@/components/assessments/form";
+import { useLibrary } from "@/components/assessments/library";
 import { AssessmentTab } from "@/components/assessments/tab";
 import { SaveNote } from "@/components/common/saving";
 import { useCommand } from "@/components/dev/commands";
@@ -20,10 +24,14 @@ import { type Form, JobForm, PublishButton } from "@/components/jobs/form";
 import { type DraftTab, JobFormSchema, type JobForm as Values } from "@/components/jobs/schema";
 import { DraftSteps } from "@/components/jobs/steps";
 import { Navbar } from "@/components/navbar";
-import { useFormAutosave } from "@/hooks/autosave";
+import { type DraftQuestion, useQuestion } from "@/components/questions/form";
+import type { Solution } from "@/components/questions/languages";
+import { QuestionTab } from "@/components/questions/tab";
+import { combined, useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { getDraftAssessment } from "@/server/assessments";
 import { createDraft, getDraft, saveDraft } from "@/server/jobs";
+import type { QuestionView } from "@/server/questions/view";
 import { searchSkills } from "@/server/skills";
 
 /**
@@ -33,19 +41,27 @@ import { searchSkills } from "@/server/skills";
  * saves flow into the form as they happen, so both work from the same draft. Publish sits in the
  * page's bar.
  *
- * Its assessment is a step of its own (`tab` opens one), saving itself the same way, the agent's
- * changes to it flowing in too. A new job's page (/r/jobs/new) has no job, `jobId` null, until
- * the first save with something in it, or an assessment chosen (see useDraftJob).
+ * Its assessment and its technical question are steps of their own (`tab` opens one), saving
+ * themselves the same way, the agent's changes to the assessment flowing in too. The question's
+ * solution shows in `language`, `solution` the page's for the question it opened with. A new
+ * job's page (/r/jobs/new) has no job, `jobId` null, until the first save with something in it,
+ * or an assessment or question chosen (see useDraftJob).
  */
 export function JobDraft({
 	jobId: initialId,
 	initial,
-	assessment,
+	assessment: initialAssessment,
+	question: initialQuestion,
+	language,
+	solution,
 	tab: initialTab,
 }: {
 	jobId: string | null;
 	initial: Values;
 	assessment: Assessment | null;
+	question: QuestionView | null;
+	language: string;
+	solution?: Solution | null;
 	tab: DraftTab;
 }) {
 	const t = useTranslations();
@@ -81,8 +97,10 @@ export function JobDraft({
 		submit: form.submit,
 	});
 
-	/** Its assessment, saving itself the same way, and the library it is chosen from. */
-	const draft = useAssessment({ initial: assessment, ensureJob: () => job.ensure(form.state) });
+	/** Its assessment and question, saving themselves the same way; the assessments' library. */
+	const ensureJob = () => job.ensure(form.state);
+	const assessment = useAssessment({ initial: initialAssessment, ensureJob });
+	const question = useQuestion({ initial: initialQuestion, ensureJob });
 	const library = useLibrary(jobId);
 
 	/**
@@ -94,51 +112,45 @@ export function JobDraft({
 		getDraft(saved).then(merge, (error: unknown) => {
 			console.error("could not reload the draft", error);
 		});
-		getDraftAssessment(saved).then(draft.take, (error: unknown) => {
+		getDraftAssessment(saved).then(assessment.take, (error: unknown) => {
 			console.error("could not reload the assessment", error);
 		});
 	});
 
+	/** Saves what its steps hold, as Publish does first; false when one of them is invalid. */
+	async function flush(): Promise<boolean> {
+		return (await assessment.flush()) && (await question.flush());
+	}
+
+	/** Hands what Publish found missing to the steps it is theirs to fix. */
+	function markMissing(missing: readonly Missing[]) {
+		assessment.setMissing(missing.find(isAssessmentMissing) ?? null);
+		question.setMissing(missing.includes("questionId") ? "questionId" : null);
+	}
+
 	const title = jobTitle(form.state.role, t("dashboard.untitled"));
+	const steps = (
+		<DraftSteps current={tab} onChange={setTab} flagged={flagged(assessment, question)} />
+	);
+
+	/** Each step's page; the open one shows. */
+	const panels: Record<DraftTab, ReactNode> = {
+		job: <JobForm form={form} steps={steps} />,
+		assessment: <AssessmentTab draft={assessment} library={library} steps={steps} />,
+		question: (
+			<QuestionTab draft={question} steps={steps} language={language} solution={solution} />
+		),
+	};
 
 	return (
 		<>
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
-				<SaveNote status={combined(status, draft.status)} />
-				<PublishButton
-					form={form}
-					savedId={job.savedId}
-					flush={draft.flush}
-					onMissing={draft.setMissing}
-				/>
+				<SaveNote status={combined(status, assessment.status, question.status)} />
+				<PublishButton form={form} savedId={job.savedId} flush={flush} onMissing={markMissing} />
 			</Navbar>
-			<TabPanel
-				tab={tab}
-				form={form}
-				draft={draft}
-				library={library}
-				steps={<DraftSteps current={tab} onChange={setTab} flagged={flagged(draft)} />}
-			/>
+			{panels[tab]}
 		</>
 	);
-}
-
-/** The step open: the job's document, or its assessment's. */
-function TabPanel({
-	tab,
-	form,
-	draft,
-	library,
-	steps,
-}: {
-	tab: DraftTab;
-	form: Form;
-	draft: DraftAssessment;
-	library: LibraryState;
-	steps: ReactNode;
-}) {
-	if (tab === "assessment") return <AssessmentTab draft={draft} library={library} steps={steps} />;
-	return <JobForm form={form} steps={steps} />;
 }
 
 /**
@@ -156,10 +168,18 @@ function useTabUrl(jobId: string | null, tab: DraftTab): void {
 	}, [jobId, tab]);
 }
 
-/** The steps with something to fix: the assessment's, after Publish or an invalid edit. */
-function flagged(draft: DraftAssessment): DraftTab[] {
-	if (draft.missing !== null || Object.keys(draft.form.errors).length > 0) return ["assessment"];
-	return [];
+/** A step a draft links, as far as flagging it goes: what Publish found missing, and its errors. */
+type LinkedStep = { missing: unknown; form: { errors: object } };
+
+/** The steps with something to fix, after Publish or an invalid edit. */
+function flagged(assessment: DraftAssessment, question: DraftQuestion): DraftTab[] {
+	const steps: [DraftTab, LinkedStep][] = [
+		["assessment", assessment],
+		["question", question],
+	];
+	return steps
+		.filter(([, step]) => step.missing !== null || Object.keys(step.form.errors).length > 0)
+		.map(([tab]) => tab);
 }
 
 /** The draft's job, and how the form saves to it. */

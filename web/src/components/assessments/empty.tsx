@@ -2,15 +2,16 @@
 
 import { safeAsync } from "@xhire/common";
 import type { AssessmentSummary } from "@xhire/db/schemas";
-import { ClipboardList, Library as LibraryIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
-import { useAmount } from "@/components/applications/salary";
 import type { LibraryState } from "@/components/assessments/library";
-import { CompanyTag, Meta, UseFailed } from "@/components/assessments/meta";
+import { Meta, UseFailed } from "@/components/assessments/meta";
 import { Button } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
+import { CompanyTag } from "@/components/jobs/library";
+import { EmptyStep } from "@/components/jobs/linked";
+import type { Loading } from "@/hooks/loaded";
 import type { Library } from "@/server/assessments";
 
 /**
@@ -30,31 +31,27 @@ export function EmptyAssessment({
 	onBrowse(): void;
 	required: boolean;
 }) {
-	const t = useTranslations("assessment");
+	const { state } = library;
 	return (
-		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-8 py-8">
-			{steps}
-			<span className="flex size-10 items-center justify-center rounded-md border border-hairline bg-canvas-elevated">
-				<ClipboardList className="size-5 text-body" aria-hidden />
-			</span>
-			<div className="flex flex-col gap-1.5">
-				<h2 className="text-heading-md text-ink">{t("empty.title")}</h2>
-				<p className="text-body-md text-body">{t("empty.body")}</p>
-			</div>
+		<EmptyStep
+			kind="assessment"
+			steps={steps}
+			count={countOf(state)}
+			onBrowse={onBrowse}
+			required={required}
+		>
 			<Suggestions library={library} onUse={onUse} />
-			<div className="flex items-center gap-3">
-				<Button variant="secondary" track="browse-library" onClick={onBrowse}>
-					<LibraryIcon className="size-4" aria-hidden />
-					{t("empty.browse")}
-				</Button>
-				<Count library={library} />
-			</div>
-			<Required show={required} />
-		</div>
+		</EmptyStep>
 	);
 }
 
-/** The job's best matches as a card, its skeleton while they load, or why there are none. */
+/** How many assessments the library holds, as it loads. */
+function countOf(state: Loading<Library>): Loading<number> {
+	if (state.status !== "ready") return state;
+	return { status: "ready", value: state.value.assessments.length };
+}
+
+/** The job's best matches as a card, its skeleton while they load; nothing while it has none. */
 function Suggestions({
 	library,
 	onUse,
@@ -63,29 +60,25 @@ function Suggestions({
 	onUse(id: string): Promise<void>;
 }) {
 	const t = useTranslations("assessment");
+	const loading = useTranslations("library");
 	const { state } = library;
 	if (state.status === "loading") return <SuggestionsSkeleton />;
 	if (state.status === "failed")
 		return (
 			<Card>
-				<p className="text-body-md text-body">{t("failed")}</p>
+				<p className="text-body-md text-body">{loading("failed")}</p>
 				<Button
 					variant="ghost"
 					track="retry-library"
 					onClick={library.retry}
 					className="self-start"
 				>
-					{t("retry")}
+					{loading("retry")}
 				</Button>
 			</Card>
 		);
 	const suggested = suggestions(state.value);
-	if (suggested.length === 0)
-		return (
-			<Card>
-				<p className="text-body-md text-mute">{t("empty.unready")}</p>
-			</Card>
-		);
+	if (suggested.length === 0) return null;
 	return (
 		<Card>
 			<h3 className="font-mono text-mono-eyebrow text-mute uppercase">{t("empty.suggested")}</h3>
@@ -115,6 +108,7 @@ function Suggestion({
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
+	/** Uses the suggestion, the button waiting until it is done. */
 	async function use() {
 		setBusy(true);
 		setFailed(false);
@@ -130,7 +124,7 @@ function Suggestion({
 					<span dir="auto" className="truncate text-label-sm text-ink">
 						{entry.title}
 					</span>
-					<CompanyTag assessment={entry} />
+					<CompanyTag own={entry.kind === "custom"} />
 					<Meta assessment={entry} />
 				</span>
 				<span dir="auto" className="truncate text-body-sm text-mute">
@@ -173,25 +167,3 @@ function SuggestionsSkeleton() {
 
 /** One row for each suggestion on its way. */
 const SKELETON_ROWS = [1, 2, 3];
-
-/** How many assessments the library holds, once it is here. */
-function Count({ library }: { library: LibraryState }) {
-	const t = useTranslations("assessment.empty");
-	const amount = useAmount();
-	if (library.state.status !== "ready") return null;
-	const count = library.state.value.assessments.length;
-	return (
-		<span className="text-body-sm text-mute">{t("count", { count, shown: amount(count) })}</span>
-	);
-}
-
-/** That Publish needs an assessment, once it found none. */
-function Required({ show }: { show: boolean }) {
-	const t = useTranslations("job.form");
-	if (!show) return null;
-	return (
-		<p role="alert" className="text-body-sm text-error">
-			{t("required")}
-		</p>
-	);
-}

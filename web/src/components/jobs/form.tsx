@@ -85,7 +85,12 @@ function useJobForm(): Form {
 }
 
 /** What publishing can find missing on the job's own step. */
-type JobMissing = Exclude<Missing, AssessmentMissing>;
+type JobMissing = Exclude<Missing, AssessmentMissing | "questionId">;
+
+/** Whether publishing's finding is the job's own step's to fix. */
+function isJobMissing(missing: Missing): missing is JobMissing {
+	return !isAssessmentMissing(missing) && missing !== "questionId";
+}
 
 /** Where each field missing for publication is edited. */
 const MISSING_FIELDS: Record<JobMissing, Name> = {
@@ -99,10 +104,11 @@ const MISSING_FIELDS: Record<JobMissing, Name> = {
 };
 
 /**
- * Publish, in the page's bar: saves what is waiting, the job's and its assessment's (`flush`),
+ * Publish, in the page's bar: saves what is waiting, the job's and its other steps' (`flush`),
  * then opens the job to candidates and shows the link to share, or marks what it lacks, handing
- * what the assessment lacks to `onMissing`. Closing the link goes back to the jobs list.
- * `savedId` is the job's id once that save is done: on a new job's page, the one it just created.
+ * everything it lacks to `onMissing` for the other steps. Closing the link goes back to the jobs
+ * list. `savedId` is the job's id once that save is done: on a new job's page, the one it just
+ * created.
  */
 export function PublishButton({
 	form,
@@ -113,7 +119,7 @@ export function PublishButton({
 	form: Form;
 	savedId(): string | null;
 	flush(): Promise<boolean>;
-	onMissing(missing: AssessmentMissing | null): void;
+	onMissing(missing: readonly Missing[]): void;
 }) {
 	const t = useTranslations("job.form");
 	const router = useRouter();
@@ -122,7 +128,7 @@ export function PublishButton({
 
 	/**
 	 * Saves, then publishes: the link to share once published; otherwise each field it lacks
-	 * marked, and the first thing the assessment lacks handed on.
+	 * marked, and what it lacks handed on.
 	 */
 	async function publish() {
 		setBusy(true);
@@ -131,11 +137,9 @@ export function PublishButton({
 		const result = await publishSaved(savedId());
 		if (result.published) return setLink(result.link);
 		setBusy(false);
-		const job = result.missing.filter(
-			(missing): missing is JobMissing => !isAssessmentMissing(missing),
-		);
+		const job = result.missing.filter(isJobMissing);
 		form.fail(Object.fromEntries(job.map((missing) => [MISSING_FIELDS[missing], t("required")])));
-		onMissing(firstOf(result.missing.filter(isAssessmentMissing)));
+		onMissing(result.missing);
 	}
 
 	return (
@@ -147,13 +151,6 @@ export function PublishButton({
 			<Published link={link} onClose={() => router.push(route("rJobs"))} />
 		</>
 	);
-}
-
-/** The first of a list, or null for none. */
-function firstOf<T>(items: readonly T[]): T | null {
-	const first = items.at(0);
-	if (first === undefined) return null;
-	return first;
 }
 
 /**

@@ -1,9 +1,10 @@
 /** Indexes the packaged questions in D1's questions table, for indexing and sync. */
 
 import path from "node:path";
+import { route } from "@xhire/common";
 import { models, type NewQuestion } from "@xhire/db/node";
 
-import { type Converted, ConvertedSchema, PACKAGED, QUESTION } from "@/leetcode/copy";
+import { type Converted, ConvertedSchema, IMAGE, PACKAGED, QUESTION } from "@/leetcode/copy";
 import { writeInBatches } from "@/lib/database";
 import { read, slugs } from "@/lib/files";
 
@@ -18,9 +19,24 @@ function solution({ officialSolution, communitySolutions }: Converted): string |
 	return top?.content.md ?? null;
 }
 
+/** An image packaging copied beside question.json, by its file name: e16f2192.png. */
+const PACKAGED_IMAGE = /^[0-9a-f]+\.[a-z]+$/;
+
+/**
+ * The text with each image beside the question linked through the app, which reads it from R2:
+ *   ![](e16f2192.png) → ![](/r/questions/leetcode/two-sum/e16f2192.png)
+ */
+function linked(text: string, slug: string): string {
+	return text.replace(IMAGE, (match, before: string, file: string) => {
+		if (!PACKAGED_IMAGE.test(file)) return match;
+		return `${before}${route("rQuestionImage", { source: "leetcode", slug, file })}`;
+	});
+}
+
 /** The packaged question as the database holds it, in Markdown, its solution included. */
 async function row(slug: string): Promise<NewQuestion> {
 	const question = await read(path.join(PACKAGED, slug, QUESTION), ConvertedSchema);
+	const written = solution(question);
 	return {
 		source: "leetcode",
 		sourceId: question.slug,
@@ -28,8 +44,8 @@ async function row(slug: string): Promise<NewQuestion> {
 		title: question.title,
 		difficulty: question.difficulty,
 		tags: question.tags.map(({ name }) => name),
-		statement: question.statement.md,
-		solution: solution(question),
+		statement: linked(question.statement.md, slug),
+		solution: written === null ? null : linked(written, slug),
 	};
 }
 

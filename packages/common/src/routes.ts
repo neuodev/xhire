@@ -34,6 +34,8 @@ export const ROUTES = {
 	rApplicants: "/r/jobs/:id/applicants",
 	rApplicant: "/r/jobs/:id/applicants/:applicationId",
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
+	/** An image one of our questions shows, from its folder in R2: questions/<source>/<slug>/. */
+	rQuestionImage: "/r/questions/:source/:slug/:file",
 	rBilling: "/r/billing",
 	rSettings: "/r/settings",
 	/**

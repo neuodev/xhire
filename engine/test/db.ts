@@ -58,6 +58,27 @@ export async function graded(): Promise<string> {
 	return id;
 }
 
+/** One of our questions, indexed: what a job's technical interview asks, needed to publish it. */
+export async function asked(): Promise<string> {
+	const title = crypto.randomUUID();
+	await models.questions.upsert([
+		{
+			source: "leetcode",
+			sourceId: title,
+			number: null,
+			title,
+			difficulty: "medium",
+			tags: ["Array"],
+			statement: "Given an array of integers `nums`, return the largest sum of a subarray.",
+			solution: null,
+		},
+	]);
+	const filters = { query: title, difficulty: null, topic: null, page: 1 };
+	const found = (await models.questions.list(null, filters)).questions.at(0);
+	if (found === undefined) throw new Error("the question should be indexed");
+	return found.id;
+}
+
 /**
  * An application, made through the models as the app makes one: a candidate with this
  * LinkedIn, and this GitHub or none, applying to a published senior backend job asking for
@@ -73,10 +94,11 @@ export async function application({
 	/** The company and its recruiter, and the place, skill and assessment their job uses. */
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
 	const userId = UserIdSchema.parse(clerkId("user_"));
-	const [maadi, react, assessmentId] = await Promise.all([
+	const [maadi, react, assessmentId, questionId] = await Promise.all([
 		models.locations.find(null, "Maadi"),
 		models.skills.find(orgId, "React"),
 		graded(),
+		asked(),
 	]);
 	if (maadi === null || react === null) throw new Error("Maadi and React should be seeded");
 
@@ -107,6 +129,7 @@ export async function application({
 		workplace: "hybrid",
 		locationId: maadi.id,
 		assessmentId,
+		questionId,
 	});
 	const published = await models.jobs.publish(orgId, draft.id);
 	if (published?.published !== true) throw new Error("the job should have been published");

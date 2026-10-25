@@ -99,10 +99,11 @@ export async function ourQuestion(): Promise<Question> {
 /** A complete job, published unless asked to stay a draft. */
 export async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
 	const draft = await jobs.create(orgId, newUserId());
-	const [place, react, assessmentId] = await Promise.all([
+	const [place, react, assessmentId, question] = await Promise.all([
 		locations.find(orgId, "New Cairo"),
 		skills.find(orgId, "React"),
 		graded(),
+		ourQuestion(),
 	]);
 	if (place === null || react === null) throw new Error("New Cairo and React should be seeded");
 	await jobs.setSkills(orgId, draft.id, [react.id]);
@@ -114,6 +115,7 @@ export async function job(orgId: OrgId, { publish = true } = {}): Promise<Job> {
 		workplace: "hybrid",
 		locationId: place.id,
 		assessmentId,
+		questionId: question.id,
 	});
 	if (!publish) return draft;
 	const result = await jobs.publish(orgId, draft.id);

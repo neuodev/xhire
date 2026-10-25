@@ -99,6 +99,7 @@ export const PUBLISH_FIELDS = [
 	"workplace",
 	"locationId",
 	"assessmentId",
+	"questionId",
 ] as const;
 
 export type JobPatch = Partial<Pick<Job, (typeof DRAFT_FIELDS)[number]>>;
