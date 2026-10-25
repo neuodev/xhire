@@ -139,7 +139,10 @@ function RubricSection({ children }: { children: ReactNode }) {
 	);
 }
 
-/** One check, written in a box that grows with it, removed by the button at its end. */
+/**
+ * One check, written in a box that grows with it, removed by the button at its end, which a hover
+ * shows. Only the check being written is lit, so two lit ones never touch.
+ */
 function Check({
 	number,
 	value,
@@ -170,10 +173,7 @@ function Check({
 	}
 
 	return (
-		<li
-			dir={textSide(undefined, value)}
-			className={`${ROW} focus-within:bg-canvas-elevated hover:bg-canvas-elevated`}
-		>
+		<li dir={textSide(undefined, value)} className={`${ROW} focus-within:bg-canvas-elevated`}>
 			<CheckNumber value={number} />
 			<textarea
 				ref={(element) => {
