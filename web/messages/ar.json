@@ -213,6 +213,7 @@
 		"settings": "الإعدادات",
 		"companies": "الشركات",
 		"assessments": "الاختبارات العملية",
+		"questions": "الأسئلة التقنية",
 		"vault": "الخزنة",
 		"admin": "الإدارة",
 		"platform": "العودة إلى المنصة",
@@ -540,26 +541,39 @@
 			"title": "الاختبارات العملية",
 			"loading": "جارٍ تحميل الاختبارات",
 			"new": "اختبار جديد",
+			"count": "{count, plural, =0 {لا توجد اختبارات} one {اختبار واحد} two {اختباران} few {{shown} اختبارات} many {{shown} اختبارًا} other {{shown} اختبار}}",
+			"order": "الأحدث تعديلًا أولًا.",
+			"none": "لا توجد اختبارات هنا.",
+			"quality": "الجودة",
+			"outOf": "{value}/5",
+			"editor": {
+				"focus": "ما يختبره",
+				"focusPlaceholder": "Retry failed payments in capped batches; tests error handling.",
+				"tags": "الوسوم"
+			}
+		},
+		"questions": {
+			"title": "الأسئلة التقنية",
+			"loading": "جارٍ تحميل الأسئلة",
+			"new": "سؤال جديد",
+			"editor": {
+				"leetcode": "LeetCode #{number}",
+				"solutionPlaceholder": "نحفظ مكان كل رقم في map، ولما نلاقي target - number فيه نرجّع المكانين."
+			}
+		},
+		"curated": {
 			"filters": {
 				"all": "الكل",
 				"draft": "المسودات",
 				"published": "المنشورة"
 			},
-			"count": "{count, plural, =0 {لا توجد اختبارات} one {اختبار واحد} two {اختباران} few {{shown} اختبارات} many {{shown} اختبارًا} other {{shown} اختبار}}",
-			"order": "الأحدث تعديلًا أولًا.",
-			"none": "لا توجد اختبارات هنا.",
 			"untitled": "بدون عنوان",
 			"status": {
 				"draft": "مسودة",
 				"published": "منشور"
 			},
-			"quality": "الجودة",
-			"outOf": "{value}/5",
 			"editor": {
 				"status": "الحالة",
-				"focus": "ما يختبره",
-				"focusPlaceholder": "Retry failed payments in capped batches; tests error handling.",
-				"tags": "الوسوم",
 				"usage": "الاستخدام",
 				"used": {
 					"drafts": "{count, plural, one {مسودة واحدة} two {مسودتان} few {{shown} مسودات} many {{shown} مسودة} other {{shown} مسودة}}",

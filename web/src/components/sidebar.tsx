@@ -7,6 +7,7 @@ import {
 	Briefcase,
 	Building2,
 	ClipboardCheck,
+	CodeXml,
 	FileText,
 	KeyRound,
 	LayoutGrid,
@@ -86,9 +87,9 @@ export function CandidateSidebar() {
 }
 
 /**
- * Our own team's navigation (/admin): the companies, our assessments, our vault with its tokens,
- * workspaces and access log under it, our blog with its publishing tokens under it, and the
- * admin's settings. It belongs to no company, so our logo heads it, leading back to the companies;
+ * Our own team's navigation (/admin): the companies, our assessments and technical questions, our
+ * vault with its tokens, workspaces and access log under it, our blog with its publishing tokens
+ * under it, and the admin's settings. It belongs to no company, so our logo heads it, leading back to the companies;
  * the way back to the platform sits at the foot of the links.
  */
 export function AdminSidebar() {
@@ -107,6 +108,12 @@ export function AdminSidebar() {
 				current={["adminAssessments", "adminAssessment"]}
 				icon={ClipboardCheck}
 				label={t("assessments")}
+			/>
+			<NavLink
+				to="adminQuestions"
+				current={["adminQuestions", "adminQuestion"]}
+				icon={CodeXml}
+				label={t("questions")}
 			/>
 			<NavLink to="adminVault" current={["adminVault"]} icon={Vault} label={t("vault")} />
 			<SubLinks>

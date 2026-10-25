@@ -68,7 +68,7 @@ function StatusChip({
 	count: number;
 	filters: CuratedFilters;
 }) {
-	const t = useTranslations("admin.assessments.filters");
+	const t = useTranslations("admin.curated.filters");
 	const label = t(status === null ? "all" : status);
 	return (
 		<ChipLink
@@ -102,7 +102,7 @@ const COLUMN = "hidden shrink-0 truncate text-body-sm text-mute md:block";
  * level, quality, and the day it last changed. A draft's unset values leave their columns empty.
  */
 function AssessmentRow({ assessment }: { assessment: CuratedSummary }) {
-	const t = useTranslations("admin.assessments");
+	const t = useTranslations("admin.curated");
 	const labels = useLabels();
 	return (
 		<li>
@@ -124,7 +124,7 @@ function AssessmentRow({ assessment }: { assessment: CuratedSummary }) {
 
 /** The title, in the language it is written in; "Untitled" in grey while a draft has none. */
 function Title({ title }: { title: string }) {
-	const t = useTranslations("admin.assessments");
+	const t = useTranslations("admin.curated");
 	if (title.trim() === "")
 		return (
 			<span className="max-w-[45%] shrink-0 truncate text-body-md text-mute">{t("untitled")}</span>
