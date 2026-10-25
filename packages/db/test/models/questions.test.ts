@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { Jobs } from "@/models/jobs";
 import { Questions } from "@/models/questions";
+import { CuratedQuestions } from "@/models/questions/curated";
 import {
 	type NewQuestion,
 	QUESTIONS_PER_PAGE,
@@ -15,6 +16,7 @@ import {
 
 const jobs = new Jobs();
 const questions = new Questions();
+const ours = new CuratedQuestions();
 
 /** The question's row, or undefined if it is not indexed. */
 async function indexed({ source, sourceId }: NewQuestion) {
@@ -40,6 +42,8 @@ describe("Questions.upsert", () => {
 			orgId: null,
 			createdBy: null,
 			basedOn: null,
+			status: "published",
+			editedAt: null,
 			createdAt: expect.any(Number),
 			updatedAt: expect.any(Number),
 		});
@@ -69,6 +73,25 @@ describe("Questions.upsert", () => {
 		await questions.upsert([renamed]);
 
 		expect(await indexed(twoSum)).toMatchObject({ ...renamed, id: before?.id });
+	});
+
+	it("leaves one an admin edited as it is, and one taken back to a draft a draft", async () => {
+		const edited = newQuestion();
+		const hidden = newQuestion();
+		await questions.upsert([edited, hidden]);
+		const editedId = (await indexed(edited))?.id;
+		const hiddenId = (await indexed(hidden))?.id;
+		if (editedId === undefined || hiddenId === undefined) throw new Error("both should be indexed");
+		await ours.update(editedId, { title: "Edited by us" });
+		await ours.unpublish(hiddenId);
+
+		await questions.upsert([
+			{ ...edited, title: "Two Sum II" },
+			{ ...hidden, title: "Two Sum III" },
+		]);
+
+		expect(await indexed(edited)).toMatchObject({ title: "Edited by us" });
+		expect(await indexed(hidden)).toMatchObject({ title: "Two Sum III", status: "draft" });
 	});
 
 	it("indexes several questions in one batch", async () => {
@@ -105,9 +128,31 @@ describe("Questions.get", () => {
 		expect(await questions.get(null, copy.id)).toBeNull();
 		expect(await questions.get(null, crypto.randomUUID())).toBeNull();
 	});
+
+	it("reads a draft of ours only to an organization whose job uses it", async () => {
+		const orgId = newOrgId();
+		const question = await ourQuestion();
+		await draftAsking(orgId, question.id);
+		await ours.unpublish(question.id);
+
+		expect(await questions.get(orgId, question.id)).toMatchObject({ status: "draft" });
+		expect(await questions.get(newOrgId(), question.id)).toBeNull();
+		expect(await questions.get(null, question.id)).toBeNull();
+	});
 });
 
 describe("Questions.list", () => {
+	it("leaves our drafts out, even for an organization whose job uses one", async () => {
+		const orgId = newOrgId();
+		const question = await ourQuestion();
+		await draftAsking(orgId, question.id);
+		await ours.unpublish(question.id);
+
+		const listed = await questions.list(orgId, { ...ANY, query: question.title });
+
+		expect(listed.questions).toEqual([]);
+	});
+
 	it("lists in the source's order by number, custom ones last", async () => {
 		const word = newWord();
 		await questions.upsert([
@@ -212,6 +257,13 @@ describe("Questions.topics", () => {
 		expect(topics.filter((each) => each === topic)).toHaveLength(1);
 		expect(topics).toEqual([...topics].sort());
 	});
+
+	it("leaves out a topic only our drafts have", async () => {
+		const topic = newWord();
+		await ours.create({ title: "Unfinished", tags: [topic] });
+
+		expect(await questions.topics()).not.toContain(topic);
+	});
 });
 
 describe("Questions.restore", () => {
@@ -235,6 +287,17 @@ describe("Questions.restore", () => {
 
 		for (const { id } of [draft, open])
 			expect(await questions.restore({ orgId, jobId: id })).toBeNull();
+	});
+
+	it("keeps the company's copy once ours is no longer published", async () => {
+		const orgId = newOrgId();
+		const question = await ourQuestion();
+		const draft = await draftAsking(orgId, question.id);
+		const copy = await companyCopy({ orgId, jobId: draft.id });
+		await ours.unpublish(question.id);
+
+		expect(await questions.restore({ orgId, jobId: draft.id })).toBeNull();
+		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: copy.id });
 	});
 });
 

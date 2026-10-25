@@ -25,7 +25,7 @@ import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
-import type { Question } from "@/schemas/questions";
+import type { Question, QuestionStatus } from "@/schemas/questions";
 import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 import type { Transaction } from "@/schemas/transactions";
@@ -522,7 +522,7 @@ export type Tables = {
 		/** When the recruiter last set it, in milliseconds. */
 		updatedAt: number;
 	};
-	/** Technical questions: ours, and companies' copies of them (0041_job_questions.sql). */
+	/** Technical questions: ours, and companies' copies of them (0044_question_drafts.sql). */
 	questions: {
 		/** A UUID. */
 		id: string;
@@ -534,14 +534,18 @@ export type Tables = {
 		basedOn: string | null;
 		/** "leetcode" or "custom"; null for a company's. */
 		source: Question["source"];
-		/** One of ours' id at its source: LeetCode's slug, "two-sum"; null for a company's. */
+		/** One of ours' id at its source ("two-sum" on LeetCode), a custom one's own; null for a company's. */
 		sourceId: string | null;
 		/** The number its source shows it under: "1" for Two Sum; null for a custom or company's one. */
 		number: string | null;
-		/** Its title: "Two Sum". */
+		/** "draft" or "published" for one of ours; null for a company's. */
+		status: QuestionStatus | null;
+		/** When an admin last edited one of ours, in milliseconds; null while it is as indexed. */
+		editedAt: number | null;
+		/** Its title: "Two Sum"; empty only while a draft of ours is written. */
 		title: string;
-		/** "easy", "medium" or "hard". */
-		difficulty: Question["difficulty"];
+		/** "easy", "medium" or "hard"; null only on a draft of ours. */
+		difficulty: Question["difficulty"] | null;
 		/** Its topics, as JSON text read through QuestionSchema: ["Array", "Hash Table"]. */
 		tags: string;
 		/** Markdown, examples and constraints included; images are linked by their file name in R2. */

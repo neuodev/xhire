@@ -7,6 +7,7 @@ import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Questions } from "@/models/questions";
+import { CuratedQuestions } from "@/models/questions/curated";
 import { Skills } from "@/models/skills";
 import {
 	type Draft,
@@ -30,6 +31,7 @@ const assessments = new Assessments();
 const ours = assessments.curated;
 const locations = new Locations();
 const questions = new Questions();
+const curatedQuestions = new CuratedQuestions();
 const skills = new Skills();
 
 /** A place from our seeded list. */
@@ -469,6 +471,14 @@ describe("Jobs.update", () => {
 		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: published.id });
 	});
 
+	it("accepts no draft of our questions", async () => {
+		const orgId = newOrgId();
+		const job = await jobs.create(orgId, newUserId());
+		const draft = await curatedQuestions.create({ title: "Unfinished" });
+
+		expect(await jobs.update(orgId, job.id, { questionId: draft.id })).toBeNull();
+	});
+
 	it("accepts our questions and the organization's own copies, not another's", async () => {
 		const orgId = newOrgId();
 		const other = newOrgId();
@@ -644,6 +654,23 @@ describe("Jobs.publish", () => {
 			createdBy: job.createdBy,
 			statement: question.statement,
 			solution: question.solution,
+		});
+	});
+
+	it("copies one of our questions taken back to a draft since the job chose it", async () => {
+		const orgId = newOrgId();
+		const job = await completeDraft(orgId);
+		if (job.questionId === null) throw new Error("the draft should ask one of our questions");
+		await curatedQuestions.unpublish(job.questionId);
+
+		const result = await jobs.publish(orgId, job.id);
+		if (!result?.published) throw new Error("the draft should have been published");
+
+		expect(result.job.questionId).not.toBe(job.questionId);
+		if (result.job.questionId === null) throw new Error("the job should keep a question");
+		expect(await questions.get(orgId, result.job.questionId)).toMatchObject({
+			orgId,
+			basedOn: job.questionId,
 		});
 	});
 
