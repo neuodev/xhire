@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { AssessmentDocument } from "@/components/assessments/document";
 import { EmptyAssessment } from "@/components/assessments/empty";
 import type { DraftAssessment } from "@/components/assessments/form";
-import { LibraryDialog, type LibraryState } from "@/components/assessments/library";
+import { AssessmentLibrary, type LibraryState } from "@/components/assessments/library";
 
 /**
  * A draft's assessment step: the one it uses, edited in place, or, before one is chosen, the
@@ -26,7 +26,7 @@ export function AssessmentTab({
 	return (
 		<>
 			<Content draft={draft} library={library} steps={steps} onBrowse={() => setBrowsing(true)} />
-			<LibraryDialog
+			<AssessmentLibrary
 				open={browsing}
 				onClose={() => setBrowsing(false)}
 				library={library}
@@ -48,7 +48,7 @@ function Content({
 	steps: ReactNode;
 	onBrowse(): void;
 }) {
-	const { assessment } = draft;
+	const assessment = draft.current;
 	if (assessment === null)
 		return (
 			<EmptyAssessment

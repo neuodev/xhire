@@ -18,10 +18,19 @@ const OPEN_DELAY_MS = 300;
  *   <Tooltip content={label}><Button size="icon" aria-label={label}>…</Button></Tooltip>
  *
  * Long content wraps at any character, so a token or URL with no spaces stays inside it.
+ * `onOpen` is told each time it opens, for content loaded only once it is wanted.
  */
-export function Tooltip({ content, children }: { content: ReactNode; children: ReactElement }) {
+export function Tooltip({
+	content,
+	children,
+	onOpen,
+}: {
+	content: ReactNode;
+	children: ReactElement;
+	onOpen?(): void;
+}) {
 	return (
-		<BaseTooltip.Root>
+		<BaseTooltip.Root onOpenChange={(open) => open && onOpen?.()}>
 			<BaseTooltip.Trigger delay={OPEN_DELAY_MS} render={children} />
 			<BaseTooltip.Portal>
 				<BaseTooltip.Positioner side="top" sideOffset={6} className="z-50">

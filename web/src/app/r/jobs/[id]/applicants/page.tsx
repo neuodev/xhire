@@ -55,6 +55,7 @@ export default async function ApplicantsPage({
 				count={rows.length}
 				current="applicants"
 				assessment={job.assessmentId !== null}
+				question={job.questionId !== null}
 			/>
 			<section className="mx-auto w-full max-w-5xl px-8 py-8">
 				<ApplicantList jobId={job.id} rows={rows} sort={sort} link={link} />

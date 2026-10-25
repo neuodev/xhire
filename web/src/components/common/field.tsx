@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
 
+/** A form field's parts: its label, the control's id, and its error. */
 type Props = {
 	/** The id of the control the label names. */
 	id: string;
+	/** What the field holds, named above it. */
 	label: string;
 	/** For a control that labels itself (e.g. a list of rows under a section title). */
 	hideLabel?: boolean;
+	/** Why its value is wrong, under it; none while it is fine. */
 	error?: string;
+	/** The control, and anything about it (notices). */
 	children: ReactNode;
 };
 
@@ -23,6 +27,7 @@ export function Field({ id, label, hideLabel, error, children }: Props) {
 	);
 }
 
+/** The field's label, unless the control labels itself. */
 function Label({
 	htmlFor,
 	hidden,
@@ -40,7 +45,8 @@ function Label({
 	);
 }
 
-function FieldError({ message }: { message: string | undefined }) {
+/** A field's error, in red under it; nothing while it is fine. */
+export function FieldError({ message }: { message: string | undefined }) {
 	if (message === undefined) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">

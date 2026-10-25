@@ -35,8 +35,9 @@ import { textExtensions } from "@/editor/extensions";
  * page runs.
  */
 
-/** What the editor holds: headings under the page's own title, at two levels. */
+/** What the editor holds: headings under the page's own title, at two levels; images, if asked. */
 const EXTENSIONS = textExtensions({ headings: [2, 3] });
+const WITH_IMAGES = textExtensions({ headings: [2, 3], images: true });
 
 type Props = {
 	/** The Markdown being edited. */
@@ -55,12 +56,22 @@ type Props = {
 	 * Markdown shortcuts work in both: "## " a heading, "- " a list, "**bold**".
 	 */
 	look?: Look;
+	/** Whether it keeps the images in its text: a question's statement does. */
+	images?: boolean;
 };
 
 /** The editor, in its look; a value saved elsewhere replaces what it holds. */
-export function Editor({ value, onChange, label, placeholder, invalid, look = "field" }: Props) {
+export function Editor({
+	value,
+	onChange,
+	label,
+	placeholder,
+	invalid,
+	look = "field",
+	images = false,
+}: Props) {
 	const editor = useEditor({
-		extensions: [...EXTENSIONS, Placeholder.configure({ placeholder })],
+		extensions: [...(images ? WITH_IMAGES : EXTENSIONS), Placeholder.configure({ placeholder })],
 		content: value,
 		contentType: "markdown",
 		textDirection: "auto",

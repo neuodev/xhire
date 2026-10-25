@@ -56,7 +56,11 @@ const [react, typescript, go] = await Promise.all([
 /** A draft with every field and skill filled in, ready to publish. */
 async function completeDraft(orgId: OrgId): Promise<Job> {
 	const job = await jobs.create(orgId, newUserId());
-	const [location, assessmentId] = await Promise.all([seededPlace("New Cairo"), graded()]);
+	const [location, assessmentId, question] = await Promise.all([
+		seededPlace("New Cairo"),
+		graded(),
+		ourQuestion(),
+	]);
 	await jobs.setSkills(orgId, job.id, [react.id, typescript.id]);
 	const updated = await jobs.update(orgId, job.id, {
 		role: "Senior Frontend Engineer",
@@ -66,6 +70,7 @@ async function completeDraft(orgId: OrgId): Promise<Job> {
 		workplace: "hybrid",
 		locationId: location.id,
 		assessmentId,
+		questionId: question.id,
 	});
 	if (updated === null) throw new Error("the draft should have been updated");
 	return updated;
@@ -570,6 +575,7 @@ describe("Jobs.publish", () => {
 				"workplace",
 				"locationId",
 				"assessmentId",
+				"questionId",
 				"skills",
 			],
 		});
@@ -619,8 +625,8 @@ describe("Jobs.publish", () => {
 	it("gives the job its own copy of our question, so editing ours never reaches its candidates", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
-		const question = await ourQuestion();
-		await jobs.update(orgId, job.id, { questionId: question.id });
+		const question = job.questionId === null ? null : await questions.get(null, job.questionId);
+		if (question === null) throw new Error("the draft should ask one of our questions");
 
 		const result = await jobs.publish(orgId, job.id);
 		if (!result?.published) throw new Error("the draft should have been published");
@@ -640,7 +646,6 @@ describe("Jobs.publish", () => {
 	it("keeps the organization's own question as it is", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
-		await jobs.update(orgId, job.id, { questionId: (await ourQuestion()).id });
 		const copy = await companyCopy({ orgId, jobId: job.id });
 
 		expect(await jobs.publish(orgId, job.id)).toMatchObject({ job: { questionId: copy.id } });

@@ -16,7 +16,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { useAmount } from "@/components/applications/salary";
-import { FieldError, TimeSelect } from "@/components/assessments/document";
+import { TimeSelect } from "@/components/assessments/document";
 import { useLabels } from "@/components/assessments/labels";
 import { Rubric } from "@/components/assessments/rubric";
 import { Button } from "@/components/common/button";
@@ -30,6 +30,7 @@ import {
 	PropertyRows,
 	StatusValue,
 } from "@/components/common/document";
+import { FieldError } from "@/components/common/field";
 import { control, textDirection } from "@/components/common/input";
 import { SaveNote } from "@/components/common/saving";
 import { type Option, Select } from "@/components/common/select";

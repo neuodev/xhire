@@ -5,6 +5,7 @@ import { requireRecruiter } from "@/auth/recruiter";
 import { toBudgetForm } from "@/components/budgets/schema";
 import { JobDraft } from "@/components/jobs/draft";
 import { DRAFT_TABS, type JobForm } from "@/components/jobs/schema";
+import { solutionLanguage } from "@/server/questions/view";
 
 /**
  * A new job: the draft's form, empty, and no job yet. The first save with something in it creates
@@ -21,7 +22,16 @@ export default async function NewJobPage({
 		.enum(DRAFT_TABS)
 		.catch("job")
 		.parse((await searchParams).tab);
-	return <JobDraft jobId={null} initial={EMPTY_JOB} assessment={null} tab={tab} />;
+	return (
+		<JobDraft
+			jobId={null}
+			initial={EMPTY_JOB}
+			assessment={null}
+			question={null}
+			language={await solutionLanguage()}
+			tab={tab}
+		/>
+	);
 }
 
 /** The form with nothing decided and no caps. */

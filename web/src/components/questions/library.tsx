@@ -1,0 +1,217 @@
+"use client";
+
+import { safeAsync } from "@xhire/common";
+import {
+	QUESTION_DIFFICULTIES,
+	type QuestionFilters,
+	type QuestionSummary,
+} from "@xhire/db/schemas";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Select } from "@/components/common/select";
+import { LibraryDialog, LibraryItem } from "@/components/jobs/library";
+import { useDebounced } from "@/hooks/debounce";
+import { useLatest } from "@/hooks/latest";
+import { useLoaded } from "@/hooks/loaded";
+import { SEARCH_DELAY_MS } from "@/hooks/search";
+import { useVisible } from "@/hooks/visible";
+import { getQuestion, getTopics, listQuestions } from "@/server/questions";
+
+/** What narrows the list: the words searched, and the difficulty and topic picked, null for any. */
+type Filters = Omit<QuestionFilters, "page">;
+
+/** The list unfiltered. */
+const NO_FILTERS: Filters = { query: "", difficulty: null, topic: null };
+
+/** The matches listed so far, a page at a time, and where loading them stands. */
+type Pages = {
+	status: "loading" | "ready" | "failed";
+	questions: QuestionSummary[];
+	total: number;
+	page: number;
+	pages: number;
+};
+
+/** Nothing listed yet. */
+const NO_PAGES: Pages = { status: "loading", questions: [], total: 0, page: 0, pages: 1 };
+
+/**
+ * The matches, searched on the server once typing pauses, a page at a time: `more` adds the next.
+ * Loaded only while the library is open; a load answering after a later one is dropped.
+ */
+function usePages({ query, difficulty, topic }: Filters, open: boolean) {
+	const settled = useDebounced(query, SEARCH_DELAY_MS);
+	const [pages, setPages] = useState(NO_PAGES);
+	/** The latest load sent, so one answering after it is dropped. */
+	const sent = useRef(0);
+
+	/** Loads a page of the matches after those listed; page 1 starts the list over. */
+	const load = useCallback(
+		async (page: number) => {
+			sent.current += 1;
+			const mine = sent.current;
+			setPages((current) => ({ ...(page === 1 ? NO_PAGES : current), status: "loading" }));
+			const filters = { query: settled, difficulty, topic, page };
+			const result = await safeAsync(() => listQuestions(filters));
+			if (mine !== sent.current) return;
+			if (result.errored()) return setPages((current) => ({ ...current, status: "failed" }));
+			const found = result.unwrap();
+			setPages((current) => ({
+				...found,
+				status: "ready",
+				questions: page === 1 ? found.questions : [...current.questions, ...found.questions],
+			}));
+		},
+		[settled, difficulty, topic],
+	);
+
+	useEffect(() => {
+		if (open) void load(1);
+	}, [open, load]);
+
+	/** Lists the next page, unless one is loading or the last is listed. */
+	function more() {
+		if (pages.status === "ready" && pages.page < pages.pages) void load(pages.page + 1);
+	}
+
+	return { pages, more, retry: () => void load(pages.page + 1) };
+}
+
+/**
+ * The library of questions (jobs/library.tsx), searched by title and number and narrowed by
+ * difficulty and topic, the company's own first, beside a preview of the one picked, its
+ * statement. `onUse` makes the picked one the job's.
+ */
+export function QuestionLibrary({
+	open,
+	onClose,
+	onUse,
+}: {
+	open: boolean;
+	onClose(): void;
+	onUse(id: string): Promise<void>;
+}) {
+	const [filters, setFilters] = useState(NO_FILTERS);
+	const [picked, setPicked] = useState<string | null>(null);
+	const { pages, more, retry } = usePages(filters, open);
+	const { questions } = pages;
+	const shown = questions.find(({ id }) => id === picked) ?? questions.at(0);
+
+	return (
+		<LibraryDialog
+			kind="question"
+			open={open}
+			onClose={onClose}
+			query={filters.query}
+			onQuery={(query) => setFilters({ ...filters, query })}
+			filters={<NarrowBy filters={filters} onChange={setFilters} />}
+			count={pages.total}
+			status={questions.length === 0 ? pages.status : "ready"}
+			onRetry={retry}
+			onClear={() => setFilters(NO_FILTERS)}
+			shown={shown}
+			preview={statementOf}
+			onUse={onUse}
+		>
+			{questions.map((question) => (
+				<Item
+					key={question.id}
+					question={question}
+					picked={question.id === shown?.id}
+					onPick={setPicked}
+				/>
+			))}
+			<More key={pages.page} onReach={more} />
+		</LibraryDialog>
+	);
+}
+
+/** A question's statement, for its preview. */
+async function statementOf(id: string): Promise<string> {
+	return (await getQuestion(id)).statement;
+}
+
+/** The difficulty and topic to narrow the list to, each clearable. */
+function NarrowBy({ filters, onChange }: { filters: Filters; onChange(filters: Filters): void }) {
+	const t = useTranslations("question");
+	const topics = useLoaded("topics", getTopics);
+	const difficulties = QUESTION_DIFFICULTIES.map((value) => ({
+		value,
+		label: t(`difficulties.${value}`),
+	}));
+	const topicOptions =
+		topics.status === "ready" ? topics.value.map((topic) => ({ value: topic, label: topic })) : [];
+	return (
+		<>
+			<Select
+				look="property"
+				className="w-40"
+				value={filters.difficulty}
+				options={difficulties}
+				placeholder={{ label: t("library.anyDifficulty") }}
+				clearable
+				onChange={(difficulty) => onChange({ ...filters, difficulty: difficultyOf(difficulty) })}
+				aria-label={t("difficulty")}
+			/>
+			<Select
+				look="property"
+				className="w-48"
+				value={filters.topic}
+				options={topicOptions}
+				placeholder={{ label: t("library.anyTopic") }}
+				clearable
+				searchable
+				onChange={(topic) => onChange({ ...filters, topic })}
+				aria-label={t("topics")}
+			/>
+		</>
+	);
+}
+
+/** The difficulty a select picked; null for any. */
+function difficultyOf(value: string | null): Filters["difficulty"] {
+	return QUESTION_DIFFICULTIES.find((difficulty) => difficulty === value) ?? null;
+}
+
+/** An entry: its title, whose it is, then its difficulty and topics. */
+function Item({
+	question,
+	picked,
+	onPick,
+}: {
+	question: QuestionSummary;
+	picked: boolean;
+	onPick(id: string): void;
+}) {
+	const t = useTranslations("question");
+	return (
+		<LibraryItem
+			title={question.title}
+			orgId={question.orgId}
+			meta={
+				<span className="flex min-w-0 gap-3 text-body-sm text-mute">
+					<span className="shrink-0">{t(`difficulties.${question.difficulty}`)}</span>
+					<bdi className="truncate">{question.tags.join(", ")}</bdi>
+				</span>
+			}
+			picked={picked}
+			track="pick-question"
+			onPick={() => onPick(question.id)}
+		/>
+	);
+}
+
+/**
+ * The end of the list: reaching it loads the next page. Keyed by the page, so it watches again once
+ * that page is listed, even when it never left the screen.
+ */
+function More({ onReach }: { onReach(): void }) {
+	const end = useRef<HTMLDivElement>(null);
+	const reached = useVisible(end);
+	const reach = useLatest(onReach);
+	useEffect(() => {
+		if (reached) reach.current();
+	}, [reached]);
+	return <div ref={end} aria-hidden className="h-px" />;
+}

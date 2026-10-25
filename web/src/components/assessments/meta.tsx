@@ -3,17 +3,6 @@ import { useTranslations } from "next-intl";
 
 import { labelOf, useLabels } from "@/components/assessments/labels";
 
-/** Marks one of the company's own assessments, wherever ours are listed beside it. */
-export function CompanyTag({ assessment }: { assessment: Pick<AssessmentSummary, "orgId"> }) {
-	const t = useTranslations("assessment");
-	if (assessment.orgId === null) return null;
-	return (
-		<span className="shrink-0 rounded-pill bg-hairline-soft px-2 text-body-sm text-body">
-			{t("company")}
-		</span>
-	);
-}
-
 /** What a recruiter weighs first: the level an assessment fits and the time it asks for. */
 export function Meta({ assessment }: { assessment: AssessmentSummary }) {
 	const labels = useLabels();

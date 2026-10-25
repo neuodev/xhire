@@ -1,5 +1,5 @@
 import { session } from "@test/agent/fixtures";
-import { graded, memoryDb } from "@test/db";
+import { asked, graded, memoryDb } from "@test/db";
 import { models } from "@xhire/db/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -46,7 +46,8 @@ async function complete({ context, jobId }: Awaited<ReturnType<typeof draft>>) {
 	});
 	await setLocation.run(context, { jobId, place: "Maadi" });
 	await setSkills.run(context, { jobId, skills: ["TypeScript", "Go"] });
-	await models.jobs.update(context.session.orgId, jobId, { assessmentId: await graded() });
+	const [assessmentId, questionId] = await Promise.all([graded(), asked()]);
+	await models.jobs.update(context.session.orgId, jobId, { assessmentId, questionId });
 }
 
 describe("create-job", () => {
@@ -171,6 +172,7 @@ describe("publish-job", () => {
 				"workplace",
 				"locationId",
 				"assessmentId",
+				"questionId",
 				"skills",
 			],
 		});

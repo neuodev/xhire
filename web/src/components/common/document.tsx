@@ -37,7 +37,8 @@ type Editing = {
 
 /**
  * The page: `header` over the document (a draft's steps, its actions), the document's parts in a
- * centred column, and its properties beside them.
+ * centred column, and its properties beside them. Without properties their column stays empty, so
+ * a draft's step without any (an empty one) keeps its column where the others have it.
  */
 export function Document({
 	header,
@@ -45,7 +46,7 @@ export function Document({
 	children,
 }: {
 	header?: ReactNode;
-	properties: ReactNode;
+	properties?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -99,10 +100,13 @@ export function DocumentTitle(props: Part<{ id?: string; maxLength?: number }>) 
 	);
 }
 
-/** The text under the title, in Markdown: the editor while editable, the text as it reads otherwise. */
-export function DocumentBody(props: Part) {
+/**
+ * The text under the title, in Markdown: the editor while editable, the text as it reads otherwise.
+ * `images` keeps the images in it while it is edited.
+ */
+export function DocumentBody(props: Part<{ images?: boolean }>) {
 	if (props.onChange === undefined) return <Markdown look="document" value={props.value} />;
-	const { value, onChange, label, placeholder, invalid, notes } = props;
+	const { value, onChange, label, placeholder, invalid, notes, images } = props;
 	return (
 		<div className="flex flex-col gap-1.5">
 			<Editor
@@ -112,6 +116,7 @@ export function DocumentBody(props: Part) {
 				label={label}
 				placeholder={placeholder}
 				invalid={invalid}
+				images={images}
 			/>
 			{notes}
 		</div>

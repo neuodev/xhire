@@ -14,8 +14,8 @@ import { z } from "zod";
 
 import { BudgetFormSchema, toBudgetForm } from "@/components/budgets/schema";
 
-/** A draft's tabs: the job, and the assessment its candidates take. */
-export const DRAFT_TABS = ["job", "assessment"] as const;
+/** A draft's tabs: the job, the assessment its candidates take, and its technical question. */
+export const DRAFT_TABS = ["job", "assessment", "question"] as const;
 
 /** One of a draft's tabs. */
 export type DraftTab = (typeof DRAFT_TABS)[number];

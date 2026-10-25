@@ -105,10 +105,22 @@
 				"name": "Mariam Hassan",
 				"reason": "Best task solution and clearest interview answers"
 			},
-			"sara": { "name": "Sara Adel", "reason": "Strongest projects on GitHub" },
-			"youssef": { "name": "Youssef Tarek", "reason": "Long experience with Node.js" },
-			"nada": { "name": "Nada Samy", "reason": "Strong system design answers" },
-			"karim": { "name": "Karim Fouad", "reason": "Fastest problem solver" }
+			"sara": {
+				"name": "Sara Adel",
+				"reason": "Strongest projects on GitHub"
+			},
+			"youssef": {
+				"name": "Youssef Tarek",
+				"reason": "Long experience with Node.js"
+			},
+			"nada": {
+				"name": "Nada Samy",
+				"reason": "Strong system design answers"
+			},
+			"karim": {
+				"name": "Karim Fouad",
+				"reason": "Fastest problem solver"
+			}
 		}
 	},
 	"pricing": {
@@ -236,6 +248,7 @@
 			"label": "Job",
 			"overview": "Overview",
 			"assessment": "Assessment",
+			"question": "Technical question",
 			"applicants": "Applicants"
 		},
 		"sort": {
@@ -315,8 +328,14 @@
 				"grant": "Credit from Xhire"
 			},
 			"statuses": {
-				"charge": { "pending": "Held", "cancelled": "Returned" },
-				"purchase": { "pending": "Processing", "cancelled": "Not completed" }
+				"charge": {
+					"pending": "Held",
+					"cancelled": "Returned"
+				},
+				"purchase": {
+					"pending": "Processing",
+					"cancelled": "Not completed"
+				}
 			}
 		}
 	},
@@ -1244,6 +1263,7 @@
 			"skillsPlaceholder": "React",
 			"budget": "Budget",
 			"assessmentId": "Assessment",
+			"questionId": "Technical question",
 			"rubric": "What we grade",
 			"seniorities": {
 				"intern": "Intern",
@@ -1266,13 +1286,20 @@
 			}
 		}
 	},
+	"library": {
+		"failed": "We couldn't load the library. The job is saved.",
+		"retry": "Try again",
+		"clear": "Clear filters",
+		"loading": "Loading the library",
+		"company": "Your company"
+	},
 	"assessment": {
 		"tabs": {
 			"label": "Steps",
 			"job": "Job",
-			"assessment": "Assessment"
+			"assessment": "Assessment",
+			"question": "Technical question"
 		},
-		"company": "Your company",
 		"change": "Choose another assessment",
 		"restore": "Undo all edits",
 		"title": "Title",
@@ -1325,7 +1352,6 @@
 			"title": "No assessment yet",
 			"body": "Candidates who pass the screening interview take it, and we grade every submission. Any assessment in the library can be edited.",
 			"suggested": "Suggested for this job",
-			"unready": "We suggest assessments once the job has a role and skills.",
 			"browse": "Browse library",
 			"count": "{count, plural, one {{shown} assessment} other {{shown} assessments}}",
 			"use": "Use",
@@ -1342,15 +1368,49 @@
 			"results": "Results",
 			"noResults": "No assessments match “{query}”.",
 			"noMatch": "No assessments match these filters.",
-			"clear": "Clear filters",
-			"loading": "Loading the library",
 			"previewFailed": "We couldn't load this assessment.",
-			"use": "Use this assessment",
-			"cancel": "Cancel"
+			"use": "Use this assessment"
 		},
-		"failed": "We couldn't load the library. The job is saved.",
-		"useFailed": "We couldn't add this assessment. Try again.",
-		"retry": "Try again"
+		"useFailed": "We couldn't add this assessment. Try again."
+	},
+	"question": {
+		"empty": {
+			"title": "No technical question yet",
+			"body": "Candidates solve it in the technical interview.",
+			"browse": "Browse questions",
+			"count": "{count, plural, one {{shown} question} other {{shown} questions}}"
+		},
+		"library": {
+			"title": "Question library",
+			"search": "Search questions",
+			"searchPlaceholder": "two sum",
+			"anyDifficulty": "Any difficulty",
+			"anyTopic": "Any topic",
+			"noResults": "No questions match “{query}”.",
+			"noMatch": "No questions match these filters.",
+			"previewFailed": "We couldn't load this question.",
+			"use": "Use this question"
+		},
+		"change": "Choose another question",
+		"restore": "Undo all edits",
+		"locked": "Candidates have this version, so it can't be edited.",
+		"title": "Title",
+		"titlePlaceholder": "Two Sum",
+		"statement": "Statement",
+		"statementPlaceholder": "Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target.",
+		"properties": "Question properties",
+		"difficulty": "Difficulty",
+		"topics": "Topics",
+		"difficulties": {
+			"easy": "Easy",
+			"medium": "Medium",
+			"hard": "Hard"
+		},
+		"solution": "Solution",
+		"language": "Language",
+		"loadingSolution": "Loading the solution",
+		"solutionFailed": "We couldn't load the solution.",
+		"useFailed": "We couldn't add this question. Try again."
 	},
 	"notFound": {
 		"eyebrow": "404",
