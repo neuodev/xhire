@@ -1,11 +1,11 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderInEnglish } from "@test/intl";
 import { describe, expect, it } from "vitest";
 
 import { Markdown } from "@/components/common/markdown";
 
 /** The value as Markdown renders it, in the field look. */
 function render(value: string): string {
-	return renderToStaticMarkup(<Markdown value={value} />);
+	return renderInEnglish(<Markdown value={value} />);
 }
 
 describe("Markdown", () => {
@@ -30,7 +30,7 @@ describe("Markdown", () => {
 	it("draws a code block as every one of ours is, its language named", () => {
 		const html = render("```py\nprint(1)\n```");
 
-		expect(html).toContain(">Python</div>");
+		expect(html).toContain(">Python</span>");
 		expect(html).toContain("<code>print(1)</code>");
 	});
 });

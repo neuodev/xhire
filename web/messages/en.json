@@ -1048,7 +1048,9 @@
 		"applyLink": "Add the link",
 		"removeLink": "Remove the link",
 		"language": "Code language",
-		"plainText": "Plain text"
+		"plainText": "Plain text",
+		"copy": "Copy the code",
+		"copied": "Copied"
 	},
 	"posting": {
 		"closed": "This job is no longer accepting applications.",

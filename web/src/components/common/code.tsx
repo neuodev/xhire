@@ -1,6 +1,7 @@
 import { cx } from "class-variance-authority";
 import type { ThemedToken } from "shiki/core";
 
+import { CopyCode } from "@/components/common/copy";
 import type { Language } from "@/editor/code";
 
 /**
@@ -15,20 +16,25 @@ import type { Language } from "@/editor/code";
  * corners clip the scrollbar.
  */
 export const CODE_FRAME =
-	"overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-start";
+	"group/code relative overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-start";
 
 /**
- * The strip along the block's top, holding its language at its end: named here, 12px in; chosen
- * in the editor, from a menu whose own padding brings its name to the same place.
+ * The language and copy button, floating over the block's top end. Shown while the block is
+ * hovered, edited (`data-editing` on the frame) or its menu is open; always on a touch screen,
+ * which cannot hover.
  */
-export const CODE_HEAD = "flex h-8 items-center justify-end font-sans text-body-sm text-mute";
+export const CODE_CORNER =
+	"absolute end-1.5 top-1.5 flex items-center rounded-md border border-hairline bg-canvas-elevated font-sans text-body-sm text-mute opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 group-data-[editing=true]/code:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
 
-/** The code itself, 16px from the frame: below the strip when there is one, else all round. */
-export const CODE_TEXT = "overflow-x-auto px-4 pb-4 font-mono text-body-md text-ink";
+/** The line numbers, then the code, which scrolls alone. */
+export const CODE_BODY = "flex font-mono text-body-md";
+
+/** The code itself, 12px from the frame, tighter than DESIGN.md's 16px. */
+export const CODE_TEXT = "min-w-0 flex-1 overflow-x-auto py-3 pe-3 text-ink";
 
 /**
- * A block of code, its language named in its top strip and its tokens in their colours; plain
- * while `lines` is null (no language, or its grammar not loaded yet).
+ * A block of code, its tokens in their colours, its language and copy button in its corner;
+ * plain while `lines` is null (no language, or its grammar not loaded yet).
  *
  * `lines` comes from tokensOf (editor/code.ts), one array of tokens per line of `code`.
  */
@@ -45,20 +51,43 @@ export function CodeBlock({
 }) {
 	return (
 		<div dir="ltr" className={cx(CODE_FRAME, className)}>
-			<LanguageName language={language} />
-			<pre data-headless={language === null} className={cx(CODE_TEXT, "data-[headless=true]:pt-4")}>
-				<code>
-					<Lines code={code} lines={lines} />
-				</code>
-			</pre>
+			<div className={CODE_CORNER}>
+				<LanguageName language={language} />
+				<CopyCode code={code} />
+			</div>
+			<div className={CODE_BODY}>
+				<LineNumbers code={code} />
+				<pre className={CODE_TEXT}>
+					<code>
+						<Lines code={code} lines={lines} />
+					</code>
+				</pre>
+			</div>
 		</div>
 	);
 }
 
-/** The block's language, in its top strip; no strip for code in none. */
+/**
+ * The code's line numbers, a column beside it that the caret and a selection skip.
+ *   "a\nb\n" → 1, 2, 3
+ */
+export function LineNumbers({ code }: { code: string }) {
+	const numbers = Array.from({ length: code.split("\n").length }, (_, index) => index + 1);
+	return (
+		<div
+			aria-hidden
+			contentEditable={false}
+			className="shrink-0 p-3 text-end whitespace-pre text-faint tabular-nums select-none"
+		>
+			{numbers.join("\n")}
+		</div>
+	);
+}
+
+/** The block's language, in its corner; none for plain text. */
 function LanguageName({ language }: { language: Language | null }) {
 	if (language === null) return null;
-	return <div className={cx(CODE_HEAD, "px-3")}>{language.label}</div>;
+	return <span className="px-2">{language.label}</span>;
 }
 
 /**
