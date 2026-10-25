@@ -1,5 +1,7 @@
 "use client";
 
+/** The onboarding form a recruiter sets up their company with. */
+
 import { useClerk } from "@clerk/nextjs";
 import { route, safeAsync } from "@xhire/common";
 import { useRouter } from "next/navigation";
@@ -21,6 +23,7 @@ import {
 import { useForm } from "@/hooks/form";
 import { createOrganization } from "@/server/organizations";
 
+/** The company's form, as each field reads and sets it. */
 type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
 
 /**
@@ -36,6 +39,7 @@ export function OrganizationForm() {
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
+	/** The form, creating the workspace once valid; a failure leaves it to be sent again. */
 	const form = useForm({
 		schema: OrganizationSchema,
 		defaults: NEW_ORGANIZATION,
@@ -73,6 +77,7 @@ export function OrganizationForm() {
 	);
 }
 
+/** The company's name, as Clerk names its workspace. */
 function NameField({ form }: { form: CompanyForm }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
@@ -112,6 +117,7 @@ function WebsiteField({ form }: { form: CompanyForm }) {
 	);
 }
 
+/** The company's size, picked from its ranges; 11-50 as the sample. */
 function SizeField({ form }: { form: CompanyForm }) {
 	const t = useTranslations("onboarding");
 	const message = useErrorMessage();
@@ -123,6 +129,7 @@ function SizeField({ form }: { form: CompanyForm }) {
 		<Field id="size" label={t("fields.size")} error={message(form.errors.size)}>
 			<Select
 				id="size"
+				size="md"
 				value={form.state.size}
 				options={options}
 				placeholder={options.find((option) => option.value === "11-50")}

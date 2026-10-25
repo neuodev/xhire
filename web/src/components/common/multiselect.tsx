@@ -78,10 +78,10 @@ function Menu({ label, value, onChange, className, items, loading, onSearch }: M
 			<Combobox.Trigger
 				aria-label={label}
 				data-chosen={value.length > 0}
-				className={cx(selectTrigger, "h-9 text-body data-[chosen=true]:text-ink", className)}
+				className={cx(selectTrigger, "h-7 text-body data-[chosen=true]:text-ink", className)}
 			>
 				<Summary label={label} value={value} />
-				<ChevronDown className="size-4 shrink-0 text-mute" aria-hidden />
+				<ChevronDown className="size-3.5 shrink-0 text-mute" aria-hidden />
 			</Combobox.Trigger>
 			<Combobox.Portal>
 				<Combobox.Positioner align="start" sideOffset={4} className="z-50">

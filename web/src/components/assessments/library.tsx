@@ -155,16 +155,14 @@ type Narrowing = { category: string | null; level: string | null };
 
 /**
  * The selects narrowing a list of assessments to a category and a level, each clearable: the
- * library's, and our admins' list's, smaller (`size` "sm") in its bar of chips.
+ * library's, and our admins' list's in its bar of chips.
  */
 export function NarrowBy({
 	value,
 	onChange,
-	size,
 }: {
 	value: Narrowing;
 	onChange(value: Narrowing): void;
-	size?: "md" | "sm";
 }) {
 	const t = useTranslations("assessment");
 	const labels = useLabels();
@@ -173,7 +171,6 @@ export function NarrowBy({
 	return (
 		<>
 			<Select
-				size={size}
 				value={value.category}
 				options={categories}
 				placeholder={{ label: t("library.anyCategory") }}
@@ -183,7 +180,6 @@ export function NarrowBy({
 				aria-label={t("category")}
 			/>
 			<Select
-				size={size}
 				value={value.level}
 				options={levels}
 				placeholder={{ label: t("library.anyLevel") }}
