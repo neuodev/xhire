@@ -233,8 +233,8 @@
 /*
  * Markdown, as the editor writes it and as it reads (src/components/common/editor.tsx and
  * markdown.tsx). Tailwind resets every element, so the Markdown structure is drawn back here
- * with the design tokens. Lists use logical padding, so their markers sit at the start of the
- * line in Arabic and English.
+ * with the design tokens. A list item is set by its own text's direction, not its list's: an
+ * English item in an Arabic page keeps its marker, indent and alignment on the left.
  */
 .editor {
 	& > * + * {
@@ -252,11 +252,14 @@
 	}
 	& ul {
 		list-style: disc;
-		padding-inline-start: 20px;
 	}
 	& ol {
 		list-style: decimal;
-		padding-inline-start: 20px;
+	}
+	/* Browsers align an item by its list's direction (match-parent); start follows its own. */
+	& :is(ol, ul) > li {
+		margin-inline-start: 20px;
+		text-align: start;
 	}
 	& strong {
 		font-weight: 600;
