@@ -3,9 +3,9 @@
  * files, their shapes, and the links a question's text holds.
  *
  *   tmp/leetcode/<slug>/   scrape, premium: question.json as its source has it, playgrounds.json,
- *                          images.json, and the images, named by a hash of their URL; then
- *                          html to markdown (outside this repo) adds each text's Markdown
- *   tmp/questions/<slug>/  package: question.json, its links pointing at the images beside it
+ *                          images.json, and the images, named by a hash of their URL
+ *   tmp/questions/<slug>/  package: question.json, each text with its Markdown and its links
+ *                          pointing at the images beside it
  */
 
 import path from "node:path";
@@ -66,13 +66,16 @@ const FetchedSchema = z.strictObject({
 	communitySolutions: z.array(CommunitySolutionSchema),
 }) satisfies z.ZodType<leetcode.Question & { communitySolutions: leetcode.CommunitySolution[] }>;
 
-/** A statement once converted (html to markdown, outside this repo): its HTML, and as Markdown. */
+/** A statement as package writes it: its HTML, and as Markdown. */
 const StatementSchema = z.strictObject({ html: z.string(), md: z.string() });
 
-/** A solution once converted: as fetched, and as tidied Markdown. */
+/** A solution as package writes it: as fetched, and as tidied Markdown. */
 const SolutionSchema = z.strictObject({ original: z.string(), md: z.string() });
 
-/** A question as question.json holds it: as fetched, or converted, text by text. */
+/**
+ * A question as tmp/leetcode's question.json holds it: as fetched, text by text, or as converted
+ * there by the conversion package now runs, whose Markdown it writes anew.
+ */
 export const QuestionSchema = FetchedSchema.extend({
 	statement: z.union([z.string(), StatementSchema]),
 	officialSolution: z.union([z.string(), SolutionSchema]).nullable(),
@@ -84,7 +87,7 @@ export const QuestionSchema = FetchedSchema.extend({
 /** See QuestionSchema. */
 export type Question = z.output<typeof QuestionSchema>;
 
-/** A question converted whole, as package and indexing need it. */
+/** A question as package writes it, and indexing reads it. */
 export const ConvertedSchema = FetchedSchema.extend({
 	statement: StatementSchema,
 	officialSolution: SolutionSchema.nullable(),

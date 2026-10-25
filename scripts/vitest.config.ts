@@ -8,9 +8,13 @@ export default defineConfig({
 	test: {
 		coverage: {
 			provider: "v8",
-			// The libraries the vault's pull runs on; the commands themselves (src/*.ts) are run, not
-			// unit tested.
-			include: ["src/lib/env.ts", "src/lib/pull.ts", "src/lib/resolve.ts"],
+			// The libraries the commands run on; the commands themselves are run, not unit tested.
+			include: [
+				"src/lib/env.ts",
+				"src/lib/pull.ts",
+				"src/lib/resolve.ts",
+				"src/leetcode/markdown.ts",
+			],
 			/** Every line is tested; the run fails below 100%. */
 			thresholds: { 100: true },
 		},
