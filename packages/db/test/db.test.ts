@@ -15,7 +15,6 @@ function insertAssessment(id: string, title: string, createdAt: number) {
 		focus: title,
 		tags: "[]",
 		rubric: "[]",
-		dataFiles: "[]",
 		createdAt,
 		updatedAt: createdAt,
 	});

@@ -9,7 +9,7 @@ import {
 	MAX_ASSESSMENT_TITLE_LENGTH,
 	TAGS,
 } from "@xhire/db/schemas";
-import { ExternalLink, EyeOff, Paperclip, Trash2 } from "lucide-react";
+import { ExternalLink, EyeOff, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -244,14 +244,13 @@ function Failed({ show }: { show: boolean }) {
 
 /**
  * The properties beside the document: where it stands and what it tests; what recruiters filter
- * and weigh it by; then its files, the jobs using it and where it came from.
+ * and weigh it by; then the jobs using it and where it came from.
  */
 function EditorProperties({ editing, usage }: { editing: Editing; usage: CuratedUsage }) {
 	const t = useTranslations("assessment");
 
-	/** A new one, not yet saved, has no files and no source. */
+	/** A new one, not yet saved, has no source. */
 	const { row } = editing;
-	const files = row === null ? [] : row.dataFiles;
 	const url = row === null ? null : row.url;
 
 	return (
@@ -265,7 +264,6 @@ function EditorProperties({ editing, usage }: { editing: Editing; usage: Curated
 				<TagsField editing={editing} />
 			</PropertyRows>
 			<PropertyRows>
-				<FilesProperty files={files} />
 				<UsageProperty usage={usage} />
 				<SourceProperty url={url} />
 			</PropertyRows>
@@ -411,30 +409,6 @@ function TagsField({ editing: { form } }: { editing: Editing }) {
 				creatable={false}
 			/>
 		</Property>
-	);
-}
-
-/** The data files candidates receive with the brief; nothing while there are none. */
-function FilesProperty({ files }: { files: string[] }) {
-	const t = useTranslations("assessment");
-	if (files.length === 0) return null;
-	return (
-		<Property label={t("files")} layout="stack">
-			<ul className="flex flex-col gap-1">
-				{files.map((path) => (
-					<File key={path} path={path} />
-				))}
-			</ul>
-		</Property>
-	);
-}
-
-function File({ path }: { path: string }) {
-	return (
-		<li dir="ltr" className="flex h-8 items-center gap-2 px-2 text-body-md text-ink">
-			<Paperclip className="size-4 shrink-0 text-mute" aria-hidden />
-			<span className="truncate">{path}</span>
-		</li>
 	);
 }
 

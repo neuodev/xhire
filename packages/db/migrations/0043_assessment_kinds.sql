@@ -44,9 +44,6 @@ CREATE TABLE assessments_new (
 	tags TEXT NOT NULL CHECK (json_valid(tags) AND json_type(tags) = 'array'),
 	-- What we grade, as JSON, in order; never shown to the candidate. [] while none is written.
 	rubric TEXT NOT NULL CHECK (json_valid(rubric) AND json_type(rubric) = 'array'),
-	-- The data files the candidate receives, as JSON paths in its folder: ["data/sales.csv"]; []
-	-- when there are none.
-	data_files TEXT NOT NULL CHECK (json_valid(data_files) AND json_type(data_files) = 'array'),
 	-- Whether a curated one reaches recruiters: 'draft' or 'published'.
 	status TEXT CHECK (status IN ('draft', 'published')),
 	-- A curated one's folder, locally and in R2: sticky-notes-board; null for one we wrote.
@@ -63,14 +60,12 @@ CREATE TABLE assessments_new (
 	based_on TEXT REFERENCES assessments_new (id),
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL,
-	-- A curated one has a status, a folder and url together, files only in a folder, and once
-	-- published all recruiters need; a custom one has an owner and a maker, and none of curated's
-	-- own columns.
+	-- A curated one has a status, a folder and url together, and once published all recruiters
+	-- need; a custom one has an owner and a maker, and none of curated's own columns.
 	CHECK (
 		CASE kind
 			WHEN 'curated' THEN org_id IS NULL AND created_by IS NULL AND based_on IS NULL
 				AND status IS NOT NULL AND (slug IS NULL) = (url IS NULL)
-				AND (slug IS NOT NULL OR json_array_length(data_files) = 0)
 				AND (
 					status = 'draft'
 					OR (
@@ -91,13 +86,13 @@ CREATE TABLE assessments_new (
 --   270 → (270 + 59) / 60 × 60 = 300 (5 h);  240 stays 240;  2790 → 1200 (20 h)
 INSERT INTO assessments_new (
 	id, kind, title, focus, instructions, duration_minutes, category, difficulty, tags, rubric,
-	data_files, status, slug, url, quality, org_id, created_by, based_on, created_at, updated_at
+	status, slug, url, quality, org_id, created_by, based_on, created_at, updated_at
 )
 SELECT
 	id, CASE WHEN org_id IS NULL THEN 'curated' ELSE 'custom' END, title, focus, instructions,
 	MIN(1200, (duration_minutes + 59) / 60 * 60), category, difficulty, coalesce(tags, '[]'),
-	coalesce(rubric, '[]'), coalesce(data_files, '[]'), status, slug, url, quality, org_id,
-	created_by, based_on, created_at, updated_at
+	coalesce(rubric, '[]'), status, slug, url, quality, org_id, created_by, based_on, created_at,
+	updated_at
 FROM assessments;
 
 DROP TABLE assessments;
