@@ -23,6 +23,11 @@ export function newSha256(): string {
 	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** A word no other test uses, so a search for it finds only the calling test's rows. */
+export function newWord(): string {
+	return `zq${crypto.randomUUID().slice(0, 8)}`;
+}
+
 export function newUserId(): UserId {
 	return UserIdSchema.parse(clerkId("user_"));
 }

@@ -1,9 +1,10 @@
 import type { OrgId, UserId } from "@xhire/common";
-import { type Compilable, type ExpressionBuilder, sql } from "kysely";
+import { type Compilable, type ExpressionBuilder, sql, type UnknownRow } from "kysely";
 import { z } from "zod";
 
 import { batch, db, rowid, type Tables } from "@/db";
-import { visibleTo } from "@/models/assessments";
+import { listedTo, visibleTo } from "@/models/assessments";
+import { copyAssessment } from "@/models/assessments/edits";
 import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
 import {
@@ -23,8 +24,17 @@ import { type Location, LocationSchema } from "@/schemas/locations";
 import { json } from "@/schemas/names";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
+/** A job's assessment as its details read it: what it tests. */
 const FocusSchema = z.strictObject({ focus: z.string() });
-const RubricSchema = z.strictObject({ rubric: json(z.array(z.string())).nullable() });
+
+/** A job's assessment as publishing reads it: its owner (null for ours) and its checks. */
+const GradingSchema = z.strictObject({
+	orgId: z.string().nullable(),
+	rubric: json(z.array(z.string())).nullable(),
+});
+
+/** How many checks a job's assessment grades against, and whether it is one of ours. */
+type Grading = { checks: number; ours: boolean };
 
 /** A skill row with the job it belongs to, as a page of jobs reads them. */
 const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
@@ -452,28 +462,60 @@ export class Jobs {
 		const job = await this.get(orgId, id);
 		if (job === null || job.status !== "draft") return null;
 
-		const [skills, checks] = await Promise.all([
+		const [skills, grading] = await Promise.all([
 			this.skills(id),
-			this.checks(orgId, job.assessmentId),
+			this.grading(orgId, job.assessmentId),
 		]);
 		// A remote job open anywhere has no location.
 		const missing: Missing[] = PUBLISH_FIELDS.filter(
 			(key) => job[key] === null && !(key === "locationId" && job.workplace === "remote"),
 		);
 		if (skills.length === 0) missing.push("skills");
-		if (checks === 0) missing.push("rubric");
+		if (grading?.checks === 0) missing.push("rubric");
 		if (missing.length > 0) return { published: false, missing };
 
-		const now = Date.now();
-		const row = await db
-			.updateTable("jobs")
-			.set({ status: "open", publishedAt: now, updatedAt: now })
-			.where(isOwnDraft({ orgId, id }))
-			.returningAll()
-			.executeTakeFirst();
-		// Published by a concurrent call between the read above and this write.
+		const row = await this.open(job, grading?.ours === true);
+		// A concurrent call published it, or changed its assessment, since the read.
 		if (row === undefined) return null;
 		return { published: true, job: JobSchema.parse(row) };
+	}
+
+	/**
+	 * Opens the draft as read; undefined if it changed since. One of ours is first copied into the
+	 * company's own, which the job then uses, so our edits never reach its candidates.
+	 */
+	private async open(job: Job, ours: boolean): Promise<UnknownRow | undefined> {
+		const now = Date.now();
+		const opened = { status: "open", publishedAt: now, updatedAt: now } as const;
+		const scope = { orgId: job.orgId, id: job.id };
+		/** The company's own, or none: the job opens as it is. */
+		if (!ours || job.assessmentId === null)
+			return db
+				.updateTable("jobs")
+				.set(opened)
+				.where(isOwnDraft(scope))
+				.returningAll()
+				.executeTakeFirst();
+
+		/** Ours: the copy, then the job opened on it, in one batch, only while the job still uses ours. */
+		const copy = crypto.randomUUID();
+		const [, open] = await batch([
+			copyAssessment({
+				scope: { orgId: job.orgId, jobId: job.id },
+				createdBy: job.createdBy,
+				source: job.assessmentId,
+				basedOn: job.assessmentId,
+				id: copy,
+				now,
+			}),
+			db
+				.updateTable("jobs")
+				.set({ ...opened, assessmentId: copy })
+				.where(isOwnDraft(scope))
+				.where("assessmentId", "=", job.assessmentId)
+				.returningAll(),
+		]);
+		return open?.rows.at(0);
 	}
 
 	/**
@@ -512,17 +554,17 @@ export class Jobs {
 		return FocusSchema.parse(row).focus;
 	}
 
-	/** How many checks the job's assessment grades against; null for a job with none. */
-	private async checks(orgId: OrgId, id: string | null): Promise<number | null> {
+	/** The job's assessment's checks, and whether it is one of ours; null for none. */
+	private async grading(orgId: OrgId, id: string | null): Promise<Grading | null> {
 		if (id === null) return null;
 		const row = await db
 			.selectFrom("assessments")
-			.select("rubric")
+			.select(["orgId", "rubric"])
 			.where("id", "=", id)
 			.where(visibleTo(orgId))
 			.executeTakeFirst();
-		const { rubric } = RubricSchema.parse(row);
-		return rubric === null ? 0 : rubric.length;
+		const { orgId: owner, rubric } = GradingSchema.parse(row);
+		return { checks: rubric === null ? 0 : rubric.length, ours: owner === null };
 	}
 }
 
@@ -549,7 +591,7 @@ function usableLocation(orgId: OrgId, locationId: string | null) {
 	return locationsAvailable(orgId, locationId);
 }
 
-/** A job may point only at an assessment it can see: its organization's own or a curated one. */
+/** A job may be given only an assessment its organization can choose (see listedTo). */
 function canUseAssessment(orgId: OrgId, assessmentId: string | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof assessmentId !== "string") return eb.lit(true);
@@ -558,7 +600,7 @@ function canUseAssessment(orgId: OrgId, assessmentId: string | null | undefined)
 				.selectFrom("assessments")
 				.select("id")
 				.where("id", "=", assessmentId)
-				.where(visibleTo(orgId)),
+				.where(listedTo(orgId)),
 		);
 	};
 }

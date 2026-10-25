@@ -35,7 +35,7 @@ function clerkId(prefix: string): string {
 /** A curated backend assessment with one check, indexed: what a job needs to be published. */
 export async function graded(): Promise<string> {
 	const id = crypto.randomUUID();
-	await models.assessments.upsertCurated([
+	await models.curated.add([
 		{
 			id,
 			slug: `rate-limiter-${id}`,
