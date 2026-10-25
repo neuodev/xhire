@@ -10,10 +10,12 @@
 			"@test/*": ["./*"]
 		}
 	},
-	// cloudflare-env.d.ts types the bindings from worker.ts, whose build output opennext.d.ts types.
+	// cloudflare-env.d.ts types the bindings from worker.ts, whose build output opennext.d.ts types;
+	// next-env.d.ts types what Next imports, stylesheets among them.
 	"include": [
 		"./**/*.ts",
 		"./**/*.tsx",
+		"../next-env.d.ts",
 		"../cloudflare-env.d.ts",
 		"../opennext.d.ts",
 		"../vitest.config.ts"
