@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isArabic, kebab, orNull, searchable, westernDigits } from "@/text";
+import { applyEdits, isArabic, kebab, orNull, searchable, westernDigits } from "@/text";
 
 describe("westernDigits", () => {
 	it("turns Arabic-Indic and Persian digits into Western ones", () => {
@@ -70,5 +70,51 @@ describe("isArabic", () => {
 		expect(isArabic("مدينة نصر")).toBe(true);
 		expect(isArabic("Nasr City مدينة")).toBe(true);
 		expect(isArabic("Nasr City")).toBe(false);
+	});
+});
+
+describe("applyEdits", () => {
+	/** A brief's line, as an assessment's starts. */
+	const brief = "Limit each client to 10 requests a second.";
+
+	it("makes each edit in order, to the text the ones before it left", () => {
+		expect(
+			applyEdits(brief, [
+				{ oldText: "10", newText: "20" },
+				{ oldText: "20 requests", newText: "20 calls" },
+				{ oldText: " a second", newText: "" },
+			]),
+		).toEqual({ applied: true, text: "Limit each client to 20 calls." });
+	});
+
+	it("keeps the new text as written, $& included", () => {
+		expect(applyEdits("a-b", [{ oldText: "-", newText: "$&" }])).toEqual({
+			applied: true,
+			text: "a$&b",
+		});
+	});
+
+	it("names the first edit whose old text is missing, and makes none after it", () => {
+		expect(
+			applyEdits(brief, [
+				{ oldText: "10", newText: "20" },
+				{ oldText: "10", newText: "30" },
+				{ oldText: "a minute", newText: "an hour" },
+			]),
+		).toEqual({ applied: false, index: 1, reason: "not-found" });
+	});
+
+	it("refuses old text that occurs more than once, overlapping or empty", () => {
+		expect(applyEdits("a b a", [{ oldText: "a", newText: "c" }])).toEqual({
+			applied: false,
+			index: 0,
+			reason: "repeated",
+		});
+		expect(applyEdits("aaa", [{ oldText: "aa", newText: "b" }])).toMatchObject({
+			reason: "repeated",
+		});
+		expect(applyEdits("abc", [{ oldText: "", newText: "x" }])).toMatchObject({
+			reason: "repeated",
+		});
 	});
 });

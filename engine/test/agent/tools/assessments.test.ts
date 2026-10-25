@@ -1,5 +1,6 @@
 import { session } from "@test/agent/fixtures";
 import { graded, memoryDb } from "@test/db";
+import type { TextEdit } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -99,5 +100,67 @@ describe("edit-assessment", () => {
 		await expect(editAssessment.run(context, { jobId, title: "Ours" })).rejects.toThrow(
 			"choose one first",
 		);
+		await expect(
+			editAssessment.run(context, { jobId, edits: [{ oldText: "10", newText: "20" }] }),
+		).rejects.toThrow("choose one first");
+	});
+
+	it("edits the brief by exact text, and returns the assessment without it", async () => {
+		const { context, jobId } = await chosen();
+
+		const { assessment } = await editAssessment.run(context, {
+			jobId,
+			edits: [
+				{ oldText: "10 requests", newText: "20 requests" },
+				{ oldText: "## Context\n\n", newText: "" },
+			],
+		});
+
+		if (assessment === null) throw new Error("The draft lost its assessment");
+		expect(assessment).not.toHaveProperty("instructions");
+		expect(await models.assessments.get(context.session.orgId, assessment.id)).toMatchObject({
+			instructions: "Limit each client to 20 requests a second.",
+		});
+	});
+
+	it("saves none of the edits when one does not apply", async () => {
+		const { context, jobId, id } = await chosen();
+		const edit = (edits: TextEdit[]) => editAssessment.run(context, { jobId, edits });
+
+		await expect(
+			edit([
+				{ oldText: "10", newText: "20" },
+				{ oldText: "a minute", newText: "an hour" },
+			]),
+		).rejects.toThrow("Edit 2's oldText is not in the brief");
+		await expect(edit([{ oldText: "e", newText: "E" }])).rejects.toThrow("more than once");
+		await expect(
+			edit([{ oldText: "## Context\n\nLimit each client to 10 requests a second.", newText: "" }]),
+		).rejects.toThrow("leave the brief empty");
+
+		expect(await models.jobs.get(context.session.orgId, jobId)).toMatchObject({ assessmentId: id });
+		expect(await models.assessments.get(context.session.orgId, id)).toMatchObject({
+			instructions: "## Context\n\nLimit each client to 10 requests a second.",
+		});
+	});
+
+	it("refuses the brief sent both whole and as edits", async () => {
+		const { context, jobId } = await chosen();
+
+		await expect(
+			editAssessment.run(context, {
+				jobId,
+				instructions: "A new brief.",
+				edits: [{ oldText: "10", newText: "20" }],
+			}),
+		).rejects.toThrow("not both");
 	});
 });
+
+/** A recruiter's draft that has chosen one of ours, and that assessment's id. */
+async function chosen() {
+	const { context, jobId } = await draft();
+	const id = await graded();
+	await chooseAssessment.run(context, { jobId, assessmentId: id });
+	return { context, jobId, id };
+}
