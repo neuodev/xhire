@@ -1,4 +1,4 @@
-import type { AssessmentSummary, Job } from "@xhire/db/schemas";
+import { type AssessmentSummary, type Job, MINUTES_PER_HOUR } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
 /** How hard an assessment is: easy, medium or hard. */
@@ -6,9 +6,6 @@ type Difficulty = NonNullable<AssessmentSummary["difficulty"]>;
 
 /** What an assessment is about: backend, frontend… */
 type Category = NonNullable<AssessmentSummary["category"]>;
-
-/** Minutes in an hour, to read a duration in both. */
-const MINUTES_PER_HOUR = 60;
 
 /** The seniority each difficulty fits, whose label names it: hard reads "Senior". */
 const LEVELS: Record<Difficulty, NonNullable<Job["seniority"]>> = {
@@ -22,18 +19,12 @@ export function useLabels() {
 	const t = useTranslations();
 	return {
 		/**
-		 * A duration in minutes, in hours and minutes with Western digits:
-		 *   390 → 390 / 60 = 6 h, 390 % 60 = 30 min → "6 h 30 min"
-		 *   420 → "7 h";  30 → "30 min"
+		 * A duration, kept in minutes and always whole hours, in hours with Western digits:
+		 *   420 → 420 / 60 = 7 → "7 h"
 		 */
-		duration(total: number): string {
-			const hours = Math.floor(total / MINUTES_PER_HOUR);
-			const minutes = total % MINUTES_PER_HOUR;
-			const inHours = t("assessment.duration.hours", { count: hours, shown: String(hours) });
-			const inMinutes = t("assessment.duration.minutes", { shown: String(minutes) });
-			if (hours === 0) return inMinutes;
-			if (minutes === 0) return inHours;
-			return t("assessment.duration.both", { hours: inHours, minutes: inMinutes });
+		duration(minutes: number): string {
+			const hours = minutes / MINUTES_PER_HOUR;
+			return t("assessment.duration", { count: hours, shown: String(hours) });
 		},
 		/** The seniority a difficulty fits: hard → "Senior". */
 		level: (difficulty: Difficulty) => t(`job.form.seniorities.${LEVELS[difficulty]}`),

@@ -123,7 +123,9 @@ const EditInput = z.strictObject({
 		.describe(
 			"Changes to the brief, made in order, each to the brief as the ones before it left it. All of them are saved, or none.",
 		),
-	durationMinutes: shape.durationMinutes.describe("The time candidates have, in minutes."),
+	durationMinutes: shape.durationMinutes.describe(
+		"The time candidates have, in minutes, as whole hours from 1 to 20: 4 hours is 240.",
+	),
 	rubric: shape.rubric.describe(
 		"Every check we grade submissions against, in order, replacing the list. Candidates never see them; publishing needs at least one.",
 	),

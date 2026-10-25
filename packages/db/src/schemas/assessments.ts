@@ -262,11 +262,14 @@ export const MAX_ASSESSMENT_TITLE_LENGTH = 120;
 /** The most characters in the instructions; our longest has about 9,400. */
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
 
-/** The shortest time an assessment may ask for, in minutes. */
-export const MIN_DURATION_MINUTES = 30;
+/** Minutes in an hour: an assessment's time is whole hours, kept in minutes. */
+export const MINUTES_PER_HOUR = 60;
 
-/** The longest time an assessment may ask for, in minutes: 16 hours. */
-export const MAX_DURATION_MINUTES = 960;
+/** The shortest time an assessment may ask for, in minutes: 1 hour. */
+export const MIN_DURATION_MINUTES = 60;
+
+/** The longest time an assessment may ask for, in minutes: 20 hours. */
+export const MAX_DURATION_MINUTES = 1200;
 
 /**
  * An edit to an assessment: each field it sets replaces what is stored, and those it leaves out are
@@ -278,7 +281,12 @@ export const AssessmentPatchSchema = z.strictObject({
 	title: z.string().trim().min(1).max(MAX_ASSESSMENT_TITLE_LENGTH).optional(),
 	focus: z.string().trim().min(1).optional(),
 	instructions: z.string().trim().min(1).max(MAX_INSTRUCTIONS_LENGTH).optional(),
-	durationMinutes: z.int().min(MIN_DURATION_MINUTES).max(MAX_DURATION_MINUTES).optional(),
+	durationMinutes: z
+		.int()
+		.min(MIN_DURATION_MINUTES)
+		.max(MAX_DURATION_MINUTES)
+		.multipleOf(MINUTES_PER_HOUR)
+		.optional(),
 	rubric: z.array(z.string().trim().min(1).max(MAX_CHECK_LENGTH)).max(MAX_CHECKS).optional(),
 });
 

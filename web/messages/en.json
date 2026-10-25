@@ -1282,13 +1282,14 @@
 		"properties": "Assessment properties",
 		"level": "Level",
 		"time": "Duration",
+		"hours": {
+			"unit": "{count, plural, one {hour} other {hours}}",
+			"less": "1 hour less",
+			"more": "1 hour more"
+		},
 		"category": "Category",
 		"locked": "Candidates have this version, so it can't be edited.",
-		"duration": {
-			"hours": "{shown} h",
-			"minutes": "{shown} min",
-			"both": "{hours} {minutes}"
-		},
+		"duration": "{shown} h",
 		"categories": {
 			"backend": "Backend",
 			"frontend": "Frontend",
