@@ -119,7 +119,7 @@ export class Curated {
 		return UsageSchema.parse(row);
 	}
 
-	/** A new draft of ours with the patch's fields, and no folder or files. */
+	/** A new draft of ours with the patch's fields, and no folder. */
 	async create(patch: CuratedPatch): Promise<CuratedRow> {
 		const now = Date.now();
 		const row = await db
@@ -128,7 +128,6 @@ export class Curated {
 				...columnsOf(NewDraftSchema.parse(patch)),
 				id: crypto.randomUUID(),
 				status: "draft",
-				dataFiles: JSON.stringify([]),
 				createdAt: now,
 				updatedAt: now,
 			})
@@ -207,7 +206,7 @@ export class Curated {
 		if (assessments.length === 0) return 0;
 		const now = Date.now();
 		const results = await batch(
-			assessments.map(({ levels, tags, rubric, dataFiles, ...assessment }) =>
+			assessments.map(({ levels, tags, rubric, ...assessment }) =>
 				db
 					.insertInto("assessments")
 					.values({
@@ -215,7 +214,6 @@ export class Curated {
 						status: "published",
 						tags: JSON.stringify(tags),
 						rubric: JSON.stringify(rubric),
-						dataFiles: JSON.stringify(dataFiles),
 						createdAt: now,
 						updatedAt: now,
 					})
