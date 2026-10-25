@@ -3,6 +3,27 @@
 import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import type { SaveStatus } from "@/hooks/autosave";
+
+/**
+ * Where a form saving itself stands (useFormAutosave), in its page's navbar: quiet until there is
+ * something to say, and red once a save failed, as it needs the writer to act.
+ *   "idle" → nothing;  "saving" → "Saving";  "saved" → "Saved";  "failed" → "Couldn't save"
+ */
+export function SaveNote({ status }: { status: SaveStatus }) {
+	const t = useTranslations("autosave.note");
+	if (status === "idle") return null;
+	return (
+		<span
+			role="status"
+			data-status={status}
+			className="text-body-sm text-mute data-[status=failed]:text-error"
+		>
+			{t(status)}
+		</span>
+	);
+}
+
 /**
  * The spinner inside an input whose value saves itself (see useAutosave), at the end of the
  * text, while it saves. The input holding it is `relative`, with room at its end (pe-9). It sits

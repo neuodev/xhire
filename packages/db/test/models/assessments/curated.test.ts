@@ -123,13 +123,16 @@ describe("Curated.create and update", () => {
 		expect(await assessments.get(orgId, own.id)).toMatchObject({ title: "O" });
 	});
 
-	it("never leaves a published one with nothing to grade, as a draft may be", async () => {
+	it("never empties a published one's text or checks, as a draft's may be", async () => {
 		const published = await curated();
-		const draft = await ours.create({ rubric: ["One check"] });
+		const draft = await ours.create(COMPLETE);
+		const emptied = { title: "", focus: "", instructions: "", rubric: [] } satisfies CuratedPatch;
 
-		expect(await ours.update(published.id, { rubric: [] })).toBeNull();
-		expect(await ours.get(published.id)).toMatchObject({ rubric: published.rubric });
-		expect(await ours.update(draft.id, { rubric: [] })).toMatchObject({ rubric: [] });
+		for (const [field, value] of Object.entries(emptied))
+			expect(await ours.update(published.id, { [field]: value })).toBeNull();
+		const { title, focus, instructions, rubric } = published;
+		expect(await ours.get(published.id)).toMatchObject({ title, focus, instructions, rubric });
+		expect(await ours.update(draft.id, emptied)).toMatchObject(emptied);
 	});
 });
 

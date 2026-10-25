@@ -1,15 +1,14 @@
 "use client";
 
-import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
-import { route, safeAsync } from "@xhire/common";
+import { route } from "@xhire/common";
 import { EyeOff, History, MoreHorizontal, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/common/button";
-import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
+import { ConfirmDialog } from "@/components/common/confirm";
 import { menuItem, menuList, menuPopup } from "@/components/common/select";
 import { Tooltip } from "@/components/common/tooltip";
 import type { LivePost } from "@/components/posts/schema";
@@ -22,12 +21,6 @@ type Confirming = "unpublish" | "delete";
 const RUNS = { unpublish: unpublishPost, delete: deletePost } satisfies Record<
 	Confirming,
 	(post: { id: string }) => Promise<null>
->;
-
-/** The look of each confirmation's button: red for what cannot be undone. "delete" → "danger". */
-const LOOKS = { unpublish: "primary", delete: "danger" } as const satisfies Record<
-	Confirming,
-	string
 >;
 
 /**
@@ -119,9 +112,9 @@ function UnpublishItem({ live, onClick }: { live: LivePost | null; onClick(): vo
 }
 
 /**
- * Asks once before taking the post off the blog or deleting it, saying what follows, then does
- * it: unpublished, the editor hears of it (onDone); deleted, the page goes back to the list of
- * posts. A failure says so in the dialog.
+ * Asks once before taking the post off the blog or deleting it (ConfirmDialog), then does it:
+ * unpublished, the editor hears of it (onDone); deleted, the page goes back to the list of posts,
+ * still busy until it shows.
  */
 function Confirm({
 	postId,
@@ -137,10 +130,6 @@ function Confirm({
 	const t = useTranslations("admin.blog.editor.manage");
 	const router = useRouter();
 
-	/** Where the confirmed action stands: `busy` until it is answered, `failed` once it failed. */
-	const [busy, setBusy] = useState(false);
-	const [failed, setFailed] = useState(false);
-
 	/**
 	 * The last one asked, so the dialog keeps its words while it closes: Delete asked, then
 	 * cancelled, `confirming` goes null at once, but the dialog fades out still saying Delete.
@@ -150,80 +139,27 @@ function Confirm({
 	const [shown, setShown] = useState<Confirming>("unpublish");
 	if (confirming !== null && confirming !== shown) setShown(confirming);
 
-	/** That it did not go through: no longer busy, and the dialog says so, open for a retry. */
-	function fail() {
-		setBusy(false);
-		setFailed(true);
-	}
-
-	/**
-	 * Runs what was asked (RUNS), then closes the dialog through onDone; a deleted post's page is
-	 * gone, so it goes back to the list of posts instead, still busy until the list shows.
-	 */
-	async function confirm() {
-		/** Busy from the click, and the last failure cleared, as this try starts afresh. */
-		setBusy(true);
-		setFailed(false);
-		const done = await safeAsync(() => RUNS[shown]({ id: postId }));
-		if (done.errored()) return fail();
-
-		/** Done: back to the list after a delete; else no longer busy, and the editor told. */
-		if (shown === "delete") return router.push(route("adminBlog"));
-		setBusy(false);
+	/** Runs what was asked (RUNS), then goes back to the list after a delete, or tells the editor. */
+	async function confirm(): Promise<boolean> {
+		await RUNS[shown]({ id: postId });
+		if (shown === "delete") {
+			router.push(route("adminBlog"));
+			return true;
+		}
 		onDone(shown);
-	}
-
-	/**
-	 * Closing the dialog (Cancel, Escape, the backdrop) cancels it and forgets its failure; not
-	 * while the action runs, which it would leave unanswered.
-	 */
-	function onOpenChange(open: boolean) {
-		if (open || busy) return;
-		setFailed(false);
-		onCancel();
+		return true;
 	}
 
 	return (
-		<AlertDialog.Root open={confirming !== null} onOpenChange={onOpenChange}>
-			<AlertDialog.Portal>
-				<AlertDialog.Backdrop className={dialogBackdrop} />
-				<AlertDialog.Popup className={dialogPopup}>
-					<AlertDialog.Title className="text-heading-md text-ink">
-						{t(`${shown}Title`)}
-					</AlertDialog.Title>
-					<AlertDialog.Description className="-mt-2 text-body-md text-body">
-						{t(`${shown}Description`)}
-					</AlertDialog.Description>
-					<Failed show={failed} />
-					<div className="flex justify-end gap-2">
-						<AlertDialog.Close
-							disabled={busy}
-							render={<Button variant="ghost" track={`cancel-${shown}-post`} />}
-						>
-							{t("cancel")}
-						</AlertDialog.Close>
-						<Button
-							variant={LOOKS[shown]}
-							track={`confirm-${shown}-post`}
-							busy={busy}
-							onClick={confirm}
-						>
-							{t(shown)}
-						</Button>
-					</div>
-				</AlertDialog.Popup>
-			</AlertDialog.Portal>
-		</AlertDialog.Root>
-	);
-}
-
-/** That the last try failed, in the dialog. */
-function Failed({ show }: { show: boolean }) {
-	const t = useTranslations("admin.blog.editor.manage");
-	if (!show) return null;
-	return (
-		<p role="alert" className="text-body-sm text-error">
-			{t("failed")}
-		</p>
+		<ConfirmDialog
+			open={confirming !== null}
+			title={t(`${shown}Title`)}
+			description={t(`${shown}Description`)}
+			action={t(shown)}
+			danger={shown === "delete"}
+			track={`${shown}-post`}
+			onConfirm={confirm}
+			onClose={onCancel}
+		/>
 	);
 }

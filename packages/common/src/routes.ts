@@ -74,6 +74,13 @@ export const ROUTES = {
 	adminVaultLog: "/admin/vault/log",
 	adminSettings: "/admin/settings",
 	/**
+	 * Our assessments, a new one (saving nothing until something is written, then moving to its
+	 * own), and one's editor.
+	 */
+	adminAssessments: "/admin/assessments",
+	adminNewAssessment: "/admin/assessments/new",
+	adminAssessment: "/admin/assessments/:id",
+	/**
 	 * Our blog's posts, a new post (saving nothing until something is written, then moving to the
 	 * post's own), one post's editor, and the tokens other apps publish to it with.
 	 */

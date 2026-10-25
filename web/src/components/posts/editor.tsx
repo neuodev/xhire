@@ -3,6 +3,7 @@
 import { LOCALES, type Locale, route, safeAsync } from "@xhire/common";
 import {
 	MAX_DESCRIPTION_LENGTH,
+	MAX_TAGS,
 	MAX_TITLE_LENGTH,
 	type PostSummary,
 	type PostText,
@@ -17,7 +18,9 @@ import { inLanguage } from "@/blog/posts";
 import type { PostProblems } from "@/blog/publish";
 import { slugOf } from "@/blog/slug";
 import { Button } from "@/components/common/button";
+import { StatusValue } from "@/components/common/document";
 import { control, textDirection } from "@/components/common/input";
+import { SaveNote } from "@/components/common/saving";
 import { type Filled, SampleCommands } from "@/components/dev/fill";
 import { Navbar } from "@/components/navbar";
 import { AuthorsProperty } from "@/components/posts/authors";
@@ -39,7 +42,7 @@ import {
 	Writer,
 	type WriterHandle,
 } from "@/components/posts/writer";
-import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
+import { useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { createPost, savePost } from "@/server/posts";
 
@@ -400,13 +403,10 @@ function StatusProperty({ live }: { live: LivePost | null }) {
 
 	return (
 		<Property label={t("editor.status")}>
-			<span
-				data-status={status}
-				className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink before:size-2 before:shrink-0 before:rounded-full before:bg-faint data-[status=published]:before:bg-link data-[status=scheduled]:before:bg-warning"
-			>
+			<StatusValue status={status}>
 				{t(`status.${status}`)}
 				<StatusDate status={status} publishAt={publishAt} />
-			</span>
+			</StatusValue>
 		</Property>
 	);
 }
@@ -450,29 +450,6 @@ const STATUS_DATES = {
 	scheduled: { hour: "numeric", minute: "2-digit" },
 	published: { year: "numeric" },
 } as const;
-
-/**
- * Where saving stands, in the navbar: quiet until there is something to say.
- *   "idle" → nothing;  "saving" → "Saving…", muted;  "failed" → its message, in red
- */
-function SaveNote({ status }: { status: SaveStatus }) {
-	const t = useTranslations("admin.blog.editor");
-	if (status === "idle") return null;
-
-	/** A failed save is said in red, as it needs the writer to act. */
-	if (status === "failed")
-		return (
-			<span role="status" className="text-body-sm text-error">
-				{t("failed")}
-			</span>
-		);
-
-	return (
-		<span role="status" className="text-body-sm text-mute">
-			{t(status)}
-		</span>
-	);
-}
 
 /** The language's title, as the page's heading: written in place, a sample until there is one. */
 function TitleField() {
@@ -816,6 +793,8 @@ function TagsField({ suggestions }: { suggestions: string[] }) {
 				value={textOf(form.state, locale).tags}
 				suggestions={suggestions}
 				onChange={(tags) => setText({ tags })}
+				track="edit-post-tags"
+				max={MAX_TAGS}
 			/>
 		</div>
 	);

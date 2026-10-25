@@ -1,6 +1,5 @@
 import { LOCALES, route } from "@xhire/common";
 import { hasChanges, type PostSummary, postStatus } from "@xhire/db/schemas";
-import { CircleCheck, CircleDashed, Clock } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
@@ -12,9 +11,9 @@ import {
 	ListHeader,
 	ListNone,
 	ListRows,
+	RowStatus,
 	rowVariants,
 } from "@/components/common/list";
-import { Tooltip } from "@/components/common/tooltip";
 import { NewPost } from "@/components/posts/create";
 import { toLocale } from "@/i18n/config";
 
@@ -116,7 +115,9 @@ function Rows({ posts, now }: { posts: PostSummary[]; now: number }) {
  * written in; and the day it was last changed.
  */
 function PostRow({ post, now }: { post: PostSummary; now: number }) {
+	const t = useTranslations("admin.blog.status");
 	const format = useFormatter();
+	const status = postStatus(post, now);
 	return (
 		<li>
 			<Link
@@ -124,7 +125,7 @@ function PostRow({ post, now }: { post: PostSummary; now: number }) {
 				data-track="open-post"
 				className={rowVariants()}
 			>
-				<StatusIcon status={postStatus(post, now)} />
+				<RowStatus status={status} label={t(status)} />
 				<Title post={post} />
 				<span dir="ltr" className="min-w-0 flex-1 truncate text-body-sm text-faint">
 					/blog/{post.slug}
@@ -140,25 +141,6 @@ function PostRow({ post, now }: { post: PostSummary; now: number }) {
 				</span>
 			</Link>
 		</li>
-	);
-}
-
-/** Each status's icon, as Linear marks an issue's: dashed for a draft, a clock, a check. */
-const STATUS_ICONS = { draft: CircleDashed, scheduled: Clock, published: CircleCheck };
-
-/** Where the post stands, as its icon, named by its tooltip. */
-function StatusIcon({ status }: { status: PostStatus }) {
-	const t = useTranslations("admin.blog.status");
-	const Icon = STATUS_ICONS[status];
-	return (
-		<Tooltip content={t(status)}>
-			<span
-				data-status={status}
-				className="flex shrink-0 text-mute data-[status=published]:text-link data-[status=scheduled]:text-warning"
-			>
-				<Icon className="size-4" aria-label={t(status)} />
-			</span>
-		</Tooltip>
 	);
 }
 

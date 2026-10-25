@@ -2,7 +2,7 @@
 
 import { Combobox } from "@base-ui/react/combobox";
 import { searchable } from "@xhire/common";
-import { MAX_TAG_LENGTH, MAX_TAGS } from "@xhire/db/schemas";
+import { MAX_TAG_LENGTH } from "@xhire/db/schemas";
 import { Check, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
@@ -16,7 +16,8 @@ import { menuItem, menuList, menuPopup } from "@/components/common/select";
  * change them. The menu filters as it is typed in; it lists the tags the blog uses in this
  * language (`suggestions`), each with a checkbox, the chosen ones first and checked, so a tag is
  * added or removed with a click; text spelled as none of them offers itself as a new tag. While
- * the blog uses none and nothing is typed, a line says so. Up to MAX_TAGS:
+ * the blog uses none and nothing is typed, a line says so. Up to `max`, when given.
+ * Without `creatable` (an assessment's, from a fixed list), only the suggestions are offered.
  *   Hiring chosen, nothing typed → ☑ Hiring, ☐ Interviews, ☐ Salaries
  *   Hiring chosen, "rem" typed   → ☐ Remote work, + Add "rem"
  */
@@ -25,34 +26,49 @@ export function TagsProperty({
 	value,
 	suggestions,
 	onChange,
+	track,
+	max,
+	creatable = true,
 }: {
 	id: string;
 	value: string[];
-	suggestions: string[];
+	suggestions: readonly string[];
 	onChange(tags: string[]): void;
+	track: string;
+	max?: number;
+	creatable?: boolean;
 }) {
 	const t = useTranslations("admin.blog.editor");
 	const [text, setText] = useState("");
 	const highlighted = useRef<string | undefined>(undefined);
 	const row = useRef<HTMLDivElement>(null);
-	const entries = menuTags({ value, suggestions, text });
+	const entries = menuTags({ value, suggestions, text, creatable });
 
+	/**
+	 * The search's sample, and what the menu says while it lists nothing: the blog's, inviting a
+	 * new tag; a fixed list's, one of its own and that nothing matches.
+	 */
+	const placeholder = creatable ? t("tagsPlaceholder") : suggestions.at(0);
+	const empty = creatable ? t("noTags") : t("noTagMatches");
+
+	/** Takes the tags chosen; one more than `max` is refused, a removal never is. */
 	function choose(chosen: string[]) {
-		if (chosen.length > MAX_TAGS) return;
+		if (max !== undefined && chosen.length > Math.max(value.length, max)) return;
 		onChange(chosen);
 	}
 
+	/** Keeps what is typed to search, not the label of a tag just picked. */
 	function type(typed: string, details: Combobox.Root.ChangeEventDetails) {
 		if (details.reason === "item-press") return;
 		setText(typed.slice(0, MAX_TAG_LENGTH));
 	}
 
-	// Enter with nothing highlighted adds the text as it is, as the + Add row would.
+	/** Enter with nothing highlighted adds the text as it is, as the + Add row would. */
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
 		if (event.key !== "Enter") return;
 		event.preventDefault();
 		const typed = text.trim();
-		if (highlighted.current !== undefined || typed === "") return;
+		if (!creatable || highlighted.current !== undefined || typed === "") return;
 		if (!value.some((tag) => sameTag(tag, typed))) choose([...value, typed]);
 		setText("");
 	}
@@ -74,7 +90,7 @@ export function TagsProperty({
 			<div ref={row}>
 				<Combobox.Trigger
 					id={id}
-					data-track="edit-post-tags"
+					data-track={track}
 					className="group flex max-w-full flex-wrap items-center gap-1.5 rounded-sm text-start outline-none focus-visible:ring-2 focus-visible:ring-hairline"
 				>
 					{value.map((tag) => (
@@ -91,7 +107,7 @@ export function TagsProperty({
 					<Combobox.Popup className={menuPopup}>
 						<div className="flex items-center border-b border-hairline px-3">
 							<Combobox.Input
-								placeholder={t("tagsPlaceholder")}
+								placeholder={placeholder}
 								aria-label={t("searchTags")}
 								dir={textDirection(text)}
 								onKeyDown={onKeyDown}
@@ -99,7 +115,7 @@ export function TagsProperty({
 							/>
 						</div>
 						<Combobox.Empty className="px-3 py-4 text-body-sm text-mute empty:hidden">
-							{t("noTags")}
+							{empty}
 						</Combobox.Empty>
 						<Combobox.List className={menuList}>
 							{(tag: string) => (
@@ -120,25 +136,28 @@ function sameTag(a: string, b: string): boolean {
 
 /**
  * What the menu lists for the text typed: the chosen tags it matches, then the blog's other tags
- * it matches, then, when none is spelled as typed, the text as a new tag.
+ * it matches, then, when it is `creatable` and none is spelled as typed, the text as a new tag.
  *   chosen [Hiring], suggestions [Hiring, Interviews], "int" → [Interviews, "int"]
  *   chosen [Hiring], "hiring"                               → [Hiring]
+ *   not creatable, "int"                                    → [Interviews]
  */
 function menuTags({
 	value,
 	suggestions,
 	text,
+	creatable,
 }: {
 	value: string[];
-	suggestions: string[];
+	suggestions: readonly string[];
 	text: string;
+	creatable: boolean;
 }): string[] {
 	const typed = text.trim();
 	const query = searchable(typed);
 	const matches = (tag: string) => searchable(tag).includes(query);
 	const others = suggestions.filter((tag) => !value.some((chosen) => sameTag(chosen, tag)));
 	const listed = [...value.filter(matches), ...others.filter(matches)];
-	if (query === "" || listed.some((tag) => sameTag(tag, typed))) return listed;
+	if (!creatable || query === "" || listed.some((tag) => sameTag(tag, typed))) return listed;
 	return [...listed, typed];
 }
 
@@ -150,7 +169,7 @@ function isNewTag({
 }: {
 	tag: string;
 	value: string[];
-	suggestions: string[];
+	suggestions: readonly string[];
 }): boolean {
 	return ![...value, ...suggestions].some((known) => sameTag(known, tag));
 }
