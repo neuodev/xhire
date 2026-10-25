@@ -1,0 +1,34 @@
+"use client";
+
+import { Check, Copy } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { Button } from "@/components/common/button";
+import { Tooltip } from "@/components/common/tooltip";
+import { useCopy } from "@/hooks/copy";
+
+/** Copies a code block's code, a check mark saying so for a moment after. */
+export function CopyCode({ code }: { code: string }) {
+	const t = useTranslations("editor");
+	const { copied, copy } = useCopy();
+	const label = t(copied ? "copied" : "copy");
+	return (
+		<Tooltip content={label}>
+			<Button
+				variant="ghost"
+				size="icon"
+				track="copy-code"
+				aria-label={label}
+				onClick={() => copy(code)}
+				className="size-7 shrink-0"
+			>
+				<CopyIcon copied={copied} />
+			</Button>
+		</Tooltip>
+	);
+}
+
+function CopyIcon({ copied }: { copied: boolean }) {
+	if (copied) return <Check className="size-3.5" aria-hidden />;
+	return <Copy className="size-3.5" aria-hidden />;
+}
