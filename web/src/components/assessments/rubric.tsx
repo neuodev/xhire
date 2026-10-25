@@ -1,11 +1,12 @@
 "use client";
 
 import { MAX_CHECK_LENGTH, MAX_CHECKS } from "@xhire/db/schemas";
-import { EyeOff, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
+import { Hint } from "@/components/common/hint";
 import { textSide } from "@/components/common/saving";
 import { Tooltip } from "@/components/common/tooltip";
 import { useGrow } from "@/hooks/grow";
@@ -34,7 +35,7 @@ function CheckList({ checks }: { checks: string[] | null }) {
 					// biome-ignore lint/suspicious/noArrayIndexKey: a check is its place in the list.
 					<li key={index} dir={textSide(undefined, check)} className={ROW}>
 						<CheckNumber value={index + 1} />
-						<span className="py-1.5 text-body-md text-ink">{check}</span>
+						<span className="py-1.5 text-body-md whitespace-pre-line text-ink">{check}</span>
 					</li>
 				))}
 			</ol>
@@ -42,7 +43,10 @@ function CheckList({ checks }: { checks: string[] | null }) {
 	);
 }
 
-/** The checks, edited in place: Enter starts the next one, and a blank one is dropped on save. */
+/**
+ * The checks, edited in place: Enter starts the next one, Shift+Enter a new line in this one, and
+ * a blank one is dropped on save.
+ */
 function CheckEditor({
 	checks,
 	onChange,
@@ -64,8 +68,14 @@ function CheckEditor({
 		setFocus(null);
 	}, [focus]);
 
-	/** Adds a blank check at `at`, up to MAX_CHECKS, and focuses it. */
+	/**
+	 * Adds a blank check at `at`, up to MAX_CHECKS, and focuses it. While one is blank, it focuses
+	 * that one instead, so pressing Enter again never piles up blanks.
+	 *   ["Returns 429", ""] → insert(1) focuses check 2 and adds none
+	 */
 	function insert(at: number) {
+		const blank = checks.findIndex((check) => check.trim() === "");
+		if (blank !== -1) return setFocus(blank);
 		if (checks.length >= MAX_CHECKS) return;
 		onChange(checks.toSpliced(at, 0, ""));
 		setFocus(at);
@@ -112,17 +122,16 @@ const WELL =
 const ROW =
 	"group grid grid-cols-[1.5rem_minmax(0,1fr)_2rem] items-start gap-1 rounded-sm px-1 text-start";
 
-/** The section's heading, saying the checks are hidden from candidates, over its content. */
+/** The section's heading, its hint saying candidates never see the checks, over its content. */
 function RubricSection({ children }: { children: ReactNode }) {
 	const t = useTranslations("assessment.rubric");
 	return (
 		<section className="flex flex-col gap-3">
-			<header className="flex flex-wrap items-baseline justify-between gap-2">
+			<header className="flex items-center gap-1">
 				<h2 className="text-label-sm text-ink">{t("title")}</h2>
-				<span className="flex items-center gap-1.5 text-body-sm text-mute">
-					<EyeOff className="size-3.5" aria-hidden />
+				<Hint label={t("about")} track="about-rubric">
 					{t("hidden")}
-				</span>
+				</Hint>
 			</header>
 			<p className="-mt-1.5 text-body-sm text-mute">{t("description")}</p>
 			{children}
@@ -150,9 +159,12 @@ function Check({
 	const area = useRef<HTMLTextAreaElement | null>(null);
 	useGrow(area, value);
 
-	/** Enter starts the next check, unless it confirms a character an input method is composing. */
+	/**
+	 * Enter starts the next check; Shift+Enter breaks the line, as does Enter confirming a character
+	 * an input method is composing.
+	 */
 	function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-		if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+		if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
 		event.preventDefault();
 		onEnter();
 	}
