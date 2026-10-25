@@ -18,6 +18,7 @@ import { menuItem, menuList, menuPopup } from "@/components/common/select";
  * added or removed with a click; text spelled as none of them offers itself as a new tag. While
  * the blog uses none and nothing is typed, a line says so. Up to `max`, when given.
  * Without `creatable` (an assessment's, from a fixed list), only the suggestions are offered.
+ * `sample` is the search's placeholder, a tag of the kind listed ("Array" for a question's topics).
  *   Hiring chosen, nothing typed → ☑ Hiring, ☐ Interviews, ☐ Salaries
  *   Hiring chosen, "rem" typed   → ☐ Remote work, + Add "rem"
  */
@@ -29,6 +30,7 @@ export function TagsProperty({
 	track,
 	max,
 	creatable = true,
+	sample,
 }: {
 	id: string;
 	value: string[];
@@ -37,6 +39,7 @@ export function TagsProperty({
 	track: string;
 	max?: number;
 	creatable?: boolean;
+	sample?: string;
 }) {
 	const t = useTranslations("admin.blog.editor");
 	const [text, setText] = useState("");
@@ -46,9 +49,9 @@ export function TagsProperty({
 
 	/**
 	 * The search's sample, and what the menu says while it lists nothing: the blog's, inviting a
-	 * new tag; a fixed list's, one of its own and that nothing matches.
+	 * new tag; a fixed list's, one of its own and that nothing matches. `sample` overrides it.
 	 */
-	const placeholder = creatable ? t("tagsPlaceholder") : suggestions.at(0);
+	const placeholder = sample ?? (creatable ? t("tagsPlaceholder") : suggestions.at(0));
 	const empty = creatable ? t("noTags") : t("noTagMatches");
 
 	/** Takes the tags chosen; one more than `max` is refused, a removal never is. */

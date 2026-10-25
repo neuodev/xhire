@@ -7,7 +7,7 @@ import { NavbarSkeleton } from "@/components/navbar";
 export default function Loading() {
 	const t = useTranslations();
 	const properties = [
-		t("admin.assessments.editor.status"),
+		t("admin.curated.editor.status"),
 		t("assessment.category"),
 		t("assessment.level"),
 		t("assessment.time"),

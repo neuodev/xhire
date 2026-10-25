@@ -213,6 +213,7 @@
 		"settings": "Settings",
 		"companies": "Companies",
 		"assessments": "Assessments",
+		"questions": "Questions",
 		"vault": "Vault",
 		"admin": "Admin",
 		"platform": "Back to the platform",
@@ -540,26 +541,39 @@
 			"title": "Assessments",
 			"loading": "Loading the assessments",
 			"new": "New assessment",
+			"count": "{count, plural, =0 {No assessments} one {{shown} assessment} other {{shown} assessments}}",
+			"order": "The last changed first.",
+			"none": "No assessments here.",
+			"quality": "Quality",
+			"outOf": "{value}/5",
+			"editor": {
+				"focus": "What it tests",
+				"focusPlaceholder": "Retry failed payments in capped batches; tests error handling.",
+				"tags": "Tags"
+			}
+		},
+		"questions": {
+			"title": "Questions",
+			"loading": "Loading the questions",
+			"new": "New question",
+			"editor": {
+				"leetcode": "LeetCode #{number}",
+				"solutionPlaceholder": "Keep each number's index in a map; once target - number is in it, return both indices."
+			}
+		},
+		"curated": {
 			"filters": {
 				"all": "All",
 				"draft": "Drafts",
 				"published": "Published"
 			},
-			"count": "{count, plural, =0 {No assessments} one {{shown} assessment} other {{shown} assessments}}",
-			"order": "The last changed first.",
-			"none": "No assessments here.",
 			"untitled": "Untitled",
 			"status": {
 				"draft": "Draft",
 				"published": "Published"
 			},
-			"quality": "Quality",
-			"outOf": "{value}/5",
 			"editor": {
 				"status": "Status",
-				"focus": "What it tests",
-				"focusPlaceholder": "Retry failed payments in capped batches; tests error handling.",
-				"tags": "Tags",
 				"usage": "Used in",
 				"used": {
 					"drafts": "{count, plural, one {{shown} draft} other {{shown} drafts}}",

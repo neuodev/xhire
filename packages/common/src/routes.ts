@@ -82,6 +82,10 @@ export const ROUTES = {
 	adminAssessments: "/admin/assessments",
 	adminNewAssessment: "/admin/assessments/new",
 	adminAssessment: "/admin/assessments/:id",
+	/** Our technical questions, a new one (saved as our assessments are), and one's editor. */
+	adminQuestions: "/admin/questions",
+	adminNewQuestion: "/admin/questions/new",
+	adminQuestion: "/admin/questions/:id",
 	/**
 	 * Our blog's posts, a new post (saving nothing until something is written, then moving to the
 	 * post's own), one post's editor, and the tokens other apps publish to it with.

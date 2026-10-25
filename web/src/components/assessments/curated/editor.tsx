@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safeAsync } from "@xhire/common";
+import { route } from "@xhire/common";
 import {
 	CATEGORIES,
 	type CuratedAssessment,
@@ -9,20 +9,14 @@ import {
 	MAX_ASSESSMENT_TITLE_LENGTH,
 	TAGS,
 } from "@xhire/db/schemas";
-import { ExternalLink, EyeOff, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { z } from "zod";
 
-import { useAmount } from "@/components/applications/salary";
 import { CategorySchema, LevelSchema } from "@/components/assessments/curated/address";
 import { type Editing, useCurated } from "@/components/assessments/curated/form";
 import { HoursField } from "@/components/assessments/hours";
 import { useLabels } from "@/components/assessments/labels";
 import { Rubric } from "@/components/assessments/rubric";
-import { Button } from "@/components/common/button";
-import { ConfirmDialog } from "@/components/common/confirm";
 import {
 	Document,
 	DocumentBody,
@@ -30,13 +24,17 @@ import {
 	Properties,
 	Property,
 	PropertyRows,
-	StatusValue,
 } from "@/components/common/document";
 import { FieldError } from "@/components/common/field";
 import { control, textDirection } from "@/components/common/input";
 import { SaveNote } from "@/components/common/saving";
-import { type Option, Select } from "@/components/common/select";
-import { Tooltip } from "@/components/common/tooltip";
+import { PublishActions } from "@/components/curated/actions";
+import {
+	ChoiceProperty,
+	SourceProperty,
+	StatusProperty,
+	UsageProperty,
+} from "@/components/curated/properties";
 import { Navbar } from "@/components/navbar";
 import { TagsProperty } from "@/components/posts/tags";
 
@@ -67,21 +65,26 @@ export function AssessmentEditor({
 	initial: CuratedAssessment | null;
 	usage: CuratedUsage;
 }) {
-	const t = useTranslations("admin.assessments");
+	const t = useTranslations("admin");
 	const editing = useCurated(initial);
 
 	/** The trail: our assessments, then this one by its title, "Untitled" while it has none. */
 	const { title } = editing.form.state;
 	const crumbs = [
-		{ label: t("title"), href: route("adminAssessments") },
-		{ label: title.trim() === "" ? t("untitled") : title },
+		{ label: t("assessments.title"), href: route("adminAssessments") },
+		{ label: title.trim() === "" ? t("curated.untitled") : title },
 	];
 
 	return (
 		<>
 			<Navbar crumbs={crumbs}>
 				<SaveNote status={editing.status} />
-				<Actions editing={editing} usage={usage} />
+				<PublishActions
+					editing={editing}
+					usage={usage}
+					kind="assessment"
+					list={route("adminAssessments")}
+				/>
 			</Navbar>
 			<Document properties={<EditorProperties editing={editing} usage={usage} />}>
 				<TitleField editing={editing} />
@@ -129,119 +132,6 @@ function BodyField({ editing: { form, errorOf } }: { editing: Editing }) {
 	);
 }
 
-/** The navbar's actions, by status, and that the last one failed. */
-function Actions({ editing, usage }: { editing: Editing; usage: CuratedUsage }) {
-	const [busy, setBusy] = useState(false);
-	const [failed, setFailed] = useState(false);
-
-	/** Runs Publish or Unpublish, busy until it answers. */
-	async function run(action: () => Promise<void>) {
-		setBusy(true);
-		setFailed(false);
-		const done = await safeAsync(action);
-		setBusy(false);
-		setFailed(done.errored());
-	}
-
-	return (
-		<>
-			<Failed show={failed} />
-			<StatusActions editing={editing} usage={usage} busy={busy} run={run} />
-		</>
-	);
-}
-
-/** A published one's Unpublish; a draft's Delete, while no job uses it, and Publish. */
-function StatusActions({
-	editing,
-	usage,
-	busy,
-	run,
-}: {
-	editing: Editing;
-	usage: CuratedUsage;
-	busy: boolean;
-	run(action: () => Promise<void>): void;
-}) {
-	const t = useTranslations("admin.assessments.editor");
-	if (editing.published)
-		return (
-			<Tooltip content={t("unpublish")}>
-				<Button
-					variant="ghost"
-					size="icon"
-					track="unpublish-assessment"
-					aria-label={t("unpublish")}
-					disabled={busy}
-					onClick={() => run(editing.unpublish)}
-				>
-					<EyeOff className="size-4" aria-hidden />
-				</Button>
-			</Tooltip>
-		);
-	const unused = usage.drafts === 0 && usage.published === 0;
-	return (
-		<>
-			<DeleteDraft editing={editing} show={editing.row !== null && unused} />
-			<Button track="publish-assessment" busy={busy} onClick={() => run(editing.publish)}>
-				{t("publish")}
-			</Button>
-		</>
-	);
-}
-
-/** Deletes the draft after asking once (ConfirmDialog), then goes back to the list. */
-function DeleteDraft({ editing, show }: { editing: Editing; show: boolean }) {
-	const t = useTranslations("admin.assessments.editor");
-	const router = useRouter();
-	const [asking, setAsking] = useState(false);
-	if (!show) return null;
-
-	/** Deletes it and goes back to the list; false when a job started using it since. */
-	async function remove(): Promise<boolean> {
-		const removed = await editing.remove();
-		if (removed) router.push(route("adminAssessments"));
-		return removed;
-	}
-
-	return (
-		<>
-			<Tooltip content={t("delete")}>
-				<Button
-					variant="ghost"
-					size="icon"
-					track="delete-assessment"
-					aria-label={t("delete")}
-					onClick={() => setAsking(true)}
-				>
-					<Trash2 className="size-4" aria-hidden />
-				</Button>
-			</Tooltip>
-			<ConfirmDialog
-				open={asking}
-				title={t("deleteTitle")}
-				description={t("deleteDescription")}
-				action={t("delete")}
-				danger
-				track="delete-assessment"
-				onConfirm={remove}
-				onClose={() => setAsking(false)}
-			/>
-		</>
-	);
-}
-
-/** That the last action did not go through. */
-function Failed({ show }: { show: boolean }) {
-	const t = useTranslations("modal");
-	if (!show) return null;
-	return (
-		<span role="alert" className="text-body-sm text-error">
-			{t("failed")}
-		</span>
-	);
-}
-
 /**
  * The properties beside the document: where it stands and what it tests; what recruiters filter
  * and weigh it by; then the jobs using it and where it came from.
@@ -265,20 +155,9 @@ function EditorProperties({ editing, usage }: { editing: Editing; usage: Curated
 			</PropertyRows>
 			<PropertyRows>
 				<UsageProperty usage={usage} />
-				<SourceProperty url={url} />
+				<SourceProperty url={url} kind="assessment" />
 			</PropertyRows>
 		</Properties>
-	);
-}
-
-/** Where it stands, as a dot and a word: grey for a draft, blue once published. */
-function StatusProperty({ published }: { published: boolean }) {
-	const t = useTranslations("admin.assessments");
-	const status = published ? "published" : "draft";
-	return (
-		<Property label={t("editor.status")}>
-			<StatusValue status={status}>{t(`status.${status}`)}</StatusValue>
-		</Property>
 	);
 }
 
@@ -360,40 +239,6 @@ function Choices({ editing: { form, errorOf } }: { editing: Editing }) {
 	);
 }
 
-/** A property picked from a list, a faint sample while unset; nothing clears it. */
-function ChoiceProperty({
-	id,
-	label,
-	value,
-	options,
-	sample,
-	error,
-	onPick,
-}: {
-	id: string;
-	label: string;
-	value: string | null;
-	options: Option[];
-	sample: string;
-	error: string | undefined;
-	onPick(value: string): void;
-}) {
-	return (
-		<Property id={id} label={label} notes={<FieldError message={error} />}>
-			<Select
-				id={id}
-				value={value}
-				options={options}
-				placeholder={{ label: sample }}
-				invalid={error !== undefined}
-				onChange={(picked) => {
-					if (picked !== null) onPick(picked);
-				}}
-			/>
-		</Property>
-	);
-}
-
 /** Its tags, as pills then a +, picked from ours. */
 function TagsField({ editing: { form } }: { editing: Editing }) {
 	const t = useTranslations("admin.assessments.editor");
@@ -407,48 +252,6 @@ function TagsField({ editing: { form } }: { editing: Editing }) {
 				track="edit-assessment-tags"
 				creatable={false}
 			/>
-		</Property>
-	);
-}
-
-/** The jobs using it; nothing while none does, as with a new one. */
-function UsageProperty({ usage }: { usage: CuratedUsage }) {
-	const t = useTranslations("admin.assessments.editor");
-	return <Property label={t("usage")}>{useUsed(usage)}</Property>;
-}
-
-/**
- * The jobs using it in words, each kind left out while none is; null, and no property, for none.
- *   0 and 0 → null;  3 and 0 → "3 drafts";  3 and 4 → "3 drafts, 4 published jobs"
- */
-function useUsed({ drafts, published }: CuratedUsage): string | null {
-	const t = useTranslations("admin.assessments.editor.used");
-	const amount = useAmount();
-	const inDrafts = t("drafts", { count: drafts, shown: amount(drafts) });
-	const inPublished = t("published", { count: published, shown: amount(published) });
-	if (drafts === 0 && published === 0) return null;
-	if (published === 0) return inDrafts;
-	if (drafts === 0) return inPublished;
-	return t("both", { drafts: inDrafts, published: inPublished });
-}
-
-/** The take-home it was adapted from, by its site; nothing for one we wrote. */
-function SourceProperty({ url }: { url: string | null }) {
-	const t = useTranslations("admin.assessments.editor");
-	if (url === null) return null;
-	return (
-		<Property label={t("source")}>
-			<a
-				href={url}
-				target="_blank"
-				rel="noreferrer"
-				dir="ltr"
-				data-track="open-assessment-source"
-				className="flex h-8 min-w-0 items-center gap-1.5 rounded-sm px-2 text-body-md text-ink hover:bg-hairline-soft"
-			>
-				<span className="truncate">{new URL(url).host}</span>
-				<ExternalLink className="size-3.5 shrink-0 text-mute" aria-hidden />
-			</a>
 		</Property>
 	);
 }

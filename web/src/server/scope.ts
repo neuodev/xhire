@@ -12,6 +12,12 @@ export function uuid(value: string): string {
 	return id.data;
 }
 
+/** What a model answered; not found for null (one deleted in another tab, say). */
+export function found<T>(value: T | null): T {
+	if (value === null) notFound();
+	return value;
+}
+
 /** The recruiter, and the job id they sent, checked to be a uuid. */
 export async function withJob(jobId: string) {
 	const { orgId, userId } = await requireRecruiter();
