@@ -1,6 +1,7 @@
 /**
  * A recruiter's assessments: their company's own, and ours, which they choose for a job and edit
- * copies of (models/assessments/edits.ts). Our admins manage ours in models/assessments/curated.ts.
+ * copies of (models/assessments/edits.ts). Ours, as our admins manage them, are `curated`
+ * (models/assessments/curated.ts).
  */
 
 import type { OrgId } from "@xhire/common";
@@ -8,6 +9,7 @@ import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kyse
 import { z } from "zod";
 
 import { batch, db, expr, rowid, type Tables } from "@/db";
+import { Curated } from "@/models/assessments/curated";
 import { type Edit, editBatch, type JobScope } from "@/models/assessments/edits";
 import {
 	type Assessment,
@@ -47,7 +49,11 @@ export function listedTo(orgId: OrgId): Expression<SqlBool> {
 	]);
 }
 
+/** Every assessment, ours and the companies': models.assessments.get(...), .curated.add(...). */
 export class Assessments {
+	/** Ours, as our admins manage them. */
+	readonly curated = new Curated();
+
 	/** A company's assessment made from scratch. */
 	async create(assessment: NewAssessment): Promise<Assessment> {
 		const now = Date.now();
