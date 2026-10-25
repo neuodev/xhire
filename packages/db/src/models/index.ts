@@ -1,7 +1,6 @@
 import { Agents } from "@/models/agents";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
-import { Curated } from "@/models/assessments/curated";
 import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
@@ -24,6 +23,7 @@ import { Vault } from "@/models/vault";
  * Its classes, for a caller that builds its own; `models` holds one of each.
  */
 
+/** The library's assessments that fit a job best, best first (models/assessments/suggestions.ts). */
 export { suggest } from "@/models/assessments/suggestions";
 
 /** The vault log's page size and how long it keeps a row, which its pages show. */
@@ -36,7 +36,6 @@ export {
 	Blog,
 	Budgets,
 	Candidates,
-	Curated,
 	Cvs,
 	Dev,
 	Interviews,
@@ -60,7 +59,6 @@ export const models = {
 	blog: new Blog(),
 	budgets: new Budgets(),
 	candidates: new Candidates(),
-	curated: new Curated(),
 	cvs: new Cvs(),
 	dev: new Dev(),
 	interviews: new Interviews(),

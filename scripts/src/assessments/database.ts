@@ -12,6 +12,7 @@ import { slugs } from "@/lib/files";
  * Returns how many it added.
  */
 export async function indexAssessments({ production }: { production: boolean }): Promise<number> {
+	/** Every assessment in the library, read from its folder, with its slug. */
 	const rows = await Promise.all(
 		(await slugs(LIBRARY)).map(async (slug) => ({ slug, ...(await readAssessment(slug)) })),
 	);
@@ -20,7 +21,7 @@ export async function indexAssessments({ production }: { production: boolean }):
 	await writeInBatches({
 		rows,
 		write: async (batch) => {
-			added += await models.curated.add(batch);
+			added += await models.assessments.curated.add(batch);
 		},
 		production,
 	});

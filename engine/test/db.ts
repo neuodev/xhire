@@ -1,3 +1,5 @@
+/** The engine tests' database: one in memory, and the rows they start from, made through the models. */
+
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { OrgIdSchema, UserIdSchema } from "@xhire/common";
@@ -9,6 +11,7 @@ const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
 /** A Clerk id's random part: 27 base62 characters. */
 const CLERK_ID_LENGTH = 27;
 
+/** The characters of a Clerk id's random part. */
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /**
@@ -17,7 +20,7 @@ const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
  */
 export function memoryDb(): void {
 	const sqlite = new DatabaseSync(":memory:");
-	// In order: 0001_init.sql, 0002_egypt.sql, …
+	/** Every migration, in order: 0001_init.sql, 0002_egypt.sql, … */
 	const migrations = readdirSync(MIGRATIONS)
 		.filter((name) => name.endsWith(".sql"))
 		.sort();
@@ -35,7 +38,7 @@ function clerkId(prefix: string): string {
 /** A curated backend assessment with one check, indexed: what a job needs to be published. */
 export async function graded(): Promise<string> {
 	const id = crypto.randomUUID();
-	await models.curated.add([
+	await models.assessments.curated.add([
 		{
 			id,
 			slug: `rate-limiter-${id}`,
@@ -67,6 +70,7 @@ export async function application({
 	linkedin: string | null;
 	github?: string | null;
 }): Promise<string> {
+	/** The company and its recruiter, and the place, skill and assessment their job uses. */
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
 	const userId = UserIdSchema.parse(clerkId("user_"));
 	const [maadi, react, assessmentId] = await Promise.all([
@@ -76,6 +80,7 @@ export async function application({
 	]);
 	if (maadi === null || react === null) throw new Error("Maadi and React should be seeded");
 
+	/** The candidate, onboarded with a CV. */
 	const onboarded = await models.candidates.onboard({
 		userId,
 		profile: {
@@ -91,6 +96,7 @@ export async function application({
 	});
 	if (onboarded.cv === null) throw new Error("onboarding should add the CV");
 
+	/** The job, filled in and published. */
 	const draft = await models.jobs.create(orgId, userId);
 	await models.jobs.setSkills(orgId, draft.id, [react.id]);
 	await models.jobs.update(orgId, draft.id, {
@@ -105,6 +111,7 @@ export async function application({
 	const published = await models.jobs.publish(orgId, draft.id);
 	if (published?.published !== true) throw new Error("the job should have been published");
 
+	/** The candidate's application to it, with their CV and expected salary. */
 	const applied = await models.applications.apply({
 		userId,
 		jobId: draft.id,
