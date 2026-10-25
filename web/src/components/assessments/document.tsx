@@ -138,7 +138,6 @@ export function TimeSelect({
 
 	return (
 		<Select
-			look="property"
 			value={value}
 			options={options}
 			onChange={pick}

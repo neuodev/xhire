@@ -320,7 +320,6 @@ function ChoiceProperty({
 		<JobProperty name={name}>
 			<Select
 				id={name}
-				look="property"
 				value={form.state[name]}
 				options={options}
 				placeholder={options.find((option) => option.value === sample)}

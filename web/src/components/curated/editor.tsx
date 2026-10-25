@@ -385,7 +385,6 @@ function ChoiceProperty({
 		<Property id={id} label={label} notes={<FieldError message={error} />}>
 			<Select
 				id={id}
-				look="property"
 				value={value}
 				options={options}
 				placeholder={{ label: sample }}

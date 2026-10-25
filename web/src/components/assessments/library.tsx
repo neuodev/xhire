@@ -173,9 +173,7 @@ export function NarrowBy({
 	return (
 		<>
 			<Select
-				look="property"
 				size={size}
-				className="w-48"
 				value={value.category}
 				options={categories}
 				placeholder={{ label: t("library.anyCategory") }}
@@ -185,9 +183,7 @@ export function NarrowBy({
 				aria-label={t("category")}
 			/>
 			<Select
-				look="property"
 				size={size}
-				className="w-40"
 				value={value.level}
 				options={levels}
 				placeholder={{ label: t("library.anyLevel") }}
