@@ -219,14 +219,22 @@ function Empty({ show }: { show: boolean }) {
 	return <li className="px-2 py-1.5 text-body-md text-mute">{t("empty")}</li>;
 }
 
-/** Adds a check at the end, until there are MAX_CHECKS. */
+/** Adds a check at the end, until there are MAX_CHECKS: a +, named by its tooltip. */
 function AddCheck({ show, label, onClick }: { show: boolean; label: string; onClick(): void }) {
 	if (!show) return null;
 	return (
-		<Button variant="ghost" track="add-check" onClick={onClick} className="self-start">
-			<Plus className="size-4" aria-hidden />
-			{label}
-		</Button>
+		<Tooltip content={label}>
+			<Button
+				variant="ghost"
+				size="icon"
+				track="add-check"
+				aria-label={label}
+				onClick={onClick}
+				className="self-start"
+			>
+				<Plus className="size-4" aria-hidden />
+			</Button>
+		</Tooltip>
 	);
 }
 

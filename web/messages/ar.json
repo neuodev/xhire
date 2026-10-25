@@ -197,6 +197,7 @@
 		"billing": "الرصيد",
 		"settings": "الإعدادات",
 		"companies": "الشركات",
+		"assessments": "الاختبارات العملية",
 		"vault": "الخزنة",
 		"admin": "الإدارة",
 		"platform": "العودة إلى المنصة",
@@ -445,6 +446,7 @@
 				"searchTags": "البحث في الوسوم",
 				"createTag": "إضافة «{tag}»",
 				"noTags": "لا توجد وسوم بعد. اكتب وسمًا لإضافته.",
+				"noTagMatches": "لا يوجد وسم يطابق هذا البحث.",
 				"image": "صورة المعاينة",
 				"imageHint": "1200×630. PNG أو JPEG أو WebP أو GIF أو SVG، حتى 5 ميجابايت.",
 				"upload": "رفع صورة",
@@ -452,9 +454,6 @@
 				"imageType": "اختر صورة PNG أو JPEG أو WebP أو GIF أو SVG.",
 				"imageSize": "الصورة أكبر من 5 ميجابايت. اختر صورة أصغر.",
 				"uploadFailed": "لم نتمكن من رفع الصورة. جرّب مرة ثانية.",
-				"saving": "جارٍ الحفظ",
-				"saved": "تم الحفظ",
-				"failed": "تعذّر الحفظ",
 				"invalid": "لم يُحفظ: حقل أطول من المسموح، أو وسم مكرر.",
 				"publish": "نشر",
 				"publishChanges": "نشر التعديلات",
@@ -477,12 +476,10 @@
 					"history": "سجل النسخ",
 					"unpublish": "إلغاء النشر",
 					"delete": "حذف المقالة",
-					"cancel": "إلغاء",
 					"unpublishTitle": "إلغاء نشر المقالة؟",
 					"unpublishDescription": "تختفي من المدونة وخلاصتها وخريطة الموقع فورًا، وتبقى مسوداتها ونسخها لتنشرها من جديد.",
 					"deleteTitle": "حذف المقالة؟",
-					"deleteDescription": "تُحذف مسوداتها وكل نسخة نُشرت منها نهائيًا، وتبقى صورها في المكتبة.",
-					"failed": "لم يتم ذلك. حاول مرة أخرى."
+					"deleteDescription": "تُحذف مسوداتها وكل نسخة نُشرت منها نهائيًا، وتبقى صورها في المكتبة."
 				},
 				"history": {
 					"title": "سجل النسخ",
@@ -515,6 +512,44 @@
 						"heading": "السطر {line}: ابدأ الأقسام بـ ##. العنوان هو # الوحيد في المقالة."
 					}
 				}
+			}
+		},
+		"assessments": {
+			"title": "الاختبارات العملية",
+			"loading": "جارٍ تحميل الاختبارات",
+			"new": "اختبار جديد",
+			"filters": {
+				"all": "الكل",
+				"draft": "المسودات",
+				"published": "المنشورة"
+			},
+			"count": "{count, plural, =0 {لا توجد اختبارات} one {اختبار واحد} two {اختباران} few {{shown} اختبارات} many {{shown} اختبارًا} other {{shown} اختبار}}",
+			"order": "الأحدث تعديلًا أولًا.",
+			"none": "لا توجد اختبارات هنا.",
+			"untitled": "بدون عنوان",
+			"status": {
+				"draft": "مسودة",
+				"published": "منشور"
+			},
+			"quality": "الجودة",
+			"outOf": "{value}/5",
+			"editor": {
+				"status": "الحالة",
+				"focus": "ما يختبره",
+				"focusPlaceholder": "Retry failed payments in capped batches; tests error handling.",
+				"tags": "الوسوم",
+				"usage": "الاستخدام",
+				"used": {
+					"drafts": "{count, plural, one {مسودة واحدة} two {مسودتان} few {{shown} مسودات} many {{shown} مسودة} other {{shown} مسودة}}",
+					"published": "{count, plural, one {وظيفة منشورة} two {وظيفتان منشورتان} few {{shown} وظائف منشورة} many {{shown} وظيفة منشورة} other {{shown} وظيفة منشورة}}",
+					"both": "{drafts} و{published}"
+				},
+				"source": "المصدر",
+				"publish": "نشر",
+				"unpublish": "إلغاء النشر: يخرج من المكتبة، وتحتفظ به الوظائف التي تستخدمه.",
+				"delete": "حذف المسودة",
+				"deleteTitle": "حذف المسودة؟",
+				"deleteDescription": "لا يمكن التراجع عن الحذف."
 			}
 		},
 		"companies": {
@@ -978,7 +1013,12 @@
 		"more": "+{count}"
 	},
 	"autosave": {
-		"saving": "جارٍ الحفظ…"
+		"saving": "جارٍ الحفظ…",
+		"note": {
+			"saving": "جارٍ الحفظ",
+			"saved": "تم الحفظ",
+			"failed": "تعذّر الحفظ"
+		}
 	},
 	"skills": {
 		"remove": "حذف {skill}",
@@ -991,7 +1031,8 @@
 	},
 	"modal": {
 		"close": "إغلاق",
-		"cancel": "إلغاء"
+		"cancel": "إلغاء",
+		"failed": "لم يتم ذلك. حاول مرة أخرى."
 	},
 	"editor": {
 		"bold": "عريض",
@@ -1180,9 +1221,6 @@
 		"form": {
 			"properties": "خصائص الوظيفة",
 			"status": "الحالة",
-			"saving": "جارٍ الحفظ",
-			"saved": "تم الحفظ",
-			"saveFailed": "تعذّر الحفظ",
 			"publish": "نشر",
 			"required": "مطلوب للنشر.",
 			"conflict": "غيّر المساعد هذا الحقل أثناء تعديله.",

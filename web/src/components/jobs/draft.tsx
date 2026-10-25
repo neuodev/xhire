@@ -9,6 +9,7 @@ import { useAgentSaves, useDockedJob } from "@/components/agent/dock";
 import { combined, type DraftAssessment, useAssessment } from "@/components/assessments/form";
 import { type LibraryState, useLibrary } from "@/components/assessments/library";
 import { AssessmentTab } from "@/components/assessments/tab";
+import { SaveNote } from "@/components/common/saving";
 import { useCommand } from "@/components/dev/commands";
 import {
 	type SampleJob,
@@ -19,7 +20,7 @@ import { type Form, JobForm, PublishButton } from "@/components/jobs/form";
 import { type DraftTab, JobFormSchema, type JobForm as Values } from "@/components/jobs/schema";
 import { DraftSteps } from "@/components/jobs/steps";
 import { Navbar } from "@/components/navbar";
-import { type SaveStatus, useFormAutosave } from "@/hooks/autosave";
+import { useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { getDraftAssessment } from "@/server/assessments";
 import { createDraft, getDraft, saveDraft } from "@/server/jobs";
@@ -159,23 +160,6 @@ function useTabUrl(jobId: string | null, tab: DraftTab): void {
 function flagged(draft: DraftAssessment): DraftTab[] {
 	if (draft.missing !== null || Object.keys(draft.form.errors).length > 0) return ["assessment"];
 	return [];
-}
-
-/** Where the draft's autosave stands, beside Publish: quiet until there is something to say. */
-function SaveNote({ status }: { status: SaveStatus }) {
-	const t = useTranslations("job.form");
-	if (status === "idle") return null;
-	if (status === "failed")
-		return (
-			<span role="status" className="text-body-sm text-error">
-				{t("saveFailed")}
-			</span>
-		);
-	return (
-		<span role="status" className="text-body-sm text-mute">
-			{t(status)}
-		</span>
-	);
 }
 
 /** The draft's job, and how the form saves to it. */

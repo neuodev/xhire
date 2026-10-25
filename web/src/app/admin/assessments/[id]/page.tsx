@@ -1,0 +1,23 @@
+import { models } from "@xhire/db/worker";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+
+import { requireManagement } from "@/auth/management";
+import { AssessmentEditor } from "@/components/curated/editor";
+
+/**
+ * One of ours in its editor, with the jobs using it; a 404 for none, a company's, or an id that is
+ * not one.
+ *   /admin/assessments/3f9a… → the editor;  /admin/assessments/rate-limiter → 404
+ */
+export default async function AdminAssessmentPage({ params }: { params: Promise<{ id: string }> }) {
+	await requireManagement();
+	const id = z.uuid().safeParse((await params).id);
+	if (!id.success) notFound();
+	const [assessment, usage] = await Promise.all([
+		models.curated.get(id.data),
+		models.curated.usage(id.data),
+	]);
+	if (assessment === null) notFound();
+	return <AssessmentEditor initial={assessment} usage={usage} />;
+}

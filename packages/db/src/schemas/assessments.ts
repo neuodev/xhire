@@ -34,7 +34,7 @@ export type CuratedStatus = (typeof CURATED_STATUSES)[number];
 const LEVELS = ["junior", "mid", "senior"] as const;
 
 /** What else a curated assessment touches, from one list so search stays consistent. */
-const TAGS = [
+export const TAGS = [
 	// Interfaces
 	"rest-api",
 	"graphql",
@@ -316,10 +316,14 @@ export type NewAssessment = {
 };
 
 /**
- * An admin's edit to one of ours: a recruiter's, plus what only we set.
- *   { category: "backend", difficulty: "medium", quality: 4, tags: ["rest-api"] }
+ * An admin's edit to one of ours: a recruiter's, plus what only we set. Its text may be emptied,
+ * as a draft's is while written; a published one's never is (see Curated.update).
+ *   { category: "backend", difficulty: "medium", quality: 4, tags: ["rest-api"] };  { title: "" }
  */
 export const CuratedPatchSchema = AssessmentPatchSchema.extend({
+	title: z.string().trim().max(MAX_ASSESSMENT_TITLE_LENGTH).optional(),
+	focus: z.string().trim().optional(),
+	instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).optional(),
 	category: shape.category.optional(),
 	difficulty: shape.difficulty.optional(),
 	quality: shape.quality.optional(),
@@ -343,6 +347,17 @@ export const CURATED_REQUIREMENTS = [
 
 /** One of CURATED_REQUIREMENTS. */
 export type CuratedRequirement = (typeof CURATED_REQUIREMENTS)[number];
+
+/**
+ * Whether a requirement's value is missing for publishing: unset, blank text, or no check written.
+ *   null → true;  " " → true;  ["", " "] → true;  4 → false;  ["Returns 429"] → false
+ */
+export function isUnset(value: string | readonly string[] | number | null): boolean {
+	if (value === null) return true;
+	if (typeof value === "number") return false;
+	if (typeof value === "string") return value.trim() === "";
+	return value.every((check) => check.trim() === "");
+}
 
 /** Publishing one of ours: done, or what it lacks. */
 export type CuratedPublishResult =

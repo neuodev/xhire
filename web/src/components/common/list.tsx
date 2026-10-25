@@ -1,9 +1,11 @@
 import { cva } from "class-variance-authority";
+import { CircleCheck, CircleDashed, Clock } from "lucide-react";
 import Link from "next/link";
 import { useFormatter } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
+import { Tooltip } from "@/components/common/tooltip";
 
 /**
  * A list view, as Linear lays one out across its panel, under the navbar: a bar of chips that
@@ -102,6 +104,27 @@ export const rowVariants = cva(
 		defaultVariants: { muted: false },
 	},
 );
+
+/** Each status's icon, as Linear marks an issue's: dashed for a draft, a clock, a check. */
+const STATUS_ICONS = { draft: CircleDashed, scheduled: Clock, published: CircleCheck };
+
+/**
+ * Where a row's item stands (a post, an assessment), as its icon at the row's start, grey, amber
+ * while scheduled, blue once published; `label` names it in its tooltip and to screen readers.
+ */
+export function RowStatus({ status, label }: { status: keyof typeof STATUS_ICONS; label: string }) {
+	const Icon = STATUS_ICONS[status];
+	return (
+		<Tooltip content={label}>
+			<span
+				data-status={status}
+				className="flex shrink-0 text-mute data-[status=published]:text-link data-[status=scheduled]:text-warning"
+			>
+				<Icon className="size-4" aria-label={label} />
+			</span>
+		</Tooltip>
+	);
+}
 
 /**
  * A row's text: its name, then what it says about it in grey, taking the room the row's end

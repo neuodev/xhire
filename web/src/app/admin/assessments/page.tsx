@@ -1,0 +1,47 @@
+import { route } from "@xhire/common";
+import { models } from "@xhire/db/worker";
+import { Plus } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+
+import { requireManagement } from "@/auth/management";
+import { ListSearch } from "@/components/admin/search";
+import { ButtonLink } from "@/components/common/button";
+import { FiltersSchema, listParams } from "@/components/curated/address";
+import { AssessmentList } from "@/components/curated/list";
+import { Navbar } from "@/components/navbar";
+
+/**
+ * Our assessments, drafts and published, as a Linear list across the page, filtered by the
+ * address (?status=draft&category=backend&level=hard&query=rate), each opening its editor; the
+ * search and the way to start one are in the navbar. Read on every visit.
+ */
+export default async function AdminAssessmentsPage({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+	await requireManagement();
+	const t = await getTranslations("admin.assessments");
+	const tl = await getTranslations("assessment.library");
+	const filters = FiltersSchema.parse(await searchParams);
+	const list = await models.curated.list(filters);
+
+	return (
+		<div className="flex min-h-full flex-col">
+			<Navbar crumbs={[{ label: t("title") }]}>
+				<ListSearch
+					to="adminAssessments"
+					query={filters.query}
+					keep={listParams({ ...filters, query: "" })}
+					label={tl("search")}
+					placeholder={tl("searchPlaceholder")}
+				/>
+				<ButtonLink href={route("adminNewAssessment")} track="new-assessment">
+					<Plus className="size-4" aria-hidden />
+					{t("new")}
+				</ButtonLink>
+			</Navbar>
+			<AssessmentList list={list} filters={filters} />
+		</div>
+	);
+}

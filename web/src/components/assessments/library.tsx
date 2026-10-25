@@ -219,37 +219,63 @@ function FilterBar({
 	count: number;
 }) {
 	const t = useTranslations("assessment");
-	const labels = useLabels();
 	const amount = useAmount();
-	const categories = CATEGORIES.map((value) => ({ value, label: labels.category(value) }));
-	const levels = DIFFICULTIES.map((value) => ({ value, label: labels.level(value) }));
 	return (
 		<div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2">
-			<Select
-				look="property"
-				className="w-48"
-				value={filters.category}
-				options={categories}
-				placeholder={{ label: t("library.anyCategory") }}
-				clearable
-				searchable
-				onChange={(category) => onChange({ ...filters, category })}
-				aria-label={t("category")}
-			/>
-			<Select
-				look="property"
-				className="w-40"
-				value={filters.level}
-				options={levels}
-				placeholder={{ label: t("library.anyLevel") }}
-				clearable
-				onChange={(level) => onChange({ ...filters, level })}
-				aria-label={t("level")}
-			/>
+			<NarrowBy value={filters} onChange={(narrowed) => onChange({ ...filters, ...narrowed })} />
 			<span className="ms-auto text-body-sm text-mute">
 				{t("empty.count", { count, shown: amount(count) })}
 			</span>
 		</div>
+	);
+}
+
+/** The category and level picked, null for any. */
+type Narrowing = { category: string | null; level: string | null };
+
+/**
+ * The selects narrowing a list of assessments to a category and a level, each clearable: the
+ * library's, and our admins' list's, smaller (`size` "sm") in its bar of chips.
+ */
+export function NarrowBy({
+	value,
+	onChange,
+	size,
+}: {
+	value: Narrowing;
+	onChange(value: Narrowing): void;
+	size?: "md" | "sm";
+}) {
+	const t = useTranslations("assessment");
+	const labels = useLabels();
+	const categories = CATEGORIES.map((each) => ({ value: each, label: labels.category(each) }));
+	const levels = DIFFICULTIES.map((each) => ({ value: each, label: labels.level(each) }));
+	return (
+		<>
+			<Select
+				look="property"
+				size={size}
+				className="w-48"
+				value={value.category}
+				options={categories}
+				placeholder={{ label: t("library.anyCategory") }}
+				clearable
+				searchable
+				onChange={(category) => onChange({ ...value, category })}
+				aria-label={t("category")}
+			/>
+			<Select
+				look="property"
+				size={size}
+				className="w-40"
+				value={value.level}
+				options={levels}
+				placeholder={{ label: t("library.anyLevel") }}
+				clearable
+				onChange={(level) => onChange({ ...value, level })}
+				aria-label={t("level")}
+			/>
+		</>
 	);
 }
 
