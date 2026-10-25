@@ -94,6 +94,8 @@ describe("an edit to a draft's assessment", () => {
 		const scope = { orgId, jobId: (await draftUsing(orgId, (await curated()).id)).id };
 		const rejected = [
 			{ durationMinutes: 20 },
+			{ durationMinutes: 270 },
+			{ durationMinutes: 1260 },
 			{ title: "  " },
 			{ rubric: ["x".repeat(MAX_CHECK_LENGTH + 1)] },
 			{ rubric: Array.from({ length: MAX_CHECKS + 1 }, (_, index) => `Check ${index + 1}`) },

@@ -16,7 +16,8 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { useAmount } from "@/components/applications/salary";
-import { FieldError, TimeSelect } from "@/components/assessments/document";
+import { FieldError } from "@/components/assessments/document";
+import { HoursField } from "@/components/assessments/hours";
 import { useLabels } from "@/components/assessments/labels";
 import { Rubric } from "@/components/assessments/rubric";
 import { Button } from "@/components/common/button";
@@ -46,7 +47,6 @@ const QUALITIES = [1, 2, 3, 4, 5];
 const SAMPLE = {
 	category: "backend",
 	difficulty: "medium",
-	durationMinutes: 240,
 	quality: 4,
 } as const;
 
@@ -311,7 +311,7 @@ function FocusProperty({ editing: { form, errorOf } }: { editing: Editing }) {
 	);
 }
 
-/** Its category, level, time and quality, each picked from its list. */
+/** Its category, level and quality, each picked from its list, and its time in hours. */
 function Choices({ editing: { form, errorOf } }: { editing: Editing }) {
 	const t = useTranslations();
 	const labels = useLabels();
@@ -342,10 +342,9 @@ function Choices({ editing: { form, errorOf } }: { editing: Editing }) {
 				onPick={(picked) => form.set("difficulty", LevelSchema.parse(picked))}
 			/>
 			<Property label={t("assessment.time")} notes={<FieldError message={timeError} />}>
-				<TimeSelect
+				<HoursField
 					minutes={form.state.durationMinutes}
 					onChange={(minutes) => form.set("durationMinutes", minutes)}
-					placeholder={{ label: labels.duration(SAMPLE.durationMinutes) }}
 					invalid={timeError !== undefined}
 				/>
 			</Property>

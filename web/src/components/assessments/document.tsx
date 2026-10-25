@@ -1,27 +1,19 @@
 "use client";
 
 import { safeAsync } from "@xhire/common";
-import {
-	type Assessment,
-	MAX_ASSESSMENT_TITLE_LENGTH,
-	MAX_DURATION_MINUTES,
-	MIN_DURATION_MINUTES,
-} from "@xhire/db/schemas";
+import { type Assessment, MAX_ASSESSMENT_TITLE_LENGTH } from "@xhire/db/schemas";
 import { ArrowLeftRight, Lock, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 import type { DraftAssessment } from "@/components/assessments/form";
+import { HoursField } from "@/components/assessments/hours";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import { AssessmentProperties } from "@/components/assessments/properties";
 import { Rubric } from "@/components/assessments/rubric";
 import { Button } from "@/components/common/button";
 import { Document, DocumentBody, DocumentTitle } from "@/components/common/document";
-import { type Placeholder, Select } from "@/components/common/select";
 import { Tooltip } from "@/components/common/tooltip";
-
-/** The steps a time is picked in, in minutes: 30 minutes, an hour, an hour and a half… */
-const TIME_STEP_MINUTES = 30;
 
 /** What editing a draft's assessment needs: its form, the draft's steps, and choosing another. */
 type Editing = { draft: DraftAssessment; steps: ReactNode; onChange(): void };
@@ -173,7 +165,7 @@ function Checks({ assessment, draft }: PartProps) {
 	);
 }
 
-/** The time it asks for: a select on a draft, otherwise as it reads ("6 h 30 min"); null for none. */
+/** The time it asks for: typed in hours on a draft, otherwise as it reads ("6 h"); null for none. */
 function timeOf({
 	assessment,
 	draft,
@@ -182,68 +174,11 @@ function timeOf({
 	if (draft === undefined) return labelOf(assessment.durationMinutes, labels.duration);
 	const { form } = draft;
 	return (
-		<TimeSelect
+		<HoursField
 			minutes={form.state.durationMinutes}
 			onChange={(minutes) => form.set("durationMinutes", minutes)}
 		/>
 	);
-}
-
-/**
- * The time an assessment asks for, picked in TIME_STEP_MINUTES steps; a `placeholder` sample
- * while it has none.
- */
-export function TimeSelect({
-	minutes,
-	onChange,
-	placeholder,
-	invalid,
-}: {
-	minutes: number | null;
-	onChange(minutes: number): void;
-	placeholder?: Placeholder;
-	invalid?: boolean;
-}) {
-	const t = useTranslations("assessment");
-	const labels = useLabels();
-	const options = times(minutes).map((step) => ({
-		value: String(step),
-		label: labels.duration(step),
-	}));
-	const value = minutes === null ? null : String(minutes);
-
-	/** Sets the time picked; the select offers no way to clear it. */
-	function pick(picked: string | null) {
-		if (picked !== null) onChange(Number(picked));
-	}
-
-	return (
-		<Select
-			look="property"
-			value={value}
-			options={options}
-			onChange={pick}
-			placeholder={placeholder}
-			invalid={invalid}
-			aria-label={t("time")}
-		/>
-	);
-}
-
-/**
- * Every step from the shortest time to the longest, with the current one if it falls between.
- *
- *   30 to 960 minutes in 30-minute steps → (960 − 30) / 30 + 1 = 32 steps
- *   current 45 → the 32 steps and 45, in order
- */
-function times(current: number | null): number[] {
-	const count = (MAX_DURATION_MINUTES - MIN_DURATION_MINUTES) / TIME_STEP_MINUTES + 1;
-	const steps = Array.from(
-		{ length: count },
-		(_, step) => MIN_DURATION_MINUTES + step * TIME_STEP_MINUTES,
-	);
-	if (current === null || steps.includes(current)) return steps;
-	return [...steps, current].sort((a, b) => a - b);
 }
 
 /** A field's error, in red under it; nothing while it is fine. */

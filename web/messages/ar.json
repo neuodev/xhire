@@ -1279,13 +1279,14 @@
 		"properties": "خصائص الاختبار",
 		"level": "المستوى",
 		"time": "المدة",
+		"hours": {
+			"unit": "{count, plural, few {ساعات} other {ساعة}}",
+			"less": "ساعة أقل",
+			"more": "ساعة أكثر"
+		},
 		"category": "المجال",
 		"locked": "وصلت هذه النسخة للمرشحين، فلا يمكن تعديلها.",
-		"duration": {
-			"hours": "{count, plural, one {ساعة} two {ساعتان} few {{shown} ساعات} other {{shown} ساعة}}",
-			"minutes": "{shown} دقيقة",
-			"both": "{hours} و{minutes}"
-		},
+		"duration": "{count, plural, one {ساعة} two {ساعتان} few {{shown} ساعات} other {{shown} ساعة}}",
 		"categories": {
 			"backend": "Backend",
 			"frontend": "Frontend",
