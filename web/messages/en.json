@@ -1272,6 +1272,7 @@
 		},
 		"rubric": {
 			"title": "What we grade",
+			"about": "About what we grade",
 			"hidden": "Hidden from candidates",
 			"description": "We grade each submission against these checks.",
 			"check": "Check {number}",
