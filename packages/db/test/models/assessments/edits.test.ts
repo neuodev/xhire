@@ -40,7 +40,6 @@ describe("an edit to a draft's assessment", () => {
 			category: source.category,
 			tags: source.tags,
 			rubric: ["Returns 429", "Refills at 1/s"],
-			dataFiles: source.dataFiles,
 		});
 		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: copy?.id });
 		expect(await assessments.get(orgId, source.id)).toMatchObject({

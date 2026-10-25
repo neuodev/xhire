@@ -32,7 +32,6 @@ const CONTENT = [
 	"tags",
 	"levels",
 	"rubric",
-	"dataFiles",
 ] as const;
 
 /** The organization's draft with this id, while it uses this assessment. */

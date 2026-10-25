@@ -44,6 +44,5 @@ export function newCuratedAssessment(): NewCuratedAssessment {
 		rubric: ["Creating an account yields a balance of 0."],
 		quality: 4,
 		url: "https://github.com/acme/wallet-take-home",
-		dataFiles: ["data/usage.csv"],
 	};
 }

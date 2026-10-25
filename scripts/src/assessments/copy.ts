@@ -1,7 +1,7 @@
 /**
  * Our assessment library on disk, a folder per assessment, named by its slug:
  *
- *   tmp/assessments/<slug>/  assessment.json, and the data files it lists, at their paths
+ *   tmp/assessments/<slug>/assessment.json
  */
 
 import path from "node:path";

@@ -14,8 +14,3 @@ export function bucket(): R2Bucket {
 export function publicBucket(): R2Bucket {
 	return getCloudflareContext().env.PUBLIC_BUCKET;
 }
-
-/** Where the curated assessments' files are read from (wrangler.jsonc's LIBRARY). */
-export function library(): R2Bucket {
-	return getCloudflareContext().env.LIBRARY;
-}

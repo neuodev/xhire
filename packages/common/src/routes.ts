@@ -34,8 +34,6 @@ export const ROUTES = {
 	rApplicants: "/r/jobs/:id/applicants",
 	rApplicant: "/r/jobs/:id/applicants/:applicationId",
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
-	/** One of an assessment's data files, by its place in the list, to download. */
-	rAssessmentFile: "/r/assessments/:id/files/:index",
 	rBilling: "/r/billing",
 	rSettings: "/r/settings",
 	/**
