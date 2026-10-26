@@ -1,5 +1,10 @@
 # Working agreements
 
+> **Design migration in progress.** The UI is moving from the old design to
+> [DESIGN.md](DESIGN.md), the design we are heading toward. Much of the UI still uses the old
+> one. Whenever your work touches a UI component that still uses it, migrate that component
+> to DESIGN.md in the same change, without being asked. Never build new UI in the old design.
+
 ## Workspaces
 
 A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is also its
