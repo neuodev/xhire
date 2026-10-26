@@ -25,10 +25,14 @@ const ASSETS_URL = "https://assets.xhire.net";
 /** White logos for the card's dark band, built from `brand/white`. */
 const LOGO_DIR = `${ASSETS_URL}/logo/white`;
 
-/** Shown size of each logo, `<locale>.png`: half the PNG, with 29px tall letters in both. */
+/**
+ * Shown size of each logo, `<locale>.png`: half the PNG, with 29px tall letters in both. Each
+ * brand file draws its letters 100 units tall, so a unit shows at 0.29px:
+ *   horizontal.svg, 345.017 x 103.538 → 100 x 30;  arabic.svg, 674.078 x 137.331 → 195 x 40
+ */
 const LOGO_SIZE_PX: Localized<{ width: number; height: number }> = {
-	ar: { width: 193, height: 40 },
-	en: { width: 91, height: 30 },
+	ar: { width: 195, height: 40 },
+	en: { width: 100, height: 30 },
 };
 
 /** The card's width in Outlook for Windows, which ignores CSS `max-width`. */
