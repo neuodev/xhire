@@ -72,17 +72,15 @@
 	--color-violet: var(--violet);
 	--color-pink: var(--pink);
 
-	/* Geist for Latin, IBM Plex Sans Arabic for Arabic (Geist has no Arabic glyphs), both
-	   loaded by next/font in layout.tsx. Written by family name rather than next/font's
-	   variables, because each variable carries a "… Fallback" face built on the local Arial,
-	   which has Arabic glyphs: placed before Plex, it would render all Arabic text. The
-	   metric-matched fallbacks come after, for while the fonts load. */
-	--font-sans:
-		Geist, "IBM Plex Sans Arabic", "Geist Fallback", "IBM Plex Sans Arabic Fallback", Arial,
-		sans-serif;
+	/* Rubik for text, Latin and Arabic alike; Geist Mono for code, with Rubik for the Arabic
+	   Geist Mono has no glyphs for. Both are loaded by next/font in layout.tsx. Written by
+	   family name rather than next/font's variables, because each variable carries a
+	   "… Fallback" face built on the local Arial, which has Arabic glyphs: placed before Rubik
+	   in the mono stack, it would render all Arabic code. The metric-matched fallbacks come
+	   after, for while the fonts load. */
+	--font-sans: Rubik, "Rubik Fallback", Arial, sans-serif;
 	--font-mono:
-		"Geist Mono", "IBM Plex Sans Arabic", "Geist Mono Fallback", ui-monospace, SFMono-Regular,
-		Menlo, monospace;
+		"Geist Mono", Rubik, "Geist Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @theme {

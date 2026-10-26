@@ -40,18 +40,17 @@ const COLORS = {
 };
 
 /**
- * The sans type a picture sets, as the site does (globals.css --font-sans): Geist, and IBM Plex
- * Sans Arabic for the Arabic Geist has no letters for. Uploading a picture puts both inside it
- * (components/dev/fonts.ts), as an image cannot reach the page's fonts; the system's sans is only
- * a last resort.
+ * The sans type a picture sets, as the site does (globals.css --font-sans): Rubik, for Latin and
+ * Arabic alike. Uploading a picture puts it inside it (components/dev/fonts.ts), as an image
+ * cannot reach the page's fonts; the system's sans is only a last resort.
  */
-const SANS = "Geist, 'IBM Plex Sans Arabic', Helvetica, Arial, sans-serif";
+const SANS = "Rubik, Helvetica, Arial, sans-serif";
 
 /**
- * The mono type a picture sets, as the site does (globals.css --font-mono): Geist Mono, and IBM
- * Plex Sans Arabic for Arabic, which has no mono face.
+ * The mono type a picture sets, as the site does (globals.css --font-mono): Geist Mono, and Rubik
+ * for Arabic, which has no mono face.
  */
-const MONO = "'Geist Mono', 'IBM Plex Sans Arabic', Menlo, monospace";
+const MONO = "'Geist Mono', Rubik, Menlo, monospace";
 
 /** Text as SVG holds it: & < > and quotes escaped. "R&D <AI>" → "R&amp;D &lt;AI&gt;" */
 function xmlText(text: string): string {
@@ -169,8 +168,8 @@ function grid({ width, height }: Size, step: number): string {
 
 /**
  * A cover's title: its size, line height and letter spacing in px (tighter, so negative), and its
- * weight, 600, the boldest the site loads IBM Plex Sans Arabic in (app/layout.tsx), so an Arabic
- * title is drawn in the font, not a bold the browser fakes from it.
+ * weight, 600, which Rubik draws itself in both languages (app/layout.tsx loads it from 300 to
+ * 900), so no title is a bold the browser fakes.
  */
 const TITLE = { size: 76, leading: 88, tracking: -3, weight: 600 };
 

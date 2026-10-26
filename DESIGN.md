@@ -93,8 +93,8 @@ keyword `lch(54.9 61.5 336.4)` / `lch(75.5 46.4 334.6)` · identifier `lch(52.5 
 ## 3. Typography
 
 ```css
---font-regular: "Inter Variable", "SF Pro Display", -apple-system, system-ui, "Segoe UI", Roboto, …;
---font-monospace: "Berkeley Mono", "SFMono Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+--font-regular: Rubik, -apple-system, system-ui, "Segoe UI", Roboto, …; /* Latin and Arabic alike */
+--font-monospace: "Geist Mono", Rubik, "SFMono Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 /* <em> stack starts with "Linear Upright Emoji" so emoji never slant */
 -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 --font-weight-light: 300; --font-weight-normal: 450; --font-weight-medium: 500; --font-weight-semibold: 600; --font-weight-bold: 700;
@@ -229,7 +229,7 @@ Other defined keyframes (reuse): `fadeIn`; drop-in `translateY(-10px)→0` (ease
 | Root | 15/450, lh 22.5 (modal) / 24 (detail), ls −0.1, body text; pad 6/0/12 |
 | Headings | H1 22/600 mb16 · H2 19/600 mt32 mb16 · H3 17/600 mt24 mb6; primary color |
 | Bold / italic | 600 · italic with `"Linear Upright Emoji"` first in stack |
-| Inline code | Berkeley Mono 14.06px, pad .5/3.52, r2.81; bg `lch(20 50 286.91 / 0.05)` / `rgba(255, 255, 255, 0.075)`; inset ring `lch(86.5 0 282)` / `lch(30.833 1.93 272)` |
+| Inline code | Geist Mono 14.06px, pad .5/3.52, r2.81; bg `lch(20 50 286.91 / 0.05)` / `rgba(255, 255, 255, 0.075)`; inset ring `lch(86.5 0 282)` / `lch(30.833 1.93 272)` |
 | Lists | UL pl24, `counter(editor-ul, disc)` · OL `counter(editor-ol) ". "` · checklist pl24 + 14px box |
 | Blockquote | pl16, 4px bar r2 `lch(86.5 0 282)` / `lch(20.032 1.93 272)` |
 | Divider | 1px, m 22 0, `lch(86.5 0 282)` / `lch(20.032 1.93 272)` |
@@ -305,7 +305,7 @@ Canvas, 3 stacked layers (grid / series / hover); colors are rendered hex.
 - **Borders and accents:** borders `#23252a` and `#34343a`, line `#37393a`; brand `#5e6ad2`; accent `#7170ff` (hover `#828fff`).
 
 Four illustration families, each with its own recipe:
-- **Isometric wireframes:** 2:1 dimetric (26.57° edges plus verticals), with every block corner rounded. Strokes are 0.5px: `#d0d6e0` for front edges, `#3e3e44`/`#2e2e32` for hidden ones. Solids are filled with the page bg `#08090a` so they occlude what's behind. Connectors are dashed `1px 3px`. Depth comes from drop shadows tinted the page bg color (blur 6–16), never from colored glow. Each figure is captioned "FIG 0.1" in Berkeley Mono 12px uppercase `#8a8f98`; figures sit in columns split by hairlines, with no card.
+- **Isometric wireframes:** 2:1 dimetric (26.57° edges plus verticals), with every block corner rounded. Strokes are 0.5px: `#d0d6e0` for front edges, `#3e3e44`/`#2e2e32` for hidden ones. Solids are filled with the page bg `#08090a` so they occlude what's behind. Connectors are dashed `1px 3px`. Depth comes from drop shadows tinted the page bg color (blur 6–16), never from colored glow. Each figure is captioned "FIG 0.1" in Geist Mono 12px uppercase `#8a8f98`; figures sit in columns split by hairlines, with no card.
 - **Live UI mockups:** frame r12, 0.5px `rgba(255,255,255,.12)`, bg `#0f1011`. Edges fade into `#08090a` over 24–50% instead of having a border. Spotlight masks use `radial-gradient(200px …)`.
 - **Data art:** 0.5px lines and 3.5px dots; hue only in `#5e6ad2`, `#00b8cc`, `#f34e52`, `#ff7236`, `#f0bf00`.
 - **Blog covers:** monochrome generative line work (helix, dither, fans of lines). Photography is B&W.
