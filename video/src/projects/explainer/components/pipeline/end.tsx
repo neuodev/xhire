@@ -1,31 +1,48 @@
+import type { CSSProperties } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { clamp, glide, progress } from "@/projects/explainer/components/motion";
-import { beats } from "@/projects/explainer/components/pipeline/beats";
+import { beats, EMAIL, ENTER } from "@/projects/explainer/components/pipeline/beats";
 import { type Format, FRAMES, SAFE_CENTRE, useFormat } from "@/projects/explainer/format";
 import { currentLanguage, pick, prose } from "@/projects/explainer/language";
 import { ArabicLogo, Logo as Wordmark } from "@/shared/brand";
-import { color, radius, space, text } from "@/shared/theme";
-
-const LOGO = 120;
-const BUTTON = 88;
-const ADDRESS = 56;
-const GAP = { button: space("xl"), address: space("md") };
+import { border, color, radius, space, text } from "@/shared/theme";
 
 /**
- * The discount tag sits inside the button, inset on every side by `INSET`: 88 - 2 x 12 = 64
- * tall. It opens to at most `REACH` px, just wider than its own (about 216 px with its gap), so
- * it shows whole and its opening is not cut short.
+ * The card follows the waitlist page (xhire.net/join): a headline, a small line under it, then
+ * a rounded email field and a button of the same size under it. The page's LinkedIn field is
+ * left out.
  */
-const INSET = 12;
-/** The discount tag's height, inset inside the button: 88 - 2 x 12 = 64 tall. */
-const DISCOUNT = BUTTON - 2 * INSET;
-/** The most the discount tag opens to, in px. */
-const REACH = 240;
+
+/** The logo's height in px. */
+const LOGO = 96;
 
 /**
- * The end card, three lines only: the mesh bloom opens behind the Arabic logo, then the
- * waitlist button, which opens a discount tag inside itself on "خصم", and the address under
- * it. It holds to the last frame.
+ * The email field and the button, the same rounded pill, 560 by 64 px: 672 px wide at the
+ * portrait card's 1.2, inside the safe zone's 800.
+ */
+const CONTROL = { width: 560, height: 64 };
+
+/** The caret's size while the email types, in px: a 3 px bar as tall as the text. */
+const CARET = { width: 3, height: 32 };
+
+/**
+ * The space above each line under the logo, in px: the offer 48, the address 16 (it belongs
+ * to the offer), the field 48, the button 16 (it belongs to the field).
+ */
+const GAP = { offer: space("lg"), address: space("xs"), field: space("lg"), button: space("xs") };
+
+/**
+ * The button's press: down to 96% of its size in 3 frames, back in 6.
+ *   press 170 → 1 at 170, 0.96 at 173, 1 at 179
+ */
+const PRESS = { depth: 0.04, down: 3, up: 6 };
+
+/**
+ * The end card, the waitlist page as one piece. Once the river has cleared, the mesh bloom
+ * opens and the whole card comes in at once, top to bottom: the logo, the offer, the address,
+ * the email field showing its placeholder, the button. Then only the sign-up moves: on "سجل"
+ * ("Join") galal@xhire.net types into the field, and at the end of "waitlist" the button
+ * presses. It holds still to the last frame while the voice says the offer.
  */
 export function End() {
 	const frame = useCurrentFrame();
@@ -46,11 +63,28 @@ export function End() {
 				}}
 			>
 				<Logo />
-				<Button />
+				<Offer />
 				<Address />
+				<Field />
+				<Button />
 			</AbsoluteFill>
+			<Blackout />
 		</AbsoluteFill>
 	);
+}
+
+/** How long the fade to black takes, in frames: one second. */
+const FADE = 30;
+
+/**
+ * The film's close: once the voice has ended, the frame fades to black in one second and holds
+ * there to the last frame.
+ *   Arabic: black from scene frame 212 to 242, held to 264
+ */
+function Blackout() {
+	const frame = useCurrentFrame();
+	const dark = interpolate(frame, [beats.fade, beats.fade + FADE], [0, 1], clamp);
+	return <AbsoluteFill style={{ background: color("black"), opacity: dark }} />;
 }
 
 type Field = {
@@ -206,14 +240,19 @@ function Glow({ field, centre, open, grow }: GlowProps) {
 }
 
 /**
- * The logo in the film's language (the Arabic one, or the default Xhire one in English), in
- * its final place from the start: the card's lines fill in under it, so nothing on the card
- * ever moves into anything else.
+ * The style of the card's line `order` (0 the logo, 4 the button) as the card comes in.
+ *   order 2 at card + 2 x 2 + 7 → halfway in: about half faded in, 8 px below its place
  */
-function Logo() {
+function useEntrance(order: number): CSSProperties {
 	const frame = useCurrentFrame();
-	const shown = progress({ frame, at: beats.logo, frames: 16 });
-	const style = { opacity: shown, scale: 0.96 + 0.04 * shown };
+	const at = beats.card + order * ENTER.stagger;
+	const shown = progress({ frame, at, frames: ENTER.frames });
+	return { opacity: shown, translate: `0 ${(1 - shown) * ENTER.rise}px` };
+}
+
+/** The logo in the film's language: the Arabic one, or the default Xhire one in English. */
+function Logo() {
+	const style = useEntrance(0);
 
 	if (currentLanguage() === "en") {
 		return (
@@ -231,115 +270,146 @@ function Logo() {
 	);
 }
 
-/**
- * The call to action, DESIGN.md's primary pill, rising in on "سجل" ("Join"), once the logo is
- * in place.
- * On "خصم" its end padding gives way to the discount tag, so the offer reads as part of signing
- * up rather than one more line. Its start padding narrows with it, so the label sits as far
- * from its edge as the tag's words sit from theirs: the tag's inset plus its own padding,
- * 12 + 32 = 44 px, down from 80, so the button stays balanced around its two words.
- */
-const BALANCED = INSET + space("md");
-
-function Button() {
-	const frame = useCurrentFrame();
-	const shown = progress({ frame, at: beats.button, frames: 14 });
-	const offer = progress({ frame, at: beats.discount, frames: 16 });
-
+/** The offer, the card's headline under the logo. */
+function Offer() {
 	return (
 		<div
 			style={{
-				...prose("button-lg"),
-				marginTop: GAP.button,
-				height: BUTTON,
+				...prose("heading-lg"),
+				marginTop: GAP.offer,
+				color: color("ink"),
+				...useEntrance(1),
+			}}
+		>
+			{pick({ ar: "أوّل وظيفة علينا", en: "First job on us" })}
+		</div>
+	);
+}
+
+/**
+ * The email field, a raised pill with a hairline as on the waitlist page. The email reads left
+ * to right from the field's left edge in either language.
+ */
+function Field() {
+	return (
+		<div
+			style={{
+				marginTop: GAP.field,
+				width: CONTROL.width,
+				height: CONTROL.height,
+				direction: "ltr",
 				boxSizing: "border-box",
-				paddingInlineStart: space("2xl") + (BALANCED - space("2xl")) * offer,
-				paddingInlineEnd: space("2xl") + (INSET - space("2xl")) * offer,
+				paddingInline: space("md"),
 				display: "flex",
 				alignItems: "center",
 				borderRadius: radius("pill"),
+				background: color("canvas-elevated"),
+				border: border(),
+				...useEntrance(3),
+			}}
+		>
+			<Email />
+		</div>
+	);
+}
+
+/**
+ * The field's text: the email as a faint placeholder until typing starts, then typed in ink a
+ * letter a frame from `beats.typed`, with a caret after it until the last letter is in.
+ *   before typed → "galal@xhire.net" faint;  typed + 5 → "galal|";  typed + 15 → "galal@xhire.net"
+ */
+function Email() {
+	const frame = useCurrentFrame();
+	const letters = Math.max(0, Math.min(EMAIL.length, frame - beats.typed));
+	if (letters === 0) return <Placeholder />;
+
+	return (
+		<div
+			style={{
+				...text("body-md"),
+				display: "flex",
+				alignItems: "center",
+				color: color("ink"),
+			}}
+		>
+			{EMAIL.slice(0, letters)}
+			<Caret typing={letters < EMAIL.length} />
+		</div>
+	);
+}
+
+/** The empty field's placeholder, a sample of what goes in it, as on the waitlist page. */
+function Placeholder() {
+	return <div style={{ ...text("body-md"), color: color("faint") }}>{EMAIL}</div>;
+}
+
+/** The text caret after the letters typed so far; nothing once the email is in. */
+function Caret({ typing }: { typing: boolean }) {
+	if (!typing) return null;
+	return (
+		<div
+			style={{
+				width: CARET.width,
+				height: CARET.height,
+				marginInlineStart: CARET.width,
+				background: color("ink"),
+			}}
+		/>
+	);
+}
+
+/**
+ * The call to action, the primary pill as wide as the field above it. It presses once the
+ * email is in, at the end of "waitlist", as if sent.
+ */
+function Button() {
+	const frame = useCurrentFrame();
+	const pressed = interpolate(
+		frame,
+		[beats.press, beats.press + PRESS.down, beats.press + PRESS.down + PRESS.up],
+		[1, 1 - PRESS.depth, 1],
+		{ ...clamp, easing: glide },
+	);
+	const entrance = useEntrance(4);
+
+	return (
+		<div
+			style={{
+				...prose("button-md"),
+				marginTop: GAP.button,
+				width: CONTROL.width,
+				height: CONTROL.height,
+				display: "flex",
+				alignItems: "center",
+				justifyContent: "center",
+				borderRadius: radius("pill"),
 				background: color("primary"),
 				color: color("on-primary"),
-				fontWeight: 500,
-				opacity: shown,
-				translate: `0 ${(1 - shown) * 24}px`,
+				...entrance,
+				scale: pressed,
 			}}
 		>
 			{pick({ ar: "سجّل في الـ waitlist", en: "Join the waitlist" })}
-			<Discount offer={offer} />
 		</div>
 	);
 }
 
-/** The address, under the button, on "إكس هاير دوت نت". */
+/**
+ * The address, the small line under the offer where the page has its own: the page where the
+ * email goes.
+ */
 function Address() {
-	const frame = useCurrentFrame();
-	const shown = progress({ frame, at: beats.address, frames: 14 });
-
 	return (
 		<div
 			style={{
-				...text("heading-md"),
+				...text("body-md"),
 				direction: "ltr",
 				marginTop: GAP.address,
-				height: ADDRESS,
 				color: color("body"),
-				opacity: shown,
-				translate: `0 ${(1 - shown) * 12}px`,
+				...useEntrance(2),
 			}}
 		>
-			xhire.net
-		</div>
-	);
-}
-
-/**
- * The discount's words: "خصم 20%", the number kept left to right inside the Arabic, or
- * "20% off".
- */
-function Offer() {
-	if (currentLanguage() === "en") return <span>20% off</span>;
-	return (
-		<>
-			خصم<span style={{ direction: "ltr", unicodeBidi: "isolate" }}>20%</span>
-		</>
-	);
-}
-
-/**
- * The waitlist discount, a white tag at the button's end with ink type: the button inverted, so
- * the offer stands out inside it while the card stays ink on white, as DESIGN.md keeps every
- * control (its only colour is the mesh behind). It opens from nothing by widening its clip, so the button grows
- * evenly about the centre and nothing else on the card moves.
- */
-function Discount({ offer }: { offer: number }) {
-	return (
-		<div
-			style={{
-				maxWidth: REACH * offer,
-				overflow: "hidden",
-				opacity: offer,
-			}}
-		>
-			<div
-				style={{
-					...prose("button-lg"),
-					marginInlineStart: space("sm"),
-					height: DISCOUNT,
-					paddingInline: space("md"),
-					display: "flex",
-					alignItems: "center",
-					borderRadius: radius("pill"),
-					background: color("canvas-elevated"),
-					color: color("ink"),
-					fontWeight: 500,
-					whiteSpace: "nowrap",
-					// A flex row drops the space between its text and the number, so the gap keeps it.
-					gap: space("xxs"),
-				}}
-			>
-				<Offer />
-			</div>
+			xhire.net/join
 		</div>
 	);
 }

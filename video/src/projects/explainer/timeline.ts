@@ -52,8 +52,8 @@ type Cut = { from: number; duration: number };
  *               "Then a live interview… at the same time"
  *   saved       "من غير ما فريقك يضيّع وقته على حد مش مناسب"
  *               "Without your team losing an hour on someone who isn't a fit"
- *   pipeline    "عشان توظّف أحسن حد اتقدم… وخد خصم عشرين في المية"
- *               "So you hire the best person who applied… get 20% off"
+ *   pipeline    "عشان توظّف أحسن حد اتقدم… وأوّل وظيفة علينا"
+ *               "So you hire the best person who applied… your first job is on us"
  *
  * index.tsx reads the lengths from here, so the film and each scene's own composition agree.
  */
@@ -70,7 +70,7 @@ const CUTS: Record<Language, Record<Scene, Cut>> = {
 		assessment: { from: 1338, duration: 150 },
 		interviews: { from: 1488, duration: 198 },
 		saved: { from: 1686, duration: 113 },
-		pipeline: { from: 1799, duration: 293 },
+		pipeline: { from: 1799, duration: 265 },
 	},
 	en: {
 		flood: { from: 0, duration: 200 },
@@ -84,7 +84,7 @@ const CUTS: Record<Language, Record<Scene, Cut>> = {
 		assessment: { from: 1466, duration: 147 },
 		interviews: { from: 1613, duration: 226 },
 		saved: { from: 1839, duration: 111 },
-		pipeline: { from: 1950, duration: 315 },
+		pipeline: { from: 1950, duration: 297 },
 	},
 };
 
@@ -97,10 +97,12 @@ export function scenesFor(language: Language): Record<Scene, Cut> {
 }
 
 /**
- * The whole film in frames. Each voice-over (68.24 s in Arabic, 74.00 s in English) is followed
- * by 1.5 s of end card so xhire.net can be read.
+ * The whole film in frames. Each voice-over (67.29 s in Arabic, 73.40 s in English) is followed
+ * by 1.5 s of end card so the address can be read.
+ *   Arabic: 67.29 s x 30 = 2019 frames + 45 = 2064
+ *   English: 73.40 s x 30 = 2202 frames + 45 = 2247
  */
-export const DURATION: Record<Language, number> = { ar: 2092, en: 2265 };
+export const DURATION: Record<Language, number> = { ar: 2064, en: 2247 };
 
 const TranscriptSchema = z.array(
 	z.strictObject({ word: z.string(), start: z.number(), end: z.number() }),
@@ -110,9 +112,10 @@ type Word = z.infer<typeof TranscriptSchema>[number];
 
 /**
  * Each voice's words as said, with their start and end in seconds. Arabic is in the script's
- * spelling without diacritics; English without punctuation, with "Xhire", "xhire.net" and "20%"
- * as single words. The timings come from Whisper's word timestamps, snapped to the pauses
- * measured in each voice.wav.
+ * spelling without diacritics; English without punctuation, with "Xhire" as one word. The
+ * timings come from Whisper's word timestamps, snapped to the pauses measured in each
+ * voice.wav. The calls to action ("سجل… علينا" spliced in at 64.50 s, "Join… on us" at
+ * 70.52 s) are timed from their own pauses and dips in loudness instead.
  */
 const WORDS: Record<Language, Word[]> = {
 	ar: TranscriptSchema.parse(arabic),

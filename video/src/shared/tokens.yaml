@@ -4,6 +4,7 @@
 # the site is; code in Geist Mono. Sizes are CSS pixels; theme.ts doubles them for 1920x1080.
 
 colors:
+  black: "#000000"
   primary: "#171717"
   on-primary: "#ffffff"
   ink: "#171717"

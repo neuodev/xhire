@@ -68,8 +68,8 @@ const arabic: Line[] = [
 	},
 	{ say: "عشان توظف أحسن حد اتقدم", show: ["عشان توظّف أحسن حد اتقدّم"] },
 	{ say: "مش أول حد لحقت تكلمه", show: ["مش أول حد لحقت تكلّمه"] },
-	{ say: "سجل في الـ waitlist على إكس هاير دوت نت", show: null },
-	{ say: "وخد خصم عشرين في المية", show: null },
+	{ say: "سجل في الـ waitlist", show: null },
+	{ say: "وأول وظيفة علينا", show: null },
 ];
 
 /**
@@ -201,8 +201,8 @@ const english: Line[] = [
 			{ say: "you got around to calling", show: ["you got around to calling"] },
 		],
 	},
-	{ say: "Join the waitlist at xhire.net", show: null },
-	{ say: "and get 20% off", show: null },
+	{ say: "Join the waitlist", show: null },
+	{ say: "and your first job is on us", show: null },
 ];
 
 const LINES: Record<Language, Line[]> = { ar: arabic, en: english };
