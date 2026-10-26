@@ -19,10 +19,9 @@ export const beats = localized((language) => {
 
 	return {
 		// "فبنينا إكس هاير" ("So we built Xhire"): the mark draws itself large in the middle of the
-		// frame, as on the coming-soon page, finished (trace.tsx's 42 frames) a little before
-		// "بيقرا" ("reads"); then the lens's white circle comes up behind it as it moves into its
-		// place and shrinks to its working size, settled just as the voice says "بيقرا" and the
-		// CVs start.
+		// frame, finished (trace.tsx's 42 frames) a little before "بيقرا" ("reads"); then the
+		// lens's white circle comes up behind it as it moves into its place and shrinks to its
+		// working size, settled just as the voice says "بيقرا" and the CVs start.
 		lens: at({ ar: "فبنينا", en: "So" }) - 2,
 		settle: at(reads) - 16,
 		stream: at(reads) - 2,

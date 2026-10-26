@@ -11,7 +11,6 @@ for dark ones).
 - `horizontal.svg`: "Xhire", the English logo: the mark as its capital X, beside "hire" in
   Rubik.
 - `arabic.svg`: the mark beside "إكس هاير" in Rubik, on the right.
-- `trace.svg`: the mark drawing itself on a 4s loop; the still mark under reduced motion.
 - `avatar.png`: 1024px square for WhatsApp and social profiles, safe for a circle crop.
 
 `preview/` holds the 1200×630 link previews, `ar.png` and `en.png`: that language's white

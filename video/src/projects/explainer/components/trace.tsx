@@ -6,10 +6,9 @@ import { boxOf } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
 /**
- * The mark drawing itself (brand/black/trace.svg), played once and driven by the frame instead
- * of that file's 4 s CSS loop: a gradient outline draws the two chevrons, the ink fills in as
- * the line fades, then a band of the mesh sweeps across, leaving the plain ink mark. The shape
- * and colours are that file's own.
+ * The mark drawing itself, played once and driven by the frame: a gradient outline draws the
+ * two chevrons, the ink fills in as the line fades, then a band of the mesh sweeps across,
+ * leaving the plain ink mark.
  */
 
 /**
@@ -30,8 +29,8 @@ const CHEVRONS = [
 ];
 
 /**
- * The band of mesh that sweeps the mark, in the mark's units, as trace.svg's: a 34 x 84 rect
- * from (-10, -4), skewed -18°, moved from 40 left of the mark to 150 right, past its edge.
+ * The band of mesh that sweeps the mark, in the mark's units: a 34 x 84 rect from (-10, -4),
+ * skewed -18°, moved from 40 left of the mark to 150 right, past its edge.
  */
 const BAND = { x: -10, y: -4, width: 34, height: 84, skew: -18, from: -40, to: 150 };
 
@@ -39,9 +38,9 @@ const BAND = { x: -10, y: -4, width: 34, height: 84, skew: -18, from: -40, to: 1
 const OUTLINE_WIDTH = 1.4;
 
 /**
- * Frames from `at` for each step. From trace.svg's loop, compressed to fit a spoken word:
- * the line draws over 0 to 18, the ink comes up over 14 to 26 while the line fades by 30, and
- * the band sweeps over 26 to 42. `TRACE.length` is when the mark stands finished.
+ * Frames from `at` for each step, short enough to fit a spoken word: the line draws over 0 to
+ * 18, the ink comes up over 14 to 26 while the line fades by 30, and the band sweeps over 26
+ * to 42. `TRACE.length` is when the mark stands finished.
  */
 export const TRACE = {
 	draw: { from: 0, to: 18 },
