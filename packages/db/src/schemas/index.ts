@@ -21,3 +21,4 @@ export * from "@/schemas/skills";
 export * from "@/schemas/transactions";
 export * from "@/schemas/usage";
 export * from "@/schemas/vault";
+export * from "@/schemas/waitlist";
