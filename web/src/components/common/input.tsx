@@ -8,15 +8,19 @@ import { SavingSpinner, textSide } from "@/components/common/saving";
  * control drawn as one (inputs, the select's trigger). Its look:
  *   field: the input, edged, as a form shows it;
  *   property: a value in a list of properties, as Linear shows an issue's: no edge or fill until
- *     hovered, so the list reads as text that happens to be editable.
+ *     hovered, so the list reads as text that happens to be editable;
+ *   pill: the field fully rounded, for a form beside the large pill buttons (/join's); its 16px
+ *     text also keeps iOS from zooming in on focus.
  */
 export const control = cva(
-	"w-full rounded-sm border text-body-md text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
+	"w-full border text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
 	{
 		variants: {
 			look: {
-				field: "border-hairline bg-canvas-elevated px-3",
-				property: "border-transparent bg-transparent px-2 hover:bg-hairline-soft",
+				field: "rounded-sm border-hairline bg-canvas-elevated px-3 text-body-md",
+				property:
+					"rounded-sm border-transparent bg-transparent px-2 text-body-md hover:bg-hairline-soft",
+				pill: "rounded-pill border-hairline bg-canvas-elevated px-4 text-body-lg",
 			},
 		},
 		defaultVariants: { look: "field" },
@@ -24,7 +28,10 @@ export const control = cva(
 );
 
 /** How a control draws itself (see control). */
-export type ControlLook = "field" | "property";
+export type ControlLook = "field" | "property" | "pill";
+
+/** An input's height in each look: a pill is as tall as the large button (44px), the rest 36px. */
+const HEIGHT: Record<ControlLook, string> = { field: "h-9", property: "h-9", pill: "h-11" };
 
 /**
  * Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both
@@ -36,8 +43,10 @@ export function textDirection(value: ComponentProps<"input">["value"]): "auto" |
 	return "auto";
 }
 
-/** An input's own props, and whether its value is saving. */
+/** An input's own props, its look, and whether its value is saving. */
 type InputProps = ComponentProps<"input"> & {
+	/** How it draws itself (see control); a field by default. */
+	look?: ControlLook;
 	/**
 	 * For an input whose value saves itself: true shows a spinner at the end of its text while it
 	 * saves. Left out, the input has no room for one.
@@ -46,11 +55,11 @@ type InputProps = ComponentProps<"input"> & {
 };
 
 /** A text input in DESIGN.md's field, in its own text's direction, its saving spinner at its end. */
-export function Input({ className, saving, ...props }: InputProps) {
+export function Input({ className, look = "field", saving, ...props }: InputProps) {
 	const input = (
 		<input
 			dir={textDirection(props.value)}
-			className={control({ className: ["h-9", roomForSpinner(saving), className] })}
+			className={control({ look, className: [HEIGHT[look], roomForSpinner(saving), className] })}
 			{...props}
 		/>
 	);

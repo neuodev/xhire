@@ -114,6 +114,41 @@
 		}
 	}
 
+	/* /join's dot matrix: a dot of the mark dimming and brightening, in turn with the others. */
+	--animate-breathe: breathe 2.8s ease-in-out infinite;
+	@keyframes breathe {
+		0%,
+		100% {
+			opacity: 0.28;
+		}
+		50% {
+			opacity: 1;
+		}
+	}
+
+	/* /join's dot matrix: a ring widening and fading from the visitor's dot once it settles. */
+	--animate-halo: halo 2.8s cubic-bezier(0.66, 0, 0, 1) 0.6s infinite;
+	@keyframes halo {
+		from {
+			opacity: 0.9;
+			scale: 0.5;
+		}
+		to {
+			opacity: 0;
+			scale: 3.4;
+		}
+	}
+
+	/* Content rising into focus, 0.45s in: /join's joined state, as the last ripple rolls out. */
+	--animate-arrive: arrive 0.6s cubic-bezier(0.19, 1, 0.22, 1) 0.45s both;
+	@keyframes arrive {
+		from {
+			opacity: 0;
+			filter: blur(5px);
+			translate: 0 6px;
+		}
+	}
+
 	/* A voice bar rising from a dot to 12px and back, for a speaker's badge. */
 	--animate-speak: speak 0.9s ease-in-out infinite;
 	@keyframes speak {

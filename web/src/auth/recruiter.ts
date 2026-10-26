@@ -10,22 +10,21 @@ export type Recruiter = { userId: UserId; orgId: OrgId };
 /**
  * The signed-in recruiter and their active organization, for the recruiter's pages and
  * actions. On top of requireMember's checks, until launch every recruiter without early access
- * goes to the coming-soon page (see auth/access.ts): the platform is closed to them until then.
+ * goes to the waitlist (see auth/access.ts): the platform is closed to them until then.
  */
 export async function requireRecruiter(): Promise<Recruiter> {
 	const recruiter = await requireMember();
-	if (!(await hasEarlyAccess(recruiter.userId))) redirect(route("comingSoon"));
+	if (!(await hasEarlyAccess(recruiter.userId))) redirect(route("waitlist"));
 	return recruiter;
 }
 
 /**
- * The signed-in recruiter and their active organization, early access or not: for the coming-soon
- * page, which is where a recruiter waits once their company is set up. Signed-out users go to
- * sign-in. A user without an active organization is either a candidate, who goes to their own
- * side (signing in lands every user on the recruiter's jobs first), or a recruiter who has not
- * set up their company yet, who goes to onboarding.
+ * The signed-in recruiter and their active organization, early access or not. Signed-out users
+ * go to sign-in. A user without an active organization is either a candidate, who goes to their
+ * own side (signing in lands every user on the recruiter's jobs first), or a recruiter who has
+ * not set up their company yet, who goes to onboarding.
  */
-export async function requireMember(): Promise<Recruiter> {
+async function requireMember(): Promise<Recruiter> {
 	const { userId, orgId } = await auth.protect();
 	if (!orgId) redirect(await withoutOrganization());
 

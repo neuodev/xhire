@@ -1,11 +1,9 @@
 import arabicBlack from "@brand/black/arabic.svg";
 import horizontalBlack from "@brand/black/horizontal.svg";
 import markBlack from "@brand/black/mark.svg";
-import traceBlack from "@brand/black/trace.svg";
 import arabicWhite from "@brand/white/arabic.svg";
 import horizontalWhite from "@brand/white/horizontal.svg";
 import markWhite from "@brand/white/mark.svg";
-import traceWhite from "@brand/white/trace.svg";
 import { cx } from "class-variance-authority";
 import Image, { type StaticImageData } from "next/image";
 import { useLocale, useTranslations } from "next-intl";
@@ -16,7 +14,6 @@ import { type Locale, toLocale } from "@/i18n/config";
 type Asset = { light: StaticImageData; dark: StaticImageData };
 
 const MARK: Asset = { light: markBlack, dark: markWhite };
-const TRACE: Asset = { light: traceBlack, dark: traceWhite };
 const LOCKUPS: Record<Locale, Asset> = {
 	en: { light: horizontalBlack, dark: horizontalWhite },
 	ar: { light: arabicBlack, dark: arabicWhite },
@@ -48,14 +45,6 @@ const onDark = "hidden in-data-[theme=dark]:block dark:in-data-[theme=system]:bl
 export function Mark({ className, inverted = false }: { className?: string; inverted?: boolean }) {
 	const asset = inverted ? { light: MARK.dark, dark: MARK.light } : MARK;
 	return <Themed asset={asset} alt="" className={cx("w-auto", className)} />;
-}
-
-/**
- * The mark drawing itself on a loop (brand/*\/trace.svg), for the coming-soon page; size it by
- * its height.
- */
-export function Trace({ className }: { className?: string }) {
-	return <Themed asset={TRACE} alt="" className={cx("w-auto", className)} />;
 }
 
 /**

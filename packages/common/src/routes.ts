@@ -13,8 +13,6 @@ export const ROUTES = {
 	waitlist: "/join",
 	/** A new account's first steps: which side they are on, and their organization. */
 	onboarding: "/onboarding",
-	/** Where the waitlist lands before launch. */
-	comingSoon: "/coming-soon",
 	/** Our blog: every published post, one post, and both as an RSS feed. */
 	blog: "/blog",
 	blogPost: "/blog/:slug",

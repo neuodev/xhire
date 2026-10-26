@@ -29,8 +29,7 @@ type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
 /**
  * A recruiter's company, at onboarding: its name, website and size. Submitting creates its
  * workspace (a Clerk organization) on their behalf, makes it their active one, and takes them
- * to their jobs, which until launch send everyone without early access on to the coming-soon
- * page.
+ * to their jobs, which until launch send everyone without early access on to the waitlist.
  */
 export function OrganizationForm() {
 	const t = useTranslations("onboarding");

@@ -1,0 +1,179 @@
+"use client";
+
+/** /join's content: the dot matrix over the waitlist's form, or over the place they joined. */
+
+import { safeAsync } from "@xhire/common";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { track } from "@/analytics/client";
+import { Button } from "@/components/common/button";
+import { Field, FieldError } from "@/components/common/field";
+import { Form } from "@/components/common/form";
+import { Input } from "@/components/common/input";
+import { Matrix } from "@/components/join/matrix";
+import { JOIN_ERRORS, JoinSchema, NEW_JOIN } from "@/components/join/schema";
+import { useForm } from "@/hooks/form";
+import { joinWaitlist } from "@/server/waitlist";
+
+/** The waitlist's form, as each field reads and sets it. */
+type JoinForm = ReturnType<typeof useForm<typeof JoinSchema>>;
+
+/**
+ * The page's body. It opens `joined` for a recruiter already waiting (see app/join/page.tsx),
+ * and turns joined once their entry is saved. The content keeps the form's height after it,
+ * so the art stays put. On phones the art is drawn wider than the screen, its centre in view,
+ * so the mark stays large.
+ */
+export function Join({ joined: initially }: { joined: boolean }) {
+	const [joined, setJoined] = useState(initially);
+
+	return (
+		<main
+			data-public
+			className="flex flex-1 flex-col items-center justify-center overflow-x-clip px-4 pt-4 pb-12"
+		>
+			<Matrix
+				joined={joined}
+				className="mb-2 -mx-[45%] w-[190%] max-w-none sm:mx-0 sm:w-full sm:max-w-270"
+			/>
+			<div className="flex min-h-72 w-full flex-col items-center text-center">
+				<Content joined={joined} onJoin={() => setJoined(true)} />
+			</div>
+		</main>
+	);
+}
+
+/** The form until they join, then their place on the waitlist. */
+function Content({ joined, onJoin }: { joined: boolean; onJoin: () => void }) {
+	if (joined) return <Joined />;
+	return <Waitlist onJoin={onJoin} />;
+}
+
+/**
+ * Why there is a waitlist, and the email and LinkedIn to join it with. Saving them failing (the
+ * network, or the database) leaves the form to be sent again.
+ */
+function Waitlist({ onJoin }: { onJoin: () => void }) {
+	const t = useTranslations();
+	const [busy, setBusy] = useState(false);
+	const [failed, setFailed] = useState(false);
+
+	const form = useForm({
+		schema: JoinSchema,
+		defaults: NEW_JOIN,
+		onSubmit: async (values) => {
+			setBusy(true);
+			const joined = await safeAsync(() => joinWaitlist(values));
+			setBusy(false);
+			setFailed(joined.errored());
+			if (joined.errored()) return;
+			track("waitlist-joined", {});
+			onJoin();
+		},
+	});
+
+	return (
+		<>
+			<Heading title={t("join.title")} description={t("join.description")} />
+			<div className="mt-8 w-full max-w-sm">
+				<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-3">
+					<EmailField form={form} />
+					<LinkedinField form={form} />
+					<Failed show={failed} />
+					<Button type="submit" size="lg" track="join-waitlist" busy={busy} className="mt-1">
+						{t("home.cta")}
+					</Button>
+				</Form>
+			</div>
+		</>
+	);
+}
+
+/**
+ * Their work email. Its sample, galal@xhire.net, says what goes in, so its label is for screen
+ * readers alone, as LinkedIn's is.
+ */
+function EmailField({ form }: { form: JoinForm }) {
+	const t = useTranslations("join");
+	const message = useErrorMessage("email");
+	return (
+		<Field id="email" label={t("fields.email")} hideLabel error={message(form.errors.email)}>
+			<Input
+				id="email"
+				look="pill"
+				aria-label={t("fields.email")}
+				type="email"
+				autoComplete="email"
+				value={form.state.email}
+				onChange={(event) => form.set("email", event.target.value)}
+				placeholder={t("placeholders.email")}
+				aria-invalid={form.errors.email !== undefined}
+			/>
+		</Field>
+	);
+}
+
+/** Their LinkedIn profile, as its link or its username. */
+function LinkedinField({ form }: { form: JoinForm }) {
+	const t = useTranslations("join");
+	const message = useErrorMessage("linkedin");
+	return (
+		<Field
+			id="linkedin"
+			label={t("fields.linkedin")}
+			hideLabel
+			error={message(form.errors.linkedin)}
+		>
+			<Input
+				id="linkedin"
+				look="pill"
+				aria-label={t("fields.linkedin")}
+				type="url"
+				value={form.state.linkedin}
+				onChange={(event) => form.set("linkedin", event.target.value)}
+				placeholder={t("placeholders.linkedin")}
+				aria-invalid={form.errors.linkedin !== undefined}
+			/>
+		</Field>
+	);
+}
+
+/** Saving them failed outright: the network, or the database. */
+function Failed({ show }: { show: boolean }) {
+	const t = useTranslations("join.errors");
+	if (!show) return null;
+	return <FieldError message={t("failed")} />;
+}
+
+/** A field's error, as its message in the page's language: "Enter your work email." */
+function useErrorMessage(field: "email" | "linkedin") {
+	const t = useTranslations("join.errors");
+	return (message: string | undefined) => {
+		const key = JOIN_ERRORS.find((error) => error === message);
+		if (key === undefined) return undefined;
+		return t(`${field}.${key}`);
+	};
+}
+
+/** Their place on the waitlist, rising into focus as the last ripple rolls out. */
+function Joined() {
+	const t = useTranslations("join.joined");
+	return (
+		<div className="flex animate-arrive flex-col items-center motion-reduce:animate-none">
+			<Heading title={t("title")} description={t("description")} />
+		</div>
+	);
+}
+
+/** The page's title, and the line under it. */
+function Heading({ title, description }: { title: string; description: string }) {
+	return (
+		<>
+			<h1 className="text-balance text-heading-lg text-ink sm:text-display-xl sm:leading-[1.2]">
+				{title}
+			</h1>
+			<p className="mt-4 max-w-md text-balance text-body-lg text-body">{description}</p>
+		</>
+	);
+}

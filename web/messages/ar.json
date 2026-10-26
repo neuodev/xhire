@@ -1433,10 +1433,32 @@
 		"description": "الرابط غير صحيح أو لم يعد متاحًا.",
 		"home": "العودة إلى الرئيسية"
 	},
-	"comingSoon": {
-		"title": "أنت في قائمة الانتظار",
-		"description": "انتظر دعوتك الخاصة.",
-		"home": "العودة إلى الرئيسية"
+	"join": {
+		"title": "إكس هاير متاح بالدعوة فقط",
+		"description": "نفتحه للشركات على دفعات، ونرسل الدعوات بالإيميل.",
+		"fields": {
+			"email": "إيميل العمل",
+			"linkedin": "LinkedIn"
+		},
+		"placeholders": {
+			"email": "galal@xhire.net",
+			"linkedin": "linkedin.com/in/galalmohamed"
+		},
+		"errors": {
+			"email": {
+				"required": "اكتب إيميل العمل.",
+				"invalid": "صيغة الإيميل غير صحيحة."
+			},
+			"linkedin": {
+				"required": "اكتب رابط الملف على LinkedIn.",
+				"invalid": "هذا ليس رابط ملف على LinkedIn."
+			},
+			"failed": "لم نتمكن من التسجيل في الwaitlist. حاول مرة أخرى."
+		},
+		"joined": {
+			"title": "أنت في الwaitlist",
+			"description": "انتظر دعوتك الخاصة."
+		}
 	},
 	"onboarding": {
 		"title": "تجهيز مساحة الشركة",
