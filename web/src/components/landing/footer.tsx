@@ -7,8 +7,10 @@ import { SECTIONS } from "@/components/landing/header";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
 
+/** The inbox visitors write to. */
 const SUPPORT = "support@xhire.net";
 
+/** A footer link: where it goes, what it reads, and its analytics id. */
 type Item = { href: string; label: string; track: string };
 
 /** The landing page's booking section, from wherever the footer is (the blog too). */
@@ -24,6 +26,8 @@ const DEMO = `${route("home")}#demo`;
  */
 export async function Footer() {
 	const t = await getTranslations();
+
+	/** The page's sections but the demo, then the blog; and the two ways in. */
 	const product: Item[] = [
 		...SECTIONS.filter((id) => id !== "demo").map((id) => ({
 			href: `${route("home")}#${id}`,
@@ -33,7 +37,7 @@ export async function Footer() {
 		{ href: route("blog"), label: t("blog.title"), track: "blog" },
 	];
 	const account: Item[] = [
-		{ href: route("signUp"), label: t("home.cta"), track: "join-waitlist" },
+		{ href: route("waitlist"), label: t("home.cta"), track: "join-waitlist" },
 		{ href: route("signIn"), label: t("home.signIn"), track: "sign-in" },
 	];
 
@@ -70,6 +74,7 @@ async function Brand() {
 	);
 }
 
+/** A titled column of links. */
 function Column({ title, items }: { title: string; items: Item[] }) {
 	return (
 		<nav aria-label={title} className="flex flex-col gap-3">
@@ -81,6 +86,7 @@ function Column({ title, items }: { title: string; items: Item[] }) {
 	);
 }
 
+/** One link in a column. */
 function ItemLink({ item }: { item: Item }) {
 	return (
 		<Link

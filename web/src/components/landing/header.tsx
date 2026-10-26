@@ -62,6 +62,7 @@ async function Sections() {
 	);
 }
 
+/** One link in the top bar: a pill that fills on hover. */
 function Section({ href, track, label }: { href: string; track: string; label: string }) {
 	return (
 		<Link
@@ -89,7 +90,11 @@ async function Entry() {
 						{t("signIn")}
 					</Button>
 				</SignInButton>
-				<ButtonLink href={route("signUp")} track="join-waitlist" className="hidden sm:inline-flex">
+				<ButtonLink
+					href={route("waitlist")}
+					track="join-waitlist"
+					className="hidden sm:inline-flex"
+				>
 					{t("cta")}
 				</ButtonLink>
 			</Show>

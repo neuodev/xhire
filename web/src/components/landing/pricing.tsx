@@ -13,7 +13,6 @@ import { Heading } from "@/components/landing/heading";
 import {
 	amount,
 	type Counts,
-	fullPrice,
 	limits,
 	PAID,
 	type PaidStage,
@@ -22,7 +21,7 @@ import {
 	START,
 	type Stage,
 	settle,
-	WAITLIST_DISCOUNT,
+	totalPrice,
 } from "@/components/landing/prices";
 import {
 	createRiver,
@@ -31,21 +30,22 @@ import {
 	RIVER_HEIGHT,
 	revealed,
 } from "@/components/landing/river";
-import { Discount } from "@/components/landing/tags";
 import { useClock } from "@/hooks/clock";
 import { useDirection } from "@/hooks/direction";
 import { useVisible } from "@/hooks/visible";
 
+/** Sets one stage's count, the others settling to fit it. */
 type Change = (stage: Stage, value: number) => void;
 
 /**
  * What a job costs, told with the video's river, on one screen: the visitor sets how many
- * candidates reach each stage, watches the river take that shape, and reads the price beside
- * it, before and after the waitlist discount.
+ * candidates reach each stage, watches the river take that shape, and reads the price beside it.
  */
 export function Pricing() {
 	const t = useTranslations("pricing");
 	const [counts, setCounts] = useState(START);
+
+	/** A stage's new count, with every stage after it cut down to fit (see settle). */
 	const change: Change = (stage, value) =>
 		setCounts((current) => settle({ ...current, [stage]: value }));
 
@@ -83,6 +83,7 @@ function River({ counts }: { counts: Counts }) {
 	const rtl = useDirection() === "rtl";
 	const [draw] = useState(createRiver);
 
+	/** Redraws the river on every tick, resize, theme or count change, once it can be drawn. */
 	useEffect(() => {
 		const context = canvas.current?.getContext("2d");
 		if (!context || !palette || width === 0) return;
@@ -119,6 +120,7 @@ function Gate({ stage, shown, children }: { stage: Stage; shown: number; childre
 	);
 }
 
+/** How many candidates reach a stage, over its name; the shortlist's in blue. */
 function Count({ stage, value }: { stage: Stage; value: number }) {
 	const t = useTranslations("pricing.stages");
 	return (
@@ -142,6 +144,8 @@ function Count({ stage, value }: { stage: Stage; value: number }) {
  */
 function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; onChange: Change }) {
 	const t = useTranslations("pricing");
+
+	/** Its bounds, and steps of 10 applicants or 1 candidate at the later stages. */
 	const { min, max } = limits(counts)[stage];
 	const label = t(`stages.${stage}.control`);
 	const step = stage === "applied" ? 10 : 1;
@@ -191,39 +195,23 @@ function Price({ stage }: { stage: Stage }) {
 	return t("each", { price: PRICE[stage] });
 }
 
-/**
- * The price, the first thing read: the waitlist price, the full one it replaces and the saving,
- * then the bill behind it and the way to claim it.
- */
+/** The price, the first thing read, then the bill behind it and the way in. */
 function Total({ counts }: { counts: Counts }) {
 	const t = useTranslations();
-	const full = fullPrice(counts);
 
 	return (
 		<aside className="flex flex-col border-t border-hairline pt-6 lg:border-t-0 lg:border-s lg:ps-8 lg:pt-0">
-			<p className="flex items-center gap-2 text-body-md text-body">
-				<Discount />
-				{t("pricing.yours")}
-			</p>
-			<Money value={full * (1 - WAITLIST_DISCOUNT)} large />
-			<p className="flex flex-wrap items-center gap-x-2 text-body-sm text-mute">
-				{t("pricing.full")}
-				<s className="inline-flex">
-					<Money value={full} struck />
-				</s>
-				<span className="text-link">
-					{t("pricing.save", { amount: amount.format(full * WAITLIST_DISCOUNT) })}
-				</span>
-			</p>
+			<p className="text-body-md text-body">{t("pricing.total")}</p>
+			<Money value={totalPrice(counts)} large />
 			<Bill counts={counts} />
-			<ButtonLink href={route("signUp")} size="lg" className="mt-5 w-full" track="join-waitlist">
+			<ButtonLink href={route("waitlist")} size="lg" className="mt-5 w-full" track="join-waitlist">
 				{t("home.cta")}
 			</ButtonLink>
-			<p className="mt-2 text-center text-body-sm text-mute">{t("pricing.fine")}</p>
 		</aside>
 	);
 }
 
+/** Each paid stage's line, then the shortlist, free. */
 function Bill({ counts }: { counts: Counts }) {
 	const t = useTranslations("pricing");
 
@@ -245,6 +233,7 @@ function Bill({ counts }: { counts: Counts }) {
 	);
 }
 
+/** A paid stage's line: its name, its candidates times its price, and what they cost. */
 function Line({ stage, count }: { stage: PaidStage; count: number }) {
 	const t = useTranslations("pricing.stages");
 
@@ -263,27 +252,15 @@ function Line({ stage, count }: { stage: PaidStage; count: number }) {
 
 /**
  * An amount in pounds, the currency after the number in both languages. A large amount (the
- * total) sits at the start of its line; a struck one is the one the discount replaces.
+ * total) sits at the start of its line.
  */
-function Money({
-	value,
-	large = false,
-	struck = false,
-}: {
-	value: number;
-	large?: boolean;
-	struck?: boolean;
-}) {
+function Money({ value, large = false }: { value: number; large?: boolean }) {
 	const t = useTranslations("pricing");
 
 	return (
 		<span className={cx("inline-flex items-baseline gap-1.5", large ? "my-1 self-start" : "")}>
 			<span
-				className={cx(
-					"font-mono text-ink",
-					large ? "text-5xl font-medium tracking-tight" : "",
-					struck ? "text-mute line-through decoration-error decoration-[1.5px]" : "",
-				)}
+				className={cx("font-mono text-ink", large ? "text-5xl font-medium tracking-tight" : "")}
 			>
 				{amount.format(value)}
 			</span>
@@ -299,6 +276,8 @@ function useCanvasWidth(canvas: RefObject<HTMLCanvasElement | null>): number {
 	useEffect(() => {
 		const element = canvas.current;
 		if (!element) return;
+
+		/** On each resize, a backing store of up to 2 device pixels per CSS pixel: 600 px → 1,200. */
 		const observer = new ResizeObserver(() => {
 			const ratio = Math.min(2, devicePixelRatio);
 			element.width = element.clientWidth * ratio;
@@ -322,6 +301,8 @@ function usePalette(canvas: RefObject<HTMLCanvasElement | null>): Palette | null
 	useEffect(() => {
 		const element = canvas.current;
 		if (!element) return;
+
+		/** A CSS colour as the browser computes it here: "var(--link)" → "rgb(…)". */
 		const resolve = (color: string) => {
 			element.style.color = color;
 			const resolved = getComputedStyle(element).color;
@@ -337,6 +318,8 @@ function usePalette(canvas: RefObject<HTMLCanvasElement | null>): Palette | null
 				hairline: resolve("var(--hairline)"),
 				water: resolve("color-mix(in srgb, var(--hairline-soft) 70%, var(--link-soft))"),
 			});
+
+		/** Read now, and again whenever the device switches theme. */
 		read();
 		const scheme = matchMedia("(prefers-color-scheme: dark)");
 		scheme.addEventListener("change", read);

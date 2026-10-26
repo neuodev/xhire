@@ -12,7 +12,6 @@
 		"slogan": "Post today. Hire this week.",
 		"tagline": "Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough.",
 		"cta": "Join the waitlist",
-		"announce": "{discount} off for the waitlist",
 		"watch": "Watch the video",
 		"switchLocale": "العربية",
 		"signIn": "Sign in",
@@ -163,10 +162,7 @@
 		"each": "{price} EGP per candidate",
 		"free": "Free",
 		"currency": "EGP",
-		"full": "Full price",
-		"yours": "Your waitlist price",
-		"save": "You save {amount} EGP",
-		"fine": "For everyone who joins before launch."
+		"total": "Total"
 	},
 	"footer": {
 		"product": "Product",
@@ -1439,7 +1435,7 @@
 	},
 	"comingSoon": {
 		"title": "You're on the waitlist",
-		"description": "We'll let you know on launch day. You start with {discount} off.",
+		"description": "We'll let you know when we send your invite.",
 		"home": "Back to home"
 	},
 	"onboarding": {
