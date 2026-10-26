@@ -4,7 +4,7 @@ import previewEn from "@brand/preview/en.png";
 import { ClerkProvider } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Geist_Mono, Rubik } from "next/font/google";
 import { cookies } from "next/headers";
 import type { StaticImageData } from "next/image";
 import { NextIntlClientProvider } from "next-intl";
@@ -22,16 +22,13 @@ import { THEME_COOKIE, toTheme } from "@/theme/config";
 import "./globals.css";
 
 /**
- * Self-hosted at build time by next/font. globals.css orders them into --font-sans and
- * --font-mono by family name; the classes below only make sure their @font-face rules ship.
+ * Self-hosted at build time by next/font: Rubik for text in both languages, its Latin and Arabic
+ * letters at every weight (300 to 900), and Geist Mono for code. globals.css orders them into
+ * --font-sans and --font-mono by family name; the classes below only make sure their @font-face
+ * rules ship.
  */
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const rubik = Rubik({ subsets: ["latin", "arabic"], variable: "--font-rubik" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const plexArabic = IBM_Plex_Sans_Arabic({
-	subsets: ["arabic"],
-	weight: ["400", "500", "600"],
-	variable: "--font-plex-arabic",
-});
 
 /**
  * The image a link to us shows when shared (WhatsApp, LinkedIn, X, …): the white logo on the
@@ -50,6 +47,7 @@ const PREVIEWS: Record<Locale, StaticImageData> = { ar: previewAr, en: previewEn
  * openGraph.
  */
 export async function generateMetadata(): Promise<Metadata> {
+	/** The page's copy and its language's preview: Arabic → preview/ar.png at 1200×630. */
 	const t = await getTranslations("metadata");
 	const locale = toLocale(await getLocale());
 	const preview = PREVIEWS[locale];
@@ -81,6 +79,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * Candidates sign up from a job, and go back to it.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
+	/**
+	 * The page's language, its direction (right to left for one we don't know, as Arabic is the
+	 * default), and the theme its cookie holds.
+	 *   "en" → ltr;  "ar" → rtl;  "fr" → rtl
+	 */
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
 	const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);
@@ -91,7 +94,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 			dir={dir}
 			data-theme={theme}
 			data-scroll-behavior="smooth"
-			className={`${geist.variable} ${geistMono.variable} ${plexArabic.variable}`}
+			className={`${rubik.variable} ${geistMono.variable}`}
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
 				<ClerkProvider
