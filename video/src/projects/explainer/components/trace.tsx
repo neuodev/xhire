@@ -1,5 +1,8 @@
+import mark from "@repo/brand/black/mark.svg?raw";
 import { interpolate } from "remotion";
+import { z } from "zod";
 import { clamp, glide } from "@/projects/explainer/components/motion";
+import { boxOf } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
 /**
@@ -9,12 +12,31 @@ import { color } from "@/shared/theme";
  * the plain ink mark. The shape and colours are that file's own.
  */
 
-/** Each chevron of the mark, in the mark's own units (82.463 x 75.284, as brand/black/mark.svg). */
+/**
+ * The mark as brand/black/mark.svg draws it, read from the file's own text, so the trace always
+ * matches the brand: its path split into the two chevrons.
+ *   d="M1.715 3.583…ZM66.836 0.67…Z" → left "M1.715 3.583…Z", right "M66.836 0.67…Z"
+ */
+const [, path] = z.tuple([z.string(), z.string()]).parse(mark.match(/ d="([^"]+)"/));
+const [left, right] = z.tuple([z.string(), z.string()]).parse(path.match(/M[^M]+/g));
+
+/** The mark's box in its own units. */
+const BOX = boxOf(mark);
+
+/** Each chevron of the mark, in the mark's own units. */
 const CHEVRONS = [
-	{ id: "left", d: "M10.768 0L36.231 37.642L10.768 75.284L0 68L20.536 37.642L0 7.284Z" },
-	{ id: "right", d: "M71.695 0L46.232 37.642L71.695 75.284L82.463 68L61.927 37.642L82.463 7.284Z" },
+	{ id: "left", d: left },
+	{ id: "right", d: right },
 ];
-const BOX = { width: 82.463, height: 75.284 };
+
+/**
+ * The band of mesh that sweeps the mark, in the mark's units, as trace.svg's: a 34 x 84 rect
+ * from (-10, -4), skewed -18°, moved from 40 left of the mark to 150 right, past its edge.
+ */
+const BAND = { x: -10, y: -4, width: 34, height: 84, skew: -18, from: -40, to: 150 };
+
+/** The outline's stroke width, in the mark's units. */
+const OUTLINE_WIDTH = 1.4;
 
 /**
  * Frames from `at` for each step. From trace.svg's loop, compressed to fit a spoken word:
@@ -29,16 +51,25 @@ export const TRACE = {
 	length: 42,
 };
 
+/** Props of {@link Trace}: the current frame, the frame it starts at, and its height in px. */
 type TraceProps = { frame: number; at: number; height: number };
 
+/** The mark drawing itself from frame `at`, `height` px tall; see TRACE for its steps. */
 export function Trace({ frame, at, height }: TraceProps) {
+	/**
+	 * How far through a step it is, 0 to 1, eased; 0 before it and 1 after.
+	 *   frame 9 of draw (0 to 18) → about 0.5
+	 */
 	const local = frame - at;
 	const step = (window: { from: number; to: number }) =>
 		interpolate(local, [window.from, window.to], [0, 1], { ...clamp, easing: glide });
+
+	/** How much of the outline is drawn, and how visible it still is as it fades. */
 	const drawn = step(TRACE.draw);
 	const line = 1 - step(TRACE.fade);
-	// The band starts left of the mark and ends past its right edge (trace.svg's -40 to 150).
-	const band = interpolate(step(TRACE.band), [0, 1], [-40, 150]);
+
+	/** Where the band is: from BAND.from left of the mark to BAND.to, past its right edge. */
+	const band = interpolate(step(TRACE.band), [0, 1], [BAND.from, BAND.to]);
 
 	return (
 		<svg
@@ -113,12 +144,12 @@ export function Trace({ frame, at, height }: TraceProps) {
 				/>
 			))}
 			<g clipPath="url(#trace-clip)">
-				<g transform="skewX(-18)">
+				<g transform={`skewX(${BAND.skew})`}>
 					<rect
-						x={-10 + band}
-						y={-4}
-						width={34}
-						height={84}
+						x={BAND.x + band}
+						y={BAND.y}
+						width={BAND.width}
+						height={BAND.height}
 						fill="url(#trace-sheen)"
 					/>
 				</g>
@@ -129,7 +160,7 @@ export function Trace({ frame, at, height }: TraceProps) {
 					d={chevron.d}
 					fill="none"
 					stroke="url(#trace-outline)"
-					strokeWidth={1.4}
+					strokeWidth={OUTLINE_WIDTH}
 					strokeLinejoin="round"
 					strokeLinecap="round"
 					pathLength={1}

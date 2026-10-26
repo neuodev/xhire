@@ -1,6 +1,9 @@
 import blackArabicSource from "@repo/brand/black/arabic.svg";
+import arabicText from "@repo/brand/black/arabic.svg?raw";
 import blackHorizontalSource from "@repo/brand/black/horizontal.svg";
+import horizontalText from "@repo/brand/black/horizontal.svg?raw";
 import blackMarkSource from "@repo/brand/black/mark.svg";
+import markText from "@repo/brand/black/mark.svg?raw";
 import whiteArabicSource from "@repo/brand/white/arabic.svg";
 import whiteHorizontalSource from "@repo/brand/white/horizontal.svg";
 import whiteMarkSource from "@repo/brand/white/mark.svg";
@@ -29,11 +32,31 @@ const source = {
 	},
 };
 
-/** Each file's width over its height, from its viewBox. */
+/**
+ * A brand file's size in its own units, from the viewBox in its text.
+ *   '<svg … viewBox="0 0 72.858 75.284">…' → { width: 72.858, height: 75.284 }
+ */
+export function boxOf(svg: string): { width: number; height: number } {
+	const [, width, height] = z
+		.tuple([z.string(), z.coerce.number(), z.coerce.number()])
+		.parse(svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/));
+	return { width, height };
+}
+
+/**
+ * A file's width over its height, so a logo set by its height keeps its shape.
+ *   horizontal.svg, 345.017 x 103.538 → 3.33, so 40px tall → 133px wide
+ */
+function ratioOf(svg: string): number {
+	const { width, height } = boxOf(svg);
+	return width / height;
+}
+
+/** Each logo's width over its height, read from its file. */
 const ratio = {
-	horizontal: 313.55 / 102.901,
-	arabic: 661.563 / 137.297,
-	mark: 82.463 / 75.284,
+	horizontal: ratioOf(horizontalText),
+	arabic: ratioOf(arabicText),
+	mark: ratioOf(markText),
 };
 
 /** The logo's colour on the canvas: black in light, white in dark. */
@@ -42,6 +65,7 @@ function onCanvas(): "black" | "white" {
 	return "black";
 }
 
+/** Props of every logo: its height in px, and any style to add. */
 type LogoProps = { height: number; style?: CSSProperties };
 
 /**
@@ -49,6 +73,10 @@ type LogoProps = { height: number; style?: CSSProperties };
  * which flips with the theme too (white on near-black in light, black on near-white in dark).
  */
 export function Mark({ height, inverted = false, style }: LogoProps & { inverted?: boolean }) {
+	/**
+	 * The file's colour: the canvas's, or the other one on an ink tile.
+	 *   light canvas → black;  light canvas, inverted → white
+	 */
 	const tone = inverted === (onCanvas() === "black") ? "white" : "black";
 
 	return (
