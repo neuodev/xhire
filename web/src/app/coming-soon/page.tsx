@@ -7,9 +7,9 @@ import { getTranslations } from "next-intl/server";
 import { hasEarlyAccess } from "@/auth/access";
 import { requireMember } from "@/auth/recruiter";
 import { ButtonLink } from "@/components/common/button";
-import { DISCOUNT_LABEL } from "@/components/landing/prices";
 import { Logo, Trace } from "@/components/logo";
 
+/** The tab's title: "You're on the waitlist". */
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("comingSoon");
 	return { title: t("title") };
@@ -23,8 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * to onboarding (see requireMember).
  */
 export default async function ComingSoon() {
+	/** Those already in go straight to their jobs. */
 	const { userId } = await requireMember();
 	if (await hasEarlyAccess(userId)) redirect(route("rJobs"));
+
 	const t = await getTranslations("comingSoon");
 	const logo = await getTranslations("logo");
 
@@ -40,9 +42,7 @@ export default async function ComingSoon() {
 				<h1 className="text-heading-lg text-ink sm:text-display-xl sm:leading-[1.2]">
 					{t("title")}
 				</h1>
-				<p className="mt-4 max-w-md text-body-lg text-body">
-					{t("description", { discount: DISCOUNT_LABEL })}
-				</p>
+				<p className="mt-4 max-w-md text-body-lg text-body">{t("description")}</p>
 				<ButtonLink
 					href={route("home")}
 					variant="secondary"

@@ -19,10 +19,12 @@ import { STAGE_PRICES, toEgp } from "@xhire/common";
  * it here and filling in each record keyed by it.
  */
 export const STAGES = ["applied", "call", "task", "interview", "shortlist"] as const;
+/** One of the stages: "call". */
 export type Stage = (typeof STAGES)[number];
 
 /** The stages the company pays for: every one but the shortlist. */
 export const PAID = ["applied", "call", "task", "interview"] as const;
+/** One of the paid stages: "interview". */
 export type PaidStage = (typeof PAID)[number];
 
 /** How many candidates reach each stage: { applied: 150, call: 45, … }. */
@@ -42,18 +44,17 @@ export const PRICE: Record<PaidStage, number> = {
 	interview: toEgp(STAGE_PRICES["technical-interview"]),
 };
 
-/** Off the whole bill, for everyone who joins the waitlist before launch. */
-export const WAITLIST_DISCOUNT = 0.2;
-export const DISCOUNT_LABEL = `${WAITLIST_DISCOUNT * 100}%`;
-
 /**
  * Where the sliders start: a typical job, a little under a third of applicants called, and
- * each later stage about half of the one before. Its full price is 6,340 EGP (fullPrice).
+ * each later stage about half of the one before. Its price is 6,340 EGP (totalPrice).
  */
 export const START: Counts = { applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 };
 
+/** The most applicants the sliders reach. */
 export const MOST_APPLICANTS = 500;
-export const MOST_SHORTLISTED = 20;
+
+/** The most candidates a shortlist holds. */
+const MOST_SHORTLISTED = 20;
 
 /**
  * Each stage's fixed bounds, before the stage ahead of it narrows them: the fewest
@@ -67,6 +68,7 @@ const BOUNDS: Record<Stage, { min: number; cap: number }> = {
 	shortlist: { min: 1, cap: MOST_SHORTLISTED },
 };
 
+/** The fewest and the most candidates a stage's controls allow. */
 type Limit = { min: number; max: number };
 
 /**
@@ -86,6 +88,7 @@ type Limit = { min: number; max: number };
  */
 export function limits(counts: Counts): Record<Stage, Limit> {
 	return recordOf((stage) => {
+		/** Its own bounds, capped by the count of the stage before (none for the first). */
 		const { min, cap } = BOUNDS[stage];
 		const before = stageBefore(stage);
 		const max = before ? Math.min(cap, counts[before]) : cap;
@@ -109,21 +112,21 @@ export function limits(counts: Counts): Record<Stage, Limit> {
  */
 export function settle(counts: Counts): Counts {
 	return recordOf((stage) => {
+		/** The smallest count, or cap, from the first stage up to this one: 150, 8, 20 → 8. */
 		const upToStage = STAGES.slice(0, STAGES.indexOf(stage) + 1);
 		return Math.min(...upToStage.map((each) => Math.min(counts[each], BOUNDS[each].cap)));
 	});
 }
 
 /**
- * The full price of a job, before the waitlist discount: each paid stage's candidates times
- * its price, added up.
+ * The price of a job: each paid stage's candidates times its price, added up.
  *
- *   fullPrice({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
+ *   totalPrice({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
  *   = 150 × 8 + 45 × 60 + 20 × 12 + 10 × 220
  *   = 1,200 + 2,700 + 240 + 2,200
- *   = 6,340 EGP (5,072 EGP after the 20% waitlist discount)
+ *   = 6,340 EGP
  */
-export function fullPrice(counts: Counts): number {
+export function totalPrice(counts: Counts): number {
 	return PAID.reduce((sum, stage) => sum + counts[stage] * PRICE[stage], 0);
 }
 

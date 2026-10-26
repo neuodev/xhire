@@ -9,6 +9,8 @@ export const ROUTES = {
 	/** Signing in, and creating an account. */
 	signIn: "/sign-in",
 	signUp: "/sign-up",
+	/** Where companies join the waitlist: we are invite only until launch. */
+	waitlist: "/join",
 	/** A new account's first steps: which side they are on, and their organization. */
 	onboarding: "/onboarding",
 	/** Where the waitlist lands before launch. */
