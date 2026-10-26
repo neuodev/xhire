@@ -3,7 +3,7 @@ import { text } from "@/shared/theme";
 
 /**
  * A typography token for Arabic: right to left, with no tracking, which would pull the joined
- * letters apart. Latin words inside it (CV, AI, task) still set in Geist.
+ * letters apart. Latin words inside it (CV, AI, task) set in Rubik too.
  */
 export function arabic(name: string): CSSProperties {
 	return { ...text(name), letterSpacing: 0, direction: "rtl" };

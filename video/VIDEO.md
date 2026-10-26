@@ -10,8 +10,9 @@ src/
 |-- index.ts       # Registers the root
 |-- Root.tsx       # Registers every composition (Studio needs this exact name)
 |-- shared/        # Code shared by projects
-|   |-- theme.ts   # Reads DESIGN.md's tokens, sized for a 1920x1080 frame
-|   |-- fonts.ts   # Local Geist, Geist Mono and IBM Plex Sans Arabic
+|   |-- tokens.yaml # The videos' tokens: colours, type, radii, spacing
+|   |-- theme.ts   # Reads tokens.yaml, sized for a 1920x1080 frame
+|   |-- fonts.ts   # Local Rubik (English and Arabic) and Geist Mono
 |   \-- icons/     # SVG components from Iconify
 \-- projects/      # One folder per video
 public/
@@ -41,15 +42,14 @@ public/
 
 ## Design
 
-- Follow the root [DESIGN.md](../DESIGN.md); read it before designing a video.
-- Use its tokens through `src/shared/theme.ts`, which reads them from DESIGN.md itself, by
-  DESIGN.md's names: `color("ink")`, `space("lg")`, `radius("md")`, `text("display-xl")` and
-  `border`. Never ad-hoc values. Sizes come out doubled for 1920x1080. To change a token,
-  change DESIGN.md.
+- Videos keep the style the explainer was made in, DESIGN.md's before its move to the
+  Linear-style system, until they are migrated. Its tokens live in `src/shared/tokens.yaml`.
+- Use them through `src/shared/theme.ts` by name: `color("ink")`, `space("lg")`,
+  `radius("md")`, `text("display-xl")` and `border`. Never ad-hoc values. Sizes come out
+  doubled for 1920x1080. To change a token, change tokens.yaml.
 - Fonts are local and load with `src/shared/fonts.ts`, which `text()` imports; Remotion holds
   each frame until they are ready. Do not add fonts from the internet or CSS-only.
-- Arabic text sets `direction: "rtl"` and falls back to IBM Plex Sans Arabic through the same
-  stacks.
+- Text is Rubik in both languages, code Geist Mono. Arabic text sets `direction: "rtl"`.
 - When the brief sets nothing else, work at 1920x1080 and 30 fps.
 
 ## Project layout
