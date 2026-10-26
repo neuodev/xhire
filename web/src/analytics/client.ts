@@ -24,6 +24,8 @@ type Events = {
 	"video-played": { section: "video" };
 	"video-progress": { section: "video"; percent: 25 | 50 | 75 };
 	"video-completed": { section: "video" };
+	/** An email joined the waitlist at /join; the email itself is never sent. */
+	"waitlist-joined": Record<string, never>;
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 	"call-joined": { task: CallTask };

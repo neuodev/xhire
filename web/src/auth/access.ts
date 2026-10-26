@@ -6,10 +6,10 @@ import { isDev } from "@/env";
 
 /**
  * Until launch, only users with early access can use the platform. Everyone else who signs up
- * sets up their company at onboarding and then waits on the coming-soon page: every recruiter
+ * sets up their company at onboarding and then waits on the waitlist (/join): every recruiter
  * page, server action and MCP tool sends them there instead. The checks are in
- * requireRecruiter (auth/recruiter.ts), the coming-soon page (app/coming-soon/page.tsx) and
- * listTools (mcp/server.ts); launching is deleting this file and those three checks.
+ * requireRecruiter (auth/recruiter.ts), the waitlist's page (app/join/page.tsx) and listTools
+ * (mcp/server.ts); launching is deleting this file and those three checks.
  *
  * We give a user early access with { "hasEarlyAccess": true } in their Clerk account's private
  * metadata: Clerk's dashboard → Users → the user → Metadata → Private. Private metadata never
@@ -29,7 +29,7 @@ const EarlyAccessMetadataSchema = z.looseObject({ hasEarlyAccess: z.literal(true
  * Whether the user can use the platform before launch:
  *   build                 flag   access
  *   next dev              any    yes   (we build and test it locally; Clerk is not asked)
- *   production, previews  no     no    (the coming-soon page)
+ *   production, previews  no     no    (the waitlist)
  *   production, previews  yes    yes
  */
 export async function hasEarlyAccess(userId: UserId): Promise<boolean> {

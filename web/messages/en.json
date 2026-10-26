@@ -1433,10 +1433,32 @@
 		"description": "The link is wrong or no longer works.",
 		"home": "Back to home"
 	},
-	"comingSoon": {
-		"title": "You're on the waitlist",
-		"description": "We'll let you know when we send your invite.",
-		"home": "Back to home"
+	"join": {
+		"title": "Xhire is invite only",
+		"description": "We open it to companies in batches, and send invites by email.",
+		"fields": {
+			"email": "Work email",
+			"linkedin": "LinkedIn"
+		},
+		"placeholders": {
+			"email": "galal@xhire.net",
+			"linkedin": "linkedin.com/in/galalmohamed"
+		},
+		"errors": {
+			"email": {
+				"required": "Enter your work email.",
+				"invalid": "This email isn't valid."
+			},
+			"linkedin": {
+				"required": "Enter your LinkedIn profile link.",
+				"invalid": "This isn't a LinkedIn profile link."
+			},
+			"failed": "We couldn't add you to the waitlist. Try again."
+		},
+		"joined": {
+			"title": "You're on the waitlist",
+			"description": "We'll let you know when we send your invite."
+		}
 	},
 	"onboarding": {
 		"title": "Set up your company",

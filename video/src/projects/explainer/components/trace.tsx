@@ -6,10 +6,10 @@ import { boxOf } from "@/shared/brand";
 import { color } from "@/shared/theme";
 
 /**
- * The mark drawing itself, as on the coming-soon page (brand/black/trace.svg), played once and
- * driven by the frame instead of that file's 4 s CSS loop: a gradient outline draws the two
- * chevrons, the ink fills in as the line fades, then a band of the mesh sweeps across, leaving
- * the plain ink mark. The shape and colours are that file's own.
+ * The mark drawing itself (brand/black/trace.svg), played once and driven by the frame instead
+ * of that file's 4 s CSS loop: a gradient outline draws the two chevrons, the ink fills in as
+ * the line fades, then a band of the mesh sweeps across, leaving the plain ink mark. The shape
+ * and colours are that file's own.
  */
 
 /**
