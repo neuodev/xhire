@@ -183,13 +183,14 @@
 	{ "word": "around", "start": 68.96, "end": 69.14 },
 	{ "word": "to", "start": 69.14, "end": 69.28 },
 	{ "word": "calling", "start": 69.28, "end": 69.87 },
-	{ "word": "Join", "start": 70.55, "end": 70.7 },
-	{ "word": "the", "start": 70.7, "end": 70.82 },
-	{ "word": "waitlist", "start": 70.82, "end": 71.1 },
-	{ "word": "at", "start": 71.1, "end": 71.32 },
-	{ "word": "xhire.net", "start": 71.32, "end": 72.16 },
-	{ "word": "and", "start": 72.16, "end": 72.35 },
-	{ "word": "get", "start": 72.68, "end": 72.8 },
-	{ "word": "20%", "start": 72.8, "end": 73.3 },
-	{ "word": "off", "start": 73.3, "end": 73.77 }
+	{ "word": "Join", "start": 70.54, "end": 70.78 },
+	{ "word": "the", "start": 70.78, "end": 70.9 },
+	{ "word": "waitlist", "start": 70.9, "end": 71.54 },
+	{ "word": "and", "start": 71.65, "end": 71.9 },
+	{ "word": "your", "start": 72.03, "end": 72.22 },
+	{ "word": "first", "start": 72.26, "end": 72.45 },
+	{ "word": "job", "start": 72.45, "end": 72.6 },
+	{ "word": "is", "start": 72.6, "end": 72.7 },
+	{ "word": "on", "start": 72.7, "end": 72.85 },
+	{ "word": "us", "start": 72.85, "end": 73.08 }
 ]
