@@ -17,6 +17,7 @@ import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 import { Vault } from "@/models/vault";
+import { Waitlist } from "@/models/waitlist";
 
 /**
  * The models, one per domain, each over the database plugged in: every query lives in one of them.
@@ -49,6 +50,7 @@ export {
 	Transactions,
 	Usage,
 	Vault,
+	Waitlist,
 };
 
 /** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
@@ -72,4 +74,5 @@ export const models = {
 	transactions: new Transactions(),
 	usage: new Usage(),
 	vault: new Vault(),
+	waitlist: new Waitlist(),
 };

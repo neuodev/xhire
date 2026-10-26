@@ -779,6 +779,15 @@ export type Tables = {
 		/** When it happened, in milliseconds. */
 		createdAt: number;
 	};
+	/** The companies waiting for an invite, one row per email (0045_waitlist.sql). */
+	waitlist: {
+		/** Trimmed and lower case: "galal@xhire.net". */
+		email: string;
+		/** Their LinkedIn username, linkedin.com/in/<linkedin>: "galalmohamed". */
+		linkedin: string;
+		/** When they joined, in milliseconds. */
+		createdAt: number;
+	};
 };
 
 /**
