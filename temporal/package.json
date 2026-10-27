@@ -3,6 +3,7 @@
 	"private": true,
 	"scripts": {
 		"build": "go build -o temporal .",
+		"clean": "rm -rf temporal .turbo",
 		"typecheck": "go vet ./...",
 		"test": "go test ./..."
 	}

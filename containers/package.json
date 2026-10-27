@@ -4,6 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "wrangler dev --env local --port 8788 --inspector-port 9230 --ip 127.0.0.1",
+		"clean": "rm -rf .turbo",
 		"deploy": "wrangler deploy",
 		"typecheck": "tsc --noEmit",
 		"cf-typegen": "wrangler types"

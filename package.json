@@ -8,6 +8,7 @@
 	"scripts": {
 		"dev": "turbo run dev",
 		"build": "turbo run build",
+		"clean": "turbo run clean && rm -rf .turbo",
 		"deploy": "turbo run deploy",
 		"typecheck": "turbo run typecheck",
 		"test": "turbo run test",

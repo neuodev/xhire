@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"clean": "rm -rf .turbo",
 		"dev": "remotion studio src/index.ts --no-open --port 3001",
 		"typecheck": "tsc --noEmit"
 	},
