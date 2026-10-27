@@ -4,6 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "tsc && tsc-alias",
+		"clean": "rm -rf dist coverage .turbo",
 		"start": "node dist/main.js",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
 		"test": "vitest run --coverage"

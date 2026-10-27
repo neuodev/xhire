@@ -4,6 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "tsc && tsc-alias && tsx scripts/bundle.ts",
+		"clean": "rm -rf dist coverage .turbo",
 		"dev": "tsx watch src/worker.ts",
 		"dev:promote": "tsx scripts/promote.ts",
 		"start": "node dist/worker.js",

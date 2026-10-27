@@ -5,6 +5,9 @@
 			"dependsOn": ["^build"],
 			"outputs": ["dist/**", ".next/**", "!.next/cache/**", ".open-next/**"]
 		},
+		"clean": {
+			"cache": false
+		},
 		"typecheck": {
 			"dependsOn": ["^build"]
 		},
