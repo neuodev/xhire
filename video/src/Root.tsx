@@ -16,6 +16,17 @@ import { Team } from "@/projects/explainer/components/team";
 import { FRAMES, type VersionProps, VersionPropsSchema } from "@/projects/explainer/format";
 import { DURATION, FPS, type Scene, scenesFor } from "@/projects/explainer/timeline";
 import { versions } from "@/projects/explainer/versions";
+import { Landing } from "@/projects/landing";
+import { Invite } from "@/projects/landing/components/invite";
+import { Scroll } from "@/projects/landing/components/scroll";
+import { Slots } from "@/projects/landing/components/slots";
+import {
+	CUTS,
+	DURATION as LANDING_DURATION,
+	FPS as LANDING_FPS,
+	HEIGHT as LANDING_HEIGHT,
+	WIDTH as LANDING_WIDTH,
+} from "@/projects/landing/timeline";
 
 /**
  * Registers every composition, one <Folder> per project: the film first, then each of its
@@ -30,7 +41,42 @@ export function Root() {
 					{...version}
 				/>
 			))}
+			<Landings />
 		</>
+	);
+}
+
+/** The landing page's scenes in order, with their components. */
+const landingParts = [
+	{ id: "scroll", component: Scroll, duration: CUTS.scroll.duration },
+	{ id: "slots", component: Slots, duration: CUTS.slots.duration },
+	{ id: "invite", component: Invite, duration: CUTS.invite.duration },
+];
+
+/**
+ * The landing page scroll for LinkedIn (projects/landing): its film, then each scene on its
+ * own (landing-scroll, landing-slots, landing-invite), all 1080x1350 at 60 fps.
+ */
+function Landings() {
+	const frame = { fps: LANDING_FPS, width: LANDING_WIDTH, height: LANDING_HEIGHT };
+	return (
+		<Folder name="landing">
+			<Composition
+				id="landing"
+				component={Landing}
+				durationInFrames={LANDING_DURATION}
+				{...frame}
+			/>
+			{landingParts.map((part) => (
+				<Composition
+					key={part.id}
+					id={`landing-${part.id}`}
+					component={part.component}
+					durationInFrames={part.duration}
+					{...frame}
+				/>
+			))}
+		</Folder>
 	);
 }
 
