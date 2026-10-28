@@ -1,6 +1,6 @@
 # The engine image (a Temporal worker) that Cloudflare Containers runs. Built from the
-# repository root, so the workspace packages it imports (@xhire/common, @xhire/db,
-# @xhire/workflows) are in context:
+# repository root, so the workspace packages it imports (@xhire/api, @xhire/common, @xhire/db,
+# @xhire/email, @xhire/workflows) are in context:
 #   CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
 #
 # node:24-slim (Debian), not Alpine: the Temporal SDK's native core needs glibc.
@@ -35,9 +35,11 @@ COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --prod --store-dir=/pnpm-store
+COPY --from=build /app/packages/api/dist packages/api/dist
 COPY --from=build /app/packages/common/dist packages/common/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/workflows/dist packages/workflows/dist
+COPY --from=build /app/email/dist email/dist
 COPY --from=build /app/engine/dist engine/dist
 COPY --from=build /app/engine/build.json engine/build.json
 

@@ -1,19 +1,34 @@
 {
 	"layout": {
-		"name": "Xhire"
+		"name": "Xhire",
+		"about": "You received this email because you applied to {role} at {company}."
 	},
 	"preview": {
-		"name": "Sara"
+		"name": "Galal"
 	},
 	"hello": {
 		"subject": "A test email from Xhire",
-		"greeting": "Hi {name}",
-		"body": "You got this email, so sending works."
+		"body": "Hi {name}, you got this email, so sending works."
 	},
 	"interview": {
-		"subject": "Your interview is ready",
-		"greeting": "Hi {name}",
-		"body": "A live video interview with the assistant. Start it whenever you like.",
+		"subject": "Your {role} screening interview is ready",
+		"body": "Hi {name}, you've moved on to the screening interview at {company}, a live video interview with the assistant.",
 		"start": "Start the interview"
+	},
+	"assessment": {
+		"subject": "Congratulations, you passed the {role} screening interview",
+		"heading": "Congratulations, {name}",
+		"body": "You passed the screening interview for {role} at {company}. Your next step, the assessment, is ready.",
+		"open": "Open the assessment"
+	},
+	"startReminder": {
+		"subject": "Your {role} assessment hasn't been opened",
+		"body": "Hi {name}, a reminder of your assessment at {company}.",
+		"action": "Open the assessment"
+	},
+	"submitReminder": {
+		"subject": "Your {role} assessment isn't submitted yet",
+		"body": "Hi {name}, a reminder to submit your assessment at {company}.",
+		"action": "Submit the assessment"
 	}
 }

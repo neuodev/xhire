@@ -22,7 +22,7 @@ describe("PostAssetSchema", () => {
 		const key = `blog/${crypto.randomUUID()}/${crypto.randomUUID()}.png`;
 
 		expect(PostAssetSchema.safeParse(key).success).toBe(true);
-		for (const other of [`/${key}`, "logo/white/ar.png", "blog/cover.png", "blog/a/b"])
+		for (const other of [`/${key}`, "logo/w-ar.png", "blog/cover.png", "blog/a/b"])
 			expect(PostAssetSchema.safeParse(other).success).toBe(false);
 	});
 });

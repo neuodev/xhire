@@ -13,7 +13,7 @@ export const PLACEHOLDER = /\{(\w+)\}/g;
  * Fills each `{key}` in `message` from `values`, throwing on a missing one.
  *
  * @example
- * fill("Hi {name}", { name: "Sara" }); // "Hi Sara"
+ * fill("Hi {name}", { name: "Galal" }); // "Hi Galal"
  * fill("Hi {name}", {}); // throws
  */
 export function fill(message: string, values: Readonly<Record<string, string>>): string {

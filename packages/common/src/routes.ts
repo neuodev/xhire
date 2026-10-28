@@ -57,6 +57,8 @@ export const ROUTES = {
 	/** The application's interviews, voice calls with our agent, each under /interview. */
 	cScreeningInterview: "/c/applications/:id/interview/screening",
 	cTechnicalInterview: "/c/applications/:id/interview/technical",
+	/** The application's assessment: its instructions, and where the repository is submitted. */
+	cAssessment: "/c/applications/:id/assessment",
 	cProfile: "/c/profile",
 	cSettings: "/c/settings",
 	/** A new candidate's profile, before their first application (?job=<code> to return to). */

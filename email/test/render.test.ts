@@ -17,13 +17,13 @@ describe("renderEmail", () => {
 
 	it("renders a plain-text body without tags, keeping the heading's case", async () => {
 		const { text } = await renderEmail(SAMPLES.hello);
-		expect(text).toContain("Hi Sara");
+		expect(text).toContain("A test email from Xhire");
 		expect(text).not.toMatch(/<[a-z]/i);
 	});
 
 	it("throws on an unknown template", async () => {
 		// @ts-expect-error a stale name, e.g. from a retried activity
-		const rendering = renderEmail({ template: "goodbye", locale: "en", name: "Sara" });
+		const rendering = renderEmail({ template: "goodbye", locale: "en", name: "Galal" });
 		await expect(rendering).rejects.toThrow('unknown template "goodbye"');
 	});
 });

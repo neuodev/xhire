@@ -1,12 +1,13 @@
-import { orNull, type UserId } from "@xhire/common";
+import { type OrgId, orNull, type UserId } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
 
 /**
- * Clerk's Backend API, for what only Clerk keeps about people: their names and emails. The
- * agent shows a recruiter their applicants by name, as the applicants' page does.
+ * Clerk's Backend API, for what only Clerk keeps: people's names and emails, and organisations'
+ * names. The agent shows a recruiter their applicants by name, as the applicants' page does, and
+ * the application workflow emails candidates about a company's job.
  */
 
 /** Ids per request: they go in the URL, so 100 keeps it short, as web's readPeople. */
@@ -49,7 +50,18 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<string
 async function listUsers(userIds: readonly string[]): Promise<User[]> {
 	const query = new URLSearchParams({ limit: String(CLERK_LIMIT) });
 	for (const id of userIds) query.append("user_id", id);
-	const response = await fetch(`https://api.clerk.com/v1/users?${query}`, {
+	return z.array(UserSchema).parse(await get(`users?${query}`));
+}
+
+/** The organisation's name, e.g. for a candidate's email about its job. */
+export async function readOrganizationName(orgId: OrgId): Promise<string> {
+	const { name } = z.object({ name: z.string() }).parse(await get(`organizations/${orgId}`));
+	return name;
+}
+
+/** Clerk's answer to a GET on its Backend API, e.g. `users?…`; a refusal fails as failure.ts says. */
+async function get(path: string): Promise<unknown> {
+	const response = await fetch(`https://api.clerk.com/v1/${path}`, {
 		headers: { authorization: `Bearer ${config.clerk().secretKey}` },
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
@@ -60,14 +72,30 @@ async function listUsers(userIds: readonly string[]): Promise<User[]> {
 			status: response.status,
 			detail: await response.text(),
 		});
-	return z.array(UserSchema).parse(await response.json());
+	return response.json();
+}
+
+/** A person as we email them: their first name and primary email; null where Clerk has none. */
+export type Recipient = { firstName: string | null; email: string | null };
+
+/** The person with this id as we email them; null for a deleted account. */
+export async function readRecipient(userId: UserId): Promise<Recipient | null> {
+	const [user] = await listUsers([userId]);
+	if (user === undefined) return null;
+	const firstName = user.first_name === null ? null : orNull(user.first_name);
+	return { firstName, email: primaryEmail(user) };
 }
 
 /** A user's name, their first and last joined, and their primary email. */
 function personOf(user: User): Person {
 	const name = [user.first_name, user.last_name].filter((part) => part !== null).join(" ");
+	return { name: orNull(name), email: primaryEmail(user) };
+}
+
+/** A user's primary email; null when they have none. */
+function primaryEmail(user: User): string | null {
 	const primary = user.email_addresses.find(
 		(address) => address.id === user.primary_email_address_id,
 	);
-	return { name: orNull(name), email: primary === undefined ? null : primary.email_address };
+	return primary === undefined ? null : primary.email_address;
 }

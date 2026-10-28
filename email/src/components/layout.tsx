@@ -1,10 +1,14 @@
-/** The frame every email shares: the logo and content on a card, in the reader's language. */
+/**
+ * The frame every email shares: a card holding the logo, the content and the footer, in the
+ * reader's language.
+ */
 import type { Locale, Localized } from "@xhire/common";
 import type { ReactNode } from "react";
 import {
 	Body,
 	Container,
 	Head,
+	Hr,
 	Html,
 	Img,
 	Link,
@@ -13,26 +17,28 @@ import {
 	Tailwind,
 	Text,
 } from "react-email";
-import { MESSAGES } from "@/messages";
+import { fill, MESSAGES } from "@/messages";
 import { TAILWIND } from "@/tailwind";
 
-/** Our site, linked under the card. */
+/** Our site, linked in the footer. */
 const SITE_URL = "https://xhire.net";
 
 /** The public xhire-assets R2 bucket. */
 const ASSETS_URL = "https://assets.xhire.net";
 
-/** White logos for the card's dark band, built from `brand/white`. */
-const LOGO_DIR = `${ASSETS_URL}/logo/white`;
+/** The black logo for the white card, built from `brand/black`: logo/b-ar.png, logo/b-en.png. */
+function logoUrl(locale: Locale): string {
+	return `${ASSETS_URL}/logo/b-${locale}.png`;
+}
 
 /**
- * Shown size of each logo, `<locale>.png`: half the PNG, with 29px tall letters in both. Each
- * brand file draws its letters 100 units tall, so a unit shows at 0.29px:
- *   horizontal.svg, 345.017 x 103.538 → 100 x 30;  arabic.svg, 674.078 x 137.331 → 195 x 40
+ * Shown size of each logo: half the PNG, with 20px tall letters in both. Each
+ * brand file draws its letters 100 units tall, so a unit shows at 0.2px:
+ *   horizontal.svg, 345.017 x 103.538 → 69 x 21;  arabic.svg, 674.078 x 137.331 → 135 x 27
  */
 const LOGO_SIZE_PX: Localized<{ width: number; height: number }> = {
-	ar: { width: 195, height: 40 },
-	en: { width: 100, height: 30 },
+	ar: { width: 135, height: 27 },
+	en: { width: 69, height: 21 },
 };
 
 /** The card's width in Outlook for Windows, which ignores CSS `max-width`. */
@@ -41,59 +47,74 @@ const CARD_WIDTH_PX = 600;
 /** Each language's writing direction. */
 const DIRECTION: Localized<"rtl" | "ltr"> = { ar: "rtl", en: "ltr" };
 
+/** The job a candidate applied to, which their email is about. */
+type Job = { role: string; company: string };
+
 /** Props of {@link Layout}. */
 type LayoutProps = {
 	locale: Locale;
 	/** The inbox's preview line, shown after the subject. */
 	preview: string;
+	/** The job the email is about, named in the footer; none for an email about no application. */
+	job?: Job;
 	children: ReactNode;
 };
 
-/** Wraps a template's content in DESIGN.md's `feature-card`, which repeats `dir` for Gmail. */
-export function Layout({ locale, preview, children }: LayoutProps) {
+/**
+ * Wraps a template's content in DESIGN.md's `feature-card`, which repeats `dir` for Gmail. `Body`
+ * gets `dir` and `lang` too, as React Email sets it left to right in English otherwise.
+ */
+export function Layout({ locale, preview, job, children }: LayoutProps) {
 	const dir = DIRECTION[locale];
 	return (
 		<Html lang={locale} dir={dir}>
 			<Tailwind config={TAILWIND}>
 				<Head />
 				<Preview>{preview}</Preview>
-				<Body className="m-0 bg-canvas px-4 py-8">
+				<Body dir={dir} lang={locale} className="m-0 bg-canvas px-4 py-8">
 					<Container
 						dir={dir}
 						width={CARD_WIDTH_PX}
 						className="w-full rounded-md border border-solid border-hairline bg-canvas-elevated"
 					>
-						<Band locale={locale} />
-						<Section className="p-8">{children}</Section>
+						<Section className="p-8">
+							<Img
+								src={logoUrl(locale)}
+								{...LOGO_SIZE_PX[locale]}
+								alt={MESSAGES[locale].layout.name}
+								className="mb-6 h-auto max-w-full"
+							/>
+							{children}
+							<Hr className="mt-8 mb-4 border-t-hairline" />
+							<Footer locale={locale} job={job} />
+						</Section>
 					</Container>
-					<Footer />
 				</Body>
 			</Tailwind>
 		</Html>
 	);
 }
 
-/** The card's dark top strip, with the logo aligned to the content's start. */
-function Band({ locale }: { locale: Locale }) {
+/** The application the email is about, then our domain, underlined, as `Link` removes it. */
+function Footer({ locale, job }: { locale: Locale; job?: Job }) {
 	return (
-		<Section className="rounded-t-md bg-primary px-8 py-6">
-			<Img
-				src={`${LOGO_DIR}/${locale}.png`}
-				{...LOGO_SIZE_PX[locale]}
-				alt={MESSAGES[locale].layout.name}
-				className="h-auto max-w-full"
-			/>
-		</Section>
+		<>
+			<About locale={locale} job={job} />
+			<Text className="m-0 font-sans text-body-sm text-mute">
+				<Link href={SITE_URL} className="text-mute underline">
+					{new URL(SITE_URL).host}
+				</Link>
+			</Text>
+		</>
 	);
 }
 
-/** Our domain under the card, underlined, since React Email's `Link` removes it. */
-function Footer() {
+/** Why the email reached the candidate: the application it is about. */
+function About({ locale, job }: { locale: Locale; job?: Job }) {
+	if (job === undefined) return null;
 	return (
-		<Text className="mt-4 mb-0 text-center font-sans text-body-sm text-mute">
-			<Link href={SITE_URL} className="text-mute underline">
-				{new URL(SITE_URL).host}
-			</Link>
+		<Text className="mt-0 mb-2 font-sans text-body-sm text-mute">
+			{fill(MESSAGES[locale].layout.about, job)}
 		</Text>
 	);
 }
