@@ -14,7 +14,11 @@ export {
 	viewPage,
 } from "@/activities/agent";
 export { loadApplication } from "@/activities/application";
-export { sendAssessmentEmail } from "@/activities/assessment";
+export {
+	inviteToAssessment,
+	markAttemptDormant,
+	sendAssessmentEmail,
+} from "@/activities/assessment";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";
 export { judgeCv, readCv } from "@/activities/cv";
 export {

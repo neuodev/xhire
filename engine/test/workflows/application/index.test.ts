@@ -8,10 +8,12 @@ import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
 import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
 import type { ModelUsage, NewInterview, Screening, Transaction } from "@xhire/db/node";
+import type { ReminderLine } from "@xhire/email";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
+import type { AssessmentEmail } from "@/activities/assessment";
 import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
@@ -23,6 +25,7 @@ import {
 	type StoredPlan,
 } from "@/interview/plan";
 import type { ModelRequest } from "@/screening/screened";
+import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
 const TASK_QUEUE = "test";
@@ -212,9 +215,9 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
  * calls each got, the screenings saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
- * expired are kept. `allSaved` settles once
- * screening is done, every report saved and what it cost recorded, which is when a test may
- * look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
+ * expired, and the assessment's invitations, emails and dormant marks are kept. `allSaved`
+ * settles once screening is done, every report saved and what it cost recorded, which is when a
+ * test may look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
  * saved; `closed` once it is ended or expired.
  */
 function stub(overrides: Partial<Activities> = {}) {
@@ -238,6 +241,11 @@ function stub(overrides: Partial<Activities> = {}) {
 	const { promise: paid, resolve: pay } = signal();
 	const { promise: invited, resolve: invite } = signal();
 	const { promise: closed, resolve: close } = signal();
+	const assessment: {
+		invited: Parameters<Activities["inviteToAssessment"]>[0][];
+		emails: AssessmentEmail[];
+		dormant: Parameters<Activities["markAttemptDormant"]>[0][];
+	} = { invited: [], emails: [], dormant: [] };
 	const activities: Activities = {
 		...real,
 		holdCharge: async (args) => {
@@ -300,6 +308,16 @@ function stub(overrides: Partial<Activities> = {}) {
 			interviews.expired.push(expired);
 			close();
 		},
+		inviteToAssessment: async (invitation) => {
+			assessment.invited.push(invitation);
+			return invitation.invitedAt;
+		},
+		sendAssessmentEmail: async ({ email }) => {
+			assessment.emails.push(email);
+		},
+		markAttemptDormant: async (dormant) => {
+			assessment.dormant.push(dormant);
+		},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -319,6 +337,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		usage,
 		charges,
 		interviews,
+		assessment,
 		allSaved,
 		paid,
 		invited,
@@ -1246,5 +1265,132 @@ describe("development's reset to the screening interview", () => {
 		});
 
 		expect(interviews.saved).toHaveLength(1);
+	});
+});
+
+/** The reminder emails on one line, as many as the run sent. */
+function reminders(line: ReminderLine, count: number): AssessmentEmail[] {
+	return Array.from({ length: count }, () => ({ template: "reminder", line }));
+}
+
+/** Takes the run through the screening interview: the candidate is invited, and the agent ends it. */
+async function interview(
+	handle: Awaited<ReturnType<typeof start>>,
+	{ interviews, invited, closed }: ReturnType<typeof stub>,
+) {
+	await invited;
+	await idle(handle);
+	const interviewId = interviews.saved.at(0)?.id;
+	await handle.signal(APPLICATION_SIGNAL, {
+		kind: "interview-ended",
+		interviewId,
+		reason: "covered",
+	});
+	await closed;
+	await idle(handle);
+}
+
+/** Moves the test server's clock on by one reminder's interval, and lets the run act on it. */
+async function nextReminder(handle: Awaited<ReturnType<typeof start>>) {
+	await env.sleep(REMINDER_INTERVAL_MS);
+	await idle(handle);
+}
+
+describe("the assessment", () => {
+	it("invites once the interview is over, holding nothing, then reminds to start every 2 days until dormant", async () => {
+		const stubbed = stub();
+		const { activities, assessment, charges } = stubbed;
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await interview(handle, stubbed);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await idle(handle);
+			expect(assessment.emails).toEqual([{ template: "assessment" }]);
+			for (let sent = 1; sent <= MAX_REMINDERS; sent++) {
+				await nextReminder(handle);
+				expect(assessment.emails).toEqual([
+					{ template: "assessment" },
+					...reminders("start", sent),
+				]);
+			}
+			await nextReminder(handle);
+			expect(assessment.dormant).toHaveLength(1);
+			await nextReminder(handle);
+		});
+
+		expect(assessment.invited).toHaveLength(1);
+		expect(assessment.emails).toHaveLength(MAX_REMINDERS + 1);
+		expect(heldFor(charges, "assessment")).toEqual([]);
+	});
+
+	it("reminds to submit from the opening, and holds the stage once submitted", async () => {
+		const stubbed = stub();
+		const { activities, assessment, charges } = stubbed;
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await interview(handle, stubbed);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await idle(handle);
+			// Opened halfway to the first reminder to start: the reminders to submit count from then.
+			await env.sleep(REMINDER_INTERVAL_MS / 2);
+			const invitedAt = assessment.invited.at(0)?.invitedAt;
+			if (invitedAt === undefined) throw new Error("the candidate should be invited");
+			const readAt = invitedAt + REMINDER_INTERVAL_MS / 2;
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-opened", readAt });
+			await idle(handle);
+			await env.sleep(REMINDER_INTERVAL_MS / 2);
+			await idle(handle);
+			expect(assessment.emails).toEqual([{ template: "assessment" }]);
+			await env.sleep(REMINDER_INTERVAL_MS / 2);
+			await idle(handle);
+			expect(assessment.emails).toEqual([{ template: "assessment" }, ...reminders("submit", 1)]);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+			expect(await idle(handle)).toBe(true);
+			await nextReminder(handle);
+		});
+
+		expect(assessment.emails).toHaveLength(2);
+		expect(assessment.dormant).toEqual([]);
+		const held = heldFor(charges, "assessment");
+		expect(held).toEqual([
+			expect.objectContaining({ amount: -STAGE_PRICES.assessment, status: "pending" }),
+		]);
+		expect(charges.settled).not.toContain(held.at(0)?.id);
+		expect(charges.cancelled).not.toContain(held.at(0)?.id);
+	});
+
+	it("goes on when an email cannot be sent, reminding all the same", async () => {
+		const stubbed = stub({
+			sendAssessmentEmail: async () => {
+				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
+			},
+		});
+
+		await run(stubbed.activities, { kind: "applied" }, async (handle) => {
+			await interview(handle, stubbed);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await idle(handle);
+			for (let sent = 0; sent <= MAX_REMINDERS; sent++) await nextReminder(handle);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(stubbed.calls.filter((name) => name === "sendAssessmentEmail")).toHaveLength(
+			MAX_REMINDERS + 1,
+		);
+		expect(stubbed.assessment.dormant).toHaveLength(1);
+	});
+
+	it("ignores the assessment while the screening interview is open", async () => {
+		const { activities, calls, invited } = stub();
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await invited;
+			await idle(handle);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).not.toContain("inviteToAssessment");
 	});
 });

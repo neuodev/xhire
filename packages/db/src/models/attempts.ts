@@ -84,15 +84,18 @@ export class Attempts {
 	}
 
 	/**
-	 * The reminders gave up on the candidate: dormant. Marking it again keeps the first moment, and
-	 * a submitted attempt never is.
+	 * The reminders on `line` gave up on the candidate: dormant. Marking it again keeps the first
+	 * moment, and a submitted attempt never is, nor one opened since the reminders to start it.
 	 */
 	async markDormant({
 		applicationId,
 		dormantAt,
+		line,
 	}: {
 		applicationId: string;
 		dormantAt: number;
+		/** The reminders that went unanswered: to start it, or to submit it. */
+		line: "start" | "submit";
 	}): Promise<void> {
 		await db
 			.updateTable("attempts")
@@ -100,6 +103,7 @@ export class Attempts {
 			.where("applicationId", "=", z.uuid().parse(applicationId))
 			.where("submittedAt", "is", null)
 			.where("dormantAt", "is", null)
+			.$if(line === "start", (query) => query.where("readAt", "is", null))
 			.execute();
 	}
 }

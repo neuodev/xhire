@@ -1,9 +1,15 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
+import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type AssessmentEmail, sendAssessmentEmail } from "@/activities/assessment";
+import {
+	type AssessmentEmail,
+	inviteToAssessment,
+	markAttemptDormant,
+	sendAssessmentEmail,
+} from "@/activities/assessment";
 
 beforeAll(() => {
 	memoryDb();
@@ -95,5 +101,25 @@ describe("sendAssessmentEmail", () => {
 		}).catch((error: unknown) => error);
 
 		expect(failure).toMatchObject({ type: "ApplicationNotFound", nonRetryable: true });
+	});
+});
+
+describe("inviteToAssessment", () => {
+	it("invites the candidate, and gives the first invitation's moment on a retry", async () => {
+		const applicationId = await application({ linkedin: null });
+
+		expect(await inviteToAssessment({ applicationId, invitedAt: 1 })).toBe(1);
+		expect(await inviteToAssessment({ applicationId, invitedAt: 2 })).toBe(1);
+	});
+});
+
+describe("markAttemptDormant", () => {
+	it("marks the invited candidate's attempt dormant", async () => {
+		const applicationId = await application({ linkedin: null });
+		await inviteToAssessment({ applicationId, invitedAt: 1 });
+
+		await markAttemptDormant({ applicationId, dormantAt: 3, line: "start" });
+
+		expect(await models.attempts.get(applicationId)).toMatchObject({ dormantAt: 3 });
 	});
 });

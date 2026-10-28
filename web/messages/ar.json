@@ -859,6 +859,7 @@
 		"command": "افحص الطلب",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
 		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
+		"assignAssessment": "انقل إلى الاختبار العملي",
 		"database": "الـ Database",
 		"bucket": "الـ Bucket",
 		"noFiles": "لا توجد ملفات بعد.",

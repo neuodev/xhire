@@ -1,0 +1,70 @@
+import { log, uuid4 } from "@temporalio/workflow";
+import { safeAsync } from "@xhire/common";
+import type { AssessmentEmail } from "@/activities/assessment";
+import {
+	holdCharge,
+	inviteToAssessment,
+	markAttemptDormant,
+	sendAssessmentEmail,
+} from "@/workflows/application/activities";
+import type { ApplicationState } from "@/workflows/application/state";
+
+/**
+ * The assessment's phases. The candidate is invited and emailed, with no charge held, then
+ * reminded on the workflow's durable timers: to start it until they open it, then to submit it,
+ * at most MAX_REMINDERS each, before the attempt is marked dormant (state.ts). The stage's charge
+ * is held once a submission is accepted; settling it comes with the evaluation.
+ */
+
+/** The inviting-to-assessment phase: invites the candidate and emails the invitation. */
+export async function assignAssessment(state: ApplicationState): Promise<void> {
+	const { applicationId } = state;
+	// The workflow's clock, which replays the same.
+	const invitedAt = await inviteToAssessment({ applicationId, invitedAt: Date.now() });
+	// Invited before the email goes, so an opening or a submission while it is sent is kept.
+	state.markAttemptInvited(invitedAt);
+	await emailCandidate(state, { template: "assessment" });
+}
+
+/** The reminding phase: emails the reminder due on the attempt's line. */
+export async function remindOfAssessment(state: ApplicationState): Promise<void> {
+	const { line } = invitedAttempt(state);
+	await emailCandidate(state, { template: "reminder", line });
+	state.markReminded(line);
+}
+
+/** The marking-dormant phase: the reminders went unanswered, so the attempt is dormant. */
+export async function giveUpOnAssessment(state: ApplicationState): Promise<void> {
+	const { line } = invitedAttempt(state);
+	// The workflow's clock, which replays the same.
+	await markAttemptDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
+	state.markDormant(line);
+}
+
+/**
+ * The holding-assessment phase: holds the stage's price, waiting, however long it takes, until
+ * the organisation has the credit. The charge's id comes from the workflow's uuid4, which replays
+ * the same, so a retried hold finds the charge it made.
+ */
+export async function chargeAssessment(state: ApplicationState): Promise<void> {
+	const { applicationId } = state;
+	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
+	state.markAttemptCharged(charge.id);
+}
+
+/**
+ * Emails the candidate about the assessment. A send that fails for good, such as to a candidate
+ * with no name or email, is logged and the run goes on: one email is not worth the application.
+ */
+async function emailCandidate(state: ApplicationState, email: AssessmentEmail): Promise<void> {
+	const { applicationId } = state;
+	const sent = await safeAsync(() => sendAssessmentEmail({ applicationId, email }));
+	if (sent.errored()) log.warn("Could not email the candidate", { email, error: sent.error() });
+}
+
+/** The attempt the candidate is invited to; a phase that runs without one is a bug. */
+function invitedAttempt(state: ApplicationState) {
+	const { attempt } = state;
+	if (attempt?.status !== "invited") throw new Error("No attempt is invited");
+	return attempt;
+}

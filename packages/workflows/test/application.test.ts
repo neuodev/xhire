@@ -53,4 +53,14 @@ describe("the application workflow", () => {
 		expect(ApplicationEventSchema.safeParse({ ...ended, reason: "bored" }).success).toBe(false);
 		expect(ApplicationEventSchema.safeParse({ ...ended, interviewId: "1" }).success).toBe(false);
 	});
+
+	it("takes the assessment's events, opened with when it was", () => {
+		for (const kind of ["assessment-assigned", "assessment-submitted"])
+			expect(ApplicationEventSchema.parse({ kind })).toEqual({ kind });
+		const opened = { kind: "assessment-opened", readAt: 1_700_000_000_000 };
+
+		expect(ApplicationEventSchema.parse(opened)).toEqual(opened);
+		expect(ApplicationEventSchema.safeParse({ kind: "assessment-opened" }).success).toBe(false);
+		expect(ApplicationEventSchema.safeParse({ ...opened, readAt: 1.5 }).success).toBe(false);
+	});
 });

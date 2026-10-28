@@ -18,9 +18,10 @@ import { workflows } from "@/server/workflows";
  * and every file the engine kept in the bucket for it: each model request's text, schema and
  * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
  * interview's plan. And rewinding it, to run its workflow again from the start
- * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview). A server
- * action is an endpoint anyone can call, so each one refuses outside `next dev`, and serves only
- * an application to the recruiter's own organization's job, or the candidate's own application.
+ * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview), and
+ * moving it on to the assessment (assignAssessment). A server action is an endpoint anyone can
+ * call, so each one refuses outside `next dev`, and serves only an application to the
+ * recruiter's own organization's job, or the candidate's own application.
  */
 
 /**
@@ -172,6 +173,15 @@ export async function rewindToScreeningInterview(target: Target): Promise<void> 
 		kind: "reset",
 		to: "screening-interview",
 	});
+}
+
+/**
+ * Moves the candidate on to their job's assessment, as ranking will once it exists: the workflow
+ * invites them once the screening interview is over, and ignores it before.
+ */
+export async function assignAssessment(target: Target): Promise<void> {
+	const checked = await allowed(target);
+	await workflows().application.signal(checked.applicationId, { kind: "assessment-assigned" });
 }
 
 /** Deletes every file in these folders, as many keys a call as R2 takes. */

@@ -32,7 +32,7 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/workflows/application/activities";
-import type { ApplicationState } from "@/workflows/application/state";
+import { type ApplicationState, DAY_MS } from "@/workflows/application/state";
 import { usageRows } from "@/workflows/application/usage";
 
 /**
@@ -46,9 +46,6 @@ import { usageRows } from "@/workflows/application/usage";
 
 /** How long the candidate may take to join the interview, in days. */
 export const INVITATION_DAYS = 7;
-
-/** A day, in ms. */
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How long the invitation stays open, in ms: 7 × 86,400,000 = 604,800,000. */
 export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
