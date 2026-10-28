@@ -14,13 +14,21 @@
 		"cta": "Join the waitlist",
 		"watch": "Watch the video",
 		"switchLocale": "العربية",
-		"signIn": "Sign in",
 		"dashboard": "Dashboard",
 		"sections": {
 			"video": "Video",
 			"how": "How it works",
 			"pricing": "Pricing",
 			"demo": "Book a demo"
+		}
+	},
+	"closing": {
+		"title": "The trial is invite only",
+		"description": "Join the waitlist, and we'll send your invite with the next batch.",
+		"steps": {
+			"queue": "Join the waitlist",
+			"batches": "We open to companies in batches",
+			"invite": "Your invite arrives by email"
 		}
 	},
 	"video": {
@@ -166,9 +174,10 @@
 	},
 	"footer": {
 		"product": "Product",
-		"account": "Account",
 		"contact": "Contact",
 		"call": "Talk to the team",
+		"copy": "Copy the email",
+		"copied": "Email copied.",
 		"rights": "© {year} Xhire. All rights reserved."
 	},
 	"blog": {
@@ -187,8 +196,7 @@
 		"next": "Next month"
 	},
 	"booking": {
-		"eyebrow": "Book a demo",
-		"title": "See Xhire on your job",
+		"title": "Book a demo",
 		"lengths": "Call length",
 		"minutes": "min",
 		"previous": "Previous month",

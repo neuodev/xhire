@@ -16,8 +16,8 @@ import { Task } from "@/components/landing/scenes/task";
 import { Open } from "@/components/landing/tags";
 
 /**
- * The stage is drawn at this size, then scaled to the width it is given: the column's, or less
- * on a short screen, so the step's line still fits beside or under it.
+ * The stage is drawn at this size, in px, then scaled to the width it is given: the column's,
+ * or less on a short screen, so the step's line still fits beside or under it (see Stage).
  */
 const BOX = { width: 600, height: 620 };
 
@@ -27,6 +27,7 @@ const BOX = { width: 600, height: 620 };
  */
 const INTRO = { seconds: 2.4, reach: 0.8 };
 
+/** One scene a step, in the journey's order. */
 const SCENES: { id: string; Scene: ComponentType<SceneProps> }[] = [
 	{ id: "post", Scene: Post },
 	{ id: "apply", Scene: Apply },
@@ -40,6 +41,16 @@ const SCENES: { id: string; Scene: ComponentType<SceneProps> }[] = [
 /**
  * The journey's picture: one scene a step, cross-fading as the story moves on, between the job
  * it is all about (once posted) and the funnel counting down underneath.
+ *
+ * Its width is the column's, at most BOX's 600px, and short enough for the screen:
+ * - Stacked over the step's line (below lg), the stage gets the screen's height less 22rem
+ *   (352px): the header (64), the gap under the stage (32), the step's ticks (44), its line
+ *   (208), and 4 to spare. Its width keeps BOX's ratio, and never drops under 12rem (192px), so
+ *   a phone held sideways still shows it.
+ *   900px tall → (900 − 352) × 600 / 620 = 530px wide, 548px tall
+ *   500px tall → (500 − 352) × 600 / 620 = 143 → 192px wide
+ * - Beside it (lg and up), the stage only shares the screen with the header: 80% of its height.
+ *   900px tall → min(600, 720) = 600px wide
  */
 export function Stage({ at, time }: { at: number; time: number }) {
 	const box = useRef<HTMLDivElement>(null);
@@ -48,7 +59,7 @@ export function Stage({ at, time }: { at: number; time: number }) {
 	return (
 		<div
 			ref={box}
-			className="relative aspect-[600/620] w-full max-w-[min(600px,56dvh)] justify-self-center lg:max-w-[min(600px,80dvh)]"
+			className="relative aspect-[600/620] w-full max-w-[clamp(12rem,calc((100dvh_-_22rem)*600/620),600px)] justify-self-center lg:max-w-[min(600px,80dvh)]"
 		>
 			<div
 				dir="ltr"
@@ -68,6 +79,7 @@ export function Stage({ at, time }: { at: number; time: number }) {
 	);
 }
 
+/** One step's scene, faded in and risen while it is the step showing, gone once it is not. */
 function Shot({
 	index,
 	at,
@@ -92,6 +104,8 @@ function Shot({
 /**
  * How far a scene has played. Scrolling drives every step, but the first also plays on its own
  * once the stage is in view, up to where the link is shared, so it never opens on an empty stage.
+ *   index 2, at 2.4 → 0.4 (scrolled 40% into its step)
+ *   index 0, at 0.1, 1.2s in view → max(0.1, 0.8 × ease(1.2 / 2.4)) ≈ max(0.1, 0.8 × 0.95) = 0.76
  */
 function progress({ index, at, time }: { index: number; at: number; time: number }): number {
 	const scrolled = clamp(at - index);
@@ -123,7 +137,10 @@ function Job({ shown }: { shown: number }) {
 	);
 }
 
-/** The scale that fits the stage's drawing into its box. */
+/**
+ * The scale that fits the stage's drawing into its box, kept as the box resizes.
+ *   box 530px wide → 530 / 600 = 0.88
+ */
 function useFit(box: RefObject<HTMLDivElement | null>): number {
 	const [scale, setScale] = useState(1);
 

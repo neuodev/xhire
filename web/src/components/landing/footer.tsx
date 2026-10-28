@@ -1,8 +1,8 @@
 import { route } from "@xhire/common";
-import { Mail } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { Email } from "@/components/landing/email";
 import { SECTIONS } from "@/components/landing/header";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
@@ -18,27 +18,25 @@ const DEMO = `${route("home")}#demo`;
 
 /**
  * DESIGN.md's footer, in two rows. Above, what we are at the start (the logo over our tagline)
- * and the links at the end, in even columns side by side: the landing page's sections and the
- * blog, the ways in, and how to reach us. Below, the year at the start and the language at the
- * end. On phones the brand sits over the columns, which wrap two to a row.
+ * and the links at the end, in two even columns side by side: the landing page's sections with
+ * the way in, and how to reach us. Below, the year at the start and the language at the end. On
+ * phones the brand sits over the columns. Neither the blog nor sign in and sign up is linked
+ * here or in the top bar: the blog is reached from search and the sitemap, sign in from the
+ * dashboard.
  *
  * Every link is here once: the demo section is Contact's "Talk to the team", not a section too.
  */
 export async function Footer() {
 	const t = await getTranslations();
 
-	/** The page's sections but the demo, then the blog; and the two ways in. */
+	/** The page's sections but the demo, then the waitlist. */
 	const product: Item[] = [
 		...SECTIONS.filter((id) => id !== "demo").map((id) => ({
 			href: `${route("home")}#${id}`,
 			label: t(`home.sections.${id}`),
 			track: id,
 		})),
-		{ href: route("blog"), label: t("blog.title"), track: "blog" },
-	];
-	const account: Item[] = [
 		{ href: route("waitlist"), label: t("home.cta"), track: "join-waitlist" },
-		{ href: route("signIn"), label: t("home.signIn"), track: "sign-in" },
 	];
 
 	return (
@@ -46,9 +44,8 @@ export async function Footer() {
 			<div className="mx-auto flex max-w-6xl flex-col gap-16 px-6 pt-16 pb-8">
 				<div className="flex flex-col gap-12 lg:flex-row lg:justify-between">
 					<Brand />
-					<div className="grid grid-cols-2 gap-x-16 gap-y-10 sm:grid-cols-3">
+					<div className="grid grid-cols-2 gap-x-16 gap-y-10">
 						<Column title={t("footer.product")} items={product} />
-						<Column title={t("footer.account")} items={account} />
 						<Contact />
 					</div>
 				</div>
@@ -61,7 +58,10 @@ export async function Footer() {
 	);
 }
 
-/** The logo, home, over our tagline. */
+/**
+ * The logo, home, over our tagline. The tagline's `<line>`s break it in the hero; in this
+ * narrow column they run on as one paragraph.
+ */
 async function Brand() {
 	const t = await getTranslations();
 	return (
@@ -69,7 +69,9 @@ async function Brand() {
 			<Link href={route("home")} aria-label={t("logo.home")} data-track="home">
 				<Logo className="text-xl" />
 			</Link>
-			<p className="text-body-md text-body">{t("home.tagline")}</p>
+			<p className="text-body-md text-body">
+				{t.rich("home.tagline", { line: (chunks) => chunks })}
+			</p>
 		</div>
 	);
 }
@@ -99,22 +101,14 @@ function ItemLink({ item }: { item: Item }) {
 	);
 }
 
-/** A real inbox to write to, and the call to book. */
+/** A real inbox to write to, copied with a click, and the call to book. */
 async function Contact() {
 	const t = await getTranslations();
 
 	return (
 		<div className="flex flex-col gap-3">
 			<span className="text-label-sm text-ink">{t("footer.contact")}</span>
-			<a
-				href={`mailto:${SUPPORT}`}
-				dir="ltr"
-				data-track="email-support"
-				className="flex w-fit items-center gap-2 text-body-md text-body hover:text-ink"
-			>
-				<Mail className="size-4 text-mute" aria-hidden />
-				{SUPPORT}
-			</a>
+			<Email address={SUPPORT} />
 			<Link
 				href={DEMO}
 				data-track="book-demo"
