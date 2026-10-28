@@ -1,4 +1,4 @@
-import { safe, UserIdSchema } from "@xhire/common";
+import { LOCALES, safe, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /** E.164: a plus, a country code, then the number, digits only, 8 to 15 of them in all. */
@@ -99,6 +99,8 @@ export const CandidateSchema = z.strictObject({
 	...CandidateProfileSchema.shape,
 	createdAt: z.number().int(),
 	updatedAt: z.number().int(),
+	/** The language they use Xhire in, which their emails are written in. */
+	locale: z.enum(LOCALES),
 });
 
 export type Candidate = z.infer<typeof CandidateSchema>;

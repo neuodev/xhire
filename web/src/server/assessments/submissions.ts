@@ -22,7 +22,7 @@ import { workflows } from "@/server/workflows";
  */
 const SubmitSchema = z.strictObject({
 	applicationId: z.uuid(),
-	repository: z
+	repositoryUrl: z
 		.string()
 		.trim()
 		.transform((url) => url.replace(/(\.git)?\/?$/, "")),
@@ -39,19 +39,19 @@ const SubmitSchema = z.strictObject({
  */
 export async function submitAssessment(input: {
 	applicationId: string;
-	repository: string;
+	repositoryUrl: string;
 }): Promise<RepositoryProblem | null> {
 	const { userId } = await requireCandidate();
-	const { applicationId, repository } = SubmitSchema.parse(input);
-	const assigned = await models.attempts.ofCandidate({ userId, applicationId });
+	const { applicationId, repositoryUrl } = SubmitSchema.parse(input);
+	const assigned = await models.assessmentSubmissions.ofCandidate({ userId, applicationId });
 	if (assigned === null) throw new Error(`${userId} has no assessment for ${applicationId}`);
 
-	if (assigned.attempt.submittedAt === null) {
-		const problem = await checkRepository(repository);
+	if (assigned.submission.submittedAt === null) {
+		const problem = await checkRepository(repositoryUrl);
 		if (problem !== null) return problem;
-		const accepted = await models.attempts.submit({
+		const accepted = await models.assessmentSubmissions.submit({
 			applicationId,
-			repository,
+			repositoryUrl,
 			submittedAt: Date.now(),
 		});
 		// The page opens it before showing the form, so only a call without the page is refused.

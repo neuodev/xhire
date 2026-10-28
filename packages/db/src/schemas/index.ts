@@ -6,7 +6,6 @@
 export * from "@/schemas/agents";
 export * from "@/schemas/applications";
 export * from "@/schemas/assessments";
-export * from "@/schemas/attempts";
 export * from "@/schemas/blog";
 export * from "@/schemas/budgets";
 export * from "@/schemas/candidates";

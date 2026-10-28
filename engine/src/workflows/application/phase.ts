@@ -1,8 +1,8 @@
 import {
 	type ApplicationState,
-	type AttemptRunState,
 	type InterviewRunState,
 	MAX_REMINDERS,
+	type SubmissionRunState,
 } from "@/workflows/application/state";
 
 /**
@@ -19,7 +19,7 @@ import {
  * - inviting-to-assessment: the assessment is assigned; inviting the candidate and emailing them;
  * - assessing: the candidate may open and submit it, reminded until they do or go dormant;
  * - reminding: a reminder is due; emailing it;
- * - marking-dormant: the last reminder went unanswered; marking the attempt dormant;
+ * - marking-dormant: the last reminder went unanswered; marking the submission dormant;
  * - holding-assessment: the candidate submitted; emailing their receipt, and holding the charge;
  * - archiving-assessment: archiving the repository they submitted in the bucket;
  * - assessment-submitted: the charge is held, and the evaluation awaited.
@@ -65,29 +65,29 @@ const INTERVIEW_PHASES = {
  *   yes      yes       none        inviting
  *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
  *
- * An attempt, assigned only once the interview is over, puts it in the assessment's phases
- * (attemptPhase).
+ * A submission, assigned only once the interview is over, puts it in the assessment's phases
+ * (submissionPhase).
  */
 export function phaseOf(state: ApplicationState): ApplicationPhase {
 	if (!state.applied) return "awaiting-application";
 	if (!state.screened) return "screening";
-	if (state.attempt !== null) return attemptPhase(state.attempt);
+	if (state.submission !== null) return submissionPhase(state.submission);
 	if (state.interview === null) return "inviting";
 	return INTERVIEW_PHASES[state.interview.status];
 }
 
 /**
- * The phase the assessment's attempt puts the application in. An invited one is assessing until
- * a reminder is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
+ * The phase the assessment's submission puts the application in. An invited one is assessing
+ * until a reminder is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
  *   { due: true, reminders: 2 } → reminding;  { due: true, reminders: 3 } → marking-dormant
  */
-function attemptPhase(attempt: AttemptRunState): ApplicationPhase {
-	switch (attempt.status) {
+function submissionPhase(submission: SubmissionRunState): ApplicationPhase {
+	switch (submission.status) {
 		case "inviting":
 			return "inviting-to-assessment";
 		case "invited":
-			if (!attempt.due) return "assessing";
-			if (attempt.reminders < MAX_REMINDERS) return "reminding";
+			if (!submission.due) return "assessing";
+			if (submission.reminders < MAX_REMINDERS) return "reminding";
 			return "marking-dormant";
 		case "holding":
 			return "holding-assessment";

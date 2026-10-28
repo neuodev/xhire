@@ -25,6 +25,7 @@ async function onboarded(): Promise<UserId> {
 			portfolio: null,
 			experienceYears: 2,
 		},
+		locale: "ar",
 		skillIds: [],
 		cv: { key: `cvs/${userId}/first.pdf`, name: "Omar.pdf", size: 1000, sha256: newSha256() },
 	});

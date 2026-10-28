@@ -10,9 +10,9 @@ import { APPLICATION_SIGNAL, type ApplicationArgs, ApplicationEventSchema } from
 
 import {
 	archiveAssessment,
-	assignAssessment,
 	chargeAssessment,
 	giveUpOnAssessment,
+	inviteToAssessment,
 	remindOfAssessment,
 } from "@/workflows/application/assessment";
 import { charged } from "@/workflows/application/billing";
@@ -118,7 +118,7 @@ const WORK: Record<WorkPhase, (state: ApplicationState) => Promise<void>> = {
 	inviting: invite,
 	"ending-interview": complete,
 	"expiring-interview": lapse,
-	"inviting-to-assessment": assignAssessment,
+	"inviting-to-assessment": inviteToAssessment,
 	reminding: remindOfAssessment,
 	"marking-dormant": giveUpOnAssessment,
 	"holding-assessment": chargeAssessment,

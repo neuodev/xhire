@@ -187,6 +187,8 @@ export type Tables = {
 		createdAt: number;
 		/** When their profile last changed, in milliseconds. */
 		updatedAt: number;
+		/** The language they use Xhire in, for their emails: "ar" (0046_assessment_submissions.sql). */
+		locale: Generated<Locale>;
 	};
 	/** A candidate's catalogue skills, strongest first (0008_candidate_experience.sql). */
 	candidateSkills: {
@@ -232,8 +234,6 @@ export type Tables = {
 		salaryMax: number;
 		/** When they applied, in milliseconds. */
 		createdAt: number;
-		/** The language they applied in, for their emails: "ar" (0046_attempts.sql). */
-		locale: Generated<Locale>;
 	};
 	/** What screening found about an application, one row per source (0013_screenings.sql). */
 	screenings: {
@@ -513,18 +513,21 @@ export type Tables = {
 		/** When it was taken, in milliseconds. */
 		createdAt: number;
 	};
-	/** Candidates' attempts at their job's assessment, one per application (0046_attempts.sql). */
-	attempts: {
+	/**
+	 * Candidates' submissions for their job's assessment, one per application
+	 * (0046_assessment_submissions.sql).
+	 */
+	assessmentSubmissions: {
 		/** The application (applications). */
 		applicationId: string;
-		/** When the engine invited them, in milliseconds. */
-		invitedAt: number;
+		/** When the engine assigned it, in milliseconds. */
+		assignedAt: number;
 		/** When they first opened it, in milliseconds; null until then. */
-		readAt: number | null;
+		openedAt: number | null;
 		/** When their repository was accepted, in milliseconds; null until then. */
 		submittedAt: number | null;
 		/** The repository submitted: "https://github.com/galal/rate-limiter"; null until then. */
-		repository: string | null;
+		repositoryUrl: string | null;
 		/** When the reminders gave up on them, in milliseconds; null while not dormant. */
 		dormantAt: number | null;
 	};

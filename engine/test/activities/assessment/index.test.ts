@@ -11,8 +11,8 @@ import {
 	type AssessmentEmail,
 	archiveIssues,
 	archiveRepository,
-	inviteToAssessment,
-	markAttemptDormant,
+	assignAssessment,
+	markSubmissionDormant,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 import { bundle } from "@/assessment/bundle";
@@ -79,7 +79,7 @@ describe("sendAssessmentEmail", () => {
 	])(
 		"sends $template about the job in the candidate's language, linking to the assessment",
 		async (email) => {
-			const applicationId = await application({ linkedin: null });
+			const applicationId = await application({ linkedin: null, locale: "en" });
 			const fetch = answer("Galal");
 
 			await sendAssessmentEmail({ applicationId, email });
@@ -87,7 +87,7 @@ describe("sendAssessmentEmail", () => {
 			const link = `https://xhire.net/c/applications/${applicationId}/assessment`;
 			const { subject, html, text } = await renderEmail({
 				...email,
-				locale: "ar",
+				locale: "en",
 				name: "Galal",
 				role: "Senior Backend Engineer",
 				company: "Xhire",
@@ -121,35 +121,40 @@ describe("sendAssessmentEmail", () => {
 	});
 });
 
-describe("inviteToAssessment", () => {
-	it("invites the candidate, and gives the first invitation's moment on a retry", async () => {
+describe("assignAssessment", () => {
+	it("assigns the assessment, and gives the first assignment's moment on a retry", async () => {
 		const applicationId = await application({ linkedin: null });
 
-		expect(await inviteToAssessment({ applicationId, invitedAt: 1 })).toBe(1);
-		expect(await inviteToAssessment({ applicationId, invitedAt: 2 })).toBe(1);
+		expect(await assignAssessment({ applicationId, assignedAt: 1 })).toBe(1);
+		expect(await assignAssessment({ applicationId, assignedAt: 2 })).toBe(1);
 	});
 });
 
-describe("markAttemptDormant", () => {
-	it("marks the invited candidate's attempt dormant", async () => {
+describe("markSubmissionDormant", () => {
+	it("marks the candidate's submission dormant", async () => {
 		const applicationId = await application({ linkedin: null });
-		await inviteToAssessment({ applicationId, invitedAt: 1 });
+		await assignAssessment({ applicationId, assignedAt: 1 });
 
-		await markAttemptDormant({ applicationId, dormantAt: 3, line: "start" });
+		await markSubmissionDormant({ applicationId, dormantAt: 3, line: "start" });
 
-		expect(await models.attempts.get(applicationId)).toMatchObject({ dormantAt: 3 });
+		expect(await models.assessmentSubmissions.get(applicationId)).toMatchObject({ dormantAt: 3 });
 	});
 });
 
 /** The repository the candidate submits. */
-const REPOSITORY = "https://github.com/galal/rate-limiter";
+const REPOSITORY_URL = "https://github.com/galal/rate-limiter";
 
-/** An application whose candidate submitted REPOSITORY. */
+/** An application whose candidate submitted REPOSITORY_URL. */
 async function submittedApplication(): Promise<string> {
 	const applicationId = await application({ linkedin: null });
-	await models.attempts.invite({ applicationId, invitedAt: 1 });
-	await models.attempts.read({ applicationId, readAt: 2 });
-	await models.attempts.submit({ applicationId, repository: REPOSITORY, submittedAt: 3 });
+	const { assessmentSubmissions } = models;
+	await assessmentSubmissions.assign({ applicationId, assignedAt: 1 });
+	await assessmentSubmissions.open({ applicationId, openedAt: 2 });
+	await assessmentSubmissions.submit({
+		applicationId,
+		repositoryUrl: REPOSITORY_URL,
+		submittedAt: 3,
+	});
 	return applicationId;
 }
 
@@ -165,7 +170,7 @@ describe("archiveRepository", () => {
 
 		await inActivity(applicationId);
 
-		expect(bundle).toHaveBeenCalledWith(REPOSITORY, expect.any(AbortSignal));
+		expect(bundle).toHaveBeenCalledWith(REPOSITORY_URL, expect.any(AbortSignal));
 		expect(text(`assessments/${applicationId}/repo.bundle`)).toBe("bundle");
 	});
 

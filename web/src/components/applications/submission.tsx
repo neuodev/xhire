@@ -10,7 +10,7 @@ import { Field } from "@/components/common/field";
 import { Form } from "@/components/common/form";
 import { Hint } from "@/components/common/hint";
 import { Input } from "@/components/common/input";
-import { submitAssessment } from "@/server/attempts";
+import { submitAssessment } from "@/server/assessments/submissions";
 import type { RepositoryProblem } from "@/server/repository";
 
 /**
@@ -20,14 +20,14 @@ import type { RepositoryProblem } from "@/server/repository";
  */
 export function SubmitForm({ applicationId }: { applicationId: string }) {
 	const t = useTranslations("application.submission");
-	const [repository, setRepository] = useState("");
+	const [repositoryUrl, setRepositoryUrl] = useState("");
 	const [problem, setProblem] = useState<RepositoryProblem | "failed" | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setSubmitting(true);
-		const submitted = await safeAsync(() => submitAssessment({ applicationId, repository }));
+		const submitted = await safeAsync(() => submitAssessment({ applicationId, repositoryUrl }));
 		setProblem(submitted.errored() ? "failed" : submitted.unwrap());
 		setSubmitting(false);
 	}
@@ -41,8 +41,8 @@ export function SubmitForm({ applicationId }: { applicationId: string }) {
 						id="repository"
 						type="url"
 						autoComplete="url"
-						value={repository}
-						onChange={(event) => setRepository(event.target.value)}
+						value={repositoryUrl}
+						onChange={(event) => setRepositoryUrl(event.target.value)}
 						placeholder={t("placeholder")}
 						aria-invalid={problem !== null}
 						className="flex-1"

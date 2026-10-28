@@ -32,13 +32,7 @@ function hold(applied: Applied, stage: Stage) {
 async function sameJob(applied: Applied): Promise<Applied> {
 	const { userId, cv } = await candidate();
 	const salary = { salaryMin: 20000, salaryMax: 30000 };
-	const made = await applications.apply({
-		userId,
-		jobId: applied.jobId,
-		cvId: cv.id,
-		salary,
-		locale: "ar",
-	});
+	const made = await applications.apply({ userId, jobId: applied.jobId, cvId: cv.id, salary });
 	if (made === null) throw new Error("the candidate should have applied");
 	return { ...applied, applicationId: made.id };
 }

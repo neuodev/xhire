@@ -1,5 +1,5 @@
 import {
-	type Attempt,
+	type AssessmentSubmission,
 	type Interview,
 	type InterviewStanding,
 	interviewStanding,
@@ -109,15 +109,16 @@ export type TaskProgress =
 	| { standing: "submitted"; submittedAt: number };
 
 /**
- * The assessment's progress, from its attempt (null before the invitation): `href` is its page.
+ * The assessment's progress, from its submission (null before it is assigned): `href` is its
+ * page.
  *
- *   invited, not submitted  → { standing: "open", href }
- *   submitted on Oct 27     → { standing: "submitted", submittedAt: Oct 27 }
+ *   assigned, not submitted  → { standing: "open", href }
+ *   submitted on Oct 27      → { standing: "submitted", submittedAt: Oct 27 }
  */
-export function taskProgress(attempt: Attempt | null, href: string): TaskProgress {
-	if (attempt === null) return { standing: "not-invited" };
-	if (attempt.submittedAt === null) return { standing: "open", href };
-	return { standing: "submitted", submittedAt: attempt.submittedAt };
+export function taskProgress(submission: AssessmentSubmission | null, href: string): TaskProgress {
+	if (submission === null) return { standing: "not-invited" };
+	if (submission.submittedAt === null) return { standing: "open", href };
+	return { standing: "submitted", submittedAt: submission.submittedAt };
 }
 
 /** What each stage tells: the application sent, the call's invitation and the assessment's. */

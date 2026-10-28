@@ -2,7 +2,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { type Locale, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { local, models, setDb } from "@xhire/db/node";
 
 /** The schema D1 runs, as numbered SQL files. */
@@ -81,15 +81,17 @@ export async function asked(): Promise<string> {
 
 /**
  * An application, made through the models as the app makes one: a candidate with this
- * LinkedIn, and this GitHub or none, applying to a published senior backend job asking for
- * React.
+ * LinkedIn, and this GitHub or none, using Xhire in this language, applying to a published senior
+ * backend job asking for React.
  */
 export async function application({
 	linkedin,
 	github = null,
+	locale = "ar",
 }: {
 	linkedin: string | null;
 	github?: string | null;
+	locale?: Locale;
 }): Promise<string> {
 	/** The company and its recruiter, and the place, skill and assessment their job uses. */
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
@@ -113,6 +115,7 @@ export async function application({
 			portfolio: null,
 			experienceYears: 5,
 		},
+		locale,
 		skillIds: [],
 		cv: { key: `cvs/${userId}/cv.pdf`, name: "Sara.pdf", size: 1000, sha256: "a".repeat(64) },
 	});
@@ -140,7 +143,6 @@ export async function application({
 		jobId: draft.id,
 		cvId: onboarded.cv.id,
 		salary: { salaryMin: 20_000, salaryMax: 30_000 },
-		locale: "ar",
 	});
 	if (applied === null) throw new Error("the candidate should have applied");
 	return applied.id;

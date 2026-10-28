@@ -45,16 +45,16 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();
-	const [interview, attempt] = await Promise.all([
+	const [interview, submission] = await Promise.all([
 		models.interviews.ofApplication({ applicationId: application.id, kind: "screening" }),
-		models.attempts.get(application.id),
+		models.assessmentSubmissions.get(application.id),
 	]);
 	const call = callProgress(
 		interview,
 		Date.now(),
 		route("cScreeningInterview", { id: application.id }),
 	);
-	const task = taskProgress(attempt, route("cAssessment", { id: application.id }));
+	const task = taskProgress(submission, route("cAssessment", { id: application.id }));
 
 	const t = await getTranslations();
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));

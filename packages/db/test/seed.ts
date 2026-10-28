@@ -54,6 +54,7 @@ export async function candidate({
 			portfolio: null,
 			experienceYears,
 		},
+		locale: "ar",
 		skillIds,
 		cv: { key: `cvs/${userId}/first.pdf`, name: "Sara.pdf", size: 1000, sha256: newSha256() },
 	});
@@ -72,13 +73,7 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 	const { userId, cv } = await candidate();
 	const open = await job(orgId);
 	const salary = { salaryMin: 20000, salaryMax: 30000 };
-	const applied = await applications.apply({
-		userId,
-		jobId: open.id,
-		cvId: cv.id,
-		salary,
-		locale: "ar",
-	});
+	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
 	if (applied === null) throw new Error("the candidate should have applied");
 	return { orgId, jobId: open.id, userId, applicationId: applied.id };
 }

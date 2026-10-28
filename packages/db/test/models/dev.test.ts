@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
-import { Attempts } from "@/models/attempts";
+import { AssessmentSubmissions } from "@/models/assessments/submissions";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
@@ -15,10 +15,10 @@ import { Usage } from "@/models/usage";
 
 const dev = new Dev();
 const applications = new Applications();
-const attempts = new Attempts();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const screenings = new Screenings();
+const submissions = new AssessmentSubmissions();
 const transactions = new Transactions();
 const usage = new Usage();
 
@@ -116,7 +116,7 @@ async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
 			},
 		],
 	});
-	await attempts.invite({ applicationId, invitedAt: 1 });
+	await submissions.assign({ applicationId, assignedAt: 1 });
 }
 
 /** What the interview's plan cost, as the workflow records it once Sonnet answers. */
@@ -155,7 +155,7 @@ async function rowsOf(applicationId: string) {
 			| "linkedinProfiles"
 			| "screenings"
 			| "interviews"
-			| "attempts"
+			| "assessmentSubmissions"
 			| "modelUsage"
 			| "transactions",
 	) => {
@@ -178,7 +178,7 @@ async function rowsOf(applicationId: string) {
 		screenings: await count("screenings"),
 		interviews: await count("interviews"),
 		questions: questions.length,
-		attempts: await count("attempts"),
+		submissions: await count("assessmentSubmissions"),
 		usage: await count("modelUsage"),
 		transactions: await count("transactions"),
 	};
@@ -202,7 +202,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			screenings: 0,
 			interviews: 0,
 			questions: 0,
-			attempts: 0,
+			submissions: 0,
 			usage: 0,
 			transactions: 0,
 		});
@@ -237,7 +237,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			screenings: 1,
 			interviews: 1,
 			questions: 1,
-			attempts: 1,
+			submissions: 1,
 			usage: 1,
 			transactions: 2,
 		});
@@ -288,7 +288,7 @@ describe("Dev.rewindToScreeningInterview", () => {
 			screenings: 1,
 			interviews: 0,
 			questions: 0,
-			attempts: 0,
+			submissions: 0,
 			usage: 1,
 			transactions: 1,
 		});

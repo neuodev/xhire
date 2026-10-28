@@ -12,31 +12,31 @@ import { putObject } from "@/clients/r2";
 import { config } from "@/config";
 
 /**
- * The assessment activities, each one step of the application workflow: inviting the candidate
- * and emailing them their invitation, reminders and receipt, in the language they applied in,
- * marking them dormant once the reminders give up, and archiving the repository they submit in the
- * bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json.
+ * The assessment activities, each one step of the application workflow: assigning the assessment
+ * and emailing the candidate their invitation, reminders and receipt, in the language they use,
+ * marking their submission dormant once the reminders give up, and archiving the repository they
+ * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json.
  */
 
 /**
- * Invites the candidate to their job's assessment (models.attempts.invite), and gives when they
- * were: the first invitation's, on a retry.
+ * Assigns the job's assessment to the application (models.assessmentSubmissions.assign), and gives
+ * when it was: the first assignment's, on a retry.
  */
-export async function inviteToAssessment(args: {
+export async function assignAssessment(args: {
 	applicationId: string;
-	invitedAt: number;
+	assignedAt: number;
 }): Promise<number> {
-	const { invitedAt } = await models.attempts.invite(args);
-	return invitedAt;
+	const { assignedAt } = await models.assessmentSubmissions.assign(args);
+	return assignedAt;
 }
 
-/** Marks the candidate's attempt dormant (models.attempts.markDormant). */
-export async function markAttemptDormant(args: {
+/** Marks the candidate's submission dormant (models.assessmentSubmissions.markDormant). */
+export async function markSubmissionDormant(args: {
 	applicationId: string;
 	dormantAt: number;
 	line: ReminderLine;
 }): Promise<void> {
-	await models.attempts.markDormant(args);
+	await models.assessmentSubmissions.markDormant(args);
 }
 
 /**
@@ -49,9 +49,10 @@ export type AssessmentEmail =
 	| { template: "submission" };
 
 /**
- * Emails the application's candidate, by their first name, about the job's assessment, with the
- * link to it. An unknown application or job, or a candidate with no name or email, fails without
- * retry. Cloudflare keeps no idempotency keys, so a send retried after a timeout may arrive twice.
+ * Emails the application's candidate, by their first name and in the language they use, about the
+ * job's assessment, with the link to it. An unknown application or job, or a candidate with no
+ * name or email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried
+ * after a timeout may arrive twice.
  */
 export async function sendAssessmentEmail({
 	applicationId,
@@ -63,13 +64,14 @@ export async function sendAssessmentEmail({
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
-	const [job, recipient] = await Promise.all([
+	const [job, candidate, recipient] = await Promise.all([
 		models.jobs.byId(application.jobId),
+		models.candidates.get(application.userId),
 		readRecipient(application.userId),
 	]);
-	if (job === null || job.role === null)
+	if (job === null || job.role === null || candidate === null)
 		throw ApplicationFailure.nonRetryable(
-			`Application ${applicationId} has lost its job, or its title`,
+			`Application ${applicationId} has lost its job, its title, or its candidate`,
 			"ApplicationIncomplete",
 		);
 	if (recipient === null || recipient.firstName === null || recipient.email === null)
@@ -79,7 +81,7 @@ export async function sendAssessmentEmail({
 		);
 	const rendered = await renderEmail({
 		...email,
-		locale: application.locale,
+		locale: candidate.locale,
 		name: recipient.firstName,
 		role: job.role,
 		company: await readOrganizationName(job.orgId),
@@ -167,8 +169,8 @@ function archiveKey(applicationId: string, name: string): string {
 async function submitted(
 	applicationId: string,
 ): Promise<{ url: string; owner: string; name: string }> {
-	const attempt = await models.attempts.get(applicationId);
-	const url = attempt?.repository ?? null;
+	const submission = await models.assessmentSubmissions.get(applicationId);
+	const url = submission?.repositoryUrl ?? null;
 	const match = url === null ? null : GITHUB_REPOSITORY.exec(url);
 	const owner = match?.at(1);
 	const name = match?.at(2);
