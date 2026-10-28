@@ -3,8 +3,8 @@ import { defineConfig } from "vitest/config";
 
 /**
  * web's unit tests, in Node: the code that runs without Cloudflare's bindings (the blog's MDX,
- * how Micropub requests are read and answered, and how code is highlighted). Pages, actions and
- * anything needing the bindings are not tested here.
+ * how Micropub requests are read and answered, how code is highlighted, and how a submitted
+ * repository is checked). Pages, actions and anything needing the bindings are not tested here.
  */
 export default defineConfig({
 	resolve: {
@@ -22,6 +22,7 @@ export default defineConfig({
 				"src/micropub/**/*.ts",
 				"src/editor/code.ts",
 				"src/editor/shifted.ts",
+				"src/server/repository.ts",
 			],
 			thresholds: { 100: true },
 		},

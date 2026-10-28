@@ -1,6 +1,7 @@
 import { LOCALES, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
+import { AttemptSchema } from "@/schemas/attempts";
 import { CandidateProfileSchema } from "@/schemas/candidates";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
@@ -72,21 +73,23 @@ export const ApplicationViewSchema = z.strictObject({
 
 export type ApplicationView = z.infer<typeof ApplicationViewSchema>;
 
-// Orders for a job's applicants: latest, most experienced or lowest salary first.
+/** Orders for a job's applicants: latest, most experienced or lowest salary first. */
 export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;
 
 export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
 
-// A row of a job's applicants list. Name, email and photo come from Clerk.
+/** A row of a job's applicants list. Name, email and photo come from Clerk. */
 export const ApplicantSchema = z.strictObject({
 	...ApplicationSchema.omit({ cvId: true, locale: true }).shape,
 	location: ChosenLocationSchema,
 	experienceYears: CandidateProfileSchema.shape.experienceYears,
+	/** When the assessment's reminders gave up on them; null while they are not dormant. */
+	dormantAt: AttemptSchema.shape.dormantAt,
 });
 
 export type Applicant = z.infer<typeof ApplicantSchema>;
 
-// An applicant's page: the row, contacts, links, skills (strongest first) and the CV sent.
+/** An applicant's page: the row, contacts, links, skills (strongest first) and the CV sent. */
 export const ApplicantDetailsSchema = z.strictObject({
 	...ApplicantSchema.shape,
 	...CandidateProfileSchema.pick({ phone: true, github: true, linkedin: true, portfolio: true })

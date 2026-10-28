@@ -1,0 +1,67 @@
+"use client";
+
+import { safeAsync } from "@xhire/common";
+import { MAX_REPOSITORY_MB } from "@xhire/db/schemas";
+import { useTranslations } from "next-intl";
+import { type SubmitEvent, useState } from "react";
+
+import { Button } from "@/components/common/button";
+import { Field } from "@/components/common/field";
+import { Form } from "@/components/common/form";
+import { Hint } from "@/components/common/hint";
+import { Input } from "@/components/common/input";
+import { submitAssessment } from "@/server/attempts";
+import type { RepositoryProblem } from "@/server/repository";
+
+/**
+ * The repository the candidate submits for their assessment, then "Submit". It is checked as it
+ * is submitted (see submitAssessment), showing why it was refused, or that it failed, to submit
+ * again; once accepted, the page shows it in place of the form, as a submission is final.
+ */
+export function SubmitForm({ applicationId }: { applicationId: string }) {
+	const t = useTranslations("application.submission");
+	const [repository, setRepository] = useState("");
+	const [problem, setProblem] = useState<RepositoryProblem | "failed" | null>(null);
+	const [submitting, setSubmitting] = useState(false);
+
+	async function submit(event: SubmitEvent<HTMLFormElement>) {
+		event.preventDefault();
+		setSubmitting(true);
+		const submitted = await safeAsync(() => submitAssessment({ applicationId, repository }));
+		setProblem(submitted.errored() ? "failed" : submitted.unwrap());
+		setSubmitting(false);
+	}
+
+	const error = problem === null ? undefined : t(`errors.${problem}`, { max: MAX_REPOSITORY_MB });
+	return (
+		<Form onSubmit={submit} noValidate busy={submitting} className="flex flex-col">
+			<Field id="repository" label={t("label")} hint={<Rules />} error={error}>
+				<div className="flex items-center gap-2">
+					<Input
+						id="repository"
+						type="url"
+						autoComplete="url"
+						value={repository}
+						onChange={(event) => setRepository(event.target.value)}
+						placeholder={t("placeholder")}
+						aria-invalid={problem !== null}
+						className="flex-1"
+					/>
+					<Button type="submit" track="submit-assessment" busy={submitting}>
+						{t("submit")}
+					</Button>
+				</div>
+			</Field>
+		</Form>
+	);
+}
+
+/** What a submission must be, on request: public, up to the size limit, and final. */
+function Rules() {
+	const t = useTranslations("application.submission");
+	return (
+		<Hint label={t("about")} track="about-submission">
+			{t("hint", { max: MAX_REPOSITORY_MB })}
+		</Hint>
+	);
+}

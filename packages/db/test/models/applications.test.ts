@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CursorError } from "@/cursor";
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
+import { Attempts } from "@/models/attempts";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
@@ -22,6 +23,7 @@ import type { Page } from "@/schemas/page";
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 
 const applications = new Applications();
+const attempts = new Attempts();
 const cvs = new Cvs();
 const jobs = new Jobs();
 const skills = new Skills();
@@ -255,8 +257,10 @@ describe("Applications.list and view", () => {
 	});
 });
 
-// Applies a fresh candidate to the job, with the salary given, and returns the application. The
-// pause keeps every application's time apart, so "newest first" has one answer.
+/**
+ * Applies a fresh candidate to the job, with the salary given, and returns the application. The
+ * pause keeps every application's time apart, so "newest first" has one answer.
+ */
 async function applicant(
 	jobId: string,
 	{ range = salary, ...profile }: Profile & { range?: Salary } = {},
@@ -293,6 +297,7 @@ describe("Applications.listForJob and countForJob", () => {
 			...salary,
 			createdAt: first.createdAt,
 			experienceYears: 5,
+			dormantAt: null,
 			location: {
 				id: expect.any(String),
 				name: { ar: expect.any(String), en: "Maadi" },
@@ -325,6 +330,18 @@ describe("Applications.listForJob and countForJob", () => {
 		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "salary" });
 
 		expect(list.map(({ id }) => id)).toEqual([same.id, narrow.id, wide.id, high.id]);
+	});
+
+	it("shows when the assessment's reminders gave up on an applicant", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const applied = await applicant(open.id);
+		await attempts.invite({ applicationId: applied.id, invitedAt: 1 });
+		await attempts.markDormant({ applicationId: applied.id, dormantAt: 9, line: "start" });
+
+		expect(await applications.listForJob({ orgId, jobId: open.id, sort: "newest" })).toMatchObject([
+			{ id: applied.id, dormantAt: 9 },
+		]);
 	});
 
 	it("gives nothing for a job with no applicants yet", async () => {
@@ -509,7 +526,7 @@ describe("Applications.byId", () => {
 	});
 });
 
-// The table's own checks, written to directly, past the model.
+/** The table's own checks, written to directly, past the model. */
 describe("the applications table", () => {
 	it("refuses a row without a salary", async () => {
 		const { userId, cv } = await candidate();
