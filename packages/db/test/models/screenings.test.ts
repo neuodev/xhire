@@ -111,7 +111,13 @@ async function application(): Promise<string> {
 	const { userId, cv } = await candidate();
 	const open = await job(newOrgId());
 	const salary = { salaryMin: 20000, salaryMax: 30000 };
-	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+	const applied = await applications.apply({
+		userId,
+		jobId: open.id,
+		cvId: cv.id,
+		salary,
+		locale: "ar",
+	});
 	if (applied === null) throw new Error("the candidate should have applied");
 	return applied.id;
 }

@@ -21,6 +21,7 @@ export class Dev {
 	 *   screenings          the three reports
 	 *   interviews          both kinds, screening and technical (their sections, questions and
 	 *                       notes go with them)
+	 *   attempts            the assessment's invitation and submission
 	 *   model_usage         what its requests to models cost
 	 *   transactions        its charges, settled, pending or cancelled: the credit they took is
 	 *                       the organisation's again
@@ -31,6 +32,7 @@ export class Dev {
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
 			db.deleteFrom("screenings").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
+			db.deleteFrom("attempts").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id),
 			db.deleteFrom("transactions").where("applicationId", "=", id),
 		]);
@@ -46,6 +48,7 @@ export class Dev {
 	 *
 	 *   interviews     both kinds, screening and technical (their sections, questions and notes
 	 *                  go with them)
+	 *   attempts       the assessment's invitation and submission
 	 *   model_usage    every request but screening's (phase "screening"): the interviews' plans
 	 *   transactions   every charge but candidate analysis's: screening-interview, assessment,
 	 *                  technical-interview; the credit they took is free again
@@ -54,6 +57,7 @@ export class Dev {
 		const id = z.uuid().parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
+			db.deleteFrom("attempts").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "screening"),
 			db
 				.deleteFrom("transactions")

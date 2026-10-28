@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
+import { Attempts } from "@/models/attempts";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
@@ -14,6 +15,7 @@ import { Usage } from "@/models/usage";
 
 const dev = new Dev();
 const applications = new Applications();
+const attempts = new Attempts();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const screenings = new Screenings();
@@ -26,7 +28,8 @@ const WEEK_MS = 7 * 24 * 3_600_000;
 /**
  * Everything the application workflow writes for an application, as a full run leaves it:
  * what screening scraped and found, its charges (analysis settled, the interview's pending),
- * what its requests cost, and the interview it invited the candidate to, with one question.
+ * what its requests cost, the interview it invited the candidate to, with one question, and
+ * the assessment it invited them to.
  */
 async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	await linkedin.keep({
@@ -113,6 +116,7 @@ async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
 			},
 		],
 	});
+	await attempts.invite({ applicationId, invitedAt: 1 });
 }
 
 /** What the interview's plan cost, as the workflow records it once Sonnet answers. */
@@ -147,7 +151,13 @@ async function planned({ orgId, jobId, applicationId }: Applied): Promise<void> 
 /** How many rows of each table the workflow writes to hold the application. */
 async function rowsOf(applicationId: string) {
 	const count = async (
-		table: "linkedinProfiles" | "screenings" | "interviews" | "modelUsage" | "transactions",
+		table:
+			| "linkedinProfiles"
+			| "screenings"
+			| "interviews"
+			| "attempts"
+			| "modelUsage"
+			| "transactions",
 	) => {
 		const rows = await db
 			.selectFrom(table)
@@ -168,6 +178,7 @@ async function rowsOf(applicationId: string) {
 		screenings: await count("screenings"),
 		interviews: await count("interviews"),
 		questions: questions.length,
+		attempts: await count("attempts"),
 		usage: await count("modelUsage"),
 		transactions: await count("transactions"),
 	};
@@ -191,6 +202,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			screenings: 0,
 			interviews: 0,
 			questions: 0,
+			attempts: 0,
 			usage: 0,
 			transactions: 0,
 		});
@@ -225,6 +237,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			screenings: 1,
 			interviews: 1,
 			questions: 1,
+			attempts: 1,
 			usage: 1,
 			transactions: 2,
 		});
@@ -255,7 +268,7 @@ async function technical({ applicationId }: Applied): Promise<void> {
 }
 
 describe("Dev.rewindToScreeningInterview", () => {
-	it("deletes both interviews, their plans' cost and their charges, keeping what screening wrote", async () => {
+	it("deletes both interviews, the assessment, their plans' cost and their charges, keeping what screening wrote", async () => {
 		const applied = await application();
 		await transactions.grant({
 			orgId: applied.orgId,
@@ -275,6 +288,7 @@ describe("Dev.rewindToScreeningInterview", () => {
 			screenings: 1,
 			interviews: 0,
 			questions: 0,
+			attempts: 0,
 			usage: 1,
 			transactions: 1,
 		});

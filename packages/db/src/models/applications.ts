@@ -1,4 +1,4 @@
-import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
+import { type Locale, type OrgId, type UserId, UserIdSchema } from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -47,6 +47,7 @@ function selectViews() {
 			"applications.salaryMin",
 			"applications.salaryMax",
 			"applications.createdAt",
+			"applications.locale",
 			"cvs.name as cvName",
 			"jobs.code as jobCode",
 			"jobs.status as jobStatus",
@@ -400,26 +401,29 @@ export class Applications {
 	}
 
 	/**
-	 * Applies the candidate to an open job with a CV still on their list and the salary they ask
-	 * for. Anything else (a draft, a closed job, a job with all the applications its budget allows,
-	 * someone else's CV) gives null; an invalid salary throws (see SalarySchema). Applying again
-	 * changes nothing and gives the first application, even once the job is full.
+	 * Applies the candidate to an open job with a CV still on their list, the salary they ask for,
+	 * and the language they apply in. Anything else (a draft, a closed job, a job with all the
+	 * applications its budget allows, someone else's CV) gives null; an invalid salary throws (see
+	 * SalarySchema). Applying again changes nothing and gives the first application, even once the
+	 * job is full.
 	 */
 	async apply({
 		userId,
 		jobId,
 		cvId,
 		salary,
+		locale,
 	}: {
 		userId: UserId;
 		jobId: string;
 		cvId: string;
 		salary: Salary;
+		locale: Locale;
 	}): Promise<Application | null> {
 		const { salaryMin, salaryMax } = SalarySchema.parse(salary);
 		await db
 			.insertInto("applications")
-			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt"])
+			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt", "locale"])
 			.expression(
 				db
 					.selectFrom("jobs")
@@ -437,6 +441,7 @@ export class Applications {
 						eb.val(salaryMin).as("salaryMin"),
 						eb.val(salaryMax).as("salaryMax"),
 						eb.val(Date.now()).as("createdAt"),
+						eb.val(locale).as("locale"),
 					])
 					.where("jobs.id", "=", z.uuid().parse(jobId))
 					.where("jobs.status", "=", "open")

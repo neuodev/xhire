@@ -232,6 +232,8 @@ export type Tables = {
 		salaryMax: number;
 		/** When they applied, in milliseconds. */
 		createdAt: number;
+		/** The language they applied in, for their emails: "ar" (0046_attempts.sql). */
+		locale: Generated<Locale>;
 	};
 	/** What screening found about an application, one row per source (0013_screenings.sql). */
 	screenings: {
@@ -510,6 +512,21 @@ export type Tables = {
 		text: string;
 		/** When it was taken, in milliseconds. */
 		createdAt: number;
+	};
+	/** Candidates' attempts at their job's assessment, one per application (0046_attempts.sql). */
+	attempts: {
+		/** The application (applications). */
+		applicationId: string;
+		/** When the engine invited them, in milliseconds. */
+		invitedAt: number;
+		/** When they first opened it, in milliseconds; null until then. */
+		readAt: number | null;
+		/** When their repository was accepted, in milliseconds; null until then. */
+		submittedAt: number | null;
+		/** The repository submitted: "https://github.com/galal/rate-limiter"; null until then. */
+		repository: string | null;
+		/** When the reminders gave up on them, in milliseconds; null while not dormant. */
+		dormantAt: number | null;
 	};
 	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */
 	jobBudgets: {

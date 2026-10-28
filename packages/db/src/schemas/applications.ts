@@ -1,4 +1,4 @@
-import { UserIdSchema } from "@xhire/common";
+import { LOCALES, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { CandidateProfileSchema } from "@/schemas/candidates";
@@ -28,8 +28,9 @@ export const SalarySchema = z
 export type Salary = z.infer<typeof SalarySchema>;
 
 /**
- * A candidate's application to a job, with the CV and the salary they sent. The database checks
- * the salary's order, so reading it back needs only its shape.
+ * A candidate's application to a job, with the CV and the salary they sent, and the language they
+ * applied in, which their emails are written in. The database checks the salary's order, so
+ * reading it back needs only its shape.
  */
 export const ApplicationSchema = z.strictObject({
 	id: z.uuid(),
@@ -38,6 +39,7 @@ export const ApplicationSchema = z.strictObject({
 	cvId: z.uuid(),
 	...salaryShape,
 	createdAt: z.number().int(),
+	locale: z.enum(LOCALES),
 });
 
 export type Application = z.infer<typeof ApplicationSchema>;
@@ -77,7 +79,7 @@ export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
 
 // A row of a job's applicants list. Name, email and photo come from Clerk.
 export const ApplicantSchema = z.strictObject({
-	...ApplicationSchema.omit({ cvId: true }).shape,
+	...ApplicationSchema.omit({ cvId: true, locale: true }).shape,
 	location: ChosenLocationSchema,
 	experienceYears: CandidateProfileSchema.shape.experienceYears,
 });
