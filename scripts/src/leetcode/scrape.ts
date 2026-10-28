@@ -1,9 +1,9 @@
 /**
- * Scrapes LeetCode's free questions into tmp/leetcode/<slug>/: question.json (the statement, the
- * official solution and the 3 most upvoted community ones), playgrounds.json (the code of the
- * editors those solutions embed), images.json and the images they show.
+ * Scrapes LeetCode's free questions into tmp/leetcode/raw/<slug>/: question.json (the statement,
+ * the official solution and the 3 most upvoted community ones), playgrounds.json (the code of
+ * the editors those solutions embed), images.json and the images they show.
  *
- * - Calls LeetCode's API and downloads images; writes only to tmp/leetcode.
+ * - Calls LeetCode's API and downloads images; writes only to tmp/leetcode/raw.
  * - Saves each file once: a rerun fills in what is missing and never refreshes what is saved.
  * - Leaves premium questions to leetcode:premium.
  *

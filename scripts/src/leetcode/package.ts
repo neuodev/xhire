@@ -1,13 +1,14 @@
 /**
- * Packages the questions in tmp/leetcode for backup and indexing, into tmp/questions/<slug>/:
+ * Packages the questions in tmp/leetcode/raw for indexing, into tmp/leetcode/packaged/<slug>/:
  * question.json, each text with its Markdown (leetcode/markdown.ts), each playground replaced by
  * its code and each image link pointing at the image copied beside it. A playground or image that
  * was never downloaded keeps its link.
  *
- * - Reads tmp/leetcode and leaves it untouched; needs no network.
- * - Packages a question again only when its files in tmp/leetcode changed since, e.g. once
+ * - Reads tmp/leetcode/raw and leaves it untouched; needs no network.
+ * - Packages a question again only when its files in tmp/leetcode/raw changed since, e.g. once
  *   premium finds its solution.
- * - Writes nothing if any question in tmp/leetcode is missing a file; run scrape or premium first.
+ * - Writes nothing if any question in tmp/leetcode/raw is missing a file; run scrape or premium
+ *   first.
  *
  * Usage: pnpm scripts leetcode:package
  */

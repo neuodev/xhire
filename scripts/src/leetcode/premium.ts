@@ -1,11 +1,11 @@
 /**
- * Fetches LeetCode's premium questions into tmp/leetcode/<slug>/, in the same files as scrape.
+ * Fetches LeetCode's premium questions into tmp/leetcode/raw/<slug>/, in the same files as scrape.
  * LeetCode lists them but hides their content, so it comes from GitHub, as officialSolution:
  *
  * - doocs/leetcode (CC BY-SA 4.0): the statement, and a write-up with code in several languages.
  * - kamyu104/LeetCode-Solutions (MIT): C++ and Python code, where doocs has only an empty template.
  *
- * - Calls LeetCode's and GitHub's APIs and downloads images; writes only to tmp/leetcode.
+ * - Calls LeetCode's and GitHub's APIs and downloads images; writes only to tmp/leetcode/raw.
  * - Skips questions saved with a solution. One saved without gets its question.json rewritten
  *   once a source has a solution, keeping its statement.
  * - Leaves out, with a warning, questions no source has yet.

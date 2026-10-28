@@ -1,6 +1,6 @@
 /**
- * Where the assessments sit in a bucket, assessments/curated/<slug>/assessment.json, and the
- * helpers backup and sync move them with.
+ * Where the assessments sit in a bucket, assessments/curated/<slug>/assessment.json and all of
+ * them in assessments/curated.tar.gz, and the helpers backup moves them with.
  */
 
 import { existsSync } from "node:fs";
@@ -15,10 +15,8 @@ import { slugs } from "@/lib/files";
 /** Where the assessments are in a bucket, one folder each by slug. */
 export const PREFIX = "assessments/curated";
 
-/** The assessment a key is in: assessments/curated/recommender/assessment.json → recommender. */
-export function slugOf(key: string): string {
-	return path.relative(PREFIX, key).replace(/\/.*/, "");
-}
+/** All of them in one archive beside that folder, for sync (lib/archive.ts). */
+export const ARCHIVE = `${PREFIX}.tar.gz`;
 
 /** Every assessment.json in the library, relative to LIBRARY: recommender/assessment.json. */
 export async function libraryFiles(): Promise<string[]> {

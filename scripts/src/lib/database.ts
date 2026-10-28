@@ -9,28 +9,25 @@ import { type Database, remote, setDb } from "@xhire/db/node";
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
+import { accountId, databaseId } from "@/lib/cloudflare";
 import { settings } from "@/lib/env";
 import { ROOT } from "@/lib/root";
 
 /** The most text, in bytes, one batch sends to D1: 5 MB. */
 const MAX_BATCH_BYTES = 5 * 1024 * 1024;
 
-/** Production's credentials, from scripts/.env. */
-const CredentialsSchema = z.strictObject({
-	accountId: z.string().min(1),
-	token: z.string().min(1),
-	databaseId: z.string().min(1),
-});
+/** The API token production's database is reached with (D1: Edit), from scripts/.env. */
+const TokenSchema = z.strictObject({ token: z.string().min(1) });
 
-/** Plugs in production's database, or the local one; returns what closes it. */
+/**
+ * Plugs in production's database, or the local one; returns what closes it. Production's is
+ * reached over D1's REST API, at the account and database the wrangler configs name
+ * (lib/cloudflare.ts); the local one through wrangler, from the files `pnpm web dev` keeps.
+ */
 async function connect(production: boolean): Promise<() => Promise<void>> {
 	if (production) {
-		const credentials = settings(CredentialsSchema, () => ({
-			accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-			token: process.env.CLOUDFLARE_API_TOKEN,
-			databaseId: process.env.D1_DATABASE_ID,
-		}));
-		const database = remote(credentials);
+		const { token } = settings(TokenSchema, () => ({ token: process.env.CLOUDFLARE_API_TOKEN }));
+		const database = remote({ accountId: accountId(), token, databaseId: databaseId() });
 		setDb(() => database);
 		return async () => {};
 	}
