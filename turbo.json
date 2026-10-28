@@ -78,10 +78,6 @@
 			"dependsOn": ["^build"],
 			"cache": false
 		},
-		"email": {
-			"dependsOn": ["build"],
-			"cache": false
-		},
 		"leetcode:scrape": {
 			"dependsOn": ["build"],
 			"cache": false

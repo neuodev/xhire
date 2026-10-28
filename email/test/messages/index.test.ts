@@ -7,7 +7,7 @@ import { fill, MESSAGES, PLACEHOLDER } from "@/messages";
  * may reorder them.
  *
  * @example
- * placeholders("en")["hello.body"]; // ["name"]
+ * placeholders("en")["assessment.body"]; // ["company", "name"]
  */
 function placeholders(locale: Locale) {
 	const copy: Record<string, Record<string, string>> = MESSAGES[locale];

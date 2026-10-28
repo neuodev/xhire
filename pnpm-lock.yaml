@@ -520,9 +520,6 @@ importers:
       '@xhire/db':
         specifier: workspace:*
         version: link:../packages/db
-      '@xhire/email':
-        specifier: workspace:*
-        version: link:../email
       hast-util-from-html:
         specifier: 2.0.3
         version: 2.0.3

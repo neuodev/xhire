@@ -4,12 +4,12 @@ import { renderEmail } from "@/render";
 
 describe("Heading", () => {
 	it("tracks English", async () => {
-		const { html } = await renderEmail(SAMPLES.hello);
+		const { html } = await renderEmail(SAMPLES.assessment);
 		expect(html).toContain("letter-spacing:-0.4px");
 	});
 
 	it("leaves Arabic untracked", async () => {
-		const { html } = await renderEmail({ ...SAMPLES.hello, locale: "ar" });
+		const { html } = await renderEmail({ ...SAMPLES.assessment, locale: "ar" });
 		expect(html).toContain("letter-spacing:0em");
 	});
 });
