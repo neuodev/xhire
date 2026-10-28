@@ -1,6 +1,7 @@
 import { Agents } from "@/models/agents";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
+import { Attempts } from "@/models/attempts";
 import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
@@ -34,6 +35,7 @@ export {
 	Agents,
 	Applications,
 	Assessments,
+	Attempts,
 	Blog,
 	Budgets,
 	Candidates,
@@ -58,6 +60,7 @@ export const models = {
 	agents: new Agents(),
 	applications: new Applications(),
 	assessments: new Assessments(),
+	attempts: new Attempts(),
 	blog: new Blog(),
 	budgets: new Budgets(),
 	candidates: new Candidates(),

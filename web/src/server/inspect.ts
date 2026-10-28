@@ -128,7 +128,8 @@ export async function inspectApplication(target: Target): Promise<Inspection> {
  *
  *   1. its open run is ended, so nothing writes while the rest is deleted;
  *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
- *   3. every file it kept in the bucket is deleted: the prompts and the interviews' plans;
+ *   3. every file it kept in the bucket is deleted: the prompts, the interviews' plans and the
+ *      assessment's archive;
  *   4. a `reset` to candidate analysis is sent, which starts a fresh run there: screening, then
  *      the invitation.
  *
@@ -151,9 +152,10 @@ export async function rewindToCandidateAnalysis(target: Target): Promise<void> {
  *
  *   1. one not screened yet is refused, before anything changes (models.dev.screened);
  *   2. its open run is ended, so nothing writes while the rest is deleted;
- *   3. every row from the screening interview on is deleted from D1, the technical interview's
- *      too (models.dev.rewindToScreeningInterview);
- *   4. every interview's file in the bucket is deleted: the plans' prompts and the plans;
+ *   3. every row from the screening interview on is deleted from D1, the assessment's and the
+ *      technical interview's too (models.dev.rewindToScreeningInterview);
+ *   4. every file from the screening interview on is deleted from the bucket: the interviews'
+ *      plans' prompts and plans, and the assessment's archive;
  *   5. a `reset` to the screening interview is sent, which starts a fresh run there: screened
  *      already, it invites at once.
  *
@@ -165,7 +167,7 @@ export async function rewindToScreeningInterview(target: Target): Promise<void> 
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(checked.applicationId, REWIND_SCREENING_INTERVIEW_REASON);
 	await models.dev.rewindToScreeningInterview(checked.applicationId);
-	await deleteFiles(interviewFolders(checked.applicationId));
+	await deleteFiles(screenedFolders(checked.applicationId));
 	await workflows().application.signal(checked.applicationId, {
 		kind: "reset",
 		to: "screening-interview",
@@ -250,37 +252,52 @@ async function candidateApplication(applicationId: string): Promise<Allowed> {
 	return { applicationId, applicant };
 }
 
-/** The folders the engine keeps the application's files in: prompts, and interviews' plans. */
+/**
+ * The folders the engine keeps the application's files in: prompts, interviews' plans, and the
+ * assessment's archive.
+ */
 function folders(applicationId: string): string[] {
-	return [`prompts/${applicationId}/`, `interviews/${applicationId}/`];
+	return [
+		`prompts/${applicationId}/`,
+		`interviews/${applicationId}/`,
+		`assessments/${applicationId}/`,
+	];
 }
 
 /**
- * The application's folders its interviews write to, screening and technical alike, each under
- * its own id: their plans' prompts, and their plans (engine/src/interview/plan.ts, planKey).
+ * The application's folders written from the screening interview on: its interviews', screening
+ * and technical alike, each under its own id (their plans' prompts, and their plans:
+ * engine/src/interview/plan.ts, planKey), and the assessment's archive.
  *   prompts/<application>/interviews/<id>/plan.txt
  *   interviews/<application>/<id>/plan.json
+ *   assessments/<application>/
  */
-function interviewFolders(applicationId: string): string[] {
-	return [`prompts/${applicationId}/interviews/`, `interviews/${applicationId}/`];
+function screenedFolders(applicationId: string): string[] {
+	return [
+		`prompts/${applicationId}/interviews/`,
+		`interviews/${applicationId}/`,
+		`assessments/${applicationId}/`,
+	];
 }
 
 /**
  * D1's rows on the application, in the order the work happens: the application, what screening
  * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
  * object), its three screenings, each interview with its plan's sections and the agent's notes,
- * then what it cost (model usage) and what it was charged (transactions). A part not there yet
- * is left out.
+ * the assessment's attempt, then what it cost (model usage) and what it was charged
+ * (transactions). A part not there yet is left out.
  */
 async function readRecords(applicationId: string, applicant: unknown): Promise<InspectedRecord[]> {
-	const [application, linkedin, screenings, interviews, usage, transactions] = await Promise.all([
-		models.applications.byId(applicationId),
-		models.linkedin.ofApplication(applicationId),
-		Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
-		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-		models.usage.ofApplication(applicationId),
-		models.transactions.ofApplication(applicationId),
-	]);
+	const [application, linkedin, screenings, interviews, attempt, usage, transactions] =
+		await Promise.all([
+			models.applications.byId(applicationId),
+			models.linkedin.ofApplication(applicationId),
+			Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
+			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
+			models.attempts.get(applicationId),
+			models.usage.ofApplication(applicationId),
+			models.transactions.ofApplication(applicationId),
+		]);
 	const found = [
 		...(linkedin === null ? [] : [{ id: "scraped/linkedin", value: linkedin }]),
 		...screenings.flatMap((screening) =>
@@ -289,6 +306,7 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 		...interviews.flatMap((interview) =>
 			interview === null ? [] : [{ id: `interview/${interview.kind}`, value: interview.value }],
 		),
+		...(attempt === null ? [] : [{ id: "assessment/attempt", value: attempt }]),
 	];
 	return [
 		{ id: "application", value: application },
@@ -312,7 +330,7 @@ async function readInterview(applicationId: string, kind: (typeof INTERVIEW_KIND
 
 /** Every file in the application's folders, grouped by request, in name order. */
 async function listGroups(applicationId: string): Promise<FileGroup[]> {
-	const [prompts, interviews] = await Promise.all(
+	const [prompts, interviews, assessments] = await Promise.all(
 		folders(applicationId).map((folder) => listAll(folder)),
 	);
 	const files = [
@@ -321,6 +339,11 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 		...interviews.map((object) => ({
 			object,
 			name: `interviews/${nameOf(object.key, `interviews/${applicationId}/`)}`,
+		})),
+		// assessments/<application>/repo.bundle → assessments/repo.bundle.
+		...assessments.map((object) => ({
+			object,
+			name: `assessments/${nameOf(object.key, `assessments/${applicationId}/`)}`,
 		})),
 	];
 	const byName = Map.groupBy(files, ({ name }) => name);

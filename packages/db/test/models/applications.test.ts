@@ -31,7 +31,13 @@ describe("Applications.apply", () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
 
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 
 		expect(applied).toMatchObject({ userId, jobId: open.id, cvId: cv.id, ...salary });
 		expect(await applications.get(userId, open.id)).toEqual(applied);
@@ -41,10 +47,25 @@ describe("Applications.apply", () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
 
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 
 		expect(applied).toMatchObject({ salaryMin: 20000, salaryMax: 30000 });
 		expect(await applications.get(userId, open.id)).toMatchObject(salary);
+	});
+
+	it("saves the language the candidate applied in", async () => {
+		const { userId, cv } = await candidate();
+		const open = await job(newOrgId());
+
+		await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary, locale: "en" });
+
+		expect(await applications.get(userId, open.id)).toMatchObject({ locale: "en" });
 	});
 
 	it("takes one figure: a minimum equal to the maximum", async () => {
@@ -53,7 +74,13 @@ describe("Applications.apply", () => {
 		const exact = { salaryMin: 25000, salaryMax: 25000 };
 
 		expect(
-			await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary: exact }),
+			await applications.apply({
+				userId,
+				jobId: open.id,
+				cvId: cv.id,
+				salary: exact,
+				locale: "ar",
+			}),
 		).toMatchObject(exact);
 	});
 
@@ -63,7 +90,7 @@ describe("Applications.apply", () => {
 		const backwards = { salaryMin: 30000, salaryMax: 20000 };
 
 		await expect(
-			applications.apply({ userId, jobId: open.id, cvId: cv.id, salary: backwards }),
+			applications.apply({ userId, jobId: open.id, cvId: cv.id, salary: backwards, locale: "ar" }),
 		).rejects.toThrow("salaryMax must be at least salaryMin");
 		expect(await applications.get(userId, open.id)).toBeNull();
 	});
@@ -72,7 +99,7 @@ describe("Applications.apply", () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
 		const apply = (range: Salary) =>
-			applications.apply({ userId, jobId: open.id, cvId: cv.id, salary: range });
+			applications.apply({ userId, jobId: open.id, cvId: cv.id, salary: range, locale: "ar" });
 
 		await expect(apply({ salaryMin: 0, salaryMax: 30000 })).rejects.toThrow();
 		await expect(apply({ salaryMin: 20000, salaryMax: MAX_MONTHLY_SALARY + 1 })).rejects.toThrow();
@@ -83,7 +110,13 @@ describe("Applications.apply", () => {
 	it("keeps the first application, its CV and its salary, when applying again", async () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
-		const first = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const first = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 		const other = await cvs.add({
 			userId,
 			key: `cvs/${userId}/second.pdf`,
@@ -96,6 +129,7 @@ describe("Applications.apply", () => {
 			jobId: open.id,
 			cvId: other.id,
 			salary: { salaryMin: 40000, salaryMax: 50000 },
+			locale: "en",
 		});
 
 		expect(again).toEqual(first);
@@ -109,8 +143,12 @@ describe("Applications.apply", () => {
 		const closed = await job(orgId);
 		await jobs.close(orgId, closed.id);
 
-		expect(await applications.apply({ userId, jobId: draft.id, cvId: cv.id, salary })).toBeNull();
-		expect(await applications.apply({ userId, jobId: closed.id, cvId: cv.id, salary })).toBeNull();
+		expect(
+			await applications.apply({ userId, jobId: draft.id, cvId: cv.id, salary, locale: "ar" }),
+		).toBeNull();
+		expect(
+			await applications.apply({ userId, jobId: closed.id, cvId: cv.id, salary, locale: "ar" }),
+		).toBeNull();
 	});
 
 	it("applies nothing with someone else's CV, or one the candidate removed", async () => {
@@ -119,7 +157,13 @@ describe("Applications.apply", () => {
 		const open = await job(newOrgId());
 
 		expect(
-			await applications.apply({ userId, jobId: open.id, cvId: someone.cv.id, salary }),
+			await applications.apply({
+				userId,
+				jobId: open.id,
+				cvId: someone.cv.id,
+				salary,
+				locale: "ar",
+			}),
 		).toBeNull();
 
 		const kept = await cvs.add({
@@ -129,7 +173,9 @@ describe("Applications.apply", () => {
 		});
 		if (kept === null) throw new Error("a new file should be added");
 		await cvs.remove(userId, cv.id);
-		expect(await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary })).toBeNull();
+		expect(
+			await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary, locale: "ar" }),
+		).toBeNull();
 	});
 
 	it("keeps the CV it was sent with when the candidate removes it from their list", async () => {
@@ -140,7 +186,13 @@ describe("Applications.apply", () => {
 			key: `cvs/${userId}/second.pdf`,
 			file: { name: "Sara - Frontend.pdf", size: 1000, sha256: newSha256() },
 		});
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 
 		await cvs.remove(userId, cv.id);
 
@@ -153,9 +205,15 @@ describe("Applications.list and view", () => {
 	it("lists the candidate's applications with their jobs and CVs, latest first", async () => {
 		const { userId, cv } = await candidate();
 		const [first, second] = [await job(newOrgId()), await job(newOrgId())];
-		const applied = await applications.apply({ userId, jobId: first.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: first.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 		await new Promise((resolve) => setTimeout(resolve, 5));
-		await applications.apply({ userId, jobId: second.id, cvId: cv.id, salary });
+		await applications.apply({ userId, jobId: second.id, cvId: cv.id, salary, locale: "ar" });
 
 		const list = await applications.list(userId);
 
@@ -179,7 +237,13 @@ describe("Applications.list and view", () => {
 	it("views one of the candidate's applications, never someone else's", async () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 		if (applied === null) throw new Error("the candidate should have applied");
 
 		expect(await applications.view(userId, applied.id)).toMatchObject({
@@ -198,7 +262,13 @@ async function applicant(
 	{ range = salary, ...profile }: Profile & { range?: Salary } = {},
 ) {
 	const { userId, cv } = await candidate(profile);
-	const applied = await applications.apply({ userId, jobId, cvId: cv.id, salary: range });
+	const applied = await applications.apply({
+		userId,
+		jobId,
+		cvId: cv.id,
+		salary: range,
+		locale: "ar",
+	});
 	if (applied === null) throw new Error("the candidate should have applied");
 	await new Promise((resolve) => setTimeout(resolve, 5));
 	return { ...applied, cv };
@@ -343,7 +413,13 @@ describe("Applications.viewForOrg and cvForOrg", () => {
 		]);
 		if (react === null || typescript === null) throw new Error("skills should be seeded");
 		const { userId, cv } = await candidate({ skillIds: [typescript.id, react.id] });
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 		if (applied === null) throw new Error("the candidate should have applied");
 		const ref = { orgId, jobId: open.id, id: applied.id };
 
@@ -419,7 +495,13 @@ describe("Applications.byId", () => {
 	it("returns any application by its id, and null for an unknown one", async () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());
-		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+		const applied = await applications.apply({
+			userId,
+			jobId: open.id,
+			cvId: cv.id,
+			salary,
+			locale: "ar",
+		});
 		if (applied === null) throw new Error("the candidate should have applied");
 
 		expect(await applications.byId(applied.id)).toEqual(applied);

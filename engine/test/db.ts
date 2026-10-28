@@ -140,6 +140,7 @@ export async function application({
 		jobId: draft.id,
 		cvId: onboarded.cv.id,
 		salary: { salaryMin: 20_000, salaryMax: 30_000 },
+		locale: "ar",
 	});
 	if (applied === null) throw new Error("the candidate should have applied");
 	return applied.id;
