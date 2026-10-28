@@ -41,7 +41,7 @@ export type InterviewRunState =
  *   invited    reminded on `line`, to start it until they open it, then to submit it, every
  *              REMINDER_INTERVAL_MS from `since` (invitedAt, then readAt); `due` once a reminder
  *              is, and `dormant` once MAX_REMINDERS went unanswered, with none after
- *   holding    submitted; the charge is to hold
+ *   holding    submitted; the receipt is to email, and the charge to hold
  *   archiving  the charge held; the repository is to archive
  *   submitted  the charge held, and the repository archived
  */

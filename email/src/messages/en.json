@@ -26,5 +26,10 @@
 		"subject": "Your {role} assessment isn't submitted yet",
 		"body": "Hi {name}, a reminder to submit your assessment at {company}.",
 		"action": "Submit the assessment"
+	},
+	"submission": {
+		"subject": "We received your {role} assessment",
+		"body": "Hi {name}, it's now with {company} for review.",
+		"view": "View the assessment"
 	}
 }

@@ -20,7 +20,7 @@ import {
  * - assessing: the candidate may open and submit it, reminded until they do or go dormant;
  * - reminding: a reminder is due; emailing it;
  * - marking-dormant: the last reminder went unanswered; marking the attempt dormant;
- * - holding-assessment: the candidate submitted; holding the stage's charge;
+ * - holding-assessment: the candidate submitted; emailing their receipt, and holding the charge;
  * - archiving-assessment: archiving the repository they submitted in the bucket;
  * - assessment-submitted: the charge is held, and the evaluation awaited.
  */
