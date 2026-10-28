@@ -8,9 +8,31 @@ import { readOrganizationName, readRecipient } from "@/clients/clerk";
 import { config } from "@/config";
 
 /**
- * The assessment activities, each one step of the application workflow: emailing the candidate
- * their invitation and reminders, in the language they applied in.
+ * The assessment activities, each one step of the application workflow: inviting the candidate
+ * and emailing them their invitation and reminders, in the language they applied in, then marking
+ * them dormant once the reminders give up.
  */
+
+/**
+ * Invites the candidate to their job's assessment (models.attempts.invite), and gives when they
+ * were: the first invitation's, on a retry.
+ */
+export async function inviteToAssessment(args: {
+	applicationId: string;
+	invitedAt: number;
+}): Promise<number> {
+	const { invitedAt } = await models.attempts.invite(args);
+	return invitedAt;
+}
+
+/** Marks the candidate's attempt dormant (models.attempts.markDormant). */
+export async function markAttemptDormant(args: {
+	applicationId: string;
+	dormantAt: number;
+	line: ReminderLine;
+}): Promise<void> {
+	await models.attempts.markDormant(args);
+}
 
 /** An email about the assessment: the invitation, or a reminder on one of its lines. */
 export type AssessmentEmail =

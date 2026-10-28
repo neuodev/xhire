@@ -16,6 +16,7 @@ import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
 import { useLatest } from "@/hooks/latest";
 import {
+	assignAssessment,
 	type FileContent,
 	type FileGroup,
 	type InspectedFile,
@@ -41,8 +42,9 @@ import {
  * stage they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
  * "Rewind the application to the screening interview" keeps its screening, deletes everything
- * after it (both interviews), and invites the candidate to the screening interview afresh, for a
- * week from now (rewindToScreeningInterview).
+ * after it (both interviews and the assessment), and invites the candidate to the screening
+ * interview afresh, for a week from now (rewindToScreeningInterview). "Move to the assessment"
+ * sends the candidate on to it (assignAssessment).
  */
 
 /**
@@ -93,6 +95,11 @@ function Panel({ target }: { target: Target }) {
 		label: t("rewindToScreeningInterview"),
 		dangerous: true,
 		run: () => rewindToScreeningInterview(target),
+	});
+	useCommand({
+		id: "assign-assessment",
+		label: t("assignAssessment"),
+		run: () => assignAssessment(target),
 	});
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>

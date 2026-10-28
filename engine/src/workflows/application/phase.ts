@@ -1,4 +1,9 @@
-import type { ApplicationState, InterviewRunState } from "@/workflows/application/state";
+import {
+	type ApplicationState,
+	type AttemptRunState,
+	type InterviewRunState,
+	MAX_REMINDERS,
+} from "@/workflows/application/state";
 
 /**
  * Where an application stands, the state machine's phases in order:
@@ -10,7 +15,13 @@ import type { ApplicationState, InterviewRunState } from "@/workflows/applicatio
  * - invited: the candidate may join the interview until the invitation runs out;
  * - ending-interview: the agent ended it; recording that, and settling the charge;
  * - expiring-interview: the invitation ran out first; recording that, and cancelling the charge;
- * - interviewed, interview-expired: the interview is over, and the next stage's events awaited.
+ * - interviewed, interview-expired: the interview is over, and the next stage's events awaited;
+ * - inviting-to-assessment: the assessment is assigned; inviting the candidate and emailing them;
+ * - assessing: the candidate may open and submit it, reminded until they do or go dormant;
+ * - reminding: a reminder is due; emailing it;
+ * - marking-dormant: the last reminder went unanswered; marking the attempt dormant;
+ * - holding-assessment: the candidate submitted; holding the stage's charge;
+ * - assessment-submitted: the charge is held, and the evaluation awaited.
  */
 export const APPLICATION_PHASES = [
 	"awaiting-application",
@@ -22,6 +33,12 @@ export const APPLICATION_PHASES = [
 	"expiring-interview",
 	"interviewed",
 	"interview-expired",
+	"inviting-to-assessment",
+	"assessing",
+	"reminding",
+	"marking-dormant",
+	"holding-assessment",
+	"assessment-submitted",
 ] as const;
 
 export type ApplicationPhase = (typeof APPLICATION_PHASES)[number];
@@ -45,21 +62,51 @@ const INTERVIEW_PHASES = {
  *   yes      no        none        screening
  *   yes      yes       none        inviting
  *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
+ *
+ * An attempt, assigned only once the interview is over, puts it in the assessment's phases
+ * (attemptPhase).
  */
 export function phaseOf(state: ApplicationState): ApplicationPhase {
 	if (!state.applied) return "awaiting-application";
 	if (!state.screened) return "screening";
+	if (state.attempt !== null) return attemptPhase(state.attempt);
 	if (state.interview === null) return "inviting";
 	return INTERVIEW_PHASES[state.interview.status];
 }
 
 /**
+ * The phase the assessment's attempt puts the application in. An invited one is assessing until
+ * a reminder is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
+ *   { due: true, reminders: 2 } → reminding;  { due: true, reminders: 3 } → marking-dormant
+ */
+function attemptPhase(attempt: AttemptRunState): ApplicationPhase {
+	switch (attempt.status) {
+		case "inviting":
+			return "inviting-to-assessment";
+		case "invited":
+			if (!attempt.due) return "assessing";
+			if (attempt.reminders < MAX_REMINDERS) return "reminding";
+			return "marking-dormant";
+		case "holding":
+			return "holding-assessment";
+		case "submitted":
+			return "assessment-submitted";
+	}
+}
+
+/**
  * The phases with nothing to do but wait for the next event: the run sleeps in them until a
- * signal arrives, or, invited, until the invitation runs out.
+ * signal arrives, or until the deadline the state sets (an invitation running out, a reminder).
  */
 export type IdlePhase = Extract<
 	ApplicationPhase,
-	"awaiting-application" | "not-invited" | "invited" | "interviewed" | "interview-expired"
+	| "awaiting-application"
+	| "not-invited"
+	| "invited"
+	| "interviewed"
+	| "interview-expired"
+	| "assessing"
+	| "assessment-submitted"
 >;
 
 /** The phases with work to run. */
@@ -71,6 +118,8 @@ const IDLE: ReadonlySet<ApplicationPhase> = new Set<IdlePhase>([
 	"invited",
 	"interviewed",
 	"interview-expired",
+	"assessing",
+	"assessment-submitted",
 ]);
 
 /** Whether the phase waits for an event rather than does work. */

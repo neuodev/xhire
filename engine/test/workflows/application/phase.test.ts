@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { isIdle, phaseOf } from "@/workflows/application/phase";
-import { ApplicationState, type InterviewRunState } from "@/workflows/application/state";
+import {
+	ApplicationState,
+	type AttemptRunState,
+	type InterviewRunState,
+} from "@/workflows/application/state";
 
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
 const id = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
@@ -41,4 +45,39 @@ describe("phaseOf", () => {
 			expect(isIdle(worked)).toBe(idle);
 		},
 	);
+
+	it.each<[AttemptRunState, string, boolean]>([
+		[{ status: "inviting" }, "inviting-to-assessment", false],
+		[invitedAttempt({}), "assessing", true],
+		[invitedAttempt({ due: true, reminders: 2 }), "reminding", false],
+		[invitedAttempt({ due: true, reminders: 3 }), "marking-dormant", false],
+		[invitedAttempt({ dormant: true, reminders: 3 }), "assessing", true],
+		[{ status: "holding" }, "holding-assessment", false],
+		[{ status: "submitted", chargeId }, "assessment-submitted", true],
+	])("reads an application whose attempt is %j as %s, idle: %s", (attempt, phase, idle) => {
+		const state = ApplicationState.from({
+			applicationId,
+			applied: true,
+			screened: true,
+			interview: { status: "completed", id, reason: "covered" },
+			attempt,
+		});
+		const worked = phaseOf(state);
+
+		expect(worked).toBe(phase);
+		expect(isIdle(worked)).toBe(idle);
+	});
 });
+
+/** An attempt reminded to start, nothing due, with `overrides`. */
+function invitedAttempt(overrides: Partial<Extract<AttemptRunState, { status: "invited" }>>) {
+	return {
+		status: "invited",
+		line: "start",
+		since: 1,
+		reminders: 0,
+		due: false,
+		dormant: false,
+		...overrides,
+	} satisfies AttemptRunState;
+}

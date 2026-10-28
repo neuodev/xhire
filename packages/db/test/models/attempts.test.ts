@@ -106,15 +106,15 @@ describe("Attempts.markDormant", () => {
 	it("marks the attempt dormant, keeping the first moment", async () => {
 		const applicationId = await invited();
 
-		await attempts.markDormant({ applicationId, dormantAt: 9 });
-		await attempts.markDormant({ applicationId, dormantAt: 10 });
+		await attempts.markDormant({ applicationId, dormantAt: 9, line: "start" });
+		await attempts.markDormant({ applicationId, dormantAt: 10, line: "start" });
 
 		expect(await attempts.get(applicationId)).toMatchObject({ dormantAt: 9 });
 	});
 
 	it("is woken by the candidate opening it", async () => {
 		const applicationId = await invited();
-		await attempts.markDormant({ applicationId, dormantAt: 9 });
+		await attempts.markDormant({ applicationId, dormantAt: 9, line: "start" });
 
 		await attempts.read({ applicationId, readAt: 10 });
 
@@ -123,18 +123,26 @@ describe("Attempts.markDormant", () => {
 
 	it("is woken by the candidate submitting", async () => {
 		const applicationId = await opened();
-		await attempts.markDormant({ applicationId, dormantAt: 10 });
+		await attempts.markDormant({ applicationId, dormantAt: 10, line: "submit" });
 
 		await attempts.submit({ applicationId, repository: REPOSITORY, submittedAt: 11 });
 
 		expect(await attempts.get(applicationId)).toMatchObject({ submittedAt: 11, dormantAt: null });
 	});
 
+	it("leaves an attempt opened since the reminders to start it", async () => {
+		const applicationId = await opened();
+
+		await attempts.markDormant({ applicationId, dormantAt: 10, line: "start" });
+
+		expect(await attempts.get(applicationId)).toMatchObject({ dormantAt: null });
+	});
+
 	it("leaves a submitted attempt as it is", async () => {
 		const applicationId = await opened();
 		await attempts.submit({ applicationId, repository: REPOSITORY, submittedAt: 3 });
 
-		await attempts.markDormant({ applicationId, dormantAt: 10 });
+		await attempts.markDormant({ applicationId, dormantAt: 10, line: "submit" });
 
 		expect(await attempts.get(applicationId)).toMatchObject({ dormantAt: null });
 	});

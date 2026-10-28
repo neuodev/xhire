@@ -859,6 +859,7 @@
 		"command": "Inspect the application",
 		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
 		"rewindToScreeningInterview": "Rewind the application to the screening interview",
+		"assignAssessment": "Move to the assessment",
 		"database": "Database",
 		"bucket": "Bucket",
 		"noFiles": "No files yet.",

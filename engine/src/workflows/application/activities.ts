@@ -90,6 +90,17 @@ const CREDIT: ActivityOptions = {
 	},
 };
 
+/** Sending an email through Cloudflare: seconds; a rate limit or an outage passes. */
+const EMAIL: ActivityOptions = {
+	startToCloseTimeout: "1 minute",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "10 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "2 minutes",
+	},
+};
+
 /**
  * Asking Sonnet for the interview's plan: in development it answers in the same call, in a
  * minute or two; in production the request only goes into a batch, in seconds. A rate limit or
@@ -135,7 +146,11 @@ export const {
 	storePlanPrompt,
 	storePlan,
 	keepLinkedin,
+	inviteToAssessment,
+	markAttemptDormant,
 } = proxyActivities<typeof activities>(DATABASE);
+
+export const { sendAssessmentEmail } = proxyActivities<typeof activities>(EMAIL);
 
 export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);
 
