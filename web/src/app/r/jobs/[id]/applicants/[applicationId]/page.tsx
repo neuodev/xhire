@@ -8,6 +8,7 @@ import { requireRecruiter } from "@/auth/recruiter";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
 import { Document } from "@/components/common/document";
+import { AssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
 import { jobTitle } from "@/components/jobs/overview";
@@ -73,6 +74,7 @@ export default async function ApplicantPage({
 			</Document>
 			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
+			<AssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 		</>
 	);
 }

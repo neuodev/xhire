@@ -16,18 +16,17 @@ import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
 import { useLatest } from "@/hooks/latest";
 import {
-	assignAssessment,
 	type FileContent,
 	type FileGroup,
 	type InspectedFile,
 	type InspectedRecord,
 	type Inspection,
-	type InspectTarget,
 	inspectApplication,
 	inspectFile,
 	rewindToCandidateAnalysis,
 	rewindToScreeningInterview,
 } from "@/server/inspect";
+import type { DevTarget } from "@/server/scope";
 
 /**
  * Development only: everything we hold on one application, over the recruiter's applicant page
@@ -43,15 +42,14 @@ import {
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
  * "Rewind the application to the screening interview" keeps its screening, deletes everything
  * after it (both interviews and the assessment), and invites the candidate to the screening
- * interview afresh, for a week from now (rewindToScreeningInterview). "Move to the assessment"
- * sends the candidate on to it (assignAssessment).
+ * interview afresh, for a week from now (rewindToScreeningInterview).
  */
 
 /**
  * Which application, and from whose page: the recruiter's applicant page (the job and the
- * application) or the candidate's application page (the application alone); see InspectTarget.
+ * application) or the candidate's application page (the application alone); see DevTarget.
  */
-type Target = InspectTarget;
+type Target = DevTarget;
 
 /** How many levels of a JSON tree start open: the root's children, and theirs. */
 export const TREE_OPEN = 2;
@@ -95,11 +93,6 @@ function Panel({ target }: { target: Target }) {
 		label: t("rewindToScreeningInterview"),
 		dangerous: true,
 		run: () => rewindToScreeningInterview(target),
-	});
-	useCommand({
-		id: "assign-assessment",
-		label: t("assignAssessment"),
-		run: () => assignAssessment(target),
 	});
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
