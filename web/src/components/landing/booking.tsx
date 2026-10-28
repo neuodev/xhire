@@ -14,7 +14,7 @@ export async function Booking() {
 			id="demo"
 			className="flex scroll-mt-16 flex-col gap-10 border-t border-hairline px-6 py-24"
 		>
-			<Heading eyebrow={t("eyebrow")} title={t("title")} />
+			<Heading title={t("title")} />
 			<Calendar />
 		</section>
 	);

@@ -101,6 +101,14 @@
 		}
 	}
 
+	/* The landing invite's lit pieces, bobbing 6px up and back as they hover. */
+	--animate-float: float 3s ease-in-out infinite alternate;
+	@keyframes float {
+		to {
+			translate: 0 -6px;
+		}
+	}
+
 	/* A ring widening and fading from a button, inviting the click. */
 	--animate-beckon: beckon 2.4s ease-out infinite;
 	@keyframes beckon {

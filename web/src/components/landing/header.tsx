@@ -1,14 +1,17 @@
-import { Show, SignInButton } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import { Button, ButtonLink } from "@/components/common/button";
+import { ButtonLink } from "@/components/common/button";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
 
 /** The page's sections, in the order they appear, each linked by its id (here and in the footer). */
 export const SECTIONS = ["video", "how", "pricing", "demo"] as const;
+
+/** The sections the top bar links to: all but "how", which only the footer links to. */
+const LINKED = SECTIONS.filter((section) => section !== "how");
 
 /**
  * The landing page's top bar, in Vercel's shape: it stays at the top while the page scrolls
@@ -41,23 +44,23 @@ export async function Header() {
 }
 
 /**
- * The landing page's sections, then the blog. A section's link names the landing page, so it
- * leads there from the blog too, and only scrolls on the landing page itself.
+ * The landing page's sections the top bar links to (`LINKED`). A section's link names the
+ * landing page, so it leads there from the blog too, and only scrolls on the landing page
+ * itself.
  */
 async function Sections() {
-	const t = await getTranslations();
+	const t = await getTranslations("home.sections");
 
 	return (
 		<nav className="hidden items-center gap-1 md:flex">
-			{SECTIONS.map((section) => (
+			{LINKED.map((section) => (
 				<Section
 					key={section}
 					href={`${route("home")}#${section}`}
 					track={section}
-					label={t(`home.sections.${section}`)}
+					label={t(section)}
 				/>
 			))}
-			<Section href={route("blog")} track="blog" label={t("blog.title")} />
 		</nav>
 	);
 }
@@ -76,8 +79,9 @@ function Section({ href, track, label }: { href: string; track: string; label: s
 }
 
 /**
- * Signed out: sign in, and the waitlist as the one dark button (it hides on phones, where the
- * hero's own button is a thumb away). Signed in: straight to the dashboard.
+ * Signed out: the waitlist as the one dark button (it hides on phones, where the hero's own
+ * button is a thumb away). Signed in: straight to the dashboard. No page links to sign in or
+ * sign up; the dashboard sends a signed-out visitor there itself.
  */
 async function Entry() {
 	const t = await getTranslations("home");
@@ -85,11 +89,6 @@ async function Entry() {
 	return (
 		<>
 			<Show when="signed-out">
-				<SignInButton>
-					<Button variant="secondary" track="sign-in">
-						{t("signIn")}
-					</Button>
-				</SignInButton>
 				<ButtonLink
 					href={route("waitlist")}
 					track="join-waitlist"

@@ -3,11 +3,13 @@ import { Play } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { ButtonLink } from "@/components/common/button";
+import { Lines } from "@/components/landing/lines";
 import { Mesh } from "@/components/landing/mesh";
 
 /**
  * The promise and the two ways in: join the waitlist, or watch the video first. The mesh
- * behind it is the video's end card, so the page opens where the video ends.
+ * behind it is the video's end card, so the page opens where the video ends. The slogan is
+ * bold (700), a step above the type scale's 600, so the page's first line carries it.
  */
 export async function Hero() {
 	const t = await getTranslations("home");
@@ -18,10 +20,12 @@ export async function Hero() {
 			className="relative isolate flex flex-col items-center overflow-hidden px-6 pt-24 pb-20 text-center sm:pt-28"
 		>
 			<Mesh className="inset-x-0 top-10 mx-auto h-[520px] max-w-[1100px]" />
-			<h1 className="max-w-4xl text-display-xl leading-[1.2] text-ink sm:text-[60px] sm:leading-[1.15]">
-				{t("slogan")}
+			<h1 className="max-w-4xl text-display-xl leading-[1.2] font-bold text-ink sm:text-[60px] sm:leading-[1.15]">
+				<Lines message="slogan" />
 			</h1>
-			<p className="mt-6 max-w-2xl text-body-lg text-body sm:text-lg">{t("tagline")}</p>
+			<p className="mt-6 max-w-2xl text-body-lg text-body sm:text-lg">
+				<Lines message="tagline" />
+			</p>
 			<div className="mt-9 flex flex-wrap justify-center gap-3">
 				<ButtonLink href={route("waitlist")} size="lg" track="join-waitlist">
 					{t("cta")}
