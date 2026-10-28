@@ -851,6 +851,7 @@
 		"signInAsNamed": "Sign in as {name} ({email})",
 		"viewAsCandidate": "View the application as the candidate",
 		"viewAsRecruiter": "View the application as the recruiter",
+		"moveToAssessment": "Move to assessment",
 		"confirm": {
 			"title": "Run “{label}”?",
 			"description": "It deletes what can't be got back. Hold Shift as you choose a command like this to skip this question.",
@@ -863,7 +864,6 @@
 		"command": "Inspect the application",
 		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
 		"rewindToScreeningInterview": "Rewind the application to the screening interview",
-		"assignAssessment": "Move to the assessment",
 		"database": "Database",
 		"bucket": "Bucket",
 		"noFiles": "No files yet.",

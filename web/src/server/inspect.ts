@@ -5,10 +5,8 @@ import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
-import { requireCandidate } from "@/auth/candidate";
-import { requireRecruiter } from "@/auth/recruiter";
-import { isDev } from "@/env";
 import { bucket, listAll } from "@/server/bucket";
+import { type DevTarget, devApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -18,10 +16,10 @@ import { workflows } from "@/server/workflows";
  * and every file the engine kept in the bucket for it: each model request's text, schema and
  * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
  * interview's plan. And rewinding it, to run its workflow again from the start
- * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview), and
- * moving it on to the assessment (assignAssessment). A server action is an endpoint anyone can
- * call, so each one refuses outside `next dev`, and serves only an application to the
- * recruiter's own organization's job, or the candidate's own application.
+ * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview). A
+ * server action is an endpoint anyone can call, so each one refuses outside `next dev`, and
+ * serves only an application to the recruiter's own organization's job, or the candidate's own
+ * application (devApplication).
  */
 
 /**
@@ -40,32 +38,6 @@ const REWIND_SCREENING_INTERVIEW_REASON =
 
 /** The most keys R2 deletes in one call. */
 const R2_DELETE_LIMIT = 1000;
-
-/** An application as the recruiter's applicant page names it: the job it is to, and its id. */
-const RecruiterTargetSchema = z.strictObject({
-	side: z.literal("recruiter"),
-	jobId: z.uuid(),
-	applicationId: z.uuid(),
-});
-
-/** An application as the candidate's application page names it: its id, theirs alone. */
-const CandidateTargetSchema = z.strictObject({
-	side: z.literal("candidate"),
-	applicationId: z.uuid(),
-});
-
-/**
- * Which application, and from whose page: the recruiter's (an application to their
- * organization's job) or the candidate's (their own application). Each side is checked as its
- * page is (allowed).
- */
-const TargetSchema = z.discriminatedUnion("side", [RecruiterTargetSchema, CandidateTargetSchema]);
-
-/** Which application to inspect, and from whose page (TargetSchema). */
-export type InspectTarget = z.infer<typeof TargetSchema>;
-
-/** Short for InspectTarget, as the actions below name it. */
-type Target = InspectTarget;
 
 /** A row, or rows, of D1 about the application, under the name the inspector lists it by. */
 export type InspectedRecord = { id: string; value: unknown };
@@ -114,8 +86,8 @@ const PARTS: [string, FilePart][] = [
 const PART_ORDER: FilePart[] = ["prompt", "schema", "request", "answer", "other"];
 
 /** Everything D1 and the bucket hold on the application. */
-export async function inspectApplication(target: Target): Promise<Inspection> {
-	const checked = await allowed(target);
+export async function inspectApplication(target: DevTarget): Promise<Inspection> {
+	const checked = await devApplication(target);
 	const [records, groups] = await Promise.all([
 		readRecords(checked.applicationId, checked.applicant),
 		listGroups(checked.applicationId),
@@ -136,8 +108,8 @@ export async function inspectApplication(target: Target): Promise<Inspection> {
  *
  * The application, the candidate and their CV stay.
  */
-export async function rewindToCandidateAnalysis(target: Target): Promise<void> {
-	const checked = await allowed(target);
+export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void> {
+	const checked = await devApplication(target);
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
 	await deleteFiles(folders(checked.applicationId));
@@ -162,8 +134,8 @@ export async function rewindToCandidateAnalysis(target: Target): Promise<void> {
  *
  * What screening wrote stays, and so do the application, the candidate and their CV.
  */
-export async function rewindToScreeningInterview(target: Target): Promise<void> {
-	const checked = await allowed(target);
+export async function rewindToScreeningInterview(target: DevTarget): Promise<void> {
+	const checked = await devApplication(target);
 	if (!(await models.dev.screened(checked.applicationId)))
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(checked.applicationId, REWIND_SCREENING_INTERVIEW_REASON);
@@ -173,15 +145,6 @@ export async function rewindToScreeningInterview(target: Target): Promise<void> 
 		kind: "reset",
 		to: "screening-interview",
 	});
-}
-
-/**
- * Moves the candidate on to their job's assessment, as ranking will once it exists: the workflow
- * invites them once the screening interview is over, and ignores it before.
- */
-export async function assignAssessment(target: Target): Promise<void> {
-	const checked = await allowed(target);
-	await workflows().application.signal(checked.applicationId, { kind: "assessment-assigned" });
 }
 
 /** Deletes every file in these folders, as many keys a call as R2 takes. */
@@ -195,8 +158,8 @@ async function deleteFiles(prefixes: readonly string[]): Promise<void> {
 }
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
-export async function inspectFile(target: Target & { key: string }): Promise<FileContent> {
-	const checked = await allowed(target);
+export async function inspectFile(target: DevTarget & { key: string }): Promise<FileContent> {
+	const checked = await devApplication(target);
 	const key = z.string().parse(target.key);
 	const inside = folders(checked.applicationId).some((folder) => key.startsWith(folder));
 	if (!inside || key.split("/").includes(".."))
@@ -211,55 +174,6 @@ export async function inspectFile(target: Target & { key: string }): Promise<Fil
 	if (json.errored()) return { kind: "text", text };
 	const value: unknown = json.unwrap();
 	return { kind: "json", value };
-}
-
-/** What an action reads of a checked application: its id, and the applicant as its page reads them. */
-type Allowed = { applicationId: string; applicant: unknown };
-
-/**
- * The application, once it is checked: development only, and from the recruiter's side an
- * application to a job of their organization, from the candidate's their own application; with
- * the applicant as that page reads them. The target is read alone (targetOf), without what an
- * action takes beside it.
- */
-async function allowed(target: Target): Promise<Allowed> {
-	if (!isDev()) throw new Error("Inspecting an application is for development only");
-	const parsed = TargetSchema.parse(targetOf(target));
-	if (parsed.side === "candidate") return candidateApplication(parsed.applicationId);
-	return recruiterApplication(parsed);
-}
-
-/**
- * The target's own fields, for the strict schema: inspectFile's key, beside them, is left out.
- *   { side: "candidate", applicationId, key } → { side: "candidate", applicationId }
- */
-function targetOf(target: Target): Target {
-	if (target.side === "candidate")
-		return { side: target.side, applicationId: target.applicationId };
-	return { side: target.side, jobId: target.jobId, applicationId: target.applicationId };
-}
-
-/** An application to a job of the recruiter's organization, as their applicant page reads it. */
-async function recruiterApplication({
-	jobId,
-	applicationId,
-}: z.infer<typeof RecruiterTargetSchema>): Promise<Allowed> {
-	const recruiter = await requireRecruiter();
-	const applicant = await models.applications.viewForOrg({
-		orgId: recruiter.orgId,
-		jobId,
-		id: applicationId,
-	});
-	if (applicant === null) throw new Error("No such application to the organization's job");
-	return { applicationId, applicant };
-}
-
-/** The candidate's own application, as their application page reads it. */
-async function candidateApplication(applicationId: string): Promise<Allowed> {
-	const candidate = await requireCandidate();
-	const applicant = await models.applications.view(candidate.userId, applicationId);
-	if (applicant === null) throw new Error("No such application of the candidate's");
-	return { applicationId, applicant };
 }
 
 /**
