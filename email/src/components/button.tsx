@@ -5,15 +5,15 @@ import { Button as EmailButton, Section } from "react-email";
 type ButtonProps = { href: string; children: ReactNode };
 
 /**
- * DESIGN.md's `button-primary` pill. Emails cannot size a link by its line height, so 12px of
- * padding around the 20px line gives web's 44px.
+ * DESIGN.md's large primary pill, in our colors. Emails cannot size a link by its line height, so
+ * 8px of padding around the 16px line gives its 32px.
  */
 export function Button({ href, children }: ButtonProps) {
 	return (
 		<Section className="mt-6">
 			<EmailButton
 				href={href}
-				className="rounded-pill bg-primary px-3.5 py-3 font-sans text-button-lg text-on-primary"
+				className="rounded-pill bg-primary px-3 py-2 font-sans text-button text-on-primary"
 			>
 				{children}
 			</EmailButton>

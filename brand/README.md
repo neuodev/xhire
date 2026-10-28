@@ -28,14 +28,15 @@ the alef) 100 units tall, which every size below and `Logo` rely on. The web app
 in `web/src/app` (`icon.svg`, `favicon.ico`, `apple-icon.png`) and the mark as a component in
 `web/src/components/logo.tsx`.
 
-Emails show the logo on a dark band and cannot show SVG, so they load white PNGs from the
-`xhire-assets` bucket: `logo/white/ar.png` and `logo/white/en.png`, at twice their shown size.
-Rebuilt from the repository root with:
+Emails cannot show SVG, so the `xhire-assets` bucket holds each lockup as a PNG in `logo/`,
+named by colour and language: `b-ar.png` and `b-en.png` (black, 270 and 138 wide, on the
+emails' white card at half that) and `w-ar.png` and `w-en.png` (white, 390 and 200 wide, for a
+dark background). Rebuilt from the repository root with, for white, `w`, `white` and its widths:
 
 ```sh
-rsvg-convert -w 390 brand/white/arabic.svg -o /tmp/ar.png
-rsvg-convert -w 200 brand/white/horizontal.svg -o /tmp/en.png
-for l in ar en; do pnpm -C web exec wrangler r2 object put xhire-assets/logo/white/$l.png --file /tmp/$l.png --content-type image/png --remote; done
+rsvg-convert -w 270 brand/black/arabic.svg -o /tmp/b-ar.png
+rsvg-convert -w 138 brand/black/horizontal.svg -o /tmp/b-en.png
+for f in b-ar b-en; do pnpm -C web exec wrangler r2 object put xhire-assets/logo/$f.png --file /tmp/$f.png --content-type image/png --remote; done
 ```
 
 ## Rules

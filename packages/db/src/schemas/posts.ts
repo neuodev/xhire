@@ -74,7 +74,7 @@ export const PostTagsSchema = z
 /**
  * A file uploaded for a post, by its key in the public xhire-assets bucket: under blog/, in the
  * post's folder, named by a random id, with its extension.
- *   "blog/3f9a1b2c-…/8c2e4d6f-….png" → valid;  "/blog/a.png", "logo/white/ar.png", "blog/a" → invalid
+ *   "blog/3f9a1b2c-…/8c2e4d6f-….png" → valid;  "/blog/a.png", "logo/w-ar.png", "blog/a" → invalid
  */
 export const PostAssetSchema = z.string().regex(/^blog\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+$/);
 

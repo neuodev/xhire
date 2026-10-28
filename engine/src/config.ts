@@ -37,8 +37,9 @@ export const config = {
 	),
 
 	/**
-	 * Cloudflare's REST API: Workers AI (Clef) and, in production, D1. The token needs the
-	 * Workers AI Read and D1 Edit permissions; R2 is reached over its S3 API (config.r2).
+	 * Cloudflare's REST API: Workers AI (Clef), Email Sending and, in production, D1. The token
+	 * needs the Workers AI Read, Email Sending Edit and D1 Edit permissions; R2 is reached over its
+	 * S3 API (config.r2).
 	 */
 	cloudflare: once(() =>
 		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({
@@ -115,7 +116,7 @@ export const config = {
 
 	/**
 	 * The web app's public origin, as web's APP_URL: the agent hands recruiters the links to
-	 * their jobs on it (https://xhire.net/<code>).
+	 * their jobs on it (https://xhire.net/<code>), and emails link candidates to their pages.
 	 */
 	app: once(() =>
 		z.strictObject({ url: z.url({ protocol: /^https?$/u }) }).parse({ url: process.env.APP_URL }),

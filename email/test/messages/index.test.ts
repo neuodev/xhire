@@ -7,7 +7,7 @@ import { fill, MESSAGES, PLACEHOLDER } from "@/messages";
  * may reorder them.
  *
  * @example
- * placeholders("en")["hello.greeting"]; // ["name"]
+ * placeholders("en")["hello.body"]; // ["name"]
  */
 function placeholders(locale: Locale) {
 	const copy: Record<string, Record<string, string>> = MESSAGES[locale];
@@ -29,8 +29,8 @@ describe("MESSAGES", () => {
 
 describe("fill", () => {
 	it("fills every placeholder", () => {
-		expect(fill("Hi {name}, start at {link}", { name: "Sara", link: "https://xhire.net" })).toBe(
-			"Hi Sara, start at https://xhire.net",
+		expect(fill("Hi {name}, start at {link}", { name: "Galal", link: "https://xhire.net" })).toBe(
+			"Hi Galal, start at https://xhire.net",
 		);
 	});
 

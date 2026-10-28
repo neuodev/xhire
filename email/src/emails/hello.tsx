@@ -13,13 +13,14 @@ export type HelloProps = {
 	name: string;
 };
 
-/** Greets the reader by name. */
+/** Says it is a test, and greets the reader by name. */
 export default function Hello({ locale, name }: HelloProps) {
-	const { greeting, body } = MESSAGES[locale].hello;
+	const { subject, body } = MESSAGES[locale].hello;
+	const text = fill(body, { name });
 	return (
-		<Layout locale={locale} preview={body}>
-			<Heading locale={locale}>{fill(greeting, { name })}</Heading>
-			<Paragraph>{body}</Paragraph>
+		<Layout locale={locale} preview={text}>
+			<Heading locale={locale}>{subject}</Heading>
+			<Paragraph>{text}</Paragraph>
 		</Layout>
 	);
 }

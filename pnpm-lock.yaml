@@ -334,12 +334,18 @@ importers:
       '@temporalio/workflow':
         specifier: 1.24.0
         version: 1.24.0
+      '@xhire/api':
+        specifier: workspace:*
+        version: link:../packages/api
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
       '@xhire/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@xhire/email':
+        specifier: workspace:*
+        version: link:../email
       '@xhire/workflows':
         specifier: workspace:*
         version: link:../packages/workflows

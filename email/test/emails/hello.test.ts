@@ -5,11 +5,12 @@ import { fill, MESSAGES } from "@/messages";
 import { renderEmail } from "@/render";
 
 describe("hello", () => {
-	it.each(LOCALES)("greets the reader by name in %s", async (locale) => {
+	it.each(LOCALES)("says it is a test and greets the reader by name in %s", async (locale) => {
 		const email = { ...SAMPLES.hello, locale };
-		const { subject, greeting } = MESSAGES[locale].hello;
+		const { subject, body } = MESSAGES[locale].hello;
 		const rendered = await renderEmail(email);
 		expect(rendered.subject).toBe(subject);
-		expect(rendered.html).toContain(fill(greeting, email));
+		expect(rendered.text).toContain(subject);
+		expect(rendered.text).toContain(fill(body, email));
 	});
 });

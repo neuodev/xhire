@@ -38,7 +38,7 @@ export const TAILWIND: TailwindConfig = {
 				"heading-md": ["20px", { lineHeight: "28px", fontWeight: "600" }],
 				"body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }],
 				"body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }],
-				"button-lg": ["16px", { lineHeight: "20px", fontWeight: "500" }],
+				button: ["13px", { lineHeight: "16px", fontWeight: "500" }],
 			},
 			letterSpacing: { "heading-md": "-0.4px" },
 			borderRadius: { md: "12px", pill: "100px" },

@@ -7,10 +7,19 @@ describe("EmailProps", () => {
 		const { link } = SAMPLES.interview;
 		const emails: EmailProps[] = [
 			// @ts-expect-error hello takes no link
-			{ template: "hello", locale: "en", name: "Sara", link },
+			{ template: "hello", locale: "en", name: "Galal", link },
 			// @ts-expect-error interview needs a link
-			{ template: "interview", locale: "en", name: "Sara" },
+			{ template: "interview", locale: "en", name: "Galal", role: "Backend", company: "Xhire" },
+			// @ts-expect-error reminder needs a line
+			{
+				template: "reminder",
+				locale: "en",
+				name: "Galal",
+				role: "Backend",
+				company: "Xhire",
+				link,
+			},
 		];
-		expect(emails).toHaveLength(2);
+		expect(emails).toHaveLength(3);
 	});
 });
