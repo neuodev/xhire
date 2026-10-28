@@ -2,10 +2,11 @@
  * Our copy of LeetCode on disk, which the leetcode:* scripts build in turn: where each keeps its
  * files, their shapes, and the links a question's text holds.
  *
- *   tmp/leetcode/<slug>/   scrape, premium: question.json as its source has it, playgrounds.json,
- *                          images.json, and the images, named by a hash of their URL
- *   tmp/questions/<slug>/  package: question.json, each text with its Markdown and its links
- *                          pointing at the images beside it
+ *   tmp/leetcode/raw/<slug>/       scrape, premium: question.json as its source has it,
+ *                                  playgrounds.json, images.json, and the images, named by a
+ *                                  hash of their URL; what backup and sync move
+ *   tmp/leetcode/packaged/<slug>/  package: question.json, each text with its Markdown and its
+ *                                  links pointing at the images beside it; what indexing reads
  */
 
 import path from "node:path";
@@ -14,11 +15,11 @@ import { z } from "zod";
 
 import { ROOT } from "@/lib/root";
 
-/** Each question as fetch saves it. */
-export const FETCHED = path.join(ROOT, "tmp/leetcode");
+/** Each question as scrape and premium save it, and as backup keeps it. */
+export const FETCHED = path.join(ROOT, "tmp/leetcode/raw");
 
-/** Each question as package leaves it, ready to upload and index. */
-export const PACKAGED = path.join(ROOT, "tmp/questions");
+/** Each question as package leaves it, ready to index. */
+export const PACKAGED = path.join(ROOT, "tmp/leetcode/packaged");
 
 /** A question's own file, in both folders. */
 export const QUESTION = "question.json";
@@ -73,7 +74,7 @@ const StatementSchema = z.strictObject({ html: z.string(), md: z.string() });
 const SolutionSchema = z.strictObject({ original: z.string(), md: z.string() });
 
 /**
- * A question as tmp/leetcode's question.json holds it: as fetched, text by text, or as converted
+ * A question as tmp/leetcode/raw's question.json holds it: as fetched, text by text, or as converted
  * there by the conversion package now runs, whose Markdown it writes anew.
  */
 export const QuestionSchema = FetchedSchema.extend({

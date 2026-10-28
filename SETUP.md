@@ -44,6 +44,7 @@ Each workspace has its own env file, made from its example:
 | agents     | `agents/.env`                | `agents/.env.example`         |
 | web        | `web/.env.development.local` | `web/.env.example`            |
 | containers | `containers/.dev.vars`       | `containers/.dev.vars.example` |
+| scripts    | `scripts/.env`               | `scripts/.env.example`        |
 
 Every setting comes from one of three places:
 

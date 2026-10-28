@@ -10,6 +10,7 @@ export default defineConfig({
 			provider: "v8",
 			// The libraries the commands run on; the commands themselves are run, not unit tested.
 			include: [
+				"src/lib/archive.ts",
 				"src/lib/env.ts",
 				"src/lib/pull.ts",
 				"src/lib/resolve.ts",

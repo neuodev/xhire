@@ -1,5 +1,5 @@
 /**
- * Downloads the images a question shows into its folder in tmp/leetcode, each named by a hash of
+ * Downloads the images a question shows into its folder in tmp/leetcode/raw, each named by a hash of
  * its URL. Shared by scrape, whose questions come from LeetCode, and premium, whose come from
  * GitHub; each says where its relative links point.
  */

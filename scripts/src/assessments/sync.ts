@@ -1,63 +1,30 @@
 /**
- * Syncs the assessments to this machine: the local bucket, or with --remote production's R2 or the
- * bucket --endpoint and --bucket name, into tmp/assessments, then into the local bucket and the
- * local D1, which `pnpm web dev` reads.
+ * Downloads the assessments to this machine, into tmp/assessments: the archive of them
+ * (assessments/curated.tar.gz, which assessments:backup writes), fetched with wrangler from the
+ * local bucket, or with --remote from production's, which needs only `wrangler login`. No keys
+ * in scripts/.env either way.
  *
- * - Only reads the bucket it syncs from.
- * - Downloads the files tmp/assessments lacks; never replaces or deletes a file there.
- * - Uploads to the local bucket the files it lacks; never replaces or deletes one there.
- * - Indexes every assessment in tmp/assessments in the local D1, as assessments:indexing does.
- * - Needs r2dev running (`docker compose up r2dev`), the local tables (pnpm web migrate:local),
- *   and with --remote, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in scripts/.env, and
- *   CLOUDFLARE_ACCOUNT_ID without --endpoint.
+ * - Only reads the bucket; uploads nothing, anywhere.
+ * - Adds the files tmp/assessments lacks; never replaces or deletes a file there.
+ * - Has the assessments as of the bucket's last backup.
  *
- * Usage: pnpm scripts assessments:sync [-- --remote [--endpoint <url>] [--bucket <name>]]
+ * Usage: pnpm scripts assessments:sync [-- --remote]
  */
 
-import { existsSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-
-import { libraryFiles, onDisk, PREFIX, slugOf, upload } from "@/assessments/buckets";
+import { ARCHIVE } from "@/assessments/buckets";
 import { LIBRARY } from "@/assessments/copy";
-import { indexAssessments } from "@/assessments/database";
-import { chooseBucket, each, list, localBucket } from "@/lib/buckets";
-import { PART } from "@/lib/files";
+import { downloadArchive } from "@/lib/archive";
+import { remoteFlag } from "@/lib/args";
 
-const source = chooseBucket(
-	"pnpm scripts assessments:sync [-- --remote [--endpoint <url>] [--bucket <name>]]",
-);
-const local = localBucket();
+/** Whether to sync from production's bucket rather than the local one. */
+const remote = remoteFlag("pnpm scripts assessments:sync [-- --remote]");
 
 /**
- * Downloads the assessment's missing files, each at its path in the folder. A new assessment goes
- * through a temporary folder, so an interrupted run never leaves one without its assessment.json.
+ * The archive's files tmp/assessments lacks, added, and what that was:
+ *   40 in the archive, 3 new → "the archive has 40 files: added 3 to tmp/assessments, which had
+ *   the other 37"
  */
-async function download([slug, keys]: [string, string[]]) {
-	const folder = path.join(LIBRARY, slug);
-	const fresh = !existsSync(folder);
-	const target = fresh ? `${folder}${PART}` : folder;
-	for (const key of keys) {
-		const file = path.join(target, path.relative(path.join(PREFIX, slug), key));
-		await mkdir(path.dirname(file), { recursive: true });
-		const get = new GetObjectCommand({ Bucket: source.name, Key: key });
-		const { Body } = await source.client.send(get);
-		if (Body === undefined) throw new Error(`the bucket sent no body for ${key}`);
-		await writeFile(`${file}${PART}`, await Body.transformToByteArray());
-		await rename(`${file}${PART}`, file);
-	}
-	if (fresh) await rename(target, folder);
-}
-
-const keys = await list(source, `${PREFIX}/`);
-const missing = keys.filter((key) => !existsSync(path.join(LIBRARY, path.relative(PREFIX, key))));
-await each([...Map.groupBy(missing, slugOf)], download);
-console.log(`downloaded ${missing.length} of ${keys.length} files`);
-
-const held = new Set(await list(local, `${PREFIX}/`));
-const pending = onDisk(await libraryFiles()).filter((file) => !held.has(`${PREFIX}/${file}`));
-await each(pending, (file) => upload(local, file));
-console.log(`uploaded ${pending.length} files to the local bucket`);
-
-console.log(`indexed ${await indexAssessments({ production: false })} assessments in the local D1`);
+const { added, total } = await downloadArchive({ dir: LIBRARY, key: ARCHIVE, remote });
+console.log(
+	`the archive has ${total} files: added ${added} to tmp/assessments, which had the other ${total - added}`,
+);

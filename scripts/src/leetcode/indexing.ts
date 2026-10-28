@@ -1,14 +1,14 @@
 /**
- * Writes the packaged questions in tmp/questions to D1: a row per question in questions, its
- * statement and solution included. Images stay in R2.
+ * Writes the packaged questions in tmp/leetcode/packaged to D1: a row per question in questions,
+ * its statement and solution included. Images stay in R2.
  *
  * - Adds new questions and updates the rest, keeping their ids.
- * - Never deletes a question: one removed from tmp/questions keeps its row.
+ * - Never deletes a question: one removed from tmp/leetcode/packaged keeps its row.
  * - Writes in batches of about 5 MB, each all or nothing; a failed run is finished by running
  *   it again.
  * - Writes the local database `pnpm web dev` uses, or production's with --remote, over D1's REST
- *   API with CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (D1: Edit) and D1_DATABASE_ID from
- *   scripts/.env.
+ *   API with CLOUDFLARE_API_TOKEN (D1: Edit) from scripts/.env, at the account and database the
+ *   wrangler configs name (lib/cloudflare.ts).
  * - Needs the table first: pnpm web migrate:local, or the migrations applied with --remote.
  *
  * Usage: pnpm scripts leetcode:indexing [-- --remote]

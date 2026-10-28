@@ -85,6 +85,7 @@ ENV_FILES=(
 	"agents/.env:agents/.env.example"
 	"web/.env.development.local:web/.env.example"
 	"containers/.dev.vars:containers/.dev.vars.example"
+	"scripts/.env:scripts/.env.example"
 )
 for pair in "${ENV_FILES[@]}"; do
 	file="${pair%%:*}"
@@ -223,6 +224,13 @@ if [[ -z "$(get_env engine/.env R2_S3_ENDPOINT)" ]]; then
 	set_env engine/.env R2_S3_ENDPOINT http://localhost:9100
 	set_env engine/.env R2_ACCESS_KEY_ID devkey
 	set_env engine/.env R2_SECRET_ACCESS_KEY secret
+fi
+# The scripts' backup writes to the bucket its R2 keys reach: r2dev's, unless an R2 API token's
+# are put in their place for production's. Filled in for a scripts/.env that left them
+# empty (see scripts/.env.example).
+if [[ -z "$(get_env scripts/.env R2_ACCESS_KEY_ID)" ]]; then
+	set_env scripts/.env R2_ACCESS_KEY_ID devkey
+	set_env scripts/.env R2_SECRET_ACCESS_KEY secret
 fi
 if [[ -z "$(get_env engine/.env REDIS_URL)" ]]; then
 	set_env engine/.env REDIS_URL redis://localhost:6379
