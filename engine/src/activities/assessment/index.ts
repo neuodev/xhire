@@ -13,9 +13,9 @@ import { config } from "@/config";
 
 /**
  * The assessment activities, each one step of the application workflow: inviting the candidate
- * and emailing them their invitation and reminders, in the language they applied in, marking
- * them dormant once the reminders give up, and archiving the repository they submit in the bucket,
- * under assessments/<application>/: repo.bundle, issues.json and pulls.json.
+ * and emailing them their invitation, reminders and receipt, in the language they applied in,
+ * marking them dormant once the reminders give up, and archiving the repository they submit in the
+ * bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json.
  */
 
 /**
@@ -39,10 +39,14 @@ export async function markAttemptDormant(args: {
 	await models.attempts.markDormant(args);
 }
 
-/** An email about the assessment: the invitation, or a reminder on one of its lines. */
+/**
+ * An email about the assessment: the invitation, a reminder on one of its lines, or the receipt
+ * of a submission.
+ */
 export type AssessmentEmail =
 	| { template: "assessment" }
-	| { template: "reminder"; line: ReminderLine };
+	| { template: "reminder"; line: ReminderLine }
+	| { template: "submission" };
 
 /**
  * Emails the application's candidate, by their first name, about the job's assessment, with the

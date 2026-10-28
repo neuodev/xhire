@@ -1325,7 +1325,7 @@ describe("the assessment", () => {
 		expect(heldFor(charges, "assessment")).toEqual([]);
 	});
 
-	it("reminds to submit from the opening, then holds the stage and archives the repository once submitted", async () => {
+	it("reminds to submit from the opening, then emails the receipt, holds the stage and archives the repository once submitted", async () => {
 		const stubbed = stub();
 		const { activities, assessment, calls, charges } = stubbed;
 
@@ -1352,11 +1352,16 @@ describe("the assessment", () => {
 			await nextReminder(handle);
 		});
 
-		// The charge is held before anything is done with the submission.
+		// The receipt goes first, and the charge is held before anything is done with the submission.
+		expect(calls.lastIndexOf("sendAssessmentEmail")).toBeLessThan(calls.lastIndexOf("holdCharge"));
 		const archiving = calls.slice(calls.lastIndexOf("holdCharge") + 1);
 		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
 
-		expect(assessment.emails).toHaveLength(2);
+		expect(assessment.emails).toEqual([
+			{ template: "assessment" },
+			...reminders("submit", 1),
+			{ template: "submission" },
+		]);
 		expect(assessment.dormant).toEqual([]);
 		const held = heldFor(charges, "assessment");
 		expect(held).toEqual([

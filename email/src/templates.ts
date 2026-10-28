@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { type AssessmentProps, assessment } from "@/emails/assessment";
 import { type InterviewProps, interview } from "@/emails/interview";
 import { type ReminderProps, reminder } from "@/emails/reminder";
+import { type SubmissionProps, submission } from "@/emails/submission";
 
 /**
  * A template's subject and body. `body` builds its own element, e.g.
@@ -18,6 +19,7 @@ export type Templates = {
 	interview: InterviewProps;
 	assessment: AssessmentProps;
 	reminder: ReminderProps;
+	submission: SubmissionProps;
 };
 
 /** Each template, by name. */
@@ -25,6 +27,7 @@ export const TEMPLATES: { [Name in keyof Templates]: Template<Templates[Name]> }
 	interview,
 	assessment,
 	reminder,
+	submission,
 };
 
 /** The email that template `Name` renders. */

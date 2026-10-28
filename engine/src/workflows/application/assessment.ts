@@ -15,9 +15,9 @@ import type { ApplicationState } from "@/workflows/application/state";
 /**
  * The assessment's phases. The candidate is invited and emailed, with no charge held, then
  * reminded on the workflow's durable timers: to start it until they open it, then to submit it,
- * at most MAX_REMINDERS each, before the attempt is marked dormant (state.ts). The stage's charge
- * is held once a submission is accepted, then the repository archived; settling the charge comes
- * with the evaluation.
+ * at most MAX_REMINDERS each, before the attempt is marked dormant (state.ts). Once a submission
+ * is accepted, the candidate is emailed its receipt and the stage's charge is held, then the
+ * repository archived; settling the charge comes with the evaluation.
  */
 
 /** The inviting-to-assessment phase: invites the candidate and emails the invitation. */
@@ -46,12 +46,14 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 }
 
 /**
- * The holding-assessment phase: holds the stage's price, waiting, however long it takes, until
- * the organisation has the credit. The charge's id comes from the workflow's uuid4, which replays
+ * The holding-assessment phase: emails the candidate their receipt, then holds the stage's price,
+ * waiting, however long it takes, until the organisation has the credit. The receipt goes first,
+ * so it never waits on the credit. The charge's id comes from the workflow's uuid4, which replays
  * the same, so a retried hold finds the charge it made.
  */
 export async function chargeAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
+	await emailCandidate(state, { template: "submission" });
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
 	state.markAttemptCharged(charge.id);
 }

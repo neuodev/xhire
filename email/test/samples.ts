@@ -27,4 +27,12 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 		line: "submit",
 		link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
 	},
+	submission: {
+		template: "submission",
+		locale: "en",
+		name: "Galal",
+		role: "Senior Backend Engineer",
+		company: "Xhire",
+		link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
+	},
 };

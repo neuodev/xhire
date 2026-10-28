@@ -72,7 +72,11 @@ function sent(fetch: ReturnType<typeof answer>): unknown {
 }
 
 describe("sendAssessmentEmail", () => {
-	it.each<AssessmentEmail>([{ template: "assessment" }, { template: "reminder", line: "submit" }])(
+	it.each<AssessmentEmail>([
+		{ template: "assessment" },
+		{ template: "reminder", line: "submit" },
+		{ template: "submission" },
+	])(
 		"sends $template about the job in the candidate's language, linking to the assessment",
 		async (email) => {
 			const applicationId = await application({ linkedin: null });
