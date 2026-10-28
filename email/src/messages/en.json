@@ -6,10 +6,6 @@
 	"preview": {
 		"name": "Galal"
 	},
-	"hello": {
-		"subject": "A test email from Xhire",
-		"body": "Hi {name}, you got this email, so sending works."
-	},
 	"interview": {
 		"subject": "Your {role} screening interview is ready",
 		"body": "Hi {name}, you've moved on to the screening interview at {company}, a live video interview with the assistant.",

@@ -1,7 +1,7 @@
 import { SAMPLES } from "@test/samples";
 import { LOCALES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
-import { PLACEHOLDER } from "@/messages";
+import { fill, MESSAGES, PLACEHOLDER } from "@/messages";
 import { renderEmail } from "@/render";
 
 /** Every template in every locale. */
@@ -16,8 +16,8 @@ describe("renderEmail", () => {
 	});
 
 	it("renders a plain-text body without tags, keeping the heading's case", async () => {
-		const { text } = await renderEmail(SAMPLES.hello);
-		expect(text).toContain("A test email from Xhire");
+		const { text } = await renderEmail(SAMPLES.assessment);
+		expect(text).toContain(fill(MESSAGES.en.assessment.heading, SAMPLES.assessment));
 		expect(text).not.toMatch(/<[a-z]/i);
 	});
 

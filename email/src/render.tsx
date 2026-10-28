@@ -19,7 +19,7 @@ export type RenderedEmail = { subject: string; html: string; text: string };
  * activity.
  *
  * @example
- * const email = await renderEmail({ template: "hello", locale: "ar", name });
+ * const email = await renderEmail({ template: "assessment", locale: "ar", name, role, company, link });
  * await sendEmail({ token, to, ...email });
  */
 export async function renderEmail<Name extends keyof Templates>(
