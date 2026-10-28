@@ -61,8 +61,8 @@ export async function candidate({
 	return { userId, cv: saved.cv };
 }
 
-/** An application and the ids around it: the organisation and job it is to. */
-export type Applied = { orgId: OrgId; jobId: string; applicationId: string };
+/** An application and the ids around it: the organisation and job it is to, and its candidate. */
+export type Applied = { orgId: OrgId; jobId: string; userId: UserId; applicationId: string };
 
 /**
  * A fresh candidate's application to a fresh open job of the organisation: a new organisation
@@ -80,7 +80,7 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 		locale: "ar",
 	});
 	if (applied === null) throw new Error("the candidate should have applied");
-	return { orgId, jobId: open.id, applicationId: applied.id };
+	return { orgId, jobId: open.id, userId, applicationId: applied.id };
 }
 
 /** A curated assessment with one check, indexed: what a job needs to be published. Its id. */

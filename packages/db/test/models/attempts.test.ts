@@ -49,6 +49,31 @@ describe("Attempts.get", () => {
 	});
 });
 
+describe("Attempts.ofCandidate", () => {
+	it("gives the candidate their attempt and what they read of the assessment", async () => {
+		const { userId, applicationId } = await application();
+		await attempts.invite({ applicationId, invitedAt: 1 });
+
+		expect(await attempts.ofCandidate({ userId, applicationId })).toEqual({
+			attempt: await attempts.get(applicationId),
+			assessment: {
+				title: "Prepaid wallet metering API",
+				instructions: "## Context\n\nA metering service.",
+				durationMinutes: 360,
+			},
+		});
+	});
+
+	it("gives null before the candidate is invited, or to someone else", async () => {
+		const { userId, applicationId } = await application();
+		const other = await application();
+		await attempts.invite({ applicationId: other.applicationId, invitedAt: 1 });
+
+		expect(await attempts.ofCandidate({ userId, applicationId })).toBeNull();
+		expect(await attempts.ofCandidate({ userId, applicationId: other.applicationId })).toBeNull();
+	});
+});
+
 describe("Attempts.read", () => {
 	it("keeps the first time the candidate opened it", async () => {
 		const applicationId = await opened();

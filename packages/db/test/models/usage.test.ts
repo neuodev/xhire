@@ -8,10 +8,12 @@ import { type ModelUsage, ModelUsageSchema } from "@/schemas/usage";
 const usage = new Usage();
 
 /** Clef picking a candidate's repositories: 26,050 input tokens at $0.24 per million. */
-function pick(ids: Applied): ModelUsage {
+function pick({ orgId, jobId, applicationId }: Applied): ModelUsage {
 	return {
 		id: crypto.randomUUID(),
-		...ids,
+		orgId,
+		jobId,
+		applicationId,
 		sessionId: null,
 		phase: "screening",
 		task: "github-pick",
@@ -27,7 +29,7 @@ function pick(ids: Applied): ModelUsage {
 		cacheWritePrice: 0,
 		cacheReadPrice: 0,
 		costUsd: 0.006252,
-		prompt: `prompts/${ids.applicationId}/github/pick.txt`,
+		prompt: `prompts/${applicationId}/github/pick.txt`,
 		createdAt: 1,
 	};
 }

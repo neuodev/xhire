@@ -79,9 +79,9 @@ function toView(row: ViewRow): ApplicationView {
 }
 
 /**
- * Applications to the organization's jobs, with their candidate's profile and place. Every
- * recruiter read starts here: matching the job's organization keeps other organizations out,
- * whatever id is asked for.
+ * Applications to the organization's jobs, with their candidate's profile and place, and whether
+ * the assessment's reminders gave up on them. Every recruiter read starts here: matching the job's
+ * organization keeps other organizations out, whatever id is asked for.
  */
 function selectApplicants(orgId: OrgId) {
 	return db
@@ -90,6 +90,7 @@ function selectApplicants(orgId: OrgId) {
 		.innerJoin("candidates", "candidates.userId", "applications.userId")
 		.innerJoin("locations", "locations.id", "candidates.locationId")
 		.leftJoin("locations as parent", "parent.id", "locations.parentId")
+		.leftJoin("attempts", "attempts.applicationId", "applications.id")
 		.where("jobs.orgId", "=", orgId)
 		.select([
 			"applications.id",
@@ -99,6 +100,7 @@ function selectApplicants(orgId: OrgId) {
 			"applications.salaryMax",
 			"applications.createdAt",
 			"candidates.experienceYears",
+			"attempts.dormantAt",
 			"locations.id as locationId",
 			"locations.name as locationName",
 			"parent.name as parentName",

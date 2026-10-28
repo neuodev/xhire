@@ -8,6 +8,9 @@ import { z } from "zod";
 export const GITHUB_REPOSITORY =
 	/^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)(?<!\.git)$/;
 
+/** The largest repository a candidate can submit, in MB. */
+export const MAX_REPOSITORY_MB = 200;
+
 /**
  * A candidate's attempt at their job's assessment (the attempts table), one per application,
  * from the invitation to the submission. Times are in ms since the epoch.
@@ -27,3 +30,15 @@ export const AttemptSchema = z.strictObject({
 });
 
 export type Attempt = z.infer<typeof AttemptSchema>;
+
+/**
+ * What the candidate reads of their job's assessment: its title, its instructions (Markdown) and
+ * the time it asks for, in minutes; never its checks. Instructions and time are null while unset.
+ */
+export const AssignedAssessmentSchema = z.strictObject({
+	title: z.string(),
+	instructions: z.string().nullable(),
+	durationMinutes: z.int().nullable(),
+});
+
+export type AssignedAssessment = z.infer<typeof AssignedAssessmentSchema>;

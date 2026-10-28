@@ -8,7 +8,13 @@ import { z } from "zod";
 import { requireCandidate } from "@/auth/candidate";
 import { CvValue } from "@/components/applicants/cv";
 import { useSalaryText } from "@/components/applications/salary";
-import { type CallProgress, callProgress, Timeline } from "@/components/applications/timeline";
+import {
+	type CallProgress,
+	callProgress,
+	type TaskProgress,
+	Timeline,
+	taskProgress,
+} from "@/components/applications/timeline";
 import { ButtonLink } from "@/components/common/button";
 import {
 	Document,
@@ -26,11 +32,12 @@ import { Navbar } from "@/components/navbar";
 /**
  * One of the candidate's applications, as a Linear issue page (common/document.tsx): the job it
  * is for as the document's title, and under it where the application stands, the screening
- * call's invitation with it; beside it the application's properties (the job's status and
- * basics, the salary asked for, when it was sent and with which CV); the way to the job's page
- * in the navbar. In development, the command palette (⌘K) inspects and rewinds it here too, as
- * on the recruiter's applicant page (dev/inspector.tsx), and switches to the recruiter's account
- * on it (dev/side.tsx). Someone else's application, or an id that names none, is not found.
+ * call's and the assessment's invitations with it; beside it the application's properties (the
+ * job's status and basics, the salary asked for, when it was sent and with which CV); the way to
+ * the job's page in the navbar. In development, the command palette (⌘K) inspects and rewinds it
+ * here too, as on the recruiter's applicant page (dev/inspector.tsx), and switches to the
+ * recruiter's account on it (dev/side.tsx). Someone else's application, or an id that names
+ * none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -38,15 +45,16 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();
-	const interview = await models.interviews.ofApplication({
-		applicationId: application.id,
-		kind: "screening",
-	});
+	const [interview, attempt] = await Promise.all([
+		models.interviews.ofApplication({ applicationId: application.id, kind: "screening" }),
+		models.attempts.get(application.id),
+	]);
 	const call = callProgress(
 		interview,
 		Date.now(),
 		route("cScreeningInterview", { id: application.id }),
 	);
+	const task = taskProgress(attempt, route("cAssessment", { id: application.id }));
 
 	const t = await getTranslations();
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));
@@ -70,7 +78,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			<Document properties={<ApplicationProperties application={application} />}>
 				<DocumentTitle value={title} />
 				<Closed show={application.job.status === "closed"} />
-				<Progress application={application} call={call} />
+				<Progress application={application} call={call} task={task} />
 			</Document>
 			<Inspector target={{ side: "candidate", applicationId: application.id }} />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
@@ -92,9 +100,11 @@ async function Closed({ show }: { show: boolean }) {
 async function Progress({
 	application,
 	call,
+	task,
 }: {
 	application: ApplicationView;
 	call: CallProgress;
+	task: TaskProgress;
 }) {
 	const t = await getTranslations("application");
 	return (
@@ -107,6 +117,7 @@ async function Progress({
 					cvName: application.cvName,
 				}}
 				call={call}
+				task={task}
 			/>
 		</section>
 	);

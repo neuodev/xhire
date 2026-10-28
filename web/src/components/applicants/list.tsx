@@ -35,6 +35,7 @@ import {
 	rowVariants,
 } from "@/components/common/list";
 import { FindField } from "@/components/common/search";
+import { Tooltip } from "@/components/common/tooltip";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { toLocale } from "@/i18n/config";
 
@@ -152,9 +153,9 @@ function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; que
 
 /**
  * An applicant's line, opening their application: their photo, their name, where they live and
- * their years of experience in grey, the salary they ask for (from sm up), and the day they
- * applied.
- *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   20K–30K EGP/month   24 Oct
+ * their years of experience in grey, a mark when they went dormant, the salary they ask for (from
+ * sm up), and the day they applied.
+ *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   [Inactive]   20K–30K EGP/month   24 Oct
  */
 function ApplicantItem({ jobId, row }: { jobId: string; row: ApplicantRow }) {
 	return (
@@ -168,6 +169,7 @@ function ApplicantItem({ jobId, row }: { jobId: string; row: ApplicantRow }) {
 				<RowText name={<Name person={row.person} />}>
 					<Details row={row} />
 				</RowText>
+				<Dormant dormantAt={row.dormantAt} />
 				<Salary row={row} />
 				<RowDate at={row.createdAt} />
 			</Link>
@@ -208,6 +210,19 @@ function useYears(years: number | null): string | null {
 	const amount = useAmount();
 	if (years === null) return null;
 	return t("years", { count: years, years: amount(years) });
+}
+
+/** That the assessment's reminders went unanswered, as a badge saying why on hover; else none. */
+function Dormant({ dormantAt }: { dormantAt: number | null }) {
+	const t = useTranslations("applicants.dormant");
+	if (dormantAt === null) return null;
+	return (
+		<Tooltip content={t("why")}>
+			<span className="shrink-0 rounded-sm border border-hairline px-1.5 text-body-sm text-mute">
+				{t("label")}
+			</span>
+		</Tooltip>
+	);
 }
 
 /** The salary asked for, short, in its currency, a month: "20K–30K EGP/month"; from sm up only. */

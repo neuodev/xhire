@@ -1,7 +1,14 @@
+import { type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { type Attempt, AttemptSchema, GITHUB_REPOSITORY } from "@/schemas/attempts";
+import {
+	type AssignedAssessment,
+	AssignedAssessmentSchema,
+	type Attempt,
+	AttemptSchema,
+	GITHUB_REPOSITORY,
+} from "@/schemas/attempts";
 
 /**
  * Candidates' attempts at their job's assessment. The engine invites them and marks them dormant,
@@ -43,6 +50,35 @@ export class Attempts {
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return AttemptSchema.parse(row);
+	}
+
+	/**
+	 * The candidate's attempt at their application's assessment, with what they read of it. Null
+	 * before they are invited, or for someone else's application.
+	 */
+	async ofCandidate({
+		userId,
+		applicationId,
+	}: {
+		userId: UserId;
+		applicationId: string;
+	}): Promise<{ attempt: Attempt; assessment: AssignedAssessment } | null> {
+		const row = await db
+			.selectFrom("attempts")
+			.innerJoin("applications", "applications.id", "attempts.applicationId")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("assessments", "assessments.id", "jobs.assessmentId")
+			.selectAll("attempts")
+			.select(["assessments.title", "assessments.instructions", "assessments.durationMinutes"])
+			.where("attempts.applicationId", "=", z.uuid().parse(applicationId))
+			.where("applications.userId", "=", UserIdSchema.parse(userId))
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		const { title, instructions, durationMinutes, ...attempt } = row;
+		return {
+			attempt: AttemptSchema.parse(attempt),
+			assessment: AssignedAssessmentSchema.parse({ title, instructions, durationMinutes }),
+		};
 	}
 
 	/**

@@ -1,0 +1,64 @@
+"use server";
+
+import { route } from "@xhire/common";
+import { models } from "@xhire/db/worker";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { requireCandidate } from "@/auth/candidate";
+import { checkRepository, type RepositoryProblem } from "@/server/repository";
+import { workflows } from "@/server/workflows";
+
+/**
+ * The candidate's server actions for their assessment. Every export of a "use server" file is a
+ * public endpoint the browser can call, so each re-checks the candidate, and nothing else is
+ * exported from here.
+ */
+
+/**
+ * Checked again here, since anyone can call this action without the form. The repository's
+ * address loses the ending GitHub's pages and clone button add:
+ *   "https://github.com/galal/rate-limiter.git/" → "https://github.com/galal/rate-limiter"
+ */
+const SubmitSchema = z.strictObject({
+	applicationId: z.uuid(),
+	repository: z
+		.string()
+		.trim()
+		.transform((url) => url.replace(/(\.git)?\/?$/, "")),
+});
+
+/**
+ * Submits the candidate's repository for their application's assessment, once checked (see
+ * checkRepository), and tells the engine's application workflow, which holds the stage's charge
+ * and archives it. Otherwise, why it was refused.
+ *
+ * The submission is saved before the workflow hears of it. Should Temporal fail, the action
+ * throws and the candidate submits again: the submission saved stays, as it is final, and the
+ * workflow hears of it this time, or ignores an `assessment-submitted` it already had.
+ */
+export async function submitAssessment(input: {
+	applicationId: string;
+	repository: string;
+}): Promise<RepositoryProblem | null> {
+	const { userId } = await requireCandidate();
+	const { applicationId, repository } = SubmitSchema.parse(input);
+	const assigned = await models.attempts.ofCandidate({ userId, applicationId });
+	if (assigned === null) throw new Error(`${userId} has no assessment for ${applicationId}`);
+
+	if (assigned.attempt.submittedAt === null) {
+		const problem = await checkRepository(repository);
+		if (problem !== null) return problem;
+		const accepted = await models.attempts.submit({
+			applicationId,
+			repository,
+			submittedAt: Date.now(),
+		});
+		// The page opens it before showing the form, so only a call without the page is refused.
+		if (!accepted) throw new Error(`The assessment for ${applicationId} is not open`);
+	}
+	await workflows().application.signal(applicationId, { kind: "assessment-submitted" });
+	revalidatePath(route("cAssessment", { id: applicationId }));
+	revalidatePath(route("cApplication", { id: applicationId }));
+	return null;
+}
