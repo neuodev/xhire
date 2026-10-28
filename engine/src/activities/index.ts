@@ -15,6 +15,8 @@ export {
 } from "@/activities/agent";
 export { loadApplication } from "@/activities/application";
 export {
+	archiveIssues,
+	archiveRepository,
 	inviteToAssessment,
 	markAttemptDormant,
 	sendAssessmentEmail,

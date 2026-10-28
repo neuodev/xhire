@@ -318,6 +318,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		markAttemptDormant: async (dormant) => {
 			assessment.dormant.push(dormant);
 		},
+		archiveRepository: async () => {},
+		archiveIssues: async () => {},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -1273,7 +1275,7 @@ function reminders(line: ReminderLine, count: number): AssessmentEmail[] {
 	return Array.from({ length: count }, () => ({ template: "reminder", line }));
 }
 
-/** Takes the run through the screening interview: the candidate is invited, and the agent ends it. */
+/** Takes the run through the screening interview: invited, then ended by the agent. */
 async function interview(
 	handle: Awaited<ReturnType<typeof start>>,
 	{ interviews, invited, closed }: ReturnType<typeof stub>,
@@ -1323,9 +1325,9 @@ describe("the assessment", () => {
 		expect(heldFor(charges, "assessment")).toEqual([]);
 	});
 
-	it("reminds to submit from the opening, and holds the stage once submitted", async () => {
+	it("reminds to submit from the opening, then holds the stage and archives the repository once submitted", async () => {
 		const stubbed = stub();
-		const { activities, assessment, charges } = stubbed;
+		const { activities, assessment, calls, charges } = stubbed;
 
 		await run(activities, { kind: "applied" }, async (handle) => {
 			await interview(handle, stubbed);
@@ -1349,6 +1351,10 @@ describe("the assessment", () => {
 			expect(await idle(handle)).toBe(true);
 			await nextReminder(handle);
 		});
+
+		// The charge is held before anything is done with the submission.
+		const archiving = calls.slice(calls.lastIndexOf("holdCharge") + 1);
+		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
 
 		expect(assessment.emails).toHaveLength(2);
 		expect(assessment.dormant).toEqual([]);
@@ -1379,6 +1385,25 @@ describe("the assessment", () => {
 			MAX_REMINDERS + 1,
 		);
 		expect(stubbed.assessment.dormant).toHaveLength(1);
+	});
+
+	it("goes on when the repository cannot be archived", async () => {
+		const stubbed = stub({
+			archiveRepository: async () => {
+				throw ApplicationFailure.nonRetryable("Repository not found", "RepositoryUnreadable");
+			},
+		});
+
+		await run(stubbed.activities, { kind: "applied" }, async (handle) => {
+			await interview(handle, stubbed);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await idle(handle);
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(heldFor(stubbed.charges, "assessment")).toHaveLength(1);
 	});
 
 	it("ignores the assessment while the screening interview is open", async () => {

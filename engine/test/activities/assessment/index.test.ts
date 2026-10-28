@@ -1,15 +1,26 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import { MockActivityEnvironment } from "@temporalio/testing";
+import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { mockGithub } from "@test/github";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	type AssessmentEmail,
+	archiveIssues,
+	archiveRepository,
 	inviteToAssessment,
 	markAttemptDormant,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
+import { bundle } from "@/assessment/bundle";
+
+vi.mock("@/assessment/bundle", () => ({ bundle: vi.fn() }));
+
+/** The local bucket the archive is written to. */
+const { text, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
 	memoryDb();
@@ -20,6 +31,8 @@ beforeEach(() => {
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	vi.stubEnv("APP_URL", "https://xhire.net");
+	vi.stubEnv("GITHUB_TOKEN", "github-token");
+	stubEnv();
 });
 
 afterEach(() => {
@@ -121,5 +134,85 @@ describe("markAttemptDormant", () => {
 		await markAttemptDormant({ applicationId, dormantAt: 3, line: "start" });
 
 		expect(await models.attempts.get(applicationId)).toMatchObject({ dormantAt: 3 });
+	});
+});
+
+/** The repository the candidate submits. */
+const REPOSITORY = "https://github.com/galal/rate-limiter";
+
+/** An application whose candidate submitted REPOSITORY. */
+async function submittedApplication(): Promise<string> {
+	const applicationId = await application({ linkedin: null });
+	await models.attempts.invite({ applicationId, invitedAt: 1 });
+	await models.attempts.read({ applicationId, readAt: 2 });
+	await models.attempts.submit({ applicationId, repository: REPOSITORY, submittedAt: 3 });
+	return applicationId;
+}
+
+/** Runs archiveRepository as Temporal runs an activity, with its context. */
+function inActivity(applicationId: string): Promise<void> {
+	return new MockActivityEnvironment().run(archiveRepository, applicationId);
+}
+
+describe("archiveRepository", () => {
+	it("keeps the submitted repository's bundle in the application's archive", async () => {
+		const applicationId = await submittedApplication();
+		vi.mocked(bundle).mockResolvedValueOnce(new TextEncoder().encode("bundle"));
+
+		await inActivity(applicationId);
+
+		expect(bundle).toHaveBeenCalledWith(REPOSITORY, expect.any(AbortSignal));
+		expect(text(`assessments/${applicationId}/repo.bundle`)).toBe("bundle");
+	});
+
+	it("keeps nothing of an empty repository", async () => {
+		const applicationId = await submittedApplication();
+		vi.mocked(bundle).mockResolvedValueOnce(null);
+
+		await inActivity(applicationId);
+
+		expect(text(`assessments/${applicationId}/repo.bundle`)).toBeNull();
+	});
+
+	it("fails without retry for an application with no submission", async () => {
+		const applicationId = await application({ linkedin: null });
+
+		const failure = await inActivity(applicationId).catch((error: unknown) => error);
+
+		expect(failure).toMatchObject({ type: "NothingSubmitted", nonRetryable: true });
+	});
+});
+
+describe("archiveIssues", () => {
+	it("keeps the issues, without the pull requests GitHub lists among them, and the pull requests", async () => {
+		const applicationId = await submittedApplication();
+		const issue = { number: 1, title: "Limit per key" };
+		const pull = { number: 2, title: "Add a sliding window" };
+		mockGithub(
+			{},
+			{
+				"/repos/galal/rate-limiter/issues": [issue, { ...pull, pull_request: { url: "…" } }],
+				"/repos/galal/rate-limiter/pulls": [pull],
+			},
+		);
+
+		await archiveIssues(applicationId);
+
+		const kept = (name: string) => JSON.parse(String(text(`assessments/${applicationId}/${name}`)));
+		expect(kept("issues.json")).toEqual([issue]);
+		expect(kept("pulls.json")).toEqual([pull]);
+	});
+
+	it("keeps nothing of a repository gone since it was submitted", async () => {
+		const applicationId = await submittedApplication();
+		const gone = () => new Response(null, { status: 404 });
+		mockGithub(
+			{},
+			{ "/repos/galal/rate-limiter/issues": gone(), "/repos/galal/rate-limiter/pulls": gone() },
+		);
+
+		await archiveIssues(applicationId);
+
+		expect(text(`assessments/${applicationId}/issues.json`)).toBeNull();
 	});
 });

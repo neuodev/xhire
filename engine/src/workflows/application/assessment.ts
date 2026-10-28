@@ -2,18 +2,22 @@ import { log, uuid4 } from "@temporalio/workflow";
 import { safeAsync } from "@xhire/common";
 import type { AssessmentEmail } from "@/activities/assessment";
 import {
+	archiveIssues,
+	archiveRepository,
 	holdCharge,
 	inviteToAssessment,
 	markAttemptDormant,
 	sendAssessmentEmail,
 } from "@/workflows/application/activities";
+import { withinLimits } from "@/workflows/application/github";
 import type { ApplicationState } from "@/workflows/application/state";
 
 /**
  * The assessment's phases. The candidate is invited and emailed, with no charge held, then
  * reminded on the workflow's durable timers: to start it until they open it, then to submit it,
  * at most MAX_REMINDERS each, before the attempt is marked dormant (state.ts). The stage's charge
- * is held once a submission is accepted; settling it comes with the evaluation.
+ * is held once a submission is accepted, then the repository archived; settling the charge comes
+ * with the evaluation.
  */
 
 /** The inviting-to-assessment phase: invites the candidate and emails the invitation. */
@@ -50,6 +54,23 @@ export async function chargeAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
 	state.markAttemptCharged(charge.id);
+}
+
+/**
+ * The archiving-assessment phase: archives the submitted repository, and its issues and pull
+ * requests, side by side, waiting out GitHub's rate limit (github.ts, `withinLimits`). An archive
+ * that fails for good, such as of a repository gone private, is logged and the run goes on.
+ */
+export async function archiveAssessment(state: ApplicationState): Promise<void> {
+	const { applicationId } = state;
+	const archived = await Promise.allSettled([
+		archiveRepository(applicationId),
+		withinLimits(() => archiveIssues(applicationId)),
+	]);
+	for (const result of archived)
+		if (result.status === "rejected")
+			log.warn("Could not archive the repository", { applicationId, error: result.reason });
+	state.markAttemptArchived();
 }
 
 /**
