@@ -2,7 +2,8 @@
  * Assessments, the take-homes candidates do, of two kinds: curated, ours, which every company
  * chooses from, and custom, a company's own, usually a recruiter's edited copy of a curated one.
  * Both are rows of the one assessments table, told apart by `kind`; this file holds their schemas,
- * the library's assessment.json, and the edits recruiters and our admins make.
+ * the library's assessment.json, the edits recruiters and our admins make, and the submissions
+ * candidates make for one.
  */
 
 import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
@@ -420,3 +421,46 @@ export type CuratedList = {
 
 /** Drafts using a curated one, which its edits reach, and published jobs with it or a copy. */
 export type CuratedUsage = { drafts: number; published: number };
+
+/**
+ * A public GitHub repository's address, as a submission keeps it, its owner and name captured:
+ *   "https://github.com/galal/rate-limiter" → valid
+ *   "https://github.com/galal", "https://github.com/galal/x.git", "github.com/galal/x" → invalid
+ */
+export const GITHUB_REPOSITORY =
+	/^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)(?<!\.git)$/;
+
+/** The largest repository a candidate can submit, in MB. */
+export const MAX_REPOSITORY_MB = 200;
+
+/**
+ * A candidate's submission for their job's assessment (the assessment_submissions table), one per
+ * application, from the moment it is assigned until they submit. Times are in ms since the epoch.
+ */
+export const AssessmentSubmissionSchema = z.strictObject({
+	applicationId: z.uuid(),
+	/** When the engine assigned it to them. */
+	assignedAt: z.int(),
+	/** When they first opened it; null until then. */
+	openedAt: z.int().nullable(),
+	/** When their repository was accepted; null until then. */
+	submittedAt: z.int().nullable(),
+	/** The public GitHub repository they submitted: https://github.com/galal/rate-limiter. */
+	repositoryUrl: z.string().regex(GITHUB_REPOSITORY).nullable(),
+	/** When the reminders gave up on them; null while they are not dormant. */
+	dormantAt: z.int().nullable(),
+});
+
+export type AssessmentSubmission = z.infer<typeof AssessmentSubmissionSchema>;
+
+/**
+ * What the candidate reads of their job's assessment: its title, its instructions (Markdown) and
+ * the time it asks for, in minutes; never its checks. Instructions and time are null while unset.
+ */
+export const AssignedAssessmentSchema = z.strictObject({
+	title: z.string(),
+	instructions: z.string().nullable(),
+	durationMinutes: z.int().nullable(),
+});
+
+export type AssignedAssessment = z.infer<typeof AssignedAssessmentSchema>;

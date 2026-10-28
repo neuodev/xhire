@@ -17,14 +17,14 @@ export class Dev {
 	 * batch, so a fresh run can do it all again from its first event. The application stays, and
 	 * so do the candidate and their CV.
 	 *
-	 *   linkedin_profiles   what screening scraped (its lists go with it)
-	 *   screenings          the three reports
-	 *   interviews          both kinds, screening and technical (their sections, questions and
-	 *                       notes go with them)
-	 *   attempts            the assessment's invitation and submission
-	 *   model_usage         what its requests to models cost
-	 *   transactions        its charges, settled, pending or cancelled: the credit they took is
-	 *                       the organisation's again
+	 *   linkedin_profiles       what screening scraped (its lists go with it)
+	 *   screenings              the three reports
+	 *   interviews              both kinds, screening and technical (their sections, questions
+	 *                           and notes go with them)
+	 *   assessment_submissions  the assessment's assignment and submission
+	 *   model_usage             what its requests to models cost
+	 *   transactions            its charges, settled, pending or cancelled: the credit they took
+	 *                           is the organisation's again
 	 */
 	async rewindToCandidateAnalysis(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
@@ -32,7 +32,7 @@ export class Dev {
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
 			db.deleteFrom("screenings").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
-			db.deleteFrom("attempts").where("applicationId", "=", id),
+			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id),
 			db.deleteFrom("transactions").where("applicationId", "=", id),
 		]);
@@ -46,18 +46,19 @@ export class Dev {
 	 * What screening wrote stays; its caller checks first that the application is screened
 	 * (`screened`), as there is nothing to invite from otherwise.
 	 *
-	 *   interviews     both kinds, screening and technical (their sections, questions and notes
-	 *                  go with them)
-	 *   attempts       the assessment's invitation and submission
-	 *   model_usage    every request but screening's (phase "screening"): the interviews' plans
-	 *   transactions   every charge but candidate analysis's: screening-interview, assessment,
-	 *                  technical-interview; the credit they took is free again
+	 *   interviews              both kinds, screening and technical (their sections, questions
+	 *                           and notes go with them)
+	 *   assessment_submissions  the assessment's assignment and submission
+	 *   model_usage             every request but screening's (phase "screening"): the
+	 *                           interviews' plans
+	 *   transactions            every charge but candidate analysis's: screening-interview,
+	 *                           assessment, technical-interview; the credit they took is free again
 	 */
 	async rewindToScreeningInterview(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
-			db.deleteFrom("attempts").where("applicationId", "=", id),
+			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "screening"),
 			db
 				.deleteFrom("transactions")

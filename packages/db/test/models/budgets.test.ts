@@ -24,7 +24,6 @@ async function applyTo(applied: Applied) {
 		jobId: applied.jobId,
 		cvId: cv.id,
 		salary: SALARY,
-		locale: "ar",
 	});
 	if (made === null) return null;
 	return { ...applied, applicationId: made.id };
@@ -132,22 +131,10 @@ describe("candidate analysis's cap on applications", () => {
 	it("still gives a candidate who applied their application once the job is full", async () => {
 		const { userId, cv } = await candidate();
 		const { orgId, jobId } = await application();
-		const mine = await applications.apply({
-			userId,
-			jobId,
-			cvId: cv.id,
-			salary: SALARY,
-			locale: "ar",
-		});
+		const mine = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
 		await budgets.set({ orgId, jobId, caps: caps({ "candidate-analysis": 2 }) });
 
-		const again = await applications.apply({
-			userId,
-			jobId,
-			cvId: cv.id,
-			salary: SALARY,
-			locale: "ar",
-		});
+		const again = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
 
 		expect(again?.id).toBe(mine?.id);
 	});

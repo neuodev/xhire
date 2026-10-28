@@ -1,7 +1,7 @@
 import { Agents } from "@/models/agents";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
-import { Attempts } from "@/models/attempts";
+import { AssessmentSubmissions } from "@/models/assessments/submissions";
 import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
@@ -34,8 +34,8 @@ export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 export {
 	Agents,
 	Applications,
+	AssessmentSubmissions,
 	Assessments,
-	Attempts,
 	Blog,
 	Budgets,
 	Candidates,
@@ -60,7 +60,7 @@ export const models = {
 	agents: new Agents(),
 	applications: new Applications(),
 	assessments: new Assessments(),
-	attempts: new Attempts(),
+	assessmentSubmissions: new AssessmentSubmissions(),
 	blog: new Blog(),
 	budgets: new Budgets(),
 	candidates: new Candidates(),

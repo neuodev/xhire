@@ -46,7 +46,7 @@ export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
  *   anything already rejects it.
  * - assessment-assigned: the candidate moves on to the job's assessment, once the screening
  *   interview is over; they are invited, and reminded to start it.
- * - assessment-opened: the candidate first opened the assessment, at readAt; the reminders to
+ * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
  *   submit it count from then.
  * - assessment-submitted: the candidate's repository was accepted; the stage's charge is held.
  */
@@ -59,7 +59,7 @@ export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 	}),
 	z.strictObject({ kind: z.literal("reset"), to: z.enum(APPLICATION_RESETS) }),
 	z.strictObject({ kind: z.literal("assessment-assigned") }),
-	z.strictObject({ kind: z.literal("assessment-opened"), readAt: z.number().int() }),
+	z.strictObject({ kind: z.literal("assessment-opened"), openedAt: z.number().int() }),
 	z.strictObject({ kind: z.literal("assessment-submitted") }),
 ]);
 

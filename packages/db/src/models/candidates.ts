@@ -1,4 +1,4 @@
-import type { UserId } from "@xhire/common";
+import type { Locale, UserId } from "@xhire/common";
 import type { Compilable } from "kysely";
 import { z } from "zod";
 
@@ -80,23 +80,28 @@ export class Candidates {
 	}
 
 	/**
-	 * Onboarding: the candidate's profile, their skills and their first CV, already in the bucket
-	 * under `key`, saved together or not at all. Onboarding again replaces the profile and the
-	 * skills and adds the CV, unless they already have that file under that name: then `cv` is
-	 * null, and `key` is left to delete.
+	 * Onboarding: the candidate's profile, the language they use, their skills and their first CV,
+	 * already in the bucket under `key`, saved together or not at all. Onboarding again replaces the
+	 * profile, the language and the skills and adds the CV, unless they already have that file under
+	 * that name: then `cv` is null, and `key` is left to delete.
 	 */
 	async onboard({
 		userId,
 		profile,
+		locale,
 		skillIds,
 		cv,
 	}: {
 		userId: UserId;
 		profile: CandidateProfile;
+		locale: Locale;
 		skillIds: readonly string[];
 		cv: CvFile & { key: string };
 	}): Promise<{ candidate: Candidate; cv: Cv | null }> {
-		const values = CandidateProfileSchema.parse(profile);
+		const values = {
+			...CandidateProfileSchema.parse(profile),
+			locale: CandidateSchema.shape.locale.parse(locale),
+		};
 		const skills = SkillIdsSchema.parse(skillIds);
 		const file = CvFileSchema.parse({ name: cv.name, size: cv.size, sha256: cv.sha256 });
 		const now = Date.now();
@@ -137,6 +142,15 @@ export class Candidates {
 			.returningAll()
 			.executeTakeFirst();
 		return row === undefined ? null : CandidateSchema.parse(row);
+	}
+
+	/** Saves the language the candidate uses Xhire in; nothing is saved before onboarding. */
+	async setLocale(userId: UserId, locale: Locale): Promise<void> {
+		await db
+			.updateTable("candidates")
+			.set({ locale: CandidateSchema.shape.locale.parse(locale) })
+			.where("userId", "=", userId)
+			.execute();
 	}
 
 	/**

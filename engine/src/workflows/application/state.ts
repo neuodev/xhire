@@ -9,7 +9,7 @@ export const MAX_REMINDERS = 3;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * How far apart the reminders are, in ms: 2 × 86,400,000 = 172,800,000. From invitedAt, they go
+ * How far apart the reminders are, in ms: 2 × 86,400,000 = 172,800,000. From assignedAt, they go
  * on days 2, 4 and 6, and the candidate is dormant on day 8.
  */
 export const REMINDER_INTERVAL_MS = 2 * DAY_MS;
@@ -34,18 +34,18 @@ export type InterviewRunState =
 	| { status: "expired"; id: string };
 
 /**
- * The candidate's attempt at the assessment, as the workflow follows it, with the stage's charge
- * held once they submit:
+ * The candidate's submission for the assessment, as the workflow follows it, with the stage's
+ * charge held once they submit:
  *
  *   inviting   assigned; inviting them and emailing the invitation
  *   invited    reminded on `line`, to start it until they open it, then to submit it, every
- *              REMINDER_INTERVAL_MS from `since` (invitedAt, then readAt); `due` once a reminder
- *              is, and `dormant` once MAX_REMINDERS went unanswered, with none after
+ *              REMINDER_INTERVAL_MS from `since` (assignedAt, then openedAt); `due` once a
+ *              reminder is, and `dormant` once MAX_REMINDERS went unanswered, with none after
  *   holding    submitted; the receipt is to email, and the charge to hold
  *   archiving  the charge held; the repository is to archive
  *   submitted  the charge held, and the repository archived
  */
-export type AttemptRunState =
+export type SubmissionRunState =
 	| { status: "inviting" }
 	| {
 			status: "invited";
@@ -59,8 +59,8 @@ export type AttemptRunState =
 	| { status: "archiving"; chargeId: string }
 	| { status: "submitted"; chargeId: string };
 
-/** An attempt the candidate is invited to. */
-type InvitedAttempt = Extract<AttemptRunState, { status: "invited" }>;
+/** A submission the candidate is invited to make. */
+type InvitedSubmission = Extract<SubmissionRunState, { status: "invited" }>;
 
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
@@ -85,10 +85,10 @@ export type ApplicationRunState = {
 	 */
 	interview?: InterviewRunState | null;
 	/**
-	 * The assessment's attempt; null until it is assigned. Absent in a run handed on by a build
+	 * The assessment's submission; null until it is assigned. Absent in a run handed on by a build
 	 * from before assessments, which reads as null.
 	 */
-	attempt?: AttemptRunState | null;
+	submission?: SubmissionRunState | null;
 };
 
 /** An event's kind: "applied", "interview-ended", "reset", "assessment-assigned", … */
@@ -109,7 +109,7 @@ function handle<K extends EventKind>(handlers: Handlers, event: EventOf<K>): boo
 /** The part of the state a reset sets: where the application stands. */
 type Start = Pick<
 	Required<ApplicationRunState>,
-	"applied" | "screened" | "interview" | "attempt"
+	"applied" | "screened" | "interview" | "submission"
 >;
 
 /**
@@ -119,8 +119,8 @@ type Start = Pick<
  *   screening-interview   applied, screened, not invited     → inviting
  */
 const RESETS: Record<ApplicationReset, Start> = {
-	"candidate-analysis": { applied: true, screened: false, interview: null, attempt: null },
-	"screening-interview": { applied: true, screened: true, interview: null, attempt: null },
+	"candidate-analysis": { applied: true, screened: false, interview: null, submission: null },
+	"screening-interview": { applied: true, screened: true, interview: null, submission: null },
 };
 
 /**
@@ -148,7 +148,7 @@ export class ApplicationState {
 	private isApplied: boolean;
 	private isScreened: boolean;
 	private interviewState: InterviewRunState | null;
-	private attemptState: AttemptRunState | null;
+	private submissionState: SubmissionRunState | null;
 
 	private constructor(data: ApplicationRunState) {
 		this.applicationId = data.applicationId;
@@ -156,7 +156,7 @@ export class ApplicationState {
 		this.isScreened = data.screened;
 		// A run handed on by a build from before interviews carries no interview.
 		this.interviewState = data.interview ?? null;
-		this.attemptState = data.attempt ?? null;
+		this.submissionState = data.submission ?? null;
 	}
 
 	/** A new run's state: nothing has happened yet. */
@@ -166,7 +166,7 @@ export class ApplicationState {
 			applied: false,
 			screened: false,
 			interview: null,
-			attempt: null,
+			submission: null,
 		});
 	}
 
@@ -182,7 +182,7 @@ export class ApplicationState {
 			applied: this.isApplied,
 			screened: this.isScreened,
 			interview: this.interviewState,
-			attempt: this.attemptState,
+			submission: this.submissionState,
 		};
 	}
 
@@ -198,8 +198,8 @@ export class ApplicationState {
 		return this.interviewState;
 	}
 
-	get attempt(): AttemptRunState | null {
-		return this.attemptState;
+	get submission(): SubmissionRunState | null {
+		return this.submissionState;
 	}
 
 	/**
@@ -260,7 +260,7 @@ export class ApplicationState {
 		this.isApplied = start.applied;
 		this.isScreened = start.screened;
 		this.interviewState = start.interview;
-		this.attemptState = start.attempt;
+		this.submissionState = start.submission;
 		return true;
 	}
 
@@ -270,29 +270,35 @@ export class ApplicationState {
 	 */
 	private applyAssessmentAssigned(): boolean {
 		const status = this.interviewState?.status;
-		if (this.attemptState !== null || status === undefined || !INTERVIEW_OVER.has(status))
+		if (this.submissionState !== null || status === undefined || !INTERVIEW_OVER.has(status))
 			return false;
-		this.attemptState = { status: "inviting" };
+		this.submissionState = { status: "inviting" };
 		return true;
 	}
 
 	/**
-	 * The candidate opened the assessment: the reminders to submit it start from readAt, unless
+	 * The candidate opened the assessment: the reminders to submit it start from openedAt, unless
 	 * they went dormant, which stops the reminders for good. Only the first opening counts.
 	 */
 	private applyAssessmentOpened({
-		readAt,
+		openedAt,
 	}: Extract<ApplicationEvent, { kind: "assessment-opened" }>): boolean {
-		const attempt = this.attemptState;
-		if (attempt?.status !== "invited" || attempt.line !== "start") return false;
-		this.attemptState = { ...attempt, line: "submit", since: readAt, reminders: 0, due: false };
+		const submission = this.submissionState;
+		if (submission?.status !== "invited" || submission.line !== "start") return false;
+		this.submissionState = {
+			...submission,
+			line: "submit",
+			since: openedAt,
+			reminders: 0,
+			due: false,
+		};
 		return true;
 	}
 
 	/** The candidate's repository was accepted: the charge is to hold. Only the first counts. */
 	private applyAssessmentSubmitted(): boolean {
-		if (this.attemptState?.status !== "invited") return false;
-		this.attemptState = { status: "holding" };
+		if (this.submissionState?.status !== "invited") return false;
+		this.submissionState = { status: "holding" };
 		return true;
 	}
 
@@ -326,9 +332,9 @@ export class ApplicationState {
 	 */
 	get deadline(): number | null {
 		if (this.interviewState?.status === "invited") return this.interviewState.expiresAt;
-		const attempt = this.attemptState;
-		if (attempt?.status !== "invited" || attempt.due || attempt.dormant) return null;
-		return attempt.since + (attempt.reminders + 1) * REMINDER_INTERVAL_MS;
+		const submission = this.submissionState;
+		if (submission?.status !== "invited" || submission.due || submission.dormant) return null;
+		return submission.since + (submission.reminders + 1) * REMINDER_INTERVAL_MS;
 	}
 
 	/**
@@ -341,9 +347,9 @@ export class ApplicationState {
 			this.interviewState = { status: "expiring", id: interview.id, chargeId: interview.chargeId };
 			return;
 		}
-		const attempt = this.attemptState;
-		if (attempt?.status === "invited" && !attempt.dormant)
-			this.attemptState = { ...attempt, due: true };
+		const submission = this.submissionState;
+		if (submission?.status === "invited" && !submission.dormant)
+			this.submissionState = { ...submission, due: true };
 	}
 
 	/**
@@ -358,13 +364,13 @@ export class ApplicationState {
 			this.interviewState = { status: "expired", id: interview.id };
 	}
 
-	/** The candidate is invited to the assessment at invitedAt: reminded to start it from then. */
-	markAttemptInvited(invitedAt: number): void {
-		if (this.attemptState?.status !== "inviting") return;
-		this.attemptState = {
+	/** The assessment is assigned at assignedAt: the candidate is reminded to start it from then. */
+	markSubmissionInvited(assignedAt: number): void {
+		if (this.submissionState?.status !== "inviting") return;
+		this.submissionState = {
 			status: "invited",
 			line: "start",
-			since: invitedAt,
+			since: assignedAt,
 			reminders: 0,
 			due: false,
 			dormant: false,
@@ -376,34 +382,35 @@ export class ApplicationState {
 	 * opening the assessment while it was sent, changes nothing.
 	 */
 	markReminded(line: ReminderLine): void {
-		const attempt = this.dueOn(line);
-		if (attempt !== null)
-			this.attemptState = { ...attempt, reminders: attempt.reminders + 1, due: false };
+		const submission = this.dueOn(line);
+		if (submission !== null)
+			this.submissionState = { ...submission, reminders: submission.reminders + 1, due: false };
 	}
 
 	/** The reminders on `line` went unanswered: dormant, with no reminder after. */
 	markDormant(line: ReminderLine): void {
-		const attempt = this.dueOn(line);
-		if (attempt !== null) this.attemptState = { ...attempt, due: false, dormant: true };
+		const submission = this.dueOn(line);
+		if (submission !== null) this.submissionState = { ...submission, due: false, dormant: true };
 	}
 
-	/** The submitted attempt's charge is held: its repository is to archive. */
-	markAttemptCharged(chargeId: string): void {
-		if (this.attemptState?.status === "holding")
-			this.attemptState = { status: "archiving", chargeId };
+	/** The submission's charge is held: its repository is to archive. */
+	markSubmissionCharged(chargeId: string): void {
+		if (this.submissionState?.status === "holding")
+			this.submissionState = { status: "archiving", chargeId };
 	}
 
 	/** The submitted repository is archived. */
-	markAttemptArchived(): void {
-		const attempt = this.attemptState;
-		if (attempt?.status === "archiving")
-			this.attemptState = { status: "submitted", chargeId: attempt.chargeId };
+	markSubmissionArchived(): void {
+		const submission = this.submissionState;
+		if (submission?.status === "archiving")
+			this.submissionState = { status: "submitted", chargeId: submission.chargeId };
 	}
 
-	/** The attempt, when a reminder is due on `line`; null otherwise. */
-	private dueOn(line: ReminderLine): InvitedAttempt | null {
-		const attempt = this.attemptState;
-		if (attempt?.status !== "invited" || !attempt.due || attempt.line !== line) return null;
-		return attempt;
+	/** The submission, when a reminder is due on `line`; null otherwise. */
+	private dueOn(line: ReminderLine): InvitedSubmission | null {
+		const submission = this.submissionState;
+		if (submission?.status !== "invited" || !submission.due || submission.line !== line)
+			return null;
+		return submission;
 	}
 }

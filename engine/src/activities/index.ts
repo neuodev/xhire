@@ -17,8 +17,8 @@ export { loadApplication } from "@/activities/application";
 export {
 	archiveIssues,
 	archiveRepository,
-	inviteToAssessment,
-	markAttemptDormant,
+	assignAssessment,
+	markSubmissionDormant,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";

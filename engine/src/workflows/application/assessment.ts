@@ -4,44 +4,44 @@ import type { AssessmentEmail } from "@/activities/assessment";
 import {
 	archiveIssues,
 	archiveRepository,
+	assignAssessment,
 	holdCharge,
-	inviteToAssessment,
-	markAttemptDormant,
+	markSubmissionDormant,
 	sendAssessmentEmail,
 } from "@/workflows/application/activities";
 import { withinLimits } from "@/workflows/application/github";
 import type { ApplicationState } from "@/workflows/application/state";
 
 /**
- * The assessment's phases. The candidate is invited and emailed, with no charge held, then
- * reminded on the workflow's durable timers: to start it until they open it, then to submit it,
- * at most MAX_REMINDERS each, before the attempt is marked dormant (state.ts). Once a submission
- * is accepted, the candidate is emailed its receipt and the stage's charge is held, then the
- * repository archived; settling the charge comes with the evaluation.
+ * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
+ * held, then reminded on the workflow's durable timers: to start it until they open it, then to
+ * submit it, at most MAX_REMINDERS each, before the submission is marked dormant (state.ts). Once
+ * a submission is accepted, the candidate is emailed its receipt and the stage's charge is held,
+ * then the repository archived; settling the charge comes with the evaluation.
  */
 
-/** The inviting-to-assessment phase: invites the candidate and emails the invitation. */
-export async function assignAssessment(state: ApplicationState): Promise<void> {
+/** The inviting-to-assessment phase: assigns the assessment and emails the invitation. */
+export async function inviteToAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	// The workflow's clock, which replays the same.
-	const invitedAt = await inviteToAssessment({ applicationId, invitedAt: Date.now() });
+	const assignedAt = await assignAssessment({ applicationId, assignedAt: Date.now() });
 	// Invited before the email goes, so an opening or a submission while it is sent is kept.
-	state.markAttemptInvited(invitedAt);
+	state.markSubmissionInvited(assignedAt);
 	await emailCandidate(state, { template: "assessment" });
 }
 
-/** The reminding phase: emails the reminder due on the attempt's line. */
+/** The reminding phase: emails the reminder due on the submission's line. */
 export async function remindOfAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedAttempt(state);
+	const { line } = invitedSubmission(state);
 	await emailCandidate(state, { template: "reminder", line });
 	state.markReminded(line);
 }
 
-/** The marking-dormant phase: the reminders went unanswered, so the attempt is dormant. */
+/** The marking-dormant phase: the reminders went unanswered, so the submission is dormant. */
 export async function giveUpOnAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedAttempt(state);
+	const { line } = invitedSubmission(state);
 	// The workflow's clock, which replays the same.
-	await markAttemptDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
+	await markSubmissionDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
 	state.markDormant(line);
 }
 
@@ -55,7 +55,7 @@ export async function chargeAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	await emailCandidate(state, { template: "submission" });
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
-	state.markAttemptCharged(charge.id);
+	state.markSubmissionCharged(charge.id);
 }
 
 /**
@@ -72,7 +72,7 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
 	for (const result of archived)
 		if (result.status === "rejected")
 			log.warn("Could not archive the repository", { applicationId, error: result.reason });
-	state.markAttemptArchived();
+	state.markSubmissionArchived();
 }
 
 /**
@@ -85,9 +85,9 @@ async function emailCandidate(state: ApplicationState, email: AssessmentEmail): 
 	if (sent.errored()) log.warn("Could not email the candidate", { email, error: sent.error() });
 }
 
-/** The attempt the candidate is invited to; a phase that runs without one is a bug. */
-function invitedAttempt(state: ApplicationState) {
-	const { attempt } = state;
-	if (attempt?.status !== "invited") throw new Error("No attempt is invited");
-	return attempt;
+/** The submission the candidate is invited to make; a phase that runs without one is a bug. */
+function invitedSubmission(state: ApplicationState) {
+	const { submission } = state;
+	if (submission?.status !== "invited") throw new Error("No submission is invited");
+	return submission;
 }

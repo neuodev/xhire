@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { type Attempt, models } from "@xhire/db/worker";
+import { type AssessmentSubmission, models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -38,13 +38,13 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 	if (!id.success) notFound();
 	const [application, assigned] = await Promise.all([
 		models.applications.view(userId, id.data),
-		models.attempts.ofCandidate({ userId, applicationId: id.data }),
+		models.assessmentSubmissions.ofCandidate({ userId, applicationId: id.data }),
 	]);
 	if (application === null || assigned === null) notFound();
-	await open(assigned.attempt);
+	await open(assigned.submission);
 
 	const t = await getTranslations();
-	const { assessment, attempt } = assigned;
+	const { assessment, submission } = assigned;
 	return (
 		<>
 			<Navbar
@@ -62,7 +62,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 				<Instructions instructions={assessment.instructions} />
 				<section className="flex flex-col gap-4">
 					<h2 className="text-section text-ink">{t("application.submission.title")}</h2>
-					<Submission attempt={attempt} />
+					<Submission submission={submission} />
 				</section>
 			</Document>
 		</>
@@ -74,11 +74,14 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
  * the reminders to start it: should either fail, the page throws and its reload records it again,
  * as the workflow ignores an opening it already had.
  */
-async function open({ applicationId, readAt }: Attempt): Promise<void> {
-	if (readAt !== null) return;
+async function open({ applicationId, openedAt }: AssessmentSubmission): Promise<void> {
+	if (openedAt !== null) return;
 	const now = Date.now();
-	await workflows().application.signal(applicationId, { kind: "assessment-opened", readAt: now });
-	await models.attempts.read({ applicationId, readAt: now });
+	await workflows().application.signal(applicationId, {
+		kind: "assessment-opened",
+		openedAt: now,
+	});
+	await models.assessmentSubmissions.open({ applicationId, openedAt: now });
 }
 
 /** The assessment's instructions; none while it has none. */
@@ -102,18 +105,18 @@ function Time({ minutes }: { minutes: number | null }) {
 }
 
 /** The repository submitted, and when; the form to submit one until then. */
-function Submission({ attempt }: { attempt: Attempt }) {
+function Submission({ submission }: { submission: AssessmentSubmission }) {
 	const t = useTranslations("application.submission");
 	const format = useFormatter();
-	const { applicationId, repository, submittedAt } = attempt;
-	if (repository === null || submittedAt === null)
+	const { applicationId, repositoryUrl, submittedAt } = submission;
+	if (repositoryUrl === null || submittedAt === null)
 		return <SubmitForm applicationId={applicationId} />;
 	const body = t.rich("submitted", {
 		date: format.dateTime(submittedAt, { dateStyle: "medium" }),
-		repository,
+		repository: repositoryUrl,
 		repo: (chunks) => (
 			<a
-				href={repository}
+				href={repositoryUrl}
 				target="_blank"
 				rel="noreferrer"
 				dir="ltr"

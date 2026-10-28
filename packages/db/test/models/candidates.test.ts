@@ -48,13 +48,24 @@ function newCv() {
 	};
 }
 
+/** Onboards the candidate in Arabic, with the skills given. */
+async function onboarded(userId: ReturnType<typeof newUserId>, skillIds: string[] = []) {
+	return candidates.onboard({
+		userId,
+		profile: await profile(),
+		locale: "ar",
+		skillIds,
+		cv: newCv(),
+	});
+}
+
 /** The ids of the candidate's skills, in order. */
 async function skillIds(userId: ReturnType<typeof newUserId>): Promise<string[]> {
 	return (await candidates.skills(userId)).map((skill) => skill.id);
 }
 
 describe("Candidates.onboard", () => {
-	it("saves the profile, the skills and the first CV together", async () => {
+	it("saves the profile, the language, the skills and the first CV together", async () => {
 		const userId = newUserId();
 		const values = await profile();
 		const cv = newCv();
@@ -62,11 +73,12 @@ describe("Candidates.onboard", () => {
 		const saved = await candidates.onboard({
 			userId,
 			profile: values,
+			locale: "en",
 			skillIds: [react.id, typescript.id],
 			cv,
 		});
 
-		expect(saved.candidate).toMatchObject({ userId, ...values });
+		expect(saved.candidate).toMatchObject({ userId, ...values, locale: "en" });
 		expect(saved.candidate.createdAt).toBe(saved.candidate.updatedAt);
 		expect(saved.cv).toMatchObject({ userId, ...cv });
 		expect(await candidates.get(userId)).toEqual(saved.candidate);
@@ -74,12 +86,13 @@ describe("Candidates.onboard", () => {
 		expect(await skillIds(userId)).toEqual([react.id, typescript.id]);
 	});
 
-	it("replaces the profile and skills and adds the CV when onboarding again", async () => {
+	it("replaces the profile, the language and skills and adds the CV when onboarding again", async () => {
 		const userId = newUserId();
 		const values = await profile();
 		const first = await candidates.onboard({
 			userId,
 			profile: values,
+			locale: "ar",
 			skillIds: [react.id],
 			cv: newCv(),
 		});
@@ -87,6 +100,7 @@ describe("Candidates.onboard", () => {
 		const again = await candidates.onboard({
 			userId,
 			profile: { ...values, linkedin: "sara-m-ali", github: null },
+			locale: "en",
 			skillIds: [go.id],
 			cv: newCv(),
 		});
@@ -94,6 +108,7 @@ describe("Candidates.onboard", () => {
 		expect(again.candidate).toMatchObject({
 			linkedin: "sara-m-ali",
 			github: null,
+			locale: "en",
 			createdAt: first.candidate.createdAt,
 		});
 		expect(await cvs.list(userId)).toHaveLength(2);
@@ -103,11 +118,12 @@ describe("Candidates.onboard", () => {
 	it("adds no copy of a file the candidate already has", async () => {
 		const userId = newUserId();
 		const cv = newCv();
-		await candidates.onboard({ userId, profile: await profile(), skillIds: [], cv });
+		await candidates.onboard({ userId, profile: await profile(), locale: "ar", skillIds: [], cv });
 
 		const again = await candidates.onboard({
 			userId,
 			profile: await profile(),
+			locale: "ar",
 			skillIds: [],
 			cv: { ...cv, key: `cvs/${crypto.randomUUID()}.pdf` },
 		});
@@ -119,28 +135,43 @@ describe("Candidates.onboard", () => {
 	it("saves nothing when the CV cannot be saved", async () => {
 		const userId = newUserId();
 		const cv = newCv();
-		await candidates.onboard({ userId: newUserId(), profile: await profile(), skillIds: [], cv });
+		await candidates.onboard({
+			userId: newUserId(),
+			profile: await profile(),
+			locale: "ar",
+			skillIds: [],
+			cv,
+		});
 
 		// The key is taken: the CV fails, and the profile and skills with it.
 		await expect(
-			candidates.onboard({ userId, profile: await profile(), skillIds: [react.id], cv }),
+			candidates.onboard({
+				userId,
+				profile: await profile(),
+				locale: "ar",
+				skillIds: [react.id],
+				cv,
+			}),
 		).rejects.toThrow();
 		expect(await candidates.get(userId)).toBeNull();
 		expect(await candidates.skills(userId)).toEqual([]);
 	});
 
-	it("rejects a profile, skills or CV that do not parse", async () => {
+	it("rejects a profile, language, skills or CV that do not parse", async () => {
 		const values = await profile();
 		const onboard = (changes: Partial<Parameters<Candidates["onboard"]>[0]>) =>
 			candidates.onboard({
 				userId: newUserId(),
 				profile: values,
+				locale: "ar",
 				skillIds: [],
 				cv: newCv(),
 				...changes,
 			});
 
 		await expect(onboard({ profile: { ...values, phone: "0100" } })).rejects.toThrow();
+		// @ts-expect-error a language we do not speak
+		await expect(onboard({ locale: "fr" })).rejects.toThrow();
 		await expect(onboard({ profile: { ...values, locationId: "maadi" } })).rejects.toThrow();
 		// 51 years is more than a career; half a year is not a whole one.
 		await expect(onboard({ profile: { ...values, experienceYears: 51 } })).rejects.toThrow();
@@ -158,7 +189,13 @@ describe("Candidates.patch", () => {
 	it("changes only the fields given", async () => {
 		const userId = newUserId();
 		const values = await profile();
-		const first = await candidates.onboard({ userId, profile: values, skillIds: [], cv: newCv() });
+		const first = await candidates.onboard({
+			userId,
+			profile: values,
+			locale: "ar",
+			skillIds: [],
+			cv: newCv(),
+		});
 
 		const patched = await candidates.patch(userId, {
 			phone: "+971501234567",
@@ -178,7 +215,7 @@ describe("Candidates.patch", () => {
 
 	it("rejects a field that does not parse", async () => {
 		const userId = newUserId();
-		await candidates.onboard({ userId, profile: await profile(), skillIds: [], cv: newCv() });
+		await onboarded(userId);
 
 		await expect(candidates.patch(userId, { portfolio: "http://sara.dev" })).rejects.toThrow();
 		await expect(candidates.patch(userId, { experienceYears: -1 })).rejects.toThrow();
@@ -192,12 +229,7 @@ describe("Candidates.patch", () => {
 describe("Candidates.setSkills", () => {
 	it("replaces the candidate's skills, in order", async () => {
 		const userId = newUserId();
-		await candidates.onboard({
-			userId,
-			profile: await profile(),
-			skillIds: [react.id],
-			cv: newCv(),
-		});
+		await onboarded(userId, [react.id]);
 
 		await candidates.setSkills(userId, [go.id, typescript.id]);
 
@@ -206,7 +238,7 @@ describe("Candidates.setSkills", () => {
 
 	it("keeps each skill once, at its first place", async () => {
 		const userId = newUserId();
-		await candidates.onboard({ userId, profile: await profile(), skillIds: [], cv: newCv() });
+		await onboarded(userId);
 
 		await candidates.setSkills(userId, [react.id, go.id, react.id]);
 
@@ -215,7 +247,7 @@ describe("Candidates.setSkills", () => {
 
 	it("leaves out an organization's own skill and an unknown id", async () => {
 		const userId = newUserId();
-		await candidates.onboard({ userId, profile: await profile(), skillIds: [], cv: newCv() });
+		await onboarded(userId);
 		const own = await skills.add(newOrgId(), "Zamalek internal tooling");
 
 		await candidates.setSkills(userId, [own.id, crypto.randomUUID(), go.id]);
@@ -230,6 +262,25 @@ describe("Candidates.setSkills", () => {
 		await candidates.setSkills(userId, [react.id]);
 
 		expect(await candidates.skills(userId)).toEqual([]);
+	});
+});
+
+describe("Candidates.setLocale", () => {
+	it("saves the language the candidate uses, keeping the profile's time", async () => {
+		const userId = newUserId();
+		const { candidate } = await onboarded(userId);
+
+		await candidates.setLocale(userId, "en");
+
+		expect(await candidates.get(userId)).toEqual({ ...candidate, locale: "en" });
+	});
+
+	it("saves nothing before onboarding", async () => {
+		const userId = newUserId();
+
+		await candidates.setLocale(userId, "en");
+
+		expect(await candidates.get(userId)).toBeNull();
 	});
 });
 

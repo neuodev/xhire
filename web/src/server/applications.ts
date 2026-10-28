@@ -4,12 +4,10 @@ import { route } from "@xhire/common";
 import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import type { ProfileError } from "@/components/candidates/schema";
-import { toLocale } from "@/i18n/config";
 import { checkCv, type StoredCv, storeCv } from "@/server/uploads";
 import { workflows } from "@/server/workflows";
 
@@ -34,11 +32,10 @@ const ApplySchema = z.strictObject({
 });
 
 /**
- * Applies the candidate to the job at `code` with one of their CVs, the salary they ask for and
- * the language they use the app in, which their emails are written in; tells the engine's
- * application workflow (which starts screening it), and takes them to their application's page.
- * Having applied already takes them there too, the first application unchanged. Otherwise, why
- * it did not go through.
+ * Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
+ * tells the engine's application workflow (which starts screening it), and takes them to their
+ * application's page. Having applied already takes them there too, the first application
+ * unchanged. Otherwise, why it did not go through.
  *
  * The application is saved before the workflow hears of it. Should Temporal fail, the action
  * throws and the candidate applies again: the application is the same one, and the workflow
@@ -54,14 +51,7 @@ export async function apply(input: {
 	const job = await models.jobs.getPublished(code);
 	if (job === null || job.status !== "open") return "closed";
 
-	const locale = toLocale(await getLocale());
-	const application = await models.applications.apply({
-		userId,
-		jobId: job.id,
-		cvId,
-		salary,
-		locale,
-	});
+	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
 	// Refused: the job filled up its budget's applications (just now, or before), or the CV went.
 	if (application === null) return (await models.budgets.isFull(job.id)) ? "closed" : "cvGone";
 	await workflows().application.signal(application.id, { kind: "applied" });

@@ -215,7 +215,7 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
  * calls each got, the screenings saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
- * expired, and the assessment's invitations, emails and dormant marks are kept. `allSaved`
+ * expired, and the assessment's assignments, emails and dormant marks are kept. `allSaved`
  * settles once screening is done, every report saved and what it cost recorded, which is when a
  * test may look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
  * saved; `closed` once it is ended or expired.
@@ -242,10 +242,10 @@ function stub(overrides: Partial<Activities> = {}) {
 	const { promise: invited, resolve: invite } = signal();
 	const { promise: closed, resolve: close } = signal();
 	const assessment: {
-		invited: Parameters<Activities["inviteToAssessment"]>[0][];
+		assigned: Parameters<Activities["assignAssessment"]>[0][];
 		emails: AssessmentEmail[];
-		dormant: Parameters<Activities["markAttemptDormant"]>[0][];
-	} = { invited: [], emails: [], dormant: [] };
+		dormant: Parameters<Activities["markSubmissionDormant"]>[0][];
+	} = { assigned: [], emails: [], dormant: [] };
 	const activities: Activities = {
 		...real,
 		holdCharge: async (args) => {
@@ -308,14 +308,14 @@ function stub(overrides: Partial<Activities> = {}) {
 			interviews.expired.push(expired);
 			close();
 		},
-		inviteToAssessment: async (invitation) => {
-			assessment.invited.push(invitation);
-			return invitation.invitedAt;
+		assignAssessment: async (assignment) => {
+			assessment.assigned.push(assignment);
+			return assignment.assignedAt;
 		},
 		sendAssessmentEmail: async ({ email }) => {
 			assessment.emails.push(email);
 		},
-		markAttemptDormant: async (dormant) => {
+		markSubmissionDormant: async (dormant) => {
 			assessment.dormant.push(dormant);
 		},
 		archiveRepository: async () => {},
@@ -1320,7 +1320,7 @@ describe("the assessment", () => {
 			await nextReminder(handle);
 		});
 
-		expect(assessment.invited).toHaveLength(1);
+		expect(assessment.assigned).toHaveLength(1);
 		expect(assessment.emails).toHaveLength(MAX_REMINDERS + 1);
 		expect(heldFor(charges, "assessment")).toEqual([]);
 	});
@@ -1335,10 +1335,10 @@ describe("the assessment", () => {
 			await idle(handle);
 			// Opened halfway to the first reminder to start: the reminders to submit count from then.
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
-			const invitedAt = assessment.invited.at(0)?.invitedAt;
-			if (invitedAt === undefined) throw new Error("the candidate should be invited");
-			const readAt = invitedAt + REMINDER_INTERVAL_MS / 2;
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-opened", readAt });
+			const assignedAt = assessment.assigned.at(0)?.assignedAt;
+			if (assignedAt === undefined) throw new Error("the assessment should be assigned");
+			const openedAt = assignedAt + REMINDER_INTERVAL_MS / 2;
+			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-opened", openedAt });
 			await idle(handle);
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
 			await idle(handle);
@@ -1421,6 +1421,6 @@ describe("the assessment", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(calls).not.toContain("inviteToAssessment");
+		expect(calls).not.toContain("assignAssessment");
 	});
 });

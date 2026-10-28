@@ -12,6 +12,7 @@ import {
 } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
@@ -24,6 +25,7 @@ import {
 	type ProfileValues,
 	toYears,
 } from "@/components/candidates/schema";
+import { toLocale } from "@/i18n/config";
 import { checkCv, storeCv } from "@/server/uploads";
 
 /**
@@ -56,8 +58,9 @@ const OnboardingSchema = z.strictObject({
 });
 
 /**
- * Saves a new candidate's profile and first CV, then takes them back to the job they came from
- * (or to the jobs to browse). Returns what is wrong when the form does not check out.
+ * Saves a new candidate's profile, the language they use and their first CV, then takes them back
+ * to the job they came from (or to the jobs to browse). Returns what is wrong when the form does
+ * not check out.
  */
 export async function onboard(data: FormData): Promise<ProfileErrors> {
 	const { userId } = await requireCandidateAccount();
@@ -77,8 +80,9 @@ export async function onboard(data: FormData): Promise<ProfileErrors> {
 
 	// Onboarding again with a CV they already have adds no copy, and is no error.
 	const profile = toProfile(values, locationId);
+	const locale = toLocale(await getLocale());
 	await storeCv(userId, submission.cv, async (cv) => {
-		const saved = await models.candidates.onboard({ userId, profile, skillIds, cv });
+		const saved = await models.candidates.onboard({ userId, profile, locale, skillIds, cv });
 		return saved.cv;
 	});
 	redirect(await nextPage(submission.job));

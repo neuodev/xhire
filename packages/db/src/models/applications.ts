@@ -1,4 +1,4 @@
-import { type Locale, type OrgId, type UserId, UserIdSchema } from "@xhire/common";
+import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -47,7 +47,6 @@ function selectViews() {
 			"applications.salaryMin",
 			"applications.salaryMax",
 			"applications.createdAt",
-			"applications.locale",
 			"cvs.name as cvName",
 			"jobs.code as jobCode",
 			"jobs.status as jobStatus",
@@ -90,7 +89,7 @@ function selectApplicants(orgId: OrgId) {
 		.innerJoin("candidates", "candidates.userId", "applications.userId")
 		.innerJoin("locations", "locations.id", "candidates.locationId")
 		.leftJoin("locations as parent", "parent.id", "locations.parentId")
-		.leftJoin("attempts", "attempts.applicationId", "applications.id")
+		.leftJoin("assessmentSubmissions", "assessmentSubmissions.applicationId", "applications.id")
 		.where("jobs.orgId", "=", orgId)
 		.select([
 			"applications.id",
@@ -100,7 +99,7 @@ function selectApplicants(orgId: OrgId) {
 			"applications.salaryMax",
 			"applications.createdAt",
 			"candidates.experienceYears",
-			"attempts.dormantAt",
+			"assessmentSubmissions.dormantAt",
 			"locations.id as locationId",
 			"locations.name as locationName",
 			"parent.name as parentName",
@@ -403,29 +402,26 @@ export class Applications {
 	}
 
 	/**
-	 * Applies the candidate to an open job with a CV still on their list, the salary they ask for,
-	 * and the language they apply in. Anything else (a draft, a closed job, a job with all the
-	 * applications its budget allows, someone else's CV) gives null; an invalid salary throws (see
-	 * SalarySchema). Applying again changes nothing and gives the first application, even once the
-	 * job is full.
+	 * Applies the candidate to an open job with a CV still on their list and the salary they ask
+	 * for. Anything else (a draft, a closed job, a job with all the applications its budget allows,
+	 * someone else's CV) gives null; an invalid salary throws (see SalarySchema). Applying again
+	 * changes nothing and gives the first application, even once the job is full.
 	 */
 	async apply({
 		userId,
 		jobId,
 		cvId,
 		salary,
-		locale,
 	}: {
 		userId: UserId;
 		jobId: string;
 		cvId: string;
 		salary: Salary;
-		locale: Locale;
 	}): Promise<Application | null> {
 		const { salaryMin, salaryMax } = SalarySchema.parse(salary);
 		await db
 			.insertInto("applications")
-			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt", "locale"])
+			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt"])
 			.expression(
 				db
 					.selectFrom("jobs")
@@ -443,7 +439,6 @@ export class Applications {
 						eb.val(salaryMin).as("salaryMin"),
 						eb.val(salaryMax).as("salaryMax"),
 						eb.val(Date.now()).as("createdAt"),
-						eb.val(locale).as("locale"),
 					])
 					.where("jobs.id", "=", z.uuid().parse(jobId))
 					.where("jobs.status", "=", "open")
