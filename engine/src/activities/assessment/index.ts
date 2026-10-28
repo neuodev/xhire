@@ -1,16 +1,21 @@
-import { ApplicationFailure } from "@temporalio/activity";
+import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CloudflareEmail } from "@xhire/api";
 import { route } from "@xhire/common";
-import { models } from "@xhire/db/node";
+import { GITHUB_REPOSITORY, models } from "@xhire/db/node";
 import { type ReminderLine, renderEmail } from "@xhire/email";
+import { z } from "zod";
 
+import { bundle } from "@/assessment/bundle";
 import { readOrganizationName, readRecipient } from "@/clients/clerk";
+import { rest } from "@/clients/github";
+import { putObject } from "@/clients/r2";
 import { config } from "@/config";
 
 /**
  * The assessment activities, each one step of the application workflow: inviting the candidate
- * and emailing them their invitation and reminders, in the language they applied in, then marking
- * them dormant once the reminders give up.
+ * and emailing them their invitation and reminders, in the language they applied in, marking
+ * them dormant once the reminders give up, and archiving the repository they submit in the bucket,
+ * under assessments/<application>/: repo.bundle, issues.json and pulls.json.
  */
 
 /**
@@ -77,4 +82,96 @@ export async function sendAssessmentEmail({
 		link: route("cAssessment", { id: applicationId }, { origin: config.app().url }),
 	});
 	await new CloudflareEmail(config.cloudflare()).send({ to: recipient.email, ...rendered });
+}
+
+/** A git bundle's content type: binary, read only by git. */
+const BUNDLE_TYPE = "application/octet-stream";
+
+/** The issues' and pull requests' content type. */
+const JSON_TYPE = "application/json";
+
+/** The most items GitHub's REST API lists a page. */
+const GITHUB_PAGE_SIZE = 100;
+
+/**
+ * Issues and pull requests as GitHub's REST API lists them, kept whole: only `pull_request` is
+ * read, which marks an issue that is a pull request.
+ */
+const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
+
+/**
+ * Archives the submitted repository whole, every branch and tag, as a git bundle
+ * (assessment/bundle.ts). An empty repository has nothing to keep.
+ */
+export async function archiveRepository(applicationId: string): Promise<void> {
+	const { url } = await submitted(applicationId);
+	const bytes = await bundle(url, Context.current().cancellationSignal);
+	if (bytes === null) return;
+	await putObject({
+		key: archiveKey(applicationId, "repo.bundle"),
+		bytes,
+		contentType: BUNDLE_TYPE,
+	});
+}
+
+/**
+ * Archives the submitted repository's issues and pull requests, open and closed, as GitHub's REST
+ * API lists them; GitHub lists pull requests among the issues too, so issues.json leaves them out.
+ * A repository gone since it was submitted has nothing to keep.
+ */
+export async function archiveIssues(applicationId: string): Promise<void> {
+	const { owner, name } = await submitted(applicationId);
+	const list = (items: "issues" | "pulls") =>
+		rest(
+			async (github) => ({
+				data: await github.paginate(`GET /repos/{owner}/{repo}/${items}`, {
+					owner,
+					repo: name,
+					state: "all",
+					per_page: GITHUB_PAGE_SIZE,
+				}),
+			}),
+			ItemsSchema,
+		);
+	const [issues, pulls] = await Promise.all([list("issues"), list("pulls")]);
+	if (issues === null || pulls === null) return;
+	const encoder = new TextEncoder();
+	const json = (items: unknown[]) => encoder.encode(JSON.stringify(items));
+	await Promise.all([
+		putObject({
+			key: archiveKey(applicationId, "issues.json"),
+			bytes: json(issues.filter((issue) => issue.pull_request === undefined)),
+			contentType: JSON_TYPE,
+		}),
+		putObject({
+			key: archiveKey(applicationId, "pulls.json"),
+			bytes: json(pulls),
+			contentType: JSON_TYPE,
+		}),
+	]);
+}
+
+/** A file of the application's archive: assessments/<application>/<name>. */
+function archiveKey(applicationId: string, name: string): string {
+	return `assessments/${applicationId}/${name}`;
+}
+
+/**
+ * The repository the candidate submitted: its address, owner and name. An application with none
+ * fails without retry, as archiving before a submission is a bug.
+ */
+async function submitted(
+	applicationId: string,
+): Promise<{ url: string; owner: string; name: string }> {
+	const attempt = await models.attempts.get(applicationId);
+	const url = attempt?.repository ?? null;
+	const match = url === null ? null : GITHUB_REPOSITORY.exec(url);
+	const owner = match?.at(1);
+	const name = match?.at(2);
+	if (url === null || owner === undefined || name === undefined)
+		throw ApplicationFailure.nonRetryable(
+			`Application ${applicationId} has submitted no repository`,
+			"NothingSubmitted",
+		);
+	return { url, owner, name };
 }

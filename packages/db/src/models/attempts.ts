@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { db } from "@/db";
-import { type Attempt, AttemptSchema } from "@/schemas/attempts";
+import { type Attempt, AttemptSchema, GITHUB_REPOSITORY } from "@/schemas/attempts";
 
 /**
  * Candidates' attempts at their job's assessment. The engine invites them and marks them dormant,
@@ -74,7 +74,11 @@ export class Attempts {
 	}): Promise<boolean> {
 		const accepted = await db
 			.updateTable("attempts")
-			.set({ repository: z.url().parse(repository), submittedAt, dormantAt: null })
+			.set({
+				repository: z.string().regex(GITHUB_REPOSITORY).parse(repository),
+				submittedAt,
+				dormantAt: null,
+			})
 			.where("applicationId", "=", z.uuid().parse(applicationId))
 			.where("readAt", "is not", null)
 			.where("submittedAt", "is", null)

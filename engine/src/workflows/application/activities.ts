@@ -90,6 +90,21 @@ const CREDIT: ActivityOptions = {
 	},
 };
 
+/**
+ * Cloning a submitted repository and bundling it into the bucket: seconds for most, minutes for
+ * one near the 200 MB a submission may be. A failure (the network, GitHub) is worth a few more
+ * tries, well spaced.
+ */
+const ARCHIVING: ActivityOptions = {
+	startToCloseTimeout: "15 minutes",
+	retry: {
+		maximumAttempts: 3,
+		initialInterval: "30 seconds",
+		backoffCoefficient: 2,
+		maximumInterval: "5 minutes",
+	},
+};
+
 /** Sending an email through Cloudflare: seconds; a rate limit or an outage passes. */
 const EMAIL: ActivityOptions = {
 	startToCloseTimeout: "1 minute",
@@ -152,13 +167,15 @@ export const {
 
 export const { sendAssessmentEmail } = proxyActivities<typeof activities>(EMAIL);
 
+export const { archiveRepository } = proxyActivities<typeof activities>(ARCHIVING);
+
 export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);
 
 export const { collectPlan } = proxyActivities<typeof activities>(BATCH);
 
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 
-export const { readGithubProfile, readGithubRepository } =
+export const { readGithubProfile, readGithubRepository, archiveIssues } =
 	proxyActivities<typeof activities>(GITHUB);
 
 export const { readCv, readPlanSources } = proxyActivities<typeof activities>(READING);

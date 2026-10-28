@@ -116,7 +116,7 @@ function readCode(profile: GithubProfile, repository: Repository): Promise<Repos
  *
  *   readGithubRepository → limited until 14:05 → sleep 14:02 to 14:05 → readGithubRepository → code
  */
-async function withinLimits<T>(call: () => Promise<T>): Promise<T> {
+export async function withinLimits<T>(call: () => Promise<T>): Promise<T> {
 	const result = await safeAsync(call);
 	if (!result.errored()) return result.unwrap();
 	const error = result.error();

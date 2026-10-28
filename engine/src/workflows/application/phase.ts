@@ -21,6 +21,7 @@ import {
  * - reminding: a reminder is due; emailing it;
  * - marking-dormant: the last reminder went unanswered; marking the attempt dormant;
  * - holding-assessment: the candidate submitted; holding the stage's charge;
+ * - archiving-assessment: archiving the repository they submitted in the bucket;
  * - assessment-submitted: the charge is held, and the evaluation awaited.
  */
 export const APPLICATION_PHASES = [
@@ -38,6 +39,7 @@ export const APPLICATION_PHASES = [
 	"reminding",
 	"marking-dormant",
 	"holding-assessment",
+	"archiving-assessment",
 	"assessment-submitted",
 ] as const;
 
@@ -89,6 +91,8 @@ function attemptPhase(attempt: AttemptRunState): ApplicationPhase {
 			return "marking-dormant";
 		case "holding":
 			return "holding-assessment";
+		case "archiving":
+			return "archiving-assessment";
 		case "submitted":
 			return "assessment-submitted";
 	}

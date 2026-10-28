@@ -42,7 +42,8 @@ export type InterviewRunState =
  *              REMINDER_INTERVAL_MS from `since` (invitedAt, then readAt); `due` once a reminder
  *              is, and `dormant` once MAX_REMINDERS went unanswered, with none after
  *   holding    submitted; the charge is to hold
- *   submitted  the charge held
+ *   archiving  the charge held; the repository is to archive
+ *   submitted  the charge held, and the repository archived
  */
 export type AttemptRunState =
 	| { status: "inviting" }
@@ -55,6 +56,7 @@ export type AttemptRunState =
 			dormant: boolean;
 	  }
 	| { status: "holding" }
+	| { status: "archiving"; chargeId: string }
 	| { status: "submitted"; chargeId: string };
 
 /** An attempt the candidate is invited to. */
@@ -385,10 +387,17 @@ export class ApplicationState {
 		if (attempt !== null) this.attemptState = { ...attempt, due: false, dormant: true };
 	}
 
-	/** The submitted attempt's charge is held. */
+	/** The submitted attempt's charge is held: its repository is to archive. */
 	markAttemptCharged(chargeId: string): void {
 		if (this.attemptState?.status === "holding")
-			this.attemptState = { status: "submitted", chargeId };
+			this.attemptState = { status: "archiving", chargeId };
+	}
+
+	/** The submitted repository is archived. */
+	markAttemptArchived(): void {
+		const attempt = this.attemptState;
+		if (attempt?.status === "archiving")
+			this.attemptState = { status: "submitted", chargeId: attempt.chargeId };
 	}
 
 	/** The attempt, when a reminder is due on `line`; null otherwise. */

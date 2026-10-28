@@ -53,6 +53,7 @@ describe("phaseOf", () => {
 		[invitedAttempt({ due: true, reminders: 3 }), "marking-dormant", false],
 		[invitedAttempt({ dormant: true, reminders: 3 }), "assessing", true],
 		[{ status: "holding" }, "holding-assessment", false],
+		[{ status: "archiving", chargeId }, "archiving-assessment", false],
 		[{ status: "submitted", chargeId }, "assessment-submitted", true],
 	])("reads an application whose attempt is %j as %s, idle: %s", (attempt, phase, idle) => {
 		const state = ApplicationState.from({

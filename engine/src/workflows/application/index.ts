@@ -9,6 +9,7 @@ import {
 import { APPLICATION_SIGNAL, type ApplicationArgs, ApplicationEventSchema } from "@xhire/workflows";
 
 import {
+	archiveAssessment,
 	assignAssessment,
 	chargeAssessment,
 	giveUpOnAssessment,
@@ -34,7 +35,7 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   candidate is invited to the screening interview while the budget allows: its plan written,
  *   its charge held until the agent ends it or the invitation runs out (interview.ts). Once it
  *   is over, an assigned assessment invites the candidate and reminds them until they submit,
- *   when its charge is held, or go dormant (assessment.ts).
+ *   when its charge is held and their repository archived, or go dormant (assessment.ts).
  *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
  *   analysis it screens, as `applied` would; to the screening interview, screened already, it
  *   goes straight to inviting (state.ts).
@@ -121,6 +122,7 @@ const WORK: Record<WorkPhase, (state: ApplicationState) => Promise<void>> = {
 	reminding: remindOfAssessment,
 	"marking-dormant": giveUpOnAssessment,
 	"holding-assessment": chargeAssessment,
+	"archiving-assessment": archiveAssessment,
 };
 
 /** The screening phase: screens the candidate, paid for as candidate analysis, and records it. */
