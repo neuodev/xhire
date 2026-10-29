@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FILE_OVERHEAD_CHARACTERS, STATE_CHARACTERS } from "@/assessment/criteria";
-import { fileCharacters, pack, readable } from "@/assessment/pack";
+import {
+	CONTEXT_CHARACTERS,
+	FILE_CHARACTERS,
+	FILE_OVERHEAD_CHARACTERS,
+} from "@/assessment/criteria";
+import { cutFile, pack, readable } from "@/assessment/pack";
 import { MAX_SAMPLE_BYTES } from "@/github/criteria";
 import type { TreeFile } from "@/github/tree";
 
@@ -24,15 +28,6 @@ describe("readable", () => {
 	});
 });
 
-describe("fileCharacters", () => {
-	it("leaves the files what the instructions, rubric and tree do not take", () => {
-		expect(fileCharacters({ instructions: "abc", rubric: ["de", "f"], paths: ["README.md"] })).toBe(
-			STATE_CHARACTERS - 3 - 3 - 9,
-		);
-		expect(fileCharacters({ instructions: null, rubric: [], paths: [] })).toBe(STATE_CHARACTERS);
-	});
-});
-
 describe("pack", () => {
 	it("reads the README, manifests, source, tests, then the rest, the shallowest first", () => {
 		const files = [
@@ -44,7 +39,7 @@ describe("pack", () => {
 			"README.md",
 		].map((path) => ({ path, bytes: 10 }));
 
-		const { read, unread } = pack(files, STATE_CHARACTERS);
+		const { read, unread } = pack(files, CONTEXT_CHARACTERS);
 
 		expect(paths(read)).toEqual([
 			"README.md",
@@ -75,5 +70,25 @@ describe("pack", () => {
 
 		expect(pack(files, 9 + 1_000 + FILE_OVERHEAD_CHARACTERS).unread).toBe(0);
 		expect(pack(files, 9 + 1_000 + FILE_OVERHEAD_CHARACTERS - 1).unread).toBe(1);
+	});
+
+	it("counts a file longer than FILE_CHARACTERS as cut there", () => {
+		const files = [{ path: "src/api.ts", bytes: FILE_CHARACTERS * 2 }];
+
+		expect(pack(files, 10 + FILE_CHARACTERS + FILE_OVERHEAD_CHARACTERS).unread).toBe(0);
+	});
+});
+
+describe("cutFile", () => {
+	it("cuts a file's text at FILE_CHARACTERS, keeping its size", () => {
+		const bytes = FILE_CHARACTERS + 1;
+		const file = { path: "src/api.ts", text: "x".repeat(bytes), bytes };
+
+		const cut = cutFile(file);
+
+		expect(cut.text).toHaveLength(FILE_CHARACTERS);
+		expect(cut.text.endsWith("…")).toBe(true);
+		expect(cut.bytes).toBe(bytes);
+		expect(cutFile({ ...file, text: "short" }).text).toBe("short");
 	});
 });

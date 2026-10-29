@@ -7,23 +7,29 @@ import { z } from "zod";
 
 import { withBundle } from "@/activities/assessment/repository";
 import { TimeSchema } from "@/activities/github/schema";
+import { type Judgement, judge } from "@/activities/screening/judge";
+import { fileCharacters, type Unread } from "@/assessment/budget";
 import { bundle } from "@/assessment/bundle";
-import { fileCharacters, pack, readable } from "@/assessment/pack";
+import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
+import { cutFile, pack, readable } from "@/assessment/pack";
+import { QUESTIONS } from "@/assessment/questions";
+import { stateOf } from "@/assessment/state";
 import type { Issue, PullRequest, Submission } from "@/assessment/submission";
 import { readContact, readOrganizationName } from "@/clients/clerk";
 import { rest } from "@/clients/github";
 import { getObject, putObject } from "@/clients/r2";
 import { config } from "@/config";
-import { MAX_ISSUES, MAX_PULL_REQUESTS, PULL_REQUEST_BODY_CHARACTERS } from "@/github/criteria";
+import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import { listing, treeFacts } from "@/github/tree";
 import { cut } from "@/screening/job";
+import { promptKey } from "@/screening/prompts";
 
 /**
  * The assessment activities, each one step of the application workflow: assigning the assessment
  * and emailing the candidate their invitation, reminders and receipt, in the language they use,
  * marking their submission dormant once the reminders give up, archiving the repository they
  * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json,
- * and reading that archive back to evaluate it.
+ * then reading that archive back and asking Clef about it.
  */
 
 /**
@@ -174,11 +180,15 @@ const IssueFieldsSchema = z.object({
 	created_at: TimeSchema,
 });
 
-/** An archived issue as Clef reads it, its description cut at PULL_REQUEST_BODY_CHARACTERS. */
-function issue({ body, created_at, ...fields }: z.infer<typeof IssueFieldsSchema>): Issue {
+/**
+ * An archived issue as Clef reads it, its title cut at TITLE_CHARACTERS and its description at
+ * DESCRIPTION_CHARACTERS.
+ */
+function issue({ title, body, created_at, ...fields }: z.infer<typeof IssueFieldsSchema>): Issue {
 	return {
 		...fields,
-		body: body === null ? null : cut(body, PULL_REQUEST_BODY_CHARACTERS),
+		title: cut(title, TITLE_CHARACTERS),
+		body: body === null ? null : cut(body, DESCRIPTION_CHARACTERS),
 		createdAt: created_at,
 	};
 }
@@ -193,10 +203,10 @@ const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nulla
 
 /**
  * The submission, read from its archive to evaluate: the job's assessment's instructions and
- * rubric; the repository's tree, and as many of its files as Clef's window holds once those are
- * in, the others never read (assessment/pack.ts); its latest commits, pull requests and issues,
- * and how many there are. Null when the archive holds no repository, as of one gone private
- * before it was archived. An application with no assessment assigned fails without retry.
+ * rubric; the repository's tree; its latest commits, pull requests and issues, and how many there
+ * are; then as many of its files as Clef's window holds once all that is in, each cut, the others
+ * never read (assessment/pack.ts). Null when the archive holds no repository, as of one gone
+ * private before it was archived. An application with no assessment assigned fails without retry.
  */
 export async function readSubmission(applicationId: string): Promise<Submission | null> {
 	const [graded, pullRequests, issues] = await Promise.all([
@@ -212,16 +222,11 @@ export async function readSubmission(applicationId: string): Promise<Submission 
 	const key = archiveKey(applicationId, "repo.bundle");
 	const signal = Context.current().cancellationSignal;
 	return withBundle({ key, signal }, async (repository) => {
-		const files = await repository.tree();
-		const paths = listing(files);
-		const { read, unread } = pack(readable(files), fileCharacters({ ...graded, paths }));
-		const [texts, history] = await Promise.all([repository.texts(read), repository.history()]);
-		return {
+		const [entries, history] = await Promise.all([repository.tree(), repository.history()]);
+		const unread: Unread = {
 			...graded,
-			paths,
-			facts: treeFacts(files, false),
-			files: texts,
-			unread,
+			paths: listing(entries),
+			facts: treeFacts(entries, false),
 			commits: history.commits,
 			commitCount: history.count,
 			pullRequests: latest(pullRequests, MAX_PULL_REQUESTS),
@@ -231,6 +236,27 @@ export async function readSubmission(applicationId: string): Promise<Submission 
 			issueCount: issues.length,
 			closedCount: issues.filter(({ state }) => state === "closed").length,
 		};
+		const packed = pack(readable(entries), fileCharacters(unread));
+		const texts = await repository.texts(packed.read);
+		return { ...unread, files: texts.map(cutFile), unread: packed.unread };
+	});
+}
+
+/**
+ * Asks Clef about the submission in one request (assessment/questions.ts), its text kept under
+ * prompts/<application>/assessment.txt.
+ */
+export async function judgeSubmission({
+	applicationId,
+	submission,
+}: {
+	applicationId: string;
+	submission: Submission;
+}): Promise<Judgement> {
+	return judge({
+		prompt: promptKey(applicationId, "assessment"),
+		state: stateOf(submission),
+		questions: QUESTIONS.render(submission),
 	});
 }
 

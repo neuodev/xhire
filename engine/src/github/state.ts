@@ -29,7 +29,9 @@ import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
 const ISO_DATE_LENGTH = "2026-10-16".length;
 
 /** A time in ms since the epoch as its day: "2026-10-16". */
-const day = render.custom((at: number) => new Date(at).toISOString().slice(0, ISO_DATE_LENGTH));
+export const day = render.custom((at: number) =>
+	new Date(at).toISOString().slice(0, ISO_DATE_LENGTH),
+);
 
 /** A list as "TypeScript, CSS"; "(none)" for an empty one. */
 const list = render.array<string>(undefined, "(none)", ", ");
@@ -134,7 +136,8 @@ const overview = section({
 	variables: { name: render.string(), details },
 });
 
-const tree = section({
+/** A repository's tree: what it says of how the repository is kept, then its own files' paths. */
+export const tree = section({
 	id: "tree",
 	title: "Tree",
 	body: `
@@ -180,7 +183,8 @@ const file = section({
 	variables: { path: render.string(), text: render.string() },
 });
 
-const files = render.array<FileText, string>(file, "(none)", "\n\n");
+/** Files read, each under its path, a blank line between. */
+export const files = render.array<FileText, string>(file, "(none)", "\n\n");
 
 const manifests = section({
 	title: "Manifests",
@@ -201,7 +205,7 @@ const changed = render.custom((count: number | null) => (count === null ? "?" : 
  *   - 2026-09-01, +20 −4 in 2 files: feat: accept refunds
  *     Cards and wallets.
  */
-const commit = section({
+export const commit = section({
 	body: "- {committedAt}, +{additions} −{deletions} in {files} files: {headline}{body}",
 	variables: {
 		committedAt: day,

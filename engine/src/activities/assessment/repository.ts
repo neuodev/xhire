@@ -5,11 +5,13 @@ import { safeAsync } from "@xhire/common";
 
 import { cutBody } from "@/activities/github/repository";
 import { message } from "@/activities/github/schema";
+import { TITLE_CHARACTERS } from "@/assessment/criteria";
 import { git, gitBytes } from "@/assessment/git";
 import { downloadObject } from "@/clients/r2";
 import { MAX_COMMITS } from "@/github/criteria";
 import type { Commit, FileText } from "@/github/repository";
 import type { TreeFile } from "@/github/tree";
+import { cut } from "@/screening/job";
 
 /**
  * Reading a submitted repository from its archive's git bundle (assessment/bundle.ts), only as
@@ -140,7 +142,8 @@ function texts(files: readonly TreeEntry[], output: Buffer): FileText[] {
 }
 
 /**
- * The commits git logs in LOG_FORMAT, each followed by its --shortstat line, none for a merge:
+ * The commits git logs in LOG_FORMAT, each followed by its --shortstat line, none for a merge,
+ * their headlines cut at TITLE_CHARACTERS and bodies at COMMIT_BODY_CHARACTERS:
  *   RECORD 1761900000 UNIT feat: limit requests\n UNIT \n 2 files changed, 20 insertions(+)\n
  *   → { headline: "feat: limit requests", body: null, committedAt: 1761900000000,
  *       additions: 20, deletions: 0, files: 2 }
@@ -154,8 +157,10 @@ function commits(log: string): Commit[] {
 			if (time === undefined || text === undefined || stat === undefined)
 				throw new Error(`Unexpected commit in git's log: ${record}`);
 			const stats = SHORTSTAT.exec(stat);
+			const { headline, body } = message(text);
 			return cutBody({
-				...message(text),
+				headline: cut(headline, TITLE_CHARACTERS),
+				body,
 				committedAt: Number(time) * MS_PER_SECOND,
 				additions: count(stats?.at(2)),
 				deletions: count(stats?.at(3)),

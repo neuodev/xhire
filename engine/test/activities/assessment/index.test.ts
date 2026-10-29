@@ -1,6 +1,8 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { MockActivityEnvironment } from "@temporalio/testing";
+import { submission } from "@test/assessment/fixtures";
 import { localBucket } from "@test/bucket";
+import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
@@ -13,12 +15,13 @@ import {
 	archiveIssues,
 	archiveRepository,
 	assignAssessment,
+	judgeSubmission,
 	markAssessmentDormant,
 	readSubmission,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 import { bundle } from "@/assessment/bundle";
-import { PULL_REQUEST_BODY_CHARACTERS } from "@/github/criteria";
+import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
 
 vi.mock("@/assessment/bundle", () => ({ bundle: vi.fn() }));
 
@@ -248,7 +251,8 @@ describe("readSubmission", () => {
 	it("reads the assessment, and the repository and its history from the archive", async () => {
 		const applicationId = await submittedApplication();
 		const archive = `assessments/${applicationId}`;
-		const description = "z".repeat(PULL_REQUEST_BODY_CHARACTERS + 1);
+		const title = "t".repeat(TITLE_CHARACTERS + 1);
+		const description = "z".repeat(DESCRIPTION_CHARACTERS + 1);
 		put(
 			`${archive}/repo.bundle`,
 			await bundled([{ message: "feat: limit requests", files: { "README.md": "# Limiter" } }]),
@@ -257,7 +261,7 @@ describe("readSubmission", () => {
 			`${archive}/pulls.json`,
 			archived([
 				{ ...issue(1, "2026-09-01T10:00:00Z", "closed"), merged_at: "2026-09-02T10:00:00Z" },
-				{ ...issue(2, "2026-09-03T10:00:00Z"), body: description, merged_at: null },
+				{ ...issue(2, "2026-09-03T10:00:00Z"), title, body: description, merged_at: null },
 			]),
 		);
 		put(`${archive}/issues.json`, archived([issue(3, "2026-09-01T09:00:00Z", "closed")]));
@@ -274,8 +278,8 @@ describe("readSubmission", () => {
 			pullRequests: [
 				{
 					number: 2,
-					title: "Issue 2",
-					body: `${description.slice(0, PULL_REQUEST_BODY_CHARACTERS - 1)}…`,
+					title: `${title.slice(0, TITLE_CHARACTERS - 1)}…`,
+					body: `${description.slice(0, DESCRIPTION_CHARACTERS - 1)}…`,
 					state: "open",
 					createdAt: Date.parse("2026-09-03T10:00:00Z"),
 					merged: false,
@@ -308,5 +312,22 @@ describe("readSubmission", () => {
 		const failure = await read(applicationId).catch((error: unknown) => error);
 
 		expect(failure).toMatchObject({ type: "AssessmentNotAssigned", nonRetryable: true });
+	});
+});
+
+describe("judgeSubmission", () => {
+	it("asks Clef about the whole submission in one request, keeping its text", async () => {
+		const applicationId = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
+		const requests = mockClef({ "rubric-1": { met: 0.9, "partly-met": 0.1 } });
+
+		const judged = await judgeSubmission({ applicationId, submission: submission() });
+
+		const [request, ...rest] = requests;
+		if (request === undefined) throw new Error("Clef should be asked");
+		expect(rest).toEqual([]);
+		expect(judged.answers["rubric-1"]).toEqual({ met: 0.9, "partly-met": 0.1 });
+		expect(judged.prompt).toBe(`prompts/${applicationId}/assessment.txt`);
+		expect(text(`prompts/${applicationId}/assessment.txt`)).toBe(request.state);
+		expect(Object.keys(request.questions)).toEqual(expect.arrayContaining(["rubric-1", "issues"]));
 	});
 });
