@@ -21,14 +21,16 @@ import {
 	type InspectedFile,
 	type InspectedRecord,
 	type Inspection,
+	type InspectTarget,
 	inspectApplication,
 	inspectFile,
 	rewindApplication,
 } from "@/server/inspect";
 
 /**
- * Development only: everything we hold on one application, over the applicant's page, opened
- * by the command palette's (⌘K) "Inspect the application", never from a button on the page.
+ * Development only: everything we hold on one application, over the recruiter's applicant page
+ * or the candidate's application page, opened by the command palette's (⌘K) "Inspect the
+ * application", never from a button on the page.
  * Down its side, D1's rows (the application, what screening scraped, each screening's report,
  * each interview with its sections and notes, model usage, transactions) and the bucket's
  * files, grouped by request (server/inspect.ts): each model request's prompt, schema and whole
@@ -38,8 +40,11 @@ import {
  * it back to the moment it was made and runs its workflow again (rewindApplication).
  */
 
-/** Which application: the job it is to, and its id. */
-type Target = { jobId: string; applicationId: string };
+/**
+ * Which application, and from whose page: the recruiter's applicant page (the job and the
+ * application) or the candidate's application page (the application alone); see InspectTarget.
+ */
+type Target = InspectTarget;
 
 /** How many levels of a JSON tree start open: the root's children, and theirs. */
 const TREE_OPEN = 2;
@@ -97,7 +102,7 @@ function Panel({ target }: { target: Target }) {
 function Body({ target }: { target: Target }) {
 	const t = useTranslations("inspect");
 	const inspection = useLoaded(target.applicationId, (applicationId) =>
-		inspectApplication({ jobId: target.jobId, applicationId }),
+		inspectApplication({ ...target, applicationId }),
 	);
 	if (inspection.state === "loading") return <BodySkeleton label={t("loading")} />;
 	if (inspection.state === "failed") return <Failed message={inspection.message} />;
@@ -228,8 +233,9 @@ function Shown({
 }
 
 /**
- * One of D1's records as a tree. It saves as the application's id and the record's, slashes as
- * dashes: 7d3d…-screening-github.json.
+ * One of D1's records as a tree, its actions (fold, copy, download) at the end of the tree's first
+ * row. It saves as the application's id and the record's, slashes as dashes:
+ * 7d3d…-screening-github.json.
  */
 function RecordView({ target, record }: { target: Target; record: InspectedRecord }) {
 	const fold = useFold(TREE_OPEN);
@@ -240,11 +246,28 @@ function RecordView({ target, record }: { target: Target; record: InspectedRecor
 	};
 	return (
 		<div className="flex flex-col gap-3">
-			<ShownHeader title={record.id} saved={saved}>
-				<FoldAll value={record.value} fold={fold} />
-			</ShownHeader>
-			<Json value={record.value} fold={fold} />
+			<ShownHeader title={record.id} />
+			<Json
+				value={record.value}
+				fold={fold}
+				actions={
+					<Actions saved={saved}>
+						<FoldAll value={record.value} fold={fold} />
+					</Actions>
+				}
+			/>
 		</div>
+	);
+}
+
+/** What is shown's actions, in one row: `children` (a tree's fold buttons), then copy, then download. */
+function Actions({ saved, children }: { saved: Saved | null; children?: ReactNode }) {
+	return (
+		<>
+			{children}
+			<CopyAll saved={saved} />
+			<DownloadAll saved={saved} />
+		</>
 	);
 }
 
@@ -294,21 +317,36 @@ function FileShown({ target, file }: { target: Target; file: InspectedFile | und
 	return <FileView key={file.key} target={target} file={file} />;
 }
 
-/** A file, read when shown: its key and size above it, then JSON as a tree, or text as it is. */
+/**
+ * A file, read when shown: its key and size above it, then JSON as a tree, its actions at the end
+ * of its first row as a record's; or text as it is, its actions (copy, download) in the header,
+ * as text has no row of its own to hold them.
+ */
 function FileView({ target, file }: { target: Target; file: InspectedFile }) {
 	const t = useTranslations("inspect");
 	const format = useFormatter();
 	const content = useLoaded(file.key, (key) => inspectFile({ ...target, key }));
 	const fold = useFold(TREE_OPEN);
 	const size = t("size", { size: format.number(file.size, { numberingSystem: "latn" }) });
+	const actions = (
+		<Actions saved={savedFile(file.key, content)}>
+			<FileFold content={content} fold={fold} />
+		</Actions>
+	);
 	return (
 		<div className="flex flex-col gap-3">
-			<ShownHeader title={file.key} detail={size} saved={savedFile(file.key, content)}>
-				<FileFold content={content} fold={fold} />
+			<ShownHeader title={file.key} detail={size}>
+				{besideTitle(content, actions)}
 			</ShownHeader>
-			<Content content={content} fold={fold} />
+			<Content content={content} fold={fold} actions={actions} />
 		</div>
 	);
+}
+
+/** A file's actions by its header, unless it is a tree, which holds them in its first row. */
+function besideTitle(content: Loaded<FileContent>, actions: ReactNode): ReactNode {
+	if (content.state === "ready" && content.value.kind === "json") return null;
+	return actions;
 }
 
 /** Expand all and collapse all, once the file is there and is JSON. */
@@ -317,12 +355,21 @@ function FileFold({ content, fold }: { content: Loaded<FileContent>; fold: Fold 
 	return <FoldAll value={content.value.value} fold={fold} />;
 }
 
-function Content({ content, fold }: { content: Loaded<FileContent>; fold: Fold }) {
+/** A file's content: its lines while it loads, why it failed, a tree for JSON, else its text. */
+function Content({
+	content,
+	fold,
+	actions,
+}: {
+	content: Loaded<FileContent>;
+	fold: Fold;
+	actions: ReactNode;
+}) {
 	const t = useTranslations("inspect");
 	if (content.state === "loading") return <ContentSkeleton label={t("loading")} />;
 	if (content.state === "failed") return <Failed message={content.message} />;
 	const shown = content.value;
-	if (shown.kind === "json") return <Json value={shown.value} fold={fold} />;
+	if (shown.kind === "json") return <Json value={shown.value} fold={fold} actions={actions} />;
 	if (shown.kind === "binary") return <p className="text-body-md text-body">{t("binary")}</p>;
 	return (
 		<pre dir="ltr" className="whitespace-pre-wrap break-words font-mono text-body text-body-sm">
@@ -356,20 +403,17 @@ function savedFile(key: string, content: Loaded<FileContent>): Saved | null {
 }
 
 /**
- * What is shown, by its id or key, with its actions in one row at the end: `children` (a tree's
- * expand and collapse all), then buttons copying it whole and saving it to the downloads, once
- * it is there.
+ * What is shown, by its id or key, and what it is under it (a file's size); at its end, the
+ * actions of what has no tree to hold them (a text file's copy and download, `children`).
  */
 function ShownHeader({
 	title,
 	detail,
-	saved,
 	children,
 }: {
 	title: string;
 	detail?: string;
-	saved: Saved | null;
-	children: ReactNode;
+	children?: ReactNode;
 }) {
 	return (
 		<header className="flex items-start justify-between gap-4">
@@ -379,11 +423,7 @@ function ShownHeader({
 				</h2>
 				<Detail text={detail} />
 			</div>
-			<div className="flex shrink-0 items-center gap-1">
-				{children}
-				<CopyAll saved={saved} />
-				<DownloadAll saved={saved} />
-			</div>
+			<div className="flex shrink-0 items-center gap-0.5">{children}</div>
 		</header>
 	);
 }
@@ -401,7 +441,7 @@ function CopyAll({ saved }: { saved: Saved | null }) {
 	return (
 		<Button
 			variant="ghost"
-			size="icon"
+			size="icon-sm"
 			track="inspect-copy"
 			aria-label={label}
 			title={label}
@@ -412,9 +452,10 @@ function CopyAll({ saved }: { saved: Saved | null }) {
 	);
 }
 
+/** The copy button's 14px icon: a check for a moment after copying, the copy icon otherwise. */
 function CopyIcon({ copied }: { copied: boolean }) {
-	if (copied) return <CopyCheck className="size-4" />;
-	return <Copy className="size-4" />;
+	if (copied) return <CopyCheck className="size-3.5" />;
+	return <Copy className="size-3.5" />;
 }
 
 /** Saves what is shown as a file, which the browser puts in the downloads folder. */
@@ -424,13 +465,13 @@ function DownloadAll({ saved }: { saved: Saved | null }) {
 	return (
 		<Button
 			variant="ghost"
-			size="icon"
+			size="icon-sm"
 			track="inspect-download"
 			aria-label={t("download")}
 			title={t("download")}
 			onClick={() => download(saved)}
 		>
-			<Download className="size-4" />
+			<Download className="size-3.5" />
 		</Button>
 	);
 }

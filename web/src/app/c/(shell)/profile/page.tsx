@@ -5,12 +5,13 @@ import { requireCandidate } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
 import { CvList, ProfileEditor } from "@/components/candidates/editor";
 import { toProfileForm } from "@/components/candidates/schema";
-import { Navbar } from "@/components/navbar";
+import { Settings } from "@/components/settings";
 import { toLocale } from "@/i18n/config";
 
 /**
- * The candidate's profile, as every job they apply to sees it: who they are, their experience
- * and skills, their links, then their CVs. Made at onboarding, kept up to date here. The
+ * The candidate's profile, as every job they apply to sees it, laid out as Linear's account
+ * profile (components/settings.tsx): who they are, their experience and skills, their links,
+ * then their CVs, each a section of rows. Made at onboarding, kept up to date here. The
  * platform's language and theme are in settings; their account (email, password) is in the
  * user menu.
  */
@@ -37,13 +38,9 @@ export default async function ProfilePage() {
 	});
 
 	return (
-		<>
-			<Navbar crumbs={[{ label: t("title") }]} />
-			<section className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
-				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-				<ProfileEditor defaults={defaults} />
-				<CvList cvs={cvs} />
-			</section>
-		</>
+		<Settings title={t("title")}>
+			<ProfileEditor defaults={defaults} />
+			<CvList cvs={cvs} />
+		</Settings>
 	);
 }

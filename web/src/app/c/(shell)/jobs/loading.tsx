@@ -1,15 +1,24 @@
 import { useTranslations } from "next-intl";
 
-import { Skeleton } from "@/components/common/skeleton";
-import { PageSkeleton, RowsSkeleton } from "@/components/common/skeletons";
+import { ListSkeleton } from "@/components/common/list";
+import { NavbarSkeleton } from "@/components/navbar";
 
-/** The open jobs while they load: the title, the filters' bar, then the list's rows. */
+/** Keys for the filters' placeholder chips: seniority, employment type, workplace, city, skills. */
+const CHIPS = ["seniority", "employment", "workplace", "city", "skills"];
+
+/** Keys for the placeholder rows, which have no ids of their own. */
+const ROWS = ["one", "two", "three", "four", "five", "six"];
+
+/**
+ * The open jobs while they load, in the page's shape: the navbar, the bar of filter chips, then
+ * the list's lines, with no group row, as the list has none.
+ */
 export default function Loading() {
 	const t = useTranslations("openings");
 	return (
-		<PageSkeleton crumbs={[{ label: t("title") }]}>
-			<Skeleton className="h-9 w-full" />
-			<RowsSkeleton />
-		</PageSkeleton>
+		<>
+			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
+			<ListSkeleton chips={CHIPS} header={false} rows={ROWS} label={t("loading")} />
+		</>
 	);
 }

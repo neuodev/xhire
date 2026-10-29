@@ -1,15 +1,14 @@
-import { useTranslations } from "next-intl";
-import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
 import { Navbar, NavbarSkeleton } from "@/components/navbar";
 
 /**
- * A settings page, recruiter's, candidate's or admin's, as Linear lays out its preferences
- * (DESIGN.md §6, §7): a 640px column in the middle of the page, 64px from its top; its title;
- * then its sections, each a heading over a card of rows, a setting per row, its select at the
- * row's end. The page guards its own access.
+ * A settings page, as Linear lays out its preferences and its account's profile (DESIGN.md §6,
+ * §7): a 640px column in the middle of the page, 64px from its top; its title; then its
+ * sections, each a heading over a card of rows, a setting per row, its control at the row's end.
+ * The settings pages (recruiter's, candidate's, admin's) and the candidate's profile are drawn
+ * so. The page guards its own access.
  *
  *   Settings
  *   Interface
@@ -20,13 +19,12 @@ import { Navbar, NavbarSkeleton } from "@/components/navbar";
  *   │ Theme                                       [▭ System ⌄] │
  *   ╰──────────────────────────────────────────────────────────╯
  */
-export async function Settings({ children }: { children: ReactNode }) {
-	const t = await getTranslations("settings");
+export function Settings({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<>
-			<Navbar crumbs={[{ label: t("title") }]} />
+			<Navbar crumbs={[{ label: title }]} />
 			<Column>
-				<h1 className="text-title text-ink">{t("title")}</h1>
+				<h1 className="text-title text-ink">{title}</h1>
 				{children}
 			</Column>
 		</>
@@ -61,59 +59,105 @@ export function SettingsSection({ title, children }: { title: string; children: 
 
 /**
  * A setting's row, as Linear's: at least 60px tall, inset 16px; its name (13px, 500) and what it
- * does in grey under it (12px), its control at the end. Shared with its skeleton.
+ * does in grey under it (12px), its control at the end. On a narrow screen the control drops
+ * under the name rather than squeezing it. Shared with its skeleton.
  */
-const ROW = "flex min-h-15 items-center justify-between gap-6 px-4 py-3";
+const ROW = "flex min-h-15 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3";
 
-/** One setting's row: its name, and what it does in grey under it; its control at the end. */
+/**
+ * One setting's row: its name, and what it does in grey under it when there is more to say; its
+ * control at the end. With `id`, the name is the control's label.
+ */
 export function SettingRow({
+	id,
 	label,
 	hint,
 	children,
 }: {
+	/** The control's id, which the name labels. */
+	id?: string;
 	label: string;
-	hint: string;
+	hint?: string;
 	children: ReactNode;
 }) {
 	return (
 		<li className={ROW}>
 			<div className="flex min-w-0 flex-col gap-1">
-				<h3 className="text-ui-label text-ink">{label}</h3>
-				<p className="text-body-sm text-mute">{hint}</p>
+				<RowLabel id={id}>{label}</RowLabel>
+				<RowHint hint={hint} />
 			</div>
 			{children}
 		</li>
 	);
 }
 
-/** Keys for the placeholder rows, which have no ids of their own. */
-const ROWS = ["one", "two"];
+/** The row's name: the control's label when the row names one, its heading otherwise. */
+function RowLabel({ id, children }: { id: string | undefined; children: string }) {
+	if (id === undefined) return <h3 className="text-ui-label text-ink">{children}</h3>;
+	return (
+		<label htmlFor={id} className="text-ui-label text-ink">
+			{children}
+		</label>
+	);
+}
 
-/** A settings page in its shape while it loads: the navbar, the title, and a section of rows. */
-export function SettingsSkeleton() {
-	const t = useTranslations("settings");
+/** What the setting does, in grey under its name; nothing for a setting that needs no more. */
+function RowHint({ hint }: { hint: string | undefined }) {
+	if (hint === undefined) return null;
+	return <p className="text-body-sm text-mute">{hint}</p>;
+}
+
+/** A section of a settings page while it loads: its key, and its rows' keys. */
+export type SectionSkeleton = { id: string; rows: readonly string[] };
+
+/** The settings' own shape while they load: one section of two rows (language, theme). */
+const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [{ id: "interface", rows: ["one", "two"] }];
+
+/**
+ * A settings page in its shape while it loads: the navbar and title as they will show, and its
+ * sections of rows (`sections`, the settings' one by default); `label` says it loads, to screen
+ * readers only.
+ */
+export function SettingsSkeleton({
+	title,
+	label,
+	sections = SETTINGS_SECTIONS,
+}: {
+	title: string;
+	label: string;
+	sections?: readonly SectionSkeleton[];
+}) {
 	return (
 		<>
-			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
+			<NavbarSkeleton crumbs={[{ label: title }]} />
 			<Column>
 				<span className="sr-only" role="status">
-					{t("loading")}
+					{label}
 				</span>
-				<Skeleton className="h-8 w-28" />
-				<div className="flex flex-col gap-3">
-					<Skeleton className="h-5 w-20" />
-					<ul className={CARD}>
-						{ROWS.map((row) => (
-							<RowSkeleton key={row} />
-						))}
-					</ul>
-				</div>
+				<h1 className="text-title text-ink">{title}</h1>
+				{sections.map((section) => (
+					<SectionRows key={section.id} rows={section.rows} />
+				))}
 			</Column>
 		</>
 	);
 }
 
-/** One setting's row while it loads: its name and hint, and its select (30px, 8px corners). */
+/** One section while it loads: its heading, then its rows in a card. */
+function SectionRows({ rows }: { rows: readonly string[] }) {
+	return (
+		<div className="flex flex-col gap-3">
+			<Skeleton className="h-5 w-20" />
+			<ul className={CARD}>
+				{rows.map((row) => (
+					<RowSkeleton key={row} />
+				))}
+			</ul>
+		</div>
+	);
+}
+
+/** One setting's row while it loads: its name and hint, and its control (30px, 8px corners). */
 function RowSkeleton() {
 	return (
 		<li className={ROW}>

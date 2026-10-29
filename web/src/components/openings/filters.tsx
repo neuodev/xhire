@@ -23,19 +23,17 @@ import {
 import { toLocale } from "@/i18n/config";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
+/** The filters' props: what is chosen, and what a change to it does. */
 type Props = { chosen: ChosenFilters; onChange(chosen: ChosenFilters): void };
 
 /**
- * Every filter field is as wide as the widest label needs ("Employment type"), so the fields
- * line up in one row that wraps as the page narrows, with "Clear filters" after the last. On a
- * phone, each field takes the full width.
- */
-const FIELD = "w-full sm:w-44";
-
-/**
- * The filters above the open jobs, one field each: seniority, employment type and workplace from
- * their fixed lists, places and skills searched as they are typed. Each takes any number of
- * values, and a change applies at once (see Openings). "Clear filters" shows while any is set.
+ * The filters above the open jobs, as Linear's bar of filters over a list (common/list.tsx,
+ * ListBar): across the page under the navbar, a hairline under it, each filter a chip as wide as
+ * what it says (MultiSelect), and "Clear filters" at the bar's end while any is set. Seniority,
+ * employment type and workplace pick from their fixed lists; places and skills are searched as
+ * they are typed. Each takes any number of values, and a change applies at once (see Openings).
+ *
+ *   (Seniority) (Employment type) (Hybrid +1) (City) (Skills)              × Clear filters
  */
 export function Filters({ chosen, onChange }: Props) {
 	const t = useTranslations("openings.filters");
@@ -43,13 +41,13 @@ export function Filters({ chosen, onChange }: Props) {
 	const searchPlaceOptions = usePlaceSearch();
 	const searchSkillOptions = useSkillSearch();
 
-	// The handler for one filter's field: the other filters stay as they are.
+	/** The handler for one filter's chip: the other filters stay as they are. */
 	function set<K extends keyof ChosenFilters>(key: K) {
 		return (value: ChosenFilters[K]) => onChange({ ...chosen, [key]: value });
 	}
 
 	return (
-		<fieldset className="flex flex-wrap items-center gap-3">
+		<fieldset className="flex flex-wrap items-center gap-1 border-b border-hairline px-6 py-2">
 			<legend className="sr-only">{t("label")}</legend>
 			<EnumFilter
 				label={t("seniority")}
@@ -77,26 +75,29 @@ export function Filters({ chosen, onChange }: Props) {
 				value={chosen.places}
 				search={searchPlaceOptions}
 				onChange={set("places")}
-				className={FIELD}
 			/>
 			<SearchMultiSelect
 				label={t("skills")}
 				value={chosen.skills}
 				search={searchSkillOptions}
 				onChange={set("skills")}
-				className={FIELD}
 			/>
 			<Clear chosen={chosen} onClear={() => onChange(NOTHING_CHOSEN)} />
 		</fieldset>
 	);
 }
 
+/** An EnumFilter's props. */
 type EnumFilterProps<T extends string> = {
+	/** What it filters by, on the chip while nothing is chosen: "Seniority". */
 	label: string;
 	/** Every value, in the order the menu lists them. */
 	all: readonly T[];
+	/** The values chosen. */
 	value: readonly T[];
+	/** A value's name in the page's language. */
 	labelOf(value: T): string;
+	/** Told the values chosen, in the list's order. */
 	onChange(value: T[]): void;
 };
 
@@ -117,7 +118,6 @@ function EnumFilter<T extends string>({
 		<MultiSelect
 			label={label}
 			options={options}
-			className={FIELD}
 			value={options.filter((option) => value.includes(option.value))}
 			onChange={(chosen) =>
 				onChange(all.filter((each) => chosen.some((option) => option.value === each)))
@@ -126,11 +126,12 @@ function EnumFilter<T extends string>({
 	);
 }
 
+/** Empties every filter, at the bar's end; only there while any is set. */
 function Clear({ chosen, onClear }: { chosen: ChosenFilters; onClear(): void }) {
 	const t = useTranslations("openings.filters");
 	if (!isFiltered(toFilters(chosen))) return null;
 	return (
-		<Button variant="ghost" track="clear-filters" onClick={onClear}>
+		<Button variant="ghost" track="clear-filters" onClick={onClear} className="ms-auto">
 			<X className="size-3.5" aria-hidden />
 			{t("clear")}
 		</Button>

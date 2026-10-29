@@ -69,7 +69,7 @@ export default async function ApplicantPage({
 				/>
 				<Skills skills={applicant.skills} />
 			</section>
-			<Inspector target={{ jobId: job.id, applicationId }} />
+			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
 		</>
 	);
 }

@@ -17,8 +17,8 @@ import { listOpenings } from "@/server/openings";
 
 /**
  * Every job open to candidates, from every company, latest published first, a page at a time,
- * narrowed by the filters in the URL (see openings/query.ts). Each leads to its public page,
- * where the candidate applies.
+ * narrowed by the filters in the URL (see openings/query.ts), as a Linear list under the navbar
+ * (Openings). Each leads to its public page, where the candidate applies.
  */
 export default async function OpeningsPage({
 	searchParams,
@@ -34,13 +34,10 @@ export default async function OpeningsPage({
 	const first = await listOpenings({ from: null, filters: toFilters(chosen) });
 
 	return (
-		<>
+		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
-			<section className="mx-auto flex max-w-5xl flex-col gap-6 px-8 py-8">
-				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-				<Openings initial={first} chosen={chosen} />
-			</section>
-		</>
+			<Openings initial={first} chosen={chosen} />
+		</div>
 	);
 }
 
@@ -67,12 +64,14 @@ async function nameChosen({
 	};
 }
 
+/** A place's option, named in the page's language; null for an id that names none of ours. */
 async function placeOption(id: string, locale: Locale): Promise<Option | null> {
 	const place = await models.locations.get(null, id);
 	if (place === null) return null;
 	return { value: place.id, label: locationLabel(chosenLocation(place), locale) };
 }
 
+/** A skill's option, named in the page's language; null for an id that names none of ours. */
 async function skillOption(id: string, locale: Locale): Promise<Option | null> {
 	const skill = await models.skills.get(null, id);
 	if (skill === null) return null;

@@ -1,15 +1,21 @@
 import { useTranslations } from "next-intl";
 
-import { CardSkeleton, PageSkeleton } from "@/components/common/skeletons";
+import { type SectionSkeleton, SettingsSkeleton } from "@/components/settings";
 
-/** The candidate's profile while it loads: who they are, their experience and links, their CVs. */
+/**
+ * The profile's sections while it loads, each with as many rows as it will show: who they are
+ * (photo, names, phone, city), their experience (years, skills), their work online (GitHub,
+ * LinkedIn, portfolio), and their CVs (one, and the drop zone).
+ */
+const SECTIONS: readonly SectionSkeleton[] = [
+	{ id: "about", rows: ["photo", "first", "last", "phone", "city"] },
+	{ id: "experience", rows: ["years", "skills"] },
+	{ id: "links", rows: ["github", "linkedin", "portfolio"] },
+	{ id: "cvs", rows: ["cv", "drop"] },
+];
+
+/** The candidate's profile while it loads: the page in its shape, as a settings page. */
 export default function Loading() {
 	const t = useTranslations("profile");
-	return (
-		<PageSkeleton crumbs={[{ label: t("title") }]}>
-			<CardSkeleton lines={3} />
-			<CardSkeleton lines={3} />
-			<CardSkeleton lines={2} />
-		</PageSkeleton>
-	);
+	return <SettingsSkeleton title={t("title")} label={t("loading")} sections={SECTIONS} />;
 }

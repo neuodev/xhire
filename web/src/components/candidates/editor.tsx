@@ -9,13 +9,14 @@ import { CvDetails, CvDrop, CvLink, pickedProblem } from "@/components/candidate
 import { type ProfileFieldStates, ProfileFields } from "@/components/candidates/profile";
 import { FIELD_SCHEMAS, type ProfileError, type ProfileForm } from "@/components/candidates/schema";
 import { Button } from "@/components/common/button";
-import { Section } from "@/components/common/section";
+import { SettingsSection } from "@/components/settings";
 import { type FieldState, useAutosave } from "@/hooks/autosave";
 import { addCv, removeCv, saveProfileField } from "@/server/candidates";
 
 /**
- * The candidate's profile on their profile page: the fields they filled in at onboarding, each
- * saving itself a moment after it changes (see useAutosave), with no form and no Save button.
+ * The candidate's profile on their profile page: the fields they filled in at onboarding, as
+ * Linear's account profile, a settings row each (ProfileFields' settings layout), each saving
+ * itself a moment after it changes (see useAutosave), with no form and no Save button.
  */
 export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 	const fields: ProfileFieldStates = {
@@ -29,11 +30,7 @@ export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 		linkedin: useProfileField("linkedin", defaults.linkedin),
 		portfolio: useProfileField("portfolio", defaults.portfolio),
 	};
-	return (
-		<div className="flex flex-col gap-6">
-			<ProfileFields fields={fields} />
-		</div>
-	);
+	return <ProfileFields fields={fields} layout="settings" />;
 }
 
 /**
@@ -53,14 +50,16 @@ function useProfileField<K extends keyof ProfileForm>(
 }
 
 /**
- * The candidate's CVs, newest first, each opening in a new tab and removable while another
- * remains; and a drop zone adding one as soon as it is picked.
+ * The candidate's CVs, as a settings section (components/settings.tsx): a row each, newest
+ * first, opening in a new tab and removable while another remains; then a row holding the drop
+ * zone, adding one as soon as it is picked.
  */
 export function CvList({ cvs }: { cvs: Cv[] }) {
 	const t = useTranslations("profile");
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
 	const [busy, setBusy] = useState(false);
 
+	/** Adds the CV picked, once it is a PDF we take; says what is wrong with it otherwise. */
 	async function pick(file: File | null) {
 		const found = pickedProblem(file);
 		setProblem(found);
@@ -74,22 +73,26 @@ export function CvList({ cvs }: { cvs: Cv[] }) {
 	}
 
 	return (
-		<Section title={t("cvs")}>
-			<ul className="flex flex-col divide-y divide-hairline rounded-sm border border-hairline">
-				{cvs.map((cv) => (
-					<CvRow key={cv.id} cv={cv} removable={cvs.length > 1} />
-				))}
-			</ul>
-			<CvDrop file={null} problem={problem} onPick={pick} disabled={busy} />
-		</Section>
+		<SettingsSection title={t("cvs")}>
+			{cvs.map((cv) => (
+				<CvRow key={cv.id} cv={cv} removable={cvs.length > 1} />
+			))}
+			<li className="p-3">
+				<CvDrop file={null} problem={problem} onPick={pick} disabled={busy} />
+			</li>
+		</SettingsSection>
 	);
 }
 
-/** One CV: its name, opening the PDF; its size and when it was added; and removing it. */
+/**
+ * One CV's row, as tall as a settings row (60px): its name, opening the PDF; its size and when it
+ * was added; and removing it.
+ */
 function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	const t = useTranslations("profile");
 	const [busy, setBusy] = useState(false);
 
+	/** Removes the CV, the button waiting until it is gone. */
 	async function remove() {
 		setBusy(true);
 		await removeCv(cv.id);
@@ -97,10 +100,10 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	}
 
 	return (
-		<li className="flex items-center gap-3 px-4 py-3">
+		<li className="flex min-h-15 items-center gap-3 px-4 py-3">
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
 			<div className="flex min-w-0 flex-1 flex-col">
-				<CvLink id={cv.id} name={cv.name} className="text-body-md text-ink" />
+				<CvLink id={cv.id} name={cv.name} className="text-ui-label text-ink" />
 				<CvDetails cv={cv} />
 			</div>
 			<Button
