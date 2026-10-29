@@ -22,6 +22,11 @@ services:
       context: .
       dockerfile: r2dev/Dockerfile
     image: xhire-r2dev
+    # The image is only ever built here, never published: without this, naming it makes
+    # `up` try to pull xhire-r2dev from Docker Hub first, which is denied. `never` skips the
+    # pull and still builds the image when it is missing; `build` would rebuild it on every
+    # `up`. After changing r2dev/, rebuild it with `docker compose up --build r2dev`.
+    pull_policy: never
     container_name: xhire-r2dev
     restart: unless-stopped
     environment:
