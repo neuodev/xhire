@@ -3,6 +3,7 @@ import { bundled, cleanUp, FIRST_COMMIT, type TestCommit } from "@test/git";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type Repository, withBundle } from "@/activities/assessment/repository";
+import { TITLE_CHARACTERS } from "@/assessment/criteria";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 
 /** The local bucket the archive is read from. */
@@ -64,14 +65,15 @@ describe("withBundle", () => {
 		expect(texts?.map(({ path }) => path)).toEqual(["a.ts", "b.ts"]);
 	});
 
-	it("logs the commits, newest first, with what each changed, their bodies cut", async () => {
+	it("logs the commits, newest first, with what each changed, their headlines and bodies cut", async () => {
+		const headline = `fix: ${"h".repeat(TITLE_CHARACTERS)}`;
 		const body = "y".repeat(COMMIT_BODY_CHARACTERS + 1);
 
 		const history = await inBundle(
 			[
 				{ message: "feat: limit requests", files: { "src/index.ts": "a\nb\n" } },
 				{
-					message: `fix: refill per second\n\n${body}`,
+					message: `${headline}\n\n${body}`,
 					files: { "src/index.ts": "a\nc\n", "logo.png": new Uint8Array([0, 1]) },
 				},
 			],
@@ -82,7 +84,7 @@ describe("withBundle", () => {
 			count: 2,
 			commits: [
 				{
-					headline: "fix: refill per second",
+					headline: `${headline.slice(0, TITLE_CHARACTERS - 1)}…`,
 					body: `${body.slice(0, COMMIT_BODY_CHARACTERS - 1)}…`,
 					committedAt: (FIRST_COMMIT + 1) * MS_PER_SECOND,
 					additions: 1,

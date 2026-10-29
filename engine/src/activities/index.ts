@@ -18,6 +18,7 @@ export {
 	archiveIssues,
 	archiveRepository,
 	assignAssessment,
+	judgeSubmission,
 	markAssessmentDormant,
 	readSubmission,
 	sendAssessmentEmail,

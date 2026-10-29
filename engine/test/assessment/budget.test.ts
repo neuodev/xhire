@@ -1,0 +1,71 @@
+import { issue, pullRequest, submission } from "@test/assessment/fixtures";
+import { commit } from "@test/github/fixtures";
+import { MAX_CHECK_LENGTH, MAX_CHECKS, MAX_INSTRUCTIONS_LENGTH } from "@xhire/db/schemas";
+import { describe, expect, it } from "vitest";
+
+import { fileCharacters, type Unread } from "@/assessment/budget";
+import {
+	CONTEXT_CHARACTERS,
+	DESCRIPTION_CHARACTERS,
+	FILE_CHARACTERS,
+	FILE_OVERHEAD_CHARACTERS,
+	TITLE_CHARACTERS,
+} from "@/assessment/criteria";
+import { QUESTIONS } from "@/assessment/questions";
+import { stateOf } from "@/assessment/state";
+import type { Submission } from "@/assessment/submission";
+import {
+	COMMIT_BODY_CHARACTERS,
+	MAX_COMMITS,
+	MAX_ISSUES,
+	MAX_PULL_REQUESTS,
+	MAX_TREE_PATHS,
+} from "@/github/criteria";
+
+/** A long path in a deep tree, in characters: the tree lists its paths uncut. */
+const PATH_CHARACTERS = 60;
+
+/** The submission with its files left out. */
+function unread({ files: _, unread: __, ...rest }: Submission): Unread {
+	return rest;
+}
+
+/** The characters the request takes: its text and its questions as sent. */
+function request(full: Submission): number {
+	return stateOf(full).length + JSON.stringify(QUESTIONS.render(full)).length;
+}
+
+/** The submission, every limit on what Clef reads of it reached. */
+function largest(): Submission {
+	const text = (length: number) => "x".repeat(length);
+	const titled = { title: text(TITLE_CHARACTERS), body: text(DESCRIPTION_CHARACTERS) };
+	return submission({
+		instructions: text(MAX_INSTRUCTIONS_LENGTH),
+		rubric: Array.from({ length: MAX_CHECKS }, () => text(MAX_CHECK_LENGTH)),
+		paths: Array.from({ length: MAX_TREE_PATHS }, () => text(PATH_CHARACTERS)),
+		commits: Array.from({ length: MAX_COMMITS }, () => ({
+			...commit(text(TITLE_CHARACTERS)),
+			body: text(COMMIT_BODY_CHARACTERS),
+		})),
+		pullRequests: Array.from({ length: MAX_PULL_REQUESTS }, () => pullRequest(titled)),
+		issues: Array.from({ length: MAX_ISSUES }, () => issue(titled)),
+	});
+}
+
+describe("fileCharacters", () => {
+	it("leaves the files the window the text and questions do not take, to the character", () => {
+		const base = submission();
+		const path = "src/limiter.ts";
+		const size = fileCharacters(unread(base)) - path.length - FILE_OVERHEAD_CHARACTERS;
+		const filled = { ...base, files: [{ path, text: "x".repeat(size), bytes: size }] };
+
+		expect(request(filled)).toBeLessThanOrEqual(CONTEXT_CHARACTERS);
+		expect(request(filled)).toBeGreaterThan(CONTEXT_CHARACTERS - FILE_OVERHEAD_CHARACTERS);
+	});
+
+	it("leaves the files room for a whole cut file even with every limit reached", () => {
+		expect(fileCharacters(unread(largest()))).toBeGreaterThanOrEqual(
+			PATH_CHARACTERS + FILE_CHARACTERS + FILE_OVERHEAD_CHARACTERS,
+		);
+	});
+});
