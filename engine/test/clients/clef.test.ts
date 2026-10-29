@@ -38,17 +38,15 @@ afterEach(() => {
 
 describe("ask", () => {
 	it("asks Clef on Workers AI and returns each question's probabilities, and the tokens used", async () => {
-		const fetch = respond(
-			200,
-			answered({
-				relevance: {
-					type: "choice",
-					choice: "same-role",
-					probabilities: { unrelated: 0.1, "same-role": 0.9 },
-					confidence: 0.8,
-				},
-			}),
-		);
+		const body = answered({
+			relevance: {
+				type: "choice",
+				choice: "same-role",
+				probabilities: { unrelated: 0.1, "same-role": 0.9 },
+				confidence: 0.8,
+			},
+		});
+		const fetch = respond(200, body);
 
 		const asked = await ask({
 			state: "# Job\n\nBackend Engineer",
@@ -59,6 +57,7 @@ describe("ask", () => {
 		expect(asked).toEqual({
 			answers: { relevance: { unrelated: 0.1, "same-role": 0.9 } },
 			tokens: { inputTokens: 154, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 },
+			output: JSON.stringify(body),
 		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(

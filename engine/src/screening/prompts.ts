@@ -13,7 +13,8 @@
  *   - the schema the model answered in (`schemaKey`): the questions Clef answered, or the JSON
  *     schema Claude did;
  *   - for Claude, the whole request as it was sent (`requestKey`): the system prompt, the
- *     conversation, the tools and the schema.
+ *     conversation, the tools and the schema;
+ *   - for Clef, its response as it came back (`answerKey`), once it answers.
  */
 
 /** The extension of a prompt's text. */
@@ -24,6 +25,9 @@ const SCHEMA_EXTENSION = ".schema.json";
 
 /** The extension of a whole request, as sent. */
 const REQUEST_EXTENSION = ".request.json";
+
+/** The extension of what a model answered. */
+const ANSWER_EXTENSION = ".json";
 
 /** A part of a key: letters, digits, ".", "_" and "-", as a GitHub repository's name is. */
 const PART = /^[A-Za-z0-9._-]+$/u;
@@ -57,6 +61,14 @@ export function schemaKey(prompt: string): string {
  */
 export function requestKey(prompt: string): string {
 	return sibling(prompt, REQUEST_EXTENSION);
+}
+
+/**
+ * The key of what the model answered to the request whose text is under `prompt` (a promptKey):
+ *   answerKey("prompts/0b6f…/github/pick.txt") → prompts/0b6f…/github/pick.json
+ */
+export function answerKey(prompt: string): string {
+	return sibling(prompt, ANSWER_EXTENSION);
 }
 
 /** The prompt's key, its text's extension swapped for `extension`. */

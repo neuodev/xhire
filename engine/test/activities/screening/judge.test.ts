@@ -31,7 +31,7 @@ const questions: ClefQuestions = {
 };
 
 describe("judge", () => {
-	it("asks Clef over the text, keeps the text and the questions, and answers with the request", async () => {
+	it("asks Clef over the text, keeps what it read and answered, and answers with the request", async () => {
 		const requests = mockClef({ seniority: { senior: 0.8, mid: 0.2 } });
 
 		const judged = await judge({ prompt: "prompts/0b6f/cv.txt", state: "# Job", questions });
@@ -53,6 +53,11 @@ describe("judge", () => {
 		const schema = text("prompts/0b6f/cv.schema.json");
 		if (schema === null) throw new Error("The questions were not kept");
 		expect(JSON.parse(schema)).toEqual(questions);
+		const output = text("prompts/0b6f/cv.json");
+		if (output === null) throw new Error("Clef's response was not kept");
+		expect(JSON.parse(output)).toMatchObject({
+			result: { answers: { seniority: { choice: "senior", probabilities: { senior: 0.8 } } } },
+		});
 		expect(requests).toEqual([{ model: "clef", state: "# Job", questions, images: [] }]);
 	});
 
@@ -66,6 +71,7 @@ describe("judge", () => {
 		await expect(judging).rejects.toMatchObject({ type: "ClefRequestRejected" });
 		expect(text("prompts/0b6f/failed.txt")).toBe("# Job");
 		expect(text("prompts/0b6f/failed.schema.json")).not.toBeNull();
+		expect(text("prompts/0b6f/failed.json")).toBeNull();
 	});
 
 	it("neither asks nor keeps anything with no question", async () => {
@@ -76,6 +82,7 @@ describe("judge", () => {
 		expect(judged).toEqual({ answers: {}, prompt: null, request: null });
 		expect(text("prompts/0b6f/none.txt")).toBeNull();
 		expect(text("prompts/0b6f/none.schema.json")).toBeNull();
+		expect(text("prompts/0b6f/none.json")).toBeNull();
 		expect(requests).toEqual([]);
 	});
 });

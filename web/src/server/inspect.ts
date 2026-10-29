@@ -44,7 +44,7 @@ export type InspectedRecord = { id: string; value: unknown };
  *   prompt   .txt           the text the model read
  *   schema   .schema.json   the schema it answered in (Clef's questions, Claude's JSON schema)
  *   request  .request.json  Claude's whole request, as sent
- *   answer   .json          what came of it (an interview's plan)
+ *   answer   .json          what came of it (Clef's response, an interview's plan)
  *   other    anything else, listed with its size only
  */
 export type FilePart = "prompt" | "schema" | "request" | "answer" | "other";

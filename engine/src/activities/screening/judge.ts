@@ -2,14 +2,14 @@ import type { ClefQuestions } from "@xhire/common";
 
 import { type Answers, ask, CLEF } from "@/clients/clef";
 import { putObject } from "@/clients/r2";
-import { schemaKey } from "@/screening/prompts";
+import { answerKey, schemaKey } from "@/screening/prompts";
 import type { ModelRequest } from "@/screening/screened";
 
 /**
  * Asking Clef for a screening, as every judging activity does: the questions over the text,
  * and the text kept in the bucket, under the key the workflow names (screening/prompts.ts),
  * so a report holds the key, not the text. The questions, Clef's schema, are kept next to it
- * (`schemaKey`).
+ * (`schemaKey`), and so is Clef's response once it answers (`answerKey`).
  */
 
 /**
@@ -25,8 +25,8 @@ export type Judgement = {
 /** How the text Clef read is stored. */
 const PROMPT_TYPE = "text/plain; charset=utf-8";
 
-/** How the questions Clef answered are stored. */
-const SCHEMA_TYPE = "application/json";
+/** How the questions and Clef's response are stored. */
+const JSON_TYPE = "application/json";
 
 /** The indent the stored questions are written with, for a person to read them. */
 const JSON_INDENT = 2;
@@ -36,8 +36,8 @@ const encoder = new TextEncoder();
 /**
  * Stores the text (`state`) under `prompt` and the questions next to it, then asks Clef the
  * questions over the text: stored first, so a request Clef refuses or fails is kept for
- * debugging too. With no question, neither: the answers are empty, nothing is stored, and
- * nothing is spent.
+ * debugging too; its response follows once it answers. With no question, the answers are empty,
+ * and nothing is stored or spent.
  */
 export async function judge({
 	prompt,
@@ -56,8 +56,13 @@ export async function judge({
 	const schema = JSON.stringify(questions, null, JSON_INDENT);
 	await Promise.all([
 		putObject({ key: prompt, bytes: encoder.encode(state), contentType: PROMPT_TYPE }),
-		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: SCHEMA_TYPE }),
+		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
 	]);
-	const { answers, tokens } = await ask({ state, questions, images });
+	const { answers, tokens, output } = await ask({ state, questions, images });
+	await putObject({
+		key: answerKey(prompt),
+		bytes: encoder.encode(output),
+		contentType: JSON_TYPE,
+	});
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }
