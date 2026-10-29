@@ -12,14 +12,7 @@
  *     ◇  card     ◇
  */
 
-/** The angle the cards' edges run at in 2:1 dimetric view: a slope of 1/2, atan(1/2) ≈ 26.57°. */
-const ISO_ANGLE = Math.atan(1 / 2);
-
-/** How much of a flat length an edge keeps across the picture: cos 26.57° ≈ 0.8944. */
-const ISO_ACROSS = Math.cos(ISO_ANGLE);
-
-/** How much of a flat length an edge keeps down the picture: sin 26.57° ≈ 0.4472. */
-const ISO_DOWN = Math.sin(ISO_ANGLE);
+import { layDown } from "@/components/common/isometric";
 
 /** Where the cards are centred across the picture, in its units. */
 const MIDDLE = 46;
@@ -42,7 +35,7 @@ const CARDS = [
 ];
 
 /**
- * A card, drawn flat around the origin for isometric() to lay down: 44 wide and 30 deep, its
+ * A card, drawn flat around the origin for layDown() to lay on the floor: 44 wide and 30 deep, its
  * corners rounded by 6. Laid down, it reaches 29.95 to each side of its middle and 14.98 above
  * and below it: the half-diagonal less what the rounding cuts off, turned by the angle.
  *   (22 + 15 − 6 × (2 − √2)) × 0.8944 ≈ 33.49 × 0.8944 ≈ 29.95 across
@@ -69,12 +62,12 @@ const WIDTH = 77;
 const HEIGHT = 89;
 
 /**
- * The transform laying a shape drawn flat around the origin down on the floor at (MIDDLE, y):
- * its x runs down to the right and its y down to the left, both at the slope of 1/2.
+ * The transform laying a shape drawn flat around the origin on the floor at (MIDDLE, y), as
+ * layDown() does it.
  *   (10, 0) → (46 + 8.94, y + 4.47); (0, 10) → (46 − 8.94, y + 4.47)
  */
 function isometric(y: number): string {
-	return `matrix(${ISO_ACROSS} ${ISO_DOWN} ${-ISO_ACROSS} ${ISO_DOWN} ${MIDDLE} ${y})`;
+	return layDown({ x: MIDDLE, y });
 }
 
 /**

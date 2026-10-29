@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
+import { decodeCursor, pageOf } from "@/cursor";
 import { batch, db } from "@/db";
 import {
 	AGENT_BLOCK_KINDS,
@@ -15,6 +16,10 @@ import {
 	AgentSessionSchema,
 	type NewAgentSession,
 } from "@/schemas/agents";
+import { CursorSchema, type Page } from "@/schemas/page";
+
+/** What a page of sessions' cursor holds: the last session's sort keys (see Agents.sessions). */
+const SessionCursorSchema = z.strictObject({ updatedAt: z.number().int(), id: z.uuid() });
 
 /**
  * A recruiter's sessions with our agent, and the events of each. The workflow running a session
@@ -53,26 +58,97 @@ export class Agents {
 		return AgentSessionSchema.parse(row);
 	}
 
-	/** The recruiter's latest sessions, the one with the latest event first, up to `limit`. */
+	/**
+	 * A page of the recruiter's sessions, the one with the latest event first (ties by id), up to
+	 * `limit`: the first with `after` null, then each after the cursor the one before it gave
+	 * (schemas/page.ts). The cursor is the last session's (updatedAt, id), so the next page starts
+	 * at the sessions strictly after it in that order:
+	 *   last of the page at (900, "b") → next: updatedAt < 900, or updatedAt = 900 and id > "b"
+	 * A session that moves while the recruiter scrolls rises to the top, out of the pages still to
+	 * come, rather than showing twice.
+	 */
 	async sessions({
 		orgId,
 		userId,
 		limit,
+		after,
 	}: {
 		orgId: OrgId;
 		userId: UserId;
 		limit: number;
-	}): Promise<AgentSession[]> {
+		after: string | null;
+	}): Promise<Page<AgentSession>> {
+		const from =
+			after === null ? null : decodeCursor(SessionCursorSchema, CursorSchema.parse(after));
 		const rows = await db
 			.selectFrom("agentSessions")
 			.selectAll()
 			.where("orgId", "=", orgId)
 			.where("userId", "=", userId)
+			.$call((query) => {
+				if (from === null) return query;
+				return query.where((eb) =>
+					eb.or([
+						eb("updatedAt", "<", from.updatedAt),
+						eb.and([eb("updatedAt", "=", from.updatedAt), eb("id", ">", from.id)]),
+					]),
+				);
+			})
 			.orderBy("updatedAt", "desc")
 			.orderBy("id")
-			.limit(limit)
+			.limit(limit + 1)
 			.execute();
-		return z.array(AgentSessionSchema).parse(rows);
+		return pageOf({
+			rows: z.array(AgentSessionSchema).parse(rows),
+			limit,
+			keysOf: ({ updatedAt, id }) => ({ updatedAt, id }),
+		});
+	}
+
+	/**
+	 * The recruiter's latest session to carry on with, the one with the latest event first, as
+	 * sessions() lists them, but not one whose last event is an error: a turn that failed, which
+	 * the agent's panel would otherwise open on after every reload. A session with no events yet
+	 * counts. Null when they have none to carry on with.
+	 *   [failed at 9, fine at 8] → the one at 8;  [failed only] → null
+	 */
+	async resumable({
+		orgId,
+		userId,
+	}: {
+		orgId: OrgId;
+		userId: UserId;
+	}): Promise<AgentSession | null> {
+		const row = await db
+			.selectFrom("agentSessions as session")
+			.selectAll("session")
+			.where("session.orgId", "=", orgId)
+			.where("session.userId", "=", userId)
+			.where(({ not, exists, selectFrom }) =>
+				not(
+					exists(
+						selectFrom("agentEvents as last")
+							.select("last.id")
+							.whereRef("last.sessionId", "=", "session.id")
+							.where("last.kind", "=", "error")
+							.where(({ eb, selectFrom: inner }) =>
+								eb(
+									"last.seq",
+									"=",
+									inner("agentEvents as each")
+										.select(({ fn }) => fn.max("each.seq").as("seq"))
+										.whereRef("each.sessionId", "=", "session.id"),
+								),
+							),
+					),
+				),
+			)
+			.orderBy("session.updatedAt", "desc")
+			.orderBy("session.id")
+			.limit(1)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return AgentSessionSchema.parse(row);
 	}
 
 	/** Names the session, as the history lists it. */

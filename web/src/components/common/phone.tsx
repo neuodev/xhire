@@ -11,6 +11,8 @@ type Props = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defa
 	onChange: (value: string) => void;
 	/** For a field that saves itself: true shows a spinner at the end of the number (see Input). */
 	saving?: boolean;
+	/** For a field that saves itself: true shows a check there once it has just saved. */
+	saved?: boolean;
 };
 
 /**

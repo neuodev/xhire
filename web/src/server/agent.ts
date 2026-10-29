@@ -3,8 +3,10 @@
 import {
 	type AgentEvent,
 	type AgentSession,
+	CursorSchema,
 	type JobSnapshot,
 	models,
+	type Page,
 	toJobSnapshot,
 } from "@xhire/db/worker";
 import { type AgentArgs, AgentMessageSchema } from "@xhire/workflows";
@@ -65,23 +67,30 @@ export async function decideForAgent(input: z.input<typeof DecisionSchema>): Pro
 	});
 }
 
-/** The most sessions the history lists. */
-const HISTORY_LIMIT = 30;
+/** How many sessions a page of the history holds: about a screen of the menu's rows and more. */
+const HISTORY_PAGE = 20;
 
-/** The recruiter's latest sessions, the one with the latest event first. */
-export async function agentSessions(): Promise<AgentSession[]> {
+/**
+ * A page of the recruiter's sessions, the one with the latest event first: the first with
+ * `after` null, then each after the cursor the page before gave (Page, scrolled on with
+ * usePages).
+ */
+export async function agentSessions(after: string | null): Promise<Page<AgentSession>> {
 	const recruiter = await requireRecruiter();
-	return models.agents.sessions({ ...recruiter, limit: HISTORY_LIMIT });
+	const cursor = CursorSchema.nullable().parse(after);
+	return models.agents.sessions({ ...recruiter, limit: HISTORY_PAGE, after: cursor });
 }
 
 /**
- * The recruiter's latest session and what D1 keeps of it, for the agent floating over their pages
- * to carry on with; null before their first.
+ * The recruiter's latest session and what D1 keeps of it, for the agent's panel beside their
+ * pages to carry on with: the one with the latest event, but not one whose last turn failed
+ * (models.agents.resumable), which would open on its error after every reload. Null before their
+ * first, or while every session they have ended failing, and the panel starts a new one.
  */
 export async function latestAgentSession(): Promise<{ id: string; read: AgentRead } | null> {
 	const recruiter = await requireRecruiter();
-	const [latest] = await models.agents.sessions({ ...recruiter, limit: 1 });
-	if (latest === undefined) return null;
+	const latest = await models.agents.resumable(recruiter);
+	if (latest === null) return null;
 	return { id: latest.id, read: await readAgent(latest.id, 0) };
 }
 

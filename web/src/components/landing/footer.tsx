@@ -7,8 +7,8 @@ import { SECTIONS } from "@/components/landing/header";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
 
-/** The inbox visitors write to. */
-const SUPPORT = "support@xhire.net";
+/** The inbox visitors write to, and recruiters to add credit (components/billing/credit.tsx). */
+export const SUPPORT = "support@xhire.net";
 
 /** A footer link: where it goes, what it reads, and its analytics id. */
 type Item = { href: string; label: string; track: string };

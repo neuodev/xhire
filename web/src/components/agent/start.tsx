@@ -1,7 +1,7 @@
 "use client";
 
 import { route } from "@xhire/common";
-import type { AgentSession } from "@xhire/db/schemas";
+import type { AgentSession, Page } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -25,8 +25,11 @@ export function NewSession({ sessionId, welcome }: { sessionId: string; welcome:
 	);
 }
 
-/** What a new session shows before its first message: what the agent does, then the history. */
-export function Welcome({ sessions }: { sessions: AgentSession[] }) {
+/**
+ * What a new session shows before its first message: what the agent does, then the history, from
+ * its first page (`first`).
+ */
+export function Welcome({ first }: { first: Page<AgentSession> }) {
 	const t = useTranslations("agent");
 	return (
 		<div className="flex flex-col gap-10 py-12">
@@ -34,7 +37,7 @@ export function Welcome({ sessions }: { sessions: AgentSession[] }) {
 				<h1 className="text-heading-lg text-ink">{t("heading")}</h1>
 				<p className="text-body-lg text-body">{t("intro")}</p>
 			</header>
-			<History sessions={sessions} />
+			<History first={first} />
 		</div>
 	);
 }

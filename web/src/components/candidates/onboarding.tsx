@@ -94,5 +94,6 @@ function bind<K extends keyof ProfileForm>(
 		onChange: (value) => form.set(field, value),
 		error: form.errors[field],
 		saving: false,
+		saved: false,
 	};
 }

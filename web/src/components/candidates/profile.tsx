@@ -211,6 +211,7 @@ function TextField({
 				placeholder={t(`placeholders.${name}`)}
 				aria-invalid={state.error !== undefined}
 				saving={state.saving}
+				saved={state.saved}
 			/>
 		</FieldFrame>
 	);
@@ -243,6 +244,7 @@ function PhoneField({ layout, state }: { layout: FieldsLayout; state: FieldState
 				placeholder={t("placeholders.phone")}
 				aria-invalid={state.error !== undefined}
 				saving={state.saving}
+				saved={state.saved}
 			/>
 		</FieldFrame>
 	);
@@ -273,6 +275,7 @@ function ExperienceField({ layout, state }: { layout: FieldsLayout; state: Field
 					placeholder={t("placeholders.experience")}
 					aria-invalid={state.error !== undefined}
 					saving={state.saving}
+					saved={state.saved}
 				/>
 			</div>
 		</FieldFrame>
@@ -308,6 +311,7 @@ function SkillsField({
 				placeholder={t("placeholders.skills")}
 				invalid={state.error !== undefined}
 				saving={state.saving}
+				saved={state.saved}
 			/>
 		</FieldFrame>
 	);
@@ -338,6 +342,7 @@ function PlaceField({
 				placeholder={t("placeholders.location")}
 				invalid={state.error !== undefined}
 				saving={state.saving}
+				saved={state.saved}
 			/>
 		</FieldFrame>
 	);

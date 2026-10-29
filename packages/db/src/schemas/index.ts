@@ -14,6 +14,7 @@ export * from "@/schemas/interviews";
 export * from "@/schemas/jobs";
 export * from "@/schemas/linkedin";
 export * from "@/schemas/locations";
+export * from "@/schemas/page";
 export * from "@/schemas/posts";
 export * from "@/schemas/questions";
 export * from "@/schemas/screenings";

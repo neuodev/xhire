@@ -1,41 +1,60 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { Spinner } from "@/components/common/spinner";
 import type { SaveStatus } from "@/hooks/autosave";
 
 /**
+ * How everything that saves itself says where it stands, the same everywhere: a spinner while it
+ * saves, a check once it has, both grey and their words for screen readers and on hover; and,
+ * once a save failed, the words in red, as the writer must act. A form's note in its navbar
+ * (SaveNote) and a field's mark inside its input (SaveMark) alike.
+ */
+
+/**
  * Where a form saving itself stands (useFormAutosave), in its page's navbar: quiet until there is
- * something to say, and red once a save failed, as it needs the writer to act.
- *   "idle" → nothing;  "saving" → "Saving";  "saved" → "Saved";  "failed" → "Couldn't save"
+ * something to say.
+ *   "idle" → nothing;  "saving" → ⟳;  "saved" → ✓;  "failed" → "Couldn't save"
  */
 export function SaveNote({ status }: { status: SaveStatus }) {
 	const t = useTranslations("autosave.note");
 	if (status === "idle") return null;
+	if (status === "failed")
+		return (
+			<span role="status" className="text-body-sm text-error">
+				{t("failed")}
+			</span>
+		);
 	return (
-		<span
-			role="status"
-			data-status={status}
-			className="text-body-sm text-mute data-[status=failed]:text-error"
-		>
-			{t(status)}
+		<span role="status" title={t(status)} className="flex size-7 items-center justify-center">
+			<SaveIcon saving={status === "saving"} />
+			<span className="sr-only">{t(status)}</span>
 		</span>
 	);
 }
 
+/** The icon of a save: the spinner while it runs, the check once it is done; 14px, grey. */
+function SaveIcon({ saving }: { saving: boolean }) {
+	if (saving) return <Spinner className="size-3.5 text-mute" />;
+	return <Check className="size-3.5 text-mute" aria-hidden />;
+}
+
 /**
- * The spinner inside an input whose value saves itself (see useAutosave), at the end of the
- * text, while it saves. The input holding it is `relative`, with room at its end (pe-9). It sits
- * on the input's first line, so an input that grows (a list of skills) keeps it at the top.
+ * The mark inside an input whose value saves itself (see useAutosave), at the end of the text: the
+ * spinner while it saves, then the check for a moment once it has (`saved`, see SAVED_SHOWN_MS);
+ * nothing otherwise. The input holding it is `relative`, with room at its end (pe-9). It sits on
+ * the input's first line, so an input that grows (a list of skills) keeps it at the top.
  */
-export function SavingSpinner({ show }: { show: boolean }) {
-	const t = useTranslations("autosave");
-	if (!show) return null;
+export function SaveMark({ saving, saved }: { saving: boolean; saved: boolean }) {
+	const t = useTranslations("autosave.note");
+	if (!saving && !saved) return null;
+	const words = t(saving ? "saving" : "saved");
 	return (
-		<span role="status" className="pointer-events-none absolute end-3 top-2.5">
-			<LoaderCircle className="size-4 animate-spin text-mute" aria-hidden />
-			<span className="sr-only">{t("saving")}</span>
+		<span role="status" title={words} className="pointer-events-none absolute end-3 top-2.5">
+			<SaveIcon saving={saving} />
+			<span className="sr-only">{words}</span>
 		</span>
 	);
 }

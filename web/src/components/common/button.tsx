@@ -1,7 +1,8 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
+
+import { Spinner } from "@/components/common/spinner";
 
 /**
  * DESIGN.md's buttons, every one fully rounded. The size picks the scale, the app's sizes
@@ -67,16 +68,16 @@ export function Button({
 			aria-busy={busy}
 			{...props}
 		>
-			<Spinner show={busy} />
+			<BusySpinner show={busy} />
 			{children}
 		</button>
 	);
 }
 
-/** The loader a busy button spins before its label; nothing while it is not busy. */
-function Spinner({ show }: { show: boolean }) {
+/** The spinner a busy button shows before its label (common/spinner.tsx); nothing while idle. */
+function BusySpinner({ show }: { show: boolean }) {
 	if (!show) return null;
-	return <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />;
+	return <Spinner className="size-4 shrink-0" />;
 }
 
 /** A link styled as a button, for navigation; Button is for actions. */

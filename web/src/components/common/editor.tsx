@@ -93,11 +93,16 @@ export function Editor({
 		editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
 	}, [editor, value]);
 
+	/**
+	 * A document's text runs down to the page's foot, as Linear's description does: the editor
+	 * takes the height its parent leaves it (DocumentBody), so a click anywhere under the text
+	 * puts the cursor in it.
+	 */
 	if (look === "document")
 		return (
-			<div>
+			<div className="flex flex-1 flex-col">
 				<SelectionToolbar editor={editor} />
-				<EditorContent editor={editor} />
+				<EditorContent editor={editor} className="flex flex-1 flex-col" />
 			</div>
 		);
 	return (
@@ -111,10 +116,13 @@ export function Editor({
 	);
 }
 
-/** The editable text's style, by look: Markdown's own, padded in a field's box, bare as a document. */
+/**
+ * The editable text's style, by look: Markdown's own, padded in a field's box, bare as a
+ * document, where it grows into the height left under the title (at least 240px).
+ */
 const EDITABLE: Record<Look, string> = {
 	field: `${TEXT.field} min-h-40 px-3 py-2 focus:outline-none`,
-	document: `${TEXT.document} min-h-60 focus:outline-none`,
+	document: `${TEXT.document} min-h-60 flex-1 focus:outline-none`,
 };
 
 /** A field's toolbar, along its top: always there, a blank strip until the editor is ready. */
