@@ -15,6 +15,8 @@ import {
 	type AssignedAssessment,
 	AssignedAssessmentSchema,
 	GITHUB_REPOSITORY,
+	type GradedAssessment,
+	GradedAssessmentSchema,
 } from "@/schemas/assessments";
 
 /** Candidates' submissions for their job's assessment, held by Assessments. */
@@ -82,6 +84,20 @@ export class Submissions {
 			submission: AssessmentSubmissionSchema.parse(submission),
 			assessment: AssignedAssessmentSchema.parse({ title, instructions, durationMinutes }),
 		};
+	}
+
+	/** What the application's submission is graded against; null before the assessment is assigned. */
+	async graded(applicationId: string): Promise<GradedAssessment | null> {
+		const row = await db
+			.selectFrom("assessmentSubmissions")
+			.innerJoin("applications", "applications.id", "assessmentSubmissions.applicationId")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("assessments", "assessments.id", "jobs.assessmentId")
+			.select(["assessments.instructions", "assessments.rubric"])
+			.where("assessmentSubmissions.applicationId", "=", z.uuid().parse(applicationId))
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return GradedAssessmentSchema.parse(row);
 	}
 
 	/**

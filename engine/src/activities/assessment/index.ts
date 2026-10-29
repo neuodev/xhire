@@ -5,17 +5,25 @@ import { GITHUB_REPOSITORY, models } from "@xhire/db/node";
 import { type ReminderLine, renderEmail } from "@xhire/email";
 import { z } from "zod";
 
+import { withBundle } from "@/activities/assessment/repository";
+import { TimeSchema } from "@/activities/github/schema";
 import { bundle } from "@/assessment/bundle";
+import { fileCharacters, pack, readable } from "@/assessment/pack";
+import type { Issue, PullRequest, Submission } from "@/assessment/submission";
 import { readContact, readOrganizationName } from "@/clients/clerk";
 import { rest } from "@/clients/github";
-import { putObject } from "@/clients/r2";
+import { getObject, putObject } from "@/clients/r2";
 import { config } from "@/config";
+import { MAX_ISSUES, MAX_PULL_REQUESTS, PULL_REQUEST_BODY_CHARACTERS } from "@/github/criteria";
+import { listing, treeFacts } from "@/github/tree";
+import { cut } from "@/screening/job";
 
 /**
  * The assessment activities, each one step of the application workflow: assigning the assessment
  * and emailing the candidate their invitation, reminders and receipt, in the language they use,
- * marking their submission dormant once the reminders give up, and archiving the repository they
- * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json.
+ * marking their submission dormant once the reminders give up, archiving the repository they
+ * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json,
+ * and reading that archive back to evaluate it.
  */
 
 /**
@@ -155,6 +163,87 @@ export async function archiveIssues(applicationId: string): Promise<void> {
 			contentType: JSON_TYPE,
 		}),
 	]);
+}
+
+/** An archived issue's fields that evaluating reads, of the many GitHub's REST API lists. */
+const IssueFieldsSchema = z.object({
+	number: z.int(),
+	title: z.string(),
+	body: z.string().nullable(),
+	state: z.enum(["open", "closed"]),
+	created_at: TimeSchema,
+});
+
+/** An archived issue as Clef reads it, its description cut at PULL_REQUEST_BODY_CHARACTERS. */
+function issue({ body, created_at, ...fields }: z.infer<typeof IssueFieldsSchema>): Issue {
+	return {
+		...fields,
+		body: body === null ? null : cut(body, PULL_REQUEST_BODY_CHARACTERS),
+		createdAt: created_at,
+	};
+}
+
+/** An archived issue, read as Clef reads it. */
+const IssueSchema = IssueFieldsSchema.transform(issue);
+
+/** An archived pull request, read as Clef reads it, merged when GitHub says when it was. */
+const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nullable() }).transform(
+	({ merged_at, ...fields }): PullRequest => ({ ...issue(fields), merged: merged_at !== null }),
+);
+
+/**
+ * The submission, read from its archive to evaluate: the job's assessment's instructions and
+ * rubric; the repository's tree, and as many of its files as Clef's window holds once those are
+ * in, the others never read (assessment/pack.ts); its latest commits, pull requests and issues,
+ * and how many there are. Null when the archive holds no repository, as of one gone private
+ * before it was archived. An application with no assessment assigned fails without retry.
+ */
+export async function readSubmission(applicationId: string): Promise<Submission | null> {
+	const [graded, pullRequests, issues] = await Promise.all([
+		models.assessments.submissions.graded(applicationId),
+		readArchived(archiveKey(applicationId, "pulls.json"), PullRequestSchema),
+		readArchived(archiveKey(applicationId, "issues.json"), IssueSchema),
+	]);
+	if (graded === null)
+		throw ApplicationFailure.nonRetryable(
+			`Application ${applicationId} has no assessment assigned`,
+			"AssessmentNotAssigned",
+		);
+	const key = archiveKey(applicationId, "repo.bundle");
+	const signal = Context.current().cancellationSignal;
+	return withBundle({ key, signal }, async (repository) => {
+		const files = await repository.tree();
+		const paths = listing(files);
+		const { read, unread } = pack(readable(files), fileCharacters({ ...graded, paths }));
+		const [texts, history] = await Promise.all([repository.texts(read), repository.history()]);
+		return {
+			...graded,
+			paths,
+			facts: treeFacts(files, false),
+			files: texts,
+			unread,
+			commits: history.commits,
+			commitCount: history.count,
+			pullRequests: latest(pullRequests, MAX_PULL_REQUESTS),
+			pullRequestCount: pullRequests.length,
+			mergedCount: pullRequests.filter(({ merged }) => merged).length,
+			issues: latest(issues, MAX_ISSUES),
+			issueCount: issues.length,
+			closedCount: issues.filter(({ state }) => state === "closed").length,
+		};
+	});
+}
+
+/** The items archived under `key`; none without the file, as of a repository gone first. */
+async function readArchived<T>(key: string, schema: z.ZodType<T>): Promise<T[]> {
+	const bytes = await getObject(key);
+	if (bytes === null) return [];
+	return z.array(schema).parse(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+/** The latest `max` items, by when they were opened, newest first. */
+function latest<T extends Issue>(items: readonly T[], max: number): T[] {
+	return items.toSorted((a, b) => b.createdAt - a.createdAt).slice(0, max);
 }
 
 /** A file of the application's archive: assessments/<application>/<name>. */

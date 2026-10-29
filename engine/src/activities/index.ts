@@ -19,6 +19,7 @@ export {
 	archiveRepository,
 	assignAssessment,
 	markAssessmentDormant,
+	readSubmission,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";

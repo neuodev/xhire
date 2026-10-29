@@ -40,9 +40,82 @@ const IGNORED_FOLDERS = new Set([
 	".yarn",
 ]);
 
-/** Files written by tools: lockfiles, minified and mapped bundles, type declarations, snapshots. */
+/**
+ * Files written by tools: lockfiles, minified and mapped bundles, type declarations, snapshots,
+ * generated code and the Finder's state.
+ */
 const GENERATED =
-	/(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|go\.sum|Cargo\.lock|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|mix\.lock|pubspec\.lock)$|\.min\.(?:js|css)$|\.map$|\.d\.ts$|\.snap$|\.lock$/u;
+	/(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|go\.sum|Cargo\.lock|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|mix\.lock|pubspec\.lock|\.DS_Store)$|\.min\.(?:js|css)$|\.map$|\.d\.ts$|\.snap$|\.lock$|\.pb\.go$|_pb2\.py$|\.generated\.\w+$/u;
+
+/**
+ * Extensions of files that are not code: images, fonts, audio and video, archives, compiled
+ * binaries, documents, data and models, and editors' swap files.
+ */
+const NOT_CODE = new Set([
+	"png",
+	"jpg",
+	"jpeg",
+	"gif",
+	"webp",
+	"avif",
+	"bmp",
+	"ico",
+	"tiff",
+	"svg",
+	"psd",
+	"woff",
+	"woff2",
+	"ttf",
+	"otf",
+	"eot",
+	"mp3",
+	"wav",
+	"ogg",
+	"flac",
+	"mp4",
+	"mov",
+	"avi",
+	"mkv",
+	"webm",
+	"zip",
+	"tar",
+	"gz",
+	"tgz",
+	"bz2",
+	"xz",
+	"7z",
+	"rar",
+	"jar",
+	"war",
+	"exe",
+	"dll",
+	"so",
+	"dylib",
+	"a",
+	"o",
+	"class",
+	"pyc",
+	"wasm",
+	"pdf",
+	"csv",
+	"tsv",
+	"parquet",
+	"xls",
+	"xlsx",
+	"jsonl",
+	"ndjson",
+	"db",
+	"sqlite",
+	"sqlite3",
+	"pkl",
+	"npy",
+	"npz",
+	"h5",
+	"onnx",
+	"pt",
+	"pth",
+	"swp",
+]);
 
 /** Extensions of source code, in the languages a candidate writes by hand. */
 const SOURCE_EXTENSIONS = new Set([
@@ -182,9 +255,13 @@ function extension(path: string): string {
 	return name.slice(dot + 1).toLowerCase();
 }
 
-/** Whether the file is the candidate's: not a dependency, build output, or written by a tool. */
+/**
+ * Whether the file is the candidate's: not a dependency, build output, an asset or data, or
+ * written by a tool.
+ */
 export function isOwn(path: string): boolean {
 	if (segments(path).some((segment) => IGNORED_FOLDERS.has(segment))) return false;
+	if (NOT_CODE.has(extension(path))) return false;
 	return !GENERATED.test(path);
 }
 
@@ -216,6 +293,11 @@ export function isDocs(path: string): boolean {
 	)
 		return true;
 	return DOCS_EXTENSIONS.has(extension(path)) && !isReadme(path);
+}
+
+/** A manifest at the root: package.json, go.mod, Cargo.toml, … */
+export function isManifest(path: string): boolean {
+	return MANIFESTS.includes(path);
 }
 
 export function isCi(path: string): boolean {
@@ -255,8 +337,13 @@ export function treeFacts(files: readonly TreeFile[], truncated: boolean): TreeF
 export function listing(files: readonly TreeFile[]): string[] {
 	return own(files)
 		.map(({ path }) => path)
-		.sort((a, b) => segments(a).length - segments(b).length || byPath(a, b))
+		.sort(shallowFirst)
 		.slice(0, MAX_TREE_PATHS);
+}
+
+/** Paths the shallowest first, then by path: "README.md", "src/index.ts", "src/api/refunds.ts". */
+export function shallowFirst(a: string, b: string): number {
+	return segments(a).length - segments(b).length || byPath(a, b);
 }
 
 /**

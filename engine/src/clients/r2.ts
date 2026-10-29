@@ -1,3 +1,6 @@
+import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import {
 	GetObjectCommand,
 	NoSuchKey,
@@ -18,6 +21,7 @@ import { config } from "@/config";
  *
  *   await putObject({ key: "prompts/0b6f…/cv.txt", bytes, contentType: "text/plain" });
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
+ *   await downloadObject({ key: "assessments/0b6f…/repo.bundle", file })   // false for no such key
  */
 
 /** R2 takes any region and routes by the endpoint, but the S3 client still needs one named. */
@@ -37,11 +41,39 @@ const client = once(() => {
 	});
 });
 
-/**
- * The object's bytes, or null when the bucket holds no such key. A request R2 refuses (bad
- * keys, no such bucket) fails without retry; a passing failure is retried by the activity.
- */
+/** The object's bytes, or null when the bucket holds no such key. */
 export async function getObject(key: string): Promise<Uint8Array | null> {
+	const body = await read(key);
+	if (body === null) return null;
+	return await body.transformToByteArray();
+}
+
+/**
+ * Streams the object into `file`, never holding it whole in memory, as a repository's bundle may
+ * run to hundreds of MB; `signal` stops it, as when the activity times out. False when the bucket
+ * holds no such key.
+ */
+export async function downloadObject({
+	key,
+	file,
+	signal,
+}: {
+	key: string;
+	file: string;
+	signal?: AbortSignal;
+}): Promise<boolean> {
+	const body = await read(key);
+	if (body === null) return false;
+	if (!(body instanceof Readable)) throw new Error(`R2 answered no stream for ${key}`);
+	await pipeline(body, createWriteStream(file), { signal });
+	return true;
+}
+
+/**
+ * The object's body, or null when the bucket holds no such key. A request R2 refuses (bad keys,
+ * no such bucket) fails without retry; a passing failure is retried by the activity.
+ */
+async function read(key: string) {
 	const { bucket } = config.r2();
 	const result = await safeAsync(() =>
 		client().send(new GetObjectCommand({ Bucket: bucket, Key: key })),
@@ -53,7 +85,7 @@ export async function getObject(key: string): Promise<Uint8Array | null> {
 	}
 	const { Body } = result.unwrap();
 	if (Body === undefined) throw new Error(`R2 answered no body for ${key}`);
-	return await Body.transformToByteArray();
+	return Body;
 }
 
 /** Stores the object under the key, replacing any there, with its content type. */

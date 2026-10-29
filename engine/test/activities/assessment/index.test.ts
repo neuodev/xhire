@@ -2,6 +2,7 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
@@ -13,14 +14,16 @@ import {
 	archiveRepository,
 	assignAssessment,
 	markAssessmentDormant,
+	readSubmission,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 import { bundle } from "@/assessment/bundle";
+import { PULL_REQUEST_BODY_CHARACTERS } from "@/github/criteria";
 
 vi.mock("@/assessment/bundle", () => ({ bundle: vi.fn() }));
 
 /** The local bucket the archive is written to. */
-const { text, stubEnv } = await localBucket("xhire");
+const { put, text, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
 	memoryDb();
@@ -35,9 +38,10 @@ beforeEach(() => {
 	stubEnv();
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
+	await cleanUp();
 });
 
 /** Cloudflare's endpoint for sending from the test account. */
@@ -223,5 +227,86 @@ describe("archiveIssues", () => {
 		await archiveIssues(applicationId);
 
 		expect(text(`assessments/${applicationId}/issues.json`)).toBeNull();
+	});
+});
+
+/** Items as GitHub's REST API lists them, as the archive keeps them. */
+function archived(items: object[]): Uint8Array {
+	return new TextEncoder().encode(JSON.stringify(items));
+}
+
+/** An issue as GitHub's REST API lists it, with a field evaluating does not read. */
+function issue(number: number, createdAt: string, state = "open") {
+	return { number, title: `Issue ${number}`, body: null, state, created_at: createdAt, labels: [] };
+}
+
+describe("readSubmission", () => {
+	/** Runs readSubmission as Temporal runs an activity, with its context. */
+	const read = (applicationId: string) =>
+		new MockActivityEnvironment().run(readSubmission, applicationId);
+
+	it("reads the assessment, and the repository and its history from the archive", async () => {
+		const applicationId = await submittedApplication();
+		const archive = `assessments/${applicationId}`;
+		const description = "z".repeat(PULL_REQUEST_BODY_CHARACTERS + 1);
+		put(
+			`${archive}/repo.bundle`,
+			await bundled([{ message: "feat: limit requests", files: { "README.md": "# Limiter" } }]),
+		);
+		put(
+			`${archive}/pulls.json`,
+			archived([
+				{ ...issue(1, "2026-09-01T10:00:00Z", "closed"), merged_at: "2026-09-02T10:00:00Z" },
+				{ ...issue(2, "2026-09-03T10:00:00Z"), body: description, merged_at: null },
+			]),
+		);
+		put(`${archive}/issues.json`, archived([issue(3, "2026-09-01T09:00:00Z", "closed")]));
+
+		expect(await read(applicationId)).toEqual({
+			instructions: "## Context\n\nLimit each client to 10 requests a second.",
+			rubric: ["Returns 429 once a client goes over its limit."],
+			paths: ["README.md"],
+			facts: expect.objectContaining({ files: 1, sourceFiles: 0 }),
+			files: [{ path: "README.md", text: "# Limiter", bytes: 9 }],
+			unread: 0,
+			commits: [expect.objectContaining({ headline: "feat: limit requests" })],
+			commitCount: 1,
+			pullRequests: [
+				{
+					number: 2,
+					title: "Issue 2",
+					body: `${description.slice(0, PULL_REQUEST_BODY_CHARACTERS - 1)}…`,
+					state: "open",
+					createdAt: Date.parse("2026-09-03T10:00:00Z"),
+					merged: false,
+				},
+				expect.objectContaining({ number: 1, merged: true }),
+			],
+			pullRequestCount: 2,
+			mergedCount: 1,
+			issues: [
+				{
+					number: 3,
+					title: "Issue 3",
+					body: null,
+					state: "closed",
+					createdAt: Date.parse("2026-09-01T09:00:00Z"),
+				},
+			],
+			issueCount: 1,
+			closedCount: 1,
+		});
+	});
+
+	it("gives null when the archive holds no repository", async () => {
+		expect(await read(await submittedApplication())).toBeNull();
+	});
+
+	it("fails without retry for an application with no assessment assigned", async () => {
+		const applicationId = await application({ linkedin: null });
+
+		const failure = await read(applicationId).catch((error: unknown) => error);
+
+		expect(failure).toMatchObject({ type: "AssessmentNotAssigned", nonRetryable: true });
 	});
 });

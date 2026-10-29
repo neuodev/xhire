@@ -17,6 +17,7 @@ import type { AssessmentEmail } from "@/activities/assessment";
 import type { Judgement } from "@/activities/screening/judge";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
+import { VERSION as GITHUB_VERSION } from "@/github/criteria";
 import {
 	callPlan,
 	callSections,
@@ -674,7 +675,9 @@ describe("the application workflow", () => {
 				prompt: promptAt("github/pull-requests"),
 			},
 		});
-		expect(saved).toContainEqual(expect.objectContaining({ source: "github", version: 1 }));
+		expect(saved).toContainEqual(
+			expect.objectContaining({ source: "github", version: GITHUB_VERSION }),
+		);
 	});
 
 	it("reads closely only what Clef picks, and drops a repository gone since", async () => {

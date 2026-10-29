@@ -42,6 +42,17 @@ describe("isOwn", () => {
 		expect(isOwn("public/app.min.js")).toBe(false);
 		expect(isOwn("types/index.d.ts")).toBe(false);
 		expect(isOwn("test/__snapshots__/app.test.ts.snap")).toBe(false);
+		expect(isOwn("api/refunds.pb.go")).toBe(false);
+		expect(isOwn("src/.DS_Store")).toBe(false);
+	});
+
+	it("leaves out assets, binaries and data", () => {
+		expect(isOwn("public/logo.PNG")).toBe(false);
+		expect(isOwn("fonts/inter.woff2")).toBe(false);
+		expect(isOwn("bin.exe")).toBe(false);
+		expect(isOwn("data/orders.csv")).toBe(false);
+		expect(isOwn("models/classifier.onnx")).toBe(false);
+		expect(isOwn("fixtures/orders.json")).toBe(true);
 	});
 });
 
