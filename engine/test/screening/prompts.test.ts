@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { promptKey, requestKey, schemaKey } from "@/screening/prompts";
+import { answerKey, promptKey, requestKey, schemaKey } from "@/screening/prompts";
 
 const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
 
@@ -30,6 +30,7 @@ describe("schemaKey", () => {
 	it("refuses a key that is not a prompt's", () => {
 		expect(() => schemaKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
 		expect(() => requestKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
+		expect(() => answerKey("interviews/0b6f/7c1e/plan.json")).toThrow(/Not a prompt's key/);
 	});
 });
 
@@ -40,6 +41,14 @@ describe("requestKey", () => {
 		);
 		expect(requestKey(promptKey("agent", "8e76", "turn-12"))).toBe(
 			"prompts/agent/8e76/turn-12.request.json",
+		);
+	});
+});
+
+describe("answerKey", () => {
+	it("keeps what the model answered next to its text, under the same name", () => {
+		expect(answerKey(promptKey(APPLICATION, "github", "pick"))).toBe(
+			`prompts/${APPLICATION}/github/pick.json`,
 		);
 	});
 });

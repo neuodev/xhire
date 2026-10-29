@@ -49,7 +49,12 @@ const ResponseSchema = z.object({
  * the images), and what it wrote, which is none, as it answers with probabilities. It keeps no
  * cache.
  */
-export type Asked = { answers: Answers; tokens: Tokens };
+export type Asked = {
+	answers: Answers;
+	tokens: Tokens;
+	/** Workers AI's response as it came back, each answer's choice and confidence included. */
+	output: string;
+};
 
 export async function ask({
 	state,
@@ -93,5 +98,5 @@ export async function ask({
 		cacheWriteTokens: 0,
 		cacheReadTokens: 0,
 	};
-	return { answers, tokens };
+	return { answers, tokens, output: detail };
 }
