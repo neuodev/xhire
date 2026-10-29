@@ -2,6 +2,7 @@ export * from "@/agent";
 export * from "@/arq";
 export * from "@/array";
 export * from "@/clef";
+export * from "@/diff";
 export * from "@/graphql";
 export * from "@/ids";
 export * from "@/interview";

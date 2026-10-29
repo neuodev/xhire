@@ -117,4 +117,30 @@ describe("applyEdits", () => {
 			reason: "repeated",
 		});
 	});
+
+	it("replaces every occurrence with replaceAll, never overlapping", () => {
+		expect(applyEdits("a b a", [{ oldText: "a", newText: "c", replaceAll: true }])).toEqual({
+			applied: true,
+			text: "c b c",
+		});
+		expect(applyEdits("aaa", [{ oldText: "aa", newText: "b", replaceAll: true }])).toEqual({
+			applied: true,
+			text: "ba",
+		});
+		expect(applyEdits("a-b-c", [{ oldText: "-", newText: "$&", replaceAll: true }])).toEqual({
+			applied: true,
+			text: "a$&b$&c",
+		});
+	});
+
+	it("still needs the old text there, and not empty, with replaceAll", () => {
+		expect(applyEdits(brief, [{ oldText: "minute", newText: "hour", replaceAll: true }])).toEqual({
+			applied: false,
+			index: 0,
+			reason: "not-found",
+		});
+		expect(applyEdits("abc", [{ oldText: "", newText: "x", replaceAll: true }])).toMatchObject({
+			reason: "repeated",
+		});
+	});
 });
