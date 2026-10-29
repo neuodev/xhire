@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useConversation } from "@/components/agent/context";
-import { Basics, Skills, StatusDot, Title } from "@/components/jobs/row";
+import { Basics, JobStatus, Skills, Title } from "@/components/jobs/row";
 import { toLocale } from "@/i18n/config";
 
 /**
@@ -24,7 +24,7 @@ export function JobCard({ job }: { job: JobSnapshot }) {
 				className="flex flex-col gap-1.5 rounded-md border border-hairline bg-canvas-elevated px-4 py-3 transition-colors hover:bg-hairline-soft"
 			>
 				<span className="flex min-w-0 items-center gap-2">
-					<StatusDot status={job.status} />
+					<JobStatus status={job.status} />
 					<Title role={job.role} />
 					<Outdated job={job} />
 				</span>

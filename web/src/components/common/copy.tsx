@@ -20,7 +20,7 @@ export function CopyCode({ code }: { code: string }) {
 				track="copy-code"
 				aria-label={label}
 				onClick={() => copy(code)}
-				className="size-7 shrink-0"
+				className="shrink-0"
 			>
 				<CopyIcon copied={copied} />
 			</Button>
@@ -28,6 +28,7 @@ export function CopyCode({ code }: { code: string }) {
 	);
 }
 
+/** The button's icon: a check for a moment after copying, the copy icon otherwise. */
 function CopyIcon({ copied }: { copied: boolean }) {
 	if (copied) return <Check className="size-3.5" aria-hidden />;
 	return <Copy className="size-3.5" aria-hidden />;

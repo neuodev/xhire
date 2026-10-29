@@ -18,7 +18,7 @@ import {
 	DocumentTitle,
 	Properties,
 	Property,
-	PropertyRows,
+	PropertyCard,
 } from "@/components/common/document";
 import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
@@ -124,13 +124,16 @@ function Description({ description }: { description: string | null }) {
 	return <DocumentBody value={description} />;
 }
 
-/** The job's status and fields beside its document, each left out while unset, then its skills. */
+/**
+ * The job's status and fields beside its document, each left out while unset, under "Properties";
+ * then its skills in a card of their own, as Linear's project properties.
+ */
 async function JobProperties({ job }: { job: JobDetails }) {
 	const t = await getTranslations();
 	const locale = toLocale(await getLocale());
 	return (
 		<Properties label={t("job.form.properties")}>
-			<PropertyRows>
+			<PropertyCard title={t("document.properties")}>
 				<Property label={t("job.form.status")}>{t(`dashboard.statuses.${job.status}`)}</Property>
 				<Property label={t("job.form.seniority")}>
 					{choiceLabel(job.seniority, (value) => t(`job.form.seniorities.${value}`))}
@@ -142,8 +145,10 @@ async function JobProperties({ job }: { job: JobDetails }) {
 					{choiceLabel(job.workplace, (value) => t(`job.form.workplaces.${value}`))}
 				</Property>
 				<Property label={t("job.form.location")}>{placeLabel(job.location, locale)}</Property>
-			</PropertyRows>
-			<JobSkills skills={job.skills} label={t("job.form.skills")} locale={locale} />
+			</PropertyCard>
+			<PropertyCard>
+				<JobSkills skills={job.skills} label={t("job.form.skills")} locale={locale} />
+			</PropertyCard>
 		</Properties>
 	);
 }

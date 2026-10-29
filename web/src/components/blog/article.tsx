@@ -86,7 +86,7 @@ async function EditPost({ postId }: { postId: string }) {
 			href={route("adminPost", { id: postId })}
 			variant="secondary"
 			track="blog-edit"
-			className="-my-1.5 h-7 px-2.5"
+			className="-my-1.5"
 		>
 			<PenLine aria-hidden className="size-3.5 text-mute" />
 			{t("edit")}

@@ -4,10 +4,13 @@ import { describe, expect, it } from "vitest";
 import { SourceProperty, StatusProperty, UsageProperty } from "@/components/curated/properties";
 
 describe("StatusProperty", () => {
-	it("says where it stands, blue once published", () => {
-		expect(renderInEnglish(<StatusProperty published={false} />)).toContain(">Draft<");
+	it("says where it stands, a dashed backlog ring while a draft, done once published", () => {
+		const draft = renderInEnglish(<StatusProperty published={false} />);
+		expect(draft).toContain("text-status-backlog");
+		expect(draft).toContain(">Draft<");
+
 		const published = renderInEnglish(<StatusProperty published />);
-		expect(published).toContain('data-status="published"');
+		expect(published).toContain("text-status-done");
 		expect(published).toContain(">Published<");
 	});
 });

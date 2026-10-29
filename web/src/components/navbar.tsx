@@ -29,9 +29,13 @@ export function Navbar({ crumbs, children }: { crumbs: readonly Crumb[]; childre
 	);
 }
 
-/** The bar itself, the navbar and its skeleton alike. */
+/**
+ * The bar itself, the navbar and its skeleton alike: Linear's 44px header (DESIGN.md §6), its
+ * hairline under it. What sticks under it (a list's group row, a document's properties) sits at
+ * its height, top-11.
+ */
 const BAR =
-	"sticky top-0 z-10 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas-elevated px-6";
+	"sticky top-0 z-10 flex h-11 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas-elevated px-6";
 
 /** The row of crumbs, the navbar and its skeleton alike. */
 const CRUMBS = "flex min-w-0 items-center gap-2 text-body-md";

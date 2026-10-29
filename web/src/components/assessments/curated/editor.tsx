@@ -23,7 +23,7 @@ import {
 	DocumentTitle,
 	Properties,
 	Property,
-	PropertyRows,
+	PropertyCard,
 } from "@/components/common/document";
 import { FieldError } from "@/components/common/field";
 import { control, textDirection } from "@/components/common/input";
@@ -133,11 +133,13 @@ function BodyField({ editing: { form, errorOf } }: { editing: Editing }) {
 }
 
 /**
- * The properties beside the document: where it stands and what it tests; what recruiters filter
- * and weigh it by; then the jobs using it and where it came from.
+ * The properties beside the document, a card each (PropertyCard): where it stands and what it
+ * tests, under "Properties"; what recruiters filter and weigh it by; then the jobs using it and
+ * where it came from, a card left out while neither is there (a new one).
  */
 function EditorProperties({ editing, usage }: { editing: Editing; usage: CuratedUsage }) {
 	const t = useTranslations("assessment");
+	const shared = useTranslations("document");
 
 	/** A new one, not yet saved, has no source. */
 	const { row } = editing;
@@ -145,18 +147,18 @@ function EditorProperties({ editing, usage }: { editing: Editing; usage: Curated
 
 	return (
 		<Properties label={t("properties")}>
-			<PropertyRows>
+			<PropertyCard title={shared("properties")}>
 				<StatusProperty published={editing.published} />
 				<FocusProperty editing={editing} />
-			</PropertyRows>
-			<PropertyRows>
+			</PropertyCard>
+			<PropertyCard>
 				<Choices editing={editing} />
 				<TagsField editing={editing} />
-			</PropertyRows>
-			<PropertyRows>
+			</PropertyCard>
+			<PropertyCard>
 				<UsageProperty usage={usage} />
 				<SourceProperty url={url} kind="assessment" />
-			</PropertyRows>
+			</PropertyCard>
 		</Properties>
 	);
 }

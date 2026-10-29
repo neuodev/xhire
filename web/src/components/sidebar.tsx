@@ -27,6 +27,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
 
 /**
@@ -167,13 +168,15 @@ export function AdminSidebar() {
 /**
  * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. It
  * sits on the canvas with no edge of its own, beside the page's raised panel (shell.tsx): its
- * head, its links, and the user's menu (profile, sign out) at its foot.
+ * head, its links, and the user's menu (profile, sign out) at its foot. It is as wide as the user
+ * left it (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge.
  */
 function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	const t = useTranslations("sidebar");
 
 	return (
-		<aside className="hidden w-60 shrink-0 flex-col bg-canvas md:flex">
+		<aside className="relative hidden w-(--sidebar-width) shrink-0 flex-col bg-canvas md:flex">
+			<ResizeHandle pane="sidebar" edge="end" />
 			<div className="flex h-14 shrink-0 items-center px-3">{head}</div>
 			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 px-3 py-1">
 				{children}
@@ -234,6 +237,7 @@ function SubLinks({ children }: { children: ReactNode }) {
 	return <div className="ms-4 flex flex-col gap-1 border-s border-hairline ps-2">{children}</div>;
 }
 
+/** A NavLink's props. */
 type NavLinkProps = {
 	/** Where it leads. */
 	to: StaticRouteName;

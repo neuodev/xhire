@@ -10,8 +10,10 @@ import { Button } from "@/components/common/button";
 import { control } from "@/components/common/input";
 import { Tooltip } from "@/components/common/tooltip";
 
-/** The hours a time may take, as typed: 1 to 20. */
+/** The fewest hours a time may take, as typed: 60 minutes / 60 = 1. */
 const MIN_HOURS = MIN_DURATION_MINUTES / MINUTES_PER_HOUR;
+
+/** The most hours a time may take, as typed: 1,200 minutes / 60 = 20. */
 const MAX_HOURS = MAX_DURATION_MINUTES / MINUTES_PER_HOUR;
 
 /** The faint sample while no time is set, and where − and + start from: 4 hours. */
@@ -139,12 +141,11 @@ function Step({
 		<Tooltip content={label}>
 			<Button
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				track={track}
 				aria-label={label}
 				disabled={disabled}
 				onClick={onClick}
-				className="size-6"
 			>
 				{children}
 			</Button>

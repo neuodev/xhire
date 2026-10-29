@@ -38,7 +38,7 @@ import {
 	DocumentTitle,
 	Properties,
 	Property,
-	PropertyRows,
+	PropertyCard,
 } from "@/components/common/document";
 import { LocationInput } from "@/components/common/location";
 import { type Option, Select } from "@/components/common/select";
@@ -236,20 +236,27 @@ function DescriptionField() {
 	);
 }
 
-/** The job's fields beside its document: the fixed-set ones and its place, its skills, its budget. */
+/**
+ * The job's fields beside its document, a card each as Linear's project properties: the
+ * fixed-set ones and its place under "Properties", its skills, its budget.
+ */
 function JobProperties() {
-	const t = useTranslations("job.form");
+	const t = useTranslations();
 	const choices = useChoices();
 	return (
-		<Properties label={t("properties")}>
-			<PropertyRows>
+		<Properties label={t("job.form.properties")}>
+			<PropertyCard title={t("document.properties")}>
 				<ChoiceProperty name="seniority" options={choices.seniority} sample="senior" />
 				<ChoiceProperty name="employmentType" options={choices.employmentType} sample="full-time" />
 				<ChoiceProperty name="workplace" options={choices.workplace} sample="hybrid" />
 				<LocationProperty />
-			</PropertyRows>
-			<SkillsField />
-			<BudgetField />
+			</PropertyCard>
+			<PropertyCard>
+				<SkillsField />
+			</PropertyCard>
+			<PropertyCard>
+				<BudgetField />
+			</PropertyCard>
 		</Properties>
 	);
 }
@@ -297,7 +304,11 @@ function useChoices(): Record<ChoiceName, Option[]> {
 	};
 }
 
-/** One of a fixed set of values, or none yet. The sample option, icon and all, is its placeholder. */
+/**
+ * One of a fixed set of values, or none yet, drawn as Linear draws an issue's properties: a bare
+ * value, with no chevron or clear button. The sample option, icon and all, is its placeholder.
+ * Once picked it changes to another option but not back to none.
+ */
 function ChoiceProperty({
 	name,
 	options,
@@ -323,7 +334,7 @@ function ChoiceProperty({
 				value={form.state[name]}
 				options={options}
 				placeholder={options.find((option) => option.value === sample)}
-				clearable
+				look="property"
 				onChange={choose}
 				invalid={form.errors[name] !== undefined}
 			/>

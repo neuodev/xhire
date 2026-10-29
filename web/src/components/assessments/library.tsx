@@ -154,8 +154,10 @@ function matches(entry: AssessmentSummary, { query, category, level }: Filters):
 type Narrowing = { category: string | null; level: string | null };
 
 /**
- * The selects narrowing a list of assessments to a category and a level, each clearable: the
- * library's, and our admins' list's in its bar of chips.
+ * The selects narrowing a list of assessments to a category and a level, as Linear's filters: bare
+ * values, as the job's properties are (the select's property look), "All …" first in each menu to
+ * go back to any. The library's, in its one row with its search, and our admins' list's in its
+ * bar of chips.
  */
 export function NarrowBy({
 	value,
@@ -174,7 +176,8 @@ export function NarrowBy({
 				value={value.category}
 				options={categories}
 				placeholder={{ label: t("library.anyCategory") }}
-				clearable
+				any={t("library.anyCategory")}
+				look="property"
 				searchable
 				onChange={(category) => onChange({ ...value, category })}
 				aria-label={t("category")}
@@ -183,7 +186,8 @@ export function NarrowBy({
 				value={value.level}
 				options={levels}
 				placeholder={{ label: t("library.anyLevel") }}
-				clearable
+				any={t("library.anyLevel")}
+				look="property"
 				onChange={(level) => onChange({ ...value, level })}
 				aria-label={t("level")}
 			/>

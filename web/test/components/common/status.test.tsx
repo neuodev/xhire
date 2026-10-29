@@ -1,0 +1,52 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { StatusIcon } from "@/components/common/status";
+
+describe("StatusIcon", () => {
+	it("draws each status in its own colour and shape", () => {
+		const backlog = renderToStaticMarkup(<StatusIcon status="backlog" />);
+		expect(backlog).toContain("text-status-backlog");
+		expect(backlog).toContain('stroke-dasharray="1.4 1.74"');
+
+		const todo = renderToStaticMarkup(<StatusIcon status="todo" />);
+		expect(todo).toContain("text-status-todo");
+		expect(todo).not.toContain("stroke-dasharray");
+
+		const progress = renderToStaticMarkup(<StatusIcon status="in-progress" />);
+		expect(progress).toContain("text-status-in-progress");
+		expect(progress).toContain('d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z"');
+
+		const done = renderToStaticMarkup(<StatusIcon status="done" />);
+		expect(done).toContain("text-status-done");
+		expect(done).toContain("<mask");
+	});
+
+	it("is named for screen readers with a label, decoration without", () => {
+		const named = renderToStaticMarkup(<StatusIcon status="done" label="Published" />);
+		expect(named).toContain('role="img" aria-label="Published" aria-hidden="false"');
+
+		const decorative = renderToStaticMarkup(<StatusIcon status="done" />);
+		expect(decorative).toContain('aria-hidden="true"');
+		expect(decorative).not.toContain("role=");
+	});
+
+	it("cuts each done icon's check with its own mask, so icons on one page don't share one", () => {
+		const html = renderToStaticMarkup(
+			<>
+				<StatusIcon status="done" />
+				<StatusIcon status="done" />
+			</>,
+		);
+		const ids = [...html.matchAll(/<mask id="([^"]+)"/g)].map(([, id]) => id);
+
+		expect(ids).toHaveLength(2);
+		expect(new Set(ids).size).toBe(2);
+		for (const id of ids) expect(html).toContain(`mask="url(#${id})"`);
+	});
+
+	it("is 14px, or 16px on a timeline", () => {
+		expect(renderToStaticMarkup(<StatusIcon status="todo" />)).toContain("size-3.5");
+		expect(renderToStaticMarkup(<StatusIcon status="todo" size="md" />)).toContain("size-4");
+	});
+});

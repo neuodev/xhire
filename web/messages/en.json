@@ -297,6 +297,9 @@
 	"loading": {
 		"page": "Loading the page"
 	},
+	"document": {
+		"properties": "Properties"
+	},
 	"billing": {
 		"title": "Billing",
 		"loading": "Loading billing",
@@ -1073,6 +1076,10 @@
 	},
 	"navbar": {
 		"breadcrumbs": "Breadcrumb"
+	},
+	"resize": {
+		"sidebar": "Resize the sidebar",
+		"agent": "Resize the agent's panel"
 	},
 	"modal": {
 		"close": "Close",

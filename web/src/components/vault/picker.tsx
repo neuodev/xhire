@@ -3,12 +3,20 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { safeAsync, searchable } from "@xhire/common";
 import type { VaultWorkspace } from "@xhire/db/schemas";
-import { Check, Plus } from "lucide-react";
+import { cx } from "class-variance-authority";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { menuItem, menuList, menuPopup } from "@/components/common/select";
+import {
+	MenuCheckbox,
+	menuItem,
+	menuList,
+	menuPopup,
+	menuSearchInput,
+	menuSearchRow,
+} from "@/components/common/select";
 import { useErrorMessage } from "@/components/vault/fields";
 import { WorkspaceFormSchema } from "@/components/vault/schema";
 import { addWorkspace } from "@/server/vault";
@@ -126,17 +134,17 @@ export function WorkspacesProperty({
 			<Combobox.Portal>
 				<Combobox.Positioner anchor={row} align="start" sideOffset={6} className="z-50">
 					<Combobox.Popup className={menuPopup}>
-						<div className="flex items-center border-b border-hairline px-3">
+						<div className={menuSearchRow}>
 							<Combobox.Input
 								placeholder={t("workspaces.namePlaceholder")}
 								aria-label={t("workspaces.search")}
 								dir="ltr"
 								onKeyDown={onKeyDown}
-								className="h-10 min-w-0 flex-1 bg-transparent font-mono text-body-md text-ink outline-none placeholder:text-faint"
+								className={cx(menuSearchInput, "font-mono")}
 							/>
 						</div>
 						<MenuError text={error} />
-						<Combobox.Empty className="px-3 py-4 text-body-sm text-mute empty:hidden">
+						<Combobox.Empty className="px-3.5 py-4 text-body-sm text-mute empty:hidden">
 							{t("workspaces.none")}
 						</Combobox.Empty>
 						<Combobox.List className={menuList}>
@@ -229,17 +237,13 @@ function MenuWorkspace({ name, isNew }: { name: string; isNew: boolean }) {
 	if (isNew)
 		return (
 			<Combobox.Item value={name} className={menuItem({ columns: "checkbox" })}>
-				<Plus className="size-4 text-mute" aria-hidden />
+				<Plus className="size-3.5 text-mute" aria-hidden />
 				<span className="col-span-2 truncate text-start">{t("create", { name })}</span>
 			</Combobox.Item>
 		);
 	return (
 		<Combobox.Item value={name} className={menuItem({ columns: "checkbox" })}>
-			<span className="flex size-4 items-center justify-center rounded-sm border border-hairline group-data-selected:border-primary group-data-selected:bg-primary">
-				<Combobox.ItemIndicator>
-					<Check className="size-3 text-on-primary" strokeWidth={3} aria-hidden />
-				</Combobox.ItemIndicator>
-			</span>
+			<MenuCheckbox />
 			<span dir="ltr" className="col-span-2 truncate text-start font-mono">
 				{name}
 			</span>

@@ -10,10 +10,10 @@ import {
 	type SectionStatus,
 } from "@xhire/common";
 import { cx } from "class-variance-authority";
-import { Circle, CircleCheck, CircleDot, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { type Status, StatusIcon } from "@/components/common/status";
 import { useData } from "@/hooks/data";
 
 /** One section of the interview as the candidate sees it: its name and where it stands. */
@@ -104,15 +104,17 @@ function TopicItem({ topic }: { topic: Topic }) {
 	);
 }
 
-/** Each topic's marker, by where it stands: a check once done, a dot while on it, a ring before. */
-const MARKERS: Record<SectionStatus, LucideIcon> = {
-	done: CircleCheck,
-	"in-progress": CircleDot,
-	pending: Circle,
+/**
+ * Each topic's marker as Linear's issue statuses (common/status.tsx): an indigo check once done,
+ * a half-filled amber ring while on it, a grey ring before.
+ */
+const MARKERS: Record<SectionStatus, Status> = {
+	done: "done",
+	"in-progress": "in-progress",
+	pending: "todo",
 };
 
 /** The topic's marker (MARKERS), decorative: the pill says the same by its look. */
 function Marker({ status }: { status: SectionStatus }) {
-	const Icon = MARKERS[status];
-	return <Icon className="size-3.5" aria-hidden />;
+	return <StatusIcon status={MARKERS[status]} />;
 }

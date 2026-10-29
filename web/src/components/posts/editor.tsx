@@ -18,7 +18,7 @@ import { inLanguage } from "@/blog/posts";
 import type { PostProblems } from "@/blog/publish";
 import { slugOf } from "@/blog/slug";
 import { Button } from "@/components/common/button";
-import { StatusValue } from "@/components/common/document";
+import { PROPERTY_ROW, PropertyCard, StatusValue } from "@/components/common/document";
 import { control, textDirection } from "@/components/common/input";
 import { SaveNote } from "@/components/common/saving";
 import { type Filled, SampleCommands } from "@/components/dev/fill";
@@ -321,9 +321,10 @@ function ownSlugAtOpen({
 }
 
 /**
- * The post's properties, in their column (PROPERTIES_COLUMN): its status, language and address
- * together, then its authors, description, tags, preview image, and the way to remove the
- * language being edited.
+ * The post's properties, in their column (PROPERTIES_COLUMN), a card each as Linear's project
+ * properties (PropertyCard): its status, language and address under "Properties", then its
+ * authors, description, tags and preview image, and under them the way to remove the language
+ * being edited.
  */
 function Properties({
 	live,
@@ -339,23 +340,32 @@ function Properties({
 	onAddressEdit(): void;
 }) {
 	const t = useTranslations("admin.blog");
+	const shared = useTranslations("document");
 	const { form, locale, postId, setText } = useEditing();
 	return (
 		<aside aria-label={t("editor.properties")} className={PROPERTIES_COLUMN}>
-			<div className="flex flex-col gap-1">
+			<PropertyCard title={shared("properties")}>
 				<StatusProperty live={live} />
 				<LanguageProperty />
 				<AddressProperty onEdit={onAddressEdit} />
-			</div>
-			<AuthorsField team={team} />
-			<DescriptionField />
-			<TagsField suggestions={tags[locale]} />
-			<PreviewImage
-				key={locale}
-				postId={postId}
-				image={textOf(form.state, locale).image}
-				onChange={(image) => setText({ image })}
-			/>
+			</PropertyCard>
+			<PropertyCard>
+				<AuthorsField team={team} />
+			</PropertyCard>
+			<PropertyCard>
+				<DescriptionField />
+			</PropertyCard>
+			<PropertyCard>
+				<TagsField suggestions={tags[locale]} />
+			</PropertyCard>
+			<PropertyCard>
+				<PreviewImage
+					key={locale}
+					postId={postId}
+					image={textOf(form.state, locale).image}
+					onChange={(image) => setText({ image })}
+				/>
+			</PropertyCard>
 			<RemoveLanguage />
 		</aside>
 	);
@@ -364,13 +374,14 @@ function Properties({
 /**
  * The properties' column, beside the document on wide screens and under it on narrow ones. Wide,
  * it stays in view while the document scrolls, as Linear's issue properties do: stuck under the
- * navbar (top-12, its 48px), as tall as the pane the page scrolls in (the screen less the
- * navbar's 3rem, the shell's 0.5rem margin above the pane and its 2px of border), scrolling on
- * its own should it hold more.
- *   height: 100dvh − (3rem + 0.5rem) − 2px = 100dvh − 3.5rem − 2px
+ * navbar (top-11, its 44px), as tall as the pane the page scrolls in (the screen less the
+ * navbar's 2.75rem, the shell's 0.5rem margin above the pane and its 2px of border), scrolling on
+ * its own should it hold more. Its cards sit 8px apart with no line between it and the document,
+ * as the other documents' (common/document.tsx).
+ *   height: 100dvh − (2.75rem + 0.5rem) − 2px = 100dvh − 3.25rem − 2px
  */
 const PROPERTIES_COLUMN =
-	"flex flex-col gap-8 border-hairline border-t px-5 py-8 lg:sticky lg:top-12 lg:h-[calc(100dvh-3.5rem-2px)] lg:self-start lg:overflow-y-auto lg:border-s lg:border-t-0";
+	"flex flex-col gap-2 p-4 lg:sticky lg:top-11 lg:h-[calc(100dvh-3.25rem-2px)] lg:self-start lg:overflow-y-auto";
 
 /**
  * The version history, once there is a post to have one: on the new post page, from its first
@@ -628,7 +639,7 @@ function Property({
 }) {
 	return (
 		<div className="flex flex-col gap-1">
-			<div className="grid min-h-8 grid-cols-[7rem_minmax(0,1fr)] items-center gap-2">
+			<div className={PROPERTY_ROW}>
 				<label htmlFor={id} className="truncate text-body-sm text-mute">
 					{label}
 				</label>

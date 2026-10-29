@@ -17,6 +17,7 @@ import { clerkLocalization } from "@/auth/localization";
 import { Toaster } from "@/components/common/toaster";
 import { Commands } from "@/components/dev/commands";
 import { direction, isLocale, type Locale, toLocale } from "@/i18n/config";
+import { paneWidths } from "@/panes/config";
 import { appOrigin } from "@/server/links";
 import { THEME_COOKIE, toTheme } from "@/theme/config";
 
@@ -83,17 +84,20 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	/**
 	 * The page's language, its direction (right to left for one we don't know, as Arabic is the
-	 * default), and the theme its cookie holds.
+	 * default), the theme its cookie holds, and the widths the resizable panes were left at, as
+	 * CSS variables on <html> (panes/config.ts).
 	 *   "en" → ltr;  "ar" → rtl;  "fr" → rtl
 	 */
 	const locale = await getLocale();
 	const dir = isLocale(locale) ? direction(locale) : "rtl";
-	const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);
+	const jar = await cookies();
+	const theme = toTheme(jar.get(THEME_COOKIE)?.value);
 
 	return (
 		<html
 			lang={locale}
 			dir={dir}
+			style={paneWidths((name) => jar.get(name)?.value)}
 			data-theme={theme}
 			data-scroll-behavior="smooth"
 			className={`${rubik.variable} ${geistMono.variable}`}

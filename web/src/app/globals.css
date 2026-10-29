@@ -13,6 +13,18 @@
 	--canvas-elevated: light-dark(#ffffff, #111111);
 	--hairline: light-dark(#ebebeb, #2e2e2e);
 	--hairline-soft: light-dark(#f2f2f2, #1a1a1a);
+	/* A card on the page's panel (a document's properties), set apart as Linear's are (DESIGN.md
+	   §2, §14): a step off the panel's surface, in dark Linear's raised lch(9.232 0.85 272) on
+	   the panel's near-black; and edged by a 0.5px ring of the text's colour at 8%, never a
+	   solid 1px border (shadow-card). */
+	--card: light-dark(#fafafa, lch(9.232% 0.85 272));
+	--card-ring: light-dark(lch(0% 0 0 / 0.088), lch(100% 0 0 / 0.083));
+	/* A select's field, as Linear's (DESIGN.md §2, Surfaces "select"; §7, Select): a step lighter
+	   than a card it sits on, white in light, lch(13.861 1.139 272) in dark; edged by the 0.5px
+	   hairline ring (9% black, 13.7% white), stronger while hovered (15%, 22.9%). */
+	--select: light-dark(#ffffff, lch(13.861% 1.139 272));
+	--select-ring: light-dark(lch(0% 0 0 / 0.09), lch(100% 0 0 / 0.137));
+	--select-ring-hover: light-dark(lch(0% 0 0 / 0.15), lch(100% 0 0 / 0.229));
 	--ink: light-dark(#171717, #ededed);
 	--body: light-dark(#4d4d4d, #a1a1a1);
 	--mute: #8f8f8f;
@@ -23,6 +35,12 @@
 	--link-soft: light-dark(#d3e5ff, #0d2847);
 	--error: light-dark(#ee0000, #ff6166);
 	--warning: #f5a623;
+	/* Status icons' colours (components/common/status.tsx), Linear's issue statuses copied from
+	   DESIGN.md §2 for both themes: backlog and todo grey, in progress amber, done indigo. */
+	--status-backlog: light-dark(lch(67.969% 3.577 260.65), #bec2c8);
+	--status-todo: light-dark(lch(67.969% 0 139.088), #e2e2e2);
+	--status-in-progress: lch(80% 90 85);
+	--status-done: lch(48% 59.31 288.43);
 	/* The mesh gradient's stops: decoration only, the same in both themes. */
 	--develop: #007cf0;
 	--cyan: #50e3c2;
@@ -52,11 +70,24 @@
 	color-scheme: dark;
 }
 
+/* While a pane's edge is dragged (components/common/resize.tsx): the resize cursor everywhere,
+   even off the edge, and no text selected as the pointer sweeps over the page. */
+:root[data-resizing] {
+	cursor: col-resize;
+	user-select: none;
+}
+
 @theme inline {
 	--color-canvas: var(--canvas);
 	--color-canvas-elevated: var(--canvas-elevated);
 	--color-hairline: var(--hairline);
 	--color-hairline-soft: var(--hairline-soft);
+	--color-card: var(--card);
+	--color-card-ring: var(--card-ring);
+	--color-select: var(--select);
+	--shadow-select: 0 0 0 0.5px var(--select-ring);
+	--shadow-select-hover: 0 0 0 0.5px var(--select-ring-hover);
+	--shadow-card: 0 0 0 0.5px var(--card-ring);
 	--color-ink: var(--ink);
 	--color-body: var(--body);
 	--color-mute: var(--mute);
@@ -67,6 +98,10 @@
 	--color-link-soft: var(--link-soft);
 	--color-error: var(--error);
 	--color-warning: var(--warning);
+	--color-status-backlog: var(--status-backlog);
+	--color-status-todo: var(--status-todo);
+	--color-status-in-progress: var(--status-in-progress);
+	--color-status-done: var(--status-done);
 	--color-develop: var(--develop);
 	--color-cyan: var(--cyan);
 	--color-violet: var(--violet);
@@ -92,6 +127,42 @@
 	/* DESIGN.md's elevation: a whisper for raised cards, a layered float for what hovers. */
 	--shadow-whisper: 0 1px 1px rgba(0, 0, 0, 0.04);
 	--shadow-float: 0 2px 2px rgba(0, 0, 0, 0.04), 0 8px 16px -4px rgba(0, 0, 0, 0.08);
+
+	/* Linear's 300ms spring (DESIGN.md §5, --spring-300), for surfaces that open (its modals, the
+	   agent's panel): fast at first, settling on its end without passing it, so nothing bounces.
+	   As a utility, ease-spring, with duration-300. */
+	--ease-spring: linear(
+		0,
+		0.0411,
+		0.1342,
+		0.2478,
+		0.3638,
+		0.4725,
+		0.5692,
+		0.6524,
+		0.7222,
+		0.7798,
+		0.8267,
+		0.8644,
+		0.8944,
+		0.9181,
+		0.9367,
+		0.9513,
+		0.9626,
+		0.9714,
+		0.9782,
+		0.9834,
+		0.9874,
+		0.9904,
+		0.9927,
+		0.9945,
+		0.9959,
+		0.9969,
+		0.9976,
+		0.9982,
+		0.9987,
+		1
+	);
 
 	/* The landing page's mesh blobs, each wandering a little and back. */
 	--animate-drift: drift 14s ease-in-out infinite alternate;
@@ -224,6 +295,30 @@
 	}
 }
 
+/* Linear's page title (DESIGN.md §3): 24px at weight 500, as its settings pages head themselves. */
+@utility text-title {
+	font-size: 24px;
+	line-height: 32px;
+	font-weight: 500;
+	&:lang(en) {
+		letter-spacing: -0.16px;
+	}
+}
+
+/* Linear's section head (DESIGN.md §3): 15px at weight 600, over a settings card. */
+@utility text-section {
+	font-size: 15px;
+	line-height: 20px;
+	font-weight: 600;
+}
+
+/* Linear's default UI label (DESIGN.md §3, §7): 13px at weight 500, a settings row's name. */
+@utility text-ui-label {
+	font-size: 13px;
+	line-height: 16px;
+	font-weight: 500;
+}
+
 @utility text-label-sm {
 	font-size: 14px;
 	line-height: 20px;
@@ -265,9 +360,25 @@
 	font-weight: 500;
 }
 
+/* A key of a shortcut (components/common/kbd.tsx), Linear's kbd (DESIGN.md §3, §7): 11px. */
+@utility text-kbd {
+	font-size: 11px;
+	line-height: 14px;
+	font-weight: 500;
+}
+
+/* A menu's text, Linear's default UI size (DESIGN.md §3): 13px at weight 450, Rubik being a
+   variable font. */
+@utility text-menu {
+	font-size: 13px;
+	line-height: 16px;
+	font-weight: 450;
+}
+
+/* The app button's label, Linear's (DESIGN.md §3, §7): 12px at weight 500, in its 28px pill. */
 @utility text-button-md {
-	font-size: 14px;
-	line-height: 20px;
+	font-size: 12px;
+	line-height: 16px;
 	font-weight: 500;
 }
 

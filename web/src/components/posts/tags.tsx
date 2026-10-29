@@ -3,12 +3,19 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { searchable } from "@xhire/common";
 import { MAX_TAG_LENGTH } from "@xhire/db/schemas";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
 
 import { textDirection } from "@/components/common/input";
-import { menuItem, menuList, menuPopup } from "@/components/common/select";
+import {
+	MenuCheckbox,
+	menuItem,
+	menuList,
+	menuPopup,
+	menuSearchInput,
+	menuSearchRow,
+} from "@/components/common/select";
 
 /**
  * A language's tags, as Linear shows an issue's labels and the job's skills are
@@ -108,16 +115,16 @@ export function TagsProperty({
 			<Combobox.Portal>
 				<Combobox.Positioner anchor={row} align="start" sideOffset={6} className="z-50">
 					<Combobox.Popup className={menuPopup}>
-						<div className="flex items-center border-b border-hairline px-3">
+						<div className={menuSearchRow}>
 							<Combobox.Input
 								placeholder={placeholder}
 								aria-label={t("searchTags")}
 								dir={textDirection(text)}
 								onKeyDown={onKeyDown}
-								className="h-10 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+								className={menuSearchInput}
 							/>
 						</div>
-						<Combobox.Empty className="px-3 py-4 text-body-sm text-mute empty:hidden">
+						<Combobox.Empty className="px-3.5 py-4 text-body-sm text-mute empty:hidden">
 							{empty}
 						</Combobox.Empty>
 						<Combobox.List className={menuList}>
@@ -201,7 +208,7 @@ function MenuTag({ tag, isNew }: { tag: string; isNew: boolean }) {
 	if (isNew)
 		return (
 			<Combobox.Item value={tag} className={menuItem({ columns: "checkbox" })}>
-				<Plus className="size-4 text-mute" aria-hidden />
+				<Plus className="size-3.5 text-mute" aria-hidden />
 				<span dir="auto" className="col-span-2 truncate text-start">
 					{t("createTag", { tag })}
 				</span>
@@ -209,11 +216,7 @@ function MenuTag({ tag, isNew }: { tag: string; isNew: boolean }) {
 		);
 	return (
 		<Combobox.Item value={tag} className={menuItem({ columns: "checkbox" })}>
-			<span className="flex size-4 items-center justify-center rounded-sm border border-hairline group-data-selected:border-primary group-data-selected:bg-primary">
-				<Combobox.ItemIndicator>
-					<Check className="size-3 text-on-primary" strokeWidth={3} aria-hidden />
-				</Combobox.ItemIndicator>
-			</span>
+			<MenuCheckbox />
 			<span dir="auto" className="col-span-2 truncate text-start">
 				{tag}
 			</span>

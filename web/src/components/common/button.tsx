@@ -4,11 +4,15 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 
 /**
- * DESIGN.md's buttons, every one fully rounded. The size picks the scale:
- *   lg — the marketing pill (button-primary / button-secondary): landing and hero CTAs.
- *   md — the app button (button-primary-sm / button-ghost-sm): dashboard, nav and cards.
- *   icon — a circular button holding only an icon; give it an aria-label.
- *   icon-lg — the same, larger: a call's controls.
+ * DESIGN.md's buttons, every one fully rounded. The size picks the scale, the app's sizes
+ * Linear's exactly (DESIGN.md §7, Buttons):
+ *   lg      — the marketing pill, 44px (button-primary / button-secondary): landing and hero CTAs.
+ *   md      — the app button, 28px high, its label inset 10px, 12px at weight 500: dashboard, nav
+ *             and cards.
+ *   icon    — a circular button holding only an icon, 28 × 28 around its 16px icon; give it an
+ *             aria-label.
+ *   icon-sm — the same, smaller (24 × 24): inline controls, e.g. an input's steppers.
+ *   icon-lg — the same, larger (48px): a call's controls.
  * The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
  * ghost no fill until hovered (toolbars, panel controls), danger the error red (leaving a call,
  * a muted microphone).
@@ -26,8 +30,9 @@ export const buttonVariants = cva(
 			},
 			size: {
 				lg: "h-11 px-3.5 text-button-lg",
-				md: "h-8 px-3 text-button-md",
-				icon: "size-8",
+				md: "h-7 px-2.5 text-button-md",
+				icon: "size-7",
+				"icon-sm": "size-6",
 				"icon-lg": "size-12",
 			},
 		},
@@ -68,6 +73,7 @@ export function Button({
 	);
 }
 
+/** The loader a busy button spins before its label; nothing while it is not busy. */
 function Spinner({ show }: { show: boolean }) {
 	if (!show) return null;
 	return <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />;

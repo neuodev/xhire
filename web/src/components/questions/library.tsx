@@ -149,8 +149,10 @@ function LibraryNarrowBy({
 type Narrowing = Pick<QuestionFilters, "difficulty" | "topic">;
 
 /**
- * The selects narrowing a list of questions to a difficulty and one of `topics`, each clearable,
- * keeping the list's other filters: the library's, and our admins' list's in its bar of chips.
+ * The selects narrowing a list of questions to a difficulty and one of `topics`, keeping the list's
+ * other filters, as Linear's filters: bare values, as the job's properties are (the select's
+ * property look), "All …" first in each menu to go back to any. The library's, in its one row
+ * with its search, and our admins' list's in its bar of chips.
  */
 export function NarrowBy<Narrowed extends Narrowing>({
 	filters,
@@ -173,7 +175,8 @@ export function NarrowBy<Narrowed extends Narrowing>({
 				value={filters.difficulty}
 				options={difficulties}
 				placeholder={{ label: t("library.anyDifficulty") }}
-				clearable
+				any={t("library.anyDifficulty")}
+				look="property"
 				onChange={(difficulty) => onChange({ ...filters, difficulty: difficultyOf(difficulty) })}
 				aria-label={t("difficulty")}
 			/>
@@ -181,7 +184,8 @@ export function NarrowBy<Narrowed extends Narrowing>({
 				value={filters.topic}
 				options={topicOptions}
 				placeholder={{ label: t("library.anyTopic") }}
-				clearable
+				any={t("library.anyTopic")}
+				look="property"
 				searchable
 				onChange={(topic) => onChange({ ...filters, topic })}
 				aria-label={t("topics")}

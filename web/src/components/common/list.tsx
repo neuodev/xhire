@@ -1,11 +1,12 @@
 import { cva } from "class-variance-authority";
-import { ChevronLeft, ChevronRight, CircleCheck, CircleDashed, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
+import { PUBLICATION, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 
 /**
@@ -89,47 +90,48 @@ function Hint({ hint }: { hint: string | undefined }) {
  */
 export function ListHeader({ count, detail }: { count: string; detail: string }) {
 	return (
-		<div className="sticky top-12 z-[5] flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6 backdrop-blur">
+		<div className="sticky top-11 z-[5] flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6 backdrop-blur">
 			<span className="shrink-0 text-label-sm text-ink">{count}</span>
 			<span className="truncate text-body-sm text-mute">{detail}</span>
 		</div>
 	);
 }
 
-/** The rows, with hairlines between them. */
+/**
+ * The rows, as Linear lists issues: no lines between them, inset 8px from the panel's edges (4px
+ * above and below) so a row's rounded fill stands clear of them.
+ */
 export function ListRows({ children }: { children: ReactNode }) {
-	return <ul className="flex flex-col divide-y divide-hairline">{children}</ul>;
+	return <ul className="flex flex-col px-2 py-1">{children}</ul>;
 }
 
 /**
- * A row's line: its parts in a row, 44 px high, lit on hover. `muted` dims one that no longer
+ * A row's line: its parts in a row, 36px high as Linear's issue rows, lit on hover in a block with
+ * 8px corners (DESIGN.md §7, Issue row). What sits in it fits: 24px labels, a 28px icon button.
+ * Its content starts 24px from the panel's edge, in line with the chips' bar and the group row
+ * over it: the list's 8px inset and its own 16px, 8 + 16 = 24px. `muted` dims one that no longer
  * counts (a revoked token).
  *   rowVariants() → a row;  rowVariants({ muted: true }) → a dimmed one
  */
 export const rowVariants = cva(
-	"group flex h-11 items-center gap-3 px-6 transition-colors hover:bg-hairline-soft",
+	"group flex h-9 items-center gap-3 rounded-[8px] px-4 transition-colors hover:bg-hairline-soft",
 	{
 		variants: { muted: { true: "opacity-60", false: "" } },
 		defaultVariants: { muted: false },
 	},
 );
 
-/** Each status's icon, as Linear marks an issue's: dashed for a draft, a clock, a check. */
-const STATUS_ICONS = { draft: CircleDashed, scheduled: Clock, published: CircleCheck };
-
 /**
- * Where a row's item stands (a post, an assessment), as its icon at the row's start, grey, amber
- * while scheduled, blue once published; `label` names it in its tooltip and to screen readers.
+ * Where a row's item stands (a post, an assessment), as Linear marks an issue's at the row's
+ * start (common/status.tsx): a dashed grey ring for a draft, a half-filled amber one while
+ * scheduled, an indigo check once published. `label` names it in its tooltip and to screen
+ * readers.
  */
-export function RowStatus({ status, label }: { status: keyof typeof STATUS_ICONS; label: string }) {
-	const Icon = STATUS_ICONS[status];
+export function RowStatus({ status, label }: { status: keyof typeof PUBLICATION; label: string }) {
 	return (
 		<Tooltip content={label}>
-			<span
-				data-status={status}
-				className="flex shrink-0 text-mute data-[status=published]:text-link data-[status=scheduled]:text-warning"
-			>
-				<Icon className="size-4" aria-label={label} />
+			<span className="flex shrink-0">
+				<StatusIcon status={PUBLICATION[status]} label={label} />
 			</span>
 		</Tooltip>
 	);
@@ -196,15 +198,19 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
 
 /**
  * A list in its shape while it loads: its chips' bar when it has one (a key per chip), its group
- * row, and a placeholder row per key of `rows`; `label` says it loads, to screen readers only.
+ * row unless it has none (`header`, false for the jobs, which page in and so count nothing), and a
+ * placeholder row per key of `rows`; `label` says it loads, to screen readers only.
  *   <ListSkeleton chips={["all", "draft"]} rows={["one", "two"]} label="Loading the posts" />
+ *   <ListSkeleton header={false} rows={["one", "two"]} label="Loading the jobs" />
  */
 export function ListSkeleton({
 	chips,
+	header = true,
 	rows,
 	label,
 }: {
 	chips?: string[];
+	header?: boolean;
 	rows: string[];
 	label: string;
 }) {
@@ -212,16 +218,24 @@ export function ListSkeleton({
 		<section role="status" className="flex flex-col">
 			<span className="sr-only">{label}</span>
 			<ChipsSkeleton chips={chips} />
-			<div className="flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6">
-				<Skeleton className="h-3.5 w-16" />
-				<Skeleton className="h-3 w-48" />
-			</div>
+			<HeaderSkeleton show={header} />
 			<ListRows>
 				{rows.map((row) => (
 					<RowSkeleton key={row} />
 				))}
 			</ListRows>
 		</section>
+	);
+}
+
+/** The group row while it loads: its count and its line of grey; none for a list without one. */
+function HeaderSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return (
+		<div className="flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6">
+			<Skeleton className="h-3.5 w-16" />
+			<Skeleton className="h-3 w-48" />
+		</div>
 	);
 }
 
@@ -240,7 +254,7 @@ function ChipsSkeleton({ chips }: { chips: string[] | undefined }) {
 /** One row while it loads: its icon, its name and a line of grey, and its date at the end. */
 function RowSkeleton() {
 	return (
-		<li className="flex h-11 items-center gap-3 px-6">
+		<li className="flex h-9 items-center gap-3 px-4">
 			<Skeleton className="size-4 rounded-full" />
 			<Skeleton className="h-3.5 w-48" />
 			<Skeleton className="h-3 w-64" />

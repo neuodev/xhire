@@ -45,6 +45,7 @@ export function ChoiceProperty({
 				value={value}
 				options={options}
 				placeholder={{ label: sample }}
+				look="property"
 				invalid={error !== undefined}
 				onChange={(picked) => {
 					if (picked !== null) onPick(picked);

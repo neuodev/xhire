@@ -5,6 +5,7 @@ import { Editor } from "@/components/common/editor";
 import { textDirection } from "@/components/common/input";
 import { Markdown } from "@/components/common/markdown";
 import { Skeleton } from "@/components/common/skeleton";
+import { PUBLICATION, StatusIcon } from "@/components/common/status";
 
 /**
  * A record laid out as Linear lays out an issue: a document, its title the page's heading and its
@@ -123,8 +124,12 @@ export function DocumentBody(props: Part<{ images?: boolean }>) {
 	);
 }
 
-/** The column beside the document, its groups of properties apart; under it on a narrow screen. */
-const COLUMN = "flex flex-col gap-8 border-t border-hairline px-5 py-8 lg:border-t-0 lg:border-s";
+/**
+ * The column beside the document, as Linear lays out a project's: its cards of properties
+ * (PropertyCard) 8px apart, with no line between it and the document; under the document on a
+ * narrow screen.
+ */
+const COLUMN = "flex flex-col gap-2 p-4";
 
 /** The document's properties, in their column. */
 export function Properties({ label, children }: { label: string; children: ReactNode }) {
@@ -135,14 +140,45 @@ export function Properties({ label, children }: { label: string; children: React
 	);
 }
 
-/** A group of properties, one a row, close together. */
-export function PropertyRows({ children }: { children: ReactNode }) {
-	return <div className="flex flex-col gap-1">{children}</div>;
+/**
+ * A card of properties, as Linear groups a project's (Properties, Milestones, Activity): 12px
+ * corners, a step off the page's surface (bg-card) and edged by a 0.5px ring rather than a
+ * border (shadow-card), its contents inset 12px, its rows close together (LAYOUTS). A
+ * document's first card is headed "Properties" (`title`), as Linear's is; the others say what
+ * they hold with their own first label (Skills, Budget). A card none of whose properties has a
+ * value is left out (empty, its properties render nothing).
+ *
+ *   ┌ Properties ───────────────┐
+ *   │ Seniority   ⫶ Senior       │
+ *   │ Workplace   ⇄ Hybrid       │
+ *   └────────────────────────────┘
+ */
+export function PropertyCard({ title, children }: { title?: string; children: ReactNode }) {
+	return (
+		<section className="flex flex-col gap-1 rounded-md bg-card px-3 py-2 shadow-card empty:hidden">
+			<CardTitle title={title} />
+			{children}
+		</section>
+	);
 }
 
-/** Where a property's value sits: beside its label, or under it (a list of skills). */
+/** A card's heading, as tall as a row; nothing for a card without one. */
+function CardTitle({ title }: { title: string | undefined }) {
+	if (title === undefined) return null;
+	return <h2 className="flex h-8 items-center text-label-sm text-body">{title}</h2>;
+}
+
+/**
+ * Where a property's value sits: beside its label, or under it (a list of skills). A row is
+ * Linear's: at least 32px tall, so with the card's 4px gap the rows sit 36px apart, its label
+ * column 88px and 8px from the value, 96px in all; a taller control (a 36px input) makes its own
+ * row taller. The row is shared with properties laid out by hand (the post editor's).
+ */
+export const PROPERTY_ROW = "grid min-h-8 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2";
+
+/** Where a property's value sits in each layout (PROPERTY_ROW). */
 const LAYOUTS = {
-	row: "grid min-h-9 grid-cols-[7rem_minmax(0,1fr)] items-center gap-2",
+	row: PROPERTY_ROW,
 	stack: "flex flex-col gap-2",
 } as const;
 
@@ -178,22 +214,22 @@ export function Property({
 }
 
 /**
- * A status as a property's value, as Linear shows an issue's: its dot (grey, amber while
- * scheduled, blue once published), its word, then what goes with it (a date).
- *   ● Draft  ● Scheduled Oct 30, 9:00 AM  ● Published
+ * A status as a property's value, as Linear shows an issue's: its icon (common/status.tsx: a
+ * dashed grey ring, a half-filled amber one while scheduled, an indigo check once published), its
+ * word, then what goes with it (a date). As tall as a property's select (28px), its icon where
+ * the select's is.
+ *   ┄ Draft  ◑ Scheduled Oct 30, 9:00 AM  ● Published
  */
 export function StatusValue({
 	status,
 	children,
 }: {
-	status: "draft" | "scheduled" | "published";
+	status: keyof typeof PUBLICATION;
 	children: ReactNode;
 }) {
 	return (
-		<span
-			data-status={status}
-			className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink before:size-2 before:shrink-0 before:rounded-full before:bg-faint data-[status=published]:before:bg-link data-[status=scheduled]:before:bg-warning"
-		>
+		<span className="flex h-7 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink">
+			<StatusIcon status={PUBLICATION[status]} />
 			{children}
 		</span>
 	);
@@ -252,17 +288,18 @@ export function DocumentSkeleton({
 	);
 }
 
-/** The properties' labels, each beside the shape of its value. */
+/** The properties' card: its heading, then its labels, each beside the shape of its value. */
 function PropertiesSkeleton({ labels }: { labels: readonly string[] }) {
+	const t = useTranslations("document");
 	return (
 		<div aria-hidden className={COLUMN}>
-			<PropertyRows>
+			<PropertyCard title={t("properties")}>
 				{labels.map((label) => (
 					<Property key={label} label={label}>
 						<Skeleton className="h-4 w-24" />
 					</Property>
 				))}
-			</PropertyRows>
+			</PropertyCard>
 		</div>
 	);
 }
