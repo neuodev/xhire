@@ -71,17 +71,17 @@ export function PostMenu({
 						<Menu.Popup className={menuPopup}>
 							<div className={menuList}>
 								<Menu.Item className={menuItem()} data-track="post-history" onClick={onHistory}>
-									<History className="size-4 text-mute" aria-hidden />
+									<History className="size-3.5 text-mute" aria-hidden />
 									{t("history")}
 								</Menu.Item>
 								<UnpublishItem live={live} onClick={() => setConfirming("unpublish")} />
-								<Menu.Separator className="-mx-1 my-1 border-hairline border-t" />
+								<Menu.Separator className="-mx-1.5 my-1 border-hairline border-t" />
 								<Menu.Item
 									className={menuItem({ className: "text-error" })}
 									data-track="delete-post"
 									onClick={() => setConfirming("delete")}
 								>
-									<Trash2 className="size-4" aria-hidden />
+									<Trash2 className="size-3.5" aria-hidden />
 									{t("delete")}
 								</Menu.Item>
 							</div>
@@ -105,7 +105,7 @@ function UnpublishItem({ live, onClick }: { live: LivePost | null; onClick(): vo
 	if (live === null) return null;
 	return (
 		<Menu.Item className={menuItem()} data-track="unpublish-post" onClick={onClick}>
-			<EyeOff className="size-4 text-mute" aria-hidden />
+			<EyeOff className="size-3.5 text-mute" aria-hidden />
 			{t("unpublish")}
 		</Menu.Item>
 	);

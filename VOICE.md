@@ -54,8 +54,9 @@ They are the only lines that speak fully in Egyptian Arabic (see below).
 3. **Short and direct.** One idea per sentence. Confidence comes from the claim, not from
    exclamation marks.
 4. **One reader, one voice.** When the product speaks it is "we" (لم نتمكن من الوصول إلى
-   المساعد). Our agent is "the assistant" (المساعد). English addresses the reader as "you"; Arabic
-   does not (see "Who speaks" below).
+   ال Agent). Our agent is "the assistant" in English and «ال Agent» in Arabic, the English word
+   after the article, never «المساعد». English addresses the reader as "you"; Arabic does not
+   (see "Who speaks" below).
 5. **The recruiter's words.** No startup or HR jargon a recruiter wouldn't say ("design
    partner", "ICP", "pipeline velocity"): say what happens ("Want in on the private beta?").
 6. **Cut until it would break.** One line per stage; a paragraph that explains how goes, the
@@ -75,7 +76,7 @@ person rather than a government form.
 The Egyptian goes where a person would naturally speak:
 
 - **Placeholders** that sample what a recruiter types: «محتاجين مهندس برمجيات أول في القاهرة».
-- **Warm moments**, such as empty states and nudges: «خلّي المساعد يكتبها معك», «ارجع لنا
+- **Warm moments**, such as empty states and nudges: «خلّي ال Agent يكتبها معك», «ارجع لنا
   قريبًا», «وتقدر تنسخه مرة ثانية».
 - **Everyday words** where the standard one sounds stiff: «قدّم على», «رقم الموبايل», «من
   المكتب».

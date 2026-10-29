@@ -56,7 +56,6 @@ export function EditEntry({
 					track="edit-vault-entry"
 					aria-label={label}
 					onClick={start}
-					className="size-7"
 				>
 					<Pencil className="size-4" aria-hidden />
 				</Button>

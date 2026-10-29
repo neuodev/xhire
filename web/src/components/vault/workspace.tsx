@@ -170,7 +170,6 @@ export function WorkspaceRow({ workspace, people }: { workspace: VaultWorkspace;
 						aria-label={label}
 						disabled={busy}
 						onClick={remove}
-						className="size-7"
 					>
 						<Trash2 className="size-4" aria-hidden />
 					</Button>

@@ -6,7 +6,11 @@ import { type ReactNode, useRef } from "react";
 
 import { titlesOf } from "@/components/agent/calls";
 import { Composer } from "@/components/agent/composer";
-import { ConversationContext, useConversation } from "@/components/agent/context";
+import {
+	ConversationContext,
+	type ConversationLook,
+	useConversation,
+} from "@/components/agent/context";
 import { type Item, itemsOf, phaseOf } from "@/components/agent/items";
 import { JobCard } from "@/components/agent/job";
 import { ErrorNote, Reply, Thought, UserMessage } from "@/components/agent/message";
@@ -26,7 +30,8 @@ import type { AgentRead } from "@/server/agent";
  * `initial` is what D1 had as the page rendered: null for a session its first message starts,
  * which shows `empty` until then. `jobId` is the job the page is about, sent with every message
  * so the agent knows what "this job" means. `onStart` hears of a new session once it starts;
- * `onSaved`, of the events D1 has kept since the page last read it.
+ * `onSaved`, of the events D1 has kept since the page last read it. `look` is roomy on the agent's
+ * page, compact in the panel (ConversationLook).
  */
 export function Conversation({
 	sessionId,
@@ -35,6 +40,7 @@ export function Conversation({
 	onStart,
 	onSaved,
 	empty,
+	look = "page",
 }: {
 	sessionId: string;
 	initial: AgentRead | null;
@@ -42,13 +48,14 @@ export function Conversation({
 	onStart?: (sessionId: string) => void;
 	onSaved?: (events: AgentEvent[]) => void;
 	empty?: ReactNode;
+	look?: ConversationLook;
 }) {
 	const session = useAgentSession({ sessionId, initial, jobId, onStart, onSaved });
 	const items = itemsOf(session);
-	const conversation = { session, items, phase: phaseOf(items), titles: titlesOf(items) };
+	const conversation = { session, items, phase: phaseOf(items), titles: titlesOf(items), look };
 	return (
 		<ConversationContext value={conversation}>
-			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6">
+			<div className={COLUMNS[look]}>
 				<Empty>{empty}</Empty>
 				<Timeline />
 				<Composer />
@@ -56,6 +63,24 @@ export function Conversation({
 		</ConversationContext>
 	);
 }
+
+/**
+ * The column in each look: on the page centred and at most 768px wide, inset 24px; in the panel
+ * its whole width, inset 16px, in line with the panel's head.
+ */
+const COLUMNS: Record<ConversationLook, string> = {
+	page: "mx-auto flex w-full max-w-3xl flex-1 flex-col px-6",
+	panel: "flex w-full flex-1 flex-col px-4",
+};
+
+/**
+ * The timeline's spacing in each look: 16px between items and 24px above and below on the page;
+ * 12px and 16px in the panel.
+ */
+const TIMELINES: Record<ConversationLook, string> = {
+	page: "flex flex-1 flex-col gap-4 py-6",
+	panel: "flex flex-1 flex-col gap-3 py-4",
+};
 
 /** What fills the column before the first message: the page's own (a greeting, the history). */
 function Empty({ children }: { children: ReactNode }) {
@@ -67,12 +92,12 @@ function Empty({ children }: { children: ReactNode }) {
 /** The conversation, item by item, then the agent at work; it follows the end as it grows. */
 function Timeline() {
 	const t = useTranslations("agent");
-	const { items } = useConversation();
+	const { items, look } = useConversation();
 	const end = useRef<HTMLLIElement>(null);
 	useFollow(end, sizeOf(items));
 	if (items.length === 0) return null;
 	return (
-		<ol aria-label={t("conversation")} className="flex flex-1 flex-col gap-4 py-6">
+		<ol aria-label={t("conversation")} className={TIMELINES[look]}>
 			{items.map((item) => (
 				<Entry key={item.id} item={item} />
 			))}
@@ -92,6 +117,7 @@ function sizeOf(items: Item[]): number {
 	return items.length + last.text.length;
 }
 
+/** One item of the conversation, drawn as its kind is. */
 function Entry({ item }: { item: Item }) {
 	if (item.kind === "job") return <JobCard job={item.job} />;
 	if (item.kind === "user") return <UserMessage text={item.text} pending={item.pending} />;

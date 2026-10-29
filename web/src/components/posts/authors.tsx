@@ -3,20 +3,27 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { searchable, type UserId } from "@xhire/common";
 import { MAX_AUTHORS } from "@xhire/db/schemas";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import type { TeamMember } from "@/blog/authors";
 import { Avatar } from "@/components/applicants/avatar";
 import { textDirection } from "@/components/common/input";
-import { menuItem, menuList, menuPopup } from "@/components/common/select";
+import {
+	MenuCheckbox,
+	menuItem,
+	menuList,
+	menuPopup,
+	menuSearchInput,
+	menuSearchRow,
+} from "@/components/common/select";
 
 /** An author's photo beside their name in a pill, in pixels. */
 const PILL_AVATAR_PX = 18;
 
-/** Someone's photo in the menu, in pixels: the size of the checkbox beside it. */
-const MENU_AVATAR_PX = 16;
+/** Someone's photo in the menu, in pixels: the size of the checkbox beside it (MenuCheckbox). */
+const MENU_AVATAR_PX = 14;
 
 /**
  * The post's authors, as Linear shows an issue's assignee and the post's tags are
@@ -81,15 +88,15 @@ export function AuthorsProperty({
 			<Combobox.Portal>
 				<Combobox.Positioner anchor={row} align="start" sideOffset={6} className="z-50">
 					<Combobox.Popup className={menuPopup}>
-						<div className="flex items-center border-b border-hairline px-3">
+						<div className={menuSearchRow}>
 							<Combobox.Input
 								placeholder={t("authorsPlaceholder")}
 								aria-label={t("searchAuthors")}
 								dir={textDirection(text)}
-								className="h-10 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+								className={menuSearchInput}
 							/>
 						</div>
-						<Combobox.Empty className="px-3 py-4 text-body-sm text-mute empty:hidden">
+						<Combobox.Empty className="px-3.5 py-4 text-body-sm text-mute empty:hidden">
 							{t("noAuthors")}
 						</Combobox.Empty>
 						<Combobox.List className={menuList}>
@@ -164,11 +171,7 @@ function AddLabel({ show, label }: { show: boolean; label: string }) {
 function MenuMember({ id, member }: { id: string; member: TeamMember | undefined }) {
 	return (
 		<Combobox.Item value={id} className={menuItem({ columns: "checkbox" })}>
-			<span className="flex size-4 items-center justify-center rounded-sm border border-hairline group-data-selected:border-primary group-data-selected:bg-primary">
-				<Combobox.ItemIndicator>
-					<Check className="size-3 text-on-primary" strokeWidth={3} aria-hidden />
-				</Combobox.ItemIndicator>
-			</span>
+			<MenuCheckbox />
 			<Avatar person={member ?? null} size={MENU_AVATAR_PX} />
 			<span dir="auto" className="truncate text-start">
 				{labelOf(member, id)}

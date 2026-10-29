@@ -4,9 +4,15 @@ import type { ReactNode } from "react";
 /**
  * A signed-in page, laid out as Linear lays out its app: the sidebar on the canvas at the start of
  * the line, the whole height of the window, its user's menu at the very bottom; beside it, the
- * page in an inset panel, rounded and edged with a hairline, a step lighter than the canvas, and
- * under the panel alone, a side's `bar` when it has one (the recruiter's, with the agent's
- * button). On a phone, where the sidebar hides, the page fills the screen.
+ * page in an inset panel, rounded and edged with a hairline, a step lighter than the canvas; at
+ * the panel's end a side's `panel` when it has one (the recruiter's agent, which sizes itself and
+ * is no width while closed); and under them a side's `bar` when it has one (the recruiter's, with
+ * the agent's button). On a phone, where the sidebar hides, the page fills the screen.
+ *
+ *   ┌ sidebar ┐ ┌ page ──────────────────┐ ┌ panel ───┐
+ *   │         │ │                         │ │          │
+ *   │         │ └─────────────────────────┘ └──────────┘
+ *   └─────────┘                                  bar ⟶ [⌖]
  *
  * Each page scrolls on its own, inside its panel, so the sidebar stays put. It scrolls in an
  * element of its own within the panel, which clips its scrollbar to the rounded corners; a
@@ -17,10 +23,12 @@ import type { ReactNode } from "react";
  */
 export function Shell({
 	sidebar,
+	panel,
 	bar,
 	children,
 }: {
 	sidebar: ReactNode;
+	panel?: ReactNode;
 	bar?: ReactNode;
 	children: ReactNode;
 }) {
@@ -28,14 +36,17 @@ export function Shell({
 		<div className="flex h-dvh bg-canvas">
 			{sidebar}
 			<div className="flex min-w-0 flex-1 flex-col">
-				<main
-					className={cx(
-						"min-h-0 flex-1 overflow-hidden bg-canvas-elevated md:mt-2 md:me-2 md:rounded-lg md:border md:border-hairline",
-						bar === undefined && "md:mb-2",
-					)}
-				>
-					<div className="relative h-full overflow-y-auto">{children}</div>
-				</main>
+				<div className="flex min-h-0 flex-1">
+					<main
+						className={cx(
+							"min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas-elevated md:mt-2 md:me-2 md:rounded-lg md:border md:border-hairline",
+							bar === undefined && "md:mb-2",
+						)}
+					>
+						<div className="relative h-full overflow-y-auto">{children}</div>
+					</main>
+					{panel}
+				</div>
 				{bar}
 			</div>
 		</div>

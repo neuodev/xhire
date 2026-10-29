@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { labelOf, useLabels } from "@/components/assessments/labels";
-import { Properties, Property, PropertyRows } from "@/components/common/document";
+import { Properties, Property, PropertyCard } from "@/components/common/document";
 
 /**
  * The assessment's properties, beside its document as the job's are: its level, time and
@@ -17,14 +17,15 @@ export function AssessmentProperties({
 	time: ReactNode;
 }) {
 	const t = useTranslations("assessment");
+	const shared = useTranslations("document");
 	const labels = useLabels();
 	return (
 		<Properties label={t("properties")}>
-			<PropertyRows>
+			<PropertyCard title={shared("properties")}>
 				<Property label={t("level")}>{labelOf(assessment.difficulty, labels.level)}</Property>
 				<Property label={t("time")}>{time}</Property>
 				<Property label={t("category")}>{labelOf(assessment.category, labels.category)}</Property>
-			</PropertyRows>
+			</PropertyCard>
 		</Properties>
 	);
 }

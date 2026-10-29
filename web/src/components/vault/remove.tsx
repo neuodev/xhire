@@ -50,7 +50,6 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 					track="remove-vault-entry"
 					aria-label={label}
 					onClick={() => setOpen(true)}
-					className="size-7"
 				>
 					<Trash2 className="size-4" aria-hidden />
 				</Button>

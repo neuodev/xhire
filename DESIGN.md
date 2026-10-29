@@ -113,7 +113,7 @@ Numbers in players/timers use `font-variant-numeric: tabular-nums`.
 ## 4. Spacing · Size · Radius · Elevation
 
 - **Spacing** 4px grid: 2, 4, 6, 8, 12, 16, 24, 56 (settings side padding).
-- **Heights:** 24 (chip, sm btn) · **28 (btn, nav row, tab)** · 30 (select) · 32 (lg btn, input, menu item) · 36 (group header, menu search) · 40 (⌘K input) · 44 (list row, header) · 46 (⌘K item).
+- **Heights:** 24 (chip, sm btn) · **28 (btn, nav row, tab)** · 30 (select) · 32 (lg btn, input, menu item) · 36 (list row, group header, menu search) · 40 (⌘K input) · 44 (header) · 46 (⌘K item).
 - **Radius:** 3–4 kbd · 4 mention chip, toolbar btn · 6 media, tiles, slash highlight · 7 inline edit · 8 rows, inputs, selects, tooltips, cards · 10 settings card, prompt box, slash menu · 12 panel, menus, ⌘K, toast · 21 modal · 9999 buttons, chips, tabs · 50% avatars, date cells.
 
 ```css
@@ -204,7 +204,7 @@ Other defined keyframes (reuse): `fadeIn`; drop-in `translateY(-10px)→0` (ease
 
 ### Navigation, lists, tables
 - **Sidebar item** h28 r8 pad 0 9 0 8, 16px icon + 13/500 sidebar text; hover/active per surfaces table.
-- **Issue row** 44px grid: `[☐] [priority 16] [ID 13/450 tertiary, ls −.26] [status 14] [title 13/500 primary] … [labels] [assignee 18] [date 12/450 tertiary]`; hover `::before` row-hover r8.
+- **Issue row** 36px grid: `[☐] [priority 16] [ID 13/450 tertiary, ls −.26] [status 14] [title 13/500 primary] … [labels] [assignee 18] [date 12/450 tertiary]`; hover `::before` row-hover r8.
 - **Group header** h36 r8 (gradient above), status icon + 13/500 name + count; `+` right.
 - **Settings table** header = ghost sort buttons h24 12/450; rows 44.
 - **Activity** 12px; actor 12/500, meta 12/450 tertiary, `·` separators; heading 15/600.

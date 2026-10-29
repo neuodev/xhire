@@ -68,9 +68,12 @@ export function JobTabsSkeleton({ current }: { current: "overview" | "applicants
 /** The row of tabs, the tabs and their skeleton alike. */
 const TABS = "mx-auto flex w-full max-w-5xl gap-2 px-8 pt-4";
 
-/** A tab, the current one filled; links, buttons and their skeleton alike. */
+/**
+ * A tab, the current one filled; links, buttons and their skeleton alike. As tall as an app
+ * button, its label inset as one's (28px, 10px: Linear's view tabs, DESIGN.md §4).
+ */
 export const TAB =
-	"flex h-8 items-center gap-2 rounded-pill px-3 text-button-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink aria-selected:bg-hairline-soft aria-selected:text-ink";
+	"flex h-7 items-center gap-2 rounded-pill px-2.5 text-button-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink aria-selected:bg-hairline-soft aria-selected:text-ink";
 
 /** The tab of what the job links, its assessment or its question, for a job that has it. */
 function LinkedTab({

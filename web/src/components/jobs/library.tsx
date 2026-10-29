@@ -24,12 +24,17 @@ import { type Loading, useLoaded } from "@/hooks/loaded";
 /** An entry of the list, as the preview and the use button read it. */
 type Entry = { id: string; title: string };
 
+/** A LibraryDialog's props. */
 type Props = {
+	/** What it lists, which names its messages and analytics. */
 	kind: Kind;
+	/** Whether it is shown. */
 	open: boolean;
+	/** Told it was closed: the close button, Escape, a click outside, or an entry used. */
 	onClose(): void;
 	/** The words searched. */
 	query: string;
+	/** Told the words as they are typed. */
 	onQuery(query: string): void;
 	/** The selects narrowing the list. */
 	filters: ReactNode;
@@ -37,6 +42,7 @@ type Props = {
 	count: number;
 	/** Where loading the list stands: its skeleton, then why it failed, or the list. */
 	status: Loading<unknown>["status"];
+	/** Loads the list again, after it failed. */
 	onRetry(): void;
 	/** Clears the search and filters, when nothing matches them. */
 	onClear(): void;
@@ -46,6 +52,7 @@ type Props = {
 	preview(id: string): Promise<string | null>;
 	/** Makes the entry the job's; the dialog closes once it has. */
 	onUse(id: string): Promise<void>;
+	/** The entries, each a LibraryItem. */
 	children: ReactNode;
 };
 
@@ -61,20 +68,13 @@ export function LibraryDialog({
 	...body
 }: Props) {
 	const t = useTranslations(kind);
-	const amount = useAmount();
 	return (
 		<Dialog.Root open={open} onOpenChange={(next) => next || onClose()}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
 				<Dialog.Popup className={dialogPopupLarge}>
 					<Dialog.Title className="sr-only">{t("library.title")}</Dialog.Title>
-					<SearchBar kind={kind} query={query} onQuery={onQuery} />
-					<div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2">
-						{filters}
-						<span className="ms-auto text-body-sm text-mute">
-							{t("empty.count", { count, shown: amount(count) })}
-						</span>
-					</div>
+					<SearchBar kind={kind} query={query} onQuery={onQuery} filters={filters} count={count} />
 					<Body kind={kind} query={query} {...body} />
 					<Footer kind={kind} shown={body.shown} onUse={body.onUse} onUsed={onClose} />
 				</Dialog.Popup>
@@ -83,24 +83,42 @@ export function LibraryDialog({
 	);
 }
 
-/** The search across the dialog's top, and the button closing it. */
-function SearchBar({ kind, query, onQuery }: Pick<Props, "kind" | "query" | "onQuery">) {
+/**
+ * The dialog's head, in one row as Linear's views put their search and filters together: the
+ * search taking the room left, the selects narrowing the list (in the property look, as the job's),
+ * how many entries they leave, and the button closing it. 44px, the navbar's height; on a narrow
+ * screen the selects wrap under the search. The close button is pulled out by its icon's inset,
+ * so its × lines up with the content's edge: 28px button, 16px icon → (28 − 16) / 2 = 6px.
+ *   ⌕ rate limiter            All categories  All levels   279 assessments   ×
+ */
+function SearchBar({
+	kind,
+	query,
+	onQuery,
+	filters,
+	count,
+}: Pick<Props, "kind" | "query" | "onQuery" | "filters" | "count">) {
 	const t = useTranslations(kind);
 	const modal = useTranslations("modal");
+	const amount = useAmount();
 	return (
-		<div className="flex items-center gap-2 border-b border-hairline px-4">
-			<Search className="size-4 shrink-0 text-mute" aria-hidden />
+		<div className="flex min-h-11 flex-wrap items-center gap-x-2 border-b border-hairline px-4">
+			<Search className="size-3.5 shrink-0 text-mute" aria-hidden />
 			<input
 				type="search"
 				value={query}
 				onChange={(event) => onQuery(event.target.value)}
 				placeholder={t("library.searchPlaceholder")}
 				aria-label={t("library.search")}
-				className="h-12 min-w-0 flex-1 bg-transparent text-body-lg text-ink outline-none placeholder:text-faint"
+				className="h-11 min-w-48 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
 			/>
+			<span className="flex items-center gap-1">{filters}</span>
+			<span className="shrink-0 text-body-sm text-mute tabular-nums">
+				{t("empty.count", { count, shown: amount(count) })}
+			</span>
 			<Dialog.Close
 				aria-label={modal("close")}
-				render={<Button variant="ghost" size="icon" track="close-library" className="-me-2" />}
+				render={<Button variant="ghost" size="icon" track="close-library" className="-me-1.5" />}
 			>
 				<X className="size-4" aria-hidden />
 			</Dialog.Close>
@@ -144,7 +162,7 @@ function Body({
 		<div className="grid min-h-0 flex-1 md:grid-cols-[20rem_minmax(0,1fr)]">
 			<nav
 				aria-label={t("library.title")}
-				className="min-h-0 overflow-y-auto border-hairline p-2 md:border-e"
+				className="min-h-0 overflow-y-auto border-hairline p-1.5 md:border-e"
 			>
 				{children}
 			</nav>
@@ -210,7 +228,7 @@ export function LibraryItem({
 			aria-pressed={picked}
 			data-track={track}
 			onClick={onPick}
-			className="flex w-full flex-col gap-0.5 rounded-sm px-2 py-2 text-start hover:bg-hairline-soft aria-pressed:bg-hairline-soft"
+			className="flex w-full flex-col gap-0.5 rounded-[8px] px-2.5 py-1.5 text-start hover:bg-hairline-soft aria-pressed:bg-hairline-soft"
 		>
 			<span className="flex min-w-0 items-center gap-2">
 				<span dir="auto" className="truncate text-label-sm text-ink">
@@ -246,7 +264,7 @@ function Preview({
 }) {
 	const state = useLoaded(entry.id, () => load(entry.id));
 	return (
-		<article className="flex min-h-0 flex-col gap-4 overflow-y-auto p-6">
+		<article className="flex min-h-0 flex-col gap-3 overflow-y-auto p-5">
 			<h2 dir="auto" className="text-heading-md text-ink">
 				{entry.title}
 			</h2>
@@ -293,7 +311,7 @@ function Footer({
 	}
 
 	return (
-		<footer className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-3">
+		<footer className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">
 			<Failed show={failed} message={t("useFailed")} />
 			<Button track={`use-${kind}`} busy={busy} disabled={shown === undefined} onClick={use}>
 				{t("library.use")}
@@ -318,7 +336,7 @@ function LibrarySkeleton() {
 	return (
 		<div className="grid min-h-0 flex-1 md:grid-cols-[20rem_minmax(0,1fr)]">
 			<span className="sr-only">{t("loading")}</span>
-			<div className="flex flex-col gap-3 p-4 md:border-e md:border-hairline">
+			<div className="flex flex-col gap-3 p-3 md:border-e md:border-hairline">
 				{SKELETON_ROWS.map((row) => (
 					<div key={row} className="flex flex-col gap-1.5">
 						<Skeleton className="h-4 w-3/4" />
@@ -326,7 +344,7 @@ function LibrarySkeleton() {
 					</div>
 				))}
 			</div>
-			<div className="hidden p-6 md:block">
+			<div className="hidden p-5 md:block">
 				<TextSkeleton />
 			</div>
 		</div>

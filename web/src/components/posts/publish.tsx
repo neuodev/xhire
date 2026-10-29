@@ -236,7 +236,7 @@ function ScheduleMenu({
 					<Menu.Popup className={menuPopup}>
 						<div className={menuList}>
 							<Menu.Item className={menuItem()} data-track={item} onClick={onSchedule}>
-								<CalendarClock className="size-4 text-mute" aria-hidden />
+								<CalendarClock className="size-3.5 text-mute" aria-hidden />
 								{t(item)}
 							</Menu.Item>
 						</div>

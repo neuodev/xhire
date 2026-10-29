@@ -265,6 +265,7 @@ function CopyToken({ secret }: { secret: string }) {
 	);
 }
 
+/** The button's icon: a check for a moment after copying, the copy icon otherwise. */
 function CopyIcon({ copied }: { copied: boolean }) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Copy className="size-4" aria-hidden />;
@@ -304,7 +305,6 @@ export function RevokeToken({ token }: { token: VaultToken }) {
 					track="revoke-vault-token"
 					aria-label={label}
 					onClick={() => setOpen(true)}
-					className="size-7"
 				>
 					<Ban className="size-4" aria-hidden />
 				</Button>

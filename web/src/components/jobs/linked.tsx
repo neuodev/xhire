@@ -185,7 +185,10 @@ function Required({ show }: { show: boolean }) {
 
 /**
  * Over the document of what a draft links: its steps, then restoring ours and choosing another.
- * Over a published job's: that it is locked.
+ * Over a published job's: that it is locked. The actions are icon buttons, their icon inset in
+ * them, so they are pulled out by that inset at the header's end: the last icon lines up with
+ * the document's text under it, and the hover fill spills past it, as Linear's do.
+ *   28px button, 16px icon → (28 − 16) / 2 = 6px → -me-1.5
  */
 export function LinkedHeader({
 	kind,
@@ -205,7 +208,7 @@ export function LinkedHeader({
 	return (
 		<>
 			{editing.steps}
-			<span className="flex items-center gap-1">
+			<span className="-me-1.5 flex items-center gap-1">
 				<Restore kind={kind} editing={editing} />
 				<Tooltip content={t("change")}>
 					<Button

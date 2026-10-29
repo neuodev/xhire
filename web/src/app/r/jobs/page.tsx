@@ -1,16 +1,15 @@
-import { route } from "@xhire/common";
-import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { requireRecruiter } from "@/auth/recruiter";
-import { ButtonLink } from "@/components/common/button";
-import { JobList } from "@/components/jobs/list";
+import { NewJob } from "@/components/jobs/create";
+import { EmptyJobs, JobList } from "@/components/jobs/list";
 import { Navbar } from "@/components/navbar";
-import { listJobs } from "@/server/jobs";
+import { type JobRows, listJobs } from "@/server/jobs";
 
 /**
- * The organization's jobs, newest first, a page at a time (see JobList), and the way to start
- * a new one: the new job's page, which saves nothing until something is written to it.
+ * The organization's jobs, as a Linear list across the page, newest first, a page at a time (see
+ * JobList), with the way to start a new one in the navbar; until there is one, the page introduces
+ * the jobs instead, in the middle of the space under the navbar.
  */
 export default async function DashboardPage() {
 	await requireRecruiter();
@@ -18,18 +17,17 @@ export default async function DashboardPage() {
 	const first = await listJobs(null);
 
 	return (
-		<>
-			<Navbar crumbs={[{ label: t("title") }]} />
-			<section className="mx-auto flex max-w-5xl flex-col gap-6 px-8 py-8">
-				<header className="flex items-center justify-between gap-4">
-					<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-					<ButtonLink href={route("rNewJob")} track="create-job">
-						<Plus className="size-4" aria-hidden />
-						{t("create")}
-					</ButtonLink>
-				</header>
-				<JobList initial={first} />
-			</section>
-		</>
+		<div className="flex min-h-full flex-col">
+			<Navbar crumbs={[{ label: t("title") }]}>
+				<NewJob />
+			</Navbar>
+			<Jobs first={first} />
+		</div>
 	);
+}
+
+/** The jobs' list, or their introduction while the organization has none. */
+function Jobs({ first }: { first: JobRows }) {
+	if (first.jobs.length === 0) return <EmptyJobs />;
+	return <JobList initial={first} />;
 }

@@ -17,7 +17,7 @@ import {
 	DocumentTitle,
 	Properties,
 	Property,
-	PropertyRows,
+	PropertyCard,
 } from "@/components/common/document";
 import { FieldError } from "@/components/common/field";
 import { SaveNote } from "@/components/common/saving";
@@ -168,8 +168,9 @@ function SolutionSkeleton({ onSeen }: { onSeen(): void }) {
 }
 
 /**
- * The properties beside the document: where it stands; how hard it is and its topics; then the
- * jobs using it and where it came from.
+ * The properties beside the document, a card each (PropertyCard): where it stands, how hard it is
+ * and its topics, under "Properties" as Linear lists an issue's status beside its priority; then
+ * the jobs using it and where it came from, a card left out while neither is there (a new one).
  */
 function EditorProperties({
 	editing,
@@ -181,19 +182,18 @@ function EditorProperties({
 	topics: string[];
 }) {
 	const t = useTranslations("question");
+	const shared = useTranslations("document");
 	return (
 		<Properties label={t("properties")}>
-			<PropertyRows>
+			<PropertyCard title={shared("properties")}>
 				<StatusProperty published={editing.published} />
-			</PropertyRows>
-			<PropertyRows>
 				<DifficultyField editing={editing} />
 				<TopicsField editing={editing} topics={topics} />
-			</PropertyRows>
-			<PropertyRows>
+			</PropertyCard>
+			<PropertyCard>
 				<UsageProperty usage={usage} />
 				<LeetcodeSource row={editing.row} />
-			</PropertyRows>
+			</PropertyCard>
 		</Properties>
 	);
 }

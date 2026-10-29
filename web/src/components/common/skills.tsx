@@ -3,14 +3,23 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { type Locale, searchable } from "@xhire/common";
 import { type ChosenSkill, skillLabel } from "@xhire/db/schemas";
-import { Check, Plus, Puzzle, X } from "lucide-react";
+import { Plus, Puzzle, X } from "lucide-react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
 
 import { control, roomForSpinner, textDirection } from "@/components/common/input";
 import { SavingSpinner, textSide } from "@/components/common/saving";
-import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
+import {
+	MenuCheckbox,
+	MenuLoading,
+	menuItem,
+	menuList,
+	menuPopup,
+	menuSearchInput,
+	menuSearchRow,
+} from "@/components/common/select";
+import { Skeleton } from "@/components/common/skeleton";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
 
@@ -21,16 +30,28 @@ import { toLocale } from "@/i18n/config";
  */
 export type SkillEntry = ChosenSkill | { typed: string };
 
+/**
+ * The menus' direction: skills are named in English (React, Node.js), so their menus read left to
+ * right on an Arabic page too, checkbox, logo then name, rather than mirrored.
+ */
+const MENU_DIRECTION = "ltr";
+
+/** A SkillsInput's props. */
 type Props = {
+	/** The input's id, for a label pointing at it. */
 	id?: string;
+	/** The skills on the list, in the order added. */
 	value: readonly SkillEntry[];
+	/** Told the list after a skill is added or removed. */
 	onChange(value: SkillEntry[]): void;
 	/**
 	 * Where suggestions come from: a job's from our catalogue and the organization's own
 	 * (searchSkills), a candidate's from our catalogue only (searchCandidateSkills).
 	 */
 	search(query: string): Promise<ChosenSkill[]>;
+	/** A sample skill shown faintly while the input is empty. */
 	placeholder?: string;
+	/** Edges the input in the error colour. */
 	invalid?: boolean;
 	/** For a field that saves itself: true shows a spinner at the end of the input (see Input). */
 	saving?: boolean;
@@ -57,6 +78,7 @@ export function SkillsInput({
 	const { results, loading, search } = useSearch(find);
 	const highlighted = useRef<ChosenSkill | undefined>(undefined);
 
+	/** Adds a skill at the list's end, unless it is on it already, and empties the input. */
 	function add(entry: SkillEntry) {
 		setText("");
 		search("");
@@ -64,16 +86,19 @@ export function SkillsInput({
 		onChange([...value, entry]);
 	}
 
+	/** Takes a skill off the list. */
 	function remove(entry: SkillEntry) {
 		onChange(value.filter((existing) => entryKey(existing) !== entryKey(entry)));
 	}
 
+	/** Takes the text typed and searches for it; picking a suggestion fills it, add() takes that. */
 	function type(typed: string, details: Combobox.Root.ChangeEventDetails) {
 		if (details.reason === "item-press") return;
 		setText(typed);
 		search(typed);
 	}
 
+	/** Enter with no suggestion highlighted adds the text as it is. */
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
 		if (event.key !== "Enter") return;
 		// Enter in the field never submits the form around it.
@@ -118,7 +143,7 @@ export function SkillsInput({
 						data-loading={loading}
 						className="z-50 data-empty:data-[loading=false]:hidden"
 					>
-						<Combobox.Popup className={menuPopup}>
+						<Combobox.Popup dir={MENU_DIRECTION} className={menuPopup}>
 							<MenuLoading show={loading} />
 							<Combobox.List className={menuList}>
 								{(skill: ChosenSkill) => (
@@ -139,14 +164,19 @@ export function SkillsInput({
 	);
 }
 
+/** A SkillsProperty's props. */
 type PropertyProps = {
+	/** The trigger's id, for the property's label pointing at it. */
 	id: string;
+	/** The skills chosen, in order. */
 	value: readonly SkillEntry[];
+	/** Told the skills chosen after each one checked or unchecked. */
 	onChange(value: SkillEntry[]): void;
 	/** Where suggestions come from, as SkillsInput's. */
 	search(query: string): Promise<ChosenSkill[]>;
 	/** A sample skill, shown in the menu's search box while it is empty. */
 	placeholder: string;
+	/** Draws the + in the error colour. */
 	invalid?: boolean;
 };
 
@@ -174,13 +204,14 @@ export function SkillsProperty({
 	const row = useRef<HTMLDivElement>(null);
 	const entries = menuEntries({ value, results, text, locale });
 
+	/** Takes the text typed in the menu's search box and searches for it. */
 	function type(typed: string, details: Combobox.Root.ChangeEventDetails) {
 		if (details.reason === "item-press") return;
 		setText(typed);
 		search(typed);
 	}
 
-	// Enter with nothing highlighted adds the text as it is, as the + Add row would.
+	/** Enter with nothing highlighted adds the text as it is, as the + Add row would. */
 	function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
 		if (event.key !== "Enter") return;
 		event.preventDefault();
@@ -224,14 +255,14 @@ export function SkillsProperty({
 			</div>
 			<Combobox.Portal>
 				<Combobox.Positioner anchor={row} align="start" sideOffset={6} className="z-50">
-					<Combobox.Popup className={menuPopup}>
-						<div className="flex items-center border-b border-hairline px-3">
+					<Combobox.Popup dir={MENU_DIRECTION} className={menuPopup}>
+						<div className={menuSearchRow}>
 							<Combobox.Input
 								placeholder={placeholder}
 								aria-label={t("search")}
 								dir={textDirection(text)}
 								onKeyDown={onKeyDown}
-								className="h-10 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+								className={menuSearchInput}
 							/>
 						</div>
 						<MenuLoading show={loading} />
@@ -321,7 +352,7 @@ function MenuEntry({ entry, label, isNew }: { entry: SkillEntry; label: string; 
 	if (isNew)
 		return (
 			<Combobox.Item value={entry} className={menuItem({ columns: "checkbox" })}>
-				<Plus className="size-4 text-mute" aria-hidden />
+				<Plus className="size-3.5 text-mute" aria-hidden />
 				<span dir="auto" className="col-span-2 truncate text-start">
 					{t("create", { skill: label })}
 				</span>
@@ -329,11 +360,7 @@ function MenuEntry({ entry, label, isNew }: { entry: SkillEntry; label: string; 
 		);
 	return (
 		<Combobox.Item value={entry} className={menuItem({ columns: "checkbox" })}>
-			<span className="flex size-4 items-center justify-center rounded-sm border border-hairline group-data-selected:border-primary group-data-selected:bg-primary">
-				<Combobox.ItemIndicator>
-					<Check className="size-3 text-on-primary" strokeWidth={3} aria-hidden />
-				</Combobox.ItemIndicator>
-			</span>
+			<MenuCheckbox />
 			<span className="flex items-center">
 				<SkillIcon url={entryIcon(entry)} />
 			</span>
@@ -344,10 +371,15 @@ function MenuEntry({ entry, label, isNew }: { entry: SkillEntry; label: string; 
 	);
 }
 
+/** The props of Chips, the skills added below a SkillsInput. */
 type ChipsProps = {
+	/** The skills added, in order. */
 	entries: readonly SkillEntry[];
+	/** A skill's name in the page's language. */
 	label(entry: SkillEntry): string;
+	/** What a skill's remove button says: "Remove React". */
 	removeLabel(entry: SkillEntry): string;
+	/** Told the skill whose remove button was pressed. */
 	onRemove(entry: SkillEntry): void;
 };
 
@@ -375,6 +407,7 @@ function entryKey(entry: SkillEntry): string {
 	return entry.id;
 }
 
+/** An entry's name: typed text as typed, a skill's in the page's language. */
 function entryLabel(entry: SkillEntry, locale: Locale): string {
 	if ("typed" in entry) return entry.typed;
 	return skillLabel(entry, locale);
@@ -386,8 +419,10 @@ function entryIcon(entry: SkillEntry): string | null {
 	return entry.iconUrl;
 }
 
+/** A Chip's props: its skill, its name, its remove button's words, and what removing does. */
 type ChipProps = { entry: SkillEntry; label: string; removeLabel: string; onRemove(): void };
 
+/** A skill added below a SkillsInput: its logo and name, then a × that removes it. */
 function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 	return (
 		<li className="flex h-7 items-center gap-1.5 rounded-sm border border-hairline bg-canvas-elevated ps-2 text-body-sm text-ink">
@@ -407,6 +442,7 @@ function Chip({ entry, label, removeLabel, onRemove }: ChipProps) {
 	);
 }
 
+/** A skill suggested under a SkillsInput: its logo, then its name. */
 function Suggestion({ skill, label }: { skill: ChosenSkill; label: string }) {
 	return (
 		<Combobox.Item value={skill} className={menuItem()}>
@@ -420,22 +456,42 @@ function Suggestion({ skill, label }: { skill: ChosenSkill; label: string }) {
 	);
 }
 
+/** A skill's logo's size, in pixels: 14, as Linear's icons in menus and chips (size-3.5). */
+const SKILL_ICON_PX = 14;
+
+/** Where a skill's logo stands: on its way, shown, or failed to load. */
+type IconState = "loading" | "loaded" | "failed";
+
 /**
- * A skill's logo from its public image URL; a generic icon for a skill with no brand, or when
- * the image fails to load.
+ * A skill's logo from its public image URL, everywhere a skill is shown (menus, pills, chips, a
+ * job's row): a skeleton in its place while it loads, so the row never shows a gap, the logo
+ * fading in over it once it arrives; a generic icon for a skill with no brand, or when the image
+ * fails to load. A logo already cached loads at once, its skeleton never seen.
  */
 export function SkillIcon({ url }: { url: string | null }) {
-	const [failed, setFailed] = useState(false);
-	if (url === null || failed) return <Puzzle className="size-3.5 shrink-0 text-mute" aria-hidden />;
+	const [state, setState] = useState<IconState>("loading");
+	if (url === null || state === "failed")
+		return <Puzzle className="size-3.5 shrink-0 text-mute" aria-hidden />;
 	return (
-		<Image
-			src={url}
-			alt=""
-			width={14}
-			height={14}
-			unoptimized
-			onError={() => setFailed(true)}
-			className="size-3.5 shrink-0"
-		/>
+		<span className="relative size-3.5 shrink-0">
+			<IconSkeleton show={state === "loading"} />
+			<Image
+				src={url}
+				alt=""
+				width={SKILL_ICON_PX}
+				height={SKILL_ICON_PX}
+				unoptimized
+				data-loaded={state === "loaded"}
+				onLoad={() => setState("loaded")}
+				onError={() => setState("failed")}
+				className="size-3.5 opacity-0 transition-opacity duration-150 data-[loaded=true]:opacity-100"
+			/>
+		</span>
 	);
+}
+
+/** The logo's place while it loads, its own size; gone once it has. */
+function IconSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return <Skeleton inline className="absolute inset-0" />;
 }

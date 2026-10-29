@@ -1,15 +1,17 @@
 import { type Interview, type InterviewStanding, interviewStanding } from "@xhire/db/schemas";
-import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { CvLink } from "@/components/candidates/cv";
 import { ButtonLink } from "@/components/common/button";
+import { type Status, StatusIcon } from "@/components/common/status";
 
 /**
  * The stages an application goes through, in order, as the landing page tells them: sent, then
  * screening, the screening call, the technical task and the interview.
  */
 const STAGES = ["applied", "screening", "call", "task", "interview"] as const;
+
+/** One of STAGES. */
 type Stage = (typeof STAGES)[number];
 
 /** How far the application has got: the last stage done, and the one under way, if any. */
@@ -37,6 +39,11 @@ const PROGRESS: Record<InterviewStanding, Progress> = {
  */
 type Standing = "done" | "current" | "next";
 
+/**
+ * How `stage` stands in `progress`: done up to and including its last stage done, then the one
+ * under way, the rest next.
+ *   screening done, the call under way: screening → done;  call → current;  task → next
+ */
 function standing(stage: Stage, { done, current }: Progress): Standing {
 	if (STAGES.indexOf(stage) <= STAGES.indexOf(done)) return "done";
 	if (stage === current) return "current";
@@ -152,7 +159,10 @@ function Body({ stage, sent, call }: { stage: Stage; sent: Sent; call: CallProgr
 function CallBody({ call }: { call: CallProgress }) {
 	const t = useTranslations("application.stages.call");
 	const format = useFormatter();
+	/** A moment of the call's, with its time: "Oct 25, 2026, 3:00 PM". */
 	const when = (at: number) => format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
+
+	/** What the stage says as the call stands, each with the moment it turns on. */
 	function describe(progress: CallProgress): string {
 		switch (progress.standing) {
 			case "not-invited":
@@ -179,21 +189,21 @@ function StartCall({ stage, call }: { stage: Stage; call: CallProgress }) {
 	);
 }
 
-/** A stage's marker: checked once done, filled while current, hollow while ahead. */
+/**
+ * Each standing as Linear's issue statuses (common/status.tsx): a stage done is done, the
+ * current one under way, one ahead still to do.
+ */
+const MARKERS: Record<Standing, Status> = { done: "done", current: "in-progress", next: "todo" };
+
+/**
+ * A stage's marker, its status icon centred in the 24px cell the line joining the stages runs
+ * down from: an indigo check once done, a half-filled amber ring while current, a grey ring while
+ * ahead. Decorative: `aria-current` says which stage is current.
+ */
 function Marker({ standing }: { standing: Standing }) {
-	if (standing === "done") {
-		return (
-			<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-on-primary">
-				<Check className="size-3.5" aria-hidden />
-			</span>
-		);
-	}
-	if (standing === "current") {
-		return (
-			<span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-link">
-				<span className="size-2 rounded-full bg-link" />
-			</span>
-		);
-	}
-	return <span className="size-6 shrink-0 rounded-full border-2 border-hairline bg-canvas" />;
+	return (
+		<span className="flex size-6 shrink-0 items-center justify-center">
+			<StatusIcon status={MARKERS[standing]} size="md" />
+		</span>
+	);
 }

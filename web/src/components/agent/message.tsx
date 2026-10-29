@@ -9,15 +9,16 @@ import { Markdown } from "@/components/common/markdown";
 /** The conversation's words: the recruiter's messages, the agent's replies and thoughts, errors. */
 
 /**
- * A message of the recruiter's, on a soft grey block at the end of the line, as the assistant
- * showed them; faded until D1 has it. dir="auto": it lays out by its own language.
+ * A message of the recruiter's, on a soft grey block at the end of the line, as Linear's agent
+ * shows them (DESIGN.md §11, User message): 8px corners, 8px by 12px inside; faded until D1 has
+ * it. dir="auto": it lays out by its own language.
  */
 export function UserMessage({ text, pending }: { text: string; pending: boolean }) {
 	return (
 		<li
 			dir="auto"
 			data-pending={pending}
-			className="max-w-[85%] self-end whitespace-pre-wrap rounded-md bg-hairline-soft px-3 py-2 text-body-md text-ink data-[pending=true]:opacity-60"
+			className="max-w-[85%] self-end whitespace-pre-wrap rounded-[8px] bg-hairline-soft px-3 py-2 text-body-md text-ink data-[pending=true]:opacity-60"
 		>
 			{text}
 		</li>

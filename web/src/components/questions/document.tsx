@@ -8,7 +8,7 @@ import {
 	DocumentBody,
 	Properties,
 	Property,
-	PropertyRows,
+	PropertyCard,
 } from "@/components/common/document";
 import { FieldError } from "@/components/common/field";
 import { type Editing, headerEditing, LinkedHeader, LinkedTitle } from "@/components/jobs/linked";
@@ -76,13 +76,14 @@ function Statement({ question, draft }: PartProps) {
 /** The question's difficulty and topics, beside its document; topics left out while it has none. */
 function QuestionProperties({ question }: { question: QuestionView }) {
 	const t = useTranslations("question");
+	const shared = useTranslations("document");
 	const topics = question.tags.length === 0 ? null : <Topics topics={question.tags} />;
 	return (
 		<Properties label={t("properties")}>
-			<PropertyRows>
+			<PropertyCard title={shared("properties")}>
 				<Property label={t("difficulty")}>{t(`difficulties.${question.difficulty}`)}</Property>
 				<Property label={t("topics")}>{topics}</Property>
-			</PropertyRows>
+			</PropertyCard>
 		</Properties>
 	);
 }

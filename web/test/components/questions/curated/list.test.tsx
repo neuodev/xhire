@@ -70,7 +70,9 @@ describe("QuestionList", () => {
 
 		expect(html).toContain('tabular-nums"></span>');
 		expect(html).toContain('text-mute">Untitled</span>');
-		expect(html).not.toContain('role="img"');
+		// The difficulty's icon is a span; the row's status icon, an svg, stays.
+		expect(html).not.toContain('<span role="img"');
+		expect(html).toContain('<svg viewBox="0 0 14 14" role="img" aria-label="Draft"');
 	});
 
 	it("pages through the list, keeping its filters", () => {
