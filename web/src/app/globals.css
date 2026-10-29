@@ -25,6 +25,17 @@
 	--select: light-dark(#ffffff, lch(13.861% 1.139 272));
 	--select-ring: light-dark(lch(0% 0 0 / 0.09), lch(100% 0 0 / 0.137));
 	--select-ring-hover: light-dark(lch(0% 0 0 / 0.15), lch(100% 0 0 / 0.229));
+	/* What a ghost control fills with while hovered or open, as Linear's (DESIGN.md §2, "ghost
+	   hover"): a property's value on a card, a step off the card in both themes (94.9 on the
+	   card's 98 in light, 14.0 on its 9.2 in dark), where hairline-soft (#1a1a1a) is lost on
+	   the dark card. */
+	--ghost-hover: light-dark(lch(94.854% 0.5 282), lch(14.006% 0.593 272));
+	/* Linear's one accent (DESIGN.md §2, Accent & semantic): its primary button, its switch when
+	   on, its send button; and what is drawn on it, a near-white with the accent's own tint. */
+	--accent: light-dark(lch(53% 52.26 286.91), lch(47.918% 59.303 288.421));
+	--on-accent: light-dark(lch(100% 5 286.91), lch(100% 5 288.421));
+	/* A switch's track while off (DESIGN.md §2, "switch off"): a light grey, a mid grey in dark. */
+	--switch-off: light-dark(lch(82.484% 0.054 281.837), lch(47.551% 0.913 271.998));
 	--ink: light-dark(#171717, #ededed);
 	--body: light-dark(#4d4d4d, #a1a1a1);
 	--mute: #8f8f8f;
@@ -85,6 +96,10 @@
 	--color-card: var(--card);
 	--color-card-ring: var(--card-ring);
 	--color-select: var(--select);
+	--color-ghost-hover: var(--ghost-hover);
+	--color-accent: var(--accent);
+	--color-on-accent: var(--on-accent);
+	--color-switch-off: var(--switch-off);
 	--shadow-select: 0 0 0 0.5px var(--select-ring);
 	--shadow-select-hover: 0 0 0 0.5px var(--select-ring-hover);
 	--shadow-card: 0 0 0 0.5px var(--card-ring);
@@ -164,6 +179,32 @@
 		1
 	);
 
+	/* The spinner's ring (components/common/spinner.tsx, svg-spinners' "ring-resize", MIT): the
+	   ring turning once every 2s, while its arc grows from nothing to 42 of its 60 units and
+	   runs round, every 1.5s, so the two never line up the same way twice in a row. */
+	--animate-spinner-turn: spinner-turn 2s linear infinite;
+	@keyframes spinner-turn {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	--animate-spinner-arc: spinner-arc 1.5s ease-in-out infinite;
+	@keyframes spinner-arc {
+		0% {
+			stroke-dasharray: 0 150;
+			stroke-dashoffset: 0;
+		}
+		47.5% {
+			stroke-dasharray: 42 150;
+			stroke-dashoffset: -16;
+		}
+		95%,
+		100% {
+			stroke-dasharray: 42 150;
+			stroke-dashoffset: -59;
+		}
+	}
+
 	/* The landing page's mesh blobs, each wandering a little and back. */
 	--animate-drift: drift 14s ease-in-out infinite alternate;
 	@keyframes drift {
@@ -177,6 +218,20 @@
 	@keyframes float {
 		to {
 			translate: 0 -6px;
+		}
+	}
+
+	/* The agent's welcome field (components/agent/field.tsx): each cursor breathing from 30% to
+	   full and back every 2.8s, as Linear's dot-matrix glyphs (DESIGN.md §13, Motion). It holds
+	   30% until its delay has passed, so a wave can run out across the field. */
+	--animate-breathe: breathe 2.8s ease-in-out infinite both;
+	@keyframes breathe {
+		0%,
+		100% {
+			opacity: 0.3;
+		}
+		50% {
+			opacity: 1;
 		}
 	}
 

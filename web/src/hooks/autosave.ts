@@ -13,15 +13,23 @@ import { useLatest } from "@/hooks/latest";
 const AUTOSAVE_DELAY_MS = 800;
 
 /**
- * One field's value and what goes with it: its error (the key of its message) and whether it is
- * saving right now. A field's own autosave gives it (useAutosave), or a form saving every field
- * at once (see OnboardingForm).
+ * How long a field shows it has just saved (its check) before it goes quiet again: long enough
+ * to be seen, short enough that a form of many fields is not left full of checks.
+ */
+const SAVED_SHOWN_MS = 2000;
+
+/**
+ * One field's value and what goes with it: its error (the key of its message), whether it is
+ * saving right now, and whether it has just saved (for SAVED_SHOWN_MS, or until it changes again).
+ * A field's own autosave gives it (useAutosave), or a form saving every field at once (see
+ * OnboardingForm).
  */
 export type FieldState<T> = {
 	value: T;
 	onChange(value: T): void;
 	error: string | undefined;
 	saving: boolean;
+	saved: boolean;
 };
 
 /** A field saving itself: where it starts, what it accepts, and how it saves. */
@@ -45,12 +53,14 @@ type Config<T> = {
  * value the schema accepts is sent; one it rejects shows its error instead, and saves once fixed.
  * A field left mid-wait (the page closed or navigated away) saves at once rather than dropping
  * the change. When it saves again before the last save answered, only the last answer counts: an
- * older "phone taken" never shows over a newer number that went through.
+ * older "phone taken" never shows over a newer number that went through. A save that went through
+ * shows as saved for SAVED_SHOWN_MS, or until the next change.
  */
 export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): FieldState<T> {
 	const [value, setValue] = useState(initial);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const [saving, setSaving] = useState(false);
+	const { saved, showSaved, hideSaved } = useSavedMark();
 	/** The change waiting for its delay to pass, and its timer; null while none waits. */
 	const waiting = useRef<{ value: T; timer: ReturnType<typeof setTimeout> } | null>(null);
 	/** The number of the latest save, so the answer to an older one is ignored. */
@@ -71,17 +81,20 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 			const result = await safeAsync(() => saveLatest.current(next));
 			if (run !== latest.current) return;
 			setSaving(false);
-			setError(answer(result.errored(), result.errored() ? null : result.unwrap(), failed));
+			const problem = answer(result.errored(), result.errored() ? null : result.unwrap(), failed);
+			setError(problem);
+			if (problem === undefined) showSaved();
 		},
-		[schema, failed],
+		[schema, failed, showSaved],
 	);
 
 	/** The flush the unmount cleanup calls: the latest one. */
 	const flushLatest = useLatest(flush);
 
-	/** Shows the value, and restarts the wait before it saves. */
+	/** Shows the value, no longer saved, and restarts the wait before it saves. */
 	function onChange(next: T) {
 		setValue(next);
+		hideSaved();
 		const previous = waiting.current;
 		if (previous !== null) clearTimeout(previous.timer);
 		const timer = setTimeout(() => {
@@ -102,7 +115,40 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 		[],
 	);
 
-	return { value, onChange, error, saving };
+	return { value, onChange, error, saving, saved };
+}
+
+/**
+ * Whether a field has just saved: shown (showSaved) for SAVED_SHOWN_MS, then quiet again, or at
+ * once on hideSaved (the field changed). A new save restarts the wait; leaving the page drops it.
+ */
+function useSavedMark() {
+	const [saved, setSaved] = useState(false);
+	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	/** Stops the wait for the mark to go, if one is running. */
+	const stop = useCallback(() => {
+		if (timer.current !== null) clearTimeout(timer.current);
+		timer.current = null;
+	}, []);
+
+	/** Shows the mark, going again after SAVED_SHOWN_MS. */
+	const showSaved = useCallback(() => {
+		stop();
+		setSaved(true);
+		timer.current = setTimeout(() => setSaved(false), SAVED_SHOWN_MS);
+	}, [stop]);
+
+	/** Hides the mark at once. */
+	const hideSaved = useCallback(() => {
+		stop();
+		setSaved(false);
+	}, [stop]);
+
+	/** Leaving the page drops the wait. */
+	useEffect(() => stop, [stop]);
+
+	return { saved, showSaved, hideSaved };
 }
 
 /** Where a form saving itself stands: nothing to save yet, saving, saved, or failed to. */

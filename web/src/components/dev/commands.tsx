@@ -4,13 +4,14 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
-import { LoaderCircle, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
+import { Spinner } from "@/components/common/spinner";
 import { isDev } from "@/env";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
@@ -328,7 +329,7 @@ function Running({ runs }: { runs: Run[] }) {
 function RunningCommand({ label }: { label: string }) {
 	return (
 		<div className="flex items-center gap-2 rounded-md border border-hairline bg-canvas-elevated px-3 py-2 text-body-sm text-ink shadow-float">
-			<LoaderCircle className="size-4 shrink-0 animate-spin text-mute" aria-hidden />
+			<Spinner className="size-4 shrink-0 text-mute" />
 			<span dir="auto" className="truncate">
 				{label}
 			</span>

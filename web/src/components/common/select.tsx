@@ -116,7 +116,7 @@ export function Select({
 					<Combobox.Popup className={menuPopup}>
 						<SearchBox show={searchable === true || onSearch !== undefined} />
 						<MenuLoading show={loading === true} />
-						<Empty show={loading !== true} />
+						<MenuEmpty show={loading !== true} />
 						<Combobox.List className={menuList}>
 							{(option: Option) => <OptionItem key={option.value} option={option} />}
 						</Combobox.List>
@@ -154,7 +154,7 @@ export type SelectLook = "field" | "property";
  *              Shared with MultiSelect, whose filter chips are drawn the same.
  */
 export const propertyTrigger =
-	"group flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-pill border border-transparent ps-2 pe-2.5 text-start text-body-md transition-colors hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hairline-soft";
+	"group flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-pill border border-transparent ps-2 pe-2.5 text-start text-body-md transition-colors hover:bg-ghost-hover focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-ghost-hover";
 
 /** The trigger's look by its name (selectTrigger, propertyTrigger). */
 const selectLook = cva("", {
@@ -324,6 +324,8 @@ export const menuList = "overflow-y-auto overscroll-contain p-1.5 empty:hidden";
  *   icon     → an icon, then its label (a place, a command)
  *   check    → an option, then at its end the check that marks it chosen (Select's, as Linear's)
  *   checkbox → a checkbox, an icon, then its label (SkillsProperty's, as Linear's labels)
+ *   trailing → a label, then at its end a grey aside as wide as it needs (the agent's history:
+ *              a session's title, then how long ago it moved)
  */
 export const menuItem = cva(
 	"grid min-h-8 cursor-default items-center gap-2.5 rounded-sm py-1.5 ps-2 pe-3 outline-none select-none data-highlighted:bg-hairline-soft",
@@ -333,6 +335,7 @@ export const menuItem = cva(
 				icon: "grid-cols-[0.875rem_1fr]",
 				check: "grid-cols-[minmax(0,1fr)_0.875rem]",
 				checkbox: "group grid-cols-[0.875rem_0.875rem_minmax(0,1fr)]",
+				trailing: "grid-cols-[minmax(0,1fr)_auto]",
 			},
 		},
 		defaultVariants: { columns: "icon" },
@@ -353,8 +356,11 @@ export function MenuLoading({ show }: { show: boolean }) {
 	);
 }
 
-/** The note that nothing matches what was searched; hidden while options load. */
-function Empty({ show }: { show: boolean }) {
+/**
+ * The note that nothing matches what was searched; hidden while options load. Shared with the
+ * other menus that search a Combobox (the agent's history).
+ */
+export function MenuEmpty({ show }: { show: boolean }) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (

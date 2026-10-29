@@ -12,7 +12,7 @@ import {
 	roomForSpinner,
 	textDirection,
 } from "@/components/common/input";
-import { SavingSpinner, textSide } from "@/components/common/saving";
+import { SaveMark, textSide } from "@/components/common/saving";
 import { MenuLoading, menuItem, menuList, menuPopup } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
@@ -39,6 +39,8 @@ type Props = {
 	invalid?: boolean;
 	/** For a field that saves itself: true shows a spinner at the end of the text (see Input). */
 	saving?: boolean;
+	/** For a field that saves itself: true shows a check there once it has just saved. */
+	saved?: boolean;
 	/** How the input draws itself: an edged field, or a property's bare value (see control). */
 	look?: ControlLook;
 };
@@ -71,6 +73,7 @@ export function LocationInput({
 	placeholder,
 	invalid,
 	saving,
+	saved,
 	look = "field",
 }: Props) {
 	const locale = toLocale(useLocale());
@@ -110,7 +113,7 @@ export function LocationInput({
 					aria-invalid={invalid === true}
 					className={control({ look, className: [SIZES[look].input, roomForSpinner(saving)] })}
 				/>
-				<SavingSpinner show={saving === true} />
+				<SaveMark saving={saving === true} saved={saved === true} />
 			</span>
 			<Combobox.Portal>
 				<Combobox.Positioner

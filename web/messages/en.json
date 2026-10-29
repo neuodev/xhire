@@ -312,10 +312,13 @@
 		},
 		"credit": {
 			"title": "Credit",
-			"available": "Available for your next candidates",
-			"held": "<amount></amount> is held for candidates in a stage now.",
+			"available": "Available",
+			"availableHint": "For your next candidates. Each stage a candidate goes through is paid from it.",
+			"held": "Held",
+			"heldHint": "For candidates in a stage now. It returns to your credit if the stage isn't done.",
 			"short": "Your credit no longer covers a new applicant. New applicants wait for their analysis until you add credit.",
-			"topUp": "To add credit, write to us at support@xhire.net."
+			"topUp": "Add credit",
+			"topUpHint": "Write to us and we'll add it to your account. Click the address to copy it."
 		},
 		"usage": {
 			"title": "Last {days} days",
@@ -892,6 +895,15 @@
 		"close": "Close the assistant",
 		"newSession": "Start a new conversation",
 		"openPage": "Open the conversation in its page",
+		"history": "Past conversations",
+		"historyEmpty": "No past conversations yet.",
+		"historyFailed": "We couldn't load the conversations. Try again.",
+		"periods": {
+			"today": "Today",
+			"yesterday": "Yesterday",
+			"week": "Previous 7 days",
+			"older": "Older"
+		},
 		"outdated": "Outdated",
 		"someJob": "a job",
 		"approve": "Approve",
@@ -1053,6 +1065,10 @@
 		"previous": "Previous",
 		"next": "Next"
 	},
+	"pages": {
+		"loading": "Loading more",
+		"failed": "We couldn't load more. Click to try again."
+	},
 	"select": {
 		"search": "Search…",
 		"empty": "Nothing matches.",
@@ -1061,7 +1077,6 @@
 		"more": "+{count}"
 	},
 	"autosave": {
-		"saving": "Saving…",
 		"note": {
 			"saving": "Saving",
 			"saved": "Saved",

@@ -19,6 +19,8 @@ import {
 
 import { jobsIn } from "@/components/agent/calls";
 import { Conversation } from "@/components/agent/conversation";
+import { EmptyAgent } from "@/components/agent/empty";
+import { SessionHistory } from "@/components/agent/sessions";
 import { Button, ButtonLink } from "@/components/common/button";
 import { ariaShortcut, isShortcut, type Keys, ShortcutHint } from "@/components/common/kbd";
 import { ResizeHandle } from "@/components/common/resize";
@@ -370,10 +372,15 @@ function fresh(): Docked {
 }
 
 /**
- * The panel's head: the agent's name (13px, 500, beside its 14px cursor), then its session's page,
- * a new session, and close, each Linear's small 24px icon button. As tall as the page's navbar
- * (44px), so the two heads line up across the screen. Its ends are inset alike: the name 16px
- * in, and the last button 12px in, its 16px icon 4px inside it, 12 + (24 − 16) / 2 = 16px.
+ * The panel's head: the agent's name (13px, 500, beside its 14px cursor), then its buttons, each
+ * Linear's small 24px icon button, in two groups 8px apart, as Linear's and ChatGPT's heads
+ * group them: what picks the conversation (its history, a new one), then what the panel does
+ * (open it on its own page, close it), close last, at the head's very end. The history comes
+ * first, as it is always there, so it never moves when the others appear (once the session
+ * started). As tall as the page's navbar (44px), so the two heads line up across the screen. Its
+ * ends are inset alike: the name 16px in, and the last button 12px in, its 16px icon 4px inside
+ * it, 12 + (24 − 16) / 2 = 16px.
+ *   ✦ Agent                         ⟲ +   ⤢ ×
  */
 function PanelHeader() {
 	const t = useTranslations("agent");
@@ -381,12 +388,33 @@ function PanelHeader() {
 		<header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline ps-4 pe-3">
 			<MousePointer2 className="size-3.5 shrink-0 text-ink rtl:-scale-x-100" aria-hidden />
 			<h2 className="min-w-0 truncate text-ui-label text-ink">{t("title")}</h2>
-			<span className="ms-auto flex shrink-0 items-center gap-0.5">
-				<OpenPage />
-				<NewSession />
-				<Close />
+			<span className="ms-auto flex shrink-0 items-center gap-2">
+				<span className="flex items-center gap-0.5">
+					<PanelHistory />
+					<NewSession />
+				</span>
+				<span className="flex items-center gap-0.5">
+					<OpenPage />
+					<Close />
+				</span>
 			</span>
 		</header>
+	);
+}
+
+/**
+ * The recruiter's past sessions (SessionHistory), once the panel's own is found: the one picked
+ * takes the panel, as it is in D1, its composer focused (useComposerFocus). A new session not
+ * started yet is not in the list, so none is marked.
+ */
+function PanelHistory() {
+	const { docked, setDocked } = useDock();
+	if (docked === null) return null;
+	return (
+		<SessionHistory
+			current={docked.started ? docked.id : null}
+			onPick={({ id, read }) => setDocked({ id, initial: read, started: true })}
+		/>
 	);
 }
 
@@ -477,10 +505,20 @@ function PanelBody() {
 	);
 }
 
-/** What a new session's panel shows before its first message: what the agent does. */
+/**
+ * What a new session's panel shows before its first message, as Linear lays out a pane's empty
+ * state (DESIGN.md §13): the agent's picture, then what it does, 20px under it. Both are centred
+ * in the space above the composer, the text no wider than 384px (`max-w-sm`), as the shared
+ * empty state's.
+ */
 function PanelWelcome() {
 	const t = useTranslations("agent");
-	return <p className="py-4 text-body-md text-mute">{t("intro")}</p>;
+	return (
+		<div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 text-center">
+			<EmptyAgent />
+			<p className="max-w-sm text-body-md text-mute">{t("intro")}</p>
+		</div>
+	);
 }
 
 /** The panel's conversation while its session is found: a reply's lines, then a message. */

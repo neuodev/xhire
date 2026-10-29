@@ -45,15 +45,43 @@ function Column({ children }: { children: ReactNode }) {
  * (bg-card) and edged by a 0.5px ring (shadow-card), its rows apart by 0.5px lines of the ring's
  * colour. Shared with its skeleton.
  */
-const CARD = "flex flex-col divide-y-[0.5px] divide-card-ring rounded-[10px] bg-card shadow-card";
+const SURFACE = "rounded-[10px] bg-card shadow-card";
+
+/** A card of rows (SURFACE), the rows apart by 0.5px lines. */
+const CARD = `flex flex-col divide-y-[0.5px] divide-card-ring ${SURFACE}`;
+
+/** A section's heading, over its card. */
+function SectionTitle({ title }: { title: string }) {
+	return <h2 className="text-section text-ink">{title}</h2>;
+}
 
 /** A group of settings: its heading, then its rows in one card. */
 export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<section className="flex flex-col gap-3">
-			<h2 className="text-section text-ink">{title}</h2>
+			<SectionTitle title={title} />
 			<ul className={CARD}>{children}</ul>
 		</section>
+	);
+}
+
+/**
+ * A section whose card holds something other than rows (billing's table of spending): its
+ * heading, then the card as SettingsSection draws it, what it holds drawing its own lines.
+ */
+export function SettingsCard({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="flex flex-col gap-3">
+			<SectionTitle title={title} />
+			<div className={`overflow-hidden ${SURFACE}`}>{children}</div>
+		</section>
+	);
+}
+
+/** A card's only row when it has nothing to list, in grey: "No transactions yet." */
+export function SettingEmpty({ children }: { children: string }) {
+	return (
+		<li className="flex min-h-15 items-center px-4 py-3 text-body-md text-mute">{children}</li>
 	);
 }
 

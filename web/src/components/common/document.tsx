@@ -103,13 +103,15 @@ export function DocumentTitle(props: Part<{ id?: string; maxLength?: number }>) 
 
 /**
  * The text under the title, in Markdown: the editor while editable, the text as it reads otherwise.
- * `images` keeps the images in it while it is edited.
+ * `images` keeps the images in it while it is edited. The editor fills the document's column
+ * down to the page's foot (the page is at least the screen's height, Document), its notes under
+ * it, so clicking anywhere under the text writes in it.
  */
 export function DocumentBody(props: Part<{ images?: boolean }>) {
 	if (props.onChange === undefined) return <Markdown look="document" value={props.value} />;
 	const { value, onChange, label, placeholder, invalid, notes, images } = props;
 	return (
-		<div className="flex flex-col gap-1.5">
+		<div className="flex flex-1 flex-col gap-1.5">
 			<Editor
 				look="document"
 				value={value}

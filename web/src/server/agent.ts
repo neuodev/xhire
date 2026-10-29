@@ -3,8 +3,10 @@
 import {
 	type AgentEvent,
 	type AgentSession,
+	CursorSchema,
 	type JobSnapshot,
 	models,
+	type Page,
 	toJobSnapshot,
 } from "@xhire/db/worker";
 import { type AgentArgs, AgentMessageSchema } from "@xhire/workflows";
@@ -65,13 +67,18 @@ export async function decideForAgent(input: z.input<typeof DecisionSchema>): Pro
 	});
 }
 
-/** The most sessions the history lists. */
-const HISTORY_LIMIT = 30;
+/** How many sessions a page of the history holds: about a screen of the menu's rows and more. */
+const HISTORY_PAGE = 20;
 
-/** The recruiter's latest sessions, the one with the latest event first. */
-export async function agentSessions(): Promise<AgentSession[]> {
+/**
+ * A page of the recruiter's sessions, the one with the latest event first: the first with
+ * `after` null, then each after the cursor the page before gave (Page, scrolled on with
+ * usePages).
+ */
+export async function agentSessions(after: string | null): Promise<Page<AgentSession>> {
 	const recruiter = await requireRecruiter();
-	return models.agents.sessions({ ...recruiter, limit: HISTORY_LIMIT });
+	const cursor = CursorSchema.nullable().parse(after);
+	return models.agents.sessions({ ...recruiter, limit: HISTORY_PAGE, after: cursor });
 }
 
 /**

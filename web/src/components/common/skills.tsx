@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef, useState } from "react";
 
 import { control, roomForSpinner, textDirection } from "@/components/common/input";
-import { SavingSpinner, textSide } from "@/components/common/saving";
+import { SaveMark, textSide } from "@/components/common/saving";
 import {
 	MenuCheckbox,
 	MenuLoading,
@@ -55,6 +55,8 @@ type Props = {
 	invalid?: boolean;
 	/** For a field that saves itself: true shows a spinner at the end of the input (see Input). */
 	saving?: boolean;
+	/** For a field that saves itself: true shows a check there once it has just saved. */
+	saved?: boolean;
 };
 
 /**
@@ -71,6 +73,7 @@ export function SkillsInput({
 	placeholder,
 	invalid,
 	saving,
+	saved,
 }: Props) {
 	const t = useTranslations("skills");
 	const locale = toLocale(useLocale());
@@ -134,7 +137,7 @@ export function SkillsInput({
 						aria-invalid={invalid === true}
 						className={control({ className: ["h-9", roomForSpinner(saving)] })}
 					/>
-					<SavingSpinner show={saving === true} />
+					<SaveMark saving={saving === true} saved={saved === true} />
 				</span>
 				<Combobox.Portal>
 					<Combobox.Positioner

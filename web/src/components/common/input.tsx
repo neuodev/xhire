@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
-import { SavingSpinner, textSide } from "@/components/common/saving";
+import { SaveMark, textSide } from "@/components/common/saving";
 
 /**
  * DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
@@ -19,7 +19,7 @@ export const control = cva(
 			look: {
 				field: "rounded-sm border-hairline bg-canvas-elevated px-3 text-body-md",
 				property:
-					"rounded-sm border-transparent bg-transparent px-2 text-body-md hover:bg-hairline-soft",
+					"rounded-sm border-transparent bg-transparent px-2 text-body-md hover:bg-ghost-hover",
 				pill: "rounded-pill border-hairline bg-canvas-elevated px-4 text-body-lg",
 			},
 		},
@@ -43,19 +43,24 @@ export function textDirection(value: ComponentProps<"input">["value"]): "auto" |
 	return "auto";
 }
 
-/** An input's own props, its look, and whether its value is saving. */
+/** An input's own props, its look, and whether its value is saving or has just saved. */
 type InputProps = ComponentProps<"input"> & {
 	/** How it draws itself (see control); a field by default. */
 	look?: ControlLook;
 	/**
 	 * For an input whose value saves itself: true shows a spinner at the end of its text while it
-	 * saves. Left out, the input has no room for one.
+	 * saves. Left out, the input has no room for its mark (SaveMark).
 	 */
 	saving?: boolean;
+	/** For an input whose value saves itself: true shows a check there once it has just saved. */
+	saved?: boolean;
 };
 
-/** A text input in DESIGN.md's field, in its own text's direction, its saving spinner at its end. */
-export function Input({ className, look = "field", saving, ...props }: InputProps) {
+/**
+ * A text input in DESIGN.md's field, in its own text's direction, its save's mark at its end: a
+ * spinner while it saves, a check once it has (SaveMark).
+ */
+export function Input({ className, look = "field", saving, saved, ...props }: InputProps) {
 	const input = (
 		<input
 			dir={textDirection(props.value)}
@@ -67,7 +72,7 @@ export function Input({ className, look = "field", saving, ...props }: InputProp
 	return (
 		<span className="relative block" dir={textSide(props.dir, props.value)}>
 			{input}
-			<SavingSpinner show={saving} />
+			<SaveMark saving={saving} saved={saved === true} />
 		</span>
 	);
 }

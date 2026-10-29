@@ -6,18 +6,19 @@ import { Navbar } from "@/components/navbar";
 import { agentSessions } from "@/server/agent";
 
 /**
- * The recruiter's agent: a new session, greeting them with what it can do above their latest
- * sessions, and the box to write in. Their first message starts the session.
+ * The recruiter's agent: a new session, greeting them with what it can do above their sessions
+ * (the first page of them, read here; the rest as they scroll), and the box to write in. Their
+ * first message starts the session.
  */
 export default async function AgentPage() {
 	await requireRecruiter();
 	const t = await getTranslations("agent");
-	const sessions = await agentSessions();
+	const first = await agentSessions(null);
 
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
-			<NewSession sessionId={crypto.randomUUID()} welcome={<Welcome sessions={sessions} />} />
+			<NewSession sessionId={crypto.randomUUID()} welcome={<Welcome first={first} />} />
 		</div>
 	);
 }
