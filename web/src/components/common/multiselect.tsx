@@ -2,7 +2,6 @@
 
 import { Combobox } from "@base-ui/react/combobox";
 import { cx } from "class-variance-authority";
-import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import {
@@ -11,20 +10,23 @@ import {
 	menuPopup,
 	type Option,
 	OptionItem,
+	propertyTrigger,
 	SearchBox,
-	selectTrigger,
 } from "@/components/common/select";
 import { useSearch } from "@/hooks/search";
 
+/** A multi-select's props. */
 type Props = {
 	/**
 	 * What the field picks, shown while nothing is chosen and read by screen readers always:
 	 * "Seniority".
 	 */
 	label: string;
+	/** The options chosen, in the order the menu lists them. */
 	value: readonly Option[];
+	/** Told the options chosen after each one checked or unchecked. */
 	onChange(value: Option[]): void;
-	/** The field's width or placement in its layout; it fills its container otherwise. */
+	/** The chip's placement in its layout; it is as wide as what it says otherwise. */
 	className?: string;
 };
 
@@ -53,6 +55,7 @@ export function SearchMultiSelect({
 	);
 }
 
+/** The menu's props: the field's, its options, and how a searched one finds them. */
 type MenuProps = Props & {
 	items: readonly Option[];
 	loading?: boolean;
@@ -60,7 +63,9 @@ type MenuProps = Props & {
 };
 
 /**
- * DESIGN.md's text-input opening a floating menu of checkable options, as Select does for one.
+ * A filter chip opening a floating menu of checkable options, as Linear's filters are: the bare
+ * pill of Select's property look (propertyTrigger), as wide as what it says, its name in grey
+ * while nothing is chosen, the choice in ink once something is, filled while hovered or open.
  * Base UI's Combobox runs the behaviour: keyboard, focus, positioning, right-to-left.
  */
 function Menu({ label, value, onChange, className, items, loading, onSearch }: MenuProps) {
@@ -78,10 +83,9 @@ function Menu({ label, value, onChange, className, items, loading, onSearch }: M
 			<Combobox.Trigger
 				aria-label={label}
 				data-chosen={value.length > 0}
-				className={cx(selectTrigger, "h-7 text-body data-[chosen=true]:text-ink", className)}
+				className={cx(propertyTrigger, "h-7 text-mute data-[chosen=true]:text-ink", className)}
 			>
 				<Summary label={label} value={value} />
-				<ChevronDown className="size-3.5 shrink-0 text-mute" aria-hidden />
 			</Combobox.Trigger>
 			<Combobox.Portal>
 				<Combobox.Positioner align="start" sideOffset={4} className="z-50">
@@ -114,6 +118,7 @@ function Summary({ label, value }: { label: string; value: readonly Option[] }) 
 	);
 }
 
+/** How many more are chosen than the first, as "+2"; nothing when only one is. */
 function More({ count, label }: { count: number; label: string }) {
 	if (count === 0) return null;
 	return <span className="shrink-0 text-mute">{label}</span>;

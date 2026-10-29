@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+
 import { requireCandidate } from "@/auth/candidate";
 import { Preferences } from "@/components/preferences";
 import { Settings } from "@/components/settings";
@@ -8,8 +10,9 @@ import { Settings } from "@/components/settings";
  */
 export default async function SettingsPage() {
 	await requireCandidate();
+	const t = await getTranslations("settings");
 	return (
-		<Settings>
+		<Settings title={t("title")}>
 			<Preferences />
 		</Settings>
 	);

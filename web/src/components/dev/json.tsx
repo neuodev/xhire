@@ -2,7 +2,7 @@
 
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/common/button";
 
@@ -14,19 +14,43 @@ import { Button } from "@/components/common/button";
  * is its Fold (useFold), which the buttons that expand and collapse it all (FoldAll) share, so
  * they sit wherever the page puts them, beside its other actions.
  *
+ * `actions` (expand and collapse all, copy, download) sit at the end of the root's row, on the
+ * line of its count, as Linear puts a row's actions at its end.
+ *
  *   const fold = useFold(1);
- *   <FoldAll value={value} fold={fold} />
- *   <Json value={{ a: 1, b: [true, null] }} fold={fold} />
- *   ▾ {2}
+ *   <Json value={{ a: 1, b: [true, null] }} fold={fold} actions={<FoldAll value={value} fold={fold} />} />
+ *   ▾ {2}                                   ⇕ ⇳
  *       a: 1
  *     ▸ b: [2]
  */
-export function Json({ value, fold }: { value: unknown; fold: Fold }) {
+export function Json({
+	value,
+	fold,
+	actions,
+}: {
+	value: unknown;
+	fold: Fold;
+	actions?: ReactNode;
+}) {
 	return (
-		<div dir="ltr" className="overflow-x-auto font-mono text-body-sm">
-			<Node key={fold.drawn} label={null} value={value} depth={0} open={fold.open} />
+		<div dir="ltr" className="relative">
+			<div className="overflow-x-auto font-mono text-body-sm">
+				<Node key={fold.drawn} label={null} value={value} depth={0} open={fold.open} />
+			</div>
+			<RootActions>{actions}</RootActions>
 		</div>
 	);
+}
+
+/**
+ * The tree's actions at the end of its root's row, beside rather than inside it, so a press on
+ * one does not fold the row. 24px buttons on a 16px row (its 16px chevron and line): drawn 4px
+ * above it, centred on it, (24 − 16) / 2 = 4px. They sit outside the tree's scrolling box, which
+ * would clip those 4px (a box scrolling sideways clips above and below too).
+ */
+function RootActions({ children }: { children: ReactNode }) {
+	if (children === undefined || children === null) return null;
+	return <div className="absolute end-0 -top-1 flex items-center gap-0.5">{children}</div>;
 }
 
 /**
@@ -48,8 +72,9 @@ export function useFold(open: number): Fold {
 }
 
 /**
- * Expand all and collapse all, as two icon buttons for the caller's row of actions, for a value
- * with children; nothing for a lone string or number.
+ * Expand all and collapse all, as two small icon buttons (24px, 14px icons, as Linear's row
+ * actions) for the caller's row of actions, for a value with children; nothing for a lone
+ * string or number.
  */
 export function FoldAll({ value, fold }: { value: unknown; fold: Fold }) {
 	const t = useTranslations("inspect");
@@ -58,23 +83,23 @@ export function FoldAll({ value, fold }: { value: unknown; fold: Fold }) {
 		<>
 			<Button
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				track="expand-json"
 				aria-label={t("expand")}
 				title={t("expand")}
 				onClick={fold.expand}
 			>
-				<ChevronsUpDown className="size-4" />
+				<ChevronsUpDown className="size-3.5" />
 			</Button>
 			<Button
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				track="collapse-json"
 				aria-label={t("collapse")}
 				title={t("collapse")}
 				onClick={fold.collapse}
 			>
-				<ChevronsDownUp className="size-4" />
+				<ChevronsDownUp className="size-3.5" />
 			</Button>
 		</>
 	);

@@ -246,7 +246,7 @@
 		"title": "Applications",
 		"empty": "You haven't applied to any jobs yet.",
 		"browse": "Browse jobs",
-		"appliedOn": "Applied {date}"
+		"loading": "Loading your applications"
 	},
 	"applicants": {
 		"tabs": {
@@ -1147,8 +1147,13 @@
 		"title": "Your application",
 		"where": "Where your application stands",
 		"viewJob": "View the job",
+		"properties": {
+			"status": "Job",
+			"salary": "Expected salary",
+			"applied": "Applied",
+			"cv": "CV"
+		},
 		"salary": {
-			"asked": "Your expected salary: {salary}",
 			"range": "{min}–{max} EGP / month",
 			"exact": "{amount} EGP / month"
 		},
@@ -1186,6 +1191,7 @@
 	},
 	"profile": {
 		"title": "Profile",
+		"loading": "Loading your profile",
 		"about": "About you",
 		"experience": "Your experience",
 		"links": "Your work",
@@ -1196,6 +1202,7 @@
 		"removeCv": "Remove {name}",
 		"keepOne": "Keep at least one CV to apply with.",
 		"photo": {
+			"label": "Profile photo",
 			"alt": "Your photo",
 			"change": "Change photo",
 			"remove": "Remove photo",

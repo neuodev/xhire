@@ -68,6 +68,21 @@ export function LinkField({ link }: { link: string | null }) {
 	);
 }
 
+/**
+ * A job's public link as a button saying so, copying it without showing it: the action of the
+ * applicants' empty page. "Copy link", then "Copied" for a moment after.
+ */
+export function CopyLinkButton({ link }: { link: string }) {
+	const t = useTranslations("job.share");
+	const { copied, copy } = useCopy();
+	return (
+		<Button track="copy-link" onClick={() => copy(link)}>
+			<CopyIcon copied={copied} />
+			{t(copied ? "copied" : "copyLink")}
+		</Button>
+	);
+}
+
 /** A job's public link from the jobs list: an icon button copying it. */
 export function CopyLink({ link }: { link: string }) {
 	const t = useTranslations("job.share");
@@ -103,11 +118,13 @@ export function NoLink() {
 	);
 }
 
+/** A copy button's icon: a check for a moment after copying, the copy icon otherwise. */
 function CopyIcon({ copied }: { copied: boolean }) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Copy className="size-4" aria-hidden />;
 }
 
+/** The jobs list's copy button's icon: a check for a moment after copying, the link otherwise. */
 function LinkIcon({ copied }: { copied: boolean }) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Link2 className="size-4" aria-hidden />;

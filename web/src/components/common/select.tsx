@@ -151,15 +151,14 @@ export type SelectLook = "field" | "property";
  *              its column, its value inset 8px at the start and 10px at the end, and fully
  *              rounded, a pill as Linear's property chips are (DESIGN.md: 9999 for chips):
  *              "هجين" with its icon → 8 + 14 + 6 + 30 + 10 = 68px, however wide the column.
+ *              Shared with MultiSelect, whose filter chips are drawn the same.
  */
+export const propertyTrigger =
+	"group flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-pill border border-transparent ps-2 pe-2.5 text-start text-body-md transition-colors hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hairline-soft";
+
+/** The trigger's look by its name (selectTrigger, propertyTrigger). */
 const selectLook = cva("", {
-	variants: {
-		look: {
-			field: selectTrigger,
-			property:
-				"group flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-pill border border-transparent ps-2 pe-2.5 text-start text-body-md transition-colors hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hairline-soft",
-		},
-	},
+	variants: { look: { field: selectTrigger, property: propertyTrigger } },
 });
 
 /**

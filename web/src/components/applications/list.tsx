@@ -3,39 +3,78 @@
 import { route } from "@xhire/common";
 import type { ApplicationView } from "@xhire/db/schemas";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
-import { Basics, Title } from "@/components/jobs/row";
+import { ButtonLink } from "@/components/common/button";
+import { Empty, EmptyCards } from "@/components/common/empty";
+import { ListRows, RowDate, rowVariants } from "@/components/common/list";
+import { RowBasics, RowTitle } from "@/components/jobs/row";
 
-/** The candidate's applications, latest first, each leading to where it stands. */
+/**
+ * The candidate's applications, latest first, as a Linear list across the page (common/list.tsx):
+ * one dense 36px line each, lit in a rounded block on hover, leading to where it stands.
+ *
+ *   Senior Full Stack Engineer   Senior · Full-time · Hybrid                       14 Oct
+ */
 export function ApplicationList({ applications }: { applications: ApplicationView[] }) {
 	return (
-		<ul className="flex flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
+		<ListRows>
 			{applications.map((application) => (
 				<ApplicationRow key={application.id} application={application} />
 			))}
-		</ul>
+		</ListRows>
 	);
 }
 
-/** One application: its job's title and basics, and when it was sent. */
+/**
+ * One application's line: its job's title and basics in grey (jobs/row.tsx), and the day it was
+ * sent at the end, the whole date on hover.
+ */
 function ApplicationRow({ application }: { application: ApplicationView }) {
-	const t = useTranslations("applications");
-	const format = useFormatter();
-	const date = format.dateTime(application.createdAt, { dateStyle: "medium" });
 	return (
-		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">
+		<li>
 			<Link
 				href={route("cApplication", { id: application.id })}
 				data-track="open-application"
-				className="flex items-center gap-4 px-6 py-4"
+				className={rowVariants()}
 			>
-				<span className="flex min-w-0 flex-1 flex-col gap-1.5">
-					<Title role={application.job.role} />
-					<Basics job={application.job} />
-				</span>
-				<span className="shrink-0 text-body-sm text-mute">{t("appliedOn", { date })}</span>
+				<RowTitle role={application.job.role} />
+				<RowBasics job={application.job} />
+				<RowDate at={application.createdAt} />
 			</Link>
 		</li>
+	);
+}
+
+/**
+ * The page while the candidate has applied to nothing, as Linear introduces an empty page: their
+ * applications, that there are none yet, and the way to the jobs open to them.
+ */
+export function NoApplications() {
+	const t = useTranslations("applications");
+	return (
+		<Empty
+			picture={<EmptyApplications />}
+			title={t("title")}
+			intro={t("empty")}
+			action={
+				<ButtonLink href={route("cJobs")} track="browse-jobs">
+					{t("browse")}
+				</ButtonLink>
+			}
+		/>
+	);
+}
+
+/** Application cards stacked (EmptyCards), the front one a sent CV: its title and lines of text. */
+function EmptyApplications() {
+	return (
+		<EmptyCards>
+			<rect x="22" y="44" width="24" height="30" rx="3" opacity=".6" />
+			<line x1="56" y1="50" x2="118" y2="50" strokeWidth="3" />
+			<line x1="56" y1="64" x2="102" y2="64" strokeDasharray="4 5" opacity=".5" />
+			<line x1="22" y1="90" x2="124" y2="90" strokeDasharray="4 5" opacity=".5" />
+			<line x1="22" y1="104" x2="90" y2="104" strokeDasharray="4 5" opacity=".5" />
+		</EmptyCards>
 	);
 }

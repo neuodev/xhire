@@ -11,36 +11,46 @@ import { cx } from "class-variance-authority";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
+import { EmptyApplicants } from "@/components/applicants/empty";
 import { displayName, type Person } from "@/components/applicants/person";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
+import { Empty } from "@/components/common/empty";
 import { Input } from "@/components/common/input";
 import { Select } from "@/components/common/select";
 import { Skeleton } from "@/components/common/skeleton";
-import { LinkField } from "@/components/jobs/share";
+import { CopyLinkButton } from "@/components/jobs/share";
 import { toLocale } from "@/i18n/config";
 
+/** An applicant as the list shows them: their application, and who they are (null if unknown). */
 export type ApplicantRow = Applicant & { person: Person | null };
 
-// From md up, a row's cells line up as a table: photo, name, location, experience, salary,
-// applied. Below md, a row is a card: the photo centred beside the name and a line of the rest.
+/**
+ * From md up, a row's cells line up as a table: photo, name, location, experience, salary,
+ * applied. Below md, a row is a card: the photo centred beside the name and a line of the rest.
+ */
 const columns =
 	"md:grid md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1.5fr)_5rem_7rem_6rem] md:items-center md:gap-4";
 
-// A job's applicants. The sort is in the URL and done by the database; the name search is done
-// here, since names live in Clerk.
+/**
+ * A job's applicants, or the page saying there are none yet. The sort is in the URL and done by
+ * the database; the name search is done here, since names live in Clerk.
+ */
 export function ApplicantList({
 	jobId,
 	rows,
 	sort,
 	link,
 }: {
+	/** The job they applied to. */
 	jobId: string;
+	/** Its applicants, in the sort's order. */
 	rows: ApplicantRow[];
+	/** The order the database listed them in. */
 	sort: ApplicantSort;
-	// The job's public link while it is open; null once closed.
+	/** The job's public link while it is open; null once closed. */
 	link: string | null;
 }) {
 	const t = useTranslations("applicants.search");
@@ -115,8 +125,10 @@ function RowSkeleton() {
 	);
 }
 
-// Whether the name matches what was typed, ignoring case and Arabic letter forms: "ساره"
-// matches "سارة أحمد". Nothing typed matches everyone; a person without a name, no one.
+/**
+ * Whether the name matches what was typed, ignoring case and Arabic letter forms: "ساره"
+ * matches "سارة أحمد". Nothing typed matches everyone; a person without a name, no one.
+ */
 function matches(person: Person | null, query: string): boolean {
 	const text = searchable(query);
 	if (text === "") return true;
@@ -124,10 +136,12 @@ function matches(person: Person | null, query: string): boolean {
 	return searchable(person.name).includes(text);
 }
 
+/** The order the applicants are listed in, kept in the URL (?sort=), under its label. */
 function SortBy({ jobId, sort }: { jobId: string; sort: ApplicantSort }) {
 	const t = useTranslations("applicants.sort");
 	const router = useRouter();
 
+	/** Lists them again in the order picked, in place of this page in the history. */
 	function change(value: string | null) {
 		if (value === null) return;
 		router.replace(route("rApplicants", { id: jobId }, { query: { sort: value } }));
@@ -149,6 +163,7 @@ function SortBy({ jobId, sort }: { jobId: string; sort: ApplicantSort }) {
 	);
 }
 
+/** The applicants the search leaves, under the table's header; a line saying none match it. */
 function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; query: string }) {
 	const t = useTranslations("applicants");
 	if (rows.length === 0) return <p className="text-body-md text-body">{t("noMatch", { query })}</p>;
@@ -165,6 +180,7 @@ function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; que
 	);
 }
 
+/** The table's column names, from md up; hidden from screen readers, as each cell says its own. */
 function Header() {
 	const t = useTranslations("applicants.columns");
 	return (
@@ -181,6 +197,10 @@ function Header() {
 	);
 }
 
+/**
+ * An applicant's row, opening their application: their photo, name, place, years of experience,
+ * expected salary, and how long ago they applied.
+ */
 function Row({ jobId, row }: { jobId: string; row: ApplicantRow }) {
 	const t = useTranslations("applicants");
 	const format = useFormatter();
@@ -216,7 +236,7 @@ function Row({ jobId, row }: { jobId: string; row: ApplicantRow }) {
 	);
 }
 
-// "5 yrs"; an empty cell for a candidate who never gave theirs.
+/** "5 yrs"; an empty cell for a candidate who never gave theirs. */
 function Years({ years }: { years: number | null }) {
 	const t = useTranslations("applicants");
 	const amount = useAmount();
@@ -224,14 +244,25 @@ function Years({ years }: { years: number | null }) {
 	return <span>{t("years", { count: years, years: amount(years) })}</span>;
 }
 
-// No one applied: an open job's public link, to share; a closed job says it closed empty.
+/**
+ * No one applied yet, as Linear introduces an empty page (common/empty.tsx): a picture of
+ * applicants, that there are none, and for an open job the button copying its public link to
+ * share, the link itself not shown; a closed job says it closed empty, with nothing to do.
+ */
 function NoApplicants({ link }: { link: string | null }) {
 	const t = useTranslations("applicants.empty");
 	return (
-		<div className="mx-auto flex w-full max-w-md flex-col gap-4 py-12 text-center">
-			<h2 className="text-heading-md text-ink">{t("title")}</h2>
-			<p className="text-body-md text-body">{t(link === null ? "closed" : "body")}</p>
-			<LinkField link={link} />
-		</div>
+		<Empty
+			picture={<EmptyApplicants closed={link === null} />}
+			title={t("title")}
+			intro={t(link === null ? "closed" : "body")}
+			action={shareAction(link)}
+		/>
 	);
+}
+
+/** The empty page's action: copying an open job's link; none for a closed job's. */
+function shareAction(link: string | null): ReactNode {
+	if (link === null) return null;
+	return <CopyLinkButton link={link} />;
 }

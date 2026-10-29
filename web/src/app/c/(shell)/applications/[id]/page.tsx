@@ -1,24 +1,35 @@
 import { route } from "@xhire/common";
 import { type ApplicationView, models, type Salary } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { useSalaryText } from "@/components/applications/salary";
-import { callProgress, Timeline } from "@/components/applications/timeline";
+import { type CallProgress, callProgress, Timeline } from "@/components/applications/timeline";
+import { CvLink } from "@/components/candidates/cv";
 import { ButtonLink } from "@/components/common/button";
-import { Section } from "@/components/common/section";
+import {
+	Document,
+	DocumentTitle,
+	Properties,
+	Property,
+	PropertyCard,
+} from "@/components/common/document";
+import { Inspector } from "@/components/dev/inspector";
 import { jobTitle } from "@/components/jobs/overview";
-import { Basics } from "@/components/jobs/row";
+import { JobStatusValue } from "@/components/jobs/row";
 import { Navbar } from "@/components/navbar";
 
 /**
- * One of the candidate's applications: the job it is for, named in a line (its title, then its
- * seniority, employment type and workplace) with the way back to the job's page, and where the
- * application stands, the screening call's invitation with it. Someone else's application, or an
- * id that names none, is not found.
+ * One of the candidate's applications, as a Linear issue page (common/document.tsx): the job it
+ * is for as the document's title, and under it where the application stands, the screening
+ * call's invitation with it; beside it the application's properties (the job's status and
+ * basics, the salary asked for, when it was sent and with which CV); the way to the job's page
+ * in the navbar. In development, the command palette (⌘K) inspects and rewinds it here too, as
+ * on the recruiter's applicant page (dev/inspector.tsx). Someone else's application, or an id
+ * that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -46,60 +57,113 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 					{ label: t("applications.title"), href: route("cApplications") },
 					{ label: title },
 				]}
-			/>
-			<section className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
-				<Header title={title} application={application} />
+			>
+				<ButtonLink
+					href={route("cJob", { code: application.job.code })}
+					variant="secondary"
+					track="view-job"
+				>
+					{t("application.viewJob")}
+				</ButtonLink>
+			</Navbar>
+			<Document properties={<ApplicationProperties application={application} />}>
+				<DocumentTitle value={title} />
 				<Closed show={application.job.status === "closed"} />
-				<Section title={t("application.where")}>
-					<Timeline
-						sent={{
-							appliedAt: application.createdAt,
-							cvId: application.cvId,
-							cvName: application.cvName,
-						}}
-						call={call}
-					/>
-				</Section>
-			</section>
+				<Progress application={application} call={call} />
+			</Document>
+			<Inspector target={{ side: "candidate", applicationId: application.id }} />
 		</>
 	);
-}
-
-/** The job applied to: its title, its basics, the salary asked for, and the link to its page. */
-async function Header({ title, application }: { title: string; application: ApplicationView }) {
-	const t = await getTranslations("application");
-	return (
-		<header className="flex flex-wrap items-start justify-between gap-4">
-			<div className="flex min-w-0 flex-col gap-1">
-				<h1 className="text-heading-lg text-ink">
-					<bdi>{title}</bdi>
-				</h1>
-				<Basics job={application.job} />
-				<AskedSalary
-					salary={{ salaryMin: application.salaryMin, salaryMax: application.salaryMax }}
-				/>
-			</div>
-			<ButtonLink
-				href={route("cJob", { code: application.job.code })}
-				variant="secondary"
-				track="view-job"
-			>
-				{t("viewJob")}
-			</ButtonLink>
-		</header>
-	);
-}
-
-/** The salary asked for, read-only: "Your expected salary: 20,000–30,000 EGP / month". */
-function AskedSalary({ salary }: { salary: Salary }) {
-	const t = useTranslations("application.salary");
-	const text = useSalaryText(salary);
-	return <p className="text-body-sm text-body">{t("asked", { salary: text })}</p>;
 }
 
 /** The job has stopped taking applications; the ones it took still go on. */
 async function Closed({ show }: { show: boolean }) {
 	const t = await getTranslations("posting");
 	if (!show) return null;
-	return <p className="text-body-md text-body">{t("closed")}</p>;
+	return <p className="-mt-3 text-body-md text-mute">{t("closed")}</p>;
+}
+
+/**
+ * Where the application stands, under its section's heading: its stages, one after another, the
+ * ones done checked and the current one under way (Timeline).
+ */
+async function Progress({
+	application,
+	call,
+}: {
+	application: ApplicationView;
+	call: CallProgress;
+}) {
+	const t = await getTranslations("application");
+	return (
+		<section className="flex flex-col gap-4">
+			<h2 className="text-section text-ink">{t("where")}</h2>
+			<Timeline
+				sent={{
+					appliedAt: application.createdAt,
+					cvId: application.cvId,
+					cvName: application.cvName,
+				}}
+				call={call}
+			/>
+		</section>
+	);
+}
+
+/**
+ * The application's properties beside the document, in one card as Linear's: the job's status,
+ * its seniority, employment type and workplace (each left out while the job has none), the
+ * salary asked for, the day it was sent, and the CV sent with it, opening the PDF.
+ */
+function ApplicationProperties({ application }: { application: ApplicationView }) {
+	const t = useTranslations();
+	const format = useFormatter();
+	const { job } = application;
+	const applied = format.dateTime(application.createdAt, { dateStyle: "medium" });
+	return (
+		<Properties label={t("application.title")}>
+			<PropertyCard title={t("document.properties")}>
+				<Property label={t("application.properties.status")}>
+					<JobStatusValue status={job.status} />
+				</Property>
+				<Property label={t("job.form.seniority")}>
+					{choiceLabel(job.seniority, (value) => t(`job.form.seniorities.${value}`))}
+				</Property>
+				<Property label={t("job.form.employmentType")}>
+					{choiceLabel(job.employmentType, (value) => t(`job.form.employmentTypes.${value}`))}
+				</Property>
+				<Property label={t("job.form.workplace")}>
+					{choiceLabel(job.workplace, (value) => t(`job.form.workplaces.${value}`))}
+				</Property>
+				<Property label={t("application.properties.salary")}>
+					<SalaryValue
+						salary={{ salaryMin: application.salaryMin, salaryMax: application.salaryMax }}
+					/>
+				</Property>
+				<Property label={t("application.properties.applied")}>{applied}</Property>
+				<Property label={t("application.properties.cv")}>
+					<CvLink
+						id={application.cvId}
+						name={application.cvName}
+						className="truncate px-2 text-body-md text-ink"
+					/>
+				</Property>
+			</PropertyCard>
+		</Properties>
+	);
+}
+
+/** A job's fixed-set value's label, or null, leaving its property out, when it was never set. */
+function choiceLabel<T extends string>(
+	value: T | null,
+	label: (value: T) => string,
+): string | null {
+	if (value === null) return null;
+	return label(value);
+}
+
+/** The salary asked for, as a property's value: "20,000–30,000 EGP / month". */
+function SalaryValue({ salary }: { salary: Salary }) {
+	const text = useSalaryText(salary);
+	return <span className="truncate px-2 text-body-md text-ink">{text}</span>;
 }

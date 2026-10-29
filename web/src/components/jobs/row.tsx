@@ -1,13 +1,16 @@
 "use client";
 
 import { type ChosenSkill, type ListedJob, skillLabel } from "@xhire/db/schemas";
-import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { SkillIcon } from "@/components/common/skills";
 import { type Status, StatusIcon } from "@/components/common/status";
 import { toLocale } from "@/i18n/config";
 
-/** The parts of a job's row in a list, shared by the recruiter's jobs and the candidate's. */
+/**
+ * The parts of a job shown in a list, shared by the recruiter's jobs, the candidate's openings,
+ * and the agent's job cards: its title, basics, skills and status.
+ */
 
 /** The job's title, its role; "Untitled" for a draft not named yet. */
 export function Title({ role }: { role: string | null }) {
@@ -122,14 +125,98 @@ export function JobStatus({ status }: { status: ListedJob["status"] }) {
 	);
 }
 
-/** How long ago the job went live, or for a draft was last edited, in the page's language. */
-export function When({ job }: { job: ListedJob }) {
-	const format = useFormatter();
-	const now = useNow();
-	const at = job.publishedAt === null ? job.updatedAt : job.publishedAt;
+/**
+ * The job's status as a property's value, as Linear shows an issue's (common/document.tsx,
+ * StatusValue): its icon, then its word. As tall as a property's select (28px).
+ *   ◑ Open;  ● Closed
+ */
+export function JobStatusValue({ status }: { status: ListedJob["status"] }) {
+	const t = useTranslations("dashboard.statuses");
 	return (
-		<time dateTime={new Date(at).toISOString()} className="shrink-0 text-body-sm text-mute">
-			{format.relativeTime(at, now)}
-		</time>
+		<span className="flex h-7 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink">
+			<StatusIcon status={JOB_STATUSES[status]} />
+			{t(status)}
+		</span>
 	);
+}
+
+/**
+ * The day a job's row shows at its end (common/list.tsx, RowDate): the day it went live, or for
+ * a draft the day it was last edited.
+ */
+export function jobDay(job: Pick<ListedJob, "publishedAt" | "updatedAt">): number {
+	if (job.publishedAt === null) return job.updatedAt;
+	return job.publishedAt;
+}
+
+/**
+ * The parts of a job's 36px line in a Linear list (common/list.tsx), the recruiter's jobs and the
+ * candidate's openings alike:
+ *   Senior Full Stack Engineer   Senior · Full-time · Hybrid   (TS TypeScript) (React) +5   14 Oct
+ */
+
+/** The job's title, its role, taking at most 45% of the line; "Untitled draft", in grey, without. */
+export function RowTitle({ role }: { role: string | null }) {
+	const t = useTranslations("dashboard");
+	if (role === null)
+		return (
+			<span className="max-w-[45%] shrink-0 truncate text-body-md text-mute">{t("untitled")}</span>
+		);
+	return (
+		<span className="max-w-[45%] shrink-0 truncate text-body-md text-ink">
+			<bdi>{role}</bdi>
+		</span>
+	);
+}
+
+/** The job's basics in grey, cut with an ellipsis; "No details yet", fainter, for a new draft. */
+export function RowBasics({ job }: { job: JobBasics }) {
+	const t = useTranslations("dashboard");
+	const basics = useBasics(job);
+	if (basics === null)
+		return (
+			<span className="min-w-0 flex-1 truncate text-body-sm text-faint">{t("noDetails")}</span>
+		);
+	return <span className="min-w-0 flex-1 truncate text-body-sm text-mute">{basics}</span>;
+}
+
+/**
+ * How many skills a line shows as labels before counting the rest, to keep it one line.
+ *   7 skills → 3 labels, then "+4"
+ */
+const ROW_SKILLS = 3;
+
+/** The job's first skills as labels, then how many more; on a wide screen only, nothing without. */
+export function RowSkills({ skills }: { skills: ChosenSkill[] }) {
+	const t = useTranslations("dashboard");
+	const locale = toLocale(useLocale());
+	const hidden = skills.length - ROW_SKILLS;
+	if (skills.length === 0) return null;
+	return (
+		<span className="hidden shrink-0 items-center gap-1 md:flex">
+			{skills.slice(0, ROW_SKILLS).map((skill) => (
+				<SkillLabel key={skill.id} skill={skill} label={skillLabel(skill, locale)} />
+			))}
+			<MoreSkills count={hidden} label={t("moreSkills", { count: hidden })} />
+		</span>
+	);
+}
+
+/**
+ * A skill as Linear's label chip (DESIGN.md §7): 24px, fully rounded, a hairline edge, its logo
+ * then its name in 12px grey.
+ */
+function SkillLabel({ skill, label }: { skill: ChosenSkill; label: string }) {
+	return (
+		<span className="flex h-6 items-center gap-1.5 rounded-pill border border-hairline px-2 text-body-sm text-mute">
+			<SkillIcon url={skill.iconUrl} />
+			<bdi>{label}</bdi>
+		</span>
+	);
+}
+
+/** How many skills the line leaves out, as "+4"; nothing when it shows them all. */
+function MoreSkills({ count, label }: { count: number; label: string }) {
+	if (count <= 0) return null;
+	return <span className="text-body-sm text-mute tabular-nums">{label}</span>;
 }

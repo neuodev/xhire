@@ -5,19 +5,22 @@ import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
+import { requireCandidate } from "@/auth/candidate";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 import { bucket } from "@/server/bucket";
 import { workflows } from "@/server/workflows";
 
 /**
- * Development only: everything we hold on one application, for the applicant page's inspector
- * (components/dev/inspector.tsx), opened from the command palette. D1's rows as they are read,
+ * Development only: everything we hold on one application, for the inspector on the recruiter's
+ * applicant page and the candidate's application page (components/dev/inspector.tsx), opened from
+ * the command palette. D1's rows as they are read,
  * and every file the engine kept in the bucket for it: each model request's text, schema and
  * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
  * interview's plan. And rewinding it, to run its workflow again from the start
  * (rewindApplication). A server action is an endpoint anyone can call, so each one refuses
- * outside `next dev`, and serves only an application to the recruiter's own organization's job.
+ * outside `next dev`, and serves only an application to the recruiter's own organization's job, or
+ * the candidate's own application.
  */
 
 /** Why a rewound application's run was ended, as Temporal's history shows it. */
@@ -26,10 +29,31 @@ const REWIND_REASON = "Rewound in development: everything it did is deleted, to 
 /** The most keys R2 deletes in one call. */
 const R2_DELETE_LIMIT = 1000;
 
-/** Which application: the job it is to, and its id. */
-const TargetSchema = z.strictObject({ jobId: z.uuid(), applicationId: z.uuid() });
+/** An application as the recruiter's applicant page names it: the job it is to, and its id. */
+const RecruiterTargetSchema = z.strictObject({
+	side: z.literal("recruiter"),
+	jobId: z.uuid(),
+	applicationId: z.uuid(),
+});
 
-type Target = z.infer<typeof TargetSchema>;
+/** An application as the candidate's application page names it: its id, theirs alone. */
+const CandidateTargetSchema = z.strictObject({
+	side: z.literal("candidate"),
+	applicationId: z.uuid(),
+});
+
+/**
+ * Which application, and from whose page: the recruiter's (an application to their
+ * organization's job) or the candidate's (their own application). Each side is checked as its
+ * page is (allowed).
+ */
+const TargetSchema = z.discriminatedUnion("side", [RecruiterTargetSchema, CandidateTargetSchema]);
+
+/** Which application to inspect, and from whose page (TargetSchema). */
+export type InspectTarget = z.infer<typeof TargetSchema>;
+
+/** Short for InspectTarget, as the actions below name it. */
+type Target = InspectTarget;
 
 /** A row, or rows, of D1 about the application, under the name the inspector lists it by. */
 export type InspectedRecord = { id: string; value: unknown };
@@ -135,19 +159,48 @@ export async function inspectFile(target: Target & { key: string }): Promise<Fil
 	return { kind: "json", value };
 }
 
+/** What an action reads of a checked application: its id, and the applicant as its page reads them. */
+type Allowed = { applicationId: string; applicant: unknown };
+
 /**
- * The application, once it is checked: development only, and an application to a job of the
- * recruiter's organization; with the applicant as the applicant page reads them.
+ * The application, once it is checked: development only, and from the recruiter's side an
+ * application to a job of their organization, from the candidate's their own application; with
+ * the applicant as that page reads them. The target is read alone (targetOf), without what an
+ * action takes beside it.
  */
-async function allowed(target: Target): Promise<{ applicationId: string; applicant: unknown }> {
+async function allowed(target: Target): Promise<Allowed> {
 	if (!isDev()) throw new Error("Inspecting an application is for development only");
+	const parsed = TargetSchema.parse(targetOf(target));
+	if (parsed.side === "candidate") return candidateApplication(parsed.applicationId);
+	return recruiterApplication(parsed);
+}
+
+/**
+ * The target's own fields, for the strict schema: inspectFile's key, beside them, is left out.
+ *   { side: "candidate", applicationId, key } → { side: "candidate", applicationId }
+ */
+function targetOf(target: Target): Target {
+	if (target.side === "candidate")
+		return { side: target.side, applicationId: target.applicationId };
+	return { side: target.side, jobId: target.jobId, applicationId: target.applicationId };
+}
+
+/** An application to a job of the recruiter's organization, as their applicant page reads it. */
+async function recruiterApplication({
+	jobId,
+	applicationId,
+}: z.infer<typeof RecruiterTargetSchema>): Promise<Allowed> {
 	const { orgId } = await requireRecruiter();
-	const { jobId, applicationId } = TargetSchema.parse({
-		jobId: target.jobId,
-		applicationId: target.applicationId,
-	});
 	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
 	if (applicant === null) throw new Error("No such application to the organization's job");
+	return { applicationId, applicant };
+}
+
+/** The candidate's own application, as their application page reads it. */
+async function candidateApplication(applicationId: string): Promise<Allowed> {
+	const { userId } = await requireCandidate();
+	const applicant = await models.applications.view(userId, applicationId);
+	if (applicant === null) throw new Error("No such application of the candidate's");
 	return { applicationId, applicant };
 }
 

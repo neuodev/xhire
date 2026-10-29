@@ -28,22 +28,39 @@ function photoError(file: File): PhotoError | null {
 }
 
 /**
+ * How the photo lays itself out:
+ *   form → onboarding's: a 64px photo beside its buttons, what it takes under them;
+ *   row  → at a settings row's end on the profile page: a 32px photo beside its buttons, the row
+ *          saying what it takes, so only an error shows under them.
+ */
+type PhotoLook = "form" | "row";
+
+/** The photo's size in each look, in pixels, and its classes (64 → size-16, 32 → size-8). */
+const PHOTO_SIZES: Record<PhotoLook, { px: number; className: string }> = {
+	form: { px: 64, className: "size-16" },
+	row: { px: 32, className: "size-8" },
+};
+
+/**
  * The candidate's photo from their Clerk account, which they change or remove here. It saves at
  * once, straight to Clerk from the browser, apart from the profile form's save, so the user menu
  * shows it too. An account without a photo shows Clerk's default avatar, and no "Remove".
  */
-export function Photo() {
+export function Photo({ look }: { look: PhotoLook }) {
 	const t = useTranslations("profile.photo");
 	const { isLoaded, user } = useUser();
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<PhotoError | null>(null);
 
-	if (!isLoaded || user === null || user === undefined) return <PhotoSkeleton />;
+	if (!isLoaded || user === null || user === undefined) return <PhotoSkeleton look={look} />;
 	const account = user;
+	const size = PHOTO_SIZES[look];
 
-	// Sets the photo to `file`, or removes it for null, then reads the account again for the
-	// new image's URL.
+	/**
+	 * Sets the photo to `file`, or removes it for null, then reads the account again for the new
+	 * image's URL.
+	 */
 	async function save(file: File | null) {
 		setBusy(true);
 		const saved = await safeAsync(async () => {
@@ -54,9 +71,9 @@ export function Photo() {
 		setProblem(saved.errored() ? "failed" : null);
 	}
 
+	/** Takes the file picked, saving it if Clerk can; the same one can be picked again after. */
 	function pick(event: ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.item(0);
-		// The same file can be picked again after a failure.
 		event.target.value = "";
 		if (file === null || file === undefined) return;
 		const found = photoError(file);
@@ -66,14 +83,14 @@ export function Photo() {
 
 	return (
 		<div className="flex flex-col gap-2">
-			<div className="flex items-center gap-4">
+			<div className="flex items-center gap-3">
 				<Image
 					src={account.imageUrl}
 					alt={t("alt")}
-					width={64}
-					height={64}
+					width={size.px}
+					height={size.px}
 					unoptimized
-					className="size-16 shrink-0 rounded-full border border-hairline object-cover"
+					className={`${size.className} shrink-0 rounded-full border border-hairline object-cover`}
 				/>
 				<div className="flex flex-wrap items-center gap-2">
 					<input
@@ -95,11 +112,12 @@ export function Photo() {
 					<Remove show={account.hasImage} disabled={busy} onRemove={() => void save(null)} />
 				</div>
 			</div>
-			<PhotoMessage problem={problem} />
+			<PhotoMessage problem={problem} look={look} />
 		</div>
 	);
 }
 
+/** Removes the photo, back to Clerk's default avatar; only there while there is one. */
 function Remove({
 	show,
 	disabled,
@@ -118,9 +136,13 @@ function Remove({
 	);
 }
 
-/** What the photo takes, or what went wrong with the last one. */
-function PhotoMessage({ problem }: { problem: PhotoError | null }) {
+/**
+ * What went wrong with the last photo; until then, what the photo takes in the form, and nothing
+ * in a row, whose hint says it.
+ */
+function PhotoMessage({ problem, look }: { problem: PhotoError | null; look: PhotoLook }) {
 	const t = useTranslations("profile.photo");
+	if (problem === null && look === "row") return null;
 	if (problem === null) return <p className="text-body-sm text-mute">{t("hint")}</p>;
 	return (
 		<p role="alert" className="text-body-sm text-error">
@@ -133,13 +155,13 @@ function PhotoMessage({ problem }: { problem: PhotoError | null }) {
  * The photo's shape while Clerk loads the account: a round photo and a pill button. Their radii
  * override the skeleton's own with `!`, since its classes are joined, not merged.
  */
-function PhotoSkeleton() {
+function PhotoSkeleton({ look }: { look: PhotoLook }) {
 	const t = useTranslations("profile.photo");
 	return (
-		<div role="status" className="flex items-center gap-4">
+		<div role="status" className="flex items-center gap-3">
 			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className="size-16 rounded-full!" />
-			<Skeleton className="h-8 w-28 rounded-pill!" />
+			<Skeleton className={`${PHOTO_SIZES[look].className} rounded-full!`} />
+			<Skeleton className="h-7 w-28 rounded-pill!" />
 		</div>
 	);
 }
