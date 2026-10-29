@@ -75,13 +75,15 @@ export async function agentSessions(): Promise<AgentSession[]> {
 }
 
 /**
- * The recruiter's latest session and what D1 keeps of it, for the agent floating over their pages
- * to carry on with; null before their first.
+ * The recruiter's latest session and what D1 keeps of it, for the agent's panel beside their
+ * pages to carry on with: the one with the latest event, but not one whose last turn failed
+ * (models.agents.resumable), which would open on its error after every reload. Null before their
+ * first, or while every session they have ended failing, and the panel starts a new one.
  */
 export async function latestAgentSession(): Promise<{ id: string; read: AgentRead } | null> {
 	const recruiter = await requireRecruiter();
-	const [latest] = await models.agents.sessions({ ...recruiter, limit: 1 });
-	if (latest === undefined) return null;
+	const latest = await models.agents.resumable(recruiter);
+	if (latest === null) return null;
 	return { id: latest.id, read: await readAgent(latest.id, 0) };
 }
 

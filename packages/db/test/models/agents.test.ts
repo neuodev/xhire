@@ -185,11 +185,89 @@ describe("Agents", () => {
 		await Promise.all([older, newer, someoneElses].map((session) => agents.open(session)));
 		await agents.append([event(older.id, 1, { kind: "user-message", text: "Hi" })]);
 
-		const all = await agents.sessions({ orgId, userId, limit: 10 });
-		const latest = await agents.sessions({ orgId, userId, limit: 1 });
+		const all = await agents.sessions({ orgId, userId, limit: 10, after: null });
 
-		expect(all.map((session) => session.id)).toEqual([older.id, newer.id]);
-		expect(latest.map((session) => session.id)).toEqual([older.id]);
+		expect(all.items.map((session) => session.id)).toEqual([older.id, newer.id]);
+		expect(all.next).toBeNull();
+	});
+
+	it("pages the sessions after a cursor, until the last page has none", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const sessions = [1, 2, 3, 4, 5].map((createdAt) => newSession(orgId, userId, createdAt));
+		await Promise.all(sessions.map((session) => agents.open(session)));
+		const latestFirst = [...sessions].reverse().map((session) => session.id);
+
+		const first = await agents.sessions({ orgId, userId, limit: 2, after: null });
+		const second = await agents.sessions({ orgId, userId, limit: 2, after: first.next });
+		const last = await agents.sessions({ orgId, userId, limit: 2, after: second.next });
+
+		expect(first.items.map((session) => session.id)).toEqual(latestFirst.slice(0, 2));
+		expect(second.items.map((session) => session.id)).toEqual(latestFirst.slice(2, 4));
+		expect(last.items.map((session) => session.id)).toEqual(latestFirst.slice(4));
+		expect(last.next).toBeNull();
+	});
+
+	it("pages sessions that moved at the same time by their id, none twice", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const sessions = [1, 1, 1].map((createdAt) => newSession(orgId, userId, createdAt));
+		await Promise.all(sessions.map((session) => agents.open(session)));
+
+		const first = await agents.sessions({ orgId, userId, limit: 2, after: null });
+		const rest = await agents.sessions({ orgId, userId, limit: 2, after: first.next });
+
+		const paged = [...first.items, ...rest.items].map((session) => session.id);
+		expect(paged).toEqual(sessions.map((session) => session.id).sort());
+		expect(rest.next).toBeNull();
+	});
+
+	it("refuses a cursor that is not one of its pages'", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const forged = btoa(JSON.stringify({ updatedAt: 1 }));
+
+		await expect(agents.sessions({ orgId, userId, limit: 2, after: forged })).rejects.toThrow();
+		await expect(agents.sessions({ orgId, userId, limit: 2, after: "" })).rejects.toThrow();
+	});
+
+	it("carries on with the latest session whose last turn did not fail", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const fine = newSession(orgId, userId, 1);
+		const failed = newSession(orgId, userId, 2);
+		await Promise.all([fine, failed].map((session) => agents.open(session)));
+		await agents.append([event(fine.id, 1, { kind: "assistant-message", text: "Done." })]);
+		await agents.append(exchange(failed.id));
+
+		const resumable = await agents.resumable({ orgId, userId });
+
+		const latest = await agents.sessions({ orgId, userId, limit: 1, after: null });
+		expect(latest.items.at(0)?.id).toBe(failed.id);
+		expect(resumable?.id).toBe(fine.id);
+	});
+
+	it("carries on with a session that failed once it has gone on, and with none of only failures", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const session = newSession(orgId, userId);
+		await agents.open(session);
+		await agents.append(exchange(session.id));
+
+		expect(await agents.resumable({ orgId, userId })).toBeNull();
+
+		await agents.append([event(session.id, 20, { kind: "user-message", text: "Try again" })]);
+
+		expect((await agents.resumable({ orgId, userId }))?.id).toBe(session.id);
+	});
+
+	it("carries on with a session that has no events yet", async () => {
+		const orgId = newOrgId();
+		const userId = newUserId();
+		const session = newSession(orgId, userId);
+		await agents.open(session);
+
+		expect((await agents.resumable({ orgId, userId }))?.id).toBe(session.id);
 	});
 
 	it("names a session", async () => {
