@@ -1,9 +1,12 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
 import { safePromise } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { getObject, putObject } from "@/clients/r2";
+import { downloadObject, getObject, putObject } from "@/clients/r2";
 
 /** The bucket the client reaches over S3, set before the first request. */
 const { put, text, stubEnv, fail } = await localBucket("xhire");
@@ -36,6 +39,24 @@ describe("getObject", () => {
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "R2RequestRejected" });
+	});
+});
+
+describe("downloadObject", () => {
+	it("streams the object into the file", async () => {
+		put("assessments/0b6f/repo.bundle", new Uint8Array([1, 2, 3]));
+		const file = path.join(await mkdtemp(path.join(tmpdir(), "r2-test-")), "repo.bundle");
+
+		expect(await downloadObject({ key: "assessments/0b6f/repo.bundle", file })).toBe(true);
+		expect(new Uint8Array(await readFile(file))).toEqual(new Uint8Array([1, 2, 3]));
+		await rm(path.dirname(file), { recursive: true, force: true });
+	});
+
+	it("writes nothing for a key the bucket does not hold", async () => {
+		const file = path.join(tmpdir(), "r2-test-missing.bundle");
+
+		expect(await downloadObject({ key: "assessments/0b6f/gone.bundle", file })).toBe(false);
+		await expect(readFile(file)).rejects.toThrow();
 	});
 });
 

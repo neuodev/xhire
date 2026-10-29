@@ -15,7 +15,7 @@ import type { TreeFile } from "@/github/tree";
  */
 
 /** An ISO time, "2026-10-14T15:06:25Z", in milliseconds since the epoch. */
-const TimeSchema = z.iso.datetime({ offset: true }).transform((time) => Date.parse(time));
+export const TimeSchema = z.iso.datetime({ offset: true }).transform((time) => Date.parse(time));
 
 /** The items that are there: none for a null list, and no null item. */
 function present<T>(items: readonly (T | null)[] | null): T[] {
@@ -165,7 +165,7 @@ export const TreeDataSchema = z
 	}));
 
 /** A commit's message: its first line, then the rest, without the blank line between. */
-function message(text: string): { headline: string; body: string | null } {
+export function message(text: string): { headline: string; body: string | null } {
 	const end = text.indexOf("\n");
 	if (end < 0) return { headline: text.trim(), body: null };
 	const body = text.slice(end + 1).trim();

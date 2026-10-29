@@ -1,9 +1,9 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { safeAsync } from "@xhire/common";
+
+import { git } from "@/assessment/git";
 
 /**
  * A repository archived whole, as one file: `git clone --bare` copies every branch and tag, and
@@ -13,11 +13,6 @@ import { safeAsync } from "@xhire/common";
  *   await bundle("https://github.com/galal/rate-limiter")   // the bundle's bytes
  */
 
-const execFileAsync = promisify(execFile);
-
-/** git never asks for credentials: a repository gone private fails at once, not on a prompt. */
-const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
-
 /**
  * The repository at `source` as a bundle's bytes; null for an empty one, which has nothing to
  * bundle. `signal` stops git, as when the activity times out. The clone lives in a temporary
@@ -25,33 +20,26 @@ const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
  */
 export async function bundle(source: string, signal?: AbortSignal): Promise<Uint8Array | null> {
 	const folder = await mkdtemp(path.join(tmpdir(), "bundle-"));
-	const git = (args: string[]) => run(args, signal);
-	const result = await safeAsync(() => pack({ source, folder, git }));
+	const result = await safeAsync(() => create({ source, folder, signal }));
 	await rm(folder, { recursive: true, force: true });
 	return result.unwrap();
 }
 
 /** Clones `source` into `folder` and bundles it there: null when it has no branch or tag. */
-async function pack({
+async function create({
 	source,
 	folder,
-	git,
+	signal,
 }: {
 	source: string;
 	folder: string;
-	git: (args: string[]) => Promise<string>;
+	signal: AbortSignal | undefined;
 }): Promise<Uint8Array | null> {
 	const clone = path.join(folder, "repo.git");
-	await git(["clone", "--bare", "--quiet", source, clone]);
-	const refs = await git(["-C", clone, "for-each-ref", "--count=1"]);
+	await git(["clone", "--bare", "--quiet", source, clone], signal);
+	const refs = await git(["-C", clone, "for-each-ref", "--count=1"], signal);
 	if (refs.trim() === "") return null;
 	const file = path.join(folder, "repo.bundle");
-	await git(["-C", clone, "bundle", "create", "--quiet", file, "--all"]);
+	await git(["-C", clone, "bundle", "create", "--quiet", file, "--all"], signal);
 	return await readFile(file);
-}
-
-/** Runs git with `args`, stopped by `signal`, and gives what it printed. */
-async function run(args: string[], signal: AbortSignal | undefined): Promise<string> {
-	const { stdout } = await execFileAsync("git", args, { env: GIT_ENV, signal });
-	return stdout;
 }

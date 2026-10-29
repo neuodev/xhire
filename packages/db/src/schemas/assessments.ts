@@ -464,3 +464,11 @@ export const AssignedAssessmentSchema = z.strictObject({
 });
 
 export type AssignedAssessment = z.infer<typeof AssignedAssessmentSchema>;
+
+/** What a submission is graded against: the instructions the candidate read, and the checks. */
+export const GradedAssessmentSchema = z.strictObject({
+	instructions: shape.instructions.nullable(),
+	rubric: json(shape.rubric),
+});
+
+export type GradedAssessment = z.infer<typeof GradedAssessmentSchema>;

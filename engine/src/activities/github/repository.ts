@@ -110,7 +110,7 @@ async function readFiles({
 }
 
 /** The commit, its body cut at COMMIT_BODY_CHARACTERS. */
-function cutBody(commit: Commit): Commit {
+export function cutBody(commit: Commit): Commit {
 	if (commit.body === null) return commit;
 	return { ...commit, body: cut(commit.body, COMMIT_BODY_CHARACTERS) };
 }
