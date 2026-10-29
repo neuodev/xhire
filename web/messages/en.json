@@ -883,6 +883,21 @@
 		"title": "Agent",
 		"heading": "What should we get done?",
 		"intro": "The assistant drafts and publishes your jobs, reads their applicants and checks your credit.",
+		"suggestions": {
+			"label": "Ways to start",
+			"job": {
+				"label": "Write a job",
+				"prompt": "We need to write a new job."
+			},
+			"applicants": {
+				"label": "Review applicants",
+				"prompt": "Who are the best applicants on my open jobs?"
+			},
+			"credit": {
+				"label": "Check my credit",
+				"prompt": "How much credit do I have left?"
+			}
+		},
 		"recent": "Recent conversations",
 		"untitled": "New conversation",
 		"conversation": "Conversation",

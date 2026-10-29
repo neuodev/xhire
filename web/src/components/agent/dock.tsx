@@ -1,7 +1,7 @@
 "use client";
 
 import { matchRoute, route, safePromise } from "@xhire/common";
-import { Maximize2, MousePointer2, Plus, X } from "lucide-react";
+import { Maximize2, Plus, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -19,8 +19,9 @@ import {
 
 import { jobsIn } from "@/components/agent/calls";
 import { Conversation } from "@/components/agent/conversation";
-import { EmptyAgent } from "@/components/agent/empty";
+import { AgentCursor } from "@/components/agent/cursor";
 import { SessionHistory } from "@/components/agent/sessions";
+import { Greeting } from "@/components/agent/welcome";
 import { Button, ButtonLink } from "@/components/common/button";
 import { ariaShortcut, isShortcut, type Keys, ShortcutHint } from "@/components/common/kbd";
 import { ResizeHandle } from "@/components/common/resize";
@@ -219,7 +220,7 @@ function AgentButton() {
 				aria-keyshortcuts={ariaShortcut(TOGGLE_KEYS)}
 				onClick={() => setOpen(!open)}
 			>
-				<MousePointer2 className="size-4 rtl:-scale-x-100" aria-hidden />
+				<AgentCursor className="size-4" />
 			</Button>
 		</Tooltip>
 	);
@@ -386,7 +387,7 @@ function PanelHeader() {
 	const t = useTranslations("agent");
 	return (
 		<header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline ps-4 pe-3">
-			<MousePointer2 className="size-3.5 shrink-0 text-ink rtl:-scale-x-100" aria-hidden />
+			<AgentCursor className="size-3.5 shrink-0 text-ink" />
 			<h2 className="min-w-0 truncate text-ui-label text-ink">{t("title")}</h2>
 			<span className="ms-auto flex shrink-0 items-center gap-2">
 				<span className="flex items-center gap-0.5">
@@ -498,25 +499,9 @@ function PanelBody() {
 				jobId={jobId}
 				onStart={(id) => setDocked({ id, initial: null, started: true })}
 				onSaved={(events) => tell(jobsIn(events))}
-				empty={<PanelWelcome />}
+				empty={<Greeting />}
 				look="panel"
 			/>
-		</div>
-	);
-}
-
-/**
- * What a new session's panel shows before its first message, as Linear lays out a pane's empty
- * state (DESIGN.md §13): the agent's picture, then what it does, 20px under it. Both are centred
- * in the space above the composer, the text no wider than 384px (`max-w-sm`), as the shared
- * empty state's.
- */
-function PanelWelcome() {
-	const t = useTranslations("agent");
-	return (
-		<div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 text-center">
-			<EmptyAgent />
-			<p className="max-w-sm text-body-md text-mute">{t("intro")}</p>
 		</div>
 	);
 }

@@ -221,20 +221,6 @@
 		}
 	}
 
-	/* The agent's welcome field (components/agent/field.tsx): each cursor breathing from 30% to
-	   full and back every 2.8s, as Linear's dot-matrix glyphs (DESIGN.md §13, Motion). It holds
-	   30% until its delay has passed, so a wave can run out across the field. */
-	--animate-breathe: breathe 2.8s ease-in-out infinite both;
-	@keyframes breathe {
-		0%,
-		100% {
-			opacity: 0.3;
-		}
-		50% {
-			opacity: 1;
-		}
-	}
-
 	/* A ring widening and fading from a button, inviting the click. */
 	--animate-beckon: beckon 2.4s ease-out infinite;
 	@keyframes beckon {
@@ -248,7 +234,9 @@
 		}
 	}
 
-	/* /join's dot matrix: a dot of the mark dimming and brightening, in turn with the others. */
+	/* /join's dot matrix and the agent's welcome field (components/agent/field.tsx): a dot or a
+	   cursor dimming and brightening, in turn with the others, as Linear's dot-matrix glyphs
+	   breathe (DESIGN.md §13, Motion). */
 	--animate-breathe: breathe 2.8s ease-in-out infinite;
 	@keyframes breathe {
 		0%,
