@@ -42,8 +42,9 @@ export type InterviewRunState =
  *              REMINDER_INTERVAL_MS from `since` (assignedAt, then openedAt); `due` once a
  *              reminder is, and `dormant` once MAX_REMINDERS went unanswered, with none after
  *   holding    submitted; the receipt is to email, and the charge to hold
- *   archiving  the charge held; the repository is to archive
- *   submitted  the charge held, and the repository archived
+ *   archiving   the charge held; the repository is to archive
+ *   evaluating  the charge held, and the repository archived; it is to evaluate
+ *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read
  */
 export type AssessmentRunState =
 	| { status: "inviting" }
@@ -57,7 +58,8 @@ export type AssessmentRunState =
 	  }
 	| { status: "holding" }
 	| { status: "archiving"; chargeId: string }
-	| { status: "submitted"; chargeId: string };
+	| { status: "evaluating"; chargeId: string }
+	| { status: "evaluated" };
 
 /** An assessment the candidate is invited to, reminded until they submit it. */
 type InvitedAssessment = Extract<AssessmentRunState, { status: "invited" }>;
@@ -410,11 +412,17 @@ export class ApplicationState {
 			this.assessmentState = { status: "archiving", chargeId };
 	}
 
-	/** The submitted repository is archived. */
+	/** The submitted repository is archived: it is to evaluate. */
 	markAssessmentArchived(): void {
 		const assessment = this.assessmentState;
 		if (assessment?.status === "archiving")
-			this.assessmentState = { status: "submitted", chargeId: assessment.chargeId };
+			this.assessmentState = { status: "evaluating", chargeId: assessment.chargeId };
+	}
+
+	/** The submission is evaluated, and its charge settled or cancelled. */
+	markAssessmentEvaluated(): void {
+		if (this.assessmentState?.status === "evaluating")
+			this.assessmentState = { status: "evaluated" };
 	}
 
 	/** The assessment, when a reminder is due on `line`; null otherwise. */

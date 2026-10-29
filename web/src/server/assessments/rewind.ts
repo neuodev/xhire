@@ -28,7 +28,8 @@ const REWIND_ASSESSMENT_REASON =
  *   1. one never assigned the assessment is refused, before anything changes;
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. the assessment's rows are deleted from D1 (models.dev.rewindToAssessment);
- *   4. the repository's archive is deleted from the bucket;
+ *   4. the repository's archive and Clef's evaluation of it are deleted from the bucket, each
+ *      attempt's prompt, schema and response (engine/src/activities/assessment, promptKey);
  *   5. a `reset` to the assessment is sent, which starts a fresh run there: it assigns the
  *      assessment and emails the invitation again.
  *
@@ -40,6 +41,9 @@ export async function rewindToAssessment(target: DevTarget): Promise<void> {
 		throw new Error("The assessment was never assigned to this candidate");
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
-	await deleteAll([`assessments/${checked.applicationId}/`]);
+	await deleteAll([
+		`assessments/${checked.applicationId}/`,
+		`prompts/${checked.applicationId}/assessment`,
+	]);
 	await workflows().application.signal(checked.applicationId, { kind: "reset", to: "assessment" });
 }

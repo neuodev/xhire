@@ -3,13 +3,14 @@
  * chooses from, and custom, a company's own, usually a recruiter's edited copy of a curated one.
  * Both are rows of the one assessments table, told apart by `kind`; this file holds their schemas,
  * the library's assessment.json, the edits recruiters and our admins make, and the submissions
- * candidates make for one.
+ * candidates make for one, and what evaluating each found.
  */
 
 import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { json } from "@/schemas/names";
+import { ConventionalCommitsSchema, judgement, TreeFactsSchema } from "@/schemas/screenings";
 
 /** The work an assessment mainly tests; everything else it touches goes in its tags. */
 export const CATEGORIES = [
@@ -472,3 +473,56 @@ export const GradedAssessmentSchema = z.strictObject({
 });
 
 export type GradedAssessment = z.infer<typeof GradedAssessmentSchema>;
+
+/** Why a submission has nothing to report: its archive holds no repository. */
+export const ASSESSMENT_SILENCES = ["unreadable"] as const;
+
+/** A count of what our code measured. */
+const CountSchema = z.int().nonnegative();
+
+/**
+ * What our code measured on a submission, never Clef: its whole tree, how many of its files Clef
+ * read, its latest commits' format, and its history's counts.
+ */
+const SubmissionFactsSchema = z.strictObject({
+	tree: TreeFactsSchema,
+	/** Files Clef read whole. */
+	read: CountSchema,
+	/** Readable files left out for room. */
+	unread: CountSchema,
+	/** The format of the latest commits Clef read, not all of them. */
+	conventional: ConventionalCommitsSchema,
+	commits: CountSchema,
+	pullRequests: CountSchema,
+	merged: CountSchema,
+	issues: CountSchema,
+	closed: CountSchema,
+});
+
+/**
+ * Everything evaluating a submission found, with no score. Empty, with facts and prompt null,
+ * when it was not read (silence).
+ *
+ *   rubric   the checks as Clef was asked them, in order: rubric-1 is the first
+ *   answers  Clef's answers by question id: rubric-n, security, …, issues
+ *   prompt   the key of the text Clef read
+ */
+export const AssessmentReportSchema = z.strictObject({
+	silence: z.enum(ASSESSMENT_SILENCES).nullable(),
+	rubric: z.array(z.string()),
+	facts: SubmissionFactsSchema.nullable(),
+	...judgement,
+});
+
+export type AssessmentReport = z.infer<typeof AssessmentReportSchema>;
+
+/** What evaluating an application's submission found (the assessment_evaluations table). */
+export const AssessmentEvaluationSchema = z.strictObject({
+	applicationId: z.uuid(),
+	/** The version of the evaluation that wrote the report. */
+	version: z.int().positive(),
+	report: AssessmentReportSchema,
+	createdAt: z.int(),
+});
+
+export type AssessmentEvaluation = z.infer<typeof AssessmentEvaluationSchema>;

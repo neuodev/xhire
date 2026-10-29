@@ -2,12 +2,19 @@ import { fileURLToPath } from "node:url";
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
+import { submission } from "@test/assessment/fixtures";
 import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
 import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
-import type { ModelUsage, NewInterview, Screening, Transaction } from "@xhire/db/node";
+import type {
+	AssessmentEvaluation,
+	ModelUsage,
+	NewInterview,
+	Screening,
+	Transaction,
+} from "@xhire/db/node";
 import type { ReminderLine } from "@xhire/email";
 import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,6 +22,7 @@ import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
 import type { Judgement } from "@/activities/screening/judge";
+import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
 import { VERSION as GITHUB_VERSION } from "@/github/criteria";
@@ -101,6 +109,13 @@ const repositoryAnswers = {
 	security: { basic: 1 },
 };
 
+/** Clef's answers about the submission: it meets its first check, and partly its second. */
+const assessmentAnswers = {
+	"rubric-1": { met: 0.9, "partly-met": 0.1 },
+	"rubric-2": { "partly-met": 1 },
+	architecture: { layered: 1 },
+};
+
 /** The activities that screen the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
 
@@ -136,6 +151,7 @@ const TOKENS = {
 	pick: 26_050,
 	pullRequests: 7_057,
 	repository: 12_208,
+	assessment: 41_300,
 };
 
 /**
@@ -216,7 +232,7 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
  * calls each got, the screenings saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
- * expired, and the assessment's assignments, emails and dormant marks are kept. `allSaved`
+ * expired, and the assessment's assignments, emails, dormant marks and evaluations are kept. `allSaved`
  * settles once screening is done, every report saved and what it cost recorded, which is when a
  * test may look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
  * saved; `closed` once it is ended or expired.
@@ -246,7 +262,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		assigned: Parameters<Activities["assignAssessment"]>[0][];
 		emails: AssessmentEmail[];
 		dormant: Parameters<Activities["markAssessmentDormant"]>[0][];
-	} = { assigned: [], emails: [], dormant: [] };
+		evaluations: AssessmentEvaluation[];
+	} = { assigned: [], emails: [], dormant: [], evaluations: [] };
 	const activities: Activities = {
 		...real,
 		holdCharge: async (args) => {
@@ -321,6 +338,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		archiveRepository: async () => {},
 		archiveIssues: async () => {},
+		readSubmission: async () => submission(),
+		judgeSubmission: async ({ applicationId }) =>
+			judged(assessmentAnswers, `prompts/${applicationId}/assessment.txt`, TOKENS.assessment),
+		saveEvaluation: async (evaluation) => {
+			assessment.evaluations.push(evaluation);
+		},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -1295,6 +1318,15 @@ async function interview(
 	await idle(handle);
 }
 
+/** Takes the run past the interview to an accepted submission, and lets it act on it. */
+async function submit(handle: Awaited<ReturnType<typeof start>>, stubbed: ReturnType<typeof stub>) {
+	await interview(handle, stubbed);
+	await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+	await idle(handle);
+	await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+	await idle(handle);
+}
+
 /** Moves the test server's clock on by one reminder's interval, and lets the run act on it. */
 async function nextReminder(handle: Awaited<ReturnType<typeof start>>) {
 	await env.sleep(REMINDER_INTERVAL_MS);
@@ -1373,7 +1405,7 @@ describe("the assessment", () => {
 
 		// The receipt goes first, and the charge is held before anything is done with the submission.
 		expect(calls.lastIndexOf("sendAssessmentEmail")).toBeLessThan(calls.lastIndexOf("holdCharge"));
-		const archiving = calls.slice(calls.lastIndexOf("holdCharge") + 1);
+		const archiving = calls.slice(calls.lastIndexOf("holdCharge") + 1).slice(0, 2);
 		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
 
 		expect(assessment.emails).toEqual([
@@ -1382,12 +1414,9 @@ describe("the assessment", () => {
 			{ template: "assessment-submission" },
 		]);
 		expect(assessment.dormant).toEqual([]);
-		const held = heldFor(charges, "assessment");
-		expect(held).toEqual([
+		expect(heldFor(charges, "assessment")).toEqual([
 			expect.objectContaining({ amount: -STAGE_PRICES.assessment, status: "pending" }),
 		]);
-		expect(charges.settled).not.toContain(held.at(0)?.id);
-		expect(charges.cancelled).not.toContain(held.at(0)?.id);
 	});
 
 	it("goes on when an email cannot be sent, reminding all the same", async () => {
@@ -1411,23 +1440,84 @@ describe("the assessment", () => {
 		expect(stubbed.assessment.dormant).toHaveLength(1);
 	});
 
-	it("goes on when the repository cannot be archived", async () => {
+	it("evaluates the archived submission, saves its report and what it cost, then settles the charge", async () => {
+		const stubbed = stub();
+		const { activities, assessment, calls, charges, usage } = stubbed;
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await submit(handle, stubbed);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(calls.filter((name) => name === "judgeSubmission")).toHaveLength(1);
+		const prompt = promptAt("assessment");
+		expect(assessment.evaluations).toEqual([
+			{
+				applicationId: expect.any(String),
+				version: ASSESSMENT_VERSION,
+				report: {
+					silence: null,
+					rubric: submission().rubric,
+					facts: {
+						tree: submission().facts,
+						read: 2,
+						unread: 0,
+						conventional: { level: "too-few", commits: 2, conventional: 2 },
+						commits: 2,
+						pullRequests: 1,
+						merged: 1,
+						issues: 1,
+						closed: 0,
+					},
+					answers: assessmentAnswers,
+					prompt,
+				},
+				createdAt: expect.any(Number),
+			},
+		]);
+		expect(usage.filter(({ phase }) => phase === "assessment")).toEqual([
+			expect.objectContaining({ task: "assessment", inputTokens: TOKENS.assessment, prompt }),
+		]);
+		expect(charges.settled).toContain(heldFor(charges, "assessment").at(0)?.id);
+	});
+
+	it("reports a submission it could not archive unreadable, asking nothing, and cancels the charge", async () => {
 		const stubbed = stub({
 			archiveRepository: async () => {
 				throw ApplicationFailure.nonRetryable("Repository not found", "RepositoryUnreadable");
 			},
+			readSubmission: async () => null,
 		});
+		const { activities, assessment, calls, charges, usage } = stubbed;
 
-		await run(stubbed.activities, { kind: "applied" }, async (handle) => {
-			await interview(handle, stubbed);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
-			await idle(handle);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
-			expect(await idle(handle)).toBe(true);
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await submit(handle, stubbed);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
 
-		expect(heldFor(stubbed.charges, "assessment")).toHaveLength(1);
+		expect(calls).not.toContain("judgeSubmission");
+		expect(assessment.evaluations.map(({ report }) => report)).toEqual([
+			{ silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+		]);
+		expect(usage.filter(({ phase }) => phase === "assessment")).toEqual([]);
+		expect(charges.cancelled).toContain(heldFor(charges, "assessment").at(0)?.id);
+	});
+
+	it("cancels the charge and fails when Clef cannot evaluate the submission", async () => {
+		const stubbed = stub({
+			judgeSubmission: async () => {
+				throw ApplicationFailure.nonRetryable("Too many tokens", "ClefRefused");
+			},
+		});
+		const { activities, assessment, charges } = stubbed;
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await submit(handle, stubbed);
+			expect((await handle.describe()).status.name).toBe("FAILED");
+		});
+
+		expect(assessment.evaluations).toEqual([]);
+		expect(charges.cancelled).toContain(heldFor(charges, "assessment").at(0)?.id);
 	});
 
 	it("ignores the assessment while the screening interview is open", async () => {

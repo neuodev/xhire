@@ -180,37 +180,58 @@ function folders(applicationId: string): string[] {
 /**
  * The application's folders written from the screening interview on: its interviews', screening
  * and technical alike, each under its own id (their plans' prompts, and their plans:
- * engine/src/interview/plan.ts, planKey), and the assessment's archive.
+ * engine/src/interview/plan.ts, planKey), and the assessment's archive and evaluation.
  *   prompts/<application>/interviews/<id>/plan.txt
  *   interviews/<application>/<id>/plan.json
  *   assessments/<application>/
+ *   prompts/<application>/assessment.txt
  */
 function screenedFolders(applicationId: string): string[] {
 	return [
 		`prompts/${applicationId}/interviews/`,
 		`interviews/${applicationId}/`,
-		`assessments/${applicationId}/`,
+		...assessmentFolders(applicationId),
 	];
+}
+
+/**
+ * The application's files written from the assessment on: the submitted repository's archive,
+ * and Clef's evaluation of it, each attempt's prompt, schema and response
+ * (engine/src/activities/assessment, promptKey).
+ *   assessments/<application>/
+ *   prompts/<application>/assessment.txt, assessment.schema.json, assessment.json, …
+ */
+function assessmentFolders(applicationId: string): string[] {
+	return [`assessments/${applicationId}/`, `prompts/${applicationId}/assessment`];
 }
 
 /**
  * D1's rows on the application, in the order the work happens: the application, what screening
  * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
  * object), its three screenings, each interview with its plan's sections and the agent's notes,
- * the assessment's submission, then what it cost (model usage) and what it was charged
- * (transactions). A part not there yet is left out.
+ * the assessment's submission and its evaluation, then what it cost (model usage) and what it was
+ * charged (transactions). A part not there yet is left out.
  */
 async function readRecords(applicationId: string, applicant: unknown): Promise<InspectedRecord[]> {
-	const [application, linkedin, screenings, interviews, submission, usage, transactions] =
-		await Promise.all([
-			models.applications.byId(applicationId),
-			models.linkedin.ofApplication(applicationId),
-			Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
-			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-			models.assessments.submissions.get(applicationId),
-			models.usage.ofApplication(applicationId),
-			models.transactions.ofApplication(applicationId),
-		]);
+	const [
+		application,
+		linkedin,
+		screenings,
+		interviews,
+		submission,
+		evaluation,
+		usage,
+		transactions,
+	] = await Promise.all([
+		models.applications.byId(applicationId),
+		models.linkedin.ofApplication(applicationId),
+		Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
+		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
+		models.assessments.submissions.get(applicationId),
+		models.assessments.evaluations.get(applicationId),
+		models.usage.ofApplication(applicationId),
+		models.transactions.ofApplication(applicationId),
+	]);
 	/** The parts there so far, each under its id: a null one, or a screening not run, is left out. */
 	const found = [
 		...(linkedin === null ? [] : [{ id: "scraped/linkedin", value: linkedin }]),
@@ -221,6 +242,7 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 			interview === null ? [] : [{ id: `interview/${interview.kind}`, value: interview.value }],
 		),
 		...(submission === null ? [] : [{ id: "assessment/submission", value: submission }]),
+		...(evaluation === null ? [] : [{ id: "assessment/evaluation", value: evaluation }]),
 	];
 	return [
 		{ id: "application", value: application },

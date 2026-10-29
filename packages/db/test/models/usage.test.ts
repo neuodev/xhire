@@ -101,6 +101,20 @@ describe("Usage", () => {
 		expect(ModelUsageSchema.safeParse({ ...pick(ids), mode: "stream" }).success).toBe(false);
 	});
 
+	it("records a request evaluating the assessment in its own phase", async () => {
+		const ids = await application();
+		const evaluation: ModelUsage = {
+			...pick(ids),
+			phase: "assessment",
+			task: "assessment",
+			prompt: `prompts/${ids.applicationId}/assessment.txt`,
+		};
+
+		await usage.record([evaluation]);
+
+		expect(await usage.ofApplication(ids.applicationId)).toEqual([evaluation]);
+	});
+
 	it("records the interview's plan, batched, in its own phase", async () => {
 		const ids = await application();
 		const plan: ModelUsage = {

@@ -531,6 +531,20 @@ export type Tables = {
 		/** When the reminders gave up on them, in milliseconds; null while not dormant. */
 		dormantAt: number | null;
 	};
+	/**
+	 * What evaluating a submission found, one row per application
+	 * (0047_assessment_evaluations.sql).
+	 */
+	assessmentEvaluations: {
+		/** The application (applications). */
+		applicationId: string;
+		/** The version of the evaluation that wrote the row: 1. */
+		version: number;
+		/** Clef's answers and our facts, as JSON text read through AssessmentReportSchema. */
+		report: string;
+		/** When it was evaluated, in milliseconds. */
+		createdAt: number;
+	};
 	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */
 	jobBudgets: {
 		/** The job (jobs). */

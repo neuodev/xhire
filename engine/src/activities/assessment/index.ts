@@ -1,7 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CloudflareEmail } from "@xhire/api";
 import { route } from "@xhire/common";
-import { GITHUB_REPOSITORY, models } from "@xhire/db/node";
+import { type AssessmentEvaluation, GITHUB_REPOSITORY, models } from "@xhire/db/node";
 import { type ReminderLine, renderEmail } from "@xhire/email";
 import { z } from "zod";
 
@@ -29,7 +29,7 @@ import { promptKey } from "@/screening/prompts";
  * and emailing the candidate their invitation, reminders and receipt, in the language they use,
  * marking their submission dormant once the reminders give up, archiving the repository they
  * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json,
- * then reading that archive back and asking Clef about it.
+ * then reading that archive back, asking Clef about it and saving what it found.
  */
 
 /**
@@ -258,6 +258,11 @@ export async function judgeSubmission({
 		state: stateOf(submission),
 		questions: QUESTIONS.render(submission),
 	});
+}
+
+/** Saves what evaluating the submission found, replacing an earlier evaluation. */
+export async function saveEvaluation(evaluation: AssessmentEvaluation): Promise<void> {
+	await models.assessments.evaluations.save(evaluation);
 }
 
 /** The items archived under `key`; none without the file, as of a repository gone first. */

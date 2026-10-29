@@ -131,7 +131,7 @@ export type OpenSourceLevel = (typeof OPEN_SOURCE_LEVELS)[number];
 export const CONVENTIONAL_LEVELS = ["too-few", "none", "some", "most", "all"] as const;
 
 /** Their commits' format in a repository: the level, and the counts behind it. */
-const ConventionalCommitsSchema = z.strictObject({
+export const ConventionalCommitsSchema = z.strictObject({
 	level: z.enum(CONVENTIONAL_LEVELS),
 	/** Their commits measured: merges left out. */
 	commits: z.number().int().nonnegative(),
@@ -148,14 +148,14 @@ export const GITHUB_SILENCES = ["no-github", "unreadable"] as const;
 export const PULL_REQUEST_STATES = ["open", "closed", "merged"] as const;
 
 /** What Clef answered, and the key of the text it read. */
-const judgement = { answers: AnswersSchema, prompt: PromptSchema };
+export const judgement = { answers: AnswersSchema, prompt: PromptSchema };
 
 /**
  * What a repository's whole tree says, counted by our code: its files (dependencies and build
  * output left out), how many are source, tests or docs, its CI configuration, and what bears
  * on its security. Secrets are paths only: what the files hold is never read.
  */
-const TreeFactsSchema = z.strictObject({
+export const TreeFactsSchema = z.strictObject({
 	files: z.number().int().nonnegative(),
 	sourceFiles: z.number().int().nonnegative(),
 	testFiles: z.number().int().nonnegative(),
