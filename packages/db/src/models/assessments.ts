@@ -1,8 +1,9 @@
 /**
  * Assessments of both kinds, as recruiters see them: their company's custom ones, and the curated
  * ones they choose for a job and edit copies of (models/assessments/edits.ts). The curated ones
- * our admins manage are `curated` (models/assessments/curated.ts), and the candidates' submissions
- * `submissions` (models/assessments/submissions.ts).
+ * our admins manage are `curated` (models/assessments/curated.ts), the candidates' submissions
+ * `submissions` (models/assessments/submissions.ts), and what evaluating them found `evaluations`
+ * (models/assessments/evaluations.ts).
  */
 
 import type { OrgId } from "@xhire/common";
@@ -13,6 +14,7 @@ import { decodeCursor, type OrderKeys, orderedBy, pageOf, placedAfter } from "@/
 import { db, expr, hasWords, rowid, type Tables } from "@/db";
 import { Curated } from "@/models/assessments/curated";
 import { type Edit, editBatch } from "@/models/assessments/edits";
+import { Evaluations } from "@/models/assessments/evaluations";
 import { Submissions } from "@/models/assessments/submissions";
 import {
 	type JobTerms,
@@ -111,8 +113,9 @@ function summaryOf(row: Record<(typeof SUMMARY_COLUMNS)[number], unknown>): Asse
 }
 
 /**
- * Every assessment, curated and custom, and the candidates' submissions:
- * models.assessments.get(...), .curated.add(...), .submissions.assign(...).
+ * Every assessment, curated and custom, and the candidates' submissions with what evaluating them
+ * found: models.assessments.get(...), .curated.add(...), .submissions.assign(...),
+ * .evaluations.save(...).
  */
 export class Assessments {
 	/** The curated assessments, as our admins manage them. */
@@ -120,6 +123,9 @@ export class Assessments {
 
 	/** The candidates' submissions for their job's assessment. */
 	readonly submissions = new Submissions();
+
+	/** What evaluating the candidates' submissions found. */
+	readonly evaluations = new Evaluations();
 
 	/** A custom assessment made from scratch, with no tags or checks yet. */
 	async create(assessment: NewCustomAssessment): Promise<Assessment> {

@@ -21,6 +21,7 @@ export {
 	judgeSubmission,
 	markAssessmentDormant,
 	readSubmission,
+	saveEvaluation,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";

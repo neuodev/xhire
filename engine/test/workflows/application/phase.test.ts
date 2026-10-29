@@ -54,7 +54,8 @@ describe("phaseOf", () => {
 		[invitedAssessment({ dormant: true, reminders: 3 }), "assessing", true],
 		[{ status: "holding" }, "holding-assessment-charge", false],
 		[{ status: "archiving", chargeId }, "archiving-assessment", false],
-		[{ status: "submitted", chargeId }, "assessment-submitted", true],
+		[{ status: "evaluating", chargeId }, "evaluating-assessment", false],
+		[{ status: "evaluated" }, "assessment-evaluated", true],
 	])("reads an application whose assessment is %j as %s, idle: %s", (assessment, phase, idle) => {
 		const state = ApplicationState.from({
 			applicationId,

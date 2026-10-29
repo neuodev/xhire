@@ -1,23 +1,36 @@
 import { log, uuid4 } from "@temporalio/workflow";
 import { safeAsync } from "@xhire/common";
+import type { AssessmentReport } from "@xhire/db/schemas";
 import type { AssessmentEmail } from "@/activities/assessment";
+import { VERSION } from "@/assessment/criteria";
+import type { Submission } from "@/assessment/submission";
+import { conventionalCommits } from "@/github/facts";
+import { type Screened, spentOn } from "@/screening/screened";
 import {
 	archiveIssues,
 	archiveRepository,
 	assignAssessment,
+	cancelCharge,
 	holdCharge,
+	judgeSubmission,
+	loadApplication,
 	markAssessmentDormant,
+	readSubmission,
+	recordUsage,
+	saveEvaluation,
 	sendAssessmentEmail,
+	settleCharge,
 } from "@/workflows/application/activities";
 import { withinLimits } from "@/workflows/application/github";
 import type { ApplicationState } from "@/workflows/application/state";
+import { usageRows } from "@/workflows/application/usage";
 
 /**
  * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
  * held, then reminded on the workflow's durable timers: to start it until they open it, then to
  * submit it, at most MAX_REMINDERS each, before the submission is marked dormant (state.ts). Once
  * a submission is accepted, the candidate is emailed its receipt and the stage's charge is held,
- * then the repository archived; settling the charge comes with the evaluation.
+ * then the repository archived and evaluated, and the charge settled.
  */
 
 /** The inviting-to-assessment phase: assigns the assessment and emails the invitation. */
@@ -76,6 +89,78 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
 }
 
 /**
+ * The evaluating-assessment phase: evaluates the submission, then settles its charge. One with
+ * nothing read is reported unreadable and its charge cancelled; a failure cancels the charge too,
+ * then fails the run as the evaluation did.
+ */
+export async function evaluateAssessment(state: ApplicationState): Promise<void> {
+	const chargeId = evaluatingCharge(state);
+	const evaluated = await safeAsync(() => evaluate(state.applicationId));
+	if (evaluated.errored()) {
+		await cancelCharge(chargeId);
+		throw evaluated.error();
+	}
+	if (evaluated.unwrap().silence === null) await settleCharge(chargeId);
+	else await cancelCharge(chargeId);
+	state.markAssessmentEvaluated();
+}
+
+/** A submission whose archive holds no repository: nothing read, nothing asked. */
+const UNREADABLE: Screened<AssessmentReport> = {
+	report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+	spent: [],
+};
+
+/**
+ * Reads the submission from its archive and asks Clef about it, then saves the report and records
+ * what the request cost. Gives the report.
+ */
+async function evaluate(applicationId: string): Promise<AssessmentReport> {
+	const [applicant, submission] = await Promise.all([
+		loadApplication(applicationId),
+		readSubmission(applicationId),
+	]);
+	const { report, spent } =
+		submission === null ? UNREADABLE : await judged(applicationId, submission);
+	// The workflow's clock, which replays the same.
+	const now = Date.now();
+	await Promise.all([
+		saveEvaluation({ applicationId, version: VERSION, report, createdAt: now }),
+		recordUsage(usageRows({ applicant, phase: "assessment", spent, now })),
+	]);
+	return report;
+}
+
+/**
+ * Asks Clef about the submission, and reports its answers beside what our code measured. The
+ * commits' format is of the latest commits Clef reads, at most MAX_COMMITS.
+ */
+async function judged(
+	applicationId: string,
+	submission: Submission,
+): Promise<Screened<AssessmentReport>> {
+	const judgement = await judgeSubmission({ applicationId, submission });
+	const report: AssessmentReport = {
+		silence: null,
+		rubric: submission.rubric,
+		facts: {
+			tree: submission.facts,
+			read: submission.files.length,
+			unread: submission.unread,
+			conventional: conventionalCommits(submission.commits),
+			commits: submission.commitCount,
+			pullRequests: submission.pullRequestCount,
+			merged: submission.mergedCount,
+			issues: submission.issueCount,
+			closed: submission.closedCount,
+		},
+		answers: judgement.answers,
+		prompt: judgement.prompt,
+	};
+	return { report, spent: spentOn("assessment", judgement) };
+}
+
+/**
  * Emails the candidate about the assessment. A send that fails for good, such as to a candidate
  * with no name or email, is logged and the run goes on: one email is not worth the application.
  */
@@ -90,4 +175,11 @@ function invitedAssessment(state: ApplicationState) {
 	const { assessment } = state;
 	if (assessment?.status !== "invited") throw new Error("No assessment is invited");
 	return assessment;
+}
+
+/** The charge held for the submission to evaluate; a phase that runs without one is a bug. */
+function evaluatingCharge(state: ApplicationState): string {
+	const { assessment } = state;
+	if (assessment?.status !== "evaluating") throw new Error("No assessment is evaluating");
+	return assessment.chargeId;
 }

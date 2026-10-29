@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
+import { Evaluations } from "@/models/assessments/evaluations";
 import { Submissions } from "@/models/assessments/submissions";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
@@ -15,6 +16,7 @@ import { Usage } from "@/models/usage";
 
 const dev = new Dev();
 const applications = new Applications();
+const evaluations = new Evaluations();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const screenings = new Screenings();
@@ -125,10 +127,44 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 	});
 }
 
-/** What the application workflow writes for the assessment after that: the assignment, and the submission's charge. */
-async function assessed({ applicationId }: Applied): Promise<void> {
+/**
+ * What the application workflow writes for the assessment after that: the assignment, the
+ * submission's charge, what evaluating it found, and what that cost.
+ */
+async function assessed({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	await submissions.assign({ applicationId, assignedAt: 1 });
 	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "assessment" });
+	await evaluations.save({
+		applicationId,
+		version: 1,
+		createdAt: 1,
+		report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+	});
+	await usage.record([
+		{
+			id: crypto.randomUUID(),
+			orgId,
+			jobId,
+			applicationId,
+			sessionId: null,
+			phase: "assessment",
+			task: "assessment",
+			provider: "cloudflare",
+			model: "clef",
+			mode: "direct",
+			inputTokens: 1_000,
+			outputTokens: 0,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			inputPrice: 0.24,
+			outputPrice: 0,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			costUsd: 0.00024,
+			prompt: `prompts/${applicationId}/assessment.txt`,
+			createdAt: 1,
+		},
+	]);
 }
 
 /** Everything the application workflow writes for an application, as a full run leaves it. */
@@ -174,6 +210,7 @@ async function rowsOf(applicationId: string) {
 			| "screenings"
 			| "interviews"
 			| "assessmentSubmissions"
+			| "assessmentEvaluations"
 			| "modelUsage"
 			| "transactions",
 	) => {
@@ -197,6 +234,7 @@ async function rowsOf(applicationId: string) {
 		interviews: await count("interviews"),
 		questions: questions.length,
 		submissions: await count("assessmentSubmissions"),
+		evaluations: await count("assessmentEvaluations"),
 		usage: await count("modelUsage"),
 		transactions: await count("transactions"),
 	};
@@ -216,6 +254,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
+			evaluations: 0,
 			usage: 0,
 			transactions: 0,
 		});
@@ -246,7 +285,8 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			interviews: 1,
 			questions: 1,
 			submissions: 1,
-			usage: 1,
+			evaluations: 1,
+			usage: 2,
 			transactions: 3,
 		});
 	});
@@ -290,6 +330,7 @@ describe("Dev.rewindToScreeningInterview", () => {
 		expect(await rowsOf(applied.applicationId)).toMatchObject({
 			interviews: 2,
 			submissions: 1,
+			evaluations: 1,
 			transactions: 4,
 		});
 
@@ -301,6 +342,7 @@ describe("Dev.rewindToScreeningInterview", () => {
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
+			evaluations: 0,
 			usage: 1,
 			transactions: 1,
 		});
@@ -359,6 +401,7 @@ describe("Dev.rewindToAssessment", () => {
 			interviews: 1,
 			questions: 1,
 			submissions: 0,
+			evaluations: 0,
 			usage: 1,
 			transactions: 2,
 		});

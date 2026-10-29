@@ -7,16 +7,16 @@ import { z } from "zod";
  */
 
 /**
- * The phases models are asked in: an application's screening of its sources, and its
- * interview; a recruiter's session with our agent.
+ * The phases models are asked in: an application's screening of its sources, its interview,
+ * and the evaluation of its assessment; a recruiter's session with our agent.
  */
-export const USAGE_PHASES = ["screening", "interview", "agent"] as const;
+export const USAGE_PHASES = ["screening", "interview", "assessment", "agent"] as const;
 
 /**
  * What a request was for, within its phase: screening's sources, GitHub's in three requests
  * of its own (picking repositories, one per repository read closely, and the pull requests);
- * the interview's plan, written before the call; one turn of the agent's, a reply or a tool
- * call.
+ * the interview's plan, written before the call; one request evaluating the assessment's
+ * submission, or one of its parts; one turn of the agent's, a reply or a tool call.
  */
 export const USAGE_TASKS = [
 	"cv",
@@ -25,6 +25,7 @@ export const USAGE_TASKS = [
 	"github-repository",
 	"github-pull-requests",
 	"interview-plan",
+	"assessment",
 	"agent-turn",
 ] as const;
 

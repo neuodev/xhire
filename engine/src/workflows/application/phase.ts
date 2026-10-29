@@ -23,7 +23,9 @@ import {
  * - holding-assessment-charge: the candidate submitted; emailing their receipt, and holding the
  *   charge;
  * - archiving-assessment: archiving the repository they submitted in the bucket;
- * - assessment-submitted: the charge is held, and the evaluation awaited.
+ * - evaluating-assessment: asking Clef about the submission, saving its report, and settling the
+ *   charge;
+ * - assessment-evaluated: the report is saved, and the next stage's events awaited.
  */
 export const APPLICATION_PHASES = [
 	"awaiting-application",
@@ -41,7 +43,8 @@ export const APPLICATION_PHASES = [
 	"marking-dormant",
 	"holding-assessment-charge",
 	"archiving-assessment",
-	"assessment-submitted",
+	"evaluating-assessment",
+	"assessment-evaluated",
 ] as const;
 
 export type ApplicationPhase = (typeof APPLICATION_PHASES)[number];
@@ -94,8 +97,10 @@ function assessmentPhase(assessment: AssessmentRunState): ApplicationPhase {
 			return "holding-assessment-charge";
 		case "archiving":
 			return "archiving-assessment";
-		case "submitted":
-			return "assessment-submitted";
+		case "evaluating":
+			return "evaluating-assessment";
+		case "evaluated":
+			return "assessment-evaluated";
 	}
 }
 
@@ -111,7 +116,7 @@ export type IdlePhase = Extract<
 	| "interviewed"
 	| "interview-expired"
 	| "assessing"
-	| "assessment-submitted"
+	| "assessment-evaluated"
 >;
 
 /** The phases with work to run. */
@@ -124,7 +129,7 @@ const IDLE: ReadonlySet<ApplicationPhase> = new Set<IdlePhase>([
 	"interviewed",
 	"interview-expired",
 	"assessing",
-	"assessment-submitted",
+	"assessment-evaluated",
 ]);
 
 /** Whether the phase waits for an event rather than does work. */

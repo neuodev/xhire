@@ -278,7 +278,7 @@ describe("ApplicationState's assessment", () => {
 		expect(state.apply({ kind: "assessment-submitted" })).toBe(true);
 	});
 
-	it("holds the charge once submitted, once, then archives the repository", () => {
+	it("holds the charge once submitted, once, then archives the repository and evaluates it", () => {
 		const state = assessing();
 		state.apply({ kind: "assessment-opened", openedAt: OPENED_AT });
 
@@ -291,6 +291,9 @@ describe("ApplicationState's assessment", () => {
 		expect(state.assessment).toEqual({ status: "archiving", chargeId });
 
 		state.markAssessmentArchived();
-		expect(state.assessment).toEqual({ status: "submitted", chargeId });
+		expect(state.assessment).toEqual({ status: "evaluating", chargeId });
+
+		state.markAssessmentEvaluated();
+		expect(state.assessment).toEqual({ status: "evaluated" });
 	});
 });

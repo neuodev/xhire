@@ -23,6 +23,7 @@ export class Dev {
 	 *   interviews              both kinds, screening and technical (their sections, questions
 	 *                           and notes go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
+	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             what its requests to models cost
 	 *   transactions            its charges, settled, pending or cancelled: the credit they took
 	 *                           is the organisation's again
@@ -34,6 +35,7 @@ export class Dev {
 			db.deleteFrom("screenings").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id),
 			db.deleteFrom("transactions").where("applicationId", "=", id),
 		]);
@@ -50,8 +52,9 @@ export class Dev {
 	 *   interviews              both kinds, screening and technical (their sections, questions
 	 *                           and notes go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
+	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             every request but screening's (phase "screening"): the
-	 *                           interviews' plans
+	 *                           interviews' plans and the assessment's evaluation
 	 *   transactions            every charge but candidate analysis's: screening-interview,
 	 *                           assessment, technical-interview; the credit they took is free again
 	 */
@@ -60,6 +63,7 @@ export class Dev {
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "screening"),
 			db
 				.deleteFrom("transactions")
@@ -88,12 +92,16 @@ export class Dev {
 	 * every row the assessment wrote in one atomic batch. Screening and the interview stay.
 	 *
 	 *   assessment_submissions  the assignment, opening and submission
+	 *   assessment_evaluations  what evaluating the submission found
+	 *   model_usage             what evaluating it cost (phase "assessment")
 	 *   transactions            its charge (stage "assessment"), whose credit is free again
 	 */
 	async rewindToAssessment(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		await batch([
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "=", "assessment"),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)

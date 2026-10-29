@@ -91,9 +91,9 @@ const CREDIT: ActivityOptions = {
 };
 
 /**
- * Cloning a submitted repository and bundling it into the bucket: seconds for most, minutes for
- * one near the 200 MB a submission may be. A failure (the network, GitHub) is worth a few more
- * tries, well spaced.
+ * Cloning a submitted repository and bundling it into the bucket, or reading the bundle back:
+ * seconds for most, minutes for one near the 200 MB a submission may be. A failure (the network,
+ * GitHub, R2) is worth a few more tries, well spaced.
  */
 const ARCHIVING: ActivityOptions = {
 	startToCloseTimeout: "15 minutes",
@@ -163,11 +163,12 @@ export const {
 	keepLinkedin,
 	assignAssessment,
 	markAssessmentDormant,
+	saveEvaluation,
 } = proxyActivities<typeof activities>(DATABASE);
 
 export const { sendAssessmentEmail } = proxyActivities<typeof activities>(EMAIL);
 
-export const { archiveRepository } = proxyActivities<typeof activities>(ARCHIVING);
+export const { archiveRepository, readSubmission } = proxyActivities<typeof activities>(ARCHIVING);
 
 export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);
 
@@ -189,4 +190,5 @@ export const {
 	pickGithubRepositories,
 	judgeGithubRepository,
 	judgeGithubPullRequests,
+	judgeSubmission,
 } = proxyActivities<typeof activities>(JUDGING);
