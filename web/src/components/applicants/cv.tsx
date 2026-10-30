@@ -1,59 +1,98 @@
 "use client";
 
+/**
+ * A CV opened in place, in a viewer over the page (CvOpener), wherever one is named by its file's
+ * name: as a property's value drawn as the rail's other links (CvValue), on the recruiter's
+ * applicant page and the candidate's application page; elsewhere on the candidate's pages, as a
+ * link (candidates/cv.tsx).
+ *
+ *   CV   ▤ cv-sara-ahmed-2026.pdf   → the viewer over the page
+ */
+
 import { Dialog } from "@base-ui/react/dialog";
 import { cx } from "class-variance-authority";
 import { Download, FileText, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
 
-/** The CV an applicant sent: where it is read from, and the name a download is saved as. */
+/** A CV: where it is read from, and the name a download is saved as. */
 export type CvFile = { src: string; name: string };
 
+/** What opens a CV: its look, its analytics id, and what it shows. */
+type OpenerProps = {
+	cv: CvFile;
+	/** Its classes, the button and the link alike. */
+	className: string;
+	/** Its analytics id, as `data-track`. */
+	track: string;
+	children: ReactNode;
+};
+
 /**
- * The CV as an icon among the applicant's other links. Wider screens open it in a viewer over
- * the page (CvViewer); a phone browser can't show a PDF in a frame, so there it opens in a new
- * tab. Its name is its tooltip; the file's own name is never shown.
+ * What opens the CV in place: from md up a button opening the viewer over the page; a phone
+ * browser can't show a PDF in a frame (some download it instead), so below md the same look is a
+ * link opening it in a new tab.
+ *   <CvOpener cv={cv} className="underline" track="open-cv"><bdi>{cv.name}</bdi></CvOpener>
  */
-export function CvLink({ cv }: { cv: CvFile }) {
-	const t = useTranslations("applicants");
+export function CvOpener({ cv, className, track, children }: OpenerProps) {
 	return (
-		<li>
-			<CvViewer cv={cv} />
+		<>
+			<CvViewer cv={cv} className={className} track={track}>
+				{children}
+			</CvViewer>
 			<a
 				href={cv.src}
 				target="_blank"
 				rel="noopener"
-				aria-label={t("cv")}
-				title={t("cv")}
-				data-track="view-cv"
-				className={buttonVariants({ variant: "ghost", size: "icon", className: "md:hidden" })}
+				data-track={track}
+				className={cx(className, "md:hidden")}
 			>
-				<FileText className="size-4.5" />
+				{children}
 			</a>
-		</li>
+		</>
 	);
 }
 
 /**
- * The CV over the page, as Google Drive previews a file: the page dimmed almost to black, a bar
- * along the top (close, a CV's icon, download), and the PDF in the middle at its own width. It
- * is always dark, whatever the page's theme. Escape, the close button, or a click on the dimmed
- * page beside the PDF closes it: the popup is only the bar and the PDF, so the rest is the
- * backdrop, and a click there is a click outside.
+ * The value's look, the button and the link alike, as the rail's other links (GitHub, LinkedIn):
+ * Linear's 28px property chip, its text inset 8px as a select's value, a pill filled on hover.
  */
-function CvViewer({ cv }: { cv: CvFile }) {
+const VALUE =
+	"flex h-7 w-fit max-w-full items-center gap-2 rounded-pill px-2 text-body-md text-ink transition-colors hover:bg-ghost-hover focus-visible:outline-2 focus-visible:outline-link";
+
+/**
+ * A CV as a property's value, on the recruiter's applicant page and the candidate's application
+ * page alike: a file's icon, then its name as it was sent, opening it in place.
+ *   ▤ cv-sara-ahmed-2026.pdf → the viewer over the page
+ */
+export function CvValue({ cv }: { cv: CvFile }) {
+	return (
+		<CvOpener cv={cv} className={VALUE} track="view-cv">
+			<FileText className="size-3.5 shrink-0 text-mute" aria-hidden />
+			<bdi className="min-w-0 truncate">{cv.name}</bdi>
+		</CvOpener>
+	);
+}
+
+/**
+ * The CV over the page, opened by its trigger (from md up), as Google Drive previews a file: the
+ * page dimmed almost to black, a bar along the top (close, a CV's icon, download), and the PDF in
+ * the middle at its own width. It is always dark, whatever the page's theme. Escape, the close
+ * button, or a click on the dimmed page beside the PDF closes it: the popup is only the bar and the
+ * PDF, so the rest is the backdrop, and a click there is a click outside.
+ */
+function CvViewer({ cv, className, track, children }: OpenerProps) {
 	const t = useTranslations("applicants");
 	return (
 		<Dialog.Root>
 			<Dialog.Trigger
-				aria-label={t("cv")}
-				title={t("cv")}
-				render={<Button variant="ghost" size="icon" track="view-cv" className="max-md:hidden" />}
+				data-track={track}
+				className={cx("cursor-pointer text-start", className, "max-md:hidden")}
 			>
-				<FileText className="size-4.5" />
+				{children}
 			</Dialog.Trigger>
 			<Dialog.Portal>
 				<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/85" />
@@ -91,10 +130,10 @@ const FRAME =
 	"fixed inset-x-4 top-14 z-50 mx-auto h-[calc(100dvh-4.5rem)] w-[calc(100%-2rem)] max-w-4xl rounded-md";
 
 /**
- * The PDF, with a skeleton of a CV's page in its place until it has loaded. The frame is
- * hidden, not left out, while it loads, so it loads at once. It mounts each time the viewer
- * opens (the popup unmounts on close), so a second look starts from the skeleton again, briefly,
- * as the browser has the file by then.
+ * The PDF, with a skeleton of a CV's page in its place until it has loaded. The frame is hidden,
+ * not left out, while it loads, so it loads at once. It mounts each time the viewer opens (the
+ * popup unmounts on close), so a second look starts from the skeleton again, briefly, as the
+ * browser has the file by then.
  */
 function CvFrame({ src }: { src: string }) {
 	const t = useTranslations("applicants");
@@ -119,8 +158,8 @@ function CvFrame({ src }: { src: string }) {
 const LINES = ["w-full", "w-11/12", "w-5/6", "w-4/5", "w-3/4", "w-2/3"];
 
 /**
- * A CV's first page while it loads: the name, the line of contacts under it, then two sections
- * of a heading and its text. Screen readers hear that the CV is loading.
+ * A CV's first page while it loads, where the PDF will be: the name, the line of contacts under
+ * it, then two sections of a heading and its text. Screen readers hear that the CV is loading.
  */
 function PageSkeleton({ show }: { show: boolean }) {
 	const t = useTranslations("applicants");
@@ -150,6 +189,7 @@ function SectionSkeleton() {
 	);
 }
 
+/** One line of a section's text, `width` of the page wide. */
 function LineSkeleton({ width }: { width: string }) {
 	return <Skeleton className={cx("h-3", width)} />;
 }

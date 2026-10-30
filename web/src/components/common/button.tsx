@@ -4,6 +4,9 @@ import type { ComponentProps } from "react";
 
 import { Spinner } from "@/components/common/spinner";
 
+/** A filled button's hover: it fades to 90%, so its fill reads as pressed. */
+const FADE = "transition-opacity hover:opacity-90";
+
 /**
  * DESIGN.md's buttons, every one fully rounded. The size picks the scale, the app's sizes
  * Linear's exactly (DESIGN.md §7, Buttons):
@@ -14,20 +17,22 @@ import { Spinner } from "@/components/common/spinner";
  *             aria-label.
  *   icon-sm — the same, smaller (24 × 24): inline controls, e.g. an input's steppers.
  *   icon-lg — the same, larger (48px): a call's controls.
- * The variant picks the fill: primary is ink, secondary the elevated surface with a hairline,
- * ghost no fill until hovered (toolbars, panel controls), danger the error red (leaving a call,
- * a muted microphone).
+ * The variant picks the fill: primary is ink, secondary Linear's control surface edged by a 0.5px
+ * ring, which strengthens while hovered (DESIGN.md §7: no solid border), ghost no fill until
+ * hovered, then Linear's ghost-hover, a step above the page, a card and a dialog alike, its text
+ * brightening (toolbars, panel controls, a dialog's ×), danger the error red (leaving a call, a
+ * muted microphone).
  */
 export const buttonVariants = cva(
-	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
+	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
 	{
 		variants: {
 			variant: {
-				primary: "bg-primary text-on-primary",
-				secondary: "border border-hairline bg-canvas-elevated text-ink",
+				primary: `bg-primary text-on-primary ${FADE}`,
+				secondary: "bg-control text-ink shadow-select transition-shadow hover:shadow-select-hover",
 				ghost:
-					"text-body hover:bg-hairline-soft hover:text-ink aria-pressed:bg-hairline-soft aria-pressed:text-ink",
-				danger: "bg-error text-on-primary",
+					"text-body transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink",
+				danger: `bg-error text-on-primary ${FADE}`,
 			},
 			size: {
 				lg: "h-11 px-3.5 text-button-lg",

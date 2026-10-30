@@ -1,9 +1,26 @@
 "use client";
 
+/**
+ * The application to a job, as Linear opens a new issue: a button on the job's rail opens a
+ * dialog, high on the page, holding the CV to send and the salary asked for, its footer sending
+ * it.
+ *
+ *   ╭────────────────────────────────────────────╮
+ *   │ (Backend engineer) › Apply              ×  │
+ *   │ The CV to send                             │
+ *   │ ◉ ▤ cv-sara-2026.pdf                       │  ← picked: raised, ringed
+ *   │     80 kB · Added Oct 14, 2026             │
+ *   │ ┌╌╌╌╌╌╌╌ Drop a CV here, or pick one ╌╌╌╌╌┐│
+ *   │ Expected monthly salary                    │
+ *   │ From [20,000]  To [30,000]  EGP            │
+ *   │                                    (Apply) │
+ *   ╰────────────────────────────────────────────╯
+ */
+
 import { type Cv, MAX_MONTHLY_SALARY } from "@xhire/db/schemas";
 import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type SubmitEvent, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { useAmount } from "@/components/applications/salary";
 import {
@@ -17,24 +34,28 @@ import type { ProfileError } from "@/components/candidates/schema";
 import { AmountInput } from "@/components/common/amount";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
-import { Form } from "@/components/common/form";
+import { Modal, ModalActions } from "@/components/common/modal";
 import { type ApplyProblem, apply, uploadCv } from "@/server/applications";
 
 type Props = {
 	/** The job's public code, which the application is for. */
 	code: string;
+	/** The job's title, the dialog's first crumb. */
+	title: string;
 	/** The CVs on the candidate's list, newest first. */
 	cvs: Cv[];
 };
 
 /**
- * The application to a job: the CV to send, picked from the candidate's list (their newest to
- * start with), or uploaded here, which adds it to their list and picks it; the salary they ask
- * for; then "Apply". Once it goes through, the candidate lands on their application's page (see
- * apply).
+ * "Apply", on the rail's card, and the dialog it opens: the CV to send, picked from the
+ * candidate's list (their newest to start with), or uploaded here, which adds it to their list and
+ * picks it; the salary they ask for; then "Apply" in its footer. What was picked and typed stays
+ * while the dialog is closed and opened again. Once it goes through, the candidate lands on their
+ * application's page (see apply).
  */
-export function ApplyForm({ code, cvs: initial }: Props) {
+export function ApplyDialog({ code, title, cvs: initial }: Props) {
 	const t = useTranslations("posting.apply");
+	const [open, setOpen] = useState(false);
 	const [cvs, setCvs] = useState(initial);
 	const [chosen, setChosen] = useState(firstId(initial));
 	const [uploadProblem, setUploadProblem] = useState<ProfileError | undefined>(undefined);
@@ -44,8 +65,10 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 	const [uploading, setUploading] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
-	// Uploads the file picked and picks it. A file already on the list (the same file under the
-	// same name) is picked where it is, rather than added twice.
+	/**
+	 * Uploads the file picked and picks it. A file already on the list (the same file under the
+	 * same name) is picked where it is, rather than added twice.
+	 */
 	async function upload(file: File | null) {
 		const found = pickedProblem(file);
 		setUploadProblem(found);
@@ -60,14 +83,15 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 		setChosen(result.cv.id);
 	}
 
-	// After a submit shows errors, every change checks again, so a fixed error goes at once.
+	/** After a submit shows errors, every change checks again, so a fixed error goes at once. */
 	function changeSalary(next: SalaryForm) {
 		setSalary(next);
 		if (salaryErrors.min === undefined && salaryErrors.max === undefined) return;
 		setSalaryErrors(errorsOf(next));
 	}
 
-	async function submit(event: SubmitEvent<HTMLFormElement>) {
+	/** Sends the application, once a CV is picked and the salary reads as a range. */
+	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (chosen === null) return;
 		const read = readSalary(salary);
@@ -79,32 +103,44 @@ export function ApplyForm({ code, cvs: initial }: Props) {
 	}
 
 	return (
-		<Form onSubmit={submit} busy={uploading || submitting} className="flex flex-col gap-4">
-			<fieldset className="flex flex-col gap-2">
-				<legend className="mb-2 text-label-sm text-ink">{t("pickCv")}</legend>
-				{cvs.map((cv) => (
-					<CvChoice
-						key={cv.id}
-						cv={cv}
-						chosen={cv.id === chosen}
-						onChoose={() => setChosen(cv.id)}
-					/>
-				))}
-			</fieldset>
-			<CvDrop file={null} problem={uploadProblem} onPick={upload} disabled={uploading} />
-			<SalaryFields value={salary} errors={salaryErrors} onChange={changeSalary} />
-			<Problem problem={problem} />
-			<Button
-				type="submit"
-				size="lg"
-				track="apply"
-				busy={submitting}
-				disabled={chosen === null}
-				className="self-start"
-			>
+		<>
+			<Button track="open-apply" onClick={() => setOpen(true)}>
 				{t("submit")}
 			</Button>
-		</Form>
+			<Modal
+				open={open}
+				onOpenChange={setOpen}
+				crumbs={[title, t("submit")]}
+				onSubmit={submit}
+				busy={uploading || submitting}
+				footer={
+					<ModalActions
+						label={t("submit")}
+						track="apply"
+						busy={submitting}
+						disabled={chosen === null}
+						onCancel={() => setOpen(false)}
+					/>
+				}
+			>
+				<div className="flex flex-col gap-5">
+					<fieldset className="flex flex-col gap-1">
+						<legend className="mb-2 text-label-sm text-ink">{t("pickCv")}</legend>
+						{cvs.map((cv) => (
+							<CvChoice
+								key={cv.id}
+								cv={cv}
+								chosen={cv.id === chosen}
+								onChoose={() => setChosen(cv.id)}
+							/>
+						))}
+					</fieldset>
+					<CvDrop file={null} problem={uploadProblem} onPick={upload} disabled={uploading} />
+					<SalaryFields value={salary} errors={salaryErrors} onChange={changeSalary} />
+					<Problem problem={problem} />
+				</div>
+			</Modal>
+		</>
 	);
 }
 
@@ -182,6 +218,7 @@ function describedBy(error: SalaryError | undefined): string | undefined {
 	return messageId(error);
 }
 
+/** The id of an error's message, which the inputs it is about point to: "salary-error-order". */
 function messageId(error: SalaryError): string {
 	return `salary-error-${error}`;
 }
@@ -192,6 +229,7 @@ function SalaryMessages({ errors }: { errors: SalaryErrors }) {
 	return shown.map((error) => <SalaryMessage key={error} error={error} />);
 }
 
+/** One error with the salary, in red, the highest amount allowed in it where it says one. */
 function SalaryMessage({ error }: { error: SalaryError }) {
 	const t = useTranslations("posting.apply.salary.errors");
 	const amount = useAmount();
@@ -210,19 +248,20 @@ function firstId(cvs: Cv[]): string | null {
 }
 
 /**
- * One CV to send: a radio button with its name, size and when it was added. The whole row picks
- * it, and the picked one is outlined; its name also opens the PDF in a new tab.
+ * One CV to send, as a row of Linear's: a radio button, its name, size and when it was added. The
+ * whole row picks it; hovered it fills, and the picked one is raised and ringed as a select is
+ * (DESIGN.md's 8px row). Its name also opens the PDF over the page.
  */
 function CvChoice({ cv, chosen, onChoose }: { cv: Cv; chosen: boolean; onChoose(): void }) {
 	return (
-		<label className="flex cursor-pointer items-center gap-3 rounded-sm border border-hairline px-4 py-3 has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-link">
+		<label className="flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2 transition-colors hover:bg-ghost-hover has-checked:bg-select has-checked:shadow-select has-focus-visible:outline-2 has-focus-visible:outline-link">
 			<input
 				type="radio"
 				name="cv"
 				value={cv.id}
 				checked={chosen}
 				onChange={onChoose}
-				className="accent-ink"
+				className="accent-accent"
 			/>
 			<FileText className="size-4 shrink-0 text-mute" aria-hidden />
 			<span className="flex min-w-0 flex-1 flex-col">

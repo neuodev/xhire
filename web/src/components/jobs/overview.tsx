@@ -7,7 +7,6 @@ import {
 	skillLabel,
 } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 
 import { DockedJob } from "@/components/agent/dock";
 import { type JobTab, JobTabs } from "@/components/applicants/tabs";
@@ -20,7 +19,6 @@ import {
 	Property,
 	PropertyCard,
 } from "@/components/common/document";
-import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
 import { Navbar } from "@/components/navbar";
@@ -98,16 +96,15 @@ function Close({ job }: { job: JobDetails }) {
 
 /**
  * The job as recruiters and candidates read it: its draft's document, read-only, its status and
- * fields beside it. Shared by the dashboard and the job's pages for candidates, which add the way
- * to apply under its description (`children`).
+ * fields beside it. Shared by the dashboard and the job's pages for candidates, whose navbar holds
+ * the way to apply.
  */
-export async function JobView({ job, children }: { job: JobDetails; children?: ReactNode }) {
+export async function JobView({ job }: { job: JobDetails }) {
 	const t = await getTranslations("dashboard");
 	return (
 		<Document properties={<JobProperties job={job} />}>
 			<DocumentTitle value={jobTitle(job.role, t("untitled"))} />
 			<Description description={job.description} />
-			{children}
 		</Document>
 	);
 }
@@ -186,21 +183,8 @@ function JobSkills({
 	);
 }
 
-/** Skills as a titled card, as an applicant's page shows theirs; none while there are none. */
-export async function Skills({ skills }: { skills: ChosenSkill[] }) {
-	const t = await getTranslations("job.form");
-	const locale = toLocale(await getLocale());
-	if (skills.length === 0) return null;
-
-	return (
-		<Section title={t("skills")}>
-			<SkillList skills={skills} locale={locale} />
-		</Section>
-	);
-}
-
-/** Skills as labels, each its logo then its name. */
-function SkillList({ skills, locale }: { skills: ChosenSkill[]; locale: Locale }) {
+/** Skills as labels, each its logo then its name: a job's, and an applicant's in their rail. */
+export function SkillList({ skills, locale }: { skills: ChosenSkill[]; locale: Locale }) {
 	return (
 		<ul className="flex flex-wrap gap-2">
 			{skills.map((skill) => (

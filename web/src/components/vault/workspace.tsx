@@ -49,10 +49,10 @@ export function AddWorkspace() {
 /**
  * The workspace's name, as large as a title, in mono and lower case as it is typed, and under it
  * what it is for, or why it can't be saved.
- *   [Vault › Workspaces › New workspace]
+ *   (Vault) › (Workspaces) › New workspace
  *   engine
  *   In every environment. Name it after the folder whose env file it fills.
- *   ─────────────────────────────── (Cancel) (Save)
+ *                                            (Save)
  */
 function WorkspaceForm({
 	open,

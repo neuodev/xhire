@@ -1,102 +1,211 @@
+/**
+ * An applicant's page, laid out as Linear lays out an issue (common/document.tsx): their photo and
+ * name as the document's title, and beside it a rail of cards holding what they told us.
+ *
+ *   ┌ Properties ──────────────────────┐
+ *   │ Location     Nasr City, Cairo     │
+ *   │ Experience   6 yrs                │
+ *   │ Salary       20,000–30,000 EGP/mo │
+ *   │ Applied      Oct 20, 2026         │
+ *   └───────────────────────────────────┘
+ *   ┌ Email        sara@example.com  ⧉ ┐
+ *   │ Phone        +201552832217        │
+ *   └───────────────────────────────────┘
+ *   ┌ CV           ▤ View CV            ┐  → the CV over the page (applicants/cv.tsx)
+ *   │ GitHub       ◯ sara-ahmed         │
+ *   │ LinkedIn     in sara-ahmed        │
+ *   │ Portfolio    ⊕ sara.dev           │
+ *   └───────────────────────────────────┘
+ *   ┌ Skills                            ┐
+ *   │ (Next.js) (PostgreSQL) (Docker)   │
+ *   └───────────────────────────────────┘
+ */
+
 import { type ApplicantDetails, locationLabel } from "@xhire/db/schemas";
 import { Globe } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ComponentType } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
-import { type ContactKind, CopyContact } from "@/components/applicants/copy";
-import { type CvFile, CvLink } from "@/components/applicants/cv";
+import { CopyContact } from "@/components/applicants/copy";
+import { type CvFile, CvValue } from "@/components/applicants/cv";
 import type { Person } from "@/components/applicants/person";
-import { useAmount, useSalaryText } from "@/components/applications/salary";
+import { useAmount } from "@/components/applications/salary";
 import { GitHub, LinkedIn } from "@/components/brands";
-import { buttonVariants } from "@/components/common/button";
+import { DocumentTitle, Properties, Property, PropertyCard } from "@/components/common/document";
+import { SkillList } from "@/components/jobs/overview";
 import { toLocale } from "@/i18n/config";
 
-// An applicant's card: who they are, what they ask for, how to reach them, and their CV and
-// profiles as a row of icons.
-export function Profile({
+/**
+ * The size of the applicant's photo beside their name, in px: DESIGN.md's largest user avatar
+ * (§7), as tall as the title's line.
+ */
+const AVATAR_SIZE = 32;
+
+/** The document's title: the applicant's photo, then their name as the page's heading. */
+export function ApplicantTitle({ person, name }: { person: Person | null; name: string }) {
+	return (
+		<div className="flex items-center gap-3">
+			<Avatar person={person} size={AVATAR_SIZE} />
+			<DocumentTitle value={name} />
+		</div>
+	);
+}
+
+/**
+ * The rail beside the document: the applicant's properties, how to reach them, their CV and where
+ * their work is, and their skills, each card left out while it has nothing to hold.
+ */
+export function ApplicantProperties({
 	applicant,
 	person,
-	name,
 	cv,
 }: {
 	applicant: ApplicantDetails;
 	person: Person | null;
-	name: string;
+	/** The CV they sent, opened from the links' card. */
 	cv: CvFile;
 }) {
-	const t = useTranslations("applicants");
-	const format = useFormatter();
-	const locale = toLocale(useLocale());
-	const date = format.dateTime(applicant.createdAt, { dateStyle: "medium" });
-	const salary = useSalaryText(applicant);
-	const email = person === null ? null : person.email;
-
+	const t = useTranslations();
 	return (
-		<section className="flex flex-col gap-5 rounded-md border border-hairline bg-canvas-elevated p-6">
-			<header className="flex items-center gap-4">
-				<Avatar person={person} size={56} />
-				<h1 className="text-heading-md text-ink">
-					<bdi>{name}</bdi>
-				</h1>
-			</header>
-			<ul className="flex flex-col gap-1 text-body-md text-body">
-				<li>
-					<bdi>{locationLabel(applicant.location, locale)}</bdi>
-				</li>
-				<Experience years={applicant.experienceYears} />
-				<li>{salary}</li>
-				<li>{t("appliedOn", { date })}</li>
-			</ul>
-			<ul className="-mx-2 flex flex-col items-start">
-				{contacts(applicant, email).map((contact) => (
-					<CopyContact key={contact.kind} kind={contact.kind} value={contact.value} />
-				))}
-			</ul>
-			<Profiles cv={cv} links={profiles(applicant, t("portfolio"))} />
-		</section>
+		<Properties label={t("applicants.fields.label")}>
+			<PropertyCard title={t("document.properties")}>
+				<Details applicant={applicant} />
+			</PropertyCard>
+			<PropertyCard>
+				<Contact label={t("applicants.fields.email")} value={emailOf(person)} />
+				<Contact label={t("applicants.fields.phone")} value={applicant.phone} />
+			</PropertyCard>
+			<PropertyCard>
+				<Property label={t("applicants.cv")}>
+					<CvValue cv={cv} />
+				</Property>
+				<Links applicant={applicant} />
+			</PropertyCard>
+			<PropertyCard>
+				<Skills applicant={applicant} />
+			</PropertyCard>
+		</Properties>
 	);
 }
 
-function Experience({ years }: { years: number | null }) {
+/**
+ * Where the applicant lives, their years of experience when they gave them, the salary they ask
+ * for, and the day they applied.
+ */
+function Details({ applicant }: { applicant: ApplicantDetails }) {
+	const t = useTranslations("applicants");
+	const format = useFormatter();
+	const locale = toLocale(useLocale());
+	const salary = useSalary(applicant);
+	const years = useYears(applicant.experienceYears);
+
+	/** The day they applied, in Western digits: "Oct 20, 2026", «20 أكتوبر 2026». */
+	const applied = format.dateTime(applicant.createdAt, {
+		dateStyle: "medium",
+		numberingSystem: "latn",
+	});
+	return (
+		<>
+			<Property label={t("fields.location")}>{locationLabel(applicant.location, locale)}</Property>
+			<Property label={t("fields.experience")}>{years}</Property>
+			<Property label={t("fields.salary")}>{salary}</Property>
+			<Property label={t("fields.applied")}>{applied}</Property>
+		</>
+	);
+}
+
+/** Years of experience as the rail says them: 6 → "6 yrs"; null when they never gave them. */
+function useYears(years: number | null): string | null {
 	const t = useTranslations("applicants");
 	const amount = useAmount();
 	if (years === null) return null;
-	return <li>{t("experience", { count: years, years: amount(years) })}</li>;
-}
-
-/** The ways to reach the applicant that they filled in, their email and phone, to copy. */
-function contacts(applicant: ApplicantDetails, email: string | null) {
-	const all: { kind: ContactKind; value: string | null }[] = [
-		{ kind: "email", value: email },
-		{ kind: "phone", value: applicant.phone },
-	];
-	return all.flatMap(({ kind, value }) => (value === null ? [] : [{ kind, value }]));
+	return t("years", { count: years, years: amount(years) });
 }
 
 /**
- * A link to where the applicant's work is: where it goes, its name (for screen readers and the
- * tooltip, as it shows only its icon), and its icon (a lucide icon, or a brand's mark for
- * GitHub and LinkedIn). Both kinds of icon hide themselves from screen readers.
+ * The salary asked for, in full, in its currency, a month:
+ *   20000–30000 → "20,000–30,000 EGP/month";  25000–25000 → "25,000 EGP/month"
  */
-type ProfileLink = { href: string; label: string; icon: ComponentType<{ className?: string }> };
+function useSalary({ salaryMin, salaryMax }: ApplicantDetails): string {
+	const t = useTranslations("applicants");
+	const amount = useAmount();
+	if (salaryMin === salaryMax) return t("salary", { amount: amount(salaryMin) });
+	return t("salary", { amount: `${amount(salaryMin)}–${amount(salaryMax)}` });
+}
 
-/** Where the applicant's work is, shown as icons only: GitHub, LinkedIn, their portfolio. */
-function profiles(applicant: ApplicantDetails, portfolio: string) {
+/** The applicant's email, from their account; null for a deleted one. */
+function emailOf(person: Person | null): string | null {
+	if (person === null) return null;
+	return person.email;
+}
+
+/** A way to reach the applicant under its label, copied by a click; left out when they gave none. */
+function Contact({ label, value }: { label: string; value: string | null }) {
+	if (value === null) return null;
+	return (
+		<Property label={label}>
+			<CopyContact value={value} />
+		</Property>
+	);
+}
+
+/**
+ * A link to where the applicant's work is: its label in the rail, where it goes, what it shows
+ * (the handle, or the site's address without its scheme), and its icon (a lucide icon, or a
+ * brand's mark for GitHub and LinkedIn).
+ */
+type WorkLink = {
+	label: string;
+	href: string;
+	text: string;
+	icon: ComponentType<{ className?: string }>;
+};
+
+/** Where the applicant's work is, as far as they gave it: GitHub, LinkedIn, their portfolio. */
+function Links({ applicant }: { applicant: ApplicantDetails }) {
+	const t = useTranslations("applicants.fields");
+	const links = workLinks(applicant, t("portfolio"));
+	return links.map((link) => <LinkProperty key={link.label} link={link} />);
+}
+
+/**
+ * The links the applicant gave, each from the handle or address they typed:
+ *   github "sara-ahmed" → https://github.com/sara-ahmed, shown "sara-ahmed"
+ *   portfolio "https://sara.dev/" → https://sara.dev/, shown "sara.dev"
+ */
+function workLinks(applicant: ApplicantDetails, portfolio: string): WorkLink[] {
 	const { github, linkedin, portfolio: site } = applicant;
-	const all: [string | null, (value: string) => ProfileLink][] = [
-		[github, (value) => ({ href: `https://github.com/${value}`, label: "GitHub", icon: GitHub })],
+	const all: [string | null, (value: string) => WorkLink][] = [
+		[
+			github,
+			(value) => ({
+				label: "GitHub",
+				href: `https://github.com/${value}`,
+				text: value,
+				icon: GitHub,
+			}),
+		],
 		[
 			linkedin,
 			(value) => ({
-				href: `https://www.linkedin.com/in/${value}`,
 				label: "LinkedIn",
+				href: `https://www.linkedin.com/in/${value}`,
+				text: value,
 				icon: GreyLinkedIn,
 			}),
 		],
-		[site, (value) => ({ href: value, label: portfolio, icon: Globe })],
+		[site, (value) => ({ label: portfolio, href: value, text: bareAddress(value), icon: Globe })],
 	];
 	return all.flatMap(([value, toLink]) => (value === null ? [] : [toLink(value)]));
+}
+
+/**
+ * An address as it reads without its scheme, "www." or trailing slash:
+ *   "https://www.sara.dev/" → "sara.dev";  "http://sara.dev/work" → "sara.dev/work"
+ */
+function bareAddress(address: string): string {
+	return address.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 }
 
 /** LinkedIn's mark in the text colour, greyed like the other links' icons, not in its blue. */
@@ -104,34 +213,39 @@ function GreyLinkedIn({ className }: { className?: string }) {
 	return <LinkedIn className={className} mono />;
 }
 
-/** The applicant's CV, then the profiles they gave, as a row of grey icons. */
-function Profiles({ cv, links }: { cv: CvFile; links: ProfileLink[] }) {
-	return (
-		<ul className="-ms-2 flex items-center gap-1">
-			<CvLink cv={cv} />
-			{links.map((link) => (
-				<ProfileIcon key={link.label} link={link} />
-			))}
-		</ul>
-	);
-}
-
-/** One profile as an icon-only link, opening in a new tab; its name is its tooltip. */
-function ProfileIcon({ link }: { link: ProfileLink }) {
+/**
+ * A link under its label, opening in a new tab: its icon, then its handle or address, filled on
+ * hover as a property's value is.
+ */
+function LinkProperty({ link }: { link: WorkLink }) {
 	const Icon = link.icon;
 	return (
-		<li>
+		<Property label={link.label}>
 			<a
 				href={link.href}
 				target="_blank"
 				rel="noopener"
-				aria-label={link.label}
-				title={link.label}
+				title={link.href}
 				data-track="contact-applicant"
-				className={buttonVariants({ variant: "ghost", size: "icon" })}
+				className="flex h-7 w-fit max-w-full items-center gap-2 rounded-pill px-2 text-body-md text-ink transition-colors hover:bg-ghost-hover"
 			>
-				<Icon className="size-4.5" />
+				<Icon className="size-3.5 shrink-0 text-mute" />
+				<bdi dir="ltr" className="min-w-0 truncate">
+					{link.text}
+				</bdi>
 			</a>
-		</li>
+		</Property>
+	);
+}
+
+/** The applicant's skills, strongest first, under their label; left out while they have none. */
+function Skills({ applicant }: { applicant: ApplicantDetails }) {
+	const t = useTranslations("applicants.fields");
+	const locale = toLocale(useLocale());
+	if (applicant.skills.length === 0) return null;
+	return (
+		<Property label={t("skills")} layout="stack">
+			<SkillList skills={applicant.skills} locale={locale} />
+		</Property>
 	);
 }

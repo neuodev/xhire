@@ -1,21 +1,23 @@
 import { useTranslations } from "next-intl";
 
-import { ApplicantListSkeleton } from "@/components/applicants/list";
 import { JobTabsSkeleton } from "@/components/applicants/tabs";
+import { ListSkeleton } from "@/components/common/list";
 import { NavbarSkeleton } from "@/components/navbar";
 
-// The applicants list while it loads, drawn as the page is: the navbar (Jobs, then the job's
-// title, not known yet), the job's tabs, then the list's toolbar and table.
+/** Keys for the skeleton's rows, which have no ids of their own. */
+const SKELETON_ROWS = ["one", "two", "three", "four", "five"];
+
+/**
+ * The applicants list while it loads, drawn as the page is: the navbar (Jobs, then the job's
+ * title, not known yet), the job's tabs, then the list's group row and its lines.
+ */
 export default function Loading() {
 	const t = useTranslations();
 	return (
-		<>
+		<div className="flex min-h-full flex-col">
 			<NavbarSkeleton crumbs={[{ label: t("sidebar.jobs") }, null]} />
 			<JobTabsSkeleton current="applicants" />
-			<section role="status" className="mx-auto w-full max-w-5xl px-8 py-8">
-				<span className="sr-only">{t("applicants.loading")}</span>
-				<ApplicantListSkeleton />
-			</section>
-		</>
+			<ListSkeleton rows={SKELETON_ROWS} label={t("applicants.loading")} />
+		</div>
 	);
 }

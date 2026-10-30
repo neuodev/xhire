@@ -9,7 +9,8 @@ import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 
 /**
- * Asks once before an action, saying what follows, then runs it (`onConfirm`): busy until it
+ * Linear's confirm dialog (DESIGN.md §7): its question at 15px in weight 600, what follows in grey
+ * under it, then "Cancel" and the action. Asks once before an action, then runs it (`onConfirm`): busy until it
  * answers, and once it is done until its caller closes the dialog or leaves the page. A failure
  * (false, or thrown) says so in the dialog, left open to try again. Closing it (Cancel, Escape,
  * the backdrop) cancels, except while the action runs.
@@ -65,15 +66,15 @@ export function ConfirmDialog({
 			<AlertDialog.Portal>
 				<AlertDialog.Backdrop className={dialogBackdrop} />
 				<AlertDialog.Popup className={dialogPopup}>
-					<AlertDialog.Title className="text-heading-md text-ink">{title}</AlertDialog.Title>
-					<AlertDialog.Description className="-mt-2 text-body-md text-body">
+					<AlertDialog.Title className="text-section text-ink">{title}</AlertDialog.Title>
+					<AlertDialog.Description className="-mt-2 text-body-md text-mute">
 						{description}
 					</AlertDialog.Description>
 					<Failed show={failed} />
 					<div className="flex justify-end gap-2">
 						<AlertDialog.Close
 							disabled={busy}
-							render={<Button variant="ghost" track={`cancel-${track}`} />}
+							render={<Button variant="secondary" track={`cancel-${track}`} />}
 						>
 							{t("cancel")}
 						</AlertDialog.Close>

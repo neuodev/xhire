@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { ApplicantList } from "@/components/applicants/list";
-import { JobTabs } from "@/components/applicants/tabs";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { jobLink } from "@/server/links";
@@ -16,7 +15,10 @@ import { readPeople } from "@/server/people";
 /** ?sort= as one of APPLICANT_SORTS; anything else is the default, newest first. */
 const SortSchema = z.enum(APPLICANT_SORTS).catch("newest");
 
-/** The people who applied to a published job. A draft has none, so it is not found. */
+/**
+ * The people who applied to a published job, as a Linear list across the panel under the job's
+ * tabs (ApplicantList). A draft has none, so it is not found.
+ */
 export default async function ApplicantsPage({
 	params,
 	searchParams,
@@ -34,6 +36,7 @@ export default async function ApplicantsPage({
 	]);
 	if (job === null || job.status === "draft") notFound();
 
+	/** Each applicant beside who they are, from Clerk; null for a deleted account. */
 	const people = await readPeople(applicants.map(({ userId }) => userId));
 	const rows = applicants.map((applicant) => ({
 		...applicant,
@@ -43,23 +46,23 @@ export default async function ApplicantsPage({
 	const link = job.status === "open" ? jobLink(job.code) : null;
 
 	return (
-		<>
+		<div className="flex min-h-full flex-col">
 			<Navbar
 				crumbs={[
 					{ label: t("sidebar.jobs"), href: route("rJobs") },
 					{ label: jobTitle(job.role, t("dashboard.untitled")) },
 				]}
 			/>
-			<JobTabs
-				jobId={job.id}
-				count={rows.length}
-				current="applicants"
-				assessment={job.assessmentId !== null}
-				question={job.questionId !== null}
+			<ApplicantList
+				job={{
+					id: job.id,
+					assessment: job.assessmentId !== null,
+					question: job.questionId !== null,
+				}}
+				rows={rows}
+				sort={sort}
+				link={link}
 			/>
-			<section className="mx-auto w-full max-w-5xl px-8 py-8">
-				<ApplicantList jobId={job.id} rows={rows} sort={sort} link={link} />
-			</section>
-		</>
+		</div>
 	);
 }

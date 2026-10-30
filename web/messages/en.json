@@ -256,26 +256,35 @@
 			"question": "Technical question",
 			"applicants": "Applicants"
 		},
-		"sort": {
-			"label": "Sort by",
+		"ordering": {
+			"label": "Ordering",
 			"newest": "Newest",
-			"experience": "Experience",
-			"salary": "Salary"
+			"experience": "Most experienced",
+			"salary": "Lowest salary"
 		},
 		"search": {
 			"label": "Search by name",
 			"placeholder": "Sara Ahmed"
 		},
-		"columns": {
-			"name": "Name",
+		"count": "{count, plural, one {{shown} applicant} other {{shown} applicants}}",
+		"order": {
+			"newest": "The newest first.",
+			"experience": "The most experienced first.",
+			"salary": "The lowest salary first."
+		},
+		"salary": "{amount} EGP/month",
+		"years": "{count, plural, one {{years} yr} other {{years} yrs}}",
+		"fields": {
+			"label": "Applicant details",
 			"location": "Location",
 			"experience": "Experience",
-			"salary": "Salary (EGP/month)",
-			"applied": "Applied"
+			"salary": "Salary",
+			"applied": "Applied",
+			"email": "Email",
+			"phone": "Phone",
+			"portfolio": "Portfolio",
+			"skills": "Skills"
 		},
-		"years": "{count, plural, one {{years} yr} other {{years} yrs}}",
-		"experience": "{count, plural, one {{years} year of experience} other {{years} years of experience}}",
-		"appliedOn": "Applied on {date}",
 		"noMatch": "No applicants match \"{query}\".",
 		"empty": {
 			"title": "No applicants yet",
@@ -285,8 +294,6 @@
 		"unnamed": "No name",
 		"loading": "Loading applicants",
 		"loadingOne": "Loading the applicant",
-		"back": "Back to applicants",
-		"portfolio": "Portfolio",
 		"cv": "CV",
 		"loadingCv": "Loading the CV",
 		"close": "Close",
@@ -833,6 +840,8 @@
 		"signOut": "Sign out",
 		"signInAs": "Sign in as {email}",
 		"signInAsNamed": "Sign in as {name} ({email})",
+		"viewAsCandidate": "View the application as the candidate",
+		"viewAsRecruiter": "View the application as the recruiter",
 		"confirm": {
 			"title": "Run “{label}”?",
 			"description": "It deletes what can't be got back. Hold Shift as you choose a command like this to skip this question.",
@@ -1180,17 +1189,13 @@
 	"posting": {
 		"closed": "This job is no longer accepting applications.",
 		"applied": {
-			"description": "You applied on {date}.",
 			"action": "View your application"
 		},
 		"apply": {
-			"title": "Apply for this job",
 			"signUp": {
-				"description": "Create your account, then fill in your application.",
 				"action": "Create an account to apply"
 			},
 			"onboard": {
-				"description": "Finish your profile, then fill in your application.",
 				"action": "Finish your profile"
 			},
 			"pickCv": "The CV to send",

@@ -256,26 +256,35 @@
 			"question": "السؤال التقني",
 			"applicants": "المتقدمون"
 		},
-		"sort": {
-			"label": "رتّب حسب",
+		"ordering": {
+			"label": "الترتيب",
 			"newest": "الأحدث",
-			"experience": "الخبرة",
-			"salary": "الراتب"
+			"experience": "الأكثر خبرة",
+			"salary": "الأقل راتبًا"
 		},
 		"search": {
 			"label": "ابحث بالاسم",
 			"placeholder": "سارة أحمد"
 		},
-		"columns": {
-			"name": "الاسم",
+		"count": "{count, plural, one {متقدم واحد} two {متقدمان} few {{shown} متقدمين} other {{shown} متقدم}}",
+		"order": {
+			"newest": "الأحدث أولًا.",
+			"experience": "الأكثر خبرة أولًا.",
+			"salary": "الأقل راتبًا أولًا."
+		},
+		"salary": "{amount} ج.م شهريًا",
+		"years": "{count, plural, one {سنة} two {سنتان} few {{years} سنوات} other {{years} سنة}}",
+		"fields": {
+			"label": "بيانات المتقدم",
 			"location": "المدينة",
 			"experience": "الخبرة",
-			"salary": "الراتب (ج.م شهريًا)",
-			"applied": "تاريخ التقديم"
+			"salary": "الراتب",
+			"applied": "تاريخ التقديم",
+			"email": "البريد",
+			"phone": "الهاتف",
+			"portfolio": "معرض الأعمال",
+			"skills": "المهارات"
 		},
-		"years": "{count, plural, one {سنة} two {سنتان} few {{years} سنوات} other {{years} سنة}}",
-		"experience": "{count, plural, one {سنة خبرة} two {سنتا خبرة} few {{years} سنوات خبرة} other {{years} سنة خبرة}}",
-		"appliedOn": "قدّم في {date}",
 		"noMatch": "لا أحد من المتقدمين يطابق «{query}».",
 		"empty": {
 			"title": "لا يوجد متقدمون بعد",
@@ -285,8 +294,6 @@
 		"unnamed": "بدون اسم",
 		"loading": "جارٍ تحميل المتقدمين",
 		"loadingOne": "جارٍ تحميل بيانات المتقدم",
-		"back": "العودة إلى المتقدمين",
-		"portfolio": "معرض الأعمال",
 		"cv": "السيرة الذاتية",
 		"loadingCv": "جارٍ تحميل السيرة الذاتية",
 		"close": "إغلاق",
@@ -833,6 +840,8 @@
 		"signOut": "تسجيل الخروج",
 		"signInAs": "الدخول بحساب {email}",
 		"signInAsNamed": "الدخول بحساب {name} ({email})",
+		"viewAsCandidate": "اعرض الطلب من حساب المرشح",
+		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
 		"confirm": {
 			"title": "تشغيل «{label}»؟",
 			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",
@@ -1180,17 +1189,13 @@
 	"posting": {
 		"closed": "انتهى التقديم على هذه الوظيفة.",
 		"applied": {
-			"description": "قدّمت على هذه الوظيفة في {date}.",
 			"action": "عرض طلبي"
 		},
 		"apply": {
-			"title": "قدّم على هذه الوظيفة",
 			"signUp": {
-				"description": "أنشئ حسابًا، وقدّم في دقائق.",
 				"action": "إنشاء حساب والتقديم"
 			},
 			"onboard": {
-				"description": "أكمل الملف الشخصي، ثم قدّم مباشرة.",
 				"action": "إكمال ملفي"
 			},
 			"pickCv": "السيرة الذاتية للتقديم",

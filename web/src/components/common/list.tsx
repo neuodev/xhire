@@ -85,10 +85,11 @@ function Hint({ hint }: { hint: string | undefined }) {
 
 /**
  * The list's group row, which stays under the navbar as the list scrolls: how many it holds, then
- * what they are or in what order, in grey.
+ * what they are or in what order, in grey; the order can be a menu changing it (the applicants').
  *   <ListHeader count="12 posts" detail="The last changed first." />
+ *   <ListHeader count="12 applicants" detail={<OrderMenu jobId={id} sort="newest" />} />
  */
-export function ListHeader({ count, detail }: { count: string; detail: string }) {
+export function ListHeader({ count, detail }: { count: string; detail: ReactNode }) {
 	return (
 		<div className="sticky top-11 z-[5] flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6 backdrop-blur">
 			<span className="shrink-0 text-label-sm text-ink">{count}</span>
