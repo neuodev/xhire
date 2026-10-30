@@ -1,11 +1,11 @@
 import { session } from "@test/agent/fixtures";
 import { graded, memoryDb } from "@test/db";
-import type { TextEdit } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { chooseAssessment, editAssessment, findAssessments } from "@/agent/tools/assessments";
-import { createJob, updateJob } from "@/agent/tools/jobs";
+import type { FieldEdit } from "@/agent/tools/edits";
+import { createJob, getJob, updateJob } from "@/agent/tools/jobs";
 
 beforeAll(() => {
 	memoryDb();
@@ -77,11 +77,12 @@ describe("edit-assessment", () => {
 		const ours = await graded();
 		await chooseAssessment.run(context, { jobId, assessmentId: ours });
 
-		const { assessment } = await editAssessment.run(context, {
+		await editAssessment.run(context, {
 			jobId,
 			title: "Rate limiter",
 			rubric: ["Returns 429", "Refills each second"],
 		});
+		const { assessment } = await getJob.run(context, { jobId });
 
 		expect(assessment).toMatchObject({
 			title: "Rate limiter",
@@ -101,41 +102,82 @@ describe("edit-assessment", () => {
 			"choose one first",
 		);
 		await expect(
-			editAssessment.run(context, { jobId, edits: [{ oldText: "10", newText: "20" }] }),
+			editAssessment.run(context, {
+				jobId,
+				edits: [{ field: "instructions", old: "10", new: "20" }],
+			}),
 		).rejects.toThrow("choose one first");
 	});
 
-	it("edits the brief by exact text, and returns the assessment without it", async () => {
+	it("edits the brief by exact text, and returns only the job's id and what changed", async () => {
 		const { context, jobId } = await chosen();
 
-		const { assessment } = await editAssessment.run(context, {
+		const result = await editAssessment.run(context, {
 			jobId,
 			edits: [
-				{ oldText: "10 requests", newText: "20 requests" },
-				{ oldText: "## Context\n\n", newText: "" },
+				{ field: "instructions", old: "10 requests", new: "20 requests" },
+				{ field: "instructions", old: "## Context\n\n", new: "" },
+			],
+		});
+		const { assessment } = await getJob.run(context, { jobId });
+
+		expect(Object.keys(result)).toEqual(["jobId", "changes"]);
+		expect(assessment).toMatchObject({
+			instructions: "Limit each client to 20 requests a second.",
+		});
+	});
+
+	it("edits the title, every occurrence with all, and returns what changed", async () => {
+		const { context, jobId } = await chosen();
+
+		const { changes } = await editAssessment.run(context, {
+			jobId,
+			edits: [
+				{ field: "title", old: "API rate", new: "Rate" },
+				{ field: "instructions", old: "c", new: "C", all: true },
 			],
 		});
 
-		if (assessment === null) throw new Error("The draft lost its assessment");
-		expect(assessment).not.toHaveProperty("instructions");
-		expect(await models.assessments.get(context.session.orgId, assessment.id)).toMatchObject({
-			instructions: "Limit each client to 20 requests a second.",
+		expect(changes).toEqual({
+			title: [
+				[
+					{ kind: "removed", text: "API rate limiter" },
+					{ kind: "added", text: "Rate limiter" },
+				],
+			],
+			instructions: [
+				[
+					{ kind: "same", text: "## Context" },
+					{ kind: "same", text: "" },
+					{ kind: "removed", text: "Limit each client to 10 requests a second." },
+					{ kind: "added", text: "Limit eaCh Client to 10 requests a seCond." },
+				],
+			],
 		});
 	});
 
 	it("saves none of the edits when one does not apply", async () => {
 		const { context, jobId, id } = await chosen();
-		const edit = (edits: TextEdit[]) => editAssessment.run(context, { jobId, edits });
+		const edit = (edits: FieldEdit<"title" | "instructions">[]) =>
+			editAssessment.run(context, { jobId, edits });
 
 		await expect(
 			edit([
-				{ oldText: "10", newText: "20" },
-				{ oldText: "a minute", newText: "an hour" },
+				{ field: "instructions", old: "10", new: "20" },
+				{ field: "instructions", old: "a minute", new: "an hour" },
 			]),
-		).rejects.toThrow("Edit 2's oldText is not in the brief");
-		await expect(edit([{ oldText: "e", newText: "E" }])).rejects.toThrow("more than once");
+		).rejects.toThrow("Edit 2's old text is not in the brief");
+		await expect(edit([{ field: "instructions", old: "e", new: "E" }])).rejects.toThrow(
+			"more than once",
+		);
 		await expect(
-			edit([{ oldText: "## Context\n\nLimit each client to 10 requests a second.", newText: "" }]),
+			edit([
+				{
+					field: "instructions",
+					old: "## Context\n\nLimit each client to 10 requests a second.",
+					new: "",
+				},
+			]),
 		).rejects.toThrow("leave the brief empty");
 
 		expect(await models.jobs.get(context.session.orgId, jobId)).toMatchObject({ assessmentId: id });
@@ -151,7 +193,7 @@ describe("edit-assessment", () => {
 			editAssessment.run(context, {
 				jobId,
 				instructions: "A new brief.",
-				edits: [{ oldText: "10", newText: "20" }],
+				edits: [{ field: "instructions", old: "10", new: "20" }],
 			}),
 		).rejects.toThrow("not both");
 	});

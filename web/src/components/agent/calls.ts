@@ -80,18 +80,42 @@ function jobIn(output: unknown): JobSnapshot | null {
 }
 
 /**
- * The jobs the events' tool calls changed or read, by id: every job tool returns the job as it is
- * after the call, so a page showing one of them reads it again.
+ * The jobs the events' tool calls changed or read, by id, for a page showing one of them to read
+ * it again: most job tools return the job as it is after the call, and the edits (update-job,
+ * edit-assessment) its id beside what changed.
  */
 export function jobsIn(events: AgentEvent[]): Set<string> {
 	return new Set(
 		events.flatMap(({ block }) => {
 			if (block.kind !== "tool-result" || block.failed) return [];
 			const job = jobIn(block.output);
-			if (job === null) return [];
-			return [job.id];
+			if (job !== null) return [job.id];
+			const edited = z.looseObject({ jobId: z.string() }).safeParse(block.output);
+			if (edited.success) return [edited.data.jobId];
+			return [];
 		}),
 	);
+}
+
+/**
+ * The title an update-job call left its job with: the last line its changes to the title added;
+ * null for a call that left the title alone.
+ *   changes.role [[removed "Backend Engineer", added "Senior Backend Engineer"]]
+ *   → "Senior Backend Engineer"
+ */
+function retitled(call: Call): string | null {
+	const output = z
+		.looseObject({
+			changes: z.looseObject({
+				role: z.array(z.array(z.looseObject({ kind: z.string(), text: z.string() }))),
+			}),
+		})
+		.safeParse(call.result?.output);
+	if (!output.success) return null;
+	const added = output.data.changes.role.flat().filter((line) => line.kind === "added");
+	const last = added.at(-1);
+	if (last === undefined) return null;
+	return last.text;
 }
 
 /**
@@ -174,12 +198,18 @@ export function titlesOf(items: Item[]): Map<string, string | null> {
 	return new Map(items.flatMap(titled));
 }
 
-/** The jobs an item names, with their titles: a job card's, a call's job, or the jobs it listed. */
+/**
+ * The jobs an item names, with their titles: a job card's, a call's job, the title an update-job
+ * call left it with, or the jobs it listed.
+ */
 function titled(item: Item): [string, string | null][] {
 	if (item.kind === "job") return [[item.job.id, item.job.role]];
 	if (item.kind !== "tool") return [];
 	const job = jobOf(item);
 	if (job !== null) return [[job.id, job.role]];
+	const jobId = jobIdOf(item);
+	const title = retitled(item);
+	if (jobId !== null && title !== null) return [[jobId, title]];
 	const listed = z
 		.array(z.looseObject({ id: z.string(), role: z.string().nullable() }))
 		.safeParse(item.result?.output);

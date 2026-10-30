@@ -80,15 +80,15 @@ describe("applyEdits", () => {
 	it("makes each edit in order, to the text the ones before it left", () => {
 		expect(
 			applyEdits(brief, [
-				{ oldText: "10", newText: "20" },
-				{ oldText: "20 requests", newText: "20 calls" },
-				{ oldText: " a second", newText: "" },
+				{ old: "10", new: "20" },
+				{ old: "20 requests", new: "20 calls" },
+				{ old: " a second", new: "" },
 			]),
 		).toEqual({ applied: true, text: "Limit each client to 20 calls." });
 	});
 
 	it("keeps the new text as written, $& included", () => {
-		expect(applyEdits("a-b", [{ oldText: "-", newText: "$&" }])).toEqual({
+		expect(applyEdits("a-b", [{ old: "-", new: "$&" }])).toEqual({
 			applied: true,
 			text: "a$&b",
 		});
@@ -97,49 +97,49 @@ describe("applyEdits", () => {
 	it("names the first edit whose old text is missing, and makes none after it", () => {
 		expect(
 			applyEdits(brief, [
-				{ oldText: "10", newText: "20" },
-				{ oldText: "10", newText: "30" },
-				{ oldText: "a minute", newText: "an hour" },
+				{ old: "10", new: "20" },
+				{ old: "10", new: "30" },
+				{ old: "a minute", new: "an hour" },
 			]),
 		).toEqual({ applied: false, index: 1, reason: "not-found" });
 	});
 
 	it("refuses old text that occurs more than once, overlapping or empty", () => {
-		expect(applyEdits("a b a", [{ oldText: "a", newText: "c" }])).toEqual({
+		expect(applyEdits("a b a", [{ old: "a", new: "c" }])).toEqual({
 			applied: false,
 			index: 0,
 			reason: "repeated",
 		});
-		expect(applyEdits("aaa", [{ oldText: "aa", newText: "b" }])).toMatchObject({
+		expect(applyEdits("aaa", [{ old: "aa", new: "b" }])).toMatchObject({
 			reason: "repeated",
 		});
-		expect(applyEdits("abc", [{ oldText: "", newText: "x" }])).toMatchObject({
+		expect(applyEdits("abc", [{ old: "", new: "x" }])).toMatchObject({
 			reason: "repeated",
 		});
 	});
 
-	it("replaces every occurrence with replaceAll, never overlapping", () => {
-		expect(applyEdits("a b a", [{ oldText: "a", newText: "c", replaceAll: true }])).toEqual({
+	it("replaces every occurrence with all, never overlapping", () => {
+		expect(applyEdits("a b a", [{ old: "a", new: "c", all: true }])).toEqual({
 			applied: true,
 			text: "c b c",
 		});
-		expect(applyEdits("aaa", [{ oldText: "aa", newText: "b", replaceAll: true }])).toEqual({
+		expect(applyEdits("aaa", [{ old: "aa", new: "b", all: true }])).toEqual({
 			applied: true,
 			text: "ba",
 		});
-		expect(applyEdits("a-b-c", [{ oldText: "-", newText: "$&", replaceAll: true }])).toEqual({
+		expect(applyEdits("a-b-c", [{ old: "-", new: "$&", all: true }])).toEqual({
 			applied: true,
 			text: "a$&b$&c",
 		});
 	});
 
-	it("still needs the old text there, and not empty, with replaceAll", () => {
-		expect(applyEdits(brief, [{ oldText: "minute", newText: "hour", replaceAll: true }])).toEqual({
+	it("still needs the old text there, and not empty, with all", () => {
+		expect(applyEdits(brief, [{ old: "minute", new: "hour", all: true }])).toEqual({
 			applied: false,
 			index: 0,
 			reason: "not-found",
 		});
-		expect(applyEdits("abc", [{ oldText: "", newText: "x", replaceAll: true }])).toMatchObject({
+		expect(applyEdits("abc", [{ old: "", new: "x", all: true }])).toMatchObject({
 			reason: "repeated",
 		});
 	});

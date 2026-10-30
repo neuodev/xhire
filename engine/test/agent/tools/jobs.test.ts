@@ -109,6 +109,76 @@ describe("update-job, set-location, set-skills", () => {
 		expect(job.skills.map((skill) => skill.name.en)).toEqual(["Acme SDK"]);
 	});
 
+	it("writes the title and description whole, then edits them, returning what changed", async () => {
+		const { context, jobId } = await draft();
+
+		const written = await updateJob.run(context, {
+			jobId,
+			role: "Backend Engineer",
+			description: "Build our APIs.\n\nFive years of Go.",
+		});
+		const edited = await updateJob.run(context, {
+			jobId,
+			edits: [
+				{ field: "role", old: "Backend", new: "Senior Backend" },
+				{ field: "description", old: "Five", new: "Three" },
+			],
+		});
+
+		expect(written.changes.description).toEqual([
+			[
+				{ kind: "added", text: "Build our APIs." },
+				{ kind: "added", text: "" },
+				{ kind: "added", text: "Five years of Go." },
+			],
+		]);
+		expect((await getJob.run(context, { jobId })).job).toMatchObject({
+			role: "Senior Backend Engineer",
+			description: "Build our APIs.\n\nThree years of Go.",
+		});
+		expect(edited.jobId).toBe(jobId);
+		expect(edited.changes).toEqual({
+			role: [
+				[
+					{ kind: "removed", text: "Backend Engineer" },
+					{ kind: "added", text: "Senior Backend Engineer" },
+				],
+			],
+			description: [
+				[
+					{ kind: "same", text: "Build our APIs." },
+					{ kind: "same", text: "" },
+					{ kind: "removed", text: "Five years of Go." },
+					{ kind: "added", text: "Three years of Go." },
+				],
+			],
+		});
+	});
+
+	it("saves none of a call's fields when an edit does not apply", async () => {
+		const { context, jobId } = await draft();
+		await updateJob.run(context, { jobId, role: "Backend Engineer" });
+
+		await expect(
+			updateJob.run(context, {
+				jobId,
+				seniority: "senior",
+				edits: [{ field: "role", old: "Frontend", new: "Web" }],
+			}),
+		).rejects.toThrow("not in the job title");
+		await expect(
+			updateJob.run(context, {
+				jobId,
+				edits: [{ field: "description", old: "Go", new: "Rust" }],
+			}),
+		).rejects.toThrow("has no text yet");
+
+		expect((await getJob.run(context, { jobId })).job).toMatchObject({
+			role: "Backend Engineer",
+			seniority: null,
+		});
+	});
+
 	it("refuses to change a job that is not a draft, or another organisation's", async () => {
 		const made = await draft();
 		await complete(made);

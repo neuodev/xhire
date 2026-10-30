@@ -31,7 +31,9 @@ const jobDrafting = section({
 		a later step are saved at once, and that step skipped when you reach it. Save only what
 		the recruiter said and the description and skills you drafted; never guess any other
 		field. set-skills replaces the whole list, so always send every skill. When set-location
-		returns matches, ask which one in one sentence, then save it by id.
+		returns matches, ask which one in one sentence, then save it by id. To change a title,
+		description or brief already saved, send edits that replace only the text that changes;
+		rewrite it whole only when the recruiter asks for a new one.
 	`,
 });
 

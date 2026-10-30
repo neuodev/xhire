@@ -15,14 +15,16 @@ import {
 } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import { changesOf, editedTexts, editsInput, type TextField } from "@/agent/tools/edits";
 import { ToolError, tool } from "@/agent/tools/tool";
 import { config } from "@/config";
 
 /**
  * The agent's tools for the organisation's jobs: listing them, creating a draft, reading one,
  * changing a draft's fields, location, skills and budget, publishing and closing. The same the
- * recruiter does in the dashboard, within their organisation only. Each write returns the job as
- * saved afterwards, so the model always works from what is stored.
+ * recruiter does in the dashboard, within their organisation only. Most writes return the job as
+ * saved afterwards, so the model works from what is stored; update-job returns only what changed
+ * in its text, which it may edit rather than rewrite (edits.ts).
  */
 
 /** A job's id, as the model sends it. */
@@ -182,28 +184,50 @@ export const getJob = tool({
 	run: ({ session }, { jobId }) => readJobAndAssessment(session.orgId, jobId),
 });
 
-/** update-job: a draft's fields. */
+/** A job's text fields, which update-job takes whole or as edits. */
+const JOB_TEXTS = ["role", "description"] as const;
+
+/** A job's text field, as the model is told of it and as an edit leaves it. */
+const JOB_TEXT_FIELDS: Record<(typeof JOB_TEXTS)[number], TextField> = {
+	role: { name: "job title", schema: z.string().trim().min(1) },
+	description: { name: "description", schema: z.string().trim().min(1) },
+};
+
+/**
+ * update-job: a draft's fields, its title and description sent whole or as edits. It answers with
+ * the job's id and what changed in its text, nothing more: the model knows what it sent, and
+ * get-job reads the job whole when it needs it.
+ */
 export const updateJob = tool({
 	name: "update-job",
 	description:
-		"Save one or more of a draft's fields as soon as they are agreed. Send only the fields that changed; send null to clear one. Only drafts can change.",
+		"Save one or more of a draft's fields as soon as they are agreed. Send only the fields that changed; send null to clear one. Change the title or description already saved with edits, each replacing text copied exactly from it; send it whole only to write it for the first time or rewrite it. Returns what changed in the title and description, line by line. Only drafts can change.",
 	input: z.strictObject({
 		jobId: JobId,
-		role: z.string().min(1).nullable().optional().describe("The job title."),
+		role: z.string().min(1).nullable().optional().describe("The job title, whole."),
 		description: z
 			.string()
 			.min(1)
 			.nullable()
 			.optional()
-			.describe("A short description of the job, in Markdown."),
+			.describe("A short description of the job, in Markdown, whole."),
+		edits: editsInput(JOB_TEXTS),
 		seniority: z.enum(SENIORITIES).nullable().optional(),
 		employmentType: z.enum(EMPLOYMENT_TYPES).nullable().optional(),
 		workplace: z.enum(WORKPLACES).nullable().optional(),
 	}),
-	async run({ session }, { jobId, ...patch }) {
-		if ((await models.jobs.update(session.orgId, jobId, patch)) === null)
-			throw new ToolError(NOT_A_DRAFT);
-		return readJob(session.orgId, jobId);
+	async run({ session }, { jobId, role, description, edits, ...patch }) {
+		const before = await models.jobs.get(session.orgId, jobId);
+		if (before === null || before.status !== "draft") throw new ToolError(NOT_A_DRAFT);
+		const texts = editedTexts({
+			fields: JOB_TEXT_FIELDS,
+			before,
+			whole: { role, description },
+			edits,
+		});
+		const saved = await models.jobs.update(session.orgId, jobId, { ...patch, ...texts });
+		if (saved === null) throw new ToolError(NOT_A_DRAFT);
+		return { jobId, changes: changesOf(JOB_TEXTS, before, saved) };
 	},
 });
 
