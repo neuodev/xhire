@@ -33,7 +33,7 @@ export default function Loading() {
 				<Skeleton className="size-7 rounded-full" />
 				<Skeleton className="size-7 rounded-full" />
 			</NavbarSkeleton>
-			<div role="status" className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
+			<div role="status" className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
 				<span className="sr-only">{t("editor.loading")}</span>
 				<div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-12">
 					<Skeleton className="h-10 w-2/3" />
