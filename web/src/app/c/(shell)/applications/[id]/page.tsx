@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { CvValue } from "@/components/applicants/cv";
+import { SubmittedDialog } from "@/components/applications/assessment/submitted";
 import { useSalaryText } from "@/components/applications/salary";
 import {
 	type CallProgress,
@@ -35,10 +36,11 @@ import { Navbar } from "@/components/navbar";
  * is for as the document's title, and under it where the application stands, the screening
  * call's and the assessment's invitations with it; beside it the application's properties (the
  * job's status and basics, the salary asked for, when it was sent and with which CV); the way to
- * the job's page in the navbar. In development, the command palette (⌘K) inspects and rewinds it
- * here too, to its assessment as well, as on the recruiter's applicant page (dev/inspector.tsx,
- * dev/assessment.tsx), and switches to the recruiter's account on it (dev/side.tsx). Someone
- * else's application, or an id that names none, is not found.
+ * the job's page in the navbar. Right after the assessment is submitted, a dialog says it is in
+ * review (assessment/submitted.tsx). In development, the command palette (⌘K) inspects and
+ * rewinds it here too, to its assessment as well, as on the recruiter's applicant page
+ * (dev/inspector.tsx, dev/assessment.tsx), and switches to the recruiter's account on it
+ * (dev/side.tsx). Someone else's application, or an id that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -81,6 +83,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 				<Closed show={application.job.status === "closed"} />
 				<Progress application={application} call={call} task={task} />
 			</Document>
+			<SubmittedDialog />
 			<Inspector target={{ side: "candidate", applicationId: application.id }} />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />

@@ -1,10 +1,12 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { route, safeAsync } from "@xhire/common";
 import { MAX_REPOSITORY_MB } from "@xhire/db/schemas";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type SubmitEvent, useState } from "react";
 
+import { SUBMITTED } from "@/components/applications/assessment/submitted";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
 import { Form } from "@/components/common/form";
@@ -16,19 +18,25 @@ import type { RepositoryProblem } from "@/server/repository";
 /**
  * The repository the candidate submits for their assessment, then "Submit". It is checked as it
  * is submitted (see submitAssessment), showing why it was refused, or that it failed, to submit
- * again; once accepted, the page shows it in place of the form, as a submission is final.
+ * again; once accepted, it leads back to the application, which says it is in review
+ * (assessment/submitted.tsx).
  */
 export function SubmitForm({ applicationId }: { applicationId: string }) {
 	const t = useTranslations("application.assessment.submission");
+	const router = useRouter();
 	const [repositoryUrl, setRepositoryUrl] = useState("");
 	const [problem, setProblem] = useState<RepositoryProblem | "failed" | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
+	/** Submits the repository, staying busy once accepted while the application's page opens. */
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setSubmitting(true);
 		const submitted = await safeAsync(() => submitAssessment({ applicationId, repositoryUrl }));
-		setProblem(submitted.errored() ? "failed" : submitted.unwrap());
+		const refused = submitted.errored() ? "failed" : submitted.unwrap();
+		if (refused === null)
+			return router.push(route("cApplication", { id: applicationId }, { query: SUBMITTED }));
+		setProblem(refused);
 		setSubmitting(false);
 	}
 

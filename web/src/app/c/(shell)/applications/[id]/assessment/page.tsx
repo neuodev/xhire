@@ -1,8 +1,8 @@
 import { route } from "@xhire/common";
 import { type AssessmentSubmission, models } from "@xhire/db/worker";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { notFound, redirect } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
@@ -28,9 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The assessment of one of the candidate's applications, as its document: its title, its
- * instructions and the time it asks for, never what we grade; then its submission, the form
- * until the repository is accepted. Its first view is recorded (see open). Someone else's
- * application, or one not invited to its assessment, is not found.
+ * instructions and the time it asks for, never what we grade; then the form to submit it. Its
+ * first view is recorded (see open). Once submitted, it leads back to the application, where it
+ * is in review. Someone else's application, or one not invited to its assessment, is not found.
  */
 export default async function AssessmentPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -41,10 +41,11 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 		models.assessments.submissions.ofCandidate({ userId, applicationId: id.data }),
 	]);
 	if (application === null || assigned === null) notFound();
-	await open(assigned.submission);
+	const { assessment, submission } = assigned;
+	if (submission.submittedAt !== null) redirect(route("cApplication", { id: application.id }));
+	await open(submission);
 
 	const t = await getTranslations();
-	const { assessment, submission } = assigned;
 	return (
 		<>
 			<Navbar
@@ -62,7 +63,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 				<Instructions instructions={assessment.instructions} />
 				<section className="flex flex-col gap-4">
 					<h2 className="text-section text-ink">{t("application.assessment.submission.title")}</h2>
-					<Submission submission={submission} />
+					<SubmitForm applicationId={application.id} />
 				</section>
 			</Document>
 		</>
@@ -102,30 +103,4 @@ function Time({ minutes }: { minutes: number | null }) {
 			</PropertyCard>
 		</Properties>
 	);
-}
-
-/** The repository submitted, and when; the form to submit one until then. */
-function Submission({ submission }: { submission: AssessmentSubmission }) {
-	const t = useTranslations("application.assessment.submission");
-	const format = useFormatter();
-	const { applicationId, repositoryUrl, submittedAt } = submission;
-	if (repositoryUrl === null || submittedAt === null)
-		return <SubmitForm applicationId={applicationId} />;
-	const body = t.rich("submitted", {
-		date: format.dateTime(submittedAt, { dateStyle: "medium" }),
-		repository: repositoryUrl,
-		repo: (chunks) => (
-			<a
-				href={repositoryUrl}
-				target="_blank"
-				rel="noreferrer"
-				dir="ltr"
-				data-track="open-submitted-repository"
-				className="text-ink underline"
-			>
-				{chunks}
-			</a>
-		),
-	});
-	return <p className="text-body-md text-body">{body}</p>;
 }

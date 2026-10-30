@@ -1316,7 +1316,7 @@
 				"title": "Assessment",
 				"body": "A task from the job's real work, solved in your own time.",
 				"open": "Your assessment is ready.",
-				"submitted": "You submitted it on {date}.",
+				"review": "You submitted it on {date}. It's in review now.",
 				"start": "Open the assessment"
 			},
 			"interview": {
@@ -1332,7 +1332,6 @@
 				"placeholder": "https://github.com/galal/rate-limiter",
 				"hint": "Public, up to {max} MB. It can't be changed once submitted.",
 				"submit": "Submit",
-				"submitted": "You submitted <repo>{repository}</repo> on {date}.",
 				"errors": {
 					"invalid": "This isn't a GitHub repository link.",
 					"notFound": "The repository is private or doesn't exist.",
@@ -1340,6 +1339,10 @@
 					"limited": "GitHub isn't answering right now. Try again in a few minutes.",
 					"failed": "We couldn't submit it. Try again."
 				}
+			},
+			"submitted": {
+				"title": "Assessment submitted",
+				"body": "It's in review now."
 			}
 		}
 	},
