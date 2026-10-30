@@ -1,12 +1,12 @@
-import { MousePointer2 } from "lucide-react";
+import { AgentCursor } from "@/components/agent/cursor";
 
 /**
  * The field over the agent's greeting, as Linear's agent opens. It is a grid of the agent's
- * cursor, the icon on the panel's head, in the faint grey. One cursor in the middle of its
- * bottom row is drawn larger and in ink: the agent itself.
+ * cursor (agent/cursor.tsx) in the faint grey. One cursor in the middle of its bottom row is
+ * drawn larger and in ink: the agent itself.
  *
  * The grid fades as it spreads from that cursor, to nothing at its sides and top. Each small
- * cursor breathes from 30% to full and back (`animate-breathe`, DESIGN.md §13, Motion), a beat
+ * cursor breathes from 28% to full and back (`animate-breathe`, DESIGN.md §13, Motion), a beat
  * later the further it is from the agent, so a wave runs out from it. With reduced motion the
  * field stays still.
  *
@@ -14,8 +14,6 @@ import { MousePointer2 } from "lucide-react";
  *   ·  ↖  ↖  ↖  ↖  ↖  ·
  *   ↖  ↖  ↖  ↖  ↖  ↖  ↖
  *   ↖  ↖  ↖  ⬉  ↖  ↖  ↖
- *
- * In Arabic it is mirrored, as the head's cursor is.
  */
 
 /** How far apart the cursors' cells are, in px. */
@@ -49,6 +47,14 @@ const REACH_UP = 8;
 const WAVE_STEP = 0.18;
 
 /**
+ * How long one breath takes, in seconds, as `animate-breathe` runs it (globals.css). Each delay
+ * has a breath taken off it, so every cursor starts mid-breath, already in the wave, instead of
+ * standing still until its turn. The farthest cell is 8 away, 8 × 0.18 = 1.44s, under a breath.
+ *   distance 3.61 → 3.61 × 0.18 − 2.8 ≈ −2.15s
+ */
+const BREATH = 2.8;
+
+/**
  * The field's size, in px: its cells, edge to edge. It scales down with the panel, never up.
  *   15 × 24 = 360 wide, 8 × 24 = 192 high
  */
@@ -80,7 +86,7 @@ export function CursorField() {
 			height={HEIGHT}
 			viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
 			aria-hidden="true"
-			className="h-auto max-w-full rtl:-scale-x-100"
+			className="h-auto max-w-full"
 		>
 			{CELLS.map((cell) => (
 				<Glyph key={`${cell.column} ${cell.row}`} cell={cell} />
@@ -93,19 +99,19 @@ export function CursorField() {
 /**
  * A small cursor, centred in its cell, faded by its distance from the agent, and breathing a
  * beat later the further it is.
- *   column 10, row 5 → x 10 × 24 + (24 − 12) / 2 = 246, y 5 × 24 + 6 = 126; delay 3.61 × 0.18 ≈ 0.65s
+ *   column 10, row 5 → x 10 × 24 + (24 − 12) / 2 = 246, y 5 × 24 + 6 = 126; delay ≈ −2.15s
  */
 function Glyph({ cell }: { cell: Cell }) {
 	const inset = (PITCH - GLYPH) / 2;
 	return (
 		<g opacity={cell.opacity}>
-			<MousePointer2
+			<AgentCursor
 				x={cell.column * PITCH + inset}
 				y={cell.row * PITCH + inset}
 				width={GLYPH}
 				height={GLYPH}
 				className="animate-breathe text-faint motion-reduce:animate-none"
-				style={{ animationDelay: `${cell.distance * WAVE_STEP}s` }}
+				style={{ animationDelay: `${cell.distance * WAVE_STEP - BREATH}s` }}
 			/>
 		</g>
 	);
@@ -118,7 +124,7 @@ function Glyph({ cell }: { cell: Cell }) {
 function AgentGlyph() {
 	const inset = (PITCH - AGENT_GLYPH) / 2;
 	return (
-		<MousePointer2
+		<AgentCursor
 			x={AGENT.column * PITCH + inset}
 			y={AGENT.row * PITCH + inset}
 			width={AGENT_GLYPH}

@@ -10,5 +10,5 @@ export const getGuide = tool({
 	name: "get-guide",
 	description: `Read how to do a task well, before you start it. Topics: ${TOPICS}.`,
 	input: z.strictObject({ topic: z.enum(GUIDE_TOPICS) }),
-	run: async (_context, { topic }) => GUIDES[topic].text,
+	run: async (_context, { topic }) => ({ output: GUIDES[topic].text }),
 });

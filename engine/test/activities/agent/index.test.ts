@@ -12,7 +12,7 @@ import {
 	openAgentSession,
 	runAgentTool,
 	saveAgentEvents,
-	snapshotJob,
+	viewPage,
 } from "@/activities/agent";
 
 /** The local bucket each turn's request is kept in. */
@@ -80,32 +80,23 @@ describe("openAgentSession", () => {
 	it("opens a new session with nothing in it", async () => {
 		const args = session();
 
-		expect(await openAgentSession({ args, now: 1 })).toEqual({ seq: 0, named: false, job: null });
+		expect(await openAgentSession({ args, now: 1 })).toEqual({ seq: 0, named: false });
 		expect(await models.agents.session({ ...args, id: args.sessionId })).toMatchObject({
 			createdAt: 1,
 			title: null,
 		});
 	});
 
-	it("carries on from a session's last event, its title, and the last job brought in", async () => {
+	it("carries on from a session's last event and its title", async () => {
 		const args = session();
 		await openAgentSession({ args, now: 1 });
-		const draft = await models.jobs.create(args.orgId, args.userId);
-		const job = await snapshotJob({ session: args, jobId: draft.id });
-		if (job === null) throw new Error("the draft should be the organisation's");
 		await saveAgentEvents([
-			{
-				id: crypto.randomUUID(),
-				sessionId: args.sessionId,
-				seq: 1,
-				block: { kind: "job", job },
-				createdAt: 2,
-			},
+			said(args.sessionId, 1, "Hi"),
 			said(args.sessionId, 2, "Fill this job in"),
 		]);
 		await nameAgentSession({ sessionId: args.sessionId, title: "Fill this job in" });
 
-		expect(await openAgentSession({ args, now: 5 })).toEqual({ seq: 2, named: true, job });
+		expect(await openAgentSession({ args, now: 5 })).toEqual({ seq: 2, named: true });
 	});
 
 	it("refuses a session that is another recruiter's", async () => {
@@ -118,16 +109,28 @@ describe("openAgentSession", () => {
 	});
 });
 
-describe("snapshotJob", () => {
-	it("reads only the organisation's own job", async () => {
+describe("viewPage", () => {
+	it("names the page's job in a few words, and none for a page about no job", async () => {
 		const args = session();
 		const draft = await models.jobs.create(args.orgId, args.userId);
+		const path = `/r/jobs/${draft.id}`;
 
-		expect(await snapshotJob({ session: args, jobId: draft.id })).toMatchObject({
-			id: draft.id,
-			status: "draft",
+		expect(await viewPage({ session: args, page: { path, jobId: draft.id } })).toEqual({
+			path,
+			job: { id: draft.id, role: null, status: "draft" },
 		});
-		expect(await snapshotJob({ session: session(), jobId: draft.id })).toBeNull();
+		expect(await viewPage({ session: args, page: { path: "/r/billing", jobId: null } })).toEqual({
+			path: "/r/billing",
+			job: null,
+		});
+	});
+
+	it("names no job of another organisation's", async () => {
+		const args = session();
+		const theirs = await models.jobs.create(session().orgId, args.userId);
+		const page = { path: `/r/jobs/${theirs.id}`, jobId: theirs.id };
+
+		expect(await viewPage({ session: args, page })).toEqual({ path: page.path, job: null });
 	});
 });
 
@@ -246,7 +249,31 @@ describe("runAgentTool", () => {
 
 		const outcome = await runAgentTool({ session: args, tool: "list-jobs", input: {}, id: "1" });
 
-		expect(outcome).toEqual({ output: [], failed: false });
+		expect(outcome).toEqual({ output: { jobs: [], next: null }, failed: false });
+	});
+
+	it("keeps what a write shows the page apart from the OK the model reads", async () => {
+		const args = session();
+		const id = crypto.randomUUID();
+
+		const outcome = await runAgentTool({ session: args, tool: "create-job", input: {}, id });
+
+		expect(outcome).toMatchObject({
+			output: { jobId: id },
+			display: { job: { id, status: "draft" } },
+			failed: false,
+		});
+	});
+
+	it("answers a cursor that is not its list's as failed, rather than a retry", async () => {
+		const outcome = await runAgentTool({
+			session: session(),
+			tool: "list-transactions",
+			input: { after: "not a cursor" },
+			id: crypto.randomUUID(),
+		});
+
+		expect(outcome).toEqual({ output: expect.stringContaining("first page"), failed: true });
 	});
 
 	it("answers an unknown tool, a refused input, and a ToolError as failed, for the model to read", async () => {

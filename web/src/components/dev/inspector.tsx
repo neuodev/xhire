@@ -47,13 +47,23 @@ import {
 type Target = InspectTarget;
 
 /** How many levels of a JSON tree start open: the root's children, and theirs. */
-const TREE_OPEN = 2;
+export const TREE_OPEN = 2;
+
+/**
+ * An inspector's head, as the panels' heads beside it (the agent's panel, a page's navbar): 44px
+ * tall, its title 16px from the start, its close button 12px from the end, a hairline under it.
+ */
+export const INSPECTOR_HEAD =
+	"flex h-11 shrink-0 items-center justify-between gap-2 border-hairline border-b ps-4 pe-3";
+
+/** An inspector's title, as a panel's: 13px, medium, in ink (text-ui-label). */
+export const INSPECTOR_TITLE = "min-w-0 truncate text-ui-label text-ink";
 
 /** What the inspector shows: one of D1's records, or one group of the bucket's files. */
 type Selection = { kind: "record"; id: string } | { kind: "group"; name: string };
 
 /** Something read from the server: on its way, failed with why, or there. */
-type Loaded<T> =
+export type Loaded<T> =
 	| { state: "loading" }
 	| { state: "failed"; message: string }
 	| { state: "ready"; value: T };
@@ -78,14 +88,14 @@ function Panel({ target }: { target: Target }) {
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
 				<Dialog.Popup className="fixed inset-x-0 top-[5vh] z-50 mx-auto flex h-[90vh] w-[min(80rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-ink outline-none">
-					<header className="flex items-center justify-between gap-4 border-hairline border-b px-5 py-3">
-						<Dialog.Title className="text-heading-md">{t("title")}</Dialog.Title>
+					<header className={INSPECTOR_HEAD}>
+						<Dialog.Title className={INSPECTOR_TITLE}>{t("title")}</Dialog.Title>
 						<Dialog.Close
 							aria-label={t("close")}
 							title={t("close")}
-							render={<Button variant="ghost" size="icon" track="close-inspector" />}
+							render={<Button variant="ghost" size="icon-sm" track="close-inspector" />}
 						>
-							<X className="size-4" />
+							<X className="size-3.5" />
 						</Dialog.Close>
 					</header>
 					<Body target={target} />
@@ -379,13 +389,13 @@ function Content({
 }
 
 /** The media type a record, or a JSON file, saves as. */
-const JSON_TYPE = "application/json";
+export const JSON_TYPE = "application/json";
 
 /** The media type a prompt's text saves as. */
 const TEXT_TYPE = "text/plain";
 
 /** What is shown, as the copy and download buttons take it: its text, and the file it saves as. */
-type Saved = { name: string; text: string; type: string };
+export type Saved = { name: string; text: string; type: string };
 
 /**
  * A file once it is there, to copy and save: JSON laid out, text as it is; nothing while it
@@ -433,7 +443,7 @@ function Detail({ text }: { text: string | undefined }) {
 	return <p className="text-body-sm text-mute">{text}</p>;
 }
 
-function CopyAll({ saved }: { saved: Saved | null }) {
+export function CopyAll({ saved }: { saved: Saved | null }) {
 	const t = useTranslations("inspect");
 	const { copied, copy } = useCopy();
 	if (saved === null) return null;
@@ -459,7 +469,7 @@ function CopyIcon({ copied }: { copied: boolean }) {
 }
 
 /** Saves what is shown as a file, which the browser puts in the downloads folder. */
-function DownloadAll({ saved }: { saved: Saved | null }) {
+export function DownloadAll({ saved }: { saved: Saved | null }) {
 	const t = useTranslations("inspect");
 	if (saved === null) return null;
 	return (
@@ -489,7 +499,7 @@ function download({ name, text, type }: Saved) {
 	setTimeout(() => URL.revokeObjectURL(url));
 }
 
-function Failed({ message }: { message: string }) {
+export function Failed({ message }: { message: string }) {
 	const t = useTranslations("inspect");
 	return (
 		<p dir="ltr" className="p-5 text-body-md text-error">
@@ -514,7 +524,7 @@ function BodySkeleton({ label }: { label: string }) {
 }
 
 /** A file while it is read: lines of a tree or a text, in their shape. */
-function ContentSkeleton({ label }: { label: string }) {
+export function ContentSkeleton({ label }: { label: string }) {
 	return (
 		<div role="status" className="flex flex-col gap-2">
 			<span className="sr-only">{label}</span>
@@ -540,7 +550,7 @@ function SkeletonLine({ width }: { width: string }) {
  * when it lands.
  *   useLoaded(file.key, (key) => inspectFile({ ...target, key }))
  */
-function useLoaded<T>(key: string, load: (key: string) => Promise<T>): Loaded<T> {
+export function useLoaded<T>(key: string, load: (key: string) => Promise<T>): Loaded<T> {
 	const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
 	const latest = useLatest(load);
 	useEffect(() => {

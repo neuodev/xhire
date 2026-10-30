@@ -11,8 +11,6 @@ import {
 	FileText,
 	KeyRound,
 	LayoutGrid,
-	type LucideIcon,
-	MousePointer2,
 	Newspaper,
 	ScrollText,
 	Search,
@@ -25,8 +23,9 @@ import {
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 
+import { AgentCursor } from "@/components/agent/cursor";
 import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
 
@@ -42,9 +41,8 @@ export function RecruiterSidebar({ admin }: { admin: boolean }) {
 			<NavLink
 				to="rAgent"
 				current={["rAgent", "rAgentSession"]}
-				icon={MousePointer2}
+				icon={AgentCursor}
 				label={t("agent")}
-				mirrored
 			/>
 			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
 			<NavLink to="rBilling" current={["rBilling"]} icon={Wallet} label={t("billing")} />
@@ -248,19 +246,17 @@ type NavLinkProps = {
 	 * tokens match its posts' /admin/blog/:id.
 	 */
 	except?: readonly RouteName[];
-	/** Its icon, before its label. */
-	icon: LucideIcon;
+	/** Its icon, before its label: a lucide icon, or one of ours (the agent's cursor). */
+	icon: ComponentType<ComponentProps<"svg">>;
 	/** Its name. */
 	label: string;
-	/** Whether the icon points along the line (the agent's cursor), so Arabic mirrors it. */
-	mirrored?: boolean;
 };
 
 /**
  * A link of the sidebar, marked while its page is the one shown, and from the moment it is
  * clicked while its page loads (see Pending): the click shows at once, before the page does.
  */
-function NavLink({ to, current, except = [], icon: Icon, label, mirrored = false }: NavLinkProps) {
+function NavLink({ to, current, except = [], icon: Icon, label }: NavLinkProps) {
 	const pathname = usePathname();
 
 	/**
@@ -278,11 +274,7 @@ function NavLink({ to, current, except = [], icon: Icon, label, mirrored = false
 			aria-current={marked}
 			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink has-data-pending:bg-hairline-soft has-data-pending:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
 		>
-			<Icon
-				data-mirrored={mirrored}
-				className="size-4 rtl:data-[mirrored=true]:-scale-x-100"
-				aria-hidden
-			/>
+			<Icon className="size-4" aria-hidden />
 			{label}
 			<Pending />
 		</Link>

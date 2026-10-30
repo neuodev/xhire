@@ -1,3 +1,4 @@
+import { cx } from "class-variance-authority";
 import type { Element, ElementContent, Root } from "hast";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { ComponentProps } from "react";
@@ -43,21 +44,90 @@ const mathProcessor = unified()
 /** The blocks that take their direction from their own text, as the editor's do. */
 const BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"]);
 
-/** The value as it reads, set in its look; with `math`, its formulas set too. */
+/**
+ * What opens and closes a marked run in a value (see `marked`): two characters of Unicode's
+ * private use area, which no text we keep holds, and which Markdown reads as letters, so they
+ * leave its syntax as it is: "**\uE000five\uE001 years**" is still bold.
+ */
+export const MARK_OPEN = "\uE000";
+export const MARK_CLOSE = "\uE001";
+
+/**
+ * The value as it reads, set in its look; with `math`, its formulas set too. With `marked`, a
+ * class, the runs between MARK_OPEN and MARK_CLOSE are drawn in it (a diff's changed words), even
+ * where a run crosses Markdown's own syntax (half in bold, half out). `className` is added to
+ * the text's own.
+ */
 export function Markdown({
 	value,
 	look = "field",
 	math = false,
+	marked,
+	className,
 }: {
 	value: string;
 	look?: Look;
 	math?: boolean;
+	marked?: string;
+	className?: string;
 }) {
 	const tree = treeOf(value, math ? mathProcessor : processor);
+	if (marked !== undefined) markRuns(tree, marked);
 	return (
-		<div className={TEXT[look]}>
+		<div className={cx(TEXT[look], className)}>
 			{toJsxRuntime(tree, { Fragment, jsx, jsxs, components: { a: Link, pre: Pre, code: Code } })}
 		</div>
+	);
+}
+
+/**
+ * Draws the tree's marked runs in the class: walks its text in reading order, a run open from a
+ * MARK_OPEN until its MARK_CLOSE, across elements, and splits each text into its pieces, those
+ * inside a run wrapped in a <mark> of the class. The marks themselves are dropped.
+ *   "a \uE000b" <strong>"c\uE001 d"</strong> → "a ", <mark>b</mark>, <strong><mark>c</mark> d</strong>
+ */
+function markRuns(tree: Root, className: string): void {
+	let open = false;
+	visit(tree, "text", (node, index, parent) => {
+		if (parent === undefined || index === undefined) return;
+		const pieces = markedPieces(node.value, open);
+		open = pieces.open;
+		const nodes = pieces.pieces.map(({ text, marked }): ElementContent => {
+			if (!marked) return { type: "text", value: text };
+			const children: ElementContent[] = [{ type: "text", value: text }];
+			return {
+				type: "element",
+				tagName: "mark",
+				properties: { className: className.split(" ") },
+				children,
+			};
+		});
+		parent.children.splice(index, 1, ...nodes);
+		return [SKIP, index + nodes.length];
+	});
+}
+
+/**
+ * A text cut at its marks into pieces, each inside a marked run or not, from whether a run was
+ * open as it began; and whether one is open as it ends. Empty pieces are dropped.
+ *   "a \uE000b\uE001 c", closed → [a  (no), b (yes),  c (no)], closed
+ *   "b\uE001 c", open           → [b (yes),  c (no)], closed
+ */
+function markedPieces(
+	text: string,
+	open: boolean,
+): { pieces: { text: string; marked: boolean }[]; open: boolean } {
+	return text.split(/([\uE000\uE001])/u).reduce<{
+		pieces: { text: string; marked: boolean }[];
+		open: boolean;
+	}>(
+		(cut, piece) => {
+			if (piece === MARK_OPEN) cut.open = true;
+			else if (piece === MARK_CLOSE) cut.open = false;
+			else if (piece !== "") cut.pieces.push({ text: piece, marked: cut.open });
+			return cut;
+		},
+		{ pieces: [], open },
 	);
 }
 

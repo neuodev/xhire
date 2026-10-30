@@ -3,17 +3,18 @@ import { models } from "@xhire/db/node";
 import { APPLICANT_SORTS, type Applicant, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import { AfterInput } from "@/agent/tools/pages";
 import { ToolError, tool } from "@/agent/tools/tool";
 import { type Person, readPeople } from "@/clients/clerk";
 
 /**
- * The agent's tools for a job's applicants: the list, sorted as the applicants' page sorts it,
- * and one applicant's details. Read-only, as the dashboard is today: recruiters do not yet act
- * on applicants.
+ * The agent's tools for a job's applicants: the list, a page at a time, sorted as the applicants'
+ * page sorts it, and one applicant's details. Read-only, as the dashboard is today: recruiters do
+ * not yet act on applicants.
  */
 
-/** The most applicants list-applicants returns; the total says how many there are. */
-const LIST_LIMIT = 50;
+/** How many applicants a page of list-applicants holds; the total says how many there are. */
+const LIST_LIMIT = 20;
 
 /** What the model is told of a person Clerk no longer has. */
 const NO_ONE = { name: null, email: null };
@@ -56,20 +57,31 @@ function personIn(people: Map<string, Person>, userId: string): Person {
 
 export const listApplicants = tool({
 	name: "list-applicants",
-	description: `List the applicants to a job, at most ${LIST_LIMIT}, with how many there are in all: each with their name, email, location, years of experience, the monthly salary they ask for in EGP, and when they applied. Sorted newest first, by most experience, or by lowest salary.`,
+	description: `List the applicants to a job, a page of ${LIST_LIMIT} at most, with how many there are in all: each with their name, email, location, years of experience, the monthly salary they ask for in EGP, and when they applied; and the cursor of the next page, null after the last. Sorted newest first, by most experience, or by lowest salary; read every page in the same sort.`,
 	input: z.strictObject({
 		jobId: z.uuid().describe("The job's id."),
 		sort: z.enum(APPLICANT_SORTS).default("newest"),
+		after: AfterInput,
 	}),
-	async run({ session }, { jobId, sort }) {
-		const job = await models.jobs.get(session.orgId, jobId);
+	async run({ session }, { jobId, sort, after }) {
+		const { orgId } = session;
+		const job = await models.jobs.get(orgId, jobId);
 		if (job === null) throw new ToolError("No such job in this organisation.");
-		const applicants = await models.applications.listForJob({ orgId: session.orgId, jobId, sort });
-		const shown = applicants.slice(0, LIST_LIMIT);
-		const people = await peopleOf(shown);
-		return {
-			total: applicants.length,
-			applicants: shown.map((applicant) =>
+		const [page, total] = await Promise.all([
+			models.applications.pageForJob({
+				orgId,
+				jobId,
+				sort,
+				limit: LIST_LIMIT,
+				after: after ?? null,
+			}),
+			models.applications.countForJob(orgId, jobId),
+		]);
+		const people = await peopleOf(page.items);
+		const output = {
+			total,
+			next: page.next,
+			applicants: page.items.map((applicant) =>
 				applicantView({
 					applicant,
 					person: personIn(people, applicant.userId),
@@ -77,6 +89,7 @@ export const listApplicants = tool({
 				}),
 			),
 		};
+		return { output };
 	},
 });
 
@@ -96,7 +109,7 @@ export const getApplicant = tool({
 		});
 		if (applicant === null) throw new ToolError("No such applicant to this job.");
 		const people = await peopleOf([applicant]);
-		return {
+		const output = {
 			...applicantView({
 				applicant,
 				person: personIn(people, applicant.userId),
@@ -108,5 +121,6 @@ export const getApplicant = tool({
 			portfolio: applicant.portfolio,
 			skills: applicant.skills.map((skill) => skillLabel(skill, session.locale)),
 		};
+		return { output };
 	},
 });

@@ -1,13 +1,22 @@
 import { newOrgId, newSha256 } from "@test/fixtures";
 import { candidate, job, type Profile } from "@test/seed";
+import type { OrgId } from "@xhire/common";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
+import { CursorError } from "@/cursor";
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
-import { MAX_MONTHLY_SALARY, type Salary } from "@/schemas/applications";
+import {
+	APPLICANT_SORTS,
+	type Applicant,
+	type ApplicantSort,
+	MAX_MONTHLY_SALARY,
+	type Salary,
+} from "@/schemas/applications";
+import type { Page } from "@/schemas/page";
 
 /** The salary these tests apply with, unless they say otherwise. */
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
@@ -265,6 +274,62 @@ describe("Applications.listForJob and countForJob", () => {
 			[],
 		);
 		expect(await applications.countForJob(other, open.id)).toBe(0);
+	});
+});
+
+/** The ids of a job's applicants in a sort, every page of `limit` read in order. */
+async function paged(orgId: OrgId, jobId: string, sort: ApplicantSort, limit: number) {
+	const ids: string[] = [];
+	let after: string | null = null;
+	do {
+		const page: Page<Applicant> = await applications.pageForJob({
+			orgId,
+			jobId,
+			sort,
+			limit,
+			after,
+		});
+		ids.push(...page.items.map(({ id }) => id));
+		after = page.next;
+	} while (after !== null);
+	return ids;
+}
+
+describe("Applications.pageForJob", () => {
+	it("pages each sort in listForJob's order, each applicant once", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		await applicant(open.id, {
+			experienceYears: null,
+			range: { salaryMin: 30000, salaryMax: 40000 },
+		});
+		await applicant(open.id, { experienceYears: 2, range: { salaryMin: 12000, salaryMax: 20000 } });
+		await applicant(open.id, { experienceYears: 5, range: { salaryMin: 12000, salaryMax: 15000 } });
+		await applicant(open.id, { experienceYears: 2, range: { salaryMin: 12000, salaryMax: 15000 } });
+
+		for (const sort of APPLICANT_SORTS) {
+			const listed = await applications.listForJob({ orgId, jobId: open.id, sort });
+			expect(await paged(orgId, open.id, sort, 1)).toEqual(listed.map(({ id }) => id));
+		}
+		expect(await paged(newOrgId(), open.id, "newest", 2)).toEqual([]);
+	});
+
+	it("refuses a cursor read in another sort", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		await applicant(open.id);
+		await applicant(open.id);
+		const { next } = await applications.pageForJob({
+			orgId,
+			jobId: open.id,
+			sort: "newest",
+			limit: 1,
+			after: null,
+		});
+
+		await expect(
+			applications.pageForJob({ orgId, jobId: open.id, sort: "salary", limit: 1, after: next }),
+		).rejects.toThrow(CursorError);
 	});
 });
 

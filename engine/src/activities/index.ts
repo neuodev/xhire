@@ -11,7 +11,7 @@ export {
 	openAgentSession,
 	runAgentTool,
 	saveAgentEvents,
-	snapshotJob,
+	viewPage,
 } from "@/activities/agent";
 export { loadApplication } from "@/activities/application";
 export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";

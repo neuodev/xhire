@@ -863,7 +863,23 @@
 		"copy": "Copy",
 		"copied": "Copied",
 		"download": "Download",
-		"close": "Close"
+		"close": "Close",
+		"session": {
+			"title": "Inspect the agent session",
+			"command": "Inspect the agent session",
+			"views": {
+				"messages": "Messages",
+				"request": "Request",
+				"events": "Events"
+			},
+			"about": {
+				"messages": "The conversation exactly as the model read it on its latest turn. Tool results are their output only, never what they show the page; approvals and errors are left out; a job you brought in is a context note before your message.",
+				"request": "The whole request the engine sent the model on its latest turn, as it kept it in the bucket: the model, the system prompt, the tools and the messages.",
+				"events": "Everything the database keeps of the session, block by block: messages, thinking, tool calls, tool results with what they show the page, approvals and errors. The panel is drawn from these, and the model's messages are made from them. It can be a step ahead of the latest request."
+			},
+			"none": "The agent hasn't sent a request yet.",
+			"close": "Close"
+		}
 	},
 	"dashboard": {
 		"title": "Jobs",
@@ -883,6 +899,21 @@
 		"title": "Agent",
 		"heading": "What should we get done?",
 		"intro": "The assistant drafts and publishes your jobs, reads their applicants and checks your credit.",
+		"suggestions": {
+			"label": "Ways to start",
+			"job": {
+				"label": "Write a job",
+				"prompt": "We need to write a new job."
+			},
+			"applicants": {
+				"label": "Review applicants",
+				"prompt": "Who are the best applicants on my open jobs?"
+			},
+			"credit": {
+				"label": "Check my credit",
+				"prompt": "How much credit do I have left?"
+			}
+		},
 		"recent": "Recent conversations",
 		"untitled": "New conversation",
 		"conversation": "Conversation",
@@ -904,7 +935,6 @@
 			"week": "Previous 7 days",
 			"older": "Older"
 		},
-		"outdated": "Outdated",
 		"someJob": "a job",
 		"approve": "Approve",
 		"refuse": "Decline",
@@ -912,6 +942,17 @@
 		"failed": "Didn't work",
 		"noLimit": "no limit",
 		"missing": "Still missing: {fields}",
+		"fields": {
+			"role": "Role",
+			"description": "Description",
+			"title": "Title",
+			"instructions": "Instructions",
+			"statement": "Statement"
+		},
+		"diff": {
+			"removed": "Removed: ",
+			"added": "Added: "
+		},
 		"consequences": {
 			"publish-job": "Candidates can apply as soon as it's live, and each stage charges your credit per candidate.",
 			"close-job": "Candidates can't apply anymore, and you can't reopen it. Its applications stay.",
@@ -983,6 +1024,21 @@
 				"done": "Edited the assessment of <b>{role}</b>",
 				"do": "Edit the assessment of <b>{role}</b>"
 			},
+			"find-questions": {
+				"doing": "Looking for coding questions",
+				"done": "Found {count, plural, one {{shown} coding question} other {{shown} coding questions}}",
+				"do": "Look for coding questions"
+			},
+			"choose-question": {
+				"doing": "Choosing a coding question for <b>{role}</b>",
+				"done": "Chose a coding question for <b>{role}</b>",
+				"do": "Choose a coding question for <b>{role}</b>"
+			},
+			"edit-question": {
+				"doing": "Editing the coding question of <b>{role}</b>",
+				"done": "Edited the coding question of <b>{role}</b>",
+				"do": "Edit the coding question of <b>{role}</b>"
+			},
 			"publish-job": {
 				"doing": "Publishing <b>{role}</b>",
 				"done": "Published <b>{role}</b>",
@@ -1010,6 +1066,11 @@
 				"doing": "Checking the credit",
 				"done": "Checked the credit",
 				"do": "Check the credit"
+			},
+			"list-transactions": {
+				"doing": "Reading the credit's movements",
+				"done": "Read {count, plural, one {{shown} credit movement} other {{shown} credit movements}}",
+				"do": "Read the credit's movements"
 			},
 			"unknown": {
 				"doing": "Working on a step",

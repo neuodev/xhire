@@ -44,7 +44,7 @@ const TOOLS: ActivityOptions = {
 	},
 };
 
-export const { openAgentSession, saveAgentEvents, nameAgentSession, snapshotJob, recordUsage } =
+export const { openAgentSession, saveAgentEvents, nameAgentSession, viewPage, recordUsage } =
 	proxyActivities<typeof activities>(DATABASE);
 
 export const { askAgent } = proxyActivities<typeof activities>(THINKING);

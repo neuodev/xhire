@@ -101,7 +101,7 @@ describe("workflows.agent.send", () => {
 		kind: "message",
 		id: applicationId,
 		text: "Publish it",
-		jobId: null,
+		page: { path: "/r/agent", jobId: null },
 	};
 
 	it("hands the session's run the input, starting it under the session's id", async () => {

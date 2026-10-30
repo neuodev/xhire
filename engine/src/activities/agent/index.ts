@@ -4,9 +4,9 @@ import type {
 	StopReason,
 } from "@anthropic-ai/sdk/resources/messages";
 import { safeAsync, type Tokens } from "@xhire/common";
-import { models } from "@xhire/db/node";
-import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
-import type { AgentArgs } from "@xhire/workflows";
+import { CursorError, models } from "@xhire/db/node";
+import type { AgentBlock, AgentEvent, ViewedPage } from "@xhire/db/schemas";
+import type { AgentArgs, AgentPage } from "@xhire/workflows";
 import { z } from "zod";
 
 import { Draft } from "@/agent/draft";
@@ -14,8 +14,8 @@ import { blocksOf, historyOf } from "@/agent/history";
 import { AGENT_MAX_TOKENS, AGENT_MODEL } from "@/agent/model";
 import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
-import { jobSnapshot } from "@/agent/tools/jobs";
-import { ToolError, toClaude } from "@/agent/tools/tool";
+import { STALE } from "@/agent/tools/pages";
+import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
@@ -32,11 +32,8 @@ const JSON_INDENT = 2;
 
 const encoder = new TextEncoder();
 
-/**
- * Where a run starts from: how many events the session has, whether it is named, and the last
- * job the recruiter brought in (null for none).
- */
-export type Opened = { seq: number; named: boolean; job: JobSnapshot | null };
+/** Where a run starts from: how many events the session has, and whether it is named. */
+export type Opened = { seq: number; named: boolean };
 
 /**
  * Opens the session in D1, if web has not already, and says where its events stand, so a new
@@ -56,7 +53,7 @@ export async function openAgentSession({
 		models.agents.events({ sessionId, after: 0 }),
 	]);
 	if (session === null) throw new Error(`Session ${sessionId} is not the recruiter's`);
-	return { seq: lastSeq(events), named: session.title !== null, job: lastJob(events) };
+	return { seq: lastSeq(events), named: session.title !== null };
 }
 
 /** The place of the session's last event; 0 before its first. */
@@ -66,26 +63,24 @@ function lastSeq(events: readonly AgentEvent[]): number {
 	return last.seq;
 }
 
-/** The last job the recruiter brought into the session, as it was then; null for none. */
-function lastJob(events: readonly AgentEvent[]): JobSnapshot | null {
-	const jobs = events.flatMap(({ block }) => (block.kind === "job" ? [block.job] : []));
-	const last = jobs.at(-1);
-	if (last === undefined) return null;
-	return last;
-}
-
 /**
- * The job a message came with, as it is now, for the session to keep with the message; null
- * when it is not the recruiter's organisation's.
+ * The page a message came from, as the session keeps it with the message (ViewedPage): its path,
+ * and its job in a few words, as it is now; null for a page about no job, or one that is not the
+ * recruiter's organisation's.
+ *   { path: "/r/jobs/d20d…", jobId: "d20d…" }
+ *   → { path: "/r/jobs/d20d…", job: { id: "d20d…", role: "Senior Software Engineer", status: "draft" } }
  */
-export async function snapshotJob({
+export async function viewPage({
 	session,
-	jobId,
+	page,
 }: {
 	session: AgentArgs;
-	jobId: string;
-}): Promise<JobSnapshot | null> {
-	return jobSnapshot(session.orgId, jobId);
+	page: AgentPage;
+}): Promise<ViewedPage> {
+	if (page.jobId === null) return { path: page.path, job: null };
+	const job = await models.jobs.get(session.orgId, page.jobId);
+	if (job === null) return { path: page.path, job: null };
+	return { path: page.path, job: { id: job.id, role: job.role, status: job.status } };
 }
 
 /**
@@ -175,13 +170,21 @@ function withBreakpoint(block: ContentBlockParam): ContentBlockParam {
 	return block;
 }
 
-/** What a tool call gave back, as a tool-result keeps it. */
-export type ToolOutcome = { output: z.core.util.JSONType; failed: boolean };
+/**
+ * What a tool call gave back, as a tool-result keeps it: what the model reads, what only the page
+ * shows (left out when the tool gave none), and whether it failed.
+ */
+export type ToolOutcome = {
+	output: z.core.util.JSONType;
+	display?: z.core.util.JSONType;
+	failed: boolean;
+};
 
 /**
  * Runs one of the model's tool calls, as the recruiter, within their organisation. An unknown
- * tool, an input the tool's schema refuses, and a ToolError (no such job, not a draft) are the
- * model's to read and act on, so they come back failed; anything else (D1 unreachable) throws,
+ * tool, an input the tool's schema refuses, a ToolError (no such job, not a draft) and a cursor
+ * that is not its list's (CursorError) are the model's to read and act on, so they come back
+ * failed; anything else (D1 unreachable) throws,
  * for Temporal to try again. `id` is the workflow's, the same on every attempt.
  */
 export async function runAgentTool({
@@ -200,10 +203,17 @@ export async function runAgentTool({
 	const parsed = found.input.safeParse(input);
 	if (!parsed.success) return { output: z.prettifyError(parsed.error), failed: true };
 	const result = await safeAsync(() => found.run({ session, id }, parsed.data));
-	if (result.succeeded()) return { output: asJson(result.unwrap()), failed: false };
+	if (result.succeeded()) return outcomeOf(result.unwrap());
 	const error = result.error();
 	if (error instanceof ToolError) return { output: error.message, failed: true };
+	if (error instanceof CursorError) return { output: STALE, failed: true };
 	throw error;
+}
+
+/** A tool's reply as a result keeps it, as JSON; its display left out when it has none. */
+function outcomeOf({ output, display }: Reply<unknown>): ToolOutcome {
+	if (display === undefined) return { output: asJson(output), failed: false };
+	return { output: asJson(output), display: asJson(display), failed: false };
 }
 
 /** What a tool returned, as JSON: fields it left undefined are dropped, as JSON drops them. */

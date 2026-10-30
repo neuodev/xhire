@@ -1,7 +1,7 @@
 import { renderInEnglish } from "@test/intl";
 import { describe, expect, it } from "vitest";
 
-import { Markdown } from "@/components/common/markdown";
+import { MARK_CLOSE, MARK_OPEN, Markdown } from "@/components/common/markdown";
 
 /** The value as Markdown renders it, in the field look. */
 function render(value: string): string {
@@ -24,6 +24,22 @@ describe("Markdown", () => {
 	it("opens links in a new tab, telling the site nothing of ours", () => {
 		expect(render("[xhire](https://xhire.net)")).toContain(
 			'<a href="https://xhire.net" target="_blank" rel="noopener noreferrer nofollow">xhire</a>',
+		);
+	});
+
+	it("marks the runs between the marks in the class asked for, across bold, leaving bold bold", () => {
+		const value = `around ${MARK_OPEN}six${MARK_CLOSE} **years of ${MARK_OPEN}Go**, today${MARK_CLOSE}.`;
+
+		expect(renderInEnglish(<Markdown value={value} marked="shade" />)).toBe(
+			'<div class="editor text-body-md text-ink"><p dir="auto">around <mark class="shade">six</mark> <strong>years of <mark class="shade">Go</mark></strong><mark class="shade">, today</mark>.</p></div>',
+		);
+	});
+
+	it("leaves the marks' syntax around Markdown's own as it reads, an empty run drawing nothing", () => {
+		const value = `around ${MARK_OPEN}**${MARK_CLOSE}five years${MARK_OPEN}**${MARK_CLOSE} of`;
+
+		expect(renderInEnglish(<Markdown value={value} marked="shade" />)).toContain(
+			"around <strong>five years</strong> of",
 		);
 	});
 

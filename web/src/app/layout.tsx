@@ -80,6 +80,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * candidate to their side, a recruiter without a company to onboarding, and, until launch,
  * one with a company but no early access to the waitlist (see auth/access.ts).
  * Candidates sign up from a job, and go back to it.
+ *
+ * <body> lets its own attributes differ from what the server rendered (suppressHydrationWarning):
+ * browser extensions mark it before React loads (Grammarly adds data-gr-ext-installed), which
+ * would otherwise fail hydration on every page. React ignores only <body>'s attributes, so a
+ * mismatch anywhere inside the page is still reported.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
 	/**
@@ -102,7 +107,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 			data-scroll-behavior="smooth"
 			className={`${rubik.variable} ${geistMono.variable}`}
 		>
-			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
+			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased" suppressHydrationWarning>
 				<ClerkProvider
 					localization={await clerkLocalization(locale)}
 					appearance={clerkAppearance}

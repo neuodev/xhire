@@ -37,23 +37,38 @@ export const AGENT_SIGNAL = "agent-input";
 /** The longest message a recruiter can send, in characters: about four pages. */
 export const MAX_MESSAGE_LENGTH = 10_000;
 
+/** The longest page path a message carries, in characters: ours are well under 100. */
+export const MAX_PATH_LENGTH = 300;
+
 /**
- * A message the recruiter writes: under an id of its own, the text, and the job they were looking
- * at (null for none). It travels as an input of kind "message" (AgentInputSchema).
+ * The page the recruiter was on as they wrote: its path, and the job it is about, if any (a job's
+ * page, its tabs, its applicants), checked by web to be their organisation's. The model reads it
+ * as where they are, so "this job" and "here" mean something; nothing of it shows in the chat.
+ *   { path: "/r/jobs/d20d…/assessment", jobId: "d20d…" };  { path: "/r/billing", jobId: null }
+ */
+export const AgentPageSchema = z.strictObject({
+	path: z.string().startsWith("/").max(MAX_PATH_LENGTH),
+	jobId: z.uuid().nullable(),
+});
+
+export type AgentPage = z.infer<typeof AgentPageSchema>;
+
+/**
+ * A message the recruiter writes: under an id of its own, the text, and the page they wrote it
+ * on. It travels as an input of kind "message" (AgentInputSchema).
  */
 export const AgentMessageSchema = z.strictObject({
 	id: z.uuid(),
 	text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
-	jobId: z.uuid().nullable(),
+	page: AgentPageSchema,
 });
 
 /**
  * What the recruiter sends the session, one kind per input:
  * - message: something they wrote, under an id of its own, so a retried request is taken once,
- *   and the job they were looking at as they wrote it (a draft's page), checked by web to be
- *   their organisation's; null from a page about no job. The session keeps that job as an event
- *   of its own before the message: the page shows it as a card, the model reads it as what
- *   "this job" means.
+ *   and the page they wrote it on (AgentPageSchema). The session keeps that page with the
+ *   message, in a few words (the path, and the job's id, title and status), which the model
+ *   reads before it; the chat shows none of it.
  * - decision: their answer to a tool call that waits for them (AGENT_CONFIRM_TOOLS).
  */
 export const AgentInputSchema = z.discriminatedUnion("kind", [

@@ -1,13 +1,17 @@
 /**
- * The assessments that fit a job best, from the words its role and skills share with each
- * assessment's title, focus, category and tags. A "Senior backend engineer" asking for Go and
- * PostgreSQL looks for "senior", "backend", "go" and "postgresql", and fits a hard assessment best.
+ * The assessments that fit a job best, ranked by the database: by the words its role and skills
+ * share with each assessment's title, focus, category and tags. A "Senior backend engineer"
+ * asking for Go and PostgreSQL looks for "senior", "backend", "go" and "postgresql", and fits a
+ * hard assessment best. Assessments.suggested() pages through them.
  */
+
+import { type RawBuilder, sql } from "kysely";
+import { z } from "zod";
 
 import type { AssessmentSummary } from "@/schemas/assessments";
 import type { Job, JobDetails } from "@/schemas/jobs";
 
-/** The most assessments suggested for a job. */
+/** How many suggestions the Assessment step shows, the best first. */
 export const SUGGESTIONS = 3;
 
 /** Words so common in roles and assessments that they would match almost every one. */
@@ -40,40 +44,72 @@ const DIFFICULTY: Record<
 /** What a job is matched by. */
 export type JobTerms = Pick<JobDetails, "role" | "seniority" | "skills">;
 
-/** The distinct words in these texts, less the generic ones: "Full-stack (React)" → full, stack, react. */
-function words(texts: readonly (string | null)[]): Set<string> {
-	const all = texts
+/**
+ * The words a job is matched by: the distinct Latin words and numbers of its role and its skills'
+ * English names, in lower case, less the generic ones.
+ *   "Senior Full-stack engineer", skills ["React"] → senior, full, stack, react
+ */
+export function wantedWords(job: JobTerms): string[] {
+	const all = [job.role, ...job.skills.map((skill) => skill.name.en)]
 		.filter((text) => text !== null)
 		.flatMap((text) => text.toLowerCase().split(/[^a-z0-9]+/));
-	return new Set(all.filter((word) => word !== "" && !GENERIC.has(word)));
+	return [...new Set(all.filter((word) => word !== "" && !GENERIC.has(word)))];
 }
 
 /**
- * The ids of the assessments that fit the job best, at most SUGGESTIONS: the custom ones first,
- * then by the job's words each matches, a difficulty fitting its seniority, and quality.
- * One that matches none of its words is never suggested, so a job with no role or skills yet
- * gets none.
+ * The punctuation our titles, focuses, categories and tags hold (tags are JSON text, hence the
+ * quotes, brackets and commas), which ends a word as a space does.
  */
-export function suggest(assessments: readonly AssessmentSummary[], job: JobTerms): string[] {
-	const wanted = [...words([job.role, ...job.skills.map((skill) => skill.name.en)])];
+const PUNCTUATION = ["-", '"', "[", "]", ",", "(", ")", ".", "/", ":", "&", "+", "#", "'", "_"];
+
+/**
+ * The text an assessment is matched in: its title, focus, category and tags in lower case, its
+ * punctuation turned into spaces, with a space at each end, so a whole word is " word " in it.
+ * The marks are written into the SQL (sql.lit), not bound: a ranked query repeats this text in
+ * its select, filter and order, and D1 binds at most 100 values a statement.
+ *   "Go worker pool", …, ["rest-api"] → ' go worker pool … rest api '
+ */
+const WORDS: RawBuilder<string> = PUNCTUATION.reduce(
+	(text, mark) => sql<string>`replace(${text}, ${sql.lit(mark)}, ' ')`,
+	sql<string>`' ' || lower(title || ' ' || focus || ' ' || coalesce(category, '') || ' ' || tags) || ' '`,
+);
+
+/**
+ * How an assessment ranks for a job, as SQL, each the higher the better:
+ *   own      1 for the company's own, 0 for ours: its own come first
+ *   matches  how many of the job's words it holds, whole: "go" matches "Go worker pool", not "Gopher"
+ *   fits     1 when its difficulty fits the job's seniority (DIFFICULTY), else 0
+ *   worth    a curated one's quality, 1 to 5; 0 for a custom one, which `own` already sets apart
+ * One holding none of the job's words is never suggested (matches > 0), so a job with no role or
+ * skills yet gets none. A word is written into the SQL (sql.lit) as WORDS's marks are: it is only
+ * Latin letters and digits (wantedWords), so it can't break out of its quotes.
+ *   job "Go developer", skills ["Redis"] → matches = (' go … ' LIKE '% go %') + (… LIKE '% redis %')
+ */
+export function rankOf(job: JobTerms) {
 	const difficulty = job.seniority === null ? null : DIFFICULTY[job.seniority];
-	return assessments
-		.map((assessment) => {
-			const { id, kind, title, focus, category, tags, quality } = assessment;
-			const found = words([title, focus, category, tags].flat());
-			return {
-				id,
-				own: Number(kind === "custom"),
-				matches: wanted.filter((word) => found.has(word)).length,
-				fits: Number(difficulty !== null && assessment.difficulty === difficulty),
-				// Only curated assessments have a quality, and custom ones sort apart from them.
-				quality: quality ?? 0,
-			};
-		})
-		.filter(({ matches }) => matches > 0)
-		.sort(
-			(a, b) => b.own - a.own || b.matches - a.matches || b.fits - a.fits || b.quality - a.quality,
-		)
-		.slice(0, SUGGESTIONS)
-		.map(({ id }) => id);
+	return {
+		own: sql<number>`(kind = 'custom')`,
+		matches: sql.join(
+			wantedWords(job).map((word) => sql<number>`(${WORDS} LIKE ${sql.lit(`% ${word} %`)})`),
+			sql` + `,
+		),
+		fits: sql<number>`coalesce(difficulty = ${sql.lit(difficulty)}, 0)`,
+		worth: sql<number>`coalesce(quality, 0)`,
+	};
 }
+
+/**
+ * Where a page of suggestions ends, as its cursor keeps it: the last one's rank (rankOf) and its
+ * place among equals, newest first, then by id.
+ */
+export const SuggestionCursorSchema = z.strictObject({
+	own: z.int(),
+	matches: z.int(),
+	fits: z.int(),
+	worth: z.int(),
+	createdAt: z.int(),
+	id: z.uuid(),
+});
+
+/** See SuggestionCursorSchema. */
+export type SuggestionCursor = z.infer<typeof SuggestionCursorSchema>;

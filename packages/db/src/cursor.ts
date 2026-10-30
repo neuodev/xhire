@@ -1,3 +1,5 @@
+import { safe } from "@xhire/common";
+import { type RawBuilder, type SqlBool, sql } from "kysely";
 import type { z } from "zod";
 
 import type { Page } from "@/schemas/page";
@@ -14,12 +16,47 @@ export function encodeCursor(keys: Record<string, string | number>): string {
 	return btoa(JSON.stringify(keys));
 }
 
-/** A cursor's sort keys, as `schema` reads them; throws on one that is not a cursor of its list. */
+/** A cursor that is not one of its list's: not base64, not JSON, or not its list's keys. */
+export class CursorError extends Error {}
+
+/**
+ * A cursor's sort keys, as `schema` reads them; a CursorError for one that is not a cursor of its
+ * list, so a caller can tell it from a failure worth retrying.
+ */
 export function decodeCursor<Schema extends z.ZodType>(
 	schema: Schema,
 	cursor: string,
 ): z.infer<Schema> {
-	return schema.parse(JSON.parse(atob(cursor)));
+	const decoded = safe(() => schema.parse(JSON.parse(atob(cursor))));
+	if (!decoded.succeeded()) throw new CursorError(`Not a cursor of this list: ${cursor}`);
+	return decoded.unwrap();
+}
+
+/**
+ * An order a list pages in, as the SQL expressions it sorts by, key by key, each ascending: a key
+ * that sorts descending is negated (`-created_at` puts the newest first), and the last is the id,
+ * so every row has one place.
+ */
+export type OrderKeys = readonly RawBuilder<unknown>[];
+
+/**
+ * The rows that come after a place in an order (OrderKeys): those whose keys, taken together as
+ * one row value, are greater than the place's values, given in the keys' order. SQLite compares
+ * row values key by key, as a dictionary orders words: the first key that differs decides, and
+ * the keys after it are not read.
+ *   keys (kind = 'curated', -created_at, id), place (0, -900, "b"):
+ *   (0, -800, "a") → after: -800 > -900, an older one
+ *   (0, -900, "c") → after: only the id differs, and "c" > "b"
+ *   (1, -950, "a") → after: 1 > 0, the first key decides
+ */
+export function placedAfter(keys: OrderKeys, values: readonly (string | number)[]) {
+	return sql<SqlBool>`(${sql.join([...keys])}) > (${sql.join([...values])})`;
+}
+
+/** Sorts a query by an order's keys (OrderKeys), key by key: `.$call(orderedBy(keys))`. */
+export function orderedBy(keys: OrderKeys) {
+	return <Query extends { orderBy(key: RawBuilder<unknown>): Query }>(query: Query): Query =>
+		keys.reduce((ordered, key) => ordered.orderBy(key), query);
 }
 
 /**

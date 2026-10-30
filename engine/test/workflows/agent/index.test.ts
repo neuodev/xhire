@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { session } from "@test/agent/fixtures";
-import type { AgentBlock, AgentEvent, JobSnapshot, ModelUsage } from "@xhire/db/schemas";
+import type { AgentBlock, AgentEvent, ModelUsage, ViewedPage } from "@xhire/db/schemas";
 import {
 	AGENT_SIGNAL,
 	AGENT_WORKFLOW,
@@ -43,24 +43,10 @@ afterAll(async () => {
 /** The draft's id. */
 const JOB_ID = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
 
-/** The draft the recruiter is looking at, as snapshotJob reads it. */
-const DRAFT: JobSnapshot = {
-	id: JOB_ID,
-	status: "draft",
-	role: "Staff Engineer",
-	description: null,
-	seniority: null,
-	employmentType: null,
-	workplace: null,
-	location: null,
-	skills: [],
-	budget: {
-		"candidate-analysis": null,
-		"screening-interview": null,
-		assessment: null,
-		"technical-interview": null,
-	},
-	link: null,
+/** The draft's page, as viewPage describes it. */
+const VIEWED: ViewedPage = {
+	path: `/r/jobs/${JOB_ID}`,
+	job: { id: JOB_ID, role: "Staff Engineer", status: "draft" },
 };
 
 /** A turn of the model's: these blocks, having read 100 tokens and written 20. */
@@ -82,9 +68,10 @@ function calls(tool: string, n: number, input: object = {}): AgentAnswer {
 	return turn({ kind: "tool-call", callId: `toolu_0${n}`, tool, input: { ...input } });
 }
 
-/** A message from the recruiter, on the job's page when one is given. */
+/** A message from the recruiter, on the job's page when one is given, else the agent's. */
 function message(text: string, jobId: string | null = null): AgentInput {
-	return { kind: "message", id: crypto.randomUUID(), text, jobId };
+	const page = jobId === null ? { path: "/r/agent", jobId } : { path: `/r/jobs/${jobId}`, jobId };
+	return { kind: "message", id: crypto.randomUUID(), text, page };
 }
 
 /**
@@ -101,19 +88,19 @@ function stub(answers: (AgentAnswer | Error)[]) {
 		| "openAgentSession"
 		| "saveAgentEvents"
 		| "nameAgentSession"
-		| "snapshotJob"
+		| "viewPage"
 		| "recordUsage"
 		| "askAgent"
 		| "runAgentTool"
 	> = {
-		openAgentSession: async () => ({ seq: 0, named: false, job: null }),
+		openAgentSession: async () => ({ seq: 0, named: false }),
 		saveAgentEvents: async (saved) => {
 			events.push(...saved);
 		},
 		nameAgentSession: async ({ title }) => {
 			titles.push(title);
 		},
-		snapshotJob: async () => DRAFT,
+		viewPage: async ({ page }) => (page.jobId === null ? { path: page.path, job: null } : VIEWED),
 		recordUsage: async (rows) => {
 			usage.push(...rows);
 		},
@@ -240,22 +227,25 @@ describe("the agent workflow", () => {
 		});
 	});
 
-	it("brings in the job the recruiter is looking at, once while it is unchanged", async () => {
+	it("keeps each message with the page it was written on, and no job of its own", async () => {
 		const { activities, events } = stub([says("Sure."), says("Done.")]);
 
 		await run(activities, message("Fill this job in", JOB_ID), async (handle) => {
-			await until(() => events.length === 3);
+			await until(() => events.length === 2);
 			await handle.signal(AGENT_SIGNAL, message("And the skills", JOB_ID));
-			await until(() => events.length === 5);
+			await until(() => events.length === 4);
 
 			expect(kinds(events)).toEqual([
-				"job",
 				"user-message: Fill this job in",
 				"assistant-message: Sure.",
 				"user-message: And the skills",
 				"assistant-message: Done.",
 			]);
-			expect(events.at(0)?.block).toEqual({ kind: "job", job: DRAFT });
+			expect(events.at(0)?.block).toEqual({
+				kind: "user-message",
+				text: "Fill this job in",
+				page: VIEWED,
+			});
 		});
 	});
 
@@ -302,9 +292,9 @@ describe("the agent workflow", () => {
 			expect(ran).toEqual([]);
 
 			await handle.signal(AGENT_SIGNAL, { kind: "decision", callId: "toolu_01", approved: true });
-			await until(() => events.length === 6);
+			await until(() => events.length === 5);
 
-			expect(kinds(events).slice(2)).toEqual([
+			expect(kinds(events).slice(1)).toEqual([
 				"tool-call: publish-job",
 				"decision: true",
 				'tool-result: {"ok":true}',

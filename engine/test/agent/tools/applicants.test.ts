@@ -49,10 +49,11 @@ describe("list-applicants", () => {
 		const { context, jobId, applicationId, userId } = await applied();
 		const fetch = clerkKnows(userId);
 
-		const listed = await listApplicants.run(context, { jobId, sort: "newest" });
+		const { output: listed } = await listApplicants.run(context, { jobId, sort: "newest" });
 
 		expect(listed).toEqual({
 			total: 1,
+			next: null,
 			applicants: [
 				{
 					applicationId,
@@ -74,9 +75,10 @@ describe("list-applicants", () => {
 		const { context, jobId } = await applied();
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
 
-		const listed = await listApplicants.run(context, { jobId, sort: "experience" });
+		const { output: listed } = await listApplicants.run(context, { jobId, sort: "experience" });
 
 		expect(listed.applicants.at(0)).toMatchObject({ name: null, email: null });
+		expect(listed.next).toBeNull();
 		await expect(
 			listApplicants.run(
 				{ session: session(), id: crypto.randomUUID() },
@@ -91,7 +93,7 @@ describe("get-applicant", () => {
 		const { context, jobId, applicationId, userId } = await applied("ar");
 		clerkKnows(userId);
 
-		const applicant = await getApplicant.run(context, { jobId, applicationId });
+		const { output: applicant } = await getApplicant.run(context, { jobId, applicationId });
 
 		expect(applicant).toMatchObject({
 			applicationId,
