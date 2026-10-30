@@ -19,11 +19,36 @@
 	--canvas-elevated: light-dark(#ffffff, #111111);
 	--hairline: light-dark(#ebebeb, #2e2e2e);
 	--hairline-soft: light-dark(#f2f2f2, #1a1a1a);
+	/* The app's shell, as Linear's (DESIGN.md §2 Surfaces, §6 Layout): the page and the sidebar on
+	   "app", lch(94.44 0.5 282) in light, lch(2.595 0.4 272) in dark; the main panel a step up
+	   on "bg-primary", lch(97.94) and lch(5.52), edged by a 0.5px line ("panel / card edge",
+	   lch(89.84 0 282) and lch(13.08 1.48 272)), which also rules its header and toolbars. */
+	--app: light-dark(lch(94.44% 0.5 282), lch(2.595% 0.4 272));
+	--panel: light-dark(lch(97.94% 0.5 282), lch(5.52% 0.4 272));
+	--panel-edge: light-dark(lch(89.84% 0 282), lch(13.08% 1.48 272));
+	/* A sidebar item (DESIGN.md §2 "nav hover / active", "sidebar" text): its text grey, lch(37.776
+	   1.25 282) in light, lch(60.621 1.2 272) in dark; filled while hovered, lch(91.64) and
+	   lch(8.445), and while its page is shown, lch(89.54) and lch(13.845). */
+	--sidebar-text: light-dark(lch(37.776% 1.25 282), lch(60.621% 1.2 272));
+	--nav-hover: light-dark(lch(91.64% 0.5 282), lch(8.445% 1.3 272));
+	--nav-active: light-dark(lch(89.54% 0.5 282), lch(13.845% 1.3 272));
+	/* A view tab, a toolbar's chips and a job's tabs alike (DESIGN.md §2 "tab active / inactive"):
+	   filled while not current, lch(99.997 0.5 282) in light, lch(10.149 0.593 272) in dark, then
+	   ghost-hover while hovered; the current one lch(93.483 0.5 282) and lch(16.706 0.979 272). */
+	--tab: light-dark(lch(99.997% 0.5 282), lch(10.149% 0.593 272));
+	--tab-active: light-dark(lch(93.483% 0.5 282), lch(16.706% 0.979 272));
+	/* A list's row while hovered (DESIGN.md §2 "bg-quaternary / row hover"): lch(94.44 0.5 282)
+	   in light, lch(9.345 0.85 272) in dark, a step off the panel. */
+	--row-hover: light-dark(lch(94.44% 0.5 282), lch(9.345% 0.85 272));
+	/* A list's group header (DESIGN.md §2 "group header"): lch(94.44 0.5 282) in light, lch(9.232
+	   0.85 272) in dark, a shade lighter at its start (lch(94.557) and lch(10.756)), fading in. */
+	--group: light-dark(lch(94.44% 0.5 282), lch(9.232% 0.85 272));
+	--group-start: light-dark(lch(94.557% 0.489 281.999), lch(10.756% 0.757 271.994));
 	/* A card on the page's panel (a document's properties), set apart as Linear's are (DESIGN.md
-	   §2, §14): a step off the panel's surface, in dark Linear's raised lch(9.232 0.85 272) on
-	   the panel's near-black; and edged by a 0.5px ring of the text's colour at 8%, never a
-	   solid 1px border (shadow-card). */
-	--card: light-dark(#fafafa, lch(9.232% 0.85 272));
+	   §2 "raised", §14): white in light on the panel's lch(97.94), lch(9.232 0.85 272) in dark on
+	   its near-black; and edged by a 0.5px ring of the text's colour at 8%, never a solid 1px
+	   border (shadow-card). */
+	--card: light-dark(lch(100% 0 282), lch(9.232% 0.85 272));
 	--card-ring: light-dark(lch(0% 0 0 / 0.088), lch(100% 0 0 / 0.083));
 	/* A select's field, as Linear's (DESIGN.md §2, Surfaces "select"; §7, Select): a step lighter
 	   than a card it sits on, white in light, lch(13.861 1.139 272) in dark; edged by the 0.5px
@@ -137,6 +162,24 @@
 	--color-scrim: var(--scrim);
 	--color-chip: var(--chip);
 	--shadow-chip: 0 0 0 0.5px var(--chip-ring);
+	--color-app: var(--app);
+	--color-panel: var(--panel);
+	--color-panel-edge: var(--panel-edge);
+	--color-sidebar-text: var(--sidebar-text);
+	--color-nav-hover: var(--nav-hover);
+	--color-nav-active: var(--nav-active);
+	--color-row-hover: var(--row-hover);
+	--color-tab: var(--tab);
+	--color-tab-active: var(--tab-active);
+	--color-group: var(--group);
+	--color-group-start: var(--group-start);
+	/* Linear's --shadow-low (DESIGN.md §4), under the main panel; its layers differ by theme, so,
+	   as --shadow-modal, each theme's are in its colour and the other's transparent: in light a
+	   soft 3px drop and a 1px edge, in dark a 1px spread at 30%. */
+	--shadow-low:
+		0 3px 6px -2px light-dark(lch(0% 0 0 / 0.02), transparent),
+		0 1px 1px 0 light-dark(lch(0% 0 0 / 0.04), transparent),
+		0 0.5px 1px 1px light-dark(transparent, lch(0% 0 0 / 0.3));
 	/* Linear's --shadow-modal (DESIGN.md §4), whose layers differ by theme: each theme's own
 	   layers in its colour, the other's transparent, so one list serves both. The 0 1px 1px
 	   layer is in both, at 4% in light and 12.5% in dark. */

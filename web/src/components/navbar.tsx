@@ -1,4 +1,5 @@
 import { cx } from "class-variance-authority";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -30,15 +31,15 @@ export function Navbar({ crumbs, children }: { crumbs: readonly Crumb[]; childre
 }
 
 /**
- * The bar itself, the navbar and its skeleton alike: Linear's 44px header (DESIGN.md §6), its
- * hairline under it. What sticks under it (a list's group row, a document's properties) sits at
- * its height, top-11.
+ * The bar itself, the navbar and its skeleton alike: Linear's 44px header (DESIGN.md §6), on the
+ * panel's surface, its 0.5px rule under it in the panel's edge colour. What sticks under it (a
+ * list's group row, a document's properties) sits at its height, top-11.
  */
 const BAR =
-	"sticky top-0 z-10 flex h-11 shrink-0 items-center justify-between gap-4 border-b border-hairline bg-canvas-elevated px-6";
+	"sticky top-0 z-10 flex h-11 shrink-0 items-center justify-between gap-4 border-b-[0.5px] border-panel-edge bg-panel px-6";
 
-/** The row of crumbs, the navbar and its skeleton alike. */
-const CRUMBS = "flex min-w-0 items-center gap-2 text-body-md";
+/** The row of crumbs, the navbar and its skeleton alike: Linear's breadcrumb, 13px in weight 500. */
+const CRUMBS = "flex min-w-0 items-center gap-2 text-ui-label";
 
 /**
  * The navbar while its page loads, drawn as the navbar is: the same bar, and its crumbs with
@@ -47,7 +48,7 @@ const CRUMBS = "flex min-w-0 items-center gap-2 text-body-md";
  * name) is a skeleton in its place, null.
  *
  *   <NavbarSkeleton crumbs={[{ label: t("sidebar.jobs") }, null, null]} />
- *   Jobs / ▭▭▭▭ / ▭▭▭▭
+ *   Jobs › ▭▭▭▭ › ▭▭▭▭
  */
 export function NavbarSkeleton({
 	crumbs,
@@ -74,6 +75,7 @@ function CrumbSkeletons({ crumbs }: { crumbs: readonly (Crumb | null)[] }) {
 	));
 }
 
+/** One crumb while its page loads, the chevron after it unless it is the last. */
 function CrumbSkeleton({ crumb, last }: { crumb: Crumb | null; last: boolean }) {
 	return (
 		<li className="flex min-w-0 items-center gap-2">
@@ -93,6 +95,7 @@ function CrumbSkeletonLabel({ crumb, last }: { crumb: Crumb | null; last: boolea
 	);
 }
 
+/** One crumb of the trail, the chevron after it unless it is the last. */
 function CrumbItem({ crumb, last }: { crumb: Crumb; last: boolean }) {
 	return (
 		<li className="flex min-w-0 items-center gap-2">
@@ -102,6 +105,10 @@ function CrumbItem({ crumb, last }: { crumb: Crumb; last: boolean }) {
 	);
 }
 
+/**
+ * A crumb's label: the page itself (the last) and a crumb with nowhere to go as text in ink, the
+ * page marked current; any other a link back to its page, in grey until hovered.
+ */
 function CrumbLabel({ crumb, last }: { crumb: Crumb; last: boolean }) {
 	if (last || crumb.href === undefined)
 		return (
@@ -116,11 +123,11 @@ function CrumbLabel({ crumb, last }: { crumb: Crumb; last: boolean }) {
 	);
 }
 
+/**
+ * The chevron after a crumb, as Linear's breadcrumb (DESIGN.md §6), pointing toward the crumb
+ * after it: right in English, left in Arabic; none after the last.
+ */
 function Separator({ show }: { show: boolean }) {
 	if (!show) return null;
-	return (
-		<span aria-hidden className="text-faint">
-			/
-		</span>
-	);
+	return <ChevronRight aria-hidden className="size-3.5 shrink-0 text-faint rtl:rotate-180" />;
 }

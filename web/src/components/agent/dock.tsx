@@ -27,6 +27,7 @@ import { ariaShortcut, isShortcut, type Keys, ShortcutHint } from "@/components/
 import { ResizeHandle } from "@/components/common/resize";
 import { Skeleton } from "@/components/common/skeleton";
 import { Tooltip } from "@/components/common/tooltip";
+import { PANEL_LOOK } from "@/components/shell";
 import { useLatest } from "@/hooks/latest";
 import { AGENT_OPEN_COOKIE, agentPanelState } from "@/panes/config";
 import { keepCookie } from "@/panes/cookie";
@@ -243,11 +244,10 @@ const PANEL_FRAME =
 	"flex w-0 shrink-0 justify-end overflow-hidden transition-[width] duration-300 ease-spring [--agent-shown:min(var(--agent-width),100vw)] motion-reduce:transition-none data-[open=true]:w-(--agent-shown) md:data-[open=true]:w-[calc(var(--agent-shown)+0.5rem)] [:root[data-resizing]_&]:transition-none";
 
 /**
- * The panel itself: a raised panel as the page's, rounded and edged with a hairline when wide,
- * resized by its start edge, the one facing the page (PanelEdge).
+ * The panel itself: a main panel as the page's (shell.tsx, PANEL_LOOK), its corners, edge and
+ * shadow when wide, resized by its start edge, the one facing the page (PanelEdge).
  */
-const PANEL =
-	"flex w-(--agent-shown) shrink-0 flex-col overflow-hidden bg-canvas-elevated md:mt-2 md:me-2 md:rounded-lg md:border md:border-hairline";
+const PANEL = `flex w-(--agent-shown) shrink-0 flex-col overflow-hidden md:mt-2 md:me-2 ${PANEL_LOOK}`;
 
 /**
  * The agent's panel, at the page's end in the shell (Shell's `panel`), as Linear's agent opens
@@ -386,7 +386,7 @@ function fresh(): Docked {
 function PanelHeader() {
 	const t = useTranslations("agent");
 	return (
-		<header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline ps-4 pe-3">
+		<header className="flex h-11 shrink-0 items-center gap-2 border-b-[0.5px] border-panel-edge ps-4 pe-3">
 			<AgentCursor className="size-3.5 shrink-0 text-ink" />
 			<h2 className="min-w-0 truncate text-ui-label text-ink">{t("title")}</h2>
 			<span className="ms-auto flex shrink-0 items-center gap-2">
