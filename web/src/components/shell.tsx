@@ -27,7 +27,9 @@ export const PANEL_LOOK =
  * rounded element does not clip its own. That element is positioned (relative) so that what the
  * page positions absolutely, such as an sr-only input, is placed in it and scrolls with it: with
  * no positioned ancestor, such an element would be placed on the document, past the screen, and
- * stretch the document itself into a band of empty space below the shell.
+ * stretch the document itself into a band of empty space below the shell. It lays the page out
+ * as a column, so a part that fills the rest of it (flex-1, a document under its 44px navbar)
+ * ends at the panel's foot instead of overflowing it by the navbar's height.
  */
 export function Shell({
 	sidebar,
@@ -52,7 +54,7 @@ export function Shell({
 							bar === undefined && "md:mb-2",
 						)}
 					>
-						<div className="relative h-full overflow-y-auto">{children}</div>
+						<div className="relative flex h-full flex-col overflow-y-auto">{children}</div>
 					</main>
 					{panel}
 				</div>

@@ -39,7 +39,8 @@ type Editing = {
 /**
  * The page: `header` over the document (a draft's steps, its actions), the document's parts in a
  * centred column, and its properties beside them. Without properties their column stays empty, so
- * a draft's step without any (an empty one) keeps its column where the others have it.
+ * a draft's step without any (an empty one) keeps its column where the others have it. It fills
+ * the page under its navbar (flex-1 in the shell's column), so a short one doesn't scroll.
  */
 export function Document({
 	header,
@@ -51,7 +52,7 @@ export function Document({
 	children: ReactNode;
 }) {
 	return (
-		<div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
+		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
 			<article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
 				<Header>{header}</Header>
 				{children}
@@ -104,7 +105,7 @@ export function DocumentTitle(props: Part<{ id?: string; maxLength?: number }>) 
 /**
  * The text under the title, in Markdown: the editor while editable, the text as it reads otherwise.
  * `images` keeps the images in it while it is edited. The editor fills the document's column
- * down to the page's foot (the page is at least the screen's height, Document), its notes under
+ * down to the page's foot (Document fills the page under its navbar), its notes under
  * it, so clicking anywhere under the text writes in it.
  */
 export function DocumentBody(props: Part<{ images?: boolean }>) {
