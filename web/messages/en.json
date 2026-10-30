@@ -1324,20 +1324,22 @@
 				"body": "A one-hour live video interview with our assistant on the job's technical work."
 			}
 		},
-		"submission": {
-			"title": "Submission",
-			"label": "GitHub repository",
-			"about": "Submission rules",
-			"placeholder": "https://github.com/galal/rate-limiter",
-			"hint": "Public, up to {max} MB. It can't be changed once submitted.",
-			"submit": "Submit",
-			"submitted": "You submitted <repo>{repository}</repo> on {date}.",
-			"errors": {
-				"invalid": "This isn't a GitHub repository link.",
-				"notFound": "The repository is private or doesn't exist.",
-				"tooLarge": "The repository is larger than {max} MB.",
-				"limited": "GitHub isn't answering right now. Try again in a few minutes.",
-				"failed": "We couldn't submit it. Try again."
+		"assessment": {
+			"submission": {
+				"title": "Submission",
+				"label": "GitHub repository",
+				"about": "Submission rules",
+				"placeholder": "https://github.com/galal/rate-limiter",
+				"hint": "Public, up to {max} MB. It can't be changed once submitted.",
+				"submit": "Submit",
+				"submitted": "You submitted <repo>{repository}</repo> on {date}.",
+				"errors": {
+					"invalid": "This isn't a GitHub repository link.",
+					"notFound": "The repository is private or doesn't exist.",
+					"tooLarge": "The repository is larger than {max} MB.",
+					"limited": "GitHub isn't answering right now. Try again in a few minutes.",
+					"failed": "We couldn't submit it. Try again."
+				}
 			}
 		}
 	},

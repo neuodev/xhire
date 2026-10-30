@@ -10,16 +10,16 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 		company: "Xhire",
 		link: "https://xhire.net/c/applications/01JZ8Q3K7M/interview/screening",
 	},
-	assessment: {
-		template: "assessment",
+	"assessment-invitation": {
+		template: "assessment-invitation",
 		locale: "en",
 		name: "Galal",
 		role: "Senior Backend Engineer",
 		company: "Xhire",
 		link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
 	},
-	reminder: {
-		template: "reminder",
+	"assessment-reminder": {
+		template: "assessment-reminder",
 		locale: "en",
 		name: "Galal",
 		role: "Senior Backend Engineer",
@@ -27,8 +27,8 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 		line: "submit",
 		link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
 	},
-	submission: {
-		template: "submission",
+	"assessment-submission": {
+		template: "assessment-submission",
 		locale: "en",
 		name: "Galal",
 		role: "Senior Backend Engineer",

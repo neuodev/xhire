@@ -12,7 +12,7 @@ import {
 	archiveIssues,
 	archiveRepository,
 	assignAssessment,
-	markSubmissionDormant,
+	markAssessmentDormant,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
 import { bundle } from "@/assessment/bundle";
@@ -73,9 +73,9 @@ function sent(fetch: ReturnType<typeof answer>): unknown {
 
 describe("sendAssessmentEmail", () => {
 	it.each<AssessmentEmail>([
-		{ template: "assessment" },
-		{ template: "reminder", line: "submit" },
-		{ template: "submission" },
+		{ template: "assessment-invitation" },
+		{ template: "assessment-reminder", line: "submit" },
+		{ template: "assessment-submission" },
 	])(
 		"sends $template about the job in the candidate's language, linking to the assessment",
 		async (email) => {
@@ -103,7 +103,7 @@ describe("sendAssessmentEmail", () => {
 
 		const failure = await sendAssessmentEmail({
 			applicationId,
-			email: { template: "assessment" },
+			email: { template: "assessment-invitation" },
 		}).catch((error: unknown) => error);
 
 		expect(failure).toBeInstanceOf(ApplicationFailure);
@@ -114,7 +114,7 @@ describe("sendAssessmentEmail", () => {
 	it("fails without retry for an unknown application", async () => {
 		const failure = await sendAssessmentEmail({
 			applicationId: crypto.randomUUID(),
-			email: { template: "assessment" },
+			email: { template: "assessment-invitation" },
 		}).catch((error: unknown) => error);
 
 		expect(failure).toMatchObject({ type: "ApplicationNotFound", nonRetryable: true });
@@ -130,14 +130,14 @@ describe("assignAssessment", () => {
 	});
 });
 
-describe("markSubmissionDormant", () => {
+describe("markAssessmentDormant", () => {
 	it("marks the candidate's submission dormant", async () => {
 		const applicationId = await application({ linkedin: null });
 		await assignAssessment({ applicationId, assignedAt: 1 });
 
-		await markSubmissionDormant({ applicationId, dormantAt: 3, line: "start" });
+		await markAssessmentDormant({ applicationId, dormantAt: 3, line: "start" });
 
-		expect(await models.assessmentSubmissions.get(applicationId)).toMatchObject({ dormantAt: 3 });
+		expect(await models.assessments.submissions.get(applicationId)).toMatchObject({ dormantAt: 3 });
 	});
 });
 
@@ -147,10 +147,10 @@ const REPOSITORY_URL = "https://github.com/galal/rate-limiter";
 /** An application whose candidate submitted REPOSITORY_URL. */
 async function submittedApplication(): Promise<string> {
 	const applicationId = await application({ linkedin: null });
-	const { assessmentSubmissions } = models;
-	await assessmentSubmissions.assign({ applicationId, assignedAt: 1 });
-	await assessmentSubmissions.open({ applicationId, openedAt: 2 });
-	await assessmentSubmissions.submit({
+	const { submissions } = models.assessments;
+	await submissions.assign({ applicationId, assignedAt: 1 });
+	await submissions.open({ applicationId, openedAt: 2 });
+	await submissions.submit({
 		applicationId,
 		repositoryUrl: REPOSITORY_URL,
 		submittedAt: 3,

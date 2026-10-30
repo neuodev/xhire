@@ -19,24 +19,24 @@ import { config } from "@/config";
  */
 
 /**
- * Assigns the job's assessment to the application (models.assessmentSubmissions.assign), and gives
+ * Assigns the job's assessment to the application (models.assessments.submissions.assign), and gives
  * when it was: the first assignment's, on a retry.
  */
 export async function assignAssessment(args: {
 	applicationId: string;
 	assignedAt: number;
 }): Promise<number> {
-	const { assignedAt } = await models.assessmentSubmissions.assign(args);
+	const { assignedAt } = await models.assessments.submissions.assign(args);
 	return assignedAt;
 }
 
-/** Marks the candidate's submission dormant (models.assessmentSubmissions.markDormant). */
-export async function markSubmissionDormant(args: {
+/** Marks the candidate's submission dormant (models.assessments.submissions.markDormant). */
+export async function markAssessmentDormant(args: {
 	applicationId: string;
 	dormantAt: number;
 	line: ReminderLine;
 }): Promise<void> {
-	await models.assessmentSubmissions.markDormant(args);
+	await models.assessments.submissions.markDormant(args);
 }
 
 /**
@@ -44,9 +44,9 @@ export async function markSubmissionDormant(args: {
  * of a submission.
  */
 export type AssessmentEmail =
-	| { template: "assessment" }
-	| { template: "reminder"; line: ReminderLine }
-	| { template: "submission" };
+	| { template: "assessment-invitation" }
+	| { template: "assessment-reminder"; line: ReminderLine }
+	| { template: "assessment-submission" };
 
 /**
  * Emails the application's candidate, by their first name and in the language they use, about the
@@ -169,7 +169,7 @@ function archiveKey(applicationId: string, name: string): string {
 async function submitted(
 	applicationId: string,
 ): Promise<{ url: string; owner: string; name: string }> {
-	const submission = await models.assessmentSubmissions.get(applicationId);
+	const submission = await models.assessments.submissions.get(applicationId);
 	const url = submission?.repositoryUrl ?? null;
 	const match = url === null ? null : GITHUB_REPOSITORY.exec(url);
 	const owner = match?.at(1);

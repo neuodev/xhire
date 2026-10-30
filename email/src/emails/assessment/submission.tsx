@@ -22,7 +22,7 @@ export type SubmissionProps = {
 
 /** Says the job's assessment was received and is with the company, and links to it. */
 export default function Submission({ locale, name, role, company, link }: SubmissionProps) {
-	const { subject, body, view } = MESSAGES[locale].submission;
+	const { subject, body, view } = MESSAGES[locale].assessment.submission;
 	const text = fill(body, { name, company });
 	return (
 		<Layout locale={locale} preview={text} job={{ role, company }}>
@@ -44,6 +44,6 @@ Submission.PreviewProps = {
 
 /** {@link Submission} with its subject, for `renderEmail`. */
 export const submission: Template<SubmissionProps> = {
-	subject: ({ locale, role }) => fill(MESSAGES[locale].submission.subject, { role }),
+	subject: ({ locale, role }) => fill(MESSAGES[locale].assessment.submission.subject, { role }),
 	body: (props) => <Submission {...props} />,
 };

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CursorError } from "@/cursor";
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
-import { AssessmentSubmissions } from "@/models/assessments/submissions";
+import { Submissions } from "@/models/assessments/submissions";
 import { Cvs } from "@/models/cvs";
 import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
@@ -23,7 +23,7 @@ import type { Page } from "@/schemas/page";
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 
 const applications = new Applications();
-const submissions = new AssessmentSubmissions();
+const submissions = new Submissions();
 const cvs = new Cvs();
 const jobs = new Jobs();
 const skills = new Skills();

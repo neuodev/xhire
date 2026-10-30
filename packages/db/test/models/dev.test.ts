@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Applications } from "@/models/applications";
-import { AssessmentSubmissions } from "@/models/assessments/submissions";
+import { Submissions } from "@/models/assessments/submissions";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
@@ -18,7 +18,7 @@ const applications = new Applications();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const screenings = new Screenings();
-const submissions = new AssessmentSubmissions();
+const submissions = new Submissions();
 const transactions = new Transactions();
 const usage = new Usage();
 

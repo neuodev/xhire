@@ -34,8 +34,8 @@ export type InterviewRunState =
 	| { status: "expired"; id: string };
 
 /**
- * The candidate's submission for the assessment, as the workflow follows it, with the stage's
- * charge held once they submit:
+ * The candidate's assessment, as the workflow follows it, with the stage's charge held once they
+ * submit:
  *
  *   inviting   assigned; inviting them and emailing the invitation
  *   invited    reminded on `line`, to start it until they open it, then to submit it, every
@@ -45,7 +45,7 @@ export type InterviewRunState =
  *   archiving  the charge held; the repository is to archive
  *   submitted  the charge held, and the repository archived
  */
-export type SubmissionRunState =
+export type AssessmentRunState =
 	| { status: "inviting" }
 	| {
 			status: "invited";
@@ -59,8 +59,8 @@ export type SubmissionRunState =
 	| { status: "archiving"; chargeId: string }
 	| { status: "submitted"; chargeId: string };
 
-/** A submission the candidate is invited to make. */
-type InvitedSubmission = Extract<SubmissionRunState, { status: "invited" }>;
+/** An assessment the candidate is invited to, reminded until they submit it. */
+type InvitedAssessment = Extract<AssessmentRunState, { status: "invited" }>;
 
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
@@ -85,10 +85,10 @@ export type ApplicationRunState = {
 	 */
 	interview?: InterviewRunState | null;
 	/**
-	 * The assessment's submission; null until it is assigned. Absent in a run handed on by a build
+	 * The assessment; null until it is assigned. Absent in a run handed on by a build
 	 * from before assessments, which reads as null.
 	 */
-	submission?: SubmissionRunState | null;
+	assessment?: AssessmentRunState | null;
 };
 
 /** An event's kind: "applied", "interview-ended", "reset", "assessment-assigned", … */
@@ -109,7 +109,7 @@ function handle<K extends EventKind>(handlers: Handlers, event: EventOf<K>): boo
 /** The part of the state a reset sets: where the application stands. */
 type Start = Pick<
 	Required<ApplicationRunState>,
-	"applied" | "screened" | "interview" | "submission"
+	"applied" | "screened" | "interview" | "assessment"
 >;
 
 /**
@@ -119,8 +119,8 @@ type Start = Pick<
  *   screening-interview   applied, screened, not invited     → inviting
  */
 const RESETS: Record<ApplicationReset, Start> = {
-	"candidate-analysis": { applied: true, screened: false, interview: null, submission: null },
-	"screening-interview": { applied: true, screened: true, interview: null, submission: null },
+	"candidate-analysis": { applied: true, screened: false, interview: null, assessment: null },
+	"screening-interview": { applied: true, screened: true, interview: null, assessment: null },
 };
 
 /**
@@ -132,9 +132,9 @@ const RESETS: Record<ApplicationReset, Start> = {
  *   state.apply({ kind: "applied" });  // true: applied
  *   state.apply({ kind: "applied" });  // false: already applied, nothing changes
  *   state.markScreened();              // screened
- *   state.markInvited({ id, chargeId, expiresAt });
+ *   state.markInterviewInvited({ id, chargeId, expiresAt });
  *   state.apply({ kind: "interview-ended", interviewId: id, reason: "covered" });  // ending
- *   state.markClosed();                // completed
+ *   state.markInterviewClosed();       // completed
  *   state.apply({ kind: "assessment-assigned" });  // inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  *
@@ -148,7 +148,7 @@ export class ApplicationState {
 	private isApplied: boolean;
 	private isScreened: boolean;
 	private interviewState: InterviewRunState | null;
-	private submissionState: SubmissionRunState | null;
+	private assessmentState: AssessmentRunState | null;
 
 	private constructor(data: ApplicationRunState) {
 		this.applicationId = data.applicationId;
@@ -156,7 +156,7 @@ export class ApplicationState {
 		this.isScreened = data.screened;
 		// A run handed on by a build from before interviews carries no interview.
 		this.interviewState = data.interview ?? null;
-		this.submissionState = data.submission ?? null;
+		this.assessmentState = data.assessment ?? null;
 	}
 
 	/** A new run's state: nothing has happened yet. */
@@ -166,7 +166,7 @@ export class ApplicationState {
 			applied: false,
 			screened: false,
 			interview: null,
-			submission: null,
+			assessment: null,
 		});
 	}
 
@@ -182,7 +182,7 @@ export class ApplicationState {
 			applied: this.isApplied,
 			screened: this.isScreened,
 			interview: this.interviewState,
-			submission: this.submissionState,
+			assessment: this.assessmentState,
 		};
 	}
 
@@ -198,8 +198,8 @@ export class ApplicationState {
 		return this.interviewState;
 	}
 
-	get submission(): SubmissionRunState | null {
-		return this.submissionState;
+	get assessment(): AssessmentRunState | null {
+		return this.assessmentState;
 	}
 
 	/**
@@ -260,7 +260,7 @@ export class ApplicationState {
 		this.isApplied = start.applied;
 		this.isScreened = start.screened;
 		this.interviewState = start.interview;
-		this.submissionState = start.submission;
+		this.assessmentState = start.assessment;
 		return true;
 	}
 
@@ -270,9 +270,9 @@ export class ApplicationState {
 	 */
 	private applyAssessmentAssigned(): boolean {
 		const status = this.interviewState?.status;
-		if (this.submissionState !== null || status === undefined || !INTERVIEW_OVER.has(status))
+		if (this.assessmentState !== null || status === undefined || !INTERVIEW_OVER.has(status))
 			return false;
-		this.submissionState = { status: "inviting" };
+		this.assessmentState = { status: "inviting" };
 		return true;
 	}
 
@@ -283,10 +283,10 @@ export class ApplicationState {
 	private applyAssessmentOpened({
 		openedAt,
 	}: Extract<ApplicationEvent, { kind: "assessment-opened" }>): boolean {
-		const submission = this.submissionState;
-		if (submission?.status !== "invited" || submission.line !== "start") return false;
-		this.submissionState = {
-			...submission,
+		const assessment = this.assessmentState;
+		if (assessment?.status !== "invited" || assessment.line !== "start") return false;
+		this.assessmentState = {
+			...assessment,
 			line: "submit",
 			since: openedAt,
 			reminders: 0,
@@ -297,8 +297,8 @@ export class ApplicationState {
 
 	/** The candidate's repository was accepted: the charge is to hold. Only the first counts. */
 	private applyAssessmentSubmitted(): boolean {
-		if (this.submissionState?.status !== "invited") return false;
-		this.submissionState = { status: "holding" };
+		if (this.assessmentState?.status !== "invited") return false;
+		this.assessmentState = { status: "holding" };
 		return true;
 	}
 
@@ -308,7 +308,7 @@ export class ApplicationState {
 	}
 
 	/** The candidate is invited to the interview, its charge held, until expiresAt. */
-	markInvited({
+	markInterviewInvited({
 		id,
 		chargeId,
 		expiresAt,
@@ -321,7 +321,7 @@ export class ApplicationState {
 	}
 
 	/** No plan could be written: the candidate is not invited, and the charge was cancelled. */
-	markNotInvited(): void {
+	markInterviewNotInvited(): void {
 		this.interviewState = { status: "not-invited" };
 	}
 
@@ -332,9 +332,9 @@ export class ApplicationState {
 	 */
 	get deadline(): number | null {
 		if (this.interviewState?.status === "invited") return this.interviewState.expiresAt;
-		const submission = this.submissionState;
-		if (submission?.status !== "invited" || submission.due || submission.dormant) return null;
-		return submission.since + (submission.reminders + 1) * REMINDER_INTERVAL_MS;
+		const assessment = this.assessmentState;
+		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
+		return assessment.since + (assessment.reminders + 1) * REMINDER_INTERVAL_MS;
 	}
 
 	/**
@@ -347,16 +347,16 @@ export class ApplicationState {
 			this.interviewState = { status: "expiring", id: interview.id, chargeId: interview.chargeId };
 			return;
 		}
-		const submission = this.submissionState;
-		if (submission?.status === "invited" && !submission.dormant)
-			this.submissionState = { ...submission, due: true };
+		const assessment = this.assessmentState;
+		if (assessment?.status === "invited" && !assessment.dormant)
+			this.assessmentState = { ...assessment, due: true };
 	}
 
 	/**
 	 * The interview's end is recorded and its charge settled, or its expiry recorded and its
 	 * charge cancelled: completed, or expired.
 	 */
-	markClosed(): void {
+	markInterviewClosed(): void {
 		const interview = this.interviewState;
 		if (interview?.status === "ending")
 			this.interviewState = { status: "completed", id: interview.id, reason: interview.reason };
@@ -365,9 +365,9 @@ export class ApplicationState {
 	}
 
 	/** The assessment is assigned at assignedAt: the candidate is reminded to start it from then. */
-	markSubmissionInvited(assignedAt: number): void {
-		if (this.submissionState?.status !== "inviting") return;
-		this.submissionState = {
+	markAssessmentInvited(assignedAt: number): void {
+		if (this.assessmentState?.status !== "inviting") return;
+		this.assessmentState = {
 			status: "invited",
 			line: "start",
 			since: assignedAt,
@@ -381,36 +381,36 @@ export class ApplicationState {
 	 * The reminder due on `line` was sent. One for a line the candidate has since moved past, by
 	 * opening the assessment while it was sent, changes nothing.
 	 */
-	markReminded(line: ReminderLine): void {
-		const submission = this.dueOn(line);
-		if (submission !== null)
-			this.submissionState = { ...submission, reminders: submission.reminders + 1, due: false };
+	markAssessmentReminded(line: ReminderLine): void {
+		const assessment = this.dueOn(line);
+		if (assessment !== null)
+			this.assessmentState = { ...assessment, reminders: assessment.reminders + 1, due: false };
 	}
 
 	/** The reminders on `line` went unanswered: dormant, with no reminder after. */
-	markDormant(line: ReminderLine): void {
-		const submission = this.dueOn(line);
-		if (submission !== null) this.submissionState = { ...submission, due: false, dormant: true };
+	markAssessmentDormant(line: ReminderLine): void {
+		const assessment = this.dueOn(line);
+		if (assessment !== null) this.assessmentState = { ...assessment, due: false, dormant: true };
 	}
 
-	/** The submission's charge is held: its repository is to archive. */
-	markSubmissionCharged(chargeId: string): void {
-		if (this.submissionState?.status === "holding")
-			this.submissionState = { status: "archiving", chargeId };
+	/** The assessment's charge is held: the submitted repository is to archive. */
+	markAssessmentCharged(chargeId: string): void {
+		if (this.assessmentState?.status === "holding")
+			this.assessmentState = { status: "archiving", chargeId };
 	}
 
 	/** The submitted repository is archived. */
-	markSubmissionArchived(): void {
-		const submission = this.submissionState;
-		if (submission?.status === "archiving")
-			this.submissionState = { status: "submitted", chargeId: submission.chargeId };
+	markAssessmentArchived(): void {
+		const assessment = this.assessmentState;
+		if (assessment?.status === "archiving")
+			this.assessmentState = { status: "submitted", chargeId: assessment.chargeId };
 	}
 
-	/** The submission, when a reminder is due on `line`; null otherwise. */
-	private dueOn(line: ReminderLine): InvitedSubmission | null {
-		const submission = this.submissionState;
-		if (submission?.status !== "invited" || !submission.due || submission.line !== line)
+	/** The assessment, when a reminder is due on `line`; null otherwise. */
+	private dueOn(line: ReminderLine): InvitedAssessment | null {
+		const assessment = this.assessmentState;
+		if (assessment?.status !== "invited" || !assessment.due || assessment.line !== line)
 			return null;
-		return submission;
+		return assessment;
 	}
 }

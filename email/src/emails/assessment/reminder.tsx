@@ -26,8 +26,7 @@ export type ReminderProps = {
 
 /** The line's copy in `locale`. */
 function copyOf(locale: Locale, line: ReminderLine) {
-	const { startReminder, submitReminder } = MESSAGES[locale];
-	return { start: startReminder, submit: submitReminder }[line];
+	return MESSAGES[locale].assessment.reminder[line];
 }
 
 /** Says what the job's assessment still needs, greets the candidate, and links to it. */

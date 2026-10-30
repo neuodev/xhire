@@ -162,7 +162,7 @@ export const {
 	storePlan,
 	keepLinkedin,
 	assignAssessment,
-	markSubmissionDormant,
+	markAssessmentDormant,
 } = proxyActivities<typeof activities>(DATABASE);
 
 export const { sendAssessmentEmail } = proxyActivities<typeof activities>(EMAIL);

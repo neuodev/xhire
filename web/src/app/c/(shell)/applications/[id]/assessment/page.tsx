@@ -7,7 +7,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
-import { SubmitForm } from "@/components/applications/submission";
+import { SubmitForm } from "@/components/applications/assessment/submission";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import {
 	Document,
@@ -38,7 +38,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 	if (!id.success) notFound();
 	const [application, assigned] = await Promise.all([
 		models.applications.view(userId, id.data),
-		models.assessmentSubmissions.ofCandidate({ userId, applicationId: id.data }),
+		models.assessments.submissions.ofCandidate({ userId, applicationId: id.data }),
 	]);
 	if (application === null || assigned === null) notFound();
 	await open(assigned.submission);
@@ -61,7 +61,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 				<DocumentTitle value={assessment.title} />
 				<Instructions instructions={assessment.instructions} />
 				<section className="flex flex-col gap-4">
-					<h2 className="text-section text-ink">{t("application.submission.title")}</h2>
+					<h2 className="text-section text-ink">{t("application.assessment.submission.title")}</h2>
 					<Submission submission={submission} />
 				</section>
 			</Document>
@@ -81,7 +81,7 @@ async function open({ applicationId, openedAt }: AssessmentSubmission): Promise<
 		kind: "assessment-opened",
 		openedAt: now,
 	});
-	await models.assessmentSubmissions.open({ applicationId, openedAt: now });
+	await models.assessments.submissions.open({ applicationId, openedAt: now });
 }
 
 /** The assessment's instructions; none while it has none. */
@@ -106,7 +106,7 @@ function Time({ minutes }: { minutes: number | null }) {
 
 /** The repository submitted, and when; the form to submit one until then. */
 function Submission({ submission }: { submission: AssessmentSubmission }) {
-	const t = useTranslations("application.submission");
+	const t = useTranslations("application.assessment.submission");
 	const format = useFormatter();
 	const { applicationId, repositoryUrl, submittedAt } = submission;
 	if (repositoryUrl === null || submittedAt === null)

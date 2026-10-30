@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { isIdle, phaseOf } from "@/workflows/application/phase";
 import {
 	ApplicationState,
+	type AssessmentRunState,
 	type InterviewRunState,
-	type SubmissionRunState,
 } from "@/workflows/application/state";
 
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
@@ -46,22 +46,22 @@ describe("phaseOf", () => {
 		},
 	);
 
-	it.each<[SubmissionRunState, string, boolean]>([
+	it.each<[AssessmentRunState, string, boolean]>([
 		[{ status: "inviting" }, "inviting-to-assessment", false],
-		[invitedSubmission({}), "assessing", true],
-		[invitedSubmission({ due: true, reminders: 2 }), "reminding", false],
-		[invitedSubmission({ due: true, reminders: 3 }), "marking-dormant", false],
-		[invitedSubmission({ dormant: true, reminders: 3 }), "assessing", true],
+		[invitedAssessment({}), "assessing", true],
+		[invitedAssessment({ due: true, reminders: 2 }), "reminding", false],
+		[invitedAssessment({ due: true, reminders: 3 }), "marking-dormant", false],
+		[invitedAssessment({ dormant: true, reminders: 3 }), "assessing", true],
 		[{ status: "holding" }, "holding-assessment", false],
 		[{ status: "archiving", chargeId }, "archiving-assessment", false],
 		[{ status: "submitted", chargeId }, "assessment-submitted", true],
-	])("reads an application whose submission is %j as %s, idle: %s", (submission, phase, idle) => {
+	])("reads an application whose assessment is %j as %s, idle: %s", (assessment, phase, idle) => {
 		const state = ApplicationState.from({
 			applicationId,
 			applied: true,
 			screened: true,
 			interview: { status: "completed", id, reason: "covered" },
-			submission,
+			assessment,
 		});
 		const worked = phaseOf(state);
 
@@ -70,8 +70,8 @@ describe("phaseOf", () => {
 	});
 });
 
-/** A submission reminded to start, nothing due, with `overrides`. */
-function invitedSubmission(overrides: Partial<Extract<SubmissionRunState, { status: "invited" }>>) {
+/** An assessment reminded to start, nothing due, with `overrides`. */
+function invitedAssessment(overrides: Partial<Extract<AssessmentRunState, { status: "invited" }>>) {
 	return {
 		status: "invited",
 		line: "start",
@@ -80,5 +80,5 @@ function invitedSubmission(overrides: Partial<Extract<SubmissionRunState, { stat
 		due: false,
 		dormant: false,
 		...overrides,
-	} satisfies SubmissionRunState;
+	} satisfies AssessmentRunState;
 }

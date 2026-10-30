@@ -12,24 +12,28 @@
 		"start": "Start the interview"
 	},
 	"assessment": {
-		"subject": "Congratulations, you passed the {role} screening interview",
-		"heading": "Congratulations, {name}",
-		"body": "You passed the screening interview for {role} at {company}. Your next step, the assessment, is ready.",
-		"open": "Open the assessment"
-	},
-	"startReminder": {
-		"subject": "Your {role} assessment hasn't been opened",
-		"body": "Hi {name}, a reminder of your assessment at {company}.",
-		"action": "Open the assessment"
-	},
-	"submitReminder": {
-		"subject": "Your {role} assessment isn't submitted yet",
-		"body": "Hi {name}, a reminder to submit your assessment at {company}.",
-		"action": "Submit the assessment"
-	},
-	"submission": {
-		"subject": "We received your {role} assessment",
-		"body": "Hi {name}, it's now with {company} for review.",
-		"view": "View the assessment"
+		"invitation": {
+			"subject": "Congratulations, you passed the {role} screening interview",
+			"heading": "Congratulations, {name}",
+			"body": "You passed the screening interview for {role} at {company}. Your next step, the assessment, is ready.",
+			"open": "Open the assessment"
+		},
+		"reminder": {
+			"start": {
+				"subject": "Your {role} assessment hasn't been opened",
+				"body": "Hi {name}, a reminder of your assessment at {company}.",
+				"action": "Open the assessment"
+			},
+			"submit": {
+				"subject": "Your {role} assessment isn't submitted yet",
+				"body": "Hi {name}, a reminder to submit your assessment at {company}.",
+				"action": "Submit the assessment"
+			}
+		},
+		"submission": {
+			"subject": "We received your {role} assessment",
+			"body": "Hi {name}, it's now with {company} for review.",
+			"view": "View the assessment"
+		}
 	}
 }
