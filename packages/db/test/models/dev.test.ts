@@ -25,13 +25,20 @@ const usage = new Usage();
 /** A week, in ms. */
 const WEEK_MS = 7 * 24 * 3_600_000;
 
+/** The credit each test's organisation is granted, in credits. */
+const GRANT = 50_000;
+
+/** Grants the application's organisation GRANT credits, enough for every stage's charge. */
+async function granted({ orgId }: Applied): Promise<void> {
+	await transactions.grant({ orgId, actorId: newUserId(), amount: GRANT, note: "Test" });
+}
+
 /**
- * Everything the application workflow writes for an application, as a full run leaves it:
- * what screening scraped and found, its charges (analysis settled, the interview's pending),
- * what its requests cost, the interview it invited the candidate to, with one question, and
- * the assessment it invited them to.
+ * What the application workflow writes for an application up to the end of the interview: what
+ * screening scraped and found, its charges (analysis settled, the interview's pending), what its
+ * request cost, and the interview it invited the candidate to, with one question.
  */
-async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
+async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	await linkedin.keep({
 		applicationId,
 		fetchedAt: 1,
@@ -116,7 +123,18 @@ async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
 			},
 		],
 	});
+}
+
+/** What the application workflow writes for the assessment after that: the assignment, and the submission's charge. */
+async function assessed({ applicationId }: Applied): Promise<void> {
 	await submissions.assign({ applicationId, assignedAt: 1 });
+	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "assessment" });
+}
+
+/** Everything the application workflow writes for an application, as a full run leaves it. */
+async function worked(applied: Applied): Promise<void> {
+	await interviewed(applied);
+	await assessed(applied);
 }
 
 /** What the interview's plan cost, as the workflow records it once Sonnet answers. */
@@ -187,12 +205,7 @@ async function rowsOf(applicationId: string) {
 describe("Dev.rewindToCandidateAnalysis", () => {
 	it("deletes everything the workflow wrote for the application, keeping the application", async () => {
 		const applied = await application();
-		await transactions.grant({
-			orgId: applied.orgId,
-			actorId: newUserId(),
-			amount: 50_000,
-			note: "Test",
-		});
+		await granted(applied);
 		await worked(applied);
 
 		await dev.rewindToCandidateAnalysis(applied.applicationId);
@@ -210,20 +223,15 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		// The charges are gone, so the credit they took is free again; the grant stays.
 		expect(await transactions.balance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
-			balance: 50_000,
+			balance: GRANT,
 			held: 0,
-			available: 50_000,
+			available: GRANT,
 		});
 	});
 
 	it("leaves another application of the same job as it was", async () => {
 		const applied = await application();
-		await transactions.grant({
-			orgId: applied.orgId,
-			actorId: newUserId(),
-			amount: 50_000,
-			note: "Test",
-		});
+		await granted(applied);
 		const other = await application(applied.orgId);
 		await worked(applied);
 		await worked(other);
@@ -239,7 +247,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			questions: 1,
 			submissions: 1,
 			usage: 1,
-			transactions: 2,
+			transactions: 3,
 		});
 	});
 
@@ -279,7 +287,11 @@ describe("Dev.rewindToScreeningInterview", () => {
 		await worked(applied);
 		await planned(applied);
 		await technical(applied);
-		expect(await rowsOf(applied.applicationId)).toMatchObject({ interviews: 2, transactions: 3 });
+		expect(await rowsOf(applied.applicationId)).toMatchObject({
+			interviews: 2,
+			submissions: 1,
+			transactions: 4,
+		});
 
 		await dev.rewindToScreeningInterview(applied.applicationId);
 
@@ -328,5 +340,54 @@ describe("Dev.screened", () => {
 		await transactions.settle(analysis.id);
 
 		expect(await dev.screened(applied.applicationId)).toBe(true);
+	});
+});
+
+describe("Dev.rewindToAssessment", () => {
+	it("deletes what the assessment wrote, keeping screening and the interview", async () => {
+		const applied = await application();
+		await granted(applied);
+		await interviewed(applied);
+		const before = await transactions.balance(applied.orgId);
+		await assessed(applied);
+
+		await dev.rewindToAssessment(applied.applicationId);
+
+		expect(await rowsOf(applied.applicationId)).toEqual({
+			linkedin: 1,
+			screenings: 1,
+			interviews: 1,
+			questions: 1,
+			submissions: 0,
+			usage: 1,
+			transactions: 2,
+		});
+		// The assessment's charge is gone, so its credit is free again; the earlier ones stay.
+		expect(await transactions.balance(applied.orgId)).toEqual(before);
+	});
+
+	it("leaves another application's assessment as it was", async () => {
+		const applied = await application();
+		await granted(applied);
+		const other = await application(applied.orgId);
+		await worked(applied);
+		await worked(other);
+		const before = await rowsOf(other.applicationId);
+
+		await dev.rewindToAssessment(applied.applicationId);
+
+		expect(await rowsOf(other.applicationId)).toEqual(before);
+	});
+
+	it("does nothing for an application never assessed, and refuses an id no uuid", async () => {
+		const applied = await application();
+		await granted(applied);
+		await interviewed(applied);
+		const before = await rowsOf(applied.applicationId);
+
+		await dev.rewindToAssessment(applied.applicationId);
+
+		expect(await rowsOf(applied.applicationId)).toEqual(before);
+		await expect(dev.rewindToAssessment("nope")).rejects.toThrow();
 	});
 });

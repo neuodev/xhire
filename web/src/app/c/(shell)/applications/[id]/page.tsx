@@ -23,6 +23,7 @@ import {
 	Property,
 	PropertyCard,
 } from "@/components/common/document";
+import { RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
 import { jobTitle } from "@/components/jobs/overview";
@@ -35,9 +36,9 @@ import { Navbar } from "@/components/navbar";
  * call's and the assessment's invitations with it; beside it the application's properties (the
  * job's status and basics, the salary asked for, when it was sent and with which CV); the way to
  * the job's page in the navbar. In development, the command palette (⌘K) inspects and rewinds it
- * here too, as on the recruiter's applicant page (dev/inspector.tsx), and switches to the
- * recruiter's account on it (dev/side.tsx). Someone else's application, or an id that names
- * none, is not found.
+ * here too, to its assessment as well, as on the recruiter's applicant page (dev/inspector.tsx,
+ * dev/assessment.tsx), and switches to the recruiter's account on it (dev/side.tsx). Someone
+ * else's application, or an id that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -82,6 +83,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			</Document>
 			<Inspector target={{ side: "candidate", applicationId: application.id }} />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
+			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />
 		</>
 	);
 }

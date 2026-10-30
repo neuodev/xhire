@@ -5,7 +5,7 @@ import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
-import { bucket, listAll } from "@/server/bucket";
+import { bucket, deleteAll, listAll } from "@/server/bucket";
 import { type DevTarget, devApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
 
@@ -35,9 +35,6 @@ const REWIND_CANDIDATE_ANALYSIS_REASON =
  */
 const REWIND_SCREENING_INTERVIEW_REASON =
 	"Rewound to the screening interview in development: everything after screening is deleted, to invite again";
-
-/** The most keys R2 deletes in one call. */
-const R2_DELETE_LIMIT = 1000;
 
 /** A row, or rows, of D1 about the application, under the name the inspector lists it by. */
 export type InspectedRecord = { id: string; value: unknown };
@@ -112,7 +109,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 	const checked = await devApplication(target);
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
-	await deleteFiles(folders(checked.applicationId));
+	await deleteAll(folders(checked.applicationId));
 	await workflows().application.signal(checked.applicationId, {
 		kind: "reset",
 		to: "candidate-analysis",
@@ -140,32 +137,24 @@ export async function rewindToScreeningInterview(target: DevTarget): Promise<voi
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(checked.applicationId, REWIND_SCREENING_INTERVIEW_REASON);
 	await models.dev.rewindToScreeningInterview(checked.applicationId);
-	await deleteFiles(screenedFolders(checked.applicationId));
+	await deleteAll(screenedFolders(checked.applicationId));
 	await workflows().application.signal(checked.applicationId, {
 		kind: "reset",
 		to: "screening-interview",
 	});
 }
 
-/** Deletes every file in these folders, as many keys a call as R2 takes. */
-async function deleteFiles(prefixes: readonly string[]): Promise<void> {
-	const found = await Promise.all(prefixes.map((folder) => listAll(folder)));
-	const keys = found.flat().map(({ key }) => key);
-	const calls = Array.from({ length: Math.ceil(keys.length / R2_DELETE_LIMIT) }, (_, call) =>
-		keys.slice(call * R2_DELETE_LIMIT, (call + 1) * R2_DELETE_LIMIT),
-	);
-	await Promise.all(calls.map((batch) => bucket().delete(batch)));
-}
-
 /** One of the application's files in the bucket; a key outside its folders is refused. */
 export async function inspectFile(target: DevTarget & { key: string }): Promise<FileContent> {
 	const checked = await devApplication(target);
 	const key = z.string().parse(target.key);
+	/** Only a key inside one of its folders, and with no way out of it. */
 	const inside = folders(checked.applicationId).some((folder) => key.startsWith(folder));
 	if (!inside || key.split("/").includes(".."))
 		throw new Error(`Not the application's file: ${key}`);
 	const file = await bucket().get(key);
 	if (file === null) throw new Error(`No file at ${key}`);
+	/** Read by its part: text as it is, JSON parsed, or text again when it does not parse. */
 	const part = partOf(key);
 	if (part === "other") return { kind: "binary", size: file.size };
 	const text = await file.text();
@@ -222,6 +211,7 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 			models.usage.ofApplication(applicationId),
 			models.transactions.ofApplication(applicationId),
 		]);
+	/** The parts there so far, each under its id: a null one, or a screening not run, is left out. */
 	const found = [
 		...(linkedin === null ? [] : [{ id: "scraped/linkedin", value: linkedin }]),
 		...screenings.flatMap((screening) =>
@@ -257,6 +247,7 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 	const [prompts, interviews, assessments] = await Promise.all(
 		folders(applicationId).map((folder) => listAll(folder)),
 	);
+	/** Each file, named by its path under its folder, the interviews' and archive's prefixed. */
 	const files = [
 		...prompts.map((object) => ({ object, name: nameOf(object.key, `prompts/${applicationId}/`) })),
 		// interviews/<application>/<id>/plan.json → interviews/<id>/plan, beside its prompt.
@@ -270,6 +261,7 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 			name: `assessments/${nameOf(object.key, `assessments/${applicationId}/`)}`,
 		})),
 	];
+	/** The files grouped by name, each group's files in PART_ORDER, the groups in name order. */
 	const byName = Map.groupBy(files, ({ name }) => name);
 	return [...byName.entries()]
 		.map(([name, members]) => ({

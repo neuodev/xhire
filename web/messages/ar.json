@@ -852,6 +852,7 @@
 		"viewAsCandidate": "اعرض الطلب من حساب المرشح",
 		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
 		"moveToAssessment": "انقل إلى الاختبار العملي",
+		"rewindToAssessment": "أرجِع الطلب إلى الاختبار العملي",
 		"confirm": {
 			"title": "تشغيل \"{label}\"؟",
 			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",
