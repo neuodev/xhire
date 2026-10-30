@@ -7,7 +7,6 @@ import {
 	skillLabel,
 } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 
 import { DockedJob } from "@/components/agent/dock";
 import { type JobTab, JobTabs } from "@/components/applicants/tabs";
@@ -97,16 +96,15 @@ function Close({ job }: { job: JobDetails }) {
 
 /**
  * The job as recruiters and candidates read it: its draft's document, read-only, its status and
- * fields beside it. Shared by the dashboard and the job's pages for candidates, which add the way
- * to apply under its description (`children`).
+ * fields beside it. Shared by the dashboard and the job's pages for candidates, whose navbar holds
+ * the way to apply.
  */
-export async function JobView({ job, children }: { job: JobDetails; children?: ReactNode }) {
+export async function JobView({ job }: { job: JobDetails }) {
 	const t = await getTranslations("dashboard");
 	return (
 		<Document properties={<JobProperties job={job} />}>
 			<DocumentTitle value={jobTitle(job.role, t("untitled"))} />
 			<Description description={job.description} />
-			{children}
 		</Document>
 	);
 }

@@ -1189,17 +1189,13 @@
 	"posting": {
 		"closed": "This job is no longer accepting applications.",
 		"applied": {
-			"description": "You applied on {date}.",
 			"action": "View your application"
 		},
 		"apply": {
-			"title": "Apply for this job",
 			"signUp": {
-				"description": "Create your account, then fill in your application.",
 				"action": "Create an account to apply"
 			},
 			"onboard": {
-				"description": "Finish your profile, then fill in your application.",
 				"action": "Finish your profile"
 			},
 			"pickCv": "The CV to send",
