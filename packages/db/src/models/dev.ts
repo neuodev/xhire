@@ -6,8 +6,9 @@ import { batch, db } from "@/db";
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindToScreeningInterview:
- * once screened), deleting what happened since; its caller checks first that it runs in
- * development (web/src/server/inspect.ts), and does what D1 does not hold itself (the workflow's
+ * once screened; rewindToAssessment: once moved on to it), deleting what happened since; its
+ * caller checks first that it runs in development (web/src/server/inspect.ts,
+ * web/src/server/assessments/rewind.ts), and does what D1 does not hold itself (the workflow's
  * run, ended before and started again after, and the bucket's files).
  */
 export class Dev {
@@ -80,5 +81,23 @@ export class Dev {
 			.where("status", "=", "settled")
 			.executeTakeFirst();
 		return charge !== undefined;
+	}
+
+	/**
+	 * Takes an application back to the moment the candidate moved on to the assessment, deleting
+	 * every row the assessment wrote in one atomic batch. Screening and the interview stay.
+	 *
+	 *   assessment_submissions  the assignment, opening and submission
+	 *   transactions            its charge (stage "assessment"), whose credit is free again
+	 */
+	async rewindToAssessment(applicationId: string): Promise<void> {
+		const id = z.uuid().parse(applicationId);
+		await batch([
+			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db
+				.deleteFrom("transactions")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "assessment"),
+		]);
 	}
 }

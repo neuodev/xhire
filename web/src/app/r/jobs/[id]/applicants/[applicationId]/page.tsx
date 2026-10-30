@@ -8,7 +8,7 @@ import { requireRecruiter } from "@/auth/recruiter";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
 import { Document } from "@/components/common/document";
-import { AssessmentCommand } from "@/components/dev/assessment";
+import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
 import { jobTitle } from "@/components/jobs/overview";
@@ -23,7 +23,8 @@ const ParamsSchema = z.strictObject({ id: z.uuid(), applicationId: z.uuid() });
  * photo and name as the document, nothing under it yet, and beside it a rail of what they told us,
  * the CV they sent among their links (under the document on a narrow screen). The breadcrumb leads
  * back to the job's applicants. An application to another job is not found. In development, the
- * command palette (⌘K) inspects the application and switches to the candidate's account on it.
+ * command palette (⌘K) inspects the application, moves it on to the assessment and rewinds it
+ * there (dev/assessment.tsx), and switches to the candidate's account on it.
  */
 export default async function ApplicantPage({
 	params,
@@ -75,6 +76,7 @@ export default async function ApplicantPage({
 			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<AssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
+			<RewindAssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 		</>
 	);
 }
