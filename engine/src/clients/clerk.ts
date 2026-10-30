@@ -75,11 +75,15 @@ async function get(path: string): Promise<unknown> {
 	return response.json();
 }
 
-/** A person as we email them: their first name and primary email; null where Clerk has none. */
-export type Recipient = { firstName: string | null; email: string | null };
+/** How we reach a person: their first name and primary email; null where Clerk has none. */
+export type Contact = { firstName: string | null; email: string | null };
 
-/** The person with this id as we email them; null for a deleted account. */
-export async function readRecipient(userId: UserId): Promise<Recipient | null> {
+/**
+ * How we reach the person with this id; null for a deleted account.
+ *
+ *   readContact("user_1") → { firstName: "Galal", email: "galal@xhire.net" }
+ */
+export async function readContact(userId: UserId): Promise<Contact | null> {
 	const [user] = await listUsers([userId]);
 	if (user === undefined) return null;
 	const firstName = user.first_name === null ? null : orNull(user.first_name);

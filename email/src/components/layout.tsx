@@ -26,9 +26,9 @@ const SITE_URL = "https://xhire.net";
 /** The public xhire-assets R2 bucket. */
 const ASSETS_URL = "https://assets.xhire.net";
 
-/** The black logo for the white card, built from `brand/black`: logo/b-ar.png, logo/b-en.png. */
+/** The black logo for the white card, built from `brand/black`: logo/black/ar.png, …/en.png. */
 function logoUrl(locale: Locale): string {
-	return `${ASSETS_URL}/logo/b-${locale}.png`;
+	return `${ASSETS_URL}/logo/black/${locale}.png`;
 }
 
 /**

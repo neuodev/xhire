@@ -2,7 +2,7 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readOrganizationName, readPeople, readRecipient } from "@/clients/clerk";
+import { readContact, readOrganizationName, readPeople } from "@/clients/clerk";
 
 const SARA = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
 const OMAR = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXb");
@@ -69,7 +69,7 @@ describe("readPeople", () => {
 	});
 });
 
-describe("readRecipient", () => {
+describe("readContact", () => {
 	it("reads the person's first name and primary email", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			Response.json([
@@ -83,7 +83,7 @@ describe("readRecipient", () => {
 			]),
 		);
 
-		expect(await readRecipient(OMAR)).toEqual({ firstName: "Omar", email: "omar@xhire.net" });
+		expect(await readContact(OMAR)).toEqual({ firstName: "Omar", email: "omar@xhire.net" });
 	});
 
 	it("reads a blank first name as none", async () => {
@@ -99,13 +99,13 @@ describe("readRecipient", () => {
 			]),
 		);
 
-		expect(await readRecipient(OMAR)).toEqual({ firstName: null, email: null });
+		expect(await readContact(OMAR)).toEqual({ firstName: null, email: null });
 	});
 
 	it("gives null for a deleted account", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
 
-		expect(await readRecipient(OMAR)).toBeNull();
+		expect(await readContact(OMAR)).toBeNull();
 	});
 });
 

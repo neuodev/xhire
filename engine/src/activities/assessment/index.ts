@@ -6,7 +6,7 @@ import { type ReminderLine, renderEmail } from "@xhire/email";
 import { z } from "zod";
 
 import { bundle } from "@/assessment/bundle";
-import { readOrganizationName, readRecipient } from "@/clients/clerk";
+import { readContact, readOrganizationName } from "@/clients/clerk";
 import { rest } from "@/clients/github";
 import { putObject } from "@/clients/r2";
 import { config } from "@/config";
@@ -67,7 +67,7 @@ export async function sendAssessmentEmail({
 	const [job, candidate, recipient] = await Promise.all([
 		models.jobs.byId(application.jobId),
 		models.candidates.get(application.userId),
-		readRecipient(application.userId),
+		readContact(application.userId),
 	]);
 	if (job === null || job.role === null || candidate === null)
 		throw ApplicationFailure.nonRetryable(
