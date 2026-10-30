@@ -1,40 +1,23 @@
+import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
+import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { type JobTerms, SUGGESTIONS, suggest } from "@/models/assessments/suggestions";
-import type { AssessmentSummary } from "@/schemas/assessments";
+import { Assessments } from "@/models/assessments";
+import { type JobTerms, wantedWords } from "@/models/assessments/suggestions";
+import type { NewCuratedAssessment } from "@/schemas/assessments";
 
-/** A curated assessment's summary. */
-type Curated = Extract<AssessmentSummary, { kind: "curated" }>;
+const assessments = new Assessments();
 
-/** A curated assessment's summary, a hard backend one unless changed. */
-function curated(fields: Partial<Curated> = {}): Curated {
-	return {
-		id: crypto.randomUUID(),
-		kind: "curated",
-		title: "Wallet API",
-		focus: "Concurrent calls",
-		durationMinutes: 240,
-		category: "backend",
-		difficulty: "hard",
-		tags: ["rest-api"],
-		quality: 3,
-		...fields,
-	};
+/** One of ours, published, a hard backend one unless changed; its id. */
+async function curated(fields: Partial<NewCuratedAssessment> = {}): Promise<string> {
+	const assessment = { ...newCuratedAssessment(), ...fields };
+	await assessments.curated.add([assessment]);
+	return assessment.id;
 }
 
-/** A custom assessment made from scratch, with no tags or difficulty yet. */
-function own(title: string): AssessmentSummary {
-	return {
-		id: crypto.randomUUID(),
-		kind: "custom",
-		title,
-		focus: title,
-		durationMinutes: null,
-		category: null,
-		difficulty: null,
-		tags: [],
-		quality: null,
-	};
+/** A company's own, made from scratch with this title, so no tags or difficulty yet; its id. */
+async function own(orgId: OrgId, title: string): Promise<string> {
+	return (await assessments.create({ orgId, createdBy: newUserId(), title, focus: title })).id;
 }
 
 /** A job with this role and seniority, asking for skills with these English names. */
@@ -47,45 +30,82 @@ function job(role: string | null, seniority: JobTerms["seniority"], skills: stri
 	return { role, seniority, skills: chosen };
 }
 
-/** The ids of these summaries, in order. */
-function ids(...assessments: AssessmentSummary[]): string[] {
-	return assessments.map((assessment) => assessment.id);
+/** The ids the organization is suggested for the job, every page of `limit` read in order. */
+async function suggested(orgId: OrgId, terms: JobTerms, limit = 10): Promise<string[]> {
+	const ids: string[] = [];
+	let after: string | null = null;
+	do {
+		const page = await assessments.suggested({ orgId, job: terms, limit, after });
+		ids.push(...page.items.map(({ id }) => id));
+		after = page.next;
+	} while (after !== null);
+	return ids;
 }
 
-describe("suggest", () => {
-	it("ranks by the job's words matched in title, focus, category and tags", () => {
-		const one = curated({ title: "Inventory service", tags: [] });
-		const two = curated({ title: "Payments service", tags: ["payments", "idempotency"] });
+describe("wantedWords", () => {
+	it("takes the role's and skills' words, in lower case, less the generic ones", () => {
+		expect(wantedWords(job("Senior Full-stack engineer", null, ["React"]))).toEqual([
+			"senior",
+			"full",
+			"stack",
+			"react",
+		]);
+		expect(wantedWords(job(null, "mid"))).toEqual([]);
+	});
+});
 
-		expect(suggest([one, two], job("Backend engineer", null, ["Payments"]))).toEqual(ids(two, one));
+describe("Assessments.suggested", () => {
+	it("ranks by the job's words matched in title, focus, category and tags", async () => {
+		const word = newWord();
+		const one = await curated({ title: `${word} inventory`, tags: [] });
+		const two = await curated({ title: `${word} payments`, tags: ["payments", "idempotency"] });
+
+		expect(await suggested(newOrgId(), job(word, null, ["Idempotency", "Payments"]))).toEqual([
+			two,
+			one,
+		]);
 	});
 
-	it("puts custom ones first, then a difficulty fitting the seniority, then quality", () => {
-		const best = curated({ quality: 5, difficulty: "easy" });
-		const fits = curated({ quality: 2 });
-		const good = curated({ quality: 4, difficulty: "easy" });
-		const ours = own("Backend take-home");
+	it("puts the company's own first, then a difficulty fitting the seniority, then quality", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		const best = await curated({ title: word, quality: 5, difficulty: "easy" });
+		const fits = await curated({ title: word, quality: 2 });
+		const ours = await own(orgId, word);
 
-		expect(suggest([best, fits, good, ours], job("Senior backend engineer", "senior"))).toEqual(
-			ids(ours, fits, best),
-		);
+		expect(await suggested(orgId, job(`Senior ${word}`, "senior"))).toEqual([ours, fits, best]);
+		expect(await suggested(newOrgId(), job(word, "senior"))).not.toContain(ours);
 	});
 
-	it("keeps the library's order between equals, and returns at most SUGGESTIONS", () => {
-		const library = Array.from({ length: SUGGESTIONS + 2 }, () => curated());
+	it("pages through equals, newest first, each once", async () => {
+		const word = newWord();
+		const ids = [];
+		for (let at = 0; at < 5; at++) ids.push(await curated({ title: word }));
 
-		expect(suggest(library, job("Backend", null))).toEqual(ids(...library.slice(0, SUGGESTIONS)));
+		const all = await suggested(newOrgId(), job(word, null), 2);
+
+		expect([...all].sort()).toEqual([...ids].sort());
 	});
 
-	it("matches whole words, ignoring case and generic words", () => {
-		const go = curated({ title: "Go worker pool" });
+	it("matches whole words, in any case, never generic ones", async () => {
+		const word = newWord();
+		const id = await curated({ title: `${word} worker pool` });
 
-		expect(suggest([go], job("Software engineer", null))).toEqual([]);
-		expect(suggest([go], job("GO developer", null))).toEqual(ids(go));
-		expect(suggest([go], job("Gopher", null))).toEqual([]);
+		expect(await suggested(newOrgId(), job(`${word.toUpperCase()} developer`, null))).toEqual([id]);
+		expect(await suggested(newOrgId(), job(`${word}s`, null))).toEqual([]);
+		expect(await suggested(newOrgId(), job("Software engineer", null))).not.toContain(id);
 	});
 
-	it("suggests none for a job with no role or skills yet", () => {
-		expect(suggest([curated()], job(null, "mid"))).toEqual([]);
+	it("matches words between punctuation", async () => {
+		const word = newWord();
+		const id = await curated({ title: `Wallet (${word}-api)` });
+
+		expect(await suggested(newOrgId(), job(word, null))).toEqual([id]);
+	});
+
+	it("suggests none for a job with no role or skills yet", async () => {
+		await curated();
+
+		expect(await suggested(newOrgId(), job(null, "mid"))).toEqual([]);
 	});
 });

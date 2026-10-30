@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { decodeCursor, encodeCursor, pageOf } from "@/cursor";
+import { CursorError, decodeCursor, encodeCursor, pageOf } from "@/cursor";
 
 /** A list sorted by a number, then an id, as the sessions are. */
 const KeysSchema = z.strictObject({ at: z.number(), id: z.string() });
@@ -12,9 +12,10 @@ describe("encodeCursor and decodeCursor", () => {
 		expect(decodeCursor(KeysSchema, cursor)).toEqual({ at: 900, id: "b" });
 	});
 
-	it("refuse a cursor of other keys, or none at all", () => {
-		expect(() => decodeCursor(KeysSchema, encodeCursor({ at: 900 }))).toThrow();
-		expect(() => decodeCursor(KeysSchema, "not a cursor")).toThrow();
+	it("refuse a cursor of other keys, or none at all, as a CursorError", () => {
+		expect(() => decodeCursor(KeysSchema, encodeCursor({ at: 900 }))).toThrow(CursorError);
+		expect(() => decodeCursor(KeysSchema, "not a cursor")).toThrow(CursorError);
+		expect(() => decodeCursor(KeysSchema, btoa("{"))).toThrow(CursorError);
 	});
 });
 

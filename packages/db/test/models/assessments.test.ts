@@ -1,11 +1,14 @@
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
-import { newOrgId, newUserId } from "@test/fixtures";
+import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
 import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
+import { CursorError } from "@/cursor";
 import { db } from "@/db";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
+import type { AssessmentSummary } from "@/schemas/assessments";
+import type { Page } from "@/schemas/page";
 
 const assessments = new Assessments();
 const jobs = new Jobs();
@@ -14,6 +17,40 @@ const jobs = new Jobs();
 function fromScratch(orgId: OrgId, title = "Own") {
 	return assessments.create({ orgId, createdBy: newUserId(), title, focus: title });
 }
+
+/** The titles a search finds for the organization, every page of `limit` read in order. */
+async function searched(orgId: OrgId, query: string, limit: number): Promise<string[][]> {
+	const pages: string[][] = [];
+	let after: string | null = null;
+	do {
+		const page: Page<AssessmentSummary> = await assessments.search({ orgId, query, limit, after });
+		pages.push(page.items.map(({ title }) => title));
+		after = page.next;
+	} while (after !== null);
+	return pages;
+}
+
+describe("Assessments.search", () => {
+	it("finds those holding every word, in any case, its own first, a page at a time", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		await fromScratch(orgId, `${word} first`);
+		await fromScratch(orgId, `${word} second`);
+		const ours = { ...newCuratedAssessment(), title: `${word} RATE limiter` };
+		await assessments.curated.add([ours]);
+
+		expect(await searched(orgId, `${word} rate`, 5)).toEqual([[`${word} RATE limiter`]]);
+		expect((await searched(orgId, word, 2)).flat()).toHaveLength(3);
+		expect((await searched(orgId, word, 2)).flat().at(-1)).toBe(`${word} RATE limiter`);
+		expect(await searched(newOrgId(), word, 5)).toEqual([[`${word} RATE limiter`]]);
+	});
+
+	it("refuses a cursor that is not one of its own", async () => {
+		await expect(
+			assessments.search({ orgId: newOrgId(), query: "", limit: 1, after: btoa("{}") }),
+		).rejects.toThrow(CursorError);
+	});
+});
 
 describe("Assessments.create", () => {
 	it("creates a custom assessment made by the recruiter, with no tags or checks", async () => {

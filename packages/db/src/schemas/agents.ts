@@ -116,7 +116,8 @@ const CallIdSchema = z.string().min(1);
  *                      to be handed it back
  *   redacted-thinking  reasoning the model's safety systems encrypted: kept only to hand back
  *   tool-call          a tool the agent called, and the input it gave it
- *   tool-result        what the tool gave back, or the error it failed with
+ *   tool-result        what the tool gave back, or the error it failed with, and what only the
+ *                      page shows of it
  *   decision           the recruiter approving or refusing a call that waits for them
  *   error              the agent could not go on, and why (AGENT_ERRORS): the page words it in
  *                      the reader's language; the model never sees it
@@ -137,7 +138,14 @@ export const AgentBlockSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("tool-result"),
 		callId: CallIdSchema,
+		/** What the model reads of it: as little as it needs ({ ok: true } for most writes). */
 		output: z.json(),
+		/**
+		 * What only the page reads of it, never the model: the job as the call left it and what
+		 * changed in its text, to draw the call. Absent when the page needs nothing more (reads,
+		 * failures), and in results kept before there was one.
+		 */
+		display: z.json().optional(),
 		/** The tool failed: the output is its error, for the model to read. */
 		failed: z.boolean(),
 	}),

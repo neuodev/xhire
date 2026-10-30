@@ -1,17 +1,21 @@
 import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
+import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
+import { CursorError, encodeCursor } from "@/cursor";
 import { db } from "@/db";
 import { Jobs } from "@/models/jobs";
 import { Questions } from "@/models/questions";
 import { CuratedQuestions } from "@/models/questions/curated";
+import type { Page } from "@/schemas/page";
 import {
 	type NewQuestion,
 	QUESTIONS_PER_PAGE,
 	type QuestionFilters,
 	QuestionSchema,
+	type QuestionSummary,
 } from "@/schemas/questions";
 
 const jobs = new Jobs();
@@ -241,6 +245,73 @@ describe("Questions.list", () => {
 			pages: 1,
 			counts: { easy: 0, medium: 0, hard: 0 },
 		});
+	});
+});
+
+/**
+ * Every question a search finds for the organization, walked a page of `limit` at a time from
+ * the first, following each page's cursor: the titles of each page, in order.
+ */
+async function walked(orgId: OrgId, query: string, limit: number): Promise<string[][]> {
+	const pages: string[][] = [];
+	let after: string | null = null;
+	do {
+		const page: Page<QuestionSummary> = await questions.search({
+			orgId,
+			filters: { query, difficulty: null, topic: null },
+			limit,
+			after,
+		});
+		pages.push(page.items.map(({ title }) => title));
+		after = page.next;
+	} while (after !== null);
+	return pages;
+}
+
+describe("Questions.search", () => {
+	it("pages in list()'s order, by number (10 after 9), custom ones last, each once", async () => {
+		const word = newWord();
+		await questions.upsert([
+			newQuestion({ number: "10", title: `${word} ten` }),
+			newQuestion({ source: "custom", number: null, title: `${word} custom` }),
+			newQuestion({ number: "9", title: `${word} nine` }),
+			newQuestion({ number: "2", title: `${word} two` }),
+		]);
+
+		expect(await walked(newOrgId(), word, 3)).toEqual([
+			[`${word} two`, `${word} nine`, `${word} ten`],
+			[`${word} custom`],
+		]);
+	});
+
+	it("pages the organization's own copies first, through to ours", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		await questions.upsert([newQuestion({ title: `${word} ours` })]);
+		const [question] = (
+			await questions.search({
+				orgId,
+				filters: { query: word, difficulty: null, topic: null },
+				limit: 1,
+				after: null,
+			})
+		).items;
+		if (question === undefined) throw new Error("ours should be found");
+		const job = await draftAsking(orgId, question.id);
+		await edit({ orgId, jobId: job.id }, { title: `${word} theirs` });
+
+		expect(await walked(orgId, word, 1)).toEqual([[`${word} theirs`], [`${word} ours`]]);
+	});
+
+	it("refuses a cursor that is not one of its own", async () => {
+		await expect(
+			questions.search({
+				orgId: newOrgId(),
+				filters: { query: "", difficulty: null, topic: null },
+				limit: 1,
+				after: encodeCursor({ updatedAt: 1, id: crypto.randomUUID() }),
+			}),
+		).rejects.toThrow(CursorError);
 	});
 });
 

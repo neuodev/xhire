@@ -14,10 +14,18 @@ import {
 } from "kysely";
 import { z } from "zod";
 
+import {
+	decodeCursor,
+	type OrderKeys,
+	orderedBy,
+	pageOf as pageOfRows,
+	placedAfter,
+} from "@/cursor";
 import { batch, db, expr, hasWords, type Tables } from "@/db";
 import { editDraft, type JobScope } from "@/models/drafts";
 import { CuratedQuestions } from "@/models/questions/curated";
 import { editBatch, type QuestionEdit } from "@/models/questions/edits";
+import { CursorSchema, type Page } from "@/schemas/page";
 import {
 	type NewQuestion,
 	QUESTION_SUMMARY_COLUMNS,
@@ -27,6 +35,7 @@ import {
 	type QuestionPage,
 	QuestionPatchSchema,
 	QuestionSchema,
+	type QuestionSummary,
 	QuestionSummarySchema,
 } from "@/schemas/questions";
 
@@ -35,6 +44,66 @@ const CountsSchema = z.strictObject({ easy: z.number(), medium: z.number(), hard
 
 /** A topic, as topics() reads it. */
 const TopicSchema = z.strictObject({ topic: z.string() });
+
+/**
+ * A question's place in search()'s order, as its cursor keeps it: the company's own before ours
+ * (ours 0, then 1), numbered before unnumbered, then by number, title and id. An unnumbered one's
+ * number is 0, as `unnumbered` already orders it.
+ */
+const QuestionCursorSchema = z.strictObject({
+	ours: z.union([z.literal(0), z.literal(1)]),
+	unnumbered: z.union([z.literal(0), z.literal(1)]),
+	number: z.int(),
+	title: z.string(),
+	id: z.uuid(),
+});
+
+/** A question's place in search()'s order, as its cursor keeps it. */
+type QuestionCursor = z.infer<typeof QuestionCursorSchema>;
+
+/**
+ * search()'s order, key by key, each ascending; a later key only orders questions the keys
+ * before it tie on. Each matches a field of the cursor (QuestionCursorSchema), in this order:
+ *   ours        org_id IS NULL                         0 for the company's own, 1 for ours: its own first
+ *   unnumbered  number IS NULL                         0 numbered, 1 not (a custom one): numbered first
+ *   number      coalesce(CAST(number AS INTEGER), 0)   "10" as 10, so it comes after "9"; 0 for none
+ *   title       title                                  alphabetically
+ *   id          id                                     breaks ties, so every question has one place
+ */
+const PLACE_KEYS: OrderKeys = [
+	sql`org_id IS NULL`,
+	sql`number IS NULL`,
+	sql`coalesce(CAST(number AS INTEGER), 0)`,
+	sql`title`,
+	sql`id`,
+];
+
+/**
+ * The questions after a place in search()'s order (placedAfter, on PLACE_KEYS):
+ *   place (1, 0, 12, "Integer to Roman", "3f…"):
+ *   (1, 0, 13, "Roman to Integer", "07…")  → after: 13 > 12 decides
+ *   (1, 0, 12, "Integer to Roman", "40…")  → after: only the id differs, and "40…" > "3f…"
+ *   (0, 1, 0, "Our own rate limiter", "9a…") → before: 0 < 1, the company's own come first
+ */
+function questionsAfter(place: QuestionCursor) {
+	const { ours, unnumbered, number, title, id } = place;
+	return placedAfter(PLACE_KEYS, [ours, unnumbered, number, title, id]);
+}
+
+/**
+ * A question's place in search()'s order, as SQLite computes it: a number reads as its leading
+ * digits, as CAST does ("12" → 12).
+ *   { orgId: null, number: "12", title: "Integer to Roman", id } → { ours: 1, unnumbered: 0, number: 12, … }
+ */
+function placeOf({ orgId, number, title, id }: QuestionSummary) {
+	return {
+		ours: orgId === null ? 1 : 0,
+		unnumbered: number === null ? 1 : 0,
+		number: number === null ? 0 : Number.parseInt(number, 10),
+		title,
+		id,
+	};
+}
 
 /** Ours that reach recruiters: the published ones. */
 const PUBLISHED = expr.and([
@@ -170,6 +239,46 @@ export class Questions {
 			page,
 		).execute();
 		return { questions: z.array(QuestionSummarySchema).parse(rows), total, page, pages, counts };
+	}
+
+	/**
+	 * A page of what the organization chooses from (see listedTo) under the filters, in list()'s
+	 * order with the id breaking ties, up to `limit`: the first with `after` null, then each after
+	 * the cursor the one before it gave (schemas/page.ts). The cursor is the last question's place
+	 * in that order (QuestionCursorSchema), so the next page starts strictly after it:
+	 *   last of the page: ours, number "12", "Integer to Roman", id "3f…"
+	 *   → next: { ours: 1, unnumbered: 0, number: 12, title: "Integer to Roman", id: "3f…" }, the
+	 *     questions whose (ours, unnumbered, number, title, id) are greater
+	 */
+	async search({
+		orgId,
+		filters,
+		limit,
+		after,
+	}: {
+		orgId: OrgId;
+		filters: Omit<QuestionFilters, "page">;
+		limit: number;
+		after: string | null;
+	}): Promise<Page<QuestionSummary>> {
+		/** Where the page starts: after the place the cursor keeps; at the first question without one. */
+		const from =
+			after === null ? null : decodeCursor(QuestionCursorSchema, CursorSchema.parse(after));
+		const rows = await db
+			.selectFrom("questions")
+			.select(QUESTION_SUMMARY_COLUMNS)
+			.where(listedTo(orgId))
+			.where(matching(filters))
+			.where(ofDifficulty(filters.difficulty))
+			.$call((query) => {
+				if (from === null) return query;
+				return query.where(questionsAfter(from));
+			})
+			.$call(orderedBy(PLACE_KEYS))
+			.limit(limit + 1)
+			.execute();
+		const questions = z.array(QuestionSummarySchema).parse(rows);
+		return pageOfRows({ rows: questions, limit, keysOf: placeOf });
 	}
 
 	/** Every topic of our published questions (see topicsOf). A copy keeps its original's. */

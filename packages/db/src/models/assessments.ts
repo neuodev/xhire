@@ -8,9 +8,16 @@ import type { OrgId } from "@xhire/common";
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
-import { db, expr, rowid, type Tables } from "@/db";
+import { decodeCursor, type OrderKeys, orderedBy, pageOf, placedAfter } from "@/cursor";
+import { db, expr, hasWords, rowid, type Tables } from "@/db";
 import { Curated } from "@/models/assessments/curated";
 import { type Edit, editBatch } from "@/models/assessments/edits";
+import {
+	type JobTerms,
+	rankOf,
+	SuggestionCursorSchema,
+	wantedWords,
+} from "@/models/assessments/suggestions";
 import { editDraft, type JobScope } from "@/models/drafts";
 import {
 	type Assessment,
@@ -21,6 +28,7 @@ import {
 	type NewCustomAssessment,
 	SUMMARY_COLUMNS,
 } from "@/schemas/assessments";
+import { CursorSchema, type Page } from "@/schemas/page";
 
 /**
  * What an organization can read: what it can choose, and a curated one taken back to a draft that
@@ -48,6 +56,56 @@ export function listedTo(orgId: OrgId): Expression<SqlBool> {
 			expr("assessments.status", "=", "published"),
 		]),
 	]);
+}
+
+/**
+ * The text a search looks for its words in: an assessment's title, focus, category and tags (JSON
+ * text), in lower case: "api rate limiter per-client limits … backend ["rest-api"]".
+ */
+const SEARCHED = sql<string>`lower(title || ' ' || focus || ' ' || coalesce(category, '') || ' ' || tags)`;
+
+/** Where a page of the library ends, as its cursor keeps it (see LIBRARY_KEYS). */
+const LibraryCursorSchema = z.strictObject({
+	curated: z.union([z.literal(0), z.literal(1)]),
+	createdAt: z.int(),
+	id: z.uuid(),
+});
+
+/**
+ * search()'s order, key by key, each ascending; a later key only orders assessments the keys
+ * before it tie on. Each matches a field of the cursor (LibraryCursorSchema), in this order:
+ *   curated    kind = 'curated'   0 for the company's own, 1 for ours: its own first
+ *   createdAt  -created_at        the newest first, as the negated time ascends
+ *   id         id                 breaks ties, so every assessment has one place
+ */
+const LIBRARY_KEYS: OrderKeys = [sql`kind = 'curated'`, sql`-created_at`, sql`id`];
+
+/**
+ * suggested()'s order, key by key, each ascending: an assessment's rank for the job (rankOf),
+ * the higher first, so each is negated; then, among equals, the newest first and the id. Each
+ * matches a field of the cursor (SuggestionCursorSchema), in this order.
+ *   own 1, matches 2 → (-1, -2, …) comes before own 1, matches 1 → (-1, -1, …)
+ */
+function suggestionKeys(rank: ReturnType<typeof rankOf>): OrderKeys {
+	return [
+		sql`-${rank.own}`,
+		sql`-(${rank.matches})`,
+		sql`-${rank.fits}`,
+		sql`-${rank.worth}`,
+		sql`-created_at`,
+		sql`id`,
+	];
+}
+
+/**
+ * The summary in a row read with more than it (the keys of its place in an order): its summary
+ * columns alone, parsed.
+ *   { id, kind, title, …, createdAt: 900, matches: 2 } → { id, kind, title, … }
+ */
+function summaryOf(row: Record<(typeof SUMMARY_COLUMNS)[number], unknown>): AssessmentSummary {
+	return AssessmentSummarySchema.parse(
+		Object.fromEntries(SUMMARY_COLUMNS.map((column) => [column, row[column]])),
+	);
 }
 
 /** Every assessment, curated and custom: models.assessments.get(...), .curated.add(...). */
@@ -104,6 +162,104 @@ export class Assessments {
 			.orderBy(rowid, "desc")
 			.execute();
 		return z.array(AssessmentSummarySchema).parse(rows);
+	}
+
+	/**
+	 * A page of what the organization can choose from whose title, focus, category or tags hold
+	 * every word of the query (in any case: "rate LIMITER" finds "API rate limiter"), its own first,
+	 * each newest first (LIBRARY_KEYS), up to `limit`: the first with `after` null, then each after
+	 * the cursor the one before it gave (schemas/page.ts).
+	 */
+	async search({
+		orgId,
+		query,
+		limit,
+		after,
+	}: {
+		orgId: OrgId;
+		query: string;
+		limit: number;
+		after: string | null;
+	}): Promise<Page<AssessmentSummary>> {
+		/** Where the page starts: after the place the cursor keeps; at the first without one. */
+		const from =
+			after === null ? null : decodeCursor(LibraryCursorSchema, CursorSchema.parse(after));
+		const rows = await db
+			.selectFrom("assessments")
+			.select([...SUMMARY_COLUMNS, "createdAt"])
+			.where(listedTo(orgId))
+			.where(hasWords(SEARCHED, query))
+			.$call((search) => {
+				if (from === null) return search;
+				return search.where(placedAfter(LIBRARY_KEYS, [from.curated, -from.createdAt, from.id]));
+			})
+			.$call(orderedBy(LIBRARY_KEYS))
+			.limit(limit + 1)
+			.execute();
+		const page = pageOf({
+			rows,
+			limit,
+			keysOf: ({ kind, createdAt, id }) => ({ curated: kind === "curated" ? 1 : 0, createdAt, id }),
+		});
+		return { items: page.items.map(summaryOf), next: page.next };
+	}
+
+	/**
+	 * A page of what the organization can choose from that fits the job, the best first (rankOf),
+	 * up to `limit`: the first with `after` null, then each after the cursor the one before it gave.
+	 * None for a job whose role and skills hold no word to match yet.
+	 */
+	async suggested({
+		orgId,
+		job,
+		limit,
+		after,
+	}: {
+		orgId: OrgId;
+		job: JobTerms;
+		limit: number;
+		after: string | null;
+	}): Promise<Page<AssessmentSummary>> {
+		if (wantedWords(job).length === 0) return { items: [], next: null };
+		const rank = rankOf(job);
+		const keys = suggestionKeys(rank);
+
+		/** Where the page starts: after the place the cursor keeps; at the best fit without one. */
+		const from =
+			after === null ? null : decodeCursor(SuggestionCursorSchema, CursorSchema.parse(after));
+		const rows = await db
+			.selectFrom("assessments")
+			.select([
+				...SUMMARY_COLUMNS,
+				"createdAt",
+				rank.own.as("own"),
+				sql<number>`${rank.matches}`.as("matches"),
+				rank.fits.as("fits"),
+				rank.worth.as("worth"),
+			])
+			.where(listedTo(orgId))
+			.where(sql<SqlBool>`${rank.matches} > 0`)
+			.$call((query) => {
+				if (from === null) return query;
+				const { own, matches, fits, worth, createdAt, id } = from;
+				return query.where(placedAfter(keys, [-own, -matches, -fits, -worth, -createdAt, id]));
+			})
+			.$call(orderedBy(keys))
+			.limit(limit + 1)
+			.execute();
+		const page = pageOf({
+			rows,
+			limit,
+			keysOf: ({ own, matches, fits, worth, createdAt, id }) => ({
+				own,
+				matches,
+				fits,
+				worth,
+				createdAt,
+				id,
+			}),
+		});
+		return { items: page.items.map(summaryOf), next: page.next };
 	}
 
 	/**

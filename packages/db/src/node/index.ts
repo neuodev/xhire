@@ -6,6 +6,7 @@
  *   const database = remote({ accountId, databaseId, token });  // or local(new DatabaseSync(file))
  *   setDb(() => database);
  */
+export { CursorError, decodeCursor, encodeCursor, pageOf } from "@/cursor";
 export { type Database, setDb } from "@/database";
 export * from "@/models";
 export { local, type Sqlite } from "@/node/local";

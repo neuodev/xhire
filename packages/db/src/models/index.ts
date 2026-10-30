@@ -25,7 +25,7 @@ import { Waitlist } from "@/models/waitlist";
  */
 
 /** The library's assessments that fit a job best, best first (models/assessments/suggestions.ts). */
-export { suggest } from "@/models/assessments/suggestions";
+export { type JobTerms, SUGGESTIONS } from "@/models/assessments/suggestions";
 
 /** The vault log's page size and how long it keeps a row, which its pages show. */
 export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";

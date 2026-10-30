@@ -2,8 +2,10 @@ import { type OrgId, STAGE_PRICES, STAGES, type Stage } from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
+import { decodeCursor, pageOf } from "@/cursor";
 import { db, rowid } from "@/db";
 import { takesCandidates } from "@/models/budgets";
+import { CursorSchema, type Page } from "@/schemas/page";
 import {
 	type Balance,
 	BalanceSchema,
@@ -14,6 +16,9 @@ import {
 	type Transaction,
 	TransactionSchema,
 } from "@/schemas/transactions";
+
+/** Where a page of transactions ends, as its cursor keeps it (see Transactions.page). */
+const TransactionCursorSchema = z.strictObject({ createdAt: z.number().int(), id: z.uuid() });
 
 /**
  * The credit ledger (transactions): each organisation's credit, given, held, spent and freed,
@@ -199,6 +204,52 @@ export class Transactions {
 			.limit(z.number().int().positive().parse(limit))
 			.execute();
 		return rows.map((row) => TransactionSchema.parse(row));
+	}
+
+	/**
+	 * A page of the organization's transactions, the latest first (ties by id), up to `limit`: the
+	 * first with `after` null, then each after the cursor the one before it gave (schemas/page.ts).
+	 * The cursor is the last transaction's (createdAt, id):
+	 *   last of the page at (900, "b") → next: createdAt < 900, or createdAt = 900 and id > "b"
+	 */
+	async page({
+		orgId,
+		limit,
+		after,
+	}: {
+		orgId: OrgId;
+		limit: number;
+		after: string | null;
+	}): Promise<Page<Transaction>> {
+		const from =
+			after === null ? null : decodeCursor(TransactionCursorSchema, CursorSchema.parse(after));
+		const rows = await db
+			.selectFrom("transactions")
+			.selectAll()
+			.where("orgId", "=", orgId)
+			/**
+			 * After the cursor's transaction in the page's order (latest first, then by id): those
+			 * made before it, or at the same moment with a later id.
+			 *   cursor (900, "b") → (850, "a") yes; (900, "c") yes; (900, "a") no; (950, "z") no
+			 */
+			.$call((query) => {
+				if (from === null) return query;
+				return query.where((eb) =>
+					eb.or([
+						eb("createdAt", "<", from.createdAt),
+						eb.and([eb("createdAt", "=", from.createdAt), eb("id", ">", from.id)]),
+					]),
+				);
+			})
+			.orderBy("createdAt", "desc")
+			.orderBy("id")
+			.limit(limit + 1)
+			.execute();
+		return pageOf({
+			rows: rows.map((row) => TransactionSchema.parse(row)),
+			limit,
+			keysOf: ({ createdAt, id }) => ({ createdAt, id }),
+		});
 	}
 
 	/** The charges for an application's stages, whatever became of them, the oldest first. */

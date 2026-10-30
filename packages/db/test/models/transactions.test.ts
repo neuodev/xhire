@@ -2,7 +2,7 @@ import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
 import type { OrgId, Stage } from "@xhire/common";
 import type { Insertable } from "kysely";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { db, type Tables } from "@/db";
 import { Applications } from "@/models/applications";
@@ -312,6 +312,29 @@ describe("Transactions.history", () => {
 		const orgId = newOrgId();
 		await expect(transactions.history({ orgId, limit: 0 })).rejects.toThrow();
 		await expect(transactions.history({ orgId, limit: 1.5 })).rejects.toThrow();
+	});
+});
+
+describe("Transactions.page", () => {
+	it("pages the organisation's transactions, the latest first, each once", async () => {
+		const orgId = newOrgId();
+		/** Each grant a second after the one before, so the latest is the last given. */
+		const now = vi.spyOn(Date, "now");
+		for (const [at, amount] of [100, 200, 300].entries()) {
+			now.mockReturnValue(1_700_000_000_000 + at * 1000);
+			await grant(orgId, amount);
+		}
+		now.mockRestore();
+
+		const first = await transactions.page({ orgId, limit: 2, after: null });
+		const second = await transactions.page({ orgId, limit: 2, after: first.next });
+
+		expect(first.items.map(({ amount }) => amount)).toEqual([300, 200]);
+		expect(second).toMatchObject({ items: [{ amount: 100 }], next: null });
+		expect(await transactions.page({ orgId: newOrgId(), limit: 2, after: null })).toEqual({
+			items: [],
+			next: null,
+		});
 	});
 });
 

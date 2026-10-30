@@ -1,6 +1,15 @@
 import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
+import { sql } from "kysely";
 import { z } from "zod";
 
+import {
+	CursorError,
+	decodeCursor,
+	type OrderKeys,
+	orderedBy,
+	pageOf,
+	placedAfter,
+} from "@/cursor";
 import { db } from "@/db";
 import { takesApplications } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
@@ -19,6 +28,7 @@ import {
 } from "@/schemas/applications";
 import { type Cv, CvSchema } from "@/schemas/cvs";
 import { json, NameSchema } from "@/schemas/names";
+import { CursorSchema, type Page } from "@/schemas/page";
 
 /**
  * Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
@@ -135,7 +145,138 @@ function sortedBy(query: ApplicantQuery, sort: ApplicantSort): ApplicantQuery {
 	}
 }
 
+/**
+ * Where a page of a job's applicants ends, as its cursor keeps it: the sort it was read in, and
+ * the last applicant's keys in that sort's order (APPLICANT_KEYS), by the same names.
+ */
+const ApplicantCursorSchema = z.discriminatedUnion("sort", [
+	z.strictObject({ sort: z.literal("newest"), createdAt: z.int(), id: z.uuid() }),
+	z.strictObject({
+		sort: z.literal("experience"),
+		unknown: z.union([z.literal(0), z.literal(1)]),
+		years: z.int(),
+		createdAt: z.int(),
+		id: z.uuid(),
+	}),
+	z.strictObject({
+		sort: z.literal("salary"),
+		min: z.int(),
+		max: z.int(),
+		createdAt: z.int(),
+		id: z.uuid(),
+	}),
+]);
+
+/** See ApplicantCursorSchema. */
+type ApplicantCursor = z.infer<typeof ApplicantCursorSchema>;
+
+/**
+ * Each sort's order, key by key, each ascending (OrderKeys); a later key only orders applicants
+ * the keys before it tie on, and every sort ends at the latest application, then the id:
+ *   newest      -created_at, id
+ *   experience  experience_years IS NULL (0 first: those who said), -experience_years (the most
+ *               first; 0 for none, which the key before already sets last), -created_at, id
+ *   salary      salary_min, salary_max (the lowest asked first), -created_at, id
+ */
+const APPLICANT_KEYS: Record<ApplicantSort, OrderKeys> = {
+	newest: [sql`-applications.created_at`, sql`applications.id`],
+	experience: [
+		sql`candidates.experience_years IS NULL`,
+		sql`-coalesce(candidates.experience_years, 0)`,
+		sql`-applications.created_at`,
+		sql`applications.id`,
+	],
+	salary: [
+		sql`applications.salary_min`,
+		sql`applications.salary_max`,
+		sql`-applications.created_at`,
+		sql`applications.id`,
+	],
+};
+
+/**
+ * An applicant's keys in a sort's order, as its cursor keeps them.
+ *   "experience", { experienceYears: null, createdAt: 900, id } → { unknown: 1, years: 0, … }
+ */
+function cursorOf(sort: ApplicantSort, applicant: Applicant): ApplicantCursor {
+	const { createdAt, id } = applicant;
+	switch (sort) {
+		case "newest":
+			return { sort, createdAt, id };
+		case "experience": {
+			const years = applicant.experienceYears;
+			if (years === null) return { sort, unknown: 1, years: 0, createdAt, id };
+			return { sort, unknown: 0, years, createdAt, id };
+		}
+		case "salary":
+			return { sort, min: applicant.salaryMin, max: applicant.salaryMax, createdAt, id };
+	}
+}
+
+/**
+ * A cursor's values in its sort's key order (APPLICANT_KEYS), negated where the key is.
+ *   { sort: "salary", min: 20000, max: 30000, createdAt: 900, id } → [20000, 30000, -900, id]
+ */
+function valuesOf(cursor: ApplicantCursor): (string | number)[] {
+	switch (cursor.sort) {
+		case "newest":
+			return [-cursor.createdAt, cursor.id];
+		case "experience":
+			return [cursor.unknown, -cursor.years, -cursor.createdAt, cursor.id];
+		case "salary":
+			return [cursor.min, cursor.max, -cursor.createdAt, cursor.id];
+	}
+}
+
+/**
+ * The cursor `after` names, for a page in this sort; a CursorError for one read in another sort,
+ * whose place means nothing in this one.
+ */
+function cursorFor(sort: ApplicantSort, after: string): ApplicantCursor {
+	const cursor = decodeCursor(ApplicantCursorSchema, CursorSchema.parse(after));
+	if (cursor.sort !== sort) throw new CursorError(`A cursor of the ${cursor.sort} sort: ${after}`);
+	return cursor;
+}
+
 export class Applications {
+	/**
+	 * A page of the applicants to one of the organization's jobs, in the sort asked for, up to
+	 * `limit`: the first with `after` null, then each after the cursor the one before it gave
+	 * (schemas/page.ts), read in the same sort. None for another organization's job.
+	 */
+	async pageForJob({
+		orgId,
+		jobId,
+		sort,
+		limit,
+		after,
+	}: {
+		orgId: OrgId;
+		jobId: string;
+		sort: ApplicantSort;
+		limit: number;
+		after: string | null;
+	}): Promise<Page<Applicant>> {
+		const keys = APPLICANT_KEYS[sort];
+
+		/** Where the page starts: after the place the cursor keeps; at the first without one. */
+		const from = after === null ? null : cursorFor(sort, after);
+		const rows = await selectApplicants(orgId)
+			.where("applications.jobId", "=", jobId)
+			.$call((query) => {
+				if (from === null) return query;
+				return query.where(placedAfter(keys, valuesOf(from)));
+			})
+			.$call(orderedBy(keys))
+			.limit(limit + 1)
+			.execute();
+		return pageOf({
+			rows: rows.map((row) => ApplicantSchema.parse(withLocation(row))),
+			limit,
+			keysOf: (applicant) => cursorOf(sort, applicant),
+		});
+	}
+
 	/**
 	 * The applicants to one of the organization's jobs, in the order asked for. None for another
 	 * organization's job.
