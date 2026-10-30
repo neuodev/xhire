@@ -20,7 +20,6 @@ import {
 	Property,
 	PropertyCard,
 } from "@/components/common/document";
-import { Section } from "@/components/common/section";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
 import { Navbar } from "@/components/navbar";
@@ -186,21 +185,8 @@ function JobSkills({
 	);
 }
 
-/** Skills as a titled card, as an applicant's page shows theirs; none while there are none. */
-export async function Skills({ skills }: { skills: ChosenSkill[] }) {
-	const t = await getTranslations("job.form");
-	const locale = toLocale(await getLocale());
-	if (skills.length === 0) return null;
-
-	return (
-		<Section title={t("skills")}>
-			<SkillList skills={skills} locale={locale} />
-		</Section>
-	);
-}
-
-/** Skills as labels, each its logo then its name. */
-function SkillList({ skills, locale }: { skills: ChosenSkill[]; locale: Locale }) {
+/** Skills as labels, each its logo then its name: a job's, and an applicant's in their rail. */
+export function SkillList({ skills, locale }: { skills: ChosenSkill[]; locale: Locale }) {
 	return (
 		<ul className="flex flex-wrap gap-2">
 			{skills.map((skill) => (

@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * A candidate's CVs: the zone uploading one, a stored one's size and date, and its name opening it
+ * in place (CvLink).
+ */
+
 import { route } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
@@ -7,6 +12,7 @@ import { FileText, Upload } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type ChangeEvent, type DragEvent, useEffect, useState } from "react";
 
+import { CvOpener } from "@/components/applicants/cv";
 import { useErrorMessage } from "@/components/candidates/profile";
 import { cvError, type ProfileError } from "@/components/candidates/schema";
 import { Field } from "@/components/common/field";
@@ -31,18 +37,25 @@ export function CvDrop({
 	const message = useErrorMessage();
 	const [dragging, setDragging] = useState(false);
 
+	/**
+	 * Reports the file picked, then empties the input, so picking the same file again still
+	 * reports it.
+	 */
 	function change(event: ChangeEvent<HTMLInputElement>) {
 		onPick(firstFile(event.target.files));
-		// Picking the same file again still reports it.
 		event.target.value = "";
 	}
 
-	// Without preventDefault on dragover, the browser would open the dropped file instead.
+	/**
+	 * Marks the zone as a file is dragged over it. Without preventDefault on dragover, the browser
+	 * would open the dropped file instead.
+	 */
 	function over(event: DragEvent<HTMLLabelElement>) {
 		event.preventDefault();
 		setDragging(true);
 	}
 
+	/** Reports the file dropped, unless the zone is disabled, keeping the browser from opening it. */
 	function drop(event: DragEvent<HTMLLabelElement>) {
 		event.preventDefault();
 		setDragging(false);
@@ -87,6 +100,7 @@ export function pickedProblem(file: File | null): ProfileError | undefined {
 	return problem;
 }
 
+/** The first of the files picked or dropped; null for none (the picker cancelled). */
 function firstFile(files: FileList | null): File | null {
 	if (files === null) return null;
 	return files.item(0);
@@ -105,6 +119,7 @@ export function CvDetails({ cv }: { cv: Pick<Cv, "size" | "createdAt"> }) {
 	return <span className="text-body-sm text-mute">{details}</span>;
 }
 
+/** A megabyte, in bytes: 1024 × 1024 = 1,048,576. */
 const MEGABYTE = 1024 * 1024;
 
 /**
@@ -125,24 +140,24 @@ function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOpt
 	return { value: bytes / MEGABYTE, options: { ...unit, unit: "megabyte" } };
 }
 
+/** A file's name as a link: cut with an ellipsis, underlined on hover. */
 const link = "truncate hover:underline focus-visible:outline-2 focus-visible:outline-link";
 
 /**
- * A stored CV's name, opening its PDF in a new tab (see the cCv route): wherever a CV is named,
- * on the profile, the apply form or an application. Opens the CVs a candidate removed from their
- * list too, since an application may still name one.
+ * A stored CV's name, opening its PDF in place, in the viewer over the page (applicants/cv.tsx;
+ * a new tab on a phone), read from the cCv route: wherever a CV is named, on the profile, the
+ * apply form or an application. Opens the CVs a candidate removed from their list too, since an
+ * application may still name one. A download is saved under its name.
  */
 export function CvLink({ id, name, className }: { id: string; name: string; className?: string }) {
 	return (
-		<a
-			href={route("cCv", { id })}
-			target="_blank"
-			rel="noopener"
-			data-track="open-cv"
+		<CvOpener
+			cv={{ src: route("cCv", { id }), name }}
 			className={cx(link, className)}
+			track="open-cv"
 		>
 			<bdi>{name}</bdi>
-		</a>
+		</CvOpener>
 	);
 }
 

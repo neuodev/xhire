@@ -1,51 +1,73 @@
 "use client";
 
+/**
+ * A job's applicants, as a Linear list across the panel (common/list.tsx): the job's tabs, the name
+ * search at their end once ⌘F asks for it (common/search.tsx), a group row saying how many applied
+ * and in what order, the order a menu changing it (order.tsx), then one dense 36px line per
+ * applicant, each opening their application.
+ *
+ *   (Overview) (Applicants 12)                       ⌘F →            [⌕ Sara      ]
+ *   ─────────────────────────────────────────────────────────────────────────────────
+ *   12 applicants   The newest first. ⌄
+ *   ◉  Sara Ahmed     Nasr City, Cairo · 6 yrs                 20K–30K EGP/month   24 Oct
+ *   ◉  Omar Khaled    Maadi, Cairo · 2 yrs                     12K EGP/month       21 Oct
+ */
+
 import { route, searchable } from "@xhire/common";
-import {
-	APPLICANT_SORTS,
-	type Applicant,
-	type ApplicantSort,
-	locationLabel,
-} from "@xhire/db/schemas";
-import { cx } from "class-variance-authority";
+import { type Applicant, type ApplicantSort, locationLabel } from "@xhire/db/schemas";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { EmptyApplicants } from "@/components/applicants/empty";
+import { OrderMenu } from "@/components/applicants/order";
 import { displayName, type Person } from "@/components/applicants/person";
+import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Empty } from "@/components/common/empty";
-import { Input } from "@/components/common/input";
-import { Select } from "@/components/common/select";
-import { Skeleton } from "@/components/common/skeleton";
+import {
+	ListHeader,
+	ListNone,
+	ListRows,
+	RowDate,
+	RowText,
+	rowVariants,
+} from "@/components/common/list";
+import { FindField } from "@/components/common/search";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { toLocale } from "@/i18n/config";
 
 /** An applicant as the list shows them: their application, and who they are (null if unknown). */
 export type ApplicantRow = Applicant & { person: Person | null };
 
-/**
- * From md up, a row's cells line up as a table: photo, name, location, experience, salary,
- * applied. Below md, a row is a card: the photo centred beside the name and a line of the rest.
- */
-const columns =
-	"md:grid md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1.5fr)_5rem_7rem_6rem] md:items-center md:gap-4";
+/** The job the applicants applied to, as its tabs need it. */
+type Job = {
+	id: string;
+	/** Whether it has an assessment, which gets a tab of its own. */
+	assessment: boolean;
+	/** Whether it has a technical question, which gets a tab of its own. */
+	question: boolean;
+};
 
 /**
- * A job's applicants, or the page saying there are none yet. The sort is in the URL and done by
- * the database; the name search is done here, since names live in Clerk.
+ * The size of an applicant's photo in their line, in px: Linear's assignee avatar in an issue row
+ * (DESIGN.md §7).
+ */
+const AVATAR_SIZE = 18;
+
+/**
+ * A job's applicants under its tabs, or the page saying there are none yet. The sort is in the URL
+ * and done by the database; the name search is done here, since names live in Clerk.
  */
 export function ApplicantList({
-	jobId,
+	job,
 	rows,
 	sort,
 	link,
 }: {
 	/** The job they applied to. */
-	jobId: string;
+	job: Job;
 	/** Its applicants, in the sort's order. */
 	rows: ApplicantRow[];
 	/** The order the database listed them in. */
@@ -53,75 +75,54 @@ export function ApplicantList({
 	/** The job's public link while it is open; null once closed. */
 	link: string | null;
 }) {
-	const t = useTranslations("applicants.search");
+	const t = useTranslations("applicants");
+	const amount = useAmount();
 	const [query, setQuery] = useState("");
-	if (rows.length === 0) return <NoApplicants link={link} />;
 
+	if (rows.length === 0)
+		return (
+			<>
+				<Tabs job={job} count={rows.length} />
+				<NoApplicants link={link} />
+			</>
+		);
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<SortBy jobId={jobId} sort={sort} />
-				<Input
-					type="search"
+		<>
+			<Tabs job={job} count={rows.length}>
+				<FindField
+					label={t("search.label")}
+					placeholder={t("search.placeholder")}
 					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-					aria-label={t("label")}
-					placeholder={t("placeholder")}
-					className="sm:w-64"
+					onValue={setQuery}
 				/>
-			</div>
-			<Rows jobId={jobId} rows={rows.filter((row) => matches(row.person, query))} query={query} />
-		</div>
+			</Tabs>
+			<section className="flex flex-col">
+				<ListHeader
+					count={t("count", { count: rows.length, shown: amount(rows.length) })}
+					detail={<OrderMenu jobId={job.id} sort={sort} />}
+				/>
+				<Rows
+					jobId={job.id}
+					rows={rows.filter((row) => matches(row.person, query))}
+					query={query}
+				/>
+			</section>
+		</>
 	);
 }
 
-/** Keys for the skeleton's rows, which have no ids of their own. */
-const SKELETON_ROWS = ["one", "two", "three", "four", "five"];
-
-/**
- * The list while its page loads, drawn as the list is: the sort's label and the search beside
- * it, then the table, its header as it will show and its rows' cells in the same columns.
- */
-export function ApplicantListSkeleton() {
-	const t = useTranslations("applicants.sort");
+/** The job's tabs, the applicants' marked with their `count`, and `children` at their end. */
+function Tabs({ job, count, children }: { job: Job; count: number; children?: ReactNode }) {
 	return (
-		<div aria-hidden className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="flex items-center gap-2">
-					<span className="text-body-sm text-mute">{t("label")}</span>
-					<Skeleton className="h-9 w-40" />
-				</div>
-				<Skeleton className="h-9 w-full sm:w-64" />
-			</div>
-			<div className="overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
-				<Header />
-				<ul>
-					{SKELETON_ROWS.map((row) => (
-						<RowSkeleton key={row} />
-					))}
-				</ul>
-			</div>
-		</div>
-	);
-}
-
-/** A row while it loads: the photo, then a cell per column, as Row lays them out. */
-function RowSkeleton() {
-	return (
-		<li className="border-b border-hairline last:border-b-0">
-			<div className={cx("flex items-center gap-3 px-6 py-3", columns)}>
-				<Skeleton className="size-8 shrink-0 rounded-full!" />
-				<span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
-					<Skeleton className="h-4 w-36" />
-					<span className="flex gap-3 md:contents">
-						<Skeleton className="h-4 w-28" />
-						<Skeleton className="h-4 w-12" />
-						<Skeleton className="h-4 w-20" />
-						<Skeleton className="h-4 w-20" />
-					</span>
-				</span>
-			</div>
-		</li>
+		<JobTabs
+			jobId={job.id}
+			count={count}
+			current="applicants"
+			assessment={job.assessment}
+			question={job.question}
+		>
+			{children}
+		</JobTabs>
 	);
 }
 
@@ -136,112 +137,88 @@ function matches(person: Person | null, query: string): boolean {
 	return searchable(person.name).includes(text);
 }
 
-/** The order the applicants are listed in, kept in the URL (?sort=), under its label. */
-function SortBy({ jobId, sort }: { jobId: string; sort: ApplicantSort }) {
-	const t = useTranslations("applicants.sort");
-	const router = useRouter();
-
-	/** Lists them again in the order picked, in place of this page in the history. */
-	function change(value: string | null) {
-		if (value === null) return;
-		router.replace(route("rApplicants", { id: jobId }, { query: { sort: value } }));
-	}
-
-	return (
-		<div className="flex items-center gap-2">
-			<label htmlFor="sort" className="text-body-sm text-mute">
-				{t("label")}
-			</label>
-			<Select
-				id="sort"
-				value={sort}
-				options={APPLICANT_SORTS.map((value) => ({ value, label: t(value) }))}
-				onChange={change}
-				className="w-40"
-			/>
-		</div>
-	);
-}
-
-/** The applicants the search leaves, under the table's header; a line saying none match it. */
+/** The applicants the search leaves; a line saying none match it. */
 function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; query: string }) {
 	const t = useTranslations("applicants");
-	if (rows.length === 0) return <p className="text-body-md text-body">{t("noMatch", { query })}</p>;
-
+	if (rows.length === 0) return <ListNone text={t("noMatch", { query })} />;
 	return (
-		<div className="overflow-hidden rounded-md border border-hairline bg-canvas-elevated">
-			<Header />
-			<ul>
-				{rows.map((row) => (
-					<Row key={row.id} jobId={jobId} row={row} />
-				))}
-			</ul>
-		</div>
-	);
-}
-
-/** The table's column names, from md up; hidden from screen readers, as each cell says its own. */
-function Header() {
-	const t = useTranslations("applicants.columns");
-	return (
-		<div
-			aria-hidden
-			className={cx("hidden border-b border-hairline px-6 py-2 text-body-sm text-mute", columns)}
-		>
-			<span className="col-span-2">{t("name")}</span>
-			<span>{t("location")}</span>
-			<span>{t("experience")}</span>
-			<span>{t("salary")}</span>
-			<span>{t("applied")}</span>
-		</div>
+		<ListRows>
+			{rows.map((row) => (
+				<ApplicantItem key={row.id} jobId={jobId} row={row} />
+			))}
+		</ListRows>
 	);
 }
 
 /**
- * An applicant's row, opening their application: their photo, name, place, years of experience,
- * expected salary, and how long ago they applied.
+ * An applicant's line, opening their application: their photo, their name, where they live and
+ * their years of experience in grey, the salary they ask for (from sm up), and the day they
+ * applied.
+ *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   20K–30K EGP/month   24 Oct
  */
-function Row({ jobId, row }: { jobId: string; row: ApplicantRow }) {
-	const t = useTranslations("applicants");
-	const format = useFormatter();
-	const now = useNow();
-	const locale = toLocale(useLocale());
-	const salary = useShortSalary(row);
-
+function ApplicantItem({ jobId, row }: { jobId: string; row: ApplicantRow }) {
 	return (
-		<li className="border-b border-hairline transition-colors last:border-b-0 hover:bg-hairline-soft">
+		<li>
 			<Link
 				href={route("rApplicant", { id: jobId, applicationId: row.id })}
 				data-track="open-applicant"
-				className={cx("flex items-center gap-3 px-6 py-3", columns)}
+				className={rowVariants()}
 			>
-				<Avatar person={row.person} size={32} />
-				<span className="flex min-w-0 flex-col gap-1 md:contents">
-					<span className="truncate text-label-sm text-ink">
-						<bdi>{displayName(row.person, t("unnamed"))}</bdi>
-					</span>
-					<span className="flex flex-wrap gap-x-3 text-body-sm text-mute md:contents md:text-body-md md:text-body">
-						<span className="truncate">
-							<bdi>{locationLabel(row.location, locale)}</bdi>
-						</span>
-						<Years years={row.experienceYears} />
-						<span>{salary}</span>
-						<time dateTime={new Date(row.createdAt).toISOString()}>
-							{format.relativeTime(row.createdAt, now)}
-						</time>
-					</span>
-				</span>
+				<Avatar person={row.person} size={AVATAR_SIZE} />
+				<RowText name={<Name person={row.person} />}>
+					<Details row={row} />
+				</RowText>
+				<Salary row={row} />
+				<RowDate at={row.createdAt} />
 			</Link>
 		</li>
 	);
 }
 
-/** "5 yrs"; an empty cell for a candidate who never gave theirs. */
-function Years({ years }: { years: number | null }) {
+/**
+ * The applicant's name (their email until they give one), taking at most 45% of the line; "No
+ * name", in grey, for a deleted account.
+ */
+function Name({ person }: { person: Person | null }) {
+	const t = useTranslations("applicants");
+	if (person === null)
+		return (
+			<span className="max-w-[45%] shrink-0 truncate text-body-md text-mute">{t("unnamed")}</span>
+		);
+	return (
+		<span className="max-w-[45%] shrink-0 truncate text-body-md text-ink">
+			<bdi>{displayName(person, t("unnamed"))}</bdi>
+		</span>
+	);
+}
+
+/**
+ * Where the applicant lives, then their years of experience when they gave them:
+ *   Nasr City, Cairo, 6 years → "Nasr City, Cairo · 6 yrs";  no years → "Nasr City, Cairo"
+ */
+function Details({ row }: { row: ApplicantRow }) {
+	const locale = toLocale(useLocale());
+	const years = useYears(row.experienceYears);
+	return [locationLabel(row.location, locale), years].filter((part) => part !== null).join(" · ");
+}
+
+/** Years of experience as the line says them: 6 → "6 yrs"; null when they never gave them. */
+function useYears(years: number | null): string | null {
 	const t = useTranslations("applicants");
 	const amount = useAmount();
-	if (years === null) return <span />;
-	return <span>{t("years", { count: years, years: amount(years) })}</span>;
+	if (years === null) return null;
+	return t("years", { count: years, years: amount(years) });
+}
+
+/** The salary asked for, short, in its currency, a month: "20K–30K EGP/month"; from sm up only. */
+function Salary({ row }: { row: ApplicantRow }) {
+	const t = useTranslations("applicants");
+	const salary = useShortSalary(row);
+	return (
+		<span className="hidden shrink-0 text-body-sm text-mute tabular-nums sm:inline">
+			{t("salary", { amount: salary })}
+		</span>
+	);
 }
 
 /**

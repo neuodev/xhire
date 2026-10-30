@@ -6,9 +6,9 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
+import { CvValue } from "@/components/applicants/cv";
 import { useSalaryText } from "@/components/applications/salary";
 import { type CallProgress, callProgress, Timeline } from "@/components/applications/timeline";
-import { CvLink } from "@/components/candidates/cv";
 import { ButtonLink } from "@/components/common/button";
 import {
 	Document,
@@ -18,6 +18,7 @@ import {
 	PropertyCard,
 } from "@/components/common/document";
 import { Inspector } from "@/components/dev/inspector";
+import { SideCommand } from "@/components/dev/side";
 import { jobTitle } from "@/components/jobs/overview";
 import { JobStatusValue } from "@/components/jobs/row";
 import { Navbar } from "@/components/navbar";
@@ -28,8 +29,8 @@ import { Navbar } from "@/components/navbar";
  * call's invitation with it; beside it the application's properties (the job's status and
  * basics, the salary asked for, when it was sent and with which CV); the way to the job's page
  * in the navbar. In development, the command palette (⌘K) inspects and rewinds it here too, as
- * on the recruiter's applicant page (dev/inspector.tsx). Someone else's application, or an id
- * that names none, is not found.
+ * on the recruiter's applicant page (dev/inspector.tsx), and switches to the recruiter's account
+ * on it (dev/side.tsx). Someone else's application, or an id that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -72,6 +73,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 				<Progress application={application} call={call} />
 			</Document>
 			<Inspector target={{ side: "candidate", applicationId: application.id }} />
+			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 		</>
 	);
 }
@@ -142,11 +144,7 @@ function ApplicationProperties({ application }: { application: ApplicationView }
 				</Property>
 				<Property label={t("application.properties.applied")}>{applied}</Property>
 				<Property label={t("application.properties.cv")}>
-					<CvLink
-						id={application.cvId}
-						name={application.cvName}
-						className="truncate px-2 text-body-md text-ink"
-					/>
+					<CvValue cv={{ src: route("cCv", { id: application.cvId }), name: application.cvName }} />
 				</Property>
 			</PropertyCard>
 		</Properties>

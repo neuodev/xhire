@@ -290,8 +290,11 @@ export function DocumentSkeleton({
 	);
 }
 
-/** The properties' card: its heading, then its labels, each beside the shape of its value. */
-function PropertiesSkeleton({ labels }: { labels: readonly string[] }) {
+/**
+ * The properties' card while it loads: its heading, then its labels, each beside the shape of its
+ * value; for DocumentSkeleton, and a page drawing its own document's skeleton (an applicant's).
+ */
+export function PropertiesSkeleton({ labels }: { labels: readonly string[] }) {
 	const t = useTranslations("document");
 	return (
 		<div aria-hidden className={COLUMN}>
