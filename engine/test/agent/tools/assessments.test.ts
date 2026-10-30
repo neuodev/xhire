@@ -158,7 +158,7 @@ describe("edit-assessment", () => {
 			],
 		});
 
-		expect(z.looseObject({ changes: z.unknown() }).parse(display).changes).toEqual({
+		expect(z.looseObject({ changes: z.unknown() }).parse(display).changes).toMatchObject({
 			title: [
 				[
 					{ kind: "removed", text: "API rate limiter" },

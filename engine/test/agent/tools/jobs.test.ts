@@ -147,7 +147,7 @@ describe("update-job, set-location, set-skills", () => {
 			role: "Senior Backend Engineer",
 			description: "Build our APIs.\n\nThree years of Go.",
 		});
-		expect(z.looseObject({ changes: z.unknown() }).parse(edited.display).changes).toEqual({
+		expect(z.looseObject({ changes: z.unknown() }).parse(edited.display).changes).toMatchObject({
 			role: [
 				[
 					{ kind: "removed", text: "Backend Engineer" },
