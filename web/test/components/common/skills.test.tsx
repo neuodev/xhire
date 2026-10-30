@@ -7,7 +7,7 @@ describe("SkillIcon", () => {
 	it("holds the logo's place with a skeleton while it loads, the logo hidden under it", () => {
 		const html = renderToStaticMarkup(<SkillIcon url="https://cdn.example.com/react.svg" />);
 
-		expect(html).toContain('<span aria-hidden="true" class="animate-pulse');
+		expect(html).toContain('<span aria-hidden="true" class="skeleton');
 		expect(html).toContain('src="https://cdn.example.com/react.svg"');
 		expect(html).toContain('data-loaded="false"');
 	});
@@ -16,6 +16,6 @@ describe("SkillIcon", () => {
 		const html = renderToStaticMarkup(<SkillIcon url={null} />);
 
 		expect(html).toContain("lucide-puzzle");
-		expect(html).not.toContain("animate-pulse");
+		expect(html).not.toContain("skeleton");
 	});
 });

@@ -2,13 +2,15 @@ import { cx } from "class-variance-authority";
 
 /**
  * A placeholder in the shape of content still loading: give it that content's size and radius
- * through className. Hidden from screen readers; the loading region announces itself. `inline`
- * draws it as a span, for inside a button or a label, where a div may not go; give it a display
- * there (absolute, block), as a span is inline and takes no size.
+ * through className. Drawn as DESIGN.md's skeleton bar (§11): a tint of the text's colour, so it
+ * shows on any surface, a property card's included, its sheen sweeping across it (the skeleton
+ * utility, globals.css). Hidden from screen readers; the loading region announces itself.
+ * `inline` draws it as a span, for inside a button or a label, where a div may not go; give it a
+ * display there (absolute, block), as a span is inline and takes no size.
  *   <Skeleton className="h-4 w-24" />;  <Skeleton inline className="absolute inset-0" />
  */
 export function Skeleton({ className, inline = false }: { className?: string; inline?: boolean }) {
-	const look = cx("animate-pulse rounded-sm bg-hairline-soft", className);
+	const look = cx("skeleton rounded-sm", className);
 	if (inline) return <span aria-hidden className={look} />;
 	return <div aria-hidden className={look} />;
 }

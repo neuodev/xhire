@@ -51,6 +51,12 @@
 	   card's 98 in light, 14.0 on its 9.2 in dark), where hairline-soft (#1a1a1a) is lost on
 	   the dark card. */
 	--ghost-hover: light-dark(lch(94.854% 0.5 282), lch(14.006% 0.593 272));
+	/* A skeleton's bar (DESIGN.md §11, Skeletons): the text's colour at 6% over whatever it
+	   sits on, so it shows on the page, a card and a dialog alike, where a solid grey
+	   (hairline-soft, #1a1a1a) is lost on the dark card (lch 9.2); and the sheen sweeping it, at
+	   12%. */
+	--skeleton: light-dark(lch(0% 0 0 / 0.06), lch(100% 0 0 / 0.06));
+	--skeleton-sheen: light-dark(lch(0% 0 0 / 0.12), lch(100% 0 0 / 0.12));
 	/* Linear's one accent (DESIGN.md §2, Accent & semantic): its primary button, its switch when
 	   on, its send button; and what is drawn on it, a near-white with the accent's own tint. */
 	--accent: light-dark(lch(53% 52.26 286.91), lch(47.918% 59.303 288.421));
@@ -229,6 +235,19 @@
 		1
 	);
 
+	/* A skeleton's sheen sweeping across it, start to end, once every 3s at an even pace
+	   (DESIGN.md §11): the gradient, twice the bar's width, slides from one bar's width before it
+	   to one after. */
+	--animate-sweep: sweep 3s linear infinite;
+	@keyframes sweep {
+		from {
+			background-position: 100% 0;
+		}
+		to {
+			background-position: -100% 0;
+		}
+	}
+
 	/* The spinner's ring (components/common/spinner.tsx, svg-spinners' "ring-resize", MIT): the
 	   ring turning once every 2s, while its arc grows from nothing to 42 of its 60 units and
 	   runs round, every 1.5s, so the two never line up the same way twice in a row. */
@@ -354,6 +373,24 @@
 	button:not(:disabled),
 	[role="button"]:not([aria-disabled="true"]) {
 		cursor: pointer;
+	}
+}
+
+/*
+ * A skeleton's bar (components/common/skeleton.tsx): the skeleton tint, its sheen sweeping
+ * across it every 3s; still for a visitor who asks for less motion.
+ */
+@utility skeleton {
+	background-image: linear-gradient(
+		90deg,
+		var(--skeleton) 25%,
+		var(--skeleton-sheen) 50%,
+		var(--skeleton) 75%
+	);
+	background-size: 200% 100%;
+	animation: var(--animate-sweep);
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
 	}
 }
 
