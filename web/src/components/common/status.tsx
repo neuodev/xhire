@@ -6,7 +6,8 @@
  *   ┄ backlog      a dashed grey ring: not started, not planned yet (a draft)
  *   ○ todo         a grey ring: planned, still ahead (a stage to come)
  *   ◑ in-progress  an amber ring half filled: under way (a job open, a post scheduled)
- *   ● done         a filled indigo circle with a check cut out: finished (a post published)
+ *   ◕ in-review    an amber ring three quarters filled: done on our side, awaiting a review
+ *   ● done        a filled indigo circle with a check cut out: finished (a post published)
  *
  * Each record maps its own statuses onto these (e.g. PUBLICATION below), so the same state looks
  * the same everywhere.
@@ -16,13 +17,14 @@ import { cx } from "class-variance-authority";
 import { useId } from "react";
 
 /** The statuses an icon can show, from not started to finished. */
-export type Status = "backlog" | "todo" | "in-progress" | "done";
+export type Status = "backlog" | "todo" | "in-progress" | "in-review" | "done";
 
 /** Each status's colour, DESIGN.md §2's issue-status colours (globals.css' --status-*). */
 const COLORS: Record<Status, string> = {
 	backlog: "text-status-backlog",
 	todo: "text-status-todo",
 	"in-progress": "text-status-in-progress",
+	"in-review": "text-status-in-progress",
 	done: "text-status-done",
 };
 
@@ -83,19 +85,26 @@ const BACKLOG_DASHES = "1.4 1.74";
  *   todo        → the ring
  *   in-progress → the ring, and inside it the right half of a disc of radius 3.5, from the top
  *                 (7, 3.5) round to the bottom (7, 10.5)
+ *   in-review   → the ring, and inside it three quarters of that disc, from the top round to
+ *                 the left (3.5, 7)
  *   done        → a disc filling the grid, a check cut out of it (Done)
  */
 function Shape({ status }: { status: Status }) {
 	if (status === "backlog") return <circle {...RING} strokeDasharray={BACKLOG_DASHES} />;
 	if (status === "todo") return <circle {...RING} />;
-	if (status === "in-progress")
-		return (
-			<>
-				<circle {...RING} />
-				<path d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z" fill="currentColor" />
-			</>
-		);
+	if (status === "in-progress") return <Pie d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z" />;
+	if (status === "in-review") return <Pie d="M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z" />;
 	return <Done />;
+}
+
+/** The ring with part of a disc inside it, drawn by `d`. */
+function Pie({ d }: { d: string }) {
+	return (
+		<>
+			<circle {...RING} />
+			<path d={d} fill="currentColor" />
+		</>
+	);
 }
 
 /**

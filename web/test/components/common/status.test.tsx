@@ -17,6 +17,10 @@ describe("StatusIcon", () => {
 		expect(progress).toContain("text-status-in-progress");
 		expect(progress).toContain('d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z"');
 
+		const review = renderToStaticMarkup(<StatusIcon status="in-review" />);
+		expect(review).toContain("text-status-in-progress");
+		expect(review).toContain('d="M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z"');
+
 		const done = renderToStaticMarkup(<StatusIcon status="done" />);
 		expect(done).toContain("text-status-done");
 		expect(done).toContain("<mask");

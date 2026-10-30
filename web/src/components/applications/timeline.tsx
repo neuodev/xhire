@@ -20,8 +20,11 @@ const STAGES = ["applied", "screening", "call", "task", "interview"] as const;
 /** One of STAGES. */
 type Stage = (typeof STAGES)[number];
 
-/** How far the application has got: the last stage done, and the one under way, if any. */
-type Progress = { done: Stage; current: Stage | null };
+/**
+ * How far the application has got: the last stage done, and the one under way, if any, `review`
+ * once the candidate's part of it is done and it awaits a review.
+ */
+type Progress = { done: Stage; current: Stage | null; review?: true };
 
 /**
  * How far the application has got, by where its screening call stands, before the candidate is
@@ -44,29 +47,29 @@ const PROGRESS: Record<InterviewStanding, Progress> = {
  * to it, by where its screening call stands before. The engine runs no stage past it yet.
  *
  *   assessment open       → the call done, the assessment under way
- *   assessment submitted  → the assessment done, nothing under way
+ *   assessment in review  → the call done, the assessment in review
  */
 function progressOf(call: CallProgress, task: TaskProgress): Progress {
 	if (task.standing === "open") return { done: "call", current: "task" };
-	if (task.standing === "submitted") return { done: "task", current: null };
+	if (task.standing === "in-review") return { done: "call", current: "task", review: true };
 	return PROGRESS[call.standing];
 }
 
 /**
- * How a stage stands: done, the current one, or still ahead. With the call open: applied and
- * screening are done, the call current, the task and the interview next.
+ * How a stage stands: done, the current one (under way or in review), or still ahead. With the
+ * call open: applied and screening are done, the call current, the task and the interview next.
  */
-type Standing = "done" | "current" | "next";
+type Standing = "done" | "current" | "in-review" | "next";
 
 /**
  * How `stage` stands in `progress`: done up to and including its last stage done, then the one
- * under way, the rest next.
+ * under way or in review, the rest next.
  *   screening done, the call under way: screening → done;  call → current;  task → next
  */
-function standing(stage: Stage, { done, current }: Progress): Standing {
+function standing(stage: Stage, { done, current, review }: Progress): Standing {
 	if (STAGES.indexOf(stage) <= STAGES.indexOf(done)) return "done";
-	if (stage === current) return "current";
-	return "next";
+	if (stage !== current) return "next";
+	return review ? "in-review" : "current";
 }
 
 /** What the first stage tells of the application: when it was sent, and with which CV. */
@@ -101,24 +104,24 @@ export function callProgress(interview: Interview | null, now: number, href: str
 
 /**
  * Where the assessment stands, with what its stage tells: while open, the page it is on; once
- * submitted, when.
+ * submitted, when, as it is in review from then.
  */
 export type TaskProgress =
 	| { standing: "not-invited" }
 	| { standing: "open"; href: string }
-	| { standing: "submitted"; submittedAt: number };
+	| { standing: "in-review"; submittedAt: number };
 
 /**
  * The assessment's progress, from its submission (null before it is assigned): `href` is its
  * page.
  *
  *   assigned, not submitted  → { standing: "open", href }
- *   submitted on Oct 27      → { standing: "submitted", submittedAt: Oct 27 }
+ *   submitted on Oct 27      → { standing: "in-review", submittedAt: Oct 27 }
  */
 export function taskProgress(submission: AssessmentSubmission | null, href: string): TaskProgress {
 	if (submission === null) return { standing: "not-invited" };
 	if (submission.submittedAt === null) return { standing: "open", href };
-	return { standing: "submitted", submittedAt: submission.submittedAt };
+	return { standing: "in-review", submittedAt: submission.submittedAt };
 }
 
 /** What each stage tells: the application sent, the call's invitation and the assessment's. */
@@ -184,7 +187,7 @@ function Step({ stage, standing, stages }: { stage: Stage; standing: Standing; s
 	const t = useTranslations("application");
 	return (
 		<li
-			aria-current={standing === "current" ? "step" : undefined}
+			aria-current={CURRENT.has(standing) ? "step" : undefined}
 			className="group relative flex gap-4 pb-6 last:pb-0"
 		>
 			<span
@@ -265,8 +268,8 @@ function TaskBody({ task }: { task: TaskProgress }) {
 				return t("body");
 			case "open":
 				return t("open");
-			case "submitted":
-				return t("submitted", {
+			case "in-review":
+				return t("review", {
 					date: format.dateTime(progress.submittedAt, { dateStyle: "medium" }),
 				});
 		}
@@ -285,16 +288,25 @@ function OpenTask({ stage, task }: { stage: Stage; task: TaskProgress }) {
 	);
 }
 
+/** The standings of the stage the application is at, which `aria-current` marks. */
+const CURRENT: ReadonlySet<Standing> = new Set(["current", "in-review"]);
+
 /**
  * Each standing as Linear's issue statuses (common/status.tsx): a stage done is done, the
- * current one under way, one ahead still to do.
+ * current one under way or in review, one ahead still to do.
  */
-const MARKERS: Record<Standing, Status> = { done: "done", current: "in-progress", next: "todo" };
+const MARKERS: Record<Standing, Status> = {
+	done: "done",
+	current: "in-progress",
+	"in-review": "in-review",
+	next: "todo",
+};
 
 /**
  * A stage's marker, its status icon centred in the 24px cell the line joining the stages runs
- * down from: an indigo check once done, a half-filled amber ring while current, a grey ring while
- * ahead. Decorative: `aria-current` says which stage is current.
+ * down from: an indigo check once done, an amber ring half filled while current and three
+ * quarters filled while in review, a grey ring while ahead. Decorative: `aria-current` says
+ * which stage is current.
  */
 function Marker({ standing }: { standing: Standing }) {
 	return (

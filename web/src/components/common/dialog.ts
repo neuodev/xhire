@@ -16,6 +16,9 @@ export const dialogSurface =
 /** A dialog asking a question or holding a short form, as Linear's confirm: 480px, 12px corners. */
 export const dialogPopup = `${dialogSurface} top-[20vh] max-w-[480px] gap-4 rounded-md p-5`;
 
+/** A short notice: a drawing and two lines, centred in a rounder, narrow card closed by its ×. */
+export const dialogPopupNotice = `${dialogSurface} top-[20vh] max-w-[340px] items-center rounded-lg px-6 pt-9 pb-8 text-center`;
+
 /**
  * Wider and taller, scrolling within the page's height, for a form holding a file's worth of
  * text: Linear's modal, 750px with 21px corners.
