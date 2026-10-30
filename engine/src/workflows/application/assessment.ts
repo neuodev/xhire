@@ -46,12 +46,12 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 }
 
 /**
- * The holding-assessment phase: emails the candidate their receipt, then holds the stage's price,
- * waiting, however long it takes, until the organisation has the credit. The receipt goes first,
- * so it never waits on the credit. The charge's id comes from the workflow's uuid4, which replays
- * the same, so a retried hold finds the charge it made.
+ * The holding-assessment-charge phase: holds the stage's price, waiting, however long it takes,
+ * until the organisation has the credit, after emailing the candidate their receipt, so the
+ * receipt never waits on the credit. The charge's id comes from the workflow's uuid4, which
+ * replays the same, so a retried hold finds the charge it made.
  */
-export async function chargeAssessment(state: ApplicationState): Promise<void> {
+export async function holdAssessmentCharge(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	await emailCandidate(state, { template: "assessment-submission" });
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });

@@ -10,8 +10,8 @@ import { APPLICATION_SIGNAL, type ApplicationArgs, ApplicationEventSchema } from
 
 import {
 	archiveAssessment,
-	chargeAssessment,
 	giveUpOnAssessment,
+	holdAssessmentCharge,
 	inviteToAssessment,
 	remindOfAssessment,
 } from "@/workflows/application/assessment";
@@ -121,7 +121,7 @@ const WORK: Record<WorkPhase, (state: ApplicationState) => Promise<void>> = {
 	"inviting-to-assessment": inviteToAssessment,
 	reminding: remindOfAssessment,
 	"marking-dormant": giveUpOnAssessment,
-	"holding-assessment": chargeAssessment,
+	"holding-assessment-charge": holdAssessmentCharge,
 	"archiving-assessment": archiveAssessment,
 };
 

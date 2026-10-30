@@ -52,7 +52,7 @@ describe("phaseOf", () => {
 		[invitedAssessment({ due: true, reminders: 2 }), "reminding", false],
 		[invitedAssessment({ due: true, reminders: 3 }), "marking-dormant", false],
 		[invitedAssessment({ dormant: true, reminders: 3 }), "assessing", true],
-		[{ status: "holding" }, "holding-assessment", false],
+		[{ status: "holding" }, "holding-assessment-charge", false],
 		[{ status: "archiving", chargeId }, "archiving-assessment", false],
 		[{ status: "submitted", chargeId }, "assessment-submitted", true],
 	])("reads an application whose assessment is %j as %s, idle: %s", (assessment, phase, idle) => {

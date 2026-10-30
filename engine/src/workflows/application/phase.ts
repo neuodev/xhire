@@ -20,7 +20,8 @@ import {
  * - assessing: the candidate may open and submit it, reminded until they do or go dormant;
  * - reminding: a reminder is due; emailing it;
  * - marking-dormant: the last reminder went unanswered; marking the submission dormant;
- * - holding-assessment: the candidate submitted; emailing their receipt, and holding the charge;
+ * - holding-assessment-charge: the candidate submitted; emailing their receipt, and holding the
+ *   charge;
  * - archiving-assessment: archiving the repository they submitted in the bucket;
  * - assessment-submitted: the charge is held, and the evaluation awaited.
  */
@@ -38,7 +39,7 @@ export const APPLICATION_PHASES = [
 	"assessing",
 	"reminding",
 	"marking-dormant",
-	"holding-assessment",
+	"holding-assessment-charge",
 	"archiving-assessment",
 	"assessment-submitted",
 ] as const;
@@ -90,7 +91,7 @@ function assessmentPhase(assessment: AssessmentRunState): ApplicationPhase {
 			if (assessment.reminders < MAX_REMINDERS) return "reminding";
 			return "marking-dormant";
 		case "holding":
-			return "holding-assessment";
+			return "holding-assessment-charge";
 		case "archiving":
 			return "archiving-assessment";
 		case "submitted":
