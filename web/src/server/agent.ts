@@ -16,7 +16,9 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
+import { isDev } from "@/env";
 import { toLocale } from "@/i18n/config";
+import { bucket, listAll } from "@/server/bucket";
 import { jobLink } from "@/server/links";
 import { workflows } from "@/server/workflows";
 
@@ -138,6 +140,55 @@ export async function watchAgent(sessionId: string): Promise<string> {
 	const recruiter = await requireRecruiter();
 	await findSession(recruiter, z.uuid().parse(sessionId));
 	return agentStream().watchUrl(sessionId, Date.now());
+}
+
+/**
+ * Development only: a session as our agent holds it, for the session inspector
+ * (components/dev/session.tsx): its events as D1 keeps them, every block in order, and the
+ * whole request its latest turn sent the model (engine/src/agent: system, tools and every
+ * message, as the engine kept it in the bucket before sending it), null before its first turn.
+ */
+export type AgentInspection = {
+	events: AgentEvent[];
+	request: { key: string; value: unknown } | null;
+};
+
+/**
+ * The turn a request's key is of: turn-12.request.json → 12; null for a key of another file.
+ *   prompts/agent/0b6f…/turn-12.request.json → 12
+ */
+function turnOf(key: string): number | null {
+	const turn = key.match(/\/turn-(\d+)\.request\.json$/)?.at(1);
+	if (turn === undefined) return null;
+	return Number(turn);
+}
+
+/** Reads the session as AgentInspection says; refused outside `next dev`. */
+export async function inspectAgent(sessionId: string): Promise<AgentInspection> {
+	if (!isDev()) throw new Error("Inspecting a session is for development only");
+	const recruiter = await requireRecruiter();
+	const id = z.uuid().parse(sessionId);
+	await findSession(recruiter, id);
+	const [events, files] = await Promise.all([
+		models.agents.events({ sessionId: id, after: 0 }),
+		listAll(`prompts/agent/${id}/`),
+	]);
+
+	/** The latest turn's request: the file whose turn is the highest. */
+	const latest = files
+		.flatMap(({ key }) => {
+			const turn = turnOf(key);
+			if (turn === null) return [];
+			return [{ key, turn }];
+		})
+		.reduce<{ key: string; turn: number } | null>(
+			(found, file) => (found === null || file.turn > found.turn ? file : found),
+			null,
+		);
+	if (latest === null) return { events, request: null };
+	const file = await bucket().get(latest.key);
+	if (file === null) return { events, request: null };
+	return { events, request: { key: latest.key, value: JSON.parse(await file.text()) } };
 }
 
 /** The recruiter's session by its id; not found when it is not theirs, or there is none. */

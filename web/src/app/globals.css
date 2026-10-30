@@ -36,6 +36,14 @@
 	--on-accent: light-dark(lch(100% 5 286.91), lch(100% 5 288.421));
 	/* A switch's track while off (DESIGN.md §2, "switch off"): a light grey, a mid grey in dark. */
 	--switch-off: light-dark(lch(82.484% 0.054 281.837), lch(47.551% 0.913 271.998));
+	/* A diff's added and removed lines (DESIGN.md §2, "diff add / remove bg"): a pale green and a
+	   pale red in light, a deep green and a deep red in dark, behind ink text in both. */
+	--diff-add: light-dark(lch(94.733% 9.903 148.136), lch(17.332% 7.346 156.658));
+	--diff-remove: light-dark(lch(97.112% 3.635 17.957), lch(17.128% 8.229 12.377));
+	/* The words that changed inside such a line: the same hue, a stronger step (DESIGN.md gives
+	   only the lines'), darker in light and lighter in dark, so they stand out of their line. */
+	--diff-add-word: light-dark(lch(86% 24 148), lch(30% 22 156));
+	--diff-remove-word: light-dark(lch(88% 16 18), lch(30% 24 12));
 	--ink: light-dark(#171717, #ededed);
 	--body: light-dark(#4d4d4d, #a1a1a1);
 	--mute: #8f8f8f;
@@ -100,6 +108,10 @@
 	--color-accent: var(--accent);
 	--color-on-accent: var(--on-accent);
 	--color-switch-off: var(--switch-off);
+	--color-diff-add: var(--diff-add);
+	--color-diff-remove: var(--diff-remove);
+	--color-diff-add-word: var(--diff-add-word);
+	--color-diff-remove-word: var(--diff-remove-word);
 	--shadow-select: 0 0 0 0.5px var(--select-ring);
 	--shadow-select-hover: 0 0 0 0.5px var(--select-ring-hover);
 	--shadow-card: 0 0 0 0.5px var(--card-ring);

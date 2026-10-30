@@ -2,7 +2,7 @@
 
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 
@@ -32,14 +32,122 @@ export function Json({
 	fold: Fold;
 	actions?: ReactNode;
 }) {
+	const tree = useRef<HTMLDivElement>(null);
+
+	/**
+	 * Focus on the root's row whenever the tree is drawn: the dialog opening, a tab picked, and
+	 * expand or collapse all, which draw its rows again (fold.drawn) and drop the row in focus. So
+	 * the keys move through it at once; without scrolling to it, as it is the tree's first row.
+	 */
+	// biome-ignore lint/correctness/useExhaustiveDependencies: focuses again each time the rows are drawn again.
+	useEffect(() => {
+		tree.current?.querySelector<HTMLElement>(ROW)?.focus({ preventScroll: true });
+	}, [fold.drawn]);
+
 	return (
 		<div dir="ltr" className="relative">
-			<div className="overflow-x-auto font-mono text-body-sm">
+			<div
+				ref={tree}
+				role="tree"
+				className="overflow-x-auto font-mono text-body-sm"
+				onKeyDown={moveInTree}
+			>
 				<Node key={fold.drawn} label={null} value={value} depth={0} open={fold.open} />
 			</div>
 			<RootActions>{actions}</RootActions>
 		</div>
 	);
+}
+
+/** What marks a tree's row, an object's or array's (its <summary>) or a value's, for the keys. */
+const ROW = "[data-row]";
+
+/**
+ * Moves through the tree from the row in focus, as a file tree does (the root's row is reached
+ * with Tab, a click focuses any row), the keys the page's direction aside, as the tree is always
+ * left to right:
+ *   ↓ / ↑        the next or previous row shown, into and out of open objects
+ *   →            opens a closed object or array; on an open one, goes to its first child
+ *   ←            closes an open one; on anything else, goes to the row it sits in
+ *   Home / End   the first or last row shown
+ * Enter and Space open and close a row, as its <summary> always does. A key handled here does not
+ * also scroll the page.
+ */
+function moveInTree(event: KeyboardEvent<HTMLDivElement>) {
+	const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(ROW) : null;
+	if (row === null) return;
+	const target = targetOf(event.currentTarget, row, event.key);
+	if (target === undefined) return;
+	event.preventDefault();
+	if (target !== null) target.focus();
+}
+
+/**
+ * Where a key takes focus from the row: the row to focus; null when it acted in place (opened or
+ * closed the row); undefined for a key the tree does not handle, or a move past either end.
+ */
+function targetOf(
+	tree: HTMLElement,
+	row: HTMLElement,
+	key: string,
+): HTMLElement | null | undefined {
+	const rows = shownRows(tree);
+	const at = rows.indexOf(row);
+	const branch = branchOf(row);
+	switch (key) {
+		case "ArrowDown":
+			return rows.at(at + 1);
+		case "ArrowUp":
+			return at === 0 ? undefined : rows.at(at - 1);
+		case "Home":
+			return rows.at(0);
+		case "End":
+			return rows.at(-1);
+		case "ArrowRight":
+			if (branch === null) return undefined;
+			if (!branch.open) return toggled(branch, true);
+			return rows.at(at + 1);
+		case "ArrowLeft":
+			if (branch?.open === true) return toggled(branch, false);
+			return parentRow(row);
+		default:
+			return undefined;
+	}
+}
+
+/** Opens or closes an object's or array's row, focus staying on it: null, as targetOf says. */
+function toggled(branch: HTMLDetailsElement, open: boolean): null {
+	branch.open = open;
+	return null;
+}
+
+/**
+ * The tree's rows a reader sees now, in order: those inside a closed object are not drawn
+ * (checkVisibility), so ↓ steps over them.
+ */
+function shownRows(tree: HTMLElement): HTMLElement[] {
+	return [...tree.querySelectorAll<HTMLElement>(ROW)].filter((row) => row.checkVisibility());
+}
+
+/** The object's or array's <details> a row opens and closes; null for a value's row. */
+function branchOf(row: HTMLElement): HTMLDetailsElement | null {
+	const parent = row.parentElement;
+	if (row.tagName !== "SUMMARY" || !(parent instanceof HTMLDetailsElement)) return null;
+	return parent;
+}
+
+/**
+ * The row of the object or array a row sits in: its <details>'s own row (<summary>); undefined
+ * for the root's row, which sits in none.
+ *   a value's row → the row of the <details> around it
+ *   an object's row → the row of the <details> around its own
+ */
+function parentRow(row: HTMLElement): HTMLElement | undefined {
+	const own = branchOf(row);
+	const around = (own ?? row).parentElement?.closest("details");
+	const summary = around?.querySelector<HTMLElement>(":scope > summary");
+	if (summary === null || summary === undefined) return undefined;
+	return summary;
 }
 
 /**
@@ -105,6 +213,14 @@ export function FoldAll({ value, fold }: { value: unknown; fold: Fold }) {
 	);
 }
 
+/**
+ * A row in focus, as the keys and clicks move it, whichever moved it last: filled as a hovered row
+ * is, ringed in the link colour inside its edge. Inside, as an inset shadow, since the tree scrolls
+ * sideways and its box clips anything drawn past a row's edge, an outline or ring included.
+ */
+const ROW_FOCUS =
+	"rounded-sm outline-none hover:bg-ghost-hover focus:bg-ghost-hover focus:shadow-[inset_0_0_0_1px_var(--link)]";
+
 /** A value under its name: a row that folds for an object or array, a line for anything else. */
 function Node({
 	label,
@@ -118,9 +234,16 @@ function Node({
 	open: number;
 }) {
 	const entries = children(value);
+	/** The root's row is the tree's one stop for Tab; the keys move between the rest (moveInTree). */
+	const tabIndex = depth === 0 ? 0 : -1;
 	if (entries === null) {
 		return (
-			<div className="whitespace-pre-wrap break-words ps-5">
+			<div
+				data-row
+				role="treeitem"
+				tabIndex={tabIndex}
+				className={`whitespace-pre-wrap wrap-break-word ps-5 ${ROW_FOCUS}`}
+			>
 				<Label label={label} />
 				<Leaf value={value} />
 			</div>
@@ -128,7 +251,12 @@ function Node({
 	}
 	return (
 		<details open={depth < open}>
-			<summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm hover:bg-hairline-soft [&::-webkit-details-marker]:hidden">
+			<summary
+				data-row
+				role="treeitem"
+				tabIndex={tabIndex}
+				className={`flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden ${ROW_FOCUS}`}
+			>
 				<Chevron />
 				<Label label={label} />
 				<span className="text-faint">{summary(value, entries.length)}</span>

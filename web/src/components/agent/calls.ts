@@ -90,6 +90,52 @@ function heldJob(value: unknown): JobSnapshot | null {
 }
 
 /**
+ * A line of a diff, as @xhire/common's textDiff writes it: unchanged, removed or added, and for a
+ * changed line paired with one of the other kind, its text in parts, the words that changed
+ * marked. Diffs kept before there were parts have none.
+ */
+const DiffLineSchema = z.strictObject({
+	kind: z.enum(["same", "removed", "added"]),
+	text: z.string(),
+	parts: z.array(z.strictObject({ text: z.string(), changed: z.boolean() })).optional(),
+});
+
+/** See DiffLineSchema. */
+export type DiffLine = z.infer<typeof DiffLineSchema>;
+
+/** The text fields an edit's changes name, as the engine's tools name them. */
+export const TEXT_FIELDS = ["role", "description", "title", "instructions", "statement"] as const;
+
+/** One of TEXT_FIELDS. */
+export type TextField = (typeof TEXT_FIELDS)[number];
+
+/** What changed in one text field: its hunks, each a run of changed lines and those around it. */
+export type FieldChange = { field: TextField; hunks: DiffLine[][] };
+
+/** What a write's display says changed in its text, by field; the rest of it left unread. */
+const ChangesSchema = z.looseObject({
+	changes: z.partialRecord(z.enum(TEXT_FIELDS), z.array(z.array(DiffLineSchema))),
+});
+
+/**
+ * What a call changed in its text, field by field, in the order the tool lists its fields (the
+ * title before the description, brief or statement); none for a call that changed no text.
+ *   update-job { changes: { description: [[removed "Five years", added "Three years"]] } }
+ *   → [{ field: "description", hunks: [[…]] }]
+ */
+export function changesOf(call: Call): FieldChange[] {
+	if (call.result === null || call.result.failed) return [];
+	const display = ChangesSchema.safeParse(call.result.display);
+	if (!display.success) return [];
+	const { changes } = display.data;
+	return TEXT_FIELDS.flatMap((field) => {
+		const hunks = changes[field];
+		if (hunks === undefined || hunks.length === 0) return [];
+		return [{ field, hunks }];
+	});
+}
+
+/**
  * The jobs the events' tool calls changed, by id, for a page showing one of them to read it
  * again: every write shows the page the job as it left it.
  */

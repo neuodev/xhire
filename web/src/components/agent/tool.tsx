@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import {
 	type CallState,
 	capsOf,
+	changesOf,
 	fieldsOf,
 	jobIdOf,
 	jobOf,
@@ -16,6 +17,7 @@ import {
 	valuesOf,
 } from "@/components/agent/calls";
 import { useConversation } from "@/components/agent/context";
+import { Changes } from "@/components/agent/diff";
 import { type Call, waitsForDecision } from "@/components/agent/items";
 import { Button } from "@/components/common/button";
 import { Skills } from "@/components/jobs/row";
@@ -153,15 +155,30 @@ function Outcome({ state }: { state: CallState }) {
 	return null;
 }
 
-/** What matters of a call beyond its sentence, under it; nothing for most. */
+/**
+ * What matters of a call beyond its sentence, under it; nothing for most. An edit to text (a
+ * job's, an assessment's, a question's) shows what it changed, line by line.
+ */
 function Detail({ call }: { call: Call }) {
 	const tool = toolOf(call);
 	if (tool === "set-budget") return <Caps call={call} />;
 	if (stateOf(call) !== "done") return null;
 	if (tool === "set-skills") return <SkillsSet call={call} />;
-	if (tool === "update-job") return <FieldsSaved call={call} />;
+	if (tool === "update-job") return <JobUpdated call={call} />;
+	if (tool === "edit-assessment" || tool === "edit-question")
+		return <Changes changes={changesOf(call)} />;
 	if (tool === "publish-job") return <Missing call={call} />;
 	return null;
+}
+
+/** What update-job saved: the fields, as the form names them, then what changed in its text. */
+function JobUpdated({ call }: { call: Call }) {
+	return (
+		<>
+			<FieldsSaved call={call} />
+			<Changes changes={changesOf(call)} />
+		</>
+	);
 }
 
 /** The skills set-skills saved, with their logos. */

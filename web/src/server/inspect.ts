@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireCandidate } from "@/auth/candidate";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
-import { bucket } from "@/server/bucket";
+import { bucket, listAll } from "@/server/bucket";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -276,13 +276,6 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 				.sort((a, b) => PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part)),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
-}
-
-/** Every object under the prefix, page after page. */
-async function listAll(prefix: string, cursor?: string): Promise<R2Object[]> {
-	const page = await bucket().list({ prefix, cursor });
-	if (!page.truncated) return page.objects;
-	return [...page.objects, ...(await listAll(prefix, page.cursor))];
 }
 
 /** A file's group name: its key under the folder, without its part's ending. */

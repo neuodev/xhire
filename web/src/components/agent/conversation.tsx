@@ -16,6 +16,7 @@ import { JobCard } from "@/components/agent/job";
 import { ErrorNote, Reply, Thought, UserMessage } from "@/components/agent/message";
 import { ToolCall } from "@/components/agent/tool";
 import { Skeleton } from "@/components/common/skeleton";
+import { SessionInspector } from "@/components/dev/session";
 import { useAgentSession } from "@/hooks/agent";
 import { useFollow } from "@/hooks/follow";
 import type { AgentRead } from "@/server/agent";
@@ -60,6 +61,7 @@ export function Conversation({
 				<Timeline />
 				<Composer />
 			</div>
+			<SessionInspector sessionId={sessionId} />
 		</ConversationContext>
 	);
 }
@@ -129,7 +131,9 @@ function Entry({ item }: { item: Item }) {
 
 /**
  * The agent's answer on its way, while nothing of it shows yet: a few lines in a reply's shape.
- * Once it writes, or a call runs, those show instead.
+ * Once it writes, or a call runs, those show instead. It is `relative`, so its words for screen
+ * readers (sr-only, positioned absolutely) are placed in it, not against the page at the foot of
+ * the scrolled conversation, where they would stretch the page past the screen.
  */
 function Working() {
 	const t = useTranslations("agent");
@@ -137,7 +141,7 @@ function Working() {
 	const last = items.at(-1);
 	if (phase !== "working" || last === undefined || showsWork(last)) return null;
 	return (
-		<li role="status" className="flex flex-col gap-2">
+		<li role="status" className="relative flex flex-col gap-2">
 			<span className="sr-only">{t("working")}</span>
 			<Skeleton className="h-4 w-3/4" />
 			<Skeleton className="h-4 w-1/2" />
