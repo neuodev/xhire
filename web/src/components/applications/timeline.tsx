@@ -3,7 +3,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { CvLink } from "@/components/candidates/cv";
 import { ButtonLink } from "@/components/common/button";
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { type Status, StatusIcon } from "@/components/common/status";
 
 /**
@@ -110,15 +110,18 @@ export function Timeline({ sent, call }: { sent: Sent; call: CallProgress }) {
 export function TimelineSkeleton() {
 	return (
 		<ol aria-hidden className="flex flex-col">
-			{STAGES.map((stage) => (
-				<StepSkeleton key={stage} stage={stage} />
+			{STAGES.map((stage, index) => (
+				<StepSkeleton key={stage} stage={stage} index={index} />
 			))}
 		</ol>
 	);
 }
 
-/** One stage while it loads: a marker's circle, its name, and a line where its text goes. */
-function StepSkeleton({ stage }: { stage: Stage }) {
+/**
+ * One stage while it loads: a marker's circle, its name, and a line where its text goes, as wide
+ * as the stage's place makes it (varied), as the stages' texts differ.
+ */
+function StepSkeleton({ stage, index }: { stage: Stage; index: number }) {
 	const t = useTranslations("application");
 	return (
 		<li className="group relative flex gap-4 pb-6 last:pb-0">
@@ -128,7 +131,7 @@ function StepSkeleton({ stage }: { stage: Stage }) {
 			</span>
 			<div className="flex min-w-0 flex-1 flex-col gap-2">
 				<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
-				<Skeleton className="h-3.5 w-3/4" />
+				<Skeleton className="h-3.5" width={varied(index, { min: 45, max: 90, unit: "%" })} />
 			</div>
 		</li>
 	);

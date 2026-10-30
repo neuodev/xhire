@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Editor } from "@/components/common/editor";
 import { textDirection } from "@/components/common/input";
 import { Markdown } from "@/components/common/markdown";
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { PUBLICATION, StatusIcon } from "@/components/common/status";
 
 /**
@@ -265,10 +265,11 @@ const LINES = ["one", "two", "three"];
 
 /**
  * What a property's value looks like while it loads: a bar beside its label (a choice, a date);
- * chips under it (skills, tags, authors); lines of text under it (a focus, a description); or a
- * picture under it (a post's preview image, 40:21 as it is shared).
+ * a pill beside it, for a value that is a button (a CV opening its PDF); chips under it (skills,
+ * tags, authors); lines of text under it (a focus, a description); or a picture under it (a
+ * post's preview image, 40:21 as it is shared).
  */
-type ValueShape = "bar" | "chips" | "text" | "image";
+type ValueShape = "bar" | "button" | "chips" | "text" | "image";
 
 /**
  * A property while it loads: its label alone, its value a bar beside it, or its label and its
@@ -294,6 +295,7 @@ function shapeOf(property: LoadingProperty): ValueShape {
 /** Where each shape of value sits: a bar beside its label, the rest under it (Property's layout). */
 const SHAPE_LAYOUTS: Record<ValueShape, keyof typeof LAYOUTS> = {
 	bar: "row",
+	button: "row",
 	chips: "stack",
 	text: "stack",
 	image: "stack",
@@ -350,53 +352,93 @@ export function PropertiesSkeleton({
 	return (
 		<div aria-hidden className={COLUMN}>
 			<PropertyCard title={t("properties")}>
-				{labels.map((property) => (
-					<PropertySkeleton key={labelOf(property)} property={property} />
+				{labels.map((property, index) => (
+					<PropertySkeleton key={labelOf(property)} property={property} index={index} />
 				))}
 			</PropertyCard>
-			{cards.map((card) => (
-				<CardSkeleton key={card.map(labelOf).join()} card={card} />
+			{cards.map((card, index) => (
+				<CardSkeleton
+					key={card.map(labelOf).join()}
+					card={card}
+					start={labels.length + index * CARD_PLACES}
+				/>
 			))}
 		</div>
 	);
 }
 
-/** One untitled card of properties while it loads (a job's skills, an applicant's contacts). */
-function CardSkeleton({ card }: { card: readonly LoadingProperty[] }) {
+/**
+ * How many places each card after "Properties" takes in the run of widths, more than any holds,
+ * so no two cards' values share a place: card 2 of a rail whose first card has 7 properties
+ * starts at 7 + 1 × 8 = 15.
+ */
+const CARD_PLACES = 8;
+
+/**
+ * One untitled card of properties while it loads (a job's skills, an applicant's contacts), its
+ * values' widths counted on from `start`, so its bars do not repeat the cards' above.
+ */
+function CardSkeleton({ card, start }: { card: readonly LoadingProperty[]; start: number }) {
 	return (
 		<PropertyCard>
-			{card.map((property) => (
-				<PropertySkeleton key={labelOf(property)} property={property} />
+			{card.map((property, index) => (
+				<PropertySkeleton key={labelOf(property)} property={property} index={start + index} />
 			))}
 		</PropertyCard>
 	);
 }
 
-/** A property while it loads: its label, and its value's shape where that shape sits. */
-function PropertySkeleton({ property }: { property: LoadingProperty }) {
+/**
+ * A property while it loads: its label, and its value's shape where that shape sits, as wide as
+ * its place among the properties gives (`index`, see varied).
+ */
+function PropertySkeleton({ property, index }: { property: LoadingProperty; index: number }) {
 	const shape = shapeOf(property);
 	const Value = VALUES[shape];
 	return (
 		<Property label={labelOf(property)} layout={SHAPE_LAYOUTS[shape]}>
-			<Value />
+			<Value index={index} />
 		</Property>
 	);
 }
 
-/** A value beside its label while it loads: a bar a short value's width. */
-function BarSkeleton() {
-	return <Skeleton className="h-4 w-24" />;
+/**
+ * A value beside its label while it loads: a bar a short value's width, each its own, as "Remote"
+ * and "Oct 20, 2026" are: 64px to 144px.
+ */
+function BarSkeleton({ index }: { index: number }) {
+	return <Skeleton className="h-4" width={varied(index, { min: 4, max: 9, unit: "rem" })} />;
+}
+
+/**
+ * A value that is a button while it loads, beside its label: a pill as tall as an app button
+ * (28px), a file's name's width (CvValue).
+ */
+function ButtonSkeleton({ index }: { index: number }) {
+	return (
+		<Skeleton
+			className="h-7 rounded-pill"
+			width={varied(index, { min: 9, max: 12, unit: "rem" })}
+		/>
+	);
 }
 
 /** Keys for the chips a value shows while it loads, as many as a short list of skills. */
 const CHIPS = ["one", "two", "three"];
 
-/** Chips under their label while they load, as tall as a skill's label (24px), as SkillList draws. */
-function ChipsSkeleton() {
+/**
+ * Chips under their label while they load, as tall as a skill's label (24px), as SkillList draws
+ * them, each as wide as a skill's name might be: 48px to 96px.
+ */
+function ChipsSkeleton({ index }: { index: number }) {
 	return (
 		<div className="flex flex-wrap gap-2">
-			{CHIPS.map((chip) => (
-				<Skeleton key={chip} className="h-6 w-20" />
+			{CHIPS.map((chip, place) => (
+				<Skeleton
+					key={chip}
+					className="h-6"
+					width={varied(index + place, { min: 3, max: 6, unit: "rem" })}
+				/>
 			))}
 		</div>
 	);
@@ -417,9 +459,10 @@ function ImageSkeleton() {
 	return <Skeleton className="aspect-[40/21] w-full rounded-md" />;
 }
 
-/** The skeleton of each shape of value. */
-const VALUES: Record<ValueShape, () => ReactNode> = {
+/** The skeleton of each shape of value, at its place among the properties. */
+const VALUES: Record<ValueShape, (props: { index: number }) => ReactNode> = {
 	bar: BarSkeleton,
+	button: ButtonSkeleton,
 	chips: ChipsSkeleton,
 	text: TextSkeleton,
 	image: ImageSkeleton,

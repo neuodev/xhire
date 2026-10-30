@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { Navbar, NavbarSkeleton } from "@/components/navbar";
 
 /**
@@ -201,8 +201,8 @@ function SectionRows({
 			<Skeleton className="h-5 w-20" />
 			<ul className={CARD}>
 				<TableHeadSkeleton show={shape === "table"} />
-				{rows.map((row) => (
-					<Row key={row} />
+				{rows.map((row, index) => (
+					<Row key={row} index={index} />
 				))}
 				<DropSkeleton show={shape === "files"} />
 			</ul>
@@ -213,15 +213,17 @@ function SectionRows({
 /**
  * A table's row while it loads, as billing's usage lays it out (billing/usage.tsx): 36px high, its
  * cells 12px apart and 16px in from the card's edges: the job, its stage, then the candidates and
- * what they cost at the end.
+ * what they cost at the end, the text's widths as the row's place makes them (varied).
  */
-function TableRowSkeleton() {
+function TableRowSkeleton({ index }: { index: number }) {
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
-			<Skeleton className="h-3.5 w-40" />
-			<Skeleton className="me-auto h-3 w-24" />
+			<Skeleton className="h-3.5" width={varied(index, { min: 7, max: 12, unit: "rem" })} />
+			<span className="me-auto">
+				<Skeleton className="h-3" width={varied(index + 3, { min: 4, max: 7, unit: "rem" })} />
+			</span>
 			<Skeleton className="h-3 w-8" />
-			<Skeleton className="h-3 w-16" />
+			<Skeleton className="h-3" width={varied(index + 1, { min: 3, max: 5, unit: "rem" })} />
 		</li>
 	);
 }
@@ -239,13 +241,16 @@ function TableHeadSkeleton({ show }: { show: boolean }) {
 	);
 }
 
-/** One setting's row while it loads: its name and hint, and its control (30px, 8px corners). */
-function RowSkeleton() {
+/**
+ * One setting's row while it loads: its name and hint, as wide as the row's place makes them
+ * (varied), and its control (30px, 8px corners).
+ */
+function RowSkeleton({ index }: { index: number }) {
 	return (
 		<li className={ROW}>
 			<span className="flex flex-col gap-1.5">
-				<Skeleton className="h-3.5 w-24" />
-				<Skeleton className="h-3 w-56" />
+				<Skeleton className="h-3.5" width={varied(index, { min: 4, max: 8, unit: "rem" })} />
+				<Skeleton className="h-3" width={varied(index + 2, { min: 9, max: 17, unit: "rem" })} />
 			</span>
 			<Skeleton className="h-7.5 w-24 shrink-0 rounded-[8px]" />
 		</li>
@@ -256,12 +261,12 @@ function RowSkeleton() {
  * A file's row while it loads, as a profile's CV is (candidates/editor.tsx): as tall as a setting's
  * row (60px), its icon, its name over its size and date, and the button removing it.
  */
-function FileRowSkeleton() {
+function FileRowSkeleton({ index }: { index: number }) {
 	return (
 		<li className="flex min-h-15 items-center gap-3 px-4 py-3">
 			<Skeleton className="size-4 shrink-0" />
 			<span className="flex flex-1 flex-col gap-1.5">
-				<Skeleton className="h-3.5 w-48" />
+				<Skeleton className="h-3.5" width={varied(index, { min: 10, max: 14, unit: "rem" })} />
 				<Skeleton className="h-3 w-32" />
 			</span>
 			<Skeleton className="size-7 shrink-0 rounded-full" />
@@ -286,8 +291,8 @@ function DropSkeleton({ show }: { show: boolean }) {
 	);
 }
 
-/** Each shape's row while it loads. */
-const SECTION_ROWS: Record<SectionShape, () => ReactNode> = {
+/** Each shape's row while it loads, at its place in the section. */
+const SECTION_ROWS: Record<SectionShape, (props: { index: number }) => ReactNode> = {
 	settings: RowSkeleton,
 	table: TableRowSkeleton,
 	files: FileRowSkeleton,

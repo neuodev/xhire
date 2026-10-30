@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 import { type SectionSkeleton, SettingsSectionSkeleton } from "@/components/settings";
 
@@ -43,8 +43,8 @@ export default function Loading() {
 				</div>
 				<div className="flex flex-col rounded-md border border-hairline bg-canvas-elevated p-6">
 					<Skeleton className="mb-4 h-6 w-24" />
-					{MEMBERS.map((member) => (
-						<MemberSkeleton key={member} />
+					{MEMBERS.map((member, index) => (
+						<MemberSkeleton key={member} index={index} />
 					))}
 				</div>
 				{BILLING.map((section) => (
@@ -75,13 +75,16 @@ function FieldSkeleton() {
 	);
 }
 
-/** A member's row while it loads: their name over their email, their role at the end. */
-function MemberSkeleton() {
+/**
+ * A member's row while it loads: their name over their email, as wide as the row's place makes
+ * them (varied), their role at the end.
+ */
+function MemberSkeleton({ index }: { index: number }) {
 	return (
 		<div className="flex items-center justify-between gap-4 border-b border-hairline py-3 last:border-b-0">
 			<span className="flex flex-col gap-1.5">
-				<Skeleton className="h-3.5 w-40" />
-				<Skeleton className="h-3 w-52" />
+				<Skeleton className="h-3.5" width={varied(index, { min: 7, max: 11, unit: "rem" })} />
+				<Skeleton className="h-3" width={varied(index + 2, { min: 10, max: 15, unit: "rem" })} />
 			</span>
 			<Skeleton className="h-3 w-14" />
 		</div>

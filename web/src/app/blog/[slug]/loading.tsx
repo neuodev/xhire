@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 
 /** Keys for the placeholder lines, which have no ids of their own. */
 const LINES = ["one", "two", "three", "four", "five", "six"];
@@ -33,14 +33,22 @@ export default function Loading() {
 				<div className="hidden flex-col gap-3 lg:flex">
 					<Skeleton className="h-3 w-20" />
 					<div className="flex flex-col gap-2 border-hairline border-s ps-3">
-						{SECTIONS.map((section) => (
-							<Skeleton key={section} className="h-3.5 w-36" />
+						{SECTIONS.map((section, index) => (
+							<Skeleton
+								key={section}
+								className="h-3.5"
+								width={varied(index, { min: 6, max: 11, unit: "rem" })}
+							/>
 						))}
 					</div>
 				</div>
 				<div className="flex max-w-3xl flex-col gap-3">
-					{LINES.map((line) => (
-						<Skeleton key={line} className="h-4 w-full" />
+					{LINES.map((line, index) => (
+						<Skeleton
+							key={line}
+							className="h-4"
+							width={varied(index, { min: 80, max: 100, unit: "%" })}
+						/>
 					))}
 				</div>
 			</div>

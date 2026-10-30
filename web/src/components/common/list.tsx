@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/common/button";
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { PUBLICATION, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 
@@ -224,27 +224,42 @@ type RowPart =
 	| "date"
 	| "time";
 
-/** Each part's skeleton; `details` takes the room left, so the parts after it sit at the end. */
-const ROW_PARTS: Record<RowPart, () => ReactNode> = {
+/**
+ * Each part's skeleton in the row at `index`; `details` takes the room left, so the parts after it
+ * sit at the end. What is text (a name, a line, a salary, skills) is as wide as the row's place
+ * makes it (varied), so the rows are as uneven as the text they stand for; what is fixed (an icon,
+ * a date) is the same in every row.
+ */
+const ROW_PARTS: Record<RowPart, (props: { index: number }) => ReactNode> = {
 	icon: () => <Skeleton className="size-4 shrink-0 rounded-full" />,
-	avatar: () => <Skeleton className="size-[18px] shrink-0 rounded-full" />,
+	avatar: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,
 	number: () => (
 		<span className="w-10 shrink-0">
 			<Skeleton className="h-3 w-6" />
 		</span>
 	),
-	name: () => <Skeleton className="h-3.5 w-48 shrink-0" />,
-	details: () => <Skeleton className="me-auto h-3 w-64" />,
-	skills: () => (
-		<span className="hidden shrink-0 items-center gap-1 md:flex">
-			<Skeleton className="h-5 w-14" />
-			<Skeleton className="h-5 w-14" />
-			<Skeleton className="h-5 w-14" />
+	name: ({ index }) => (
+		<Skeleton className="h-3.5 shrink-0" width={varied(index, { min: 7, max: 13, unit: "rem" })} />
+	),
+	details: ({ index }) => (
+		<span className="me-auto flex min-w-0 flex-1">
+			<Skeleton className="h-3" width={varied(index + 2, { min: 35, max: 85, unit: "%" })} />
 		</span>
 	),
-	salary: () => <Skeleton className="hidden h-3 w-24 shrink-0 sm:block" />,
+	skills: ({ index }) => (
+		<span className="hidden shrink-0 items-center gap-1 md:flex">
+			<Skeleton className="h-5" width={varied(index, { min: 3, max: 5, unit: "rem" })} />
+			<Skeleton className="h-5" width={varied(index + 1, { min: 3, max: 5, unit: "rem" })} />
+			<Skeleton className="h-5" width={varied(index + 2, { min: 3, max: 5, unit: "rem" })} />
+		</span>
+	),
+	salary: ({ index }) => (
+		<span className="hidden shrink-0 sm:block">
+			<Skeleton className="h-3" width={varied(index, { min: 5, max: 7, unit: "rem" })} />
+		</span>
+	),
 	difficulty: () => <Skeleton className="h-3 w-20 shrink-0" />,
-	who: () => <Skeleton className="size-[18px] shrink-0 rounded-full" />,
+	who: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,
 	date: () => <Skeleton className="h-3 w-12 shrink-0" />,
 	time: () => <Skeleton className="h-3 w-28 shrink-0" />,
 };
@@ -284,8 +299,8 @@ export function ListSkeleton({
 			<ChipsSkeleton chips={chips} filters={filters} />
 			<HeaderSkeleton show={header} />
 			<ListRows>
-				{rows.map((key) => (
-					<RowSkeleton key={key} parts={row} />
+				{rows.map((key, index) => (
+					<RowSkeleton key={key} parts={row} index={index} />
 				))}
 			</ListRows>
 			<PagingSkeleton show={paging} />
@@ -324,8 +339,12 @@ function ChipsSkeleton({ chips, filters }: { chips: string[] | undefined; filter
 	if (chips === undefined) return null;
 	return (
 		<ListBar>
-			{chips.map((chip) => (
-				<Skeleton key={chip} className="h-7 w-20 rounded-pill" />
+			{chips.map((chip, index) => (
+				<Skeleton
+					key={chip}
+					className="h-7 rounded-pill"
+					width={varied(index, { min: 3.5, max: 6, unit: "rem" })}
+				/>
 			))}
 			<span className="ms-auto flex items-center gap-2">
 				{filters.map((filter) => (
@@ -336,21 +355,21 @@ function ChipsSkeleton({ chips, filters }: { chips: string[] | undefined; filter
 	);
 }
 
-/** One row while it loads: each of its parts, in order (ROW_PARTS). */
-function RowSkeleton({ parts }: { parts: readonly RowPart[] }) {
+/** The row at `index` while it loads: each of its parts, in order (ROW_PARTS). */
+function RowSkeleton({ parts, index }: { parts: readonly RowPart[]; index: number }) {
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
 			{parts.map((part) => (
-				<RowPartSkeleton key={part} part={part} />
+				<RowPartSkeleton key={part} part={part} index={index} />
 			))}
 		</li>
 	);
 }
 
-/** One part of a row while it loads. */
-function RowPartSkeleton({ part }: { part: RowPart }) {
+/** One part of the row at `index` while it loads. */
+function RowPartSkeleton({ part, index }: { part: RowPart; index: number }) {
 	const Part = ROW_PARTS[part];
-	return <Part />;
+	return <Part index={index} />;
 }
 
 /** What a list says while it holds nothing: a line, centred, in grey. */

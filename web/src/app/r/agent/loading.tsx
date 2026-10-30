@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { ComposerSkeleton } from "@/components/agent/composer";
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
 /** Keys for the sessions' placeholder rows, which have no ids of their own. */
@@ -30,8 +30,8 @@ export default function Loading() {
 					<section className="flex flex-col gap-2">
 						<h2 className="text-section text-ink">{t("agent.recent")}</h2>
 						<ul aria-hidden className="-mx-4 flex flex-col">
-							{ROWS.map((row) => (
-								<SessionSkeleton key={row} />
+							{ROWS.map((row, index) => (
+								<SessionSkeleton key={row} index={index} />
 							))}
 						</ul>
 					</section>
@@ -42,12 +42,17 @@ export default function Loading() {
 	);
 }
 
-/** A session's row while it loads, as agent/history.tsx draws it: its icon, title and time. */
-function SessionSkeleton() {
+/**
+ * A session's row while it loads, as agent/history.tsx draws it: its icon, its title as wide as
+ * the row's place makes it (varied), and how long ago.
+ */
+function SessionSkeleton({ index }: { index: number }) {
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
 			<Skeleton className="size-4 shrink-0 rounded-full" />
-			<Skeleton className="h-3.5 w-1/2 me-auto" />
+			<span className="me-auto flex min-w-0 flex-1">
+				<Skeleton className="h-3.5" width={varied(index, { min: 30, max: 70, unit: "%" })} />
+			</span>
 			<Skeleton className="h-3 w-16 shrink-0" />
 		</li>
 	);

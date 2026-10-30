@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { TimelineSkeleton } from "@/components/applications/timeline";
-import { Document, PropertiesSkeleton } from "@/components/common/document";
+import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
@@ -13,14 +13,14 @@ import { NavbarSkeleton } from "@/components/navbar";
  */
 export default function Loading() {
 	const t = useTranslations();
-	const properties = [
+	const properties: LoadingProperty[] = [
 		t("application.properties.status"),
 		t("job.form.seniority"),
 		t("job.form.employmentType"),
 		t("job.form.workplace"),
 		t("application.properties.salary"),
 		t("application.properties.applied"),
-		t("application.properties.cv"),
+		{ label: t("application.properties.cv"), value: "button" },
 	];
 	return (
 		<>

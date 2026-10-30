@@ -18,7 +18,7 @@ export default function Loading() {
 	const t = useTranslations();
 	const cards: LoadingProperty[][] = [
 		[t("applicants.fields.email"), t("applicants.fields.phone")],
-		[t("applicants.cv")],
+		[{ label: t("applicants.cv"), value: "button" }],
 		[{ label: t("applicants.fields.skills"), value: "chips" }],
 	];
 	return (
@@ -45,7 +45,7 @@ export default function Loading() {
 function TitleSkeleton() {
 	return (
 		<div aria-hidden className="flex items-center gap-3">
-			<Skeleton className="size-8 rounded-full!" />
+			<Skeleton className="size-8 rounded-full" />
 			<Skeleton className="h-7 w-48" />
 		</div>
 	);
