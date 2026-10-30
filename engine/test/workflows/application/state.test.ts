@@ -19,7 +19,7 @@ function invited(): ApplicationState {
 	const state = ApplicationState.initial(applicationId);
 	state.apply({ kind: "applied" });
 	state.markScreened();
-	state.markInvited({ id: interviewId, chargeId, expiresAt: EXPIRES_AT });
+	state.markInterviewInvited({ id: interviewId, chargeId, expiresAt: EXPIRES_AT });
 	return state;
 }
 
@@ -30,7 +30,7 @@ describe("ApplicationState", () => {
 			applied: false,
 			screened: false,
 			interview: null,
-			submission: null,
+			assessment: null,
 		});
 	});
 
@@ -91,7 +91,7 @@ describe("ApplicationState's interview", () => {
 		expect(state.deadline).toBeNull();
 		expect(state.apply(ended)).toBe(false);
 
-		state.markClosed();
+		state.markInterviewClosed();
 		expect(state.interview).toEqual({ status: "completed", id: interviewId, reason: "covered" });
 		expect(state.apply(ended)).toBe(false);
 	});
@@ -118,7 +118,7 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview).toEqual({ status: "expiring", id: interviewId, chargeId });
 		expect(state.apply({ kind: "interview-ended", interviewId, reason: "covered" })).toBe(false);
 
-		state.markClosed();
+		state.markInterviewClosed();
 		expect(state.interview).toEqual({ status: "expired", id: interviewId });
 	});
 
@@ -130,8 +130,8 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview?.status).toBe("ending");
 
 		const notInvited = ApplicationState.initial(applicationId);
-		notInvited.markNotInvited();
-		notInvited.markClosed();
+		notInvited.markInterviewNotInvited();
+		notInvited.markInterviewClosed();
 		notInvited.markDeadlinePassed();
 		expect(notInvited.interview).toEqual({ status: "not-invited" });
 		expect(notInvited.deadline).toBeNull();
@@ -146,7 +146,7 @@ describe("ApplicationState's interview", () => {
 			applied: true,
 			screened: true,
 			interview: null,
-			submission: null,
+			assessment: null,
 		});
 		expect(state.apply({ kind: "applied" })).toBe(false);
 	});
@@ -160,7 +160,7 @@ describe("ApplicationState's interview", () => {
 			applied: true,
 			screened: false,
 			interview: null,
-			submission: null,
+			assessment: null,
 		});
 		expect(state.apply({ kind: "applied" })).toBe(false);
 	});
@@ -187,9 +187,9 @@ const OPENED_AT = 5_000;
 function assessing(): ApplicationState {
 	const state = invited();
 	state.apply({ kind: "interview-ended", interviewId, reason: "covered" });
-	state.markClosed();
+	state.markInterviewClosed();
 	state.apply({ kind: "assessment-assigned" });
-	state.markSubmissionInvited(ASSIGNED_AT);
+	state.markAssessmentInvited(ASSIGNED_AT);
 	return state;
 }
 
@@ -199,9 +199,9 @@ describe("ApplicationState's assessment", () => {
 		expect(open.apply({ kind: "assessment-assigned" })).toBe(false);
 
 		const over = ApplicationState.initial(applicationId);
-		over.markNotInvited();
+		over.markInterviewNotInvited();
 		expect(over.apply({ kind: "assessment-assigned" })).toBe(true);
-		expect(over.submission).toEqual({ status: "inviting" });
+		expect(over.assessment).toEqual({ status: "inviting" });
 		expect(over.apply({ kind: "assessment-assigned" })).toBe(false);
 	});
 
@@ -212,12 +212,12 @@ describe("ApplicationState's assessment", () => {
 			expect(state.deadline).toBe(ASSIGNED_AT + (sent + 1) * REMINDER_INTERVAL_MS);
 			state.markDeadlinePassed();
 			expect(state.deadline).toBeNull();
-			state.markReminded("start");
+			state.markAssessmentReminded("start");
 		}
 		state.markDeadlinePassed();
-		state.markDormant("start");
+		state.markAssessmentDormant("start");
 
-		expect(state.submission).toMatchObject({
+		expect(state.assessment).toMatchObject({
 			line: "start",
 			reminders: MAX_REMINDERS,
 			dormant: true,
@@ -228,10 +228,10 @@ describe("ApplicationState's assessment", () => {
 	it("counts the reminders to submit from the opening, once", () => {
 		const state = assessing();
 		state.markDeadlinePassed();
-		state.markReminded("start");
+		state.markAssessmentReminded("start");
 
 		expect(state.apply({ kind: "assessment-opened", openedAt: OPENED_AT })).toBe(true);
-		expect(state.submission).toMatchObject({ line: "submit", since: OPENED_AT, reminders: 0 });
+		expect(state.assessment).toMatchObject({ line: "submit", since: OPENED_AT, reminders: 0 });
 		expect(state.deadline).toBe(OPENED_AT + REMINDER_INTERVAL_MS);
 		expect(state.apply({ kind: "assessment-opened", openedAt: OPENED_AT + 1 })).toBe(false);
 	});
@@ -241,20 +241,20 @@ describe("ApplicationState's assessment", () => {
 		state.markDeadlinePassed();
 		state.apply({ kind: "assessment-opened", openedAt: OPENED_AT });
 
-		state.markReminded("start");
-		state.markDormant("start");
+		state.markAssessmentReminded("start");
+		state.markAssessmentDormant("start");
 
-		expect(state.submission).toMatchObject({ line: "submit", reminders: 0, dormant: false });
+		expect(state.assessment).toMatchObject({ line: "submit", reminders: 0, dormant: false });
 	});
 
 	it("keeps a dormant candidate dormant when they open it: no reminder restarts", () => {
 		const state = assessing();
 		for (let sent = 0; sent < MAX_REMINDERS; sent++) {
 			state.markDeadlinePassed();
-			state.markReminded("start");
+			state.markAssessmentReminded("start");
 		}
 		state.markDeadlinePassed();
-		state.markDormant("start");
+		state.markAssessmentDormant("start");
 
 		expect(state.apply({ kind: "assessment-opened", openedAt: OPENED_AT })).toBe(true);
 		expect(state.deadline).toBeNull();
@@ -266,14 +266,14 @@ describe("ApplicationState's assessment", () => {
 		state.apply({ kind: "assessment-opened", openedAt: OPENED_AT });
 
 		expect(state.apply({ kind: "assessment-submitted" })).toBe(true);
-		expect(state.submission).toEqual({ status: "holding" });
+		expect(state.assessment).toEqual({ status: "holding" });
 		expect(state.deadline).toBeNull();
 		expect(state.apply({ kind: "assessment-submitted" })).toBe(false);
 
-		state.markSubmissionCharged(chargeId);
-		expect(state.submission).toEqual({ status: "archiving", chargeId });
+		state.markAssessmentCharged(chargeId);
+		expect(state.assessment).toEqual({ status: "archiving", chargeId });
 
-		state.markSubmissionArchived();
-		expect(state.submission).toEqual({ status: "submitted", chargeId });
+		state.markAssessmentArchived();
+		expect(state.assessment).toEqual({ status: "submitted", chargeId });
 	});
 });

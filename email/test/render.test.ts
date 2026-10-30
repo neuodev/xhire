@@ -16,8 +16,9 @@ describe("renderEmail", () => {
 	});
 
 	it("renders a plain-text body without tags, keeping the heading's case", async () => {
-		const { text } = await renderEmail(SAMPLES.assessment);
-		expect(text).toContain(fill(MESSAGES.en.assessment.heading, SAMPLES.assessment));
+		const invitation = SAMPLES["assessment-invitation"];
+		const { text } = await renderEmail(invitation);
+		expect(text).toContain(fill(MESSAGES.en.assessment.invitation.heading, invitation));
 		expect(text).not.toMatch(/<[a-z]/i);
 	});
 

@@ -19,7 +19,7 @@ import type { RepositoryProblem } from "@/server/repository";
  * again; once accepted, the page shows it in place of the form, as a submission is final.
  */
 export function SubmitForm({ applicationId }: { applicationId: string }) {
-	const t = useTranslations("application.submission");
+	const t = useTranslations("application.assessment.submission");
 	const [repositoryUrl, setRepositoryUrl] = useState("");
 	const [problem, setProblem] = useState<RepositoryProblem | "failed" | null>(null);
 	const [submitting, setSubmitting] = useState(false);
@@ -58,9 +58,9 @@ export function SubmitForm({ applicationId }: { applicationId: string }) {
 
 /** What a submission must be, on request: public, up to the size limit, and final. */
 function Rules() {
-	const t = useTranslations("application.submission");
+	const t = useTranslations("application.assessment.submission");
 	return (
-		<Hint label={t("about")} track="about-submission">
+		<Hint label={t("about")} track="about-assessment-submission">
 			{t("hint", { max: MAX_REPOSITORY_MB })}
 		</Hint>
 	);

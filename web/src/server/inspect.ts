@@ -207,7 +207,7 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 			models.linkedin.ofApplication(applicationId),
 			Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
 			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-			models.assessmentSubmissions.get(applicationId),
+			models.assessments.submissions.get(applicationId),
 			models.usage.ofApplication(applicationId),
 			models.transactions.ofApplication(applicationId),
 		]);

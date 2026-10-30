@@ -48,7 +48,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (application === null) notFound();
 	const [interview, submission] = await Promise.all([
 		models.interviews.ofApplication({ applicationId: application.id, kind: "screening" }),
-		models.assessmentSubmissions.get(application.id),
+		models.assessments.submissions.get(application.id),
 	]);
 	const call = callProgress(
 		interview,

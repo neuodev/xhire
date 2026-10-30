@@ -1,9 +1,9 @@
 import { application } from "@test/seed";
 import { describe, expect, it } from "vitest";
 
-import { AssessmentSubmissions } from "@/models/assessments/submissions";
+import { Submissions } from "@/models/assessments/submissions";
 
-const submissions = new AssessmentSubmissions();
+const submissions = new Submissions();
 
 /** The repository the candidate submits. */
 const REPOSITORY_URL = "https://github.com/galal/rate-limiter";
@@ -22,7 +22,7 @@ async function opened(): Promise<string> {
 	return applicationId;
 }
 
-describe("AssessmentSubmissions.assign", () => {
+describe("Submissions.assign", () => {
 	it("assigns the assessment, once however many times it is asked", async () => {
 		const { applicationId } = await application();
 
@@ -41,7 +41,7 @@ describe("AssessmentSubmissions.assign", () => {
 	});
 });
 
-describe("AssessmentSubmissions.get", () => {
+describe("Submissions.get", () => {
 	it("gives null before the assessment is assigned", async () => {
 		const { applicationId } = await application();
 
@@ -49,7 +49,7 @@ describe("AssessmentSubmissions.get", () => {
 	});
 });
 
-describe("AssessmentSubmissions.ofCandidate", () => {
+describe("Submissions.ofCandidate", () => {
 	it("gives the candidate their submission and what they read of the assessment", async () => {
 		const { userId, applicationId } = await application();
 		await submissions.assign({ applicationId, assignedAt: 1 });
@@ -76,7 +76,7 @@ describe("AssessmentSubmissions.ofCandidate", () => {
 	});
 });
 
-describe("AssessmentSubmissions.open", () => {
+describe("Submissions.open", () => {
 	it("keeps the first time the candidate opened it", async () => {
 		const applicationId = await opened();
 
@@ -86,7 +86,7 @@ describe("AssessmentSubmissions.open", () => {
 	});
 });
 
-describe("AssessmentSubmissions.submit", () => {
+describe("Submissions.submit", () => {
 	it("accepts the repository once the candidate opened it", async () => {
 		const applicationId = await opened();
 
@@ -131,7 +131,7 @@ describe("AssessmentSubmissions.submit", () => {
 	});
 });
 
-describe("AssessmentSubmissions.markDormant", () => {
+describe("Submissions.markDormant", () => {
 	it("marks the submission dormant, keeping the first moment", async () => {
 		const applicationId = await assigned();
 

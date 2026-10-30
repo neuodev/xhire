@@ -6,7 +6,7 @@ import {
 	archiveRepository,
 	assignAssessment,
 	holdCharge,
-	markSubmissionDormant,
+	markAssessmentDormant,
 	sendAssessmentEmail,
 } from "@/workflows/application/activities";
 import { withinLimits } from "@/workflows/application/github";
@@ -26,23 +26,23 @@ export async function inviteToAssessment(state: ApplicationState): Promise<void>
 	// The workflow's clock, which replays the same.
 	const assignedAt = await assignAssessment({ applicationId, assignedAt: Date.now() });
 	// Invited before the email goes, so an opening or a submission while it is sent is kept.
-	state.markSubmissionInvited(assignedAt);
-	await emailCandidate(state, { template: "assessment" });
+	state.markAssessmentInvited(assignedAt);
+	await emailCandidate(state, { template: "assessment-invitation" });
 }
 
-/** The reminding phase: emails the reminder due on the submission's line. */
+/** The reminding phase: emails the reminder due on the assessment's line. */
 export async function remindOfAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedSubmission(state);
-	await emailCandidate(state, { template: "reminder", line });
-	state.markReminded(line);
+	const { line } = invitedAssessment(state);
+	await emailCandidate(state, { template: "assessment-reminder", line });
+	state.markAssessmentReminded(line);
 }
 
-/** The marking-dormant phase: the reminders went unanswered, so the submission is dormant. */
+/** The marking-dormant phase: the reminders went unanswered, so the assessment is dormant. */
 export async function giveUpOnAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedSubmission(state);
+	const { line } = invitedAssessment(state);
 	// The workflow's clock, which replays the same.
-	await markSubmissionDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
-	state.markDormant(line);
+	await markAssessmentDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
+	state.markAssessmentDormant(line);
 }
 
 /**
@@ -53,9 +53,9 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
  */
 export async function chargeAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
-	await emailCandidate(state, { template: "submission" });
+	await emailCandidate(state, { template: "assessment-submission" });
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
-	state.markSubmissionCharged(charge.id);
+	state.markAssessmentCharged(charge.id);
 }
 
 /**
@@ -72,7 +72,7 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
 	for (const result of archived)
 		if (result.status === "rejected")
 			log.warn("Could not archive the repository", { applicationId, error: result.reason });
-	state.markSubmissionArchived();
+	state.markAssessmentArchived();
 }
 
 /**
@@ -85,9 +85,9 @@ async function emailCandidate(state: ApplicationState, email: AssessmentEmail): 
 	if (sent.errored()) log.warn("Could not email the candidate", { email, error: sent.error() });
 }
 
-/** The submission the candidate is invited to make; a phase that runs without one is a bug. */
-function invitedSubmission(state: ApplicationState) {
-	const { submission } = state;
-	if (submission?.status !== "invited") throw new Error("No submission is invited");
-	return submission;
+/** The assessment the candidate is invited to; a phase that runs without one is a bug. */
+function invitedAssessment(state: ApplicationState) {
+	const { assessment } = state;
+	if (assessment?.status !== "invited") throw new Error("No assessment is invited");
+	return assessment;
 }

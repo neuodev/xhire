@@ -1,8 +1,8 @@
 import {
 	type ApplicationState,
+	type AssessmentRunState,
 	type InterviewRunState,
 	MAX_REMINDERS,
-	type SubmissionRunState,
 } from "@/workflows/application/state";
 
 /**
@@ -65,29 +65,29 @@ const INTERVIEW_PHASES = {
  *   yes      yes       none        inviting
  *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
  *
- * A submission, assigned only once the interview is over, puts it in the assessment's phases
- * (submissionPhase).
+ * The assessment, assigned only once the interview is over, puts it in its own phases
+ * (assessmentPhase).
  */
 export function phaseOf(state: ApplicationState): ApplicationPhase {
 	if (!state.applied) return "awaiting-application";
 	if (!state.screened) return "screening";
-	if (state.submission !== null) return submissionPhase(state.submission);
+	if (state.assessment !== null) return assessmentPhase(state.assessment);
 	if (state.interview === null) return "inviting";
 	return INTERVIEW_PHASES[state.interview.status];
 }
 
 /**
- * The phase the assessment's submission puts the application in. An invited one is assessing
- * until a reminder is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
+ * The phase the assessment puts the application in. An invited one is assessing until a reminder
+ * is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
  *   { due: true, reminders: 2 } → reminding;  { due: true, reminders: 3 } → marking-dormant
  */
-function submissionPhase(submission: SubmissionRunState): ApplicationPhase {
-	switch (submission.status) {
+function assessmentPhase(assessment: AssessmentRunState): ApplicationPhase {
+	switch (assessment.status) {
 		case "inviting":
 			return "inviting-to-assessment";
 		case "invited":
-			if (!submission.due) return "assessing";
-			if (submission.reminders < MAX_REMINDERS) return "reminding";
+			if (!assessment.due) return "assessing";
+			if (assessment.reminders < MAX_REMINDERS) return "reminding";
 			return "marking-dormant";
 		case "holding":
 			return "holding-assessment";

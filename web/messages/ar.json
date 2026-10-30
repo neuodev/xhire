@@ -1324,20 +1324,22 @@
 				"body": "مقابلة فيديو مباشرة مدتها ساعة مع ال Agent عن الشغل التقني للوظيفة."
 			}
 		},
-		"submission": {
-			"title": "التسليم",
-			"label": "Repository على GitHub",
-			"about": "شروط التسليم",
-			"placeholder": "https://github.com/galal/rate-limiter",
-			"hint": "عام، وحجمه حتى {max} ميجابايت. لا يتغير بعد التسليم.",
-			"submit": "تسليم",
-			"submitted": "سلّمت <repo>{repository}</repo> في {date}.",
-			"errors": {
-				"invalid": "هذا ليس رابط Repository على GitHub.",
-				"notFound": "الـ Repository خاص أو غير موجود.",
-				"tooLarge": "الـ Repository أكبر من {max} ميجابايت.",
-				"limited": "GitHub لا يستجيب الآن. حاول مرة أخرى بعد دقائق.",
-				"failed": "لم نتمكن من التسليم. حاول مرة أخرى."
+		"assessment": {
+			"submission": {
+				"title": "التسليم",
+				"label": "Repository على GitHub",
+				"about": "شروط التسليم",
+				"placeholder": "https://github.com/galal/rate-limiter",
+				"hint": "عام، وحجمه حتى {max} ميجابايت. لا يتغير بعد التسليم.",
+				"submit": "تسليم",
+				"submitted": "سلّمت <repo>{repository}</repo> في {date}.",
+				"errors": {
+					"invalid": "هذا ليس رابط Repository على GitHub.",
+					"notFound": "الـ Repository خاص أو غير موجود.",
+					"tooLarge": "الـ Repository أكبر من {max} ميجابايت.",
+					"limited": "GitHub لا يستجيب الآن. حاول مرة أخرى بعد دقائق.",
+					"failed": "لم نتمكن من التسليم. حاول مرة أخرى."
+				}
 			}
 		}
 	},

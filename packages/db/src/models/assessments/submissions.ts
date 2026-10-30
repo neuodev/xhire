@@ -1,3 +1,10 @@
+/**
+ * Candidates' submissions for their job's assessment, one per application:
+ * models.assessments.submissions. The engine assigns them and marks them dormant, each a step of
+ * the application workflow that Temporal may retry, so each is safe to run again. The candidate
+ * opens it and submits it from their application's page.
+ */
+
 import { type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
@@ -10,12 +17,8 @@ import {
 	GITHUB_REPOSITORY,
 } from "@/schemas/assessments";
 
-/**
- * Candidates' submissions for their job's assessment. The engine assigns them and marks them
- * dormant, each a step of the application workflow that Temporal may retry, so each is safe to run
- * again. The candidate opens it and submits it from their application's page.
- */
-export class AssessmentSubmissions {
+/** Candidates' submissions for their job's assessment, held by Assessments. */
+export class Submissions {
 	/**
 	 * Assigns the job's assessment, which every published job has, to the application. Assigning
 	 * again, as a retry does, changes nothing and gives the first assignment.

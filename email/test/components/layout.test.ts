@@ -9,20 +9,20 @@ const DIRECTION: Localized<string> = { ar: "rtl", en: "ltr" };
 
 describe("Layout", () => {
 	it.each(LOCALES)("writes all of %s in its direction, with its logo", async (locale) => {
-		const { html } = await renderEmail({ ...SAMPLES.assessment, locale });
+		const { html } = await renderEmail({ ...SAMPLES["assessment-invitation"], locale });
 		const directions = Array.from(html.matchAll(/dir="(\w+)"/g), ([, dir]) => dir);
 		expect(new Set(directions)).toEqual(new Set([DIRECTION[locale]]));
 		expect(html).toContain(`https://assets.xhire.net/logo/b-${locale}.png`);
 	});
 
 	it.each(LOCALES)("names the application in the footer in %s", async (locale) => {
-		const email = { ...SAMPLES.assessment, locale };
+		const email = { ...SAMPLES["assessment-invitation"], locale };
 		const { text } = await renderEmail(email);
 		expect(text).toContain(fill(MESSAGES[locale].layout.about, email));
 	});
 
 	it("inlines every Tailwind class", async () => {
-		const { html } = await renderEmail(SAMPLES.assessment);
+		const { html } = await renderEmail(SAMPLES["assessment-invitation"]);
 		expect(html).toContain("background-color:rgb(250,250,250)");
 		expect(html).not.toContain("class=");
 	});

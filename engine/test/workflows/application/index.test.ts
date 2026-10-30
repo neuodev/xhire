@@ -244,7 +244,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	const assessment: {
 		assigned: Parameters<Activities["assignAssessment"]>[0][];
 		emails: AssessmentEmail[];
-		dormant: Parameters<Activities["markSubmissionDormant"]>[0][];
+		dormant: Parameters<Activities["markAssessmentDormant"]>[0][];
 	} = { assigned: [], emails: [], dormant: [] };
 	const activities: Activities = {
 		...real,
@@ -315,7 +315,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		sendAssessmentEmail: async ({ email }) => {
 			assessment.emails.push(email);
 		},
-		markSubmissionDormant: async (dormant) => {
+		markAssessmentDormant: async (dormant) => {
 			assessment.dormant.push(dormant);
 		},
 		archiveRepository: async () => {},
@@ -1272,7 +1272,7 @@ describe("development's reset to the screening interview", () => {
 
 /** The reminder emails on one line, as many as the run sent. */
 function reminders(line: ReminderLine, count: number): AssessmentEmail[] {
-	return Array.from({ length: count }, () => ({ template: "reminder", line }));
+	return Array.from({ length: count }, () => ({ template: "assessment-reminder", line }));
 }
 
 /** Takes the run through the screening interview: invited, then ended by the agent. */
@@ -1307,11 +1307,11 @@ describe("the assessment", () => {
 			await interview(handle, stubbed);
 			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
 			await idle(handle);
-			expect(assessment.emails).toEqual([{ template: "assessment" }]);
+			expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 			for (let sent = 1; sent <= MAX_REMINDERS; sent++) {
 				await nextReminder(handle);
 				expect(assessment.emails).toEqual([
-					{ template: "assessment" },
+					{ template: "assessment-invitation" },
 					...reminders("start", sent),
 				]);
 			}
@@ -1342,10 +1342,13 @@ describe("the assessment", () => {
 			await idle(handle);
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
 			await idle(handle);
-			expect(assessment.emails).toEqual([{ template: "assessment" }]);
+			expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
 			await idle(handle);
-			expect(assessment.emails).toEqual([{ template: "assessment" }, ...reminders("submit", 1)]);
+			expect(assessment.emails).toEqual([
+				{ template: "assessment-invitation" },
+				...reminders("submit", 1),
+			]);
 			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
 			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
 			expect(await idle(handle)).toBe(true);
@@ -1358,9 +1361,9 @@ describe("the assessment", () => {
 		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
 
 		expect(assessment.emails).toEqual([
-			{ template: "assessment" },
+			{ template: "assessment-invitation" },
 			...reminders("submit", 1),
-			{ template: "submission" },
+			{ template: "assessment-submission" },
 		]);
 		expect(assessment.dormant).toEqual([]);
 		const held = heldFor(charges, "assessment");

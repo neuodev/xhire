@@ -3,21 +3,33 @@ import { describe, expect, it } from "vitest";
 import { fill, MESSAGES, PLACEHOLDER } from "@/messages";
 
 /**
- * Each message's placeholders in `locale`'s copy, by `template.key`, sorted since a translation
+ * Every message in a copy object, however deep, by its dotted key.
+ *
+ * @example
+ * messagesOf({ assessment: { reminder: { start: { body: "Hi {name}" } } } });
+ * // [["assessment.reminder.start.body", "Hi {name}"]]
+ */
+function messagesOf(copy: object, prefix = ""): [string, string][] {
+	return Object.entries(copy).flatMap(([key, value]) => {
+		const path = prefix === "" ? key : `${prefix}.${key}`;
+		if (typeof value === "string") return [[path, value]];
+		return messagesOf(value, path);
+	});
+}
+
+/**
+ * Each message's placeholders in `locale`'s copy, by its dotted key, sorted since a translation
  * may reorder them.
  *
  * @example
- * placeholders("en")["assessment.body"]; // ["company", "name"]
+ * placeholders("en")["assessment.invitation.body"]; // ["company", "role"]
  */
 function placeholders(locale: Locale) {
-	const copy: Record<string, Record<string, string>> = MESSAGES[locale];
 	return Object.fromEntries(
-		Object.entries(copy).flatMap(([template, messages]) =>
-			Object.entries(messages).map(([key, message]) => [
-				`${template}.${key}`,
-				Array.from(message.matchAll(PLACEHOLDER), ([, name]) => name).sort(),
-			]),
-		),
+		messagesOf(MESSAGES[locale]).map(([key, message]) => [
+			key,
+			Array.from(message.matchAll(PLACEHOLDER), ([, name]) => name).sort(),
+		]),
 	);
 }
 

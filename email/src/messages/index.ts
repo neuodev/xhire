@@ -1,4 +1,7 @@
-/** Each email's copy, one object per template in `ar.json` and `en.json`. */
+/**
+ * Each email's copy in `ar.json` and `en.json`, one object per template, a stage's grouped under
+ * it: `assessment.reminder.start`.
+ */
 import type { Localized } from "@xhire/common";
 import ar from "@/messages/ar.json";
 import en from "@/messages/en.json";

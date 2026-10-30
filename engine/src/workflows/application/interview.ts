@@ -103,10 +103,10 @@ export async function invite(state: ApplicationState): Promise<void> {
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
-		state.markNotInvited();
+		state.markInterviewNotInvited();
 		return;
 	}
-	state.markInvited({ ...invited, chargeId: charge.id });
+	state.markInterviewInvited({ ...invited, chargeId: charge.id });
 }
 
 /**
@@ -252,7 +252,7 @@ export async function complete(state: ApplicationState): Promise<void> {
 	if (interview?.status !== "ending") throw new Error("No interview is ending");
 	await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
 	await settleCharge(interview.chargeId);
-	state.markClosed();
+	state.markInterviewClosed();
 }
 
 /** The expiring-interview phase: records that the invitation ran out, and cancels the charge. */
@@ -261,5 +261,5 @@ export async function lapse(state: ApplicationState): Promise<void> {
 	if (interview?.status !== "expiring") throw new Error("No interview is expiring");
 	await expireInterview({ id: interview.id, endedAt: Date.now() });
 	await cancelCharge(interview.chargeId);
-	state.markClosed();
+	state.markInterviewClosed();
 }
