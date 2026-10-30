@@ -58,10 +58,10 @@ function TokenSteps({ open, onOpenChange }: { open: boolean; onOpenChange(open: 
 /**
  * The token's name, as large as a title, and the way to make it; the page lists it once it is
  * made.
- *   [Publishing tokens › New token]
+ *   (Publishing tokens) › New token
  *   Xsocial
  *   Writes and publishes posts as you, through Micropub.
- *   ─────────────────────────────── (Cancel) (Create)
+ *                                            (Create)
  */
 function TokenForm({
 	open,
@@ -108,18 +108,9 @@ function TokenForm({
 			busy={busy}
 			initialFocus={field}
 			footer={
-				<>
-					<Button
-						variant="ghost"
-						track="cancel-create-blog-token"
-						onClick={() => onOpenChange(false)}
-					>
-						{t("cancel")}
-					</Button>
-					<Button type="submit" track="confirm-create-blog-token" busy={busy}>
-						{t("createConfirm")}
-					</Button>
-				</>
+				<Button type="submit" track="confirm-create-blog-token" busy={busy}>
+					{t("createConfirm")}
+				</Button>
 			}
 		>
 			<ModalTitleInput
@@ -138,10 +129,10 @@ function TokenForm({
 /**
  * The token made, shown this once: that it won't be shown again, the token to copy, and the way
  * out. It lives only in this dialog's state.
- *   [Publishing tokens › Token created]
+ *   (Publishing tokens) › Token created
  *   Copy it now: it won't be shown again.
  *   [xb_Lr7Wq0aP…                       ⧉]
- *   ─────────────────────────────────── (Done)
+ *                                              (Done)
  */
 function TokenMade({
 	open,
@@ -243,7 +234,11 @@ export function RevokeBlogToken({ token }: { token: BlogToken }) {
 				busy={busy}
 				footer={
 					<>
-						<Button variant="ghost" track="cancel-revoke-blog-token" onClick={() => setOpen(false)}>
+						<Button
+							variant="secondary"
+							track="cancel-revoke-blog-token"
+							onClick={() => setOpen(false)}
+						>
 							{t("cancel")}
 						</Button>
 						<Button type="submit" variant="danger" track="confirm-revoke-blog-token" busy={busy}>

@@ -1,7 +1,6 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { cva } from "class-variance-authority";
 import { ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -13,22 +12,22 @@ import {
 } from "react";
 
 import { Button } from "@/components/common/button";
+import { dialogBackdrop, dialogSurface } from "@/components/common/dialog";
 import { Form } from "@/components/common/form";
 
 /**
- * A dialog as Linear opens one, high on the page: where it acts, as a chip of crumbs, and the way
- * to close it; what it holds; then its actions, at the end of a footer under a hairline. Its
- * opener keeps it open or closed (open, onOpenChange); Escape, a click outside and the close
- * button all ask it to close. Base UI runs the focus trap, the scroll lock and its role, named by
- * its title.
+ * A dialog as Linear opens one, 126px down the page (DESIGN.md §7, Modal): where it acts, its
+ * crumbs as chips and its title after them, and the way to close it; what it holds; then its
+ * actions at the end of its foot, with no line above them. Its opener keeps it open or closed
+ * (open, onOpenChange); Escape, a click outside and the close button all ask it to close. Base UI
+ * runs the focus trap, the scroll lock and its role, named by its title.
  *
- *   ┌───────────────────────────────────────────────┐
- *   │ [Blog › New publishing token]             [×] │
- *   │ Xsocial                                        │  ← children
- *   │ It acts as you, …                              │
- *   ├───────────────────────────────────────────────┤
- *   │                              (Cancel) (Create) │  ← footer
- *   └───────────────────────────────────────────────┘
+ *   ╭───────────────────────────────────────────────╮
+ *   │ (Blog) › New publishing token             ×   │
+ *   │  Xsocial                                      │  ← children
+ *   │  It acts as you, …                            │
+ *   │                                     (Create)  │  ← footer
+ *   ╰───────────────────────────────────────────────╯
  */
 export function Modal({
 	open,
@@ -39,7 +38,6 @@ export function Modal({
 	onSubmit,
 	busy,
 	initialFocus,
-	wide = false,
 }: {
 	open: boolean;
 	onOpenChange(open: boolean): void;
@@ -54,31 +52,27 @@ export function Modal({
 	busy?: boolean;
 	/** What it focuses as it opens (its title field); its first button otherwise. */
 	initialFocus?: RefObject<HTMLElement | null>;
-	/** Wider, for what holds a file's worth of text (the vault's import). */
-	wide?: boolean;
 }) {
 	const t = useTranslations("modal");
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
-				<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-				<Dialog.Popup initialFocus={initialFocus} className={popupVariants({ wide })}>
-					<header className="flex items-center justify-between gap-3 px-4 pt-3">
+				<Dialog.Backdrop className={dialogBackdrop} />
+				<Dialog.Popup initialFocus={initialFocus} className={POPUP}>
+					<header className="flex items-center justify-between gap-3 ps-3 pe-2 pt-3">
 						<Crumbs crumbs={crumbs} />
 						<Dialog.Close
 							aria-label={t("close")}
-							render={<Button variant="ghost" size="icon" track="close-modal" className="-me-2" />}
+							render={<Button variant="ghost" size="icon" track="close-modal" />}
 						>
 							<X className="size-4" aria-hidden />
 						</Dialog.Close>
 					</header>
 					<Content onSubmit={onSubmit} busy={busy === true}>
-						<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4 pt-3 pb-4">
+						<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4.5 pt-4 pb-2">
 							{children}
 						</div>
-						<footer className="flex justify-end gap-2 border-t border-hairline px-4 py-3">
-							{footer}
-						</footer>
+						<footer className="flex items-center justify-end gap-2 p-3">{footer}</footer>
 					</Content>
 				</Dialog.Popup>
 			</Dialog.Portal>
@@ -87,17 +81,12 @@ export function Modal({
 }
 
 /**
- * The dialog's box, high on the page: 576 px wide, or 768 px for a wide one, never past the
- * page's edges less 1 rem each side. What it holds scrolls past 60% of the page's height.
- *   popupVariants() → max-w-xl;  popupVariants({ wide: true }) → max-w-3xl
+ * The dialog's surface as Linear's modal: 126px down the page, 750px wide with 21px corners, never
+ * past the page's edges less 1rem each side. Its header's chips and its footer's buttons sit 12px
+ * in from its edges, its text 18px in, as Linear's. What it holds scrolls past 60% of the page's
+ * height.
  */
-const popupVariants = cva(
-	"fixed inset-x-0 top-[14vh] z-50 mx-auto flex w-[calc(100%-2rem)] flex-col rounded-md border border-hairline bg-canvas-elevated text-ink shadow-float outline-none",
-	{
-		variants: { wide: { true: "max-w-3xl", false: "max-w-xl" } },
-		defaultVariants: { wide: false },
-	},
-);
+const POPUP = `${dialogSurface} top-[126px] max-w-[750px] rounded-[21px]`;
 
 /** What the dialog holds and its footer: a form when it sends one, else as they are. */
 function Content({
@@ -118,12 +107,13 @@ function Content({
 }
 
 /**
- * Where the dialog acts, as one chip: each crumb after a chevron, the last, its title, in ink.
- *   ["Blog", "New publishing token"] → [Blog › New publishing token]
+ * Where the dialog acts, as Linear's "(NEO) › New issue": each crumb but the last a chip, the
+ * last, its title, as plain text in ink; a chevron between each.
+ *   ["Blog", "New publishing token"] → (Blog) › New publishing token
  */
 function Crumbs({ crumbs }: { crumbs: readonly string[] }) {
 	return (
-		<Dialog.Title className="flex h-6 min-w-0 items-center gap-1 rounded-sm border border-hairline px-2 text-label-sm text-mute">
+		<Dialog.Title className="flex min-w-0 items-center gap-1.5 text-ui-label">
 			{crumbs.map((crumb, index) => (
 				<Crumb key={crumb} label={crumb} first={index === 0} last={index === crumbs.length - 1} />
 			))}
@@ -131,22 +121,33 @@ function Crumbs({ crumbs }: { crumbs: readonly string[] }) {
 	);
 }
 
-/** A crumb of the chip: after a chevron unless it is the first, in ink when it is the last. */
+/** A crumb: after a chevron unless it is the first; the title when it is the last, else a chip. */
 function Crumb({ label, first, last }: { label: string; first: boolean; last: boolean }) {
 	return (
 		<>
 			<Chevron hidden={first} />
-			<span data-last={last} className="truncate data-[last=true]:text-ink">
-				{label}
-			</span>
+			<CrumbLabel label={label} last={last} />
 		</>
+	);
+}
+
+/**
+ * A crumb's label: the last as plain text in ink, the others as Linear's chip in a dialog, 24px
+ * high and fully rounded, a step above the dialog and ringed (DESIGN.md §7, Property chip).
+ */
+function CrumbLabel({ label, last }: { label: string; last: boolean }) {
+	if (last) return <span className="truncate text-ink">{label}</span>;
+	return (
+		<span className="flex h-6 min-w-0 items-center rounded-pill bg-chip px-2.5 text-body shadow-chip">
+			<span className="truncate">{label}</span>
+		</span>
 	);
 }
 
 /** The chevron before a crumb; none before the first. */
 function Chevron({ hidden }: { hidden: boolean }) {
 	if (hidden) return null;
-	return <ChevronRight className="size-3 shrink-0 rtl:rotate-180" aria-hidden />;
+	return <ChevronRight className="size-3.5 shrink-0 text-mute rtl:rotate-180" aria-hidden />;
 }
 
 /**
@@ -269,9 +270,13 @@ export function ModalProperties({ children }: { children: ReactNode }) {
 }
 
 /**
- * A form dialog's footer: the way out, then the button sending it, spinning while it sends;
- * `danger` for one that cannot be undone, `disabled` while the form is not ready to go.
+ * A form dialog's footer: the button sending it, spinning while it sends, as Linear's "Create
+ * issue", the × at its top the way out; `disabled` while the form is not ready to go. One that
+ * cannot be undone (`danger`) is red, and offers "Cancel" before it, as Linear's confirm does.
  *   <ModalActions label="Create" track="confirm-create-vault-token" busy={busy} onCancel={close} />
+ *     → (Create)
+ *   <ModalActions label="Remove" track="remove-vault-entry" busy={busy} onCancel={close} danger />
+ *     → (Cancel) (Remove)
  */
 export function ModalActions({
 	label,
@@ -289,17 +294,25 @@ export function ModalActions({
 	disabled?: boolean;
 	danger?: boolean;
 }) {
-	const t = useTranslations("modal");
 	const variant = danger ? "danger" : "primary";
 	return (
 		<>
-			<Button variant="ghost" track={`cancel-${track}`} onClick={onCancel}>
-				{t("cancel")}
-			</Button>
+			<Cancel show={danger} track={track} onCancel={onCancel} />
 			<Button type="submit" variant={variant} track={track} busy={busy} disabled={disabled}>
 				{label}
 			</Button>
 		</>
+	);
+}
+
+/** "Cancel", before a red action's button; nothing before any other. */
+function Cancel({ show, track, onCancel }: { show: boolean; track: string; onCancel(): void }) {
+	const t = useTranslations("modal");
+	if (!show) return null;
+	return (
+		<Button variant="secondary" track={`cancel-${track}`} onClick={onCancel}>
+			{t("cancel")}
+		</Button>
 	);
 }
 

@@ -15,9 +15,9 @@ import { removeEntry } from "@/server/vault";
 /**
  * Removes a setting from its environment, once the admin confirms, in Linear's dialog: what
  * removing it does, as it can't be undone, and the way to do it.
- *   [Vault › Production › Remove APP_URL?]
+ *   (Vault) › (Production) › Remove APP_URL?
  *   Anything pulling APP_URL from Production stops getting it. This can't be undone.
- *   ─────────────────────────────── (Cancel) (Remove)
+ *                                   (Cancel) (Remove)
  */
 export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	const t = useTranslations("admin.vault");

@@ -75,13 +75,13 @@ export function EditEntry({
  * The setting as Linear opens an issue: its name as the title, which stays; its value and note
  * on the lines under it; what leaving a secret's value empty does, or why it can't be saved; then
  * its kind, which stays, and its workspaces as chips.
- *   [Vault › Production › ANTHROPIC_API_KEY]
+ *   (Vault) › (Production) › ANTHROPIC_API_KEY
  *   ANTHROPIC_API_KEY
  *   sk-ant-api03-…                             (a secret's field starts empty, its sample shown)
  *   The team key, from Anthropic's console
  *   Left empty, the saved value stays.
  *   ⚿ Secret   [agents] [✓ engine] [web]
- *   ─────────────────────────────── (Cancel) (Save)
+ *                                            (Save)
  */
 function EditForm({
 	entry,

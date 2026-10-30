@@ -56,13 +56,13 @@ export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: Vault
  * typed; its value and note on the lines under it; what its kind means, or why it can't be saved;
  * then its kind and workspaces as chips. The samples follow the kind, so the name, value and note
  * read as one setting.
- *   [Vault › Production › Add a setting]
+ *   (Vault) › (Production) › Add a setting
  *   ANTHROPIC_API_KEY
  *   sk-ant-api03-…
  *   The team key, from Anthropic's console
  *   Never shown again once saved. It can be replaced, not read.
  *   [⚿ Secret] [◇ Variable]   [agents] [engine] [web]  Every workspace
- *   ─────────────────────────────── (Cancel) (Save)
+ *                                            (Save)
  */
 function AddForm({
 	env,

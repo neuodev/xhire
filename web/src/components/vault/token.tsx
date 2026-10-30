@@ -87,11 +87,11 @@ function TokenSteps({
 /**
  * The token's name, as large as a title, what it pulls in grey, its environments as chips, and
  * the way to make it, held until one environment is picked.
- *   [Vault › Tokens › New token]
+ *   (Vault) › (Tokens) › New token
  *   Ahmed's laptop
  *   It pulls every setting in each one picked, secrets included.
  *   [✓ Production] [Staging] [✓ Local]
- *   ─────────────────────────────── (Cancel) (Create)
+ *                                            (Create)
  */
 function TokenForm({
 	env,
@@ -206,10 +206,10 @@ function toggledEnv({ chosen, env }: { chosen: readonly VaultEnv[]; env: VaultEn
 /**
  * The token made, shown this once: that it won't be shown again, the token to copy, and the way
  * out. It lives only in this dialog's state.
- *   [Vault › Tokens › Your new token]
+ *   (Vault) › (Tokens) › Your new token
  *   Copy it now. It won't be shown again.
  *   [xv_3fA9kQ2z…                       ⧉]
- *   ─────────────────────────────────── (Done)
+ *                                              (Done)
  */
 function TokenMade({
 	open,

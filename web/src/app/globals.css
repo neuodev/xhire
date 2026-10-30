@@ -25,6 +25,21 @@
 	--select: light-dark(#ffffff, lch(13.861% 1.139 272));
 	--select-ring: light-dark(lch(0% 0 0 / 0.09), lch(100% 0 0 / 0.137));
 	--select-ring-hover: light-dark(lch(0% 0 0 / 0.15), lch(100% 0 0 / 0.229));
+	/* A secondary button's fill, as Linear's (DESIGN.md §2, Surfaces "control"; §7, Buttons):
+	   near-white in light, lch(10.149 0.689 272) in dark, a step above a card's 9.232; edged by
+	   the select's 0.5px ring, never a solid border. */
+	--control: light-dark(lch(99.997% 0.5 282), lch(10.149% 0.689 272));
+	/* A dialog, as Linear's modal (DESIGN.md §2 "raised", "popover" border, "scrim"; §7 Modal):
+	   white in light, lch(9.232 0.85 272) in dark, edged 0.5px in lch(91.9 0 282), lch(22.193
+	   1.93 272) in dark, over the page dimmed by black at 25%, 40% in dark. */
+	--raised: light-dark(lch(100% 0 282), lch(9.232% 0.85 272));
+	--modal-edge: light-dark(lch(91.9% 0 282), lch(22.193% 1.93 272));
+	--scrim: light-dark(lch(0% 0 0 / 0.25), lch(0% 0 0 / 0.4));
+	/* A chip in a dialog (DESIGN.md §2 "chip (modal)", §7 Property chip): white in light,
+	   lch(17.574 1.589 272) in dark, a step above the dialog, edged by a 0.5px ring (9% black,
+	   14.9% white). */
+	--chip: light-dark(lch(100% 0 282), lch(17.574% 1.589 272));
+	--chip-ring: light-dark(lch(0% 0 0 / 0.09), lch(100% 0 0 / 0.149));
 	/* What a ghost control fills with while hovered or open, as Linear's (DESIGN.md §2, "ghost
 	   hover"): a property's value on a card, a step off the card in both themes (94.9 on the
 	   card's 98 in light, 14.0 on its 9.2 in dark), where hairline-soft (#1a1a1a) is lost on
@@ -104,6 +119,23 @@
 	--color-card: var(--card);
 	--color-card-ring: var(--card-ring);
 	--color-select: var(--select);
+	--color-control: var(--control);
+	--color-raised: var(--raised);
+	--color-modal-edge: var(--modal-edge);
+	--color-scrim: var(--scrim);
+	--color-chip: var(--chip);
+	--shadow-chip: 0 0 0 0.5px var(--chip-ring);
+	/* Linear's --shadow-modal (DESIGN.md §4), whose layers differ by theme: each theme's own
+	   layers in its colour, the other's transparent, so one list serves both. The 0 1px 1px
+	   layer is in both, at 4% in light and 12.5% in dark. */
+	--shadow-modal:
+		0 9px 48px 0 light-dark(lch(0% 0 0 / 0.08), transparent),
+		0 6px 24px 0 light-dark(lch(0% 0 0 / 0.1), transparent),
+		0 1px 1px 0 light-dark(lch(0% 0 0 / 0.04), lch(0% 0 0 / 0.125)),
+		0 4px 40px 0 light-dark(transparent, lch(0% 0 0 / 0.1)),
+		0 3px 20px 0 light-dark(transparent, lch(0% 0 0 / 0.125)),
+		0 3px 12px 0 light-dark(transparent, lch(0% 0 0 / 0.125)),
+		0 2px 8px 0 light-dark(transparent, lch(0% 0 0 / 0.125));
 	--color-ghost-hover: var(--ghost-hover);
 	--color-accent: var(--accent);
 	--color-on-accent: var(--on-accent);

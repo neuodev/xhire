@@ -63,15 +63,15 @@ export function ImportEntries({
 }
 
 /**
- * The import in Linear's wide dialog: what it does; the env file, in its editor; how many
- * settings are new and how many replace one, and each line's problem; then the kind new ones are
- * added as, as chips, and the workspaces they are for, as pills.
- *   [Vault › Production › Import settings]
+ * The import in Linear's dialog: what it does; the env file, in its editor; how many settings are
+ * new and how many replace one, and each line's problem; then the kind new ones are added as, as
+ * chips, and the workspaces they are for, as pills.
+ *   (Vault) › (Production) › Import settings
  *   Paste an env file, one KEY=value per line. A name Production already has takes the new value.
  *   ┌ 1  APP_URL=https://xhire.net                                  ┐
  *   New: 1 · Replaced: 0
  *   [⚿ Secret] [◇ Variable]   (agents) (engine) +
- *   ─────────────────────────────── (Cancel) (Import)
+ *                                                (Import)
  */
 function ImportForm({
 	env,
@@ -113,7 +113,6 @@ function ImportForm({
 
 	return (
 		<Modal
-			wide
 			open={open}
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), place, t("import.title")]}
