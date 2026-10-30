@@ -22,7 +22,7 @@ export function Closed({ title, call, back }: { title: string; call: Over; back:
 		<Centered>
 			<h1 className="text-heading-md text-ink">{title}</h1>
 			<Reason call={call} />
-			<ButtonLink href={back} size="lg" variant="secondary" track="back-to-application">
+			<ButtonLink href={back} variant="secondary" track="back-to-application">
 				{t("back")}
 			</ButtonLink>
 		</Centered>

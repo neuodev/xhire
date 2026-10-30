@@ -52,13 +52,13 @@ function Fix({ problem, retry }: { problem: Problem; retry: () => void }) {
 	if (problem.reason === "blocked") return null;
 	if (problem.reason === "dismissed")
 		return (
-			<Button size="lg" track="allow-devices" onClick={retry}>
+			<Button track="allow-devices" onClick={retry}>
 				{t("lobby.allow")}
 			</Button>
 		);
 	if (ELSEWHERE.includes(problem.reason)) return <CopyLink />;
 	return (
-		<Button size="lg" variant="secondary" track="retry-devices" onClick={retry}>
+		<Button variant="secondary" track="retry-devices" onClick={retry}>
 			{t("retry")}
 		</Button>
 	);
@@ -70,14 +70,13 @@ const ELSEWHERE: Reason[] = ["mobile", "unsupported", "missing"];
 /** Copies this page's link, to open the interview elsewhere. */
 function CopyLink() {
 	const t = useTranslations("call.lobby");
-	const { copied, copy } = useCopy();
-	const label = copied ? t("copied") : t("copyLink");
+	const copying = useCopy();
+	const label = copying.copied ? t("copied") : t("copyLink");
 	return (
 		<Button
-			size="lg"
 			variant="secondary"
 			track="copy-call-link"
-			onClick={() => void copy(window.location.href)}
+			onClick={() => void copying.copy(window.location.href)}
 		>
 			{label}
 		</Button>

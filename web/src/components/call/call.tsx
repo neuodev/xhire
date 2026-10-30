@@ -170,7 +170,7 @@ function Finished({ back }: { back: string }) {
 			<p role="status" className="max-w-sm text-body-lg text-body">
 				{t("finished")}
 			</p>
-			<ButtonLink href={back} size="lg" variant="secondary" track="back-to-application">
+			<ButtonLink href={back} variant="secondary" track="back-to-application">
 				{t("backToApplication")}
 			</ButtonLink>
 		</Centered>
@@ -192,7 +192,7 @@ function Notice({
 			<p role="status" className="max-w-sm text-body-lg text-body">
 				{message}
 			</p>
-			<Button size="lg" variant="secondary" track="rejoin-call" onClick={onAction}>
+			<Button variant="secondary" track="rejoin-call" onClick={onAction}>
 				{action}
 			</Button>
 		</Centered>

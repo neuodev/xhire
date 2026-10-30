@@ -120,7 +120,7 @@ function Panel({
 			<h1 className="text-heading-md text-ink">{title}</h1>
 			<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
 			<p className="text-body-md text-body">{t("recorded")}</p>
-			<Button size="lg" track="join-call" disabled={!voice?.heard} onClick={join}>
+			<Button track="join-call" disabled={!voice?.heard} onClick={join}>
 				{t("join")}
 			</Button>
 		</div>
