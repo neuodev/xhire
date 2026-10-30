@@ -96,7 +96,7 @@ function Timeline() {
 	const t = useTranslations("agent");
 	const { items, look } = useConversation();
 	const end = useRef<HTMLLIElement>(null);
-	useFollow(end, sizeOf(items));
+	useFollow({ end, size: sizeOf(items), sent: sentOf(items) });
 	if (items.length === 0) return null;
 	return (
 		<ol aria-label={t("conversation")} className={TIMELINES[look]}>
@@ -117,6 +117,14 @@ function sizeOf(items: Item[]): number {
 	const last = items.at(-1);
 	if (last === undefined || !("text" in last)) return items.length;
 	return items.length + last.text.length;
+}
+
+/**
+ * How many messages the recruiter has sent: one more each time they send, which brings the view
+ * back to the end (useFollow).
+ */
+function sentOf(items: Item[]): number {
+	return items.filter((item) => item.kind === "user").length;
 }
 
 /** One item of the conversation, drawn as its kind is. */
