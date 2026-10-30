@@ -131,4 +131,43 @@ describe("ApplicationState's interview", () => {
 		expect(notInvited.interview).toEqual({ status: "not-invited" });
 		expect(notInvited.deadline).toBeNull();
 	});
+
+	it("starts a fresh run at the screening interview on a reset: screened, not yet invited", () => {
+		const state = ApplicationState.initial(applicationId);
+
+		expect(state.apply({ kind: "reset", to: "screening-interview" })).toBe(true);
+		expect(state.toObject()).toEqual({
+			applicationId,
+			applied: true,
+			screened: true,
+			interview: null,
+		});
+		expect(state.apply({ kind: "applied" })).toBe(false);
+	});
+
+	it("starts a fresh run at candidate analysis on a reset: applied, not yet screened", () => {
+		const state = ApplicationState.initial(applicationId);
+
+		expect(state.apply({ kind: "reset", to: "candidate-analysis" })).toBe(true);
+		expect(state.toObject()).toEqual({
+			applicationId,
+			applied: true,
+			screened: false,
+			interview: null,
+		});
+		expect(state.apply({ kind: "applied" })).toBe(false);
+	});
+
+	it("rejects a reset on a run that has done anything, changing nothing", () => {
+		const state = invited();
+		const before = state.toObject();
+
+		expect(state.apply({ kind: "reset", to: "screening-interview" })).toBe(false);
+		expect(state.apply({ kind: "reset", to: "candidate-analysis" })).toBe(false);
+		expect(state.toObject()).toEqual(before);
+
+		const reset = ApplicationState.initial(applicationId);
+		reset.apply({ kind: "reset", to: "screening-interview" });
+		expect(reset.apply({ kind: "reset", to: "screening-interview" })).toBe(false);
+	});
 });

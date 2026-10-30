@@ -1,5 +1,6 @@
 import { newUserId } from "@test/fixtures";
 import { type Applied, application } from "@test/seed";
+import { STAGE_PRICES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -114,6 +115,35 @@ async function worked({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	});
 }
 
+/** What the interview's plan cost, as the workflow records it once Sonnet answers. */
+async function planned({ orgId, jobId, applicationId }: Applied): Promise<void> {
+	await usage.record([
+		{
+			id: crypto.randomUUID(),
+			orgId,
+			jobId,
+			applicationId,
+			sessionId: null,
+			phase: "interview",
+			task: "interview-plan",
+			provider: "anthropic",
+			model: "claude-sonnet-5-5",
+			mode: "direct",
+			inputTokens: 1_000,
+			outputTokens: 100,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			inputPrice: 2,
+			outputPrice: 10,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			costUsd: 0.003,
+			prompt: `prompts/${applicationId}/interviews/plan.txt`,
+			createdAt: 1,
+		},
+	]);
+}
+
 /** How many rows of each table the workflow writes to hold the application. */
 async function rowsOf(applicationId: string) {
 	const count = async (
@@ -143,7 +173,7 @@ async function rowsOf(applicationId: string) {
 	};
 }
 
-describe("Dev.rewindApplication", () => {
+describe("Dev.rewindToCandidateAnalysis", () => {
 	it("deletes everything the workflow wrote for the application, keeping the application", async () => {
 		const applied = await application();
 		await transactions.grant({
@@ -154,7 +184,7 @@ describe("Dev.rewindApplication", () => {
 		});
 		await worked(applied);
 
-		await dev.rewindApplication(applied.applicationId);
+		await dev.rewindToCandidateAnalysis(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 0,
@@ -187,7 +217,7 @@ describe("Dev.rewindApplication", () => {
 		await worked(other);
 		const before = await rowsOf(other.applicationId);
 
-		await dev.rewindApplication(applied.applicationId);
+		await dev.rewindToCandidateAnalysis(applied.applicationId);
 
 		expect(await rowsOf(other.applicationId)).toEqual(before);
 		expect(before).toEqual({
@@ -203,9 +233,86 @@ describe("Dev.rewindApplication", () => {
 	it("does nothing for an application the workflow wrote nothing for, and refuses an id no uuid", async () => {
 		const { applicationId } = await application();
 
-		await dev.rewindApplication(applicationId);
+		await dev.rewindToCandidateAnalysis(applicationId);
 
 		expect(await applications.byId(applicationId)).not.toBeNull();
-		await expect(dev.rewindApplication("nope")).rejects.toThrow();
+		await expect(dev.rewindToCandidateAnalysis("nope")).rejects.toThrow();
+	});
+});
+
+/** The technical interview, after the screening one: its charge held, and its invitation. */
+async function technical({ applicationId }: Applied): Promise<void> {
+	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "technical-interview" });
+	await interviews.invite({
+		id: crypto.randomUUID(),
+		applicationId,
+		kind: "technical",
+		plan: `interviews/${applicationId}/technical.json`,
+		invitedAt: 2,
+		expiresAt: 2 + WEEK_MS,
+		sections: [],
+	});
+}
+
+describe("Dev.rewindToScreeningInterview", () => {
+	it("deletes both interviews, their plans' cost and their charges, keeping what screening wrote", async () => {
+		const applied = await application();
+		await transactions.grant({
+			orgId: applied.orgId,
+			actorId: newUserId(),
+			amount: 50_000,
+			note: "Test",
+		});
+		await worked(applied);
+		await planned(applied);
+		await technical(applied);
+		expect(await rowsOf(applied.applicationId)).toMatchObject({ interviews: 2, transactions: 3 });
+
+		await dev.rewindToScreeningInterview(applied.applicationId);
+
+		expect(await rowsOf(applied.applicationId)).toEqual({
+			linkedin: 1,
+			screenings: 1,
+			interviews: 0,
+			questions: 0,
+			usage: 1,
+			transactions: 1,
+		});
+		// The interviews' charges are gone, so only screening's settled 800 piastres are spent:
+		// 50,000 − 800 = 49,200, none of it held.
+		expect(await transactions.balance(applied.orgId)).toEqual({
+			orgId: applied.orgId,
+			balance: 50_000 - STAGE_PRICES["candidate-analysis"],
+			held: 0,
+			available: 50_000 - STAGE_PRICES["candidate-analysis"],
+		});
+	});
+
+	it("refuses an id no uuid", async () => {
+		await expect(dev.rewindToScreeningInterview("nope")).rejects.toThrow();
+	});
+});
+
+describe("Dev.screened", () => {
+	it("is screened once candidate analysis's charge is settled, not while it is held", async () => {
+		const applied = await application();
+		await transactions.grant({
+			orgId: applied.orgId,
+			actorId: newUserId(),
+			amount: 50_000,
+			note: "Test",
+		});
+		expect(await dev.screened(applied.applicationId)).toBe(false);
+		const analysis = await transactions.hold({
+			id: crypto.randomUUID(),
+			applicationId: applied.applicationId,
+			stage: "candidate-analysis",
+		});
+		if (analysis === null) throw new Error("the analysis should be held");
+		expect(await dev.screened(applied.applicationId)).toBe(false);
+
+		await transactions.settle(analysis.id);
+
+		expect(await dev.screened(applied.applicationId)).toBe(true);
 	});
 });

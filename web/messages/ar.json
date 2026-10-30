@@ -285,7 +285,7 @@
 			"portfolio": "معرض الأعمال",
 			"skills": "المهارات"
 		},
-		"noMatch": "لا أحد من المتقدمين يطابق «{query}».",
+		"noMatch": "لا أحد من المتقدمين يطابق \"{query}\".",
 		"empty": {
 			"title": "لا يوجد متقدمون بعد",
 			"body": "شارك رابط الوظيفة ليبدأ التقديم عليها.",
@@ -484,7 +484,7 @@
 				"tagsPlaceholder": "المقابلات",
 				"addTags": "إضافة وسوم",
 				"searchTags": "البحث في الوسوم",
-				"createTag": "إضافة «{tag}»",
+				"createTag": "إضافة \"{tag}\"",
 				"noTags": "لا توجد وسوم بعد. اكتب وسمًا لإضافته.",
 				"noTagMatches": "لا يوجد وسم يطابق هذا البحث.",
 				"image": "صورة المعاينة",
@@ -544,11 +544,11 @@
 					},
 					"mdx": {
 						"syntax": "السطر {line}: هذا ليس MDX صحيحًا. {detail}",
-						"expression": "السطر {line}: «{detail}» بين أقواس معقوفة كود، والمقالة لا تشغّل كودًا.",
+						"expression": "السطر {line}: \"{detail}\" بين أقواس معقوفة كود، والمقالة لا تشغّل كودًا.",
 						"import": "السطر {line}: لا تستورد المقالة ولا تصدّر شيئًا.",
-						"element": "السطر {line}: «{detail}» ليس وسمًا تقبله المقالات. تقبل Markdown وCallout.",
-						"attribute": "السطر {line}: «{detail}» لا يقبل هذه الخصائص.",
-						"placement": "السطر {line}: ضع «{detail}» في سطر وحده.",
+						"element": "السطر {line}: \"{detail}\" ليس وسمًا تقبله المقالات. تقبل Markdown وCallout.",
+						"attribute": "السطر {line}: \"{detail}\" لا يقبل هذه الخصائص.",
+						"placement": "السطر {line}: ضع \"{detail}\" في سطر وحده.",
 						"heading": "السطر {line}: ابدأ الأقسام بـ ##. العنوان هو # الوحيد في المقالة."
 					}
 				}
@@ -741,7 +741,7 @@
 				"label": "مساحات العمل",
 				"every": "كل المساحات",
 				"search": "ابحث عن مساحة عمل أو أضف واحدة",
-				"create": "إضافة مساحة العمل «{name}»",
+				"create": "إضافة مساحة العمل \"{name}\"",
 				"none": "لا توجد مساحات عمل بعد. اكتب اسمًا لإضافة واحدة."
 			},
 			"tokens": {
@@ -816,7 +816,7 @@
 		"language": "اللغة",
 		"languageHint": "اللغة التي تظهر بها المنصة.",
 		"theme": "المظهر",
-		"themeHint": "«النظام» يتبع وضع الجهاز، فاتحًا كان أو داكنًا.",
+		"themeHint": "\"النظام\" يتبع وضع الجهاز، فاتحًا كان أو داكنًا.",
 		"locales": {
 			"ar": "العربية",
 			"en": "English"
@@ -834,7 +834,7 @@
 		"empty": "لا توجد أوامر مطابقة.",
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"fillStaffSoftwareEngineer": "املأ بوظيفة Staff Software Engineer من Digital Zone",
-		"fillPost": "املأ بمقالة «{title}»",
+		"fillPost": "املأ بمقالة \"{title}\"",
 		"theme": "المظهر: {theme}",
 		"language": "اللغة: {language}",
 		"signOut": "تسجيل الخروج",
@@ -843,7 +843,7 @@
 		"viewAsCandidate": "اعرض الطلب من حساب المرشح",
 		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
 		"confirm": {
-			"title": "تشغيل «{label}»؟",
+			"title": "تشغيل \"{label}\"؟",
 			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",
 			"cancel": "إلغاء",
 			"run": "تشغيل"
@@ -852,7 +852,8 @@
 	"inspect": {
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
-		"rewind": "أرجِع الطلب إلى البداية",
+		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
+		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
 		"database": "الـ Database",
 		"bucket": "الـ Bucket",
 		"noFiles": "لا توجد ملفات بعد.",
@@ -1202,7 +1203,7 @@
 		"remove": "حذف {skill}",
 		"add": "إضافة مهارات",
 		"search": "البحث في المهارات",
-		"create": "إضافة «{skill}»"
+		"create": "إضافة \"{skill}\""
 	},
 	"navbar": {
 		"breadcrumbs": "مسار الصفحة"
@@ -1259,7 +1260,7 @@
 				"errors": {
 					"required": "اكتب المبلغين.",
 					"amount": "اكتب مبلغًا بدون كسور، حتى {max}.",
-					"order": "«إلى» أقل من «من». اكتب مبلغًا أكبر."
+					"order": "\"إلى\" أقل من \"من\". اكتب مبلغًا أكبر."
 				}
 			},
 			"submit": "تقديم",
@@ -1529,7 +1530,7 @@
 			"suggested": "مقترحة لهذه الوظيفة",
 			"all": "كل الاختبارات",
 			"results": "النتائج",
-			"noResults": "لا توجد اختبارات تطابق «{query}».",
+			"noResults": "لا توجد اختبارات تطابق \"{query}\".",
 			"noMatch": "لا توجد اختبارات تطابق هذه الفلاتر.",
 			"previewFailed": "لم نتمكن من تحميل الاختبار.",
 			"use": "استخدام هذا الاختبار"
@@ -1549,7 +1550,7 @@
 			"searchPlaceholder": "two sum",
 			"anyDifficulty": "كل درجات الصعوبة",
 			"anyTopic": "كل المواضيع",
-			"noResults": "لا توجد أسئلة تطابق «{query}».",
+			"noResults": "لا توجد أسئلة تطابق \"{query}\".",
 			"noMatch": "لا توجد أسئلة تطابق هذه الفلاتر.",
 			"previewFailed": "لم نتمكن من تحميل السؤال.",
 			"use": "استخدام هذا السؤال"

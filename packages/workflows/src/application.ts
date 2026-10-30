@@ -26,10 +26,24 @@ export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 export const APPLICATION_SIGNAL = "application-event";
 
 /**
+ * The stages a fresh run can be started at by a `reset`, in order: candidate analysis, as the
+ * candidate applied, screening them again; the screening interview (not the technical one, which
+ * comes later), screening's results kept.
+ */
+export const APPLICATION_RESETS = ["candidate-analysis", "screening-interview"] as const;
+
+export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
+
+/**
  * What happened to the application, one kind per event:
  * - applied: the candidate applied; screening starts.
  * - interview-ended: our agent ended the screening interview, for this reason; its charge is
  *   settled. The agent sends it when it closes the call (agents/src/interview/tools.ts).
+ * - reset: development's rewind (web/src/server/inspect.ts), which first ends the run and
+ *   deletes everything written from the stage on, then sends this to start a fresh run at the
+ *   start of that stage (`to`). To "candidate-analysis": applied, the candidate is screened
+ *   again; to "screening-interview": screened, they are invited to it afresh. A run that has done
+ *   anything already rejects it.
  */
 export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("applied") }),
@@ -38,6 +52,7 @@ export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 		interviewId: z.uuid(),
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
+	z.strictObject({ kind: z.literal("reset"), to: z.enum(APPLICATION_RESETS) }),
 ]);
 
 export type ApplicationEvent = z.infer<typeof ApplicationEventSchema>;

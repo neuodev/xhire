@@ -18,13 +18,24 @@ import { workflows } from "@/server/workflows";
  * and every file the engine kept in the bucket for it: each model request's text, schema and
  * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
  * interview's plan. And rewinding it, to run its workflow again from the start
- * (rewindApplication). A server action is an endpoint anyone can call, so each one refuses
- * outside `next dev`, and serves only an application to the recruiter's own organization's job, or
- * the candidate's own application.
+ * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview). A server
+ * action is an endpoint anyone can call, so each one refuses outside `next dev`, and serves only
+ * an application to the recruiter's own organization's job, or the candidate's own application.
  */
 
-/** Why a rewound application's run was ended, as Temporal's history shows it. */
-const REWIND_REASON = "Rewound in development: everything it did is deleted, to run again";
+/**
+ * Why an application rewound to candidate analysis had its run ended, as Temporal's history
+ * shows it.
+ */
+const REWIND_CANDIDATE_ANALYSIS_REASON =
+	"Rewound to candidate analysis in development: everything it did is deleted, to run again";
+
+/**
+ * Why an application rewound to its screening interview had its run ended, as Temporal's history
+ * shows it.
+ */
+const REWIND_SCREENING_INTERVIEW_REASON =
+	"Rewound to the screening interview in development: everything after screening is deleted, to invite again";
 
 /** The most keys R2 deletes in one call. */
 const R2_DELETE_LIMIT = 1000;
@@ -103,36 +114,67 @@ const PART_ORDER: FilePart[] = ["prompt", "schema", "request", "answer", "other"
 
 /** Everything D1 and the bucket hold on the application. */
 export async function inspectApplication(target: Target): Promise<Inspection> {
-	const { applicationId, applicant } = await allowed(target);
+	const checked = await allowed(target);
 	const [records, groups] = await Promise.all([
-		readRecords(applicationId, applicant),
-		listGroups(applicationId),
+		readRecords(checked.applicationId, checked.applicant),
+		listGroups(checked.applicationId),
 	]);
 	return { records, groups };
 }
 
 /**
- * Takes the application back to the moment the candidate applied, and runs its workflow again
- * from there, as if for the first time:
+ * Takes the application back to the moment the candidate applied, before candidate analysis,
+ * and runs its workflow again from there, as if for the first time:
  *
  *   1. its open run is ended, so nothing writes while the rest is deleted;
- *   2. every row that run wrote is deleted from D1 (models.dev.rewindApplication);
+ *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
  *   3. every file it kept in the bucket is deleted: the prompts and the interviews' plans;
- *   4. `applied` is sent again, which starts a fresh run: screening, then the invitation.
+ *   4. a `reset` to candidate analysis is sent, which starts a fresh run there: screening, then
+ *      the invitation.
  *
  * The application, the candidate and their CV stay.
  */
-export async function rewindApplication(target: Target): Promise<void> {
-	const { applicationId } = await allowed(target);
-	await workflows().application.terminate(applicationId, REWIND_REASON);
-	await models.dev.rewindApplication(applicationId);
-	await deleteFiles(applicationId);
-	await workflows().application.signal(applicationId, { kind: "applied" });
+export async function rewindToCandidateAnalysis(target: Target): Promise<void> {
+	const checked = await allowed(target);
+	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
+	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
+	await deleteFiles(folders(checked.applicationId));
+	await workflows().application.signal(checked.applicationId, {
+		kind: "reset",
+		to: "candidate-analysis",
+	});
 }
 
-/** Deletes every file in the application's folders, as many keys a call as R2 takes. */
-async function deleteFiles(applicationId: string): Promise<void> {
-	const found = await Promise.all(folders(applicationId).map((folder) => listAll(folder)));
+/**
+ * Takes the application back to the moment it was screened, before its screening interview, and
+ * runs its workflow again from there, inviting the candidate afresh, for a week from now:
+ *
+ *   1. one not screened yet is refused, before anything changes (models.dev.screened);
+ *   2. its open run is ended, so nothing writes while the rest is deleted;
+ *   3. every row from the screening interview on is deleted from D1, the technical interview's
+ *      too (models.dev.rewindToScreeningInterview);
+ *   4. every interview's file in the bucket is deleted: the plans' prompts and the plans;
+ *   5. a `reset` to the screening interview is sent, which starts a fresh run there: screened
+ *      already, it invites at once.
+ *
+ * What screening wrote stays, and so do the application, the candidate and their CV.
+ */
+export async function rewindToScreeningInterview(target: Target): Promise<void> {
+	const checked = await allowed(target);
+	if (!(await models.dev.screened(checked.applicationId)))
+		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
+	await workflows().application.terminate(checked.applicationId, REWIND_SCREENING_INTERVIEW_REASON);
+	await models.dev.rewindToScreeningInterview(checked.applicationId);
+	await deleteFiles(interviewFolders(checked.applicationId));
+	await workflows().application.signal(checked.applicationId, {
+		kind: "reset",
+		to: "screening-interview",
+	});
+}
+
+/** Deletes every file in these folders, as many keys a call as R2 takes. */
+async function deleteFiles(prefixes: readonly string[]): Promise<void> {
+	const found = await Promise.all(prefixes.map((folder) => listAll(folder)));
 	const keys = found.flat().map(({ key }) => key);
 	const calls = Array.from({ length: Math.ceil(keys.length / R2_DELETE_LIMIT) }, (_, call) =>
 		keys.slice(call * R2_DELETE_LIMIT, (call + 1) * R2_DELETE_LIMIT),
@@ -142,9 +184,9 @@ async function deleteFiles(applicationId: string): Promise<void> {
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
 export async function inspectFile(target: Target & { key: string }): Promise<FileContent> {
-	const { applicationId } = await allowed(target);
+	const checked = await allowed(target);
 	const key = z.string().parse(target.key);
-	const inside = folders(applicationId).some((folder) => key.startsWith(folder));
+	const inside = folders(checked.applicationId).some((folder) => key.startsWith(folder));
 	if (!inside || key.split("/").includes(".."))
 		throw new Error(`Not the application's file: ${key}`);
 	const file = await bucket().get(key);
@@ -190,16 +232,20 @@ async function recruiterApplication({
 	jobId,
 	applicationId,
 }: z.infer<typeof RecruiterTargetSchema>): Promise<Allowed> {
-	const { orgId } = await requireRecruiter();
-	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
+	const recruiter = await requireRecruiter();
+	const applicant = await models.applications.viewForOrg({
+		orgId: recruiter.orgId,
+		jobId,
+		id: applicationId,
+	});
 	if (applicant === null) throw new Error("No such application to the organization's job");
 	return { applicationId, applicant };
 }
 
 /** The candidate's own application, as their application page reads it. */
 async function candidateApplication(applicationId: string): Promise<Allowed> {
-	const { userId } = await requireCandidate();
-	const applicant = await models.applications.view(userId, applicationId);
+	const candidate = await requireCandidate();
+	const applicant = await models.applications.view(candidate.userId, applicationId);
 	if (applicant === null) throw new Error("No such application of the candidate's");
 	return { applicationId, applicant };
 }
@@ -207,6 +253,16 @@ async function candidateApplication(applicationId: string): Promise<Allowed> {
 /** The folders the engine keeps the application's files in: prompts, and interviews' plans. */
 function folders(applicationId: string): string[] {
 	return [`prompts/${applicationId}/`, `interviews/${applicationId}/`];
+}
+
+/**
+ * The application's folders its interviews write to, screening and technical alike, each under
+ * its own id: their plans' prompts, and their plans (engine/src/interview/plan.ts, planKey).
+ *   prompts/<application>/interviews/<id>/plan.txt
+ *   interviews/<application>/<id>/plan.json
+ */
+function interviewFolders(applicationId: string): string[] {
+	return [`prompts/${applicationId}/interviews/`, `interviews/${applicationId}/`];
 }
 
 /**

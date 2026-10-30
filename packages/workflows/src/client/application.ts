@@ -32,11 +32,11 @@ export class ApplicationWorkflow {
 	}
 
 	/**
-	 * Ends the application's open run, if there is one: development's rewind only, before what
+	 * Ends the application's open run, if there is one: development's rewinds only, before what
 	 * the run wrote is deleted (web/src/server/inspect.ts). "not-running" when none is open.
 	 */
 	async terminate(applicationId: string, reason: string): Promise<"terminated" | "not-running"> {
-		const { applicationId: id } = ApplicationArgsSchema.parse({ applicationId });
-		return this.temporal.terminate({ id: applicationWorkflowId(id), reason });
+		const args = ApplicationArgsSchema.parse({ applicationId });
+		return this.temporal.terminate({ id: applicationWorkflowId(args.applicationId), reason });
 	}
 }

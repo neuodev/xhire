@@ -852,7 +852,8 @@
 	"inspect": {
 		"title": "Inspect the application",
 		"command": "Inspect the application",
-		"rewind": "Rewind the application",
+		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
+		"rewindToScreeningInterview": "Rewind the application to the screening interview",
 		"database": "Database",
 		"bucket": "Bucket",
 		"noFiles": "No files yet.",

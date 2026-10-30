@@ -1190,3 +1190,61 @@ describe("the screening interview", () => {
 		expect(interviews.saved).toHaveLength(1);
 	});
 });
+
+/** Development's reset to the screening interview, as web sends it once it rewound. */
+const RESET = { kind: "reset", to: "screening-interview" };
+
+describe("development's reset to candidate analysis", () => {
+	it("starts a fresh run screening, then inviting, as applied does", async () => {
+		const { activities, calls, saved, interviews, invited } = stub();
+
+		await run(activities, { kind: "reset", to: "candidate-analysis" }, async (handle) => {
+			await invited;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls.slice(0, 3)).toEqual(["holdCharge", "loadApplication", "readCv"]);
+		expect(saved).toHaveLength(SOURCES);
+		expect(interviews.saved).toHaveLength(1);
+	});
+});
+
+describe("development's reset to the screening interview", () => {
+	it("starts a fresh run inviting at once, for a week, screening nothing", async () => {
+		const { activities, calls, saved, interviews, invited } = stub();
+
+		await run(activities, RESET, async (handle) => {
+			await invited;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual([
+			"holdCharge",
+			"loadApplication",
+			"readPlanSources",
+			"storePlanPrompt",
+			"askForPlan",
+			"recordUsage",
+			"storePlan",
+			"saveInterview",
+		]);
+		expect(saved).toEqual([]);
+		const [interview] = interviews.saved;
+		expect(interview?.expiresAt).toBe((interview?.invitedAt ?? 0) + WEEK_MS);
+	});
+
+	it("is rejected by a run that has done anything, which goes on as it was", async () => {
+		const { activities, calls, interviews, invited } = stub();
+
+		await run(activities, { kind: "applied" }, async (handle) => {
+			await invited;
+			await idle(handle);
+			const before = calls.length;
+			await handle.signal(APPLICATION_SIGNAL, RESET);
+			expect(await idle(handle)).toBe(true);
+			expect(calls).toHaveLength(before);
+		});
+
+		expect(interviews.saved).toHaveLength(1);
+	});
+});
