@@ -111,6 +111,9 @@ workspace needs its own entry in the root `package.json` scripts.
 - Never start a dev server (`pnpm dev`, `pnpm web dev`, `next dev`, `wrangler dev`) or the
   local stack. The user runs them; verify with typecheck, tests and lint, and hand them the
   command for anything that needs the app running.
+- Run anything that takes a while (tests, typechecking, linting, builds) in the background,
+  and keep working on the tasks left, or take the user's next message, while it runs. Never
+  sit waiting on it; read its result once it finishes.
 
 ## Docs
 
