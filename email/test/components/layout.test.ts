@@ -12,7 +12,7 @@ describe("Layout", () => {
 		const { html } = await renderEmail({ ...SAMPLES["assessment-invitation"], locale });
 		const directions = Array.from(html.matchAll(/dir="(\w+)"/g), ([, dir]) => dir);
 		expect(new Set(directions)).toEqual(new Set([DIRECTION[locale]]));
-		expect(html).toContain(`https://assets.xhire.net/logo/b-${locale}.png`);
+		expect(html).toContain(`https://assets.xhire.net/logo/black/${locale}.png`);
 	});
 
 	it.each(LOCALES)("names the application in the footer in %s", async (locale) => {
