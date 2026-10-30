@@ -11,7 +11,7 @@ const SECTIONS: readonly SectionSkeleton[] = [
 	{ id: "about", rows: ["photo", "first", "last", "phone", "city"] },
 	{ id: "experience", rows: ["years", "skills"] },
 	{ id: "links", rows: ["github", "linkedin", "portfolio"] },
-	{ id: "cvs", rows: ["cv", "drop"] },
+	{ id: "cvs", rows: ["cv"], shape: "files" },
 ];
 
 /** The candidate's profile while it loads: the page in its shape, as a settings page. */

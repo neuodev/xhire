@@ -135,8 +135,16 @@ function RowHint({ hint }: { hint: string | undefined }) {
 	return <p className="text-body-sm text-mute">{hint}</p>;
 }
 
-/** A section of a settings page while it loads: its key, and its rows' keys. */
-export type SectionSkeleton = { id: string; rows: readonly string[] };
+/**
+ * A section of a settings page while it loads: its key, its rows' keys, and their shape: a
+ * setting's row (its name and hint, its control at the end); a table's (billing's usage: a header
+ * row, then four columns, the last two numbers at the end); or a file's (a profile's CVs: its
+ * icon, name and details, the button removing it), then the zone dropping another.
+ */
+export type SectionSkeleton = { id: string; rows: readonly string[]; shape?: SectionShape };
+
+/** How a section's rows look while they load. */
+type SectionShape = "settings" | "table" | "files";
 
 /** The settings' own shape while they load: one section of two rows (language, theme). */
 const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [{ id: "interface", rows: ["one", "two"] }];
@@ -164,24 +172,70 @@ export function SettingsSkeleton({
 				</span>
 				<h1 className="text-title text-ink">{title}</h1>
 				{sections.map((section) => (
-					<SectionRows key={section.id} rows={section.rows} />
+					<SectionRows key={section.id} rows={section.rows} shape={section.shape} />
 				))}
 			</Column>
 		</>
 	);
 }
 
-/** One section while it loads: its heading, then its rows in a card. */
-function SectionRows({ rows }: { rows: readonly string[] }) {
+/**
+ * One settings section while it loads, for a page laying out its own (a company's, which shows
+ * its billing's usage and history as billing does).
+ */
+export function SettingsSectionSkeleton({ section }: { section: SectionSkeleton }) {
+	return <SectionRows rows={section.rows} shape={section.shape} />;
+}
+
+/** One section while it loads: its heading, then its rows in a card, in their shape. */
+function SectionRows({
+	rows,
+	shape = "settings",
+}: {
+	rows: readonly string[];
+	shape?: SectionShape;
+}) {
+	const Row = SECTION_ROWS[shape];
 	return (
 		<div className="flex flex-col gap-3">
 			<Skeleton className="h-5 w-20" />
 			<ul className={CARD}>
+				<TableHeadSkeleton show={shape === "table"} />
 				{rows.map((row) => (
-					<RowSkeleton key={row} />
+					<Row key={row} />
 				))}
+				<DropSkeleton show={shape === "files"} />
 			</ul>
 		</div>
+	);
+}
+
+/**
+ * A table's row while it loads, as billing's usage lays it out (billing/usage.tsx): 36px high, its
+ * cells 12px apart and 16px in from the card's edges: the job, its stage, then the candidates and
+ * what they cost at the end.
+ */
+function TableRowSkeleton() {
+	return (
+		<li className="flex h-9 items-center gap-3 px-4">
+			<Skeleton className="h-3.5 w-40" />
+			<Skeleton className="me-auto h-3 w-24" />
+			<Skeleton className="h-3 w-8" />
+			<Skeleton className="h-3 w-16" />
+		</li>
+	);
+}
+
+/** A table's header row while it loads, its column names smaller; none for a settings section. */
+function TableHeadSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return (
+		<li className="flex h-9 items-center gap-3 px-4">
+			<Skeleton className="h-2.5 w-12" />
+			<Skeleton className="me-auto h-2.5 w-12" />
+			<Skeleton className="h-2.5 w-16" />
+			<Skeleton className="h-2.5 w-12" />
+		</li>
 	);
 }
 
@@ -197,3 +251,44 @@ function RowSkeleton() {
 		</li>
 	);
 }
+
+/**
+ * A file's row while it loads, as a profile's CV is (candidates/editor.tsx): as tall as a setting's
+ * row (60px), its icon, its name over its size and date, and the button removing it.
+ */
+function FileRowSkeleton() {
+	return (
+		<li className="flex min-h-15 items-center gap-3 px-4 py-3">
+			<Skeleton className="size-4 shrink-0" />
+			<span className="flex flex-1 flex-col gap-1.5">
+				<Skeleton className="h-3.5 w-48" />
+				<Skeleton className="h-3 w-32" />
+			</span>
+			<Skeleton className="size-7 shrink-0 rounded-full" />
+		</li>
+	);
+}
+
+/**
+ * The zone dropping another file, after a files section's rows, as CvDrop draws it in its 12px
+ * inset: its upload icon over its two lines; none for the other shapes.
+ */
+function DropSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return (
+		<li className="p-3">
+			<div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-hairline px-6 py-8">
+				<Skeleton className="size-5" />
+				<Skeleton className="h-3.5 w-48" />
+				<Skeleton className="h-3 w-32" />
+			</div>
+		</li>
+	);
+}
+
+/** Each shape's row while it loads. */
+const SECTION_ROWS: Record<SectionShape, () => ReactNode> = {
+	settings: RowSkeleton,
+	table: TableRowSkeleton,
+	files: FileRowSkeleton,
+};

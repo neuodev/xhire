@@ -9,6 +9,7 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useRef, useState
 import { type ConversationLook, useConversation } from "@/components/agent/context";
 import { Button } from "@/components/common/button";
 import { textDirection } from "@/components/common/input";
+import { Skeleton } from "@/components/common/skeleton";
 import { useGrow } from "@/hooks/grow";
 
 /**
@@ -106,6 +107,24 @@ const SIZES: Record<ConversationLook, { rows: number; box: string; place: string
 	page: { rows: 2, box: "gap-2 p-3", place: "pb-4" },
 	panel: { rows: 1, box: "gap-2.5 p-2.5", place: "-mx-2 pb-2" },
 };
+
+/**
+ * The box on the agent's page while the page loads, as the page draws it (SIZES.page): the card,
+ * its two lines' room with the placeholder's line in it, and the send button in its corner,
+ * pinned under the page's content.
+ */
+export function ComposerSkeleton() {
+	return (
+		<div aria-hidden className={cx("sticky bottom-0 bg-canvas-elevated", SIZES.page.place)}>
+			<div className={cx("flex flex-col rounded-[10px] bg-card shadow-card", SIZES.page.box)}>
+				<div className="h-10">
+					<Skeleton className="h-4 w-1/3" />
+				</div>
+				<Skeleton className="size-7 self-end rounded-full" />
+			</div>
+		</div>
+	);
+}
 
 /** What the page could not do: send the message, or the decision. */
 function Failure() {

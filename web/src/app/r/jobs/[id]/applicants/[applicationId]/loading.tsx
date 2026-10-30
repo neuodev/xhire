@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-import { Document, PropertiesSkeleton } from "@/components/common/document";
+import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
@@ -9,17 +9,27 @@ const PROPERTIES = ["location", "experience", "salary", "applied"] as const;
 
 /**
  * An applicant's page while it loads, drawn as the page is (page.tsx): the navbar with its crumbs
- * (Jobs, then the job and the applicant, not known yet), the photo and name, and the rail's first
- * card with its labels. Screen readers hear that it is loading.
+ * (Jobs, then the job and the applicant, not known yet), the photo and name, and the rail's cards
+ * as applicants/profile.tsx lays them out: "Properties"; how to reach them; their CV (their GitHub,
+ * LinkedIn and portfolio, each shown only when they gave it, are left out); their skills, as
+ * chips. Screen readers hear that it is loading.
  */
 export default function Loading() {
 	const t = useTranslations();
+	const cards: LoadingProperty[][] = [
+		[t("applicants.fields.email"), t("applicants.fields.phone")],
+		[t("applicants.cv")],
+		[{ label: t("applicants.fields.skills"), value: "chips" }],
+	];
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("sidebar.jobs") }, null, null]} />
 			<Document
 				properties={
-					<PropertiesSkeleton labels={PROPERTIES.map((name) => t(`applicants.fields.${name}`))} />
+					<PropertiesSkeleton
+						labels={PROPERTIES.map((name) => t(`applicants.fields.${name}`))}
+						cards={cards}
+					/>
 				}
 			>
 				<span role="status" className="sr-only">

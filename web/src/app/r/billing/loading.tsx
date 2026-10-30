@@ -4,11 +4,12 @@ import { type SectionSkeleton, SettingsSkeleton } from "@/components/settings";
 
 /**
  * The billing page's cards while they load, in their shape: the credit's rows (available, adding
- * credit), then a few rows each of spending and transactions.
+ * credit), the spending as its table (a header, a row per job's stage, the total), then a few
+ * transactions.
  */
 const SECTIONS: readonly SectionSkeleton[] = [
 	{ id: "credit", rows: ["available", "top-up"] },
-	{ id: "usage", rows: ["one", "two", "three"] },
+	{ id: "usage", rows: ["one", "two", "total"], shape: "table" },
 	{ id: "history", rows: ["one", "two", "three", "four"] },
 ];
 
