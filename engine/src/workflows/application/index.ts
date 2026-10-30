@@ -27,6 +27,9 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   organisation's credit, waiting until there is enough (billing.ts). Then every screened
  *   candidate is invited to the screening interview while the budget allows: its plan written,
  *   its charge held until the agent ends it or the invitation runs out (interview.ts).
+ *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
+ *   analysis it screens, as `applied` would; to the screening interview, screened already, it
+ *   goes straight to inviting (state.ts).
  * - A sleeping run continues as new when its history grows long, or when a newer build of
  *   the engine is the deployment's target, so no run stays on an old build forever.
  */
@@ -86,11 +89,12 @@ function setHandlers(state: ApplicationState): void {
  * can, with no work half done.
  */
 async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
-	const { continueAsNewSuggested, targetWorkerDeploymentVersionChanged } = workflowInfo();
-	if (continueAsNewSuggested || targetWorkerDeploymentVersionChanged)
+	const info = workflowInfo();
+	if (info.continueAsNewSuggested || info.targetWorkerDeploymentVersionChanged)
 		await continueOnNewestBuild({ applicationId: state.applicationId, state: state.toObject() });
 	const moved = () => phaseOf(state) !== phase;
-	const { deadline } = state;
+	// Read once, so the null check narrows it for the arithmetic below.
+	const deadline = state.deadline;
 	if (deadline === null) return await condition(moved);
 	// The workflow's clock, which replays the same. A deadline already past needs no timer.
 	const left = deadline - Date.now();

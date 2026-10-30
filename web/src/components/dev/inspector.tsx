@@ -24,7 +24,8 @@ import {
 	type InspectTarget,
 	inspectApplication,
 	inspectFile,
-	rewindApplication,
+	rewindToCandidateAnalysis,
+	rewindToScreeningInterview,
 } from "@/server/inspect";
 
 /**
@@ -36,8 +37,12 @@ import {
  * files, grouped by request (server/inspect.ts): each model request's prompt, schema and whole
  * request, attempt by attempt, failed ones too, and each interview's plan beside its prompt.
  * JSON shows as a tree that folds (dev/json.tsx), text as it is. It reads everything again each
- * time it opens; a file is read when it is shown. The palette's "Rewind the application" takes
- * it back to the moment it was made and runs its workflow again (rewindApplication).
+ * time it opens; a file is read when it is shown. The palette's two rewinds are named for the
+ * stage they take it back to: "Rewind the application to candidate analysis" deletes everything,
+ * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
+ * "Rewind the application to the screening interview" keeps its screening, deletes everything
+ * after it (both interviews), and invites the candidate to the screening interview afresh, for a
+ * week from now (rewindToScreeningInterview).
  */
 
 /**
@@ -78,10 +83,16 @@ function Panel({ target }: { target: Target }) {
 	const [open, setOpen] = useState(false);
 	useCommand({ id: "inspect-application", label: t("command"), run: () => setOpen(true) });
 	useCommand({
-		id: "rewind-application",
-		label: t("rewind"),
+		id: "rewind-to-candidate-analysis",
+		label: t("rewindToCandidateAnalysis"),
 		dangerous: true,
-		run: () => rewindApplication(target),
+		run: () => rewindToCandidateAnalysis(target),
+	});
+	useCommand({
+		id: "rewind-to-screening-interview",
+		label: t("rewindToScreeningInterview"),
+		dangerous: true,
+		run: () => rewindToScreeningInterview(target),
 	});
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
@@ -445,9 +456,9 @@ function Detail({ text }: { text: string | undefined }) {
 
 export function CopyAll({ saved }: { saved: Saved | null }) {
 	const t = useTranslations("inspect");
-	const { copied, copy } = useCopy();
+	const copying = useCopy();
 	if (saved === null) return null;
-	const label = t(copied ? "copied" : "copy");
+	const label = t(copying.copied ? "copied" : "copy");
 	return (
 		<Button
 			variant="ghost"
@@ -455,9 +466,9 @@ export function CopyAll({ saved }: { saved: Saved | null }) {
 			track="inspect-copy"
 			aria-label={label}
 			title={label}
-			onClick={() => copy(saved.text)}
+			onClick={() => copying.copy(saved.text)}
 		>
-			<CopyIcon copied={copied} />
+			<CopyIcon copied={copying.copied} />
 		</Button>
 	);
 }

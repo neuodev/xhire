@@ -144,6 +144,9 @@ workspace needs its own entry in the root `package.json` scripts.
   `entry[1]` on an `Object.entries` pair, not even when the type says it is there. Use
   `.at(i)` and handle the `undefined` it can return, or destructure
   (`const [key, value] = entry`). Brackets are for records' keys only (`answers[id]`).
+- Minimise destructuring. Read an object's field where it is used (`interview.id`), never
+  unpack it into locals first (`const { id, chargeId } = interview`). Destructure only a
+  tuple's items (above) and a function's object parameter.
 - More than three parameters, or two or more with a boolean or number among them, become one
   object parameter: `saveDraft({ orgId, createdBy, id, draft })`.
 - A ternary is only for a simple expression that fits on one line. Anything longer (nested,

@@ -22,6 +22,20 @@ describe("the application workflow", () => {
 		expect(ApplicationArgsSchema.safeParse({ applicationId, extra: 1 }).success).toBe(false);
 	});
 
+	it("takes a reset to candidate analysis or the screening interview, and to no other stage", () => {
+		const toAnalysis = { kind: "reset", to: "candidate-analysis" };
+		const toInterview = { kind: "reset", to: "screening-interview" };
+
+		expect(ApplicationEventSchema.parse(toAnalysis)).toEqual(toAnalysis);
+		expect(ApplicationEventSchema.parse(toInterview)).toEqual(toInterview);
+		expect(ApplicationEventSchema.safeParse({ kind: "reset", to: "interview" }).success).toBe(
+			false,
+		);
+		expect(
+			ApplicationEventSchema.safeParse({ kind: "reset", to: "technical-interview" }).success,
+		).toBe(false);
+	});
+
 	it("takes every event on one signal, and only the kinds it knows", () => {
 		expect(APPLICATION_SIGNAL).toBe("application-event");
 		expect(ApplicationEventSchema.parse({ kind: "applied" })).toEqual({ kind: "applied" });

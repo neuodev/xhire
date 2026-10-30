@@ -1,6 +1,5 @@
-import { ApplicationFailure } from "@temporalio/workflow";
 import type { InterviewEndReason } from "@xhire/common";
-import type { ApplicationEvent } from "@xhire/workflows";
+import type { ApplicationEvent, ApplicationReset } from "@xhire/workflows";
 
 /**
  * The screening interview, as the workflow follows it, with the charge for the stage it holds
@@ -38,6 +37,35 @@ export type ApplicationRunState = {
 	interview?: InterviewRunState | null;
 };
 
+/** An event's kind: "applied", "interview-ended", "reset". */
+type EventKind = ApplicationEvent["kind"];
+
+/** The event of one kind: EventOf<"reset"> is { kind: "reset", to }. */
+type EventOf<K extends EventKind> = Extract<ApplicationEvent, { kind: K }>;
+
+/** How the state applies each kind of event, saying whether it fit. */
+type Handlers = { [K in EventKind]: (event: EventOf<K>) => boolean };
+
+/** Applies the event with the handler for its kind. */
+function handle<K extends EventKind>(handlers: Handlers, event: EventOf<K>): boolean {
+	const handler: (event: EventOf<K>) => boolean = handlers[event.kind];
+	return handler(event);
+}
+
+/** The part of the state a reset sets: where the application stands. */
+type Start = Pick<Required<ApplicationRunState>, "applied" | "screened" | "interview">;
+
+/**
+ * The state at the start of each stage a reset starts a fresh run at (APPLICATION_RESETS), so the
+ * phase follows from it (phase.ts):
+ *   candidate-analysis    applied, not screened              → screening
+ *   screening-interview   applied, screened, not invited     → inviting
+ */
+const RESETS: Record<ApplicationReset, Start> = {
+	"candidate-analysis": { applied: true, screened: false, interview: null },
+	"screening-interview": { applied: true, screened: true, interview: null },
+};
+
 /**
  * What the application workflow knows. A signal's event is checked against it and applied at
  * once, or rejected when it does not fit (`apply`); the main loop reacts to what changed. The
@@ -51,6 +79,11 @@ export type ApplicationRunState = {
  *   state.apply({ kind: "interview-ended", interviewId: id, reason: "covered" });  // ending
  *   state.markClosed();                // completed
  *   continueAsNew({ applicationId, state: state.toObject() });
+ *
+ *   const fresh = ApplicationState.initial(applicationId);
+ *   fresh.apply({ kind: "reset", to: "screening-interview" });  // true: screened, inviting
+ *   fresh.apply({ kind: "applied" });  // false: already applied
+ *   // { kind: "reset", to: "candidate-analysis" } on a fresh run: applied, screening
  */
 export class ApplicationState {
 	readonly applicationId: string;
@@ -105,16 +138,16 @@ export class ApplicationState {
 
 	/**
 	 * Applies the event if it fits the state, and says whether it did. One that does not fit
-	 * changes nothing. Each kind has its own method, saying when it fits. A kind with none is a
-	 * bug no retry fixes: the run fails, without retry.
+	 * changes nothing. Each kind has its own method, saying when it fits, in a map by kind: a
+	 * kind added to the events (@xhire/workflows) without one does not compile.
 	 */
 	apply(event: ApplicationEvent): boolean {
-		if (event.kind === "applied") return this.applyApplied();
-		if (event.kind === "interview-ended") return this.applyInterviewEnded(event);
-		throw ApplicationFailure.nonRetryable(
-			`The application workflow has no handling for the event ${JSON.stringify(event)}`,
-			"UnexpectedApplicationEvent",
-		);
+		const handlers: Handlers = {
+			applied: () => this.applyApplied(),
+			"interview-ended": (ended) => this.applyInterviewEnded(ended),
+			reset: (reset) => this.applyReset(reset),
+		};
+		return handle(handlers, event);
 	}
 
 	/**
@@ -137,8 +170,27 @@ export class ApplicationState {
 	}: Extract<ApplicationEvent, { kind: "interview-ended" }>): boolean {
 		const interview = this.interviewState;
 		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
-		const { id, chargeId } = interview;
-		this.interviewState = { status: "ending", id, chargeId, reason };
+		this.interviewState = {
+			status: "ending",
+			id: interview.id,
+			chargeId: interview.chargeId,
+			reason,
+		};
+		return true;
+	}
+
+	/**
+	 * Development's rewind started this run at the start of a stage (`to`), having ended the run
+	 * before and deleted everything from the stage on (web/src/server/inspect.ts): the run takes
+	 * that stage's start (RESETS). Fits only a run that has done nothing yet: one that has
+	 * (applied, or reset already) rejects it, as its work would go on beside the reset's.
+	 */
+	private applyReset({ to }: Extract<ApplicationEvent, { kind: "reset" }>): boolean {
+		if (this.isApplied) return false;
+		const start = RESETS[to];
+		this.isApplied = start.applied;
+		this.isScreened = start.screened;
+		this.interviewState = start.interview;
 		return true;
 	}
 
@@ -178,8 +230,7 @@ export class ApplicationState {
 	markExpiring(): void {
 		const interview = this.interviewState;
 		if (interview?.status !== "invited") return;
-		const { id, chargeId } = interview;
-		this.interviewState = { status: "expiring", id, chargeId };
+		this.interviewState = { status: "expiring", id: interview.id, chargeId: interview.chargeId };
 	}
 
 	/**

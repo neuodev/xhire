@@ -852,7 +852,8 @@
 	"inspect": {
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
-		"rewind": "أرجِع الطلب إلى البداية",
+		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
+		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
 		"database": "الـ Database",
 		"bucket": "الـ Bucket",
 		"noFiles": "لا توجد ملفات بعد.",
