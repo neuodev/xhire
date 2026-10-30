@@ -80,6 +80,11 @@ workspace needs its own entry in the root `package.json` scripts.
   (`components/header.tsx`, `auth/appearance.ts`, `test/migrate.ts`; not
   `app-header.tsx` or `clerk-appearance.ts`). The only exceptions are names a framework or
   tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
+- Fields, parameters and tool inputs are named with one word when one says it; the type or
+  object carries the context: an edit is `{ old, new, all: true }`, not
+  `{ oldText, newText, replaceAll: true }`. When one word can't say it, nest the fields that
+  share a word under it: `{ instructions: { md, html } }`, not
+  `{ instructionsMd, instructionsHtml }`.
 
 ## Temporal
 
