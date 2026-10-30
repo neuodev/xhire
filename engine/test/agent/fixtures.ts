@@ -1,5 +1,17 @@
 import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
 import { type AgentArgs, AgentArgsSchema } from "@xhire/workflows";
+import { z } from "zod";
+
+import type { Reply } from "@/agent/tools/tool";
+
+/**
+ * The job a write shows the page (its reply's display), as the call left it; a write that shows
+ * none fails the test.
+ */
+export function shownJob(reply: Reply<unknown>): JobSnapshot {
+	return z.looseObject({ job: JobSnapshotSchema }).parse(reply.display).job;
+}
 
 /** A Clerk id's random part: 27 base62 characters. */
 const CLERK_ID_LENGTH = 27;

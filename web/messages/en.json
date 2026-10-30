@@ -998,6 +998,21 @@
 				"done": "Edited the assessment of <b>{role}</b>",
 				"do": "Edit the assessment of <b>{role}</b>"
 			},
+			"find-questions": {
+				"doing": "Looking for coding questions",
+				"done": "Found {count, plural, one {{shown} coding question} other {{shown} coding questions}}",
+				"do": "Look for coding questions"
+			},
+			"choose-question": {
+				"doing": "Choosing a coding question for <b>{role}</b>",
+				"done": "Chose a coding question for <b>{role}</b>",
+				"do": "Choose a coding question for <b>{role}</b>"
+			},
+			"edit-question": {
+				"doing": "Editing the coding question of <b>{role}</b>",
+				"done": "Edited the coding question of <b>{role}</b>",
+				"do": "Edit the coding question of <b>{role}</b>"
+			},
 			"publish-job": {
 				"doing": "Publishing <b>{role}</b>",
 				"done": "Published <b>{role}</b>",
@@ -1025,6 +1040,11 @@
 				"doing": "Checking the credit",
 				"done": "Checked the credit",
 				"do": "Check the credit"
+			},
+			"list-transactions": {
+				"doing": "Reading the credit's movements",
+				"done": "Read {count, plural, one {{shown} credit movement} other {{shown} credit movements}}",
+				"do": "Read the credit's movements"
 			},
 			"unknown": {
 				"doing": "Working on a step",

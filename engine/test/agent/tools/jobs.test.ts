@@ -1,7 +1,8 @@
-import { session } from "@test/agent/fixtures";
+import { session, shownJob } from "@test/agent/fixtures";
 import { asked, graded, memoryDb } from "@test/db";
 import { models } from "@xhire/db/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import {
 	closeJob,
@@ -27,8 +28,8 @@ afterAll(() => {
 
 /** A recruiter's new draft, made through create-job as the agent makes one. */
 async function draft(context = { session: session(), id: crypto.randomUUID() }) {
-	const job = await createJob.run(context, {});
-	return { context, jobId: job.id };
+	const { output } = await createJob.run(context, {});
+	return { context, jobId: output.jobId };
 }
 
 /**
@@ -51,12 +52,14 @@ async function complete({ context, jobId }: Awaited<ReturnType<typeof draft>>) {
 }
 
 describe("create-job", () => {
-	it("makes an empty draft, once however often the call is tried", async () => {
+	it("makes an empty draft, once however often the call is tried, telling the model its id", async () => {
 		const context = { session: session(), id: crypto.randomUUID() };
 
-		const job = await createJob.run(context, {});
+		const reply = await createJob.run(context, {});
 		await createJob.run(context, {});
+		const job = shownJob(reply);
 
+		expect(reply.output).toEqual({ jobId: context.id });
 		expect(job).toMatchObject({ id: context.id, status: "draft", role: null, link: null });
 		expect(job.budget).toEqual({
 			"candidate-analysis": null,
@@ -74,7 +77,7 @@ describe("update-job, set-location, set-skills", () => {
 		const made = await draft();
 
 		await complete(made);
-		const { job } = await getJob.run(made.context, { jobId: made.jobId });
+		const { job } = (await getJob.run(made.context, { jobId: made.jobId })).output;
 
 		expect(job).toMatchObject({
 			role: "Staff Software Engineer",
@@ -88,28 +91,31 @@ describe("update-job, set-location, set-skills", () => {
 	it("offers the places a name partly matches, saving none, then saves the one picked", async () => {
 		const { context, jobId } = await draft();
 
-		const offered = await setLocation.run(context, { jobId, place: "Nasr" });
+		const { output: offered } = await setLocation.run(context, { jobId, place: "Nasr" });
 		if (!("matches" in offered)) throw new Error("Nasr should match several places");
 		const [first] = offered.matches;
 		if (first === undefined) throw new Error("a match expected");
-		expect((await getJob.run(context, { jobId })).job.location).toBeNull();
+		expect((await getJob.run(context, { jobId })).output.job.location).toBeNull();
 
-		await setLocation.run(context, { jobId, place: "Nasr", locationId: first.id });
+		const picked = await setLocation.run(context, { jobId, place: "Nasr", locationId: first.id });
 
-		expect((await getJob.run(context, { jobId })).job.location?.id).toBe(first.id);
+		expect(picked.output).toEqual({ ok: true });
+		expect((await getJob.run(context, { jobId })).output.job.location?.id).toBe(first.id);
 	});
 
 	it("adds a place and a skill it does not know as the organisation's own", async () => {
 		const { context, jobId } = await draft();
 
 		await setLocation.run(context, { jobId, place: "Smart Village Building B12" });
-		const job = await setSkills.run(context, { jobId, skills: ["Acme SDK"] });
+		const reply = await setSkills.run(context, { jobId, skills: ["Acme SDK"] });
+		const job = shownJob(reply);
 
+		expect(reply.output).toEqual({ ok: true });
 		expect(job.location?.name.en).toBe("Smart Village Building B12");
 		expect(job.skills.map((skill) => skill.name.en)).toEqual(["Acme SDK"]);
 	});
 
-	it("writes the title and description whole, then edits them, returning what changed", async () => {
+	it("writes the title and description whole, then edits them, showing the page what changed", async () => {
 		const { context, jobId } = await draft();
 
 		const written = await updateJob.run(context, {
@@ -125,19 +131,23 @@ describe("update-job, set-location, set-skills", () => {
 			],
 		});
 
-		expect(written.changes.description).toEqual([
-			[
-				{ kind: "added", text: "Build our APIs." },
-				{ kind: "added", text: "" },
-				{ kind: "added", text: "Five years of Go." },
-			],
-		]);
-		expect((await getJob.run(context, { jobId })).job).toMatchObject({
+		expect(written.display).toMatchObject({
+			changes: {
+				description: [
+					[
+						{ kind: "added", text: "Build our APIs." },
+						{ kind: "added", text: "" },
+						{ kind: "added", text: "Five years of Go." },
+					],
+				],
+			},
+		});
+		expect(edited.output).toEqual({ ok: true });
+		expect(shownJob(edited)).toMatchObject({
 			role: "Senior Backend Engineer",
 			description: "Build our APIs.\n\nThree years of Go.",
 		});
-		expect(edited.jobId).toBe(jobId);
-		expect(edited.changes).toEqual({
+		expect(z.looseObject({ changes: z.unknown() }).parse(edited.display).changes).toEqual({
 			role: [
 				[
 					{ kind: "removed", text: "Backend Engineer" },
@@ -173,7 +183,7 @@ describe("update-job, set-location, set-skills", () => {
 			}),
 		).rejects.toThrow("has no text yet");
 
-		expect((await getJob.run(context, { jobId })).job).toMatchObject({
+		expect((await getJob.run(context, { jobId })).output.job).toMatchObject({
 			role: "Backend Engineer",
 			seniority: null,
 		});
@@ -200,13 +210,14 @@ describe("set-budget", () => {
 		const { context, jobId } = await draft();
 
 		await setBudget.run(context, { jobId, "candidate-analysis": 150, assessment: 20 });
-		const job = await setBudget.run(context, {
+		const reply = await setBudget.run(context, {
 			jobId,
 			assessment: null,
 			"screening-interview": 45,
 		});
 
-		expect(job.budget).toEqual({
+		expect(reply.output).toEqual({ ok: true });
+		expect(shownJob(reply).budget).toEqual({
 			"candidate-analysis": 150,
 			"screening-interview": 45,
 			assessment: null,
@@ -232,7 +243,7 @@ describe("publish-job", () => {
 	it("says what a draft lacks, publishing nothing", async () => {
 		const { context, jobId } = await draft();
 
-		expect(await publishJob.run(context, { jobId })).toEqual({
+		expect((await publishJob.run(context, { jobId })).output).toEqual({
 			published: false,
 			missing: [
 				"role",
@@ -255,9 +266,10 @@ describe("publish-job", () => {
 		const first = await publishJob.run(made.context, { jobId: made.jobId });
 		const again = await publishJob.run(made.context, { jobId: made.jobId });
 
-		expect(first).toMatchObject({ published: true, job: { status: "open" } });
-		if (!first.published) throw new Error("it should be published");
-		expect(first.job.link).toMatch(/^https:\/\/xhire\.net\/[a-z0-9]+$/iu);
+		expect(first.output).toEqual({ published: true, link: expect.any(String) });
+		if (!first.output.published) throw new Error("it should be published");
+		expect(first.output.link).toMatch(/^https:\/\/xhire\.net\/[a-z0-9]+$/iu);
+		expect(shownJob(first)).toMatchObject({ status: "open" });
 		expect(again).toEqual(first);
 	});
 });
@@ -274,7 +286,8 @@ describe("close-job", () => {
 		const closed = await closeJob.run(made.context, { jobId: made.jobId });
 		const again = await closeJob.run(made.context, { jobId: made.jobId });
 
-		expect(closed.status).toBe("closed");
+		expect(closed.output).toEqual({ ok: true });
+		expect(shownJob(closed).status).toBe("closed");
 		expect(again).toEqual(closed);
 	});
 });
@@ -300,10 +313,30 @@ describe("list-jobs", () => {
 		await publishJob.run(context, { jobId: older.jobId });
 		const newer = await draft({ session: context.session, id: crypto.randomUUID() });
 
-		const jobs = await listJobs.run(context, {});
+		const { jobs, next } = (await listJobs.run(context, {})).output;
 
 		expect(jobs.map((job) => job.id)).toEqual([newer.jobId, older.jobId]);
 		expect(jobs.at(0)?.link).toBeNull();
 		expect(jobs.at(1)).toMatchObject({ status: "open", skills: ["TypeScript", "Go"] });
+		expect(next).toBeNull();
+	});
+
+	it("pages on, from the cursor each page gives", async () => {
+		const context = { session: session(), id: crypto.randomUUID() };
+		const made = await Promise.all(
+			Array.from({ length: 25 }, () =>
+				draft({ session: context.session, id: crypto.randomUUID() }),
+			),
+		);
+
+		const first = (await listJobs.run(context, {})).output;
+		if (first.next === null) throw new Error("25 jobs should take two pages");
+		const second = (await listJobs.run(context, { after: first.next })).output;
+
+		expect(first.jobs).toHaveLength(20);
+		expect(second).toMatchObject({ next: null });
+		expect(new Set([...first.jobs, ...second.jobs].map((job) => job.id))).toEqual(
+			new Set(made.map(({ jobId }) => jobId)),
+		);
 	});
 });

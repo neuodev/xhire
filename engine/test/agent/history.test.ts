@@ -62,6 +62,21 @@ describe("historyOf", () => {
 		]);
 	});
 
+	it("hands the model a result's output alone, never what it shows the page", () => {
+		const shown: AgentBlock = {
+			...result,
+			output: { ok: true },
+			display: { job: { id: "j1", role: "Staff Engineer" }, changes: { role: [] } },
+		};
+
+		const [, , user] = historyOf(events(ask, call, shown));
+
+		expect(user?.content).toEqual([
+			{ type: "tool_result", tool_use_id: "toolu_01", content: '{"ok":true}', is_error: false },
+		]);
+		expect(JSON.stringify(user)).not.toContain("Staff Engineer");
+	});
+
 	it("hands back redacted thinking as it came, and a failed result as an error", () => {
 		const redacted: AgentBlock = { kind: "redacted-thinking", data: "EmwK" };
 		const failed: AgentBlock = { ...result, output: "No such job.", failed: true };

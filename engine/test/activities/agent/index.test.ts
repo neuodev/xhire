@@ -246,7 +246,31 @@ describe("runAgentTool", () => {
 
 		const outcome = await runAgentTool({ session: args, tool: "list-jobs", input: {}, id: "1" });
 
-		expect(outcome).toEqual({ output: [], failed: false });
+		expect(outcome).toEqual({ output: { jobs: [], next: null }, failed: false });
+	});
+
+	it("keeps what a write shows the page apart from the OK the model reads", async () => {
+		const args = session();
+		const id = crypto.randomUUID();
+
+		const outcome = await runAgentTool({ session: args, tool: "create-job", input: {}, id });
+
+		expect(outcome).toMatchObject({
+			output: { jobId: id },
+			display: { job: { id, status: "draft" } },
+			failed: false,
+		});
+	});
+
+	it("answers a cursor that is not its list's as failed, rather than a retry", async () => {
+		const outcome = await runAgentTool({
+			session: session(),
+			tool: "list-transactions",
+			input: { after: "not a cursor" },
+			id: crypto.randomUUID(),
+		});
+
+		expect(outcome).toEqual({ output: expect.stringContaining("first page"), failed: true });
 	});
 
 	it("answers an unknown tool, a refused input, and a ToolError as failed, for the model to read", async () => {

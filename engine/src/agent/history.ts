@@ -90,6 +90,11 @@ function spoken(block: AgentBlock): { role: Role; param: ContentBlockParam } | n
 				role: "assistant",
 				param: { type: "tool_use", id: block.callId, name: block.tool, input: block.input },
 			};
+		/**
+		 * A tool's result, as the model reads it: its output alone. Its display (the job as the
+		 * call left it, what changed in its text) is the page's, kept beside it in D1, and must
+		 * never reach the model: every token of a result stays in the conversation.
+		 */
 		case "tool-result":
 			return {
 				role: "user",

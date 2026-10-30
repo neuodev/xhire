@@ -1,33 +1,23 @@
-import { type OrgId, searchable } from "@xhire/common";
-import { models, suggest } from "@xhire/db/node";
-import {
-	type Assessment,
-	type AssessmentPatch,
-	AssessmentPatchSchema,
-	type AssessmentSummary,
-} from "@xhire/db/schemas";
+import type { OrgId } from "@xhire/common";
+import { type JobTerms, models } from "@xhire/db/node";
+import { type Assessment, type AssessmentPatch, AssessmentPatchSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { changesOf, editedTexts, editsInput, type TextField } from "@/agent/tools/edits";
-import {
-	assessmentView,
-	JobId,
-	NO_SUCH_JOB,
-	NOT_A_DRAFT,
-	readJobAndAssessment,
-} from "@/agent/tools/jobs";
+import { assessmentView, JobId, NO_SUCH_JOB, NOT_A_DRAFT, savedJob } from "@/agent/tools/jobs";
+import { AfterInput } from "@/agent/tools/pages";
 import { ToolError, tool } from "@/agent/tools/tool";
 
 /**
  * The agent's tools for a draft's assessment: finding one in the library, choosing it, and
  * editing it, as the recruiter does on the draft's Assessment step, where its changes show at
  * once. An edit to one of ours makes it the company's own copy, which the recruiter can restore
- * ours over (models/assessments/edits.ts in @xhire/db). Choosing returns the job with its
- * assessment whole; editing returns it without the brief, and what changed in its title and
- * brief, which the model edits by exact text rather than rewriting them whole (edits.ts).
+ * ours over (models/assessments/edits.ts in @xhire/db). Choosing and editing tell the model only
+ * that they did it; the page shows what an edit changed in the title and brief, which the model
+ * edits by exact text rather than rewriting them whole (edits.ts).
  */
 
-/** The most assessments a search returns. */
+/** How many assessments a page of find-assessments holds. */
 const SEARCH_LIMIT = 10;
 
 /** The fields an edit sets, as the recruiter's edits set them. */
@@ -36,47 +26,44 @@ const { shape } = AssessmentPatchSchema;
 /** What edit-assessment tells the model when the draft has no assessment to edit. */
 const NO_ASSESSMENT = "Only a draft with an assessment can be edited; choose one first.";
 
-/**
- * Whether every word of the query is in the assessment's title, focus, category or tags, in any
- * case or accent (see searchable): "rate LIMITER" finds "API rate limiter".
- */
-function matches(assessment: AssessmentSummary, query: string): boolean {
-	const { title, focus, category, tags } = assessment;
-	// join() writes a missing category or tag list as nothing.
-	const text = searchable([title, focus, category, tags].flat().join(" "));
-	return searchable(query)
-		.split(" ")
-		.every((word) => text.includes(word));
-}
-
-/** find-assessments: the library's best fits for a draft, or those matching a search. */
+/** find-assessments: a page of the library's best fits for a draft, or of those matching a search. */
 export const findAssessments = tool({
 	name: "find-assessments",
-	description: `Find assessments for a draft in the library: ours, and the company's own. Without a query, the few that fit the job best, from its role, seniority and skills, best first; with one, at most ${SEARCH_LIMIT} whose title, focus, category or tags hold every word of it.`,
+	description: `Find assessments for a draft in the library: ours, and the company's own. Without a query, the few that fit the job best, from its role, seniority and skills, best first; with one, those whose title, focus, category or tags hold every word of it. A page of ${SEARCH_LIMIT} at most, and the cursor of the next page, null after the last.`,
 	input: z.strictObject({
 		jobId: JobId,
 		query: z.string().trim().min(1).optional().describe('Words to search for: "rate limiter".'),
+		after: AfterInput,
 	}),
-	async run({ session }, { jobId, query }) {
-		const [library, job] = await Promise.all([
-			models.assessments.library(session.orgId),
-			models.jobs.details(session.orgId, jobId),
-		]);
+	async run({ session }, { jobId, query, after }) {
+		const { orgId } = session;
+		const job = await models.jobs.details(orgId, jobId);
 		if (job === null) throw new ToolError(NO_SUCH_JOB);
 
-		/** With a query: the first matches, in the library's order (the company's own first). */
-		if (query !== undefined)
-			return library
-				.filter((assessment) => matches(assessment, query))
-				.slice(0, SEARCH_LIMIT)
-				.map(assessmentView);
-
-		/** Without one: the suggested fits, in suggest's order, best first. */
-		return suggest(library, job).flatMap((id) =>
-			library.filter((assessment) => assessment.id === id).map(assessmentView),
-		);
+		const page = await found({ orgId, job, query, after: after ?? null });
+		return { output: { assessments: page.items.map(assessmentView), next: page.next } };
 	},
 });
+
+/**
+ * A page of what find-assessments finds, from the cursor: with a query, the database's matches,
+ * the company's own first; without one, its ranking of those that fit the job, best first.
+ */
+function found({
+	orgId,
+	job,
+	query,
+	after,
+}: {
+	orgId: OrgId;
+	job: JobTerms;
+	query: string | undefined;
+	after: string | null;
+}) {
+	if (query === undefined)
+		return models.assessments.suggested({ orgId, job, limit: SEARCH_LIMIT, after });
+	return models.assessments.search({ orgId, query, limit: SEARCH_LIMIT, after });
+}
 
 /** choose-assessment: makes an assessment from the library a draft's. */
 export const chooseAssessment = tool({
@@ -89,7 +76,7 @@ export const chooseAssessment = tool({
 			throw new ToolError("No such assessment; find one with find-assessments.");
 		if ((await models.jobs.update(session.orgId, jobId, { assessmentId })) === null)
 			throw new ToolError(NOT_A_DRAFT);
-		return readJobAndAssessment(session.orgId, jobId);
+		return savedJob(session.orgId, jobId);
 	},
 });
 
@@ -128,14 +115,14 @@ async function assessmentOfDraft(orgId: OrgId, jobId: string): Promise<Assessmen
 }
 
 /**
- * edit-assessment: changes a draft's assessment, as the recruiter's own edit. It answers with the
- * job's id and what changed in the title and brief, nothing more: the model knows what it sent,
- * and get-job reads the assessment whole when it needs it.
+ * edit-assessment: changes a draft's assessment, as the recruiter's own edit. The page shows what
+ * changed in the title and brief (display); the model knows what it sent, and get-job reads the
+ * assessment whole when it needs it.
  */
 export const editAssessment = tool({
 	name: "edit-assessment",
 	description:
-		"Edit a draft's assessment, sending only what changes. Change its title or brief with edits, each replacing text copied exactly from it; send one whole only to rewrite it. Editing one of ours makes it the company's own copy, which the draft then uses. Only a draft with an assessment can change. Returns what changed in its title and brief, line by line; get-job reads the assessment whole.",
+		"Edit a draft's assessment, sending only what changes. Change its title or brief with edits, each replacing text copied exactly from it; send one whole only to rewrite it. Editing one of ours makes it the company's own copy, which the draft then uses. Only a draft with an assessment can change; get-job reads it whole.",
 	input: EditInput,
 	async run({ session }, { jobId, title, instructions, edits, ...rest }) {
 		const { orgId, userId } = session;
@@ -152,6 +139,6 @@ export const editAssessment = tool({
 
 		const edited = await models.assessments.edit({ orgId, jobId, createdBy: userId, patch });
 		if (edited === null) throw new ToolError(NO_ASSESSMENT);
-		return { jobId, changes: changesOf(ASSESSMENT_TEXTS, before, edited) };
+		return savedJob(orgId, jobId, { changes: changesOf(ASSESSMENT_TEXTS, before, edited) });
 	},
 });

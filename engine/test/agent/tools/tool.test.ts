@@ -11,7 +11,7 @@ describe("toClaude", () => {
 			name: "echo",
 			description: "Say it back.",
 			input: z.strictObject({ text: z.string().describe("What to say.") }),
-			run: async (_context, { text }) => text,
+			run: async (_context, { text }) => ({ output: text }),
 		});
 
 		expect(toClaude(echo)).toEqual({

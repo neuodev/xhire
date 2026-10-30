@@ -1,7 +1,8 @@
-import { session } from "@test/agent/fixtures";
+import { session, shownJob } from "@test/agent/fixtures";
 import { graded, memoryDb } from "@test/db";
-import { models } from "@xhire/db/node";
+import { CursorError, models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { chooseAssessment, editAssessment, findAssessments } from "@/agent/tools/assessments";
 import type { FieldEdit } from "@/agent/tools/edits";
@@ -14,38 +15,57 @@ beforeAll(() => {
 /** A recruiter's new draft, made through create-job as the agent makes one. */
 async function draft() {
 	const context = { session: session(), id: crypto.randomUUID() };
-	const job = await createJob.run(context, {});
-	return { context, jobId: job.id };
+	const { output } = await createJob.run(context, {});
+	return { context, jobId: output.jobId };
 }
 
 describe("find-assessments", () => {
 	it("suggests what fits the draft, and finds those holding every word of a query", async () => {
 		const { context, jobId } = await draft();
 		const id = await graded();
+		const find = async (query?: string) =>
+			(await findAssessments.run(context, { jobId, query })).output;
 
-		expect(await findAssessments.run(context, { jobId })).toEqual([]);
+		expect(await find()).toEqual({ assessments: [], next: null });
 		await updateJob.run(context, { jobId, role: "Senior Backend Engineer", seniority: "senior" });
-		const suggested = await findAssessments.run(context, { jobId });
-		const found = await findAssessments.run(context, { jobId, query: "rate LIMITER" });
+		const suggested = await find();
+		const matched = await find("rate LIMITER");
 
-		expect(suggested).not.toEqual([]);
-		expect(suggested.every((entry) => entry.category === "backend")).toBe(true);
-		expect(found).toContainEqual(
+		expect(suggested.assessments).not.toEqual([]);
+		expect(suggested.assessments.every((entry) => entry.category === "backend")).toBe(true);
+		expect(matched.assessments).toContainEqual(
 			expect.objectContaining({ id, title: "API rate limiter", company: false }),
 		);
-		expect(await findAssessments.run(context, { jobId, query: "rate wallet" })).toEqual([]);
+		expect(await find("rate wallet")).toEqual({ assessments: [], next: null });
+	});
+
+	it("pages a search on, and refuses a cursor that is not its list's", async () => {
+		const { context, jobId } = await draft();
+		await Promise.all(Array.from({ length: 12 }, () => graded()));
+		const find = async (after?: string) =>
+			(await findAssessments.run(context, { jobId, query: "rate limiter", after })).output;
+
+		const first = await find();
+		if (first.next === null) throw new Error("12 matches or more should take two pages");
+		const second = await find(first.next);
+
+		expect(first.assessments).toHaveLength(10);
+		expect(second.assessments.map(({ id }) => id)).not.toContain(first.assessments.at(0)?.id);
+		await expect(find(btoa(JSON.stringify({ id: "elsewhere" })))).rejects.toThrow(CursorError);
 	});
 });
 
 describe("choose-assessment", () => {
-	it("makes the assessment the draft's, read back whole", async () => {
+	it("makes the assessment the draft's, telling the model only that it did", async () => {
 		const { context, jobId } = await draft();
 		const id = await graded();
 
 		const chosen = await chooseAssessment.run(context, { jobId, assessmentId: id });
+		const { assessment } = (await getJob.run(context, { jobId })).output;
 
-		expect(chosen.job.id).toBe(jobId);
-		expect(chosen.assessment).toMatchObject({
+		expect(chosen.output).toEqual({ ok: true });
+		expect(shownJob(chosen).id).toBe(jobId);
+		expect(assessment).toMatchObject({
 			id,
 			instructions: expect.stringContaining("10 requests a second"),
 			rubric: ["Returns 429 once a client goes over its limit."],
@@ -82,7 +102,7 @@ describe("edit-assessment", () => {
 			title: "Rate limiter",
 			rubric: ["Returns 429", "Refills each second"],
 		});
-		const { assessment } = await getJob.run(context, { jobId });
+		const { assessment } = (await getJob.run(context, { jobId })).output;
 
 		expect(assessment).toMatchObject({
 			title: "Rate limiter",
@@ -109,28 +129,28 @@ describe("edit-assessment", () => {
 		).rejects.toThrow("choose one first");
 	});
 
-	it("edits the brief by exact text, and returns only the job's id and what changed", async () => {
+	it("edits the brief by exact text, telling the model only that it did", async () => {
 		const { context, jobId } = await chosen();
 
-		const result = await editAssessment.run(context, {
+		const reply = await editAssessment.run(context, {
 			jobId,
 			edits: [
 				{ field: "instructions", old: "10 requests", new: "20 requests" },
 				{ field: "instructions", old: "## Context\n\n", new: "" },
 			],
 		});
-		const { assessment } = await getJob.run(context, { jobId });
+		const { assessment } = (await getJob.run(context, { jobId })).output;
 
-		expect(Object.keys(result)).toEqual(["jobId", "changes"]);
+		expect(reply.output).toEqual({ ok: true });
 		expect(assessment).toMatchObject({
 			instructions: "Limit each client to 20 requests a second.",
 		});
 	});
 
-	it("edits the title, every occurrence with all, and returns what changed", async () => {
+	it("edits the title, every occurrence with all, and shows the page what changed", async () => {
 		const { context, jobId } = await chosen();
 
-		const { changes } = await editAssessment.run(context, {
+		const { display } = await editAssessment.run(context, {
 			jobId,
 			edits: [
 				{ field: "title", old: "API rate", new: "Rate" },
@@ -138,7 +158,7 @@ describe("edit-assessment", () => {
 			],
 		});
 
-		expect(changes).toEqual({
+		expect(z.looseObject({ changes: z.unknown() }).parse(display).changes).toEqual({
 			title: [
 				[
 					{ kind: "removed", text: "API rate limiter" },

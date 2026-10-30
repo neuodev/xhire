@@ -16,7 +16,8 @@ describe("get-guide", () => {
 			{ topic: "job-drafting" },
 		);
 
-		expect(guide).toMatch(/^# Drafting a job\n\nTo create a job, call create-job/u);
-		expect(guide).toContain("8. Done: say the job is ready, and offer to publish it.");
+		expect(guide.output).toMatch(/^# Drafting a job\n\nTo create a job, call create-job/u);
+		expect(guide.output).toContain("7. Question: the coding question the technical interview asks");
+		expect(guide.output).toContain("9. Done: say the job is ready, and offer to publish it.");
 	});
 });

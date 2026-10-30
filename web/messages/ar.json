@@ -998,6 +998,21 @@
 				"done": "عدّل اختبار <b>{role}</b>",
 				"do": "تعديل اختبار <b>{role}</b>"
 			},
+			"find-questions": {
+				"doing": "يبحث عن أسئلة تقنية",
+				"done": "وجد {count, plural, one {سؤالًا تقنيًا واحدًا} two {سؤالين تقنيين} few {{shown} أسئلة تقنية} many {{shown} سؤالًا تقنيًا} other {{shown} سؤال تقني}}",
+				"do": "البحث عن أسئلة تقنية"
+			},
+			"choose-question": {
+				"doing": "يختار سؤالًا تقنيًا لـ<b>{role}</b>",
+				"done": "اختار سؤالًا تقنيًا لـ<b>{role}</b>",
+				"do": "اختيار سؤال تقني لـ<b>{role}</b>"
+			},
+			"edit-question": {
+				"doing": "يعدّل السؤال التقني لـ<b>{role}</b>",
+				"done": "عدّل السؤال التقني لـ<b>{role}</b>",
+				"do": "تعديل السؤال التقني لـ<b>{role}</b>"
+			},
 			"publish-job": {
 				"doing": "ينشر <b>{role}</b>",
 				"done": "نشر <b>{role}</b>",
@@ -1025,6 +1040,11 @@
 				"doing": "يراجع الرصيد",
 				"done": "راجع الرصيد",
 				"do": "مراجعة الرصيد"
+			},
+			"list-transactions": {
+				"doing": "يراجع حركات الرصيد",
+				"done": "راجع {count, plural, one {حركة واحدة} two {حركتين} few {{shown} حركات} many {{shown} حركة} other {{shown} حركة}} في الرصيد",
+				"do": "مراجعة حركات الرصيد"
 			},
 			"unknown": {
 				"doing": "يعمل على خطوة",

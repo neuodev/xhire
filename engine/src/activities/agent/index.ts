@@ -4,7 +4,7 @@ import type {
 	StopReason,
 } from "@anthropic-ai/sdk/resources/messages";
 import { safeAsync, type Tokens } from "@xhire/common";
-import { models } from "@xhire/db/node";
+import { CursorError, models } from "@xhire/db/node";
 import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
 import type { AgentArgs } from "@xhire/workflows";
 import { z } from "zod";
@@ -15,7 +15,8 @@ import { AGENT_MAX_TOKENS, AGENT_MODEL } from "@/agent/model";
 import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
 import { jobSnapshot } from "@/agent/tools/jobs";
-import { ToolError, toClaude } from "@/agent/tools/tool";
+import { STALE } from "@/agent/tools/pages";
+import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
@@ -175,13 +176,21 @@ function withBreakpoint(block: ContentBlockParam): ContentBlockParam {
 	return block;
 }
 
-/** What a tool call gave back, as a tool-result keeps it. */
-export type ToolOutcome = { output: z.core.util.JSONType; failed: boolean };
+/**
+ * What a tool call gave back, as a tool-result keeps it: what the model reads, what only the page
+ * shows (left out when the tool gave none), and whether it failed.
+ */
+export type ToolOutcome = {
+	output: z.core.util.JSONType;
+	display?: z.core.util.JSONType;
+	failed: boolean;
+};
 
 /**
  * Runs one of the model's tool calls, as the recruiter, within their organisation. An unknown
- * tool, an input the tool's schema refuses, and a ToolError (no such job, not a draft) are the
- * model's to read and act on, so they come back failed; anything else (D1 unreachable) throws,
+ * tool, an input the tool's schema refuses, a ToolError (no such job, not a draft) and a cursor
+ * that is not its list's (CursorError) are the model's to read and act on, so they come back
+ * failed; anything else (D1 unreachable) throws,
  * for Temporal to try again. `id` is the workflow's, the same on every attempt.
  */
 export async function runAgentTool({
@@ -200,10 +209,17 @@ export async function runAgentTool({
 	const parsed = found.input.safeParse(input);
 	if (!parsed.success) return { output: z.prettifyError(parsed.error), failed: true };
 	const result = await safeAsync(() => found.run({ session, id }, parsed.data));
-	if (result.succeeded()) return { output: asJson(result.unwrap()), failed: false };
+	if (result.succeeded()) return outcomeOf(result.unwrap());
 	const error = result.error();
 	if (error instanceof ToolError) return { output: error.message, failed: true };
+	if (error instanceof CursorError) return { output: STALE, failed: true };
 	throw error;
+}
+
+/** A tool's reply as a result keeps it, as JSON; its display left out when it has none. */
+function outcomeOf({ output, display }: Reply<unknown>): ToolOutcome {
+	if (display === undefined) return { output: asJson(output), failed: false };
+	return { output: asJson(output), display: asJson(display), failed: false };
 }
 
 /** What a tool returned, as JSON: fields it left undefined are dropped, as JSON drops them. */

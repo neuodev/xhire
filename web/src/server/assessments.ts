@@ -1,11 +1,13 @@
 "use server";
 
+import type { OrgId } from "@xhire/common";
 import {
 	type Assessment,
 	type AssessmentPatch,
 	type AssessmentSummary,
+	type JobDetails,
 	models,
-	suggest,
+	SUGGESTIONS,
 } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 
@@ -40,7 +42,19 @@ export async function getLibrary(jobId: string | null): Promise<Library> {
 		id === null ? null : models.jobs.details(orgId, id),
 	]);
 	if (id !== null && job === null) notFound();
-	return { assessments, suggested: job === null ? [] : suggest(assessments, job) };
+	return { assessments, suggested: await suggestedFor(orgId, job) };
+}
+
+/** The ids of the SUGGESTIONS assessments that fit the job best, best first; none without a job. */
+async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<string[]> {
+	if (job === null) return [];
+	const page = await models.assessments.suggested({
+		orgId,
+		job,
+		limit: SUGGESTIONS,
+		after: null,
+	});
+	return page.items.map(({ id }) => id);
 }
 
 /** One of the organization's assessments or a curated one, whole. */

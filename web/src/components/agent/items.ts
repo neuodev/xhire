@@ -35,7 +35,12 @@ export type Call = {
 };
 
 /** What a tool gave back, as the model read it, and whether it failed. */
-export type Result = { output: z.core.util.JSONType; failed: boolean };
+export type Result = {
+	output: z.core.util.JSONType;
+	/** What only the page reads of it (the job as the call left it, what changed); null for none. */
+	display: z.core.util.JSONType | null;
+	failed: boolean;
+};
 
 /** A message the recruiter sent, which D1 may not have yet. */
 export type Sent = { id: string; text: string };
@@ -66,7 +71,7 @@ export function itemsOf({
 			.filter(ofKind("tool-result"))
 			.map((block): [string, Result] => [
 				block.callId,
-				{ output: block.output, failed: block.failed },
+				{ output: block.output, display: block.display ?? null, failed: block.failed },
 			]),
 	);
 	const decisions = new Map(
