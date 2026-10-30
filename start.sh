@@ -29,7 +29,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 echo "Installing workspace dependencies..."
-pnpm install
+pnpm install --network-concurrency 2
 
 # Reads a key's value from an env file.
 get_env() {
