@@ -110,17 +110,18 @@ function SearchSkeleton({ show }: { show: boolean }) {
  * under it, its content 24px from the panel's edge as the navbar's and the list's under it. A 28px
  * tab with 10px above and below makes it 48px high, as a list's bar of chips (common/list.tsx).
  */
-const BAR = "flex flex-wrap items-center gap-2 border-b border-hairline px-6 py-2.5";
+const BAR = "flex flex-wrap items-center gap-2 border-b-[0.5px] border-panel-edge px-6 py-2.5";
 
 /** The row of tabs in the bar, 4px apart as Linear's view tabs. */
 const TABS = "flex items-center gap-1";
 
 /**
- * A tab, the current one filled; links, buttons and their skeleton alike. As tall as an app
- * button, its label inset as one's (28px, 10px: Linear's view tabs, DESIGN.md §4).
+ * A tab as Linear's view tab (DESIGN.md §2, §4); links, buttons and their skeleton alike: as tall
+ * as an app button, its label inset as one's (28px, 10px), filled while not current (bg-tab),
+ * ghost-hover while hovered, and the current one's own fill (tab-active), its label in ink.
  */
 export const TAB =
-	"flex h-7 items-center gap-2 rounded-pill px-2.5 text-button-md text-body hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink aria-selected:bg-hairline-soft aria-selected:text-ink";
+	"flex h-7 items-center gap-2 rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink aria-[current=true]:bg-tab-active aria-[current=true]:text-ink aria-selected:bg-tab-active aria-selected:text-ink";
 
 /** The tab of what the job links, its assessment or its question, for a job that has it. */
 function LinkedTab({

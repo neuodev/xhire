@@ -2,9 +2,17 @@ import { cx } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 /**
- * A signed-in page, laid out as Linear lays out its app: the sidebar on the canvas at the start of
- * the line, the whole height of the window, its user's menu at the very bottom; beside it, the
- * page in an inset panel, rounded and edged with a hairline, a step lighter than the canvas; at
+ * A main panel's look, as Linear's (DESIGN.md §6): a step up from the app's surface (bg-panel),
+ * and, from md up, where it is inset, its 12px corners, its 0.5px edge (panel-edge) and Linear's
+ * low shadow. The page's panel and the agent's docked one alike (agent/dock.tsx).
+ */
+export const PANEL_LOOK =
+	"bg-panel md:rounded-md md:border-[0.5px] md:border-panel-edge md:shadow-low";
+
+/**
+ * A signed-in page, laid out as Linear lays out its app: the sidebar on the app's surface at the
+ * start of the line, the whole height of the window, its user's menu at the very bottom; beside
+ * it, the page in an inset panel (PANEL_LOOK), a step lighter than the app's surface; at
  * the panel's end a side's `panel` when it has one (the recruiter's agent, which sizes itself and
  * is no width while closed); and under them a side's `bar` when it has one (the recruiter's, with
  * the agent's button). On a phone, where the sidebar hides, the page fills the screen.
@@ -33,13 +41,14 @@ export function Shell({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex h-dvh bg-canvas">
+		<div className="flex h-dvh bg-app">
 			{sidebar}
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div className="flex min-h-0 flex-1">
 					<main
 						className={cx(
-							"min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas-elevated md:mt-2 md:me-2 md:rounded-lg md:border md:border-hairline",
+							"min-h-0 min-w-0 flex-1 overflow-hidden md:mt-2 md:me-2",
+							PANEL_LOOK,
 							bar === undefined && "md:mb-2",
 						)}
 					>

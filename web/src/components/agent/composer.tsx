@@ -68,7 +68,7 @@ export function Composer() {
 	}
 
 	return (
-		<div className={cx("sticky bottom-0 bg-canvas-elevated", size.place)}>
+		<div className={cx("sticky bottom-0 bg-panel", size.place)}>
 			<Failure />
 			<form
 				onSubmit={onSubmit}
@@ -115,7 +115,7 @@ const SIZES: Record<ConversationLook, { rows: number; box: string; place: string
  */
 export function ComposerSkeleton() {
 	return (
-		<div aria-hidden className={cx("sticky bottom-0 bg-canvas-elevated", SIZES.page.place)}>
+		<div aria-hidden className={cx("sticky bottom-0 bg-panel", SIZES.page.place)}>
 			<div className={cx("flex flex-col rounded-[10px] bg-card shadow-card", SIZES.page.box)}>
 				<div className="h-10">
 					<Skeleton className="h-4 w-1/3" />

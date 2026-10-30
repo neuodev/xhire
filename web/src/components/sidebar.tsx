@@ -165,7 +165,7 @@ export function AdminSidebar() {
 
 /**
  * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. It
- * sits on the canvas with no edge of its own, beside the page's raised panel (shell.tsx): its
+ * sits on the app's surface (bg-app) with no edge of its own, beside the page's panel (shell.tsx): its
  * head, its links, and the user's menu (profile, sign out) at its foot. It is as wide as the user
  * left it (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge.
  */
@@ -173,10 +173,10 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 	const t = useTranslations("sidebar");
 
 	return (
-		<aside className="relative hidden w-(--sidebar-width) shrink-0 flex-col bg-canvas md:flex">
+		<aside className="relative hidden w-(--sidebar-width) shrink-0 flex-col bg-app md:flex">
 			<ResizeHandle pane="sidebar" edge="end" />
 			<div className="flex h-14 shrink-0 items-center px-3">{head}</div>
-			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-1 px-3 py-1">
+			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-px px-3 py-1">
 				{children}
 			</nav>
 			<div className="p-3">
@@ -268,18 +268,22 @@ function NavLink({ to, current, except = [], icon: Icon, label }: NavLinkProps) 
 	const marked = active ? "page" : undefined;
 
 	return (
-		<Link
-			href={route(to)}
-			data-track={kebab(to)}
-			aria-current={marked}
-			className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-body hover:bg-hairline-soft hover:text-ink has-data-pending:bg-hairline-soft has-data-pending:text-ink aria-[current=page]:bg-hairline-soft aria-[current=page]:text-ink"
-		>
+		<Link href={route(to)} data-track={kebab(to)} aria-current={marked} className={NAV_LINK}>
 			<Icon className="size-4" aria-hidden />
 			{label}
 			<Pending />
 		</Link>
 	);
 }
+
+/**
+ * A sidebar link as Linear's (DESIGN.md §7, Sidebar item): 28px high with 8px corners, inset 8px
+ * at its start and 9px at its end, its 16px icon then its label at 13px in weight 500, in the
+ * sidebar's grey; filled while hovered (nav-hover, in 150ms), and while its page is shown or on
+ * its way (nav-active), its label then in ink.
+ */
+const NAV_LINK =
+	"flex h-7 items-center gap-2 rounded-[8px] ps-2 pe-[9px] text-ui-label text-sidebar-text transition-colors duration-150 hover:bg-nav-hover hover:text-ink has-data-pending:bg-nav-active has-data-pending:text-ink aria-[current=page]:bg-nav-active aria-[current=page]:text-ink";
 
 /**
  * Inside a link, whether its navigation is under way: an empty marker the link's style reads

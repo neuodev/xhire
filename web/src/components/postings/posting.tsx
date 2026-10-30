@@ -48,7 +48,7 @@ async function Closed({ show }: { show: boolean }) {
 	return (
 		<p
 			role="status"
-			className="border-b border-hairline bg-canvas-elevated px-8 py-3 text-body-md text-body"
+			className="border-b-[0.5px] border-panel-edge bg-panel px-8 py-3 text-body-md text-body"
 		>
 			{t("closed")}
 		</p>

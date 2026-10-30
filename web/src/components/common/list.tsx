@@ -1,4 +1,4 @@
-import { cva } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -21,10 +21,16 @@ import { Tooltip } from "@/components/common/tooltip";
  *   ●  Hiring in Egypt          /blog/egypt                   9 Oct
  */
 
-/** The bar of chips over the list. */
+/**
+ * Linear's group header's fill (DESIGN.md §2): "group", a shade lighter at the row's start
+ * (group-start) fading into it across the row, from the right in Arabic, the left in English.
+ */
+const GROUP = "bg-group bg-linear-to-r from-group-start to-group rtl:bg-linear-to-l";
+
+/** The bar of chips over the list, its 0.5px rule under it as the navbar's (navbar.tsx). */
 export function ListBar({ children }: { children: ReactNode }) {
 	return (
-		<nav className="flex flex-wrap items-center gap-1 border-b border-hairline px-6 py-2.5">
+		<nav className="flex flex-wrap items-center gap-1 border-b-[0.5px] border-panel-edge px-6 py-2.5">
 			{children}
 		</nav>
 	);
@@ -50,8 +56,9 @@ type ChipLinkProps = {
 };
 
 /**
- * A chip of the bar: a link to the list filtered, its label only, what it holds on hover when it
- * is told, filled while it is the one shown.
+ * A chip of the bar, as Linear's view tab (applicants/tabs.tsx, TAB's fills): a link to the list
+ * filtered, its label only, what it holds on hover when it is told, filled (bg-tab), ghost-hover
+ * while hovered, and the current one's own fill (tab-active) while it is the one shown.
  *   <ChipLink href="/admin/blog?status=draft" label="Drafts" hint="3 posts" active={false} track="…" />
  *   <ChipLink href="/admin/vault?env=local" label="Local" active track="…" />
  */
@@ -66,7 +73,7 @@ export function ChipLink({ href, label, hint, active, track, onClick }: ChipLink
 			data-track={track}
 			aria-current={current}
 			onClick={onClick}
-			className="flex h-7 items-center rounded-pill px-2.5 text-label-sm text-mute transition-colors hover:bg-hairline-soft hover:text-ink aria-[current=page]:bg-hairline aria-[current=page]:text-ink"
+			className="flex h-7 items-center rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink"
 		>
 			{label}
 			<Hint hint={hint} />
@@ -86,13 +93,15 @@ function Hint({ hint }: { hint: string | undefined }) {
 /**
  * The list's group row, which stays under the navbar as the list scrolls: how many it holds, then
  * what they are or in what order, in grey; the order can be a menu changing it (the applicants').
+ * Drawn as Linear's group header (DESIGN.md §2, §7): 36px, filled with "group", a shade lighter at
+ * its start fading in (GROUP), its count 13px in weight 500.
  *   <ListHeader count="12 posts" detail="The last changed first." />
  *   <ListHeader count="12 applicants" detail={<OrderMenu jobId={id} sort="newest" />} />
  */
 export function ListHeader({ count, detail }: { count: string; detail: ReactNode }) {
 	return (
-		<div className="sticky top-11 z-[5] flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6 backdrop-blur">
-			<span className="shrink-0 text-label-sm text-ink">{count}</span>
+		<div className={cx("sticky top-11 z-[5] flex h-9 items-center gap-3 px-6", GROUP)}>
+			<span className="shrink-0 text-ui-label text-ink">{count}</span>
 			<span className="truncate text-body-sm text-mute">{detail}</span>
 		</div>
 	);
@@ -110,12 +119,12 @@ export function ListRows({ children }: { children: ReactNode }) {
  * A row's line: its parts in a row, 36px high as Linear's issue rows, lit on hover in a block with
  * 8px corners (DESIGN.md §7, Issue row). What sits in it fits: 24px labels, a 28px icon button.
  * Its content starts 24px from the panel's edge, in line with the chips' bar and the group row
- * over it: the list's 8px inset and its own 16px, 8 + 16 = 24px. `muted` dims one that no longer
- * counts (a revoked token).
+ * over it: the list's 8px inset and its own 16px, 8 + 16 = 24px. Hovered, it fills with Linear's
+ * row hover (row-hover). `muted` dims one that no longer counts (a revoked token).
  *   rowVariants() → a row;  rowVariants({ muted: true }) → a dimmed one
  */
 export const rowVariants = cva(
-	"group flex h-9 items-center gap-3 rounded-[8px] px-4 transition-colors hover:bg-hairline-soft",
+	"group flex h-9 items-center gap-3 rounded-[8px] px-4 transition-colors duration-150 hover:bg-row-hover",
 	{
 		variants: { muted: { true: "opacity-60", false: "" } },
 		defaultVariants: { muted: false },
@@ -324,7 +333,7 @@ function PagingSkeleton({ show }: { show: boolean }) {
 function HeaderSkeleton({ show }: { show: boolean }) {
 	if (!show) return null;
 	return (
-		<div className="flex h-10 items-center gap-3 border-b border-hairline bg-hairline-soft px-6">
+		<div className={cx("flex h-9 items-center gap-3 px-6", GROUP)}>
 			<Skeleton className="h-3.5 w-16" />
 			<Skeleton className="h-3 w-48" />
 		</div>
