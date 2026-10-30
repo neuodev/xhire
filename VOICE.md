@@ -37,7 +37,7 @@ They are the only lines that speak fully in Egyptian Arabic (see below).
   التقنية). Never "screening call", "technical task" or a bare "interview" for a stage.
 - **Every interview is a live video interview**, recorded, with a report. Never "voice
   interview", "call" for the stage, or "phone screen": the candidate sits in a meeting with our
-  agent, camera on. Inside the meeting's own controls "call" is fine («اخرج من المكالمة»).
+  agent, camera on. Inside the meeting's own controls "call" is fine ("اخرج من المكالمة").
 - **Every applicant at once.** We interview all of them at the same time; nobody waits for a
   slot. Scale is "hundreds", not an exact count ("300", "fifty at once") a reader stops on.
 - **Each stage by what the recruiter gets**, not how it works: "You never open a CV that
@@ -54,8 +54,8 @@ They are the only lines that speak fully in Egyptian Arabic (see below).
 3. **Short and direct.** One idea per sentence. Confidence comes from the claim, not from
    exclamation marks.
 4. **One reader, one voice.** When the product speaks it is "we" (لم نتمكن من الوصول إلى
-   ال Agent). Our agent is "the assistant" in English and «ال Agent» in Arabic, the English word
-   after the article, never «المساعد». English addresses the reader as "you"; Arabic does not
+   ال Agent). Our agent is "the assistant" in English and "ال Agent" in Arabic, the English word
+   after the article, never "المساعد". English addresses the reader as "you"; Arabic does not
    (see "Who speaks" below).
 5. **The recruiter's words.** No startup or HR jargon a recruiter wouldn't say ("design
    partner", "ICP", "pipeline velocity"): say what happens ("Want in on the private beta?").
@@ -75,11 +75,11 @@ person rather than a government form.
 
 The Egyptian goes where a person would naturally speak:
 
-- **Placeholders** that sample what a recruiter types: «محتاجين مهندس برمجيات أول في القاهرة».
-- **Warm moments**, such as empty states and nudges: «خلّي ال Agent يكتبها معك», «ارجع لنا
-  قريبًا», «وتقدر تنسخه مرة ثانية».
-- **Everyday words** where the standard one sounds stiff: «قدّم على», «رقم الموبايل», «من
-  المكتب».
+- **Placeholders** that sample what a recruiter types: "محتاجين مهندس برمجيات أول في القاهرة".
+- **Warm moments**, such as empty states and nudges: "خلّي ال Agent يكتبها معك", "ارجع لنا
+  قريبًا", "وتقدر تنسخه مرة ثانية".
+- **Everyday words** where the standard one sounds stiff: "قدّم على", "رقم الموبايل", "من
+  المكتب".
 
 Labels, buttons, errors and settings stay in standard Arabic.
 
@@ -91,30 +91,30 @@ Light markers (خلّي، تقدر، محتاجين، موبايل) are fine any
 Arabic copy does not point at the reader with "you" (أنت، ـك، تقدر): it names the thing, or
 speaks as "we". What belongs to the reader is named as they would name it, in the first person.
 
-- **Labels, titles and buttons:** first person. «طلبي»، «رصيدي»، «حسابي»، «عنّي»، «إكمال
-  ملفي»، «عرض طلبي», never «طلبك» or «رصيدك».
-- **Sentences:** the thing, or "we". «المكالمة جاهزة، ومتاحة في أي وقت قبل…» (not «مكالمتك
-  جاهزة. تقدر تبدأها…»); «الرصيد لم يعد يكفي… حتى يُضاف رصيد»; «نرشّح الوظائف المناسبة» (not
-  «نرشّحك»).
-- **Good news is the exception:** say it to the reader. «أنت في قائمة الانتظار».
-- **Kept as they are:** instructions and errors in the imperative («اختر صورة أصغر», «اكتب
-  رقم الموبايل»), and verbs that read as "I" as well as "you" («قدّمت على الوظيفة»،
-  «رفعت»). The brand lines keep their Egyptian address.
+- **Labels, titles and buttons:** first person. "طلبي"، "رصيدي"، "حسابي"، "عنّي"، "إكمال
+  ملفي"، "عرض طلبي", never "طلبك" or "رصيدك".
+- **Sentences:** the thing, or "we". "المكالمة جاهزة، ومتاحة في أي وقت قبل…" (not "مكالمتك
+  جاهزة. تقدر تبدأها…"); "الرصيد لم يعد يكفي… حتى يُضاف رصيد"; "نرشّح الوظائف المناسبة" (not
+  "نرشّحك").
+- **Good news is the exception:** say it to the reader. "أنت في قائمة الانتظار".
+- **Kept as they are:** instructions and errors in the imperative ("اختر صورة أصغر", "اكتب
+  رقم الموبايل"), and verbs that read as "I" as well as "you" ("قدّمت على الوظيفة"،
+  "رفعت"). The brand lines keep their Egyptian address.
 
 ### Stiff to natural
 
 | Avoid                                    | Write                                              | Why                                                 |
 | ---------------------------------------- | -------------------------------------------------- | --------------------------------------------------- |
-| احفظ، انشر، أرسل (on a button)           | حفظ، نشر، إرسال                                    | A product button names its action. Only a landing call to action, inviting the reader, stays a command: «سجّل في قائمة الانتظار». |
+| احفظ، انشر، أرسل (on a button)           | حفظ، نشر، إرسال                                    | A product button names its action. Only a landing call to action, inviting the reader, stays a command: "سجّل في قائمة الانتظار". |
 | أدخل                                     | اكتب                                               | It is what the reader actually does in a field.     |
-| أفلت سيرتك الذاتية هنا                   | اسحب سيرتك الذاتية إلى هنا                         | «أفلت» is a translation of "drop".                  |
-| أبقِ نسختي                               | الاحتفاظ بنسختي                                    | Nobody says «أبقِ».                                 |
+| أفلت سيرتك الذاتية هنا                   | اسحب سيرتك الذاتية إلى هنا                         | "أفلت" is a translation of "drop".                  |
+| أبقِ نسختي                               | الاحتفاظ بنسختي                                    | Nobody says "أبقِ".                                 |
 | تعذّر الوصول…، حاول مرة أخرى            | لم نتمكن من الوصول…، جرّب مرة ثانية               | We own the failure, in words people use.            |
 | يجب ألا يزيد حجم سيرتك الذاتية عن 5 ميجابايت | سيرتك الذاتية أكبر من 5 ميجابايت. اختر ملفًا أصغر. | Say what is wrong, then what to do.                 |
 | لم تعد هذه الوظيفة تستقبل طلبات           | انتهى التقديم على هذه الوظيفة                      | Shorter, and the way people say it.                 |
 | رقم الهاتف، من المقر                     | رقم الموبايل، من المكتب                            | The everyday word.                                  |
 | قابِل (the verb, for an interview)       | مقابلة عمل                                         | The verb reads as meeting someone socially.         |
-| وظّف أفضل مرشح…، وليس أول من…            | Rewrite the idea in Arabic                         | «وليس» contrasts are a sign of a word-for-word translation. |
+| وظّف أفضل مرشح…، وليس أول من…            | Rewrite the idea in Arabic                         | "وليس" contrasts are a sign of a word-for-word translation. |
 
 ### Mechanics
 
@@ -124,7 +124,8 @@ speaks as "we". What belongs to the reader is named as they would name it, in th
   domains and emails (`xhire.net`, `support@xhire.net`). The logo's wordmark is drawn in
   lower case by design; that is artwork, not text.
 - Mark vowels only where a word could be misread: عيّن (not عين, "eye"), مَن (not مِن).
-- Use Arabic punctuation (، ؛) and «» for quotes.
+- Use Arabic punctuation (، ؛), but regular double quotes ("…") for quotes, as in English;
+  never guillemets (« »).
 - Numbers use Western digits (5, 404), as across the product.
 - A Latin run that must read left to right inside Arabic (a phone number) starts with a
   left-to-right mark (`‎`).
@@ -135,8 +136,8 @@ speaks as "we". What belongs to the reader is named as they would name it, in th
 
 ## English
 
-- Adapt the Arabic idea; don't translate the Arabic sentence. «انشر الوظيفة دلوقتي وعيّن في
-  نفس الأسبوع» became "Post today. Hire this week.", not "Post the job now and hire in the same
+- Adapt the Arabic idea; don't translate the Arabic sentence. "انشر الوظيفة دلوقتي وعيّن في
+  نفس الأسبوع" became "Post today. Hire this week.", not "Post the job now and hire in the same
   week".
 - Plain words, sentence case, no exclamation marks.
 

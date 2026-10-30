@@ -9,7 +9,7 @@ import { namesOf } from "@/blog/authors";
  * whatever the page's language, and in Western digits.
  */
 
-/** When a post went public: "January 1, 2026", «1 يناير 2026». */
+/** When a post went public: "January 1, 2026", "1 يناير 2026". */
 export async function PostDate({ publishAt, locale }: { publishAt: number; locale: Locale }) {
 	const format = await getFormatter({ locale });
 	return (
@@ -19,7 +19,7 @@ export async function PostDate({ publishAt, locale }: { publishAt: number; local
 	);
 }
 
-/** How long a post takes to read: "5 min read", «قراءة في 5 دقائق». */
+/** How long a post takes to read: "5 min read", "قراءة في 5 دقائق". */
 export async function ReadingTime({ minutes, locale }: { minutes: number; locale: Locale }) {
 	const t = await getTranslations({ locale, namespace: "blog" });
 	const format = await getFormatter({ locale });

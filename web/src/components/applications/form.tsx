@@ -159,7 +159,7 @@ type SalaryProps = {
 
 /**
  * From, To and the currency on one row, even on a phone, in the page's direction (Arabic reads
- * «من … إلى … ج.م»); then any errors.
+ * "من … إلى … ج.م"); then any errors.
  */
 function SalaryFields({ value, errors, onChange }: SalaryProps) {
 	const t = useTranslations("posting.apply.salary");

@@ -100,7 +100,7 @@ function Details({ applicant }: { applicant: ApplicantDetails }) {
 	const salary = useSalary(applicant);
 	const years = useYears(applicant.experienceYears);
 
-	/** The day they applied, in Western digits: "Oct 20, 2026", «20 أكتوبر 2026». */
+	/** The day they applied, in Western digits: "Oct 20, 2026", "20 أكتوبر 2026". */
 	const applied = format.dateTime(applicant.createdAt, {
 		dateStyle: "medium",
 		numberingSystem: "latn",
