@@ -2,18 +2,22 @@ import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/c
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { batch, db, type Tables } from "@/db";
+import { batch, db, rowid, type Tables } from "@/db";
 import {
 	type FinishedStatus,
 	type HeardPoint,
 	HeardPointSchema,
 	type Interview,
+	type InterviewCode,
+	InterviewCodeSchema,
 	type InterviewNote,
 	InterviewNoteSchema,
 	InterviewQuestionSchema,
 	InterviewSchema,
 	type InterviewSection,
 	InterviewSectionSchema,
+	type InterviewSnapshot,
+	InterviewSnapshotSchema,
 	type NewInterview,
 } from "@/schemas/interviews";
 
@@ -21,7 +25,8 @@ import {
  * The interviews candidates are invited to, and their plans as the call follows them. The
  * engine invites, ends and expires them, each a step of the application workflow that Temporal
  * may retry, so each is safe to run again. The agent marks the questions and takes notes during
- * the call, and may mark one again after a dropped call.
+ * the call, and may mark one again after a dropped call. In the technical interview, the
+ * candidate's page saves their code and its snapshots.
  */
 
 /**
@@ -261,6 +266,82 @@ export class Interviews {
 		return rows.map((row) => InterviewNoteSchema.parse(row));
 	}
 
+	/**
+	 * Saves the interview's code, unless the code already saved is newer. The caller checks the
+	 * interview is open and stamps the time when it saves.
+	 */
+	async saveCode(saved: InterviewCode): Promise<void> {
+		await upsertCode(InterviewCodeSchema.parse(saved)).execute();
+	}
+
+	/** The interview's code as last saved; null before the candidate typed any. */
+	async code(interviewId: string): Promise<InterviewCode | null> {
+		const row = await db
+			.selectFrom("interviewCode")
+			.selectAll()
+			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return InterviewCodeSchema.parse(row);
+	}
+
+	/**
+	 * Keeps the code the candidate paused on as a snapshot, and saves it as the interview's code,
+	 * in one batch. Code identical to the latest snapshot moves that one's time forward instead:
+	 *
+	 *   latest "a = 1" at 5 s, then "a = 1" at 40 s → one snapshot, at 40 s
+	 *   latest "a = 1" at 5 s, then "a = 2" at 40 s → two snapshots
+	 */
+	async addSnapshot(snapshot: NewSnapshot): Promise<void> {
+		const { interviewId, language, code, takenAt } = NewSnapshotSchema.parse(snapshot);
+		/** The latest snapshot's id, when its code and language are these. */
+		const same = db
+			.selectFrom("interviewSnapshots")
+			.select("id")
+			.where("id", "=", latestSnapshot(interviewId))
+			.where("language", "=", language)
+			.where("code", "=", code);
+		await batch([
+			/** A new snapshot, unless the latest has this code. */
+			db
+				.insertInto("interviewSnapshots")
+				.columns(["id", "interviewId", "language", "code", "takenAt"])
+				.expression(
+					db
+						.selectFrom("interviews")
+						.select((eb) => [
+							eb.val(crypto.randomUUID()).as("id"),
+							"interviews.id as interviewId",
+							eb.val(language).as("language"),
+							eb.val(code).as("code"),
+							eb.val(takenAt).as("takenAt"),
+						])
+						.where("interviews.id", "=", interviewId)
+						.where((eb) => eb.not(eb.exists(same))),
+				),
+			/** Else the latest moved forward to now. */
+			db
+				.updateTable("interviewSnapshots")
+				.set({ takenAt })
+				.where("id", "in", same)
+				.where("takenAt", "<", takenAt),
+			/** The code saved as the snapshot's. */
+			upsertCode({ interviewId, language, code, savedAt: takenAt }),
+		]);
+	}
+
+	/** The interview's snapshots, the first first. */
+	async snapshots(interviewId: string): Promise<InterviewSnapshot[]> {
+		const rows = await db
+			.selectFrom("interviewSnapshots")
+			.selectAll()
+			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.orderBy("takenAt")
+			.orderBy(rowid)
+			.execute();
+		return rows.map((row) => InterviewSnapshotSchema.parse(row));
+	}
+
 	/** Whether the question is one of the interview's. */
 	private async holdsQuestion(interviewId: string, questionId: string): Promise<boolean> {
 		const row = await db
@@ -285,6 +366,40 @@ const QuestionRowSchema = InterviewQuestionSchema.extend({
 	listenFor: StringListColumn,
 	heard: HeardColumn.nullable(),
 });
+
+/** A snapshot to keep: its id is the model's to give. */
+const NewSnapshotSchema = InterviewSnapshotSchema.omit({ id: true });
+
+/** See NewSnapshotSchema. */
+type NewSnapshot = z.infer<typeof NewSnapshotSchema>;
+
+/** Saves the interview's code, as Interviews.saveCode says. */
+function upsertCode(row: InterviewCode) {
+	return db
+		.insertInto("interviewCode")
+		.values(row)
+		.onConflict((conflict) =>
+			conflict
+				.column("interviewId")
+				.doUpdateSet((eb) => ({
+					language: eb.ref("excluded.language"),
+					code: eb.ref("excluded.code"),
+					savedAt: eb.ref("excluded.savedAt"),
+				}))
+				.whereRef("excluded.savedAt", ">=", "interviewCode.savedAt"),
+		);
+}
+
+/** The id of the interview's latest snapshot, as a subquery. */
+function latestSnapshot(interviewId: string) {
+	return db
+		.selectFrom("interviewSnapshots")
+		.select("id")
+		.where("interviewId", "=", interviewId)
+		.orderBy("takenAt", "desc")
+		.orderBy(rowid, "desc")
+		.limit(1);
+}
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
 function sectionsOf(interviewId: string) {

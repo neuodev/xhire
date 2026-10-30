@@ -1,7 +1,8 @@
 /**
- * Technical questions as recruiters read them: ours, indexed from their source, and companies'
- * copies, which their recruiters edit for a job (models/questions/edits.ts). Our admins manage
- * ours, drafts included, in models/questions/curated.ts.
+ * Technical questions as recruiters read them, and as a candidate's technical interview asks
+ * them (ofApplication): ours, indexed from their source, and companies' copies, which their
+ * recruiters edit for a job (models/questions/edits.ts). Our admins manage ours, drafts
+ * included, in models/questions/curated.ts.
  */
 
 import type { OrgId } from "@xhire/common";
@@ -27,6 +28,8 @@ import { CuratedQuestions } from "@/models/questions/curated";
 import { editBatch, type QuestionEdit } from "@/models/questions/edits";
 import { CursorSchema, type Page } from "@/schemas/page";
 import {
+	type AskedQuestion,
+	AskedQuestionSchema,
 	type NewQuestion,
 	QUESTION_SUMMARY_COLUMNS,
 	QUESTIONS_PER_PAGE,
@@ -204,6 +207,21 @@ export class Questions {
 			.where(visibleTo(orgId))
 			.executeTakeFirst();
 		return row === undefined ? null : QuestionSchema.parse(row);
+	}
+
+	/**
+	 * The question the application's job asks; null for no such application. A published job
+	 * always has one (PUBLISH_FIELDS).
+	 */
+	async ofApplication(applicationId: string): Promise<AskedQuestion | null> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("questions", "questions.id", "jobs.questionId")
+			.select(["questions.title", "questions.difficulty", "questions.statement"])
+			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.executeTakeFirst();
+		return row === undefined ? null : AskedQuestionSchema.parse(row);
 	}
 
 	/**

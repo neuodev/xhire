@@ -48,6 +48,29 @@ export const QUESTION_STATUSES = ["pending", "in-progress", "done", "skipped"] a
 
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
+/**
+ * The languages a candidate may write their code in during the technical interview, by the id
+ * web's highlighter knows each by (web/src/editor/code.ts).
+ */
+export const CODE_LANGUAGES = [
+	"c",
+	"cpp",
+	"csharp",
+	"go",
+	"java",
+	"javascript",
+	"kotlin",
+	"php",
+	"python",
+	"ruby",
+	"rust",
+	"swift",
+	"typescript",
+] as const;
+
+/** One of CODE_LANGUAGES. */
+export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;
 

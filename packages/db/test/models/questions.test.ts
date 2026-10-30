@@ -1,6 +1,6 @@
 import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
-import { ourQuestion } from "@test/seed";
+import { application, ourQuestion } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
@@ -142,6 +142,19 @@ describe("Questions.get", () => {
 		expect(await questions.get(orgId, question.id)).toMatchObject({ status: "draft" });
 		expect(await questions.get(newOrgId(), question.id)).toBeNull();
 		expect(await questions.get(null, question.id)).toBeNull();
+	});
+});
+
+describe("Questions.ofApplication", () => {
+	it("asks the application's job's question, never its solution nor its tags", async () => {
+		const { applicationId } = await application();
+
+		expect(await questions.ofApplication(applicationId)).toEqual({
+			title: expect.any(String),
+			difficulty: "easy",
+			statement: "Given an array of integers `nums`",
+		});
+		expect(await questions.ofApplication(crypto.randomUUID())).toBeNull();
 	});
 });
 

@@ -1,4 +1,5 @@
 import {
+	CODE_LANGUAGES,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
 	QUESTION_PRIORITIES,
@@ -9,8 +10,9 @@ import { z } from "zod";
 /**
  * The interviews a candidate is invited to (the interviews table): one of each kind per
  * application, from the invitation to its end; and each interview's plan as the call follows
- * it, its sections (interview_sections) and their questions (interview_questions); and the notes
- * the agent takes during the call (interview_notes).
+ * it, its sections (interview_sections) and their questions (interview_questions); the notes
+ * the agent takes during the call (interview_notes); and the code the candidate writes in the
+ * technical interview (interview_code) and its snapshots (interview_snapshots).
  */
 
 /**
@@ -112,6 +114,35 @@ export const InterviewNoteSchema = z.strictObject({
 });
 
 export type InterviewNote = z.infer<typeof InterviewNoteSchema>;
+
+/** The most characters of code an interview keeps: far past any solution, far under a D1 row. */
+export const MAX_CODE_LENGTH = 50_000;
+
+/** Code a candidate wrote in their technical interview, and its language. */
+export const CodeSchema = z.strictObject({
+	language: z.enum(CODE_LANGUAGES),
+	code: z.string().max(MAX_CODE_LENGTH),
+});
+
+/** The interview's code as it is now, which brings the editor back when the candidate rejoins. */
+export const InterviewCodeSchema = CodeSchema.extend({
+	interviewId: z.uuid(),
+	savedAt: z.number().int(),
+});
+
+/** See InterviewCodeSchema. */
+export type InterviewCode = z.infer<typeof InterviewCodeSchema>;
+
+/** The interview's code when the candidate paused typing, for judging the call later. */
+export const InterviewSnapshotSchema = CodeSchema.extend({
+	id: z.uuid(),
+	interviewId: z.uuid(),
+	/** The last moment the code stood so. */
+	takenAt: z.number().int(),
+});
+
+/** See InterviewSnapshotSchema. */
+export type InterviewSnapshot = z.infer<typeof InterviewSnapshotSchema>;
 
 /** A section of an interview, in order, with its questions in order. */
 export const InterviewSectionSchema = z.strictObject({

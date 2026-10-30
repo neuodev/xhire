@@ -116,6 +116,19 @@ export type QuestionSummary = z.infer<typeof QuestionSummarySchema>;
 /** The columns a summary reads. */
 export const QUESTION_SUMMARY_COLUMNS = PublishedSchema.pick(SUMMARY).keyof().options;
 
+/**
+ * A question as its technical interview asks it, to the candidate and the agent: never its
+ * solution, nor its tags, which name the approach.
+ */
+export const AskedQuestionSchema = PublishedSchema.pick({
+	title: true,
+	difficulty: true,
+	statement: true,
+});
+
+/** See AskedQuestionSchema. */
+export type AskedQuestion = z.infer<typeof AskedQuestionSchema>;
+
 /** A list's filters, null for any, and its page from 1. */
 export const QuestionFiltersSchema = z.strictObject({
 	query: z.string(),

@@ -26,8 +26,8 @@ export class Dev {
 	 *
 	 *   linkedin_profiles       what screening scraped (its lists go with it)
 	 *   screenings              the three reports
-	 *   interviews              both kinds, screening and technical (their sections, questions
-	 *                           and notes go with them)
+	 *   interviews              both kinds, screening and technical (their sections, questions,
+	 *                           notes and code go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             what its requests to models cost
