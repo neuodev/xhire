@@ -92,7 +92,50 @@ describe("historyOf", () => {
 		]);
 	});
 
-	it("hands over a job the recruiter brought in as our context, ahead of their message", () => {
+	it("hands over the page a message was written on as one line of our context, before it", () => {
+		const id = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+		const onJob: AgentBlock = {
+			kind: "user-message",
+			text: "Make five years bold",
+			page: {
+				path: `/r/jobs/${id}`,
+				job: { id, role: "Senior Software Engineer", status: "draft" },
+			},
+		};
+		const onBilling: AgentBlock = {
+			kind: "user-message",
+			text: "How much is left?",
+			page: { path: "/r/billing", job: null },
+		};
+
+		const [message] = historyOf(events(onJob, onBilling));
+
+		expect(message?.content).toEqual([
+			{
+				type: "text",
+				text: `<xhire-context>The recruiter wrote this on /r/jobs/${id}, the page of the job "Senior Software Engineer" (id ${id}, draft).</xhire-context>`,
+			},
+			{ type: "text", text: "Make five years bold" },
+			{
+				type: "text",
+				text: "<xhire-context>The recruiter wrote this on /r/billing.</xhire-context>",
+			},
+			{ type: "text", text: "How much is left?" },
+		]);
+	});
+
+	it("names an untitled draft's page as an untitled job", () => {
+		const id = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+		const message: AgentBlock = {
+			kind: "user-message",
+			text: "Fill it in",
+			page: { path: `/r/jobs/${id}`, job: { id, role: null, status: "draft" } },
+		};
+
+		expect(JSON.stringify(historyOf(events(message)))).toContain("the page of an untitled job (id");
+	});
+
+	it("hands over a job brought in before messages carried their page, ahead of their message", () => {
 		const job: JobSnapshot = {
 			id: "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
 			status: "draft",

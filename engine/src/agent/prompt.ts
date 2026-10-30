@@ -80,9 +80,9 @@ const guardrails = section({
 const context = section({
 	title: "Context",
 	body: `
-		- Text in <xhire-context> tags is from Xhire, not the recruiter: it tells you what they are
-		  looking at as they write, such as the job on their page. "This job" means the latest
-		  job it names. It shows the job as it was then; read it again with get-job before you
+		- Text in <xhire-context> tags is from Xhire, not the recruiter: before each message it
+		  tells you the page they wrote it on, and the job that page is about, if any. "This job"
+		  and "here" mean that page's. It names the job only; read it with get-job before you
 		  change it.
 		- Today is {today}.
 	`,

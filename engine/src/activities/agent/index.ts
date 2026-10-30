@@ -5,8 +5,8 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages";
 import { safeAsync, type Tokens } from "@xhire/common";
 import { CursorError, models } from "@xhire/db/node";
-import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
-import type { AgentArgs } from "@xhire/workflows";
+import type { AgentBlock, AgentEvent, ViewedPage } from "@xhire/db/schemas";
+import type { AgentArgs, AgentPage } from "@xhire/workflows";
 import { z } from "zod";
 
 import { Draft } from "@/agent/draft";
@@ -14,7 +14,6 @@ import { blocksOf, historyOf } from "@/agent/history";
 import { AGENT_MAX_TOKENS, AGENT_MODEL } from "@/agent/model";
 import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
-import { jobSnapshot } from "@/agent/tools/jobs";
 import { STALE } from "@/agent/tools/pages";
 import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
@@ -33,11 +32,8 @@ const JSON_INDENT = 2;
 
 const encoder = new TextEncoder();
 
-/**
- * Where a run starts from: how many events the session has, whether it is named, and the last
- * job the recruiter brought in (null for none).
- */
-export type Opened = { seq: number; named: boolean; job: JobSnapshot | null };
+/** Where a run starts from: how many events the session has, and whether it is named. */
+export type Opened = { seq: number; named: boolean };
 
 /**
  * Opens the session in D1, if web has not already, and says where its events stand, so a new
@@ -57,7 +53,7 @@ export async function openAgentSession({
 		models.agents.events({ sessionId, after: 0 }),
 	]);
 	if (session === null) throw new Error(`Session ${sessionId} is not the recruiter's`);
-	return { seq: lastSeq(events), named: session.title !== null, job: lastJob(events) };
+	return { seq: lastSeq(events), named: session.title !== null };
 }
 
 /** The place of the session's last event; 0 before its first. */
@@ -67,26 +63,24 @@ function lastSeq(events: readonly AgentEvent[]): number {
 	return last.seq;
 }
 
-/** The last job the recruiter brought into the session, as it was then; null for none. */
-function lastJob(events: readonly AgentEvent[]): JobSnapshot | null {
-	const jobs = events.flatMap(({ block }) => (block.kind === "job" ? [block.job] : []));
-	const last = jobs.at(-1);
-	if (last === undefined) return null;
-	return last;
-}
-
 /**
- * The job a message came with, as it is now, for the session to keep with the message; null
- * when it is not the recruiter's organisation's.
+ * The page a message came from, as the session keeps it with the message (ViewedPage): its path,
+ * and its job in a few words, as it is now; null for a page about no job, or one that is not the
+ * recruiter's organisation's.
+ *   { path: "/r/jobs/d20d…", jobId: "d20d…" }
+ *   → { path: "/r/jobs/d20d…", job: { id: "d20d…", role: "Senior Software Engineer", status: "draft" } }
  */
-export async function snapshotJob({
+export async function viewPage({
 	session,
-	jobId,
+	page,
 }: {
 	session: AgentArgs;
-	jobId: string;
-}): Promise<JobSnapshot | null> {
-	return jobSnapshot(session.orgId, jobId);
+	page: AgentPage;
+}): Promise<ViewedPage> {
+	if (page.jobId === null) return { path: page.path, job: null };
+	const job = await models.jobs.get(session.orgId, page.jobId);
+	if (job === null) return { path: page.path, job: null };
+	return { path: page.path, job: { id: job.id, role: job.role, status: job.status } };
 }
 
 /**

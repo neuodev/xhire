@@ -94,6 +94,22 @@ export function toJobSnapshot({
 }
 
 /**
+ * The page a recruiter wrote a message on, as the session keeps it with the message: its path,
+ * and the job it is about in a few words (its id, title and status), null for a page about none
+ * or a job no longer the organisation's. Tight on purpose: the model reads it before every
+ * message, and get-job reads the job whole when it needs it.
+ *   { path: "/r/jobs/d20d…", job: { id: "d20d…", role: "Senior Software Engineer", status: "draft" } }
+ */
+export const ViewedPageSchema = z.strictObject({
+	path: z.string().min(1),
+	job: z
+		.strictObject({ id: z.uuid(), role: z.string().nullable(), status: z.enum(JOB_STATUSES) })
+		.nullable(),
+});
+
+export type ViewedPage = z.infer<typeof ViewedPageSchema>;
+
+/**
  * Why the agent could not go on with a turn:
  *   failed          the model could not answer, or answered with nothing to show
  *   too-many-steps  it took more steps on its own than one message allows
@@ -107,10 +123,10 @@ const CallIdSchema = z.string().min(1);
 
 /**
  * One block of a session, by its kind:
- *   job                the job the recruiter is looking at as they write, as it was then: the
- *                      page shows it as a card linking to it, and the model reads it as what
- *                      "this job" means
- *   user-message       what the recruiter wrote
+ *   job                kept before messages carried their page (user-message's `page`): the job
+ *                      the recruiter was looking at as they wrote, as it was then, which the
+ *                      model reads as what "this job" meant; no longer written, nor shown
+ *   user-message       what the recruiter wrote, and the page they wrote it on
  *   assistant-message  what the agent wrote back
  *   thinking           the agent reasoning before it acts, with the signature the model needs
  *                      to be handed it back
@@ -124,7 +140,12 @@ const CallIdSchema = z.string().min(1);
  */
 export const AgentBlockSchema = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("job"), job: JobSnapshotSchema }),
-	z.strictObject({ kind: z.literal("user-message"), text: z.string().min(1) }),
+	z.strictObject({
+		kind: z.literal("user-message"),
+		text: z.string().min(1),
+		/** The page they wrote it on, as the model reads it; absent in messages kept before. */
+		page: ViewedPageSchema.optional(),
+	}),
 	z.strictObject({ kind: z.literal("assistant-message"), text: z.string().min(1) }),
 	z.strictObject({ kind: z.literal("thinking"), text: z.string(), signature: z.string().min(1) }),
 	z.strictObject({ kind: z.literal("redacted-thinking"), data: z.string().min(1) }),

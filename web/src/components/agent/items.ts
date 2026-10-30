@@ -1,13 +1,13 @@
-import type { AgentBlock, AgentError, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
+import type { AgentBlock, AgentError, AgentEvent } from "@xhire/db/schemas";
 import { AGENT_CONFIRM_TOOLS, type AgentStreamDraft } from "@xhire/workflows";
 import type { z } from "zod";
 
 /**
  * A session's conversation as the page shows it, one item per thing on screen, built from what D1
  * keeps (its events), what the recruiter sent that D1 does not have yet, and the turn being
- * written (the stream's draft):
+ * written (the stream's draft). The page a message was written on, and the job blocks older
+ * sessions kept, are the model's alone: the chat shows neither.
  *
- *   job        the job the recruiter was looking at as they wrote, as it was then
  *   user       a message of theirs, `pending` until D1 has it
  *   reply      the agent's answer, `writing` while it streams
  *   thought    the agent's thinking, `writing` while it streams
@@ -15,7 +15,6 @@ import type { z } from "zod";
  *   error      why the agent could not go on (the page words it)
  */
 export type Item =
-	| { kind: "job"; id: string; job: JobSnapshot }
 	| { kind: "user"; id: string; text: string; pending: boolean }
 	| { kind: "reply"; id: string; text: string; writing: boolean }
 	| { kind: "thought"; id: string; text: string; writing: boolean }
@@ -82,8 +81,6 @@ export function itemsOf({
 	const saved = events.flatMap((event): Item[] => {
 		const { block, id } = event;
 		switch (block.kind) {
-			case "job":
-				return [{ kind: "job", id, job: block.job }];
 			case "user-message":
 				return [{ kind: "user", id, text: block.text, pending: false }];
 			case "assistant-message":
@@ -104,7 +101,7 @@ export function itemsOf({
 				];
 			case "error":
 				return [{ kind: "error", id, reason: block.reason }];
-			// Shown with their call (tool-result, decision), or not at all (redacted-thinking).
+			// Shown with their call (tool-result, decision), or not at all (redacted-thinking, job).
 			default:
 				return [];
 		}
@@ -167,7 +164,7 @@ function joined(item: Item | undefined, message: AgentStreamDraft): Item {
 
 /**
  * Where the turn stands (Phase), from the items: the last one says it.
- *   … user message, or a job                → working (its answer is on its way)
+ *   … user message                          → working (its answer is on its way)
  *   … a thought, or a reply being written   → working (the turn goes on)
  *   … a call with no result yet             → asking when it waits for a decision, else working
  *   … a call's result                       → working (the model reads it next)
@@ -177,7 +174,6 @@ export function phaseOf(items: Item[]): Phase {
 	const last = items.at(-1);
 	if (last === undefined) return "idle";
 	switch (last.kind) {
-		case "job":
 		case "user":
 			return "working";
 		case "thought":

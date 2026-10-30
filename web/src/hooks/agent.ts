@@ -1,13 +1,14 @@
 "use client";
 
 import { safe, safePromise } from "@xhire/common";
-import type { AgentEvent, JobSnapshot } from "@xhire/db/schemas";
+import type { AgentEvent } from "@xhire/db/schemas";
 import {
 	AgentStreamBatchSchema,
 	type AgentStreamDraft,
 	type AgentStreamMessage,
 	drafted,
 } from "@xhire/workflows";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import type { Sent } from "@/components/agent/items";
@@ -19,9 +20,8 @@ const RECONNECT_MS = 2_000;
 
 /** One of the recruiter's sessions with our agent, as a page holds it. */
 export type AgentSession = {
-	/** What D1 keeps: the events, and the jobs they brought in as they are now. */
+	/** What D1 keeps: the events. */
 	events: AgentEvent[];
-	jobs: Record<string, JobSnapshot | null>;
 	/** The turn being written (the live stream's draft). */
 	draft: AgentStreamDraft[];
 	/** Messages sent, until D1 has them; decisions given, until D1 has them. */
@@ -39,7 +39,8 @@ export type AgentSession = {
  * A session, as its page shows it: what D1 keeps, read when the page opens (`initial`; null for
  * a session not started yet, which its first message starts), and kept up to date from the live
  * stream: the turn as it is written, and the events each time the stream says D1 has more.
- * `jobId` is the job the page is about, sent with every message; `onStart` hears of a new
+ * `jobId` is the job the page is about, sent with every message beside the page's path, so the
+ * agent knows where the recruiter is (the chat shows none of it); `onStart` hears of a new
  * session once its first message is sent; `onSaved` hears of the events D1 has since the page
  * last read it, as it reads them.
  *
@@ -59,7 +60,8 @@ export function useAgentSession({
 	onStart?: (sessionId: string) => void;
 	onSaved?: (events: AgentEvent[]) => void;
 }): AgentSession {
-	const [read, setRead] = useState<AgentRead>(initial ?? { events: [], jobs: {} });
+	const path = usePathname();
+	const [read, setRead] = useState<AgentRead>(initial ?? { events: [] });
 	const [draft, setDraft] = useState<AgentStreamDraft[]>([]);
 	const [sent, setSent] = useState<Sent[]>([]);
 	const [decided, setDecided] = useState<Record<string, boolean>>({});
@@ -101,8 +103,9 @@ export function useAgentSession({
 		return watch({ sessionId, onOpen: catchUp, onBatch: receive });
 	}, [started, sessionId, catchUp, receive]);
 
+	/** A message, with the page it is written on: the path the recruiter is at, and its job. */
 	async function send(text: string): Promise<boolean> {
-		const message = { id: crypto.randomUUID(), text, jobId };
+		const message = { id: crypto.randomUUID(), text, page: { path, jobId } };
 		setFailure(null);
 		setSent((before) => [...before, { id: message.id, text }]);
 		const done = await safePromise(sendToAgent({ sessionId, message }));
@@ -179,11 +182,8 @@ function lastSeq(events: AgentEvent[]): number {
 	return last.seq;
 }
 
-/** What the page has, with what D1 read since: new events after its own, the jobs as they are. */
+/** What the page has, with what D1 read since: the new events after its own. */
 function joined(before: AgentRead, more: AgentRead): AgentRead {
 	const after = lastSeq(before.events);
-	return {
-		events: [...before.events, ...more.events.filter((event) => event.seq > after)],
-		jobs: more.jobs,
-	};
+	return { events: [...before.events, ...more.events.filter((event) => event.seq > after)] };
 }

@@ -1,6 +1,6 @@
 import { condition, log, makeContinueAsNewFunc, uuid4, workflowInfo } from "@temporalio/workflow";
 import { safePromise } from "@xhire/common";
-import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
+import type { AgentBlock, AgentEvent } from "@xhire/db/schemas";
 import { AGENT_CONFIRM_TOOLS, type AgentArgs } from "@xhire/workflows";
 
 import type { ToolOutcome } from "@/activities/agent";
@@ -11,7 +11,7 @@ import {
 	recordUsage,
 	runAgentTool,
 	saveAgentEvents,
-	snapshotJob,
+	viewPage,
 } from "@/workflows/agent/activities";
 import { type AgentRunState, AgentState, type Message } from "@/workflows/agent/state";
 import { turnUsage } from "@/workflows/agent/usage";
@@ -130,25 +130,16 @@ function titleOf({ text }: Message): string {
 }
 
 /**
- * Keeps the messages waiting as the session's next events, each under its own id. A message
- * that came with a job brings it in first, as it is now, when it differs from the last job the
- * session kept: a new job, or the same one changed since.
+ * Keeps the messages waiting as the session's next events, each under its own id, with the page
+ * it was written on in a few words (viewPage): its path, and its job's id, title and status as
+ * they are now. The model reads it before the message; the chat shows none of it.
  */
 async function keepMessages(args: AgentArgs, state: AgentState): Promise<void> {
 	for (const message of state.takeInbox()) {
-		const job = await jobOf(args, message);
-		const events: AgentEvent[] = [];
-		if (job !== null && state.keepsJob(job))
-			events.push(eventOf(args, state, { kind: "job", job }, uuid4()));
-		events.push(eventOf(args, state, { kind: "user-message", text: message.text }, message.id));
-		await saveAgentEvents(events);
+		const page = await viewPage({ session: args, page: message.page });
+		const block: AgentBlock = { kind: "user-message", text: message.text, page };
+		await saveAgentEvents([eventOf(args, state, block, message.id)]);
 	}
-}
-
-/** The job a message came with, as it is now; null for none, or one not the organisation's. */
-async function jobOf(session: AgentArgs, { jobId }: Message): Promise<JobSnapshot | null> {
-	if (jobId === null) return null;
-	return await snapshotJob({ session, jobId });
 }
 
 /** Keeps the blocks as the session's next events, in order. */

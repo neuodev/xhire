@@ -1,14 +1,10 @@
 import { log, setHandler } from "@temporalio/workflow";
-import type { JobSnapshot } from "@xhire/db/schemas";
-import { type AgentInput, AgentInputSchema } from "@xhire/workflows";
+import { type AgentInput, AgentInputSchema, type AgentPage } from "@xhire/workflows";
 
 import { agentSignal } from "@/workflows/agent/signal";
 
-/**
- * A message the recruiter sent, waiting for the agent to read it, with the job they were
- * looking at as they wrote it (null for none).
- */
-export type Message = { id: string; text: string; jobId: string | null };
+/** A message the recruiter sent, waiting for the agent to read it, with the page they wrote on. */
+export type Message = { id: string; text: string; page: AgentPage };
 
 /**
  * What a run hands the next at continue-as-new: plain data, no methods, rebuilt into an
@@ -19,8 +15,6 @@ export type AgentRunState = {
 	seq: number;
 	/** Whether the session has its title. */
 	named: boolean;
-	/** The last job the session kept, as it was then; null before the first. */
-	job: JobSnapshot | null;
 	/** The messages waiting to be read, oldest first. */
 	inbox: Message[];
 	/** The ids of the messages taken, so one sent twice is taken once. */
@@ -33,12 +27,10 @@ export type AgentRunState = {
  * decision.
  *
  *   const state = AgentState.initial();
- *   state.opened({ seq: 4, named: true, job: null });
- *   state.receive({ kind: "message", id, text: "Publish it", jobId });  // true: waiting
- *   state.receive({ kind: "message", id, text: "Publish it", jobId });  // false: taken already
- *   state.takeInbox();                       // [{ id, text: "Publish it", jobId }]
- *   state.keepsJob(snapshot);                // true: the first job the session sees
- *   state.keepsJob(snapshot);                // false: the same job, unchanged
+ *   state.opened({ seq: 4, named: true });
+ *   state.receive({ kind: "message", id, text: "Publish it", page });  // true: waiting
+ *   state.receive({ kind: "message", id, text: "Publish it", page });  // false: taken already
+ *   state.takeInbox();                       // [{ id, text: "Publish it", page }]
  *   state.awaitDecision("toolu_01");
  *   state.receive({ kind: "decision", callId: "toolu_01", approved: true });  // true
  *   state.takeDecision();                    // true: approved
@@ -47,7 +39,6 @@ export type AgentRunState = {
 export class AgentState {
 	private seqNow: number;
 	private isNamed: boolean;
-	private job: JobSnapshot | null;
 	private inbox: Message[];
 	private readonly taken: Set<string>;
 	/** The tool call waiting for the recruiter, and their decision once it comes; null for none. */
@@ -56,14 +47,13 @@ export class AgentState {
 	private constructor(data: AgentRunState) {
 		this.seqNow = data.seq;
 		this.isNamed = data.named;
-		this.job = data.job;
 		this.inbox = [...data.inbox];
 		this.taken = new Set(data.taken);
 	}
 
 	/** A new run's state, before it has read where the session stands (`opened`). */
 	static initial(): AgentState {
-		return new AgentState({ seq: 0, named: false, job: null, inbox: [], taken: [] });
+		return new AgentState({ seq: 0, named: false, inbox: [], taken: [] });
 	}
 
 	/** The state a previous run handed on. */
@@ -76,17 +66,15 @@ export class AgentState {
 		return {
 			seq: this.seqNow,
 			named: this.isNamed,
-			job: this.job,
 			inbox: [...this.inbox],
 			taken: [...this.taken],
 		};
 	}
 
 	/** Where the session stands in D1, as the run found it on start. */
-	opened({ seq, named, job }: { seq: number; named: boolean; job: JobSnapshot | null }): void {
+	opened({ seq, named }: { seq: number; named: boolean }): void {
 		this.seqNow = seq;
 		this.isNamed = named;
-		this.job = job;
 	}
 
 	/**
@@ -116,7 +104,7 @@ export class AgentState {
 			case "message":
 				if (this.taken.has(input.id)) return false;
 				this.taken.add(input.id);
-				this.inbox.push({ id: input.id, text: input.text, jobId: input.jobId });
+				this.inbox.push({ id: input.id, text: input.text, page: input.page });
 				return true;
 			case "decision":
 				if (this.awaiting?.callId !== input.callId || this.awaiting.approved !== null) return false;
@@ -140,17 +128,6 @@ export class AgentState {
 		const messages = this.inbox;
 		this.inbox = [];
 		return messages;
-	}
-
-	/**
-	 * Whether the session should keep this job, as it is now, and notes it as kept: only when it
-	 * differs from the last one kept, so a recruiter writing on the same page, the job unchanged,
-	 * does not repeat it; a change to it, or another job, is kept again.
-	 */
-	keepsJob(snapshot: JobSnapshot): boolean {
-		if (JSON.stringify(snapshot) === JSON.stringify(this.job)) return false;
-		this.job = snapshot;
-		return true;
 	}
 
 	/** Whether the session has its title. */

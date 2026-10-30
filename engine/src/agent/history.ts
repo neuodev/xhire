@@ -4,7 +4,7 @@ import type {
 	MessageParam,
 	ToolResultBlockParam,
 } from "@anthropic-ai/sdk/resources/messages";
-import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
+import type { AgentBlock, AgentEvent, JobSnapshot, ViewedPage } from "@xhire/db/schemas";
 import { z } from "zod";
 
 /**
@@ -28,7 +28,8 @@ const INTERRUPTED = "The call was interrupted before it ran; nothing was done.";
 /**
  * The conversation as the model reads it, from the session's events in order. A run of
  * assistant-side blocks (thinking, text, tool calls) is one assistant message, and a run of the
- * recruiter's (the jobs they bring in, their messages, tool results) one user message. Decisions
+ * recruiter's (each message after our note of the page it was written on, tool results) one user
+ * message. Decisions
  * are not shown, as the result of a refused call says it; nor are errors, which are the page's to
  * word. A call with no result (its run stopped before it ran) is answered as interrupted, as the
  * API needs every call answered.
@@ -59,7 +60,7 @@ export function historyOf(events: readonly AgentEvent[]): MessageParam[] {
 		const said = spoken(block);
 		if (said === null) continue;
 		if (said.role === "user") answerInterrupted();
-		add(said.role, said.param);
+		for (const param of [...said.before, said.param]) add(said.role, param);
 		if (block.kind === "tool-call" && !answered.has(block.callId)) unanswered.push(block.callId);
 	}
 	answerInterrupted();
@@ -67,10 +68,21 @@ export function historyOf(events: readonly AgentEvent[]): MessageParam[] {
 }
 
 /**
- * The block as the Messages API takes it back, and who says it: the recruiter's side (their
- * messages, tool results) or the agent's; null for a decision or an error, the page's alone.
+ * The block as the Messages API takes it back, who says it (the recruiter's side: their
+ * messages, tool results; or the agent's), and what goes before it in the same turn (our note of
+ * the page a message was written on); null for a decision or an error, the page's alone.
  */
-function spoken(block: AgentBlock): { role: Role; param: ContentBlockParam } | null {
+function spoken(
+	block: AgentBlock,
+): { role: Role; param: ContentBlockParam; before: ContentBlockParam[] } | null {
+	const said = spokenAlone(block);
+	if (said === null) return null;
+	if (block.kind !== "user-message" || block.page === undefined) return { ...said, before: [] };
+	return { ...said, before: [{ type: "text", text: onPage(block.page) }] };
+}
+
+/** The block as the Messages API takes it back, and who says it; null for one it never sees. */
+function spokenAlone(block: AgentBlock): { role: Role; param: ContentBlockParam } | null {
 	switch (block.kind) {
 		case "job":
 			return { role: "user", param: { type: "text", text: lookingAt(block.job) } };
@@ -112,8 +124,28 @@ function spoken(block: AgentBlock): { role: Role; param: ContentBlockParam } | n
 }
 
 /**
- * A job the recruiter brought in, as the model reads it: our words, not theirs, so wrapped in
- * CONTEXT_TAG, with the job as it was then, in JSON.
+ * The page a message was written on, as the model reads it before the message: our words, not
+ * the recruiter's, so wrapped in CONTEXT_TAG; one line, tight, as it comes with every message.
+ * The job's id is there for the tools; get-job reads the job whole when the model needs it.
+ *   <xhire-context>The recruiter wrote this on /r/jobs/d20d…/assessment, the page of the job
+ *   "Senior Software Engineer" (id d20d…, draft).</xhire-context>
+ *   <xhire-context>The recruiter wrote this on /r/billing.</xhire-context>
+ */
+function onPage({ path, job }: ViewedPage): string {
+	const about = job === null ? "" : `, the page of ${jobNamed(job)} (id ${job.id}, ${job.status})`;
+	return `<${CONTEXT_TAG}>The recruiter wrote this on ${path}${about}.</${CONTEXT_TAG}>`;
+}
+
+/** A job by its title, as a sentence names it; an untitled draft as one. */
+function jobNamed(job: { role: string | null }): string {
+	if (job.role === null) return "an untitled job";
+	return `the job ${JSON.stringify(job.role)}`;
+}
+
+/**
+ * A job the recruiter brought in, as the model reads it, in a session kept before messages carried
+ * their page: our words, not theirs, so wrapped in CONTEXT_TAG, with the job as it was then, in
+ * JSON.
  *
  *   <xhire-context>The recruiter is looking at this job; "this job" means it. As it was when
  *   they wrote: {"id":"…","status":"draft","role":"Staff Engineer",…}</xhire-context>

@@ -8,6 +8,7 @@ import {
 	AgentInputSchema,
 	agentWorkflowId,
 	MAX_MESSAGE_LENGTH,
+	MAX_PATH_LENGTH,
 } from "@/agent";
 
 const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
@@ -33,7 +34,8 @@ describe("the agent workflow", () => {
 	});
 
 	it("takes a message under its own id, trimmed, and never an empty or endless one", () => {
-		const message = { kind: "message", id: sessionId, text: "  Publish it ", jobId: null };
+		const page = { path: "/r/agent", jobId: null };
+		const message = { kind: "message", id: sessionId, text: "  Publish it ", page };
 
 		expect(AGENT_SIGNAL).toBe("agent-input");
 		expect(AgentInputSchema.parse(message)).toEqual({ ...message, text: "Publish it" });
@@ -42,12 +44,19 @@ describe("the agent workflow", () => {
 		expect(AgentInputSchema.safeParse({ ...message, text: endless }).success).toBe(false);
 	});
 
-	it("takes the job the recruiter was looking at with their message", () => {
+	it("takes the page the recruiter wrote on, and the job it is about", () => {
 		const jobId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
-		const message = { kind: "message", id: sessionId, text: "Publish this job", jobId };
+		const page = { path: `/r/jobs/${jobId}`, jobId };
+		const message = { kind: "message", id: sessionId, text: "Publish this job", page };
+		const onPage = (changes: object) => ({ ...message, page: { ...page, ...changes } });
 
 		expect(AgentInputSchema.parse(message)).toEqual(message);
-		expect(AgentInputSchema.safeParse({ ...message, jobId: "1" }).success).toBe(false);
+		expect(AgentInputSchema.safeParse(onPage({ jobId: "1" })).success).toBe(false);
+		expect(AgentInputSchema.safeParse(onPage({ path: "r/jobs" })).success).toBe(false);
+		expect(
+			AgentInputSchema.safeParse(onPage({ path: `/${"a".repeat(MAX_PATH_LENGTH)}` })).success,
+		).toBe(false);
+		expect(AgentInputSchema.safeParse({ ...message, page: undefined, jobId }).success).toBe(false);
 	});
 
 	it("takes a decision on a tool call", () => {

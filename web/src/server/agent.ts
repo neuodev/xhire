@@ -4,10 +4,8 @@ import {
 	type AgentEvent,
 	type AgentSession,
 	CursorSchema,
-	type JobSnapshot,
 	models,
 	type Page,
-	toJobSnapshot,
 } from "@xhire/db/worker";
 import { type AgentArgs, AgentMessageSchema } from "@xhire/workflows";
 import { AgentStream } from "@xhire/workflows/client";
@@ -19,7 +17,6 @@ import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 import { toLocale } from "@/i18n/config";
 import { bucket, listAll } from "@/server/bucket";
-import { jobLink } from "@/server/links";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -29,7 +26,7 @@ import { workflows } from "@/server/workflows";
  * can call, so each re-checks the recruiter and finds the session among their own.
  */
 
-/** What the recruiter writes to a session: its id, and the job they are looking at, if any. */
+/** What the recruiter writes to a session: its id, and the message with the page it is from. */
 const MessageSchema = z.strictObject({
 	sessionId: z.uuid(),
 	message: AgentMessageSchema,
@@ -38,13 +35,14 @@ const MessageSchema = z.strictObject({
 /**
  * Hands the recruiter's message to the session, starting it when it is new: the page makes a new
  * session's id, so the first message opens it. Safe to send again (a retried request): the
- * session takes a message once, by its id. A job that is not their organization's is not found.
+ * session takes a message once, by its id. A page's job that is not their organization's is not
+ * found.
  */
 export async function sendToAgent(input: z.input<typeof MessageSchema>): Promise<void> {
 	const recruiter = await requireRecruiter();
 	const { sessionId, message } = MessageSchema.parse(input);
-	if (message.jobId !== null && (await models.jobs.get(recruiter.orgId, message.jobId)) === null)
-		notFound();
+	const { jobId } = message.page;
+	if (jobId !== null && (await models.jobs.get(recruiter.orgId, jobId)) === null) notFound();
 	await models.agents.open({ id: sessionId, ...recruiter, createdAt: Date.now() });
 	await findSession(recruiter, sessionId);
 	await workflows().agent.send(await argsOf(recruiter, sessionId), { kind: "message", ...message });
@@ -98,38 +96,15 @@ export async function latestAgentSession(): Promise<{ id: string; read: AgentRea
 
 /**
  * What the page reads of a session: its events after the one at `after` (0 for all of them), in
- * order, and every job the session brought in as it is now (null once the organization has no
- * such job), for the page to mark a job card whose job has changed since. Read when the page
- * opens, and each time the stream says more were saved.
+ * order. Read when the page opens, and each time the stream says more were saved.
  */
-export type AgentRead = { events: AgentEvent[]; jobs: Record<string, JobSnapshot | null> };
+export type AgentRead = { events: AgentEvent[] };
 
 export async function readAgent(sessionId: string, after: number): Promise<AgentRead> {
 	const recruiter = await requireRecruiter();
 	await findSession(recruiter, z.uuid().parse(sessionId));
 	const from = z.int().nonnegative().parse(after);
-	const events = await models.agents.events({ sessionId, after: 0 });
-	const ids = new Set(events.flatMap(({ block }) => (block.kind === "job" ? [block.job.id] : [])));
-	const jobs = await Promise.all(
-		[...ids].map(
-			async (id): Promise<[string, JobSnapshot | null]> => [id, await currentJob(recruiter, id)],
-		),
-	);
-	return { events: events.filter((event) => event.seq > from), jobs: Object.fromEntries(jobs) };
-}
-
-/**
- * The organization's job as it is now, as a job block keeps it (the engine's jobSnapshot, the
- * same way); null when it has none.
- */
-async function currentJob({ orgId }: Recruiter, jobId: string): Promise<JobSnapshot | null> {
-	const [job, budget] = await Promise.all([
-		models.jobs.details(orgId, jobId),
-		models.budgets.get(orgId, jobId),
-	]);
-	if (job === null || budget === null) return null;
-	const link = job.status === "draft" ? null : jobLink(job.code);
-	return toJobSnapshot({ job, caps: budget.caps, link });
+	return { events: await models.agents.events({ sessionId, after: from }) };
 }
 
 /**

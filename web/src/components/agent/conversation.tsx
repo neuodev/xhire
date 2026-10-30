@@ -12,7 +12,6 @@ import {
 	useConversation,
 } from "@/components/agent/context";
 import { type Item, itemsOf, phaseOf } from "@/components/agent/items";
-import { JobCard } from "@/components/agent/job";
 import { ErrorNote, Reply, Thought, UserMessage } from "@/components/agent/message";
 import { ToolCall } from "@/components/agent/tool";
 import { Skeleton } from "@/components/common/skeleton";
@@ -25,8 +24,9 @@ import type { AgentRead } from "@/server/agent";
  * A session with our agent, embeddable anywhere (its page, and a job's): the conversation as a
  * quiet column, as Linear lays out its agent's, then the box to write in, pinned under it. The
  * recruiter's messages sit on soft grey blocks at the end of the line; the agent's replies run
- * across the column, its thinking folded under a line, its tool calls worded as sentences, and
- * the jobs the recruiter brought in shown as cards. It grows to fill the space it is put in.
+ * across the column, its thinking folded under a line, its tool calls worded as sentences. The
+ * page each message was written on goes to the agent with it, and shows nowhere. It grows to fill
+ * the space it is put in.
  *
  * `initial` is what D1 had as the page rendered: null for a session its first message starts,
  * which shows `empty` until then. `jobId` is the job the page is about, sent with every message
@@ -110,13 +110,17 @@ function Timeline() {
 }
 
 /**
- * How far the conversation has grown: its items, and the text of the last one, which grows as
- * it is written.
+ * How far the conversation has grown, so each new thing in it counts: its items; each call's
+ * result and decision, which come into an item already there (a diff, the approve and decline
+ * card answered); and the text of the last item, which grows as it is written.
+ *   [user, call with result, reply "Done" being written] → 3 + 1 + 4 = 8
  */
 function sizeOf(items: Item[]): number {
+	const answered = items.filter((item) => item.kind === "tool" && item.result !== null).length;
+	const decided = items.filter((item) => item.kind === "tool" && item.decision !== null).length;
 	const last = items.at(-1);
-	if (last === undefined || !("text" in last)) return items.length;
-	return items.length + last.text.length;
+	const writing = last !== undefined && "text" in last ? last.text.length : 0;
+	return items.length + answered + decided + writing;
 }
 
 /**
@@ -129,7 +133,6 @@ function sentOf(items: Item[]): number {
 
 /** One item of the conversation, drawn as its kind is. */
 function Entry({ item }: { item: Item }) {
-	if (item.kind === "job") return <JobCard job={item.job} />;
 	if (item.kind === "user") return <UserMessage text={item.text} pending={item.pending} />;
 	if (item.kind === "reply") return <Reply text={item.text} />;
 	if (item.kind === "thought") return <Thought text={item.text} writing={item.writing} />;

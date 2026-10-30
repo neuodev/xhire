@@ -252,9 +252,8 @@ export function missingOf(call: Call): string[] {
 }
 
 /**
- * The title of every job the conversation knows, by id (null for an untitled draft): from its
- * job cards, and what its calls returned. Later wins: a call that renamed a job shows its new
- * title from then on.
+ * The title of every job the conversation knows, by id (null for an untitled draft): from what
+ * its calls returned. Later wins: a call that renamed a job shows its new title from then on.
  */
 export function titlesOf(items: Item[]): Map<string, string | null> {
 	return new Map(items.flatMap(titled));
@@ -272,11 +271,8 @@ const ListedJobsSchema = z.union([
 	z.array(ListedJobSchema),
 ]);
 
-/**
- * The jobs an item names, with their titles: a job card's, a call's job, or the jobs it listed.
- */
+/** The jobs an item names, with their titles: a call's job, or the jobs it listed. */
 function titled(item: Item): [string, string | null][] {
-	if (item.kind === "job") return [[item.job.id, item.job.role]];
 	if (item.kind !== "tool") return [];
 	const job = jobOf(item);
 	if (job !== null) return [[job.id, job.role]];
