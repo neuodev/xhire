@@ -6,11 +6,16 @@ import { type RefObject, useEffect, useRef } from "react";
 const FOLLOW_WITHIN_PX = 120;
 
 /**
- * Keeps the end of a growing column in view, as a chat does: each time `size` changes (a new
- * message, a reply growing as it is written), the box it scrolls in (a page's panel, the agent's
- * floating card) scrolls to `end`, unless the reader has scrolled up to read; back at the bottom,
- * it follows again. Each time `sent` changes (the reader sent a message), it follows again
- * wherever they were: what they wrote, and the answer on its way, are what they want to see.
+ * Keeps the end of a growing column in view, as a chat does. Each time `size` changes (a new
+ * message, a reply growing as it is written, a tool's result coming in), the box the column
+ * scrolls in (the agent's page, its panel) scrolls to its very bottom, unless the reader has
+ * scrolled up to read: then nothing moves them, until they scroll back to the bottom, or send a
+ * message (`sent` changes), when it follows again, as what they wrote and the answer on its way
+ * are what they want to see.
+ *
+ * It scrolls the box to its bottom, not `end` into view: the box also holds what is pinned under
+ * the column (the composer, sticky at its bottom), which would cover the last lines of a column
+ * scrolled only as far as `end`.
  */
 export function useFollow({
 	end,
@@ -46,8 +51,12 @@ export function useFollow({
 		following.current = true;
 	}, [sent]);
 
+	/** Something new: to the box's bottom, while following. */
 	useEffect(() => {
-		if (size > 0 && following.current) end.current?.scrollIntoView({ block: "end" });
+		if (size === 0 || !following.current) return;
+		const container = scrollingBox(end.current);
+		if (container === null) return;
+		container.scrollTo({ top: container.scrollHeight });
 	}, [end, size]);
 }
 
