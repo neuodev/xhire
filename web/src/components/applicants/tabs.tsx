@@ -72,9 +72,16 @@ function End({ children }: { children: ReactNode }) {
 
 /**
  * The tabs while their page loads, drawn as they are: their labels as they will show, the
- * applicants' count, not known yet, as a skeleton.
+ * applicants' count, not known yet, as a skeleton; on the applicants' tab, the search field at
+ * the bar's end (`search`), as wide as FindField (224px).
  */
-export function JobTabsSkeleton({ current }: { current: "overview" | "applicants" }) {
+export function JobTabsSkeleton({
+	current,
+	search = false,
+}: {
+	current: "overview" | "applicants";
+	search?: boolean;
+}) {
 	const t = useTranslations("applicants.tabs");
 	return (
 		<div aria-hidden className={BAR}>
@@ -87,8 +94,15 @@ export function JobTabsSkeleton({ current }: { current: "overview" | "applicants
 					<Skeleton className="h-3 w-4" />
 				</span>
 			</span>
+			<SearchSkeleton show={search} />
 		</div>
 	);
+}
+
+/** The search field at the bar's end while the page loads; none without one. */
+function SearchSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return <Skeleton className="ms-auto h-7 w-56 rounded-[8px]" />;
 }
 
 /**

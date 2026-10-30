@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/common/button";
-import { Skeleton } from "@/components/common/skeleton";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { PUBLICATION, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 
@@ -198,34 +198,125 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
 }
 
 /**
- * A list in its shape while it loads: its chips' bar when it has one (a key per chip), its group
- * row unless it has none (`header`, false for the jobs, which page in and so count nothing), and a
- * placeholder row per key of `rows`; `label` says it loads, to screen readers only.
+ * The parts a list's row is made of, each drawn as its row draws it, in the row's order:
+ *   icon        a status's 16px icon, or a dot
+ *   avatar      a person's 18px photo
+ *   number      a question's number, in its 40px column
+ *   name        the row's title
+ *   details     its line of grey, taking the room left
+ *   skills      three skills' labels, from md up
+ *   salary      the salary asked for, from sm up
+ *   difficulty  a question's difficulty column
+ *   who         who did it: an avatar
+ *   date        a day, short
+ *   time        a day and its time
+ */
+type RowPart =
+	| "icon"
+	| "avatar"
+	| "number"
+	| "name"
+	| "details"
+	| "skills"
+	| "salary"
+	| "difficulty"
+	| "who"
+	| "date"
+	| "time";
+
+/**
+ * Each part's skeleton in the row at `index`; `details` takes the room left, so the parts after it
+ * sit at the end. What is text (a name, a line, a salary, skills) is as wide as the row's place
+ * makes it (varied), so the rows are as uneven as the text they stand for; what is fixed (an icon,
+ * a date) is the same in every row.
+ */
+const ROW_PARTS: Record<RowPart, (props: { index: number }) => ReactNode> = {
+	icon: () => <Skeleton className="size-4 shrink-0 rounded-full" />,
+	avatar: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,
+	number: () => (
+		<span className="w-10 shrink-0">
+			<Skeleton className="h-3 w-6" />
+		</span>
+	),
+	name: ({ index }) => (
+		<Skeleton className="h-3.5 shrink-0" width={varied(index, { min: 7, max: 13, unit: "rem" })} />
+	),
+	details: ({ index }) => (
+		<span className="me-auto flex min-w-0 flex-1">
+			<Skeleton className="h-3" width={varied(index + 2, { min: 35, max: 85, unit: "%" })} />
+		</span>
+	),
+	skills: ({ index }) => (
+		<span className="hidden shrink-0 items-center gap-1 md:flex">
+			<Skeleton className="h-5" width={varied(index, { min: 3, max: 5, unit: "rem" })} />
+			<Skeleton className="h-5" width={varied(index + 1, { min: 3, max: 5, unit: "rem" })} />
+			<Skeleton className="h-5" width={varied(index + 2, { min: 3, max: 5, unit: "rem" })} />
+		</span>
+	),
+	salary: ({ index }) => (
+		<span className="hidden shrink-0 sm:block">
+			<Skeleton className="h-3" width={varied(index, { min: 5, max: 7, unit: "rem" })} />
+		</span>
+	),
+	difficulty: () => <Skeleton className="h-3 w-20 shrink-0" />,
+	who: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,
+	date: () => <Skeleton className="h-3 w-12 shrink-0" />,
+	time: () => <Skeleton className="h-3 w-28 shrink-0" />,
+};
+
+/** A row's parts when its list names none: an icon, its name and line, its date at the end. */
+const DEFAULT_ROW: readonly RowPart[] = ["icon", "name", "details", "date"];
+
+/**
+ * A list in its shape while it loads: its chips' bar when it has one (a key per chip), with a
+ * select per key of `filters` at its end; its group row unless it has none (`header`, false for
+ * the jobs, which page in and so count nothing); a placeholder row per key of `rows`, made of the
+ * row's parts (`row`, its icon, name, line and date by default); then its paging, when it always
+ * has some (`paging`). `label` says it loads, to screen readers only.
  *   <ListSkeleton chips={["all", "draft"]} rows={["one", "two"]} label="Loading the posts" />
- *   <ListSkeleton header={false} rows={["one", "two"]} label="Loading the jobs" />
+ *   <ListSkeleton header={false} row={["name", "details", "date"]} rows={["one"]} label="…" />
  */
 export function ListSkeleton({
 	chips,
+	filters = [],
 	header = true,
+	row = DEFAULT_ROW,
 	rows,
+	paging = false,
 	label,
 }: {
 	chips?: string[];
+	filters?: string[];
 	header?: boolean;
+	row?: readonly RowPart[];
 	rows: string[];
+	paging?: boolean;
 	label: string;
 }) {
 	return (
 		<section role="status" className="flex flex-col">
 			<span className="sr-only">{label}</span>
-			<ChipsSkeleton chips={chips} />
+			<ChipsSkeleton chips={chips} filters={filters} />
 			<HeaderSkeleton show={header} />
 			<ListRows>
-				{rows.map((row) => (
-					<RowSkeleton key={row} />
+				{rows.map((key, index) => (
+					<RowSkeleton key={key} parts={row} index={index} />
 				))}
 			</ListRows>
+			<PagingSkeleton show={paging} />
 		</section>
+	);
+}
+
+/** The paging under the rows while they load: the page's place between its two arrows. */
+function PagingSkeleton({ show }: { show: boolean }) {
+	if (!show) return null;
+	return (
+		<div className="flex items-center justify-center gap-2 border-t border-hairline px-6 py-3">
+			<Skeleton className="size-7 rounded-full" />
+			<Skeleton className="h-3 w-20" />
+			<Skeleton className="size-7 rounded-full" />
+		</div>
 	);
 }
 
@@ -240,28 +331,45 @@ function HeaderSkeleton({ show }: { show: boolean }) {
 	);
 }
 
-/** The bar of chips while it loads; none for a list without one. */
-function ChipsSkeleton({ chips }: { chips: string[] | undefined }) {
+/**
+ * The bar of chips while it loads, then its selects at the end (a list's filters, 30px high as a
+ * select is); none for a list without one.
+ */
+function ChipsSkeleton({ chips, filters }: { chips: string[] | undefined; filters: string[] }) {
 	if (chips === undefined) return null;
 	return (
 		<ListBar>
-			{chips.map((chip) => (
-				<Skeleton key={chip} className="h-7 w-20 rounded-pill" />
+			{chips.map((chip, index) => (
+				<Skeleton
+					key={chip}
+					className="h-7 rounded-pill"
+					width={varied(index, { min: 3.5, max: 6, unit: "rem" })}
+				/>
 			))}
+			<span className="ms-auto flex items-center gap-2">
+				{filters.map((filter) => (
+					<Skeleton key={filter} className="h-7.5 w-36 rounded-[8px]" />
+				))}
+			</span>
 		</ListBar>
 	);
 }
 
-/** One row while it loads: its icon, its name and a line of grey, and its date at the end. */
-function RowSkeleton() {
+/** The row at `index` while it loads: each of its parts, in order (ROW_PARTS). */
+function RowSkeleton({ parts, index }: { parts: readonly RowPart[]; index: number }) {
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
-			<Skeleton className="size-4 rounded-full" />
-			<Skeleton className="h-3.5 w-48" />
-			<Skeleton className="h-3 w-64" />
-			<Skeleton className="ms-auto h-3 w-12" />
+			{parts.map((part) => (
+				<RowPartSkeleton key={part} part={part} index={index} />
+			))}
 		</li>
 	);
+}
+
+/** One part of the row at `index` while it loads. */
+function RowPartSkeleton({ part, index }: { part: RowPart; index: number }) {
+	const Part = ROW_PARTS[part];
+	return <Part index={index} />;
 }
 
 /** What a list says while it holds nothing: a line, centred, in grey. */

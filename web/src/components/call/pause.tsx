@@ -75,8 +75,8 @@ function Cover({ left }: { left: number }) {
 				drawing={<Picture problem={problem} />}
 				actions={
 					<>
-						<Button size="lg" track="resume-camera" disabled={turning} onClick={turnOn}>
-							<Video className="size-5" aria-hidden />
+						<Button track="resume-camera" disabled={turning} onClick={turnOn}>
+							<Video className="size-4" aria-hidden />
 							{t("resume")}
 						</Button>
 						<p className="text-body-sm text-mute">{t("ends", { time: clock(left) })}</p>

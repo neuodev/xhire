@@ -160,8 +160,8 @@ function PhotoSkeleton({ look }: { look: PhotoLook }) {
 	return (
 		<div role="status" className="flex items-center gap-3">
 			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className={`${PHOTO_SIZES[look].className} rounded-full!`} />
-			<Skeleton className="h-7 w-28 rounded-pill!" />
+			<Skeleton className={`${PHOTO_SIZES[look].className} rounded-full`} />
+			<Skeleton className="h-7 w-28 rounded-pill" />
 		</div>
 	);
 }

@@ -1,16 +1,38 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { DocumentSkeleton } from "@/components/common/document";
-
-/** The properties beside a job's text, by their names in job.form. */
-const PROPERTIES = ["seniority", "employmentType", "workplace", "location"] as const;
+import { DocumentSkeleton, type LoadingProperty } from "@/components/common/document";
 
 /**
- * A job while it loads, draft or published: its document, its properties' labels beside it.
- * `header` is a new draft's steps.
+ * The "Properties" card's labels beside a job's text, by their names in job.form, as each kind's
+ * page lists them: a draft's form (jobs/form.tsx), and a published job, its status first
+ * (jobs/overview.tsx).
  */
-export function JobSkeleton({ header }: { header?: ReactNode }) {
+const PROPERTIES = {
+	draft: ["seniority", "employmentType", "workplace", "location"],
+	published: ["status", "seniority", "employmentType", "workplace", "location"],
+} as const;
+
+/**
+ * A job while it loads, in its page's shape: its document, and beside it its properties' cards,
+ * as a draft's form lays them out (`kind` "draft") or a published job's page: "Properties", then
+ * its skills as chips, then, on a draft, its budget. `header` is a draft's steps.
+ */
+export function JobSkeleton({
+	kind,
+	header,
+}: {
+	kind: keyof typeof PROPERTIES;
+	header?: ReactNode;
+}) {
 	const t = useTranslations("job.form");
-	return <DocumentSkeleton header={header} properties={PROPERTIES.map((name) => t(name))} />;
+	const skills: LoadingProperty[] = [{ label: t("skills"), value: "chips" }];
+	const cards = kind === "draft" ? [skills, [t("budget")]] : [skills];
+	return (
+		<DocumentSkeleton
+			header={header}
+			properties={PROPERTIES[kind].map((name) => t(name))}
+			cards={cards}
+		/>
+	);
 }

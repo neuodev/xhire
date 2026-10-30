@@ -8,6 +8,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { Button } from "@/components/common/button";
 import { Hint } from "@/components/common/hint";
 import { textSide } from "@/components/common/saving";
+import { Skeleton } from "@/components/common/skeleton";
 import { Tooltip } from "@/components/common/tooltip";
 import { useGrow } from "@/hooks/grow";
 
@@ -111,6 +112,27 @@ function CheckEditor({
 				label={t("add")}
 			/>
 			<RubricError message={error} />
+		</RubricSection>
+	);
+}
+
+/** Keys for the checks the rubric's skeleton draws, as many as a short rubric has. */
+const CHECK_SKELETONS = ["one", "two", "three"];
+
+/**
+ * The rubric while its assessment loads, in its editor's shape: its heading and description, known
+ * before anything is read, then its well with a check's line in each row.
+ */
+export function RubricSkeleton() {
+	return (
+		<RubricSection>
+			<div aria-hidden className={WELL}>
+				{CHECK_SKELETONS.map((check) => (
+					<div key={check} className="px-1.5 py-2">
+						<Skeleton className="h-4 w-4/5" />
+					</div>
+				))}
+			</div>
 		</RubricSection>
 	);
 }

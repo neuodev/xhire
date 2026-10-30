@@ -11,14 +11,21 @@ const ROWS = ["one", "two", "three", "four", "five", "six"];
 
 /**
  * The open jobs while they load, in the page's shape: the navbar, the bar of filter chips, then
- * the list's lines, with no group row, as the list has none.
+ * the list's lines as an opening's is (its role, basics and skills, its day; no icon), with no
+ * group row, as the list has none.
  */
 export default function Loading() {
 	const t = useTranslations("openings");
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
-			<ListSkeleton chips={CHIPS} header={false} rows={ROWS} label={t("loading")} />
+			<ListSkeleton
+				chips={CHIPS}
+				header={false}
+				row={["name", "details", "skills", "date"]}
+				rows={ROWS}
+				label={t("loading")}
+			/>
 		</>
 	);
 }

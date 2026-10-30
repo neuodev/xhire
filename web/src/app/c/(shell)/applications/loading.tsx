@@ -8,14 +8,20 @@ const ROWS = ["one", "two", "three"];
 
 /**
  * The candidate's applications while they load, in the page's shape: the navbar, then the
- * list's lines, with no group row, as the list has none.
+ * list's lines as an application's is (the job, its basics, the day they applied; no icon), with
+ * no group row, as the list has none.
  */
 export default function Loading() {
 	const t = useTranslations("applications");
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
-			<ListSkeleton header={false} rows={ROWS} label={t("loading")} />
+			<ListSkeleton
+				header={false}
+				row={["name", "details", "date"]}
+				rows={ROWS}
+				label={t("loading")}
+			/>
 		</>
 	);
 }
