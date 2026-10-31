@@ -71,14 +71,17 @@ function Feed() {
 	return <VideoTrack trackRef={cameraTrack} className={MIRRORED} />;
 }
 
-/** The lobby's camera, mirrored as a mirror shows a face, with the user's voice in the corner. */
-export function Preview({ camera, speaking }: { camera: LocalVideoTrack; speaking: boolean }) {
+/**
+ * The lobby's camera, mirrored as a mirror shows a face. It shows no voice badge: before the call
+ * there is only the browser's raw mic level, which room noise sets off, and in the call LiveKit's
+ * server says who speaks.
+ */
+export function Preview({ camera }: { camera: LocalVideoTrack }) {
 	const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 	useAttached(camera, video);
 	return (
 		<div className="relative aspect-video w-full overflow-hidden rounded-lg border border-hairline bg-canvas-elevated">
 			<video ref={setVideo} muted playsInline className={MIRRORED} />
-			<Voice speaking={speaking} />
 		</div>
 	);
 }

@@ -94,7 +94,7 @@ function Ready({ title, task, room, tracks, join }: Omit<Props, "userAgent"> & {
 	return (
 		<Shell>
 			<div className="flex flex-col gap-3">
-				<Preview camera={tracks.camera} speaking={voice.speaking} />
+				<Preview camera={tracks.camera} />
 				<Pickers tracks={tracks} room={room} />
 			</div>
 			<Panel title={title} room={room} voice={voice} join={() => join(tracks)} />
