@@ -15,6 +15,15 @@ import { Input } from "@/components/common/input";
 import { submitAssessment } from "@/server/assessments/submissions";
 import type { RepositoryProblem } from "@/server/repository";
 
+/** Each refusal's message, in errors, by why the repository was refused or that it failed. */
+const ERRORS = {
+	invalid: "invalid",
+	"not-found": "notFound",
+	"too-large": "tooLarge",
+	limited: "limited",
+	failed: "failed",
+} as const satisfies Record<RepositoryProblem | "failed", string>;
+
 /**
  * The repository the candidate submits for their assessment, then "Submit". It is checked as it
  * is submitted (see submitAssessment), showing why it was refused, or that it failed, to submit
@@ -40,7 +49,8 @@ export function SubmitForm({ applicationId }: { applicationId: string }) {
 		setSubmitting(false);
 	}
 
-	const error = problem === null ? undefined : t(`errors.${problem}`, { max: MAX_REPOSITORY_MB });
+	const error =
+		problem === null ? undefined : t(`errors.${ERRORS[problem]}`, { max: MAX_REPOSITORY_MB });
 	return (
 		<Form onSubmit={submit} noValidate busy={submitting} className="flex flex-col">
 			<Field id="repository" label={t("label")} hint={<Rules />} error={error}>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { file, files, pageUrl, rawUrl } from "@/github";
+import { file, files, pageUrl, rawUrl, refusal, repository } from "@/github";
 
 const doocs = { owner: "doocs", repo: "leetcode", branch: "main" };
 
@@ -81,6 +81,67 @@ describe("file", () => {
 		respond(404, "404: Not Found");
 
 		await expect(file({ ...doocs, path: "missing.md" })).rejects.toThrow("HTTP 404");
+	});
+});
+
+/** The repository a candidate submits, read with our token. */
+const rateLimiter = { owner: "galal", repo: "rate-limiter", token: "github-token" };
+
+/** A public repository's size, in KB as GitHub counts it: 1.7 MB. */
+const SMALL_KB = 1700;
+
+/** GitHub answers the next request with `body` as JSON, at `status`, with `headers`. */
+function answer(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
+	return vi
+		.spyOn(globalThis, "fetch")
+		.mockResolvedValueOnce(Response.json(body, { status, headers }));
+}
+
+describe("repository", () => {
+	it("reads a repository's privacy and size, with our token", async () => {
+		const fetch = answer(200, { private: false, size: SMALL_KB, name: "rate-limiter" });
+
+		expect(await repository(rateLimiter)).toEqual({
+			kind: "found",
+			private: false,
+			size: SMALL_KB,
+		});
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe("https://api.github.com/repos/galal/rate-limiter");
+		expect(new Headers(init?.headers).get("authorization")).toContain("github-token");
+	});
+
+	it("answers missing for a repository GitHub does not show, or blocks", async () => {
+		answer(404, { message: "Not Found" });
+		expect(await repository(rateLimiter)).toEqual({ kind: "missing" });
+
+		answer(403, { message: "Repository access blocked" }, { "x-ratelimit-remaining": "4999" });
+		expect(await repository(rateLimiter)).toEqual({ kind: "missing" });
+	});
+
+	it("answers limited over GitHub's rate limit: with Retry-After, no request left, or saying so", async () => {
+		answer(429, {}, { "retry-after": "60" });
+		expect(await repository(rateLimiter)).toEqual({ kind: "limited" });
+
+		answer(403, { message: "API rate limit exceeded" }, { "x-ratelimit-remaining": "0" });
+		expect(await repository(rateLimiter)).toEqual({ kind: "limited" });
+
+		answer(403, { message: "You have exceeded a secondary rate limit" });
+		expect(await repository(rateLimiter)).toEqual({ kind: "limited" });
+	});
+
+	it("throws any other answer, and a request that got none", async () => {
+		answer(500, { message: "Server Error" });
+		await expect(repository(rateLimiter)).rejects.toMatchObject({ status: 500 });
+
+		vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
+		await expect(repository(rateLimiter)).rejects.toThrow("aborted");
+	});
+});
+
+describe("refusal", () => {
+	it("is null for an error Octokit did not throw", () => {
+		expect(refusal(new Error("not GitHub's"))).toBeNull();
 	});
 });
 

@@ -1,5 +1,6 @@
 import { Octokit } from "@octokit/rest";
 import { ApplicationFailure } from "@temporalio/activity";
+import { github } from "@xhire/api";
 import { type AnyQuery, type Reads, safeAsync, type VariablesOf } from "@xhire/common";
 import { z } from "zod";
 
@@ -13,15 +14,6 @@ import { GITHUB_RATE_LIMITED, retryAt } from "@/github/limits";
  * without a token. One query must stay small: GitHub gives up on a query after 10 seconds and
  * answers 502.
  */
-
-/**
- * Octokit's RequestError, thrown for a response that is not 2xx. @octokit/rest does not export
- * the class, so it is read by its shape; z.object, as the error carries more than we read.
- */
-const RequestErrorSchema = z.object({
-	status: z.number(),
-	response: z.object({ headers: z.record(z.string(), z.unknown()) }).optional(),
-});
 
 /**
  * A GraphQL answer: the data, and an error for each field that failed (with its path and
@@ -94,10 +86,9 @@ export async function rest<S extends z.ZodType>(
 ): Promise<z.output<S> | null> {
 	const result = await safeAsync(() => call(octokit()));
 	if (result.errored()) {
-		const error = result.error();
-		const parsed = RequestErrorSchema.safeParse(error);
-		if (parsed.success && MISSING_STATUSES.has(parsed.data.status)) return null;
-		throw rejected(error);
+		const refused = github.refusal(result.error());
+		if (refused !== null && MISSING_STATUSES.has(refused.status)) return null;
+		throw rejected(result.error());
 	}
 	const { data } = result.unwrap();
 	return read(schema, data, "a REST request");
@@ -123,45 +114,22 @@ function octokit(): Octokit {
 }
 
 /**
- * The error the activity throws for a request GitHub refused. A rate limit (`limited`) fails at
- * once with GithubRateLimited, which the workflow waits out (github/limits.ts), rather than being
- * sent again blindly by the activity's retry policy; any other 403 fails too (failure in
- * clients/failure.ts). An error without a status (the network) is thrown as it is.
+ * The error the activity throws for a request GitHub refused. A rate limit (github.isRateLimited)
+ * fails at once with GithubRateLimited, which the workflow waits out (github/limits.ts), rather
+ * than being sent again blindly by the activity's retry policy; any other refusal fails too
+ * (failure in clients/failure.ts). An error that is not Octokit's is thrown as it is.
  */
 function rejected(error: Error): Error {
-	const parsed = RequestErrorSchema.safeParse(error);
-	if (!parsed.success) return error;
-	const { status, response } = parsed.data;
-	const headers = response?.headers;
-	if (headers !== undefined && limited({ status, headers, message: error.message }))
-		return rateLimited({ headers, message: error.message });
+	const refused = github.refusal(error);
+	if (refused === null) return error;
+	if (github.isRateLimited(refused))
+		return rateLimited({ headers: refused.response.headers, message: refused.message });
 	return failure({
 		service: "GitHub",
 		type: "GithubRequestRejected",
-		status,
-		detail: error.message,
+		status: refused.status,
+		detail: refused.message,
 	});
-}
-
-/** The statuses GitHub refuses a rate-limited request with. */
-const LIMITED_STATUSES = new Set([403, 429]);
-
-/**
- * Whether GitHub refused the request for its rate limit: a 403 or 429 with Retry-After, or with
- * no request left, or saying so (a secondary limit may come with neither header).
- */
-function limited({
-	status,
-	headers,
-	message,
-}: {
-	status: number;
-	headers: Headers;
-	message: string;
-}): boolean {
-	if (!LIMITED_STATUSES.has(status)) return false;
-	if (headers["retry-after"] !== undefined || headers["x-ratelimit-remaining"] === "0") return true;
-	return /rate limit/iu.test(message);
 }
 
 /**
