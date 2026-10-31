@@ -75,20 +75,24 @@ export type FilePart =
 	| "video"
 	| "other";
 
-/** One file of a group: what it is, its key in the bucket, and its size in bytes. */
-export type InspectedFile = { part: FilePart; key: string; size: number };
+/**
+ * One file of a group: what it is, its key in the bucket, its size in bytes, and when it was
+ * written, in ms since the epoch.
+ */
+export type InspectedFile = { part: FilePart; key: string; size: number; uploaded: number };
 
 /**
  * The files of one request, one answer, or one interview's calls, named by their path under the
  * application's folder without the ending, so a request's text and schema, a plan's prompt and
- * the plan, and an interview's call files group together; `updated` is when its newest file was
- * written, in ms since the epoch:
+ * the plan, and an interview's call files group together, the calls under `calls/<kind>`, apart
+ * from the interview's row (`interview/<kind>`); `updated` is when its newest file was written,
+ * in ms since the epoch:
  *   prompts/<application>/github/pick.txt, .schema.json             → github/pick
  *   prompts/<application>/interviews/<id>/plan.txt, .schema.json    → interviews/<id>/plan
  *   interviews/<application>/<id>/plan.json                          → interviews/<id>/plan
  *   prompts/<application>/interviews/<id>/plan-attempt-2.request.json → interviews/<id>/plan-attempt-2
  *   applications/<application>/assessment/repo.bundle                → assessment/repo.bundle
- *   applications/<application>/interviews/screening/audio-….ogg      → interviews/screening
+ *   applications/<application>/interviews/screening/audio-….ogg      → calls/screening
  */
 export type FileGroup = { name: string; section: Section; updated: number; files: InspectedFile[] };
 
@@ -428,8 +432,16 @@ async function readInterview(applicationId: string, kind: (typeof INTERVIEW_KIND
 }
 
 /**
- * Every file in the application's folders, listed by the entry it goes under in the inspector's
- * side list, the files of one entry together, in name order.
+ * The manifest Egress writes beside each recording it uploads, named for the egress: its own
+ * bookkeeping, not the call's, so it is left out of the listing (the rewinds still delete it,
+ * with its folder).
+ *   applications/7d3d/interviews/screening/EG_4dJacpthE27r.json
+ */
+const EGRESS_MANIFEST = /\/EG_[^/]+\.json$/u;
+
+/**
+ * Every file in the application's folders but Egress's manifests, listed by the entry it goes
+ * under in the inspector's side list, the files of one entry together, in name order.
  */
 async function listGroups(applicationId: string): Promise<FileGroup[]> {
 	const [[prompts, plans, own], kinds] = await Promise.all([
@@ -439,9 +451,11 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 	const files = [
 		...prompts.map((object) => promptEntry(object, applicationId)),
 		...plans.map((object) => planEntry(object, applicationId)),
-		...own.map((object) => ownEntry(object, applicationId)),
+		...own
+			.filter((object) => !EGRESS_MANIFEST.test(object.key))
+			.map((object) => ownEntry(object, applicationId)),
 	];
-	/** The files grouped by name, each group's files in PART_ORDER, the groups in name order. */
+	/** The files grouped by name, each group's files in fileOrder, the groups in name order. */
 	const byName = Map.groupBy(files, ({ name }) => name);
 	return [...byName.entries()]
 		.map(([name, members]) => ({
@@ -449,10 +463,26 @@ async function listGroups(applicationId: string): Promise<FileGroup[]> {
 			section: sectionOf(name, kinds),
 			updated: Math.max(...members.map(({ object }) => object.uploaded.getTime())),
 			files: members
-				.map(({ object }) => ({ part: partOf(object.key), key: object.key, size: object.size }))
-				.sort((a, b) => PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part)),
+				.map(({ object }) => ({
+					part: partOf(object.key),
+					key: object.key,
+					size: object.size,
+					uploaded: object.uploaded.getTime(),
+				}))
+				.sort(fileOrder),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+}
+
+/**
+ * A group's files by their part, in PART_ORDER, and a part's files by when they were written, so
+ * a call's three transcripts are numbered in the order the candidate joined:
+ *   [audio 21:02, transcript 21:05, transcript 20:40] → [transcript 20:40, transcript 21:05, audio]
+ */
+function fileOrder(a: InspectedFile, b: InspectedFile): number {
+	const byPart = PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part);
+	if (byPart !== 0) return byPart;
+	return a.uploaded - b.uploaded;
 }
 
 /** The kind of each of the application's interviews, by its id: 5e1a… → screening. */
@@ -475,24 +505,32 @@ const ASSESSMENT_ENTRY = /^assessment(-|\/|$)/u;
 
 /**
  * The section an entry of files is listed under, from its name: the assessment's archive and
- * evaluation under the assessment, an interview's plan by the interview's kind, a call by its
- * folder's, anything else candidate analysis's prompts. A plan of an interview no longer there is
- * listed under the application.
+ * evaluation under the assessment, an interview's plan by the interview's kind, its calls by
+ * theirs, anything else candidate analysis's prompts. A plan of an interview no longer there, or
+ * calls of no kind we hold, are listed under the application.
  *   github/pick                                   → candidate-analysis
  *   assessment, assessment-attempt-2              → assessment
  *   assessment/repo.bundle                        → assessment
  *   interviews/5e1a/plan, 5e1a the screening one  → screening-interview
- *   interviews/technical                          → technical-interview
  *   interviews/9f9f/plan, no such interview       → application
+ *   calls/technical                               → technical-interview
  */
 function sectionOf(name: string, kinds: Map<string, InterviewKind>): Section {
 	if (ASSESSMENT_ENTRY.test(name)) return ASSESSMENT;
 	const [folder, interview] = name.split("/");
-	if (folder !== "interviews" || interview === undefined) return ANALYSIS;
-	const named = z.enum(INTERVIEW_KINDS).safeParse(interview);
-	const kind = named.success ? named.data : kinds.get(interview);
+	if (interview === undefined) return ANALYSIS;
+	if (folder === "calls") return callsSection(interview);
+	if (folder !== "interviews") return ANALYSIS;
+	const kind = kinds.get(interview);
 	if (kind === undefined) return "application";
 	return INTERVIEW_STAGES[kind];
+}
+
+/** The section an interview's calls are listed under, by its kind; the application's for another. */
+function callsSection(kind: string): Section {
+	const named = z.enum(INTERVIEW_KINDS).safeParse(kind);
+	if (!named.success) return "application";
+	return INTERVIEW_STAGES[named.data];
 }
 
 /** A file, and the entry of the side list it goes under. */
@@ -524,7 +562,7 @@ function planEntry(object: R2Object, applicationId: string): Entry {
 function ownEntry(object: R2Object, applicationId: string): Entry {
 	if (object.key.startsWith(archiveFolder(applicationId)))
 		return archiveEntry(object, applicationId);
-	return callEntry(object, applicationId);
+	return callEntry(object);
 }
 
 /**
@@ -537,16 +575,16 @@ function archiveEntry(object: R2Object, applicationId: string): Entry {
 }
 
 /**
- * A call's file, under its interview: the folder it is in, without the application's folder
- * before it or its own name after, so an interview's transcript, request, audio and cameras share
- * one entry, however many times the candidate joined.
- *   applications/7d3d/interviews/screening/transcript-RM_9kFi.json   → interviews/screening
- *   applications/7d3d/interviews/screening/audio-2026….ogg   → interviews/screening
+ * A call's file, under its interview's calls: `calls/` and the kind its folder is named for, so
+ * an interview's transcript, request, audio and cameras share one entry, however many times the
+ * candidate joined, apart from the interview's row (`interview/<kind>`).
+ *   applications/7d3d/interviews/screening/transcript-RM_9kFi.json  → calls/screening
+ *   applications/7d3d/interviews/technical/audio-2026….ogg          → calls/technical
  */
-function callEntry(object: R2Object, applicationId: string): Entry {
-	const start = `applications/${applicationId}/`.length;
-	const end = object.key.lastIndexOf("/");
-	return { object, name: object.key.slice(start, end) };
+function callEntry(object: R2Object): Entry {
+	const folder = object.key.slice(0, object.key.lastIndexOf("/"));
+	const kind = folder.slice(folder.lastIndexOf("/") + 1);
+	return { object, name: `calls/${kind}` };
 }
 
 /** A file's group name: its key under the folder, without its part's ending. */

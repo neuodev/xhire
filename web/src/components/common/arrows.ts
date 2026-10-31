@@ -38,6 +38,7 @@ export type Axis = "vertical" | "horizontal";
 const ZONE = "data-arrow-zone";
 const ITEM = "data-arrow-item";
 const CURRENT = "data-arrow-current";
+const OPENS = "data-arrow-opens";
 
 /** Each arrow key's direction. */
 const DIRECTIONS: Record<string, Direction> = {
@@ -88,10 +89,22 @@ export function arrowZone({
 
 /**
  * An item's attributes: marked for the keys, and, when it is its zone's current one (selected),
- * the zone's one stop for Tab and where the zone is entered.
+ * the zone's one stop for Tab and where the zone is entered. An item that `opens` something when
+ * pressed, such as a tab that is a menu, is not pressed as a zone that follows reaches it, which
+ * would open its menu at each key: it selects itself as it takes focus instead (onFocus).
+ *   arrowItem(selected)                    → pressed as the keys reach it
+ *   arrowItem(selected, { opens: true })   → focused only
  */
-export function arrowItem(current: boolean): Record<string, string | number> {
-	return { [ITEM]: "", [CURRENT]: String(current), tabIndex: current ? 0 : -1 };
+export function arrowItem(
+	current: boolean,
+	{ opens = false }: { opens?: boolean } = {},
+): Record<string, string | number> {
+	return {
+		[ITEM]: "",
+		[CURRENT]: String(current),
+		[OPENS]: String(opens),
+		tabIndex: current ? 0 : -1,
+	};
 }
 
 /**
@@ -234,10 +247,11 @@ function axisOf(zone: HTMLElement): Axis {
 
 /**
  * Focuses the item, scrolling only as far as it needs to be seen, and selects it when its zone
- * follows focus, by clicking it, as a click would.
+ * follows focus, by clicking it, as a click would; an item that opens something only takes focus,
+ * selecting itself (arrowItem's `opens`).
  */
 function move({ item, select }: Target): void {
 	item.focus({ preventScroll: true });
 	item.scrollIntoView({ block: "nearest", inline: "nearest" });
-	if (select) item.click();
+	if (select && item.getAttribute(OPENS) !== "true") item.click();
 }

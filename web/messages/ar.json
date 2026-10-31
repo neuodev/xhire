@@ -875,6 +875,27 @@
 			"technical-interview": "المقابلة التقنية"
 		},
 		"nothing": "لا شيء بعد.",
+		"entries": {
+			"application": "الطلب",
+			"applicant": "المتقدم",
+			"modelUsage": "استخدام ال models",
+			"transactions": "المعاملات",
+			"scrapedLinkedin": "بروفايل LinkedIn كما جُمع",
+			"screening": "تقييم {source, select, linkedin {LinkedIn} cv {ال CV} other {GitHub}}: النتيجة",
+			"interview": "المقابلة بأسئلتها وملاحظاتها",
+			"submission": "التسليم",
+			"evaluation": "التقييم: النتيجة",
+			"linkedinRequest": "تقييم LinkedIn: طلب ال model",
+			"cvRequest": "تقييم ال CV: طلب ال model",
+			"pickRequest": "تقييم GitHub: اختيار ال repositories",
+			"pullRequestsRequest": "تقييم GitHub: قراءة ال pull requests",
+			"repositoryRequest": "تقييم GitHub: قراءة {repo}",
+			"plan": "الخطة",
+			"calls": "المكالمات: transcripts وتسجيلات",
+			"evaluationRequest": "التقييم: طلب ال model",
+			"archive": "أرشيف {file}",
+			"attempt": "{label}، المحاولة {attempt}"
+		},
 		"parts": {
 			"prompt": "Prompt",
 			"schema": "Schema",
@@ -885,6 +906,7 @@
 			"video": "الفيديو",
 			"other": "ملف"
 		},
+		"file": "{n} · {time}",
 		"size": "{size} بايت",
 		"binary": "ليس نصًا، لذلك لا يُعرض.",
 		"loading": "جارٍ التحميل",
