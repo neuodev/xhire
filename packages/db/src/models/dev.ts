@@ -202,23 +202,27 @@ export class Dev {
 
 	/**
 	 * Takes an application back to the moment the candidate moved on to the assessment, deleting
-	 * every row the assessment wrote in one atomic batch. Screening and the interview stay.
+	 * every row the assessment wrote in one atomic batch. The technical interview goes too, as it
+	 * followed from it. Screening and the screening interview stay.
 	 *
+	 *   interviews              the technical one (its code and snapshots go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             what evaluating it cost (phase "assessment")
-	 *   transactions            its charge (stage "assessment"), whose credit is free again
+	 *   transactions            the assessment's and the technical interview's charges, whose
+	 *                           credit is free again
 	 */
 	async rewindToAssessment(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "=", "assessment"),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "=", "assessment"),
+				.where("stage", "in", ["assessment", "technical-interview"]),
 		]);
 	}
 

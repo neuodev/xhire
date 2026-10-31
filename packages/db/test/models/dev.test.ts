@@ -668,12 +668,13 @@ describe("Dev.screened", () => {
 });
 
 describe("Dev.rewindToAssessment", () => {
-	it("deletes what the assessment wrote, keeping screening and the interview", async () => {
+	it("deletes what the assessment and the technical interview wrote, keeping screening and the screening interview", async () => {
 		const applied = await application();
 		await granted(applied);
 		await interviewed(applied);
 		const before = await transactions.balance(applied.orgId);
 		await assessed(applied);
+		await technical(applied);
 
 		await dev.rewindToAssessment(applied.applicationId);
 
@@ -687,7 +688,8 @@ describe("Dev.rewindToAssessment", () => {
 			usage: 1,
 			transactions: 2,
 		});
-		// The assessment's charge is gone, so its credit is free again; the earlier ones stay.
+		// The assessment's and the technical interview's charges are gone, so their credit is free
+		// again; the earlier ones stay.
 		expect(await transactions.balance(applied.orgId)).toEqual(before);
 	});
 
