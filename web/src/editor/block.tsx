@@ -8,6 +8,7 @@ import {
 	type ReactNodeViewProps,
 	useEditorState,
 } from "@tiptap/react";
+import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -34,12 +35,12 @@ import {
 
 /**
  * A code block, written and read: in the editor, the block's frame with its language picked from
- * its corner, highlighted as it is typed (the editor's highlight plugin, editor/code.ts); outside
- * it (Markdown), the same block read-only (CodeBlock).
+ * its corner, or filling the code editor bare, highlighted as it is typed (the editor's highlight
+ * plugin, editor/code.ts); outside it (Markdown), the same block read-only (CodeBlock).
  */
 
 /** Every language, as the menu offers them; "Plain text" is the menu's empty choice. */
-const OPTIONS = LANGUAGES.map(({ id, label }) => ({ value: id, label }));
+export const LANGUAGE_OPTIONS = LANGUAGES.map(({ id, label }) => ({ value: id, label }));
 
 /** The language a code block names after its fence; null for none, or one we do not know. */
 export function languageIn(node: Node): Language | null {
@@ -49,9 +50,21 @@ export function languageIn(node: Node): Language | null {
 }
 
 /**
+ * The code editor's block (CODE_EXTENSIONS): its whole document, without a frame or corner (its
+ * pane's header holds them, components/call/code.tsx), its code reaching the bottom so a click
+ * below the last line lands in it.
+ */
+export function FillingCode({ node }: ReactNodeViewProps) {
+	return (
+		<NodeViewWrapper dir="ltr" className="flex flex-col text-start">
+			<CodeBody node={node} className="flex-1" />
+		</NodeViewWrapper>
+	);
+}
+
+/**
  * A code block in the editor: in its corner, a menu to search and pick its language or clear it
- * back to plain text, and a copy button; then the code beside its line numbers. Neither is text,
- * so the caret never lands in them.
+ * back to plain text, and a copy button, shown while it is edited; then its code.
  */
 export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNodeViewProps) {
 	const t = useTranslations("editor");
@@ -62,7 +75,7 @@ export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNo
 			<div contentEditable={false} className={CODE_CORNER}>
 				<Select
 					value={language === null ? null : language.id}
-					options={OPTIONS}
+					options={LANGUAGE_OPTIONS}
 					onChange={(id) => updateAttributes({ language: id })}
 					placeholder={{ label: t("plainText") }}
 					clearable
@@ -71,13 +84,23 @@ export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNo
 				/>
 				<CopyCode code={node.textContent} />
 			</div>
-			<div className={CODE_BODY}>
-				<LineNumbers code={node.textContent} />
-				<pre className={CODE_TEXT}>
-					<NodeViewContent<"code"> as="code" />
-				</pre>
-			</div>
+			<CodeBody node={node} />
 		</NodeViewWrapper>
+	);
+}
+
+/**
+ * The block's code beside its line numbers. The numbers are not text, so the caret never lands
+ * in them.
+ */
+function CodeBody({ node, className }: { node: Node; className?: string }) {
+	return (
+		<div className={cx(CODE_BODY, className)}>
+			<LineNumbers code={node.textContent} />
+			<pre className={CODE_TEXT}>
+				<NodeViewContent<"code"> as="code" />
+			</pre>
+		</div>
 	);
 }
 

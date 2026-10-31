@@ -24,6 +24,7 @@ export default defineConfig({
 				"src/editor/shifted.ts",
 				"src/server/range.ts",
 				"src/server/repository.ts",
+				"src/components/call/autosave.ts",
 			],
 			thresholds: { 100: true },
 		},

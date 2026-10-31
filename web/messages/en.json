@@ -1232,7 +1232,10 @@
 				"other": "Trying again or restarting the browser usually fixes it."
 			},
 			"close": "Close"
-		}
+		},
+		"question": "Question",
+		"code": "Code",
+		"room": "Call"
 	},
 	"interviews": {
 		"screening": "Screening interview",

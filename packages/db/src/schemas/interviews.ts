@@ -124,6 +124,9 @@ export const CodeSchema = z.strictObject({
 	code: z.string().max(MAX_CODE_LENGTH),
 });
 
+/** See CodeSchema. */
+export type Code = z.infer<typeof CodeSchema>;
+
 /** The interview's code as it is now, which brings the editor back when the candidate rejoins. */
 export const InterviewCodeSchema = CodeSchema.extend({
 	interviewId: z.uuid(),
