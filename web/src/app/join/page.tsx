@@ -7,10 +7,13 @@ import { getTranslations } from "next-intl/server";
 import { hasEarlyAccess } from "@/auth/access";
 import { Join } from "@/components/join/join";
 
-/** The tab's title: "Xhire is invite only". */
+/**
+ * The tab's title: "Xhire is invite only", as it is, since it names Xhire already (`absolute`
+ * skips the root layout's "… | Xhire").
+ */
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("join");
-	return { title: t("title") };
+	return { title: { absolute: t("title") } };
 }
 
 /**

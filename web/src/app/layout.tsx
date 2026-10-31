@@ -47,6 +47,13 @@ const PREVIEWS: Record<Locale, StaticImageData> = { ar: previewAr, en: previewEn
  * The image's URL is relative; Next resolves it against metadataBase, since platforms only
  * load an absolute one. Next fills the Twitter card's title, description and image from
  * openGraph.
+ *
+ * Every tab names Xhire: a page with no title of its own shows the brand line, and one with its
+ * own title shows it before the brand (metadata.titleTemplate). A page whose title names Xhire
+ * already sets it as `absolute`, so the brand is not said twice.
+ *   no title of its own   → "Xhire: AI-native hiring"
+ *   "Screening interview" → "Screening interview | Xhire"
+ *   { absolute: "Xhire blog" } → "Xhire blog"
  */
 export async function generateMetadata(): Promise<Metadata> {
 	/** The page's copy and its language's preview: Arabic → preview/ar.png at 1200×630. */
@@ -61,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 	return {
 		metadataBase: new URL(appOrigin()),
-		title,
+		title: { default: title, template: t("titleTemplate") },
 		description,
 		openGraph: { type: "website", title, description, images },
 		twitter: { card: "summary_large_image" },

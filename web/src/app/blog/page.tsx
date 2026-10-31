@@ -7,7 +7,8 @@ import { blogPosts } from "@/server/blog";
 
 /**
  * The blog's title and description, and its feed for readers to find. A shared link keeps the
- * root layout's preview image, the logo, with the blog's own title.
+ * root layout's preview image, the logo, with the blog's own title. The tab shows the title as it
+ * is, "Xhire blog", since it names Xhire already (`absolute` skips the root's "… | Xhire").
  */
 export async function generateMetadata(
 	_props: unknown,
@@ -16,15 +17,15 @@ export async function generateMetadata(
 	const t = await getTranslations("blog");
 	const title = t("metaTitle");
 	const description = t("description");
-	const { openGraph } = await parent;
+	const inherited = await parent;
 	return {
-		title,
+		title: { absolute: title },
 		description,
 		alternates: {
 			canonical: route("blog"),
 			types: { "application/rss+xml": route("blogFeed") },
 		},
-		openGraph: { type: "website", title, description, images: openGraph?.images },
+		openGraph: { type: "website", title, description, images: inherited.openGraph?.images },
 	};
 }
 

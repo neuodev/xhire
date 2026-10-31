@@ -2,7 +2,8 @@
 	"metadata": {
 		"title": "Xhire: AI-native hiring",
 		"description": "Xhire screens, tests and interviews applicants the moment they apply, so you hire the best, not the first who's good enough.",
-		"previewAlt": "The Xhire logo"
+		"previewAlt": "The Xhire logo",
+		"titleTemplate": "%s | Xhire"
 	},
 	"logo": {
 		"name": "Xhire",
