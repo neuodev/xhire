@@ -4,10 +4,11 @@
 	"type": "module",
 	"scripts": {
 		"build": "tsc && tsc-alias",
-		"clean": "rm -rf dist .turbo",
+		"clean": "rm -rf dist coverage .turbo",
 		"dev": "tsx src/main.ts dev",
 		"start": "node dist/main.js start",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"test": "vitest run --coverage --project unit --coverage.reportsDirectory=coverage/unit && vitest run --coverage --project integration --coverage.reportsDirectory=coverage/integration && vitest run --coverage --project e2e --coverage.reportsDirectory=coverage/e2e"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "0.33.1",
@@ -26,8 +27,10 @@
 	},
 	"devDependencies": {
 		"@types/node": "24.19.0",
+		"@vitest/coverage-v8": "4.1.11",
 		"tsc-alias": "1.9.5",
 		"tsx": "4.23.15",
-		"typescript": "7.0.2"
+		"typescript": "7.0.2",
+		"vitest": "4.1.11"
 	}
 }
