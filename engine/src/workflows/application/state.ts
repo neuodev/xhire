@@ -224,6 +224,7 @@ export class ApplicationState {
 			applied: () => this.applyApplied(),
 			"interview-ended": (ended) => this.applyInterviewEnded(ended),
 			reset: (reset) => this.applyReset(reset),
+			"interview-reopened": (reopened) => this.applyInterviewReopened(reopened),
 			"assessment-assigned": () => this.applyAssessmentAssigned(),
 			"assessment-opened": (opened) => this.applyAssessmentOpened(opened),
 			"assessment-submitted": () => this.applyAssessmentSubmitted(),
@@ -274,6 +275,26 @@ export class ApplicationState {
 		this.isScreened = start.screened;
 		this.interviewState = start.interview;
 		this.assessmentState = start.assessment;
+		return true;
+	}
+
+	/**
+	 * Development's rewind after the plan reopened the screening interview, having ended the run
+	 * before, kept the interview and its plan, wiped what happened since the invitation, held its
+	 * charge again and opened the invitation afresh (web/src/server/inspect.ts): the run starts
+	 * screened and invited to it, until expiresAt, so it waits for the call with no plan written
+	 * again. Fits only a run that has done nothing yet, as a reset does.
+	 */
+	private applyInterviewReopened({
+		interviewId,
+		chargeId,
+		expiresAt,
+	}: Extract<ApplicationEvent, { kind: "interview-reopened" }>): boolean {
+		if (this.isApplied) return false;
+		this.isApplied = true;
+		this.isScreened = true;
+		this.interviewState = { status: "invited", id: interviewId, chargeId, expiresAt };
+		this.assessmentState = null;
 		return true;
 	}
 

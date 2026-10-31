@@ -27,8 +27,9 @@ import {
 	type Inspection,
 	inspectApplication,
 	inspectFile,
+	rewindPostScreeningInterviewInvitation,
+	rewindPreScreeningInterview,
 	rewindToCandidateAnalysis,
-	rewindToScreeningInterview,
 	type Section,
 } from "@/server/inspect";
 import type { DevTarget } from "@/server/scope";
@@ -47,13 +48,17 @@ import type { DevTarget } from "@/server/scope";
  * submitted, and Clef's requests evaluating it). JSON shows as a tree that folds (dev/json.tsx), a transcript as its conversation (dev/conversation.tsx), audio and camera
  * in a player, text as it is. It reads everything again each time it opens, and when refreshed,
  * keeping what is selected, so a call's files show as the call goes on; a file is read when it
- * is shown. The palette's two rewinds are named for the
- * stage they take it back to: "Rewind the application to candidate analysis" deletes everything,
+ * is shown. The palette's three rewinds are named for the
+ * moment they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
- * "Rewind the application to the screening interview" keeps its screening, deletes everything
- * after it (both interviews and the assessment), and invites the candidate to the screening
- * interview afresh, for a week from now (rewindToScreeningInterview). Either reads the page again
- * once done, so it shows the application where the rewind left it.
+ * "Rewind the application to before the screening interview's plan" keeps its screening, deletes
+ * everything after it (both interviews and the assessment), and invites the candidate to the
+ * screening interview afresh, a new plan written, for a week from now
+ * (rewindPreScreeningInterview); "Rewind the application to after the screening interview's plan"
+ * keeps the interview and its plan, wipes everything since the invitation (its calls and answers,
+ * and the stages after it), and invites the candidate to it again, for a week from now
+ * (rewindPostScreeningInterviewInvitation). Each reads the page again once done, so it shows the application
+ * where the rewind left it.
  */
 
 /**
@@ -113,10 +118,16 @@ function Panel({ target }: { target: Target }) {
 		run: () => rewound(rewindToCandidateAnalysis),
 	});
 	useCommand({
-		id: "rewind-to-screening-interview",
-		label: t("rewindToScreeningInterview"),
+		id: "rewind-pre-screening-interview",
+		label: t("rewindPreScreeningInterview"),
 		dangerous: true,
-		run: () => rewound(rewindToScreeningInterview),
+		run: () => rewound(rewindPreScreeningInterview),
+	});
+	useCommand({
+		id: "rewind-post-screening-interview-invitation",
+		label: t("rewindPostScreeningInterviewInvitation"),
+		dangerous: true,
+		run: () => rewound(rewindPostScreeningInterviewInvitation),
 	});
 
 	/** Rewinds the application, then reads the page again, so it shows where the rewind left it. */

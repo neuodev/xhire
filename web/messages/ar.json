@@ -865,7 +865,8 @@
 		"command": "افحص الطلب",
 		"refresh": "تحديث",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
-		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
+		"rewindPreScreeningInterview": "أرجِع الطلب إلى ما قبل خطة المقابلة المبدئية",
+		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد خطة المقابلة المبدئية",
 		"sections": {
 			"application": "الطلب",
 			"candidate-analysis": "تحليل المرشح",

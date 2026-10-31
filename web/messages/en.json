@@ -865,7 +865,8 @@
 		"command": "Inspect the application",
 		"refresh": "Refresh",
 		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
-		"rewindToScreeningInterview": "Rewind the application to the screening interview",
+		"rewindPreScreeningInterview": "Rewind the application to before the screening interview's plan",
+		"rewindPostScreeningInterviewInvitation": "Rewind the application to after the screening interview's plan",
 		"sections": {
 			"application": "Application",
 			"candidate-analysis": "Candidate analysis",

@@ -50,6 +50,11 @@ export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
  *   candidate is screened again; to "screening-interview": screened, they are invited to it
  *   afresh; to "assessment": interviewed, it is assigned and they are invited to it afresh. A run
  *   that has done anything already rejects it.
+ * - interview-reopened: development's other rewind to the screening interview, after its plan
+ *   (web/src/server/inspect.ts): it keeps the interview and its plan, wipes what happened since
+ *   the invitation (the calls, the answers, the stages after it), holds its charge again and
+ *   opens the invitation afresh, then sends this to start a fresh run already invited to it, until
+ *   expiresAt, no plan written again. A run that has done anything already rejects it.
  * - assessment-assigned: the candidate moves on to the job's assessment, once the screening
  *   interview is over; they are invited, and reminded to start it.
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
@@ -64,6 +69,12 @@ export const ApplicationEventSchema = z.discriminatedUnion("kind", [
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
 	z.strictObject({ kind: z.literal("reset"), to: z.enum(APPLICATION_RESETS) }),
+	z.strictObject({
+		kind: z.literal("interview-reopened"),
+		interviewId: z.uuid(),
+		chargeId: z.uuid(),
+		expiresAt: z.number().int(),
+	}),
 	z.strictObject({ kind: z.literal("assessment-assigned") }),
 	z.strictObject({ kind: z.literal("assessment-opened"), openedAt: z.number().int() }),
 	z.strictObject({ kind: z.literal("assessment-submitted") }),

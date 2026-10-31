@@ -214,6 +214,70 @@ async function planned({ orgId, jobId, applicationId }: Applied): Promise<void> 
 	]);
 }
 
+/**
+ * What the screening interview's call cost, as the agent records it while the call goes on
+ * (agents/src/usage.ts): its speech-to-text, Claude and voice, in the interview's phase.
+ */
+async function called({ orgId, jobId, applicationId }: Applied): Promise<void> {
+	const none = {
+		inputTokens: 0,
+		outputTokens: 0,
+		cacheWriteTokens: 0,
+		cacheReadTokens: 0,
+		audioMs: 0,
+		characters: 0,
+		inputPrice: 0,
+		outputPrice: 0,
+		cacheWritePrice: 0,
+		cacheReadPrice: 0,
+		audioPrice: 0,
+		characterPrice: 0,
+	};
+	const call = {
+		orgId,
+		jobId,
+		applicationId,
+		sessionId: null,
+		phase: "interview",
+		task: "screening-interview",
+		mode: "direct",
+		prompt: null,
+		createdAt: 2,
+	} as const;
+	await usage.record([
+		{
+			...none,
+			...call,
+			id: crypto.randomUUID(),
+			provider: "elevenlabs",
+			model: "elevenlabs/scribe-v2-realtime",
+			audioMs: 5_000,
+			audioPrice: 0.0065,
+			costUsd: 0.000542,
+		},
+		{
+			...none,
+			...call,
+			id: crypto.randomUUID(),
+			provider: "anthropic",
+			model: "claude-haiku-5-5",
+			inputTokens: 1_000,
+			inputPrice: 0.1,
+			costUsd: 0.0001,
+		},
+		{
+			...none,
+			...call,
+			id: crypto.randomUUID(),
+			provider: "elevenlabs",
+			model: "elevenlabs/eleven-v4-turbo",
+			characters: 250,
+			characterPrice: 0.04,
+			costUsd: 0.01,
+		},
+	]);
+}
+
 /** How many rows of each table the workflow writes to hold the application. */
 async function rowsOf(applicationId: string) {
 	const count = async (
@@ -257,6 +321,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		const applied = await application();
 		await granted(applied);
 		await worked(applied);
+		await called(applied);
 
 		await dev.rewindToCandidateAnalysis(applied.applicationId);
 
@@ -327,8 +392,8 @@ async function technical({ applicationId }: Applied): Promise<void> {
 	});
 }
 
-describe("Dev.rewindToScreeningInterview", () => {
-	it("deletes both interviews, the assessment, their plans' cost and their charges, keeping what screening wrote", async () => {
+describe("Dev.rewindPreScreeningInterview", () => {
+	it("deletes both interviews, the assessment, their plans' and calls' cost and their charges, keeping what screening wrote", async () => {
 		const applied = await application();
 		await transactions.grant({
 			orgId: applied.orgId,
@@ -338,15 +403,18 @@ describe("Dev.rewindToScreeningInterview", () => {
 		});
 		await worked(applied);
 		await planned(applied);
+		await called(applied);
 		await technical(applied);
+		// Screening's request, the assessment's, the plan's, and the call's three.
 		expect(await rowsOf(applied.applicationId)).toMatchObject({
 			interviews: 2,
 			submissions: 1,
 			evaluations: 1,
+			usage: 6,
 			transactions: 4,
 		});
 
-		await dev.rewindToScreeningInterview(applied.applicationId);
+		await dev.rewindPreScreeningInterview(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
@@ -369,7 +437,160 @@ describe("Dev.rewindToScreeningInterview", () => {
 	});
 
 	it("refuses an id no uuid", async () => {
-		await expect(dev.rewindToScreeningInterview("nope")).rejects.toThrow();
+		await expect(dev.rewindPreScreeningInterview("nope")).rejects.toThrow();
+	});
+});
+
+/**
+ * A screening interview held to the end: its plan's cost, under its prompt, one question asked and
+ * answered, a note, the interview ended and its charge settled; then the call's cost, the
+ * assessment and the technical interview after it. Gives the interview and its charge.
+ */
+async function heldToTheEnd(applied: Applied) {
+	await granted(applied);
+	await worked(applied);
+	await called(applied);
+	await technical(applied);
+	const { applicationId } = applied;
+	const screening = await interviews.ofApplication({ applicationId, kind: "screening" });
+	if (screening === null) throw new Error("the screening interview should be invited");
+	await usage.record([
+		{
+			id: crypto.randomUUID(),
+			orgId: applied.orgId,
+			jobId: applied.jobId,
+			applicationId,
+			sessionId: null,
+			phase: "interview",
+			task: "interview-plan",
+			provider: "anthropic",
+			model: "claude-sonnet-5-5",
+			mode: "direct",
+			inputTokens: 1_000,
+			outputTokens: 100,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			audioMs: 0,
+			characters: 0,
+			inputPrice: 2,
+			outputPrice: 10,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			audioPrice: 0,
+			characterPrice: 0,
+			costUsd: 0.003,
+			prompt: `prompts/${applicationId}/interviews/${screening.id}/plan.txt`,
+			createdAt: 1,
+		},
+	]);
+	const [section] = await interviews.sections(screening.id);
+	const [question] = section?.questions ?? [];
+	if (question === undefined) throw new Error("the interview should have a question");
+	await interviews.start({ id: screening.id, startedAt: 10 });
+	await interviews.startQuestion({
+		interviewId: screening.id,
+		questionId: question.id,
+		startedAt: 10,
+	});
+	await interviews.finishQuestion({
+		interviewId: screening.id,
+		questionId: question.id,
+		status: "done",
+		endedAt: 20,
+		recap: "Led the refunds rewrite.",
+		heard: [],
+	});
+	await interviews.addNote({
+		id: crypto.randomUUID(),
+		interviewId: screening.id,
+		questionId: null,
+		text: "Clear and concrete.",
+		createdAt: 20,
+	});
+	await interviews.end({ id: screening.id, reason: "covered", endedAt: 30 });
+	const charges = await transactions.ofApplication(applicationId);
+	const charge = charges.find(({ stage }) => stage === "screening-interview");
+	if (charge === undefined) throw new Error("the screening interview should be charged");
+	await transactions.settle(charge.id);
+	return { screening, charge };
+}
+
+describe("Dev.rewindPostScreeningInterviewInvitation", () => {
+	it("invites the candidate to the same interview again, its plan kept and all since wiped", async () => {
+		const applied = await application();
+		const { screening, charge } = await heldToTheEnd(applied);
+		const now = 1_000_000;
+
+		const reopened = await dev.rewindPostScreeningInterviewInvitation({
+			applicationId: applied.applicationId,
+			now,
+		});
+
+		// As long an invitation as the first: a week, from now.
+		expect(reopened).toEqual({
+			interviewId: screening.id,
+			chargeId: charge.id,
+			expiresAt: now + WEEK_MS,
+		});
+		expect(await interviews.get(screening.id)).toMatchObject({
+			status: "invited",
+			plan: screening.plan,
+			invitedAt: now,
+			expiresAt: now + WEEK_MS,
+			startedAt: null,
+			endedAt: null,
+			endReason: null,
+		});
+		const questions = (await interviews.sections(screening.id)).flatMap(
+			({ questions }) => questions,
+		);
+		expect(questions).toEqual([
+			expect.objectContaining({
+				status: "pending",
+				startedAt: null,
+				endedAt: null,
+				recap: null,
+				heard: null,
+			}),
+		]);
+		expect(await interviews.notes(screening.id)).toEqual([]);
+		expect(
+			await interviews.ofApplication({ applicationId: applied.applicationId, kind: "technical" }),
+		).toBeNull();
+		// Screening's request and the plan's stay; the call's, the assessment's go.
+		expect(await rowsOf(applied.applicationId)).toEqual({
+			linkedin: 1,
+			screenings: 1,
+			interviews: 1,
+			questions: 1,
+			submissions: 0,
+			evaluations: 0,
+			usage: 2,
+			transactions: 2,
+		});
+		const kept = await usage.ofApplication(applied.applicationId);
+		expect(kept.map(({ task }) => task).sort()).toEqual(["cv", "interview-plan"]);
+		// The interview's charge is held again: screening's 800 piastres spent, its own held.
+		const charges = await transactions.ofApplication(applied.applicationId);
+		expect(charges.find(({ id }) => id === charge.id)).toMatchObject({
+			status: "pending",
+			resolvedAt: null,
+		});
+		expect(await transactions.balance(applied.orgId)).toMatchObject({
+			balance: GRANT - STAGE_PRICES["candidate-analysis"],
+			held: STAGE_PRICES["screening-interview"],
+		});
+	});
+
+	it("refuses an application with no screening interview, and an id no uuid", async () => {
+		const { applicationId } = await application();
+
+		await expect(
+			dev.rewindPostScreeningInterviewInvitation({ applicationId, now: 1 }),
+		).rejects.toThrow("No screening interview to reopen");
+		await expect(
+			dev.rewindPostScreeningInterviewInvitation({ applicationId: "nope", now: 1 }),
+		).rejects.toThrow();
 	});
 });
 

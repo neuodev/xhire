@@ -181,6 +181,35 @@ describe("ApplicationState's interview", () => {
 		expect(state.apply({ kind: "assessment-assigned" })).toBe(false);
 	});
 
+	it("starts a fresh run invited to a reopened interview, its plan kept, waiting for the call", () => {
+		const state = ApplicationState.initial(applicationId);
+		const reopened = {
+			kind: "interview-reopened",
+			interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+			chargeId: "3d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a",
+			expiresAt: 1_700_000_000_000,
+		} as const;
+
+		expect(state.apply(reopened)).toBe(true);
+		expect(state.toObject()).toEqual({
+			applicationId,
+			applied: true,
+			screened: true,
+			interview: {
+				status: "invited",
+				id: reopened.interviewId,
+				chargeId: reopened.chargeId,
+				expiresAt: reopened.expiresAt,
+			},
+			assessment: null,
+		});
+		expect(phaseOf(state)).toBe("invited");
+		expect(state.deadline).toBe(reopened.expiresAt);
+		// Already started: neither another reopening nor a reset goes on beside it.
+		expect(state.apply(reopened)).toBe(false);
+		expect(state.apply({ kind: "reset", to: "screening-interview" })).toBe(false);
+	});
+
 	it("rejects a reset on a run that has done anything, changing nothing", () => {
 		const state = invited();
 		const before = state.toObject();

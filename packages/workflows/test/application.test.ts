@@ -56,6 +56,21 @@ describe("the application workflow", () => {
 		expect(ApplicationEventSchema.safeParse({ ...ended, interviewId: "1" }).success).toBe(false);
 	});
 
+	it("takes a reopened interview with its id, its charge and when its invitation runs out", () => {
+		const reopened = {
+			kind: "interview-reopened",
+			interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+			chargeId: "3d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a",
+			expiresAt: 1_700_000_000_000,
+		};
+
+		expect(ApplicationEventSchema.parse(reopened)).toEqual(reopened);
+		expect(ApplicationEventSchema.safeParse({ ...reopened, chargeId: "1" }).success).toBe(false);
+		expect(ApplicationEventSchema.safeParse({ ...reopened, expiresAt: 1.5 }).success).toBe(false);
+		const { interviewId: _, ...unnamed } = reopened;
+		expect(ApplicationEventSchema.safeParse(unnamed).success).toBe(false);
+	});
+
 	it("takes the assessment's events, opened with when it was", () => {
 		for (const kind of ["assessment-assigned", "assessment-submitted"])
 			expect(ApplicationEventSchema.parse({ kind })).toEqual({ kind });

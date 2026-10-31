@@ -3,9 +3,15 @@ import { z } from "zod";
 import { batch, db } from "@/db";
 
 /**
+ * A screening interview reopened (Dev.rewindPostScreeningInterviewInvitation): the interview, its charge held
+ * again, and when its invitation now runs out, in ms since the epoch.
+ */
+export type Reopened = { interviewId: string; chargeId: string; expiresAt: number };
+
+/**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
- * and is named for it (rewindToCandidateAnalysis: when it was made; rewindToScreeningInterview:
+ * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
  * once screened; rewindToAssessment: once moved on to it), deleting what happened since; its
  * caller checks first that it runs in development (web/src/server/inspect.ts,
  * web/src/server/assessments/rewind.ts), and does what D1 does not hold itself (the workflow's
@@ -54,11 +60,12 @@ export class Dev {
 	 *   assessment_submissions  the assessment's assignment and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             every request but screening's (phase "screening"): the
-	 *                           interviews' plans and the assessment's evaluation
+	 *                           interviews' plans, their calls' speech-to-text, Claude and voice,
+	 *                           and the assessment's evaluation
 	 *   transactions            every charge but candidate analysis's: screening-interview,
 	 *                           assessment, technical-interview; the credit they took is free again
 	 */
-	async rewindToScreeningInterview(applicationId: string): Promise<void> {
+	async rewindPreScreeningInterview(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
@@ -70,6 +77,107 @@ export class Dev {
 				.where("applicationId", "=", id)
 				.where("stage", "!=", "candidate-analysis"),
 		]);
+	}
+
+	/**
+	 * Takes an application back to the moment it was invited to the screening interview, its plan
+	 * written: the interview and its plan stay, and everything since the invitation is wiped, in
+	 * one atomic batch, so a fresh run started invited to it (the workflow's interview-reopened)
+	 * waits for the candidate to join, with no plan written again:
+	 *
+	 *   interviews              the screening interview invited again: invitedAt now, expiring
+	 *                           as long after as it first did (7 days → 7 days from now), never
+	 *                           started or ended; the technical interview deleted
+	 *   interview_questions     the screening interview's, pending again: never started or ended,
+	 *                           no recap and nothing heard
+	 *   interview_notes         the screening interview's, deleted
+	 *   assessment_submissions  deleted, as the assessment followed the interview
+	 *   assessment_evaluations  deleted
+	 *   model_usage             every request but screening's and the screening interview's plan's:
+	 *                           its calls', the technical interview's and the assessment's
+	 *   transactions            the screening interview's charge held again (pending, unresolved);
+	 *                           the assessment's and the technical interview's deleted, their
+	 *                           credit free again
+	 *
+	 * What screening wrote stays. Gives what the fresh run is started with: the interview, its
+	 * charge, and when the invitation now runs out. Throws for an application with no screening
+	 * interview, or none charged: there is no plan to keep, so the rewind before the plan
+	 * (rewindPreScreeningInterview) is the one to use.
+	 *   invited 1 → expires 1 + 7 days; reopened at now → { expiresAt: now + 7 days }
+	 */
+	async rewindPostScreeningInterviewInvitation({
+		applicationId,
+		now,
+	}: {
+		applicationId: string;
+		now: number;
+	}): Promise<Reopened> {
+		const id = z.uuid().parse(applicationId);
+		const [interview, charge] = await Promise.all([
+			db
+				.selectFrom("interviews")
+				.select(["id", "invitedAt", "expiresAt"])
+				.where("applicationId", "=", id)
+				.where("kind", "=", "screening")
+				.executeTakeFirst(),
+			db
+				.selectFrom("transactions")
+				.select("id")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "screening-interview")
+				.executeTakeFirst(),
+		]);
+		if (interview === undefined || charge === undefined)
+			throw new Error("No screening interview to reopen: rewind to before its plan instead");
+		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
+		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
+		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
+			db.deleteFrom("interviewNotes").where("interviewId", "=", interview.id),
+			db
+				.updateTable("interviewQuestions")
+				.set({ status: "pending", startedAt: null, endedAt: null, recap: null, heard: null })
+				.where("sectionId", "in", (sections) =>
+					sections
+						.selectFrom("interviewSections")
+						.select("id")
+						.where("interviewId", "=", interview.id),
+				),
+			db
+				.updateTable("interviews")
+				.set({
+					status: "invited",
+					invitedAt: now,
+					expiresAt,
+					startedAt: null,
+					endedAt: null,
+					endReason: null,
+				})
+				.where("id", "=", interview.id),
+			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("phase", "!=", "screening")
+				.where((usage) =>
+					usage.not(
+						usage.and([
+							usage("task", "=", "interview-plan"),
+							usage("prompt", "like", `%/${interview.id}/%`),
+						]),
+					),
+				),
+			db
+				.deleteFrom("transactions")
+				.where("applicationId", "=", id)
+				.where("stage", "in", ["assessment", "technical-interview"]),
+			db
+				.updateTable("transactions")
+				.set({ status: "pending", resolvedAt: null })
+				.where("id", "=", charge.id),
+		]);
+		return { interviewId: interview.id, chargeId: charge.id, expiresAt };
 	}
 
 	/**

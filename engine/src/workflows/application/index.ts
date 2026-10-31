@@ -40,7 +40,8 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   (assessment.ts).
  *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
  *   analysis it screens, as `applied` would; to the screening interview, screened already, it
- *   goes straight to inviting (state.ts).
+ *   goes straight to inviting (state.ts). Rewinding after the screening interview's plan starts
+ *   it with `interview-reopened` instead: invited already, it waits for the call.
  * - A sleeping run continues as new when its history grows long, or when a newer build of
  *   the engine is the deployment's target, so no run stays on an old build forever.
  */
