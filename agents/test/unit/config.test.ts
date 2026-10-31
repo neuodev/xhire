@@ -118,6 +118,31 @@ describe("database", () => {
 	});
 });
 
+describe("r2", () => {
+	it("reads the bucket and its S3 keys", async () => {
+		vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
+		vi.stubEnv("R2_BUCKET", "xhire");
+		const config = await freshConfig();
+		expect(config.r2()).toEqual({
+			endpoint: "http://localhost:9100",
+			accessKeyId: "devkey",
+			secretAccessKey: "secret",
+			bucket: "xhire",
+		});
+	});
+
+	it("refuses a missing bucket", async () => {
+		vi.stubEnv("R2_S3_ENDPOINT", "https://account.r2.cloudflarestorage.com");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "key");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
+		vi.stubEnv("R2_BUCKET", undefined);
+		const config = await freshConfig();
+		expect(() => config.r2()).toThrow();
+	});
+});
+
 describe("cloudflare", () => {
 	it("reads the account and its token", async () => {
 		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");

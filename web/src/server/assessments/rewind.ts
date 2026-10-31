@@ -28,8 +28,9 @@ const REWIND_ASSESSMENT_REASON =
  *   1. one never assigned the assessment is refused, before anything changes;
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. the assessment's rows are deleted from D1 (models.dev.rewindToAssessment);
- *   4. the repository's archive and Clef's evaluation of it are deleted from the bucket, each
- *      attempt's prompt, schema and response (engine/src/activities/assessment, promptKey);
+ *   4. the repository's archive (applications/<application>/assessment/) and Clef's evaluation
+ *      of it are deleted from the bucket, each attempt's prompt, schema and response
+ *      (engine/src/activities/assessment, archiveKey and promptKey);
  *   5. a `reset` to the assessment is sent, which starts a fresh run there: it assigns the
  *      assessment and emails the invitation again.
  *
@@ -37,13 +38,13 @@ const REWIND_ASSESSMENT_REASON =
  */
 export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	if ((await models.assessments.submissions.get(checked.applicationId)) === null)
-		throw new Error("The assessment was never assigned to this candidate");
+	const assigned = await models.assessments.submissions.get(checked.applicationId);
+	if (assigned === null) throw new Error("The assessment was never assigned to this candidate");
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([
-		`assessments/${checked.applicationId}/`,
+		`applications/${checked.applicationId}/assessment/`,
 		`prompts/${checked.applicationId}/assessment`,
 	]);
-	await workflows().application.signal(checked.applicationId, { kind: "reset", to: "assessment" });
+	await workflows().application.signal(checked.applicationId, "reset", { to: "assessment" });
 }

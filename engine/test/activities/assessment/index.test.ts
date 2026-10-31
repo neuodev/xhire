@@ -178,7 +178,7 @@ describe("archiveRepository", () => {
 		await inActivity(applicationId);
 
 		expect(bundle).toHaveBeenCalledWith(REPOSITORY_URL, expect.any(AbortSignal));
-		expect(text(`assessments/${applicationId}/repo.bundle`)).toBe("bundle");
+		expect(text(`applications/${applicationId}/assessment/repo.bundle`)).toBe("bundle");
 	});
 
 	it("keeps nothing of an empty repository", async () => {
@@ -187,7 +187,7 @@ describe("archiveRepository", () => {
 
 		await inActivity(applicationId);
 
-		expect(text(`assessments/${applicationId}/repo.bundle`)).toBeNull();
+		expect(text(`applications/${applicationId}/assessment/repo.bundle`)).toBeNull();
 	});
 
 	it("fails without retry for an application with no submission", async () => {
@@ -214,7 +214,8 @@ describe("archiveIssues", () => {
 
 		await archiveIssues(applicationId);
 
-		const kept = (name: string) => JSON.parse(String(text(`assessments/${applicationId}/${name}`)));
+		const kept = (name: string) =>
+			JSON.parse(String(text(`applications/${applicationId}/assessment/${name}`)));
 		expect(kept("issues.json")).toEqual([issue]);
 		expect(kept("pulls.json")).toEqual([pull]);
 	});
@@ -229,7 +230,7 @@ describe("archiveIssues", () => {
 
 		await archiveIssues(applicationId);
 
-		expect(text(`assessments/${applicationId}/issues.json`)).toBeNull();
+		expect(text(`applications/${applicationId}/assessment/issues.json`)).toBeNull();
 	});
 });
 
@@ -250,7 +251,7 @@ describe("readSubmission", () => {
 
 	it("reads the assessment, and the repository and its history from the archive", async () => {
 		const applicationId = await submittedApplication();
-		const archive = `assessments/${applicationId}`;
+		const archive = `applications/${applicationId}/assessment`;
 		const title = "t".repeat(TITLE_CHARACTERS + 1);
 		const description = "z".repeat(DESCRIPTION_CHARACTERS + 1);
 		put(

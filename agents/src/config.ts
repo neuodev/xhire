@@ -60,6 +60,27 @@ export const config = {
 	),
 
 	/**
+	 * The bucket web keeps its files in, over R2's S3 API, where each call's Claude requests and
+	 * transcript are archived (archive.ts): r2dev locally (http://localhost:9100, any keys), as the
+	 * engine reaches it; R2's own endpoint in production, with an R2 API token's S3 keys.
+	 */
+	r2: once(() =>
+		z
+			.strictObject({
+				endpoint: z.url({ protocol: /^https?$/ }),
+				accessKeyId: z.string().min(1),
+				secretAccessKey: z.string().min(1),
+				bucket: z.string().min(1),
+			})
+			.parse({
+				endpoint: process.env.R2_S3_ENDPOINT,
+				accessKeyId: process.env.R2_ACCESS_KEY_ID,
+				secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+				bucket: process.env.R2_BUCKET,
+			}),
+	),
+
+	/**
 	 * Where every task reads and writes (database.ts): the D1 database over its
 	 * REST API in production (D1_DATABASE_ID), or in development the SQLite file `pnpm web dev`
 	 * keeps its local D1 in (D1_FILE), as the engine does. Exactly one is set.

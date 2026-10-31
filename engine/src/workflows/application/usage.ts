@@ -1,5 +1,5 @@
 import { uuid4 } from "@temporalio/workflow";
-import { costOf, MODELS } from "@xhire/common";
+import { costOf, MODELS, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
@@ -31,6 +31,8 @@ export function usageRows({
 }): ModelUsage[] {
 	return spent.map((request) => {
 		const { provider, prices } = MODELS[request.model];
+		/** Every model a phase asks reads text: its tokens, and no audio or characters. */
+		const used = textOnly(request);
 		return {
 			id: uuid4(),
 			orgId: applicant.orgId,
@@ -42,15 +44,19 @@ export function usageRows({
 			provider,
 			model: request.model,
 			mode: request.mode,
-			inputTokens: request.inputTokens,
-			outputTokens: request.outputTokens,
-			cacheWriteTokens: request.cacheWriteTokens,
-			cacheReadTokens: request.cacheReadTokens,
+			inputTokens: used.inputTokens,
+			outputTokens: used.outputTokens,
+			cacheWriteTokens: used.cacheWriteTokens,
+			cacheReadTokens: used.cacheReadTokens,
+			audioMs: used.audioMs,
+			characters: used.characters,
 			inputPrice: prices.input,
 			outputPrice: prices.output,
 			cacheWritePrice: prices.cacheWrite,
 			cacheReadPrice: prices.cacheRead,
-			costUsd: costOf(request, prices, request.mode),
+			audioPrice: prices.audio,
+			characterPrice: prices.characters,
+			costUsd: costOf(used, prices, request.mode),
 			prompt: request.prompt,
 			createdAt: now,
 		};

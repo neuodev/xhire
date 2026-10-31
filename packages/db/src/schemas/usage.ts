@@ -3,7 +3,8 @@ import { z } from "zod";
 
 /**
  * What each request to a model cost (the model_usage table): one per request, with the model,
- * its provider, the tokens it used, the prices billed then, and what that came to.
+ * its provider, what it used (tokens, audio, characters), the prices billed then, and what that
+ * came to.
  */
 
 /**
@@ -15,8 +16,10 @@ export const USAGE_PHASES = ["screening", "interview", "assessment", "agent"] as
 /**
  * What a request was for, within its phase: screening's sources, GitHub's in three requests
  * of its own (picking repositories, one per repository read closely, and the pull requests);
- * the interview's plan, written before the call; one request evaluating the assessment's
- * submission, or one of its parts; one turn of the agent's, a reply or a tool call.
+ * the interview's plan, written before the call; each request of an interview's call, to its
+ * speech-to-text, Claude or text-to-speech, by the interview it is (CallTask in @xhire/common);
+ * one request evaluating the assessment's submission, or one of its parts; one turn of the
+ * agent's, a reply or a tool call.
  */
 export const USAGE_TASKS = [
 	"cv",
@@ -25,14 +28,19 @@ export const USAGE_TASKS = [
 	"github-repository",
 	"github-pull-requests",
 	"interview-plan",
+	"screening-interview",
+	"technical-interview",
 	"assessment",
 	"agent-turn",
 ] as const;
 
-/** A count of tokens. */
-const TokensSchema = z.number().int().nonnegative();
+/** A count of tokens, milliseconds of audio, or characters. */
+const CountSchema = z.number().int().nonnegative();
 
-/** A price billed, in USD per million tokens. */
+/**
+ * A price billed, in USD per million tokens, per minute of audio, or per 1,000 characters
+ * (Prices in @xhire/common).
+ */
 const PriceSchema = z.number().nonnegative();
 
 export const ModelUsageSchema = z.strictObject({
@@ -48,20 +56,26 @@ export const ModelUsageSchema = z.strictObject({
 	phase: z.enum(USAGE_PHASES),
 	task: z.enum(USAGE_TASKS),
 	provider: z.enum(PROVIDERS),
-	/** The model, by the name we call it: clef, claude-sonnet-5-5. */
+	/** The model, by the name we call it: clef, claude-sonnet-5-5, elevenlabs/eleven-v4-turbo. */
 	model: z.string().min(1),
 	/** How the request reached the model: `batch` halves its cost, not its prices. */
 	mode: z.enum(REQUEST_MODES),
-	inputTokens: TokensSchema,
-	outputTokens: TokensSchema,
-	cacheWriteTokens: TokensSchema,
-	cacheReadTokens: TokensSchema,
+	inputTokens: CountSchema,
+	outputTokens: CountSchema,
+	cacheWriteTokens: CountSchema,
+	cacheReadTokens: CountSchema,
+	/** The milliseconds of audio speech-to-text listened to; 0 for a model that reads text. */
+	audioMs: CountSchema,
+	/** The characters text-to-speech spoke; 0 for a model that reads text. */
+	characters: CountSchema,
 	/** The model's list prices when the request was made; a batch's discount is not in them. */
 	inputPrice: PriceSchema,
 	outputPrice: PriceSchema,
 	cacheWritePrice: PriceSchema,
 	cacheReadPrice: PriceSchema,
-	/** What it cost, in USD: the tokens at those prices, halved for a batch (costOf). */
+	audioPrice: PriceSchema,
+	characterPrice: PriceSchema,
+	/** What it cost, in USD: everything it used at those prices, halved for a batch (costOf). */
 	costUsd: z.number().nonnegative(),
 	/** The key, in the bucket, of the text the model read; null when there is none. */
 	prompt: z.string().nullable(),

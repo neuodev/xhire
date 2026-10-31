@@ -27,11 +27,26 @@ import {
 	watch,
 } from "@/components/call/problems";
 
-/** A mono mic without the noise filters, which clip the start of sentences. */
+/**
+ * A mono mic with every filter the browser has, so speech-to-text hears the candidate and not
+ * the room around them:
+ *
+ *   echoCancellation  takes the agent's voice, played from the speakers, out of the mic
+ *   noiseSuppression  lowers steady noise: a fan, traffic, a keyboard
+ *   voiceIsolation    keeps the candidate's voice and drops the rest, others talking or a TV
+ *                     included; ignored where the browser or system has none
+ *   autoGainControl   evens out the level: a quiet or distant voice louder, a loud one softer
+ *
+ * Noise suppression and voice isolation each need a moment to ramp up after a pause, and with
+ * Speechmatics cut the first syllable of a sentence before it reached speech-to-text; both are on
+ * again with ElevenLabs, under test (the palette's "Record the mic" compares).
+ */
 export const MICROPHONE = {
 	channelCount: 1,
-	noiseSuppression: false,
-	voiceIsolation: false,
+	echoCancellation: true,
+	noiseSuppression: true,
+	voiceIsolation: true,
+	autoGainControl: true,
 } satisfies AudioCaptureOptions;
 
 /** Both devices, open and live. */

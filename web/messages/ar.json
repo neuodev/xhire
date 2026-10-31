@@ -863,16 +863,26 @@
 	"inspect": {
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
+		"refresh": "تحديث",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
-		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
-		"database": "الـ Database",
-		"bucket": "الـ Bucket",
-		"noFiles": "لا توجد ملفات بعد.",
+		"rewindPreScreeningInterview": "أرجِع الطلب إلى ما قبل المقابلة المبدئية",
+		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة المبدئية",
+		"sections": {
+			"application": "الطلب",
+			"candidate-analysis": "تحليل المرشح",
+			"screening-interview": "المقابلة المبدئية",
+			"assessment": "الاختبار العملي",
+			"technical-interview": "المقابلة التقنية"
+		},
+		"nothing": "لا شيء بعد.",
 		"parts": {
 			"prompt": "Prompt",
 			"schema": "Schema",
 			"request": "Request",
 			"answer": "الإجابة",
+			"transcript": "Transcript",
+			"audio": "الصوت",
+			"video": "الفيديو",
 			"other": "ملف"
 		},
 		"size": "{size} بايت",
@@ -1114,7 +1124,10 @@
 		"captionsOff": "أخفِ النص",
 		"captionsOn": "اعرض النص",
 		"leave": "اخرج من المكالمة",
-		"left": "خرجت من المكالمة.",
+		"leaveConfirm": {
+			"title": "تخرج من المكالمة؟",
+			"description": "تتوقف المقابلة هنا، وترجع إلى صفحة طلبك."
+		},
 		"rejoin": "ارجع للمكالمة",
 		"failed": "المكالمة انقطعت. حاول مرة أخرى.",
 		"unavailable": "لم نتمكن من الوصول إلى ال Agent. حاول مرة أخرى بعد دقائق.",

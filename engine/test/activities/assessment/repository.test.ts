@@ -21,7 +21,7 @@ afterAll(() => {
 const MS_PER_SECOND = 1000;
 
 /** Where the test's bundle is archived. */
-const KEY = "assessments/0b6f/repo.bundle";
+const KEY = "applications/0b6f/assessment/repo.bundle";
 
 /** Runs `use` on a repository of these commits, archived under KEY. */
 async function inBundle<T>(
@@ -106,7 +106,8 @@ describe("withBundle", () => {
 	it("gives null when the bucket holds no bundle", async () => {
 		const use = vi.fn();
 
-		expect(await withBundle({ key: "assessments/0b6f/gone.bundle" }, use)).toBeNull();
+		const gone = "applications/0b6f/assessment/gone.bundle";
+		expect(await withBundle({ key: gone }, use)).toBeNull();
 		expect(use).not.toHaveBeenCalled();
 	});
 });

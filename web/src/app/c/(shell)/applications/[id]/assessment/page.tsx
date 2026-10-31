@@ -78,10 +78,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 async function open({ applicationId, openedAt }: AssessmentSubmission): Promise<void> {
 	if (openedAt !== null) return;
 	const now = Date.now();
-	await workflows().application.signal(applicationId, {
-		kind: "assessment-opened",
-		openedAt: now,
-	});
+	await workflows().application.signal(applicationId, "assessment-opened", { openedAt: now });
 	await models.assessments.submissions.open({ applicationId, openedAt: now });
 }
 

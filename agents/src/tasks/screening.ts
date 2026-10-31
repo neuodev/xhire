@@ -13,7 +13,6 @@ import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { interviewClock, MINUTE_MS } from "@/interview/clock";
 import { interviewTools } from "@/interview/tools";
-import { record } from "@/recording";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech } from "@/tasks/call";
 
@@ -286,7 +285,6 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			tools: interviewTools({ applicationId, interviewId, room: ctx.room, clock }),
 			context: clock.text,
 			onStart(session) {
-				record(ctx, applicationId);
 				closeOnOvertime(ctx, session, spent);
 			},
 		};

@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { type JobContext, log } from "@livekit/agents";
 import {
 	ParticipantKind,
@@ -7,7 +6,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { once, safeAsync } from "@xhire/common";
+import { once, type RetryPolicy, safeAsync, safeRetry } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
@@ -21,15 +20,15 @@ import { config } from "@/config";
 /**
  * Records a call with LiveKit Egress, which uploads to the bucket in its own settings: the
  * `xhire` bucket, web's local one through r2dev in development (docker-compose.yml), R2's in
- * production. Each call has its folder:
+ * production. The files go in the call's folder (archive.ts), beside its request and transcript:
  *
- *   recordings/<application id>/<room>/audio-<start>.ogg                  both voices, mixed
- *   recordings/<application id>/<room>/camera-<track id>-<start>.webm     the candidate's camera
+ *   applications/<application id>/interviews/<kind>/audio-<start>.ogg               both voices, mixed
+ *   applications/<application id>/interviews/<kind>/camera-<track id>-<start>.webm  the candidate's camera
  *
  * <start> is when Egress started the file, in UTC to the millisecond (Egress's `{utc}`):
- * 20261017153012345 for 2026-10-17 15:30:12.345. It keeps every file apart, even when the
- * agent's job is restarted in the same room and starts recording it again; a name without it
- * would be overwritten.
+ * 20261017153012345 for 2026-10-17 15:30:12.345. It keeps every file apart, as each time the
+ * candidate joins the interview's room again its calls are recorded into the same folder; a name
+ * without it would be overwritten.
  *
  * The audio is an audio-only room composite with no layout, which Egress mixes without Chrome.
  * The camera is copied as the browser encoded it, so Egress picks its extension: .webm for VP8
@@ -58,12 +57,16 @@ const egress = once(() => {
 const WAKE_TIMEOUT_MS = 120_000;
 
 /**
- * How many times a recording is tried, and how far apart, in ms: a woken Egress answers its
- * health check a moment before it takes recordings from LiveKit, and until then a start fails
- * with "no response from servers". 5 tries 2 s apart wait up to 8 s.
+ * How a recording is tried again: a woken Egress answers its health check a moment before it
+ * takes recordings from LiveKit, and until then a start fails with "no response from servers".
+ * 5 attempts 2 s apart wait up to 4 × 2 = 8 s.
  */
-const START_ATTEMPTS = 5;
-const RETRY_DELAY_MS = 2_000;
+const START_RETRY: RetryPolicy = {
+	maximumAttempts: 5,
+	initialInterval: "2s",
+	backoffCoefficient: 1,
+	maximumInterval: "2s",
+};
 
 /**
  * Wakes the room's Egress container through the containers Worker, and returns once Egress is
@@ -83,41 +86,20 @@ async function wake(room: string): Promise<void> {
 		);
 }
 
-/**
- * Makes the request, and again after a pause each time it fails, up to `attempts` times in all;
- * the last failure is the one thrown. With 5 attempts: fail, fail, succeed → its answer, after
- * two pauses.
- */
-async function retried<T>(request: () => Promise<T>, attempts: number): Promise<T> {
-	const result = await safeAsync(request);
-	if (result.succeeded() || attempts <= 1) return result.unwrap();
-	await sleep(RETRY_DELAY_MS);
-	return retried(request, attempts - 1);
-}
-
-/**
- * The folder of one call's files in the bucket:
- *   recordingFolder("0b6f…", "screening-interview-9c1e…") → recordings/0b6f…/screening-interview-9c1e…
- */
-export function recordingFolder(applicationId: string, room: string): string {
-	return `recordings/${applicationId}/${room}`;
-}
-
 /** The name of the room the job is in, which it has once the agent has connected. */
 function roomName(ctx: JobContext): string {
-	const { name } = ctx.room;
+	const name = ctx.room.name;
 	if (name === undefined) throw new Error("A room has no name until the agent connects to it");
 	return name;
 }
 
 /**
- * Records the room the job is in: its audio from now on, and every camera the candidate
- * publishes, already or later. Every recording is stopped when the job shuts down; Egress also
- * ends them by itself when the room closes.
+ * Records the room the job is in into the call's `folder` (archive.ts, callFolder): its audio
+ * from now on, and every camera the candidate publishes, already or later. Every recording is
+ * stopped when the job shuts down; Egress also ends them by itself when the room closes.
  */
-export function record(ctx: JobContext, applicationId: string): void {
+export function record(ctx: JobContext, folder: string): void {
 	const room = roomName(ctx);
-	const folder = recordingFolder(applicationId, room);
 	/** The egresses started, to stop on shutdown. */
 	const started = new Set<string>();
 
@@ -125,7 +107,8 @@ export function record(ctx: JobContext, applicationId: string): void {
 	async function start(what: string, request: () => Promise<EgressInfo>): Promise<void> {
 		const result = await safeAsync(async () => {
 			await wake(room);
-			return retried(request, START_ATTEMPTS);
+			// fail, fail, succeed → its answer, after two waits; the last failure is the one thrown.
+			return safeRetry(request, START_RETRY).unwrap();
 		});
 		if (result.succeeded()) started.add(result.unwrap().egressId);
 		else log().error({ err: result.error(), room }, `could not record ${what}`);
@@ -140,6 +123,7 @@ export function record(ctx: JobContext, applicationId: string): void {
 		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
+	/** Both voices, mixed into one Ogg file from now on. */
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
 		filepath: `${folder}/audio-{utc}`,
@@ -147,6 +131,8 @@ export function record(ctx: JobContext, applicationId: string): void {
 	void start("the audio", () =>
 		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),
 	);
+
+	/** The cameras already published, then every one published from now on. */
 	for (const participant of ctx.room.remoteParticipants.values())
 		for (const publication of participant.trackPublications.values())
 			recordCamera(publication, participant);

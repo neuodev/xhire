@@ -1,18 +1,22 @@
 "use server";
 
-import type { UserId } from "@xhire/common";
+import type { Locale, UserId } from "@xhire/common";
 import { interviewStanding, models } from "@xhire/db/worker";
-import { getLocale } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
-import { toLocale } from "@/i18n/config";
 import { agentConnection, type Connection } from "@/server/livekit";
 
 /**
  * Voice calls with our agent about one of the candidate's applications. Public endpoints, so
  * each rechecks the owner; agentConnection parses the metadata.
  */
+
+/**
+ * The language every call is held in, whatever the candidate's interface is in: the agent's
+ * prompt, speech-to-text and voice all follow it (agents/src/main.ts).
+ */
+const CALL_LOCALE: Locale = "ar";
 
 /**
  * The candidate as the agent hears of them: their first name from Clerk, a hint at the gender
@@ -40,18 +44,24 @@ export async function connectScreening(applicationId: string): Promise<Connectio
 		task: "screening-interview",
 		applicationId,
 		interviewId: interview.id,
-		locale: toLocale(await getLocale()),
+		locale: CALL_LOCALE,
 		candidate: await candidateOf(userId),
 	});
 }
 
-/** The technical interview, which no invitation gates yet. */
+/**
+ * The technical interview, once the candidate has one: its room is its id, as the screening
+ * interview's is. No invitation gates it yet beyond being there.
+ */
 export async function connectTechnical(applicationId: string): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
+	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
+	if (interview === null) throw new Error("The technical interview is not there yet");
 	return agentConnection(userId, {
 		task: "technical-interview",
 		applicationId,
-		locale: toLocale(await getLocale()),
+		interviewId: interview.id,
+		locale: CALL_LOCALE,
 		candidate: await candidateOf(userId),
 	});
 }

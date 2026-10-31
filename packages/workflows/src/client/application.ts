@@ -1,33 +1,40 @@
 import {
-	APPLICATION_SIGNAL,
+	APPLICATION_SIGNALS,
 	APPLICATION_WORKFLOW,
 	ApplicationArgsSchema,
-	type ApplicationEvent,
-	ApplicationEventSchema,
+	type ApplicationSignal,
 	applicationWorkflowId,
+	type SignalPayload,
 } from "@/application";
 import type { SignalResult, Temporal } from "@/client/temporal";
 
 /**
  * The application workflow, as web drives it:
  *
- *   await workflows.application.signal(applicationId, { kind: "applied" });
+ *   await workflows.application.signal(applicationId, "applied", {});
+ *   await workflows.application.signal(applicationId, "reset", { to: "screening-interview" });
  */
 export class ApplicationWorkflow {
 	constructor(private readonly temporal: Temporal) {}
 
 	/**
-	 * Tells the application's workflow what happened, starting it when no run is open. Safe to
-	 * send again: the workflow ignores an event that changes nothing.
+	 * Tells the application's workflow what happened, on the event's own signal (`signal`), with
+	 * its payload, starting the workflow when no run is open. The payload is checked against the
+	 * signal's schema before it is sent (APPLICATION_SIGNALS). Safe to send again: the workflow
+	 * ignores an event that changes nothing.
 	 */
-	async signal(applicationId: string, event: ApplicationEvent): Promise<SignalResult> {
+	async signal<S extends ApplicationSignal>(
+		applicationId: string,
+		signal: S,
+		payload: SignalPayload<S>,
+	): Promise<SignalResult> {
 		const args = ApplicationArgsSchema.parse({ applicationId });
 		return this.temporal.signalWithStart({
 			type: APPLICATION_WORKFLOW,
 			id: applicationWorkflowId(args.applicationId),
 			args: [args],
-			signal: APPLICATION_SIGNAL,
-			input: ApplicationEventSchema.parse(event),
+			signal,
+			input: APPLICATION_SIGNALS[signal].parse(payload),
 		});
 	}
 

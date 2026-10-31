@@ -1,7 +1,8 @@
 /**
  * Recording a real call: a room on the local LiveKit, a candidate publishing a camera and a mic,
  * another agent publishing a camera, and the containers Worker waking a real Egress, which uploads
- * to the local bucket under recordings/integration-test/<room>/. Needs the local stack running.
+ * to the local bucket under applications/integration-test-<room>/interviews/screening/, an
+ * application apart each run. Needs the local stack running.
  */
 import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
@@ -25,9 +26,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
 
-/** The application the recordings are filed under, apart from real ones. */
-const APPLICATION = "integration-test";
-
 /** A camera's frames: 160 × 120 RGBA, 4 bytes a pixel, 10 a second. */
 const WIDTH = 160;
 const HEIGHT = 120;
@@ -47,6 +45,9 @@ const POLL_EVERY_MS = 2_000;
 
 /** The room every test here records, fresh each run. */
 const ROOM = `integration-${randomUUID()}`;
+
+/** The call's folder the recordings go in, under an application apart from real ones and runs. */
+const FOLDER = `applications/integration-test-${ROOM}/interviews/screening`;
 
 /** Timers pushing frames, stopped at the end. */
 const pumps: NodeJS.Timeout[] = [];
@@ -165,7 +166,7 @@ describe("a call", () => {
 	it("is recorded whole: the audio, and each person's camera, already published or later", async () => {
 		const { record } = await freshRecording();
 		const job = jobOf(agent);
-		record(job.ctx, APPLICATION);
+		record(job.ctx, FOLDER);
 		await vi.waitFor(
 			async () => {
 				const recordings = await active();
@@ -199,7 +200,7 @@ describe("a recording that cannot start", () => {
 		vi.stubEnv("EGRESS_TOKEN", "not-the-token");
 		const error = vi.spyOn(log(), "error");
 		const { record } = await freshRecording();
-		record(jobOf(agent).ctx, APPLICATION);
+		record(jobOf(agent).ctx, FOLDER);
 		await vi.waitFor(() =>
 			expect(error).toHaveBeenCalledWith(
 				{
@@ -217,7 +218,7 @@ describe("a recording that cannot start", () => {
 		vi.stubEnv("LIVEKIT_API_SECRET", "not-the-secret");
 		const error = vi.spyOn(log(), "error");
 		const { record } = await freshRecording();
-		record(jobOf(agent).ctx, APPLICATION);
+		record(jobOf(agent).ctx, FOLDER);
 		await vi.waitFor(
 			() =>
 				expect(error).toHaveBeenCalledWith(

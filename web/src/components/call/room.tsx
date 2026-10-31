@@ -23,16 +23,18 @@ import { useEver } from "@/hooks/ever";
 
 /**
  * The call: the interview's topics above, the agent and its transcript, the user's movable camera,
- * the controls below. The stage pauses while the camera is off, and the mic's problems open their
- * help over it.
+ * the controls below, whose leave button `leave`s for the application. The stage pauses while the
+ * camera is off, and the mic's problems open their help over it.
  */
 export function Room({
 	title,
 	end,
+	leave,
 	progress,
 }: {
 	title: string;
 	end: (ending: Ending) => Promise<void>;
+	leave: () => void;
 	progress: InterviewProgress | null;
 }) {
 	const [captions, setCaptions] = useState(true);
@@ -52,7 +54,7 @@ export function Room({
 			</div>
 			<Controls
 				title={title}
-				end={end}
+				leave={leave}
 				captions={captions}
 				toggleCaptions={() => setCaptions((shown) => !shown)}
 				onMicError={(error) => void diagnose({ error, elapsed: 0 }).then(setProblem)}

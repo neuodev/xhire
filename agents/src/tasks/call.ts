@@ -1,13 +1,13 @@
 import { type Locale, prompt, render, section } from "@xhire/common";
 
-import { record } from "@/recording";
 import type { Task } from "@/tasks";
 import { pauseWithoutCamera } from "@/tasks/pause";
 
 /**
  * A voice call with a candidate: the shared rules below, plus each call's own role and goal.
- * Every call is recorded (recording.ts) from the moment the session starts. The screening
- * interview builds its own prompt from these rules (screening.ts); other calls are a `callTask`.
+ * Every call is recorded (main.ts, recording.ts) from the moment the session starts. The
+ * screening interview builds its own prompt from these rules (screening.ts); other calls are a
+ * `callTask`.
  */
 
 /** Each locale's language, as a prompt names it. */
@@ -26,13 +26,24 @@ export const speech = section({
 	`,
 });
 
-/** The call's language and dialect, after VOICE.md, and how to say Xhire. */
+/**
+ * The call's language and dialect, after VOICE.md, held for the whole call whatever the candidate
+ * answers in, and the words that stay English in it: Xhire, written as it is, "interview", and
+ * every technical term, concepts as well as names ("production", not its translation).
+ */
 export const language = section({
 	title: "Language",
 	body: `
-		Hold the call in {language}, and follow the candidate if they switch. Always write Xhire
-		as Ex Hire, pronounced /ɛks ˈhaɪər/ (eks-HIRE). In Arabic, speak Egyptian Arabic, call the
-		interview مقابلة, and keep technical terms in English, such as deploy, backend or Kubernetes.
+		Hold the whole call in {language}, whatever language the candidate answers in: never switch.
+		In Arabic, speak Egyptian Arabic. In either language:
+		- Write Xhire as Xhire, in Latin letters; it is pronounced /ɛks ˈhaɪər/ (eks-HIRE).
+		- Call the interview "interview", the English word, in Arabic too; never a call, a
+		  meeting, or a translation of the word.
+		- Keep every technical term in English, as engineers say it at work: not only the names
+		  of languages, frameworks and tools (Kubernetes, React), but every concept and practice
+		  too, such as production, staging, deploy, backend, database, query, cache, scaling,
+		  testing, code review, pull request, incident or latency. Never translate one, even
+		  where a common Arabic word exists; when in doubt, keep it in English.
 	`,
 	variables: { language: render.string() },
 });
@@ -93,7 +104,7 @@ export function callTask({
 		section({ title: "Goal", body: goal }),
 	);
 	return {
-		async prepare(ctx, { applicationId, locale, candidate }) {
+		async prepare(ctx, { locale, candidate }) {
 			return {
 				instructions: instructions.render({
 					language: LANGUAGES[locale],
@@ -101,10 +112,7 @@ export function callTask({
 				}),
 				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
 				tools: [],
-				onStart: (session) => {
-					record(ctx, applicationId);
-					pauseWithoutCamera(ctx.room, session);
-				},
+				onStart: (session) => pauseWithoutCamera(ctx.room, session),
 			};
 		},
 	};

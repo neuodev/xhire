@@ -1,0 +1,118 @@
+/**
+ * Each call's record in the bucket, for debugging, in every environment: the last request the
+ * agent sent Claude, as it was sent, and the transcript, with the tool calls between its lines.
+ * One folder per interview, under its application, beside everything else the application keeps:
+ *
+ *   applications/<application id>/interviews/<kind>/request-<room sid>.json      the last request
+ *   applications/<application id>/interviews/<kind>/transcript-<room sid>.json   the call so far
+ *
+ * <kind> is the interview's, `screening` or `technical`. The interview has one room (its id), but
+ * LiveKit gives each instance of it a sid of its own (RM_…): the room closes once the call ends,
+ * and the candidate joining again opens a new one, so each call's request and transcript are
+ * files of their own, beside the last call's and never over them. Within a call, every request
+ * carries the whole conversation before it, so the last one holds what the ones before did, and
+ * each replaces the one before; what is lost is only what a single request adds (the clock, a
+ * reply dropped as the candidate went on). A request is stored as it is sent,
+ * so one that fails is kept as well as one
+ * that answers; its upload does not hold the request up, as the agent's reply would wait on it.
+ * The transcript is written again as each line is added, so it is there while the call goes on.
+ * A file uploads one version at a time, and a version not yet started gives way to a newer one,
+ * so the newest is the one stored and no stale one is sent. A file that fails to store is logged
+ * and the call goes on: the interview matters more than its record.
+ */
+import { log } from "@livekit/agents";
+import { type CallTask, safeAsync } from "@xhire/common";
+
+import { putObject } from "@/bucket";
+
+/** The kind of interview each call task holds, as its folder names it. */
+const KINDS = {
+	"screening-interview": "screening",
+	"technical-interview": "technical",
+} as const satisfies Record<CallTask, string>;
+
+/** A JSON file's content type. */
+const JSON_TYPE = "application/json";
+
+/** What a call archives: its last request to Claude, and the transcript so far. */
+export type Archive = {
+	/** Stores the request, `body` as it is sent, over the one before. */
+	request(body: string): void;
+	/** Stores the transcript, over the one before. */
+	transcript(history: object): void;
+};
+
+/**
+ * The folder of an interview's calls:
+ *   callFolder({ applicationId: "0b6f…", task: "screening-interview" })
+ *   → applications/0b6f…/interviews/screening
+ */
+export function callFolder({
+	applicationId,
+	task,
+}: {
+	applicationId: string;
+	task: CallTask;
+}): string {
+	return `applications/${applicationId}/interviews/${KINDS[task]}`;
+}
+
+/**
+ * One file's uploads: whether one is in flight, and the newest version waiting for it, which
+ * replaces any version that was waiting before, so that one is dropped before it starts.
+ */
+type Slot = { uploading: boolean; waiting: string | null };
+
+/**
+ * The archive of the call in `room`, an instance of the interview's room by its sid, in the
+ * interview's `folder` (callFolder).
+ */
+export function callArchive({ folder, room }: { folder: string; room: string }): Archive {
+	/** Each file's uploads, by key. */
+	const slots = new Map<string, Slot>();
+
+	/** The uploads of the file under `key`, none yet the first time. */
+	function slotOf(key: string): Slot {
+		const found = slots.get(key);
+		if (found !== undefined) return found;
+		const slot: Slot = { uploading: false, waiting: null };
+		slots.set(key, slot);
+		return slot;
+	}
+
+	/**
+	 * Uploads the file's waiting versions, the newest each time, until none waits, logging any that
+	 * fails. Ten versions handed in while one uploads → the tenth uploads next; nine never start.
+	 */
+	async function upload(key: string, slot: Slot): Promise<void> {
+		slot.uploading = true;
+		while (slot.waiting !== null) {
+			const body = slot.waiting;
+			slot.waiting = null;
+			const stored = await safeAsync(() => putObject({ key, body, contentType: JSON_TYPE }));
+			if (stored.errored()) log().error({ err: stored.error(), key }, "could not archive the call");
+		}
+		slot.uploading = false;
+	}
+
+	/**
+	 * Stores `body` in the folder as the room's `name` file: now, or next if an upload of it is in
+	 * flight.
+	 *   "transcript" in room RM_9kFi → applications/0b6f…/interviews/screening/transcript-RM_9kFi.json
+	 */
+	function store(name: "request" | "transcript", body: string): void {
+		const key = `${folder}/${name}-${room}.json`;
+		const slot = slotOf(key);
+		slot.waiting = body;
+		if (!slot.uploading) void upload(key, slot);
+	}
+
+	return {
+		request(body) {
+			store("request", body);
+		},
+		transcript(history) {
+			store("transcript", JSON.stringify(history, null, 2));
+		},
+	};
+}

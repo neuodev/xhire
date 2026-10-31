@@ -24,14 +24,23 @@ export type Locale = (typeof LOCALES)[number];
 export type Localized<T> = Record<Locale, T>;
 
 /**
- * A voice call with a candidate about one application: its prompt sets the rest. The
- * application names where the call's recordings go (recordings/<application id>/…).
+ * A voice call with a candidate, one of an application's interviews: its prompt sets the rest.
+ * The application and the interview's kind name where the call's record goes
+ * (applications/<application id>/interviews/<kind>/), and the interview names its room.
  */
 function callShape<const T extends string>(task: T) {
 	return {
 		task: z.literal(task),
 		applicationId: z.uuid(),
-		/** The candidate's interface language, which the agent greets them in. */
+		/**
+		 * The interview the call holds; its id is the call's LiveKit room, the same each time the
+		 * candidate joins (web/src/server/livekit.ts).
+		 */
+		interviewId: z.uuid(),
+		/**
+		 * The language the call is held in, from greeting to goodbye: Arabic for every call, as web
+		 * sends it (web/src/server/calls.ts, CALL_LOCALE).
+		 */
 		locale: z.enum(LOCALES),
 		/**
 		 * The candidate's first name, from their Clerk account, which the agent takes as a first
@@ -47,11 +56,8 @@ function callShape<const T extends string>(task: T) {
  * token is signed with LiveKit's secret), so what the metadata names is what the agent may touch.
  */
 export const AgentMetadataSchema = z.discriminatedUnion("task", [
-	z.strictObject({
-		...callShape("screening-interview"),
-		/** The interview the candidate was invited to, which the call holds by its plan. */
-		interviewId: z.uuid(),
-	}),
+	/** The screening interview the candidate was invited to, which the call holds by its plan. */
+	z.strictObject(callShape("screening-interview")),
 	z.strictObject(callShape("technical-interview")),
 ]);
 

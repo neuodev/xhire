@@ -359,9 +359,12 @@ export type Tables = {
 		/** The actor's object, whole, as JSON text. */
 		raw: string;
 	};
-	/** What each request to a model cost, one row per request (0026_usage_agent.sql). */
+	/** What each request to a model cost, one row per request (0048_usage_voice.sql). */
 	modelUsage: {
-		/** A UUID from the engine's workflow, so recording it again writes the same row. */
+		/**
+		 * A UUID from the engine's workflow, or from the agent's metrics of a call, so recording it
+		 * again writes the same row.
+		 */
 		id: string;
 		/** The organization charged for it: "org_2Z8s…". */
 		orgId: string;
@@ -371,13 +374,16 @@ export type Tables = {
 		applicationId: string | null;
 		/** The agent session it was spent in; null for the other phases, or once it is gone. */
 		sessionId: string | null;
-		/** The phase it was spent in: "screening", "interview" or "agent". */
+		/** The phase it was spent in: "screening", "interview", "assessment" or "agent". */
 		phase: ModelUsage["phase"];
-		/** The task within the phase: screening's "github-repository", the agent's "agent-turn". */
+		/**
+		 * The task within the phase: screening's "github-repository", the interview's
+		 * "screening-interview", the agent's "agent-turn".
+		 */
 		task: string;
-		/** "cloudflare", which runs Clef, or "anthropic", which runs Claude. */
+		/** "cloudflare", which runs Clef, "anthropic", which runs Claude, or "elevenlabs". */
 		provider: ModelUsage["provider"];
-		/** The model, by the name we call it: "clef", "claude-sonnet-5-5". */
+		/** The model, by the name we call it: "clef", "elevenlabs/eleven-v4-turbo". */
 		model: string;
 		/** "direct", answered in the same call, or "batch", Anthropic's Batch API at half price. */
 		mode: ModelUsage["mode"];
@@ -389,6 +395,10 @@ export type Tables = {
 		cacheWriteTokens: number;
 		/** The tokens read from the prompt cache. */
 		cacheReadTokens: number;
+		/** The milliseconds of audio speech-to-text listened to: 90000; 0 for other models. */
+		audioMs: number;
+		/** The characters text-to-speech spoke: 250; 0 for other models. */
+		characters: number;
 		/** The model's list price for input, in USD per million tokens: 2. */
 		inputPrice: number;
 		/** The model's list price for output, in USD per million tokens: 10. */
@@ -397,9 +407,14 @@ export type Tables = {
 		cacheWritePrice: number;
 		/** The model's list price for cache reads, in USD per million tokens. */
 		cacheReadPrice: number;
+		/** The model's list price for audio, in USD per minute: 0.0065. */
+		audioPrice: number;
+		/** The model's list price for characters, in USD per 1,000: 0.04. */
+		characterPrice: number;
 		/**
-		 * What was billed, in USD: the tokens at those prices, halved for a batch. A batch of
-		 * 10,000 input and 4,000 output tokens → (10,000 × 2 + 4,000 × 10) / 1,000,000 × 0.5 = 0.03.
+		 * What was billed, in USD: everything used at those prices, halved for a batch. A batch of
+		 * 10,000 input and 4,000 output tokens → (10,000 × 2 + 4,000 × 10) / 1,000,000 × 0.5 = 0.03;
+		 * 90,000 ms of audio at 0.0065 a minute → 90,000 / 60,000 × 0.0065 = 0.00975.
 		 */
 		costUsd: number;
 		/** The key, in the bucket, of the text the model read: "prompts/<application id>/….txt". */

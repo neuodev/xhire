@@ -13,28 +13,31 @@ import {
 	VideoOff,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
-import type { Ending } from "@/components/call/call";
 import { Button } from "@/components/common/button";
+import { ConfirmDialog } from "@/components/common/confirm";
 
 /**
- * The call's title and a floating dock of its controls: mic, camera, captions, leave. A mic that
- * fails to turn on goes to `onMicError`.
+ * The call's title and a floating dock of its controls: mic, camera, captions, leave. Leaving asks
+ * first (ConfirmDialog), then `leave`s for the application's page. A mic that fails to turn on
+ * goes to `onMicError`.
  */
 export function Controls({
 	title,
-	end,
+	leave,
 	captions,
 	toggleCaptions,
 	onMicError,
 }: {
 	title: string;
-	end: (ending: Ending) => Promise<void>;
+	leave: () => void;
 	captions: boolean;
 	toggleCaptions: () => void;
 	onMicError: (error: Error) => void;
 }) {
 	const t = useTranslations("call");
+	const [confirming, setConfirming] = useState(false);
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
@@ -65,12 +68,45 @@ export function Controls({
 					track="leave-call"
 					aria-label={t("leave")}
 					title={t("leave")}
-					onClick={() => end("left")}
+					onClick={() => setConfirming(true)}
 				>
 					<PhoneOff className="size-5" aria-hidden />
 				</Button>
 			</div>
+			<LeaveConfirm open={confirming} leave={leave} onClose={() => setConfirming(false)} />
 		</footer>
+	);
+}
+
+/**
+ * Asks before leaving the call: confirmed, it stays busy while the page goes to the application,
+ * which ends the call as it unmounts (call.tsx).
+ */
+function LeaveConfirm({
+	open,
+	leave,
+	onClose,
+}: {
+	open: boolean;
+	leave: () => void;
+	onClose: () => void;
+}) {
+	const t = useTranslations("call.leaveConfirm");
+	const call = useTranslations("call");
+	return (
+		<ConfirmDialog
+			open={open}
+			title={t("title")}
+			description={t("description")}
+			action={call("leave")}
+			danger
+			track="leave-call"
+			onConfirm={async () => {
+				leave();
+				return true;
+			}}
+			onClose={onClose}
+		/>
 	);
 }
 

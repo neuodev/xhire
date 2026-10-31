@@ -21,7 +21,7 @@ import { config } from "@/config";
  *
  *   await putObject({ key: "prompts/0b6f…/cv.txt", bytes, contentType: "text/plain" });
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
- *   await downloadObject({ key: "assessments/0b6f…/repo.bundle", file })   // false for no such key
+ *   await downloadObject({ key: "applications/0b6f…/assessment/repo.bundle", file })   // false for no such key
  */
 
 /** R2 takes any region and routes by the endpoint, but the S3 client still needs one named. */

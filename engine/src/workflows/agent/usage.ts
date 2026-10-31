@@ -1,5 +1,5 @@
 import { uuid4 } from "@temporalio/workflow";
-import { costOf, MODELS, type Tokens } from "@xhire/common";
+import { costOf, MODELS, type Tokens, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 import type { AgentArgs } from "@xhire/workflows";
 
@@ -25,6 +25,8 @@ export function turnUsage({
 	now: number;
 }): ModelUsage {
 	const { provider, prices } = MODELS[AGENT_MODEL];
+	/** The agent reads text: its tokens, and no audio or characters. */
+	const used = textOnly(tokens);
 	return {
 		id: uuid4(),
 		orgId: args.orgId,
@@ -37,12 +39,14 @@ export function turnUsage({
 		provider,
 		model: AGENT_MODEL,
 		mode: "direct",
-		...tokens,
+		...used,
 		inputPrice: prices.input,
 		outputPrice: prices.output,
 		cacheWritePrice: prices.cacheWrite,
 		cacheReadPrice: prices.cacheRead,
-		costUsd: costOf(tokens, prices, "direct"),
+		audioPrice: prices.audio,
+		characterPrice: prices.characters,
+		costUsd: costOf(used, prices, "direct"),
 		prompt: null,
 		createdAt: now,
 	};

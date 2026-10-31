@@ -25,7 +25,6 @@ import {
 	PropertyCard,
 } from "@/components/common/document";
 import { RewindAssessmentCommand } from "@/components/dev/assessment";
-import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
 import { jobTitle } from "@/components/jobs/overview";
 import { JobStatusValue } from "@/components/jobs/row";
@@ -39,8 +38,8 @@ import { Navbar } from "@/components/navbar";
  * the job's page in the navbar. Right after the assessment is submitted, a dialog says it is in
  * review (assessment/submitted.tsx). In development, the command palette (⌘K) inspects and
  * rewinds it here too, to its assessment as well, as on the recruiter's applicant page
- * (dev/inspector.tsx, dev/assessment.tsx), and switches to the recruiter's account on it
- * (dev/side.tsx). Someone else's application, or an id that names none, is not found.
+ * (dev/inspector.tsx, mounted by the layout, and dev/assessment.tsx), and switches to the
+ * recruiter's account on it (dev/side.tsx). Someone else's application, or an id that names none, is not found.
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
@@ -84,7 +83,6 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 				<Progress application={application} call={call} task={task} />
 			</Document>
 			<SubmittedDialog />
-			<Inspector target={{ side: "candidate", applicationId: application.id }} />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />
 		</>

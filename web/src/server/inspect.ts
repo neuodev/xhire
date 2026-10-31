@@ -1,6 +1,6 @@
 "use server";
 
-import { INTERVIEW_KINDS, safe } from "@xhire/common";
+import { INTERVIEW_KINDS, type InterviewKind, type Stage, safe } from "@xhire/common";
 import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
@@ -11,15 +11,16 @@ import { workflows } from "@/server/workflows";
 
 /**
  * Development only: everything we hold on one application, for the inspector on the recruiter's
- * applicant page and the candidate's application page (components/dev/inspector.tsx), opened from
- * the command palette. D1's rows as they are read,
- * and every file the engine kept in the bucket for it: each model request's text, schema and
- * whole request, attempt by attempt, failed ones too (engine/src/screening/prompts.ts), and each
- * interview's plan. And rewinding it, to run its workflow again from the start
- * (rewindToCandidateAnalysis), or from its screening interview (rewindToScreeningInterview). A
- * server action is an endpoint anyone can call, so each one refuses outside `next dev`, and
- * serves only an application to the recruiter's own organization's job, or the candidate's own
- * application (devApplication).
+ * applicant page and the candidate's pages of it (components/dev/inspector.tsx), opened from the
+ * command palette. D1's rows as they are read, and every file kept in the bucket for it: each
+ * model request's text, schema and whole request, attempt by attempt, failed ones too
+ * (engine/src/screening/prompts.ts), each interview's plan, the assessment's archive, and each
+ * call the agent held, with its last request to Claude, its transcript and its recordings
+ * (agents/src/archive.ts), played from app/dev/files. And rewinding it, to run its workflow again
+ * from the start (rewindToCandidateAnalysis), or from its screening interview
+ * (rewindPreScreeningInterview). A server action is an endpoint anyone can call, so each one
+ * refuses outside `next dev`, and serves only an application to the recruiter's own
+ * organization's job, or the candidate's own application (devApplication).
  */
 
 /**
@@ -33,54 +34,103 @@ const REWIND_CANDIDATE_ANALYSIS_REASON =
  * Why an application rewound to its screening interview had its run ended, as Temporal's history
  * shows it.
  */
-const REWIND_SCREENING_INTERVIEW_REASON =
+const REWIND_PRE_SCREENING_INTERVIEW_REASON =
 	"Rewound to the screening interview in development: everything after screening is deleted, to invite again";
 
-/** A row, or rows, of D1 about the application, under the name the inspector lists it by. */
-export type InspectedRecord = { id: string; value: unknown };
+/**
+ * Why an application whose screening interview was reopened had its run ended, as Temporal's
+ * history shows it.
+ */
+const REWIND_POST_SCREENING_INTERVIEW_INVITATION_REASON =
+	"Reopened the screening interview in development: its plan kept, everything since the invitation is wiped, to join again";
 
 /**
- * What a file in a request's group is, from its name's ending:
- *   prompt   .txt           the text the model read
- *   schema   .schema.json   the schema it answered in (Clef's questions, Claude's JSON schema)
- *   request  .request.json  Claude's whole request, as sent
- *   answer   .json          what came of it (Clef's response, an interview's plan)
- *   other    anything else, listed with its size only
+ * Where the inspector lists something: under the application itself (the application, the
+ * applicant, what it cost and was charged), or under the stage it belongs to.
  */
-export type FilePart = "prompt" | "schema" | "request" | "answer" | "other";
+export type Section = "application" | Stage;
+
+/** A row, or rows, of D1 about the application, under the name and section it is listed by. */
+export type InspectedRecord = { id: string; section: Section; value: unknown };
+
+/**
+ * What a file in a group is, from its name:
+ *   prompt      .txt             the text the model read
+ *   schema      .schema.json     the schema it answered in (Clef's questions, Claude's JSON schema)
+ *   request     .request.json    Claude's whole request, as sent; a call's request-<room sid>.json,
+ *                                its last
+ *   answer      .json            what came of it (Clef's response, an interview's plan)
+ *   transcript  transcript-<room sid>.json  a call's conversation, with its tool calls
+ *   audio       .ogg             a call's voices, mixed
+ *   video       .webm, .mp4      a call's camera
+ *   other       anything else, listed with its size only
+ */
+export type FilePart =
+	| "prompt"
+	| "schema"
+	| "request"
+	| "answer"
+	| "transcript"
+	| "audio"
+	| "video"
+	| "other";
 
 /** One file of a group: what it is, its key in the bucket, and its size in bytes. */
 export type InspectedFile = { part: FilePart; key: string; size: number };
 
 /**
- * The files of one request, or one answer, named by their path under the application's folder
- * without the ending, so a request's text and schema, and a plan's prompt and the plan, group
- * together:
+ * The files of one request, one answer, or one interview's calls, named by their path under the
+ * application's folder without the ending, so a request's text and schema, a plan's prompt and
+ * the plan, and an interview's call files group together; `updated` is when its newest file was
+ * written, in ms since the epoch:
  *   prompts/<application>/github/pick.txt, .schema.json             → github/pick
  *   prompts/<application>/interviews/<id>/plan.txt, .schema.json    → interviews/<id>/plan
  *   interviews/<application>/<id>/plan.json                          → interviews/<id>/plan
  *   prompts/<application>/interviews/<id>/plan-attempt-2.request.json → interviews/<id>/plan-attempt-2
+ *   applications/<application>/assessment/repo.bundle                → assessment/repo.bundle
+ *   applications/<application>/interviews/screening/audio-….ogg      → interviews/screening
  */
-export type FileGroup = { name: string; files: InspectedFile[] };
+export type FileGroup = { name: string; section: Section; updated: number; files: InspectedFile[] };
 
 export type Inspection = { records: InspectedRecord[]; groups: FileGroup[] };
 
-/** A file's content: JSON parsed, text as it is, or for anything else only what it is. */
+/**
+ * A file's content: JSON parsed, text as it is, a call's audio or camera as the address that
+ * plays it (app/dev/files), or for anything else only what it is.
+ */
 export type FileContent =
 	| { kind: "json"; value: unknown }
 	| { kind: "text"; text: string }
+	| { kind: "media"; url: string }
 	| { kind: "binary"; size: number };
 
 /** The endings a file's part is read from, the longest first, as `.json` ends the others too. */
 const PARTS: [string, FilePart][] = [
+	["/transcript.json", "transcript"],
+	["/request.json", "request"],
 	[".schema.json", "schema"],
 	[".request.json", "request"],
 	[".json", "answer"],
 	[".txt", "prompt"],
+	[".ogg", "audio"],
+	[".webm", "video"],
+	[".mp4", "video"],
 ];
 
-/** The parts a group lists its files in. */
-const PART_ORDER: FilePart[] = ["prompt", "schema", "request", "answer", "other"];
+/** The parts a group lists its files in: a call's transcript first. */
+const PART_ORDER: FilePart[] = [
+	"transcript",
+	"prompt",
+	"schema",
+	"request",
+	"answer",
+	"audio",
+	"video",
+	"other",
+];
+
+/** The parts played rather than read. */
+const MEDIA_PARTS = new Set<FilePart>(["audio", "video"]);
 
 /** Everything D1 and the bucket hold on the application. */
 export async function inspectApplication(target: DevTarget): Promise<Inspection> {
@@ -98,8 +148,8 @@ export async function inspectApplication(target: DevTarget): Promise<Inspection>
  *
  *   1. its open run is ended, so nothing writes while the rest is deleted;
  *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
- *   3. every file it kept in the bucket is deleted: the prompts, the interviews' plans and the
- *      assessment's archive;
+ *   3. every file kept in the bucket for it is deleted: the prompts, the interviews' plans, the
+ *      assessment's archive and the calls;
  *   4. a `reset` to candidate analysis is sent, which starts a fresh run there: screening, then
  *      the invitation.
  *
@@ -110,8 +160,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
 	await deleteAll(folders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, {
-		kind: "reset",
+	await workflows().application.signal(checked.applicationId, "reset", {
 		to: "candidate-analysis",
 	});
 }
@@ -123,25 +172,89 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  *   1. one not screened yet is refused, before anything changes (models.dev.screened);
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. every row from the screening interview on is deleted from D1, the assessment's and the
- *      technical interview's too (models.dev.rewindToScreeningInterview);
+ *      technical interview's too (models.dev.rewindPreScreeningInterview);
  *   4. every file from the screening interview on is deleted from the bucket: the interviews'
- *      plans' prompts and plans, and the assessment's archive;
+ *      plans' prompts and plans, their calls, and the assessment's archive;
  *   5. a `reset` to the screening interview is sent, which starts a fresh run there: screened
  *      already, it invites at once.
  *
  * What screening wrote stays, and so do the application, the candidate and their CV.
  */
-export async function rewindToScreeningInterview(target: DevTarget): Promise<void> {
+export async function rewindPreScreeningInterview(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	if (!(await models.dev.screened(checked.applicationId)))
+	const screened = await models.dev.screened(checked.applicationId);
+	if (!screened)
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
-	await workflows().application.terminate(checked.applicationId, REWIND_SCREENING_INTERVIEW_REASON);
-	await models.dev.rewindToScreeningInterview(checked.applicationId);
+	await workflows().application.terminate(
+		checked.applicationId,
+		REWIND_PRE_SCREENING_INTERVIEW_REASON,
+	);
+	await models.dev.rewindPreScreeningInterview(checked.applicationId);
 	await deleteAll(screenedFolders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, {
-		kind: "reset",
+	await workflows().application.signal(checked.applicationId, "reset", {
 		to: "screening-interview",
 	});
+}
+
+/**
+ * Takes the application back to the moment the candidate was invited to the screening interview,
+ * its plan already written, and runs its workflow again from there, waiting for them to join,
+ * with no plan asked of Claude again:
+ *
+ *   1. one with no screening interview is refused, before anything changes;
+ *   2. its open run is ended, so nothing writes while the rest is wiped;
+ *   3. D1 takes the interview back to just invited, for as long as it first was from now, its
+ *      answers, notes, calls' cost, and the stages after it gone, its charge held again
+ *      (models.dev.rewindPostScreeningInterviewInvitation);
+ *   4. every file since the invitation is deleted from the bucket: both interviews' calls, the
+ *      technical interview's plan, and the assessment's archive; the screening interview's plan
+ *      and its prompt stay;
+ *   5. `interview-reopened` is sent, which starts a fresh run already invited to it.
+ *
+ * What screening wrote stays, and so do the application, the candidate and their CV.
+ */
+export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
+	const checked = await devApplication(target);
+	const { applicationId } = checked;
+	const [screening, technical] = await Promise.all([
+		models.interviews.ofApplication({ applicationId, kind: "screening" }),
+		models.interviews.ofApplication({ applicationId, kind: "technical" }),
+	]);
+	if (screening === null)
+		throw new Error("No screening interview yet: rewind to before the interview instead");
+	await workflows().application.terminate(
+		applicationId,
+		REWIND_POST_SCREENING_INTERVIEW_INVITATION_REASON,
+	);
+	const reopened = await models.dev.rewindPostScreeningInterviewInvitation({
+		applicationId,
+		now: Date.now(),
+	});
+	await deleteAll([
+		`applications/${applicationId}/interviews/`,
+		...planFolders({ applicationId, interview: technical }),
+		...assessmentFolders(applicationId),
+	]);
+	await workflows().application.signal(applicationId, "interview-reopened", reopened);
+}
+
+/**
+ * The folders of an interview's plan: the prompt it was written from, and the plan itself
+ * (engine/src/interview/plan.ts, planKey); none for no interview.
+ *   prompts/<application>/interviews/<id>/,  interviews/<application>/<id>/
+ */
+function planFolders({
+	applicationId,
+	interview,
+}: {
+	applicationId: string;
+	interview: { id: string } | null;
+}): string[] {
+	if (interview === null) return [];
+	return [
+		`prompts/${applicationId}/interviews/${interview.id}/`,
+		`interviews/${applicationId}/${interview.id}/`,
+	];
 }
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
@@ -152,10 +265,12 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
 	const inside = folders(checked.applicationId).some((folder) => key.startsWith(folder));
 	if (!inside || key.split("/").includes(".."))
 		throw new Error(`Not the application's file: ${key}`);
+	/** A call's audio or camera is played from its address, not read here. */
+	const part = partOf(key);
+	if (MEDIA_PARTS.has(part)) return { kind: "media", url: fileUrl(key) };
 	const file = await bucket().get(key);
 	if (file === null) throw new Error(`No file at ${key}`);
 	/** Read by its part: text as it is, JSON parsed, or text again when it does not parse. */
-	const part = partOf(key);
 	if (part === "other") return { kind: "binary", size: file.size };
 	const text = await file.text();
 	if (part === "prompt") return { kind: "text", text };
@@ -166,30 +281,35 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
 }
 
 /**
- * The folders the engine keeps the application's files in: prompts, interviews' plans, and the
- * assessment's archive.
+ * The folders the application's files are kept in: the engine's prompts and interviews' plans,
+ * and the application's own folder, which holds the assessment's archive and the agent's calls,
+ * each with its request, transcript and recordings (agents/src/archive.ts). listGroups reads
+ * them in this order.
  */
 function folders(applicationId: string): string[] {
 	return [
 		`prompts/${applicationId}/`,
 		`interviews/${applicationId}/`,
-		`assessments/${applicationId}/`,
+		`applications/${applicationId}/`,
 	];
 }
 
 /**
  * The application's folders written from the screening interview on: its interviews', screening
  * and technical alike, each under its own id (their plans' prompts, and their plans:
- * engine/src/interview/plan.ts, planKey), and the assessment's archive and evaluation.
+ * engine/src/interview/plan.ts, planKey), their calls, each interview's in its kind's folder, and
+ * the assessment's archive and evaluation.
  *   prompts/<application>/interviews/<id>/plan.txt
  *   interviews/<application>/<id>/plan.json
- *   assessments/<application>/
+ *   applications/<application>/interviews/screening/transcript-<room sid>.json
+ *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt
  */
 function screenedFolders(applicationId: string): string[] {
 	return [
 		`prompts/${applicationId}/interviews/`,
 		`interviews/${applicationId}/`,
+		`applications/${applicationId}/interviews/`,
 		...assessmentFolders(applicationId),
 	];
 }
@@ -197,12 +317,26 @@ function screenedFolders(applicationId: string): string[] {
 /**
  * The application's files written from the assessment on: the submitted repository's archive,
  * and Clef's evaluation of it, each attempt's prompt, schema and response
- * (engine/src/activities/assessment, promptKey).
- *   assessments/<application>/
+ * (engine/src/activities/assessment, archiveKey and promptKey).
+ *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt, assessment.schema.json, assessment.json, …
  */
 function assessmentFolders(applicationId: string): string[] {
-	return [`assessments/${applicationId}/`, `prompts/${applicationId}/assessment`];
+	return [archiveFolder(applicationId), `prompts/${applicationId}/assessment`];
+}
+
+/** The assessment's archive, in the application's folder: applications/<application>/assessment/. */
+function archiveFolder(applicationId: string): string {
+	return `applications/${applicationId}/assessment/`;
+}
+
+/**
+ * Where the browser plays a call's audio or camera from, in development (app/dev/files):
+ *   applications/0b6f…/interviews/screening/audio-2026….ogg
+ *   → /dev/files/applications/0b6f…/interviews/screening/audio-2026….ogg
+ */
+function fileUrl(key: string): string {
+	return `/dev/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /**
@@ -232,26 +366,55 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 		models.usage.ofApplication(applicationId),
 		models.transactions.ofApplication(applicationId),
 	]);
-	/** The parts there so far, each under its id: a null one, or a screening not run, is left out. */
-	const found = [
-		...(linkedin === null ? [] : [{ id: "scraped/linkedin", value: linkedin }]),
-		...screenings.flatMap((screening) =>
-			screening === null ? [] : [{ id: `screening/${screening.source}`, value: screening }],
-		),
-		...interviews.flatMap((interview) =>
-			interview === null ? [] : [{ id: `interview/${interview.kind}`, value: interview.value }],
-		),
-		...(submission === null ? [] : [{ id: "assessment/submission", value: submission }]),
-		...(evaluation === null ? [] : [{ id: "assessment/evaluation", value: evaluation }]),
+	/**
+	 * What candidate analysis read and wrote, each interview the candidate was invited to, and the
+	 * assessment they submitted, each under its stage; a part not there yet is left out.
+	 */
+	const found: InspectedRecord[] = [
+		...[linkedin]
+			.filter((scraped) => scraped !== null)
+			.map((scraped) => ({ id: "scraped/linkedin", section: ANALYSIS, value: scraped })),
+		...screenings
+			.filter((screening) => screening !== null)
+			.map((screening) => ({
+				id: `screening/${screening.source}`,
+				section: ANALYSIS,
+				value: screening,
+			})),
+		...interviews
+			.filter((interview) => interview !== null)
+			.map((interview) => ({
+				id: `interview/${interview.kind}`,
+				section: INTERVIEW_STAGES[interview.kind],
+				value: interview.value,
+			})),
+		...[submission]
+			.filter((submitted) => submitted !== null)
+			.map((submitted) => ({ id: "assessment/submission", section: ASSESSMENT, value: submitted })),
+		...[evaluation]
+			.filter((evaluated) => evaluated !== null)
+			.map((evaluated) => ({ id: "assessment/evaluation", section: ASSESSMENT, value: evaluated })),
 	];
 	return [
-		{ id: "application", value: application },
-		{ id: "applicant", value: applicant },
+		{ id: "application", section: "application", value: application },
+		{ id: "applicant", section: "application", value: applicant },
 		...found,
-		{ id: "model-usage", value: usage },
-		{ id: "transactions", value: transactions },
+		{ id: "model-usage", section: "application", value: usage },
+		{ id: "transactions", section: "application", value: transactions },
 	];
 }
+
+/** The stage what screening scraped and judged belongs to. */
+const ANALYSIS: Section = "candidate-analysis";
+
+/** The stage the assessment's submission, evaluation and files belong to. */
+const ASSESSMENT: Section = "assessment";
+
+/** The stage each kind of interview is. */
+const INTERVIEW_STAGES = {
+	screening: "screening-interview",
+	technical: "technical-interview",
+} as const satisfies Record<InterviewKind, Stage>;
 
 /** An interview of the kind, with its sections and notes; null before it was invited to. */
 async function readInterview(applicationId: string, kind: (typeof INTERVIEW_KINDS)[number]) {
@@ -264,35 +427,126 @@ async function readInterview(applicationId: string, kind: (typeof INTERVIEW_KIND
 	return { kind, value: { interview, sections, notes } };
 }
 
-/** Every file in the application's folders, grouped by request, in name order. */
+/**
+ * Every file in the application's folders, listed by the entry it goes under in the inspector's
+ * side list, the files of one entry together, in name order.
+ */
 async function listGroups(applicationId: string): Promise<FileGroup[]> {
-	const [prompts, interviews, assessments] = await Promise.all(
-		folders(applicationId).map((folder) => listAll(folder)),
-	);
-	/** Each file, named by its path under its folder, the interviews' and archive's prefixed. */
+	const [[prompts, plans, own], kinds] = await Promise.all([
+		Promise.all(folders(applicationId).map((folder) => listAll(folder))),
+		interviewKinds(applicationId),
+	]);
 	const files = [
-		...prompts.map((object) => ({ object, name: nameOf(object.key, `prompts/${applicationId}/`) })),
-		// interviews/<application>/<id>/plan.json → interviews/<id>/plan, beside its prompt.
-		...interviews.map((object) => ({
-			object,
-			name: `interviews/${nameOf(object.key, `interviews/${applicationId}/`)}`,
-		})),
-		// assessments/<application>/repo.bundle → assessments/repo.bundle.
-		...assessments.map((object) => ({
-			object,
-			name: `assessments/${nameOf(object.key, `assessments/${applicationId}/`)}`,
-		})),
+		...prompts.map((object) => promptEntry(object, applicationId)),
+		...plans.map((object) => planEntry(object, applicationId)),
+		...own.map((object) => ownEntry(object, applicationId)),
 	];
 	/** The files grouped by name, each group's files in PART_ORDER, the groups in name order. */
 	const byName = Map.groupBy(files, ({ name }) => name);
 	return [...byName.entries()]
 		.map(([name, members]) => ({
 			name,
+			section: sectionOf(name, kinds),
+			updated: Math.max(...members.map(({ object }) => object.uploaded.getTime())),
 			files: members
 				.map(({ object }) => ({ part: partOf(object.key), key: object.key, size: object.size }))
 				.sort((a, b) => PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part)),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+}
+
+/** The kind of each of the application's interviews, by its id: 5e1a… → screening. */
+async function interviewKinds(applicationId: string): Promise<Map<string, InterviewKind>> {
+	const interviews = await Promise.all(
+		INTERVIEW_KINDS.map((kind) => models.interviews.ofApplication({ applicationId, kind })),
+	);
+	return new Map(
+		interviews
+			.filter((interview) => interview !== null)
+			.map((interview) => [interview.id, interview.kind]),
+	);
+}
+
+/**
+ * The first part of an entry's name of the assessment's files: its evaluation's requests
+ * (assessment, assessment-attempt-2), or its archive (assessment/repo.bundle).
+ */
+const ASSESSMENT_ENTRY = /^assessment(-|\/|$)/u;
+
+/**
+ * The section an entry of files is listed under, from its name: the assessment's archive and
+ * evaluation under the assessment, an interview's plan by the interview's kind, a call by its
+ * folder's, anything else candidate analysis's prompts. A plan of an interview no longer there is
+ * listed under the application.
+ *   github/pick                                   → candidate-analysis
+ *   assessment, assessment-attempt-2              → assessment
+ *   assessment/repo.bundle                        → assessment
+ *   interviews/5e1a/plan, 5e1a the screening one  → screening-interview
+ *   interviews/technical                          → technical-interview
+ *   interviews/9f9f/plan, no such interview       → application
+ */
+function sectionOf(name: string, kinds: Map<string, InterviewKind>): Section {
+	if (ASSESSMENT_ENTRY.test(name)) return ASSESSMENT;
+	const [folder, interview] = name.split("/");
+	if (folder !== "interviews" || interview === undefined) return ANALYSIS;
+	const named = z.enum(INTERVIEW_KINDS).safeParse(interview);
+	const kind = named.success ? named.data : kinds.get(interview);
+	if (kind === undefined) return "application";
+	return INTERVIEW_STAGES[kind];
+}
+
+/** A file, and the entry of the side list it goes under. */
+type Entry = { object: R2Object; name: string };
+
+/**
+ * A model request's file, under the request: its path in the prompts folder without the ending,
+ * so a request's text, schema and whole request share one entry.
+ *   prompts/7d3d/github/pick.txt           → github/pick
+ *   prompts/7d3d/github/pick.schema.json   → github/pick
+ */
+function promptEntry(object: R2Object, applicationId: string): Entry {
+	return { object, name: nameOf(object.key, `prompts/${applicationId}/`) };
+}
+
+/**
+ * An interview's plan, under the same entry as the prompt it was written from.
+ *   interviews/7d3d/5e1a/plan.json         → interviews/5e1a/plan
+ *   prompts/7d3d/interviews/5e1a/plan.txt  → interviews/5e1a/plan (promptEntry)
+ */
+function planEntry(object: R2Object, applicationId: string): Entry {
+	return { object, name: `interviews/${nameOf(object.key, `interviews/${applicationId}/`)}` };
+}
+
+/**
+ * A file of the application's own folder: one of the assessment's archive, each under its own
+ * entry, as they are not one request's; any other, a call's, under its interview.
+ */
+function ownEntry(object: R2Object, applicationId: string): Entry {
+	if (object.key.startsWith(archiveFolder(applicationId)))
+		return archiveEntry(object, applicationId);
+	return callEntry(object, applicationId);
+}
+
+/**
+ * A file of the assessment's archive, under its own name in the archive, without its ending.
+ *   applications/7d3d/assessment/repo.bundle  → assessment/repo.bundle
+ *   applications/7d3d/assessment/issues.json  → assessment/issues
+ */
+function archiveEntry(object: R2Object, applicationId: string): Entry {
+	return { object, name: `assessment/${nameOf(object.key, archiveFolder(applicationId))}` };
+}
+
+/**
+ * A call's file, under its interview: the folder it is in, without the application's folder
+ * before it or its own name after, so an interview's transcript, request, audio and cameras share
+ * one entry, however many times the candidate joined.
+ *   applications/7d3d/interviews/screening/transcript-RM_9kFi.json   → interviews/screening
+ *   applications/7d3d/interviews/screening/audio-2026….ogg   → interviews/screening
+ */
+function callEntry(object: R2Object, applicationId: string): Entry {
+	const start = `applications/${applicationId}/`.length;
+	const end = object.key.lastIndexOf("/");
+	return { object, name: object.key.slice(start, end) };
 }
 
 /** A file's group name: its key under the folder, without its part's ending. */
@@ -304,8 +558,29 @@ function nameOf(key: string, folder: string): string {
 	return path.slice(0, -suffix.length);
 }
 
-/** A file's part, from its name's ending. */
+/**
+ * A call's own files, by how their name starts: each instance of the interview's room keeps its
+ * transcript and last request apart, by its sid (agents/src/archive.ts):
+ *   transcript-RM_9kFi.json → transcript;  request-RM_9kFi.json → request
+ */
+const CALL_FILES: [string, FilePart][] = [
+	["transcript-", "transcript"],
+	["request-", "request"],
+];
+
+/**
+ * A file's part: a call's own file by how its name starts (CALL_FILES), anything else by its
+ * name's ending (PARTS).
+ *   …/interviews/screening/transcript-RM_9kFi.json → transcript
+ *   prompts/7d3d/github/pick.schema.json          → schema
+ */
 function partOf(key: string): FilePart {
+	const name = key.slice(key.lastIndexOf("/") + 1);
+	const call = CALL_FILES.find(([start]) => name.startsWith(start) && name.endsWith(".json"));
+	if (call !== undefined) {
+		const [, part] = call;
+		return part;
+	}
 	const ending = PARTS.find(([suffix]) => key.endsWith(suffix));
 	if (ending === undefined) return "other";
 	const [, part] = ending;

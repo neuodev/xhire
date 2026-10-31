@@ -2,8 +2,16 @@
 
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	type SyntheticEvent,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 
+import { ARROW_ITEM } from "@/components/common/arrows";
 import { Button } from "@/components/common/button";
 
 /**
@@ -32,20 +40,24 @@ export function Json({
 	fold: Fold;
 	actions?: ReactNode;
 }) {
+	const box = useRef<HTMLDivElement>(null);
 	const tree = useRef<HTMLDivElement>(null);
 
 	/**
-	 * Focus on the root's row whenever the tree is drawn: the dialog opening, a tab picked, and
-	 * expand or collapse all, which draw its rows again (fold.drawn) and drop the row in focus. So
-	 * the keys move through it at once; without scrolling to it, as it is the tree's first row.
+	 * Focus on the root's row when the tree is drawn again while focus is in it, as expand or
+	 * collapse all does (fold.drawn): its rows are drawn anew, dropping the row in focus, so the
+	 * keys go on from its root; without scrolling to it, as it is the tree's first row. A tree
+	 * first drawn leaves focus where it is, so browsing a list beside it with the keys
+	 * (common/arrows.ts) is not pulled into each tree it shows.
 	 */
 	// biome-ignore lint/correctness/useExhaustiveDependencies: focuses again each time the rows are drawn again.
 	useEffect(() => {
+		if (!box.current?.contains(document.activeElement)) return;
 		tree.current?.querySelector<HTMLElement>(ROW)?.focus({ preventScroll: true });
 	}, [fold.drawn]);
 
 	return (
-		<div dir="ltr" className="relative">
+		<div ref={box} dir="ltr" className="relative">
 			<div
 				ref={tree}
 				role="tree"
@@ -71,7 +83,9 @@ const ROW = "[data-row]";
  *   ←            closes an open one; on anything else, goes to the row it sits in
  *   Home / End   the first or last row shown
  * Enter and Space open and close a row, as its <summary> always does. A key handled here does not
- * also scroll the page.
+ * also scroll the page. One that leads past the tree's edge (↑ on its first row, ← on its root's,
+ * ↓ on its last) is left unhandled, so a screen's arrow keys (common/arrows.ts) take it on to what
+ * is beside the tree.
  */
 function moveInTree(event: KeyboardEvent<HTMLDivElement>) {
 	const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(ROW) : null;
@@ -79,7 +93,30 @@ function moveInTree(event: KeyboardEvent<HTMLDivElement>) {
 	const target = targetOf(event.currentTarget, row, event.key);
 	if (target === undefined) return;
 	event.preventDefault();
-	if (target !== null) target.focus();
+	if (target !== null) follow(target);
+}
+
+/**
+ * Moves focus to the row, and the panel with it: the row is scrolled to only as far as needed,
+ * stopping short of the panel's edge by its scroll margin (ROW_FOCUS), so moving down the tree
+ * keeps the rows after it in sight rather than at the very bottom.
+ */
+function follow(row: HTMLElement) {
+	row.focus({ preventScroll: true });
+	row.scrollIntoView({ block: "nearest" });
+}
+
+/**
+ * Brings an object or array the user just opened, by a click or a key, into sight with as much of
+ * what it holds as fits: all of it when it fits below its row, otherwise its row at the top. Only
+ * one whose row is in focus moves the panel, the one acted on; those the tree opens as it is drawn
+ * (its fold) stay where they are.
+ */
+function revealOpened(event: SyntheticEvent<HTMLDetailsElement>) {
+	const branch = event.currentTarget;
+	if (!branch.open) return;
+	if (document.activeElement !== branch.querySelector(":scope > summary")) return;
+	branch.scrollIntoView({ block: "nearest" });
 }
 
 /**
@@ -216,10 +253,12 @@ export function FoldAll({ value, fold }: { value: unknown; fold: Fold }) {
 /**
  * A row in focus, as the keys and clicks move it, whichever moved it last: filled as a hovered row
  * is, ringed in the link colour inside its edge. Inside, as an inset shadow, since the tree scrolls
- * sideways and its box clips anything drawn past a row's edge, an outline or ring included.
+ * sideways and its box clips anything drawn past a row's edge, an outline or ring included. A row
+ * scrolled to (moveInTree) stops 96px from the panel's edge (scroll-my-24), about four rows, so
+ * what comes next stays in sight as the keys move on.
  */
 const ROW_FOCUS =
-	"rounded-sm outline-none hover:bg-ghost-hover focus:bg-ghost-hover focus:shadow-[inset_0_0_0_1px_var(--link)]";
+	"scroll-my-24 rounded-sm outline-none hover:bg-ghost-hover focus:bg-ghost-hover focus:shadow-[inset_0_0_0_1px_var(--link)]";
 
 /** A value under its name: a row that folds for an object or array, a line for anything else. */
 function Node({
@@ -240,6 +279,7 @@ function Node({
 		return (
 			<div
 				data-row
+				{...ARROW_ITEM}
 				role="treeitem"
 				tabIndex={tabIndex}
 				className={`whitespace-pre-wrap wrap-break-word ps-5 ${ROW_FOCUS}`}
@@ -250,9 +290,10 @@ function Node({
 		);
 	}
 	return (
-		<details open={depth < open}>
+		<details open={depth < open} onToggle={revealOpened}>
 			<summary
 				data-row
+				{...ARROW_ITEM}
 				role="treeitem"
 				tabIndex={tabIndex}
 				className={`flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden ${ROW_FOCUS}`}
