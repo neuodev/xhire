@@ -12,7 +12,7 @@
 
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
-import { CODE_LANGUAGES } from "@xhire/common";
+import { QuestionTemplatesSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { ROOT } from "@/lib/root";
@@ -101,7 +101,7 @@ export const ConvertedSchema = FetchedSchema.extend({
 	statement: StatementSchema,
 	officialSolution: SolutionSchema.nullable(),
 	communitySolutions: z.array(CommunitySolutionSchema.extend({ content: SolutionSchema })),
-	templates: z.partialRecord(z.enum(CODE_LANGUAGES), z.string()),
+	templates: QuestionTemplatesSchema,
 });
 
 /** See ConvertedSchema. */

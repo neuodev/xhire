@@ -18,6 +18,7 @@ import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
 import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
+import type { QuestionTemplates } from "@xhire/db/schemas";
 
 import {
 	type Converted,
@@ -49,7 +50,7 @@ const PYTHON_2 = "python";
  * The templates in the languages we offer, by our id:
  *   [python3: a, python: b, golang: c, dart: d] → { python: a, go: c }
  */
-function templatesOf(templates: leetcode.Template[]): Partial<Record<CodeLanguage, string>> {
+function templatesOf(templates: leetcode.Template[]): QuestionTemplates {
 	return Object.fromEntries(
 		templates
 			.filter(({ language }) => language !== PYTHON_2)

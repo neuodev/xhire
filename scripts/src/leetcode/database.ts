@@ -1,4 +1,4 @@
-/** Indexes the packaged questions in D1's questions table, for indexing and sync. */
+/** Indexes the packaged questions in D1's questions and question_templates, for indexing and sync. */
 
 import path from "node:path";
 import { route } from "@xhire/common";
@@ -46,6 +46,7 @@ async function row(slug: string): Promise<NewQuestion> {
 		tags: question.tags.map(({ name }) => name),
 		statement: linked(question.statement.md, slug),
 		solution: written === null ? null : linked(written, slug),
+		templates: question.templates,
 	};
 }
 

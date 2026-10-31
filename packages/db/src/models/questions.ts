@@ -5,7 +5,7 @@
  * included, in models/questions/curated.ts.
  */
 
-import type { OrgId } from "@xhire/common";
+import { CODE_LANGUAGES, type OrgId } from "@xhire/common";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -40,7 +40,41 @@ import {
 	QuestionSchema,
 	type QuestionSummary,
 	QuestionSummarySchema,
+	type QuestionTemplates,
+	QuestionTemplatesSchema,
 } from "@/schemas/questions";
+
+/**
+ * Writes the question's templates, a row per language, finding the question by its source id as
+ * the same batch indexes it. Each row binds 4 values, so 13 languages bind 52, under D1's 100.
+ * None for a question without templates; throws for a language we do not offer.
+ */
+function upsertTemplates(
+	question: Pick<NewQuestion, "source" | "sourceId">,
+	templates: QuestionTemplates,
+) {
+	const parsed = QuestionTemplatesSchema.parse(templates);
+	const questionId = db
+		.selectFrom("questions")
+		.select("id")
+		.where("source", "=", question.source)
+		.where("sourceId", "=", question.sourceId);
+	const rows = CODE_LANGUAGES.flatMap((language) => {
+		const code = parsed[language];
+		return code === undefined ? [] : [{ questionId, language, code }];
+	});
+	if (rows.length === 0) return [];
+	return [
+		db
+			.insertInto("questionTemplates")
+			.values(rows)
+			.onConflict((conflict) =>
+				conflict
+					.columns(["questionId", "language"])
+					.doUpdateSet((eb) => ({ code: eb.ref("excluded.code") })),
+			),
+	];
+}
 
 /** Each difficulty's count, as list() reads it. */
 const CountsSchema = z.strictObject({ easy: z.number(), medium: z.number(), hard: z.number() });
@@ -349,16 +383,16 @@ export class Questions {
 	}
 
 	/**
-	 * Indexes our questions, published. One indexed before, by source and source id, is updated and
-	 * keeps its id and status, so what links to it still does; one an admin edited is left as it
-	 * is. One batch: all of it, or none. One statement per row, as D1 binds at most 100 values a
-	 * statement.
+	 * Indexes our questions, published, with their templates. One indexed before, by source and
+	 * source id, is updated and keeps its id and status, so what links to it still does; one an
+	 * admin edited is left as it is, but for its templates, which admins do not edit. One batch:
+	 * all of it, or none. One statement per row, as D1 binds at most 100 values a statement.
 	 */
 	async upsert(questions: readonly NewQuestion[]): Promise<void> {
 		if (questions.length === 0) return;
 		const now = Date.now();
 		await batch(
-			questions.map((question) =>
+			questions.flatMap(({ templates, ...question }) => [
 				db
 					.insertInto("questions")
 					.values({
@@ -383,7 +417,8 @@ export class Questions {
 							}))
 							.where("questions.editedAt", "is", null),
 					),
-			),
+				...upsertTemplates(question, templates),
+			]),
 		);
 	}
 

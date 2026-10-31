@@ -1,4 +1,4 @@
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { CODE_LANGUAGES, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { isUnset } from "@/schemas/assessments";
@@ -76,11 +76,17 @@ export type Question = z.infer<typeof QuestionSchema>;
 /** One of QUESTION_DIFFICULTIES. */
 type Difficulty = Question["difficulty"];
 
-/** A question to index: one of ours, as its source gives it. */
+/** The code a question's editor opens with, by language: `{ cpp: "class Solution {…};" }`. */
+export const QuestionTemplatesSchema = z.partialRecord(z.enum(CODE_LANGUAGES), z.string());
+
+/** See QuestionTemplatesSchema. */
+export type QuestionTemplates = z.infer<typeof QuestionTemplatesSchema>;
+
+/** A question to index: one of ours, as its source gives it, with its templates. */
 export type NewQuestion = Omit<
 	z.infer<typeof PublishedSchema>,
 	"id" | "orgId" | "createdBy" | "basedOn" | "status" | "editedAt" | "createdAt" | "updatedAt"
->;
+> & { templates: QuestionTemplates };
 
 /** One of our questions' files in R2, its images among them: questions/leetcode/two-sum/<file>. */
 export function questionFile(

@@ -44,6 +44,7 @@ export function newQuestion(changes: Partial<NewQuestion> = {}): NewQuestion {
 		tags: ["Array", "Hash Table"],
 		statement: "Given an array of integers `nums`",
 		solution: "## Approach 1: Brute force",
+		templates: { python: "class Solution:\n    def twoSum(self, nums, target):\n        " },
 		...changes,
 	};
 }

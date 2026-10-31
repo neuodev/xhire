@@ -630,6 +630,15 @@ export type Tables = {
 		/** When it last changed, in milliseconds. */
 		updatedAt: number;
 	};
+	/** The code a question's editor opens with, per language (0051_question_templates.sql). */
+	questionTemplates: {
+		/** The question (questions). */
+		questionId: string;
+		/** "python", "typescript", …. */
+		language: CodeLanguage;
+		/** Its signature and the types it needs, its body empty. */
+		code: string;
+	};
 	/** The credit ledger: each movement of an organization's credit (0016_transactions.sql). */
 	transactions: {
 		/** A UUID. */
