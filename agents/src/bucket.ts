@@ -3,7 +3,7 @@
  * r2dev locally, which stores into web's local bucket so `pnpm web dev` reads what the agent
  * writes; R2 itself in production.
  *
- *   await putObject({ key: "applications/0b6f…/interviews/screening/<room>/transcript.json",
+ *   await putObject({ key: "applications/0b6f…/interviews/screening/transcript.json",
  *     body: "{…}", contentType: "application/json" });
  */
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";

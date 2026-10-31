@@ -8,7 +8,7 @@ import { byteRange } from "@/server/range";
  * applications/ are served, and a 404 everywhere else, and for a key the bucket does not hold.
  * A Range header is answered with that span (206), as a player asks for one while it plays and
  * seeks; without one, the whole file.
- *   GET /dev/files/applications/0b6f…/interviews/screening/<room>/audio-2026….ogg
+ *   GET /dev/files/applications/0b6f…/interviews/screening/audio-2026….ogg
  *   GET … with "Range: bytes=200-499" → 206, bytes 200-499 of the file
  */
 export async function GET(

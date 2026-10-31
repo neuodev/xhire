@@ -10,29 +10,22 @@ const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 const candidate = { name: "Sara" };
 
 describe("AgentMetadataSchema", () => {
-	it("accepts a screening call, with the interview it holds", () => {
-		const call = {
-			task: "screening-interview",
-			applicationId,
-			interviewId,
-			locale: "en",
-			candidate,
-		};
-		expect(AgentMetadataSchema.parse(call)).toEqual(call);
+	it.each(["screening-interview", "technical-interview"] as const)(
+		"accepts a %s, with the interview it holds",
+		(task) => {
+			const call = { task, applicationId, interviewId, locale: "en", candidate };
+			expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
-		const { interviewId: _, ...uninvited } = call;
-		expect(AgentMetadataSchema.safeParse(uninvited).success).toBe(false);
-	});
-
-	it("accepts a technical call", () => {
-		const call = { task: "technical-interview", applicationId, locale: "en", candidate };
-		expect(AgentMetadataSchema.parse(call)).toEqual(call);
-	});
+			const { interviewId: _, ...uninvited } = call;
+			expect(AgentMetadataSchema.safeParse(uninvited).success).toBe(false);
+		},
+	);
 
 	it("accepts a candidate whose account has no first name", () => {
 		const call = {
 			task: "technical-interview",
 			applicationId,
+			interviewId,
 			locale: "ar",
 			candidate: { name: null },
 		};
@@ -40,12 +33,19 @@ describe("AgentMetadataSchema", () => {
 	});
 
 	it("rejects an unknown task, a bad locale, no or a bad application id, or extra context", () => {
-		const call = { task: "technical-interview", applicationId, locale: "ar", candidate };
+		const call = {
+			task: "technical-interview",
+			applicationId,
+			interviewId,
+			locale: "ar",
+			candidate,
+		};
 		const { applicationId: _, ...anonymous } = call;
 		expect(AgentMetadataSchema.safeParse({ ...call, task: "job-drafting" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, locale: "fr" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse(anonymous).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, applicationId: "1" }).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, interviewId: "1" }).success).toBe(false);
 		expect(
 			AgentMetadataSchema.safeParse({ ...call, jobId: "4f9c2c1e-7b7a-4a51-9a3e-2d6f0b1c8e11" })
 				.success,
@@ -53,7 +53,13 @@ describe("AgentMetadataSchema", () => {
 	});
 
 	it("rejects a call without the candidate, or with an empty name", () => {
-		const call = { task: "technical-interview", applicationId, locale: "ar", candidate };
+		const call = {
+			task: "technical-interview",
+			applicationId,
+			interviewId,
+			locale: "ar",
+			candidate,
+		};
 		const { candidate: _, ...nameless } = call;
 		expect(AgentMetadataSchema.safeParse(nameless).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, candidate: { name: "" } }).success).toBe(false);

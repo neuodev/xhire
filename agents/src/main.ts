@@ -31,6 +31,7 @@ import { config } from "@/config";
 import { contextNote } from "@/context";
 import { record } from "@/recording";
 import { type Plan, prepareTask } from "@/tasks";
+import { type CallUsage, callUsage, chargedTo } from "@/usage";
 
 /** Job processes kept booted and waiting, so a call does not wait for one to start. */
 const IDLE_PROCESSES = 1;
@@ -104,7 +105,8 @@ function claudeClient(archive: Archive): Anthropic {
 
 /**
  * A voice call. LiveKit's turn detector hears when the user has finished; Silero's VAD lets them
- * interrupt. The reply starts on the final transcript and is dropped if the user goes on.
+ * interrupt. The reply starts on the final transcript and is dropped if the user goes on. What
+ * its models use is recorded as LiveKit reports it (usage.ts).
  *
  * The detector is v1-mini in every command, on our own machine: it supports Arabic and needs no
  * keys. LiveKit's v1 runs only in its cloud, and dev would otherwise pick it over v1-mini.
@@ -115,9 +117,11 @@ function claudeClient(archive: Archive): Anthropic {
 async function voiceSession({
 	locale,
 	archive,
+	usage,
 }: {
 	locale: Locale;
 	archive: Archive;
+	usage: CallUsage;
 }): Promise<AgentSession> {
 	const apiKey = config.eleven().apiKey;
 	const session = new AgentSession({
@@ -146,6 +150,7 @@ async function voiceSession({
 	});
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
 		if (LOGGED_METRICS.has(metric.type)) metrics.logMetrics(metric);
+		usage(metric);
 	});
 
 	/** The transcript, with the tool calls, archived anew as each line is added and at the end. */
@@ -189,12 +194,17 @@ export default defineAgent({
 		await ctx.connect();
 
 		const plan = await prepareTask(ctx, metadata);
-		const folder = callFolder({
-			applicationId: metadata.applicationId,
-			task: metadata.task,
-			room: ctx.room.name,
+		const folder = callFolder({ applicationId: metadata.applicationId, task: metadata.task });
+		const session = await voiceSession({
+			locale: metadata.locale,
+			// This instance of the interview's room, so a call joined again keeps files of its own.
+			archive: callArchive({ folder, room: await ctx.room.getSid() }),
+			usage: callUsage({
+				ctx,
+				charged: await chargedTo(metadata.applicationId),
+				task: metadata.task,
+			}),
 		});
-		const session = await voiceSession({ locale: metadata.locale, archive: callArchive(folder) });
 		// The session closes itself after repeated model errors; end the job with it, so the agent
 		// leaves the room and the user's page shows the failure.
 		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));

@@ -1,5 +1,9 @@
-/** The agents tests' database: a SQLite file built from the very migrations D1 runs. */
+/**
+ * The agents tests' database: a SQLite file built from the very migrations D1 runs, and an
+ * application seeded into one, written straight in, as a test needs only its rows.
+ */
 
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +11,15 @@ import { DatabaseSync } from "node:sqlite";
 
 /** The schema D1 runs, as numbered SQL files. */
 const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
+
+/** A job's code: seven base62 characters, as jobs.code checks. */
+const CODE_LENGTH = 7;
+
+/** The salary the seeded application asks for, in EGP a month. */
+const SALARY = { min: 20_000, max: 30_000 };
+
+/** A CV's size in bytes: any above 0. */
+const CV_BYTES = 1_024;
 
 /**
  * A fresh SQLite file in a temporary folder, migrated as D1 is, ready to be D1_FILE as the web's
@@ -22,4 +35,77 @@ export function migratedFile(): string {
 	for (const name of migrations) sqlite.exec(readFileSync(new URL(name, MIGRATIONS), "utf8"));
 	sqlite.close();
 	return file;
+}
+
+/** A seeded application's ids, and its candidate's and CV's, for taking it out again. */
+export type Seeded = {
+	orgId: string;
+	jobId: string;
+	applicationId: string;
+	userId: string;
+	cvId: string;
+};
+
+/** Thirty-two base62 characters, new each time: a UUID without its dashes. */
+function token(): string {
+	return randomUUID().replaceAll("-", "");
+}
+
+/**
+ * A new candidate's application to a new draft job of a new organisation, written into the
+ * SQLite `file`: org_3f2a…, a job coded 3f2a9c1, a candidate in Maadi with one CV.
+ */
+export function seededApplication(file: string): Seeded {
+	const seeded: Seeded = {
+		orgId: `org_${token()}`,
+		jobId: randomUUID(),
+		applicationId: randomUUID(),
+		userId: `user_${token()}`,
+		cvId: randomUUID(),
+	};
+	const now = Date.now();
+	const sqlite = new DatabaseSync(file);
+	sqlite
+		.prepare(
+			"INSERT INTO jobs (id, org_id, code, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.run(seeded.jobId, seeded.orgId, token().slice(0, CODE_LENGTH), seeded.userId, now, now);
+	sqlite
+		.prepare(
+			"INSERT INTO candidates (user_id, location_id, created_at, updated_at) SELECT ?, id, ?, ? FROM locations WHERE name LIKE '%Maadi%' LIMIT 1",
+		)
+		.run(seeded.userId, now, now);
+	sqlite
+		.prepare("INSERT INTO cvs (id, user_id, key, name, size, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+		.run(seeded.cvId, seeded.userId, `cvs/${seeded.cvId}.pdf`, "cv.pdf", CV_BYTES, now);
+	sqlite
+		.prepare(
+			"INSERT INTO applications (id, job_id, user_id, cv_id, salary_min, salary_max, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		)
+		.run(
+			seeded.applicationId,
+			seeded.jobId,
+			seeded.userId,
+			seeded.cvId,
+			SALARY.min,
+			SALARY.max,
+			now,
+		);
+	sqlite.close();
+	return seeded;
+}
+
+/**
+ * Takes a seeded application out of the SQLite `file` again, with everything written against it
+ * (its costs) and everything it was made with (its job, candidate and CV), in an order the
+ * foreign keys allow.
+ */
+export function removeApplication(file: string, seeded: Seeded): void {
+	const sqlite = new DatabaseSync(file);
+	sqlite.prepare("DELETE FROM model_usage WHERE org_id = ?").run(seeded.orgId);
+	sqlite.prepare("DELETE FROM applications WHERE id = ?").run(seeded.applicationId);
+	sqlite.prepare("DELETE FROM cvs WHERE id = ?").run(seeded.cvId);
+	sqlite.prepare("DELETE FROM candidates WHERE user_id = ?").run(seeded.userId);
+	sqlite.prepare("DELETE FROM jobs WHERE id = ?").run(seeded.jobId);
+	sqlite.close();
 }

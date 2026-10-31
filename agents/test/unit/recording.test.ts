@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { log } from "@livekit/agents";
 import { ParticipantKind, TrackSource } from "@livekit/rtc-node";
 import { job, type Later, participant, publication } from "@test/livekit";
@@ -26,14 +25,14 @@ vi.mock("livekit-server-sdk", async (importOriginal) => {
 	return { ...sdk, EgressClient };
 });
 
-/** Retries wait for nothing, so a test sees them all at once. */
-vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn(async () => undefined) }));
+/** The wait between a recording's attempts, in ms (recording.ts, START_RETRY). */
+const RETRY_WAIT_MS = 2_000;
 
 /** The room every test records. */
 const ROOM = "screening-interview-9c1e";
 
 /** The call's folder its files go in, beside its request and transcript (archive.ts). */
-const FOLDER = "applications/0b6f/interviews/screening/screening-interview-9c1e";
+const FOLDER = "applications/0b6f/interviews/screening";
 
 /** The one listener a job registered of `kind`, which a test then calls: it fails if none was. */
 function only<T>(registered: T[]): T {
@@ -105,11 +104,16 @@ describe("the audio", () => {
 			.mockRejectedValueOnce(new Error("no response from servers"));
 		const { record } = await freshRecording();
 		const { ctx, later } = job({ name: ROOM, people: [] });
+		vi.useFakeTimers();
 		record(ctx, FOLDER);
-		await vi.waitFor(() => expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(3));
-		/** 3 tries, so 2 pauses of 2 s between them. */
-		expect(sleep).toHaveBeenCalledTimes(2);
-		expect(sleep).toHaveBeenCalledWith(2_000);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(1);
+		/** 3 tries, so 2 waits of 2 s between them: the 2nd comes 2 s after the 1st, not before. */
+		await vi.advanceTimersByTimeAsync(RETRY_WAIT_MS - 1);
+		expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1 + RETRY_WAIT_MS);
+		expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(3);
+		vi.useRealTimers();
 		await shutdown(later);
 		expect(egress.stopEgress).toHaveBeenCalledWith("EG_audio");
 	});
@@ -118,11 +122,12 @@ describe("the audio", () => {
 		const error = vi.spyOn(log(), "error");
 		egress.startRoomCompositeEgress.mockRejectedValue(new Error("no response from servers"));
 		const { record } = await freshRecording();
+		vi.useFakeTimers();
 		record(job({ name: ROOM, people: [] }).ctx, FOLDER);
-		await vi.waitFor(() => expect(error).toHaveBeenCalled());
-		/** 5 tries, so 4 pauses between them. */
+		/** 5 tries, so 4 waits of 2 s between them. */
+		await vi.advanceTimersByTimeAsync(4 * RETRY_WAIT_MS);
+		vi.useRealTimers();
 		expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(5);
-		expect(sleep).toHaveBeenCalledTimes(4);
 		expect(error).toHaveBeenCalledWith(
 			{ err: new Error("no response from servers"), room: ROOM },
 			"could not record the audio",

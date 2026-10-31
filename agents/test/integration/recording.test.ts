@@ -1,8 +1,8 @@
 /**
  * Recording a real call: a room on the local LiveKit, a candidate publishing a camera and a mic,
  * another agent publishing a camera, and the containers Worker waking a real Egress, which uploads
- * to the local bucket under applications/integration-test/interviews/screening/<room>/. Needs the
- * local stack running.
+ * to the local bucket under applications/integration-test-<room>/interviews/screening/, an
+ * application apart each run. Needs the local stack running.
  */
 import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
@@ -46,8 +46,8 @@ const POLL_EVERY_MS = 2_000;
 /** The room every test here records, fresh each run. */
 const ROOM = `integration-${randomUUID()}`;
 
-/** The call's folder the recordings go in, under an application apart from real ones. */
-const FOLDER = `applications/integration-test/interviews/screening/${ROOM}`;
+/** The call's folder the recordings go in, under an application apart from real ones and runs. */
+const FOLDER = `applications/integration-test-${ROOM}/interviews/screening`;
 
 /** Timers pushing frames, stopped at the end. */
 const pumps: NodeJS.Timeout[] = [];
