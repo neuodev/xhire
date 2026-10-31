@@ -64,9 +64,21 @@ workspace needs its own entry in the root `package.json` scripts.
 - Migrate as you go: much of the code predates this way of documenting. A change that touches
   a file brings the whole file up to it (its docs, its examples, and its bodies documented group
   by group) in the same change, ahead of the change itself.
-- Tests mirror the source tree, file for file: `src/clients/apify.ts` is tested in
-  `test/clients/apify.test.ts`, `src/models/jobs.ts` in `test/models/jobs.test.ts`. Helpers
-  shared by tests sit in `test/` too, named for what they make (`test/db.ts`).
+- Tests come in three types, each in its own folder mirroring the source tree file for file:
+  `src/models/jobs.ts` is tested in `test/unit/models/jobs.test.ts`,
+  `test/integration/models/jobs.test.ts` and `test/e2e/models/jobs.test.ts`. Helpers shared by
+  tests sit in `test/`, named for what they make (`test/db.ts`).
+- 100% test coverage per test type, whatever it costs: unit, integration and e2e tests each
+  cover all of `src/` on their own, and each writes its own coverage report that fails the run
+  below 100% (`thresholds: { 100: true }`): three reports per workspace. A new workspace ships
+  with all three. The engine's Temporal workflows run in a sandbox V8 coverage cannot see, so
+  their e2e coverage is reported with Temporal's `@temporalio/nyc-test-coverage`. Code too
+  tangled to cover is split into small functions until it can be.
+- Never mock a local module: our own code always runs in tests. Only third-party modules may
+  be faked, and less of them the higher the type: unit fakes any third-party module;
+  integration runs our local services for real (LiveKit, D1 through Miniflare, Temporal's test
+  server, r2dev) and fakes only paid APIs (Anthropic, ElevenLabs, Speechmatics); e2e fakes
+  nothing.
 - Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives
   in `web/messages/ar.json`.
 - Prefer declarative code to imperative code.

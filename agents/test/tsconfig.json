@@ -1,0 +1,13 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"rootDir": "..",
+		"noEmit": true,
+		// Replaces the base `paths`, so `@/` is restated; `@test/` reaches test helpers.
+		"paths": {
+			"@/*": ["../src/*"],
+			"@test/*": ["./*"]
+		}
+	},
+	"include": ["./**/*.ts", "../src/**/*.ts", "../vitest.config.ts"]
+}
