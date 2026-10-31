@@ -1,6 +1,7 @@
 export * from "@/agent";
 export * from "@/arq";
 export * from "@/array";
+export * from "@/cache";
 export * from "@/clef";
 export * from "@/diff";
 export * from "@/graphql";
@@ -13,4 +14,5 @@ export * from "@/routes";
 export * from "@/safe";
 export * from "@/stages";
 export * from "@/text";
+export * from "@/time";
 export * from "@/voice";

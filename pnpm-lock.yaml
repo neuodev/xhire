@@ -408,9 +408,15 @@ importers:
 
   packages/common:
     dependencies:
+      '@types/ms':
+        specifier: 2.1.0
+        version: 2.1.0
       diff:
         specifier: 9.0.0
         version: 9.0.0
+      ms:
+        specifier: 3.0.0-canary.1
+        version: 3.0.0-canary.1
       zod:
         specifier: 4.6.5
         version: 4.6.5
