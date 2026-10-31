@@ -9,6 +9,8 @@
 		"rootDir": "./src",
 		"outDir": "./dist",
 		"declaration": true,
+		// A map beside each `.d.ts`, so an editor's go-to-definition opens the source in src/.
+		"declarationMap": true,
 		// Imports are written without extensions and tsc emits them as written, which Node
 		// cannot resolve; tsc-alias (below) rewrites them in dist.
 		"paths": {
