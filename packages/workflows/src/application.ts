@@ -28,9 +28,14 @@ export const APPLICATION_SIGNAL = "application-event";
 /**
  * The stages a fresh run can be started at by a `reset`, in order: candidate analysis, as the
  * candidate applied, screening them again; the screening interview (not the technical one, which
- * comes later), screening's results kept.
+ * comes later), screening's results kept; the assessment, once the screening interview is over,
+ * assigning it again.
  */
-export const APPLICATION_RESETS = ["candidate-analysis", "screening-interview"] as const;
+export const APPLICATION_RESETS = [
+	"candidate-analysis",
+	"screening-interview",
+	"assessment",
+] as const;
 
 export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
 
@@ -39,11 +44,12 @@ export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
  * - applied: the candidate applied; screening starts.
  * - interview-ended: our agent ended the screening interview, for this reason; its charge is
  *   settled. The agent sends it when it closes the call (agents/src/interview/tools.ts).
- * - reset: development's rewind (web/src/server/inspect.ts), which first ends the run and
- *   deletes everything written from the stage on, then sends this to start a fresh run at the
- *   start of that stage (`to`). To "candidate-analysis": applied, the candidate is screened
- *   again; to "screening-interview": screened, they are invited to it afresh. A run that has done
- *   anything already rejects it.
+ * - reset: development's rewind (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts),
+ *   which first ends the run and deletes everything written from the stage on, then sends this to
+ *   start a fresh run at the start of that stage (`to`). To "candidate-analysis": applied, the
+ *   candidate is screened again; to "screening-interview": screened, they are invited to it
+ *   afresh; to "assessment": interviewed, it is assigned and they are invited to it afresh. A run
+ *   that has done anything already rejects it.
  * - assessment-assigned: the candidate moves on to the job's assessment, once the screening
  *   interview is over; they are invited, and reminded to start it.
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to

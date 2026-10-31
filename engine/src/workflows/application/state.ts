@@ -117,10 +117,20 @@ type Start = Pick<
  * phase follows from it (phase.ts):
  *   candidate-analysis    applied, not screened              → screening
  *   screening-interview   applied, screened, not invited     → inviting
+ *   assessment            screened, interview over, assigned → inviting-to-assessment
+ * A reset carries no interview to name, so the assessment's start has it only over: not-invited,
+ * the one status over without an id. The run reads no more of it once the assessment is
+ * assigned, and D1 keeps the interview as it was.
  */
 const RESETS: Record<ApplicationReset, Start> = {
 	"candidate-analysis": { applied: true, screened: false, interview: null, assessment: null },
 	"screening-interview": { applied: true, screened: true, interview: null, assessment: null },
+	assessment: {
+		applied: true,
+		screened: true,
+		interview: { status: "not-invited" },
+		assessment: { status: "inviting" },
+	},
 };
 
 /**
@@ -250,9 +260,10 @@ export class ApplicationState {
 
 	/**
 	 * Development's rewind started this run at the start of a stage (`to`), having ended the run
-	 * before and deleted everything from the stage on (web/src/server/inspect.ts): the run takes
-	 * that stage's start (RESETS). Fits only a run that has done nothing yet: one that has
-	 * (applied, or reset already) rejects it, as its work would go on beside the reset's.
+	 * before and deleted everything from the stage on (web/src/server/inspect.ts,
+	 * web/src/server/assessments/rewind.ts): the run takes that stage's start (RESETS). Fits only
+	 * a run that has done nothing yet: one that has (applied, or reset already) rejects it, as its
+	 * work would go on beside the reset's.
 	 */
 	private applyReset({ to }: Extract<ApplicationEvent, { kind: "reset" }>): boolean {
 		if (this.isApplied) return false;
