@@ -34,9 +34,9 @@ import { Navbar } from "@/components/navbar";
 /**
  * One of the candidate's applications, as a Linear issue page (common/document.tsx): the job it
  * is for as the document's title, and under it where the application stands, the screening
- * call's and the assessment's invitations with it; beside it the application's properties (the
- * job's status and basics, the salary asked for, when it was sent and with which CV); the way to
- * the job's page in the navbar. Right after the assessment is submitted, a dialog says it is in
+ * call's, the assessment's and the technical interview's invitations with it; beside it the
+ * application's properties (the job's status and basics, the salary asked for, when it was sent
+ * and with which CV); the way to the job's page in the navbar. Right after the assessment is submitted, a dialog says it is in
  * review (assessment/submitted.tsx). In development, the command palette (⌘K) inspects and
  * rewinds it here too, to its assessment as well, as on the recruiter's applicant page
  * (dev/inspector.tsx, mounted by the layout, and dev/assessment.tsx), switches to the recruiter's
@@ -49,16 +49,22 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();
-	const [interview, submission] = await Promise.all([
+	const [screening, submission, technical] = await Promise.all([
 		models.interviews.ofApplication({ applicationId: application.id, kind: "screening" }),
 		models.assessments.submissions.get(application.id),
+		models.interviews.ofApplication({ applicationId: application.id, kind: "technical" }),
 	]);
 	const call = callProgress(
-		interview,
+		screening,
 		Date.now(),
 		route("cScreeningInterview", { id: application.id }),
 	);
 	const task = taskProgress(submission, route("cAssessment", { id: application.id }));
+	const interview = callProgress(
+		technical,
+		Date.now(),
+		route("cTechnicalInterview", { id: application.id }),
+	);
 
 	const t = await getTranslations();
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));
@@ -82,7 +88,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			<Document properties={<ApplicationProperties application={application} />}>
 				<DocumentTitle value={title} />
 				<Closed show={application.job.status === "closed"} />
-				<Progress application={application} call={call} task={task} />
+				<Progress application={application} call={call} task={task} interview={interview} />
 			</Document>
 			<SubmittedDialog />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
@@ -107,10 +113,12 @@ async function Progress({
 	application,
 	call,
 	task,
+	interview,
 }: {
 	application: ApplicationView;
 	call: CallProgress;
 	task: TaskProgress;
+	interview: CallProgress;
 }) {
 	const t = await getTranslations("application");
 	return (
@@ -124,6 +132,7 @@ async function Progress({
 				}}
 				call={call}
 				task={task}
+				interview={interview}
 			/>
 		</section>
 	);
