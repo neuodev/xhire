@@ -712,7 +712,7 @@ function BodySkeleton({ label }: { label: string }) {
 			<div className="flex flex-col gap-2 border-hairline border-e p-3">
 				<SkeletonLines />
 			</div>
-			<div className="p-5">
+			<div className="flex flex-col gap-2 p-5">
 				<SkeletonLines />
 			</div>
 		</div>
