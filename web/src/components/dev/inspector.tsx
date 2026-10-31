@@ -1,9 +1,10 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { safeAsync } from "@xhire/common";
+import { STAGES, safeAsync } from "@xhire/common";
 import { cx } from "class-variance-authority";
-import { Copy, CopyCheck, Download, X } from "lucide-react";
+import { Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -11,13 +12,16 @@ import { Button } from "@/components/common/button";
 import { dialogBackdrop } from "@/components/common/dialog";
 import { Skeleton } from "@/components/common/skeleton";
 import { useCommand } from "@/components/dev/commands";
+import { Conversation, type Line, transcriptLines } from "@/components/dev/conversation";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
 import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
 import { useLatest } from "@/hooks/latest";
+import { English } from "@/i18n/english";
 import {
 	type FileContent,
 	type FileGroup,
+	type FilePart,
 	type InspectedFile,
 	type InspectedRecord,
 	type Inspection,
@@ -25,24 +29,31 @@ import {
 	inspectFile,
 	rewindToCandidateAnalysis,
 	rewindToScreeningInterview,
+	type Section,
 } from "@/server/inspect";
 import type { DevTarget } from "@/server/scope";
 
 /**
- * Development only: everything we hold on one application, over the recruiter's applicant page
- * or the candidate's application page, opened by the command palette's (⌘K) "Inspect the
- * application", never from a button on the page.
- * Down its side, D1's rows (the application, what screening scraped, each screening's report,
- * each interview with its sections and notes, model usage, transactions) and the bucket's
- * files, grouped by request (server/inspect.ts): each model request's prompt, schema and whole
- * request, attempt by attempt, failed ones too, and each interview's plan beside its prompt.
- * JSON shows as a tree that folds (dev/json.tsx), text as it is. It reads everything again each
- * time it opens; a file is read when it is shown. The palette's two rewinds are named for the
+ * Development only: everything we hold on one application, over the recruiter's applicant page or
+ * any of the candidate's pages of it (their layouts mount it once), opened by the command
+ * palette's (⌘K) "Inspect the application", never from a button on the page. The dialog is always
+ * in English, left to right, whatever the page's language; the palette's commands follow the page.
+ * Down its side, one section per stage, in the order the work happens (server/inspect.ts): the
+ * application (its row, the applicant, model usage, transactions); candidate analysis (what
+ * screening scraped, each screening's report, and each model request's prompt, schema and whole
+ * request, attempt by attempt, failed ones too); each interview (its row with its sections and
+ * notes, its plan beside its prompt, and each call's transcript, last request to Claude, audio
+ * and camera); and the assessment (its submission, its evaluation, the archive of the repository
+ * submitted, and Clef's requests evaluating it). JSON shows as a tree that folds (dev/json.tsx), a transcript as its conversation (dev/conversation.tsx), audio and camera
+ * in a player, text as it is. It reads everything again each time it opens, and when refreshed,
+ * keeping what is selected, so a call's files show as the call goes on; a file is read when it
+ * is shown. The palette's two rewinds are named for the
  * stage they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
  * "Rewind the application to the screening interview" keeps its screening, deletes everything
  * after it (both interviews and the assessment), and invites the candidate to the screening
- * interview afresh, for a week from now (rewindToScreeningInterview).
+ * interview afresh, for a week from now (rewindToScreeningInterview). Either reads the page again
+ * once done, so it shows the application where the rewind left it.
  */
 
 /**
@@ -67,80 +78,163 @@ export const INSPECTOR_TITLE = "min-w-0 truncate text-ui-label text-ink";
 /** What the inspector shows: one of D1's records, or one group of the bucket's files. */
 type Selection = { kind: "record"; id: string } | { kind: "group"; name: string };
 
+/** The side list's sections, in the order the work happens: the application, then each stage. */
+const SECTIONS: Section[] = ["application", ...STAGES];
+
 /** Something read from the server: on its way, failed with why, or there. */
 export type Loaded<T> =
 	| { state: "loading" }
 	| { state: "failed"; message: string }
 	| { state: "ready"; value: T };
 
+/** The inspector, on every page of an application (its layouts mount it once). */
 export function Inspector({ target }: { target: Target }) {
 	if (!isDev()) return null;
 	return <Panel target={target} />;
 }
 
+/**
+ * The palette's commands, in the page's language, and the dialog "Inspect the application" opens
+ * on the application, always in English; open while there is a selection.
+ */
 function Panel({ target }: { target: Target }) {
 	const t = useTranslations("inspect");
-	const [open, setOpen] = useState(false);
-	useCommand({ id: "inspect-application", label: t("command"), run: () => setOpen(true) });
+	const [selection, setSelection] = useState<Selection | null>(null);
+	const router = useRouter();
+	useCommand({
+		id: "inspect-application",
+		label: t("command"),
+		run: () => setSelection({ kind: "record", id: "application" }),
+	});
 	useCommand({
 		id: "rewind-to-candidate-analysis",
 		label: t("rewindToCandidateAnalysis"),
 		dangerous: true,
-		run: () => rewindToCandidateAnalysis(target),
+		run: () => rewound(rewindToCandidateAnalysis),
 	});
 	useCommand({
 		id: "rewind-to-screening-interview",
 		label: t("rewindToScreeningInterview"),
 		dangerous: true,
-		run: () => rewindToScreeningInterview(target),
+		run: () => rewound(rewindToScreeningInterview),
 	});
+
+	/** Rewinds the application, then reads the page again, so it shows where the rewind left it. */
+	async function rewound(rewind: (target: Target) => Promise<void>) {
+		await rewind(target);
+		router.refresh();
+	}
+
 	return (
-		<Dialog.Root open={open} onOpenChange={setOpen}>
+		<Dialog.Root open={selection !== null} onOpenChange={(open) => open || setSelection(null)}>
 			<Dialog.Portal>
-				<Dialog.Backdrop className={dialogBackdrop} />
-				<Dialog.Popup className="fixed inset-x-0 top-[5vh] z-50 mx-auto flex h-[90vh] w-[min(80rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-ink outline-none">
-					<header className={INSPECTOR_HEAD}>
-						<Dialog.Title className={INSPECTOR_TITLE}>{t("title")}</Dialog.Title>
-						<Dialog.Close
-							aria-label={t("close")}
-							title={t("close")}
-							render={<Button variant="ghost" size="icon-sm" track="close-inspector" />}
-						>
-							<X className="size-3.5" />
-						</Dialog.Close>
-					</header>
-					<Body target={target} />
-				</Dialog.Popup>
+				<English>
+					<Dialog.Backdrop className={dialogBackdrop} />
+					<Window target={target} selection={selection} onSelect={setSelection} />
+				</English>
 			</Dialog.Portal>
 		</Dialog.Root>
 	);
 }
 
 /**
- * Everything on the application, read each time the inspector opens: the popup's content
- * mounts on opening and unmounts on closing.
+ * The dialog itself: its head (title, refresh, close) over the body.
+ * Refreshing reads everything again, keeping what is selected.
  */
-function Body({ target }: { target: Target }) {
+function Window({
+	target,
+	selection,
+	onSelect,
+}: {
+	target: Target;
+	selection: Selection | null;
+	onSelect: (selection: Selection) => void;
+}) {
+	const t = useTranslations("inspect");
+	const [reads, setReads] = useState(0);
+	return (
+		<Dialog.Popup className="fixed inset-x-0 top-[5vh] z-50 mx-auto flex h-[90vh] w-[min(80rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-ink outline-none">
+			<header className={INSPECTOR_HEAD}>
+				<Dialog.Title className={INSPECTOR_TITLE}>{t("title")}</Dialog.Title>
+				<div className="flex items-center gap-0.5">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						track="refresh-inspector"
+						aria-label={t("refresh")}
+						title={t("refresh")}
+						onClick={() => setReads((count) => count + 1)}
+					>
+						<RefreshCw className="size-3.5" />
+					</Button>
+					<Dialog.Close
+						aria-label={t("close")}
+						title={t("close")}
+						render={<Button variant="ghost" size="icon-sm" track="close-inspector" />}
+					>
+						<X className="size-3.5" />
+					</Dialog.Close>
+				</div>
+			</header>
+			<Body key={reads} target={target} selection={selection} onSelect={onSelect} />
+		</Dialog.Popup>
+	);
+}
+
+/**
+ * Everything on the application, read each time the inspector opens or is refreshed: the
+ * popup's content mounts on opening and unmounts on closing.
+ */
+function Body({
+	target,
+	selection,
+	onSelect,
+}: {
+	target: Target;
+	selection: Selection | null;
+	onSelect(selection: Selection): void;
+}) {
 	const t = useTranslations("inspect");
 	const inspection = useLoaded(target.applicationId, (applicationId) =>
 		inspectApplication({ ...target, applicationId }),
 	);
+	if (selection === null) return null;
 	if (inspection.state === "loading") return <BodySkeleton label={t("loading")} />;
 	if (inspection.state === "failed") return <Failed message={inspection.message} />;
-	return <Explorer target={target} inspection={inspection.value} />;
+	return (
+		<Explorer
+			target={target}
+			inspection={inspection.value}
+			selection={selection}
+			onSelect={onSelect}
+		/>
+	);
 }
 
-/**
- * The records and file groups down the side, and the one selected beside them, starting on the
- * application.
- */
-function Explorer({ target, inspection }: { target: Target; inspection: Inspection }) {
-	const [selection, setSelection] = useState<Selection>({ kind: "record", id: "application" });
+/** One section per stage down the side, and what is selected beside them. */
+function Explorer({
+	target,
+	inspection,
+	selection,
+	onSelect,
+}: {
+	target: Target;
+	inspection: Inspection;
+	selection: Selection;
+	onSelect(selection: Selection): void;
+}) {
 	return (
 		<div className="grid min-h-0 flex-1 grid-cols-[18rem_minmax(0,1fr)]">
 			<nav className="flex flex-col gap-4 overflow-y-auto border-hairline border-e p-3">
-				<Records records={inspection.records} selection={selection} onSelect={setSelection} />
-				<Groups groups={inspection.groups} selection={selection} onSelect={setSelection} />
+				{SECTIONS.map((section) => (
+					<SectionList
+						key={section}
+						section={section}
+						inspection={inspection}
+						selection={selection}
+						onSelect={onSelect}
+					/>
+				))}
 			</nav>
 			<section className="min-h-0 overflow-y-auto p-5">
 				<Shown target={target} inspection={inspection} selection={selection} />
@@ -149,52 +243,73 @@ function Explorer({ target, inspection }: { target: Target; inspection: Inspecti
 	);
 }
 
-function Records({
-	records,
+/**
+ * One section of the side list, under its stage's name: its rows of D1 first, then its groups of
+ * files, or a word that it has nothing yet (an interview not invited to, an assessment never
+ * taken).
+ */
+function SectionList({
+	section,
+	inspection,
 	selection,
 	onSelect,
 }: {
-	records: InspectedRecord[];
+	section: Section;
+	inspection: Inspection;
 	selection: Selection;
 	onSelect(selection: Selection): void;
 }) {
 	const t = useTranslations("inspect");
+	const records = inspection.records.filter((record) => record.section === section);
+	const groups = inspection.groups.filter((group) => group.section === section);
+	const title = t(`sections.${section}`);
+	if (records.length === 0 && groups.length === 0)
+		return <SideSection title={title}>{t("nothing")}</SideSection>;
 	return (
-		<SideSection title={t("database")}>
+		<SideSection title={title}>
 			{records.map((record) => (
-				<SideItem
-					key={record.id}
-					label={record.id}
-					selected={selection.kind === "record" && selection.id === record.id}
-					onSelect={() => onSelect({ kind: "record", id: record.id })}
-				/>
+				<RecordItem key={record.id} record={record} selection={selection} onSelect={onSelect} />
+			))}
+			{groups.map((group) => (
+				<GroupItem key={group.name} group={group} selection={selection} onSelect={onSelect} />
 			))}
 		</SideSection>
 	);
 }
 
-function Groups({
-	groups,
+function RecordItem({
+	record,
 	selection,
 	onSelect,
 }: {
-	groups: FileGroup[];
+	record: InspectedRecord;
 	selection: Selection;
 	onSelect(selection: Selection): void;
 }) {
-	const t = useTranslations("inspect");
-	if (groups.length === 0) return <SideSection title={t("bucket")}>{t("noFiles")}</SideSection>;
 	return (
-		<SideSection title={t("bucket")}>
-			{groups.map((group) => (
-				<SideItem
-					key={group.name}
-					label={group.name}
-					selected={selection.kind === "group" && selection.name === group.name}
-					onSelect={() => onSelect({ kind: "group", name: group.name })}
-				/>
-			))}
-		</SideSection>
+		<SideItem
+			label={record.id}
+			selected={selection.kind === "record" && selection.id === record.id}
+			onSelect={() => onSelect({ kind: "record", id: record.id })}
+		/>
+	);
+}
+
+function GroupItem({
+	group,
+	selection,
+	onSelect,
+}: {
+	group: FileGroup;
+	selection: Selection;
+	onSelect(selection: Selection): void;
+}) {
+	return (
+		<SideItem
+			label={group.name}
+			selected={selection.kind === "group" && selection.name === group.name}
+			onSelect={() => onSelect({ kind: "group", name: group.name })}
+		/>
 	);
 }
 
@@ -293,8 +408,8 @@ function Actions({ saved, children }: { saved: Saved | null; children?: ReactNod
 }
 
 /**
- * A request's files, one at a time, picked by their part (prompt, schema, request, answer): the
- * first is shown to start with.
+ * A request's or a call's files, one at a time, picked by their part (prompt, schema, request,
+ * answer; a call's transcript, request, audio and camera): the first is shown to start with.
  */
 function GroupView({ target, group }: { target: Target; group: FileGroup }) {
 	const [key, setKey] = useState(() => group.files.at(0)?.key ?? null);
@@ -306,6 +421,7 @@ function GroupView({ target, group }: { target: Target; group: FileGroup }) {
 					<PartTab
 						key={each.key}
 						file={each}
+						n={ordinal(each, group.files)}
 						selected={each.key === key}
 						onSelect={() => setKey(each.key)}
 					/>
@@ -316,19 +432,35 @@ function GroupView({ target, group }: { target: Target; group: FileGroup }) {
 	);
 }
 
+/**
+ * Which of its part's files a file is, counted from 1, when its group holds more than one of that
+ * part, as a call holds a camera for each time the candidate published one; null when it is the
+ * only one.
+ *   [request, video A, video B] → request: null, video A: 1, video B: 2
+ */
+function ordinal(file: InspectedFile, files: InspectedFile[]): number | null {
+	const same = files.filter(({ part }) => part === file.part);
+	if (same.length === 1) return null;
+	return same.indexOf(file) + 1;
+}
+
+/** A file's tab, by its part, and its number among its part's when there are several: Video 2. */
 function PartTab({
 	file,
+	n,
 	selected,
 	onSelect,
 }: {
 	file: InspectedFile;
+	n: number | null;
 	selected: boolean;
 	onSelect(): void;
 }) {
 	const t = useTranslations("inspect.parts");
+	const label = n === null ? t(file.part) : `${t(file.part)} ${n}`;
 	return (
 		<Button variant="ghost" track="inspect-part" aria-pressed={selected} onClick={onSelect}>
-			{t(file.part)}
+			{label}
 		</Button>
 	);
 }
@@ -340,49 +472,77 @@ function FileShown({ target, file }: { target: Target; file: InspectedFile | und
 
 /**
  * A file, read when shown: its key and size above it, then JSON as a tree, its actions at the end
- * of its first row as a record's; or text as it is, its actions (copy, download) in the header,
- * as text has no row of its own to hold them.
+ * of its first row as a record's; a call's transcript as its conversation, or text as it is, their
+ * actions (copy, download) in the header, as they have no row of their own to hold them; a call's
+ * audio or camera in a player.
  */
 function FileView({ target, file }: { target: Target; file: InspectedFile }) {
 	const t = useTranslations("inspect");
 	const format = useFormatter();
 	const content = useLoaded(file.key, (key) => inspectFile({ ...target, key }));
 	const fold = useFold(TREE_OPEN);
+	const lines = conversationOf(file, content);
 	const size = t("size", { size: format.number(file.size, { numberingSystem: "latn" }) });
 	const actions = (
 		<Actions saved={savedFile(file.key, content)}>
-			<FileFold content={content} fold={fold} />
+			<FileFold content={content} lines={lines} fold={fold} />
 		</Actions>
 	);
 	return (
 		<div className="flex flex-col gap-3">
 			<ShownHeader title={file.key} detail={size}>
-				{besideTitle(content, actions)}
+				{besideTitle(content, lines, actions)}
 			</ShownHeader>
-			<Content content={content} fold={fold} actions={actions} />
+			<Content part={file.part} content={content} lines={lines} fold={fold} actions={actions} />
 		</div>
 	);
 }
 
+/** A call's transcript once it is read, as its lines; null for any other file. */
+function conversationOf(file: InspectedFile, content: Loaded<FileContent>): Line[] | null {
+	if (file.part !== "transcript" || content.state !== "ready") return null;
+	if (content.value.kind !== "json") return null;
+	return transcriptLines(content.value.value);
+}
+
 /** A file's actions by its header, unless it is a tree, which holds them in its first row. */
-function besideTitle(content: Loaded<FileContent>, actions: ReactNode): ReactNode {
-	if (content.state === "ready" && content.value.kind === "json") return null;
+function besideTitle(
+	content: Loaded<FileContent>,
+	lines: Line[] | null,
+	actions: ReactNode,
+): ReactNode {
+	if (lines === null && content.state === "ready" && content.value.kind === "json") return null;
 	return actions;
 }
 
-/** Expand all and collapse all, once the file is there and is JSON. */
-function FileFold({ content, fold }: { content: Loaded<FileContent>; fold: Fold }) {
-	if (content.state !== "ready" || content.value.kind !== "json") return null;
+/** Expand all and collapse all, once the file is there and shown as a tree. */
+function FileFold({
+	content,
+	lines,
+	fold,
+}: {
+	content: Loaded<FileContent>;
+	lines: Line[] | null;
+	fold: Fold;
+}) {
+	if (lines !== null || content.state !== "ready" || content.value.kind !== "json") return null;
 	return <FoldAll value={content.value.value} fold={fold} />;
 }
 
-/** A file's content: its lines while it loads, why it failed, a tree for JSON, else its text. */
+/**
+ * A file's content: its lines while it loads, why it failed, a call's transcript as its
+ * conversation, a tree for JSON, a player for a call's audio or camera, else its text.
+ */
 function Content({
+	part,
 	content,
+	lines,
 	fold,
 	actions,
 }: {
+	part: FilePart;
 	content: Loaded<FileContent>;
+	lines: Line[] | null;
 	fold: Fold;
 	actions: ReactNode;
 }) {
@@ -390,12 +550,37 @@ function Content({
 	if (content.state === "loading") return <ContentSkeleton label={t("loading")} />;
 	if (content.state === "failed") return <Failed message={content.message} />;
 	const shown = content.value;
+	if (lines !== null) return <Conversation lines={lines} />;
 	if (shown.kind === "json") return <Json value={shown.value} fold={fold} actions={actions} />;
+	if (shown.kind === "media") return <Player part={part} url={shown.url} />;
 	if (shown.kind === "binary") return <p className="text-body-md text-body">{t("binary")}</p>;
 	return (
 		<pre dir="ltr" className="whitespace-pre-wrap break-words font-mono text-body text-body-sm">
 			{shown.text}
 		</pre>
+	);
+}
+
+/**
+ * A call's camera or audio, played from app/dev/files, which lets the player seek. Recordings
+ * have no captions to give the player.
+ */
+function Player({ part, url }: { part: FilePart; url: string }) {
+	if (part === "video")
+		return (
+			<video
+				controls
+				preload="metadata"
+				src={url}
+				className="max-h-[60vh] w-full rounded-md bg-canvas"
+			>
+				<track kind="captions" />
+			</video>
+		);
+	return (
+		<audio controls preload="metadata" src={url} className="w-full">
+			<track kind="captions" />
+		</audio>
 	);
 }
 

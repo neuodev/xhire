@@ -863,17 +863,32 @@
 	"inspect": {
 		"title": "فحص الطلب",
 		"command": "افحص الطلب",
+		"refresh": "تحديث",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
 		"rewindToScreeningInterview": "أرجِع الطلب إلى المقابلة المبدئية",
-		"database": "الـ Database",
-		"bucket": "الـ Bucket",
-		"noFiles": "لا توجد ملفات بعد.",
+		"sections": {
+			"application": "الطلب",
+			"candidate-analysis": "تحليل المرشح",
+			"screening-interview": "المقابلة المبدئية",
+			"assessment": "الاختبار العملي",
+			"technical-interview": "المقابلة التقنية"
+		},
+		"nothing": "لا شيء بعد.",
 		"parts": {
 			"prompt": "Prompt",
 			"schema": "Schema",
 			"request": "Request",
 			"answer": "الإجابة",
+			"transcript": "Transcript",
+			"audio": "الصوت",
+			"video": "الفيديو",
 			"other": "ملف"
+		},
+		"conversation": {
+			"agent": "ال Agent",
+			"candidate": "المرشح",
+			"interrupted": "قُوطع",
+			"empty": "لم يتحدث أحد بعد."
 		},
 		"size": "{size} بايت",
 		"binary": "ليس نصًا، لذلك لا يُعرض.",

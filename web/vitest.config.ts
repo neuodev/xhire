@@ -22,6 +22,7 @@ export default defineConfig({
 				"src/micropub/**/*.ts",
 				"src/editor/code.ts",
 				"src/editor/shifted.ts",
+				"src/server/range.ts",
 				"src/server/repository.ts",
 			],
 			thresholds: { 100: true },

@@ -863,17 +863,32 @@
 	"inspect": {
 		"title": "Inspect the application",
 		"command": "Inspect the application",
+		"refresh": "Refresh",
 		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
 		"rewindToScreeningInterview": "Rewind the application to the screening interview",
-		"database": "Database",
-		"bucket": "Bucket",
-		"noFiles": "No files yet.",
+		"sections": {
+			"application": "Application",
+			"candidate-analysis": "Candidate analysis",
+			"screening-interview": "Screening interview",
+			"assessment": "Assessment",
+			"technical-interview": "Technical interview"
+		},
+		"nothing": "Nothing yet.",
 		"parts": {
 			"prompt": "Prompt",
 			"schema": "Schema",
 			"request": "Request",
 			"answer": "Answer",
+			"transcript": "Transcript",
+			"audio": "Audio",
+			"video": "Video",
 			"other": "File"
+		},
+		"conversation": {
+			"agent": "Agent",
+			"candidate": "Candidate",
+			"interrupted": "Interrupted",
+			"empty": "Nobody has spoken yet."
 		},
 		"size": "{size} bytes",
 		"binary": "Not text, so not shown.",
