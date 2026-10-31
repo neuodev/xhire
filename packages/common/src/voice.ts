@@ -4,8 +4,11 @@
  * web typecheck until it has a price.
  */
 
-/** Speechmatics' Enhanced model, run by agents/src/models/speechmatics.ts. */
-export const STT_MODELS = ["speechmatics/enhanced"] as const;
+/**
+ * ElevenLabs' Scribe v2 Realtime, through LiveKit's ElevenLabs plugin (agents/src/models): it keeps
+ * the English terms a candidate mixes into Arabic, in Latin letters ("في الـ Architecture").
+ */
+export const STT_MODELS = ["elevenlabs/scribe-v2-realtime"] as const;
 
 /** A speech-to-text model id. */
 export type SttModel = (typeof STT_MODELS)[number];
@@ -27,7 +30,7 @@ export type VoiceModels = { stt: SttModel; llm: LlmModel; tts: TtsModel };
 
 /** What the agent runs; change the LLM here to switch it. */
 export const VOICE_MODELS = {
-	stt: "speechmatics/enhanced",
+	stt: "elevenlabs/scribe-v2-realtime",
 	llm: "claude-haiku-5-5",
 	tts: "elevenlabs/eleven-v4-turbo",
 } as const satisfies VoiceModels;

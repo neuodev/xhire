@@ -38,6 +38,40 @@ export const language = section({
 });
 
 /**
+ * How the agent holds the call: polite but firm, so the candidate's answers stay concrete and on
+ * the question, without praise that tells them how they are doing.
+ */
+export const manner = section({
+	title: "Manner",
+	body: `
+		Be polite but firm: you lead the call, and the candidate does most of the talking.
+		- Never accept a vague answer: ask for a concrete example, a number, or what they did
+		  themselves rather than their team.
+		- When an answer runs long or drifts, cut in politely and bring them back to the question.
+		- Do not praise answers or thank the candidate after each one: acknowledge it in a word and
+		  move on.
+		- Stay courteous: never sarcastic, never harsh.
+	`,
+});
+
+/**
+ * Who the candidate is, as far as the agent needs: Arabic marks gender on every "you" and verb,
+ * so their first name is a first hint at theirs, and the call settles it. `candidate` is their
+ * first name, or null when their account has none.
+ */
+export const address = section({
+	title: "The candidate",
+	body: `
+		The candidate's first name: {candidate}.
+		Arabic marks gender on every "you" and every verb, so address the candidate in their own.
+		Take the name as a first hint. Then follow the call: once they speak of themselves in one
+		gender, use it from then on, even where the name suggested the other. While neither tells
+		you, use forms that mark no gender, such as the polite hadretak. Never ask about it.
+	`,
+	variables: { candidate: render.optionalString("(not given)") },
+});
+
+/**
  * A voice task from its role (who the agent is), its goal, and how it opens after greeting
  * the candidate, e.g. `opening: "ask how they are."`.
  */
@@ -49,17 +83,22 @@ export function callTask({
 	role: string;
 	goal: string;
 	opening: string;
-}): Task<{ applicationId: string; locale: Locale }> {
+}): Task<{ applicationId: string; locale: Locale; candidate: { name: string | null } }> {
 	const instructions = prompt(
 		section({ body: role }),
 		speech,
 		language,
+		manner,
+		address,
 		section({ title: "Goal", body: goal }),
 	);
 	return {
-		async prepare(ctx, { applicationId, locale }) {
+		async prepare(ctx, { applicationId, locale, candidate }) {
 			return {
-				instructions: instructions.render({ language: LANGUAGES[locale] }),
+				instructions: instructions.render({
+					language: LANGUAGES[locale],
+					candidate: candidate.name,
+				}),
 				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
 				tools: [],
 				onStart: (session) => {

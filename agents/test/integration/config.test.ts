@@ -21,8 +21,7 @@ describe("on a developer's machine", () => {
 		expect(config.containers().url).toMatch(/^https?:\/\//);
 		expect(config.temporal().url).toMatch(/^https?:\/\//);
 		expect(config.database().kind).toBe("local");
-		for (const key of [config.anthropic(), config.speechmatics(), config.eleven()])
-			expect(key.apiKey).not.toBe("");
+		for (const key of [config.anthropic(), config.eleven()]) expect(key.apiKey).not.toBe("");
 	});
 });
 

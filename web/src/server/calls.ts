@@ -1,9 +1,11 @@
 "use server";
 
+import type { UserId } from "@xhire/common";
 import { interviewStanding, models } from "@xhire/db/worker";
 import { getLocale } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
+import { readIdentity } from "@/auth/identity";
 import { toLocale } from "@/i18n/config";
 import { agentConnection, type Connection } from "@/server/livekit";
 
@@ -11,6 +13,15 @@ import { agentConnection, type Connection } from "@/server/livekit";
  * Voice calls with our agent about one of the candidate's applications. Public endpoints, so
  * each rechecks the owner; agentConnection parses the metadata.
  */
+
+/**
+ * The candidate as the agent hears of them: their first name from Clerk, a hint at the gender
+ * Arabic addresses them in, or null when their account has none.
+ */
+async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
+	const identity = await readIdentity(userId);
+	return { name: identity.firstName };
+}
 
 /**
  * The screening interview the candidate was invited to, while it is open (@xhire/db,
@@ -30,6 +41,7 @@ export async function connectScreening(applicationId: string): Promise<Connectio
 		applicationId,
 		interviewId: interview.id,
 		locale: toLocale(await getLocale()),
+		candidate: await candidateOf(userId),
 	});
 }
 
@@ -40,5 +52,6 @@ export async function connectTechnical(applicationId: string): Promise<Connectio
 		task: "technical-interview",
 		applicationId,
 		locale: toLocale(await getLocale()),
+		candidate: await candidateOf(userId),
 	});
 }

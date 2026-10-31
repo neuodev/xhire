@@ -33,6 +33,11 @@ function callShape<const T extends string>(task: T) {
 		applicationId: z.uuid(),
 		/** The candidate's interface language, which the agent greets them in. */
 		locale: z.enum(LOCALES),
+		/**
+		 * The candidate's first name, from their Clerk account, which the agent takes as a first
+		 * hint at the gender Arabic addresses them in; null when their account has none.
+		 */
+		candidate: z.strictObject({ name: z.string().min(1).nullable() }),
 	};
 }
 

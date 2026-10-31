@@ -112,13 +112,12 @@ export const monthly = {
 /**
  * Speech-to-text, one rate per STT_MODELS id in @xhire/common, in USD per minute of audio we
  * send it. It listens to the candidate's track for the whole call, silences included.
- * - speechmatics/enhanced: real-time, on the bilingual Arabic-English pack (no surcharge
- *   listed). $0.80 an hour: $0.80 / 60 ≈ $0.0133 a minute. Letting Speechmatics train on our
- *   audio would take 33% off ($0.54 an hour); we keep it off, its default.
- * Source: speechmatics.com/pricing, checked 2026-10-15.
+ * - elevenlabs/scribe-v2-realtime: $0.39 an hour on every plan: $0.39 / 60 = $0.0065 a minute.
+ *   Keyterm prompting would add $0.08 an hour; we send no keyterms.
+ * Source: elevenlabs.io/pricing/api, checked 2026-10-31.
  */
 export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
-	"speechmatics/enhanced": { usdPerMinute: 0.8 / 60 },
+	"elevenlabs/scribe-v2-realtime": { usdPerMinute: 0.39 / 60 },
 };
 
 /**
