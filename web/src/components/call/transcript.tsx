@@ -33,11 +33,25 @@ export function Transcript({ shown }: { shown: boolean }) {
 				dir="auto"
 				className="flex max-h-[6lh] flex-col justify-end overflow-hidden text-center text-body-lg text-ink md:max-h-[9lh] md:text-start"
 			>
-				<span>{question?.message}</span>
+				<span>{said(question)}</span>
 			</p>
 			<Answer lines={answer} />
 		</section>
 	);
+}
+
+/** An audio tag of the agent's voice, with the space after it: "[warmly] ". */
+const AUDIO_TAG = /\[[^\]]*\]\s*/gu;
+
+/**
+ * The agent's words as the candidate hears them, without the audio tags its voice acts on and
+ * never says (agents/src/tasks/call.ts); nothing before its first question:
+ *   "[warmly] Welcome to the interview."  → "Welcome to the interview."
+ *   "Tell me more. [pause] Why?"          → "Tell me more. Why?"
+ */
+function said(line: Line | undefined): string | null {
+	if (line === undefined) return null;
+	return line.message.replace(AUDIO_TAG, "").trim();
 }
 
 /** What the candidate has said since the question, under a microphone; nothing until they speak. */
