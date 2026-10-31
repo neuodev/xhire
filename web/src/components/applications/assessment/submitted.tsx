@@ -6,8 +6,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import review from "@/components/applications/drawings/review.svg";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopupNotice } from "@/components/common/dialog";
+import { Picture } from "@/components/common/picture";
 
 /** The query the application's page opens with right after its assessment is submitted. */
 export const SUBMITTED = { assessment: "submitted" };
@@ -64,53 +66,10 @@ export function SubmittedDialog() {
 }
 
 /**
- * A page of code behind its dashed copy, a lens circling in place over its lines as they are
- * read (animate-orbit, still for reduced motion). The view is cropped to the drawing, the lens's
- * 3px circle and the strokes included.
+ * A page of code behind its dashed copy, a lens circling 3px around its spot over the lines as
+ * they are read, still under reduced motion (drawings/review.svg). The view is cropped to the
+ * drawing, the lens's circle and strokes included.
  */
 function Lens() {
-	return (
-		<svg
-			width="75"
-			height="95"
-			viewBox="29 11 75 95"
-			fill="none"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			className="overflow-visible"
-		>
-			<rect
-				x="38"
-				y="20"
-				width="64"
-				height="84"
-				rx="16"
-				strokeDasharray="3 4.5"
-				className="stroke-faint"
-			/>
-			<rect
-				x="30"
-				y="12"
-				width="64"
-				height="84"
-				rx="16"
-				className="fill-canvas-elevated stroke-mute"
-			/>
-			<path d="M44 30h16" className="stroke-body" />
-			<path d="M44 44h36M44 56h28M50 68h24M44 80h18" className="stroke-faint" />
-			<g className="motion-safe:animate-orbit">
-				<circle
-					cx="84"
-					cy="64"
-					r="13"
-					fillOpacity=".6"
-					className="fill-canvas-elevated stroke-body"
-				/>
-				<path d="M77 60a8 8 0 0 1 5-4.5" className="stroke-faint" />
-				<path d="M93.5 73.5 101 81" strokeWidth="3" className="stroke-body" />
-			</g>
-		</svg>
-	);
+	return <Picture src={review} />;
 }

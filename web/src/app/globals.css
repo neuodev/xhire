@@ -390,18 +390,6 @@
 			height: 12px;
 		}
 	}
-
-	/* A drawing's part circling its own spot, 3px around it, without turning: the submitted
-	   assessment's lens. */
-	--animate-orbit: orbit 3.6s linear infinite;
-	@keyframes orbit {
-		from {
-			transform: rotate(0deg) translateX(3px) rotate(0deg);
-		}
-		to {
-			transform: rotate(360deg) translateX(3px) rotate(-360deg);
-		}
-	}
 }
 
 /*
