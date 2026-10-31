@@ -865,8 +865,8 @@
 		"command": "افحص الطلب",
 		"refresh": "تحديث",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
-		"rewindPreScreeningInterview": "أرجِع الطلب إلى ما قبل خطة المقابلة المبدئية",
-		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد خطة المقابلة المبدئية",
+		"rewindPreScreeningInterview": "أرجِع الطلب إلى ما قبل المقابلة المبدئية",
+		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة المبدئية",
 		"sections": {
 			"application": "الطلب",
 			"candidate-analysis": "تحليل المرشح",
@@ -884,12 +884,6 @@
 			"audio": "الصوت",
 			"video": "الفيديو",
 			"other": "ملف"
-		},
-		"conversation": {
-			"agent": "ال Agent",
-			"candidate": "المرشح",
-			"interrupted": "قُوطع",
-			"empty": "لم يتحدث أحد بعد."
 		},
 		"size": "{size} بايت",
 		"binary": "ليس نصًا، لذلك لا يُعرض.",

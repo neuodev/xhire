@@ -8,11 +8,11 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { arrowItem, arrowZone, moveByArrows, useArrowEntry } from "@/components/common/arrows";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop } from "@/components/common/dialog";
 import { Skeleton } from "@/components/common/skeleton";
 import { useCommand } from "@/components/dev/commands";
-import { Conversation, type Line, transcriptLines } from "@/components/dev/conversation";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
 import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
@@ -45,20 +45,20 @@ import type { DevTarget } from "@/server/scope";
  * request, attempt by attempt, failed ones too); each interview (its row with its sections and
  * notes, its plan beside its prompt, and each call's transcript, last request to Claude, audio
  * and camera); and the assessment (its submission, its evaluation, the archive of the repository
- * submitted, and Clef's requests evaluating it). JSON shows as a tree that folds (dev/json.tsx), a transcript as its conversation (dev/conversation.tsx), audio and camera
- * in a player, text as it is. It reads everything again each time it opens, and when refreshed,
+ * submitted, and Clef's requests evaluating it). JSON, a call's transcript too, shows raw, as a
+ * tree that folds (dev/json.tsx), audio and camera in a player, text as it is. It reads everything again each time it opens, and when refreshed,
  * keeping what is selected, so a call's files show as the call goes on; a file is read when it
  * is shown. The palette's three rewinds are named for the
  * moment they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
- * "Rewind the application to before the screening interview's plan" keeps its screening, deletes
+ * "Rewind the application to before the screening interview" keeps its screening, deletes
  * everything after it (both interviews and the assessment), and invites the candidate to the
  * screening interview afresh, a new plan written, for a week from now
- * (rewindPreScreeningInterview); "Rewind the application to after the screening interview's plan"
- * keeps the interview and its plan, wipes everything since the invitation (its calls and answers,
- * and the stages after it), and invites the candidate to it again, for a week from now
- * (rewindPostScreeningInterviewInvitation). Each reads the page again once done, so it shows the application
- * where the rewind left it.
+ * (rewindPreScreeningInterview); "Rewind the application to after the invitation to the
+ * screening interview" keeps the interview and its plan, wipes everything since the invitation
+ * (its calls and answers, and the stages after it), and invites the candidate to it again, for a
+ * week from now (rewindPostScreeningInterviewInvitation). Each reads the page again once done, so
+ * it shows the application where the rewind left it.
  */
 
 /**
@@ -222,7 +222,39 @@ function Body({
 	);
 }
 
-/** One section per stage down the side, and what is selected beside them. */
+/**
+ * The side list's zone for the arrow keys (common/arrows.ts): its items down, the selection
+ * following focus, the shown file's tabs or else its content to its right.
+ */
+const SIDE_ZONE = arrowZone({
+	name: "side",
+	axis: "vertical",
+	follow: true,
+	beside: { right: ["tabs", "content"] },
+});
+
+/** The shown record's or file's zone: a tree's rows down, the tabs above, the side list left. */
+const CONTENT_ZONE = arrowZone({
+	name: "content",
+	axis: "vertical",
+	beside: { up: ["tabs"], left: ["side"] },
+});
+
+/** A group's tabs' zone: across, the selection following focus, the content below. */
+const TABS_ZONE = arrowZone({
+	name: "tabs",
+	axis: "horizontal",
+	follow: true,
+	beside: { left: ["side"], down: ["content"] },
+});
+
+/**
+ * One section per stage down the side, and what is selected beside them, all reached by the arrow
+ * keys (common/arrows.ts): ↑ ↓ down the side list, selecting as they go, → into the shown file's
+ * tabs (← → across them) or its tree, and ← or ↑ from a tree's edge back out. The side list's
+ * selected item takes focus once the inspector has read the application, so the keys work at once.
+ * Its role is `application`: a surface that handles the arrow keys itself.
+ */
 function Explorer({
 	target,
 	inspection,
@@ -234,9 +266,18 @@ function Explorer({
 	selection: Selection;
 	onSelect(selection: Selection): void;
 }) {
+	const side = useArrowEntry<HTMLElement>();
 	return (
-		<div className="grid min-h-0 flex-1 grid-cols-[18rem_minmax(0,1fr)]">
-			<nav className="flex flex-col gap-4 overflow-y-auto border-hairline border-e p-3">
+		<div
+			role="application"
+			className="grid min-h-0 flex-1 grid-cols-[18rem_minmax(0,1fr)]"
+			onKeyDown={moveByArrows}
+		>
+			<nav
+				ref={side}
+				{...SIDE_ZONE}
+				className="flex flex-col gap-4 overflow-y-auto border-hairline border-e p-3"
+			>
 				{SECTIONS.map((section) => (
 					<SectionList
 						key={section}
@@ -247,7 +288,7 @@ function Explorer({
 					/>
 				))}
 			</nav>
-			<section className="min-h-0 overflow-y-auto p-5">
+			<section {...CONTENT_ZONE} className="min-h-0 overflow-y-auto p-5">
 				<Shown target={target} inspection={inspection} selection={selection} />
 			</section>
 		</div>
@@ -348,6 +389,7 @@ function SideItem({
 			<button
 				type="button"
 				dir="ltr"
+				{...arrowItem(selected)}
 				aria-current={selected}
 				data-track="inspect-item"
 				onClick={onSelect}
@@ -427,7 +469,7 @@ function GroupView({ target, group }: { target: Target; group: FileGroup }) {
 	const file = group.files.find((each) => each.key === key);
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex flex-wrap gap-1">
+			<div {...TABS_ZONE} className="flex flex-wrap gap-1">
 				{group.files.map((each) => (
 					<PartTab
 						key={each.key}
@@ -470,7 +512,13 @@ function PartTab({
 	const t = useTranslations("inspect.parts");
 	const label = n === null ? t(file.part) : `${t(file.part)} ${n}`;
 	return (
-		<Button variant="ghost" track="inspect-part" aria-pressed={selected} onClick={onSelect}>
+		<Button
+			variant="ghost"
+			track="inspect-part"
+			{...arrowItem(selected)}
+			aria-pressed={selected}
+			onClick={onSelect}
+		>
 			{label}
 		</Button>
 	);
@@ -482,78 +530,56 @@ function FileShown({ target, file }: { target: Target; file: InspectedFile | und
 }
 
 /**
- * A file, read when shown: its key and size above it, then JSON as a tree, its actions at the end
- * of its first row as a record's; a call's transcript as its conversation, or text as it is, their
- * actions (copy, download) in the header, as they have no row of their own to hold them; a call's
- * audio or camera in a player.
+ * A file, read when shown: its key and size above it, then JSON (a call's transcript too) raw, as
+ * a tree, its actions at the end of its first row as a record's; text as it is, its actions (copy,
+ * download) in the header, as it has no row of its own to hold them; a call's audio or camera in
+ * a player.
  */
 function FileView({ target, file }: { target: Target; file: InspectedFile }) {
 	const t = useTranslations("inspect");
 	const format = useFormatter();
 	const content = useLoaded(file.key, (key) => inspectFile({ ...target, key }));
 	const fold = useFold(TREE_OPEN);
-	const lines = conversationOf(file, content);
 	const size = t("size", { size: format.number(file.size, { numberingSystem: "latn" }) });
 	const actions = (
 		<Actions saved={savedFile(file.key, content)}>
-			<FileFold content={content} lines={lines} fold={fold} />
+			<FileFold content={content} fold={fold} />
 		</Actions>
 	);
 	return (
 		<div className="flex flex-col gap-3">
 			<ShownHeader title={file.key} detail={size}>
-				{besideTitle(content, lines, actions)}
+				{besideTitle(content, actions)}
 			</ShownHeader>
-			<Content part={file.part} content={content} lines={lines} fold={fold} actions={actions} />
+			<Content part={file.part} content={content} fold={fold} actions={actions} />
 		</div>
 	);
 }
 
-/** A call's transcript once it is read, as its lines; null for any other file. */
-function conversationOf(file: InspectedFile, content: Loaded<FileContent>): Line[] | null {
-	if (file.part !== "transcript" || content.state !== "ready") return null;
-	if (content.value.kind !== "json") return null;
-	return transcriptLines(content.value.value);
-}
-
 /** A file's actions by its header, unless it is a tree, which holds them in its first row. */
-function besideTitle(
-	content: Loaded<FileContent>,
-	lines: Line[] | null,
-	actions: ReactNode,
-): ReactNode {
-	if (lines === null && content.state === "ready" && content.value.kind === "json") return null;
+function besideTitle(content: Loaded<FileContent>, actions: ReactNode): ReactNode {
+	if (content.state === "ready" && content.value.kind === "json") return null;
 	return actions;
 }
 
 /** Expand all and collapse all, once the file is there and shown as a tree. */
-function FileFold({
-	content,
-	lines,
-	fold,
-}: {
-	content: Loaded<FileContent>;
-	lines: Line[] | null;
-	fold: Fold;
-}) {
-	if (lines !== null || content.state !== "ready" || content.value.kind !== "json") return null;
+function FileFold({ content, fold }: { content: Loaded<FileContent>; fold: Fold }) {
+	if (content.state !== "ready" || content.value.kind !== "json") return null;
 	return <FoldAll value={content.value.value} fold={fold} />;
 }
 
 /**
- * A file's content: its lines while it loads, why it failed, a call's transcript as its
- * conversation, a tree for JSON, a player for a call's audio or camera, else its text.
+ * A file's content: its lines while it loads, why it failed, a tree for JSON, a player for a
+ * call's audio or camera, else its text.
  */
 function Content({
 	part,
 	content,
-	lines,
 	fold,
 	actions,
 }: {
 	part: FilePart;
 	content: Loaded<FileContent>;
-	lines: Line[] | null;
 	fold: Fold;
 	actions: ReactNode;
 }) {
@@ -561,7 +587,6 @@ function Content({
 	if (content.state === "loading") return <ContentSkeleton label={t("loading")} />;
 	if (content.state === "failed") return <Failed message={content.message} />;
 	const shown = content.value;
-	if (lines !== null) return <Conversation lines={lines} />;
 	if (shown.kind === "json") return <Json value={shown.value} fold={fold} actions={actions} />;
 	if (shown.kind === "media") return <Player part={part} url={shown.url} />;
 	if (shown.kind === "binary") return <p className="text-body-md text-body">{t("binary")}</p>;

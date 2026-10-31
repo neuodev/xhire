@@ -11,6 +11,7 @@ import {
 	useState,
 } from "react";
 
+import { ARROW_ITEM } from "@/components/common/arrows";
 import { Button } from "@/components/common/button";
 
 /**
@@ -39,20 +40,24 @@ export function Json({
 	fold: Fold;
 	actions?: ReactNode;
 }) {
+	const box = useRef<HTMLDivElement>(null);
 	const tree = useRef<HTMLDivElement>(null);
 
 	/**
-	 * Focus on the root's row whenever the tree is drawn: the dialog opening, a tab picked, and
-	 * expand or collapse all, which draw its rows again (fold.drawn) and drop the row in focus. So
-	 * the keys move through it at once; without scrolling to it, as it is the tree's first row.
+	 * Focus on the root's row when the tree is drawn again while focus is in it, as expand or
+	 * collapse all does (fold.drawn): its rows are drawn anew, dropping the row in focus, so the
+	 * keys go on from its root; without scrolling to it, as it is the tree's first row. A tree
+	 * first drawn leaves focus where it is, so browsing a list beside it with the keys
+	 * (common/arrows.ts) is not pulled into each tree it shows.
 	 */
 	// biome-ignore lint/correctness/useExhaustiveDependencies: focuses again each time the rows are drawn again.
 	useEffect(() => {
+		if (!box.current?.contains(document.activeElement)) return;
 		tree.current?.querySelector<HTMLElement>(ROW)?.focus({ preventScroll: true });
 	}, [fold.drawn]);
 
 	return (
-		<div dir="ltr" className="relative">
+		<div ref={box} dir="ltr" className="relative">
 			<div
 				ref={tree}
 				role="tree"
@@ -78,7 +83,9 @@ const ROW = "[data-row]";
  *   ←            closes an open one; on anything else, goes to the row it sits in
  *   Home / End   the first or last row shown
  * Enter and Space open and close a row, as its <summary> always does. A key handled here does not
- * also scroll the page.
+ * also scroll the page. One that leads past the tree's edge (↑ on its first row, ← on its root's,
+ * ↓ on its last) is left unhandled, so a screen's arrow keys (common/arrows.ts) take it on to what
+ * is beside the tree.
  */
 function moveInTree(event: KeyboardEvent<HTMLDivElement>) {
 	const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(ROW) : null;
@@ -272,6 +279,7 @@ function Node({
 		return (
 			<div
 				data-row
+				{...ARROW_ITEM}
 				role="treeitem"
 				tabIndex={tabIndex}
 				className={`whitespace-pre-wrap wrap-break-word ps-5 ${ROW_FOCUS}`}
@@ -285,6 +293,7 @@ function Node({
 		<details open={depth < open} onToggle={revealOpened}>
 			<summary
 				data-row
+				{...ARROW_ITEM}
 				role="treeitem"
 				tabIndex={tabIndex}
 				className={`flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden ${ROW_FOCUS}`}
