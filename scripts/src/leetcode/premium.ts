@@ -2,13 +2,16 @@
  * Fetches LeetCode's premium questions into tmp/leetcode/raw/<slug>/, in the same files as scrape.
  * LeetCode lists them but hides their content, so it comes from GitHub, as officialSolution:
  *
- * - doocs/leetcode (CC BY-SA 4.0): the statement, and a write-up with code in several languages.
+ * - doocs/leetcode (CC BY-SA 4.0): the statement, and a write-up with code in several languages;
+ *   the templates from its own scrape of LeetCode (solution/result.json), which has every
+ *   question's, as leetcode.cn shows them.
  * - kamyu104/LeetCode-Solutions (MIT): C++ and Python code, where doocs has only an empty template.
  *
  * - Calls LeetCode's and GitHub's APIs and downloads images; writes only to tmp/leetcode/raw.
  * - Skips questions saved with a solution. One saved without gets its question.json rewritten
  *   once a source has a solution, keeping its statement.
  * - Leaves out, with a warning, questions no source has yet.
+ * - Saves templates.json once, as scrape does, downloading doocs' scrape only when one is missing.
  *
  * Usage: pnpm scripts leetcode:premium
  */
@@ -18,6 +21,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { github, leetcode } from "@xhire/api";
 import { batch } from "@xhire/common";
+import { z } from "zod";
 
 import {
 	FETCHED,
@@ -29,6 +33,7 @@ import {
 	QUESTION,
 	type Question,
 	QuestionSchema,
+	TEMPLATES,
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
 import { read, save } from "@/lib/files";
@@ -45,6 +50,46 @@ const DOOCS = { owner: "doocs", repo: "leetcode", branch: "main" };
 
 /** The repository with code for nearly every problem, premium ones included. */
 const KAMYU = { owner: "kamyu104", repo: "LeetCode-Solutions", branch: "master" };
+
+/** doocs' scrape of LeetCode, in its repository: every question, its templates among its fields. */
+const DOOCS_DATA = "solution/result.json";
+
+/**
+ * A question in DOOCS_DATA, as doocs' solution/main.py writes it. We read only its slug and
+ * templates; every field is declared, so a change to its shape fails loudly.
+ */
+const DoocsQuestionSchema = z.strictObject({
+	question_id: z.string(),
+	frontend_question_id: z.string(),
+	question_title_slug: z.string(),
+	category: z.string(),
+	sub_folder: z.string(),
+	paid_only: z.boolean(),
+	paid_only_cn: z.boolean(),
+	title_en: z.string(),
+	title_cn: z.string(),
+	url_en: z.string(),
+	url_cn: z.string(),
+	relative_path_en: z.string(),
+	relative_path_cn: z.string(),
+	content_en: z.string(),
+	content_cn: z.string(),
+	tags_en: z.array(z.string()),
+	tags_cn: z.array(z.string()),
+	difficulty_en: z.string(),
+	difficulty_cn: z.string(),
+	md_table_row_en: z.array(z.string()),
+	md_table_row_cn: z.array(z.string()),
+	/** As LeetCode's GraphQL answers them, under its own names. */
+	code_snippets: z.array(
+		z.strictObject({
+			__typename: z.literal("CodeSnippetNode"),
+			lang: z.string(),
+			langSlug: z.string(),
+			code: z.string(),
+		}),
+	),
+});
 
 /**
  * A doocs write-up in English, the problem's number captured:
@@ -101,12 +146,26 @@ async function premiumQuestions(skip = 0): Promise<leetcode.QuestionSummary[]> {
 	return [...questions, ...(await premiumQuestions(next))];
 }
 
+/** Every question's templates in DOOCS_DATA, by slug, in LeetCode's names for their languages. */
+async function doocsTemplates(): Promise<Map<string, leetcode.Template[]>> {
+	const text = await retrying(() => github.file({ ...DOOCS, path: DOOCS_DATA }));
+	const questions = z.array(DoocsQuestionSchema).parse(JSON.parse(text));
+	return new Map(
+		questions.map((question) => [
+			question.question_title_slug,
+			question.code_snippets.map(({ langSlug, code }) => ({ language: langSlug, code })),
+		]),
+	);
+}
+
 /** Lists both repositories' files. */
 async function sources(): Promise<Sources> {
 	const [doocs, kamyu] = await Promise.all([
 		retrying(() => github.files(DOOCS)),
 		retrying(() => github.files(KAMYU)),
 	]);
+
+	/** Each write-up under its problem's number, its zeros dropped: `0252.Meeting Rooms` → `252`. */
 	const readmes = doocs.flatMap((file): [string, string][] => {
 		const number = file.match(DOOCS_README)?.at(1);
 		return number === undefined ? [] : [[String(Number(number)), file]];
@@ -218,8 +277,32 @@ async function fetchPremium(summary: leetcode.QuestionSummary, { doocs, kamyu }:
 	console.log(`${saved === null ? "fetched" : "solved"} ${slug}`);
 }
 
+/** Saves the question's templates; none, with a warning, when doocs does not have it. */
+async function saveTemplates(slug: string, templates: leetcode.Template[] | undefined) {
+	const file = path.join(FETCHED, slug, TEMPLATES);
+	if (templates !== undefined) return save(file, templates);
+	console.warn(`${slug}: no templates in doocs`);
+	await save(file, []);
+}
+
+/**
+ * Saves the templates of the saved questions without them, from doocs' scrape, downloaded only
+ * when one lacks them.
+ */
+async function fetchTemplates(slugs: string[]) {
+	const missing = slugs.filter(
+		(slug) =>
+			existsSync(path.join(FETCHED, slug, QUESTION)) &&
+			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
+	);
+	if (missing.length === 0) return;
+	const templates = await doocsTemplates();
+	await Promise.all(missing.map((slug) => saveTemplates(slug, templates.get(slug))));
+}
+
 const [repositories, premium] = await Promise.all([sources(), premiumQuestions()]);
 for (const group of batch(premium, PARALLEL_QUESTIONS)) {
 	await Promise.all(group.map((summary) => fetchPremium(summary, repositories)));
 }
+await fetchTemplates(premium.map(({ slug }) => slug));
 console.log(`checked ${premium.length} premium questions`);

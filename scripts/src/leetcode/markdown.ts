@@ -12,6 +12,7 @@ import { toMarkdown } from "mdast-util-to-markdown";
 /** Markdown's name for a code block's language, where LeetCode's differs. */
 const FENCES: Record<string, string> = {
 	python3: "python",
+	pythondata: "python",
 	golang: "go",
 	mysql: "sql",
 	mssql: "sql",
@@ -21,7 +22,7 @@ const FENCES: Record<string, string> = {
 
 /**
  * A code block's language as we name it, from LeetCode's.
- *   "Python3" → "python";  "C" → "c";  "golang" → "go"
+ *   "Python3" → "python";  "pythondata" (pandas) → "python";  "C" → "c";  "golang" → "go"
  */
 export function fenceOf(language: string): string {
 	const name = language.toLowerCase();

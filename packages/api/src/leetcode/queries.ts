@@ -75,6 +75,17 @@ export function solutions(ids: readonly number[]) {
 		);
 }
 
+/** Questions' starter templates in one query, each under its alias: `{ q0: "two-sum" }`. */
+export function questionTemplates(aliases: Readonly<Record<string, string>>) {
+	return leetcode
+		.query("Templates")
+		.fields("question", aliases, (question, titleSlug) =>
+			question
+				.args({ titleSlug })
+				.field("codeSnippets", (snippets) => snippets.select("langSlug", "code")),
+		);
+}
+
 /** Playgrounds' code in one query, each under its alias: `{ p0: "WTVGRyeD" }`. */
 export function playgroundCodes(aliases: Readonly<Record<string, string>>) {
 	return leetcode
