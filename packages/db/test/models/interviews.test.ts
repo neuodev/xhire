@@ -1,4 +1,4 @@
-import { application } from "@test/seed";
+import { application, technical } from "@test/seed";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -90,14 +90,6 @@ const TWO_SUM = { language: "python", code: "def two_sum(nums):" } as const;
 /** TWO_SUM with its target added. */
 const TARGET = { language: "python", code: "def two_sum(nums, target):" } as const;
 
-/** A technical interview the candidate of a fresh application is invited to: its id. */
-async function technical(): Promise<string> {
-	const { applicationId } = await application();
-	const interview: NewInterview = { ...invitation(applicationId), kind: "technical", sections: [] };
-	await interviews.invite(interview);
-	return interview.id;
-}
-
 /** The interview's snapshots as code and time. */
 async function snapshotsOf(interviewId: string) {
 	const snapshots = await interviews.snapshots(interviewId);
@@ -113,6 +105,16 @@ describe("Interviews' code", () => {
 		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
 
 		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 2 });
+	});
+
+	it("takes code in SQL, which the tables leave to CodeSchema", async () => {
+		const interviewId = await technical();
+		const sql = { language: "sql", code: "SELECT name FROM employees;" } as const;
+
+		await interviews.addSnapshot({ interviewId, ...sql, takenAt: 40 });
+
+		expect(await interviews.snapshots(interviewId)).toMatchObject([{ ...sql, takenAt: 40 }]);
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...sql, savedAt: 40 });
 	});
 
 	it("keeps a snapshot each time the code changes, moving an identical one's time forward", async () => {

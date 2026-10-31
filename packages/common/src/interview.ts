@@ -64,6 +64,7 @@ export const CODE_LANGUAGES = [
 	"python",
 	"ruby",
 	"rust",
+	"sql",
 	"swift",
 	"typescript",
 ] as const;

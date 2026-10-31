@@ -11,6 +11,7 @@ import type { OrgId, UserId } from "@xhire/common";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
 import { Candidates } from "@/models/candidates";
+import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
 import { Questions } from "@/models/questions";
@@ -24,6 +25,7 @@ import type { Question } from "@/schemas/questions";
 const applications = new Applications();
 const assessments = new Assessments();
 const candidates = new Candidates();
+const interviews = new Interviews();
 const jobs = new Jobs();
 const locations = new Locations();
 const questions = new Questions();
@@ -76,6 +78,25 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
 	if (applied === null) throw new Error("the candidate should have applied");
 	return { orgId, jobId: open.id, userId, applicationId: applied.id };
+}
+
+/** How long an invitation lasts, in milliseconds: a week. */
+const INVITATION_MS = 7 * 24 * 3_600_000;
+
+/** A technical interview the candidate of a fresh application is invited to: its id. */
+export async function technical(): Promise<string> {
+	const { applicationId } = await application();
+	const id = crypto.randomUUID();
+	await interviews.invite({
+		id,
+		applicationId,
+		kind: "technical",
+		plan: `interviews/${applicationId}/plan.json`,
+		invitedAt: 1,
+		expiresAt: 1 + INVITATION_MS,
+		sections: [],
+	});
+	return id;
 }
 
 /** A curated assessment with one check, indexed: what a job needs to be published. Its id. */

@@ -43,17 +43,20 @@ import { PART, read, save, slugs } from "@/lib/files";
 /** The files a question needs from fetch before it can be packaged. */
 const FETCHED_FILES = [QUESTION, PLAYGROUNDS, TEMPLATES, IMAGES];
 
-/** LeetCode's Python 2, which we do not offer; its `python3` is our `python`. */
-const PYTHON_2 = "python";
+/**
+ * LeetCode's languages whose templates we skip: Python 2, as its `python3` is our `python`, and
+ * the SQL dialects but MySQL, whose is our `sql`.
+ */
+const SKIPPED = new Set(["python", "mssql", "postgresql", "oraclesql"]);
 
 /**
  * The templates in the languages we offer, by our id:
- *   [python3: a, python: b, golang: c, dart: d] → { python: a, go: c }
+ *   [python3: a, python: b, golang: c, mysql: d, mssql: e, dart: f] → { python: a, go: c, sql: d }
  */
 function templatesOf(templates: leetcode.Template[]): QuestionTemplates {
 	return Object.fromEntries(
 		templates
-			.filter(({ language }) => language !== PYTHON_2)
+			.filter(({ language }) => !SKIPPED.has(language))
 			.flatMap(({ language, code }): [CodeLanguage, string][] => {
 				const id = CODE_LANGUAGES.find((each) => each === fenceOf(language));
 				return id === undefined ? [] : [[id, code]];

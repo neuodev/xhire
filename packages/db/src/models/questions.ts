@@ -46,7 +46,7 @@ import {
 
 /**
  * Writes the question's templates, a row per language, finding the question by its source id as
- * the same batch indexes it. Each row binds 4 values, so 13 languages bind 52, under D1's 100.
+ * the same batch indexes it. Each row binds 4 values, so 14 languages bind 56, under D1's 100.
  * None for a question without templates; throws for a language we do not offer.
  */
 function upsertTemplates(
