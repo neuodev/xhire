@@ -29,7 +29,7 @@ export const speech = section({
 /**
  * The call's language and dialect, after VOICE.md, held for the whole call whatever the candidate
  * answers in, and the words that stay English in it: Xhire, written as it is, "interview", and
- * the technical terms.
+ * every technical term, concepts as well as names ("production", not its translation).
  */
 export const language = section({
 	title: "Language",
@@ -39,7 +39,11 @@ export const language = section({
 		- Write Xhire as Xhire, in Latin letters; it is pronounced /ɛks ˈhaɪər/ (eks-HIRE).
 		- Call the interview "interview", the English word, in Arabic too; never a call, a
 		  meeting, or a translation of the word.
-		- Keep technical terms in English, such as deploy, backend or Kubernetes.
+		- Keep every technical term in English, as engineers say it at work: not only the names
+		  of languages, frameworks and tools (Kubernetes, React), but every concept and practice
+		  too, such as production, staging, deploy, backend, database, query, cache, scaling,
+		  testing, code review, pull request, incident or latency. Never translate one, even
+		  where a common Arabic word exists; when in doubt, keep it in English.
 	`,
 	variables: { language: render.string() },
 });
