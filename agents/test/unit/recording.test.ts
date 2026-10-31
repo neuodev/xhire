@@ -32,11 +32,8 @@ vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn(async () => undefined
 /** The room every test records. */
 const ROOM = "screening-interview-9c1e";
 
-/** The application it is for. */
-const APPLICATION = "0b6f";
-
-/** The folder its files go in. */
-const FOLDER = "recordings/0b6f/screening-interview-9c1e";
+/** The call's folder its files go in, beside its request and transcript (archive.ts). */
+const FOLDER = "applications/0b6f/interviews/screening/screening-interview-9c1e";
 
 /** The one listener a job registered of `kind`, which a test then calls: it fails if none was. */
 function only<T>(registered: T[]): T {
@@ -72,23 +69,16 @@ beforeEach(() => {
 	egress.stopEgress.mockResolvedValue(new EgressInfo());
 });
 
-it("keeps a call's files in its application's folder", async () => {
-	const { recordingFolder } = await freshRecording();
-	expect(recordingFolder(APPLICATION, ROOM)).toBe(FOLDER);
-});
-
 it("records nothing in a room it has not joined", async () => {
 	const { record } = await freshRecording();
 	const { ctx } = job({ name: undefined, people: [] });
-	expect(() => record(ctx, APPLICATION)).toThrow(
-		"A room has no name until the agent connects to it",
-	);
+	expect(() => record(ctx, FOLDER)).toThrow("A room has no name until the agent connects to it");
 });
 
 describe("the audio", () => {
 	it("wakes Egress through the containers Worker, then records both voices into one file", async () => {
 		const { record } = await freshRecording();
-		record(job({ name: ROOM, people: [] }).ctx, APPLICATION);
+		record(job({ name: ROOM, people: [] }).ctx, FOLDER);
 		await vi.waitFor(() => expect(egress.startRoomCompositeEgress).toHaveBeenCalled());
 		expect(fetch).toHaveBeenCalledWith(new URL("http://localhost:8788/egress"), {
 			method: "POST",
@@ -115,7 +105,7 @@ describe("the audio", () => {
 			.mockRejectedValueOnce(new Error("no response from servers"));
 		const { record } = await freshRecording();
 		const { ctx, later } = job({ name: ROOM, people: [] });
-		record(ctx, APPLICATION);
+		record(ctx, FOLDER);
 		await vi.waitFor(() => expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(3));
 		/** 3 tries, so 2 pauses of 2 s between them. */
 		expect(sleep).toHaveBeenCalledTimes(2);
@@ -128,7 +118,7 @@ describe("the audio", () => {
 		const error = vi.spyOn(log(), "error");
 		egress.startRoomCompositeEgress.mockRejectedValue(new Error("no response from servers"));
 		const { record } = await freshRecording();
-		record(job({ name: ROOM, people: [] }).ctx, APPLICATION);
+		record(job({ name: ROOM, people: [] }).ctx, FOLDER);
 		await vi.waitFor(() => expect(error).toHaveBeenCalled());
 		/** 5 tries, so 4 pauses between them. */
 		expect(egress.startRoomCompositeEgress).toHaveBeenCalledTimes(5);
@@ -146,7 +136,7 @@ describe("the audio", () => {
 			vi.fn(async () => new Response("no capacity", { status: 503 })),
 		);
 		const { record } = await freshRecording();
-		record(job({ name: ROOM, people: [] }).ctx, APPLICATION);
+		record(job({ name: ROOM, people: [] }).ctx, FOLDER);
 		await vi.waitFor(() => expect(error).toHaveBeenCalled());
 		expect(egress.startRoomCompositeEgress).not.toHaveBeenCalled();
 		expect(error).toHaveBeenCalledWith(
@@ -163,7 +153,7 @@ describe("the cameras", () => {
 	it("records each person's camera already published, as the browser encoded it", async () => {
 		const { record } = await freshRecording();
 		const people = [participant([publication("TR_cam")])];
-		record(job({ name: ROOM, people }).ctx, APPLICATION);
+		record(job({ name: ROOM, people }).ctx, FOLDER);
 		await vi.waitFor(() => expect(egress.startTrackEgress).toHaveBeenCalled());
 		expect(egress.startTrackEgress).toHaveBeenCalledWith(
 			ROOM,
@@ -180,7 +170,7 @@ describe("the cameras", () => {
 	it("records a camera published later, as a new track after a rejoin", async () => {
 		const { record } = await freshRecording();
 		const { ctx, later } = job({ name: ROOM, people: [] });
-		record(ctx, APPLICATION);
+		record(ctx, FOLDER);
 		only(later.published)(publication("TR_again"), participant([]));
 		await vi.waitFor(() => expect(egress.startTrackEgress).toHaveBeenCalled());
 		expect(egress.startTrackEgress).toHaveBeenCalledWith(ROOM, expect.anything(), "TR_again");
@@ -195,7 +185,7 @@ describe("the cameras", () => {
 		const { record } = await freshRecording();
 		const track = publication(sid, source);
 		const { ctx, later } = job({ name: ROOM, people: [participant([track], kind)] });
-		record(ctx, APPLICATION);
+		record(ctx, FOLDER);
 		only(later.published)(track, participant([], kind));
 		await vi.waitFor(() => expect(egress.startRoomCompositeEgress).toHaveBeenCalled());
 		expect(egress.startTrackEgress).not.toHaveBeenCalled();
@@ -206,7 +196,7 @@ it("stops every recording when the job shuts down, even those already ended", as
 	egress.stopEgress.mockRejectedValueOnce(new Error("egress already ended"));
 	const { record } = await freshRecording();
 	const { ctx, later } = job({ name: ROOM, people: [participant([publication("TR_cam")])] });
-	record(ctx, APPLICATION);
+	record(ctx, FOLDER);
 	await vi.waitFor(() => expect(egress.startTrackEgress).toHaveBeenCalled());
 	await vi.waitFor(() => expect(egress.startRoomCompositeEgress).toHaveBeenCalled());
 	await expect(shutdown(later)).resolves.toBeUndefined();

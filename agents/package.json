@@ -12,6 +12,7 @@
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "0.33.1",
+		"@aws-sdk/client-s3": "3.1152.0",
 		"@livekit/agents": "1.9.2",
 		"@livekit/agents-plugin-anthropic": "1.9.2",
 		"@livekit/agents-plugin-elevenlabs": "1.9.2",

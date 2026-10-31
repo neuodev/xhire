@@ -15,7 +15,7 @@ import type { Env } from "@/types";
  * recording, never when "its" interview ends.
  *
  *   agent ──POST /egress {room}──▶ containers ──▶ EgressContainer(room) starts, health port up
- *   agent ──StartEgress──▶ LiveKit ──Redis──▶ any Egress ──upload──▶ R2 (xhire/recordings/…)
+ *   agent ──StartEgress──▶ LiveKit ──Redis──▶ any Egress ──upload──▶ R2 (xhire/applications/…)
  *   every minute without a request: idle? ──▶ stop
  */
 
@@ -48,8 +48,9 @@ const HealthSchema = z.looseObject({ CpuLoad: z.number() });
 
 /**
  * Egress's settings, as the YAML it reads from EGRESS_CONFIG_BODY: JSON is YAML, so no YAML
- * library is needed. Recordings go over the S3 API to the bucket web and the engine use, under
- * recordings/ (the agent names each file). The Worker's vars say where everything is:
+ * library is needed. Recordings go over the S3 API to the bucket web and the engine use, in each
+ * call's folder under applications/ (the agent names each file). The Worker's vars say where
+ * everything is:
  *
  *                 production (wrangler.jsonc)                local (.dev.vars)
  *   LiveKit       wss://<the VPS>                            ws://host.docker.internal:7880

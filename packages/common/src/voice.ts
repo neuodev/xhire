@@ -5,8 +5,8 @@
  */
 
 /**
- * ElevenLabs' Scribe v2 Realtime, through LiveKit's ElevenLabs plugin (agents/src/models): it keeps
- * the English terms a candidate mixes into Arabic, in Latin letters ("في الـ Architecture").
+ * ElevenLabs' Scribe v2 Realtime, through LiveKit's ElevenLabs plugin (agents/src/main.ts): it keeps
+ * the English terms a candidate mixes into Arabic, in Latin letters ("... fel Architecture").
  */
 export const STT_MODELS = ["elevenlabs/scribe-v2-realtime"] as const;
 

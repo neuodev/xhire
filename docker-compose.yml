@@ -14,7 +14,7 @@ name: xhire
 services:
   # The local R2 over the S3 API (r2dev/): it stores into web's local bucket, the files
   # `pnpm web dev` keeps under web/.wrangler/state/v3/r2, so everything sits in the one `xhire`
-  # bucket web's Worker and the engine read: Egress's recordings under recordings/, Temporal's
+  # bucket web's Worker and the engine read: Egress's recordings under applications/, Temporal's
   # archive under temporal/archive/. It creates the bucket when web has not yet, as Miniflare
   # would. http://localhost:9100/xhire/<key> reads an object back.
   r2dev:

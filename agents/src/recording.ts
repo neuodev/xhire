@@ -21,10 +21,10 @@ import { config } from "@/config";
 /**
  * Records a call with LiveKit Egress, which uploads to the bucket in its own settings: the
  * `xhire` bucket, web's local one through r2dev in development (docker-compose.yml), R2's in
- * production. Each call has its folder:
+ * production. The files go in the call's folder (archive.ts), beside its request and transcript:
  *
- *   recordings/<application id>/<room>/audio-<start>.ogg                  both voices, mixed
- *   recordings/<application id>/<room>/camera-<track id>-<start>.webm     the candidate's camera
+ *   applications/<application id>/interviews/<kind>/<room>/audio-<start>.ogg               both voices, mixed
+ *   applications/<application id>/interviews/<kind>/<room>/camera-<track id>-<start>.webm  the candidate's camera
  *
  * <start> is when Egress started the file, in UTC to the millisecond (Egress's `{utc}`):
  * 20261017153012345 for 2026-10-17 15:30:12.345. It keeps every file apart, even when the
@@ -95,29 +95,20 @@ async function retried<T>(request: () => Promise<T>, attempts: number): Promise<
 	return retried(request, attempts - 1);
 }
 
-/**
- * The folder of one call's files in the bucket:
- *   recordingFolder("0b6f…", "screening-interview-9c1e…") → recordings/0b6f…/screening-interview-9c1e…
- */
-export function recordingFolder(applicationId: string, room: string): string {
-	return `recordings/${applicationId}/${room}`;
-}
-
 /** The name of the room the job is in, which it has once the agent has connected. */
 function roomName(ctx: JobContext): string {
-	const { name } = ctx.room;
+	const name = ctx.room.name;
 	if (name === undefined) throw new Error("A room has no name until the agent connects to it");
 	return name;
 }
 
 /**
- * Records the room the job is in: its audio from now on, and every camera the candidate
- * publishes, already or later. Every recording is stopped when the job shuts down; Egress also
- * ends them by itself when the room closes.
+ * Records the room the job is in into the call's `folder` (archive.ts, callFolder): its audio
+ * from now on, and every camera the candidate publishes, already or later. Every recording is
+ * stopped when the job shuts down; Egress also ends them by itself when the room closes.
  */
-export function record(ctx: JobContext, applicationId: string): void {
+export function record(ctx: JobContext, folder: string): void {
 	const room = roomName(ctx);
-	const folder = recordingFolder(applicationId, room);
 	/** The egresses started, to stop on shutdown. */
 	const started = new Set<string>();
 
@@ -140,6 +131,7 @@ export function record(ctx: JobContext, applicationId: string): void {
 		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
+	/** Both voices, mixed into one Ogg file from now on. */
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
 		filepath: `${folder}/audio-{utc}`,
@@ -147,6 +139,8 @@ export function record(ctx: JobContext, applicationId: string): void {
 	void start("the audio", () =>
 		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),
 	);
+
+	/** The cameras already published, then every one published from now on. */
 	for (const participant of ctx.room.remoteParticipants.values())
 		for (const publication of participant.trackPublications.values())
 			recordCamera(publication, participant);
