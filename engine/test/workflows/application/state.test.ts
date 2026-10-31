@@ -1,6 +1,7 @@
 import type { ApplicationEvent } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
+import { phaseOf } from "@/workflows/application/phase";
 import {
 	ApplicationState,
 	MAX_REMINDERS,
@@ -165,12 +166,28 @@ describe("ApplicationState's interview", () => {
 		expect(state.apply({ kind: "applied" })).toBe(false);
 	});
 
+	it("starts a fresh run at the assessment on a reset: interview over, assigned, not yet invited", () => {
+		const state = ApplicationState.initial(applicationId);
+
+		expect(state.apply({ kind: "reset", to: "assessment" })).toBe(true);
+		expect(state.toObject()).toEqual({
+			applicationId,
+			applied: true,
+			screened: true,
+			interview: { status: "not-invited" },
+			assessment: { status: "inviting" },
+		});
+		expect(phaseOf(state)).toBe("inviting-to-assessment");
+		expect(state.apply({ kind: "assessment-assigned" })).toBe(false);
+	});
+
 	it("rejects a reset on a run that has done anything, changing nothing", () => {
 		const state = invited();
 		const before = state.toObject();
 
 		expect(state.apply({ kind: "reset", to: "screening-interview" })).toBe(false);
 		expect(state.apply({ kind: "reset", to: "candidate-analysis" })).toBe(false);
+		expect(state.apply({ kind: "reset", to: "assessment" })).toBe(false);
 		expect(state.toObject()).toEqual(before);
 
 		const reset = ApplicationState.initial(applicationId);

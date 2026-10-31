@@ -1325,6 +1325,19 @@ describe("the assessment", () => {
 		expect(heldFor(charges, "assessment")).toEqual([]);
 	});
 
+	it("starts afresh on development's reset to it: assigned and invited again, screening and interviewing nothing", async () => {
+		const { activities, assessment, saved, interviews } = stub();
+
+		await run(activities, { kind: "reset", to: "assessment" }, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(saved).toEqual([]);
+		expect(interviews.saved).toEqual([]);
+		expect(assessment.assigned).toHaveLength(1);
+		expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
+	});
+
 	it("reminds to submit from the opening, then emails the receipt, holds the stage and archives the repository once submitted", async () => {
 		const stubbed = stub();
 		const { activities, assessment, calls, charges } = stubbed;

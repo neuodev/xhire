@@ -14,33 +14,32 @@ import { workflows } from "@/server/workflows";
  */
 
 /**
- * Why an application rewound to its assessment had its run ended and reset, as Temporal's
- * history shows it.
+ * Why an application rewound to its assessment had its run ended, as Temporal's history shows
+ * it.
  */
 const REWIND_ASSESSMENT_REASON =
 	"Rewound to the assessment in development: everything after its assignment is deleted, to invite again";
 
 /**
- * Takes the application back to the moment the candidate moved on to the assessment:
+ * Takes the application back to the moment the candidate moved on to the assessment, and runs
+ * its workflow again from there, assigning it and inviting the candidate afresh, as the rewinds
+ * in server/inspect.ts do for the stages before it:
  *
- *   1. finds that moment in the workflow's history;
- *   2. ends the open run, so nothing writes while the rest is deleted;
- *   3. deletes the assessment's rows from D1 (models.dev.rewindToAssessment);
- *   4. deletes the repository's archive from the bucket;
- *   5. resets the run to that moment, which assigns the assessment and emails the invitation again.
+ *   1. one never assigned the assessment is refused, before anything changes;
+ *   2. its open run is ended, so nothing writes while the rest is deleted;
+ *   3. the assessment's rows are deleted from D1 (models.dev.rewindToAssessment);
+ *   4. the repository's archive is deleted from the bucket;
+ *   5. a `reset` to the assessment is sent, which starts a fresh run there: it assigns the
+ *      assessment and emails the invitation again.
  *
- * Screening and the interview stay. Refused when the assessment was never assigned.
+ * Screening and the interview stay, and so do the application, the candidate and their CV.
  */
 export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	const application = workflows().application;
-	const assignment = await application.assessmentAssignment(checked.applicationId);
-	if (assignment === null) throw new Error("The assessment was never assigned to this candidate");
-	await application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
+	if ((await models.assessments.submissions.get(checked.applicationId)) === null)
+		throw new Error("The assessment was never assigned to this candidate");
+	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([`assessments/${checked.applicationId}/`]);
-	await application.rewindTo(checked.applicationId, {
-		assignment,
-		reason: REWIND_ASSESSMENT_REASON,
-	});
+	await workflows().application.signal(checked.applicationId, { kind: "reset", to: "assessment" });
 }
