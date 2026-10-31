@@ -32,8 +32,9 @@ import { workflows } from "@/workflows";
  *
  * The decisions follow ARQ (@xhire/common, arq.ts): finishing a question, the model first recaps
  * the answer and lists what it heard, then decides, then checks itself; our code reads the check
- * back, and measures against the clock and the plan what the model cannot be trusted to
- * (`finishRefusal`, `endRefusal`). A refusal is an error the model reads, and acts on.
+ * back, and measures against the clock and the plan what the model cannot be trusted to: the
+ * plan's order (`startRefusal`), and when a question or the interview may end (`finishRefusal`,
+ * `endRefusal`). A refusal is an error the model reads, and acts on.
  */
 
 /** The interview the call holds, the room the candidate's call is in, and the call's clock. */
@@ -138,6 +139,29 @@ function hadItsMinutes(question: InterviewQuestion, now: number): boolean {
 }
 
 /**
+ * Why our code refuses to start the question; null when it may. The plan is held in order (the
+ * prompt's Flow), so every question before it is done or skipped first, and no other one is in
+ * progress; a section left with pending questions would show as in progress on the candidate's
+ * call while the next one goes on:
+ *
+ *   section 2's second question pending, starting section 3's first → "…finish or skip … first"
+ *   another question in progress                                     → "…finish or skip … first"
+ *   every question before it done or skipped                         → null
+ *   the question itself in progress again, after a dropped call      → null
+ */
+function startRefusal(sections: readonly InterviewSection[], questionId: string): string | null {
+	const questions = questionsOf(sections);
+	const position = questions.findIndex(({ id }) => id === questionId);
+	const open = questions.find(
+		({ id, status }, index) =>
+			id !== questionId &&
+			(status === "in-progress" || (status === "pending" && index < position)),
+	);
+	if (open === undefined) return null;
+	return `The plan is held in order: finish or skip question ${open.id} ("${open.question}") before starting another.`;
+}
+
+/**
  * Why our code refuses to finish the question as the model asks; null when it may. Only must
  * questions are held to it, if-time ones being the model's to pace:
  *
@@ -231,9 +255,13 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 		llm.tool({
 			name: "start-question",
 			description:
-				"Mark a question as being asked, just before you ask it. Returns where it stands.",
+				"Mark a question as being asked, just before you ask it, once every question before it is done or skipped. Returns where it stands.",
 			parameters: QuestionInput,
 			execute: async ({ questionId }) => {
+				const sections = await models.interviews.sections(interviewId);
+				findQuestion(sections, questionId);
+				const refused = startRefusal(sections, questionId);
+				if (refused !== null) throw new llm.ToolError(refused);
 				await models.interviews.startQuestion({ interviewId, questionId, startedAt: Date.now() });
 				return marked(scope, { questionId, wanted: "in-progress" });
 			},
