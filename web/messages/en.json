@@ -1129,7 +1129,10 @@
 		"captionsOff": "Hide captions",
 		"captionsOn": "Show captions",
 		"leave": "Leave call",
-		"left": "You left the call.",
+		"leaveConfirm": {
+			"title": "Leave the call?",
+			"description": "The interview stops here, and you go back to your application."
+		},
 		"rejoin": "Rejoin",
 		"failed": "The call dropped. Try again.",
 		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",

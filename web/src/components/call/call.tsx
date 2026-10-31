@@ -3,6 +3,7 @@
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
 import { type CallTask, type InterviewProgress, safePromise } from "@xhire/common";
 import { Room as LiveKitRoom, type RoomOptions, TokenSource } from "livekit-client";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -36,7 +37,8 @@ const ROOM_OPTIONS = {
  * opens it, the task decided there (server/calls.ts); the call only reports the task to
  * analytics. An interview's call shows its topics as the agent moves through them, from
  * `progress` as the page read it (null for a call that is no interview), and once the agent
- * finishes it, the way `back` to the application. `userAgent` is the request's.
+ * finishes it, the way `back` to the application, where leaving the call takes the user too.
+ * `userAgent` is the request's.
  */
 export function Call({
 	task,
@@ -60,6 +62,7 @@ export function Call({
 	const session = useSession(tokenSource, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
+	const router = useRouter();
 
 	// Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
 	// reload or a closed tab.
@@ -95,6 +98,16 @@ export function Call({
 		await session.end();
 	}
 
+	/**
+	 * The user leaves the call, once they confirmed it (controls.tsx): to the application's page,
+	 * whose arrival ends the call as this page unmounts (the effect above), so the room stays on
+	 * screen until then, and closing its connection never reads as a drop.
+	 */
+	function leave() {
+		trackEnding("left");
+		router.push(back);
+	}
+
 	/** Reports how the call ended: finished or left, with its length, or why it failed. */
 	function trackEnding(ending: Ending) {
 		const seconds = Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND);
@@ -115,6 +128,7 @@ export function Call({
 				userAgent={userAgent}
 				join={join}
 				end={end}
+				leave={leave}
 				rejoin={() => setStage("lobby")}
 			/>
 		</div>
@@ -132,6 +146,7 @@ function Screen({
 	userAgent,
 	join,
 	end,
+	leave,
 	rejoin,
 }: {
 	stage: Stage;
@@ -143,13 +158,14 @@ function Screen({
 	userAgent: string | null;
 	join: (tracks: Tracks) => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
+	leave: () => void;
 	rejoin: () => void;
 }) {
 	const t = useTranslations("call");
 	if (stage === "in-call")
 		return (
 			<SessionProvider session={session}>
-				<Room title={title} end={end} progress={progress} />
+				<Room title={title} end={end} leave={leave} progress={progress} />
 			</SessionProvider>
 		);
 	if (stage === "finished") return <Finished back={back} />;
@@ -157,7 +173,7 @@ function Screen({
 		return (
 			<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
 		);
-	if (stage === "left" || stage === "paused")
+	if (stage === "paused")
 		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;
 	return <Notice message={t(stage)} action={t("retry")} onAction={rejoin} />;
 }
