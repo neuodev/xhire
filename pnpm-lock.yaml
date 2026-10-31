@@ -199,12 +199,6 @@ importers:
       '@livekit/rtc-node':
         specifier: 1.1.0
         version: 1.1.0
-      '@speechmatics/auth':
-        specifier: 0.1.0
-        version: 0.1.0
-      '@speechmatics/real-time-client':
-        specifier: 8.6.0
-        version: 8.6.0
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
@@ -3801,12 +3795,6 @@ packages:
 
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
-
-  '@speechmatics/auth@0.1.0':
-    resolution: {integrity: sha512-vF1XOFlAtbNSWYsuJm9WDAZfZIOpwibgqu0sH/Qqkbyz2w/EQyoIhlKta8KRVZ74JeKyY08mnGQ17WDj6i6U4Q==}
-
-  '@speechmatics/real-time-client@8.6.0':
-    resolution: {integrity: sha512-jYZfLE3Bz4kUYjU6H0mLdrGjRA+HPV0iamFwYxbx2CHcL+r2eAj2IRzLmgq1NX97FJRemvjwbfOHiUoGNhEoYQ==}
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
@@ -7595,9 +7583,6 @@ packages:
   typed-emitter@2.1.0:
     resolution: {integrity: sha512-g/KzbYKbH5C2vPkaXGu8DJlHrGKHLsM25Zg9WuC9pMGfuvT+X25tZQWo5fK1BjBm8+UrVE9LDCvaY0CQk+fXDA==}
 
-  typescript-event-target@1.1.2:
-    resolution: {integrity: sha512-TvkrTUpv7gCPlcnSoEwUVUBwsdheKm+HF5u2tPAKubkIGMfovdSizCTaZRY/NhR8+Ijy8iZZUapbVQAsNrkFrw==}
-
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -11176,16 +11161,6 @@ snapshots:
       tslib: 2.8.1
 
   '@socket.io/component-emitter@3.1.2': {}
-
-  '@speechmatics/auth@0.1.0': {}
-
-  '@speechmatics/real-time-client@8.6.0':
-    dependencies:
-      typescript-event-target: 1.1.2
-      ws: 8.21.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
 
   '@speed-highlight/core@1.2.24': {}
 
@@ -15409,8 +15384,6 @@ snapshots:
   typed-emitter@2.1.0:
     optionalDependencies:
       rxjs: 7.8.2
-
-  typescript-event-target@1.1.2: {}
 
   typescript@7.0.2:
     optionalDependencies:

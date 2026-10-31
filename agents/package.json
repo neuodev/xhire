@@ -17,8 +17,6 @@
 		"@livekit/agents-plugin-elevenlabs": "1.9.2",
 		"@livekit/agents-plugin-silero": "1.9.2",
 		"@livekit/rtc-node": "1.1.0",
-		"@speechmatics/auth": "0.1.0",
-		"@speechmatics/real-time-client": "8.6.0",
 		"@xhire/common": "workspace:*",
 		"@xhire/db": "workspace:*",
 		"@xhire/workflows": "workspace:*",

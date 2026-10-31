@@ -21,11 +21,11 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => {
 /** models/index.ts imported anew, with the speech-to-text class of the same import. */
 async function freshModels() {
 	vi.resetModules();
-	const [models, speechmatics] = await Promise.all([
+	const [models, elevenlabs] = await Promise.all([
 		import("@/models"),
-		import("@/models/speechmatics"),
+		import("@livekit/agents-plugin-elevenlabs"),
 	]);
-	return { voiceModels: models.voiceModels, STT: speechmatics.STT };
+	return { voiceModels: models.voiceModels, STT: elevenlabs.STT };
 }
 
 beforeEach(() => {
@@ -36,8 +36,14 @@ it("makes a call's models with the keys agents/.env holds", async () => {
 	const { voiceModels, STT } = await freshModels();
 	const models = voiceModels("ar");
 	expect(models.stt).toBeInstanceOf(STT);
+	expect(models.stt.model).toBe("scribe_v2_realtime");
 	expect(models.llm.model).toBe(VOICE_MODELS.llm);
 	expect(models.tts.model).toBe("eleven_v4_turbo");
+});
+
+it("makes an English call's models too", async () => {
+	const { voiceModels } = await freshModels();
+	expect(voiceModels("en").stt.model).toBe("scribe_v2_realtime");
 });
 
 it("keeps one Claude client, its connection open between turns", async () => {

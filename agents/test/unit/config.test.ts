@@ -75,7 +75,6 @@ describe("containers", () => {
 /** The settings that are one API key each, by name and the variable it comes from. */
 const KEYS = [
 	["anthropic", "ANTHROPIC_API_KEY"],
-	["speechmatics", "SPEECHMATICS_API_KEY"],
 	["eleven", "ELEVEN_API_KEY"],
 ] as const;
 

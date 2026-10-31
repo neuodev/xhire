@@ -54,14 +54,7 @@ export const config = {
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ANTHROPIC_API_KEY }),
 	),
 
-	/** Speechmatics, for speech-to-text. */
-	speechmatics: once(() =>
-		z
-			.strictObject({ apiKey: z.string().min(1) })
-			.parse({ apiKey: process.env.SPEECHMATICS_API_KEY }),
-	),
-
-	/** ElevenLabs, for text-to-speech. */
+	/** ElevenLabs, for speech-to-text and text-to-speech: its key needs both permissions. */
 	eleven: once(() =>
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ELEVEN_API_KEY }),
 	),
