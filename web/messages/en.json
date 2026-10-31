@@ -867,6 +867,7 @@
 		"viewAsRecruiter": "View the application as the recruiter",
 		"moveToAssessment": "Move to assessment",
 		"rewindToAssessment": "Rewind the application to the assessment",
+		"rewindToTechnicalInterview": "Rewind the application to the technical interview",
 		"confirm": {
 			"title": "Run “{label}”?",
 			"description": "It deletes what can't be got back. Hold Shift as you choose a command like this to skip this question.",

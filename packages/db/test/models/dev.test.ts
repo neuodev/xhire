@@ -594,6 +594,55 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 	});
 });
 
+describe("Dev.rewindToTechnicalInterview", () => {
+	it("invites to a technical interview open for a week, keeping the screening one", async () => {
+		const applied = await application();
+		await transactions.grant({
+			orgId: applied.orgId,
+			actorId: newUserId(),
+			amount: 50_000,
+			note: "Test",
+		});
+		await worked(applied);
+
+		await dev.rewindToTechnicalInterview(applied.applicationId);
+
+		const technical = await interviews.ofApplication({
+			applicationId: applied.applicationId,
+			kind: "technical",
+		});
+		if (technical === null) throw new Error("the technical interview should be invited");
+		expect(technical).toMatchObject({ status: "invited", startedAt: null, endedAt: null });
+		expect(technical.expiresAt - technical.invitedAt).toBe(WEEK_MS);
+		expect(
+			await interviews.ofApplication({ applicationId: applied.applicationId, kind: "screening" }),
+		).not.toBeNull();
+	});
+
+	it("replaces the technical interview the candidate had, with its code", async () => {
+		const { applicationId } = await application();
+		await dev.rewindToTechnicalInterview(applicationId);
+		const first = await interviews.ofApplication({ applicationId, kind: "technical" });
+		if (first === null) throw new Error("the technical interview should be invited");
+		await interviews.saveCode({
+			interviewId: first.id,
+			language: "python",
+			code: "a = 1",
+			savedAt: 1,
+		});
+
+		await dev.rewindToTechnicalInterview(applicationId);
+
+		const second = await interviews.ofApplication({ applicationId, kind: "technical" });
+		expect(second?.id).not.toBe(first.id);
+		expect(await interviews.code(first.id)).toBeNull();
+	});
+
+	it("refuses an id no uuid", async () => {
+		await expect(dev.rewindToTechnicalInterview("nope")).rejects.toThrow();
+	});
+});
+
 describe("Dev.screened", () => {
 	it("is screened once candidate analysis's charge is settled, not while it is held", async () => {
 		const applied = await application();
