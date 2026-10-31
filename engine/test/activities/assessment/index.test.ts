@@ -271,34 +271,39 @@ describe("readSubmission", () => {
 			rubric: ["Returns 429 once a client goes over its limit."],
 			paths: ["README.md"],
 			facts: expect.objectContaining({ files: 1, sourceFiles: 0 }),
-			files: [{ path: "README.md", text: "# Limiter", bytes: 9 }],
-			unread: 0,
-			commits: [expect.objectContaining({ headline: "feat: limit requests" })],
-			commitCount: 1,
-			pullRequests: [
-				{
-					number: 2,
-					title: `${title.slice(0, TITLE_CHARACTERS - 1)}…`,
-					body: `${description.slice(0, DESCRIPTION_CHARACTERS - 1)}…`,
-					state: "open",
-					createdAt: Date.parse("2026-09-03T10:00:00Z"),
-					merged: false,
-				},
-				expect.objectContaining({ number: 1, merged: true }),
-			],
-			pullRequestCount: 2,
-			mergedCount: 1,
-			issues: [
-				{
-					number: 3,
-					title: "Issue 3",
-					body: null,
-					state: "closed",
-					createdAt: Date.parse("2026-09-01T09:00:00Z"),
-				},
-			],
-			issueCount: 1,
-			closedCount: 1,
+			files: { read: [{ path: "README.md", text: "# Limiter", bytes: 9 }], unread: 0 },
+			commits: {
+				latest: [expect.objectContaining({ headline: "feat: limit requests" })],
+				total: 1,
+			},
+			pullRequests: {
+				latest: [
+					{
+						number: 2,
+						title: `${title.slice(0, TITLE_CHARACTERS - 1)}…`,
+						body: `${description.slice(0, DESCRIPTION_CHARACTERS - 1)}…`,
+						state: "open",
+						createdAt: Date.parse("2026-09-03T10:00:00Z"),
+						merged: false,
+					},
+					expect.objectContaining({ number: 1, merged: true }),
+				],
+				total: 2,
+				merged: 1,
+			},
+			issues: {
+				latest: [
+					{
+						number: 3,
+						title: "Issue 3",
+						body: null,
+						state: "closed",
+						createdAt: Date.parse("2026-09-01T09:00:00Z"),
+					},
+				],
+				total: 1,
+				closed: 1,
+			},
 		});
 	});
 

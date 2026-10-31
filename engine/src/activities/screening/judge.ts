@@ -23,7 +23,7 @@ export type Judgement = {
 };
 
 /** How the text Clef read is stored. */
-const PROMPT_TYPE = "text/plain; charset=utf-8";
+const TEXT_TYPE = "text/plain; charset=utf-8";
 
 /** How the questions and Clef's response are stored. */
 const JSON_TYPE = "application/json";
@@ -31,6 +31,7 @@ const JSON_TYPE = "application/json";
 /** The indent the stored questions are written with, for a person to read them. */
 const JSON_INDENT = 2;
 
+/** Turns the texts stored in the bucket into UTF-8 bytes. */
 const encoder = new TextEncoder();
 
 /**
@@ -55,13 +56,13 @@ export async function judge({
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
 	const schema = JSON.stringify(questions, null, JSON_INDENT);
 	await Promise.all([
-		putObject({ key: prompt, bytes: encoder.encode(state), contentType: PROMPT_TYPE }),
+		putObject({ key: prompt, bytes: encoder.encode(state), contentType: TEXT_TYPE }),
 		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
 	]);
-	const { answers, tokens, output } = await ask({ state, questions, images });
+	const { answers, tokens, response } = await ask({ state, questions, images });
 	await putObject({
 		key: answerKey(prompt),
-		bytes: encoder.encode(output),
+		bytes: encoder.encode(response),
 		contentType: JSON_TYPE,
 	});
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };

@@ -37,19 +37,19 @@ export function submission(overrides: Partial<Submission> = {}): Submission {
 		rubric: ["Returns 429 once a client goes over its limit.", "Refills at 1 token a second."],
 		paths: ["README.md", "src/limiter.ts"],
 		facts: facts({ files: 2, testFiles: 0 }),
-		files: [
-			{ path: "README.md", text: "# Rate limiter", bytes: 14 },
-			{ path: "src/limiter.ts", text: "export const limit = 10;", bytes: 24 },
-		],
-		unread: 0,
-		commits: [commit("feat: refill per second"), commit("feat: limit requests")],
-		commitCount: 2,
-		pullRequests: [pullRequest()],
-		pullRequestCount: 1,
-		mergedCount: 1,
-		issues: [issue()],
-		issueCount: 1,
-		closedCount: 0,
+		files: {
+			read: [
+				{ path: "README.md", text: "# Rate limiter", bytes: 14 },
+				{ path: "src/limiter.ts", text: "export const limit = 10;", bytes: 24 },
+			],
+			unread: 0,
+		},
+		commits: {
+			latest: [commit("feat: refill per second"), commit("feat: limit requests")],
+			total: 2,
+		},
+		pullRequests: { latest: [pullRequest()], total: 1, merged: 1 },
+		issues: { latest: [issue()], total: 1, closed: 0 },
 		...overrides,
 	};
 }

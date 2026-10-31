@@ -8,12 +8,12 @@ import { z } from "zod";
 import { withBundle } from "@/activities/assessment/repository";
 import { TimeSchema } from "@/activities/github/schema";
 import { type Judgement, judge } from "@/activities/screening/judge";
-import { fileCharacters, type Unread } from "@/assessment/budget";
+import { budget, type Fileless } from "@/assessment/budget";
 import { bundle } from "@/assessment/bundle";
 import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
 import { cutFile, pack, readable } from "@/assessment/pack";
 import { QUESTIONS } from "@/assessment/questions";
-import { stateOf } from "@/assessment/state";
+import { submissionState } from "@/assessment/state";
 import type { Issue, PullRequest, Submission } from "@/assessment/submission";
 import { readContact, readOrganizationName } from "@/clients/clerk";
 import { rest } from "@/clients/github";
@@ -209,12 +209,12 @@ const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nulla
  * private before it was archived. An application with no assessment assigned fails without retry.
  */
 export async function readSubmission(applicationId: string): Promise<Submission | null> {
-	const [graded, pullRequests, issues] = await Promise.all([
-		models.assessments.submissions.graded(applicationId),
+	const [grading, pullRequests, issues] = await Promise.all([
+		models.assessments.submissions.grading(applicationId),
 		readArchived(archiveKey(applicationId, "pulls.json"), PullRequestSchema),
 		readArchived(archiveKey(applicationId, "issues.json"), IssueSchema),
 	]);
-	if (graded === null)
+	if (grading === null)
 		throw ApplicationFailure.nonRetryable(
 			`Application ${applicationId} has no assessment assigned`,
 			"AssessmentNotAssigned",
@@ -222,23 +222,26 @@ export async function readSubmission(applicationId: string): Promise<Submission 
 	const key = archiveKey(applicationId, "repo.bundle");
 	const signal = Context.current().cancellationSignal;
 	return withBundle({ key, signal }, async (repository) => {
-		const [entries, history] = await Promise.all([repository.tree(), repository.history()]);
-		const unread: Unread = {
-			...graded,
+		const [entries, commits] = await Promise.all([repository.tree(), repository.history()]);
+		const fileless: Fileless = {
+			...grading,
 			paths: listing(entries),
 			facts: treeFacts(entries, false),
-			commits: history.commits,
-			commitCount: history.count,
-			pullRequests: latest(pullRequests, MAX_PULL_REQUESTS),
-			pullRequestCount: pullRequests.length,
-			mergedCount: pullRequests.filter(({ merged }) => merged).length,
-			issues: latest(issues, MAX_ISSUES),
-			issueCount: issues.length,
-			closedCount: issues.filter(({ state }) => state === "closed").length,
+			commits,
+			pullRequests: {
+				latest: latest(pullRequests, MAX_PULL_REQUESTS),
+				total: pullRequests.length,
+				merged: pullRequests.filter(({ merged }) => merged).length,
+			},
+			issues: {
+				latest: latest(issues, MAX_ISSUES),
+				total: issues.length,
+				closed: issues.filter(({ state }) => state === "closed").length,
+			},
 		};
-		const packed = pack(readable(entries), fileCharacters(unread));
+		const packed = pack(readable(entries), budget(fileless));
 		const texts = await repository.texts(packed.read);
-		return { ...unread, files: texts.map(cutFile), unread: packed.unread };
+		return { ...fileless, files: { read: texts.map(cutFile), unread: packed.unread } };
 	});
 }
 
@@ -255,7 +258,7 @@ export async function judgeSubmission({
 }): Promise<Judgement> {
 	return judge({
 		prompt: promptKey(applicationId, "assessment"),
-		state: stateOf(submission),
+		state: submissionState(submission),
 		questions: QUESTIONS.render(submission),
 	});
 }

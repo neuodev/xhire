@@ -28,22 +28,34 @@ export type Submission = {
 	paths: string[];
 	/** What its whole tree says of how it is kept (github/tree.ts). */
 	facts: TreeFacts;
-	/** The files Clef reads, the most important first, each whole. */
-	files: FileText[];
-	/** How many readable files were left out, as the window holds no more. */
-	unread: number;
-	/** The latest commits on its default branch, at most MAX_COMMITS. */
-	commits: Commit[];
-	/** All the commits on its default branch. */
-	commitCount: number;
-	/** The latest pull requests, at most MAX_PULL_REQUESTS. */
-	pullRequests: PullRequest[];
-	/** All its pull requests, and how many of them were merged. */
-	pullRequestCount: number;
-	mergedCount: number;
-	/** The latest issues, at most MAX_ISSUES. */
-	issues: Issue[];
-	/** All its issues, and how many of them are closed. */
-	issueCount: number;
-	closedCount: number;
+	/** Its files: those Clef reads, and how many it left out. */
+	files: {
+		/** The files Clef reads, the most important first, each whole. */
+		read: FileText[];
+		/** How many readable files were left out, as the window holds no more. */
+		unread: number;
+	};
+	/** Its commits: the latest, and how many there are. */
+	commits: {
+		/** The latest on its default branch, at most MAX_COMMITS. */
+		latest: Commit[];
+		/** All of them on its default branch. */
+		total: number;
+	};
+	/** Its pull requests: the latest, and how many there are and were merged. */
+	pullRequests: {
+		/** The latest, at most MAX_PULL_REQUESTS. */
+		latest: PullRequest[];
+		/** All of them, and how many were merged. */
+		total: number;
+		merged: number;
+	};
+	/** Its issues: the latest, and how many there are and are closed. */
+	issues: {
+		/** The latest, at most MAX_ISSUES. */
+		latest: Issue[];
+		/** All of them, and how many are closed. */
+		total: number;
+		closed: number;
+	};
 };

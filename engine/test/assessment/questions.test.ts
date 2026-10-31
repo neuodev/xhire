@@ -29,10 +29,15 @@ describe("QUESTIONS", () => {
 	});
 
 	it("asks of the history only what there is", () => {
-		const silent = submission({ commits: [], pullRequests: [], issues: [] });
+		const noIssues = { latest: [], total: 0, closed: 0 };
+		const silent = submission({
+			commits: { latest: [], total: 0 },
+			pullRequests: { latest: [], total: 0, merged: 0 },
+			issues: noIssues,
+		});
 
 		expect(Object.keys(QUESTIONS.render(silent))).toEqual(["rubric-1", "rubric-2", ...CODE]);
-		expect(Object.keys(QUESTIONS.render(submission({ issues: [] })))).toEqual([
+		expect(Object.keys(QUESTIONS.render(submission({ issues: noIssues })))).toEqual([
 			"rubric-1",
 			"rubric-2",
 			...CODE,

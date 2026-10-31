@@ -76,11 +76,11 @@ describe("Submissions.ofCandidate", () => {
 	});
 });
 
-describe("Submissions.graded", () => {
+describe("Submissions.grading", () => {
 	it("gives the instructions and the checks the submission is graded against", async () => {
 		const applicationId = await assigned();
 
-		expect(await submissions.graded(applicationId)).toEqual({
+		expect(await submissions.grading(applicationId)).toEqual({
 			instructions: "## Context\n\nA metering service.",
 			rubric: ["Creating an account yields a balance of 0."],
 		});
@@ -89,7 +89,7 @@ describe("Submissions.graded", () => {
 	it("gives null before the assessment is assigned", async () => {
 		const { applicationId } = await application();
 
-		expect(await submissions.graded(applicationId)).toBeNull();
+		expect(await submissions.grading(applicationId)).toBeNull();
 	});
 });
 

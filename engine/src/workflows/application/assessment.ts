@@ -121,7 +121,7 @@ async function evaluate(applicationId: string): Promise<AssessmentReport> {
 		readSubmission(applicationId),
 	]);
 	const { report, spent } =
-		submission === null ? UNREADABLE : await judged(applicationId, submission);
+		submission === null ? UNREADABLE : await judge(applicationId, submission);
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
 	await Promise.all([
@@ -135,24 +135,21 @@ async function evaluate(applicationId: string): Promise<AssessmentReport> {
  * Asks Clef about the submission, and reports its answers beside what our code measured. The
  * commits' format is of the latest commits Clef reads, at most MAX_COMMITS.
  */
-async function judged(
+async function judge(
 	applicationId: string,
 	submission: Submission,
 ): Promise<Screened<AssessmentReport>> {
 	const judgement = await judgeSubmission({ applicationId, submission });
+	const { files, commits, pullRequests, issues } = submission;
 	const report: AssessmentReport = {
 		silence: null,
 		rubric: submission.rubric,
 		facts: {
 			tree: submission.facts,
-			read: submission.files.length,
-			unread: submission.unread,
-			conventional: conventionalCommits(submission.commits),
-			commits: submission.commitCount,
-			pullRequests: submission.pullRequestCount,
-			merged: submission.mergedCount,
-			issues: submission.issueCount,
-			closed: submission.closedCount,
+			files: { read: files.read.length, unread: files.unread },
+			commits: { total: commits.total, conventional: conventionalCommits(commits.latest) },
+			pullRequests: { total: pullRequests.total, merged: pullRequests.merged },
+			issues: { total: issues.total, closed: issues.closed },
 		},
 		answers: judgement.answers,
 		prompt: judgement.prompt,

@@ -3,7 +3,7 @@ import { commit } from "@test/github/fixtures";
 import { MAX_CHECK_LENGTH, MAX_CHECKS, MAX_INSTRUCTIONS_LENGTH } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { fileCharacters, type Unread } from "@/assessment/budget";
+import { budget, type Fileless } from "@/assessment/budget";
 import {
 	CONTEXT_CHARACTERS,
 	DESCRIPTION_CHARACTERS,
@@ -12,7 +12,7 @@ import {
 	TITLE_CHARACTERS,
 } from "@/assessment/criteria";
 import { QUESTIONS } from "@/assessment/questions";
-import { stateOf } from "@/assessment/state";
+import { submissionState } from "@/assessment/state";
 import type { Submission } from "@/assessment/submission";
 import {
 	COMMIT_BODY_CHARACTERS,
@@ -26,13 +26,13 @@ import {
 const PATH_CHARACTERS = 60;
 
 /** The submission with its files left out. */
-function unread({ files: _, unread: __, ...rest }: Submission): Unread {
+function fileless({ files: _, ...rest }: Submission): Fileless {
 	return rest;
 }
 
 /** The characters the request takes: its text and its questions as sent. */
 function request(full: Submission): number {
-	return stateOf(full).length + JSON.stringify(QUESTIONS.render(full)).length;
+	return submissionState(full).length + JSON.stringify(QUESTIONS.render(full)).length;
 }
 
 /** The submission, every limit on what Clef reads of it reached. */
@@ -43,28 +43,40 @@ function largest(): Submission {
 		instructions: text(MAX_INSTRUCTIONS_LENGTH),
 		rubric: Array.from({ length: MAX_CHECKS }, () => text(MAX_CHECK_LENGTH)),
 		paths: Array.from({ length: MAX_TREE_PATHS }, () => text(PATH_CHARACTERS)),
-		commits: Array.from({ length: MAX_COMMITS }, () => ({
-			...commit(text(TITLE_CHARACTERS)),
-			body: text(COMMIT_BODY_CHARACTERS),
-		})),
-		pullRequests: Array.from({ length: MAX_PULL_REQUESTS }, () => pullRequest(titled)),
-		issues: Array.from({ length: MAX_ISSUES }, () => issue(titled)),
+		commits: {
+			latest: Array.from({ length: MAX_COMMITS }, () => ({
+				...commit(text(TITLE_CHARACTERS)),
+				body: text(COMMIT_BODY_CHARACTERS),
+			})),
+			total: MAX_COMMITS,
+		},
+		pullRequests: {
+			latest: Array.from({ length: MAX_PULL_REQUESTS }, () => pullRequest(titled)),
+			total: MAX_PULL_REQUESTS,
+			merged: MAX_PULL_REQUESTS,
+		},
+		issues: {
+			latest: Array.from({ length: MAX_ISSUES }, () => issue(titled)),
+			total: MAX_ISSUES,
+			closed: 0,
+		},
 	});
 }
 
-describe("fileCharacters", () => {
+describe("budget", () => {
 	it("leaves the files the window the text and questions do not take, to the character", () => {
 		const base = submission();
 		const path = "src/limiter.ts";
-		const size = fileCharacters(unread(base)) - path.length - FILE_OVERHEAD_CHARACTERS;
-		const filled = { ...base, files: [{ path, text: "x".repeat(size), bytes: size }] };
+		const size = budget(fileless(base)) - path.length - FILE_OVERHEAD_CHARACTERS;
+		const read = [{ path, text: "x".repeat(size), bytes: size }];
+		const filled = { ...base, files: { read, unread: 0 } };
 
 		expect(request(filled)).toBeLessThanOrEqual(CONTEXT_CHARACTERS);
 		expect(request(filled)).toBeGreaterThan(CONTEXT_CHARACTERS - FILE_OVERHEAD_CHARACTERS);
 	});
 
 	it("leaves the files room for a whole cut file even with every limit reached", () => {
-		expect(fileCharacters(unread(largest()))).toBeGreaterThanOrEqual(
+		expect(budget(fileless(largest()))).toBeGreaterThanOrEqual(
 			PATH_CHARACTERS + FILE_CHARACTERS + FILE_OVERHEAD_CHARACTERS,
 		);
 	});

@@ -53,9 +53,13 @@ export type Asked = {
 	answers: Answers;
 	tokens: Tokens;
 	/** Workers AI's response as it came back, each answer's choice and confidence included. */
-	output: string;
+	response: string;
 };
 
+/**
+ * Asks Clef the questions over the state and images, in one request to Workers AI. A request it
+ * rejects fails with its status; one that answers without every question fails too.
+ */
 export async function ask({
 	state,
 	questions,
@@ -98,5 +102,5 @@ export async function ask({
 		cacheWriteTokens: 0,
 		cacheReadTokens: 0,
 	};
-	return { answers, tokens, output: detail };
+	return { answers, tokens, response: detail };
 }
