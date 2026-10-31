@@ -16,5 +16,5 @@ import { workflows } from "@/server/workflows";
  */
 export async function moveToAssessment(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	await workflows().application.signal(checked.applicationId, { kind: "assessment-assigned" });
+	await workflows().application.signal(checked.applicationId, "assessment-assigned", {});
 }

@@ -1,12 +1,5 @@
-import {
-	condition,
-	defineSignal,
-	log,
-	makeContinueAsNewFunc,
-	setHandler,
-	workflowInfo,
-} from "@temporalio/workflow";
-import { APPLICATION_SIGNAL, type ApplicationArgs, ApplicationEventSchema } from "@xhire/workflows";
+import { condition, makeContinueAsNewFunc, workflowInfo } from "@temporalio/workflow";
+import type { ApplicationArgs } from "@xhire/workflows";
 
 import {
 	archiveAssessment,
@@ -26,9 +19,10 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  * The application workflow: one run per application, from the moment the candidate applies to
  * the final interview (@xhire/workflows, application.ts). A finite state machine:
  *
- * - The outside world reaches it only through signalWithStart on APPLICATION_SIGNAL. The
- *   signal handler checks the event against the state and applies it, or rejects one that
- *   does not fit, such as a second `applied` (state.ts).
+ * - The outside world reaches it only through signalWithStart, each event on its own signal
+ *   (APPLICATION_SIGNALS), its payload without its name. The state listens for them (`listen`,
+ *   state.ts): it parses each payload against its signal's schema, checks it fits, and applies
+ *   it, or rejects it, such as a second `applied`.
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
  *   or sleeps until an accepted event moves it to another phase. Screening, the candidate
  *   analysis stage, comes first; its results go to D1, and it is paid for from the
@@ -40,13 +34,11 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   (assessment.ts).
  *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
  *   analysis it screens, as `applied` would; to the screening interview, screened already, it
- *   goes straight to inviting (state.ts). Rewinding after the screening interview's plan starts
- *   it with `interview-reopened` instead: invited already, it waits for the call.
+ *   goes straight to inviting (state.ts). Rewinding to after the invitation to the screening
+ *   interview starts it with `interview-reopened` instead: invited already, it waits for the call.
  * - A sleeping run continues as new when its history grows long, or when a newer build of
  *   the engine is the deployment's target, so no run stays on an old build forever.
  */
-
-const applicationSignal = defineSignal<[unknown]>(APPLICATION_SIGNAL);
 
 /** What a run starts with: the application, and the state the previous run handed on. */
 export type ApplicationRun = ApplicationArgs & { state?: ApplicationRunState };
@@ -60,10 +52,7 @@ export async function application({
 	applicationId,
 	state: carried,
 }: ApplicationRun): Promise<void> {
-	const state = carried ? ApplicationState.from(carried) : ApplicationState.initial(applicationId);
-
-	setHandlers(state);
-
+	const state = ApplicationState.new({ applicationId, carried }).listen();
 	while (true) {
 		const phase = phaseOf(state);
 		if (isIdle(phase)) {
@@ -72,26 +61,6 @@ export async function application({
 		}
 		await WORK[phase](state);
 	}
-}
-
-/**
- * Wires the signals to the state. A handler applies the event when it fits the state, and
- * logs and drops it otherwise: an event the workflow does not know, or one that changes
- * nothing, such as a second `applied`.
- */
-function setHandlers(state: ApplicationState): void {
-	setHandler(applicationSignal, (input) => {
-		const event = ApplicationEventSchema.safeParse(input);
-		if (!event.success) {
-			log.warn("Rejected an event the workflow does not know", { input });
-			return;
-		}
-		if (!state.apply(event.data))
-			log.info("Rejected an event that does not fit the application's state", {
-				event: event.data,
-				state: state.toObject(),
-			});
-	});
 }
 
 /**
@@ -111,7 +80,8 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 	if (deadline === null) return await condition(moved);
 	// The workflow's clock, which replays the same. A deadline already past needs no timer.
 	const left = deadline - Date.now();
-	if (left > 0 && (await condition(moved, left))) return;
+	const movedInTime = left > 0 && (await condition(moved, left));
+	if (movedInTime) return;
 	state.markDeadlinePassed();
 }
 

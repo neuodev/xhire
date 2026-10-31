@@ -52,12 +52,21 @@ export async function apply(input: {
 	if (job === null || job.status !== "open") return "closed";
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
-	// Refused: the job filled up its budget's applications (just now, or before), or the CV went.
-	if (application === null) return (await models.budgets.isFull(job.id)) ? "closed" : "cvGone";
-	await workflows().application.signal(application.id, { kind: "applied" });
+	if (application === null) return refusal(job.id);
+	await workflows().application.signal(application.id, "applied", {});
 	revalidatePath(route("cJob", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));
+}
+
+/**
+ * Why the application was refused: the job filled up its budget's applications, just now or
+ * before ("closed"), or else the CV went ("cvGone").
+ */
+async function refusal(jobId: string): Promise<ApplyProblem> {
+	const full = await models.budgets.isFull(jobId);
+	if (full) return "closed";
+	return "cvGone";
 }
 
 /**

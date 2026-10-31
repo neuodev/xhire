@@ -57,7 +57,7 @@ export async function submitAssessment(input: {
 		// The page opens it before showing the form, so only a call without the page is refused.
 		if (!accepted) throw new Error(`The assessment for ${applicationId} is not open`);
 	}
-	await workflows().application.signal(applicationId, { kind: "assessment-submitted" });
+	await workflows().application.signal(applicationId, "assessment-submitted", {});
 	revalidatePath(route("cAssessment", { id: applicationId }));
 	revalidatePath(route("cApplication", { id: applicationId }));
 	return null;

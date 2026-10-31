@@ -149,6 +149,11 @@ workspace needs its own entry in the root `package.json` scripts.
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
 - A single-statement `if` goes on one line, without braces:
   `if (!value) throw new Error("TEMPORAL_ADDRESS must be set");`
+- A condition never does the work it tests. A call that changes something or is awaited goes
+  into a `const` named for what it answers, and the `if` or ternary reads that name:
+  `const applied = state.apply(signal, payload); if (!applied) log.info(…);`, never
+  `if (!state.apply(signal, payload))` or `if (!(await models.dev.screened(id)))`. A check
+  that only reads a value (`isIdle(phase)`, `result.errored()`) may stay inline.
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the
   missing case explicitly, or return `null` and let the caller decide.
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.

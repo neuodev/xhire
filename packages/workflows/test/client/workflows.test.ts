@@ -21,41 +21,58 @@ describe("workflows.application.signal", () => {
 	it("signals with start over the HTTP API, with the JWT and plain JSON", async () => {
 		const fetch = respond(200, { runId: "run", started: true });
 
-		expect(await workflows.application.signal(applicationId, { kind: "applied" })).toBe("started");
+		expect(await workflows.application.signal(applicationId, "applied", {})).toBe("started");
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/application-event`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/applied`,
 		);
 		expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer jwt" } });
 		expect(JSON.parse(String(init?.body))).toEqual({
 			workflowType: { name: "application" },
 			taskQueue: { name: "main" },
 			input: [{ applicationId }],
-			signalInput: [{ kind: "applied" }],
+			signalInput: [{}],
 		});
+	});
+
+	it("sends each event on its own signal, its payload without the name", async () => {
+		const fetch = respond(200, { runId: "run" });
+		const ended = {
+			interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+			reason: "covered",
+		} as const;
+
+		await workflows.application.signal(applicationId, "interview-ended", ended);
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(String(url)).toMatch(/\/signal-with-start\/interview-ended$/);
+		expect(JSON.parse(String(init?.body)).signalInput).toEqual([ended]);
 	});
 
 	it("signals the run already open, when there is one", async () => {
 		respond(200, { runId: "run" });
 
-		expect(await workflows.application.signal(applicationId, { kind: "applied" })).toBe(
-			"signalled",
-		);
+		expect(await workflows.application.signal(applicationId, "applied", {})).toBe("signalled");
 	});
 
 	it("throws with Temporal's message when it refuses", async () => {
 		respond(403, { code: 7, message: "Request unauthorized." });
 
-		await expect(workflows.application.signal(applicationId, { kind: "applied" })).rejects.toThrow(
-			/Temporal refused POST workflows\/application-.*\/signal-with-start\/application-event \(HTTP 403\): .*Request unauthorized/,
+		await expect(workflows.application.signal(applicationId, "applied", {})).rejects.toThrow(
+			/Temporal refused POST workflows\/application-.*\/signal-with-start\/applied \(HTTP 403\): .*Request unauthorized/,
 		);
 	});
 
-	it("refuses an id that is not an application's before calling Temporal", async () => {
+	it("refuses an id that is not an application's, or a payload not its signal's, before calling Temporal", async () => {
 		const fetch = respond(200, { runId: "run" });
 
-		await expect(workflows.application.signal("1", { kind: "applied" })).rejects.toThrow();
+		await expect(workflows.application.signal("1", "applied", {})).rejects.toThrow();
+		/** A reset to a stage no reset goes to, as an untyped caller could send it. */
+		const unknownStage = JSON.parse('{ "to": "technical-interview" }');
+		await expect(
+			workflows.application.signal(applicationId, "reset", unknownStage),
+		).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

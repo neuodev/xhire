@@ -16,7 +16,11 @@ import type {
 	Transaction,
 } from "@xhire/db/node";
 import type { ReminderLine } from "@xhire/email";
-import { APPLICATION_SIGNAL, APPLICATION_WORKFLOW, applicationWorkflowId } from "@xhire/workflows";
+import {
+	APPLICATION_WORKFLOW,
+	type ApplicationSignal,
+	applicationWorkflowId,
+} from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
@@ -383,12 +387,12 @@ function heldFor(charges: { held: readonly Transaction[] }, stage: Stage): Trans
 
 /**
  * Runs the application workflow on a worker with these activities, reached as web reaches it:
- * signalWithStart with `event`. `check` runs once it is started; the run is then ended, unless
- * it ended itself.
+ * signalWithStart with `first`, a signal and its payload. `check` runs once it is started; the
+ * run is then ended, unless it ended itself.
  */
 async function run(
 	activities: object,
-	event: unknown,
+	first: Signalled,
 	check: (handle: Awaited<ReturnType<typeof start>>) => Promise<void>,
 ) {
 	const worker = await Worker.create({
@@ -398,7 +402,7 @@ async function run(
 		activities,
 	});
 	await worker.runUntil(async () => {
-		const handle = await start(event);
+		const handle = await start(first);
 		await check(handle);
 		const { status } = await handle.describe();
 		if (status.name !== "RUNNING") return;
@@ -409,15 +413,25 @@ async function run(
 	});
 }
 
+/**
+ * An event as a test sends it: its signal, and the payload on it, as @xhire/workflows/client
+ * sends them, the workflow checking the payload against the signal's schema:
+ *   ["reset", { to: "screening-interview" }]
+ */
+type Signalled = readonly [signal: ApplicationSignal, payload: unknown];
+
+/** The candidate applied: the event most runs start with. */
+const APPLIED: Signalled = ["applied", {}];
+
 /** signalWithStart, as @xhire/workflows/client sends it over the HTTP API. */
-function start(event: unknown) {
+function start([signal, payload]: Signalled) {
 	const applicationId = crypto.randomUUID();
 	return env.client.workflow.signalWithStart(APPLICATION_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
 		workflowId: applicationWorkflowId(applicationId),
 		args: [{ applicationId }],
-		signal: APPLICATION_SIGNAL,
-		signalArgs: [event],
+		signal,
+		signalArgs: [payload],
 	});
 }
 
@@ -492,7 +506,7 @@ describe("the application workflow", () => {
 	it("screens the CV, the LinkedIn and the GitHub once the candidate applies, and saves each report", async () => {
 		const { activities, calls, saved, allSaved } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await allSaved;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -543,7 +557,7 @@ describe("the application workflow", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(compared).toEqual([cv]);
 	});
@@ -558,7 +572,7 @@ describe("the application workflow", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(report(saved, "cv")).toEqual({ silence: "unreadable", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
@@ -568,7 +582,7 @@ describe("the application workflow", () => {
 	it("reports a CV with no text, such as a scan, asking Clef nothing of it", async () => {
 		const { activities, calls, saved, allSaved } = stub({ readCv: async () => document("") });
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(report(saved, "cv")).toEqual({ silence: "empty", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
@@ -577,11 +591,11 @@ describe("the application workflow", () => {
 	it("screens once however many times applied arrives", async () => {
 		const { activities, saved, allSaved } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
-			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
+		await run(activities, APPLIED, async (handle) => {
+			await handle.signal("applied", {});
 			await allSaved;
 			expect(await idle(handle)).toBe(true);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
+			await handle.signal("applied", {});
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -593,7 +607,7 @@ describe("the application workflow", () => {
 			loadApplication: async (applicationId) => applicant(applicationId, { linkedin: null }),
 		});
 
-		await run(activities, { kind: "applied" }, () => paid);
+		await run(activities, APPLIED, () => paid);
 
 		expect(report(saved, "linkedin")).toEqual({
 			silence: "no-linkedin",
@@ -620,7 +634,7 @@ describe("the application workflow", () => {
 			scrapeLinkedinProfile: async () => null,
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(report(saved, "linkedin")).toMatchObject({ silence: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
@@ -630,7 +644,7 @@ describe("the application workflow", () => {
 	it("hands what the actors returned to keepLinkedin, whole, before asking Clef", async () => {
 		const { activities, kept, allSaved } = stub();
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(kept).toEqual([
 			{
@@ -651,7 +665,7 @@ describe("the application workflow", () => {
 		});
 
 		// The refusal ends the run, so the test waits for its end, failed as it is.
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await safePromise(handle.result());
 		});
 
@@ -662,7 +676,7 @@ describe("the application workflow", () => {
 	it("reports the GitHub: its levels, the pick, each picked repository, and its pull requests", async () => {
 		const { activities, saved, allSaved } = stub();
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		const { body: _, ...merged } = pullRequest();
 		expect(report(saved, "github")).toEqual({
@@ -730,7 +744,7 @@ describe("the application workflow", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(read.toSorted()).toEqual(["gone", "ledger"]);
 		expect(calls.filter((name) => name === "judgeGithubRepository")).toHaveLength(1);
@@ -762,7 +776,7 @@ describe("the application workflow", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(most).toBe(2);
 		expect(report(saved, "github")).toMatchObject({
@@ -790,7 +804,7 @@ describe("the application workflow", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await skipUntil(allSaved);
 			const history = await handle.fetchHistory();
 			timers = (history.events ?? []).flatMap((event) => {
@@ -812,14 +826,14 @@ describe("the application workflow", () => {
 		const none = stub({
 			loadApplication: async (applicationId) => applicant(applicationId, { github: null }),
 		});
-		await run(none.activities, { kind: "applied" }, () => none.allSaved);
+		await run(none.activities, APPLIED, () => none.allSaved);
 
 		const silenced = { activity: null, pick: null, repositories: [], openSource: null };
 		expect(report(none.saved, "github")).toEqual({ silence: "no-github", ...silenced });
 		expect(none.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([]);
 
 		const unknown = stub({ readGithubProfile: async () => null });
-		await run(unknown.activities, { kind: "applied" }, () => unknown.allSaved);
+		await run(unknown.activities, APPLIED, () => unknown.allSaved);
 
 		expect(report(unknown.saved, "github")).toEqual({ silence: "unreadable", ...silenced });
 		expect(unknown.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([
@@ -830,7 +844,7 @@ describe("the application workflow", () => {
 	it("records what each request to a model cost, priced from the price list, once", async () => {
 		const { activities, calls, usage, paid } = stub();
 
-		await run(activities, { kind: "applied" }, () => paid);
+		await run(activities, APPLIED, () => paid);
 
 		/** A Clef request of screening, as the workflow records it. */
 		const clef = (task: string, path: string, inputTokens: number) => ({
@@ -882,18 +896,19 @@ describe("the application workflow", () => {
 			readCv: async () => null,
 		});
 
-		await run(activities, { kind: "applied" }, () => allSaved);
+		await run(activities, APPLIED, () => allSaved);
 
 		expect(usage.filter(({ phase }) => phase === "screening")).toEqual([]);
 	});
 
-	it("ignores an event it does not know, and waits for the application", async () => {
+	it("ignores an event it cannot read, and waits for the application", async () => {
 		const { activities, calls, saved, allSaved } = stub();
 
-		await run(activities, { kind: "hired" }, async (handle) => {
+		// On `applied`'s own signal, but with a field no event has: the schema refuses it.
+		await run(activities, ["applied", { hired: true }], async (handle) => {
 			expect(await idle(handle)).toBe(true);
 			expect(calls).toEqual([]);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
+			await handle.signal("applied", {});
 			await allSaved;
 		});
 
@@ -905,7 +920,7 @@ describe("the application workflow's billing", () => {
 	it("holds candidate analysis's price before screening, and settles it once screening is saved", async () => {
 		const { activities, charges, paid } = stub();
 
-		await run(activities, { kind: "applied" }, () => paid);
+		await run(activities, APPLIED, () => paid);
 
 		const analysis = heldFor(charges, "candidate-analysis");
 		expect(analysis).toEqual([
@@ -928,7 +943,7 @@ describe("the application workflow's billing", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => skipUntil(paid));
+		await run(activities, APPLIED, () => skipUntil(paid));
 
 		const screened = screeningCalls(calls);
 		expect(attempts).toBe(3);
@@ -944,7 +959,7 @@ describe("the application workflow's billing", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await paid;
 			await expect(handle.result()).rejects.toThrow();
 		});
@@ -957,8 +972,8 @@ describe("the application workflow's billing", () => {
 	it("holds and settles once however many times applied arrives", async () => {
 		const { activities, charges, paid } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
-			await handle.signal(APPLICATION_SIGNAL, { kind: "applied" });
+		await run(activities, APPLIED, async (handle) => {
+			await handle.signal("applied", {});
 			await paid;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -983,7 +998,7 @@ describe("the screening interview", () => {
 	it("invites every screened candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {
 		const { activities, calls, charges, interviews, usage, invited } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1056,15 +1071,15 @@ describe("the screening interview", () => {
 	it("settles the stage when the agent ends the interview, once, and records why", async () => {
 		const { activities, charges, interviews, invited, closed } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			// Saved in D1 before the run marks the candidate invited: an end before that is rejected.
 			await invited;
 			await idle(handle);
 			const interviewId = interviews.saved.at(0)?.id;
-			const ended = { kind: "interview-ended", interviewId, reason: "covered" };
-			await handle.signal(APPLICATION_SIGNAL, ended);
+			const ended = { interviewId, reason: "covered" };
+			await handle.signal("interview-ended", ended);
 			await closed;
-			await handle.signal(APPLICATION_SIGNAL, ended);
+			await handle.signal("interview-ended", ended);
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1080,11 +1095,10 @@ describe("the screening interview", () => {
 	it("ignores the end of an interview it did not invite to", async () => {
 		const { activities, interviews, invited } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
-			await handle.signal(APPLICATION_SIGNAL, {
-				kind: "interview-ended",
+			await handle.signal("interview-ended", {
 				interviewId: crypto.randomUUID(),
 				reason: "covered",
 			});
@@ -1094,10 +1108,27 @@ describe("the screening interview", () => {
 		expect(interviews.ended).toEqual([]);
 	});
 
+	it("drops a payload that is not its signal's", async () => {
+		const { activities, interviews, invited } = stub();
+
+		await run(activities, APPLIED, async (handle) => {
+			await invited;
+			await idle(handle);
+			const interviewId = interviews.saved.at(0)?.id;
+			// The interview's real end, but on `applied`'s signal, which carries nothing.
+			await handle.signal("applied", { interviewId, reason: "covered" });
+			// Its end with no reason, on its own signal.
+			await handle.signal("interview-ended", { interviewId });
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(interviews.ended).toEqual([]);
+	});
+
 	it("expires the interview a week after the invitation, cancelling the stage's charge", async () => {
 		const { activities, charges, interviews, invited, closed } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			// The week is counted from the timer the run sets once it marks the candidate invited.
 			await invited;
 			await idle(handle);
@@ -1122,7 +1153,7 @@ describe("the screening interview", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => invited);
+		await run(activities, APPLIED, () => invited);
 
 		expect(asked.map(({ feedback }) => feedback)).toEqual([
 			null,
@@ -1140,7 +1171,7 @@ describe("the screening interview", () => {
 			askForPlan: async () => ({ kind: "answered", answer: REJECTED }),
 		});
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await allSaved;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1165,7 +1196,7 @@ describe("the screening interview", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await allSaved;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1189,7 +1220,7 @@ describe("the screening interview", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => skipUntil(invited));
+		await run(activities, APPLIED, () => skipUntil(invited));
 
 		expect(polls).toBe(3);
 		expect(usage.filter(({ phase }) => phase === "interview")).toEqual([
@@ -1217,7 +1248,7 @@ describe("the screening interview", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => invited);
+		await run(activities, APPLIED, () => invited);
 
 		expect(asked.map(({ feedback }) => feedback)).toEqual([null, null]);
 		expect(interviews.saved).toHaveLength(1);
@@ -1235,7 +1266,7 @@ describe("the screening interview", () => {
 			},
 		});
 
-		await run(activities, { kind: "applied" }, () => skipUntil(invited));
+		await run(activities, APPLIED, () => skipUntil(invited));
 
 		expect(attempts).toBe(3);
 		expect(interviews.saved).toHaveLength(1);
@@ -1243,13 +1274,13 @@ describe("the screening interview", () => {
 });
 
 /** Development's reset to the screening interview, as web sends it once it rewound. */
-const RESET = { kind: "reset", to: "screening-interview" };
+const RESET: Signalled = ["reset", { to: "screening-interview" }];
 
 describe("development's reset to candidate analysis", () => {
 	it("starts a fresh run screening, then inviting, as applied does", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
-		await run(activities, { kind: "reset", to: "candidate-analysis" }, async (handle) => {
+		await run(activities, ["reset", { to: "candidate-analysis" }], async (handle) => {
 			await invited;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1287,11 +1318,11 @@ describe("development's reset to the screening interview", () => {
 	it("is rejected by a run that has done anything, which goes on as it was", async () => {
 		const { activities, calls, interviews, invited } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
 			const before = calls.length;
-			await handle.signal(APPLICATION_SIGNAL, RESET);
+			await handle.signal(...RESET);
 			expect(await idle(handle)).toBe(true);
 			expect(calls).toHaveLength(before);
 		});
@@ -1313,8 +1344,7 @@ async function interview(
 	await invited;
 	await idle(handle);
 	const interviewId = interviews.saved.at(0)?.id;
-	await handle.signal(APPLICATION_SIGNAL, {
-		kind: "interview-ended",
+	await handle.signal("interview-ended", {
 		interviewId,
 		reason: "covered",
 	});
@@ -1325,9 +1355,9 @@ async function interview(
 /** Takes the run past the interview to an accepted submission, and lets it act on it. */
 async function submit(handle: Awaited<ReturnType<typeof start>>, stubbed: ReturnType<typeof stub>) {
 	await interview(handle, stubbed);
-	await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+	await handle.signal("assessment-assigned", {});
 	await idle(handle);
-	await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+	await handle.signal("assessment-submitted", {});
 	await idle(handle);
 }
 
@@ -1342,9 +1372,9 @@ describe("the assessment", () => {
 		const stubbed = stub();
 		const { activities, assessment, charges } = stubbed;
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await handle.signal("assessment-assigned", {});
 			await idle(handle);
 			expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 			for (let sent = 1; sent <= MAX_REMINDERS; sent++) {
@@ -1367,7 +1397,7 @@ describe("the assessment", () => {
 	it("starts afresh on development's reset to it: assigned and invited again, screening and interviewing nothing", async () => {
 		const { activities, assessment, saved, interviews } = stub();
 
-		await run(activities, { kind: "reset", to: "assessment" }, async (handle) => {
+		await run(activities, ["reset", { to: "assessment" }], async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1381,16 +1411,16 @@ describe("the assessment", () => {
 		const stubbed = stub();
 		const { activities, assessment, calls, charges } = stubbed;
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await handle.signal("assessment-assigned", {});
 			await idle(handle);
 			// Opened halfway to the first reminder to start: the reminders to submit count from then.
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
 			const assignedAt = assessment.assigned.at(0)?.assignedAt;
 			if (assignedAt === undefined) throw new Error("the assessment should be assigned");
 			const openedAt = assignedAt + REMINDER_INTERVAL_MS / 2;
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-opened", openedAt });
+			await handle.signal("assessment-opened", { openedAt });
 			await idle(handle);
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
 			await idle(handle);
@@ -1401,8 +1431,8 @@ describe("the assessment", () => {
 				{ template: "assessment-invitation" },
 				...reminders("submit", 1),
 			]);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-submitted" });
+			await handle.signal("assessment-submitted", {});
+			await handle.signal("assessment-submitted", {});
 			expect(await idle(handle)).toBe(true);
 			await nextReminder(handle);
 		});
@@ -1430,9 +1460,9 @@ describe("the assessment", () => {
 			},
 		});
 
-		await run(stubbed.activities, { kind: "applied" }, async (handle) => {
+		await run(stubbed.activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await handle.signal("assessment-assigned", {});
 			await idle(handle);
 			for (let sent = 0; sent <= MAX_REMINDERS; sent++) await nextReminder(handle);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
@@ -1448,7 +1478,7 @@ describe("the assessment", () => {
 		const stubbed = stub();
 		const { activities, assessment, calls, charges, usage } = stubbed;
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await submit(handle, stubbed);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
@@ -1493,7 +1523,7 @@ describe("the assessment", () => {
 		});
 		const { activities, assessment, calls, charges, usage } = stubbed;
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await submit(handle, stubbed);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
@@ -1514,7 +1544,7 @@ describe("the assessment", () => {
 		});
 		const { activities, assessment, charges } = stubbed;
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await submit(handle, stubbed);
 			expect((await handle.describe()).status.name).toBe("FAILED");
 		});
@@ -1526,10 +1556,10 @@ describe("the assessment", () => {
 	it("ignores the assessment while the screening interview is open", async () => {
 		const { activities, calls, invited } = stub();
 
-		await run(activities, { kind: "applied" }, async (handle) => {
+		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
-			await handle.signal(APPLICATION_SIGNAL, { kind: "assessment-assigned" });
+			await handle.signal("assessment-assigned", {});
 			expect(await idle(handle)).toBe(true);
 		});
 

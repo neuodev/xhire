@@ -38,13 +38,13 @@ const REWIND_ASSESSMENT_REASON =
  */
 export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	if ((await models.assessments.submissions.get(checked.applicationId)) === null)
-		throw new Error("The assessment was never assigned to this candidate");
+	const assigned = await models.assessments.submissions.get(checked.applicationId);
+	if (assigned === null) throw new Error("The assessment was never assigned to this candidate");
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([
 		`applications/${checked.applicationId}/assessment/`,
 		`prompts/${checked.applicationId}/assessment`,
 	]);
-	await workflows().application.signal(checked.applicationId, { kind: "reset", to: "assessment" });
+	await workflows().application.signal(checked.applicationId, "reset", { to: "assessment" });
 }

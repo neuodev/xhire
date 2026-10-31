@@ -160,8 +160,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
 	await deleteAll(folders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, {
-		kind: "reset",
+	await workflows().application.signal(checked.applicationId, "reset", {
 		to: "candidate-analysis",
 	});
 }
@@ -183,7 +182,8 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  */
 export async function rewindPreScreeningInterview(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	if (!(await models.dev.screened(checked.applicationId)))
+	const screened = await models.dev.screened(checked.applicationId);
+	if (!screened)
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(
 		checked.applicationId,
@@ -191,8 +191,7 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
 	);
 	await models.dev.rewindPreScreeningInterview(checked.applicationId);
 	await deleteAll(screenedFolders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, {
-		kind: "reset",
+	await workflows().application.signal(checked.applicationId, "reset", {
 		to: "screening-interview",
 	});
 }
@@ -236,7 +235,7 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 		...planFolders({ applicationId, interview: technical }),
 		...assessmentFolders(applicationId),
 	]);
-	await workflows().application.signal(applicationId, { kind: "interview-reopened", ...reopened });
+	await workflows().application.signal(applicationId, "interview-reopened", reopened);
 }
 
 /**

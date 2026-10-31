@@ -154,8 +154,7 @@ function startRefusal(sections: readonly InterviewSection[], questionId: string)
 	const position = questions.findIndex(({ id }) => id === questionId);
 	const open = questions.find(
 		({ id, status }, index) =>
-			id !== questionId &&
-			(status === "in-progress" || (status === "pending" && index < position)),
+			id !== questionId && (status === "in-progress" || (status === "pending" && index < position)),
 	);
 	if (open === undefined) return null;
 	return `The plan is held in order: finish or skip question ${open.id} ("${open.question}") before starting another.`;
@@ -314,8 +313,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 				const sections = await models.interviews.sections(interviewId);
 				const refused = endRefusal({ reason, sections, left: clock.left() });
 				if (refused !== null) throw new llm.ToolError(refused);
-				await workflows().application.signal(applicationId, {
-					kind: "interview-ended",
+				await workflows().application.signal(applicationId, "interview-ended", {
 					interviewId,
 					reason,
 				});

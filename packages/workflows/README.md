@@ -36,8 +36,12 @@ that changes nothing: a second `applied` is a no-op.
 import { Workflows } from "@xhire/workflows/client";
 
 const workflows = new Workflows({ url: "http://localhost:7243", apiKey });
-await workflows.application.signal(applicationId, { kind: "applied" }); // "started" or "signalled"
+await workflows.application.signal(applicationId, "applied", {}); // "started" or "signalled"
 ```
+
+Each event is its own signal, named for it (`applied`, `interview-ended`, `reset`, …), so
+Temporal's UI lists a run's events by what happened. Its payload carries only what the name
+does not say, and both ends parse it against the signal's schema (`APPLICATION_SIGNALS`).
 
 Web runs on Cloudflare Workers, which cannot hold the gRPC connection Temporal's own client
 needs, so `Temporal` calls the frontend's HTTP API (port 7243) with `fetch`. Arguments go as

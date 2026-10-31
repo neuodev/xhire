@@ -6,7 +6,7 @@ import { type Connection, Temporal } from "@/client/temporal";
  * Web's one door to the engine's workflows, one resource per workflow, all on one Temporal:
  *
  *   const workflows = new Workflows({ url, apiKey });
- *   await workflows.application.signal(applicationId, { kind: "applied" });
+ *   await workflows.application.signal(applicationId, "applied", {});
  *   await workflows.agent.send(args, { kind: "message", id, text });
  *
  * It holds no connection (each call is one HTTPS request), so it is cheap to make per

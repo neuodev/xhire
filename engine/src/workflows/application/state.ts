@@ -1,6 +1,13 @@
+import { defineSignal, log, setHandler } from "@temporalio/workflow";
 import type { InterviewEndReason } from "@xhire/common";
 import type { ReminderLine } from "@xhire/email";
-import type { ApplicationEvent, ApplicationReset } from "@xhire/workflows";
+import {
+	APPLICATION_SIGNAL_NAMES,
+	APPLICATION_SIGNALS,
+	type ApplicationReset,
+	type ApplicationSignal,
+	type SignalPayload,
+} from "@xhire/workflows";
 
 /** How many reminders the candidate gets on each line before they are marked dormant. */
 export const MAX_REMINDERS = 3;
@@ -73,7 +80,7 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 
 /**
  * What a run hands the next at continue-as-new: plain data, no methods, rebuilt into an
- * ApplicationState with `ApplicationState.from`.
+ * ApplicationState with `ApplicationState.new({ applicationId, carried })`.
  */
 export type ApplicationRunState = {
 	applicationId: string;
@@ -93,20 +100,8 @@ export type ApplicationRunState = {
 	assessment?: AssessmentRunState | null;
 };
 
-/** An event's kind: "applied", "interview-ended", "reset", "assessment-assigned", … */
-type EventKind = ApplicationEvent["kind"];
-
-/** The event of one kind: EventOf<"reset"> is { kind: "reset", to }. */
-type EventOf<K extends EventKind> = Extract<ApplicationEvent, { kind: K }>;
-
-/** How the state applies each kind of event, saying whether it fit. */
-type Handlers = { [K in EventKind]: (event: EventOf<K>) => boolean };
-
-/** Applies the event with the handler for its kind. */
-function handle<K extends EventKind>(handlers: Handlers, event: EventOf<K>): boolean {
-	const handler: (event: EventOf<K>) => boolean = handlers[event.kind];
-	return handler(event);
-}
+/** How the state applies each signal's payload, by the signal, saying whether it fit. */
+type Handlers = { [S in ApplicationSignal]: (payload: SignalPayload<S>) => boolean };
 
 /** The part of the state a reset sets: where the application stands. */
 type Start = Pick<
@@ -136,24 +131,24 @@ const RESETS: Record<ApplicationReset, Start> = {
 };
 
 /**
- * What the application workflow knows. A signal's event is checked against it and applied at
+ * What the application workflow knows. A signal's payload is checked against it and applied at
  * once, or rejected when it does not fit (`apply`); the main loop reacts to what changed. The
  * phase is worked out from it (phase.ts), never stored.
  *
- *   const state = ApplicationState.initial(applicationId);
- *   state.apply({ kind: "applied" });  // true: applied
- *   state.apply({ kind: "applied" });  // false: already applied, nothing changes
- *   state.markScreened();              // screened
+ *   const state = ApplicationState.new({ applicationId });
+ *   state.apply("applied", {});  // true: applied
+ *   state.apply("applied", {});  // false: already applied, nothing changes
+ *   state.markScreened();        // screened
  *   state.markInterviewInvited({ id, chargeId, expiresAt });
- *   state.apply({ kind: "interview-ended", interviewId: id, reason: "covered" });  // ending
- *   state.markInterviewClosed();       // completed
- *   state.apply({ kind: "assessment-assigned" });  // inviting
+ *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // ending
+ *   state.markInterviewClosed(); // completed
+ *   state.apply("assessment-assigned", {});  // inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  *
- *   const fresh = ApplicationState.initial(applicationId);
- *   fresh.apply({ kind: "reset", to: "screening-interview" });  // true: screened, inviting
- *   fresh.apply({ kind: "applied" });  // false: already applied
- *   // { kind: "reset", to: "candidate-analysis" } on a fresh run: applied, screening
+ *   const fresh = ApplicationState.new({ applicationId });
+ *   fresh.apply("reset", { to: "screening-interview" });  // true: screened, inviting
+ *   fresh.apply("applied", {});  // false: already applied
+ *   // "reset" { to: "candidate-analysis" } on a fresh run: applied, screening
  */
 export class ApplicationState {
 	readonly applicationId: string;
@@ -171,8 +166,20 @@ export class ApplicationState {
 		this.assessmentState = data.assessment ?? null;
 	}
 
-	/** A new run's state: nothing has happened yet. */
-	static initial(applicationId: string): ApplicationState {
+	/**
+	 * A run's state: the one the previous run handed on at continue-as-new, or, with none carried,
+	 * a new run's, where nothing has happened yet:
+	 *   ApplicationState.new({ applicationId })           → not applied, not screened
+	 *   ApplicationState.new({ applicationId, carried })  → as the previous run left it
+	 */
+	static new({
+		applicationId,
+		carried,
+	}: {
+		applicationId: string;
+		carried?: ApplicationRunState;
+	}): ApplicationState {
+		if (carried !== undefined) return new ApplicationState(carried);
 		return new ApplicationState({
 			applicationId,
 			applied: false,
@@ -182,9 +189,41 @@ export class ApplicationState {
 		});
 	}
 
-	/** The state a previous run handed on. */
-	static from(data: ApplicationRunState): ApplicationState {
-		return new ApplicationState(data);
+	/**
+	 * Listens for the outside world's events, each on its own signal (APPLICATION_SIGNALS), named
+	 * for what happened so Temporal's UI lists it, and applies them to the state; returns the
+	 * state, so a run makes it and listens in one line:
+	 *   const state = ApplicationState.new({ applicationId, carried }).listen();
+	 * Only a workflow listens: it is Temporal's setHandler, which needs a running workflow.
+	 */
+	listen(): this {
+		for (const signal of APPLICATION_SIGNAL_NAMES) this.listenTo(signal);
+		return this;
+	}
+
+	/**
+	 * Applies what the signal says happened when its payload is the signal's and fits the state,
+	 * and logs and drops it otherwise. The payload is whatever the sender sent, so it is parsed
+	 * against the signal's schema first, never trusted:
+	 *   interview-ended { interviewId, reason }  → applied, if it fits
+	 *   interview-ended { interviewId }          → dropped: not this signal's payload
+	 *   applied {} a second time                 → dropped: it changes nothing
+	 */
+	private listenTo<S extends ApplicationSignal>(signal: S): void {
+		setHandler(defineSignal<[unknown]>(signal), (input) => {
+			const payload = APPLICATION_SIGNALS[signal].safeParse(input);
+			if (!payload.success) {
+				log.warn("Rejected a payload that is not its signal's", { signal, input });
+				return;
+			}
+			const applied = this.apply(signal, payload.data);
+			if (!applied)
+				log.info("Rejected an event that does not fit the application's state", {
+					signal,
+					payload: payload.data,
+					state: this.toObject(),
+				});
+		});
 	}
 
 	/** The plain data to hand the next run. */
@@ -215,11 +254,12 @@ export class ApplicationState {
 	}
 
 	/**
-	 * Applies the event if it fits the state, and says whether it did. One that does not fit
-	 * changes nothing. Each kind has its own method, saying when it fits, in a map by kind: a
-	 * kind added to the events (@xhire/workflows) without one does not compile.
+	 * Applies what the signal says happened, with its payload, if it fits the state, and says
+	 * whether it did. One that does not fit changes nothing. Each signal has its own method,
+	 * saying when it fits, in a map by signal: a signal added to the workflow (@xhire/workflows)
+	 * without one does not compile.
 	 */
-	apply(event: ApplicationEvent): boolean {
+	apply<S extends ApplicationSignal>(signal: S, payload: SignalPayload<S>): boolean {
 		const handlers: Handlers = {
 			applied: () => this.applyApplied(),
 			"interview-ended": (ended) => this.applyInterviewEnded(ended),
@@ -229,7 +269,8 @@ export class ApplicationState {
 			"assessment-opened": (opened) => this.applyAssessmentOpened(opened),
 			"assessment-submitted": () => this.applyAssessmentSubmitted(),
 		};
-		return handle(handlers, event);
+		const handler: Handlers[S] = handlers[signal];
+		return handler(payload);
 	}
 
 	/**
@@ -246,10 +287,7 @@ export class ApplicationState {
 	 * The agent ended the interview: it is ending, its charge to settle. Rejected for an
 	 * interview the candidate is not invited to, or one already ended or expired.
 	 */
-	private applyInterviewEnded({
-		interviewId,
-		reason,
-	}: Extract<ApplicationEvent, { kind: "interview-ended" }>): boolean {
+	private applyInterviewEnded({ interviewId, reason }: SignalPayload<"interview-ended">): boolean {
 		const interview = this.interviewState;
 		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
 		this.interviewState = {
@@ -268,7 +306,7 @@ export class ApplicationState {
 	 * a run that has done nothing yet: one that has (applied, or reset already) rejects it, as its
 	 * work would go on beside the reset's.
 	 */
-	private applyReset({ to }: Extract<ApplicationEvent, { kind: "reset" }>): boolean {
+	private applyReset({ to }: SignalPayload<"reset">): boolean {
 		if (this.isApplied) return false;
 		const start = RESETS[to];
 		this.isApplied = start.applied;
@@ -279,17 +317,17 @@ export class ApplicationState {
 	}
 
 	/**
-	 * Development's rewind after the plan reopened the screening interview, having ended the run
-	 * before, kept the interview and its plan, wiped what happened since the invitation, held its
-	 * charge again and opened the invitation afresh (web/src/server/inspect.ts): the run starts
-	 * screened and invited to it, until expiresAt, so it waits for the call with no plan written
-	 * again. Fits only a run that has done nothing yet, as a reset does.
+	 * Development's rewind to after the invitation reopened the screening interview, having ended
+	 * the run before, kept the interview and its plan, wiped what happened since the invitation,
+	 * held its charge again and opened the invitation afresh (web/src/server/inspect.ts): the run
+	 * starts screened and invited to it, until expiresAt, so it waits for the call with no plan
+	 * written again. Fits only a run that has done nothing yet, as a reset does.
 	 */
 	private applyInterviewReopened({
 		interviewId,
 		chargeId,
 		expiresAt,
-	}: Extract<ApplicationEvent, { kind: "interview-reopened" }>): boolean {
+	}: SignalPayload<"interview-reopened">): boolean {
 		if (this.isApplied) return false;
 		this.isApplied = true;
 		this.isScreened = true;
@@ -314,9 +352,7 @@ export class ApplicationState {
 	 * The candidate opened the assessment: the reminders to submit it start from openedAt, unless
 	 * they went dormant, which stops the reminders for good. Only the first opening counts.
 	 */
-	private applyAssessmentOpened({
-		openedAt,
-	}: Extract<ApplicationEvent, { kind: "assessment-opened" }>): boolean {
+	private applyAssessmentOpened({ openedAt }: SignalPayload<"assessment-opened">): boolean {
 		const assessment = this.assessmentState;
 		if (assessment?.status !== "invited" || assessment.line !== "start") return false;
 		this.assessmentState = {
