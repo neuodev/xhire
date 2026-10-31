@@ -57,6 +57,7 @@ const SETTINGS: Record<string, VaultKind> = {
 	TEMPORAL_API_KEY: "secret",
 	CODEC_SECRET: "secret",
 	STREAM_SECRET: "secret",
+	GITHUB_TOKEN: "secret",
 };
 
 /**

@@ -686,6 +686,9 @@ importers:
       '@tiptap/suggestion':
         specifier: 3.31.4
         version: 3.31.4(@floating-ui/dom@1.8.0)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
+      '@xhire/api':
+        specifier: workspace:*
+        version: link:../packages/api
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
