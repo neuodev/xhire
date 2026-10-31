@@ -72,13 +72,12 @@ workspace needs its own entry in the root `package.json` scripts.
   cover all of `src/` on their own, and each writes its own coverage report that fails the run
   below 100% (`thresholds: { 100: true }`): three reports per workspace. A new workspace ships
   with all three. The engine's Temporal workflows run in a sandbox V8 coverage cannot see, so
-  their e2e coverage is reported with Temporal's `@temporalio/nyc-test-coverage`. Code too
-  tangled to cover is split into small functions until it can be.
-- Never mock a local module: our own code always runs in tests. Only third-party modules may
-  be faked, and less of them the higher the type: unit fakes any third-party module;
-  integration runs our local services for real (LiveKit, D1 through Miniflare, Temporal's test
-  server, r2dev) and fakes only paid APIs (Anthropic, ElevenLabs, Speechmatics); e2e fakes
-  nothing.
+  their e2e coverage is reported with Temporal's `@temporalio/nyc-test-coverage`.
+- Test the code as it is: writing tests never changes `src/`, neither a test-only setting nor a
+  type reshaped for a test's sake. A branch the rules above leave out of reach is raised with
+  the person asking, not worked around in the source.
+- Never mock a local module: our own code always runs in tests. Any third-party module may be
+  faked, paid APIs included, in every test type.
 - Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives
   in `web/messages/ar.json`.
 - Prefer declarative code to imperative code.
