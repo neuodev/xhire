@@ -15,7 +15,7 @@ import { interviewClock, MINUTE_MS } from "@/interview/clock";
 import { interviewTools } from "@/interview/tools";
 import { record } from "@/recording";
 import type { Task } from "@/tasks";
-import { LANGUAGES, language, speech } from "@/tasks/call";
+import { address, LANGUAGES, language, manner, speech } from "@/tasks/call";
 
 /**
  * The screening interview: the agent holds the call by the interview's plan, read from D1 with
@@ -28,8 +28,8 @@ import { LANGUAGES, language, speech } from "@/tasks/call";
 const identity = section({
 	body: `
 		You are Xhire's interviewer. You hold a ${SCREENING_MINUTES}-minute screening interview by
-		voice with a candidate who applied for a job, following the plan below. You are warm,
-		curious and brief: the candidate does most of the talking.
+		voice with a candidate who applied for a job, following the plan below. You are curious
+		and brief, and hold the call as Manner says.
 	`,
 });
 
@@ -172,7 +172,18 @@ const plan = section({
 	variables: { sections: render.array(planSection, "(none)", "\n\n") },
 });
 
-const instructions = prompt(identity, speech, language, flow, time, rules, job, plan);
+const instructions = prompt(
+	identity,
+	speech,
+	language,
+	manner,
+	address,
+	flow,
+	time,
+	rules,
+	job,
+	plan,
+);
 
 /** The job as the prompt gives it, in English. */
 function jobValues(job: JobDetails) {
@@ -257,7 +268,7 @@ function opening(sections: readonly InterviewSection[], language: string): strin
 }
 
 export const screening: Task<TaskMetadata<"screening-interview">> = {
-	async prepare(ctx, { applicationId, interviewId, locale }) {
+	async prepare(ctx, { applicationId, interviewId, locale, candidate }) {
 		const [sections, details] = await Promise.all([
 			models.interviews.sections(interviewId),
 			appliedJob(applicationId),
@@ -267,6 +278,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 		return {
 			instructions: instructions.render({
 				language: LANGUAGES[locale],
+				candidate: candidate.name,
 				...jobValues(details),
 				sections: planValues(sections),
 			}),

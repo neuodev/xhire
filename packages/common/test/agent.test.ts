@@ -6,9 +6,18 @@ const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
 
 const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 
+/** A candidate named Sara, as their Clerk account has it. */
+const candidate = { name: "Sara" };
+
 describe("AgentMetadataSchema", () => {
 	it("accepts a screening call, with the interview it holds", () => {
-		const call = { task: "screening-interview", applicationId, interviewId, locale: "en" };
+		const call = {
+			task: "screening-interview",
+			applicationId,
+			interviewId,
+			locale: "en",
+			candidate,
+		};
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
 		const { interviewId: _, ...uninvited } = call;
@@ -16,12 +25,22 @@ describe("AgentMetadataSchema", () => {
 	});
 
 	it("accepts a technical call", () => {
-		const call = { task: "technical-interview", applicationId, locale: "en" };
+		const call = { task: "technical-interview", applicationId, locale: "en", candidate };
+		expect(AgentMetadataSchema.parse(call)).toEqual(call);
+	});
+
+	it("accepts a candidate whose account has no first name", () => {
+		const call = {
+			task: "technical-interview",
+			applicationId,
+			locale: "ar",
+			candidate: { name: null },
+		};
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 	});
 
 	it("rejects an unknown task, a bad locale, no or a bad application id, or extra context", () => {
-		const call = { task: "technical-interview", applicationId, locale: "ar" };
+		const call = { task: "technical-interview", applicationId, locale: "ar", candidate };
 		const { applicationId: _, ...anonymous } = call;
 		expect(AgentMetadataSchema.safeParse({ ...call, task: "job-drafting" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, locale: "fr" }).success).toBe(false);
@@ -31,5 +50,12 @@ describe("AgentMetadataSchema", () => {
 			AgentMetadataSchema.safeParse({ ...call, jobId: "4f9c2c1e-7b7a-4a51-9a3e-2d6f0b1c8e11" })
 				.success,
 		).toBe(false);
+	});
+
+	it("rejects a call without the candidate, or with an empty name", () => {
+		const call = { task: "technical-interview", applicationId, locale: "ar", candidate };
+		const { candidate: _, ...nameless } = call;
+		expect(AgentMetadataSchema.safeParse(nameless).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, candidate: { name: "" } }).success).toBe(false);
 	});
 });
