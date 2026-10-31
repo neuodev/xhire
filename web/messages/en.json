@@ -1287,7 +1287,9 @@
 	},
 	"resize": {
 		"sidebar": "Resize the sidebar",
-		"agent": "Resize the agent's panel"
+		"agent": "Resize the agent's panel",
+		"question": "Resize the question",
+		"call": "Resize the call"
 	},
 	"modal": {
 		"close": "Close",
