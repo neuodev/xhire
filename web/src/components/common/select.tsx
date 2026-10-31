@@ -321,7 +321,7 @@ const menuSurface =
 export const menuPopup = `${menuSurface} w-(--anchor-width) min-w-48`;
 
 /** The menu for `fit`: at least as wide as its field, and wider for long options, up to 20rem. */
-const fittedPopup = `${menuSurface} w-max min-w-(--anchor-width) max-w-[min(20rem,var(--available-width))]`;
+export const fittedPopup = `${menuSurface} w-max min-w-(--anchor-width) max-w-[min(20rem,var(--available-width))]`;
 
 /**
  * The menu's options, scrolling within it, inset 6px from its edges as Linear's highlight is;

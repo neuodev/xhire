@@ -1,9 +1,10 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { Menu } from "@base-ui/react/menu";
 import { STAGES, safeAsync } from "@xhire/common";
 import { cx } from "class-variance-authority";
-import { Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
+import { Check, ChevronDown, Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
@@ -11,8 +12,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { arrowItem, arrowZone, moveByArrows, useArrowEntry } from "@/components/common/arrows";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop } from "@/components/common/dialog";
+import { fittedPopup, menuItem, menuList } from "@/components/common/select";
 import { Skeleton } from "@/components/common/skeleton";
 import { useCommand } from "@/components/dev/commands";
+import { entryLabel } from "@/components/dev/entries";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
 import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
@@ -340,7 +343,7 @@ function RecordItem({
 }) {
 	return (
 		<SideItem
-			label={record.id}
+			name={record.id}
 			selected={selection.kind === "record" && selection.id === record.id}
 			onSelect={() => onSelect({ kind: "record", id: record.id })}
 		/>
@@ -358,7 +361,7 @@ function GroupItem({
 }) {
 	return (
 		<SideItem
-			label={group.name}
+			name={group.name}
 			selected={selection.kind === "group" && selection.name === group.name}
 			onSelect={() => onSelect({ kind: "group", name: group.name })}
 		/>
@@ -374,13 +377,16 @@ function SideSection({ title, children }: { title: string; children: ReactNode }
 	);
 }
 
-/** A record or group in the side list, its id or path in full, wrapping where it must. */
+/**
+ * A record or group in the side list, by what it is in words (EntryName), its id or path shown
+ * on hover.
+ */
 function SideItem({
-	label,
+	name,
 	selected,
 	onSelect,
 }: {
-	label: string;
+	name: string;
 	selected: boolean;
 	onSelect(): void;
 }) {
@@ -389,16 +395,32 @@ function SideItem({
 			<button
 				type="button"
 				dir="ltr"
+				title={name}
 				{...arrowItem(selected)}
 				aria-current={selected}
 				data-track="inspect-item"
 				onClick={onSelect}
-				className="w-full break-all rounded-sm px-2 py-1 text-start font-mono text-body text-body-sm hover:bg-hairline-soft aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink"
+				className="w-full break-words rounded-sm px-2 py-1 text-start text-body text-body-sm hover:bg-hairline-soft aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink"
 			>
-				{label}
+				<EntryName name={name} />
 			</button>
 		</li>
 	);
+}
+
+/**
+ * An entry's label in words (dev/entries.ts), its attempt after it when retried; its id or path
+ * as it is when it has none:
+ *   github/repositories/ecart  → "GitHub screening: reading ecart"
+ *   cv-attempt-2               → "CV screening: model request, attempt 2"
+ */
+function EntryName({ name }: { name: string }) {
+	const t = useTranslations("inspect.entries");
+	const label = entryLabel(name);
+	if (label === null) return name;
+	const said = t(label.key, label.values);
+	if (label.attempt === null) return said;
+	return t("attempt", { label: said, attempt: label.attempt });
 }
 
 /** The selected record, or the selected group's files. */
@@ -460,23 +482,32 @@ function Actions({ saved, children }: { saved: Saved | null; children?: ReactNod
 	);
 }
 
+/** A part of a group, and its files, in the order they were written (server/inspect.ts). */
+type PartFiles = { part: FilePart; files: InspectedFile[] };
+
 /**
- * A request's or a call's files, one at a time, picked by their part (prompt, schema, request,
- * answer; a call's transcript, request, audio and camera): the first is shown to start with.
+ * A request's or a call's files, one at a time: a tab for each part (prompt, schema, request,
+ * answer; a call's transcript, request, audio and camera). A part with one file is a plain tab; a
+ * part with several, as a call has one for each time the candidate joined, is a tab that opens a
+ * menu of them (PartMenu). It starts on the first part's newest file. Another tab keeps the file's
+ * number where its part has as many, so the 2nd transcript leads to the 2nd request; else it
+ * shows that part's newest.
  */
 function GroupView({ target, group }: { target: Target; group: FileGroup }) {
-	const [key, setKey] = useState(() => group.files.at(0)?.key ?? null);
+	const parts = partsOf(group.files);
+	const [key, setKey] = useState(() => newestKey(parts.at(0)));
 	const file = group.files.find((each) => each.key === key);
+	const at = placeOf(file, parts);
 	return (
 		<div className="flex flex-col gap-3">
 			<div {...TABS_ZONE} className="flex flex-wrap gap-1">
-				{group.files.map((each) => (
+				{parts.map((each) => (
 					<PartTab
-						key={each.key}
-						file={each}
-						n={ordinal(each, group.files)}
-						selected={each.key === key}
-						onSelect={() => setKey(each.key)}
+						key={each.part}
+						part={each}
+						shown={file}
+						onSelect={() => setKey(keyAt(each, at))}
+						onPick={setKey}
 					/>
 				))}
 			</div>
@@ -485,32 +516,55 @@ function GroupView({ target, group }: { target: Target; group: FileGroup }) {
 	);
 }
 
-/**
- * Which of its part's files a file is, counted from 1, when its group holds more than one of that
- * part, as a call holds a camera for each time the candidate published one; null when it is the
- * only one.
- *   [request, video A, video B] → request: null, video A: 1, video B: 2
- */
-function ordinal(file: InspectedFile, files: InspectedFile[]): number | null {
-	const same = files.filter(({ part }) => part === file.part);
-	if (same.length === 1) return null;
-	return same.indexOf(file) + 1;
+/** A group's files by their part, in the order the group lists them. */
+function partsOf(files: InspectedFile[]): PartFiles[] {
+	return [...Map.groupBy(files, ({ part }) => part)].map(([part, same]) => ({ part, files: same }));
 }
 
-/** A file's tab, by its part, and its number among its part's when there are several: Video 2. */
-function PartTab({
-	file,
-	n,
-	selected,
-	onSelect,
-}: {
-	file: InspectedFile;
-	n: number | null;
-	selected: boolean;
+/** The newest file of a part, to start on; null for a group with no files. */
+function newestKey(part: PartFiles | undefined): string | null {
+	const newest = part?.files.at(-1);
+	if (newest === undefined) return null;
+	return newest.key;
+}
+
+/** Where the file shown is among its part's, from 0; the end of it when unknown. */
+function placeOf(file: InspectedFile | undefined, parts: PartFiles[]): number {
+	const shown = parts.find(({ part }) => part === file?.part);
+	if (file === undefined || shown === undefined) return -1;
+	return shown.files.indexOf(file);
+}
+
+/**
+ * The file a part's tab shows: the one at the same place among its part's as the one shown, else
+ * its newest.
+ *   2nd of 3 transcripts, to 3 requests → the 2nd request
+ *   2nd of 3 transcripts, to 1 audio    → the audio
+ */
+function keyAt(part: PartFiles, at: number): string | null {
+	const same = part.files.at(at);
+	if (same !== undefined) return same.key;
+	return newestKey(part);
+}
+
+/** A part's tab, whose file is shown: picks it (`onSelect`), or one of its files (`onPick`). */
+type PartTabProps = {
+	part: PartFiles;
+	shown: InspectedFile | undefined;
 	onSelect(): void;
-}) {
+	onPick(key: string): void;
+};
+
+/** A part's tab: a plain one for a part with one file, a menu of them for a part with several. */
+function PartTab(props: PartTabProps) {
+	if (props.part.files.length > 1) return <PartMenu {...props} />;
+	return <PlainTab {...props} />;
+}
+
+/** A part's tab, by its name: Transcript. */
+function PlainTab({ part, shown, onSelect }: PartTabProps) {
 	const t = useTranslations("inspect.parts");
-	const label = n === null ? t(file.part) : `${t(file.part)} ${n}`;
+	const selected = part.part === shown?.part;
 	return (
 		<Button
 			variant="ghost"
@@ -519,8 +573,87 @@ function PartTab({
 			aria-pressed={selected}
 			onClick={onSelect}
 		>
-			{label}
+			{t(part.part)}
 		</Button>
+	);
+}
+
+/**
+ * A part with several files, as a tab that opens a menu of them, each by its number in the order
+ * they were written, and when; the one shown checked, and its number on the tab:
+ *   Video 2 ⌄  → 1 · Oct 31, 2026, 9:02:28 PM
+ *               2 · Oct 31, 2026, 11:27:14 PM  ✓
+ * Reached by the arrow keys, it is selected as it takes focus, and opens only when pressed
+ * (arrowItem's `opens`).
+ */
+function PartMenu({ part, shown, onSelect, onPick }: PartTabProps) {
+	const t = useTranslations("inspect.parts");
+	const selected = part.part === shown?.part;
+	/** Picks the file chosen; the menu's values are its files' keys. */
+	const pick = (value: unknown) => {
+		if (typeof value === "string") onPick(value);
+	};
+	return (
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<Button
+						variant="ghost"
+						track="inspect-part"
+						{...arrowItem(selected, { opens: true })}
+						aria-pressed={selected}
+						onFocus={onSelect}
+					/>
+				}
+			>
+				<PartMenuLabel name={t(part.part)} part={part} shown={shown} />
+				<ChevronDown className="size-3 shrink-0" aria-hidden />
+			</Menu.Trigger>
+			<Menu.Portal>
+				<Menu.Positioner align="start" sideOffset={6} className="z-50">
+					<Menu.Popup className={fittedPopup}>
+						<Menu.RadioGroup value={shown?.key} onValueChange={pick} className={menuList}>
+							{part.files.map((file, index) => (
+								<FileItem key={file.key} file={file} n={index + 1} />
+							))}
+						</Menu.RadioGroup>
+					</Menu.Popup>
+				</Menu.Positioner>
+			</Menu.Portal>
+		</Menu.Root>
+	);
+}
+
+/** The menu tab's name, and the number of its file shown while it is: "Video 2", else "Video". */
+function PartMenuLabel({
+	name,
+	part,
+	shown,
+}: {
+	name: string;
+	part: PartFiles;
+	shown: InspectedFile | undefined;
+}) {
+	if (shown === undefined || shown.part !== part.part) return name;
+	return `${name} ${part.files.indexOf(shown) + 1}`;
+}
+
+/** One file of a part's menu: its number, and when it was written; checked while it is shown. */
+function FileItem({ file, n }: { file: InspectedFile; n: number }) {
+	const t = useTranslations("inspect");
+	const format = useFormatter();
+	const time = format.dateTime(file.uploaded, {
+		dateStyle: "medium",
+		timeStyle: "medium",
+		numberingSystem: "latn",
+	});
+	return (
+		<Menu.RadioItem value={file.key} closeOnClick className={menuItem({ columns: "check" })}>
+			<span className="truncate">{t("file", { n, time })}</span>
+			<Menu.RadioItemIndicator className="col-start-2 text-ink">
+				<Check className="size-3.5" aria-hidden />
+			</Menu.RadioItemIndicator>
+		</Menu.RadioItem>
 	);
 }
 

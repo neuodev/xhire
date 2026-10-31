@@ -875,6 +875,27 @@
 			"technical-interview": "Technical interview"
 		},
 		"nothing": "Nothing yet.",
+		"entries": {
+			"application": "Application",
+			"applicant": "Applicant",
+			"modelUsage": "Model usage",
+			"transactions": "Transactions",
+			"scrapedLinkedin": "LinkedIn profile, as scraped",
+			"screening": "{source, select, linkedin {LinkedIn} cv {CV} other {GitHub}} screening: result",
+			"interview": "Interview, with its questions and notes",
+			"submission": "Submission",
+			"evaluation": "Evaluation: result",
+			"linkedinRequest": "LinkedIn screening: model request",
+			"cvRequest": "CV screening: model request",
+			"pickRequest": "GitHub screening: picking the repositories",
+			"pullRequestsRequest": "GitHub screening: reading the pull requests",
+			"repositoryRequest": "GitHub screening: reading {repo}",
+			"plan": "Plan",
+			"calls": "Calls: transcripts and recordings",
+			"evaluationRequest": "Evaluation: model request",
+			"archive": "Archived {file}",
+			"attempt": "{label}, attempt {attempt}"
+		},
 		"parts": {
 			"prompt": "Prompt",
 			"schema": "Schema",
@@ -885,6 +906,7 @@
 			"video": "Video",
 			"other": "File"
 		},
+		"file": "{n} · {time}",
 		"size": "{size} bytes",
 		"binary": "Not text, so not shown.",
 		"loading": "Loading",
