@@ -1,5 +1,4 @@
-import { cx } from "class-variance-authority";
-import Image, { type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
 import { useLocale } from "next-intl";
 
 import access from "@/components/call/drawings/ltr/access.svg";
@@ -21,6 +20,7 @@ import refusedRtl from "@/components/call/drawings/rtl/refused.svg";
 import systemRtl from "@/components/call/drawings/rtl/system.svg";
 import unsupportedRtl from "@/components/call/drawings/rtl/unsupported.svg";
 import type { Problem, Reason } from "@/components/call/problems";
+import { Picture } from "@/components/common/picture";
 import { direction, toLocale } from "@/i18n/config";
 
 /**
@@ -47,27 +47,20 @@ const PROBLEMS: Record<Reason, Drawn> = {
 
 /** The problem's drawing. */
 export function Drawing({ problem }: { problem: Problem }) {
-	return <Picture drawn={PROBLEMS[problem.reason]} />;
+	return <Directed drawn={PROBLEMS[problem.reason]} />;
 }
 
 /** The laptop beside its webcam and a pause badge, for the call while the camera is off. */
 export function Paused() {
-	return <Picture drawn={{ ltr: paused, rtl: pausedRtl }} />;
+	return <Directed drawn={{ ltr: paused, rtl: pausedRtl }} />;
 }
 
 /** The laptop with the camera and mic it asks access for. */
 export function Access() {
-	return <Picture drawn={{ ltr: access, rtl: accessRtl }} />;
+	return <Directed drawn={{ ltr: access, rtl: accessRtl }} />;
 }
 
-/**
- * The drawings are drawn light; on a dark page, inverting them turns white faces black and ink
- * lines white. The theme is <html>'s data-theme, or the device's under "system".
- */
-const THEMED = "in-data-[theme=dark]:invert dark:in-data-[theme=system]:invert";
-
-/** A drawing at its own size, shrinking only on a narrow screen; decorative, so hidden from screen readers. */
-function Picture({ drawn }: { drawn: Drawn }) {
-	const src = drawn[direction(toLocale(useLocale()))];
-	return <Image src={src} alt="" className={cx("h-auto max-w-full", THEMED)} />;
+/** The drawing for the page's reading direction (common/picture.tsx). */
+function Directed({ drawn }: { drawn: Drawn }) {
+	return <Picture src={drawn[direction(toLocale(useLocale()))]} />;
 }

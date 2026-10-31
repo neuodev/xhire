@@ -5,9 +5,11 @@ import type { ApplicationView } from "@xhire/db/schemas";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import empty from "@/components/applications/drawings/empty.svg";
 import { ButtonLink } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
 import { ListRows, RowDate, rowVariants } from "@/components/common/list";
+import { Picture } from "@/components/common/picture";
 import { RowBasics, RowTitle } from "@/components/jobs/row";
 
 /**
@@ -68,44 +70,10 @@ export function NoApplications() {
 
 /**
  * A job card, its title, two chips and its status ring, with a dashed card behind it for the
- * next. The view is cropped to the strokes (from 0.25), so the front card lines up with the text
- * under it, mirrored in right-to-left pages, where the text starts on the right.
+ * next (drawings/empty.svg). The view is cropped to the strokes (from 0.25), so the front card
+ * lines up with the text under it, mirrored in right-to-left pages, where the text starts on the
+ * right.
  */
 function EmptyApplications() {
-	return (
-		<svg
-			width="98"
-			height="80"
-			viewBox="0.25 0.25 97.5 79.5"
-			fill="none"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			className="rtl:-scale-x-100"
-		>
-			<rect
-				x="13"
-				y="13"
-				width="84"
-				height="66"
-				rx="12"
-				strokeDasharray="3 4.5"
-				className="stroke-faint"
-			/>
-			<rect
-				x="1"
-				y="1"
-				width="84"
-				height="66"
-				rx="12"
-				className="fill-canvas-elevated stroke-mute"
-			/>
-			<path d="M13 17h40" className="stroke-body" />
-			<rect x="13" y="27" width="22" height="10" rx="5" className="stroke-mute" />
-			<rect x="39" y="27" width="26" height="10" rx="5" className="stroke-mute" />
-			<circle cx="17.5" cy="53" r="4.5" className="stroke-mute" />
-			<path d="M28 53h30" className="stroke-faint" />
-		</svg>
-	);
+	return <Picture src={empty} className="rtl:-scale-x-100" />;
 }
