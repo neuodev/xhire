@@ -44,10 +44,11 @@ describe("getObject", () => {
 
 describe("downloadObject", () => {
 	it("streams the object into the file", async () => {
-		put("assessments/0b6f/repo.bundle", new Uint8Array([1, 2, 3]));
+		put("applications/0b6f/assessment/repo.bundle", new Uint8Array([1, 2, 3]));
 		const file = path.join(await mkdtemp(path.join(tmpdir(), "r2-test-")), "repo.bundle");
 
-		expect(await downloadObject({ key: "assessments/0b6f/repo.bundle", file })).toBe(true);
+		const key = "applications/0b6f/assessment/repo.bundle";
+		expect(await downloadObject({ key, file })).toBe(true);
 		expect(new Uint8Array(await readFile(file))).toEqual(new Uint8Array([1, 2, 3]));
 		await rm(path.dirname(file), { recursive: true, force: true });
 	});
@@ -55,7 +56,8 @@ describe("downloadObject", () => {
 	it("writes nothing for a key the bucket does not hold", async () => {
 		const file = path.join(tmpdir(), "r2-test-missing.bundle");
 
-		expect(await downloadObject({ key: "assessments/0b6f/gone.bundle", file })).toBe(false);
+		const key = "applications/0b6f/assessment/gone.bundle";
+		expect(await downloadObject({ key, file })).toBe(false);
 		await expect(readFile(file)).rejects.toThrow();
 	});
 });

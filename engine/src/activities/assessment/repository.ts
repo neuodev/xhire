@@ -19,7 +19,7 @@ import { cut } from "@/screening/job";
  * file checked out; then its tree is listed, the files asked for read in one `git cat-file
  * --batch`, and its history logged. The folder is deleted whatever happens.
  *
- *   await withBundle({ key: "assessments/0b6f…/repo.bundle" }, async (repository) => {
+ *   await withBundle({ key: "applications/0b6f…/assessment/repo.bundle" }, async (repository) => {
  *     const files = await repository.tree();
  *     return repository.texts(files.slice(0, 2));
  *   });

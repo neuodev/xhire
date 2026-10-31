@@ -28,8 +28,9 @@ import { promptKey } from "@/screening/prompts";
  * The assessment activities, each one step of the application workflow: assigning the assessment
  * and emailing the candidate their invitation, reminders and receipt, in the language they use,
  * marking their submission dormant once the reminders give up, archiving the repository they
- * submit in the bucket, under assessments/<application>/: repo.bundle, issues.json and pulls.json,
- * then reading that archive back, asking Clef about it and saving what it found.
+ * submit in the bucket, in the application's folder beside its calls, under
+ * applications/<application>/assessment/: repo.bundle, issues.json and pulls.json, then reading
+ * that archive back, asking Clef about it and saving what it found.
  */
 
 /**
@@ -280,9 +281,12 @@ function latest<T extends Issue>(items: readonly T[], max: number): T[] {
 	return items.toSorted((a, b) => b.createdAt - a.createdAt).slice(0, max);
 }
 
-/** A file of the application's archive: assessments/<application>/<name>. */
+/**
+ * A file of the application's archive, in its folder beside its calls (agents/src/archive.ts):
+ *   archiveKey("0b6f…", "repo.bundle") → applications/0b6f…/assessment/repo.bundle
+ */
 function archiveKey(applicationId: string, name: string): string {
-	return `assessments/${applicationId}/${name}`;
+	return `applications/${applicationId}/assessment/${name}`;
 }
 
 /**

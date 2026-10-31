@@ -1,9 +1,9 @@
 import type { Commit, FileText, TreeFacts } from "@/github/repository";
 
 /**
- * What we read of a submission, from its archive (assessments/<application>/) and the job's
- * assessment, for Clef to evaluate. Plain data: the activity reads into these, the workflow
- * passes them on. Every cut is in assessment/criteria.ts.
+ * What we read of a submission, from its archive (applications/<application>/assessment/) and
+ * the job's assessment, for Clef to evaluate. Plain data: the activity reads into these, the
+ * workflow passes them on. Every cut is in assessment/criteria.ts.
  */
 
 /** An issue of the submitted repository, its description cut. */
