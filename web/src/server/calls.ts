@@ -2,11 +2,13 @@
 
 import {
 	DEFAULT_VOICE,
+	type InterviewKind,
 	type Locale,
 	type UserId,
 	type VoiceSetup,
 	VoiceSetupSchema,
 } from "@xhire/common";
+import type { Interview } from "@xhire/db/schemas";
 import { interviewStanding, models } from "@xhire/db/worker";
 
 import { requireApplication } from "@/auth/candidate";
@@ -55,11 +57,7 @@ async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
  */
 export async function connectScreening(applicationId: string, voice: unknown): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
-	const interview = await models.interviews.ofApplication({ applicationId, kind: "screening" });
-	const now = Date.now();
-	if (interview === null || interviewStanding(interview, now) !== "open")
-		throw new Error("The screening interview is not open");
-	await models.interviews.start({ id: interview.id, startedAt: now });
+	const interview = await startInterview(applicationId, "screening");
 	return agentConnection(userId, {
 		task: "screening-interview",
 		applicationId,
@@ -71,14 +69,12 @@ export async function connectScreening(applicationId: string, voice: unknown): P
 }
 
 /**
- * The technical interview, once the candidate has one: its room is its id, as the screening
- * interview's is. No invitation gates it yet beyond being there. `voice` is development's choice
- * (voiceOf).
+ * The technical interview the candidate was invited to, while it is open, as connectScreening:
+ * its room is its id, as the screening interview's is. `voice` is development's choice (voiceOf).
  */
 export async function connectTechnical(applicationId: string, voice: unknown): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
-	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
-	if (interview === null) throw new Error("The technical interview is not there yet");
+	const interview = await startInterview(applicationId, "technical");
 	return agentConnection(userId, {
 		task: "technical-interview",
 		applicationId,
@@ -87,4 +83,14 @@ export async function connectTechnical(applicationId: string, voice: unknown): P
 		voice: voiceOf(voice),
 		candidate: await candidateOf(userId),
 	});
+}
+
+/** The application's interview of this kind, marked started at the first join; throws unless open. */
+async function startInterview(applicationId: string, kind: InterviewKind): Promise<Interview> {
+	const interview = await models.interviews.ofApplication({ applicationId, kind });
+	const now = Date.now();
+	if (interview === null || interviewStanding(interview, now) !== "open")
+		throw new Error(`The ${kind} interview is not open`);
+	await models.interviews.start({ id: interview.id, startedAt: now });
+	return interview;
 }

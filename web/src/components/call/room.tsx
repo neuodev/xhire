@@ -7,23 +7,32 @@ import {
 	useSessionContext,
 } from "@livekit/components-react";
 import type { InterviewEndReason, InterviewProgress } from "@xhire/common";
-import { useCallback, useEffect, useState } from "react";
+import { Phone } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
-import { Camera } from "@/components/call/camera";
-import { Controls } from "@/components/call/controls";
+import { Camera, CameraTile } from "@/components/call/camera";
+import type { ClockReading } from "@/components/call/clock";
+import { CallButtons, type CallButtonsProps, Controls } from "@/components/call/controls";
 import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/microphone";
+import { Pane } from "@/components/call/pane";
 import { Pause } from "@/components/call/pause";
 import { diagnose, type Problem } from "@/components/call/problems";
 import { Topics, useInterview } from "@/components/call/progress";
 import { Recorder } from "@/components/call/recorder";
-import { Transcript } from "@/components/call/transcript";
+import { RecordingBadge } from "@/components/call/recording";
+import { Caption, Transcript } from "@/components/call/transcript";
 import { useEver } from "@/hooks/ever";
+
+/** Lays the technical interview's panes out around the call's own (CallPane). */
+export type Panel = (call: ReactNode) => ReactNode;
 
 /**
  * The call: the interview's topics above, the agent and its transcript, the user's movable camera,
- * the time left and the controls below, whose leave button `leave`s for the application. The stage
+ * the time left and the controls below, whose leave button `leave`s for the application; or, when
+ * the call has a `panel` (the technical interview's), the panel around the call's pane. The stage
  * pauses while the camera is off, and the mic's problems open their help over it.
  */
 export function Room({
@@ -31,11 +40,13 @@ export function Room({
 	end,
 	leave,
 	progress,
+	panel,
 }: {
 	title: string;
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
 	progress: InterviewProgress | null;
+	panel: Panel | null;
 }) {
 	const [captions, setCaptions] = useState(true);
 	const [problem, setProblem] = useState<Problem | null>(null);
@@ -43,23 +54,16 @@ export function Room({
 	const interview = useInterview(progress);
 	useEndOnDrop(end, interview.ended);
 	useMicrophoneTrouble(setProblem);
+	const buttons: CallButtonsProps = {
+		leave,
+		captions,
+		toggleCaptions: () => setCaptions((shown) => !shown),
+		onMicError: (error) => void diagnose({ error, elapsed: 0 }).then(setProblem),
+	};
 	return (
-		<main className="flex flex-1 flex-col gap-4 p-4">
+		<main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
 			<Topics progress={interview.progress} />
-			<div className="relative flex flex-1 flex-col items-center justify-center gap-12 px-2 md:flex-row md:gap-20">
-				<Agent />
-				<Transcript shown={captions} />
-				<Camera />
-				<Pause end={end} />
-			</div>
-			<Controls
-				title={title}
-				clock={interview.clock}
-				leave={leave}
-				captions={captions}
-				toggleCaptions={() => setCaptions((shown) => !shown)}
-				onMicError={(error) => void diagnose({ error, elapsed: 0 }).then(setProblem)}
-			/>
+			<Stage title={title} clock={interview.clock} panel={panel} end={end} buttons={buttons} />
 			<MicrophoneHelp problem={problem} close={close} />
 			<RoomAudioRenderer />
 			<PublishedRecorder />
@@ -71,6 +75,74 @@ export function Room({
 function PublishedRecorder() {
 	const { microphoneTrack } = useLocalParticipant();
 	return <Recorder microphone={microphoneTrack?.track?.mediaStreamTrack} />;
+}
+
+/**
+ * The call's middle and its buttons: the agent, its transcript and the camera, centred, over the
+ * controls; or the panel around the call's pane. The pause covers the middle.
+ */
+function Stage({
+	title,
+	clock,
+	panel,
+	end,
+	buttons,
+}: {
+	title: string;
+	clock: ClockReading | null;
+	panel: Panel | null;
+	end: (ending: Ending) => Promise<void>;
+	buttons: CallButtonsProps;
+}) {
+	if (panel === null)
+		return (
+			<>
+				<div className="relative flex flex-1 flex-col items-center justify-center gap-12 px-2 md:flex-row md:gap-20">
+					<Agent size="large" />
+					<Transcript shown={buttons.captions} />
+					<Camera />
+					<Pause end={end} />
+				</div>
+				<Controls title={title} clock={clock} {...buttons} />
+			</>
+		);
+	return (
+		<div className="relative flex min-h-0 flex-1">
+			{panel(<CallPane buttons={buttons} />)}
+			<Pause end={end} />
+		</div>
+	);
+}
+
+/**
+ * The call as a pane, the recording's badge and its buttons in its header: the agent and its
+ * latest question at the start, the user's answer and camera at the end (Caption), as tall as they
+ * drag it (--call-height, panes/config.ts). It stays over the pause (z-30 over its z-20), so the
+ * buttons are there while the pause covers the rest.
+ */
+function CallPane({ buttons }: { buttons: CallButtonsProps }) {
+	const t = useTranslations("call");
+	return (
+		<Pane
+			label={t("room")}
+			icon={Phone}
+			actions={
+				<>
+					<RecordingBadge />
+					<CallButtons size="icon" {...buttons} />
+				</>
+			}
+			className="z-30 h-(--call-height) shrink-0"
+		>
+			<div className="flex min-h-0 flex-1 gap-4 p-3">
+				<div className="flex min-w-0 flex-1 items-start gap-3">
+					<Agent size="small" />
+					<Caption shown={buttons.captions} />
+				</div>
+				<CameraTile className="relative h-full shrink-0" />
+			</div>
+		</Pane>
+	);
 }
 
 /**

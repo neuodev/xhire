@@ -1242,7 +1242,10 @@
 		"technical": "Technical interview",
 		"back": "Back",
 		"closed": {
-			"notInvited": "Your interview is not ready yet. We invite you as soon as we have read your application.",
+			"notInvited": {
+				"screening": "Your interview is not ready yet. We invite you as soon as we have read your application.",
+				"technical": "Your interview is not ready yet. We invite you as soon as we have reviewed your assessment."
+			},
 			"expired": "The invitation to this interview ended on {date}.",
 			"completed": "You finished this interview on {date}."
 		},

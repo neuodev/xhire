@@ -16,7 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
 import { Lobby } from "@/components/call/lobby";
-import { Room } from "@/components/call/room";
+import { type Panel, Room } from "@/components/call/room";
 import { joinTokens } from "@/components/call/tokens";
 import { Button, ButtonLink } from "@/components/common/button";
 import { VoiceCommands } from "@/components/dev/voice";
@@ -48,7 +48,8 @@ const ROOM_OPTIONS = {
  * analytics. An interview's call shows its topics as the agent moves through them, from
  * `progress` as the page read it (null for a call that is no interview), and once the agent
  * finishes it, the way `back` to the application, where leaving the call takes the user too.
- * `userAgent` is the request's.
+ * `userAgent` is the request's. `panel` lays the call out as the technical interview's panes
+ * (null for none).
  */
 export function Call({
 	task,
@@ -57,6 +58,7 @@ export function Call({
 	progress,
 	back,
 	userAgent,
+	panel,
 }: {
 	task: CallTask;
 	connect: (voice: VoiceSetup) => Promise<Connection>;
@@ -64,6 +66,7 @@ export function Call({
 	progress: InterviewProgress | null;
 	back: string;
 	userAgent: string | null;
+	panel: Panel | null;
 }) {
 	/** What the call talks through: the default, unless development's palette picks another. */
 	const [voice, setVoice] = useVoiceSetup();
@@ -141,6 +144,7 @@ export function Call({
 				progress={progress}
 				back={back}
 				userAgent={userAgent}
+				panel={panel}
 				join={join}
 				end={end}
 				leave={leave}
@@ -161,6 +165,7 @@ function Screen({
 	progress,
 	back,
 	userAgent,
+	panel,
 	join,
 	end,
 	leave,
@@ -175,6 +180,7 @@ function Screen({
 	progress: InterviewProgress | null;
 	back: string;
 	userAgent: string | null;
+	panel: Panel | null;
 	join: (tracks: Tracks) => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
@@ -186,7 +192,7 @@ function Screen({
 	if (stage === "in-call")
 		return (
 			<SessionProvider session={session}>
-				<Room title={title} end={end} leave={leave} progress={progress} />
+				<Room title={title} end={end} leave={leave} progress={progress} panel={panel} />
 			</SessionProvider>
 		);
 	if (stage === "finished") return <Finished back={back} />;

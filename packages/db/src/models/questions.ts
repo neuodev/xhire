@@ -5,7 +5,7 @@
  * included, in models/questions/curated.ts.
  */
 
-import { CODE_LANGUAGES, type OrgId } from "@xhire/common";
+import { CODE_LANGUAGES, type CodeLanguage, type OrgId } from "@xhire/common";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -256,6 +256,31 @@ export class Questions {
 			.where("applications.id", "=", z.uuid().parse(applicationId))
 			.executeTakeFirst();
 		return row === undefined ? null : AskedQuestionSchema.parse(row);
+	}
+
+	/**
+	 * The code the application's question opens with in `language`; null for none. A company's
+	 * copy, as a published job asks, takes the template of the one of ours it is based on.
+	 */
+	async template(applicationId: string, language: CodeLanguage): Promise<string | null> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("questions", "questions.id", "jobs.questionId")
+			.innerJoin("questionTemplates", (join) =>
+				join.on((eb) =>
+					eb(
+						"questionTemplates.questionId",
+						"=",
+						eb.fn.coalesce("questions.basedOn", "questions.id"),
+					),
+				),
+			)
+			.select("questionTemplates.code")
+			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.where("questionTemplates.language", "=", language)
+			.executeTakeFirst();
+		return row === undefined ? null : row.code;
 	}
 
 	/**
