@@ -1,7 +1,7 @@
 "use server";
 
-import { auth, clerkClient, type User } from "@clerk/nextjs/server";
-import { asUserId, route } from "@xhire/common";
+import { auth, clerkClient, type OrganizationMembership, type User } from "@clerk/nextjs/server";
+import { asUserId, cached, type RetryPolicy, route, safeRetry } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -29,8 +29,23 @@ const MAX_ACCOUNTS = 20;
  */
 const TICKET_SECONDS = 60;
 
-/** The most organizations the palette names for one account. */
-const MAX_ORGANIZATIONS = 10;
+/**
+ * The most organization memberships read for the whole development instance, in one request:
+ * Clerk's largest page, far more than the instance's test accounts have.
+ */
+const MAX_MEMBERSHIPS = 500;
+
+/**
+ * How a request to Clerk is tried again: the development instance limits how many requests it
+ * takes in a few seconds, and one refused for it goes through after a short wait. 3 attempts,
+ * waiting 2 s, then 4.
+ */
+const CLERK_RETRY: RetryPolicy = {
+	maximumAttempts: 3,
+	initialInterval: "2s",
+	backoffCoefficient: 2,
+	maximumInterval: "4s",
+};
 
 /** An account of the development instance, as the palette lists it. */
 export type Account = {
@@ -47,33 +62,74 @@ export type Account = {
 };
 
 /**
- * The development instance's accounts, read from Clerk, the most recently signed in first,
- * without the one signed in now, which there is no switching to:
+ * Every account, read from Clerk (readAccounts) and kept in the dev server's memory for ten
+ * minutes (cached), so opening the palette again asks Clerk nothing: an account made since shows
+ * up within ten minutes, or at once once `next dev` restarts. The palette opening twice at once
+ * asks Clerk once; a read that fails is not kept, so the next opening asks again.
+ */
+const keptAccounts = cached(readAccounts, "10m");
+
+/**
+ * The development instance's accounts, the most recently signed in first, without the one signed
+ * in now, which there is no switching to:
  *   signed in as sara@example.com  → [Omar Adel <omar@example.com>, mona@example.com]
  *   signed out                     → every account, sara@example.com included
  */
 export async function listAccounts(): Promise<Account[]> {
 	if (!isDev()) throw new Error("Switching accounts is for development only");
 	const { userId } = await auth();
-	const { data } = await (await clerkClient()).users.getUserList({
-		limit: MAX_ACCOUNTS,
-		orderBy: "-last_sign_in_at",
+	const accounts = await keptAccounts();
+	return accounts.filter((account) => account.id !== userId);
+}
+
+/**
+ * Every account, read from Clerk: two requests, the accounts and every organization membership of
+ * the instance, rather than one per account, which soon ran into Clerk's limit; each tried again
+ * when refused (CLERK_RETRY).
+ */
+async function readAccounts(): Promise<Account[]> {
+	const clerk = await clerkClient();
+	const [users, memberships] = await Promise.all([
+		safeRetry(
+			() => clerk.users.getUserList({ limit: MAX_ACCOUNTS, orderBy: "-last_sign_in_at" }),
+			CLERK_RETRY,
+		).unwrap(),
+		safeRetry(
+			() => clerk.organizations.getInstanceOrganizationMembershipList({ limit: MAX_MEMBERSHIPS }),
+			CLERK_RETRY,
+		).unwrap(),
+	]);
+	const organizations = organizationsByUser(memberships.data);
+	return users.data.map((user) => toAccount(user, organizationsOf(organizations, user.id)));
+}
+
+/** The organizations the user belongs to: none for a candidate, or a recruiter mid-onboarding. */
+function organizationsOf(byUser: Map<string, string[]>, userId: string): string[] {
+	const names = byUser.get(userId);
+	if (names === undefined) return [];
+	return names;
+}
+
+/**
+ * The names of the organizations each user belongs to, by their user ID:
+ *   [Sara in Acme, Sara in Nile, Omar in Acme] → { sara: [Acme, Nile], omar: [Acme] }
+ * A membership Clerk gives without its user is left out.
+ */
+function organizationsByUser(memberships: OrganizationMembership[]): Map<string, string[]> {
+	const named = memberships.flatMap((membership) => {
+		const userId = membership.publicUserData?.userId;
+		if (userId === undefined) return [];
+		return [{ userId, name: membership.organization.name }];
 	});
-	return Promise.all(data.filter((user) => user.id !== userId).map(toAccount));
+	const byUser = Map.groupBy(named, (membership) => membership.userId);
+	return new Map(
+		[...byUser.entries()].map(([userId, members]) => [userId, members.map(({ name }) => name)]),
+	);
 }
 
 /** A Clerk user as the palette lists them, with the organizations they belong to. */
-async function toAccount(user: User): Promise<Account> {
-	const { data } = await (await clerkClient()).users.getOrganizationMembershipList({
-		userId: user.id,
-		limit: MAX_ORGANIZATIONS,
-	});
-	return {
-		id: user.id,
-		name: nameOf(user),
-		email: emailOf(user),
-		organizations: data.map((membership) => membership.organization.name),
-	};
+function toAccount(user: User, organizations: string[]): Account {
+	return { id: user.id, name: nameOf(user), email: emailOf(user), organizations };
 }
 
 /**

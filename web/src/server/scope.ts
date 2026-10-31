@@ -1,10 +1,11 @@
 import "server-only";
 
+import { auth } from "@clerk/nextjs/server";
+import { asOrgId, asUserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { requireCandidate } from "@/auth/candidate";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 
@@ -61,6 +62,11 @@ type DevApplication = { applicationId: string; applicant: unknown };
  * recruiter's side an application to a job of their organization, from the candidate's their own
  * application; with the applicant as that page reads them. The target is read alone (targetOf),
  * without what an action takes beside it.
+ *
+ * Who is signed in, and in which organization, is read from the session alone (auth.protect),
+ * which takes no request: the pages' own checks (requireCandidate, requireRecruiter) also ask
+ * Clerk's API for the user's role or early access, about 0.7 s a time, and the inspector calls
+ * this for every file it shows. D1 then checks the application is theirs.
  */
 export async function devApplication(target: DevTarget): Promise<DevApplication> {
 	if (!isDev()) throw new Error("This is for development only");
@@ -79,25 +85,29 @@ function targetOf(target: DevTarget): DevTarget {
 	return { side: target.side, jobId: target.jobId, applicationId: target.applicationId };
 }
 
-/** An application to a job of the recruiter's organization, as their applicant page reads it. */
+/**
+ * An application to a job of the signed-in recruiter's active organization, as their applicant
+ * page reads it.
+ */
 async function recruiterApplication({
 	jobId,
 	applicationId,
 }: z.infer<typeof RecruiterTargetSchema>): Promise<DevApplication> {
-	const recruiter = await requireRecruiter();
-	const applicant = await models.applications.viewForOrg({
-		orgId: recruiter.orgId,
-		jobId,
-		id: applicationId,
-	});
+	const { orgId } = await auth.protect();
+	if (orgId === undefined) throw new Error("No organization is active in this session");
+	const org = asOrgId(orgId);
+	if (org === null) throw new Error(`Unexpected Clerk organization ID: ${orgId}`);
+	const applicant = await models.applications.viewForOrg({ orgId: org, jobId, id: applicationId });
 	if (applicant === null) throw new Error("No such application to the organization's job");
 	return { applicationId, applicant };
 }
 
-/** The candidate's own application, as their application page reads it. */
+/** The signed-in user's own application, as their application page reads it. */
 async function candidateApplication(applicationId: string): Promise<DevApplication> {
-	const candidate = await requireCandidate();
-	const applicant = await models.applications.view(candidate.userId, applicationId);
+	const { userId } = await auth.protect();
+	const user = asUserId(userId);
+	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
+	const applicant = await models.applications.view(user, applicationId);
 	if (applicant === null) throw new Error("No such application of the candidate's");
 	return { applicationId, applicant };
 }
