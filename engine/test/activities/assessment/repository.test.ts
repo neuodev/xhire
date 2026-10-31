@@ -81,8 +81,8 @@ describe("withBundle", () => {
 		);
 
 		expect(history).toEqual({
-			count: 2,
-			commits: [
+			total: 2,
+			latest: [
 				{
 					headline: `${headline.slice(0, TITLE_CHARACTERS - 1)}…`,
 					body: `${body.slice(0, COMMIT_BODY_CHARACTERS - 1)}…`,

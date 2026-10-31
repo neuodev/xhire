@@ -53,9 +53,9 @@ describe("judge", () => {
 		const schema = text("prompts/0b6f/cv.schema.json");
 		if (schema === null) throw new Error("The questions were not kept");
 		expect(JSON.parse(schema)).toEqual(questions);
-		const output = text("prompts/0b6f/cv.json");
-		if (output === null) throw new Error("Clef's response was not kept");
-		expect(JSON.parse(output)).toMatchObject({
+		const response = text("prompts/0b6f/cv.json");
+		if (response === null) throw new Error("Clef's response was not kept");
+		expect(JSON.parse(response)).toMatchObject({
 			result: { answers: { seniority: { choice: "senior", probabilities: { senior: 0.8 } } } },
 		});
 		expect(requests).toEqual([{ model: "clef", state: "# Job", questions, images: [] }]);

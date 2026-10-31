@@ -35,7 +35,7 @@ export type Repository = {
 	/** The text of each file; a binary one, holding a NUL byte, is left out. */
 	texts(files: readonly TreeEntry[]): Promise<FileText[]>;
 	/** The latest commits on its default branch, at most MAX_COMMITS, and how many there are. */
-	history(): Promise<{ commits: Commit[]; count: number }>;
+	history(): Promise<{ latest: Commit[]; total: number }>;
 };
 
 /** The mode git gives a symbolic link: its target is not the candidate's text. */
@@ -96,11 +96,11 @@ async function open<T>({
 			return texts(files, await gitBytes({ args, input, signal }));
 		},
 		history: async () => {
-			const [log, count] = await Promise.all([
+			const [log, total] = await Promise.all([
 				run(["log", `-n${MAX_COMMITS}`, `--format=${LOG_FORMAT}`, "--shortstat", "HEAD"]),
 				run(["rev-list", "--count", "HEAD"]),
 			]);
-			return { commits: commits(log), count: Number(count) };
+			return { latest: commits(log), total: Number(total) };
 		},
 	});
 }

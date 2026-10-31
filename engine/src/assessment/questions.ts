@@ -104,14 +104,14 @@ const issues = choice({
 });
 
 /** Whether there are commits to judge. */
-const hasCommits = ({ commits }: Pick<Submission, "commits">) => commits.length > 0;
+const hasCommits = ({ commits }: Pick<Submission, "commits">) => commits.latest.length > 0;
 
 /** Whether there are pull requests to judge. */
 const hasPullRequests = ({ pullRequests }: Pick<Submission, "pullRequests">) =>
-	pullRequests.length > 0;
+	pullRequests.latest.length > 0;
 
 /** Whether there are issues to judge. */
-const hasIssues = ({ issues }: Pick<Submission, "issues">) => issues.length > 0;
+const hasIssues = ({ issues }: Pick<Submission, "issues">) => issues.latest.length > 0;
 
 /** The submission's questions: QUESTIONS.render(submission). */
 export const QUESTIONS = questions(

@@ -51,7 +51,7 @@ const GENERATED =
  * Extensions of files that are not code: images, fonts, audio and video, archives, compiled
  * binaries, documents, data and models, and editors' swap files.
  */
-const NOT_CODE = new Set([
+const NOT_CODE_EXTENSIONS = new Set([
 	"png",
 	"jpg",
 	"jpeg",
@@ -224,6 +224,7 @@ const DOCS_FOLDERS = new Set(["docs", "doc", "documentation"]);
 /** Extensions of documentation. */
 const DOCS_EXTENSIONS = new Set(["md", "mdx", "rst", "adoc"]);
 
+/** A path's folders and file name: "src/api/refunds.ts" → ["src", "api", "refunds.ts"]. */
 function segments(path: string): string[] {
 	return path.split("/");
 }
@@ -261,10 +262,11 @@ function extension(path: string): string {
  */
 export function isOwn(path: string): boolean {
 	if (segments(path).some((segment) => IGNORED_FOLDERS.has(segment))) return false;
-	if (NOT_CODE.has(extension(path))) return false;
+	if (NOT_CODE_EXTENSIONS.has(extension(path))) return false;
 	return !GENERATED.test(path);
 }
 
+/** A test: any file in a test folder ("tests/limiter.ts"), or one named as a test ("limiter.test.ts"). */
 export function isTest(path: string): boolean {
 	if (
 		segments(path)
@@ -280,6 +282,7 @@ export function isSource(path: string): boolean {
 	return SOURCE_EXTENSIONS.has(extension(path));
 }
 
+/** The README at the root: "README.md" is, "docs/README.md" is not. */
 export function isReadme(path: string): boolean {
 	return !path.includes("/") && README.test(path);
 }
@@ -300,10 +303,12 @@ export function isManifest(path: string): boolean {
 	return MANIFESTS.includes(path);
 }
 
+/** A CI configuration: ".github/workflows/test.yml", ".gitlab-ci.yml", … */
 export function isCi(path: string): boolean {
 	return CI.test(path);
 }
 
+/** A file that looks like a committed secret: ".env", "id_rsa", "server.pem"; ".env.example" is not. */
 export function isSecret(path: string): boolean {
 	return SECRET.test(path);
 }

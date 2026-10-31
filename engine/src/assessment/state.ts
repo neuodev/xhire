@@ -35,19 +35,25 @@ const read = section({
 	variables: { unread: render.number(), read: files },
 });
 
-/** The latest commits on its default branch, and how many there are. */
+/** How many commits there are on its default branch, then the latest. */
+const commitsBody = section({
+	body: `
+		{total} commits on its default branch; the latest, newest first, each with the lines it added and removed and the files it changed:
+
+		{latest}
+	`,
+	variables: {
+		total: render.number(),
+		latest: render.array<Commit, string>(commit, "(none)"),
+	},
+});
+
+/** The commits, under their heading. */
 const commits = section({
 	id: "commits",
 	title: "Commits",
-	body: `
-		{commitCount} commits on its default branch; the latest, newest first, each with the lines it added and removed and the files it changed:
-
-		{commits}
-	`,
-	variables: {
-		commitCount: render.number(),
-		commits: render.array<Commit, string>(commit, "(none)"),
-	},
+	body: "{commits}",
+	variables: { commits: commitsBody },
 });
 
 /**
@@ -75,20 +81,26 @@ const pullRequest = section({
 	},
 });
 
-/** The latest pull requests, and how many there are and were merged. */
+/** How many pull requests there are and were merged, then the latest. */
+const pullRequestsBody = section({
+	body: `
+		{total} pull requests, {merged} merged; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
+
+		{latest}
+	`,
+	variables: {
+		total: render.number(),
+		merged: render.number(),
+		latest: render.array<PullRequest, string>(pullRequest, "(none)", "\n\n"),
+	},
+});
+
+/** The pull requests, under their heading. */
 const pullRequests = section({
 	id: "pull-requests",
 	title: "Pull requests",
-	body: `
-		{pullRequestCount} pull requests, {mergedCount} merged; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
-
-		{pullRequests}
-	`,
-	variables: {
-		pullRequestCount: render.number(),
-		mergedCount: render.number(),
-		pullRequests: render.array<PullRequest, string>(pullRequest, "(none)", "\n\n"),
-	},
+	body: "{pullRequests}",
+	variables: { pullRequests: pullRequestsBody },
 });
 
 /**
@@ -115,20 +127,26 @@ const issue = section({
 	},
 });
 
-/** The latest issues, and how many there are and are closed. */
+/** How many issues there are and are closed, then the latest. */
+const issuesBody = section({
+	body: `
+		{total} issues, {closed} closed; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
+
+		{latest}
+	`,
+	variables: {
+		total: render.number(),
+		closed: render.number(),
+		latest: render.array<Issue, string>(issue, "(none)", "\n\n"),
+	},
+});
+
+/** The issues, under their heading. */
 const issues = section({
 	id: "issues",
 	title: "Issues",
-	body: `
-		{issueCount} issues, {closedCount} closed; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
-
-		{issues}
-	`,
-	variables: {
-		issueCount: render.number(),
-		closedCount: render.number(),
-		issues: render.array<Issue, string>(issue, "(none)", "\n\n"),
-	},
+	body: "{issues}",
+	variables: { issues: issuesBody },
 });
 
 /** The submission's text, which questions.ts's questions are about. */
@@ -136,8 +154,8 @@ export const submissionPrompt = prompt(assessment, tree, read, commits, pullRequ
 
 /**
  * The submission's text: its own fields, then the tree's facts spread, so `files` is their count,
- * and the files read under `read`.
+ * then the files read and left out spread as `read` and `unread`.
  */
-export function stateOf(submission: Submission): string {
-	return submissionPrompt.render({ ...submission, ...submission.facts, read: submission.files });
+export function submissionState(submission: Submission): string {
+	return submissionPrompt.render({ ...submission, ...submission.facts, ...submission.files });
 }

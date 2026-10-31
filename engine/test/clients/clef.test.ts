@@ -57,7 +57,7 @@ describe("ask", () => {
 		expect(asked).toEqual({
 			answers: { relevance: { unrelated: 0.1, "same-role": 0.9 } },
 			tokens: { inputTokens: 154, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 },
-			output: JSON.stringify(body),
+			response: JSON.stringify(body),
 		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(

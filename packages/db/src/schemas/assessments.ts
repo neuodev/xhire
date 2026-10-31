@@ -467,12 +467,12 @@ export const AssignedAssessmentSchema = z.strictObject({
 export type AssignedAssessment = z.infer<typeof AssignedAssessmentSchema>;
 
 /** What a submission is graded against: the instructions the candidate read, and the checks. */
-export const GradedAssessmentSchema = z.strictObject({
+export const GradingSchema = z.strictObject({
 	instructions: shape.instructions.nullable(),
 	rubric: json(shape.rubric),
 });
 
-export type GradedAssessment = z.infer<typeof GradedAssessmentSchema>;
+export type Grading = z.infer<typeof GradingSchema>;
 
 /** Why a submission has nothing to report: its archive holds no repository. */
 export const ASSESSMENT_SILENCES = ["unreadable"] as const;
@@ -485,18 +485,24 @@ const CountSchema = z.int().nonnegative();
  * read, its latest commits' format, and its history's counts.
  */
 const SubmissionFactsSchema = z.strictObject({
+	/** What its whole tree says of how it is kept. */
 	tree: TreeFactsSchema,
-	/** Files Clef read whole. */
-	read: CountSchema,
-	/** Readable files left out for room. */
-	unread: CountSchema,
-	/** The format of the latest commits Clef read, not all of them. */
-	conventional: ConventionalCommitsSchema,
-	commits: CountSchema,
-	pullRequests: CountSchema,
-	merged: CountSchema,
-	issues: CountSchema,
-	closed: CountSchema,
+	files: z.strictObject({
+		/** Files Clef read whole. */
+		read: CountSchema,
+		/** Readable files left out for room. */
+		unread: CountSchema,
+	}),
+	commits: z.strictObject({
+		/** All the commits on its default branch. */
+		total: CountSchema,
+		/** The format of the latest commits Clef read, not all of them. */
+		conventional: ConventionalCommitsSchema,
+	}),
+	/** All its pull requests, and how many were merged. */
+	pullRequests: z.strictObject({ total: CountSchema, merged: CountSchema }),
+	/** All its issues, and how many are closed. */
+	issues: z.strictObject({ total: CountSchema, closed: CountSchema }),
 });
 
 /**
