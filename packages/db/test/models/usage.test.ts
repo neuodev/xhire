@@ -24,10 +24,14 @@ function pick({ orgId, jobId, applicationId }: Applied): ModelUsage {
 		outputTokens: 0,
 		cacheWriteTokens: 0,
 		cacheReadTokens: 0,
+		audioMs: 0,
+		characters: 0,
 		inputPrice: 0.24,
 		outputPrice: 0,
 		cacheWritePrice: 0,
 		cacheReadPrice: 0,
+		audioPrice: 0,
+		characterPrice: 0,
 		costUsd: 0.006252,
 		prompt: `prompts/${applicationId}/github/pick.txt`,
 		createdAt: 1,
@@ -130,5 +134,41 @@ describe("Usage", () => {
 		await usage.record([plan]);
 
 		expect(await usage.ofApplication(ids.applicationId)).toEqual([plan]);
+	});
+
+	it("records a call's voice models by what they hear and say, under the interview", async () => {
+		const ids = await application();
+		const none = { inputTokens: 0, inputPrice: 0, prompt: null };
+		// 90,000 / 60,000 × $0.0065 = $0.00975 of listening.
+		const heard: ModelUsage = {
+			...pick(ids),
+			...none,
+			phase: "interview",
+			task: "screening-interview",
+			provider: "elevenlabs",
+			model: "elevenlabs/scribe-v2-realtime",
+			audioMs: 90_000,
+			audioPrice: 0.0065,
+			costUsd: 0.00975,
+			createdAt: 1,
+		};
+		// 250 / 1,000 × $0.04 = $0.01 of speech.
+		const said: ModelUsage = {
+			...heard,
+			id: crypto.randomUUID(),
+			task: "technical-interview",
+			provider: "elevenlabs",
+			model: "elevenlabs/eleven-v4-turbo",
+			audioMs: 0,
+			audioPrice: 0,
+			characters: 250,
+			characterPrice: 0.04,
+			costUsd: 0.01,
+			createdAt: 2,
+		};
+
+		await usage.record([said, heard]);
+
+		expect(await usage.ofApplication(ids.applicationId)).toEqual([heard, said]);
 	});
 });

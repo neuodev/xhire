@@ -1,7 +1,7 @@
 /**
  * The models a voice call runs on: speech-to-text, the Claude that answers, and text-to-speech.
- * The agent runs VOICE_MODELS' LLM; web/src/cost prices every id, so one added here fails the
- * web typecheck until it has a price.
+ * The agent runs VOICE_MODELS; the price list (pricing.ts, MODELS) prices every id, so one added
+ * here fails the typecheck until it has a price.
  */
 
 /**

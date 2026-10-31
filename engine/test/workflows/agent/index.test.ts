@@ -222,6 +222,8 @@ describe("the agent workflow", () => {
 					mode: "direct",
 					inputTokens: 100,
 					outputTokens: 20,
+					audioMs: 0,
+					characters: 0,
 				}),
 			]);
 		});

@@ -111,24 +111,23 @@ export const monthly = {
 
 /**
  * Speech-to-text, one rate per STT_MODELS id in @xhire/common, in USD per minute of audio we
- * send it. It listens to the candidate's track for the whole call, silences included.
- * - elevenlabs/scribe-v2-realtime: $0.39 an hour on every plan: $0.39 / 60 = $0.0065 a minute.
- *   Keyterm prompting would add $0.08 an hour; we send no keyterms.
- * Source: elevenlabs.io/pricing/api, checked 2026-10-31.
+ * send it, from the same price list the agent records each call's cost with, where its sources
+ * are. It listens to the candidate's track for the whole call, silences included.
  */
 export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
-	"elevenlabs/scribe-v2-realtime": { usdPerMinute: 0.39 / 60 },
+	"elevenlabs/scribe-v2-realtime": {
+		usdPerMinute: MODELS["elevenlabs/scribe-v2-realtime"].prices.audio,
+	},
 };
 
 /**
  * Text-to-speech, one rate per TTS_MODELS id in @xhire/common, in USD per 1,000 characters
- * of text it speaks.
- * - elevenlabs/eleven-v4-turbo: $0.04 on every plan; its $0.011 launch price ended on
- *   2026-10-12.
- * Source: elevenlabs.io/pricing/api, checked 2026-10-15.
+ * of text it speaks, from the same price list, where its sources are.
  */
 export const textToSpeech: Record<TtsModel, { usdPer1000Characters: number }> = {
-	"elevenlabs/eleven-v4-turbo": { usdPer1000Characters: 0.04 },
+	"elevenlabs/eleven-v4-turbo": {
+		usdPer1000Characters: MODELS["elevenlabs/eleven-v4-turbo"].prices.characters,
+	},
 };
 
 /**
