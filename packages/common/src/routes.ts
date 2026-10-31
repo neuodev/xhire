@@ -59,6 +59,8 @@ export const ROUTES = {
 	cTechnicalInterview: "/c/applications/:id/interview/technical",
 	/** The application's assessment: its instructions, and where the repository is submitted. */
 	cAssessment: "/c/applications/:id/assessment",
+	/** An image in the statement of the question the application's job asks (rQuestionImage). */
+	cQuestionImage: "/c/applications/:id/question/:file",
 	cProfile: "/c/profile",
 	cSettings: "/c/settings",
 	/** A new candidate's profile, before their first application (?job=<code> to return to). */

@@ -17,7 +17,9 @@ export const config = {
 		"/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
 		// Always for API routes.
 		"/(api|trpc)(.*)",
-		// Our questions' images, which end in a file's extension yet are served for recruiters only.
+		// Our questions' images, which end in a file's extension yet are served only to recruiters,
+		// and to a candidate whose job's question shows them.
 		"/r/questions/(.*)",
+		"/c/applications/(.*)/question/(.*)",
 	],
 };
