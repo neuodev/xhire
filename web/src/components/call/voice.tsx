@@ -1,4 +1,3 @@
-import { cx } from "class-variance-authority";
 import { MicOff } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -6,48 +5,43 @@ import type { ReactNode } from "react";
 const BAR_DELAYS = [-0.2, -0.6, 0];
 
 /**
- * The user's voice on their tile: bars while we hear them, dots otherwise, and a red mic once
- * they turn the mic off in the call.
+ * The user's voice on their tile: bouncing bars only while we hear them, nothing while they are
+ * quiet, and a red mic once they turn the mic off in the call.
  */
-export function Voice({ speaking, muted = false }: { speaking: boolean; muted?: boolean }) {
+export function Voice({ speaking, muted }: { speaking: boolean; muted: boolean }) {
 	if (muted)
 		return (
 			<Badge>
 				<MicOff className="size-3.5 text-error" />
 			</Badge>
 		);
+	if (!speaking) return null;
 	return (
-		<Badge className={speaking ? "text-ink" : "text-mute"}>
+		<Badge>
 			{BAR_DELAYS.map((delay) => (
-				<Bar key={delay} delay={delay} bouncing={speaking} />
+				<Bar key={delay} delay={delay} />
 			))}
 		</Badge>
 	);
 }
 
 /** A small circle in the tile's top end corner, hidden from screen readers. */
-function Badge({ className, children }: { className?: string; children: ReactNode }) {
+function Badge({ children }: { children: ReactNode }) {
 	return (
 		<span
 			aria-hidden
-			className={cx(
-				"absolute end-2 top-2 flex size-7 items-center justify-center gap-0.5 rounded-full bg-canvas/80 transition-colors duration-200",
-				className,
-			)}
+			className="absolute end-2 top-2 flex size-7 items-center justify-center gap-0.5 rounded-full bg-canvas/80 text-ink"
 		>
 			{children}
 		</span>
 	);
 }
 
-/** A dot that bounces into a bar while `bouncing`, unless the user prefers reduced motion. */
-function Bar({ delay, bouncing }: { delay: number; bouncing: boolean }) {
+/** A dot that bounces into a bar, or stays a dot if the user prefers reduced motion. */
+function Bar({ delay }: { delay: number }) {
 	return (
 		<span
-			className={cx(
-				"h-1 w-1 rounded-full bg-current motion-reduce:animate-none",
-				bouncing ? "animate-speak" : "",
-			)}
+			className="h-1 w-1 animate-speak rounded-full bg-current motion-reduce:animate-none"
 			style={{ animationDelay: `${delay}s` }}
 		/>
 	);

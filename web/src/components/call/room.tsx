@@ -1,6 +1,11 @@
 "use client";
 
-import { RoomAudioRenderer, useAgent, useSessionContext } from "@livekit/components-react";
+import {
+	RoomAudioRenderer,
+	useAgent,
+	useLocalParticipant,
+	useSessionContext,
+} from "@livekit/components-react";
 import type { InterviewEndReason, InterviewProgress } from "@xhire/common";
 import { useCallback, useEffect, useState } from "react";
 
@@ -12,6 +17,7 @@ import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/micropho
 import { Pause } from "@/components/call/pause";
 import { diagnose, type Problem } from "@/components/call/problems";
 import { Topics, useInterview } from "@/components/call/progress";
+import { Recorder } from "@/components/call/recorder";
 import { Transcript } from "@/components/call/transcript";
 import { useEver } from "@/hooks/ever";
 
@@ -53,8 +59,15 @@ export function Room({
 			/>
 			<MicrophoneHelp problem={problem} close={close} />
 			<RoomAudioRenderer />
+			<PublishedRecorder />
 		</main>
 	);
+}
+
+/** The palette's mic recording, of the mic the call publishes once it does. */
+function PublishedRecorder() {
+	const { microphoneTrack } = useLocalParticipant();
+	return <Recorder microphone={microphoneTrack?.track?.mediaStreamTrack} />;
 }
 
 /**

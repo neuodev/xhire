@@ -14,6 +14,7 @@ import { chime } from "@/components/call/chime";
 import { type Tracks, usePreview, usePrompt } from "@/components/call/devices";
 import { Pickers } from "@/components/call/pickers";
 import type { Problem } from "@/components/call/problems";
+import { Recorder } from "@/components/call/recorder";
 import { Asking, Trouble } from "@/components/call/trouble";
 import { Button } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
@@ -94,10 +95,11 @@ function Ready({ title, task, room, tracks, join }: Omit<Props, "userAgent"> & {
 	return (
 		<Shell>
 			<div className="flex flex-col gap-3">
-				<Preview camera={tracks.camera} speaking={voice.speaking} />
+				<Preview camera={tracks.camera} />
 				<Pickers tracks={tracks} room={room} />
 			</div>
 			<Panel title={title} room={room} voice={voice} join={() => join(tracks)} />
+			<Recorder microphone={tracks.microphone.mediaStreamTrack} />
 		</Shell>
 	);
 }
