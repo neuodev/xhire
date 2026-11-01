@@ -59,6 +59,11 @@ export const config = {
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ELEVEN_API_KEY }),
 	),
 
+	/** OpenAI, for a call on its Realtime or Live model; read only when one runs. */
+	openai: once(() =>
+		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.OPENAI_API_KEY }),
+	),
+
 	/**
 	 * The bucket web keeps its files in, over R2's S3 API, where each call's Claude requests and
 	 * transcript are archived (archive.ts): r2dev locally (http://localhost:9100, any keys), as the

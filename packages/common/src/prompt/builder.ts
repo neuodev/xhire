@@ -4,7 +4,8 @@ import { type Renderer, render } from "@/prompt/render";
 /**
  * Declarative, typed prompts. A `section` is a body of static text under a Markdown heading,
  * with a renderer for each placeholder; `prompt` composes sections, and its input type is the
- * intersection of theirs; `variant` picks one section by a discriminator. Declarations fail
+ * intersection of theirs; `variant` picks one section by a discriminator; `section.when` renders
+ * one only when its values call for it. Declarations fail
  * early: a placeholder without a renderer, a renderer without a placeholder, an invalid
  * title, or two sections sharing a placeholder with different renderers.
  *
@@ -230,6 +231,30 @@ export function variant<
 	};
 }
 
+/**
+ * Renders the section only when `included` holds for the values, as `when` asks a question of
+ * Clef's only when it is called for (clef/builder.ts); left out, `prompt` leaves no gap for it:
+ *   prompt(identity, section.when(({ live }) => live, delegation)).render({ live: false })
+ *     → identity's text alone
+ */
+function whenIncluded<P extends object, I extends object>(
+	included: (values: P) => boolean,
+	template: PromptTemplate<I>,
+): PromptTemplate<P & I> {
+	return {
+		...template,
+		render(values) {
+			if (!included(values)) return LEFT_OUT;
+			return template.render(values);
+		},
+	};
+}
+
+/** What a section left out renders as: nothing, which `prompt` drops. */
+const LEFT_OUT = "";
+
+section.when = whenIncluded;
+
 /** A placeholder shared by several sections must use the same renderer instance in each. */
 function validateComposition(sections: readonly PromptTemplate<object>[]): void {
 	const declared = new Map<string, Renderer<unknown, unknown>>();
@@ -242,7 +267,7 @@ function validateComposition(sections: readonly PromptTemplate<object>[]): void 
 		}
 }
 
-/** Composes sections in order, separated by one blank line. */
+/** Composes sections in order, separated by one blank line, leaving out what `section.when` left out. */
 export function prompt<const S extends readonly PromptTemplate<object>[]>(
 	...sections: S
 ): Prompt<ComposedInputs<S>> {
@@ -250,7 +275,10 @@ export function prompt<const S extends readonly PromptTemplate<object>[]>(
 	return {
 		render: (...args) => {
 			const values = args.at(0) ?? {};
-			return sections.map((section) => section.render(values)).join("\n\n");
+			return sections
+				.map((section) => section.render(values))
+				.filter((text) => text !== LEFT_OUT)
+				.join("\n\n");
 		},
 		headings: headings(sections),
 	};

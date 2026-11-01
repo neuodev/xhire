@@ -56,6 +56,7 @@ function FillCommand({ article, ...editing }: Editing & { article: SampleArticle
 	const t = useTranslations("commands");
 	useCommand({
 		id: `fill-post-${article.slug}`,
+		section: "fill",
 		label: t("fillPost", { title: article.title }),
 		run: async () => editing.onFilled(await fillPost({ ...editing, article })),
 	});

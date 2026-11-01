@@ -49,7 +49,12 @@ const VIEWS: View[] = ["messages", "request", "events"];
 function Panel({ sessionId }: { sessionId: string }) {
 	const t = useTranslations("inspect.session");
 	const [open, setOpen] = useState(false);
-	useCommand({ id: "inspect-agent-session", label: t("command"), run: () => setOpen(true) });
+	useCommand({
+		id: "inspect-agent-session",
+		section: "inspect",
+		label: t("command"),
+		run: () => setOpen(true),
+	});
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
 			<Dialog.Portal>

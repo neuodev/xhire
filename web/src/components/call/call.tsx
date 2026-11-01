@@ -1,8 +1,14 @@
 "use client";
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
-import { type CallTask, type InterviewProgress, safePromise } from "@xhire/common";
-import { Room as LiveKitRoom, type RoomOptions, TokenSource } from "livekit-client";
+import {
+	type CallTask,
+	type InterviewProgress,
+	safePromise,
+	type VoiceOption,
+	type VoiceSetup,
+} from "@xhire/common";
+import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -11,7 +17,11 @@ import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
 import { Lobby } from "@/components/call/lobby";
 import { Room } from "@/components/call/room";
+import { joinTokens } from "@/components/call/tokens";
 import { Button, ButtonLink } from "@/components/common/button";
+import { VoiceCommands } from "@/components/dev/voice";
+import { useLatest } from "@/hooks/latest";
+import { useVoiceSetup } from "@/hooks/setup";
 import type { Connection } from "@/server/livekit";
 
 /**
@@ -49,17 +59,20 @@ export function Call({
 	userAgent,
 }: {
 	task: CallTask;
-	connect: () => Promise<Connection>;
+	connect: (voice: VoiceSetup) => Promise<Connection>;
 	title: string;
 	progress: InterviewProgress | null;
 	back: string;
 	userAgent: string | null;
 }) {
+	/** What the call talks through: the default, unless development's palette picks another. */
+	const [voice, setVoice] = useVoiceSetup();
+	const voiceNow = useLatest(voice);
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
-	// start a new session and end the call.
-	const [tokenSource] = useState(() => TokenSource.literal(() => connect()));
+	// start a new session and end the call. It reads the voice when it joins, not when it was made.
+	const [tokens] = useState(() => joinTokens(() => connect(voiceNow.current.setup)));
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
-	const session = useSession(tokenSource, { room });
+	const session = useSession(tokens.source, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
 	const router = useRouter();
@@ -76,6 +89,7 @@ export function Call({
 		setStage("in-call");
 		joinedAt.current = Date.now();
 		const { localParticipant } = session.room;
+		tokens.arm();
 		const joined = await safePromise(
 			Promise.all([
 				session.start({ tracks: {} }),
@@ -84,6 +98,7 @@ export function Call({
 			]),
 		);
 		if (joined.succeeded()) return track("call-joined", { task });
+		tokens.disarm();
 		await session.end();
 		camera.stop();
 		microphone.stop();
@@ -130,6 +145,8 @@ export function Call({
 				end={end}
 				leave={leave}
 				rejoin={() => setStage("lobby")}
+				voice={voice}
+				pickVoice={setVoice}
 			/>
 		</div>
 	);
@@ -148,6 +165,8 @@ function Screen({
 	end,
 	leave,
 	rejoin,
+	voice,
+	pickVoice,
 }: {
 	stage: Stage;
 	session: UseSessionReturn;
@@ -160,6 +179,8 @@ function Screen({
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
 	rejoin: () => void;
+	voice: VoiceOption;
+	pickVoice: (voice: VoiceOption) => void;
 }) {
 	const t = useTranslations("call");
 	if (stage === "in-call")
@@ -171,7 +192,10 @@ function Screen({
 	if (stage === "finished") return <Finished back={back} />;
 	if (stage === "lobby")
 		return (
-			<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
+			<>
+				<VoiceCommands voice={voice} pick={pickVoice} />
+				<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
+			</>
 		);
 	if (stage === "paused")
 		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;

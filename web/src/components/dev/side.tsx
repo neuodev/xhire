@@ -41,6 +41,7 @@ function Command({ target }: { target: Side }) {
 	const other = otherSide(target);
 	useCommand({
 		id: `view-as-${other}`,
+		section: "account",
 		label: t(LABELS[other]),
 		run: async () => signOut({ redirectUrl: await signInUrl(target) }),
 	});

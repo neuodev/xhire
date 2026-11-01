@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AgentMetadataSchema } from "@/agent";
+import { DEFAULT_VOICE } from "@/voice";
 
 const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
 
@@ -9,11 +10,14 @@ const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 /** A candidate named Sara, as their Clerk account has it. */
 const candidate = { name: "Sara" };
 
+/** The call on what every call runs on by default. */
+const voice = DEFAULT_VOICE.setup;
+
 describe("AgentMetadataSchema", () => {
 	it.each(["screening-interview", "technical-interview"] as const)(
 		"accepts a %s, with the interview it holds",
 		(task) => {
-			const call = { task, applicationId, interviewId, locale: "en", candidate };
+			const call = { task, applicationId, interviewId, locale: "en", voice, candidate };
 			expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
 			const { interviewId: _, ...uninvited } = call;
@@ -27,6 +31,7 @@ describe("AgentMetadataSchema", () => {
 			applicationId,
 			interviewId,
 			locale: "ar",
+			voice,
 			candidate: { name: null },
 		};
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
@@ -38,6 +43,7 @@ describe("AgentMetadataSchema", () => {
 			applicationId,
 			interviewId,
 			locale: "ar",
+			voice,
 			candidate,
 		};
 		const { applicationId: _, ...anonymous } = call;
@@ -58,6 +64,7 @@ describe("AgentMetadataSchema", () => {
 			applicationId,
 			interviewId,
 			locale: "ar",
+			voice,
 			candidate,
 		};
 		const { candidate: _, ...nameless } = call;

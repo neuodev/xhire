@@ -834,6 +834,14 @@
 	},
 	"commands": {
 		"title": "Commands",
+		"sections": {
+			"interview": "Interview",
+			"inspect": "Inspect",
+			"move": "Move the application",
+			"fill": "Fill",
+			"preferences": "Preferences",
+			"account": "Account"
+		},
 		"search": "Search commands",
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
@@ -1145,6 +1153,15 @@
 		"cameraOn": "Turn on camera",
 		"captionsOff": "Hide captions",
 		"captionsOn": "Show captions",
+		"voice": "Interview on {setup}",
+		"voiceCurrent": "Interview on {setup} (current)",
+		"voiceOptions": "Voice",
+		"voiceOptionCurrent": "{voice} (current)",
+		"voiceGenders": {
+			"male": "Male",
+			"female": "Female",
+			"unknown": "Not yet known"
+		},
 		"leave": "Leave call",
 		"leaveConfirm": {
 			"title": "Leave the call?",

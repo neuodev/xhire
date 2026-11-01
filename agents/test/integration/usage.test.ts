@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { removeApplication, type Seeded, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { OrgIdSchema } from "@xhire/common";
+import { OrgIdSchema, VOICE_MODELS } from "@xhire/common";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
@@ -102,7 +102,7 @@ describe("usageRow", () => {
 			applicationId: "0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c",
 		};
 		const row = (metric: metrics.AgentMetrics) =>
-			usageRow({ charged, task: "screening-interview", metric });
+			usageRow({ charged, task: "screening-interview", metric, models: VOICE_MODELS });
 		const { cacheCreationTokens: _, ...unreported } = answered;
 
 		expect(row(heard)).toMatchObject({ audioMs: 5_000, model: "elevenlabs/scribe-v2-realtime" });
@@ -148,7 +148,7 @@ describe("callUsage", () => {
 		const application = seed();
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
 		const charged = await chargedTo(application.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview" });
+		const usage = callUsage({ ctx, charged, task: "screening-interview", models: VOICE_MODELS });
 
 		usage(heard);
 		usage(turned);
@@ -175,6 +175,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...charged, jobId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" },
 			task: "technical-interview",
+			models: VOICE_MODELS,
 		});
 
 		usage(said);
