@@ -96,6 +96,11 @@ workspace needs its own entry in the root `package.json` scripts.
   `{ oldText, newText, replaceAll: true }`. When one word can't say it, nest the fields that
   share a word under it: `{ instructions: { md, html } }`, not
   `{ instructionsMd, instructionsHtml }`.
+- Name variables and functions by these rules, unless breaking one is clearly better. Scope
+  first: nest under an object, module or folder instead of adding a prefix, so the name stays
+  short: `parent.child`, not `parentChild`. Keep siblings consistent: related names follow one
+  pattern, so renaming one means renaming the rest.
+- Assets such as SVGs live in their own files, not inline in the code.
 
 ## Temporal
 
