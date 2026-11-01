@@ -95,6 +95,57 @@ export function seededApplication(file: string): Seeded {
 	return seeded;
 }
 
+/** The question a seeded technical interview asks, its solution written to be found if it leaks. */
+export const QUESTION = {
+	title: "Two Sum",
+	difficulty: "easy",
+	statement: "Return the indices of the two numbers that add up to the target.",
+	solution: "THE-SOLUTION: keep each number's index in a hash map.",
+};
+
+/** How long a seeded invitation stays open, in ms: any span above 0. */
+const INVITATION_MS = 1_000;
+
+/** A new application invited to its technical interview, its job asking no question yet. */
+export function seededInvitation(file: string): Seeded & { interviewId: string } {
+	const seeded = seededApplication(file);
+	const interviewId = randomUUID();
+	const now = Date.now();
+	const sqlite = new DatabaseSync(file);
+	sqlite
+		.prepare(
+			"INSERT INTO interviews (id, application_id, kind, status, plan, invited_at, expires_at) VALUES (?, ?, 'technical', 'invited', 'plan.json', ?, ?)",
+		)
+		.run(interviewId, seeded.applicationId, now, now + INVITATION_MS);
+	sqlite.close();
+	return { ...seeded, interviewId };
+}
+
+/** A new application invited to its technical interview, its job asking QUESTION. */
+export function seededInterview(file: string): Seeded & { interviewId: string } {
+	const seeded = seededInvitation(file);
+	const questionId = randomUUID();
+	const now = Date.now();
+	const sqlite = new DatabaseSync(file);
+	sqlite
+		.prepare(
+			"INSERT INTO questions (id, source, source_id, status, title, difficulty, tags, statement, solution, created_at, updated_at) VALUES (?, 'custom', ?, 'published', ?, ?, '[]', ?, ?, ?, ?)",
+		)
+		.run(
+			questionId,
+			questionId,
+			QUESTION.title,
+			QUESTION.difficulty,
+			QUESTION.statement,
+			QUESTION.solution,
+			now,
+			now,
+		);
+	sqlite.prepare("UPDATE jobs SET question_id = ? WHERE id = ?").run(questionId, seeded.jobId);
+	sqlite.close();
+	return seeded;
+}
+
 /**
  * Takes a seeded application out of the SQLite `file` again, with everything written against it
  * (its costs) and everything it was made with (its job, candidate and CV), in an order the
