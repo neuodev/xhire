@@ -318,8 +318,12 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 					reason,
 				});
 				await tell(room, { kind: "ended", reason });
-				// Closes once the goodbye has been said.
-				ctx.session.shutdown({ drain: true });
+				/**
+				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
+				 * turn to play out, and the turn waits for this tool, so LiveKit throws
+				 * SpeechHandleCircularWaitError.
+				 */
+				ctx.speechHandle.addDoneCallback(() => ctx.session.shutdown({ drain: true }));
 				return { ended: true };
 			},
 		}),

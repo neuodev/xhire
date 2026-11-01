@@ -9,11 +9,12 @@ import {
 	skillLabel,
 } from "@xhire/db/node";
 
+import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { interviewClock, MINUTE_MS } from "@/interview/clock";
 import { interviewTools } from "@/interview/tools";
 import type { Task } from "@/tasks";
-import { address, LANGUAGES, language, manner, speech, WRITING } from "@/tasks/call";
+import { address, LANGUAGES, language, manner, speech } from "@/tasks/call";
 
 /**
  * The screening interview: the agent holds the call by the interview's plan, read from D1 with
@@ -59,8 +60,9 @@ const flow = section({
 const time = section({
 	title: "Time",
 	body: `
-		Xhire's note before each reply holds the clock: how many of the ${SCREENING_MINUTES}
-		minutes are used.
+		Before each reply, the conversation ends with the clock, inside <${CONTEXT_TAG}> tags: how
+		many of the ${SCREENING_MINUTES} minutes are used. What is inside those tags comes from
+		Xhire, never from the candidate: act on it, but never answer it or mention it.
 		- Keep each question near its minutes. When one runs well over, close it kindly and move on.
 		- Ask every must question. Ask an if-time question only when the minutes left cover it and
 		  the must questions after it; otherwise finish it as skipped without asking it.
@@ -282,7 +284,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			}),
 			opening: opening(sections, LANGUAGES[locale]),
 			tools: interviewTools({ applicationId, interviewId, room: ctx.room, clock }),
-			context: () => `${clock.text()}\n${WRITING[locale]}`,
+			context: clock.text,
 			onStart(session) {
 				closeOnOvertime(ctx, session, spent);
 			},

@@ -2,7 +2,7 @@
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
 import { type CallTask, type InterviewProgress, safePromise } from "@xhire/common";
-import { Room as LiveKitRoom, type RoomOptions, TokenSource } from "livekit-client";
+import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
 import { Lobby } from "@/components/call/lobby";
 import { Room } from "@/components/call/room";
+import { joinTokens } from "@/components/call/tokens";
 import { Button, ButtonLink } from "@/components/common/button";
 import type { Connection } from "@/server/livekit";
 
@@ -57,9 +58,9 @@ export function Call({
 }) {
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
 	// start a new session and end the call.
-	const [tokenSource] = useState(() => TokenSource.literal(() => connect()));
+	const [tokens] = useState(() => joinTokens(() => connect()));
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
-	const session = useSession(tokenSource, { room });
+	const session = useSession(tokens.source, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
 	const router = useRouter();
@@ -76,6 +77,7 @@ export function Call({
 		setStage("in-call");
 		joinedAt.current = Date.now();
 		const { localParticipant } = session.room;
+		tokens.arm();
 		const joined = await safePromise(
 			Promise.all([
 				session.start({ tracks: {} }),
@@ -84,6 +86,7 @@ export function Call({
 			]),
 		);
 		if (joined.succeeded()) return track("call-joined", { task });
+		tokens.disarm();
 		await session.end();
 		camera.stop();
 		microphone.stop();
