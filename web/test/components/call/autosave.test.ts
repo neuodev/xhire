@@ -1,12 +1,14 @@
 import type { Code } from "@xhire/db/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Autosave, PAUSE_MS, SAVE_MS } from "@/components/call/autosave";
+import { Autosave, type Drafts, PAUSE_MS, SAVE_MS } from "@/components/call/autosave";
 import type { Kept } from "@/server/code";
 
 /** The key the code is stored under, what the server has, and code the candidate types. */
 const KEY = "interview-code:1";
-const SAVED: Code = { language: "python", code: "" };
+const GO: Code = { language: "go", code: "func twoSum() {}" };
+const SAVED: Drafts = { language: "python", code: { python: "", go: GO.code } };
+const EMPTY: Code = { language: "python", code: "" };
 const TWO_SUM: Code = { language: "python", code: "def two_sum(nums):" };
 const TARGET: Code = { language: "python", code: "def two_sum(nums, target):" };
 
@@ -42,7 +44,7 @@ describe("Autosave", () => {
 		code.change(TWO_SUM);
 		await vi.advanceTimersByTimeAsync(PAUSE_MS - 1);
 		code.change(TARGET);
-		expect(store.getItem(KEY)).toBe(JSON.stringify(TARGET));
+		expect(store.getItem(KEY)).toBe(JSON.stringify([TARGET]));
 		await vi.advanceTimersByTimeAsync(PAUSE_MS);
 
 		expect(sent.snapshot.mock.calls).toEqual([[TARGET]]);
@@ -68,7 +70,7 @@ describe("Autosave", () => {
 
 	it("starts from code a reload left unsaved, and snapshots it at once", async () => {
 		const sent = server();
-		const code = autosave(sent, memoryStore({ [KEY]: JSON.stringify(TWO_SUM) }));
+		const code = autosave(sent, memoryStore({ [KEY]: JSON.stringify([TWO_SUM]) }));
 
 		expect(code.code).toEqual(TWO_SUM);
 		code.start();
@@ -79,9 +81,9 @@ describe("Autosave", () => {
 	it("starts from the server's code when the store has none, or none it can read", async () => {
 		const sent = server();
 
-		expect(autosave(sent).code).toEqual(SAVED);
-		expect(autosave(sent, memoryStore({ [KEY]: "{" })).code).toEqual(SAVED);
-		expect(new Autosave({ ...sent, store: null, key: KEY, saved: SAVED }).code).toEqual(SAVED);
+		expect(autosave(sent).code).toEqual(EMPTY);
+		expect(autosave(sent, memoryStore({ [KEY]: "{" })).code).toEqual(EMPTY);
+		expect(new Autosave({ ...sent, store: null, key: KEY, saved: SAVED }).code).toEqual(EMPTY);
 		autosave(sent).start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(sent.snapshot).not.toHaveBeenCalled();
@@ -96,10 +98,50 @@ describe("Autosave", () => {
 
 		code.change(TWO_SUM);
 		await vi.advanceTimersByTimeAsync(PAUSE_MS);
-		expect(store.getItem(KEY)).toBe(JSON.stringify(TWO_SUM));
+		expect(store.getItem(KEY)).toBe(JSON.stringify([TWO_SUM]));
 		await vi.advanceTimersByTimeAsync(SAVE_MS);
 
 		expect(sent.save.mock.calls).toEqual([[TWO_SUM]]);
+		expect(store.getItem(KEY)).toBeNull();
+	});
+
+	it("restores what each language holds: its code as left, else its template, else nothing", () => {
+		const code = autosave();
+
+		code.change(TWO_SUM);
+		code.change(code.codeIn("go"));
+
+		expect(code.code).toEqual(GO);
+		expect(code.codeIn("python")).toEqual(TWO_SUM);
+		expect(code.codeIn("ruby")).toEqual({ language: "ruby", code: "" });
+	});
+
+	it("snapshots the code a language is left with, ahead of the language moved to", async () => {
+		const sent = server();
+		const code = autosave(sent);
+
+		code.change(TWO_SUM);
+		code.change(GO);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(sent.snapshot.mock.calls).toEqual([[TWO_SUM]]);
+		await vi.advanceTimersByTimeAsync(PAUSE_MS);
+
+		expect(sent.snapshot.mock.calls).toEqual([[TWO_SUM], [GO]]);
+	});
+
+	it("keeps every language a reload left unsaved, saving the others ahead of the open one", async () => {
+		const sent = server();
+		const store = memoryStore({ [KEY]: JSON.stringify([TWO_SUM, GO]) });
+		const code = autosave(sent, store);
+
+		expect(code.code).toEqual(GO);
+		expect(code.codeIn("python")).toEqual(TWO_SUM);
+		code.start();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(sent.save.mock.calls).toEqual([[TWO_SUM]]);
+		expect(sent.snapshot.mock.calls).toEqual([[GO]]);
+		expect(sent.save).toHaveBeenCalledBefore(sent.snapshot);
 		expect(store.getItem(KEY)).toBeNull();
 	});
 

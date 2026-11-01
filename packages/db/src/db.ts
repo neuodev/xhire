@@ -560,7 +560,7 @@ export type Tables = {
 		/** When it was evaluated, in milliseconds. */
 		createdAt: number;
 	};
-	/** A candidate's code in their technical interview, as it is now (0050_interview_code.sql). */
+	/** A candidate's code in their technical interview, per language (0050_interview_code.sql). */
 	interviewCode: {
 		/** The interview (interviews). */
 		interviewId: string;

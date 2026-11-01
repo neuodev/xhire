@@ -170,13 +170,12 @@ describe("Questions.ofApplication", () => {
 	});
 });
 
-describe("Questions.template", () => {
-	it("opens the job's copy with the template of the one of ours it is based on", async () => {
+describe("Questions.templates", () => {
+	it("opens the job's copy with the templates of the one of ours it is based on", async () => {
 		const { applicationId } = await application();
 
-		expect(await questions.template(applicationId, "python")).toBe(newQuestion().templates.python);
-		expect(await questions.template(applicationId, "go")).toBeNull();
-		expect(await questions.template(crypto.randomUUID(), "python")).toBeNull();
+		expect(await questions.templates(applicationId)).toEqual(newQuestion().templates);
+		expect(await questions.templates(crypto.randomUUID())).toEqual({});
 	});
 });
 

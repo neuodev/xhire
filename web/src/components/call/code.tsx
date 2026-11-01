@@ -60,7 +60,7 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 		const picked = CodeSchema.shape.language.safeParse(value);
 		if (!picked.success || picked.data === language) return;
 		track("code-language-changed", { language: picked.data });
-		const opened = { language: picked.data, code: code.code };
+		const opened = autosave.codeIn(picked.data);
 		autosave.change(opened);
 		setCode(opened);
 	}

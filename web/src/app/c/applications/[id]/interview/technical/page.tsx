@@ -1,5 +1,5 @@
 import { route } from "@xhire/common";
-import { type Code, skillLabel } from "@xhire/db/schemas";
+import { type InterviewCode, type QuestionTemplates, skillLabel } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -9,11 +9,13 @@ import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { callProgress } from "@/components/applications/timeline";
+import type { Drafts } from "@/components/call/autosave";
 import { Closed } from "@/components/call/closed";
 import { Question } from "@/components/call/question";
 import { TechnicalCall } from "@/components/call/technical";
 import { startingLanguage } from "@/editor/code";
 
+/** The page's title, as the tab shows it. */
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("interviews");
 	return { title: t("technical") };
@@ -21,8 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The technical interview: a live video interview with our agent, the job's question beside the
- * candidate's code, held while its invitation is open (server/calls.ts checks again). The code
- * comes back as it was saved, or starts from the question's template (startingCode).
+ * candidate's code, held while its invitation is open (server/calls.ts checks again). Each
+ * language's code comes back as it was saved, or starts from the question's template (draftsOf).
  * Otherwise, why it cannot be held, and the way back to the application.
  */
 export default async function TechnicalPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,17 +40,18 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 	if (call.standing !== "open") return <Closed kind="technical" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
 	if (interview === null) notFound();
-	const [question, code, skills, t] = await Promise.all([
+	const [question, codes, templates, skills, t] = await Promise.all([
 		models.questions.ofApplication(id),
-		models.interviews.code(interview.id),
+		models.interviews.codes(interview.id),
+		models.questions.templates(id),
 		models.jobs.skills(application.job.id),
 		getTranslations("interviews"),
 	]);
 	// A job is published only with its question (PUBLISH_FIELDS).
 	if (question === null) throw new Error(`The job of application ${id} asks no question`);
-	const saved = await startingCode(
-		id,
-		code,
+	const saved = draftsOf(
+		codes,
+		templates,
 		skills.map((skill) => skillLabel(skill, "en")),
 	);
 	return (
@@ -65,19 +68,18 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 }
 
 /**
- * The code the editor opens with: as last saved, or, while none is typed, the question's template
- * in the saved language, else the one the job's skills name first; empty without a template.
- *   saved "print(1)" → it;  saved C++, empty → C++'s template;  none, skills ["Go"] → Go's
+ * The code the editor opens with: each language as last saved, or, while none is typed, its
+ * template; open in the language saved last, else the one the job's skills name first.
+ *   saved Python "print(1)" → it, other languages their templates
+ *   saved C++, empty → C++'s template, open in C++;  none, skills ["Go"] → open in Go
  */
-async function startingCode(
-	applicationId: string,
-	saved: Code | null,
-	skills: string[],
-): Promise<Code> {
-	if (saved !== null && saved.code.trim() !== "")
-		return { language: saved.language, code: saved.code };
-	const language = saved === null ? startingLanguage(skills) : saved.language;
-	const template = await models.questions.template(applicationId, language);
-	if (template === null) return { language, code: "" };
-	return { language, code: template };
+function draftsOf(codes: InterviewCode[], templates: QuestionTemplates, skills: string[]): Drafts {
+	const typed = codes.filter((saved) => saved.code.trim() !== "");
+	return {
+		language: codes.at(0)?.language ?? startingLanguage(skills),
+		code: {
+			...templates,
+			...Object.fromEntries(typed.map((saved) => [saved.language, saved.code])),
+		},
+	};
 }

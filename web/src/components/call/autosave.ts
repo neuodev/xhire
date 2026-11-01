@@ -1,16 +1,20 @@
-import { safe, safeAsync } from "@xhire/common";
+import { type CodeLanguage, safe, safeAsync } from "@xhire/common";
 import { type Code, CodeSchema } from "@xhire/db/schemas";
+import { z } from "zod";
 
 import type { Kept } from "@/server/code";
 
 /**
- * The technical interview's code, kept as the candidate types it, so nothing typed is lost:
- * - a snapshot once they pause typing for PAUSE_MS, the moments the call is judged by;
+ * The technical interview's code, kept per language as the candidate types it, so nothing typed
+ * is lost and switching back to a language restores its code:
+ * - a snapshot once they pause typing for PAUSE_MS or leave the language, the moments the call is
+ *   judged by;
  * - saved every SAVE_MS while it changes, and when they leave the page;
  * - in the browser's storage until the server has it, so a reload or a lost connection keeps it.
  *
- * Requests go one at a time, so they land in the order sent. A failed one is retried by the next
- * save. Once the server says the interview is closed, nothing more is sent.
+ * Requests go one at a time, so they land in the order sent, and the language saved last is the
+ * one open when the candidate comes back. A failed one is retried by the next save. Once the
+ * server says the interview is closed, nothing more is sent.
  */
 
 /** How long typing must stop before a snapshot, in ms. */
@@ -19,6 +23,9 @@ export const PAUSE_MS = 5_000;
 /** How often code that changed is saved while typing goes on, in ms. */
 export const SAVE_MS = 30_000;
 
+/** The code the editor opens with: the language open, and the code each language holds. */
+export type Drafts = { language: CodeLanguage; code: Partial<Record<CodeLanguage, string>> };
+
 /** Sends the code to the server (server/code.ts). */
 type Send = (code: Code) => Promise<Kept>;
 
@@ -26,10 +33,12 @@ type Send = (code: Code) => Promise<Kept>;
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export class Autosave {
-	/** The code as it is now, which the editor starts from each time it mounts. */
+	/** The code open, which the editor starts from each time it mounts. */
 	code: Code;
-	/** Whether the code changed since the server last kept it. */
-	private dirty: boolean;
+	/** The code each language holds. */
+	private readonly drafts: Drafts["code"];
+	/** The code the server doesn't have yet, per language, the latest change last. */
+	private readonly unsaved: Map<CodeLanguage, Code>;
 	/** Whether the interview is closed, keeping no more. */
 	private closed = false;
 	/** The snapshot waiting for typing to stop; null while none is. */
@@ -41,7 +50,7 @@ export class Autosave {
 
 	/**
 	 * Starts from code left unsaved in `store` under `key` (a reload before it reached the
-	 * server), else from what the server has (`saved`). `store` is null on the server.
+	 * server), over what the server has (`saved`). `store` is null on the server.
 	 */
 	constructor(
 		private readonly options: {
@@ -49,12 +58,20 @@ export class Autosave {
 			snapshot: Send;
 			store: Store | null;
 			key: string;
-			saved: Code;
+			saved: Drafts;
 		},
 	) {
 		const unsaved = read(options.store, options.key);
-		this.code = unsaved ?? options.saved;
-		this.dirty = unsaved !== null;
+		this.unsaved = new Map(unsaved.map((code) => [code.language, code]));
+		this.drafts = { ...options.saved.code };
+		for (const code of unsaved) this.drafts[code.language] = code.code;
+		this.code = unsaved.at(-1) ?? this.codeIn(options.saved.language);
+	}
+
+	/** The code `language` holds; empty when it holds none, as a question without its template. */
+	codeIn(language: CodeLanguage): Code {
+		const code = this.drafts[language];
+		return { language, code: code === undefined ? "" : code };
 	}
 
 	/**
@@ -62,7 +79,7 @@ export class Autosave {
 	 * Returns how to stop, which keeps what is left (leave).
 	 */
 	start(): () => void {
-		if (this.dirty) this.snapshot();
+		if (this.unsaved.size > 0) this.snapshot();
 		const timer = setInterval(() => this.flush(), SAVE_MS);
 		return () => {
 			clearInterval(timer);
@@ -78,11 +95,17 @@ export class Autosave {
 		};
 	}
 
-	/** The candidate changed the code: in the store at once, snapshotted once they pause. */
+	/**
+	 * The candidate changed the code: in the store at once, snapshotted once they pause. Moving to
+	 * another language, the snapshot waiting on the one they leave goes first.
+	 */
 	change(code: Code): void {
+		if (this.pause !== null && code.language !== this.code.language) this.snapshot();
 		this.code = code;
-		this.dirty = true;
-		safe(() => this.options.store?.setItem(this.options.key, JSON.stringify(code)));
+		this.drafts[code.language] = code.code;
+		this.unsaved.delete(code.language);
+		this.unsaved.set(code.language, code);
+		this.store();
 		if (this.pause !== null) clearTimeout(this.pause);
 		this.pause = setTimeout(() => this.snapshot(), PAUSE_MS);
 	}
@@ -93,47 +116,61 @@ export class Autosave {
 		else this.snapshot();
 	}
 
-	/** Saves the code if it changed since the server last kept it. */
+	/** Saves each language's code that changed since the server last kept it. */
 	private flush(): void {
-		if (this.dirty) this.send(this.options.save);
+		for (const code of this.unsaved.values()) this.send(this.options.save, code);
 	}
 
-	/** Keeps the code as a snapshot, now: no snapshot waits for a pause any more. */
+	/**
+	 * Keeps the open code as a snapshot, now, after any other language's left unsaved: no snapshot
+	 * waits for a pause any more.
+	 */
 	private snapshot(): void {
 		if (this.pause !== null) clearTimeout(this.pause);
 		this.pause = null;
 		this.listener?.(this.code);
-		this.send(this.options.snapshot);
+		for (const code of this.unsaved.values())
+			if (code.language !== this.code.language) this.send(this.options.save, code);
+		this.send(this.options.snapshot, this.code);
 	}
 
 	/**
-	 * Sends the code once the requests before it are done. Once kept, and unchanged since, it is
-	 * no longer dirty and leaves the store; closed, nothing more is sent or stored.
+	 * Sends the code once the requests before it are done. Once kept, and unchanged since, it
+	 * leaves the unsaved; closed, nothing more is sent or stored.
 	 */
-	private send(send: Send): void {
-		const code = this.code;
+	private send(send: Send, code: Code): void {
 		this.queue = this.queue.then(async () => {
-			if (this.closed) return this.forget();
+			if (this.closed) return this.forget(code);
 			const sent = await safeAsync(() => send(code));
 			if (sent.errored()) return;
 			this.closed = sent.unwrap() === "closed";
-			if (this.closed || this.code === code) this.forget();
+			this.forget(code);
 		});
 	}
 
-	/** Nothing is left to send: the store drops its copy. */
-	private forget(): void {
-		this.dirty = false;
-		safe(() => this.options.store?.removeItem(this.options.key));
+	/** Nothing is left to send for `code`, or at all once closed. */
+	private forget(code: Code): void {
+		if (this.closed) this.unsaved.clear();
+		else if (this.unsaved.get(code.language) === code) this.unsaved.delete(code.language);
+		this.store();
+	}
+
+	/** Keeps what is unsaved in the store, which holds nothing once all of it is saved. */
+	private store(): void {
+		if (this.unsaved.size === 0) safe(() => this.options.store?.removeItem(this.options.key));
+		else
+			safe(() =>
+				this.options.store?.setItem(this.options.key, JSON.stringify([...this.unsaved.values()])),
+			);
 	}
 }
 
-/** The code `store` keeps under `key`; null for none, or one it can't read. */
-function read(store: Store | null, key: string): Code | null {
-	if (store === null) return null;
+/** The code `store` keeps under `key`; none for none, or for what it can't read. */
+function read(store: Store | null, key: string): Code[] {
+	if (store === null) return [];
 	const kept = safe(() => {
 		const text = store.getItem(key);
-		return text === null ? null : CodeSchema.parse(JSON.parse(text));
+		return text === null ? [] : z.array(CodeSchema).parse(JSON.parse(text));
 	});
-	return kept.succeeded() ? kept.unwrap() : null;
+	return kept.succeeded() ? kept.unwrap() : [];
 }

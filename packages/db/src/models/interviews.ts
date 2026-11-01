@@ -267,22 +267,28 @@ export class Interviews {
 	}
 
 	/**
-	 * Saves the interview's code, unless the code already saved is newer. The caller checks the
-	 * interview is open and stamps the time when it saves.
+	 * Saves the interview's code in its language, unless that language's code already saved is
+	 * newer. The caller checks the interview is open and stamps the time when it saves.
 	 */
 	async saveCode(saved: InterviewCode): Promise<void> {
 		await upsertCode(InterviewCodeSchema.parse(saved)).execute();
 	}
 
-	/** The interview's code as last saved; null before the candidate typed any. */
+	/** The code in the language open, the one saved last; null before the candidate typed any. */
 	async code(interviewId: string): Promise<InterviewCode | null> {
-		const row = await db
+		const codes = await this.codes(interviewId);
+		return codes.at(0) ?? null;
+	}
+
+	/** The interview's code in each language, the one saved last first. */
+	async codes(interviewId: string): Promise<InterviewCode[]> {
+		const rows = await db
 			.selectFrom("interviewCode")
 			.selectAll()
 			.where("interviewId", "=", z.uuid().parse(interviewId))
-			.executeTakeFirst();
-		if (row === undefined) return null;
-		return InterviewCodeSchema.parse(row);
+			.orderBy("savedAt", "desc")
+			.execute();
+		return rows.map((row) => InterviewCodeSchema.parse(row));
 	}
 
 	/**
@@ -380,9 +386,8 @@ function upsertCode(row: InterviewCode) {
 		.values(row)
 		.onConflict((conflict) =>
 			conflict
-				.column("interviewId")
+				.columns(["interviewId", "language"])
 				.doUpdateSet((eb) => ({
-					language: eb.ref("excluded.language"),
 					code: eb.ref("excluded.code"),
 					savedAt: eb.ref("excluded.savedAt"),
 				}))

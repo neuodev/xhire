@@ -5,7 +5,7 @@
  * included, in models/questions/curated.ts.
  */
 
-import { CODE_LANGUAGES, type CodeLanguage, type OrgId } from "@xhire/common";
+import { CODE_LANGUAGES, type OrgId } from "@xhire/common";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -259,11 +259,11 @@ export class Questions {
 	}
 
 	/**
-	 * The code the application's question opens with in `language`; null for none. A company's
-	 * copy, as a published job asks, takes the template of the one of ours it is based on.
+	 * The code the application's question opens with, by language. A company's copy, as a published
+	 * job asks, takes the templates of the one of ours it is based on.
 	 */
-	async template(applicationId: string, language: CodeLanguage): Promise<string | null> {
-		const row = await db
+	async templates(applicationId: string): Promise<QuestionTemplates> {
+		const rows = await db
 			.selectFrom("applications")
 			.innerJoin("jobs", "jobs.id", "applications.jobId")
 			.innerJoin("questions", "questions.id", "jobs.questionId")
@@ -276,11 +276,12 @@ export class Questions {
 					),
 				),
 			)
-			.select("questionTemplates.code")
+			.select(["questionTemplates.language", "questionTemplates.code"])
 			.where("applications.id", "=", z.uuid().parse(applicationId))
-			.where("questionTemplates.language", "=", language)
-			.executeTakeFirst();
-		return row === undefined ? null : row.code;
+			.execute();
+		return QuestionTemplatesSchema.parse(
+			Object.fromEntries(rows.map((row) => [row.language, row.code])),
+		);
 	}
 
 	/**

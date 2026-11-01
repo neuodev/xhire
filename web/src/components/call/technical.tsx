@@ -1,12 +1,11 @@
 "use client";
 
 import { safe } from "@xhire/common";
-import type { Code } from "@xhire/db/schemas";
 import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { Autosave } from "@/components/call/autosave";
+import { Autosave, type Drafts } from "@/components/call/autosave";
 import { Call } from "@/components/call/call";
 import { CodeEditor } from "@/components/call/code";
 import { Pane } from "@/components/call/pane";
@@ -18,8 +17,8 @@ import { saveCode, snapshotCode } from "@/server/code";
 /**
  * The technical interview's call, as LeetCode lays out a problem: the question (rendered by the
  * page) at the start, the candidate's code beside it, over the call. The code is kept from here,
- * above the call, so it outlives a dropped call and a rejoin; `saved` is what the server has, or
- * the job's language with no code yet. `userAgent` is the request's.
+ * above the call, so it outlives a dropped call and a rejoin; `saved` is each language's code the
+ * server has, else its template. `userAgent` is the request's.
  */
 export function TechnicalCall({
 	applicationId,
@@ -32,7 +31,7 @@ export function TechnicalCall({
 }: {
 	applicationId: string;
 	interviewId: string;
-	saved: Code;
+	saved: Drafts;
 	question: ReactNode;
 	title: string;
 	back: string;
@@ -109,7 +108,7 @@ function useAutosave({
 }: {
 	applicationId: string;
 	interviewId: string;
-	saved: Code;
+	saved: Drafts;
 }): Autosave {
 	const [autosave] = useState(
 		() =>

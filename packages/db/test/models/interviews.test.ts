@@ -107,6 +107,24 @@ describe("Interviews' code", () => {
 		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 2 });
 	});
 
+	it("keeps each language's code, the one saved last open", async () => {
+		const interviewId = await technical();
+		const go = { language: "go", code: "func twoSum() {}" } as const;
+
+		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
+		await interviews.saveCode({ interviewId, ...go, savedAt: 2 });
+
+		expect(await interviews.codes(interviewId)).toEqual([
+			{ interviewId, ...go, savedAt: 2 },
+			{ interviewId, ...TWO_SUM, savedAt: 1 },
+		]);
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...go, savedAt: 2 });
+
+		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 3 });
+
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 3 });
+	});
+
 	it("takes code in SQL, which the tables leave to CodeSchema", async () => {
 		const interviewId = await technical();
 		const sql = { language: "sql", code: "SELECT name FROM employees;" } as const;
