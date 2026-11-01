@@ -65,7 +65,7 @@ it("adds the note once D1 holds code", async () => {
 		savedAt: Date.now(),
 	});
 	const plan = await technical.prepare(jobOf(room).ctx, dispatch(seeded));
-	expect(plan.context?.()).toMatch(/^The code changed \d+ seconds? ago: go, 1 line\.$/);
+	expect(plan.context?.()).toBe("The code changed since your last read.");
 });
 
 it("throws when the job asks no question", async () => {

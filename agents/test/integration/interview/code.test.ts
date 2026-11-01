@@ -12,7 +12,6 @@ import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { MINUTE_MS } from "@/interview/clock";
 import { LiveCode, liveCode, readSolution } from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
@@ -40,10 +39,7 @@ async function send(text: string): Promise<void> {
 /** Sends `code` and waits until `live` holds it, unread. */
 async function delivered(live: LiveCode, code: Code): Promise<void> {
 	await send(JSON.stringify(code));
-	const lines = code.code.split("\n").length;
-	await vi.waitFor(() => expect(live.note()).toContain(`${code.language}, ${lines} line`), {
-		timeout: ARRIVAL_MS,
-	});
+	await vi.waitFor(() => expect(live.note()).not.toBeNull(), { timeout: ARRIVAL_MS });
 }
 
 beforeAll(async () => {
@@ -62,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("over a real room", () => {
-	it("reads the code the candidate sends: whole, then its diff, then unchanged", async () => {
+	it("reads the code the candidate sends: whole, then unchanged, then whole again", async () => {
 		const live = await liveCode(agent, seededInterview(FILE).interviewId);
 		const tool = readSolution(live);
 
@@ -77,20 +73,16 @@ describe("over a real room", () => {
 		expect(await tool.execute({}, toolOptions())).toBe("unchanged since your last read");
 
 		await delivered(live, EDITED);
-		expect(await tool.execute({}, toolOptions())).toEqual({
-			language: "python",
-			diff: "-value_0 = 0\n+value_0 = 100\n value_1 = 1\n value_2 = 2",
-		});
+		expect(await tool.execute({}, toolOptions())).toEqual(EDITED);
 
 		const ruby: Code = { ...EDITED, language: "ruby" };
 		await delivered(live, ruby);
 		expect(await tool.execute({}, toolOptions())).toEqual(ruby);
 	});
 
-	it("reads code cleared, then code a whole diff would not shorten", async () => {
+	it("reads code cleared, then the code written after it", async () => {
 		const live = await liveCode(agent, seededInterview(FILE).interviewId);
-		await send(JSON.stringify({ language: "go", code: "" }));
-		await vi.waitFor(() => expect(live.note()).toContain("go, empty"), { timeout: ARRIVAL_MS });
+		await delivered(live, { language: "go", code: "" });
 		expect(live.read()).toBe("the candidate's go code is empty");
 
 		const short: Code = { language: "go", code: "a" };
@@ -111,13 +103,9 @@ describe("over a real room", () => {
 describe("from D1", () => {
 	it("starts from the code saved before the call", async () => {
 		const { interviewId } = seededInterview(FILE);
-		await models.interviews.saveCode({
-			...LONG,
-			interviewId,
-			savedAt: Date.now() - 2 * MINUTE_MS,
-		});
+		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
 		const live = await liveCode(agent, interviewId);
-		expect(live.note()).toBe("The code changed 2 minutes ago: python, 12 lines.");
+		expect(live.note()).toBe("The code changed since your last read.");
 		expect(live.read()).toEqual(LONG);
 	});
 
@@ -126,7 +114,7 @@ describe("from D1", () => {
 		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
 		const saved = await models.interviews.code(interviewId);
 		const live = new LiveCode();
-		live.receive(EDITED, Date.now());
+		live.receive(EDITED);
 		live.seed(saved);
 		expect(live.read()).toEqual(EDITED);
 	});

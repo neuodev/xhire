@@ -26,6 +26,7 @@ import {
 	type Question,
 	QuestionSchema,
 	TEMPLATES,
+	withoutTemplates,
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
 import { read, save } from "@/lib/files";
@@ -117,11 +118,7 @@ async function saveTemplates(slug: string, templates: leetcode.Template[] | null
  * A question not scraped (gone premium since) is left out, so its folder is never made for them.
  */
 async function fetchTemplates(slugs: string[]) {
-	const missing = slugs.filter(
-		(slug) =>
-			existsSync(path.join(FETCHED, slug, QUESTION)) &&
-			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
-	);
+	const missing = withoutTemplates(slugs);
 	const found = await retrying(() => leetcode.templates(missing));
 	await Promise.all(Object.entries(found).map(([slug, each]) => saveTemplates(slug, each)));
 }

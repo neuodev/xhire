@@ -293,46 +293,18 @@ export class Interviews {
 
 	/**
 	 * Keeps the code the candidate paused on as a snapshot, and saves it as the interview's code,
-	 * in one batch. Code identical to the latest snapshot moves that one's time forward instead:
-	 *
-	 *   latest "a = 1" at 5 s, then "a = 1" at 40 s → one snapshot, at 40 s
-	 *   latest "a = 1" at 5 s, then "a = 2" at 40 s → two snapshots
+	 * in one batch.
 	 */
 	async addSnapshot(snapshot: NewSnapshot): Promise<void> {
-		const { interviewId, language, code, takenAt } = NewSnapshotSchema.parse(snapshot);
-		/** The latest snapshot's id, when its code and language are these. */
-		const same = db
-			.selectFrom("interviewSnapshots")
-			.select("id")
-			.where("id", "=", latestSnapshot(interviewId))
-			.where("language", "=", language)
-			.where("code", "=", code);
+		const parsed = NewSnapshotSchema.parse(snapshot);
 		await batch([
-			/** A new snapshot, unless the latest has this code. */
-			db
-				.insertInto("interviewSnapshots")
-				.columns(["id", "interviewId", "language", "code", "takenAt"])
-				.expression(
-					db
-						.selectFrom("interviews")
-						.select((eb) => [
-							eb.val(crypto.randomUUID()).as("id"),
-							"interviews.id as interviewId",
-							eb.val(language).as("language"),
-							eb.val(code).as("code"),
-							eb.val(takenAt).as("takenAt"),
-						])
-						.where("interviews.id", "=", interviewId)
-						.where((eb) => eb.not(eb.exists(same))),
-				),
-			/** Else the latest moved forward to now. */
-			db
-				.updateTable("interviewSnapshots")
-				.set({ takenAt })
-				.where("id", "in", same)
-				.where("takenAt", "<", takenAt),
-			/** The code saved as the snapshot's. */
-			upsertCode({ interviewId, language, code, savedAt: takenAt }),
+			db.insertInto("interviewSnapshots").values({ ...parsed, id: crypto.randomUUID() }),
+			upsertCode({
+				interviewId: parsed.interviewId,
+				language: parsed.language,
+				code: parsed.code,
+				savedAt: parsed.takenAt,
+			}),
 		]);
 	}
 
@@ -393,17 +365,6 @@ function upsertCode(row: InterviewCode) {
 				}))
 				.whereRef("excluded.savedAt", ">=", "interviewCode.savedAt"),
 		);
-}
-
-/** The id of the interview's latest snapshot, as a subquery. */
-function latestSnapshot(interviewId: string) {
-	return db
-		.selectFrom("interviewSnapshots")
-		.select("id")
-		.where("interviewId", "=", interviewId)
-		.orderBy("takenAt", "desc")
-		.orderBy(rowid, "desc")
-		.limit(1);
 }
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */

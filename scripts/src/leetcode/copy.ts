@@ -10,6 +10,7 @@
  *                                  the languages we offer; what indexing reads
  */
 
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
 import { QuestionTemplatesSchema } from "@xhire/db/schemas";
@@ -31,6 +32,15 @@ export const PLAYGROUNDS = "playgrounds.json";
 
 /** The code a fetched question's editor starts with, per language; empty when it has none. */
 export const TEMPLATES = "templates.json";
+
+/** The fetched questions among these with no templates saved yet. */
+export function withoutTemplates(slugs: string[]): string[] {
+	return slugs.filter(
+		(slug) =>
+			existsSync(path.join(FETCHED, slug, QUESTION)) &&
+			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
+	);
+}
 
 /** The image file each link in a fetched question shows, by link; null for one not downloaded. */
 export const IMAGES = "images.json";

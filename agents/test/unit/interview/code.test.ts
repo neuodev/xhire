@@ -3,17 +3,19 @@ import { migratedFile, seededInterview } from "@test/db";
 import { job, textReader, toolOptions } from "@test/livekit";
 import { CODE_TOPIC } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { MINUTE_MS } from "@/interview/clock";
 import { LiveCode, liveCode, readSolution } from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
 
-/** The clock's time in these tests, in ms since the epoch: 2026-10-31 12:00 UTC. */
+/** When code is saved in these tests, in ms since the epoch: 2026-10-31 12:00 UTC. */
 const NOW = Date.UTC(2026, 9, 31, 12);
+
+/** The note while the model has not read the code. */
+const NOTE = "The code changed since your last read.";
 
 /** Twelve lines of Python. */
 const LONG: Code = {
@@ -21,13 +23,13 @@ const LONG: Code = {
 	code: Array.from({ length: 12 }, (_, line) => `value_${line} = ${line}`).join("\n"),
 };
 
-/** LONG with its first line changed, so its diff is shorter than the whole code. */
+/** LONG with its first line changed. */
 const EDITED: Code = { ...LONG, code: LONG.code.replace("value_0 = 0", "value_0 = 100") };
 
-/** LiveCode that has received `code` just now. */
+/** LiveCode that has received `code`. */
 function holding(code: Code): LiveCode {
 	const live = new LiveCode();
-	live.receive(code, NOW);
+	live.receive(code);
 	return live;
 }
 
@@ -45,11 +47,6 @@ async function listening(interviewId: string) {
 
 beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
-	vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-});
-
-afterEach(() => {
-	vi.useRealTimers();
 });
 
 describe("read", () => {
@@ -61,49 +58,18 @@ describe("read", () => {
 		expect(holding(LONG).read()).toEqual(LONG);
 	});
 
-	it("gives the diff against the last read when it is shorter than the whole code", () => {
+	it("gives the whole code again once it changes", () => {
 		const live = holding(LONG);
 		live.read();
-		live.receive(EDITED, NOW);
-		expect(live.read()).toEqual({
-			language: "python",
-			diff: "-value_0 = 0\n+value_0 = 100\n value_1 = 1\n value_2 = 2",
-		});
-	});
-
-	it("separates distant changes", () => {
-		const live = holding(LONG);
-		live.read();
-		live.receive({ ...EDITED, code: EDITED.code.replace("value_11 = 11", "value_11 = 111") }, NOW);
-		expect(live.read()).toEqual({
-			language: "python",
-			diff: [
-				"-value_0 = 0",
-				"+value_0 = 100",
-				" value_1 = 1",
-				" value_2 = 2",
-				"@@",
-				" value_9 = 9",
-				" value_10 = 10",
-				"-value_11 = 11",
-				"+value_11 = 111",
-			].join("\n"),
-		});
-	});
-
-	it("gives the whole code when the diff would be longer", () => {
-		const live = holding({ language: "python", code: "a" });
-		live.read();
-		const changed: Code = { language: "python", code: "b" };
-		live.receive(changed, NOW);
-		expect(live.read()).toEqual(changed);
+		live.receive(EDITED);
+		expect(live.read()).toEqual(EDITED);
 	});
 
 	it("gives the whole code after a language change, even with the same text", () => {
 		const live = holding(LONG);
 		live.read();
 		const ruby: Code = { ...LONG, language: "ruby" };
-		live.receive(ruby, NOW);
+		live.receive(ruby);
 		expect(live.read()).toEqual(ruby);
 	});
 
@@ -111,14 +77,14 @@ describe("read", () => {
 		const live = holding(LONG);
 		live.read();
 		expect(live.read()).toBe("unchanged since your last read");
-		live.receive({ ...LONG }, NOW);
+		live.receive({ ...LONG });
 		expect(live.read()).toBe("unchanged since your last read");
 	});
 
 	it("says the code is empty when it was cleared, whitespace included", () => {
 		const live = holding(LONG);
 		live.read();
-		live.receive({ language: "python", code: " \n\t" }, NOW);
+		live.receive({ language: "python", code: " \n\t" });
 		expect(live.read()).toBe("the candidate's python code is empty");
 	});
 
@@ -126,7 +92,7 @@ describe("read", () => {
 		const live = holding({ language: "python", code: "" });
 		live.read();
 		const written: Code = { language: "python", code: "print(1)" };
-		live.receive(written, NOW);
+		live.receive(written);
 		expect(live.read()).toEqual(written);
 	});
 });
@@ -136,58 +102,33 @@ describe("note", () => {
 		expect(new LiveCode().note()).toBeNull();
 	});
 
-	it("says how long ago the code changed, its language and its size, never the code", () => {
-		const live = holding(LONG);
-		vi.setSystemTime(NOW + 8_400);
-		expect(live.note()).toBe("The code changed 8 seconds ago: python, 12 lines.");
-	});
-
-	it("counts one of each in the singular", () => {
-		const live = holding({ language: "go", code: "package main" });
-		vi.setSystemTime(NOW + 1_000);
-		expect(live.note()).toBe("The code changed 1 second ago: go, 1 line.");
-	});
-
-	it("says minutes from a minute on", () => {
-		const live = holding(LONG);
-		vi.setSystemTime(NOW + 2 * MINUTE_MS);
-		expect(live.note()).toBe("The code changed 2 minutes ago: python, 12 lines.");
-	});
-
-	it("reads a time ahead of our clock as none", () => {
-		const live = new LiveCode();
-		live.receive(LONG, NOW + 40);
-		expect(live.note()).toBe("The code changed 0 seconds ago: python, 12 lines.");
-	});
-
-	it("says the code is empty", () => {
-		const live = holding({ language: "python", code: "" });
-		expect(live.note()).toBe("The code changed 0 seconds ago: python, empty.");
+	it("says the code changed, never the code", () => {
+		expect(holding(LONG).note()).toBe(NOTE);
 	});
 
 	it("stops once the model reads the code, and returns when it changes again", () => {
 		const live = holding(LONG);
 		live.read();
 		expect(live.note()).toBeNull();
-		live.receive(EDITED, NOW);
-		expect(live.note()).not.toBeNull();
+		live.receive(EDITED);
+		expect(live.note()).toBe(NOTE);
 	});
 
 	it("stays when the code changes back to what the model has not read", () => {
 		const live = holding(LONG);
-		live.receive(EDITED, NOW);
-		live.receive(LONG, NOW);
-		expect(live.note()).not.toBeNull();
+		live.receive(EDITED);
+		live.receive(LONG);
+		expect(live.note()).toBe(NOTE);
 	});
 });
 
 describe("seed", () => {
 	const saved = { ...LONG, interviewId: "interview", savedAt: NOW - 40_000 };
 
-	it("takes code saved before the call, with when it was saved", () => {
+	it("takes code saved before the call", () => {
 		const live = new LiveCode();
 		live.seed(saved);
-		expect(live.note()).toBe("The code changed 40 seconds ago: python, 12 lines.");
+		expect(live.note()).toBe(NOTE);
 		expect(live.read()).toEqual(LONG);
 	});
 
@@ -217,11 +158,12 @@ describe("liveCode", () => {
 		expect(live.note()).toBeNull();
 	});
 
-	it("keeps only the latest code the page sends, and when it arrived", async () => {
+	it("takes the code the page sends", async () => {
 		const { live, deliver } = await listening(seededInterview(FILE).interviewId);
-		deliver(JSON.stringify(LONG));
-		deliver(JSON.stringify({ language: "go", code: "package main" }));
-		await vi.waitFor(() => expect(live.note()).toBe("The code changed 0 seconds ago: go, 1 line."));
+		const go: Code = { language: "go", code: "package main" };
+		deliver(JSON.stringify(go));
+		await vi.waitFor(() => expect(live.note()).toBe(NOTE));
+		expect(live.read()).toEqual(go);
 	});
 
 	it.each([

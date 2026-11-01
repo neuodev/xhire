@@ -17,9 +17,7 @@ CREATE TABLE interview_code (
 	PRIMARY KEY (interview_id, language)
 ) STRICT;
 
--- interview_snapshots: the code each time the candidate paused typing. One identical to the
--- latest moves that one's taken_at forward instead, so its time is the last moment the code
--- stood so.
+-- interview_snapshots: the code each time the candidate paused typing.
 --
 --   language  code                        taken_at
 --   python    def two_sum(nums):          1761500005000

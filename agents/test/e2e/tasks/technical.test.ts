@@ -14,7 +14,6 @@ import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { MINUTE_MS } from "@/interview/clock";
 import { LiveCode, readSolution } from "@/interview/code";
 import type { Plan } from "@/tasks";
 import { technical } from "@/tasks/technical";
@@ -66,9 +65,12 @@ async function send(text: string): Promise<void> {
 	await candidate.localParticipant?.sendText(text, { topic: CODE_TOPIC });
 }
 
-/** Waits until the note before the next reply says this. */
-async function noted(plan: Plan, text: string): Promise<void> {
-	await vi.waitFor(() => expect(plan.context?.()).toContain(text), { timeout: ARRIVAL_MS });
+/** The note before the next reply while the model has not read the code. */
+const NOTE = "The code changed since your last read.";
+
+/** Waits until the note is there before the next reply. */
+async function noted(plan: Plan): Promise<void> {
+	await vi.waitFor(() => expect(plan.context?.()).toContain(NOTE), { timeout: ARRIVAL_MS });
 }
 
 beforeAll(async () => {
@@ -95,7 +97,7 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 	expect(await read()).toBe("the candidate has not written any code yet");
 
 	await send(JSON.stringify(LONG));
-	await noted(plan, "python, 12 lines.");
+	await noted(plan);
 	expect(plan.context?.()).not.toContain(LONG.code);
 	expect(await read()).toEqual(LONG);
 	expect(plan.context?.()).toBe(UNCHANGED);
@@ -107,33 +109,30 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 	expect(plan.context?.()).toBe(UNCHANGED);
 
 	await send(JSON.stringify(EDITED));
-	await noted(plan, "python, 12 lines.");
-	expect(await read()).toEqual({
-		language: "python",
-		diff: "-value_0 = 0\n+value_0 = 100\n value_1 = 1\n value_2 = 2",
-	});
+	await noted(plan);
+	expect(await read()).toEqual(EDITED);
 
 	const ruby: Code = { ...EDITED, language: "ruby" };
 	await send(JSON.stringify(ruby));
-	await noted(plan, "ruby, 12 lines.");
+	await noted(plan);
 	expect(await read()).toEqual(ruby);
 
 	await send(JSON.stringify({ language: "ruby", code: "" }));
-	await noted(plan, "ruby, empty.");
+	await noted(plan);
 	expect(await read()).toBe("the candidate's ruby code is empty");
 
 	const short: Code = { language: "ruby", code: "a" };
 	await send(JSON.stringify(short));
-	await noted(plan, "ruby, 1 line.");
+	await noted(plan);
 	expect(await read()).toEqual(short);
 
 	await models.interviews.saveCode({
 		...LONG,
 		interviewId: seeded.interviewId,
-		savedAt: Date.now() - 2 * MINUTE_MS,
+		savedAt: Date.now(),
 	});
 	const rejoined = await joining(seeded);
-	expect(rejoined.context?.()).toContain("The code changed 2 minutes ago: python, 12 lines.");
+	expect(rejoined.context?.()).toContain(NOTE);
 	expect(await reading(rejoined)()).toEqual(LONG);
 });
 
@@ -141,7 +140,7 @@ it("keeps code the page sent over code saved before the call", async () => {
 	const { interviewId } = seededInterview(FILE);
 	await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
 	const live = new LiveCode();
-	live.receive(EDITED, Date.now());
+	live.receive(EDITED);
 	live.seed(await models.interviews.code(interviewId));
 	expect(await readSolution(live).execute({}, toolOptions())).toEqual(EDITED);
 });

@@ -140,7 +140,7 @@ export type InterviewCode = z.infer<typeof InterviewCodeSchema>;
 export const InterviewSnapshotSchema = CodeSchema.extend({
 	id: z.uuid(),
 	interviewId: z.uuid(),
-	/** The last moment the code stood so. */
+	/** When the candidate paused on it. */
 	takenAt: z.number().int(),
 });
 

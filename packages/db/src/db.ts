@@ -581,7 +581,7 @@ export type Tables = {
 		language: CodeLanguage;
 		/** At most MAX_CODE_LENGTH characters. */
 		code: string;
-		/** The last moment the code stood so, in milliseconds. */
+		/** When the candidate paused on it, in milliseconds. */
 		takenAt: number;
 	};
 	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */

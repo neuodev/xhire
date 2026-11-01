@@ -87,7 +87,7 @@ describe("context", () => {
 			{ identity: "candidate" },
 		);
 		await vi.waitFor(() =>
-			expect(plan.context?.()).toMatch(/^The code changed .*python, 1 line\./),
+			expect(plan.context?.()).toMatch(/^The code changed since your last read\./),
 		);
 		expect(plan.context?.()).not.toContain("print(1)");
 	});

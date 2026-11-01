@@ -135,7 +135,7 @@ describe("Interviews' code", () => {
 		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...sql, savedAt: 40 });
 	});
 
-	it("keeps a snapshot each time the code changes, moving an identical one's time forward", async () => {
+	it("keeps a snapshot each time, and the latest as the saved code", async () => {
 		const interviewId = await technical();
 
 		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 5 });
@@ -144,6 +144,7 @@ describe("Interviews' code", () => {
 		await interviews.addSnapshot({ interviewId, ...TARGET, language: "ruby", takenAt: 60 });
 
 		expect(await snapshotsOf(interviewId)).toEqual([
+			{ code: TWO_SUM.code, takenAt: 5 },
 			{ code: TWO_SUM.code, takenAt: 40 },
 			{ code: TARGET.code, takenAt: 50 },
 			{ code: TARGET.code, takenAt: 60 },
@@ -156,14 +157,17 @@ describe("Interviews' code", () => {
 		});
 	});
 
-	it("never moves a snapshot's time, nor the saved code, back", async () => {
+	it("orders snapshots by time, and never moves the saved code back", async () => {
 		const interviewId = await technical();
 
 		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 40 });
 		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 50 });
 		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 10 });
 
-		expect(await snapshotsOf(interviewId)).toEqual([{ code: TWO_SUM.code, takenAt: 40 }]);
+		expect(await snapshotsOf(interviewId)).toEqual([
+			{ code: TWO_SUM.code, takenAt: 10 },
+			{ code: TWO_SUM.code, takenAt: 40 },
+		]);
 		expect(await interviews.code(interviewId)).toMatchObject({ ...TARGET, savedAt: 50 });
 	});
 

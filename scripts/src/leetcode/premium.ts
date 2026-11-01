@@ -34,6 +34,7 @@ import {
 	type Question,
 	QuestionSchema,
 	TEMPLATES,
+	withoutTemplates,
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
 import { read, save } from "@/lib/files";
@@ -290,11 +291,7 @@ async function saveTemplates(slug: string, templates: leetcode.Template[] | unde
  * when one lacks them.
  */
 async function fetchTemplates(slugs: string[]) {
-	const missing = slugs.filter(
-		(slug) =>
-			existsSync(path.join(FETCHED, slug, QUESTION)) &&
-			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
-	);
+	const missing = withoutTemplates(slugs);
 	if (missing.length === 0) return;
 	const templates = await doocsTemplates();
 	await Promise.all(missing.map((slug) => saveTemplates(slug, templates.get(slug))));
