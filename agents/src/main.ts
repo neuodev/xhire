@@ -23,8 +23,21 @@ import {
 } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
+import * as openai from "@livekit/agents-plugin-openai";
 import * as silero from "@livekit/agents-plugin-silero";
-import { AGENT_NAME, AgentMetadataSchema, type Locale, once, VOICE_MODELS } from "@xhire/common";
+import {
+	AGENT_NAME,
+	type AgentMetadata,
+	AgentMetadataSchema,
+	LIVE_MODEL,
+	type Locale,
+	once,
+	REALTIME_MODEL,
+	type SttModel,
+	type TtsModel,
+	type VoiceModels,
+	type VoiceSetup,
+} from "@xhire/common";
 
 import { type Archive, callArchive, callFolder } from "@/archive";
 import { config } from "@/config";
@@ -103,6 +116,120 @@ function claudeClient(archive: Archive): Anthropic {
 	});
 }
 
+/** The voice OpenAI's models speak in: marin, the default of both. */
+const OPENAI_VOICE = "marin";
+
+/** What a session talks through, by the call's setup. */
+function talkingOn({
+	setup,
+	instructions,
+	locale,
+	archive,
+}: {
+	setup: VoiceSetup;
+	instructions: string;
+	locale: Locale;
+	archive: Archive;
+}): voice.AgentSessionOptions {
+	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive });
+	return { llm: openAiModel({ kind: setup.kind, instructions, archive }) };
+}
+
+/**
+ * Each speech-to-text model's name in LiveKit's ElevenLabs plugin; a model added to STT_MODELS
+ * fails the typecheck until it is here, and until `pipeline` can run its provider.
+ */
+const STT_PLUGIN_MODELS = {
+	"elevenlabs/scribe-v2-realtime": "scribe_v2_realtime",
+} as const satisfies Record<SttModel, string>;
+
+/** Each text-to-speech model's name in the plugin, as for STT_PLUGIN_MODELS. */
+const TTS_PLUGIN_MODELS = {
+	"elevenlabs/eleven-v4-turbo": "eleven_v4_turbo",
+} as const satisfies Record<TtsModel, string>;
+
+/** A model for each slot, as the setup names them: it hears, thinks and speaks in turn. */
+function pipeline({
+	models,
+	locale,
+	archive,
+}: {
+	models: VoiceModels;
+	locale: Locale;
+	archive: Archive;
+}): voice.AgentSessionOptions {
+	const apiKey = config.eleven().apiKey;
+	return {
+		/** Scribe v2 Realtime: it keeps the English terms a candidate mixes into Arabic. */
+		stt: new elevenlabs.STT({
+			apiKey,
+			model: STT_PLUGIN_MODELS[models.stt],
+			serverVad: { vadSilenceThresholdSecs: PAUSE_S },
+			...LANGUAGES[locale],
+		}),
+		/** Claude, each request archived as it is sent. */
+		llm: new anthropic.LLM({ model: models.llm, client: claudeClient(archive) }),
+		/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
+		tts: new elevenlabs.TTS({
+			apiKey,
+			model: TTS_PLUGIN_MODELS[models.tts],
+			voiceId: VOICE_ID,
+			language: locale,
+		}),
+		turnHandling: {
+			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
+			interruption: { mode: "vad" },
+			preemptiveGeneration: { preemptiveTts: true },
+		},
+	};
+}
+
+/**
+ * OpenAI's Realtime or Live model. What it is asked is kept as Claude's requests are, though only
+ * its instructions: the audio goes straight to it. Live hands its tools to a backend model, which
+ * is told the instructions too, or it would not know when the interview's tools are due.
+ */
+function openAiModel({
+	kind,
+	instructions,
+	archive,
+}: {
+	kind: "realtime" | "live";
+	instructions: string;
+	archive: Archive;
+}): openai.realtime.RealtimeModel | openai.realtime.GPTLiveModel {
+	const apiKey = config.openai().apiKey;
+	if (kind === "realtime") {
+		archive.request(JSON.stringify({ model: REALTIME_MODEL, instructions }));
+		return new openai.realtime.RealtimeModel({
+			model: REALTIME_MODEL,
+			voice: OPENAI_VOICE,
+			apiKey,
+		});
+	}
+	archive.request(JSON.stringify({ model: LIVE_MODEL, instructions }));
+	return new openai.realtime.GPTLiveModel({
+		model: LIVE_MODEL,
+		voice: OPENAI_VOICE,
+		apiKey,
+		responsesOptions: { instructions },
+	});
+}
+
+/**
+ * What the call's models use, recorded. A call on OpenAI's models records nothing: model_usage has
+ * no such provider, and they are development's experiment, never billed to a job.
+ */
+async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
+	if (metadata.voice.kind !== "pipeline") return () => {};
+	return callUsage({
+		ctx,
+		charged: await chargedTo(metadata.applicationId),
+		task: metadata.task,
+		models: metadata.voice,
+	});
+}
+
 /**
  * A voice call. LiveKit's turn detector hears when the user has finished; Silero's VAD lets them
  * interrupt. The reply starts on the final transcript and is dropped if the user goes on. What
@@ -113,40 +240,28 @@ function claudeClient(archive: Archive): Anthropic {
  *
  * Interruption is by VAD alone in every command: the user's "آه" under half a second
  * (LiveKit's default minDuration) is ignored, and a longer one stops the agent mid-sentence.
+ *
+ * In development the call may run on OpenAI's Realtime or Live model instead (openAiModel): it
+ * hears, thinks and speaks by itself, and decides when a turn ends. The VAD stays, as Live needs
+ * it to be interrupted at all.
  */
 async function voiceSession({
+	setup,
+	instructions,
 	locale,
 	archive,
 	usage,
 }: {
+	setup: VoiceSetup;
+	instructions: string;
 	locale: Locale;
 	archive: Archive;
 	usage: CallUsage;
 }): Promise<AgentSession> {
-	const apiKey = config.eleven().apiKey;
+	const vad = await loadVad();
 	const session = new AgentSession({
-		/** Scribe v2 Realtime: it keeps the English terms a candidate mixes into Arabic. */
-		stt: new elevenlabs.STT({
-			apiKey,
-			model: "scribe_v2_realtime",
-			serverVad: { vadSilenceThresholdSecs: PAUSE_S },
-			...LANGUAGES[locale],
-		}),
-		/** Claude, each request archived as it is sent. */
-		llm: new anthropic.LLM({ model: VOICE_MODELS.llm, client: claudeClient(archive) }),
-		/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
-		tts: new elevenlabs.TTS({
-			apiKey,
-			model: "eleven_v4_turbo",
-			voiceId: VOICE_ID,
-			language: locale,
-		}),
-		vad: await loadVad(),
-		turnHandling: {
-			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
-			interruption: { mode: "vad" },
-			preemptiveGeneration: { preemptiveTts: true },
-		},
+		...talkingOn({ setup, instructions, locale, archive }),
+		vad,
 	});
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
 		if (LOGGED_METRICS.has(metric.type)) metrics.logMetrics(metric);
@@ -196,14 +311,12 @@ export default defineAgent({
 		const plan = await prepareTask(ctx, metadata);
 		const folder = callFolder({ applicationId: metadata.applicationId, task: metadata.task });
 		const session = await voiceSession({
+			setup: metadata.voice,
+			instructions: plan.instructions,
 			locale: metadata.locale,
 			// This instance of the interview's room, so a call joined again keeps files of its own.
 			archive: callArchive({ folder, room: await ctx.room.getSid() }),
-			usage: callUsage({
-				ctx,
-				charged: await chargedTo(metadata.applicationId),
-				task: metadata.task,
-			}),
+			usage: await usageOf(ctx, metadata),
 		});
 		// The session closes itself after repeated model errors; end the job with it, so the agent
 		// leaves the room and the user's page shows the failure.

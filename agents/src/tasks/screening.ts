@@ -14,7 +14,7 @@ import { models } from "@/database";
 import { interviewClock, MINUTE_MS } from "@/interview/clock";
 import { interviewTools } from "@/interview/tools";
 import type { Task } from "@/tasks";
-import { address, LANGUAGES, language, manner, speech } from "@/tasks/call";
+import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 
 /**
  * The screening interview: the agent holds the call by the interview's plan, read from D1 with
@@ -268,7 +268,7 @@ function opening(sections: readonly InterviewSection[], language: string): strin
 }
 
 export const screening: Task<TaskMetadata<"screening-interview">> = {
-	async prepare(ctx, { applicationId, interviewId, locale, candidate }) {
+	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
 		const [sections, details] = await Promise.all([
 			models.interviews.sections(interviewId),
 			appliedJob(applicationId),
@@ -277,6 +277,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 		const clock = interviewClock(spent, Date.now());
 		return {
 			instructions: instructions.render({
+				tags: usesAudioTags(voice),
 				language: LANGUAGES[locale],
 				candidate: candidate.name,
 				...jobValues(details),

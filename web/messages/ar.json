@@ -1145,6 +1145,8 @@
 		"cameraOn": "افتح الكاميرا",
 		"captionsOff": "أخفِ النص",
 		"captionsOn": "اعرض النص",
+		"voice": "المقابلة على {setup}",
+		"voiceCurrent": "المقابلة على {setup} (الحالي)",
 		"leave": "اخرج من المكالمة",
 		"leaveConfirm": {
 			"title": "تخرج من المكالمة؟",

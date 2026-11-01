@@ -1145,6 +1145,8 @@
 		"cameraOn": "Turn on camera",
 		"captionsOff": "Hide captions",
 		"captionsOn": "Show captions",
+		"voice": "Interview on {setup}",
+		"voiceCurrent": "Interview on {setup} (current)",
 		"leave": "Leave call",
 		"leaveConfirm": {
 			"title": "Leave the call?",

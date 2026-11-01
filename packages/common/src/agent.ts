@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { VoiceSetupSchema } from "@/voice";
+
 /**
  * The agent's LiveKit dispatch name. One generic agent; the task in its metadata sets its
  * goal.
@@ -42,6 +44,8 @@ function callShape<const T extends string>(task: T) {
 		 * sends it (web/src/server/calls.ts, CALL_LOCALE).
 		 */
 		locale: z.enum(LOCALES),
+		/** What the call talks through: DEFAULT_VOICE, unless development's palette picks another. */
+		voice: VoiceSetupSchema,
 		/**
 		 * The candidate's first name, from their Clerk account, which the agent takes as a first
 		 * hint at the gender Arabic addresses them in; null when their account has none.

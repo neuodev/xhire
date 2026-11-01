@@ -23,7 +23,7 @@ import {
 	type RetryPolicy,
 	safeRetry,
 	type Used,
-	VOICE_MODELS,
+	type VoiceModels,
 } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
@@ -65,14 +65,15 @@ export async function chargedTo(applicationId: string): Promise<Charged> {
 
 /**
  * What a metric says a call's models used, by the model that reported it; null for a metric of
- * no model we pay for (voice activity, end of turn, the turn detector).
+ * no model we pay for (voice activity, end of turn, the turn detector). `models` are the ones the
+ * call runs on.
  */
-function spentOf(metric: metrics.AgentMetrics): Spent | null {
+function spentOf(metric: metrics.AgentMetrics, models: VoiceModels): Spent | null {
 	if (metric.type === "stt_metrics")
-		return { model: VOICE_MODELS.stt, used: { ...NOTHING, audioMs: metric.audioDurationMs } };
-	if (metric.type === "llm_metrics") return { model: VOICE_MODELS.llm, used: claudeUsed(metric) };
+		return { model: models.stt, used: { ...NOTHING, audioMs: metric.audioDurationMs } };
+	if (metric.type === "llm_metrics") return { model: models.llm, used: claudeUsed(metric) };
 	if (metric.type === "tts_metrics")
-		return { model: VOICE_MODELS.tts, used: { ...NOTHING, characters: metric.charactersCount } };
+		return { model: models.tts, used: { ...NOTHING, characters: metric.charactersCount } };
 	return null;
 }
 
@@ -110,12 +111,14 @@ export function usageRow({
 	charged,
 	task,
 	metric,
+	models,
 }: {
 	charged: Charged;
 	task: CallTask;
 	metric: metrics.AgentMetrics;
+	models: VoiceModels;
 }): ModelUsage | null {
-	const spent = spentOf(metric);
+	const spent = spentOf(metric, models);
 	if (spent === null) return null;
 	const { provider, prices } = MODELS[spent.model];
 	return {
@@ -141,18 +144,20 @@ export function usageRow({
 }
 
 /**
- * The usage of the job's call, charged to `charged`, held as `task`. Each row is recorded as its
- * metric comes, without waiting for the one before; the job waits, as it shuts down, for the
- * rows still being written, so the last reply's cost is not lost with the process.
+ * The usage of the job's call, charged to `charged`, held as `task` on `models`. Each row
+ * is recorded as its metric comes, without waiting for the one before; the job waits, as it shuts
+ * down, for the rows still being written, so the last reply's cost is not lost with the process.
  */
 export function callUsage({
 	ctx,
 	charged,
 	task,
+	models,
 }: {
 	ctx: JobContext;
 	charged: Charged;
 	task: CallTask;
+	models: VoiceModels;
 }): CallUsage {
 	/** The rows still being written. */
 	const writing = new Set<Promise<void>>();
@@ -161,7 +166,7 @@ export function callUsage({
 	});
 
 	return (metric) => {
-		const row = usageRow({ charged, task, metric });
+		const row = usageRow({ charged, task, metric, models });
 		if (row === null) return;
 		const write = record(row).finally(() => writing.delete(write));
 		writing.add(write);

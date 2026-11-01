@@ -376,11 +376,15 @@ function searchText({ label, hint }: Command): string {
 	return `${label} ${hint}`;
 }
 
+/**
+ * A command's line. A long label wraps rather than being cut off, as its end may be what tells it
+ * from the next: "… TTS (Eleven v4 Turbo) (current)".
+ */
 function CommandItem({ command, onRun }: { command: Command; onRun(command: Command): void }) {
 	return (
 		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem()}>
 			<span className="col-span-2 flex min-w-0 items-center gap-3">
-				<span dir="auto" className="truncate text-start">
+				<span dir="auto" className="min-w-0 wrap-anywhere text-start">
 					{command.label}
 				</span>
 				<Hint text={command.hint} />

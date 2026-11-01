@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { migratedFile, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { MODELS, type OrgId, OrgIdSchema } from "@xhire/common";
+import { MODELS, type OrgId, OrgIdSchema, VOICE_MODELS } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -80,7 +80,12 @@ beforeEach(() => {
 
 describe("usageRow", () => {
 	it("charges the minutes speech-to-text listened to", () => {
-		const row = usageRow({ charged: CHARGED, task: "screening-interview", metric: heard });
+		const row = usageRow({
+			charged: CHARGED,
+			task: "screening-interview",
+			metric: heard,
+			models: VOICE_MODELS,
+		});
 
 		// 5,000 / 60,000 × $0.39 / 60 = $0.000542
 		expect(row).toEqual({
@@ -111,7 +116,12 @@ describe("usageRow", () => {
 	});
 
 	it("charges Claude's input apart from what it read from or wrote into its cache", () => {
-		const row = usageRow({ charged: CHARGED, task: "technical-interview", metric: answered });
+		const row = usageRow({
+			charged: CHARGED,
+			task: "technical-interview",
+			metric: answered,
+			models: VOICE_MODELS,
+		});
 		const prices = MODELS["claude-haiku-5-5"].prices;
 
 		// 12,000 − 9,000 − 2,000 = 1,000 input tokens at full price.
@@ -134,14 +144,38 @@ describe("usageRow", () => {
 
 	it("takes a request whose provider reports no cache writes as writing none", () => {
 		const { cacheCreationTokens: _, ...unreported } = answered;
-		const row = usageRow({ charged: CHARGED, task: "screening-interview", metric: unreported });
+		const row = usageRow({
+			charged: CHARGED,
+			task: "screening-interview",
+			metric: unreported,
+			models: VOICE_MODELS,
+		});
 
 		// 12,000 − 9,000 − 0 = 3,000 input tokens.
 		expect(row).toMatchObject({ inputTokens: 3_000, cacheWriteTokens: 0 });
 	});
 
+	it("charges Claude as the model the call runs on, at its prices", () => {
+		const row = usageRow({
+			charged: CHARGED,
+			task: "screening-interview",
+			metric: answered,
+			models: { ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
+		});
+
+		expect(row).toMatchObject({
+			model: "claude-sonnet-5-5",
+			inputPrice: MODELS["claude-sonnet-5-5"].prices.input,
+		});
+	});
+
 	it("charges the characters text-to-speech spoke", () => {
-		const row = usageRow({ charged: CHARGED, task: "screening-interview", metric: said });
+		const row = usageRow({
+			charged: CHARGED,
+			task: "screening-interview",
+			metric: said,
+			models: VOICE_MODELS,
+		});
 
 		// 250 / 1,000 × $0.04 = $0.01
 		expect(row).toMatchObject({
@@ -155,7 +189,14 @@ describe("usageRow", () => {
 	});
 
 	it("has no row for a metric of no model we pay for", () => {
-		expect(usageRow({ charged: CHARGED, task: "screening-interview", metric: turned })).toBeNull();
+		expect(
+			usageRow({
+				charged: CHARGED,
+				task: "screening-interview",
+				metric: turned,
+				models: VOICE_MODELS,
+			}),
+		).toBeNull();
 	});
 });
 
@@ -192,7 +233,7 @@ describe("callUsage", () => {
 		const seeded = seededApplication(FILE);
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
 		const charged = await chargedTo(seeded.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview" });
+		const usage = callUsage({ ctx, charged, task: "screening-interview", models: VOICE_MODELS });
 
 		usage(heard);
 		usage(turned);
@@ -215,7 +256,12 @@ describe("callUsage", () => {
 		const charged = await chargedTo(seeded.applicationId);
 		// A job not there yet: the first attempt's foreign key refuses the row.
 		const jobId = randomUUID();
-		const usage = callUsage({ ctx, charged: { ...charged, jobId }, task: "screening-interview" });
+		const usage = callUsage({
+			ctx,
+			charged: { ...charged, jobId },
+			task: "screening-interview",
+			models: VOICE_MODELS,
+		});
 
 		usage(said);
 		// The first attempt has failed by now; the second comes 500 ms after it.
@@ -234,7 +280,12 @@ describe("callUsage", () => {
 		const { ctx, later } = job({ name: "screening-interview-3", people: [] });
 		// A job that is not there: the row's foreign key refuses it, each attempt.
 		const orgId: OrgId = OrgIdSchema.parse("org_nowhere");
-		const usage = callUsage({ ctx, charged: { ...CHARGED, orgId }, task: "screening-interview" });
+		const usage = callUsage({
+			ctx,
+			charged: { ...CHARGED, orgId },
+			task: "screening-interview",
+			models: VOICE_MODELS,
+		});
 
 		usage(said);
 		await Promise.all(later.shutdown.map((callback) => callback()));
