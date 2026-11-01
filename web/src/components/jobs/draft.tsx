@@ -81,11 +81,13 @@ export function JobDraft({
 	/** Commands in the palette that fill the form with a sample job, for trying the page out. */
 	useCommand({
 		id: "fill-senior-full-stack",
+		section: "fill",
 		label: t("commands.fillSeniorFullStack"),
 		run: () => fill(form, SENIOR_FULL_STACK),
 	});
 	useCommand({
 		id: "fill-staff-software-engineer",
+		section: "fill",
 		label: t("commands.fillStaffSoftwareEngineer"),
 		run: () => fill(form, STAFF_SOFTWARE_ENGINEER),
 	});

@@ -4,15 +4,25 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import {
+	createContext,
+	type KeyboardEvent as ReactKeyboardEvent,
+	type ReactNode,
+	type RefObject,
+	use,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { isDev } from "@/env";
+import { useDirection } from "@/hooks/direction";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
@@ -32,15 +42,43 @@ import { themes } from "@/theme/config";
  * at once.
  */
 
-export type Command = {
+/** What a line of the palette does, wherever it is listed. */
+export type Action = {
 	id: string;
 	label: string;
 	/** What the palette shows after the label, quieter, and finds the command by too. */
 	hint?: string;
 	/** Whether it deletes what cannot be got back, so the palette asks before running it. */
 	dangerous?: boolean;
+	/**
+	 * What choosing this one lists in the palette's place, under `title`, one of which is what runs
+	 * then, not this one's `run`: a model, then its voices (CommandList, for the keys).
+	 */
+	options?: { title: string; items: readonly Action[] };
 	run(): void | Promise<void>;
 };
+
+/**
+ * The sections of the palette, in the order it lists them, each named in `commands.sections`. A
+ * section shows only while a command on screen is in it.
+ */
+export const COMMAND_SECTIONS = [
+	"interview",
+	"inspect",
+	"move",
+	"fill",
+	"preferences",
+	"account",
+] as const;
+
+/** A section of the palette. */
+export type CommandSection = (typeof COMMAND_SECTIONS)[number];
+
+/** A command of the palette's own list: what it does, and the section it is listed under. */
+export type Command = Action & { section: CommandSection };
+
+/** A heading in the list, and the commands under it, as Base UI's list groups them. */
+type CommandGroup = { id: string; title: string; items: readonly Action[] };
 
 type Registry = { register(command: Command): () => void };
 
@@ -59,15 +97,30 @@ export function useCommand(command: Command): void {
 	const registry = use(CommandsContext);
 	// The latest run, so a command sees the component's current state without re-registering.
 	const latest = useLatest(command.run);
+	const latestOptions = useLatest(command.options);
 
-	const { id, label, dangerous } = command;
+	const { id, label, dangerous, section } = command;
+	const optionsTitle = command.options?.title;
+	/** What the options look like, so a change registers them again, and a re-render does not. */
+	const shown = command.options?.items.map((option) => `${option.id} ${option.label}`).join("\n");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `shown` stands for the options, whose latest run each reads.
 	useEffect(() => {
 		if (registry === null) return;
-		return registry.register({ id, label, dangerous, run: () => latest.current() });
-	}, [registry, id, label, dangerous]);
+		const options = withLatestRuns(latestOptions.current, latestOptions);
+		return registry.register({
+			id,
+			label,
+			dangerous,
+			section,
+			options,
+			run: () => latest.current(),
+		});
+	}, [registry, id, label, dangerous, section, optionsTitle, shown]);
 }
 
 function Palette({ children }: { children: ReactNode }) {
+	const sections = useTranslations("commands.sections");
+	const sectionTitle = (section: CommandSection) => sections(section);
 	const [open, setOpen] = useState(false);
 	const [commands, setCommands] = useState<Command[]>([]);
 	const globals = useGlobalCommands();
@@ -91,16 +144,33 @@ function Palette({ children }: { children: ReactNode }) {
 
 	const { running, track } = useRunning();
 	const shift = useShiftHeld();
-	const [confirming, setConfirming] = useState<Command | null>(null);
+	const [confirming, setConfirming] = useState<Action | null>(null);
+	/** The command whose options the palette lists; null for the palette's own list. */
+	const [opened, setOpened] = useState<Action | null>(null);
+	/** The command last opened, whose row takes the highlight on the way back to the list. */
+	const [cameFrom, setCameFrom] = useState<string | null>(null);
+	useEffect(() => {
+		if (open) return;
+		setOpened(null);
+		setCameFrom(null);
+	}, [open]);
 
-	/** Runs the chosen command, or asks first for a dangerous one chosen without Shift. */
-	function choose(command: Command) {
+	/**
+	 * Lists the chosen command's options if it has some; else runs it, or asks first for a dangerous
+	 * one chosen without Shift.
+	 */
+	function choose(command: Action) {
+		if (command.options !== undefined) {
+			setCameFrom(command.id);
+			setOpened(command);
+			return;
+		}
 		setOpen(false);
 		if (command.dangerous === true && !shift.current) return setConfirming(command);
 		run(command);
 	}
 
-	function run(command: Command) {
+	function run(command: Action) {
 		setConfirming(null);
 		const done = track(command);
 		Promise.resolve(command.run())
@@ -120,7 +190,14 @@ function Palette({ children }: { children: ReactNode }) {
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
 					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
 						<Title />
-						<CommandList commands={[...commands, ...globals, ...accounts]} onRun={choose} />
+						<CommandList
+							key={opened?.id}
+							groups={listedGroups(opened, [...commands, ...globals, ...accounts], sectionTitle)}
+							placeholder={opened?.label}
+							startAt={opened === null ? cameFrom : null}
+							onBack={() => setOpened(null)}
+							onRun={choose}
+						/>
 					</Dialog.Popup>
 				</Dialog.Portal>
 			</Dialog.Root>
@@ -138,19 +215,28 @@ function useGlobalCommands(): Command[] {
 	const { isSignedIn, signOut } = useAuth();
 
 	const preferences: Command[] = [
-		...themes.map((theme) => ({
-			id: `theme-${theme}`,
-			label: t("commands.theme", { theme: t(`settings.themes.${theme}`) }),
-			run: () => setTheme(theme),
-		})),
-		...locales.map((locale) => ({
-			id: `language-${locale}`,
-			label: t("commands.language", { language: t(`settings.locales.${locale}`) }),
-			run: () => setLocale(locale),
-		})),
+		...themes.map(
+			(theme): Command => ({
+				id: `theme-${theme}`,
+				section: "preferences",
+				label: t("commands.theme", { theme: t(`settings.themes.${theme}`) }),
+				run: () => setTheme(theme),
+			}),
+		),
+		...locales.map(
+			(locale): Command => ({
+				id: `language-${locale}`,
+				section: "preferences",
+				label: t("commands.language", { language: t(`settings.locales.${locale}`) }),
+				run: () => setLocale(locale),
+			}),
+		),
 	];
 	if (!isSignedIn) return preferences;
-	return [...preferences, { id: "sign-out", label: t("commands.signOut"), run: () => signOut() }];
+	return [
+		...preferences,
+		{ id: "sign-out", section: "account", label: t("commands.signOut"), run: () => signOut() },
+	];
 }
 
 /**
@@ -188,12 +274,15 @@ function useAccountCommands(open: boolean): Command[] {
 		return t("signInAsNamed", { name, email });
 	}
 
-	return accounts.map((account) => ({
-		id: `sign-in-${account.id}`,
-		label: label(account),
-		...organizationsHint(account),
-		run: () => switchTo(account),
-	}));
+	return accounts.map(
+		(account): Command => ({
+			id: `sign-in-${account.id}`,
+			section: "account",
+			label: label(account),
+			...organizationsHint(account),
+			run: () => switchTo(account),
+		}),
+	);
 }
 
 /**
@@ -245,8 +334,8 @@ function Confirm({
 	onRun,
 	onCancel,
 }: {
-	command: Command | null;
-	onRun(command: Command): void;
+	command: Action | null;
+	onRun(command: Action): void;
 	onCancel(): void;
 }) {
 	const t = useTranslations("commands.confirm");
@@ -274,13 +363,13 @@ function Confirm({
 }
 
 /** "Run “Rewind the application”?"; nothing while no command is asking. */
-function ConfirmTitle({ command }: { command: Command | null }) {
+function ConfirmTitle({ command }: { command: Action | null }) {
 	const t = useTranslations("commands.confirm");
 	if (command === null) return null;
 	return t("title", { label: command.label });
 }
 
-function RunButton({ command, onRun }: { command: Command | null; onRun(command: Command): void }) {
+function RunButton({ command, onRun }: { command: Action | null; onRun(command: Action): void }) {
 	const t = useTranslations("commands.confirm");
 	if (command === null) return null;
 	return (
@@ -294,11 +383,11 @@ function RunButton({ command, onRun }: { command: Command | null; onRun(command:
 type Run = { key: number; label: string };
 
 /** The commands still running, and track(), which adds one and returns what removes it. */
-function useRunning(): { running: Run[]; track(command: Command): () => void } {
+function useRunning(): { running: Run[]; track(command: Action): () => void } {
 	const [running, setRunning] = useState<Run[]>([]);
 	const count = useRef(0);
 
-	function track(command: Command): () => void {
+	function track(command: Action): () => void {
 		count.current += 1;
 		const key = count.current;
 		setRunning((current) => [...current, { key, label: command.label }]);
@@ -342,21 +431,140 @@ function Title() {
 	return <Dialog.Title className="sr-only">{t("title")}</Dialog.Title>;
 }
 
-function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: Command): void }) {
+/**
+ * What the palette lists: the opened command's options under their title, or else every command
+ * under its section, the sections in COMMAND_SECTIONS' order, none for a section with no command:
+ *   recorder (interview), inspector (inspect)  → Interview: recorder; Inspect: inspector
+ */
+function listedGroups(
+	opened: Action | null,
+	every: readonly Command[],
+	titleOf: (section: CommandSection) => string,
+): readonly CommandGroup[] {
+	if (opened?.options !== undefined)
+		return [{ id: opened.id, title: opened.options.title, items: opened.options.items }];
+	return COMMAND_SECTIONS.map((section) => ({
+		id: section,
+		title: titleOf(section),
+		items: every.filter((command) => command.section === section),
+	})).filter(({ items }) => items.length > 0);
+}
+
+/** A heading, and the commands under it. */
+function CommandGroupRows({ group, onRun }: { group: CommandGroup; onRun(command: Action): void }) {
+	return (
+		<Autocomplete.Group items={group.items}>
+			<Autocomplete.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
+				{group.title}
+			</Autocomplete.GroupLabel>
+			<Autocomplete.Collection>
+				{(command: Action) => <CommandItem key={command.id} command={command} onRun={onRun} />}
+			</Autocomplete.Collection>
+		</Autocomplete.Group>
+	);
+}
+
+/**
+ * Focus for the search as it mounts: the dialog gives it focus only as it opens, and opening a
+ * command's options draws a new list, whose keys would otherwise go nowhere.
+ */
+function focusOnMount(input: HTMLInputElement | null) {
+	input?.focus();
+}
+
+/**
+ * Moves the highlight to a command's row as a list first draws, so going back lands where it left.
+ * Base UI's list offers no way to set it, and always starts on its first row, so this does what
+ * hovering does: a row takes the highlight on a mouse move, marked as moved so Safari's check for a
+ * pointer standing still lets it through. It waits a frame for the list's own first highlight.
+ */
+function useStartAt(id: string | null): void {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only as the list first draws: CommandList has a key per level.
+	useEffect(() => {
+		if (id === null) return;
+		const frame = requestAnimationFrame(() => {
+			const row = document.querySelector(`[data-command="${CSS.escape(id)}"]`);
+			row?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
+			row?.scrollIntoView({ block: "nearest" });
+		});
+		return () => cancelAnimationFrame(frame);
+	}, []);
+}
+
+/** Options whose run is always their latest, found by id, as the rows keep the ones first listed. */
+function withLatestRuns(
+	options: Action["options"],
+	latest: RefObject<Action["options"]>,
+): Action["options"] {
+	if (options === undefined) return undefined;
+	return {
+		title: options.title,
+		items: options.items.map((option) => ({
+			...option,
+			run: () => latest.current?.items.find(({ id }) => id === option.id)?.run(),
+		})),
+	};
+}
+
+/** The arrow keys that open a command's options and go back, by the way the page reads. */
+const ARROWS = {
+	rtl: { into: "ArrowLeft", back: "ArrowRight" },
+	ltr: { into: "ArrowRight", back: "ArrowLeft" },
+} as const;
+
+/**
+ * The list, under its search. `placeholder` says which command's options these are, when they are
+ * some; `onBack` goes back to the palette's own list (moveBetweenLists).
+ */
+function CommandList({
+	groups,
+	placeholder,
+	startAt,
+	onBack,
+	onRun,
+}: {
+	groups: readonly CommandGroup[];
+	placeholder: string | undefined;
+	/** The id of the command to highlight at first, rather than the list's first. */
+	startAt: string | null;
+	onBack(): void;
+	onRun(command: Action): void;
+}) {
 	const t = useTranslations("commands");
+	const reading = useDirection();
+	const highlighted = useRef<Action | undefined>(undefined);
+	useStartAt(startAt);
+	/**
+	 * With nothing typed, the keys move between the lists, the way the page reads; with something
+	 * typed, the arrows are the caret's, and Backspace the text's.
+	 *   Arabic:  ← opens the highlighted command's options,  → or Backspace goes back
+	 *   English: → opens them,                               ← or Backspace goes back
+	 */
+	function moveBetweenLists(event: ReactKeyboardEvent<HTMLInputElement>) {
+		if (event.currentTarget.value !== "") return;
+		if (event.key === "Backspace" || event.key === ARROWS[reading].back) return onBack();
+		if (event.key !== ARROWS[reading].into || highlighted.current?.options === undefined) return;
+		event.preventDefault();
+		onRun(highlighted.current);
+	}
 	return (
 		<Autocomplete.Root
-			items={commands}
+			items={groups}
 			itemToStringValue={searchText}
 			inline
 			open
 			autoHighlight="always"
+			onItemHighlighted={(command) => {
+				highlighted.current = command;
+			}}
 		>
 			<div className="flex items-center gap-2 border-b border-hairline px-3">
 				<Search className="size-4 shrink-0 text-mute" aria-hidden />
 				<Autocomplete.Input
+					ref={focusOnMount}
 					aria-label={t("search")}
-					placeholder={t("placeholder")}
+					placeholder={placeholder ?? t("placeholder")}
+					onKeyDown={moveBetweenLists}
 					className="h-11 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
 				/>
 			</div>
@@ -364,14 +572,14 @@ function CommandList({ commands, onRun }: { commands: Command[]; onRun(command: 
 				{t("empty")}
 			</Autocomplete.Empty>
 			<Autocomplete.List className={`max-h-80 ${menuList}`}>
-				{(command: Command) => <CommandItem key={command.id} command={command} onRun={onRun} />}
+				{(group: CommandGroup) => <CommandGroupRows key={group.id} group={group} onRun={onRun} />}
 			</Autocomplete.List>
 		</Autocomplete.Root>
 	);
 }
 
 /** What typing in the palette matches a command by: its label, and its hint when it has one. */
-function searchText({ label, hint }: Command): string {
+function searchText({ label, hint }: Action): string {
 	if (hint === undefined) return label;
 	return `${label} ${hint}`;
 }
@@ -380,17 +588,29 @@ function searchText({ label, hint }: Command): string {
  * A command's line. A long label wraps rather than being cut off, as its end may be what tells it
  * from the next: "… TTS (Eleven v4 Turbo) (current)".
  */
-function CommandItem({ command, onRun }: { command: Command; onRun(command: Command): void }) {
+function CommandItem({ command, onRun }: { command: Action; onRun(command: Action): void }) {
 	return (
-		<Autocomplete.Item value={command} onClick={() => onRun(command)} className={menuItem()}>
+		<Autocomplete.Item
+			value={command}
+			data-command={command.id}
+			onClick={() => onRun(command)}
+			className={menuItem()}
+		>
 			<span className="col-span-2 flex min-w-0 items-center gap-3">
 				<span dir="auto" className="min-w-0 wrap-anywhere text-start">
 					{command.label}
 				</span>
 				<Hint text={command.hint} />
+				<OpensOptions command={command} />
 			</span>
 		</Autocomplete.Item>
 	);
+}
+
+/** A chevron at the end of a command that lists options rather than running. */
+function OpensOptions({ command }: { command: Action }) {
+	if (command.options === undefined) return null;
+	return <ChevronRight className="ms-auto size-4 shrink-0 text-mute rtl:rotate-180" aria-hidden />;
 }
 
 /**

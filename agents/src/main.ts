@@ -116,23 +116,22 @@ function claudeClient(archive: Archive): Anthropic {
 	});
 }
 
-/** The voice OpenAI's models speak in: marin, the default of both. */
-const OPENAI_VOICE = "marin";
-
 /** What a session talks through, by the call's setup. */
 function talkingOn({
 	setup,
 	instructions,
+	backend,
 	locale,
 	archive,
 }: {
 	setup: VoiceSetup;
 	instructions: string;
+	backend: string | undefined;
 	locale: Locale;
 	archive: Archive;
 }): voice.AgentSessionOptions {
 	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive });
-	return { llm: openAiModel({ kind: setup.kind, instructions, archive }) };
+	return { llm: openAiModel({ setup, instructions, backend, archive }) };
 }
 
 /**
@@ -186,33 +185,35 @@ function pipeline({
 
 /**
  * OpenAI's Realtime or Live model. What it is asked is kept as Claude's requests are, though only
- * its instructions: the audio goes straight to it. Live hands its tools to a backend model, which
- * is told the instructions too, or it would not know when the interview's tools are due.
+ * its instructions: the audio goes straight to it. Live's tools are held by a backend model, which
+ * has a prompt of its own (`backend`, tasks/live.ts).
  */
 function openAiModel({
-	kind,
+	setup,
 	instructions,
+	backend,
 	archive,
 }: {
-	kind: "realtime" | "live";
+	setup: Exclude<VoiceSetup, { kind: "pipeline" }>;
 	instructions: string;
+	backend: string | undefined;
 	archive: Archive;
 }): openai.realtime.RealtimeModel | openai.realtime.GPTLiveModel {
 	const apiKey = config.openai().apiKey;
-	if (kind === "realtime") {
-		archive.request(JSON.stringify({ model: REALTIME_MODEL, instructions }));
+	if (setup.kind === "realtime") {
+		archive.request(JSON.stringify({ model: REALTIME_MODEL, voice: setup.voice, instructions }));
 		return new openai.realtime.RealtimeModel({
 			model: REALTIME_MODEL,
-			voice: OPENAI_VOICE,
+			voice: setup.voice,
 			apiKey,
 		});
 	}
-	archive.request(JSON.stringify({ model: LIVE_MODEL, instructions }));
+	archive.request(JSON.stringify({ model: LIVE_MODEL, voice: setup.voice, instructions, backend }));
 	return new openai.realtime.GPTLiveModel({
 		model: LIVE_MODEL,
-		voice: OPENAI_VOICE,
+		voice: setup.voice,
 		apiKey,
-		responsesOptions: { instructions },
+		responsesOptions: { instructions: backend },
 	});
 }
 
@@ -248,19 +249,21 @@ async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUs
 async function voiceSession({
 	setup,
 	instructions,
+	backend,
 	locale,
 	archive,
 	usage,
 }: {
 	setup: VoiceSetup;
 	instructions: string;
+	backend: string | undefined;
 	locale: Locale;
 	archive: Archive;
 	usage: CallUsage;
 }): Promise<AgentSession> {
 	const vad = await loadVad();
 	const session = new AgentSession({
-		...talkingOn({ setup, instructions, locale, archive }),
+		...talkingOn({ setup, instructions, backend, locale, archive }),
 		vad,
 	});
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
@@ -313,6 +316,7 @@ export default defineAgent({
 		const session = await voiceSession({
 			setup: metadata.voice,
 			instructions: plan.instructions,
+			backend: plan.backend,
 			locale: metadata.locale,
 			// This instance of the interview's room, so a call joined again keeps files of its own.
 			archive: callArchive({ folder, room: await ctx.room.getSid() }),

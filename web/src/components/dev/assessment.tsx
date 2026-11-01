@@ -20,6 +20,7 @@ export function AssessmentCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
 	useCommand({
 		id: "move-to-assessment",
+		section: "move",
 		label: t("moveToAssessment"),
 		run: () => moveToAssessment(target),
 	});
@@ -34,6 +35,7 @@ export function RewindAssessmentCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
 	useCommand({
 		id: "rewind-to-assessment",
+		section: "move",
 		label: t("rewindToAssessment"),
 		dangerous: true,
 		run: () => rewindToAssessment(target),

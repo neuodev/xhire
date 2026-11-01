@@ -111,23 +111,27 @@ function Panel({ target }: { target: Target }) {
 	const router = useRouter();
 	useCommand({
 		id: "inspect-application",
+		section: "inspect",
 		label: t("command"),
 		run: () => setSelection({ kind: "record", id: "application" }),
 	});
 	useCommand({
 		id: "rewind-to-candidate-analysis",
+		section: "move",
 		label: t("rewindToCandidateAnalysis"),
 		dangerous: true,
 		run: () => rewound(rewindToCandidateAnalysis),
 	});
 	useCommand({
 		id: "rewind-pre-screening-interview",
+		section: "move",
 		label: t("rewindPreScreeningInterview"),
 		dangerous: true,
 		run: () => rewound(rewindPreScreeningInterview),
 	});
 	useCommand({
 		id: "rewind-post-screening-interview-invitation",
+		section: "move",
 		label: t("rewindPostScreeningInterviewInvitation"),
 		dangerous: true,
 		run: () => rewound(rewindPostScreeningInterviewInvitation),

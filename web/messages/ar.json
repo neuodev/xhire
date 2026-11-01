@@ -834,6 +834,14 @@
 	},
 	"commands": {
 		"title": "الأوامر",
+		"sections": {
+			"interview": "المقابلة",
+			"inspect": "الفحص",
+			"move": "نقل الطلب",
+			"fill": "التعبئة",
+			"preferences": "التفضيلات",
+			"account": "الحساب"
+		},
 		"search": "ابحث في الأوامر",
 		"placeholder": "املأ الوظيفة",
 		"empty": "لا توجد أوامر مطابقة.",
@@ -1147,6 +1155,13 @@
 		"captionsOn": "اعرض النص",
 		"voice": "المقابلة على {setup}",
 		"voiceCurrent": "المقابلة على {setup} (الحالي)",
+		"voiceOptions": "الصوت",
+		"voiceOptionCurrent": "{voice} (الحالي)",
+		"voiceGenders": {
+			"male": "ذكر",
+			"female": "أنثى",
+			"unknown": "غير معروف بعد"
+		},
 		"leave": "اخرج من المكالمة",
 		"leaveConfirm": {
 			"title": "تخرج من المكالمة؟",

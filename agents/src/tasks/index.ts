@@ -8,6 +8,8 @@ import { technical } from "@/tasks/technical";
 export type Plan = {
 	/** The system prompt. */
 	instructions: string;
+	/** The prompt of OpenAI Live's backend model, for a task with tools (tasks/live.ts). */
+	backend?: string;
 	/** What the agent says first. */
 	opening: string;
 	/** Its tools, each with its own zod-typed arguments. */

@@ -181,6 +181,37 @@ describe("prompt", () => {
 	});
 });
 
+describe("section.when", () => {
+	const intro = section({ body: "You are an interviewer." });
+	const rules = section({
+		title: "Rules",
+		body: "Ask {count} questions.",
+		variables: { count: render.number() },
+	});
+	const compiled = prompt(
+		intro,
+		section.when(({ strict }: { strict: boolean }) => strict, rules),
+		section({ body: "Begin." }),
+	);
+
+	it("renders the section when its values call for it", () => {
+		expect(compiled.render({ strict: true, count: 3 })).toBe(
+			"You are an interviewer.\n\n# Rules\n\nAsk 3 questions.\n\nBegin.",
+		);
+	});
+
+	it("leaves no gap where it left the section out", () => {
+		expect(compiled.render({ strict: false, count: 3 })).toBe("You are an interviewer.\n\nBegin.");
+	});
+
+	it("keeps what the section declares, for the prompt's own checks", () => {
+		const optional = section.when(() => true, rules);
+
+		expect(optional.title).toBe("Rules");
+		expect(optional.variables).toBe(rules.variables);
+	});
+});
+
 describe("variant", () => {
 	const generated = section({ title: "Subject", body: "Generate a concise subject." });
 	const fixed = section({

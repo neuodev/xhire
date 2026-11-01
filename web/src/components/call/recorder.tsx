@@ -56,6 +56,7 @@ function Toggle({ microphone }: { microphone: MediaStreamTrack }) {
 
 	useCommand({
 		id: "record-microphone",
+		section: "interview",
 		label: recorder === null ? t("recordMicrophone") : t("stopRecordingMicrophone"),
 		run: () => (recorder === null ? start() : stop(recorder)),
 	});
