@@ -1,78 +1,91 @@
 "use client";
 
+import { EditorView } from "@codemirror/view";
 import { useSessionContext } from "@livekit/components-react";
-import {
-	type Editor,
-	EditorContent,
-	type JSONContent,
-	useEditor,
-	useEditorState,
-} from "@tiptap/react";
 import { CODE_TOPIC, safeAsync } from "@xhire/common";
-import { type Code, CodeSchema } from "@xhire/db/schemas";
+import { CodeSchema } from "@xhire/db/schemas";
 import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import type { Autosave } from "@/components/call/autosave";
 import { Pane } from "@/components/call/pane";
 import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
-import { LANGUAGE_OPTIONS } from "@/editor/block";
-import { CODE_EXTENSIONS } from "@/editor/extensions";
+import { LANGUAGES } from "@/editor/code";
+import { codeExtensions } from "@/editor/mirror";
 
 /** The languages candidates code in, as the language menu offers them. */
-const OPTIONS = LANGUAGE_OPTIONS.filter(
-	({ value }) => CodeSchema.shape.language.safeParse(value).success,
+const OPTIONS = LANGUAGES.filter(({ id }) => CodeSchema.shape.language.safeParse(id).success).map(
+	({ id, label }) => ({ value: id, label }),
 );
 
 /**
- * The candidate's code in the technical interview, filling its pane, highlighted as they type, in
- * the language picked from the pane's header. Every change goes to `autosave`, whose code it
- * starts from each time it mounts, so a rejoined call shows the code as it was. Each snapshot also
- * goes to the agent (useCodeStream).
+ * The candidate's code in the technical interview, filling its pane, in the language picked from
+ * the pane's header. Every change goes to `autosave`, whose code it starts from each time it
+ * mounts, so a rejoined call shows the code as it was. Each snapshot also goes to the agent
+ * (useCodeStream).
  */
 export function CodeEditor({ autosave }: { autosave: Autosave }) {
 	const t = useTranslations("call");
+	const editor = useTranslations("editor");
 	useCodeStream(autosave);
-	const editor = useEditor({
-		extensions: CODE_EXTENSIONS,
-		content: documentOf(autosave.code),
-		// Rendered on the server first; the editor only exists in the browser.
-		immediatelyRender: false,
-		editorProps: {
-			attributes: {
-				"aria-label": t("code"),
-				class: "flex flex-1 flex-col focus:outline-none *:flex-1",
-			},
-		},
-		onUpdate: ({ editor }) => {
-			const code = codeOf(editor);
-			/**
-			 * A pasted block may bring a language the interview doesn't offer, or none: the block
-			 * gets the last one back, and the update that follows saves it.
-			 */
-			if (code === null) {
-				editor.commands.updateAttributes("codeBlock", { language: autosave.code.language });
-				return;
-			}
-			if (code.language !== autosave.code.language)
-				track("code-language-changed", { language: code.language });
-			autosave.change(code);
-		},
-	});
+	const [code, setCode] = useState(autosave.code);
+	const host = useRef<HTMLDivElement>(null);
+	const language = code.language;
+	const label = t("code");
+
+	/** The editor, made again for each language so undo stays within it. */
+	useEffect(() => {
+		if (host.current === null) return;
+		const view = new EditorView({
+			parent: host.current,
+			doc: autosave.code.code,
+			extensions: [
+				codeExtensions(language, label),
+				EditorView.updateListener.of((update) => {
+					if (!update.docChanged) return;
+					const changed = { language, code: update.state.doc.toString() };
+					autosave.change(changed);
+					setCode(changed);
+				}),
+			],
+		});
+		return () => view.destroy();
+	}, [autosave, language, label]);
+
+	/** Opens the language picked. */
+	function pick(value: string | null) {
+		const picked = CodeSchema.shape.language.safeParse(value);
+		if (!picked.success || picked.data === language) return;
+		track("code-language-changed", { language: picked.data });
+		const opened = { language: picked.data, code: code.code };
+		autosave.change(opened);
+		setCode(opened);
+	}
+
 	return (
 		<Pane
-			label={t("code")}
+			label={label}
 			icon={CodeXml}
-			actions={<Actions editor={editor} />}
+			actions={
+				<>
+					<Select
+						value={language}
+						options={OPTIONS}
+						onChange={pick}
+						searchable
+						look="property"
+						aria-label={editor("language")}
+						track="code-language"
+					/>
+					<CopyCode code={code.code} />
+				</>
+			}
 			className="min-h-0 flex-1"
 		>
-			<EditorContent
-				editor={editor}
-				className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
-			/>
+			<div ref={host} dir="ltr" className="min-h-0 min-w-0 flex-1" />
 		</Pane>
 	);
 }
@@ -93,49 +106,4 @@ function useCodeStream(autosave: Autosave): void {
 			}),
 		[autosave, room],
 	);
-}
-
-/** The pane's language menu and copy button, once the editor exists: in the browser only. */
-function Actions({ editor }: { editor: Editor | null }) {
-	if (editor === null) return null;
-	return <EditorActions editor={editor} />;
-}
-
-/**
- * The code's language, picked from a menu as a property's value, then a button copying the code.
- * Picking a language sets the block's, which the editor's update saves.
- */
-function EditorActions({ editor }: { editor: Editor }) {
-	const t = useTranslations("editor");
-	const code = useEditorState({ editor, selector: ({ editor }) => codeOf(editor) });
-	if (code === null) return null;
-	return (
-		<>
-			<Select
-				value={code.language}
-				options={OPTIONS}
-				onChange={(language) => editor.commands.updateAttributes("codeBlock", { language })}
-				searchable
-				look="property"
-				aria-label={t("language")}
-				track="code-language"
-			/>
-			<CopyCode code={code.code} />
-		</>
-	);
-}
-
-/** The editor's document: the code as its one block. ProseMirror keeps no empty text. */
-function documentOf({ language, code }: Code): JSONContent {
-	const text = code === "" ? [] : [{ type: "text", text: code }];
-	return { type: "doc", content: [{ type: "codeBlock", attrs: { language }, content: text }] };
-}
-
-/** The code the editor holds: its one block's text and language; null in a language not offered. */
-function codeOf(editor: Editor): Code | null {
-	const block = editor.state.doc.firstChild;
-	if (block === null) throw new Error("The code editor should hold its code block");
-	const language = CodeSchema.shape.language.safeParse(block.attrs.language);
-	if (!language.success) return null;
-	return { language: language.data, code: block.textContent };
 }

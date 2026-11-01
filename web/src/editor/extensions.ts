@@ -1,7 +1,6 @@
-import { Extension, type Extensions, Node as TiptapNode } from "@tiptap/core";
+import { Extension, type Extensions } from "@tiptap/core";
 import CodeBlock from "@tiptap/extension-code-block";
 import Image from "@tiptap/extension-image";
-import { UndoRedo } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
 import type { Node } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
@@ -10,7 +9,7 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { createHighlightPlugin } from "prosemirror-highlight";
 
-import { EditableCode, FillingCode } from "@/editor/block";
+import { EditableCode } from "@/editor/block";
 import { parser } from "@/editor/code";
 import { runsIn } from "@/editor/shifted";
 
@@ -41,7 +40,10 @@ export function textExtensions({
 			codeBlock: false,
 			link: LINK,
 		}),
-		OurCodeBlock,
+		CodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(EditableCode) }).configure({
+			enableTabIndentation: true,
+			tabSize: TAB_SIZE,
+		}),
 		Highlight,
 		Shifted,
 		Markdown.configure({ markedOptions: { gfm: true } }),
@@ -53,17 +55,6 @@ type HeadingLevel = 2 | 3 | 4;
 
 /** The spaces Tab indents a line of code by. */
 const TAB_SIZE = 2;
-
-/** Our code block (editor/block.tsx): its language menu and copy button, and Tab indenting. */
-const OurCodeBlock = CodeBlock.extend({
-	addNodeView: () => ReactNodeViewRenderer(EditableCode),
-}).configure({ enableTabIndentation: true, tabSize: TAB_SIZE });
-
-/** A document holding one code block and nothing else. */
-const CodeDocument = TiptapNode.create({ name: "doc", topNode: true, content: "codeBlock" });
-
-/** Plain text, the code block's content. */
-const Text = TiptapNode.create({ name: "text", group: "inline" });
 
 /**
  * Links: a typed or pasted URL becomes one; a click edits rather than follows it while writing,
@@ -82,21 +73,6 @@ const Highlight = Extension.create({
 	name: "codeHighlight",
 	addProseMirrorPlugins: () => [createHighlightPlugin({ parser })],
 });
-
-/**
- * What the technical interview's code is written in: one code block as the whole document,
- * filling it, with undo. Its pane picks the language (components/call/code.tsx).
- */
-export const CODE_EXTENSIONS: Extensions = [
-	CodeDocument,
-	Text,
-	UndoRedo,
-	OurCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(FillingCode) }).configure({
-		exitOnTripleEnter: false,
-		exitOnArrowDown: false,
-	}),
-	Highlight,
-];
 
 /**
  * Sets every raised or lowered run (editor/shifted.ts) as a superscript or subscript while the
