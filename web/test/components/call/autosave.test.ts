@@ -137,6 +137,26 @@ describe("Autosave", () => {
 		expect(sent.save.mock.calls).toEqual([[TWO_SUM]]);
 	});
 
+	it("tells its listener each snapshot, even while the server holds the request, until it stops", async () => {
+		const sent = server();
+		sent.snapshot.mockImplementationOnce(() => new Promise(() => {}));
+		const code = autosave(sent);
+		const listener = vi.fn();
+		const stop = code.subscribe(listener);
+
+		code.change(TWO_SUM);
+		expect(listener).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(PAUSE_MS);
+		code.change(TARGET);
+		await vi.advanceTimersByTimeAsync(PAUSE_MS);
+		expect(listener.mock.calls).toEqual([[TWO_SUM], [TARGET]]);
+
+		stop();
+		code.change(TWO_SUM);
+		await vi.advanceTimersByTimeAsync(PAUSE_MS);
+		expect(listener).toHaveBeenCalledTimes(2);
+	});
+
 	it("sends and stores nothing more once the interview is closed", async () => {
 		const sent = server("closed");
 		const store = memoryStore();

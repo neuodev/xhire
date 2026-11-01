@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessionContext } from "@livekit/components-react";
 import {
 	type Editor,
 	EditorContent,
@@ -7,9 +8,11 @@ import {
 	useEditor,
 	useEditorState,
 } from "@tiptap/react";
+import { CODE_TOPIC, safeAsync } from "@xhire/common";
 import { type Code, CodeSchema } from "@xhire/db/schemas";
 import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 
 import { track } from "@/analytics/client";
 import type { Autosave } from "@/components/call/autosave";
@@ -27,10 +30,12 @@ const OPTIONS = LANGUAGE_OPTIONS.filter(
 /**
  * The candidate's code in the technical interview, filling its pane, highlighted as they type, in
  * the language picked from the pane's header. Every change goes to `autosave`, whose code it
- * starts from each time it mounts, so a rejoined call shows the code as it was.
+ * starts from each time it mounts, so a rejoined call shows the code as it was. Each snapshot also
+ * goes to the agent (useCodeStream).
  */
 export function CodeEditor({ autosave }: { autosave: Autosave }) {
 	const t = useTranslations("call");
+	useCodeStream(autosave);
 	const editor = useEditor({
 		extensions: CODE_EXTENSIONS,
 		content: documentOf(autosave.code),
@@ -69,6 +74,24 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 				className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
 			/>
 		</Pane>
+	);
+}
+
+/**
+ * Sends the agent the code at each snapshot (CODE_TOPIC). A failed send needs no retry: the next
+ * snapshot sends the whole code, and the server keeps it for an agent that joins later.
+ */
+function useCodeStream(autosave: Autosave): void {
+	const session = useSessionContext();
+	const room = session.room;
+	useEffect(
+		() =>
+			autosave.subscribe((code) => {
+				void safeAsync(() =>
+					room.localParticipant.sendText(JSON.stringify(code), { topic: CODE_TOPIC }),
+				);
+			}),
+		[autosave, room],
 	);
 }
 

@@ -36,6 +36,8 @@ export class Autosave {
 	private pause: ReturnType<typeof setTimeout> | null = null;
 	/** The requests sent, each after the one before. */
 	private queue = Promise.resolve();
+	/** Told the code at each snapshot, ahead of the requests; null while nothing listens. */
+	private listener: ((code: Code) => void) | null = null;
 
 	/**
 	 * Starts from code left unsaved in `store` under `key` (a reload before it reached the
@@ -68,6 +70,14 @@ export class Autosave {
 		};
 	}
 
+	/** Tells `listener` the code at each snapshot. Returns how to stop. */
+	subscribe(listener: (code: Code) => void): () => void {
+		this.listener = listener;
+		return () => {
+			this.listener = null;
+		};
+	}
+
 	/** The candidate changed the code: in the store at once, snapshotted once they pause. */
 	change(code: Code): void {
 		this.code = code;
@@ -92,6 +102,7 @@ export class Autosave {
 	private snapshot(): void {
 		if (this.pause !== null) clearTimeout(this.pause);
 		this.pause = null;
+		this.listener?.(this.code);
 		this.send(this.options.snapshot);
 	}
 
