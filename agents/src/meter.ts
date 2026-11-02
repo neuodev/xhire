@@ -44,7 +44,7 @@ const UsageEventSchema = z.discriminatedUnion("type", [
 ]);
 
 /** A count Anthropic left out, as none of it. */
-function reported(count: number | null | undefined): number {
+function readReportedCount(count: number | null | undefined): number {
 	if (count === null || count === undefined) return 0;
 	return count;
 }
@@ -56,7 +56,7 @@ function reported(count: number | null | undefined): number {
  *   data: {"type":"message_delta", usage: 400 out}      → 35 in, 400 out
  *   event: message_delta                                → as they were
  */
-function afterLine(tokens: Tokens | null, line: string): Tokens | null {
+function addLineTokens(tokens: Tokens | null, line: string): Tokens | null {
 	if (!line.startsWith("data: ")) return tokens;
 	const json = safe((): unknown => JSON.parse(line.slice("data: ".length)));
 	if (json.errored()) return tokens;
@@ -70,8 +70,8 @@ function afterLine(tokens: Tokens | null, line: string): Tokens | null {
 	return {
 		inputTokens: usage.input_tokens,
 		outputTokens: usage.output_tokens,
-		cacheWriteTokens: reported(usage.cache_creation_input_tokens),
-		cacheReadTokens: reported(usage.cache_read_input_tokens),
+		cacheWriteTokens: readReportedCount(usage.cache_creation_input_tokens),
+		cacheReadTokens: readReportedCount(usage.cache_read_input_tokens),
 	};
 }
 
@@ -91,7 +91,7 @@ async function readUsage(
 			/** Every whole line so far; what follows the last newline waits for the rest of its line. */
 			const buffered = `${partial}${text}`;
 			const end = buffered.lastIndexOf("\n") + 1;
-			seen.tokens = buffered.slice(0, end).split("\n").reduce(afterLine, seen.tokens);
+			seen.tokens = buffered.slice(0, end).split("\n").reduce(addLineTokens, seen.tokens);
 			partial = buffered.slice(end);
 		}
 	});
@@ -111,7 +111,7 @@ export function meterClaude(response: Response, report: (tokens: Tokens) => void
  * chunk that does not say. Its audio is output tokens, at 25 a second:
  *   { promptTokenCount: 28, candidatesTokenCount: 147 } → 28 in, 147 out
  */
-function speechTokens(usage: GenerateContentResponseUsageMetadata | undefined): Tokens | null {
+function readSpeechTokens(usage: GenerateContentResponseUsageMetadata | undefined): Tokens | null {
 	if (usage?.promptTokenCount === undefined || usage.candidatesTokenCount === undefined)
 		return null;
 	return {
@@ -135,7 +135,7 @@ export async function* meterSpeech(
 	let tokens: Tokens | null = null;
 	try {
 		for await (const chunk of chunks) {
-			tokens = speechTokens(chunk.usageMetadata) ?? tokens;
+			tokens = readSpeechTokens(chunk.usageMetadata) ?? tokens;
 			yield chunk;
 		}
 	} finally {

@@ -47,6 +47,46 @@ export function isArabic(text: string): boolean {
 }
 
 /**
+ * A text's lines, as an editor numbers them, a last newline ending the last line and starting no
+ * other, whichever newline it uses:
+ *   "a\nb\n"  → ["a", "b"]
+ *   "a\r\nb"  → ["a", "b"]
+ *   ""        → []
+ */
+export function splitLines(text: string): string[] {
+	const lines = text.split(/\r?\n/u);
+	if (lines.at(-1) === "") return lines.slice(0, -1);
+	return lines;
+}
+
+/** How wide a line's number is padded: with " | " after it, 7 characters a line. */
+const LINE_NUMBER_WIDTH = 4;
+
+/** One line with its number, as a model reads it: (42, "a") → "  42 | a". */
+export function numberLine(number: number, line: string): string {
+	return `${String(number).padStart(LINE_NUMBER_WIDTH)} | ${line}`;
+}
+
+/** The text, each line numbered from 1: "a\nb\n" → "   1 | a\n   2 | b". */
+export function numberLines(text: string): string {
+	return splitLines(text)
+		.map((line, index) => numberLine(index + 1, line))
+		.join("\n");
+}
+
+/**
+ * Files that look like committed secrets: environment files (their examples and templates left
+ * out), private keys and certificates, cloud credentials.
+ */
+const SECRET =
+	/(?:^|\/)(?:\.env(?:\.(?!example$|sample$|template$|dist$)[\w.-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|jks|keystore)|credentials\.json|service-account[^/]*\.json)$/u;
+
+/** A file that looks like a committed secret: ".env", "id_rsa", "server.pem"; ".env.example" is not. */
+export function isSecret(path: string): boolean {
+	return SECRET.test(path);
+}
+
+/**
  * One change to a text: exact text in it, and the text that replaces it (empty to delete it).
  * It replaces the old text's one occurrence, or with `all`, every one of them.
  */

@@ -28,7 +28,7 @@ const STYLES: Record<Locale, string | undefined> = {
  * A model that speaks a call's replies, reporting what each request used. It wraps the one method of
  * the plugin's own client that the plugin calls, as the plugin takes no client and no fetch.
  */
-export function geminiSpeech({
+export function buildGeminiSpeech({
 	model,
 	apiKey,
 	locale,

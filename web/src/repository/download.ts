@@ -1,4 +1,4 @@
-import { type RepositoryFile, readTarball } from "@/repository/tar";
+import { type RepositoryFile, readTarball } from "@xhire/common";
 
 /**
  * Gets the candidate's repository to the browser once, before the call: nothing is fetched during

@@ -1,3 +1,5 @@
+import { numberLines } from "@xhire/common";
+
 import { FILE_OVERHEAD_CHARACTERS } from "@/assessment/criteria";
 import { keepWhatFits, orderForReading, readable } from "@/assessment/pack";
 import type { Repository } from "@/assessment/repository";
@@ -14,32 +16,6 @@ import type { FileText } from "@/github/repository";
  * 130,000 of its 1M-token window for the prompt, the job, the instructions and the answer.
  */
 export const SOURCE_CHARACTERS = 2_000_000;
-
-/** How wide a line's number is padded: with " | " after it, 7 characters a line. */
-const LINE_NUMBER_WIDTH = 4;
-
-/**
- * A text's lines, as an editor numbers them, a last newline ending the last line and starting no
- * other, whichever newline it uses:
- *   "a\nb\n"  → ["a", "b"]
- *   "a\r\nb"  → ["a", "b"]
- *   ""        → []
- */
-export function splitLines(text: string): string[] {
-	const lines = text.split(/\r?\n/u);
-	if (lines.at(-1) === "") return lines.slice(0, -1);
-	return lines;
-}
-
-/**
- * The text, each line numbered from 1, as Sonnet reads it:
- *   "a\nb\n" → "   1 | a\n   2 | b"
- */
-export function numberLines(text: string): string {
-	return splitLines(text)
-		.map((line, index) => `${String(index + 1).padStart(LINE_NUMBER_WIDTH)} | ${line}`)
-		.join("\n");
-}
 
 /**
  * The files that fit in SOURCE_CHARACTERS, each costing its path, its numbered text and what its

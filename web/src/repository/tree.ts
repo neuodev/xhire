@@ -1,4 +1,4 @@
-import type { RepositoryFile } from "@/repository/tar";
+import type { RepositoryFile } from "@xhire/common";
 
 /** The repository's files as folders, as the call's file tree draws them. */
 

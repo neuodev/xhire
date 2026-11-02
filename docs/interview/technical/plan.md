@@ -88,7 +88,7 @@ code reference is a string our code parses, not a `{ path, from, to }` object. I
 - `driven-sections`, `change-truth`: the walkthrough and `change` show none, as a highlight would give
   the place away, and a change has its truth: where it belongs and what breaks.
 
-**D1.** `interview_questions` gains two nullable columns (migration 0050): `code`, JSON
+**D1.** `interview_questions` gains two nullable columns (migration 0052): `code`, JSON
 `{ path, from, to }`, and `truth`. Screening's questions leave them null.
 
 ## The source
@@ -115,7 +115,7 @@ git archive --format=tar.gz HEAD → applications/<application>/assessment/head.
   until it is there. It also loads the editor's code and the grammars of the repository's languages
   (`loadAll`, `web/src/editor/code.ts`), which would otherwise load when first shown.
 - The agent shares its VPS with LiveKit, so it downloads it once in `prepare`, before the session
-  starts, and keeps the `readable()` files in memory; `agents/src/bucket.ts` gains `getObject`.
+  starts, and keeps its text files in memory; `agents/src/bucket.ts` gains `getObject`.
 
 **What Sonnet and the agent read** is that copy filtered by `readable()`: no images, SVGs, fonts, lock
 files, dependencies or build output (`isOwn`), no secret-looking paths, nothing over 50,000 bytes, no
@@ -148,10 +148,10 @@ In `engine/src/workflows/application/`, following the screening interview's shap
 
 ## The agent
 
-`agents/src/tasks/technical.ts` replaces its placeholder with a task built like `screening.ts`,
-sharing `speech`, `language`, `manner`, `address` and the tools, and keeping the placeholder's
-`pauseWithoutCamera`. Its prompt adds the repository's paths, and each anchored question's lines and
-truth. Rules on top of the screening's:
+`agents/src/tasks/technical.ts` holds the coding question alone unless the interview has a plan and a
+repository; with both, `agents/src/tasks/review.ts` holds the review, then the question, in one prompt.
+It shares `speech`, `language`, `manner`, `address` and the tools, and its prompt adds the repository's
+paths, and each anchored question's lines and truth. Rules on top of the coding question's:
 
 - Never read code aloud. The highlight shows it; name the function or the file, and ask.
 - Never tell the truth. When an answer contradicts it, ask one question that lets them find it. When
@@ -163,23 +163,29 @@ truth. Rules on top of the screening's:
 
 - `start-question` highlights the question's anchor itself, as part of marking it: nothing for the
   model to decide, and a rejoined call gets it back when the question starts again.
-- `highlight-code({ path, start, end })`, the coding half's tool plus `path`, is for follow-ups and files
-  they bring up, returning `{ ok: true }`. It goes to the call as that, on `HIGHLIGHT_TOPIC`.
-- `read-code({ path, start, end })` returns those lines, at most `MAX_READ_LINES` = 120, for anything
-  outside the anchors, and shows nothing.
-- Both read the `readable()` files in memory, with no network call, and raise a `ToolError` outside them.
+- `highlight-code({ path, start, end })` is the one tool for both halves: `path` in the review, null for
+  their own code after it, at most `MAX_HIGHLIGHT_LINES` = 30. It goes on `HIGHLIGHT_TOPIC`.
+- To explore outside the anchors, as an agent in an IDE does, silently and showing nothing: `read-file`
+  (120 lines at once), `list-directory` (200 entries), `find-files` (a glob, 100 paths) and `search-code`
+  (50 matches). Search is plain text: the pattern can be steered by the candidate, and Node cannot time
+  out a regular expression. Exploring costs a turn they wait through, so the prompt keeps it for what
+  they bring up, and holds only the repository's top two levels.
+- All read the files in memory, with no network call: text files up to 1,000,000 bytes, less likely
+  secrets (`isSecret`). Lock files stay, as a call's limits make them cheap.
+- `end-assessment-review` moves the call on, refused while a question is unfinished. A rejoin works out
+  which half it is in from D1: every question finished means the review is over, and it tells the call.
 
-**What the candidate looks at.** Data only flows from the agent to the call today. The call now also
-publishes on a new `EDITOR_TOPIC`, debounced by 500 ms, what the agent validates, keeps the latest of,
-and adds to `Plan.context`, read before every reply and kept out of the conversation:
+**What the candidate looks at.** The call also publishes on `EDITOR_TOPIC`, after a 500 ms pause, what
+the agent validates, keeps the latest of, and adds to `Plan.readContext`, read before every reply and kept
+out of the conversation:
 
 ```
-{ path, from, to, selection: { from, to } | null }
+{ path, view: { start, end }, selection: { start, end } | null }
 Clock: 9 of 30 minutes used, 21 left. Editor: src/limiter.ts, lines 30-58 in view, 42-44 selected.
 ```
 
 So "this line here" means something. Context carries references, never code: its tag marks it as
-ours, and a repository's text could close that tag. To read a selection, the agent calls `read-code`.
+ours, and a repository's text could close that tag. To read a selection, the agent calls `read-file`.
 Each message is also kept in `editor-<room sid>.json` in the call's folder (`agents/src/archive.ts`),
 so whoever judges the call sees where the candidate went unprompted.
 
@@ -225,25 +231,18 @@ whole, with the browser's `DecompressionStream`, and the call holds its files in
 3. **The editor.** The route, and the workspace in the call, with the highlight driven from dev's palette.
 4. **The agent.** The task, prompt, tools, context, editor log, cost model.
 
-The second half adds to this: the same `interviews` row, room and clock, with its sections after
-these. Until then, the assessment review ends the call with `end-interview`.
-
 ## Risks
 
 - **A wrong truth misjudges a candidate.** The agent may check the code live, nothing is decided in
   the call, and stage 1's hand check measures how often it happens.
 - **Live help from a second screen.** They have their repository and tools open, and we cannot stop
-  it. New inputs and follow-ups make it slow and audible. See question 3.
+  it. New inputs and follow-ups make it slow and audible. See question 1.
 - **Instructions planted in a repository.** Both prompts treat code as data, as `interview/prompt.ts`
   does a CV; context carries no code; and the candidate's browser only ever gets a highlight, never the plan.
 
 ## Open questions
 
-1. **Does the second half inherit unused minutes?** An assessment review done at minute 26 could give
-   the DSA question 34 minutes. Suggested: it does, with the assessment review capped at 30.
-2. **Do real candidates get this before the second half exists?** The stage is priced for 60 minutes
-   at 220 EGP, and an assessment review alone is half of that. Suggested: development only until both ship.
-3. **Do we log when the candidate leaves the tab?** It helps whoever judges the call, proves nothing
+1. **Do we log when the candidate leaves the tab?** It helps whoever judges the call, proves nothing
    alone, and must be disclosed. Suggested: log it, disclose it in the lobby, never score it.
-4. **Who reads the result?** The agent records `recap`, `heard` and notes, but nothing turns a call
+2. **Who reads the result?** The agent records `recap`, `heard` and notes, but nothing turns a call
    into a report yet, for either interview. Suggested: its own plan, as screening needs it too.

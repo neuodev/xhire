@@ -4,7 +4,9 @@ import {
 	check,
 	type FailedCheck,
 	failedChecks,
+	MAX_HIGHLIGHT_LINES,
 	QUESTION_PRIORITIES,
+	splitLines,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
@@ -12,7 +14,6 @@ import { z } from "zod";
 import type { FileText } from "@/github/repository";
 import type * as Attempts from "@/interview/attempts";
 import { MAX_QUESTION_MINUTES } from "@/interview/plan";
-import { splitLines } from "@/interview/technical/source";
 
 /**
  * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
@@ -43,7 +44,7 @@ export const MUST_MINUTES = ASSESSMENT_REVIEW_MINUTES - GREETING_MINUTES - HANDO
  * The most lines a question may show, so they fit the editor's pane without scrolling: 30 × 20 px
  * = 600 px, on a laptop's screen.
  */
-export const MAX_ANCHOR_LINES = 30;
+export const MAX_ANCHOR_LINES = MAX_HIGHLIGHT_LINES;
 
 /**
  * One question: grounded in this repository, the lines it shows and what they really do, then what

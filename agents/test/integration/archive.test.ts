@@ -13,10 +13,10 @@ async function freshArchive() {
 	return import("@/archive");
 }
 
-/** A fresh call's folder, as callFolder names a screening interview's, of an application apart. */
+/** A fresh call's folder, as buildCallFolder names a screening interview's, of an application apart. */
 async function freshFolder(): Promise<string> {
-	const { callFolder } = await freshArchive();
-	return callFolder({
+	const { buildCallFolder } = await freshArchive();
+	return buildCallFolder({
 		applicationId: `integration-test-${randomUUID()}`,
 		task: "screening-interview",
 	});
@@ -28,9 +28,9 @@ const ROOM = "RM_integration";
 describe("a call's record", () => {
 	it("keeps the last request to Claude, even when many go out at once", async () => {
 		const folder = await freshFolder();
-		const { callArchive } = await freshArchive();
-		const archive = callArchive({ folder, room: ROOM });
-		for (const turn of [1, 2, 3, 4, 5]) archive.request(`{"turn":${turn}}`);
+		const { buildCallArchive } = await freshArchive();
+		const archive = buildCallArchive({ folder, room: ROOM });
+		for (const turn of [1, 2, 3, 4, 5]) archive.storeRequest(`{"turn":${turn}}`);
 		await vi.waitFor(async () =>
 			expect(await readObject(`${folder}/request-${ROOM}.json`)).toEqual({
 				body: '{"turn":5}',
@@ -41,15 +41,15 @@ describe("a call's record", () => {
 
 	it("keeps the transcript as it grows, the latest over the one before", async () => {
 		const folder = await freshFolder();
-		const { callArchive } = await freshArchive();
-		const archive = callArchive({ folder, room: ROOM });
-		archive.transcript({ items: [{ role: "assistant", content: ["Hi"] }] });
+		const { buildCallArchive } = await freshArchive();
+		const archive = buildCallArchive({ folder, room: ROOM });
+		archive.storeTranscript({ items: [{ role: "assistant", content: ["Hi"] }] });
 		await vi.waitFor(async () =>
 			expect(JSON.parse((await readObject(`${folder}/transcript-${ROOM}.json`)).body)).toEqual({
 				items: [{ role: "assistant", content: ["Hi"] }],
 			}),
 		);
-		archive.transcript({
+		archive.storeTranscript({
 			items: [
 				{ role: "assistant", content: ["Hi"] },
 				{ role: "user", content: ["Hello"] },
@@ -66,9 +66,12 @@ describe("a call's record", () => {
 it("logs a file it cannot store when the bucket does not answer, and the call goes on", async () => {
 	vi.stubEnv("R2_S3_ENDPOINT", "http://127.0.0.1:9");
 	const error = vi.spyOn(log(), "error");
-	const { callArchive, callFolder } = await freshArchive();
-	const folder = callFolder({ applicationId: "integration-test", task: "technical-interview" });
-	expect(callArchive({ folder, room: ROOM }).request("{}")).toBeUndefined();
+	const { buildCallArchive, buildCallFolder } = await freshArchive();
+	const folder = buildCallFolder({
+		applicationId: "integration-test",
+		task: "technical-interview",
+	});
+	expect(buildCallArchive({ folder, room: ROOM }).storeRequest("{}")).toBeUndefined();
 	await vi.waitFor(() =>
 		expect(error).toHaveBeenCalledWith(
 			{ err: expect.any(Error), key: `${folder}/request-${ROOM}.json` },

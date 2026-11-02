@@ -122,11 +122,11 @@ class GeminiStream extends stt.SpeechStream {
 	label = "gemini.SpeechStream";
 
 	/** Whether LiveKit was told speech started and not yet that it ended. */
-	#speaking = false;
+	private speaking = false;
 	/** The last partial given, as the model often repeats one. */
-	#shown = "";
+	private shown = "";
 	/** Samples of audio sent and not yet reported. */
-	#unreported = 0;
+	private unreported = 0;
 
 	constructor(
 		owner: GeminiSTT,
@@ -138,21 +138,21 @@ class GeminiStream extends stt.SpeechStream {
 
 	protected override async run(): Promise<void> {
 		const chunks = new AudioByteStream(SAMPLE_RATE, 1, CHUNK_SAMPLES);
-		let link = await this.#open();
+		let link = await this.open();
 		for (;;) {
 			const next = await this.input.next();
 			if (next.done) break;
 			if (typeof next.value === "symbol") continue;
 			if (link.dropped()) throw new APIConnectionError({ message: "transcription dropped" });
-			link = await this.#rotated(link);
-			this.#send(link, chunks.write(next.value.data));
+			link = await this.rotateIfDue(link);
+			this.send(link, chunks.write(next.value.data));
 		}
-		this.#report();
+		this.report();
 		link.session.close();
 	}
 
-	/** Opens a session on the model, whose messages come to `#heard` until it closes. */
-	async #open(): Promise<Link> {
+	/** Opens a session on the model, whose messages come to `handleMessage` until it closes. */
+	private async open(): Promise<Link> {
 		let dropped = false;
 		const ai = new GoogleGenAI({ apiKey: this.options.apiKey });
 		const opening = await safeAsync(() =>
@@ -167,7 +167,7 @@ class GeminiStream extends stt.SpeechStream {
 					realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: SILENCE_MS } },
 				},
 				callbacks: {
-					onmessage: (message) => this.#heard(message),
+					onmessage: (message) => this.handleMessage(message),
 					onerror: ({ message }) => log().warn({ message }, "transcription failed"),
 					onclose: ({ code, reason }) => {
 						dropped = true;
@@ -186,15 +186,15 @@ class GeminiStream extends stt.SpeechStream {
 	 * goes on to the next as this one is told it ended, which has it finalize what it heard, so no
 	 * words are lost or said twice, and a sentence split only where the sessions meet.
 	 */
-	async #rotated(link: Link): Promise<Link> {
+	private async rotateIfDue(link: Link): Promise<Link> {
 		if (Date.now() - link.opened < SESSION_MS) return link;
 		safe(() => link.session.sendRealtimeInput({ audioStreamEnd: true }));
 		setTimeout(() => link.session.close(), DRAIN_MS);
-		return this.#open();
+		return this.open();
 	}
 
 	/** Sends audio, reporting what it adds up to. A send that fails means the session is gone. */
-	#send(link: Link, frames: AudioFrame[]): void {
+	private send(link: Link, frames: AudioFrame[]): void {
 		for (const frame of frames) {
 			const data = Buffer.from(
 				frame.data.buffer,
@@ -205,19 +205,19 @@ class GeminiStream extends stt.SpeechStream {
 				link.session.sendRealtimeInput({ audio: { data, mimeType: AUDIO_TYPE } }),
 			);
 			if (sent.errored()) throw new APIConnectionError({ message: "transcription send failed" });
-			this.#unreported += frame.samplesPerChannel;
-			if (this.#unreported >= USAGE_SAMPLES) this.#report();
+			this.unreported += frame.samplesPerChannel;
+			if (this.unreported >= USAGE_SAMPLES) this.report();
 		}
 	}
 
 	/** Reports the audio not yet reported, if any: LiveKit makes a usage metric of it. */
-	#report(): void {
-		if (this.#unreported === 0) return;
+	private report(): void {
+		if (this.unreported === 0) return;
 		this.queue.put({
 			type: stt.SpeechEventType.RECOGNITION_USAGE,
-			recognitionUsage: { audioDuration: this.#unreported / SAMPLE_RATE },
+			recognitionUsage: { audioDuration: this.unreported / SAMPLE_RATE },
 		});
-		this.#unreported = 0;
+		this.unreported = 0;
 	}
 
 	/**
@@ -227,45 +227,45 @@ class GeminiStream extends stt.SpeechStream {
 	 *   { inputTranscription: { text } }        → that final transcript
 	 *   { generationComplete: true }            → speech ended
 	 */
-	#heard({ serverContent: content }: LiveServerMessage): void {
+	private handleMessage({ serverContent: content }: LiveServerMessage): void {
 		if (content === undefined || this.queue.closed) return;
-		this.#partial(content.interimInputTranscription?.text);
-		this.#final(content.inputTranscription?.text);
-		if (content.generationComplete === true || content.turnComplete === true) this.#ended();
+		this.emitPartial(content.interimInputTranscription?.text);
+		this.emitFinal(content.inputTranscription?.text);
+		if (content.generationComplete === true || content.turnComplete === true) this.emitSpeechEnd();
 	}
 
 	/** Gives a partial, unless it is empty or the same as the last. */
-	#partial(text: string | undefined): void {
-		if (text === undefined || text === "" || text === this.#shown) return;
-		this.#shown = text;
-		this.#started();
-		this.#transcript(stt.SpeechEventType.INTERIM_TRANSCRIPT, text);
+	private emitPartial(text: string | undefined): void {
+		if (text === undefined || text === "" || text === this.shown) return;
+		this.shown = text;
+		this.emitSpeechStart();
+		this.emitTranscript(stt.SpeechEventType.INTERIM_TRANSCRIPT, text);
 	}
 
 	/** Gives a final transcript, unless it is empty. The next partial is a new sentence's. */
-	#final(text: string | undefined): void {
+	private emitFinal(text: string | undefined): void {
 		if (text === undefined || text === "") return;
-		this.#shown = "";
-		this.#started();
-		this.#transcript(stt.SpeechEventType.FINAL_TRANSCRIPT, text);
+		this.shown = "";
+		this.emitSpeechStart();
+		this.emitTranscript(stt.SpeechEventType.FINAL_TRANSCRIPT, text);
 	}
 
 	/** Tells LiveKit speech started, the first time since it last ended. */
-	#started(): void {
-		if (this.#speaking) return;
-		this.#speaking = true;
+	private emitSpeechStart(): void {
+		if (this.speaking) return;
+		this.speaking = true;
 		this.queue.put({ type: stt.SpeechEventType.START_OF_SPEECH });
 	}
 
 	/** Tells LiveKit speech ended, if it had started. */
-	#ended(): void {
-		if (!this.#speaking) return;
-		this.#speaking = false;
+	private emitSpeechEnd(): void {
+		if (!this.speaking) return;
+		this.speaking = false;
 		this.queue.put({ type: stt.SpeechEventType.END_OF_SPEECH });
 	}
 
 	/** A transcript as LiveKit takes it. The model gives no timings or confidence, so none are said. */
-	#transcript(
+	private emitTranscript(
 		type: stt.SpeechEventType.INTERIM_TRANSCRIPT | stt.SpeechEventType.FINAL_TRANSCRIPT,
 		text: string,
 	): void {

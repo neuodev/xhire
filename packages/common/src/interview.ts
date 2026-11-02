@@ -99,8 +99,42 @@ export const RepositoryHighlightSchema = HighlightSchema.extend({
 /** See RepositoryHighlightSchema. */
 export type RepositoryHighlight = z.infer<typeof RepositoryHighlightSchema>;
 
+/** Lines of a file, counted from 1, both ends included. */
+const LineRangeSchema = z.strictObject({
+	start: z.number().int().min(1),
+	end: z.number().int().min(1),
+});
+
+/**
+ * What the candidate is looking at in their repository: the file on screen, the lines in view, and
+ * those they selected. References alone, never code, as it goes into the agent's context, which a
+ * repository's text could otherwise escape.
+ *
+ *   { path: "src/limiter.ts", view: { start: 30, end: 58 }, selection: { start: 42, end: 44 } }
+ */
+export const RepositoryViewSchema = z.strictObject({
+	path: z.string().min(1),
+	view: LineRangeSchema,
+	selection: LineRangeSchema.nullable(),
+});
+
+/** See RepositoryViewSchema. */
+export type RepositoryView = z.infer<typeof RepositoryViewSchema>;
+
+/**
+ * The most lines the interviewer highlights at once, so they fit the editor's pane without scrolling:
+ * 30 × 20 px = 600 px, on a laptop's screen. It keeps a highlight cheap to draw during the call too.
+ */
+export const MAX_HIGHLIGHT_LINES = 30;
+
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;
+
+/**
+ * The technical interview's length, in minutes: the assessment review, then the coding question,
+ * which has what the review leaves: done at minute 26, it has 60 − 26 = 34.
+ */
+export const TECHNICAL_MINUTES = 60;
 
 /**
  * The assessment review's length, in minutes: the technical interview's first half, the plan timed

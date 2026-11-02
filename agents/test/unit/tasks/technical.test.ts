@@ -1,10 +1,23 @@
+import { gzipSync } from "node:zlib";
+import { NoSuchKey } from "@aws-sdk/client-s3";
 import { AgentSession } from "@livekit/agents";
-import { migratedFile, QUESTION, seededInterview, seededInvitation } from "@test/db";
+import { migratedFile, QUESTION, seededInterview, seededInvitation, seedPlan } from "@test/db";
 import { job, made, textReader } from "@test/livekit";
 import { CODE_TOPIC, DEFAULT_VOICE, type TaskMetadata } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { technical } from "@/tasks/technical";
+
+/** R2's S3 API, faked: what the agent's download of the repository is answered with. */
+const s3 = vi.hoisted(() => ({ send: vi.fn() }));
+
+vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
+	const sdk = await importOriginal<typeof import("@aws-sdk/client-s3")>();
+	class S3Client {
+		send = s3.send;
+	}
+	return { ...sdk, S3Client };
+});
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
@@ -64,6 +77,42 @@ describe("instructions", () => {
 	});
 });
 
+describe("an interview with a plan", () => {
+	/** A seeded interview given a plan, prepared with the bucket answering as `answer` says. */
+	async function preparePlanned(answer: () => Promise<object>) {
+		s3.send.mockImplementationOnce(answer);
+		vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
+		vi.stubEnv("R2_BUCKET", "xhire");
+		const seeded = seededInterview(FILE);
+		seedPlan(FILE, seeded.interviewId);
+		const { ctx } = job({ name: "room", people: [] });
+		return technical.prepare(ctx, metadata(seeded));
+	}
+
+	it("holds the review, then the question, with its repository in the bucket", async () => {
+		/** An empty tar, gzipped: two empty blocks. */
+		const tarball = new Uint8Array(gzipSync(new Uint8Array(1024)));
+		const plan = await preparePlanned(async () => ({
+			Body: { transformToByteArray: async () => tarball },
+		}));
+
+		expect(plan.instructions).toContain("What would you own?");
+		expect(plan.instructions).toContain(`Title: ${QUESTION.title}`);
+		expect(plan.tools.map((tool) => tool.id)).toContain("end-assessment-review");
+	});
+
+	it("holds the question alone when the bucket has no repository", async () => {
+		const plan = await preparePlanned(async () => {
+			throw new NoSuchKey({ message: "gone", $metadata: {} });
+		});
+
+		expect(plan.instructions).not.toContain("What would you own?");
+		expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
+	});
+});
+
 it("opens in the call's language, by the interview's first step", async () => {
 	const { plan } = await prepared();
 	expect(plan.opening).toContain(
@@ -79,7 +128,7 @@ it("gives the model read-solution and highlight-code", async () => {
 describe("context", () => {
 	it("says so while the code has not changed", async () => {
 		const { plan } = await prepared();
-		expect(plan.context?.()).toBe("The code has not changed since your last read.");
+		expect(plan.readContext?.()).toBe("The code has not changed since your last read.");
 	});
 
 	it("adds the note once the code changes", async () => {
@@ -89,9 +138,9 @@ describe("context", () => {
 			{ identity: "candidate" },
 		);
 		await vi.waitFor(() =>
-			expect(plan.context?.()).toMatch(/^The code changed since your last read\./),
+			expect(plan.readContext?.()).toMatch(/^The code changed since your last read\./),
 		);
-		expect(plan.context?.()).not.toContain("print(1)");
+		expect(plan.readContext?.()).not.toContain("print(1)");
 	});
 });
 

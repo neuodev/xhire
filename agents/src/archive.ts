@@ -5,6 +5,7 @@
  *
  *   applications/<application id>/interviews/<kind>/request-<room sid>.json      the last request
  *   applications/<application id>/interviews/<kind>/transcript-<room sid>.json   the call so far
+ *   applications/<application id>/interviews/<kind>/editor-<room sid>.json       where they looked
  *
  * <kind> is the interview's, `screening` or `technical`. The interview has one room (its id), but
  * LiveKit gives each instance of it a sid of its own (RM_…): the room closes once the call ends,
@@ -37,17 +38,19 @@ const JSON_TYPE = "application/json";
 /** What a call archives: its last request to Claude, and the transcript so far. */
 export type Archive = {
 	/** Stores the request, `body` as it is sent, over the one before. */
-	request(body: string): void;
+	storeRequest(body: string): void;
 	/** Stores the transcript, over the one before. */
-	transcript(history: object): void;
+	storeTranscript(history: object): void;
+	/** Stores where the candidate went in their repository so far, over the list before. */
+	storeEditorMoves(moves: readonly object[]): void;
 };
 
 /**
  * The folder of an interview's calls:
- *   callFolder({ applicationId: "0b6f…", task: "screening-interview" })
+ *   buildCallFolder({ applicationId: "0b6f…", task: "screening-interview" })
  *   → applications/0b6f…/interviews/screening
  */
-export function callFolder({
+export function buildCallFolder({
 	applicationId,
 	task,
 }: {
@@ -65,14 +68,14 @@ type Slot = { uploading: boolean; waiting: string | null };
 
 /**
  * The archive of the call in `room`, an instance of the interview's room by its sid, in the
- * interview's `folder` (callFolder).
+ * interview's `folder` (buildCallFolder).
  */
-export function callArchive({ folder, room }: { folder: string; room: string }): Archive {
+export function buildCallArchive({ folder, room }: { folder: string; room: string }): Archive {
 	/** Each file's uploads, by key. */
 	const slots = new Map<string, Slot>();
 
 	/** The uploads of the file under `key`, none yet the first time. */
-	function slotOf(key: string): Slot {
+	function ensureSlot(key: string): Slot {
 		const found = slots.get(key);
 		if (found !== undefined) return found;
 		const slot: Slot = { uploading: false, waiting: null };
@@ -102,17 +105,20 @@ export function callArchive({ folder, room }: { folder: string; room: string }):
 	 */
 	function store(name: CallRecord, body: string): void {
 		const key = storage.calls.record({ folder, record: name, room });
-		const slot = slotOf(key);
+		const slot = ensureSlot(key);
 		slot.waiting = body;
 		if (!slot.uploading) void upload(key, slot);
 	}
 
 	return {
-		request(body) {
+		storeRequest(body) {
 			store("request", body);
 		},
-		transcript(history) {
+		storeTranscript(history) {
 			store("transcript", JSON.stringify(history, null, 2));
+		},
+		storeEditorMoves(moves) {
+			store("editor", JSON.stringify(moves, null, 2));
 		},
 	};
 }

@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { readTarball } from "@/repository/tar";
+import { isBinary, readTarball } from "@/tar";
+
+describe("isBinary", () => {
+	it("is a file with a NUL byte, within what it probes", () => {
+		expect(isBinary(new Uint8Array([104, 0, 105]))).toBe(true);
+		expect(isBinary(new TextEncoder().encode("hi"))).toBe(false);
+		expect(isBinary(new Uint8Array(9000).fill(97).fill(0, 8500, 8501))).toBe(false);
+	});
+});
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();

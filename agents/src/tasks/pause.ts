@@ -17,7 +17,7 @@ export function pauseWithoutCamera(room: Room, session: AgentSession): void {
 	let seen = false;
 	let paused = false;
 	const update = () => {
-		const on = cameraOn(room);
+		const on = isCameraOn(room);
 		seen ||= on;
 		if (!seen || paused === !on) return;
 		paused = !on;
@@ -40,7 +40,7 @@ async function interrupt(session: AgentSession): Promise<void> {
 }
 
 /** Whether a candidate in the room shows their camera. */
-function cameraOn(room: Room): boolean {
+function isCameraOn(room: Room): boolean {
 	return [...room.remoteParticipants.values()].some((participant) =>
 		[...participant.trackPublications.values()].some(
 			(publication) => publication.source === TrackSource.SOURCE_CAMERA && !publication.muted,

@@ -254,12 +254,13 @@ export function interviewCall(voice: VoiceModels): Stage {
 		minutes: 60,
 		voice,
 		plan: {
-			// The job, CV, LinkedIn, screening scorecard and digests, assessment review.
-			candidateTokens: 8_500,
-			planTokens: 1_500,
-			thinkingTokens: 2_000,
+			// The job, the assessment's instructions and a 200,000-character repository: 200,000 / 2.3.
+			candidateTokens: 87_000,
+			planTokens: 6_000,
+			thinkingTokens: 8_000,
 		},
-		promptTokens: 7_000,
+		// With the plan's questions, the lines each shows, and the repository's paths.
+		promptTokens: 15_000,
 		report: {
 			// The hiring decision rests on it, so our strongest model.
 			model: "claude-opus-5-5",

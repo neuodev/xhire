@@ -1,7 +1,13 @@
 "use client";
 
 import { EditorView } from "@codemirror/view";
-import type { RepositoryHighlight } from "@xhire/common";
+import { useSessionContext } from "@livekit/components-react";
+import {
+	EDITOR_TOPIC,
+	type RepositoryFile,
+	type RepositoryHighlight,
+	safeAsync,
+} from "@xhire/common";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -10,7 +16,10 @@ import { fileSize } from "@/components/candidates/cv";
 import { buildViewerExtensions } from "@/editor/mirror";
 import { buildHighlightSpec, PRESENCE } from "@/editor/presence";
 import { readExtension, readPreview } from "@/repository/preview";
-import type { RepositoryFile } from "@/repository/tar";
+import { readRepositoryView } from "@/repository/view";
+
+/** How long the candidate must stop moving before the agent is told where they are, in ms. */
+const REPORT_PAUSE_MS = 500;
 
 /** The file on screen, as its kind shows it; nothing with no file open. */
 export function RepositoryViewer({
@@ -99,11 +108,25 @@ function TextFile({
 	const interviewer = t("interviewer");
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView>(null);
+	const { room } = useSessionContext();
 
 	/** The editor, made once for the file, which `key` on Preview remakes for another. */
 	useEffect(() => {
 		if (host.current === null) return;
 		const extension = readExtension(path);
+		let waiting: ReturnType<typeof setTimeout> | undefined;
+
+		/** Tells the agent what they are looking at, once they pause; a failed send needs no retry. */
+		function reportView(editor: EditorView) {
+			clearTimeout(waiting);
+			waiting = setTimeout(() => {
+				const seen = readRepositoryView({ path, state: editor.state, viewport: editor.viewport });
+				void safeAsync(() =>
+					room.localParticipant.sendText(JSON.stringify(seen), { topic: EDITOR_TOPIC }),
+				);
+			}, REPORT_PAUSE_MS);
+		}
+
 		const opened = new EditorView({
 			parent: host.current,
 			doc: text,
@@ -115,12 +138,19 @@ function TextFile({
 						if (!editor.state.selection.main.empty) track("code-selected", { extension });
 					},
 				}),
+				EditorView.updateListener.of((update) => {
+					if (update.viewportChanged || update.selectionSet) reportView(update.view);
+				}),
 			],
 		});
 		view.current = opened;
 		track("code-opened", { extension });
-		return () => opened.destroy();
-	}, [path, text, label]);
+		reportView(opened);
+		return () => {
+			clearTimeout(waiting);
+			opened.destroy();
+		};
+	}, [path, text, label, room]);
 
 	/** The agent's highlight, when it is in this file, drawn and centred anew each time it makes it. */
 	useEffect(() => {

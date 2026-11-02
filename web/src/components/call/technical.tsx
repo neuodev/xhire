@@ -6,6 +6,7 @@ import {
 	INTERVIEW_TOPIC,
 	type InterviewProgress,
 	InterviewUpdateSchema,
+	type RepositoryFile,
 	type RepositoryHighlight,
 	RepositoryHighlightSchema,
 	safe,
@@ -28,7 +29,6 @@ import { ResizeHandle } from "@/components/common/resize";
 import { EndAssessmentReviewCommand, HighlightNextLinesCommand } from "@/components/dev/technical";
 import { useData } from "@/hooks/data";
 import type { Pane as Resizable } from "@/panes/config";
-import type { RepositoryFile } from "@/repository/tar";
 import { buildTree } from "@/repository/tree";
 import {
 	applyHighlight,

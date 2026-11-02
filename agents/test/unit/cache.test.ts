@@ -2,33 +2,33 @@ import Anthropic from "@anthropic-ai/sdk";
 import { llm } from "@livekit/agents";
 import { describe, expect, it, vi } from "vitest";
 
-import { CachedClaude, cachedConversation, cachedSystem } from "@/cache";
-import { contextNote } from "@/context";
+import { CachedClaude, markConversationCached, markSystemCached } from "@/cache";
+import { wrapContextNote } from "@/context";
 
 const CACHED = { type: "ephemeral" };
-const CLOCK = contextNote("Clock: 6 of 15 minutes used, 9 left.");
+const CLOCK = wrapContextNote("Clock: 6 of 15 minutes used, 9 left.");
 const CLOCK_BLOCK = { type: "text", text: CLOCK } as const;
 const TOOL_USE = { type: "tool_use", id: "call-1", name: "note", input: {} } as const;
 const TOOL_RESULT = { type: "tool_result", tool_use_id: "call-1", content: "ok" } as const;
 
-describe("cachedConversation", () => {
+describe("markConversationCached", () => {
 	it("caches up to the last block of a conversation with no clock", () => {
-		expect(cachedConversation([{ role: "user", content: "hello" }])).toEqual([
+		expect(markConversationCached([{ role: "user", content: "hello" }])).toEqual([
 			{ role: "user", content: [{ type: "text", text: "hello", cache_control: CACHED }] },
 		]);
 	});
 
 	it("caches the candidate's words and leaves the clock after them", () => {
 		const words = { type: "text", text: "hello" } as const;
-		expect(cachedConversation([{ role: "user", content: [words, CLOCK_BLOCK] }])).toEqual([
+		expect(markConversationCached([{ role: "user", content: [words, CLOCK_BLOCK] }])).toEqual([
 			{ role: "user", content: [{ ...words, cache_control: CACHED }, CLOCK_BLOCK] },
 		]);
 	});
 
 	it("caches a tool's result before the clock", () => {
-		expect(cachedConversation([{ role: "user", content: [TOOL_RESULT, CLOCK_BLOCK] }])).toEqual([
-			{ role: "user", content: [{ ...TOOL_RESULT, cache_control: CACHED }, CLOCK_BLOCK] },
-		]);
+		expect(markConversationCached([{ role: "user", content: [TOOL_RESULT, CLOCK_BLOCK] }])).toEqual(
+			[{ role: "user", content: [{ ...TOOL_RESULT, cache_control: CACHED }, CLOCK_BLOCK] }],
+		);
 	});
 
 	it("caches the turn before a clock that stands alone", () => {
@@ -37,7 +37,7 @@ describe("cachedConversation", () => {
 			{ role: "assistant", content: [TOOL_USE] },
 			{ role: "user", content: CLOCK },
 		];
-		expect(cachedConversation(messages)).toEqual([
+		expect(markConversationCached(messages)).toEqual([
 			{ role: "user", content: "hello" },
 			{ role: "assistant", content: [{ ...TOOL_USE, cache_control: CACHED }] },
 			{ role: "user", content: CLOCK },
@@ -50,35 +50,40 @@ describe("cachedConversation", () => {
 			{ role: "assistant", content: "two" },
 			{ role: "user", content: "three" },
 		];
-		expect(JSON.stringify(cachedConversation(messages)).match(/cache_control/g)).toHaveLength(1);
+		expect(JSON.stringify(markConversationCached(messages)).match(/cache_control/g)).toHaveLength(
+			1,
+		);
 	});
 
 	it("leaves alone what has nothing to cache", () => {
-		expect(cachedConversation([])).toEqual([]);
-		expect(cachedConversation([{ role: "user", content: [] }])).toEqual([
+		expect(markConversationCached([])).toEqual([]);
+		expect(markConversationCached([{ role: "user", content: [] }])).toEqual([
 			{ role: "user", content: [] },
 		]);
-		expect(cachedConversation([{ role: "user", content: CLOCK }])).toEqual([
+		expect(markConversationCached([{ role: "user", content: CLOCK }])).toEqual([
 			{ role: "user", content: CLOCK },
 		]);
 	});
 
 	it("does not change the messages it is given", () => {
 		const messages: Anthropic.MessageParam[] = [{ role: "user", content: [CLOCK_BLOCK] }];
-		cachedConversation(messages);
+		markConversationCached(messages);
 		expect(messages).toEqual([{ role: "user", content: [CLOCK_BLOCK] }]);
 	});
 });
 
-describe("cachedSystem", () => {
+describe("markSystemCached", () => {
 	it("caches to the end of the system prompt", () => {
 		const first = { type: "text", text: "one" } as const;
 		const second = { type: "text", text: "two" } as const;
-		expect(cachedSystem([first, second])).toEqual([first, { ...second, cache_control: CACHED }]);
+		expect(markSystemCached([first, second])).toEqual([
+			first,
+			{ ...second, cache_control: CACHED },
+		]);
 	});
 
 	it("has nothing to cache without one", () => {
-		expect(cachedSystem([])).toEqual([]);
+		expect(markSystemCached([])).toEqual([]);
 	});
 });
 

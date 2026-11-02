@@ -19,7 +19,7 @@ export type Plan = {
 	 * conversation, wrapped in CONTEXT_TAG (context.ts): e.g. the interview's clock, "6 of 15
 	 * minutes used". The task's instructions tell the model what the tag holds.
 	 */
-	context?: () => string;
+	readContext?: () => string;
 	/** Runs once the session has started, e.g. to listen to the room. */
 	onStart?: (session: AgentSession) => void;
 };

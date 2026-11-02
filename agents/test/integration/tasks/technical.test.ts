@@ -52,7 +52,7 @@ it("prepares the call from the job's question, without its solution", async () =
 	expect(plan.instructions).toContain(QUESTION.statement);
 	expect(plan.instructions).not.toContain(QUESTION.solution);
 	expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
-	expect(plan.context?.()).toBe("The code has not changed since your last read.");
+	expect(plan.readContext?.()).toBe("The code has not changed since your last read.");
 	plan.onStart?.(made(AgentSession.prototype, {}));
 });
 
@@ -65,7 +65,7 @@ it("adds the note once D1 holds code", async () => {
 		savedAt: Date.now(),
 	});
 	const plan = await technical.prepare(jobOf(room).ctx, dispatch(seeded));
-	expect(plan.context?.()).toBe("The code changed since your last read.");
+	expect(plan.readContext?.()).toBe("The code changed since your last read.");
 });
 
 it("throws when the job asks no question", async () => {

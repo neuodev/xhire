@@ -1,4 +1,4 @@
-import type { RepositoryFile } from "@/repository/tar";
+import { isBinary, type RepositoryFile } from "@xhire/common";
 
 /** How the call shows a file of the repository, decided from its name and bytes alone. */
 
@@ -19,9 +19,6 @@ const IMAGE_TYPES: Record<string, string> = {
 	svg: "image/svg+xml",
 	webp: "image/webp",
 };
-
-/** How far into a file a NUL byte marks it binary, in bytes, as git itself looks. */
-const BINARY_PROBE_BYTES = 8000;
 
 /** How the call shows a file: as text, as an image of a type, or by its name and size only. */
 export type Preview =
@@ -49,6 +46,6 @@ export function readPreview(file: RepositoryFile): Preview {
 	if (file.bytes.length > PREVIEW_BYTES) return { kind: "too-large" };
 	const type = IMAGE_TYPES[readExtension(file.path)];
 	if (type !== undefined) return { kind: "image", type };
-	if (file.bytes.subarray(0, BINARY_PROBE_BYTES).includes(0)) return { kind: "binary" };
+	if (isBinary(file.bytes)) return { kind: "binary" };
 	return { kind: "text", text: new TextDecoder().decode(file.bytes) };
 }

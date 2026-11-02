@@ -1,7 +1,7 @@
 import type { Tokens } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
-import { geminiSpeech } from "@/speech";
+import { buildGeminiSpeech } from "@/speech";
 
 /** One chunk of Google's answer: 2,400 bytes of silence, 50 ms at 24 kHz, and the tokens so far. */
 function chunk(output: number): string {
@@ -30,13 +30,18 @@ function sentBody(fake: ReturnType<typeof googleAnswers>): string {
 
 /** A sentence spoken to its end, by a model reporting to `report`. */
 async function speak(locale: "ar" | "en", report: (tokens: Tokens) => void) {
-	const speech = geminiSpeech({ model: "gemini-3.8-flash-tts", apiKey: "key-1", locale, report });
+	const speech = buildGeminiSpeech({
+		model: "gemini-3.8-flash-tts",
+		apiKey: "key-1",
+		locale,
+		report,
+	});
 	const frames = [];
 	for await (const frame of speech.synthesize("أهلا بيك")) frames.push(frame);
 	return frames;
 }
 
-describe("geminiSpeech", () => {
+describe("buildGeminiSpeech", () => {
 	it("speaks through the plugin, and reports the last total of what the request used", async () => {
 		googleAnswers([chunk(1), chunk(147)]);
 		const report = vi.fn<(tokens: Tokens) => void>();
