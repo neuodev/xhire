@@ -845,6 +845,12 @@
 		"search": "Search commands",
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
+		"choices": {
+			"search": "Search the options",
+			"empty": "No matching options.",
+			"mark": "Mark",
+			"apply": "Apply {summary}"
+		},
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"fillStaffSoftwareEngineer": "Fill with Digital Zone's Staff Software Engineer job",
 		"fillPost": "Fill with the post “{title}”",
@@ -1156,7 +1162,12 @@
 		"voice": "Interview on {setup}",
 		"voiceCurrent": "Interview on {setup} (current)",
 		"voiceOptions": "Voice",
-		"voiceOptionCurrent": "{voice} (current)",
+		"thinkingOptions": "Thinking",
+		"thinkingLevels": {
+			"low": "Low",
+			"medium": "Medium",
+			"high": "High"
+		},
 		"voiceGenders": {
 			"male": "Male",
 			"female": "Female",

@@ -70,7 +70,7 @@ function never(): () => void {
 }
 
 /** One key, in its box: 4px corners, its text 11px (text-kbd). */
-function Key({ children }: { children: string }) {
+export function Key({ children }: { children: string }) {
 	return (
 		<kbd className="flex h-4 min-w-4 items-center justify-center rounded-[4px] border border-hairline px-1 font-sans text-kbd text-mute">
 			{children}

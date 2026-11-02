@@ -3,8 +3,9 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
+import type { BaseUIEvent } from "@base-ui/react/types";
 import { useAuth } from "@clerk/nextjs";
-import { ChevronRight, Search } from "lucide-react";
+import { Check, ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
 	createContext,
@@ -19,6 +20,7 @@ import {
 
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
+import { Key } from "@/components/common/kbd";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { isDev } from "@/env";
@@ -40,23 +42,42 @@ import { themes } from "@/theme/config";
  * A dangerous command, one that deletes what cannot be got back (rewinding an application),
  * asks first in a dialog of its own once the palette closes; choosing it with Shift held runs it
  * at once.
+ *
+ * A command with choices runs like any other when chosen, by Enter or a click on its row; only the
+ * arrow key the page reads towards, or its chevron, opens its panel in the palette's place, to set
+ * them first and apply them together (ChoicesPanel): a model's voice and thinking.
  */
 
-/** What a line of the palette does, wherever it is listed. */
-export type Action = {
+/** A line of the palette, wherever it is listed. */
+export type Line = {
 	id: string;
 	label: string;
-	/** What the palette shows after the label, quieter, and finds the command by too. */
+	/** What the palette shows after the label, quieter, and finds the line by too. */
 	hint?: string;
+};
+
+/** What a line of the palette's own list does. */
+export type Action = Line & {
 	/** Whether it deletes what cannot be got back, so the palette asks before running it. */
 	dangerous?: boolean;
-	/**
-	 * What choosing this one lists in the palette's place, under `title`, one of which is what runs
-	 * then, not this one's `run`: a model, then its voices (CommandList, for the keys).
-	 */
-	options?: { title: string; items: readonly Action[] };
+	/** What its arrow key or chevron opens, to set rather than take what `run` does. */
+	choices?: Choices;
 	run(): void | Promise<void>;
 };
+
+/** One thing a panel sets: its name, what it may be, and the id of what it is so far. */
+export type Choice = { title: string; items: readonly Line[]; picked: string };
+
+/** What a panel has marked: the id of a line of each of its choices. */
+export type Marked = { list: string; row: string | null };
+
+/**
+ * What a command's panel sets, and what applying it does:
+ *   list  many lines, searched, scrolling, one marked with Space: a model's 30 voices
+ *   row   a few values, always in sight, stepped through with Tab: its thinking; null for no such
+ *         choice, which then shows no such row
+ */
+export type Choices = { list: Choice; row: Choice | null; apply(marked: Marked): void };
 
 /**
  * The sections of the palette, in the order it lists them, each named in `commands.sections`. A
@@ -80,10 +101,13 @@ export type Command = Action & { section: CommandSection };
 /** A heading in the list, and the commands under it, as Base UI's list groups them. */
 type CommandGroup = { id: string; title: string; items: readonly Action[] };
 
+/** Where a mounted component adds its command; what `register` returns takes it away again. */
 type Registry = { register(command: Command): () => void };
 
+/** The palette's registry; null outside development, where there is no palette. */
 const CommandsContext = createContext<Registry | null>(null);
 
+/** The palette around the page in development; only the page anywhere else. */
 export function Commands({ children }: { children: ReactNode }) {
 	if (!isDev()) return children;
 	return <Palette>{children}</Palette>;
@@ -97,27 +121,42 @@ export function useCommand(command: Command): void {
 	const registry = use(CommandsContext);
 	// The latest run, so a command sees the component's current state without re-registering.
 	const latest = useLatest(command.run);
-	const latestOptions = useLatest(command.options);
+	const latestChoices = useLatest(command.choices);
 
 	const { id, label, dangerous, section } = command;
-	const optionsTitle = command.options?.title;
-	/** What the options look like, so a change registers them again, and a re-render does not. */
-	const shown = command.options?.items.map((option) => `${option.id} ${option.label}`).join("\n");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `shown` stands for the options, whose latest run each reads.
+	/** What the choices look like, so a change registers them again, and a re-render does not. */
+	const shown = shownChoices(command.choices);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `shown` stands for the choices, whose latest apply they read.
 	useEffect(() => {
 		if (registry === null) return;
-		const options = withLatestRuns(latestOptions.current, latestOptions);
 		return registry.register({
 			id,
 			label,
 			dangerous,
 			section,
-			options,
+			choices: withLatestApply(latestChoices.current, latestChoices),
 			run: () => latest.current(),
 		});
-	}, [registry, id, label, dangerous, section, optionsTitle, shown]);
+	}, [registry, id, label, dangerous, section, shown]);
 }
 
+/**
+ * What a command's choices look like, as a string a re-render leaves the same:
+ *   Voice: puck, kore; picked puck → "Voice|puck|puck puck\nkore kore"
+ */
+function shownChoices(choices: Choices | undefined): string | undefined {
+	if (choices === undefined) return undefined;
+	return [choices.list, choices.row].flatMap(shownChoice).join("\n");
+}
+
+/** One choice of a panel as shownChoices reads it; nothing for a row it does not have. */
+function shownChoice(choice: Choice | null): string[] {
+	if (choice === null) return [];
+	const lines = choice.items.map((line) => `${line.id} ${line.label} ${line.hint}`);
+	return [choice.title, choice.picked, ...lines];
+}
+
+/** The page with the palette over it, opened and closed by ⌘K, and the commands it lists. */
 function Palette({ children }: { children: ReactNode }) {
 	const sections = useTranslations("commands.sections");
 	const sectionTitle = (section: CommandSection) => sections(section);
@@ -145,7 +184,7 @@ function Palette({ children }: { children: ReactNode }) {
 	const { running, track } = useRunning();
 	const shift = useShiftHeld();
 	const [confirming, setConfirming] = useState<Action | null>(null);
-	/** The command whose options the palette lists; null for the palette's own list. */
+	/** The command whose panel the palette shows; null for the palette's own list. */
 	const [opened, setOpened] = useState<Action | null>(null);
 	/** The command last opened, whose row takes the highlight on the way back to the list. */
 	const [cameFrom, setCameFrom] = useState<string | null>(null);
@@ -155,21 +194,26 @@ function Palette({ children }: { children: ReactNode }) {
 		setCameFrom(null);
 	}, [open]);
 
-	/**
-	 * Lists the chosen command's options if it has some; else runs it, or asks first for a dangerous
-	 * one chosen without Shift.
-	 */
+	/** Closes the palette and runs the chosen command, or asks first for a dangerous one without Shift. */
 	function choose(command: Action) {
-		if (command.options !== undefined) {
-			setCameFrom(command.id);
-			setOpened(command);
-			return;
-		}
 		setOpen(false);
 		if (command.dangerous === true && !shift.current) return setConfirming(command);
 		run(command);
 	}
 
+	/** Shows the command's panel in the palette's place. */
+	function openChoices(command: Action) {
+		setCameFrom(command.id);
+		setOpened(command);
+	}
+
+	/** Closes the palette and applies what the command's panel has marked. */
+	function applyChoices(command: Action, marked: Marked) {
+		setOpen(false);
+		run({ ...command, run: () => command.choices?.apply(marked) });
+	}
+
+	/** Runs the command, showing it as running until it is done, and logging it if it fails. */
 	function run(command: Action) {
 		setConfirming(null);
 		const done = track(command);
@@ -185,18 +229,26 @@ function Palette({ children }: { children: ReactNode }) {
 			{children}
 			<Running runs={running} />
 			<Confirm command={confirming} onRun={run} onCancel={() => setConfirming(null)} />
-			<Dialog.Root open={open} onOpenChange={setOpen}>
+			<Dialog.Root
+				open={open}
+				onOpenChange={(next, details) => {
+					// Escape leaves a panel first, marking nothing, and only then the palette.
+					if (details.reason === "escape-key" && opened !== null) return setOpened(null);
+					setOpen(next);
+				}}
+			>
 				<Dialog.Portal>
 					<Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
 					<Dialog.Popup className="fixed inset-x-0 top-[15vh] z-50 mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-body-md text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none">
 						<Title />
-						<CommandList
-							key={opened?.id}
-							groups={listedGroups(opened, [...commands, ...globals, ...accounts], sectionTitle)}
-							placeholder={opened?.label}
-							startAt={opened === null ? cameFrom : null}
+						<PaletteBody
+							opened={opened}
+							groups={listedGroups([...commands, ...globals, ...accounts], sectionTitle)}
+							startAt={cameFrom}
 							onBack={() => setOpened(null)}
 							onRun={choose}
+							onChoices={openChoices}
+							onApply={applyChoices}
 						/>
 					</Dialog.Popup>
 				</Dialog.Portal>
@@ -369,6 +421,7 @@ function ConfirmTitle({ command }: { command: Action | null }) {
 	return t("title", { label: command.label });
 }
 
+/** The dialog's button that runs the command; nothing while no command is asking. */
 function RunButton({ command, onRun }: { command: Action | null; onRun(command: Action): void }) {
 	const t = useTranslations("commands.confirm");
 	if (command === null) return null;
@@ -415,6 +468,7 @@ function Running({ runs }: { runs: Run[] }) {
 	);
 }
 
+/** One command still running: a spinner, and its name. */
 function RunningCommand({ label }: { label: string }) {
 	return (
 		<div className="flex items-center gap-2 rounded-md border border-hairline bg-canvas-elevated px-3 py-2 text-body-sm text-ink shadow-float">
@@ -426,23 +480,51 @@ function RunningCommand({ label }: { label: string }) {
 	);
 }
 
+/** The palette's name, for screen readers alone. */
 function Title() {
 	const t = useTranslations("commands");
 	return <Dialog.Title className="sr-only">{t("title")}</Dialog.Title>;
 }
 
+/** What the palette shows: the opened command's panel, or else its own list. */
+function PaletteBody({
+	opened,
+	groups,
+	startAt,
+	onBack,
+	onRun,
+	onChoices,
+	onApply,
+}: {
+	opened: Action | null;
+	groups: readonly CommandGroup[];
+	startAt: string | null;
+	onBack(): void;
+	onRun(command: Action): void;
+	onChoices(command: Action): void;
+	onApply(command: Action, marked: Marked): void;
+}) {
+	if (opened?.choices !== undefined)
+		return (
+			<ChoicesPanel
+				title={opened.label}
+				choices={opened.choices}
+				onBack={onBack}
+				onApply={(marked) => onApply(opened, marked)}
+			/>
+		);
+	return <CommandList groups={groups} startAt={startAt} onRun={onRun} onChoices={onChoices} />;
+}
+
 /**
- * What the palette lists: the opened command's options under their title, or else every command
- * under its section, the sections in COMMAND_SECTIONS' order, none for a section with no command:
+ * What the palette lists: every command under its section, the sections in COMMAND_SECTIONS' order,
+ * none for a section with no command:
  *   recorder (interview), inspector (inspect)  → Interview: recorder; Inspect: inspector
  */
 function listedGroups(
-	opened: Action | null,
 	every: readonly Command[],
 	titleOf: (section: CommandSection) => string,
 ): readonly CommandGroup[] {
-	if (opened?.options !== undefined)
-		return [{ id: opened.id, title: opened.options.title, items: opened.options.items }];
 	return COMMAND_SECTIONS.map((section) => ({
 		id: section,
 		title: titleOf(section),
@@ -451,14 +533,24 @@ function listedGroups(
 }
 
 /** A heading, and the commands under it. */
-function CommandGroupRows({ group, onRun }: { group: CommandGroup; onRun(command: Action): void }) {
+function CommandGroupRows({
+	group,
+	onRun,
+	onChoices,
+}: {
+	group: CommandGroup;
+	onRun(command: Action): void;
+	onChoices(command: Action): void;
+}) {
 	return (
 		<Autocomplete.Group items={group.items}>
 			<Autocomplete.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
 				{group.title}
 			</Autocomplete.GroupLabel>
 			<Autocomplete.Collection>
-				{(command: Action) => <CommandItem key={command.id} command={command} onRun={onRun} />}
+				{(command: Action) => (
+					<CommandItem key={command.id} command={command} onRun={onRun} onChoices={onChoices} />
+				)}
 			</Autocomplete.Collection>
 		</Autocomplete.Group>
 	);
@@ -466,20 +558,21 @@ function CommandGroupRows({ group, onRun }: { group: CommandGroup; onRun(command
 
 /**
  * Focus for the search as it mounts: the dialog gives it focus only as it opens, and opening a
- * command's options draws a new list, whose keys would otherwise go nowhere.
+ * command's panel draws a new search, whose keys would otherwise go nowhere.
  */
 function focusOnMount(input: HTMLInputElement | null) {
 	input?.focus();
 }
 
 /**
- * Moves the highlight to a command's row as a list first draws, so going back lands where it left.
- * Base UI's list offers no way to set it, and always starts on its first row, so this does what
- * hovering does: a row takes the highlight on a mouse move, marked as moved so Safari's check for a
- * pointer standing still lets it through. It waits a frame for the list's own first highlight.
+ * Moves the highlight to a row as a list first draws: going back lands on the command it left, and a
+ * panel opens on what is marked. Base UI's list offers no way to set it, and always starts on its
+ * first row, so this does what hovering does: a row takes the highlight on a mouse move, marked as
+ * moved so Safari's check for a pointer standing still lets it through. It waits a frame for the
+ * list's own first highlight.
  */
 function useStartAt(id: string | null): void {
-	// biome-ignore lint/correctness/useExhaustiveDependencies: only as the list first draws: CommandList has a key per level.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only as the list first draws: each level mounts anew.
 	useEffect(() => {
 		if (id === null) return;
 		const frame = requestAnimationFrame(() => {
@@ -491,61 +584,48 @@ function useStartAt(id: string | null): void {
 	}, []);
 }
 
-/** Options whose run is always their latest, found by id, as the rows keep the ones first listed. */
-function withLatestRuns(
-	options: Action["options"],
-	latest: RefObject<Action["options"]>,
-): Action["options"] {
-	if (options === undefined) return undefined;
-	return {
-		title: options.title,
-		items: options.items.map((option) => ({
-			...option,
-			run: () => latest.current?.items.find(({ id }) => id === option.id)?.run(),
-		})),
-	};
+/** Choices whose apply is always their latest, as the panel keeps the ones first registered. */
+function withLatestApply(
+	choices: Choices | undefined,
+	latest: RefObject<Choices | undefined>,
+): Choices | undefined {
+	if (choices === undefined) return undefined;
+	return { ...choices, apply: (marked) => latest.current?.apply(marked) };
 }
 
-/** The arrow keys that open a command's options and go back, by the way the page reads. */
+/** The arrow keys that open a command's panel and go back, by the way the page reads. */
 const ARROWS = {
 	rtl: { into: "ArrowLeft", back: "ArrowRight" },
 	ltr: { into: "ArrowRight", back: "ArrowLeft" },
 } as const;
 
-/**
- * The list, under its search. `placeholder` says which command's options these are, when they are
- * some; `onBack` goes back to the palette's own list (moveBetweenLists).
- */
+/** The palette's own list, under its search. */
 function CommandList({
 	groups,
-	placeholder,
 	startAt,
-	onBack,
 	onRun,
+	onChoices,
 }: {
 	groups: readonly CommandGroup[];
-	placeholder: string | undefined;
 	/** The id of the command to highlight at first, rather than the list's first. */
 	startAt: string | null;
-	onBack(): void;
 	onRun(command: Action): void;
+	onChoices(command: Action): void;
 }) {
 	const t = useTranslations("commands");
 	const reading = useDirection();
 	const highlighted = useRef<Action | undefined>(undefined);
 	useStartAt(startAt);
 	/**
-	 * With nothing typed, the keys move between the lists, the way the page reads; with something
-	 * typed, the arrows are the caret's, and Backspace the text's.
-	 *   Arabic:  ← opens the highlighted command's options,  → or Backspace goes back
-	 *   English: → opens them,                               ← or Backspace goes back
+	 * With nothing typed, the arrow the page reads towards opens the highlighted command's panel;
+	 * with something typed, the arrows are the caret's.
+	 *   Arabic: ← opens it;  English: → opens it
 	 */
-	function moveBetweenLists(event: ReactKeyboardEvent<HTMLInputElement>) {
+	function openPanel(event: ReactKeyboardEvent<HTMLInputElement>) {
 		if (event.currentTarget.value !== "") return;
-		if (event.key === "Backspace" || event.key === ARROWS[reading].back) return onBack();
-		if (event.key !== ARROWS[reading].into || highlighted.current?.options === undefined) return;
+		if (event.key !== ARROWS[reading].into || highlighted.current?.choices === undefined) return;
 		event.preventDefault();
-		onRun(highlighted.current);
+		onChoices(highlighted.current);
 	}
 	return (
 		<Autocomplete.Root
@@ -563,8 +643,8 @@ function CommandList({
 				<Autocomplete.Input
 					ref={focusOnMount}
 					aria-label={t("search")}
-					placeholder={placeholder ?? t("placeholder")}
-					onKeyDown={moveBetweenLists}
+					placeholder={t("placeholder")}
+					onKeyDown={openPanel}
 					className="h-11 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
 				/>
 			</div>
@@ -572,14 +652,288 @@ function CommandList({
 				{t("empty")}
 			</Autocomplete.Empty>
 			<Autocomplete.List className={`max-h-80 ${menuList}`}>
-				{(group: CommandGroup) => <CommandGroupRows key={group.id} group={group} onRun={onRun} />}
+				{(group: CommandGroup) => (
+					<CommandGroupRows key={group.id} group={group} onRun={onRun} onChoices={onChoices} />
+				)}
 			</Autocomplete.List>
 		</Autocomplete.Root>
 	);
 }
 
-/** What typing in the palette matches a command by: its label, and its hint when it has one. */
-function searchText({ label, hint }: Action): string {
+/**
+ * A row's next value with Tab, round to the first after the last:
+ *   Low → Medium, Medium → High, High → Low
+ */
+function nextInRow(row: Choice, picked: string | null): string | null {
+	const at = row.items.findIndex(({ id }) => id === picked);
+	const next = row.items.at((at + 1) % row.items.length);
+	if (next === undefined) return picked;
+	return next.id;
+}
+
+/** What a list's marked line reads as, by its id; the id itself for one it no longer has. */
+function labelOf(choice: Choice, id: string): string {
+	const line = choice.items.find((item) => item.id === id);
+	if (line === undefined) return id;
+	return line.label;
+}
+
+/**
+ * What Enter applies, as the panel's foot says, so it never surprises whatever is highlighted:
+ *   puck, no row → "puck";  puck, Low → "puck · Low"
+ */
+function summaryOf(choices: Choices, marked: Marked): string {
+	const list = labelOf(choices.list, marked.list);
+	if (choices.row === null || marked.row === null) return list;
+	return `${list} · ${labelOf(choices.row, marked.row)}`;
+}
+
+/** A panel's first value of its row; null for a panel with no row. */
+function pickedInRow(choices: Choices): string | null {
+	if (choices.row === null) return null;
+	return choices.row.picked;
+}
+
+/**
+ * A command's panel, in the palette's place: its name, its row, its list under its search, and a
+ * foot saying what Enter applies. The highlight and the mark are apart, so moving through the list
+ * changes nothing until Space marks a line:
+ *
+ *   Type           filters the list
+ *   ↑ ↓            moves the highlight
+ *   Space          marks the highlighted line (no line's name has a space, so never typed)
+ *   Tab            steps the row: Low → Medium → High → Low
+ *   Enter          applies what is marked, whatever is highlighted, and closes the palette
+ *   Escape, or the arrow the page reads back from or Backspace with nothing typed: back to the
+ *   palette's list, marking nothing (Escape is the palette's, in Palette)
+ */
+function ChoicesPanel({
+	title,
+	choices,
+	onBack,
+	onApply,
+}: {
+	title: string;
+	choices: Choices;
+	onBack(): void;
+	onApply(marked: Marked): void;
+}) {
+	const t = useTranslations("commands.choices");
+	const reading = useDirection();
+	const highlighted = useRef<Line | undefined>(undefined);
+	const [list, setList] = useState(choices.list.picked);
+	const [row, setRow] = useState(pickedInRow(choices));
+	useStartAt(choices.list.picked);
+
+	/** Takes the panel's keys before the list does: Enter would otherwise click the highlighted row. */
+	function onKeyDown(event: BaseUIEvent<ReactKeyboardEvent<HTMLInputElement>>) {
+		if (event.key === "Enter") {
+			event.preventBaseUIHandler();
+			event.preventDefault();
+			return onApply({ list, row });
+		}
+		if (event.key === " ") {
+			event.preventDefault();
+			const line = highlighted.current;
+			if (line !== undefined) setList(line.id);
+			return;
+		}
+		if (event.key === "Tab") {
+			event.preventDefault();
+			if (choices.row !== null) setRow(nextInRow(choices.row, row));
+			return;
+		}
+		if (event.currentTarget.value !== "") return;
+		if (event.key === "Backspace" || event.key === ARROWS[reading].back) onBack();
+	}
+
+	return (
+		<Autocomplete.Root
+			items={choices.list.items}
+			itemToStringValue={searchText}
+			inline
+			open
+			autoHighlight="always"
+			onItemHighlighted={(line) => {
+				highlighted.current = line;
+			}}
+		>
+			<div className="flex items-center gap-2 border-b border-hairline px-3">
+				<Search className="size-4 shrink-0 text-mute" aria-hidden />
+				<Autocomplete.Input
+					ref={focusOnMount}
+					aria-label={t("search")}
+					placeholder={choices.list.items.at(0)?.label}
+					onKeyDown={onKeyDown}
+					className="h-11 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
+				/>
+			</div>
+			<p dir="auto" className="px-3.5 pt-2.5 text-body-sm text-ink">
+				{title}
+			</p>
+			<ChoiceRow row={choices.row} picked={row} onPick={setRow} />
+			<p className="px-3.5 pt-2.5 text-body-sm text-mute">{choices.list.title}</p>
+			<Autocomplete.Empty className="px-3.5 py-2 text-body-sm text-mute empty:hidden">
+				{t("empty")}
+			</Autocomplete.Empty>
+			<Autocomplete.List className={`max-h-64 ${menuList}`}>
+				{(line: Line) => (
+					<ChoiceItem key={line.id} line={line} marked={line.id === list} onMark={setList} />
+				)}
+			</Autocomplete.List>
+			<ChoicesFoot
+				summary={summaryOf(choices, { list, row })}
+				row={choices.row}
+				onApply={() => onApply({ list, row })}
+			/>
+		</Autocomplete.Root>
+	);
+}
+
+/**
+ * A panel's row, always in sight above its list, as DESIGN.md's segmented control: pills, the one
+ * picked filled; nothing for a panel with no row.
+ */
+function ChoiceRow({
+	row,
+	picked,
+	onPick,
+}: {
+	row: Choice | null;
+	picked: string | null;
+	onPick(id: string): void;
+}) {
+	if (row === null) return null;
+	return (
+		<div className="flex items-center gap-1.5 px-3.5 pt-2.5">
+			<span className="me-1.5 text-body-sm text-mute">{row.title}</span>
+			{row.items.map((item) => (
+				<RowValue key={item.id} item={item} picked={item.id === picked} onPick={onPick} />
+			))}
+		</div>
+	);
+}
+
+/**
+ * One value of a panel's row. It takes no focus, on a click or by Tab, which stay the search's: Tab
+ * steps the row from there.
+ */
+function RowValue({
+	item,
+	picked,
+	onPick,
+}: {
+	item: Line;
+	picked: boolean;
+	onPick(id: string): void;
+}) {
+	return (
+		<button
+			type="button"
+			tabIndex={-1}
+			aria-pressed={picked}
+			data-track="pick-command-row"
+			onMouseDown={(event) => event.preventDefault()}
+			onClick={() => onPick(item.id)}
+			className="h-7 rounded-full border border-hairline px-3 text-body-sm font-medium text-mute hover:text-ink aria-pressed:border-transparent aria-pressed:bg-hairline aria-pressed:text-ink"
+		>
+			{item.label}
+		</button>
+	);
+}
+
+/**
+ * A line of a panel's list, its check at the end while it is the one marked. A click marks it, as
+ * Space does, and tells Base UI nothing, which would put the line's text in the search.
+ */
+function ChoiceItem({
+	line,
+	marked,
+	onMark,
+}: {
+	line: Line;
+	marked: boolean;
+	onMark(id: string): void;
+}) {
+	return (
+		<Autocomplete.Item
+			value={line}
+			data-command={line.id}
+			onClick={(event) => {
+				event.preventBaseUIHandler();
+				onMark(line.id);
+			}}
+			className={menuItem({ columns: "check" })}
+		>
+			<span className="flex min-w-0 items-center gap-3">
+				<span dir="auto" className="min-w-0 wrap-anywhere text-start">
+					{line.label}
+				</span>
+				<Hint text={line.hint} />
+			</span>
+			<Mark show={marked} />
+		</Autocomplete.Item>
+	);
+}
+
+/** The check at the end of the marked line; nothing on the others. */
+function Mark({ show }: { show: boolean }) {
+	if (!show) return null;
+	return <Check className="size-3.5 text-ink" aria-hidden />;
+}
+
+/**
+ * A panel's foot: what Enter applies, which a click on it applies too, and the keys that set it.
+ * Like the row, it takes no focus from the search.
+ */
+function ChoicesFoot({
+	summary,
+	row,
+	onApply,
+}: {
+	summary: string;
+	row: Choice | null;
+	onApply(): void;
+}) {
+	const t = useTranslations("commands.choices");
+	return (
+		<div className="flex h-9 items-center gap-3 border-t border-hairline px-3.5 text-body-sm text-mute">
+			<button
+				type="button"
+				tabIndex={-1}
+				aria-label={t("apply", { summary })}
+				data-track="apply-command-choices"
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={onApply}
+				className="flex min-w-0 items-center gap-1.5 text-ink"
+			>
+				<Key>Enter</Key>
+				<span dir="auto" className="truncate">
+					{summary}
+				</span>
+			</button>
+			<span className="ms-auto flex shrink-0 items-center gap-1.5">
+				<Key>Space</Key>
+				{t("mark")}
+			</span>
+			<RowKey row={row} />
+		</div>
+	);
+}
+
+/** The key that steps a panel's row, under the row's name; nothing for a panel with no row. */
+function RowKey({ row }: { row: Choice | null }) {
+	if (row === null) return null;
+	return (
+		<span className="flex shrink-0 items-center gap-1.5">
+			<Key>Tab</Key>
+			{row.title}
+		</span>
+	);
+}
+
+/** What typing in the palette matches a line by: its label, and its hint when it has one. */
+function searchText({ label, hint }: Line): string {
 	if (hint === undefined) return label;
 	return `${label} ${hint}`;
 }
@@ -588,7 +942,15 @@ function searchText({ label, hint }: Action): string {
  * A command's line. A long label wraps rather than being cut off, as its end may be what tells it
  * from the next: "… TTS (Eleven v4 Turbo) (current)".
  */
-function CommandItem({ command, onRun }: { command: Action; onRun(command: Action): void }) {
+function CommandItem({
+	command,
+	onRun,
+	onChoices,
+}: {
+	command: Action;
+	onRun(command: Action): void;
+	onChoices(command: Action): void;
+}) {
 	return (
 		<Autocomplete.Item
 			value={command}
@@ -601,16 +963,40 @@ function CommandItem({ command, onRun }: { command: Action; onRun(command: Actio
 					{command.label}
 				</span>
 				<Hint text={command.hint} />
-				<OpensOptions command={command} />
+				<OpensChoices command={command} onChoices={onChoices} />
 			</span>
 		</Autocomplete.Item>
 	);
 }
 
-/** A chevron at the end of a command that lists options rather than running. */
-function OpensOptions({ command }: { command: Action }) {
-	if (command.options === undefined) return null;
-	return <ChevronRight className="ms-auto size-4 shrink-0 text-mute rtl:rotate-180" aria-hidden />;
+/**
+ * A chevron at the end of a command with choices, which opens its panel. Its click stops here, or
+ * the row under it would run the command too; the keyboard has the arrow key instead, so it takes no
+ * focus from the search.
+ */
+function OpensChoices({
+	command,
+	onChoices,
+}: {
+	command: Action;
+	onChoices(command: Action): void;
+}) {
+	if (command.choices === undefined) return null;
+	return (
+		<button
+			type="button"
+			tabIndex={-1}
+			aria-label={command.choices.list.title}
+			data-track="open-command-choices"
+			onClick={(event) => {
+				event.stopPropagation();
+				onChoices(command);
+			}}
+			className="-m-1 ms-auto shrink-0 rounded-sm p-1 text-mute hover:text-ink"
+		>
+			<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />
+		</button>
+	);
 }
 
 /**

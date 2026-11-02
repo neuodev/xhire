@@ -845,6 +845,12 @@
 		"search": "ابحث في الأوامر",
 		"placeholder": "املأ الوظيفة",
 		"empty": "لا توجد أوامر مطابقة.",
+		"choices": {
+			"search": "ابحث في الاختيارات",
+			"empty": "لا توجد اختيارات مطابقة.",
+			"mark": "حدّد",
+			"apply": "طبّق {summary}"
+		},
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"fillStaffSoftwareEngineer": "املأ بوظيفة Staff Software Engineer من Digital Zone",
 		"fillPost": "املأ بمقالة \"{title}\"",
@@ -1156,7 +1162,12 @@
 		"voice": "المقابلة على {setup}",
 		"voiceCurrent": "المقابلة على {setup} (الحالي)",
 		"voiceOptions": "الصوت",
-		"voiceOptionCurrent": "{voice} (الحالي)",
+		"thinkingOptions": "التفكير",
+		"thinkingLevels": {
+			"low": "قليل",
+			"medium": "متوسط",
+			"high": "عالي"
+		},
 		"voiceGenders": {
 			"male": "ذكر",
 			"female": "أنثى",
