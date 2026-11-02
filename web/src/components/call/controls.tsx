@@ -1,6 +1,7 @@
 "use client";
 
 import { useTrackToggle } from "@livekit/components-react";
+import { SCREENING_MINUTES } from "@xhire/common";
 import { Track } from "livekit-client";
 import {
 	Captions as CaptionsIcon,
@@ -57,7 +58,7 @@ export function Controls({
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<div className="flex min-w-0 items-center gap-2">
-				<Timer clock={clock} />
+				<Timer clock={clock} minutes={SCREENING_MINUTES} digits={false} />
 				<RecordingBadge />
 				<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
 			</div>

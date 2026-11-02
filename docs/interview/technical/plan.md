@@ -28,8 +28,8 @@ the code. It never asks "did you write this yourself?".
 
 The assessment review has 30 minutes (`ASSESSMENT_REVIEW_MINUTES`). As in the screening interview, must
 questions fill what the greeting and editor intro (2) and the handover (1) leave: `30 − 2 − 1 = 27`.
-`agents/src/interview/clock.ts` and `clockShare` in `web/src/components/call/clock.ts` read
-`SCREENING_MINUTES` directly, so each takes the interview's minutes instead.
+The candidate sees one countdown of the call's 60 minutes in the call pane's header, over both halves;
+the agent's 30 for the review stay in its prompt (`web/src/components/call/timer.tsx`).
 
 ## Sections
 

@@ -6,7 +6,7 @@ import {
 	useLocalParticipant,
 	useSessionContext,
 } from "@livekit/components-react";
-import type { InterviewEndReason, InterviewProgress } from "@xhire/common";
+import { type InterviewEndReason, type InterviewProgress, TECHNICAL_MINUTES } from "@xhire/common";
 import { Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ import { diagnose, type Problem } from "@/components/call/problems";
 import { Topics, useInterview } from "@/components/call/progress";
 import { Recorder } from "@/components/call/recorder";
 import { RecordingBadge } from "@/components/call/recording";
+import { Timer } from "@/components/call/timer";
 import { Caption, Transcript } from "@/components/call/transcript";
 import { useEver } from "@/hooks/ever";
 
@@ -108,19 +109,20 @@ function Stage({
 		);
 	return (
 		<div className="relative flex min-h-0 flex-1">
-			{panel(<CallPane buttons={buttons} />)}
+			{panel(<CallPane clock={clock} buttons={buttons} />)}
 			<Pause end={end} />
 		</div>
 	);
 }
 
 /**
- * The call as a pane, the recording's badge and its buttons in its header: the agent and its
- * latest question at the start, the user's answer and camera at the end (Caption), as tall as they
- * drag it (--call-height, panes/config.ts). It stays over the pause (z-30 over its z-20), so the
- * buttons are there while the pause covers the rest.
+ * The call as a pane, the time left of the whole interview (both halves count down as one), the
+ * recording's badge and its buttons in its header: the agent and its latest question at the start,
+ * the user's answer and camera at the end (Caption), as tall as they drag it (--call-height,
+ * panes/config.ts). It stays over the pause (z-30 over its z-20), so the buttons are there while the
+ * pause covers the rest.
  */
-function CallPane({ buttons }: { buttons: CallButtonsProps }) {
+function CallPane({ clock, buttons }: { clock: ClockReading | null; buttons: CallButtonsProps }) {
 	const t = useTranslations("call");
 	return (
 		<Pane
@@ -128,6 +130,7 @@ function CallPane({ buttons }: { buttons: CallButtonsProps }) {
 			icon={Phone}
 			actions={
 				<>
+					<Timer clock={clock} minutes={TECHNICAL_MINUTES} digits />
 					<RecordingBadge />
 					<CallButtons size="icon" {...buttons} />
 				</>

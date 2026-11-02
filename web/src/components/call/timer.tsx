@@ -3,37 +3,57 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { type ClockReading, clockShare, clockText, remainingAt } from "@/components/call/clock";
+import {
+	type ClockReading,
+	computeShareLeft,
+	formatTimeLeft,
+	readMsLeft,
+} from "@/components/call/clock";
 import { Tooltip } from "@/components/common/tooltip";
 
 /** How often the timer redraws, in ms; the ring's transition (Ring) fills the time between. */
 const TICK_MS = 1000;
 
+/** What a timer shows: the interview's minutes, which its ring empties over, and if the time shows too. */
+type TimerProps = { minutes: number; digits: boolean };
+
 /**
  * The interview's time left, once the agent has said it: a ring that empties as it runs out, and the
- * time itself on hover. Nothing for a call with no clock (the technical call, for now).
+ * time itself beside it (`digits`, for a candidate who is working and glances at it) or on hover.
  */
-export function Timer({ clock }: { clock: ClockReading | null }) {
+export function Timer({ clock, ...props }: { clock: ClockReading | null } & TimerProps) {
 	if (clock === null) return null;
-	return <Countdown clock={clock} />;
+	return <Countdown clock={clock} {...props} />;
 }
 
 /** Counts down from the agent's latest word, redrawn each second. */
-function Countdown({ clock }: { clock: ClockReading }) {
+function Countdown({ clock, minutes, digits }: { clock: ClockReading } & TimerProps) {
 	const t = useTranslations("call");
 	const now = useNow();
-	const remaining = remainingAt(clock, now);
-	const left = t("timeLeft", { time: clockText(remaining) });
+	const remaining = readMsLeft({ reading: clock, now });
+	const time = formatTimeLeft(remaining);
+	const left = t("timeLeft", { time });
 	return (
 		<Tooltip content={left}>
 			<span
 				role="timer"
 				aria-label={left}
-				className="flex size-7 shrink-0 items-center justify-center"
+				className="flex h-7 min-w-7 shrink-0 items-center justify-center gap-1.5"
 			>
-				<Ring share={clockShare(remaining)} />
+				<Ring share={computeShareLeft({ remaining, minutes })} />
+				<Digits shown={digits} time={time} />
 			</span>
 		</Tooltip>
+	);
+}
+
+/** The time left as text, 12:34; the timer's label says it to screen readers. */
+function Digits({ shown, time }: { shown: boolean; time: string }) {
+	if (!shown) return null;
+	return (
+		<span aria-hidden className="text-label-sm text-body tabular-nums">
+			{time}
+		</span>
 	);
 }
 
