@@ -13,7 +13,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
 import { models } from "@/database";
-import { callUsage, chargedTo, usageRow } from "@/usage";
+import { type ClaudeUsage, callUsage, chargedTo, type UsageReport, usageRow } from "@/usage";
 
 /** The agents workspace, which a relative D1_FILE is resolved from. */
 const AGENTS = path.join(import.meta.dirname, "../..");
@@ -32,21 +32,16 @@ const heard: metrics.STTMetrics = {
 	streamed: true,
 };
 
-/** Claude's answer to one request: 12,000 tokens read, 9,000 from the cache, 2,000 into it. */
-const answered: metrics.LLMMetrics = {
-	type: "llm_metrics",
-	label: "anthropic.LLM",
-	requestId: "llm-1",
+/** Anthropic's report of one request: 1,000 tokens at full price, 9,000 from the cache, 2,000 into it. */
+const answered: ClaudeUsage = {
+	type: "claude_usage",
 	timestamp: AT,
-	durationMs: 900,
-	ttftMs: 400,
-	cancelled: false,
-	completionTokens: 300,
-	promptTokens: 12_000,
-	promptCachedTokens: 9_000,
-	cacheCreationTokens: 2_000,
-	totalTokens: 12_300,
-	tokensPerSecond: 333,
+	tokens: {
+		inputTokens: 1_000,
+		outputTokens: 300,
+		cacheWriteTokens: 2_000,
+		cacheReadTokens: 9_000,
+	},
 };
 
 /** Text-to-speech's report of one reply of 250 characters. */
@@ -101,13 +96,11 @@ describe("usageRow", () => {
 			jobId: "6b1f0c1e-2a4d-4c7e-9a3b-5d8e7f6a1b2c",
 			applicationId: "0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c",
 		};
-		const row = (metric: metrics.AgentMetrics) =>
+		const row = (metric: UsageReport) =>
 			usageRow({ charged, task: "screening-interview", metric, models: VOICE_MODELS });
-		const { cacheCreationTokens: _, ...unreported } = answered;
 
 		expect(row(heard)).toMatchObject({ audioMs: 5_000, model: "elevenlabs/scribe-v2-realtime" });
 		expect(row(answered)).toMatchObject({ inputTokens: 1_000, cacheWriteTokens: 2_000 });
-		expect(row(unreported)).toMatchObject({ inputTokens: 3_000, cacheWriteTokens: 0 });
 		expect(row(said)).toMatchObject({ characters: 250, model: "elevenlabs/eleven-v4-turbo" });
 		expect(row(turned)).toBeNull();
 	});

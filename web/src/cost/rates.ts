@@ -1,4 +1,4 @@
-import { BATCH_MULTIPLIER, MODELS } from "@xhire/common";
+import { BATCH_MULTIPLIER, pricesFor } from "@xhire/common";
 
 /**
  * Vendor prices and the exchange rate: the only numbers here that come from outside. The
@@ -33,9 +33,9 @@ export const currency = {
  * instead of seconds.
  */
 export const claude = {
-	"claude-haiku-5-5": MODELS["claude-haiku-5-5"].prices,
-	"claude-sonnet-5-5": MODELS["claude-sonnet-5-5"].prices,
-	"claude-opus-5-5": MODELS["claude-opus-5-5"].prices,
+	"claude-haiku-5-5": pricesFor("claude-haiku-5-5"),
+	"claude-sonnet-5-5": pricesFor("claude-sonnet-5-5"),
+	"claude-opus-5-5": pricesFor("claude-opus-5-5"),
 };
 
 export type ClaudeModel = keyof typeof claude;
@@ -51,8 +51,8 @@ export const batchMultiplier = BATCH_MULTIPLIER;
  * shared across the account; we ignore it.
  */
 export const clef = {
-	clef: MODELS.clef.prices,
-	"clef-flash": MODELS["clef-flash"].prices,
+	clef: pricesFor("clef"),
+	"clef-flash": pricesFor("clef-flash"),
 };
 
 export type ClefModel = keyof typeof clef;
@@ -116,7 +116,10 @@ export const monthly = {
  */
 export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
 	"elevenlabs/scribe-v2-realtime": {
-		usdPerMinute: MODELS["elevenlabs/scribe-v2-realtime"].prices.audio,
+		usdPerMinute: pricesFor("elevenlabs/scribe-v2-realtime").audio,
+	},
+	"google/gemini-3.5-transcribe-live": {
+		usdPerMinute: pricesFor("google/gemini-3.5-transcribe-live").audio,
 	},
 };
 
@@ -126,7 +129,7 @@ export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
  */
 export const textToSpeech: Record<TtsModel, { usdPer1000Characters: number }> = {
 	"elevenlabs/eleven-v4-turbo": {
-		usdPer1000Characters: MODELS["elevenlabs/eleven-v4-turbo"].prices.characters,
+		usdPer1000Characters: pricesFor("elevenlabs/eleven-v4-turbo").characters,
 	},
 };
 

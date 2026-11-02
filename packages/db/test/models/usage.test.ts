@@ -70,6 +70,18 @@ describe("Usage", () => {
 		]);
 	});
 
+	it("refuses a phase, provider or mode that is not ours: the table itself no longer does", async () => {
+		const ids = await application();
+		const row = pick(ids);
+		const refused = (field: string) =>
+			expect(usage.record([{ ...row, [field]: "not-ours" }])).rejects.toThrow();
+
+		await refused("phase");
+		await refused("provider");
+		await refused("mode");
+		expect(await usage.ofApplication(ids.applicationId)).toEqual([]);
+	});
+
 	it("records a request once, however many times it is recorded, as a retry would", async () => {
 		const ids = await application();
 		const request = pick(ids);

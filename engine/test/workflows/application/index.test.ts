@@ -7,7 +7,7 @@ import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import { MODELS, OrgIdSchema, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
+import { OrgIdSchema, pricesFor, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
 import type {
 	AssessmentEvaluation,
 	ModelUsage,
@@ -864,13 +864,13 @@ describe("the application workflow", () => {
 			cacheReadTokens: 0,
 			audioMs: 0,
 			characters: 0,
-			inputPrice: MODELS.clef.prices.input,
+			inputPrice: pricesFor("clef").input,
 			outputPrice: 0,
 			cacheWritePrice: 0,
 			cacheReadPrice: 0,
 			audioPrice: 0,
 			characterPrice: 0,
-			costUsd: (inputTokens * MODELS.clef.prices.input) / 1_000_000,
+			costUsd: (inputTokens * pricesFor("clef").input) / 1_000_000,
 			prompt: promptAt(path),
 			createdAt: expect.any(Number),
 		});

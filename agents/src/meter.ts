@@ -1,0 +1,105 @@
+import { safe, safeAsync, type Tokens } from "@xhire/common";
+import { z } from "zod";
+
+/**
+ * What each request to Claude really used, as Anthropic reports it on the response. LiveKit's own
+ * metric cannot say: when a reply is cancelled, as the candidate goes on talking, it reports 0
+ * tokens, and its plugin gives the request no way to stop, so Anthropic writes the reply to its end
+ * and bills it all. Tried on a request cancelled 100 ms in, with a limit of 400 tokens:
+ *
+ *   LiveKit    prompt 0,  output 0
+ *   Anthropic  input 35,  output 400
+ *
+ * So a copy of the response is read here to its end, whether or not anyone still listens to the
+ * other copy, and what it says is reported once.
+ */
+
+/** A count Anthropic may leave out, or send as null, when there is none of it. */
+const CountSchema = z.number().nonnegative().nullish();
+
+/**
+ * The events that carry usage. Not strict, unlike what we parse of our own: these are Anthropic's,
+ * which adds fields of its own, and only these are read.
+ *   message_start  the prompt's tokens, by how each is billed, and the first output token
+ *   message_delta  all the output so far, which replaces the count before it
+ */
+const UsageEventSchema = z.discriminatedUnion("type", [
+	z.object({
+		type: z.literal("message_start"),
+		message: z.object({
+			usage: z.object({
+				input_tokens: z.number().nonnegative(),
+				output_tokens: z.number().nonnegative(),
+				cache_creation_input_tokens: CountSchema,
+				cache_read_input_tokens: CountSchema,
+			}),
+		}),
+	}),
+	z.object({
+		type: z.literal("message_delta"),
+		usage: z.object({ output_tokens: z.number().nonnegative() }),
+	}),
+]);
+
+/** A count Anthropic left out, as none of it. */
+function reported(count: number | null | undefined): number {
+	if (count === null || count === undefined) return 0;
+	return count;
+}
+
+/**
+ * The tokens so far after one line of the response, which is unchanged by any other line:
+ *
+ *   data: {"type":"message_start", usage: 35 in, 1 out} → 35 in, 1 out
+ *   data: {"type":"message_delta", usage: 400 out}      → 35 in, 400 out
+ *   event: message_delta                                → as they were
+ */
+function afterLine(tokens: Tokens | null, line: string): Tokens | null {
+	if (!line.startsWith("data: ")) return tokens;
+	const json = safe((): unknown => JSON.parse(line.slice("data: ".length)));
+	if (json.errored()) return tokens;
+	const event = UsageEventSchema.safeParse(json.unwrap());
+	if (!event.success) return tokens;
+	if (event.data.type === "message_delta") {
+		if (tokens === null) return null;
+		return { ...tokens, outputTokens: event.data.usage.output_tokens };
+	}
+	const { usage } = event.data.message;
+	return {
+		inputTokens: usage.input_tokens,
+		outputTokens: usage.output_tokens,
+		cacheWriteTokens: reported(usage.cache_creation_input_tokens),
+		cacheReadTokens: reported(usage.cache_read_input_tokens),
+	};
+}
+
+/**
+ * Reads the response to its end and reports its tokens, however far it got when it ended: a
+ * connection that breaks midway has still billed what it sent. A response with no usage, such as an
+ * error's, reports nothing.
+ */
+async function readUsage(
+	body: ReadableStream<Uint8Array>,
+	report: (tokens: Tokens) => void,
+): Promise<void> {
+	const seen: { tokens: Tokens | null } = { tokens: null };
+	let partial = "";
+	await safeAsync(async () => {
+		for await (const text of body.pipeThrough(new TextDecoderStream())) {
+			/** Every whole line so far; what follows the last newline waits for the rest of its line. */
+			const buffered = `${partial}${text}`;
+			const end = buffered.lastIndexOf("\n") + 1;
+			seen.tokens = buffered.slice(0, end).split("\n").reduce(afterLine, seen.tokens);
+			partial = buffered.slice(end);
+		}
+	});
+	if (seen.tokens !== null) report(seen.tokens);
+}
+
+/** The response as it came, a copy of it read for what the request used (`report`). */
+export function meterClaude(response: Response, report: (tokens: Tokens) => void): Response {
+	if (response.body === null) return response;
+	const [listened, metered] = response.body.tee();
+	void readUsage(metered, report);
+	return new Response(listened, response);
+}

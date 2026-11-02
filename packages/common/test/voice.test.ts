@@ -95,7 +95,7 @@ it("spells a Gemini voice as Google does", () => {
 it("offers no voice to pick on the pipeline", () => {
 	const pipeline = VOICE_OPTIONS.filter(({ setup }) => setup.kind === "pipeline");
 
-	expect(pipeline.map(({ voice }) => voice)).toEqual([null, null]);
+	expect(pipeline.map(({ voice }) => voice)).toEqual([null, null, null, null]);
 });
 
 it("refuses a setup that is not one of ours", () => {
@@ -131,9 +131,29 @@ it("takes a thinking level on Gemini's extended thinking alone, as Google does",
 	expect(VoiceSetupSchema.safeParse({ ...extended, thinking: "minimal" }).success).toBe(false);
 });
 
-it("hears with ElevenLabs Scribe v2 Realtime, the one speech-to-text model", () => {
-	expect(STT_MODELS).toEqual(["elevenlabs/scribe-v2-realtime"]);
+it("hears with ElevenLabs Scribe v2 Realtime unless Gemini's speech-to-text is picked", () => {
+	expect(STT_MODELS).toEqual([
+		"elevenlabs/scribe-v2-realtime",
+		"google/gemini-3.5-transcribe-live",
+	]);
 	expect(VOICE_MODELS.stt).toBe("elevenlabs/scribe-v2-realtime");
+});
+
+it("offers Gemini's speech-to-text with each Claude, the other two slots as usual", () => {
+	const setupOf = (id: string) => VOICE_OPTIONS.find((option) => option.id === id)?.setup;
+
+	expect(setupOf("pipeline-gemini-haiku")).toEqual({
+		kind: "pipeline",
+		stt: "google/gemini-3.5-transcribe-live",
+		llm: "claude-haiku-5-5",
+		tts: "elevenlabs/eleven-v4-turbo",
+	});
+	expect(setupOf("pipeline-gemini-sonnet")).toEqual({
+		kind: "pipeline",
+		stt: "google/gemini-3.5-transcribe-live",
+		llm: "claude-sonnet-5-5",
+		tts: "elevenlabs/eleven-v4-turbo",
+	});
 });
 
 it("thinks with Claude Haiku, of the Claude models it may run", () => {

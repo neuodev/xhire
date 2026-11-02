@@ -20,9 +20,9 @@ import {
 	log,
 	metrics,
 	ServerOptions,
+	type stt,
 	type voice,
 } from "@livekit/agents";
-import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import * as google from "@livekit/agents-plugin-google";
 import * as openai from "@livekit/agents-plugin-openai";
@@ -39,16 +39,21 @@ import {
 	once,
 	REALTIME_MODEL,
 	type SttModel,
+	safe,
 	type TtsModel,
 	type VoiceModels,
 	type VoiceSetup,
 } from "@xhire/common";
 
 import { type Archive, callArchive, callFolder } from "@/archive";
+import { CachedClaude } from "@/cache";
+import { captionCall } from "@/captions";
 import { config } from "@/config";
 import { contextNote } from "@/context";
+import { meterClaude } from "@/meter";
 import { record } from "@/recording";
 import { type Plan, prepareTask } from "@/tasks";
+import { GeminiSTT } from "@/transcribe";
 import { type CallUsage, callUsage, chargedTo } from "@/usage";
 
 /** Job processes kept booted and waiting, so a call does not wait for one to start. */
@@ -107,18 +112,50 @@ const keepAlive = once(() => new HttpsAgent({ keepAlive: true }));
 
 /**
  * A call's Claude client, archiving each request it sends (archive.ts), its body as it goes out,
- * then sending it: the archive's upload does not hold the request up.
+ * then sending it: the archive's upload does not hold the request up. What each request used is
+ * read from its response (meter.ts), a cancelled one's too.
  */
-function claudeClient(archive: Archive): Anthropic {
+function claudeClient({ archive, usage }: { archive: Archive; usage: CallUsage }): Anthropic {
 	return new Anthropic({
 		apiKey: config.anthropic().apiKey,
 		httpAgent: keepAlive(),
 		maxRetries: CLAUDE_RETRIES,
-		fetch: (url, init) => {
+		fetch: async (url, init) => {
 			if (typeof init?.body === "string") archive.request(init.body);
-			return fetch(url, init);
+			const response = await fetch(url, init);
+			return meterClaude(response, (tokens) =>
+				usage({ type: "claude_usage", timestamp: Date.now(), tokens }),
+			);
 		},
 	});
+}
+
+/**
+ * Captions a call on a model whose own transcript comes too late (captions.ts): OpenAI's Realtime
+ * model only starts transcribing once the speech is committed, at its end, by OpenAI's docs, and a
+ * Gemini Live model sends it after the speech too. OpenAI's Live model is left out: its own
+ * transcript comes in deltas. A call goes on without captions when there is no key for them.
+ */
+function captionIfLate({
+	ctx,
+	session,
+	setup,
+	locale,
+}: {
+	ctx: JobContext;
+	session: AgentSession;
+	setup: VoiceSetup;
+	locale: Locale;
+}): void {
+	if (setup.kind !== "gemini" && setup.kind !== "realtime") return;
+	const key = safe(() => config.gemini().apiKey);
+	if (key.errored()) {
+		log().warn("no GEMINI_API_KEY: this call has no live captions");
+		return;
+	}
+	const model = new GeminiSTT({ apiKey: key.unwrap(), locale, captions: true });
+	const stop = captionCall({ room: ctx.room, session, model });
+	ctx.addShutdownCallback(async () => stop());
 }
 
 /** What a session talks through, by the call's setup. */
@@ -128,27 +165,39 @@ function talkingOn({
 	backend,
 	locale,
 	archive,
+	usage,
 }: {
 	setup: VoiceSetup;
 	instructions: string;
 	backend: string | undefined;
 	locale: Locale;
 	archive: Archive;
+	usage: CallUsage;
 }): voice.AgentSessionOptions {
-	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive });
+	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive, usage });
 	if (setup.kind === "gemini") return { llm: geminiModel({ setup, instructions, archive }) };
 	return { llm: openAiModel({ setup, instructions, backend, archive }) };
 }
 
 /**
- * Each speech-to-text model's name in LiveKit's ElevenLabs plugin; a model added to STT_MODELS
- * fails the typecheck until it is here, and until `pipeline` can run its provider.
+ * Each speech-to-text model as a pipeline's ears; a model added to STT_MODELS fails the typecheck
+ * until it is here.
  */
-const STT_PLUGIN_MODELS = {
-	"elevenlabs/scribe-v2-realtime": "scribe_v2_realtime",
-} as const satisfies Record<SttModel, string>;
+const STT_PLUGINS: Record<SttModel, (locale: Locale) => stt.STT> = {
+	/** Scribe v2 Realtime: it keeps the English terms a candidate mixes into Arabic. */
+	"elevenlabs/scribe-v2-realtime": (locale) =>
+		new elevenlabs.STT({
+			apiKey: config.eleven().apiKey,
+			model: "scribe_v2_realtime",
+			serverVad: { vadSilenceThresholdSecs: PAUSE_S },
+			...LANGUAGES[locale],
+		}),
+	/** Gemini 3.5 Transcribe: its partial transcripts come about every 0.5 s. */
+	"google/gemini-3.5-transcribe-live": (locale) =>
+		new GeminiSTT({ apiKey: config.gemini().apiKey, locale, captions: false }),
+};
 
-/** Each text-to-speech model's name in the plugin, as for STT_PLUGIN_MODELS. */
+/** Each text-to-speech model's name in LiveKit's ElevenLabs plugin, likewise. */
 const TTS_PLUGIN_MODELS = {
 	"elevenlabs/eleven-v4-turbo": "eleven_v4_turbo",
 } as const satisfies Record<TtsModel, string>;
@@ -158,25 +207,20 @@ function pipeline({
 	models,
 	locale,
 	archive,
+	usage,
 }: {
 	models: VoiceModels;
 	locale: Locale;
 	archive: Archive;
+	usage: CallUsage;
 }): voice.AgentSessionOptions {
-	const apiKey = config.eleven().apiKey;
 	return {
-		/** Scribe v2 Realtime: it keeps the English terms a candidate mixes into Arabic. */
-		stt: new elevenlabs.STT({
-			apiKey,
-			model: STT_PLUGIN_MODELS[models.stt],
-			serverVad: { vadSilenceThresholdSecs: PAUSE_S },
-			...LANGUAGES[locale],
-		}),
-		/** Claude, each request archived as it is sent. */
-		llm: new anthropic.LLM({ model: models.llm, client: claudeClient(archive) }),
+		stt: STT_PLUGINS[models.stt](locale),
+		/** Claude, each request cached (cache.ts), archived as it is sent, and metered (meter.ts). */
+		llm: new CachedClaude({ model: models.llm, client: claudeClient({ archive, usage }) }),
 		/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
 		tts: new elevenlabs.TTS({
-			apiKey,
+			apiKey: config.eleven().apiKey,
 			model: TTS_PLUGIN_MODELS[models.tts],
 			voiceId: VOICE_ID,
 			language: locale,
@@ -323,7 +367,7 @@ async function voiceSession({
 }): Promise<AgentSession> {
 	const vad = await loadVad();
 	const session = new AgentSession({
-		...talkingOn({ setup, instructions, backend, locale, archive }),
+		...talkingOn({ setup, instructions, backend, locale, archive, usage }),
 		vad,
 	});
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
@@ -390,6 +434,7 @@ export default defineAgent({
 		await session.start({ agent: new TaskAgent(plan), room: ctx.room });
 		// Every call is recorded, into its folder beside its request and transcript.
 		record(ctx, folder);
+		captionIfLate({ ctx, session, setup: metadata.voice, locale: metadata.locale });
 
 		session.generateReply({ instructions: plan.opening });
 		plan.onStart?.(session);

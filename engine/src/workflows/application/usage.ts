@@ -1,5 +1,5 @@
 import { uuid4 } from "@temporalio/workflow";
-import { costOf, MODELS, textOnly } from "@xhire/common";
+import { costOf, MODELS, pricesFor, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
@@ -30,9 +30,10 @@ export function usageRows({
 	now: number;
 }): ModelUsage[] {
 	return spent.map((request) => {
-		const { provider, prices } = MODELS[request.model];
+		const { provider } = MODELS[request.model];
 		/** Every model a phase asks reads text: its tokens, and no audio or characters. */
 		const used = textOnly(request);
+		const prices = pricesFor(request.model, used);
 		return {
 			id: uuid4(),
 			orgId: applicant.orgId,

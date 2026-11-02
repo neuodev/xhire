@@ -9,9 +9,14 @@ import { z } from "zod";
 
 /**
  * ElevenLabs' Scribe v2 Realtime, through LiveKit's ElevenLabs plugin (agents/src/main.ts): it keeps
- * the English terms a candidate mixes into Arabic, in Latin letters ("... fel Architecture").
+ * the English terms a candidate mixes into Arabic, in Latin letters ("... fel Architecture"). Google's
+ * Gemini 3.5 Transcribe, through our own adapter (agents/src/transcribe.ts): its partial transcripts
+ * come about every 0.5 s, and it keeps those terms, at times in Arabic letters.
  */
-export const STT_MODELS = ["elevenlabs/scribe-v2-realtime"] as const;
+export const STT_MODELS = [
+	"elevenlabs/scribe-v2-realtime",
+	"google/gemini-3.5-transcribe-live",
+] as const;
 
 /** A speech-to-text model id. */
 export type SttModel = (typeof STT_MODELS)[number];
@@ -313,6 +318,25 @@ export const VOICE_OPTIONS: readonly VoiceOption[] = [
 		voice: null,
 		thinking: null,
 		setup: { kind: "pipeline", ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
+	},
+	{
+		id: "pipeline-gemini-haiku",
+		model: "STT (Gemini 3.5 Transcribe) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)",
+		voice: null,
+		thinking: null,
+		setup: { kind: "pipeline", ...VOICE_MODELS, stt: "google/gemini-3.5-transcribe-live" },
+	},
+	{
+		id: "pipeline-gemini-sonnet",
+		model: "STT (Gemini 3.5 Transcribe) - LLM (Sonnet 5.5) - TTS (Eleven v4 Turbo)",
+		voice: null,
+		thinking: null,
+		setup: {
+			kind: "pipeline",
+			...VOICE_MODELS,
+			stt: "google/gemini-3.5-transcribe-live",
+			llm: "claude-sonnet-5-5",
+		},
 	},
 	...LIVE_VOICES.map((voice) => ({
 		id: `live-${voice}`,
