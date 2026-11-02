@@ -1,5 +1,6 @@
 "use server";
 
+import { storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
 import { deleteAll } from "@/server/bucket";
@@ -45,8 +46,8 @@ export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([
-		`applications/${checked.applicationId}/assessment/`,
-		`prompts/${checked.applicationId}/assessment`,
+		storage.assessment.folder(checked.applicationId),
+		storage.prompts.assessment(checked.applicationId),
 	]);
 	await workflows().application.signal(checked.applicationId, "reset", { to: "assessment" });
 }

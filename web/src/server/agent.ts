@@ -1,5 +1,6 @@
 "use server";
 
+import { storage } from "@xhire/common";
 import {
 	type AgentEvent,
 	type AgentSession,
@@ -146,7 +147,7 @@ export async function inspectAgent(sessionId: string): Promise<AgentInspection> 
 	await findSession(recruiter, id);
 	const [events, files] = await Promise.all([
 		models.agents.events({ sessionId: id, after: 0 }),
-		listAll(`prompts/agent/${id}/`),
+		listAll(storage.prompts.agent(id)),
 	]);
 
 	/** The latest turn's request: the file whose turn is the highest. */

@@ -1,6 +1,6 @@
 "use server";
 
-import { INTERVIEW_KINDS, type InterviewKind, type Stage, safe } from "@xhire/common";
+import { INTERVIEW_KINDS, type InterviewKind, type Stage, safe, storage } from "@xhire/common";
 import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
@@ -235,7 +235,7 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 		now: Date.now(),
 	});
 	await deleteAll([
-		`applications/${applicationId}/interviews/`,
+		storage.calls.root(applicationId),
 		...planFolders({ applicationId, interview: technical }),
 		...assessmentFolders(applicationId),
 	]);
@@ -256,8 +256,8 @@ function planFolders({
 }): string[] {
 	if (interview === null) return [];
 	return [
-		`prompts/${applicationId}/interviews/${interview.id}/`,
-		`interviews/${applicationId}/${interview.id}/`,
+		storage.prompts.interview(applicationId, interview.id),
+		storage.plans.folder(applicationId, interview.id),
 	];
 }
 
@@ -292,9 +292,9 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
  */
 function folders(applicationId: string): string[] {
 	return [
-		`prompts/${applicationId}/`,
-		`interviews/${applicationId}/`,
-		`applications/${applicationId}/`,
+		storage.prompts.folder(applicationId),
+		storage.plans.root(applicationId),
+		storage.applications.folder(applicationId),
 	];
 }
 
@@ -311,9 +311,9 @@ function folders(applicationId: string): string[] {
  */
 function screenedFolders(applicationId: string): string[] {
 	return [
-		`prompts/${applicationId}/interviews/`,
-		`interviews/${applicationId}/`,
-		`applications/${applicationId}/interviews/`,
+		storage.prompts.interviews(applicationId),
+		storage.plans.root(applicationId),
+		storage.calls.root(applicationId),
 		...assessmentFolders(applicationId),
 	];
 }
@@ -321,17 +321,12 @@ function screenedFolders(applicationId: string): string[] {
 /**
  * The application's files written from the assessment on: the submitted repository's archive,
  * and Clef's evaluation of it, each attempt's prompt, schema and response
- * (engine/src/activities/assessment, archiveKey and promptKey).
+ * (engine/src/activities/assessment).
  *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt, assessment.schema.json, assessment.json, …
  */
 function assessmentFolders(applicationId: string): string[] {
-	return [archiveFolder(applicationId), `prompts/${applicationId}/assessment`];
-}
-
-/** The assessment's archive, in the application's folder: applications/<application>/assessment/. */
-function archiveFolder(applicationId: string): string {
-	return `applications/${applicationId}/assessment/`;
+	return [storage.assessment.folder(applicationId), storage.prompts.assessment(applicationId)];
 }
 
 /**
@@ -543,7 +538,7 @@ type Entry = { object: R2Object; name: string };
  *   prompts/7d3d/github/pick.schema.json   → github/pick
  */
 function promptEntry(object: R2Object, applicationId: string): Entry {
-	return { object, name: nameOf(object.key, `prompts/${applicationId}/`) };
+	return { object, name: nameOf(object.key, storage.prompts.folder(applicationId)) };
 }
 
 /**
@@ -552,7 +547,7 @@ function promptEntry(object: R2Object, applicationId: string): Entry {
  *   prompts/7d3d/interviews/5e1a/plan.txt  → interviews/5e1a/plan (promptEntry)
  */
 function planEntry(object: R2Object, applicationId: string): Entry {
-	return { object, name: `interviews/${nameOf(object.key, `interviews/${applicationId}/`)}` };
+	return { object, name: `interviews/${nameOf(object.key, storage.plans.root(applicationId))}` };
 }
 
 /**
@@ -560,7 +555,7 @@ function planEntry(object: R2Object, applicationId: string): Entry {
  * entry, as they are not one request's; any other, a call's, under its interview.
  */
 function ownEntry(object: R2Object, applicationId: string): Entry {
-	if (object.key.startsWith(archiveFolder(applicationId)))
+	if (object.key.startsWith(storage.assessment.folder(applicationId)))
 		return archiveEntry(object, applicationId);
 	return callEntry(object);
 }
@@ -571,7 +566,10 @@ function ownEntry(object: R2Object, applicationId: string): Entry {
  *   applications/7d3d/assessment/issues.json  → assessment/issues
  */
 function archiveEntry(object: R2Object, applicationId: string): Entry {
-	return { object, name: `assessment/${nameOf(object.key, archiveFolder(applicationId))}` };
+	return {
+		object,
+		name: `assessment/${nameOf(object.key, storage.assessment.folder(applicationId))}`,
+	};
 }
 
 /**

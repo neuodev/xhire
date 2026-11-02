@@ -21,7 +21,7 @@
  * and the call goes on: the interview matters more than its record.
  */
 import { log } from "@livekit/agents";
-import { type CallTask, safeAsync } from "@xhire/common";
+import { type CallRecord, type CallTask, safeAsync, storage } from "@xhire/common";
 
 import { putObject } from "@/bucket";
 
@@ -54,7 +54,7 @@ export function callFolder({
 	applicationId: string;
 	task: CallTask;
 }): string {
-	return `applications/${applicationId}/interviews/${KINDS[task]}`;
+	return storage.calls.folder(applicationId, KINDS[task]);
 }
 
 /**
@@ -100,8 +100,8 @@ export function callArchive({ folder, room }: { folder: string; room: string }):
 	 * flight.
 	 *   "transcript" in room RM_9kFi → applications/0b6f…/interviews/screening/transcript-RM_9kFi.json
 	 */
-	function store(name: "request" | "transcript", body: string): void {
-		const key = `${folder}/${name}-${room}.json`;
+	function store(name: CallRecord, body: string): void {
+		const key = storage.calls.record({ folder, record: name, room });
 		const slot = slotOf(key);
 		slot.waiting = body;
 		if (!slot.uploading) void upload(key, slot);

@@ -4,7 +4,7 @@
  * its size, and the key it is stored under in xhire-assets; how one is written into a post; and
  * how the library of every one uploaded is searched.
  */
-import { searchable } from "@xhire/common";
+import { searchable, storage } from "@xhire/common";
 
 /**
  * The image types a post takes, and each one's extension in its key. SVG is ours to trust: only
@@ -53,7 +53,7 @@ export function altOf(name: string): string {
 }
 
 /** Where the blog's images are in xhire-assets: a folder per post. */
-export const BLOG_ASSETS = "blog/";
+export const BLOG_ASSETS = storage.blog.folder;
 
 /**
  * A new image's key in xhire-assets: in the post's folder, under a random name, so it is never
@@ -63,7 +63,7 @@ export const BLOG_ASSETS = "blog/";
 export function imageKey({ postId, type }: { postId: string; type: string }): string {
 	const extension = IMAGE_TYPES[type];
 	if (extension === undefined) throw new Error(`${type} is not an image type a post takes`);
-	return `${BLOG_ASSETS}${postId}/${crypto.randomUUID()}.${extension}`;
+	return storage.blog.image(postId, `${crypto.randomUUID()}.${extension}`);
 }
 
 /** An image in the library: its key in xhire-assets, its name, and when it was uploaded (ms). */

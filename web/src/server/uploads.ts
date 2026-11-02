@@ -1,6 +1,6 @@
 import "server-only";
 
-import { safeAsync, type UserId } from "@xhire/common";
+import { safeAsync, storage, type UserId } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { getDocumentProxy } from "unpdf";
 
@@ -68,7 +68,7 @@ export async function storeCv(
 	save: (stored: StoredCv) => Promise<Cv | null>,
 ): Promise<Cv | null> {
 	const bytes = await cv.arrayBuffer();
-	const key = `cvs/${userId}/${crypto.randomUUID()}.pdf`;
+	const key = storage.cvs.file(userId, crypto.randomUUID());
 	await bucket().put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
 
 	const saved = await safeAsync(async () =>

@@ -7,16 +7,17 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { storage } from "@xhire/common";
 
 import { FETCHED, IMAGE_TYPES } from "@/leetcode/copy";
 import type { Bucket } from "@/lib/buckets";
 import { PART, slugs } from "@/lib/files";
 
 /** Where the questions are in a bucket, a folder per provider. */
-export const PREFIX = "questions/leetcode";
+export const PREFIX = storage.questions.leetcode;
 
 /** All of them in one archive beside that folder, for sync (lib/archive.ts). */
-export const ARCHIVE = `${PREFIX}.tar.gz`;
+export const ARCHIVE = storage.questions.archive;
 
 /** Each file's content type, by extension. */
 const CONTENT_TYPES: Record<string, string> = { json: "application/json", ...IMAGE_TYPES };
