@@ -100,6 +100,7 @@ export function job({ name, people }: { name: string | undefined; people: Remote
 	const later: Later = { published: [], streams: new Map(), shutdown: [] };
 	const room = made(Room.prototype, {
 		name,
+		getSid: async () => "RM_1",
 		remoteParticipants: new Map(people.map((person, i) => [`${i}`, person])),
 		on: (event: RoomEvent, listener: Published) => {
 			if (event === RoomEvent.TrackPublished) later.published.push(listener);

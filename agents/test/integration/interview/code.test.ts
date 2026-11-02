@@ -12,7 +12,13 @@ import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { highlightCode, LiveCode, liveCode, numbered, readSolution } from "@/interview/code";
+import {
+	buildHighlightCodeTool,
+	buildReadSolutionTool,
+	LiveCode,
+	loadLiveCode,
+	numberCode,
+} from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
@@ -39,7 +45,7 @@ async function send(text: string): Promise<void> {
 /** Sends `code` and waits until `live` holds it, unread. */
 async function delivered(live: LiveCode, code: Code): Promise<void> {
 	await send(JSON.stringify(code));
-	await vi.waitFor(() => expect(live.note()).not.toBeNull(), { timeout: ARRIVAL_MS });
+	await vi.waitFor(() => expect(live.readChangeNote()).not.toBeNull(), { timeout: ARRIVAL_MS });
 }
 
 beforeAll(async () => {
@@ -59,37 +65,40 @@ beforeEach(() => {
 
 describe("over a real room", () => {
 	it("reads the code the candidate sends: whole, then unchanged, then whole again", async () => {
-		const live = await liveCode(agent, seededInterview(FILE).interviewId);
-		const tool = readSolution(live);
+		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
+		const tool = buildReadSolutionTool(live);
 
-		expect(live.note()).toBeNull();
+		expect(live.readChangeNote()).toBeNull();
 		expect(await tool.execute({}, toolOptions())).toBe(
 			"the candidate has not written any code yet",
 		);
 
 		await delivered(live, LONG);
-		expect(await tool.execute({}, toolOptions())).toEqual(numbered(LONG));
-		expect(live.note()).toBeNull();
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(LONG));
+		expect(live.readChangeNote()).toBeNull();
 		expect(await tool.execute({}, toolOptions())).toBe("unchanged since your last read");
 
 		await delivered(live, EDITED);
-		expect(await tool.execute({}, toolOptions())).toEqual(numbered(EDITED));
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(EDITED));
 
 		const ruby: Code = { ...EDITED, language: "ruby" };
 		await delivered(live, ruby);
-		expect(await tool.execute({}, toolOptions())).toEqual(numbered(ruby));
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(ruby));
 	});
 
 	it("points the candidate's page at the lines the model names", async () => {
-		const live = await liveCode(agent, seededInterview(FILE).interviewId);
+		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
 		await delivered(live, LONG);
-		live.read();
+		live.readForModel();
 
 		const messages: unknown[] = [];
 		candidate.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
 			if (topic === HIGHLIGHT_TOPIC) messages.push(JSON.parse(new TextDecoder().decode(payload)));
 		});
-		const shown = await highlightCode(live, agent).execute({ start: 7, end: 8 }, toolOptions());
+		const shown = await buildHighlightCodeTool(live, agent).execute(
+			{ start: 7, end: 8 },
+			toolOptions(),
+		);
 
 		expect(shown).toEqual({ shown: true });
 		await vi.waitFor(() => expect(messages).toEqual([{ start: 7, end: 8 }]), {
@@ -98,21 +107,21 @@ describe("over a real room", () => {
 	});
 
 	it("reads code cleared, then the code written after it", async () => {
-		const live = await liveCode(agent, seededInterview(FILE).interviewId);
+		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
 		await delivered(live, { language: "go", code: "" });
-		expect(live.read()).toBe("the candidate's go code is empty");
+		expect(live.readForModel()).toBe("the candidate's go code is empty");
 
 		const short: Code = { language: "go", code: "a" };
 		await delivered(live, short);
-		expect(live.read()).toEqual(numbered(short));
+		expect(live.readForModel()).toEqual(numberCode(short));
 	});
 
 	it("logs and ignores what is not code, and takes the code after it", async () => {
 		const warn = vi.spyOn(log(), "warn");
-		const live = await liveCode(agent, seededInterview(FILE).interviewId);
+		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
 		await send("{");
 		await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce(), { timeout: ARRIVAL_MS });
-		expect(live.note()).toBeNull();
+		expect(live.readChangeNote()).toBeNull();
 		await delivered(live, LONG);
 	});
 });
@@ -121,9 +130,9 @@ describe("from D1", () => {
 	it("starts from the code saved before the call", async () => {
 		const { interviewId } = seededInterview(FILE);
 		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
-		const live = await liveCode(agent, interviewId);
-		expect(live.note()).toBe("The code changed since your last read.");
-		expect(live.read()).toEqual(numbered(LONG));
+		const live = await loadLiveCode(agent, interviewId);
+		expect(live.readChangeNote()).toBe("The code changed since your last read.");
+		expect(live.readForModel()).toEqual(numberCode(LONG));
 	});
 
 	it("never replaces code the page has already sent", async () => {
@@ -133,6 +142,6 @@ describe("from D1", () => {
 		const live = new LiveCode();
 		live.receive(EDITED);
 		live.seed(saved);
-		expect(live.read()).toEqual(numbered(EDITED));
+		expect(live.readForModel()).toEqual(numberCode(EDITED));
 	});
 });

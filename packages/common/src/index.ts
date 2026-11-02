@@ -15,6 +15,7 @@ export * from "@/routes";
 export * from "@/safe";
 export * from "@/stages";
 export * from "@/storage";
+export * from "@/tar";
 export * from "@/text";
 export * from "@/time";
 export * from "@/voice";

@@ -104,7 +104,7 @@ export const config = {
 				z.strictObject({ kind: z.literal("remote"), databaseId: z.string().min(1) }),
 				z.strictObject({ kind: z.literal("local"), file: z.string().min(1) }),
 			])
-			.parse(databaseSettings()),
+			.parse(readDatabaseSettings()),
 	),
 
 	/** Cloudflare's REST API, for D1 in production: a token with the D1 Edit permission. */
@@ -127,7 +127,7 @@ export const config = {
 };
 
 /** D1_FILE wins locally; without it, or left empty in .env, the remote database. */
-function databaseSettings() {
+function readDatabaseSettings() {
 	const file = process.env.D1_FILE;
 	if (file) return { kind: "local", file };
 	return { kind: "remote", databaseId: process.env.D1_DATABASE_ID };

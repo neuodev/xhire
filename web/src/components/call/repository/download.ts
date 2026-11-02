@@ -1,10 +1,9 @@
 "use client";
 
-import { route, safeAsync } from "@xhire/common";
+import { type RepositoryFile, route, safeAsync } from "@xhire/common";
 import { useCallback, useEffect, useState } from "react";
 
 import { downloadRepository } from "@/repository/download";
-import type { RepositoryFile } from "@/repository/tar";
 
 /** How the one download stands: `files` is null once it is known there is no repository. */
 export type RepositoryDownload =

@@ -1,7 +1,7 @@
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { beforeEach, expect, it, vi } from "vitest";
+import { GetObjectCommand, NoSuchKey, PutObjectCommand } from "@aws-sdk/client-s3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { putObject } from "@/bucket";
+import { getObject, putObject } from "@/bucket";
 
 /** R2's S3 API, faked: how the client is made, and what it is sent. */
 const s3 = vi.hoisted(() => ({ made: vi.fn(), send: vi.fn() }));
@@ -66,4 +66,28 @@ it("fails as R2 does", async () => {
 	await expect(
 		putObject({ key: "a.json", body: "1", contentType: "application/json" }),
 	).rejects.toThrow("AccessDenied");
+});
+
+describe("getObject", () => {
+	it("reads the bytes stored under a key", async () => {
+		const bytes = new Uint8Array([1, 2, 3]);
+		s3.send.mockResolvedValueOnce({ Body: { transformToByteArray: async () => bytes } });
+
+		expect(await getObject("a.tar.gz")).toEqual(bytes);
+		expect(s3.send).toHaveBeenLastCalledWith(expect.any(GetObjectCommand));
+	});
+
+	it("gives null when nothing is stored there", async () => {
+		s3.send.mockRejectedValueOnce(new NoSuchKey({ message: "gone", $metadata: {} }));
+
+		expect(await getObject("a.tar.gz")).toBeNull();
+	});
+
+	it("fails on anything else, an answer with no body among it", async () => {
+		s3.send.mockRejectedValueOnce(new Error("AccessDenied"));
+		await expect(getObject("a.tar.gz")).rejects.toThrow("AccessDenied");
+
+		s3.send.mockResolvedValueOnce({});
+		await expect(getObject("a.tar.gz")).rejects.toThrow("no body");
+	});
 });

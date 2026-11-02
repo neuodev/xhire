@@ -21,8 +21,17 @@ export const INTERVIEW_TOPIC = "xhire-interview";
  */
 export const CODE_TOPIC = "xhire-code";
 
-/** The topic the interviewer highlights lines of the candidate's code on (HighlightSchema). */
+/**
+ * The topic the interviewer highlights lines on, of the candidate's code (HighlightSchema) or of
+ * their repository (RepositoryHighlightSchema).
+ */
 export const HIGHLIGHT_TOPIC = "xhire-highlight";
+
+/**
+ * The topic the candidate's page tells the agent what they are looking at in their repository on, as
+ * JSON (RepositoryViewSchema), after each pause in moving around it.
+ */
+export const EDITOR_TOPIC = "xhire-editor";
 
 export const LOCALES = ["ar", "en"] as const;
 

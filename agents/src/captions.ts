@@ -51,7 +51,7 @@ function isCandidateMic(
  * Once the model's own transcript has come it has the last word: a caption starts anew, and what is
  * left of the sentence it covers is not shown, or the page would show that sentence twice.
  */
-async function caption(session: AgentSession, stream: stt.SpeechStream): Promise<void> {
+async function showCaptions(session: AgentSession, stream: stt.SpeechStream): Promise<void> {
 	let said = "";
 	let speaking = false;
 	let covered = false;
@@ -110,7 +110,7 @@ export function captionCall({
 	}
 
 	/** Listens to a track that is the candidate's microphone. Audio that stops is no one's concern. */
-	function onTrack(
+	function listenToMicrophone(
 		track: RemoteTrack,
 		publication: RemoteTrackPublication,
 		participant: RemoteParticipant,
@@ -121,17 +121,18 @@ export function captionCall({
 		});
 	}
 
-	void safeAsync(() => caption(session, stream)).then((captioned) => {
+	void safeAsync(() => showCaptions(session, stream)).then((captioned) => {
 		if (captioned.errored()) log().warn({ err: captioned.error() }, "captions stopped");
 	});
-	room.on(RoomEvent.TrackSubscribed, onTrack);
+	room.on(RoomEvent.TrackSubscribed, listenToMicrophone);
 	for (const participant of room.remoteParticipants.values()) {
 		for (const publication of participant.trackPublications.values()) {
-			if (publication.track !== undefined) onTrack(publication.track, publication, participant);
+			if (publication.track !== undefined)
+				listenToMicrophone(publication.track, publication, participant);
 		}
 	}
 	return () => {
-		room.off(RoomEvent.TrackSubscribed, onTrack);
+		room.off(RoomEvent.TrackSubscribed, listenToMicrophone);
 		stream.close();
 	};
 }

@@ -87,19 +87,19 @@ async function wake(room: string): Promise<void> {
 }
 
 /** The name of the room the job is in, which it has once the agent has connected. */
-function roomName(ctx: JobContext): string {
+function readRoomName(ctx: JobContext): string {
 	const name = ctx.room.name;
 	if (name === undefined) throw new Error("A room has no name until the agent connects to it");
 	return name;
 }
 
 /**
- * Records the room the job is in into the call's `folder` (archive.ts, callFolder): its audio
+ * Records the room the job is in into the call's `folder` (archive.ts, buildCallFolder): its audio
  * from now on, and every camera the candidate publishes, already or later. Every recording is
  * stopped when the job shuts down; Egress also ends them by itself when the room closes.
  */
 export function record(ctx: JobContext, folder: string): void {
-	const room = roomName(ctx);
+	const room = readRoomName(ctx);
 	/** The egresses started, to stop on shutdown. */
 	const started = new Set<string>();
 

@@ -37,7 +37,7 @@ function isSame(a: Code, b: Code): boolean {
  *
  *   "a = 1\nb = 2" → "1: a = 1\n2: b = 2"
  */
-export function numbered(code: Code): Code {
+export function numberCode(code: Code): Code {
 	const lines = code.code.split("\n").map((line, index) => `${index + 1}: ${line}`);
 	return { language: code.language, code: lines.join("\n") };
 }
@@ -61,7 +61,7 @@ export class LiveCode {
 	}
 
 	/** The line telling the model the code changed since it last read it; null while it has not. */
-	note(): string | null {
+	readChangeNote(): string | null {
 		if (this.latest === null) return null;
 		if (this.seen !== null && isSame(this.latest, this.seen)) return null;
 		return "The code changed since your last read.";
@@ -75,14 +75,14 @@ export class LiveCode {
 	 *   cleared                → "the candidate's python code is empty"
 	 *   anything else          → the whole code, its lines numbered
 	 */
-	read(): Reading {
+	readForModel(): Reading {
 		if (this.latest === null) return "the candidate has not written any code yet";
 		const code = this.latest;
 		const seen = this.seen;
 		this.seen = code;
 		if (seen !== null && isSame(code, seen)) return "unchanged since your last read";
 		if (isEmpty(code)) return `the candidate's ${code.language} code is empty`;
-		return numbered(code);
+		return numberCode(code);
 	}
 
 	/**
@@ -91,9 +91,9 @@ export class LiveCode {
 	 *   the code changed since the last read, or was never read → read it first
 	 *   lines 8 to 7, or line 13 of 12                          → the lines to use
 	 */
-	check(lines: Highlight): void {
+	checkLines(lines: Highlight): void {
 		const seen = this.seen;
-		if (seen === null || this.note() !== null)
+		if (seen === null || this.readChangeNote() !== null)
 			throw new llm.ToolError("Read the latest code first: call read-solution.");
 		/** The last line of the code as read: "a\nb" → 2. */
 		const last = seen.code.split("\n").length;
@@ -106,7 +106,7 @@ export class LiveCode {
  * The interview's code: listens for what the page sends, then reads D1 once, in that order so code
  * sent during the read is not missed. A message that is not code is logged and ignored.
  */
-export async function liveCode(room: Room, interviewId: string): Promise<LiveCode> {
+export async function loadLiveCode(room: Room, interviewId: string): Promise<LiveCode> {
 	const code = new LiveCode();
 	/** Each message the page sends, parsed; only what parses as code is kept. */
 	room.registerTextStreamHandler(CODE_TOPIC, async (reader) => {
@@ -121,12 +121,12 @@ export async function liveCode(room: Room, interviewId: string): Promise<LiveCod
 }
 
 /** The tool the model reads the candidate's code with. */
-export function readSolution(code: LiveCode) {
+export function buildReadSolutionTool(code: LiveCode) {
 	return llm.tool({
 		name: "read-solution",
 		description:
 			"Read the candidate's code as it is now. Returns its language and numbered lines, or a sentence when there is nothing new to read.",
-		execute: async () => code.read(),
+		execute: async () => code.readForModel(),
 	});
 }
 
@@ -136,13 +136,13 @@ export function readSolution(code: LiveCode) {
  * effort: it answers without waiting, so the model's next words are not held up, and a send that
  * fails is dropped, so `shown` means sent on its way, not seen.
  */
-export function highlightCode(code: LiveCode, room: Room) {
+export function buildHighlightCodeTool(code: LiveCode, room: Room) {
 	return llm.tool({
 		name: "highlight-code",
 		description: "Select lines of the candidate's code on their screen, with your cursor.",
 		parameters: HighlightSchema,
 		execute: async (lines) => {
-			code.check(lines);
+			code.checkLines(lines);
 			void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: lines }));
 			return { shown: true };
 		},

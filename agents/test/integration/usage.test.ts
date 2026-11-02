@@ -13,7 +13,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
 import { models } from "@/database";
-import { type ClaudeUsage, callUsage, chargedTo, type UsageReport, usageRow } from "@/usage";
+import {
+	buildCallUsage,
+	buildUsageRow,
+	type ClaudeUsage,
+	readChargedParty,
+	type UsageReport,
+} from "@/usage";
 
 /** The agents workspace, which a relative D1_FILE is resolved from. */
 const AGENTS = path.join(import.meta.dirname, "../..");
@@ -96,7 +102,7 @@ afterAll(() => {
 	for (const application of seeded) removeApplication(localFile(), application);
 });
 
-describe("usageRow", () => {
+describe("buildUsageRow", () => {
 	it("prices each model by what it bills, and lets a metric of no model go", () => {
 		const charged = {
 			orgId: OrgIdSchema.parse("org_test"),
@@ -104,7 +110,7 @@ describe("usageRow", () => {
 			applicationId: "0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c",
 		};
 		const row = (metric: UsageReport) =>
-			usageRow({ charged, task: "screening-interview", metric, models: ELEVEN_MODELS });
+			buildUsageRow({ charged, task: "screening-interview", metric, models: ELEVEN_MODELS });
 
 		expect(row(heard)).toMatchObject({ audioMs: 5_000, model: "elevenlabs/scribe-v2-realtime" });
 		expect(row(answered)).toMatchObject({ inputTokens: 1_000, cacheWriteTokens: 2_000 });
@@ -113,11 +119,11 @@ describe("usageRow", () => {
 	});
 });
 
-describe("chargedTo", () => {
+describe("readChargedParty", () => {
 	it("charges an application's calls to its job and the job's organisation", async () => {
 		const application = seed();
 
-		expect(await chargedTo(application.applicationId)).toEqual({
+		expect(await readChargedParty(application.applicationId)).toEqual({
 			orgId: application.orgId,
 			jobId: application.jobId,
 			applicationId: application.applicationId,
@@ -127,7 +133,7 @@ describe("chargedTo", () => {
 	it("has no one to charge for an application that is gone", async () => {
 		const missing = "9e8d7c6b-5a49-4382-9716-0f1e2d3c4b5a";
 
-		await expect(chargedTo(missing)).rejects.toThrow(`No application ${missing}`);
+		await expect(readChargedParty(missing)).rejects.toThrow(`No application ${missing}`);
 	});
 
 	it("has no one to charge for an application whose job is gone", async () => {
@@ -137,18 +143,23 @@ describe("chargedTo", () => {
 		sqlite.prepare("DELETE FROM jobs WHERE id = ?").run(application.jobId);
 		sqlite.close();
 
-		await expect(chargedTo(application.applicationId)).rejects.toThrow(
+		await expect(readChargedParty(application.applicationId)).rejects.toThrow(
 			`No job ${application.jobId}`,
 		);
 	});
 });
 
-describe("callUsage", () => {
+describe("buildCallUsage", () => {
 	it("records each metric's usage in the local D1, and the job waits for it as it shuts down", async () => {
 		const application = seed();
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
-		const charged = await chargedTo(application.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview", models: ELEVEN_MODELS });
+		const charged = await readChargedParty(application.applicationId);
+		const usage = buildCallUsage({
+			ctx,
+			charged,
+			task: "screening-interview",
+			models: ELEVEN_MODELS,
+		});
 
 		usage(heard);
 		usage(turned);
@@ -169,9 +180,9 @@ describe("callUsage", () => {
 		const error = vi.spyOn(log(), "error");
 		const application = seed();
 		const { ctx, later } = job({ name: "screening-interview-2", people: [] });
-		const charged = await chargedTo(application.applicationId);
+		const charged = await readChargedParty(application.applicationId);
 		// A job that is not there: the row's foreign key refuses it.
-		const usage = callUsage({
+		const usage = buildCallUsage({
 			ctx,
 			charged: { ...charged, jobId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" },
 			task: "technical-interview",

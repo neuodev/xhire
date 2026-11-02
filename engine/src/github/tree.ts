@@ -1,3 +1,5 @@
+import { isSecret } from "@xhire/common";
+
 import {
 	MAX_MANIFESTS,
 	MAX_SAMPLE_BYTES,
@@ -202,15 +204,6 @@ const MANIFESTS = [
 const CI =
 	/^(?:\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci\/config\.yml|\.travis\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml)$/u;
 
-/**
- * Files that look like committed secrets: environment files (their examples and templates
- * left out), private keys and certificates, cloud credentials. Only their paths are read, never
- * what they hold. ".env", "config/.env.production", "certs/server.pem", "id_rsa" are;
- * ".env.example" is not.
- */
-const SECRET =
-	/(?:^|\/)(?:\.env(?:\.(?!example$|sample$|template$|dist$)[\w.-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|jks|keystore)|credentials\.json|service-account[^/]*\.json)$/u;
-
 /** Configuration of a bot that keeps dependencies up to date: Dependabot or Renovate. */
 const DEPENDENCY_UPDATES =
 	/^(?:\.github\/dependabot\.ya?ml|(?:\.github\/)?renovate\.json5?|\.renovaterc(?:\.json)?)$/u;
@@ -308,10 +301,8 @@ export function isCi(path: string): boolean {
 	return CI.test(path);
 }
 
-/** A file that looks like a committed secret: ".env", "id_rsa", "server.pem"; ".env.example" is not. */
-export function isSecret(path: string): boolean {
-	return SECRET.test(path);
-}
+/** A file that looks like a committed secret (@xhire/common): only its path is read, never its text. */
+export { isSecret };
 
 /** The candidate's own files of the tree, dependencies and generated files left out. */
 export function own(files: readonly TreeFile[]): TreeFile[] {

@@ -1,17 +1,13 @@
-import type { AgentSession, JobContext } from "@livekit/agents";
 import {
-	INTERVIEW_TOPIC,
 	prompt,
 	render,
 	SCREENING_MINUTES,
-	safeAsync,
 	section,
 	type TaskMetadata,
 	type VoiceSetup,
 } from "@xhire/common";
 import {
 	chosenLocation,
-	type InterviewQuestion,
 	type InterviewSection,
 	type JobDetails,
 	locationLabel,
@@ -20,8 +16,9 @@ import {
 
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
-import { type Clock, interviewClock, MINUTE_MS } from "@/interview/clock";
-import { interviewTools, tell } from "@/interview/tools";
+import { buildClock } from "@/interview/clock";
+import { scheduleOvertimeClose, sumMinutesSpent, syncClock } from "@/interview/pacing";
+import { buildInterviewTools, listQuestions } from "@/interview/tools";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 import { liveBackendRules, liveVoiceRules } from "@/tasks/live";
@@ -213,13 +210,16 @@ const backendInstructions = prompt(liveBackendRules, plan);
 /**
  * The backend model's prompt, on Live alone: any other model has none.
  */
-function backendOf(voice: VoiceSetup, sections: readonly InterviewSection[]): string | undefined {
+function renderBackendPrompt(
+	voice: VoiceSetup,
+	sections: readonly InterviewSection[],
+): string | undefined {
 	if (voice.kind !== "live") return undefined;
-	return backendInstructions.render({ sections: planValues(sections) });
+	return backendInstructions.render({ sections: buildPlanValues(sections) });
 }
 
 /** The job as the prompt gives it, in English. */
-function jobValues(job: JobDetails) {
+function buildJobValues(job: JobDetails) {
 	const { role, seniority, employmentType, workplace, location, skills, description } = job;
 	return {
 		role,
@@ -233,7 +233,7 @@ function jobValues(job: JobDetails) {
 }
 
 /** The plan's values: each section and each question numbered from 1, as the headings read. */
-function planValues(sections: readonly InterviewSection[]) {
+function buildPlanValues(sections: readonly InterviewSection[]) {
 	return sections.map(({ name, questions }, index) => ({
 		n: index + 1,
 		name,
@@ -242,7 +242,7 @@ function planValues(sections: readonly InterviewSection[]) {
 }
 
 /** The job the application is for, with everything it is drafted from. */
-async function appliedJob(applicationId: string): Promise<JobDetails> {
+async function readAppliedJob(applicationId: string): Promise<JobDetails> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
 	const applied = await models.jobs.byId(application.jobId);
@@ -252,71 +252,12 @@ async function appliedJob(applicationId: string): Promise<JobDetails> {
 	return details;
 }
 
-/** Every question of the plan, in order. */
-function questionsOf(sections: readonly InterviewSection[]): InterviewQuestion[] {
-	return sections.flatMap(({ questions }) => questions);
-}
-
-/**
- * The minutes already spent when the call opens: none at the first join; after a dropped call,
- * the minutes the plan gives the questions done before it, as the time talked is not kept.
- *
- *   done 3 + 2, skipped 3, pending 2 → 5
- */
-function minutesSpent(sections: readonly InterviewSection[]): number {
-	return questionsOf(sections)
-		.filter(({ status }) => status === "done")
-		.reduce((sum, { minutes }) => sum + minutes, 0);
-}
-
-/**
- * Minutes past the interview's that the call may run before the agent is told to close it: the
- * clock asks it to at 15; this catches a call that runs on regardless.
- */
-const OVERTIME_MINUTES = 2;
-
-/** What the agent is told when the call runs past its overtime. */
-const TIME_UP =
-	"Time is up. Thank the candidate, say the team will review the interview and get back to them, say goodbye, then call end-interview with out-of-time.";
-
-/** Has the agent close the call once it runs past the interview's minutes and the overtime. */
-function closeOnOvertime(ctx: JobContext, session: AgentSession, clock: Clock): void {
-	const overtime = setTimeout(
-		() => session.generateReply({ instructions: TIME_UP }),
-		clock.remaining() + OVERTIME_MINUTES * MINUTE_MS,
-	);
-	ctx.addShutdownCallback(async () => clearTimeout(overtime));
-}
-
-/**
- * How often the candidate's call is told the time left, in ms. Its countdown runs by itself between
- * two; each one corrects it, and shows a timer to a call that joined after the last.
- */
-const CLOCK_SYNC_MS = 5_000;
-
-/**
- * Keeps the candidate's call on the agent's clock, from now until the call closes. A message that
- * fails is dropped: the next one says the same, more recently.
- */
-function syncClock(ctx: JobContext, clock: Clock): void {
-	const send = () =>
-		safeAsync(() =>
-			tell(ctx.room, {
-				topic: INTERVIEW_TOPIC,
-				message: { kind: "clock", remaining: clock.remaining() },
-			}),
-		);
-	void send();
-	const sync = setInterval(send, CLOCK_SYNC_MS);
-	ctx.addShutdownCallback(async () => clearInterval(sync));
-}
-
 /**
  * How the agent opens: the first time, as the interview's first step says; after a dropped call,
  * welcoming the candidate back to where it stopped.
  */
-function opening(sections: readonly InterviewSection[], language: string): string {
-	const resumed = questionsOf(sections).some(({ status }) => status !== "pending");
+function buildOpening(sections: readonly InterviewSection[], language: string): string {
+	const resumed = listQuestions(sections).some(({ status }) => status !== "pending");
 	const start = `Say only your words to the candidate, nothing about this instruction. In ${language},`;
 	if (resumed)
 		return `${start} welcome the candidate back in one short sentence, then continue from the first question that is not done or skipped; if it was in progress, ask it again briefly.`;
@@ -329,24 +270,28 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
 		const [sections, details] = await Promise.all([
 			models.interviews.sections(interviewId),
-			appliedJob(applicationId),
+			readAppliedJob(applicationId),
 		]);
-		const clock = interviewClock(minutesSpent(sections), Date.now());
+		const clock = buildClock({
+			minutes: SCREENING_MINUTES,
+			spent: sumMinutesSpent(sections),
+			openedAt: Date.now(),
+		});
 		return {
 			instructions: instructions.render({
 				tags: usesAudioTags(voice),
 				live: voice.kind === "live",
 				language: LANGUAGES[locale],
 				candidate: candidate.name,
-				...jobValues(details),
-				sections: planValues(sections),
+				...buildJobValues(details),
+				sections: buildPlanValues(sections),
 			}),
-			backend: backendOf(voice, sections),
-			opening: opening(sections, LANGUAGES[locale]),
-			tools: interviewTools({ applicationId, interviewId, room: ctx.room, clock }),
-			context: clock.text,
+			backend: renderBackendPrompt(voice, sections),
+			opening: buildOpening(sections, LANGUAGES[locale]),
+			tools: buildInterviewTools({ applicationId, interviewId, room: ctx.room, clock }),
+			readContext: clock.describeTime,
 			onStart(session) {
-				closeOnOvertime(ctx, session, clock);
+				scheduleOvertimeClose(ctx, session, clock);
 				syncClock(ctx, clock);
 			},
 		};

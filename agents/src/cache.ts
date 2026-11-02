@@ -22,12 +22,12 @@ import { CONTEXT_TAG } from "@/context";
 const EPHEMERAL = { type: "ephemeral" } as const;
 
 /** The block, as the end of what is cached. */
-function cachedBlock(block: Anthropic.ContentBlockParam): Anthropic.ContentBlockParam {
+function markBlockCached(block: Anthropic.ContentBlockParam): Anthropic.ContentBlockParam {
 	return { ...block, cache_control: EPHEMERAL };
 }
 
 /** A message's blocks; the plugin leaves a lone text as a string. */
-function blocksOf(message: Anthropic.MessageParam): Anthropic.ContentBlockParam[] {
+function listBlocks(message: Anthropic.MessageParam): Anthropic.ContentBlockParam[] {
 	if (typeof message.content === "string") return [{ type: "text", text: message.content }];
 	return message.content;
 }
@@ -45,24 +45,24 @@ function isContext(block: Anthropic.ContentBlockParam): boolean {
  *   assistant [reply], user "clock"        → assistant [reply*], user "clock"
  *   user [tool result, clock]              → user [tool result*, clock]
  */
-export function cachedConversation(
+export function markConversationCached(
 	messages: readonly Anthropic.MessageParam[],
 ): Anthropic.MessageParam[] {
 	const last = messages.at(-1);
 	if (last === undefined) return [];
-	const blocks = blocksOf(last);
+	const blocks = listBlocks(last);
 	const before = messages.slice(0, -1);
 	const end = blocks.at(-1);
 	if (end === undefined) return [...messages];
 	if (!isContext(end))
-		return [...before, { ...last, content: [...blocks.slice(0, -1), cachedBlock(end)] }];
+		return [...before, { ...last, content: [...blocks.slice(0, -1), markBlockCached(end)] }];
 	const words = blocks.at(-2);
-	if (words === undefined) return [...cachedConversation(before), last];
-	return [...before, { ...last, content: [...blocks.slice(0, -2), cachedBlock(words), end] }];
+	if (words === undefined) return [...markConversationCached(before), last];
+	return [...before, { ...last, content: [...blocks.slice(0, -2), markBlockCached(words), end] }];
 }
 
 /** The system prompt, cached to its end, and with it the tools before it. */
-export function cachedSystem(
+export function markSystemCached(
 	system: readonly Anthropic.TextBlockParam[],
 ): Anthropic.TextBlockParam[] {
 	const end = system.at(-1);
@@ -75,8 +75,8 @@ export class CachedClaude extends anthropic.LLM {
 	protected override _buildAnthropicContext(chatCtx: llm.ChatContext) {
 		const context = super._buildAnthropicContext(chatCtx);
 		return {
-			system: cachedSystem(context.system),
-			messages: cachedConversation(context.messages),
+			system: markSystemCached(context.system),
+			messages: markConversationCached(context.messages),
 		};
 	}
 }

@@ -8,13 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
 import {
+	buildCallUsage,
+	buildUsageRow,
 	type Charged,
 	type ClaudeUsage,
-	callUsage,
-	chargedTo,
+	readChargedParty,
 	type SpeechUsage,
 	type UsageReport,
-	usageRow,
 } from "@/usage";
 
 /** The database every test here reads and writes: one migrated file, made once. */
@@ -105,9 +105,9 @@ beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
 });
 
-describe("usageRow", () => {
+describe("buildUsageRow", () => {
 	it("charges the minutes speech-to-text listened to", () => {
-		const row = usageRow({
+		const row = buildUsageRow({
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: heard,
@@ -143,7 +143,7 @@ describe("usageRow", () => {
 	});
 
 	it("charges Claude's input apart from what it read from or wrote into its cache", () => {
-		const row = usageRow({
+		const row = buildUsageRow({
 			charged: CHARGED,
 			task: "technical-interview",
 			metric: answered,
@@ -170,7 +170,7 @@ describe("usageRow", () => {
 
 	it("has no row for LiveKit's metric of Claude, which Anthropic's report replaces", () => {
 		expect(
-			usageRow({
+			buildUsageRow({
 				charged: CHARGED,
 				task: "screening-interview",
 				metric: cancelled,
@@ -180,7 +180,7 @@ describe("usageRow", () => {
 	});
 
 	it("charges a long prompt on Haiku at its higher prices, cached tokens counted", () => {
-		const row = usageRow({
+		const row = buildUsageRow({
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: {
@@ -200,7 +200,7 @@ describe("usageRow", () => {
 	});
 
 	it("charges Claude as the model the call runs on, at its prices", () => {
-		const row = usageRow({
+		const row = buildUsageRow({
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: answered,
@@ -214,7 +214,7 @@ describe("usageRow", () => {
 	});
 
 	it("charges the characters text-to-speech spoke", () => {
-		const row = usageRow({
+		const row = buildUsageRow({
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: said,
@@ -241,7 +241,7 @@ describe("usageRow", () => {
 			tokens: { inputTokens: 28, outputTokens: 147, cacheWriteTokens: 0, cacheReadTokens: 0 },
 		});
 		const rowOf = (metric: UsageReport) =>
-			usageRow({ charged: CHARGED, task: "screening-interview", metric, models });
+			buildUsageRow({ charged: CHARGED, task: "screening-interview", metric, models });
 
 		it("charges the tokens Google reports, at the price of the day", () => {
 			// (28 × $0.50 + 147 × $9) / 1,000,000 = $0.001337
@@ -273,7 +273,7 @@ describe("usageRow", () => {
 
 	it("has no row for a metric of no model we pay for", () => {
 		expect(
-			usageRow({
+			buildUsageRow({
 				charged: CHARGED,
 				task: "screening-interview",
 				metric: turned,
@@ -283,11 +283,11 @@ describe("usageRow", () => {
 	});
 });
 
-describe("chargedTo", () => {
+describe("readChargedParty", () => {
 	it("charges an application's calls to its job and the job's organisation", async () => {
 		const seeded = seededApplication(FILE);
 
-		expect(await chargedTo(seeded.applicationId)).toEqual({
+		expect(await readChargedParty(seeded.applicationId)).toEqual({
 			orgId: seeded.orgId,
 			jobId: seeded.jobId,
 			applicationId: seeded.applicationId,
@@ -297,7 +297,7 @@ describe("chargedTo", () => {
 	it("has no one to charge for an application that is gone", async () => {
 		const missing = "9e8d7c6b-5a49-4382-9716-0f1e2d3c4b5a";
 
-		await expect(chargedTo(missing)).rejects.toThrow(`No application ${missing}`);
+		await expect(readChargedParty(missing)).rejects.toThrow(`No application ${missing}`);
 	});
 
 	it("has no one to charge for an application whose job is gone", async () => {
@@ -307,16 +307,21 @@ describe("chargedTo", () => {
 		sqlite.prepare("DELETE FROM jobs WHERE id = ?").run(seeded.jobId);
 		sqlite.close();
 
-		await expect(chargedTo(seeded.applicationId)).rejects.toThrow(`No job ${seeded.jobId}`);
+		await expect(readChargedParty(seeded.applicationId)).rejects.toThrow(`No job ${seeded.jobId}`);
 	});
 });
 
-describe("callUsage", () => {
+describe("buildCallUsage", () => {
 	it("records each metric's usage as it comes, and the job waits for it as it shuts down", async () => {
 		const seeded = seededApplication(FILE);
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
-		const charged = await chargedTo(seeded.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview", models: ELEVEN_MODELS });
+		const charged = await readChargedParty(seeded.applicationId);
+		const usage = buildCallUsage({
+			ctx,
+			charged,
+			task: "screening-interview",
+			models: ELEVEN_MODELS,
+		});
 
 		usage(heard);
 		usage(turned);
@@ -336,10 +341,10 @@ describe("callUsage", () => {
 	it("tries a row again after it fails, and records it once it goes through", async () => {
 		const seeded = seededApplication(FILE);
 		const { ctx, later } = job({ name: "screening-interview-2", people: [] });
-		const charged = await chargedTo(seeded.applicationId);
+		const charged = await readChargedParty(seeded.applicationId);
 		// A job not there yet: the first attempt's foreign key refuses the row.
 		const jobId = randomUUID();
-		const usage = callUsage({
+		const usage = buildCallUsage({
 			ctx,
 			charged: { ...charged, jobId },
 			task: "screening-interview",
@@ -363,7 +368,7 @@ describe("callUsage", () => {
 		const { ctx, later } = job({ name: "screening-interview-3", people: [] });
 		// A job that is not there: the row's foreign key refuses it, each attempt.
 		const orgId: OrgId = OrgIdSchema.parse("org_nowhere");
-		const usage = callUsage({
+		const usage = buildCallUsage({
 			ctx,
 			charged: { ...CHARGED, orgId },
 			task: "screening-interview",

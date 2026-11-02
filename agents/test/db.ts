@@ -146,6 +146,23 @@ export function seededInterview(file: string): Seeded & { interviewId: string } 
 	return seeded;
 }
 
+/** Gives a seeded interview a plan of one spoken question, as the engine writes it. */
+export function seedPlan(file: string, interviewId: string): void {
+	const sectionId = randomUUID();
+	const sqlite = new DatabaseSync(file);
+	sqlite
+		.prepare(
+			"INSERT INTO interview_sections (id, interview_id, name, position) VALUES (?, ?, 'ownership', 0)",
+		)
+		.run(sectionId, interviewId);
+	sqlite
+		.prepare(
+			"INSERT INTO interview_questions (id, section_id, position, question, priority, minutes, status, follow_ups, listen_for) VALUES (?, ?, 0, 'What would you own?', 'must', 3, 'pending', '[]', '[]')",
+		)
+		.run(randomUUID(), sectionId);
+	sqlite.close();
+}
+
 /**
  * Takes a seeded application out of the SQLite `file` again, with everything written against it
  * (its costs) and everything it was made with (its job, candidate and CV), in an order the

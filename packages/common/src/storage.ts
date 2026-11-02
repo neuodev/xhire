@@ -42,7 +42,7 @@ const PROMPT_PART = /^[A-Za-z0-9._-]+$/u;
 const RELATIVE = new Set([".", ".."]);
 
 /** The file of a call that is written again as the call goes on: its last request, its transcript. */
-export type CallRecord = "request" | "transcript";
+export type CallRecord = "request" | "transcript" | "editor";
 
 /**
  * A prompt's key, its text's extension swapped for another; one that is no prompt's key throws:

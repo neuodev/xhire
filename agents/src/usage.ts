@@ -70,7 +70,7 @@ const NOTHING: Used = {
  * Who the application's calls are charged to, read once as the call starts. An application or
  * job that is gone throws: there is no one to charge, and no call to hold.
  */
-export async function chargedTo(applicationId: string): Promise<Charged> {
+export async function readChargedParty(applicationId: string): Promise<Charged> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
 	const job = await models.jobs.byId(application.jobId);
@@ -84,7 +84,7 @@ export async function chargedTo(applicationId: string): Promise<Charged> {
  * claude_usage replaces, and for its metric of a text-to-speech model billing tokens, which
  * speech_usage replaces. `models` are the ones the call runs on.
  */
-function spentOf(report: UsageReport, models: VoiceModels): Spent | null {
+function readSpent(report: UsageReport, models: VoiceModels): Spent | null {
 	if (report.type === "stt_metrics")
 		return { model: models.stt, used: { ...NOTHING, audioMs: report.audioDurationMs } };
 	if (report.type === "claude_usage")
@@ -101,7 +101,7 @@ function spentOf(report: UsageReport, models: VoiceModels): Spent | null {
  *   stt_metrics of 5,000 ms on a screening call → elevenlabs/scribe-v2-realtime, audio 5,000 ms
  *   at $0.0065 a minute, 5,000 / 60,000 × 0.0065 = $0.000542
  */
-export function usageRow({
+export function buildUsageRow({
 	charged,
 	task,
 	metric,
@@ -112,7 +112,7 @@ export function usageRow({
 	metric: UsageReport;
 	models: VoiceModels;
 }): ModelUsage | null {
-	const spent = spentOf(metric, models);
+	const spent = readSpent(metric, models);
 	if (spent === null) return null;
 	const { provider } = MODELS[spent.model];
 	const prices = pricesFor(spent.model, { tokens: spent.used, at: metric.timestamp });
@@ -143,7 +143,7 @@ export function usageRow({
  * is recorded as its metric comes, without waiting for the one before; the job waits, as it shuts
  * down, for the rows still being written, so the last reply's cost is not lost with the process.
  */
-export function callUsage({
+export function buildCallUsage({
 	ctx,
 	charged,
 	task,
@@ -161,7 +161,7 @@ export function callUsage({
 	});
 
 	return (metric) => {
-		const row = usageRow({ charged, task, metric, models });
+		const row = buildUsageRow({ charged, task, metric, models });
 		if (row === null) return;
 		const write = record(row).finally(() => writing.delete(write));
 		writing.add(write);

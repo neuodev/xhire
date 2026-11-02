@@ -1,7 +1,7 @@
 /**
- * Reads the candidate's repository out of the tarball `git archive` wrote, in the browser, with no
- * dependency. A tar is 512-byte blocks: each entry is a header block, then its bytes, rounded up to
- * a whole block, and an empty block ends it.
+ * Reads the candidate's repository out of the tarball `git archive` wrote, in the call's browser and
+ * in its agent alike, with no dependency. A tar is 512-byte blocks: each entry is a header block,
+ * then its bytes, rounded up to a whole block, and an empty block ends it.
  *
  *   pax_global_header  git's commit id, left out
  *   src/               a folder, left out
@@ -10,6 +10,14 @@
 
 /** A file of the repository, its bytes whole. */
 export type RepositoryFile = { path: string; bytes: Uint8Array };
+
+/** How far into a file a NUL byte marks it binary, in bytes, as git itself looks. */
+const BINARY_PROBE_BYTES = 8000;
+
+/** Whether a file is binary: a NUL byte in its first BINARY_PROBE_BYTES, as text never holds. */
+export function isBinary(bytes: Uint8Array): boolean {
+	return bytes.subarray(0, BINARY_PROBE_BYTES).includes(0);
+}
 
 /** One entry of the tar: what its header says it is, its path, and its bytes. */
 type Entry = { type: string; path: string; bytes: Uint8Array };
@@ -31,6 +39,9 @@ const PAX_HEADER = "x";
 
 /** The radix a header's numbers are written in. */
 const OCTAL = 8;
+
+/** Every runtime that reads a tarball has it (browsers, Node), though this package assumes none. */
+declare const TextDecoder: new () => { decode(bytes: Uint8Array): string };
 
 const decoder = new TextDecoder();
 

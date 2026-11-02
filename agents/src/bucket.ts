@@ -6,8 +6,8 @@
  *   await putObject({ key: "applications/0b6f…/interviews/screening/transcript.json",
  *     body: "{…}", contentType: "application/json" });
  */
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { once } from "@xhire/common";
+import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { once, safeAsync } from "@xhire/common";
 
 import { config } from "@/config";
 
@@ -27,6 +27,21 @@ const client = once(() => {
 		credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
 	});
 });
+
+/** The bytes stored under `key`, whole; null when nothing is. Any other failure is thrown. */
+export async function getObject(key: string): Promise<Uint8Array | null> {
+	const read = await safeAsync(async () => {
+		const object = await client().send(
+			new GetObjectCommand({ Bucket: config.r2().bucket, Key: key }),
+		);
+		if (object.Body === undefined) throw new Error(`The bucket answered no body for ${key}`);
+		return object.Body.transformToByteArray();
+	});
+	if (!read.errored()) return read.unwrap();
+	const error = read.error();
+	if (error instanceof NoSuchKey) return null;
+	throw error;
+}
 
 /** Stores `body` under `key`, replacing anything there, with its content type. */
 export async function putObject({

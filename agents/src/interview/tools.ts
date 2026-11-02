@@ -12,6 +12,7 @@ import {
 	type InterviewUpdate,
 	interviewProgress,
 	type QuestionStatus,
+	type RepositoryHighlight,
 } from "@xhire/common";
 import {
 	FINISHED_STATUSES,
@@ -35,8 +36,8 @@ import { workflows } from "@/workflows";
  * The decisions follow ARQ (@xhire/common, arq.ts): finishing a question, the model first recaps
  * the answer and lists what it heard, then decides, then checks itself; our code reads the check
  * back, and measures against the clock and the plan what the model cannot be trusted to: the
- * plan's order (`startRefusal`), and when a question or the interview may end (`finishRefusal`,
- * `endRefusal`). A refusal is the tool's answer (`{ refused }`), which the model reads and acts on,
+ * plan's order (`findStartRefusal`), and when a question or the interview may end (`findFinishRefusal`,
+ * `findEndRefusal`). A refusal is the tool's answer (`{ refused }`), which the model reads and acts on,
  * not a thrown error: it is the interview going as planned, and LiveKit logs whatever a tool throws
  * as an ERROR. What is thrown is what should not happen: a question that is not the interview's, or
  * one that did not end up as it was marked.
@@ -52,6 +53,11 @@ export type InterviewScope = {
 	room: Room;
 	/** The call's clock. */
 	clock: Clock;
+	/**
+	 * What else happens as a question starts, before the model asks it, so nothing is left for it to
+	 * decide: the technical interview highlights the question's lines (tasks/review.ts).
+	 */
+	onQuestionStart?: (question: InterviewQuestion) => Promise<void>;
 };
 
 /** Naming a question. */
@@ -88,7 +94,7 @@ const FinishInput = QuestionInput.extend({
 		.describe(
 			"done: the candidate answered it. skipped: you move on without it, as time is short or it could not be answered.",
 		),
-	/** The model's check of itself, which our code reads back (finishRefusal). */
+	/** The model's check of itself, which our code reads back (findFinishRefusal). */
 	checks: z.strictObject({
 		/** Whether it asked a follow-up on a vague answer. */
 		dugIn: check(
@@ -137,13 +143,13 @@ const MISMARKED: Record<QuestionStatus, string> = {
 };
 
 /** Every question of the plan, in order. */
-function questionsOf(sections: readonly InterviewSection[]): InterviewQuestion[] {
+export function listQuestions(sections: readonly InterviewSection[]): InterviewQuestion[] {
 	return sections.flatMap(({ questions }) => questions);
 }
 
 /** The interview's question; an error the model reads when it is not one of the interview's. */
 function findQuestion(sections: readonly InterviewSection[], questionId: string) {
-	const question = questionsOf(sections).find(({ id }) => id === questionId);
+	const question = listQuestions(sections).find(({ id }) => id === questionId);
 	if (question === undefined)
 		throw new llm.ToolError("No such question in this interview: use an id from the plan.");
 	return question;
@@ -156,7 +162,7 @@ function findQuestion(sections: readonly InterviewSection[], questionId: string)
  *   started 1 minute ago, 3 minutes  → false
  *   never started                    → false
  */
-function hadItsMinutes(question: InterviewQuestion, now: number): boolean {
+function hasHadItsMinutes(question: InterviewQuestion, now: number): boolean {
 	if (question.startedAt === null) return false;
 	return now - question.startedAt >= question.minutes * MINUTE_MS;
 }
@@ -172,8 +178,11 @@ function hadItsMinutes(question: InterviewQuestion, now: number): boolean {
  *   every question before it done or skipped                         → null
  *   the question itself in progress again, after a dropped call      → null
  */
-function startRefusal(sections: readonly InterviewSection[], questionId: string): string | null {
-	const questions = questionsOf(sections);
+function findStartRefusal(
+	sections: readonly InterviewSection[],
+	questionId: string,
+): string | null {
+	const questions = listQuestions(sections);
 	const position = questions.findIndex(({ id }) => id === questionId);
 	/** The first other question in the way: in progress anywhere, or pending before this one. */
 	const open = questions.find(
@@ -193,7 +202,7 @@ function startRefusal(sections: readonly InterviewSection[], questionId: string)
  *   must, skipped, never asked, 6 minutes left, 3 its   → "Ask it: …"
  *   must, skipped, asked                                → null (they could not answer)
  */
-function finishRefusal({
+function findFinishRefusal({
 	question,
 	status,
 	failed,
@@ -210,7 +219,7 @@ function finishRefusal({
 	/** Done: held back only for a vague answer, while the question still has minutes. */
 	if (status === "done") {
 		const [vague] = failed;
-		if (vague === undefined || hadItsMinutes(question, now)) return null;
+		if (vague === undefined || hasHadItsMinutes(question, now)) return null;
 		return `Ask one follow-up before finishing it, as its answer was vague: ${vague.rationale}`;
 	}
 	/** Skipped: held back only when it was never asked and its minutes still fit. */
@@ -226,7 +235,7 @@ function finishRefusal({
  *   out-of-time, 2 minutes left, 3 of must questions   → null (they no longer fit)
  *   candidate-asked                                    → null
  */
-function endRefusal({
+function findEndRefusal({
 	reason,
 	sections,
 	left,
@@ -235,7 +244,7 @@ function endRefusal({
 	sections: readonly InterviewSection[];
 	left: number;
 }): string | null {
-	const unfinished = questionsOf(sections).filter(
+	const unfinished = listQuestions(sections).filter(
 		({ status }) => status === "pending" || status === "in-progress",
 	);
 	if (reason === "covered" && unfinished.length > 0)
@@ -255,6 +264,7 @@ function endRefusal({
  *
  *   { topic: INTERVIEW_TOPIC, message: { kind: "ended", reason: "covered" } }
  *   { topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8 } }
+ *   { topic: HIGHLIGHT_TOPIC, message: { path: "src/limiter.ts", start: 42, end: 67 } }
  */
 export type CallMessage =
 	| {
@@ -266,8 +276,8 @@ export type CallMessage =
 	| {
 			/** Where the page reads what the interviewer highlights. */
 			topic: typeof HIGHLIGHT_TOPIC;
-			/** The lines highlighted. */
-			message: Highlight;
+			/** The lines highlighted, of the candidate's code, or of a file of their repository. */
+			message: Highlight | RepositoryHighlight;
 	  };
 
 /** Tells the candidate's call `message`, as JSON on `topic`. */
@@ -284,7 +294,7 @@ export async function tell(room: Room, { topic, message }: CallMessage): Promise
  * `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat itself after a
  * dropped call.
  */
-async function marked(
+async function confirmMarked(
 	{ interviewId, room }: InterviewScope,
 	{ questionId, wanted }: { questionId: string; wanted: QuestionStatus },
 ): Promise<{ status: QuestionStatus }> {
@@ -299,7 +309,7 @@ async function marked(
 }
 
 /** The interview's tools, for the model. */
-export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
+export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 	const { applicationId, interviewId, room, clock } = scope;
 	return [
 		llm.tool({
@@ -309,11 +319,13 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 			parameters: QuestionInput,
 			execute: async ({ questionId }) => {
 				const sections = await models.interviews.sections(interviewId);
-				findQuestion(sections, questionId);
-				const refused = startRefusal(sections, questionId);
+				const question = findQuestion(sections, questionId);
+				const refused = findStartRefusal(sections, questionId);
 				if (refused !== null) return { refused };
 				await models.interviews.startQuestion({ interviewId, questionId, startedAt: Date.now() });
-				return marked(scope, { questionId, wanted: "in-progress" });
+				const started = await confirmMarked(scope, { questionId, wanted: "in-progress" });
+				await scope.onQuestionStart?.(question);
+				return started;
 			},
 		}),
 		llm.tool({
@@ -326,7 +338,13 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 				const sections = await models.interviews.sections(interviewId);
 				const question = findQuestion(sections, questionId);
 				const failed = failedChecks(checks);
-				const refused = finishRefusal({ question, status, failed, left: clock.left(), now });
+				const refused = findFinishRefusal({
+					question,
+					status,
+					failed,
+					left: clock.readMinutesLeft(),
+					now,
+				});
 				if (refused !== null) return { refused };
 				await models.interviews.finishQuestion({
 					interviewId,
@@ -336,7 +354,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 					recap,
 					heard,
 				});
-				return marked(scope, { questionId, wanted: status });
+				return confirmMarked(scope, { questionId, wanted: status });
 			},
 		}),
 		llm.tool({
@@ -362,7 +380,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 			parameters: EndInput,
 			execute: async ({ reason }, { ctx }) => {
 				const sections = await models.interviews.sections(interviewId);
-				const refused = endRefusal({ reason, sections, left: clock.left() });
+				const refused = findEndRefusal({ reason, sections, left: clock.readMinutesLeft() });
 				if (refused !== null) return { refused };
 				await workflows().application.signal(applicationId, "interview-ended", {
 					interviewId,

@@ -1,8 +1,7 @@
-import { ASSESSMENT_REVIEW_MINUTES, prompt, render, section } from "@xhire/common";
+import { ASSESSMENT_REVIEW_MINUTES, numberLines, prompt, render, section } from "@xhire/common";
 
 import type { FileText } from "@/github/repository";
 import { files } from "@/github/state";
-import { numberLines } from "@/interview/technical/source";
 import { buildJobValues, type JobBrief, jobSection } from "@/screening/job";
 
 /**

@@ -1,4 +1,4 @@
-import { type Block, type Document, md } from "@xhire/common";
+import { type Block, type Document, md, numberLines } from "@xhire/common";
 
 import type { FileText } from "@/github/repository";
 import {
@@ -8,7 +8,6 @@ import {
 	type PlanQuestion,
 	parseAnchor,
 } from "@/interview/technical/plan";
-import { numberLines } from "@/interview/technical/source";
 
 /**
  * An assessment review's plan as a document for an engineer to check by hand, each question beside

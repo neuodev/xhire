@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 
-import { CONTEXT_TAG, contextNote } from "@/context";
+import { CONTEXT_TAG, wrapContextNote } from "@/context";
 
 it("wraps our words in the context tag", () => {
-	expect(contextNote("Clock: 6 of 15 minutes used, 9 left.")).toBe(
+	expect(wrapContextNote("Clock: 6 of 15 minutes used, 9 left.")).toBe(
 		"<xhire-context>Clock: 6 of 15 minutes used, 9 left.</xhire-context>",
 	);
 });

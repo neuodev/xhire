@@ -47,17 +47,17 @@ import {
 	type VoiceSetup,
 } from "@xhire/common";
 
-import { type Archive, callArchive, callFolder } from "@/archive";
+import { type Archive, buildCallArchive, buildCallFolder } from "@/archive";
 import { CachedClaude } from "@/cache";
 import { captionCall } from "@/captions";
 import { config } from "@/config";
-import { contextNote } from "@/context";
+import { wrapContextNote } from "@/context";
 import { meterClaude } from "@/meter";
 import { record } from "@/recording";
-import { geminiSpeech } from "@/speech";
+import { buildGeminiSpeech } from "@/speech";
 import { type Plan, prepareTask } from "@/tasks";
 import { GeminiSTT } from "@/transcribe";
-import { type CallUsage, callUsage, chargedTo } from "@/usage";
+import { buildCallUsage, type CallUsage, readChargedParty } from "@/usage";
 
 /** Job processes kept booted and waiting, so a call does not wait for one to start. */
 const IDLE_PROCESSES = 1;
@@ -111,20 +111,20 @@ const CLAUDE_RETRIES = 2;
  * calls: the SDK's default closes one after 4 s idle, and reopening it delays each reply and often
  * times out.
  */
-const keepAlive = once(() => new HttpsAgent({ keepAlive: true }));
+const readKeepAliveAgent = once(() => new HttpsAgent({ keepAlive: true }));
 
 /**
  * A call's Claude client, archiving each request it sends (archive.ts), its body as it goes out,
  * then sending it: the archive's upload does not hold the request up. What each request used is
  * read from its response (meter.ts), a cancelled one's too.
  */
-function claudeClient({ archive, usage }: { archive: Archive; usage: CallUsage }): Anthropic {
+function buildClaudeClient({ archive, usage }: { archive: Archive; usage: CallUsage }): Anthropic {
 	return new Anthropic({
 		apiKey: config.anthropic().apiKey,
-		httpAgent: keepAlive(),
+		httpAgent: readKeepAliveAgent(),
 		maxRetries: CLAUDE_RETRIES,
 		fetch: async (url, init) => {
-			if (typeof init?.body === "string") archive.request(init.body);
+			if (typeof init?.body === "string") archive.storeRequest(init.body);
 			const response = await fetch(url, init);
 			return meterClaude(response, (tokens) =>
 				usage({ type: "claude_usage", timestamp: Date.now(), tokens }),
@@ -162,7 +162,7 @@ function captionIfLate({
 }
 
 /** What a session talks through, by the call's setup. */
-function talkingOn({
+function buildTalkingOptions({
 	setup,
 	instructions,
 	backend,
@@ -177,9 +177,10 @@ function talkingOn({
 	archive: Archive;
 	usage: CallUsage;
 }): voice.AgentSessionOptions {
-	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive, usage });
-	if (setup.kind === "gemini") return { llm: geminiModel({ setup, instructions, archive }) };
-	return { llm: openAiModel({ setup, instructions, backend, archive }) };
+	if (setup.kind === "pipeline")
+		return buildPipelineOptions({ models: setup, locale, archive, usage });
+	if (setup.kind === "gemini") return { llm: buildGeminiModel({ setup, instructions, archive }) };
+	return { llm: buildOpenAiModel({ setup, instructions, backend, archive }) };
 }
 
 /**
@@ -207,7 +208,7 @@ const STT_PLUGINS: Record<SttModel, (locale: Locale) => stt.STT> = {
 type SpeechCall = { locale: Locale; usage: CallUsage };
 
 /** Reports one request's tokens to Gemini's text-to-speech as the call's usage. */
-function speechReport(usage: CallUsage): (tokens: Tokens) => void {
+function buildSpeechReporter(usage: CallUsage): (tokens: Tokens) => void {
 	return (tokens) => usage({ type: "speech_usage", timestamp: Date.now(), tokens });
 }
 
@@ -223,24 +224,24 @@ const TTS_PLUGINS: Record<TtsModel, (call: SpeechCall) => tts.TTS> = {
 		}),
 	/** Gemini 3.8 Flash TTS: tokens metered, as LiveKit reports none. */
 	"google/gemini-3.8-flash-tts": ({ locale, usage }) =>
-		geminiSpeech({
+		buildGeminiSpeech({
 			model: "gemini-3.8-flash-tts",
 			apiKey: config.gemini().apiKey,
 			locale,
-			report: speechReport(usage),
+			report: buildSpeechReporter(usage),
 		}),
 	/** Gemini 3.8 Flash-Lite TTS, likewise. */
 	"google/gemini-3.8-flash-lite-tts": ({ locale, usage }) =>
-		geminiSpeech({
+		buildGeminiSpeech({
 			model: "gemini-3.8-flash-lite-tts",
 			apiKey: config.gemini().apiKey,
 			locale,
-			report: speechReport(usage),
+			report: buildSpeechReporter(usage),
 		}),
 };
 
 /** A model for each slot, as the setup names them: it hears, thinks and speaks in turn. */
-function pipeline({
+function buildPipelineOptions({
 	models,
 	locale,
 	archive,
@@ -254,7 +255,7 @@ function pipeline({
 	return {
 		stt: STT_PLUGINS[models.stt](locale),
 		/** Claude, each request cached (cache.ts), archived as it is sent, and metered (meter.ts). */
-		llm: new CachedClaude({ model: models.llm, client: claudeClient({ archive, usage }) }),
+		llm: new CachedClaude({ model: models.llm, client: buildClaudeClient({ archive, usage }) }),
 		tts: TTS_PLUGINS[models.tts]({ locale, usage }),
 		turnHandling: {
 			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
@@ -269,7 +270,7 @@ function pipeline({
  * its instructions: the audio goes straight to it. Live's tools are held by a backend model, which
  * has a prompt of its own (`backend`, tasks/live.ts).
  */
-function openAiModel({
+function buildOpenAiModel({
 	setup,
 	instructions,
 	backend,
@@ -282,14 +283,18 @@ function openAiModel({
 }): openai.realtime.RealtimeModel | openai.realtime.GPTLiveModel {
 	const apiKey = config.openai().apiKey;
 	if (setup.kind === "realtime") {
-		archive.request(JSON.stringify({ model: REALTIME_MODEL, voice: setup.voice, instructions }));
+		archive.storeRequest(
+			JSON.stringify({ model: REALTIME_MODEL, voice: setup.voice, instructions }),
+		);
 		return new openai.realtime.RealtimeModel({
 			model: REALTIME_MODEL,
 			voice: setup.voice,
 			apiKey,
 		});
 	}
-	archive.request(JSON.stringify({ model: LIVE_MODEL, voice: setup.voice, instructions, backend }));
+	archive.storeRequest(
+		JSON.stringify({ model: LIVE_MODEL, voice: setup.voice, instructions, backend }),
+	);
 	return new openai.realtime.GPTLiveModel({
 		model: LIVE_MODEL,
 		voice: setup.voice,
@@ -318,7 +323,9 @@ const THINKING_LEVELS = {
  *   gemini-3.8-live                         → nothing
  *   gemini-3.8-live-extended-thinking, high → { thinkingLevel: HIGH }
  */
-function thinkingOf(setup: Extract<VoiceSetup, { kind: "gemini" }>): ThinkingConfig | undefined {
+function readThinkingConfig(
+	setup: Extract<VoiceSetup, { kind: "gemini" }>,
+): ThinkingConfig | undefined {
 	if (setup.model === GEMINI_MODEL) return undefined;
 	return { thinkingLevel: THINKING_LEVELS[setup.thinking] };
 }
@@ -329,7 +336,7 @@ function thinkingOf(setup: Extract<VoiceSetup, { kind: "gemini" }>): ThinkingCon
  * they open the session as its system instruction; the agent's copy of them then changes nothing. It
  * is given no language, as Google's native audio models refuse one and follow the prompt's instead.
  */
-function geminiModel({
+function buildGeminiModel({
 	setup,
 	instructions,
 	archive,
@@ -338,8 +345,8 @@ function geminiModel({
 	instructions: string;
 	archive: Archive;
 }): google.realtime.RealtimeModel {
-	const thinkingConfig = thinkingOf(setup);
-	archive.request(
+	const thinkingConfig = readThinkingConfig(setup);
+	archive.storeRequest(
 		JSON.stringify({ model: setup.model, voice: setup.voice, thinkingConfig, instructions }),
 	);
 	return new google.realtime.RealtimeModel({
@@ -356,11 +363,11 @@ function geminiModel({
  * What the call's models use, recorded. A call on OpenAI's or Gemini's models records nothing:
  * model_usage has no such provider, and they are development's experiment, never billed to a job.
  */
-async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
+async function loadCallUsage(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
 	if (metadata.voice.kind !== "pipeline") return () => {};
-	return callUsage({
+	return buildCallUsage({
 		ctx,
-		charged: await chargedTo(metadata.applicationId),
+		charged: await readChargedParty(metadata.applicationId),
 		task: metadata.task,
 		models: metadata.voice,
 	});
@@ -377,11 +384,11 @@ async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUs
  * Interruption is by VAD alone in every command: the user's "آه" under half a second
  * (LiveKit's default minDuration) is ignored, and a longer one stops the agent mid-sentence.
  *
- * In development the call may run on OpenAI's Realtime or Live model (openAiModel) or a Gemini Live
- * model (geminiModel) instead: it hears, thinks and speaks by itself, and decides when a turn ends.
+ * In development the call may run on OpenAI's Realtime or Live model (buildOpenAiModel) or a Gemini Live
+ * model (buildGeminiModel) instead: it hears, thinks and speaks by itself, and decides when a turn ends.
  * The VAD stays, as OpenAI's Live needs it to be interrupted at all.
  */
-async function voiceSession({
+async function buildVoiceSession({
 	setup,
 	instructions,
 	backend,
@@ -398,7 +405,7 @@ async function voiceSession({
 }): Promise<AgentSession> {
 	const vad = await loadVad();
 	const session = new AgentSession({
-		...talkingOn({ setup, instructions, backend, locale, archive, usage }),
+		...buildTalkingOptions({ setup, instructions, backend, locale, archive, usage }),
 		vad,
 	});
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
@@ -407,14 +414,14 @@ async function voiceSession({
 	});
 
 	/** The transcript, with the tool calls, archived anew as each line is added and at the end. */
-	const archiveTranscript = () => archive.transcript(session.history.toJSON());
+	const archiveTranscript = () => archive.storeTranscript(session.history.toJSON());
 	session.on(AgentSessionEventTypes.ConversationItemAdded, archiveTranscript);
 	session.on(AgentSessionEventTypes.Close, archiveTranscript);
 	return session;
 }
 
 /**
- * A task's agent: its instructions and tools, and its context (Plan.context), read again before
+ * A task's agent: its instructions and tools, and its context (Plan.readContext), read again before
  * each call to the model, including the one after a tool, and added to that call's prompt alone,
  * so the conversation the session keeps never holds a stale copy. It goes after the conversation,
  * in the user's turn and wrapped in CONTEXT_TAG, rather than in the system prompt: the
@@ -431,10 +438,11 @@ class TaskAgent extends Agent {
 		toolCtx: llm.ToolContext,
 		modelSettings: voice.ModelSettings,
 	) {
-		const { context } = this.plan;
-		if (context === undefined) return Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings);
+		const { readContext } = this.plan;
+		if (readContext === undefined)
+			return Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings);
 		const withContext = chatCtx.copy();
-		withContext.addMessage({ role: "user", content: contextNote(context()) });
+		withContext.addMessage({ role: "user", content: wrapContextNote(readContext()) });
 		return Agent.default.llmNode(this, withContext, toolCtx, modelSettings);
 	}
 }
@@ -447,15 +455,15 @@ export default defineAgent({
 		await ctx.connect();
 
 		const plan = await prepareTask(ctx, metadata);
-		const folder = callFolder({ applicationId: metadata.applicationId, task: metadata.task });
-		const session = await voiceSession({
+		const folder = buildCallFolder({ applicationId: metadata.applicationId, task: metadata.task });
+		const session = await buildVoiceSession({
 			setup: metadata.voice,
 			instructions: plan.instructions,
 			backend: plan.backend,
 			locale: metadata.locale,
 			// This instance of the interview's room, so a call joined again keeps files of its own.
-			archive: callArchive({ folder, room: await ctx.room.getSid() }),
-			usage: await usageOf(ctx, metadata),
+			archive: buildCallArchive({ folder, room: await ctx.room.getSid() }),
+			usage: await loadCallUsage(ctx, metadata),
 		});
 		// The session closes itself after repeated model errors; end the job with it, so the agent
 		// leaves the room and the user's page shows the failure.
