@@ -74,13 +74,16 @@ const TOKENS = HighlightStyle.define([
 	{ tag: tags.comment, color: "var(--code-token-comment)" },
 ]);
 
-/** DESIGN.md's code block, filling its parent so a click below the last line lands in it. */
+/**
+ * DESIGN.md's code block, filling its parent so a click below the last line lands in it, and the
+ * interviewer's cursor in it (presence.ts).
+ */
 const LOOK = EditorView.theme({
 	"&": { height: "100%", backgroundColor: "transparent", color: "var(--ink)", fontSize: "14px" },
 	"&.cm-focused": { outline: "none" },
 	".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "20px" },
 	".cm-content": { padding: "10px 12px 10px 0" },
-	".cm-cursor": { borderLeftColor: "var(--ink)" },
+	".cm-cursor": { borderLeftColor: "var(--body)", borderLeftWidth: "2px" },
 	".cm-selectionBackground": { borderRadius: "3px" },
 	"&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
 		backgroundColor: "var(--link-soft)",
@@ -91,6 +94,28 @@ const LOOK = EditorView.theme({
 		color: "var(--faint)",
 	},
 	".cm-lineNumbers .cm-gutterElement": { padding: "0 12px" },
+	".cm-interviewer-selected": {
+		backgroundColor: "var(--interviewer-soft)",
+		paddingBlock: "1px",
+		paddingInlineEnd: "3px",
+	},
+	".cm-interviewer-first": { borderStartStartRadius: "6px", borderStartEndRadius: "6px" },
+	".cm-interviewer-last": { borderEndStartRadius: "6px", borderEndEndRadius: "6px" },
+	".cm-interviewer-name": {
+		display: "inline-block",
+		marginBlockStart: "1px",
+		marginInlineStart: "4px",
+		paddingInline: "7px",
+		verticalAlign: "top",
+		color: "var(--on-interviewer)",
+		backgroundColor: "var(--interviewer)",
+		borderRadius: "9999px",
+		fontFamily: "var(--font-sans)",
+		fontSize: "13px",
+		fontWeight: "500",
+		lineHeight: "18px",
+		pointerEvents: "none",
+	},
 });
 
 /** Everything the editor of code in `language` needs; `label` names it for screen readers. */

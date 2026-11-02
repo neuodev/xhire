@@ -1,12 +1,13 @@
 import { log } from "@livekit/agents";
+import { Room } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
-import { job, textReader, toolOptions } from "@test/livekit";
-import { CODE_TOPIC } from "@xhire/common";
+import { job, made, textReader, toolOptions } from "@test/livekit";
+import { CODE_TOPIC, HIGHLIGHT_TOPIC } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { LiveCode, liveCode, readSolution } from "@/interview/code";
+import { highlightCode, LiveCode, liveCode, numbered, readSolution } from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
@@ -33,6 +34,13 @@ function holding(code: Code): LiveCode {
 	return live;
 }
 
+/** LiveCode whose LONG the model has read. */
+function read(): LiveCode {
+	const live = holding(LONG);
+	live.read();
+	return live;
+}
+
 /** A job's room and a live code over it, with how to deliver `text` on the code's topic. */
 async function listening(interviewId: string) {
 	const { ctx, later } = job({ name: "room", people: [] });
@@ -49,20 +57,29 @@ beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
 });
 
+describe("numbered", () => {
+	it("numbers each line from 1, blank ones included, as the editor's gutter does", () => {
+		expect(numbered({ language: "python", code: "a = 1\n\nb = 2" })).toEqual({
+			language: "python",
+			code: "1: a = 1\n2: \n3: b = 2",
+		});
+	});
+});
+
 describe("read", () => {
 	it("says so before any code", () => {
 		expect(new LiveCode().read()).toBe("the candidate has not written any code yet");
 	});
 
 	it("gives the whole code on the first read", () => {
-		expect(holding(LONG).read()).toEqual(LONG);
+		expect(holding(LONG).read()).toEqual(numbered(LONG));
 	});
 
 	it("gives the whole code again once it changes", () => {
 		const live = holding(LONG);
 		live.read();
 		live.receive(EDITED);
-		expect(live.read()).toEqual(EDITED);
+		expect(live.read()).toEqual(numbered(EDITED));
 	});
 
 	it("gives the whole code after a language change, even with the same text", () => {
@@ -70,7 +87,7 @@ describe("read", () => {
 		live.read();
 		const ruby: Code = { ...LONG, language: "ruby" };
 		live.receive(ruby);
-		expect(live.read()).toEqual(ruby);
+		expect(live.read()).toEqual(numbered(ruby));
 	});
 
 	it("says nothing changed since the last read", () => {
@@ -93,7 +110,45 @@ describe("read", () => {
 		live.read();
 		const written: Code = { language: "python", code: "print(1)" };
 		live.receive(written);
-		expect(live.read()).toEqual(written);
+		expect(live.read()).toEqual(numbered(written));
+	});
+});
+
+describe("check", () => {
+	/** The refusal when the numbers may not be those of the code. */
+	const UNREAD = "Read the latest code first: call read-solution.";
+
+	it.each([
+		["a line", { start: 7, end: 7 }],
+		["a range", { start: 7, end: 8 }],
+		["up to the last line", { start: 1, end: 12 }],
+	])("accepts %s of the code last read", (_, lines) => {
+		expect(() => read().check(lines)).not.toThrow();
+	});
+
+	it("refuses with no code", () => {
+		expect(() => new LiveCode().check({ start: 1, end: 1 })).toThrow(UNREAD);
+	});
+
+	it("refuses code never read", () => {
+		expect(() => holding(LONG).check({ start: 1, end: 1 })).toThrow(UNREAD);
+	});
+
+	it("refuses once the code changed, and accepts again after a read", () => {
+		const live = read();
+		live.receive(EDITED);
+		expect(() => live.check({ start: 1, end: 1 })).toThrow(UNREAD);
+		live.read();
+		expect(() => live.check({ start: 1, end: 1 })).not.toThrow();
+	});
+
+	it.each([
+		["run backwards", { start: 8, end: 7 }],
+		["pass the last line", { start: 12, end: 13 }],
+	])("refuses lines that %s", (_, lines) => {
+		expect(() => read().check(lines)).toThrow(
+			"Invalid lines: use 1 to 12, with start no later than end.",
+		);
 	});
 });
 
@@ -129,7 +184,7 @@ describe("seed", () => {
 		const live = new LiveCode();
 		live.seed(saved);
 		expect(live.note()).toBe(NOTE);
-		expect(live.read()).toEqual(LONG);
+		expect(live.read()).toEqual(numbered(LONG));
 	});
 
 	it("takes nothing when none is saved", () => {
@@ -141,7 +196,7 @@ describe("seed", () => {
 	it("never replaces code the page has already sent", () => {
 		const live = holding(EDITED);
 		live.seed(saved);
-		expect(live.read()).toEqual(EDITED);
+		expect(live.read()).toEqual(numbered(EDITED));
 	});
 });
 
@@ -150,7 +205,7 @@ describe("liveCode", () => {
 		const { interviewId } = seededInterview(FILE);
 		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: NOW });
 		const { live } = await listening(interviewId);
-		expect(live.read()).toEqual(LONG);
+		expect(live.read()).toEqual(numbered(LONG));
 	});
 
 	it("starts with none when D1 has none", async () => {
@@ -163,7 +218,7 @@ describe("liveCode", () => {
 		const go: Code = { language: "go", code: "package main" };
 		deliver(JSON.stringify(go));
 		await vi.waitFor(() => expect(live.note()).toBe(NOTE));
-		expect(live.read()).toEqual(go);
+		expect(live.read()).toEqual(numbered(go));
 	});
 
 	it.each([
@@ -183,7 +238,57 @@ describe("readSolution", () => {
 		const live = holding(LONG);
 		const tool = readSolution(live);
 		expect(tool.name).toBe("read-solution");
-		expect(await tool.execute({}, toolOptions())).toEqual(LONG);
+		expect(await tool.execute({}, toolOptions())).toEqual(numbered(LONG));
 		expect(live.note()).toBeNull();
+	});
+});
+
+describe("highlightCode", () => {
+	/** A room that keeps what the agent publishes in it. */
+	function publishing() {
+		const publishData = vi.fn(async () => {});
+		return { room: made(Room.prototype, { localParticipant: { publishData } }), publishData };
+	}
+
+	it("tells the page the lines, and answers so the model speaks on", async () => {
+		const { room, publishData } = publishing();
+		const tool = highlightCode(read(), room);
+		expect(tool.name).toBe("highlight-code");
+		expect(await tool.execute({ start: 7, end: 8 }, toolOptions())).toEqual({ shown: true });
+		const message = new TextEncoder().encode(JSON.stringify({ start: 7, end: 8 }));
+		expect(publishData).toHaveBeenCalledExactlyOnceWith(message, {
+			reliable: true,
+			topic: HIGHLIGHT_TOPIC,
+		});
+	});
+
+	it("answers without waiting for the send", async () => {
+		const publishData = vi.fn(() => new Promise<void>(() => {}));
+		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const shown = await highlightCode(read(), room).execute({ start: 7, end: 8 }, toolOptions());
+		expect(shown).toEqual({ shown: true });
+		expect(publishData).toHaveBeenCalledOnce();
+	});
+
+	it("drops a send that fails, trying once", async () => {
+		const publishData = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("dropped"));
+		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const shown = await highlightCode(read(), room).execute({ start: 7, end: 8 }, toolOptions());
+		expect(shown).toEqual({ shown: true });
+		expect(publishData).toHaveBeenCalledOnce();
+	});
+
+	it("tells nothing when it refuses", async () => {
+		const { room, publishData } = publishing();
+		const tool = highlightCode(holding(LONG), room);
+		await expect(tool.execute({ start: 7, end: 8 }, toolOptions())).rejects.toThrow(
+			"call read-solution",
+		);
+		expect(publishData).not.toHaveBeenCalled();
+	});
+
+	it("answers even in a room the agent has left", async () => {
+		const tool = highlightCode(read(), made(Room.prototype, {}));
+		expect(await tool.execute({ start: 1, end: 1 }, toolOptions())).toEqual({ shown: true });
 	});
 });

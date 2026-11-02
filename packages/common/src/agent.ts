@@ -17,9 +17,12 @@ export const INTERVIEW_TOPIC = "xhire-interview";
 
 /**
  * The topic the candidate's page sends the agent their code on, as JSON (CodeSchema): the language
- * and the whole code, after each snapshot.
+ * and the whole code, after each snapshot and each move to another language.
  */
 export const CODE_TOPIC = "xhire-code";
+
+/** The topic the interviewer highlights lines of the candidate's code on (HighlightSchema). */
+export const HIGHLIGHT_TOPIC = "xhire-highlight";
 
 export const LOCALES = ["ar", "en"] as const;
 

@@ -1,15 +1,22 @@
 import { llm, log } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
-import { CODE_TOPIC, safeAsync } from "@xhire/common";
+import {
+	CODE_TOPIC,
+	HIGHLIGHT_TOPIC,
+	type Highlight,
+	HighlightSchema,
+	safeAsync,
+} from "@xhire/common";
 import { type Code, CodeSchema, type InterviewCode } from "@xhire/db/node";
 
 import { models } from "@/database";
+import { tell } from "@/interview/tools";
 
 /**
  * The candidate's code during the technical interview, as the agent knows it: the latest the page
  * sent (CODE_TOPIC), or what D1 holds from before a dropped call. Code arriving never calls the
  * model: it shows in the note before the candidate's next reply, and the model reads it with
- * read-solution.
+ * read-solution and selects its lines with highlight-code.
  */
 
 /** What read-solution returns: the whole code, or a sentence for the model. */
@@ -23,6 +30,16 @@ function isEmpty(code: Code): boolean {
 /** Whether two codes are the same, language included. */
 function isSame(a: Code, b: Code): boolean {
 	return a.language === b.language && a.code === b.code;
+}
+
+/**
+ * The code with its lines numbered as the editor's gutter numbers them, for the model to name:
+ *
+ *   "a = 1\nb = 2" → "1: a = 1\n2: b = 2"
+ */
+export function numbered(code: Code): Code {
+	const lines = code.code.split("\n").map((line, index) => `${index + 1}: ${line}`);
+	return { language: code.language, code: lines.join("\n") };
 }
 
 /** The code the agent knows of, and what it last read. */
@@ -56,7 +73,7 @@ export class LiveCode {
 	 *   none yet               → "the candidate has not written any code yet"
 	 *   same as the last read  → "unchanged since your last read"
 	 *   cleared                → "the candidate's python code is empty"
-	 *   anything else          → the whole code
+	 *   anything else          → the whole code, its lines numbered
 	 */
 	read(): Reading {
 		if (this.latest === null) return "the candidate has not written any code yet";
@@ -65,7 +82,23 @@ export class LiveCode {
 		this.seen = code;
 		if (seen !== null && isSame(code, seen)) return "unchanged since your last read";
 		if (isEmpty(code)) return `the candidate's ${code.language} code is empty`;
-		return code;
+		return numbered(code);
+	}
+
+	/**
+	 * Refuses lines that could mark the wrong code:
+	 *
+	 *   the code changed since the last read, or was never read → read it first
+	 *   lines 8 to 7, or line 13 of 12                          → the lines to use
+	 */
+	check(lines: Highlight): void {
+		const seen = this.seen;
+		if (seen === null || this.note() !== null)
+			throw new llm.ToolError("Read the latest code first: call read-solution.");
+		/** The last line of the code as read: "a\nb" → 2. */
+		const last = seen.code.split("\n").length;
+		if (lines.start > lines.end || lines.end > last)
+			throw new llm.ToolError(`Invalid lines: use 1 to ${last}, with start no later than end.`);
 	}
 }
 
@@ -75,6 +108,7 @@ export class LiveCode {
  */
 export async function liveCode(room: Room, interviewId: string): Promise<LiveCode> {
 	const code = new LiveCode();
+	/** Each message the page sends, parsed; only what parses as code is kept. */
 	room.registerTextStreamHandler(CODE_TOPIC, async (reader) => {
 		const received = await safeAsync(async () =>
 			CodeSchema.parse(JSON.parse(await reader.readAll())),
@@ -91,7 +125,26 @@ export function readSolution(code: LiveCode) {
 	return llm.tool({
 		name: "read-solution",
 		description:
-			"Read the candidate's code as it is now. Returns its language and the whole code, or a sentence when there is nothing new to read.",
+			"Read the candidate's code as it is now. Returns its language and numbered lines, or a sentence when there is nothing new to read.",
 		execute: async () => code.read(),
+	});
+}
+
+/**
+ * The tool the model selects lines of the candidate's code with. It returns a value so the model
+ * goes on to speak: LiveKit asks for no reply after a tool that returns nothing. The send is best
+ * effort: it answers without waiting, so the model's next words are not held up, and a send that
+ * fails is dropped, so `shown` means sent on its way, not seen.
+ */
+export function highlightCode(code: LiveCode, room: Room) {
+	return llm.tool({
+		name: "highlight-code",
+		description: "Select lines of the candidate's code on their screen, with your cursor.",
+		parameters: HighlightSchema,
+		execute: async (lines) => {
+			code.check(lines);
+			void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: lines }));
+			return { shown: true };
+		},
 	});
 }

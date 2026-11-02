@@ -4,6 +4,8 @@ import {
 	check,
 	type FailedCheck,
 	failedChecks,
+	type HIGHLIGHT_TOPIC,
+	type Highlight,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_TOPIC,
 	type InterviewEndReason,
@@ -42,58 +44,76 @@ import { workflows } from "@/workflows";
 
 /** The interview the call holds, the room the candidate's call is in, and the call's clock. */
 export type InterviewScope = {
+	/** The application the interview belongs to. */
 	applicationId: string;
+	/** The interview the call holds. */
 	interviewId: string;
+	/** The room the candidate's call is in. */
 	room: Room;
+	/** The call's clock. */
 	clock: Clock;
 };
 
+/** Naming a question. */
 const QuestionInput = z.strictObject({
+	/** The question, one of the plan's. */
 	questionId: z.uuid().describe("The question's id, as the plan gives it."),
 });
 
 /** Finishing a question, in ARQ's order: recap, evidence, the decision, then the check. */
 const FinishInput = QuestionInput.extend({
+	/** What the candidate said, or why the question is skipped. */
 	recap: z
 		.string()
 		.min(1)
 		.describe(
 			"Write this first. In one sentence of English: what the candidate said; for a question you skip, why you skip it.",
 		),
+	/** What the answer showed of each point a strong answer shows. */
 	heard: z
 		.array(
 			z.strictObject({
+				/** The point. */
 				point: z.string().min(1).describe("One of the question's 'A strong answer shows' points."),
+				/** Whether the answer showed it. */
 				shown: z.boolean().describe("Whether the candidate's answer showed it."),
 			}),
 		)
 		.describe(
 			"Each of the question's 'A strong answer shows' points, and whether the answer showed it. Empty for a question you skip without asking.",
 		),
+	/** How the question ended. */
 	status: z
 		.enum(FINISHED_STATUSES)
 		.describe(
 			"done: the candidate answered it. skipped: you move on without it, as time is short or it could not be answered.",
 		),
+	/** The model's check of itself, which our code reads back (finishRefusal). */
 	checks: z.strictObject({
+		/** Whether it asked a follow-up on a vague answer. */
 		dugIn: check(
 			"When the answer was vague or short, did you ask at least one follow-up before finishing it? Yes for a clear, full answer, or a question you skip.",
 		),
 	}),
 });
 
+/** Keeping a note. */
 const NoteInput = z.strictObject({
+	/** The note. */
 	text: z
 		.string()
 		.min(1)
 		.describe("The note, in one or two sentences of English, for whoever judges the call."),
+	/** The question it is about; null for the whole interview. */
 	questionId: z
 		.uuid()
 		.nullable()
 		.describe("The question it is about, as the plan gives it; null for the interview as a whole."),
 });
 
+/** Ending the interview. */
 const EndInput = z.strictObject({
+	/** Why the interview ends. */
 	reason: z
 		.enum(INTERVIEW_END_REASONS)
 		.describe(
@@ -155,6 +175,7 @@ function hadItsMinutes(question: InterviewQuestion, now: number): boolean {
 function startRefusal(sections: readonly InterviewSection[], questionId: string): string | null {
 	const questions = questionsOf(sections);
 	const position = questions.findIndex(({ id }) => id === questionId);
+	/** The first other question in the way: in progress anywhere, or pending before this one. */
 	const open = questions.find(
 		({ id, status }, index) =>
 			id !== questionId && (status === "in-progress" || (status === "pending" && index < position)),
@@ -186,11 +207,13 @@ function finishRefusal({
 	now: number;
 }): string | null {
 	if (question.priority !== "must") return null;
+	/** Done: held back only for a vague answer, while the question still has minutes. */
 	if (status === "done") {
 		const [vague] = failed;
 		if (vague === undefined || hadItsMinutes(question, now)) return null;
 		return `Ask one follow-up before finishing it, as its answer was vague: ${vague.rationale}`;
 	}
+	/** Skipped: held back only when it was never asked and its minutes still fit. */
 	if (question.status !== "pending" || left < question.minutes) return null;
 	return `Must questions are asked while time is left, and ${left} minutes are: ask it, after start-question.`;
 }
@@ -217,6 +240,7 @@ function endRefusal({
 	);
 	if (reason === "covered" && unfinished.length > 0)
 		return `${unfinished.length} questions are not done or skipped: finish or skip each, then end the interview.`;
+	/** The minutes the must questions still need: must 3 + 2, if-time 4 → 5. */
 	const mustMinutes = unfinished
 		.filter(({ priority }) => priority === "must")
 		.reduce((sum, { minutes }) => sum + minutes, 0);
@@ -225,11 +249,32 @@ function endRefusal({
 	return null;
 }
 
-/** Tells the candidate's call how the interview goes on (INTERVIEW_TOPIC). */
-export async function tell(room: Room, update: InterviewUpdate): Promise<void> {
-	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(update)), {
+/**
+ * What the candidate's call is told, each topic with the one message it reads, so a message on the
+ * wrong topic does not compile:
+ *
+ *   { topic: INTERVIEW_TOPIC, message: { kind: "ended", reason: "covered" } }
+ *   { topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8 } }
+ */
+export type CallMessage =
+	| {
+			/** Where the page reads how the interview goes. */
+			topic: typeof INTERVIEW_TOPIC;
+			/** How the interview goes. */
+			message: InterviewUpdate;
+	  }
+	| {
+			/** Where the page reads what the interviewer highlights. */
+			topic: typeof HIGHLIGHT_TOPIC;
+			/** The lines highlighted. */
+			message: Highlight;
+	  };
+
+/** Tells the candidate's call `message`, as JSON on `topic`. */
+export async function tell(room: Room, { topic, message }: CallMessage): Promise<void> {
+	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(message)), {
 		reliable: true,
-		topic: INTERVIEW_TOPIC,
+		topic,
 	});
 }
 
@@ -246,7 +291,10 @@ async function marked(
 	const sections = await models.interviews.sections(interviewId);
 	const question = findQuestion(sections, questionId);
 	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
-	await tell(room, { kind: "progress", ...interviewProgress(sections) });
+	await tell(room, {
+		topic: INTERVIEW_TOPIC,
+		message: { kind: "progress", ...interviewProgress(sections) },
+	});
 	return { status: question.status };
 }
 
@@ -320,7 +368,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 					interviewId,
 					reason,
 				});
-				await tell(room, { kind: "ended", reason });
+				await tell(room, { topic: INTERVIEW_TOPIC, message: { kind: "ended", reason } });
 				/**
 				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
 				 * turn to play out, and the turn waits for this tool, so LiveKit throws

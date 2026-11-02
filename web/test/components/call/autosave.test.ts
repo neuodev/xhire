@@ -199,6 +199,20 @@ describe("Autosave", () => {
 		expect(listener).toHaveBeenCalledTimes(2);
 	});
 
+	it("tells its listener the language moved to at once, after the snapshot of the one left", async () => {
+		const code = autosave();
+		const listener = vi.fn();
+		code.subscribe(listener);
+
+		code.change(TWO_SUM);
+		code.change(GO);
+		expect(listener.mock.calls).toEqual([[TWO_SUM], [GO]]);
+
+		await vi.advanceTimersByTimeAsync(PAUSE_MS);
+		code.change(TWO_SUM);
+		expect(listener).toHaveBeenLastCalledWith(TWO_SUM);
+	});
+
 	it("sends and stores nothing more once the interview is closed", async () => {
 		const sent = server("closed");
 		const store = memoryStore();

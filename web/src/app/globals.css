@@ -112,6 +112,14 @@
 	--status-todo: light-dark(lch(67.969% 0 139.088), #e2e2e2);
 	--status-in-progress: lch(80% 90 85);
 	--status-done: lch(48% 59.31 288.43);
+	/* The interviewer's cursor in the code editor (editor/presence.ts): an indigo that white text
+	   reads on in both themes, and that stands apart from the candidate's own cursor. */
+	--interviewer: light-dark(#4f46e5, #5f61f0);
+	--interviewer-soft: light-dark(
+		color-mix(in srgb, var(--interviewer) 15%, transparent),
+		color-mix(in srgb, var(--interviewer) 30%, transparent)
+	);
+	--on-interviewer: #ffffff;
 	/* The mesh gradient's stops: decoration only, the same in both themes. */
 	--develop: #007cf0;
 	--cyan: #50e3c2;

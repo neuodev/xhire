@@ -72,6 +72,20 @@ export const CODE_LANGUAGES = [
 /** One of CODE_LANGUAGES. */
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
+/**
+ * The lines of the candidate's code the interviewer highlights, counted from 1: the tool's input,
+ * and its message to the page as JSON on HIGHLIGHT_TOPIC.
+ *
+ *   { start: 7, end: 8 }
+ */
+export const HighlightSchema = z.strictObject({
+	start: z.number().int().min(1).describe("First line, as numbered by read-solution."),
+	end: z.number().int().min(1).describe("Last line. Same as start for one line."),
+});
+
+/** See HighlightSchema. */
+export type Highlight = z.infer<typeof HighlightSchema>;
+
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;
 

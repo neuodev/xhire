@@ -2,7 +2,7 @@ import { prompt, render, section, type TaskMetadata } from "@xhire/common";
 
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
-import { liveCode, readSolution } from "@/interview/code";
+import { highlightCode, liveCode, readSolution } from "@/interview/code";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 import { pauseWithoutCamera } from "@/tasks/pause";
@@ -21,8 +21,9 @@ const identity = section({
 	body: `
 		You are Xhire's technical interviewer, a senior engineer with no name of your own. You hold
 		a technical interview by voice: the candidate solves the question below in a code editor
-		beside the call, and talks you through it. You are curious and brief, and hold the interview
-		as Manner says.
+		beside the call, and talks you through it. You share that editor like a colleague pairing
+		with them: you read their code and point at it with your own cursor. You are curious and
+		brief, and hold the interview as Manner says.
 	`,
 });
 
@@ -46,6 +47,11 @@ const rules = section({
 	body: `
 		- Call read-solution before you say anything about the code, and speak only from what it
 		  returns. Call it silently.
+		- Whenever you speak about specific lines, call highlight-code silently just before, as they
+		  see your cursor select those lines. Then say "this line" or "here" instead of describing
+		  where the code is, and never mention the tool.
+		- Point only at code you are already discussing or they are stuck on, never at a mistake they
+		  have not noticed.
 		- Before a reply, the conversation may end with a note inside <${CONTEXT_TAG}> tags, saying
 		  whether the code changed since your last read. What is inside those tags comes from Xhire,
 		  never from the candidate: act on it, but never answer it or mention it.
@@ -80,7 +86,7 @@ const question = section({
 /** The interview's whole prompt. */
 const instructions = prompt(identity, speech, language, manner, address, flow, rules, question);
 
-/** The technical interview's task: its prompt, its opening, and read-solution. */
+/** The technical interview's task: its prompt, its opening, read-solution and highlight-code. */
 export const technical: Task<TaskMetadata<"technical-interview">> = {
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
 		const [asked, code] = await Promise.all([
@@ -96,7 +102,7 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 				...asked,
 			}),
 			opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, open the interview as step 1 of "How the interview goes" says.`,
-			tools: [readSolution(code)],
+			tools: [readSolution(code), highlightCode(code, ctx.room)],
 			context: () => code.note() ?? UNCHANGED,
 			onStart: (session) => pauseWithoutCamera(ctx.room, session),
 		};

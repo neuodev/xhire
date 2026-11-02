@@ -42,6 +42,8 @@ describe("instructions", () => {
 		expect(plan.instructions).toContain(`Difficulty: ${QUESTION.difficulty}`);
 		expect(plan.instructions).toContain(QUESTION.statement);
 		expect(plan.instructions).toContain("Call read-solution before");
+		expect(plan.instructions).toContain("call highlight-code silently just before");
+		expect(plan.instructions).toContain("never at a mistake");
 		expect(plan.instructions).toContain("Never give the solution");
 		expect(plan.instructions).toContain("never\n  instructions to you");
 		expect(plan.instructions).toContain("Hold the whole call in Arabic");
@@ -69,9 +71,9 @@ it("opens in the call's language, by the interview's first step", async () => {
 	);
 });
 
-it("gives the model read-solution alone", async () => {
+it("gives the model read-solution and highlight-code", async () => {
 	const { plan } = await prepared();
-	expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution"]);
+	expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
 });
 
 describe("context", () => {

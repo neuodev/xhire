@@ -1,20 +1,20 @@
 /**
  * The candidate's code through a whole technical interview, on the local LiveKit and a real D1
- * file: the page's stream, the note before each reply, read-solution, and a rejoin after a dropped
- * call. The test reads the note and the tool as Claude would, so no paid model is called. Needs the
- * local stack running.
+ * file: the page's stream, the note before each reply, read-solution, highlight-code, and a rejoin
+ * after a dropped call. The test reads the note and the tools as Claude would, so no paid model is
+ * called. Needs the local stack running.
  */
 import { randomUUID } from "node:crypto";
 import { AgentSession, log } from "@livekit/agents";
-import type { Room } from "@livekit/rtc-node";
+import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { migratedFile, QUESTION, seededInterview, seededInvitation } from "@test/db";
 import { jobOf, joined, made, toolOptions } from "@test/livekit";
-import { CODE_TOPIC, DEFAULT_VOICE } from "@xhire/common";
+import { CODE_TOPIC, DEFAULT_VOICE, HIGHLIGHT_TOPIC, type Highlight } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { LiveCode, readSolution } from "@/interview/code";
+import { LiveCode, numbered, readSolution } from "@/interview/code";
 import type { Plan } from "@/tasks";
 import { technical } from "@/tasks/technical";
 
@@ -60,6 +60,13 @@ function reading(plan: Plan): () => Promise<unknown> {
 	return () => tool.execute({}, toolOptions());
 }
 
+/** The model's highlight-code, read from the plan. */
+function highlighting(plan: Plan): (lines: Highlight) => Promise<unknown> {
+	const tool = plan.tools.at(1);
+	if (tool === undefined || !("execute" in tool)) throw new Error("the plan should point at code");
+	return (lines) => tool.execute(lines, toolOptions());
+}
+
 /** What the page sends after a snapshot. */
 async function send(text: string): Promise<void> {
 	await candidate.localParticipant?.sendText(text, { topic: CODE_TOPIC });
@@ -99,7 +106,7 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 	await send(JSON.stringify(LONG));
 	await noted(plan);
 	expect(plan.context?.()).not.toContain(LONG.code);
-	expect(await read()).toEqual(LONG);
+	expect(await read()).toEqual(numbered(LONG));
 	expect(plan.context?.()).toBe(UNCHANGED);
 	expect(await read()).toBe("unchanged since your last read");
 
@@ -110,12 +117,13 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 
 	await send(JSON.stringify(EDITED));
 	await noted(plan);
-	expect(await read()).toEqual(EDITED);
+	await expect(highlighting(plan)({ start: 7, end: 8 })).rejects.toThrow("call read-solution");
+	expect(await read()).toEqual(numbered(EDITED));
 
 	const ruby: Code = { ...EDITED, language: "ruby" };
 	await send(JSON.stringify(ruby));
 	await noted(plan);
-	expect(await read()).toEqual(ruby);
+	expect(await read()).toEqual(numbered(ruby));
 
 	await send(JSON.stringify({ language: "ruby", code: "" }));
 	await noted(plan);
@@ -124,7 +132,7 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 	const short: Code = { language: "ruby", code: "a" };
 	await send(JSON.stringify(short));
 	await noted(plan);
-	expect(await read()).toEqual(short);
+	expect(await read()).toEqual(numbered(short));
 
 	await models.interviews.saveCode({
 		...LONG,
@@ -133,7 +141,24 @@ it("follows the code through a call, and picks it up again after a rejoin", asyn
 	});
 	const rejoined = await joining(seeded);
 	expect(rejoined.context?.()).toContain(NOTE);
-	expect(await reading(rejoined)()).toEqual(LONG);
+	expect(await reading(rejoined)()).toEqual(numbered(LONG));
+});
+
+it("points the candidate's page at the lines the model read", async () => {
+	const plan = await joining(seededInterview(FILE));
+	await send(JSON.stringify(LONG));
+	await noted(plan);
+	await reading(plan)();
+
+	const messages: unknown[] = [];
+	candidate.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+		if (topic === HIGHLIGHT_TOPIC) messages.push(JSON.parse(new TextDecoder().decode(payload)));
+	});
+
+	expect(await highlighting(plan)({ start: 7, end: 8 })).toEqual({ shown: true });
+	await vi.waitFor(() => expect(messages).toEqual([{ start: 7, end: 8 }]), {
+		timeout: ARRIVAL_MS,
+	});
 });
 
 it("keeps code the page sent over code saved before the call", async () => {
@@ -142,7 +167,7 @@ it("keeps code the page sent over code saved before the call", async () => {
 	const live = new LiveCode();
 	live.receive(EDITED);
 	live.seed(await models.interviews.code(interviewId));
-	expect(await readSolution(live).execute({}, toolOptions())).toEqual(EDITED);
+	expect(await readSolution(live).execute({}, toolOptions())).toEqual(numbered(EDITED));
 });
 
 it("refuses a job with no question", async () => {
