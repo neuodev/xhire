@@ -1,7 +1,8 @@
+import { GenerateContentResponse } from "@google/genai";
 import type { Tokens } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
-import { meterClaude } from "@/meter";
+import { meterClaude, meterSpeech } from "@/meter";
 
 /** A line of Anthropic's streamed response. */
 function data(event: unknown): string {
@@ -115,6 +116,78 @@ describe("meterClaude", () => {
 		const empty = new Response(null, { status: 204 });
 		const { report, passed } = await metered(empty);
 		expect(passed).toBe(empty);
+		expect(report).not.toHaveBeenCalled();
+	});
+});
+
+describe("meterSpeech", () => {
+	/** One chunk of Google's answer, with what it says the request has used so far. */
+	function chunk(usageMetadata?: {
+		promptTokenCount?: number;
+		candidatesTokenCount?: number;
+	}): GenerateContentResponse {
+		return Object.assign(new GenerateContentResponse(), { usageMetadata });
+	}
+
+	/** The chunks as a stream, which fails after them when told to. */
+	async function* streamOf(chunks: readonly GenerateContentResponse[], failure?: Error) {
+		yield* chunks;
+		if (failure !== undefined) throw failure;
+	}
+
+	const FIRST = { promptTokenCount: 28, candidatesTokenCount: 60 };
+	const LAST = { promptTokenCount: 28, candidatesTokenCount: 147 };
+	const REPORTED = { inputTokens: 28, cacheWriteTokens: 0, cacheReadTokens: 0 };
+
+	it("hands on every chunk, and reports the last total once, at the end", async () => {
+		const report = vi.fn<(tokens: Tokens) => void>();
+		const chunks = [chunk(FIRST), chunk(LAST)];
+
+		const passed = [];
+		for await (const passing of meterSpeech(streamOf(chunks), report)) {
+			expect(report).not.toHaveBeenCalled();
+			passed.push(passing);
+		}
+
+		expect(passed).toEqual(chunks);
+		expect(report).toHaveBeenCalledOnce();
+		expect(report).toHaveBeenCalledWith({ ...REPORTED, outputTokens: 147 });
+	});
+
+	it("reports what was spoken up to where the listener stopped", async () => {
+		const report = vi.fn<(tokens: Tokens) => void>();
+
+		for await (const _ of meterSpeech(streamOf([chunk(FIRST), chunk(LAST)]), report)) break;
+
+		expect(report).toHaveBeenCalledWith({ ...REPORTED, outputTokens: 60 });
+	});
+
+	it("reports what was spoken before the stream failed, and lets the failure through", async () => {
+		const report = vi.fn<(tokens: Tokens) => void>();
+		const failing = streamOf([chunk(FIRST)], new Error("connection lost"));
+
+		const read = async () => {
+			for await (const _ of meterSpeech(failing, report));
+		};
+
+		await expect(read()).rejects.toThrow("connection lost");
+		expect(report).toHaveBeenCalledWith({ ...REPORTED, outputTokens: 60 });
+	});
+
+	it("keeps the last total through a chunk that gives none", async () => {
+		const report = vi.fn<(tokens: Tokens) => void>();
+		const partial = chunk({ promptTokenCount: 28 });
+
+		for await (const _ of meterSpeech(streamOf([chunk(FIRST), chunk(), partial]), report));
+
+		expect(report).toHaveBeenCalledWith({ ...REPORTED, outputTokens: 60 });
+	});
+
+	it("reports nothing for a stream that said nothing of its usage", async () => {
+		const report = vi.fn<(tokens: Tokens) => void>();
+
+		for await (const _ of meterSpeech(streamOf([chunk()]), report));
+
 		expect(report).not.toHaveBeenCalled();
 	});
 });

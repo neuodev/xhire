@@ -95,7 +95,8 @@ it("spells a Gemini voice as Google does", () => {
 it("offers no voice to pick on the pipeline", () => {
 	const pipeline = VOICE_OPTIONS.filter(({ setup }) => setup.kind === "pipeline");
 
-	expect(pipeline.map(({ voice }) => voice)).toEqual([null, null, null, null]);
+	expect(pipeline).toHaveLength(12);
+	expect(pipeline.every(({ voice }) => voice === null)).toBe(true);
 });
 
 it("refuses a setup that is not one of ours", () => {
@@ -161,7 +162,34 @@ it("thinks with Claude Haiku, of the Claude models it may run", () => {
 	expect(VOICE_MODELS.llm).toBe("claude-haiku-5-5");
 });
 
-it("speaks with ElevenLabs v4 Turbo", () => {
-	expect(TTS_MODELS).toEqual(["elevenlabs/eleven-v4-turbo"]);
+it("speaks with ElevenLabs v4 Turbo unless one of Gemini's text-to-speech models is picked", () => {
+	expect(TTS_MODELS).toEqual([
+		"elevenlabs/eleven-v4-turbo",
+		"google/gemini-3.8-flash-tts",
+		"google/gemini-3.8-flash-lite-tts",
+	]);
 	expect(VOICE_MODELS.tts).toBe("elevenlabs/eleven-v4-turbo");
+});
+
+it("offers Gemini's text-to-speech with every pair of the other two slots", () => {
+	const option = (id: string) => VOICE_OPTIONS.find((candidate) => candidate.id === id);
+
+	expect(option("pipeline-haiku-flash-tts")).toMatchObject({
+		model: "STT (Scribe v2) - LLM (Haiku 5.5) - TTS (Gemini 3.8 Flash TTS)",
+		setup: {
+			kind: "pipeline",
+			stt: "elevenlabs/scribe-v2-realtime",
+			llm: "claude-haiku-5-5",
+			tts: "google/gemini-3.8-flash-tts",
+		},
+	});
+	expect(option("pipeline-gemini-sonnet-flash-lite-tts")).toMatchObject({
+		model: "STT (Gemini 3.5 Transcribe) - LLM (Sonnet 5.5) - TTS (Gemini 3.8 Flash-Lite TTS)",
+		setup: {
+			kind: "pipeline",
+			stt: "google/gemini-3.5-transcribe-live",
+			llm: "claude-sonnet-5-5",
+			tts: "google/gemini-3.8-flash-lite-tts",
+		},
+	});
 });

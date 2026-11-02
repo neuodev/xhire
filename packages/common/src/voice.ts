@@ -27,8 +27,16 @@ export const LLM_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const;
 /** A Claude model id. */
 export type LlmModel = (typeof LLM_MODELS)[number];
 
-/** ElevenLabs v4 Turbo, which times every word to keep captions in step with the voice. */
-export const TTS_MODELS = ["elevenlabs/eleven-v4-turbo"] as const;
+/**
+ * ElevenLabs v4 Turbo, which times every word to keep captions in step with the voice. Google's
+ * Gemini 3.8 Flash TTS and Flash-Lite TTS, through LiveKit's Google plugin (agents/src/speech.ts),
+ * with Egyptian Arabic.
+ */
+export const TTS_MODELS = [
+	"elevenlabs/eleven-v4-turbo",
+	"google/gemini-3.8-flash-tts",
+	"google/gemini-3.8-flash-lite-tts",
+] as const;
 
 /** A text-to-speech model id. */
 export type TtsModel = (typeof TTS_MODELS)[number];
@@ -298,46 +306,59 @@ const DEFAULT_REALTIME_VOICE = "cedar";
 /** What every call runs on unless development's palette picks another. */
 export const DEFAULT_VOICE: VoiceOption = realtimeOption(DEFAULT_REALTIME_VOICE);
 
+/** A pipeline slot's model as an option shows it: its part of the id, and its name. */
+type SlotLabel = { id: string; name: string };
+
+/** Each speech-to-text model as an option shows it; the usual one adds nothing to the id. */
+const STT_LABELS: Record<SttModel, SlotLabel> = {
+	"elevenlabs/scribe-v2-realtime": { id: "", name: "Scribe v2" },
+	"google/gemini-3.5-transcribe-live": { id: "gemini-", name: "Gemini 3.5 Transcribe" },
+};
+
+/** Each Claude as an option shows it. */
+const LLM_LABELS: Record<LlmModel, SlotLabel> = {
+	"claude-haiku-5-5": { id: "haiku", name: "Haiku 5.5" },
+	"claude-sonnet-5-5": { id: "sonnet", name: "Sonnet 5.5" },
+};
+
+/** Each text-to-speech model as an option shows it; the usual one adds nothing to the id. */
+const TTS_LABELS: Record<TtsModel, SlotLabel> = {
+	"elevenlabs/eleven-v4-turbo": { id: "", name: "Eleven v4 Turbo" },
+	"google/gemini-3.8-flash-tts": { id: "-flash-tts", name: "Gemini 3.8 Flash TTS" },
+	"google/gemini-3.8-flash-lite-tts": { id: "-flash-lite-tts", name: "Gemini 3.8 Flash-Lite TTS" },
+};
+
+/**
+ * A model for each slot, as the palette offers it:
+ *   Scribe, Sonnet, Eleven              → "pipeline-sonnet"
+ *   Gemini Transcribe, Haiku, Flash TTS → "pipeline-gemini-haiku-flash-tts"
+ */
+function pipelineOption(models: VoiceModels): VoiceOption {
+	const stt = STT_LABELS[models.stt];
+	const llm = LLM_LABELS[models.llm];
+	const tts = TTS_LABELS[models.tts];
+	return {
+		id: `pipeline-${stt.id}${llm.id}${tts.id}`,
+		model: `STT (${stt.name}) - LLM (${llm.name}) - TTS (${tts.name})`,
+		voice: null,
+		thinking: null,
+		setup: { kind: "pipeline", ...models },
+	};
+}
+
+/** Every pipeline the slots' models make, ElevenLabs' voice first: 3 voices × 2 ears × 2 Claudes. */
+const PIPELINE_OPTIONS: readonly VoiceOption[] = TTS_MODELS.flatMap((tts) =>
+	STT_MODELS.flatMap((stt) => LLM_MODELS.map((llm) => pipelineOption({ stt, llm, tts }))),
+);
+
 /**
  * Every voice setup development's palette offers, the default's model first: a new model in a slot
- * is a new line here, and a new voice a new name in its list.
+ * is a new name in its list and its label, and a new voice a new name in its list.
  */
 export const VOICE_OPTIONS: readonly VoiceOption[] = [
 	DEFAULT_VOICE,
 	...REALTIME_VOICES.filter((voice) => voice !== DEFAULT_REALTIME_VOICE).map(realtimeOption),
-	{
-		id: "pipeline-haiku",
-		model: "STT (Scribe v2) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)",
-		voice: null,
-		thinking: null,
-		setup: { kind: "pipeline", ...VOICE_MODELS },
-	},
-	{
-		id: "pipeline-sonnet",
-		model: "STT (Scribe v2) - LLM (Sonnet 5.5) - TTS (Eleven v4 Turbo)",
-		voice: null,
-		thinking: null,
-		setup: { kind: "pipeline", ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
-	},
-	{
-		id: "pipeline-gemini-haiku",
-		model: "STT (Gemini 3.5 Transcribe) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)",
-		voice: null,
-		thinking: null,
-		setup: { kind: "pipeline", ...VOICE_MODELS, stt: "google/gemini-3.5-transcribe-live" },
-	},
-	{
-		id: "pipeline-gemini-sonnet",
-		model: "STT (Gemini 3.5 Transcribe) - LLM (Sonnet 5.5) - TTS (Eleven v4 Turbo)",
-		voice: null,
-		thinking: null,
-		setup: {
-			kind: "pipeline",
-			...VOICE_MODELS,
-			stt: "google/gemini-3.5-transcribe-live",
-			llm: "claude-sonnet-5-5",
-		},
-	},
+	...PIPELINE_OPTIONS,
 	...LIVE_VOICES.map((voice) => ({
 		id: `live-${voice}`,
 		model: `OpenAI Live (${LIVE_MODEL})`,

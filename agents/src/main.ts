@@ -21,6 +21,7 @@ import {
 	metrics,
 	ServerOptions,
 	type stt,
+	type tts,
 	type voice,
 } from "@livekit/agents";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
@@ -40,6 +41,7 @@ import {
 	REALTIME_MODEL,
 	type SttModel,
 	safe,
+	type Tokens,
 	type TtsModel,
 	type VoiceModels,
 	type VoiceSetup,
@@ -52,6 +54,7 @@ import { config } from "@/config";
 import { contextNote } from "@/context";
 import { meterClaude } from "@/meter";
 import { record } from "@/recording";
+import { geminiSpeech } from "@/speech";
 import { type Plan, prepareTask } from "@/tasks";
 import { GeminiSTT } from "@/transcribe";
 import { type CallUsage, callUsage, chargedTo } from "@/usage";
@@ -197,10 +200,44 @@ const STT_PLUGINS: Record<SttModel, (locale: Locale) => stt.STT> = {
 		new GeminiSTT({ apiKey: config.gemini().apiKey, locale, captions: false }),
 };
 
-/** Each text-to-speech model's name in LiveKit's ElevenLabs plugin, likewise. */
-const TTS_PLUGIN_MODELS = {
-	"elevenlabs/eleven-v4-turbo": "eleven_v4_turbo",
-} as const satisfies Record<TtsModel, string>;
+/**
+ * What a text-to-speech model needs of its call: the language it speaks in, and where it reports the
+ * tokens of a request, for a model billing them.
+ */
+type SpeechCall = { locale: Locale; usage: CallUsage };
+
+/** Reports one request's tokens to Gemini's text-to-speech as the call's usage. */
+function speechReport(usage: CallUsage): (tokens: Tokens) => void {
+	return (tokens) => usage({ type: "speech_usage", timestamp: Date.now(), tokens });
+}
+
+/** Each text-to-speech model as a pipeline's voice, likewise. */
+const TTS_PLUGINS: Record<TtsModel, (call: SpeechCall) => tts.TTS> = {
+	/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
+	"elevenlabs/eleven-v4-turbo": ({ locale }) =>
+		new elevenlabs.TTS({
+			apiKey: config.eleven().apiKey,
+			model: "eleven_v4_turbo",
+			voiceId: VOICE_ID,
+			language: locale,
+		}),
+	/** Gemini 3.8 Flash TTS: tokens metered, as LiveKit reports none. */
+	"google/gemini-3.8-flash-tts": ({ locale, usage }) =>
+		geminiSpeech({
+			model: "gemini-3.8-flash-tts",
+			apiKey: config.gemini().apiKey,
+			locale,
+			report: speechReport(usage),
+		}),
+	/** Gemini 3.8 Flash-Lite TTS, likewise. */
+	"google/gemini-3.8-flash-lite-tts": ({ locale, usage }) =>
+		geminiSpeech({
+			model: "gemini-3.8-flash-lite-tts",
+			apiKey: config.gemini().apiKey,
+			locale,
+			report: speechReport(usage),
+		}),
+};
 
 /** A model for each slot, as the setup names them: it hears, thinks and speaks in turn. */
 function pipeline({
@@ -218,13 +255,7 @@ function pipeline({
 		stt: STT_PLUGINS[models.stt](locale),
 		/** Claude, each request cached (cache.ts), archived as it is sent, and metered (meter.ts). */
 		llm: new CachedClaude({ model: models.llm, client: claudeClient({ archive, usage }) }),
-		/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
-		tts: new elevenlabs.TTS({
-			apiKey: config.eleven().apiKey,
-			model: TTS_PLUGIN_MODELS[models.tts],
-			voiceId: VOICE_ID,
-			language: locale,
-		}),
+		tts: TTS_PLUGINS[models.tts]({ locale, usage }),
 		turnHandling: {
 			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
 			interruption: { mode: "vad" },

@@ -1,3 +1,4 @@
+import type { GenerateContentResponse, GenerateContentResponseUsageMetadata } from "@google/genai";
 import { safe, safeAsync, type Tokens } from "@xhire/common";
 import { z } from "zod";
 
@@ -11,7 +12,8 @@ import { z } from "zod";
  *   Anthropic  input 35,  output 400
  *
  * So a copy of the response is read here to its end, whether or not anyone still listens to the
- * other copy, and what it says is reported once.
+ * other copy, and what it says is reported once. Gemini's text-to-speech is metered here too
+ * (meterSpeech), as LiveKit's Google plugin reports no tokens at all.
  */
 
 /** A count Anthropic may leave out, or send as null, when there is none of it. */
@@ -102,4 +104,41 @@ export function meterClaude(response: Response, report: (tokens: Tokens) => void
 	const [listened, metered] = response.body.tee();
 	void readUsage(metered, report);
 	return new Response(listened, response);
+}
+
+/**
+ * The tokens one chunk of Gemini's text-to-speech says its request has used so far, or null for a
+ * chunk that does not say. Its audio is output tokens, at 25 a second:
+ *   { promptTokenCount: 28, candidatesTokenCount: 147 } → 28 in, 147 out
+ */
+function speechTokens(usage: GenerateContentResponseUsageMetadata | undefined): Tokens | null {
+	if (usage?.promptTokenCount === undefined || usage.candidatesTokenCount === undefined)
+		return null;
+	return {
+		inputTokens: usage.promptTokenCount,
+		outputTokens: usage.candidatesTokenCount,
+		cacheWriteTokens: 0,
+		cacheReadTokens: 0,
+	};
+}
+
+/**
+ * The chunks of a request to Gemini's text-to-speech as they came, reporting what it used once they
+ * end. Every chunk carries the total so far, so a stream cut off as the candidate interrupts still
+ * reports what it spoke up to there; one cut off before its first chunk reports nothing.
+ *   147 tokens of audio in all, cut off after the chunk that said 60 → 60 out
+ */
+export async function* meterSpeech(
+	chunks: AsyncIterable<GenerateContentResponse>,
+	report: (tokens: Tokens) => void,
+): AsyncGenerator<GenerateContentResponse> {
+	let tokens: Tokens | null = null;
+	try {
+		for await (const chunk of chunks) {
+			tokens = speechTokens(chunk.usageMetadata) ?? tokens;
+			yield chunk;
+		}
+	} finally {
+		if (tokens !== null) report(tokens);
+	}
 }

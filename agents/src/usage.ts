@@ -3,12 +3,14 @@
  * usage LiveKit reports (its metrics), so a call that ends abruptly keeps what it spent:
  *
  *   stt_metrics   speech-to-text listened: its audio, about every 5 s of the candidate's track
- *   tts_metrics   text-to-speech spoke one reply: its characters
+ *   tts_metrics   text-to-speech spoke one reply: its characters, for a model billing them
  *
- * and one for what Claude used on each request, as Anthropic reports it on the response (meter.ts),
- * never LiveKit's metric, which has a cancelled request use nothing though it is billed in full:
+ * and one for what a model billing tokens used on each request, as its response reports it
+ * (meter.ts), never LiveKit's metric, which has a cancelled request to Claude use nothing though it
+ * is billed in full, and has no tokens at all for Gemini's text-to-speech:
  *
  *   claude_usage  one request's tokens, cache reads and writes apart
+ *   speech_usage  one request's tokens of text in and audio out
  *
  * Each row is charged to the application's job and organisation, in phase `interview`, under the
  * call's task (`screening-interview`, `technical-interview`), at the price list's prices now
@@ -40,8 +42,11 @@ export type Charged = { orgId: OrgId; jobId: string; applicationId: string };
 /** What Anthropic reports one request to Claude used (meter.ts), and when it finished. */
 export type ClaudeUsage = { type: "claude_usage"; timestamp: number; tokens: Tokens };
 
-/** A report of what a model used: LiveKit's metric, or Anthropic's on a request to Claude. */
-export type UsageReport = metrics.AgentMetrics | ClaudeUsage;
+/** What Google reports one request to Gemini's text-to-speech used (meter.ts), and when it ended. */
+export type SpeechUsage = { type: "speech_usage"; timestamp: number; tokens: Tokens };
+
+/** A report of what a model used: LiveKit's metric, or the provider's on one request. */
+export type UsageReport = metrics.AgentMetrics | ClaudeUsage | SpeechUsage;
 
 /**
  * A call's usage: records what a report says a model used; a report of no model's usage is let go.
@@ -75,15 +80,18 @@ export async function chargedTo(applicationId: string): Promise<Charged> {
 
 /**
  * What a report says a call's models used, by the model that reported it; null for one of no model
- * we pay for (voice activity, end of turn, the turn detector), and for LiveKit's metric of Claude,
- * which claude_usage replaces. `models` are the ones the call runs on.
+ * we pay for (voice activity, end of turn, the turn detector), for LiveKit's metric of Claude, which
+ * claude_usage replaces, and for its metric of a text-to-speech model billing tokens, which
+ * speech_usage replaces. `models` are the ones the call runs on.
  */
 function spentOf(report: UsageReport, models: VoiceModels): Spent | null {
 	if (report.type === "stt_metrics")
 		return { model: models.stt, used: { ...NOTHING, audioMs: report.audioDurationMs } };
 	if (report.type === "claude_usage")
 		return { model: models.llm, used: { ...NOTHING, ...report.tokens } };
-	if (report.type === "tts_metrics")
+	if (report.type === "speech_usage")
+		return { model: models.tts, used: { ...NOTHING, ...report.tokens } };
+	if (report.type === "tts_metrics" && MODELS[models.tts].pricing.bills === "characters")
 		return { model: models.tts, used: { ...NOTHING, characters: report.charactersCount } };
 	return null;
 }
@@ -107,7 +115,7 @@ export function usageRow({
 	const spent = spentOf(metric, models);
 	if (spent === null) return null;
 	const { provider } = MODELS[spent.model];
-	const prices = pricesFor(spent.model, spent.used);
+	const prices = pricesFor(spent.model, { tokens: spent.used, at: metric.timestamp });
 	return {
 		id: randomUUID(),
 		...charged,

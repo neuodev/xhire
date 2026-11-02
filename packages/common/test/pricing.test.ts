@@ -18,7 +18,7 @@ describe("pricesFor", () => {
 
 	it("has one set of rates for a model with no tiers, whatever the prompt", () => {
 		const long = { ...tokens, inputTokens: 500_000 };
-		expect(pricesFor("claude-sonnet-5-5", long)).toEqual({
+		expect(pricesFor("claude-sonnet-5-5", { tokens: long })).toEqual({
 			input: 2,
 			output: 10,
 			cacheWrite: 2.5,
@@ -31,15 +31,15 @@ describe("pricesFor", () => {
 	it("moves to Haiku's higher prices only over 100,000 prompt tokens", () => {
 		const at = { ...tokens, inputTokens: 100_000 };
 		const over = { ...tokens, inputTokens: 100_001 };
-		expect(pricesFor("claude-haiku-5-5", at)).toMatchObject(FIRST);
-		expect(pricesFor("claude-haiku-5-5", over)).toMatchObject(SECOND);
+		expect(pricesFor("claude-haiku-5-5", { tokens: at })).toMatchObject(FIRST);
+		expect(pricesFor("claude-haiku-5-5", { tokens: over })).toMatchObject(SECOND);
 	});
 
 	it("counts cache reads and writes in the prompt, but not the output", () => {
 		const cached = { ...tokens, inputTokens: 1, cacheWriteTokens: 50_000, cacheReadTokens: 50_000 };
 		const written = { ...tokens, inputTokens: 1_000, outputTokens: 200_000 };
-		expect(pricesFor("claude-haiku-5-5", cached)).toMatchObject(SECOND);
-		expect(pricesFor("claude-haiku-5-5", written)).toMatchObject(FIRST);
+		expect(pricesFor("claude-haiku-5-5", { tokens: cached })).toMatchObject(SECOND);
+		expect(pricesFor("claude-haiku-5-5", { tokens: written })).toMatchObject(FIRST);
 	});
 
 	it("has the first tier's prices for an estimate, with no tokens yet", () => {
@@ -70,9 +70,35 @@ describe("pricesFor", () => {
 	it("charges text-to-speech per 1,000 characters", () => {
 		expect(pricesFor("elevenlabs/eleven-v4-turbo")).toMatchObject({ characters: 0.04, audio: 0 });
 	});
+
+	it.each([
+		["google/gemini-3.8-flash-tts", 9, 18],
+		["google/gemini-3.8-flash-lite-tts", 6, 12],
+	] as const)("doubles %s's prices on 2027-01-01, UTC", (model, before, after) => {
+		const lastMoment = Date.UTC(2027, 0, 1) - 1;
+		const firstMoment = Date.UTC(2027, 0, 1);
+
+		expect(pricesFor(model, { at: lastMoment })).toMatchObject({ input: 0.5, output: before });
+		expect(pricesFor(model, { at: firstMoment })).toMatchObject({ input: 1, output: after });
+	});
+
+	it("estimates at the last price announced", () => {
+		expect(pricesFor("google/gemini-3.8-flash-tts")).toMatchObject({ input: 1, output: 18 });
+	});
+
+	it("takes a time on a model whose price is not changing, to no effect", () => {
+		expect(pricesFor("elevenlabs/eleven-v4-turbo", { at: 0 })).toMatchObject({ characters: 0.04 });
+	});
 });
 
 describe("costOf", () => {
+	it("charges Gemini's speech for its text in and its audio out", () => {
+		const used = { ...none, inputTokens: 28, outputTokens: 147 };
+		const prices = pricesFor("google/gemini-3.8-flash-tts", { at: Date.UTC(2026, 10, 2) });
+
+		expect(costOf(used, prices, "direct")).toBeCloseTo(0.001337, 9);
+	});
+
 	it("prices Clef's input tokens, the only ones it bills", () => {
 		expect(costOf({ ...none, inputTokens: 26_050 }, pricesFor("clef"), "direct")).toBeCloseTo(
 			0.006252,

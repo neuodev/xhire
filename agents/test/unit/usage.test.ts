@@ -7,7 +7,15 @@ import { type OrgId, OrgIdSchema, pricesFor, VOICE_MODELS } from "@xhire/common"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { type Charged, type ClaudeUsage, callUsage, chargedTo, usageRow } from "@/usage";
+import {
+	type Charged,
+	type ClaudeUsage,
+	callUsage,
+	chargedTo,
+	type SpeechUsage,
+	type UsageReport,
+	usageRow,
+} from "@/usage";
 
 /** The database every test here reads and writes: one migrated file, made once. */
 const FILE = migratedFile();
@@ -215,6 +223,45 @@ describe("usageRow", () => {
 			audioMs: 0,
 		});
 		expect(row?.costUsd).toBeCloseTo(0.01, 12);
+	});
+
+	describe("on Gemini's text-to-speech, which bills tokens", () => {
+		const models = { ...VOICE_MODELS, tts: "google/gemini-3.8-flash-tts" } as const;
+		/** Google's report of one sentence: 28 tokens of text, 147 of audio. */
+		const spoken = (timestamp: number): SpeechUsage => ({
+			type: "speech_usage",
+			timestamp,
+			tokens: { inputTokens: 28, outputTokens: 147, cacheWriteTokens: 0, cacheReadTokens: 0 },
+		});
+		const rowOf = (metric: UsageReport) =>
+			usageRow({ charged: CHARGED, task: "screening-interview", metric, models });
+
+		it("charges the tokens Google reports, at the price of the day", () => {
+			// (28 × $0.50 + 147 × $9) / 1,000,000 = $0.001337
+			expect(rowOf(spoken(Date.UTC(2026, 10, 2)))).toMatchObject({
+				provider: "google",
+				model: "google/gemini-3.8-flash-tts",
+				inputTokens: 28,
+				outputTokens: 147,
+				inputPrice: 0.5,
+				outputPrice: 9,
+				characters: 0,
+				costUsd: expect.closeTo(0.001337, 12),
+			});
+		});
+
+		it("charges a sentence after the price rise at the new price", () => {
+			// (28 × $1 + 147 × $18) / 1,000,000 = $0.002674
+			expect(rowOf(spoken(Date.UTC(2027, 0, 1)))).toMatchObject({
+				inputPrice: 1,
+				outputPrice: 18,
+				costUsd: expect.closeTo(0.002674, 12),
+			});
+		});
+
+		it("has no row for LiveKit's metric, which would count the sentence again", () => {
+			expect(rowOf(said)).toBeNull();
+		});
 	});
 
 	it("has no row for a metric of no model we pay for", () => {

@@ -64,7 +64,10 @@ export const config = {
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.OPENAI_API_KEY }),
 	),
 
-	/** Google's Gemini API, for a call on a Gemini Live model; read only when one runs. */
+	/**
+	 * Google's Gemini API, for a call on a Gemini Live model, Gemini 3.5 Transcribe or Gemini's
+	 * text-to-speech; read only when one runs.
+	 */
 	gemini: once(() =>
 		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.GEMINI_API_KEY }),
 	),

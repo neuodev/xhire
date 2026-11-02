@@ -33,7 +33,7 @@ export function usageRows({
 		const { provider } = MODELS[request.model];
 		/** Every model a phase asks reads text: its tokens, and no audio or characters. */
 		const used = textOnly(request);
-		const prices = pricesFor(request.model, used);
+		const prices = pricesFor(request.model, { tokens: used, at: now });
 		return {
 			id: uuid4(),
 			orgId: applicant.orgId,
