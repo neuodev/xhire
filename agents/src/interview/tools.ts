@@ -4,6 +4,7 @@ import {
 	check,
 	type FailedCheck,
 	failedChecks,
+	type Highlight,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_TOPIC,
 	type InterviewEndReason,
@@ -42,12 +43,17 @@ import { workflows } from "@/workflows";
 
 /** The interview the call holds, the room the candidate's call is in, and the call's clock. */
 export type InterviewScope = {
+	/** The application the interview belongs to. */
 	applicationId: string;
+	/** The interview the call holds. */
 	interviewId: string;
+	/** The room the candidate's call is in. */
 	room: Room;
+	/** The call's clock. */
 	clock: Clock;
 };
 
+/** Naming a question. */
 const QuestionInput = z.strictObject({
 	questionId: z.uuid().describe("The question's id, as the plan gives it."),
 });
@@ -82,6 +88,7 @@ const FinishInput = QuestionInput.extend({
 	}),
 });
 
+/** Keeping a note. */
 const NoteInput = z.strictObject({
 	text: z
 		.string()
@@ -93,6 +100,7 @@ const NoteInput = z.strictObject({
 		.describe("The question it is about, as the plan gives it; null for the interview as a whole."),
 });
 
+/** Ending the interview. */
 const EndInput = z.strictObject({
 	reason: z
 		.enum(INTERVIEW_END_REASONS)
@@ -225,11 +233,15 @@ function endRefusal({
 	return null;
 }
 
-/** Tells the candidate's call how the interview goes on (INTERVIEW_TOPIC). */
-export async function tell(room: Room, update: InterviewUpdate): Promise<void> {
-	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(update)), {
+/** Tells the candidate's call `message`, as JSON on `topic`. */
+export async function tell(
+	room: Room,
+	topic: string,
+	message: InterviewUpdate | Highlight,
+): Promise<void> {
+	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(message)), {
 		reliable: true,
-		topic: INTERVIEW_TOPIC,
+		topic,
 	});
 }
 
@@ -246,7 +258,7 @@ async function marked(
 	const sections = await models.interviews.sections(interviewId);
 	const question = findQuestion(sections, questionId);
 	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
-	await tell(room, { kind: "progress", ...interviewProgress(sections) });
+	await tell(room, INTERVIEW_TOPIC, { kind: "progress", ...interviewProgress(sections) });
 	return { status: question.status };
 }
 
@@ -320,7 +332,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 					interviewId,
 					reason,
 				});
-				await tell(room, { kind: "ended", reason });
+				await tell(room, INTERVIEW_TOPIC, { kind: "ended", reason });
 				/**
 				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
 				 * turn to play out, and the turn waits for this tool, so LiveKit throws

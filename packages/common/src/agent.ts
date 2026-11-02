@@ -21,6 +21,9 @@ export const INTERVIEW_TOPIC = "xhire-interview";
  */
 export const CODE_TOPIC = "xhire-code";
 
+/** The topic the interviewer highlights lines of the candidate's code on (HighlightSchema). */
+export const HIGHLIGHT_TOPIC = "xhire-highlight";
+
 export const LOCALES = ["ar", "en"] as const;
 
 export type Locale = (typeof LOCALES)[number];

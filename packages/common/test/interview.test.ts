@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	HighlightSchema,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
 	InterviewProgressSchema,
@@ -68,6 +69,22 @@ describe("interviewProgress", () => {
 			],
 		});
 		expect(InterviewProgressSchema.parse(progress)).toEqual(progress);
+	});
+});
+
+describe("HighlightSchema", () => {
+	const highlight = { start: 7, end: 8 };
+
+	it("reads lines", () => {
+		expect(HighlightSchema.parse(highlight)).toEqual(highlight);
+	});
+
+	it.each([
+		["a line before the first", { ...highlight, start: 0 }],
+		["part of a line", { ...highlight, end: 8.5 }],
+		["the code itself", { ...highlight, code: "print(1)" }],
+	])("rejects %s", (_, message) => {
+		expect(HighlightSchema.safeParse(message).success).toBe(false);
 	});
 });
 

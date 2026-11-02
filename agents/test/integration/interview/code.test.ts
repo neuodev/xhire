@@ -4,15 +4,15 @@
  */
 import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
-import type { Room } from "@livekit/rtc-node";
+import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
 import { joined, toolOptions } from "@test/livekit";
-import { CODE_TOPIC } from "@xhire/common";
+import { CODE_TOPIC, HIGHLIGHT_TOPIC } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { LiveCode, liveCode, readSolution } from "@/interview/code";
+import { highlightCode, LiveCode, liveCode, numbered, readSolution } from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
@@ -68,16 +68,33 @@ describe("over a real room", () => {
 		);
 
 		await delivered(live, LONG);
-		expect(await tool.execute({}, toolOptions())).toEqual(LONG);
+		expect(await tool.execute({}, toolOptions())).toEqual(numbered(LONG));
 		expect(live.note()).toBeNull();
 		expect(await tool.execute({}, toolOptions())).toBe("unchanged since your last read");
 
 		await delivered(live, EDITED);
-		expect(await tool.execute({}, toolOptions())).toEqual(EDITED);
+		expect(await tool.execute({}, toolOptions())).toEqual(numbered(EDITED));
 
 		const ruby: Code = { ...EDITED, language: "ruby" };
 		await delivered(live, ruby);
-		expect(await tool.execute({}, toolOptions())).toEqual(ruby);
+		expect(await tool.execute({}, toolOptions())).toEqual(numbered(ruby));
+	});
+
+	it("points the candidate's page at the lines the model names", async () => {
+		const live = await liveCode(agent, seededInterview(FILE).interviewId);
+		await delivered(live, LONG);
+		live.read();
+
+		const messages: unknown[] = [];
+		candidate.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+			if (topic === HIGHLIGHT_TOPIC) messages.push(JSON.parse(new TextDecoder().decode(payload)));
+		});
+		const shown = await highlightCode(live, agent).execute({ start: 7, end: 8 }, toolOptions());
+
+		expect(shown).toEqual({ shown: true });
+		await vi.waitFor(() => expect(messages).toEqual([{ start: 7, end: 8 }]), {
+			timeout: ARRIVAL_MS,
+		});
 	});
 
 	it("reads code cleared, then the code written after it", async () => {
@@ -87,7 +104,7 @@ describe("over a real room", () => {
 
 		const short: Code = { language: "go", code: "a" };
 		await delivered(live, short);
-		expect(live.read()).toEqual(short);
+		expect(live.read()).toEqual(numbered(short));
 	});
 
 	it("logs and ignores what is not code, and takes the code after it", async () => {
@@ -106,7 +123,7 @@ describe("from D1", () => {
 		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
 		const live = await liveCode(agent, interviewId);
 		expect(live.note()).toBe("The code changed since your last read.");
-		expect(live.read()).toEqual(LONG);
+		expect(live.read()).toEqual(numbered(LONG));
 	});
 
 	it("never replaces code the page has already sent", async () => {
@@ -116,6 +133,6 @@ describe("from D1", () => {
 		const live = new LiveCode();
 		live.receive(EDITED);
 		live.seed(saved);
-		expect(live.read()).toEqual(EDITED);
+		expect(live.read()).toEqual(numbered(EDITED));
 	});
 });

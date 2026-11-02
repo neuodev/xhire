@@ -1,5 +1,6 @@
 import type { AgentSession, JobContext } from "@livekit/agents";
 import {
+	INTERVIEW_TOPIC,
 	prompt,
 	render,
 	SCREENING_MINUTES,
@@ -290,7 +291,9 @@ const CLOCK_SYNC_MS = 5_000;
  */
 function syncClock(ctx: JobContext, clock: Clock): void {
 	const send = () =>
-		safeAsync(() => tell(ctx.room, { kind: "clock", remaining: clock.remaining() }));
+		safeAsync(() =>
+			tell(ctx.room, INTERVIEW_TOPIC, { kind: "clock", remaining: clock.remaining() }),
+		);
 	void send();
 	const sync = setInterval(send, CLOCK_SYNC_MS);
 	ctx.addShutdownCallback(async () => clearInterval(sync));
