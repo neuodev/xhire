@@ -1,4 +1,4 @@
-import { CODE_LANGUAGES, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { CODE_LANGUAGES, OrgIdSchema, storage, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { isUnset } from "@/schemas/assessments";
@@ -94,7 +94,7 @@ export function questionFile(
 	sourceId: string,
 	file: string,
 ): string {
-	return `questions/${source}/${sourceId}/${file}`;
+	return storage.questions.file(source, sourceId, file);
 }
 
 /** How many questions a page of a list holds. */

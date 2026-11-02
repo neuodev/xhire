@@ -1,3 +1,5 @@
+import { storage } from "@xhire/common";
+
 import { isDev } from "@/env";
 import { bucket } from "@/server/bucket";
 import { byteRange } from "@/server/range";
@@ -18,7 +20,7 @@ export async function GET(
 	if (!isDev()) return new Response(null, { status: 404 });
 	const { key: parts } = await params;
 	const key = parts.join("/");
-	if (!key.startsWith("applications/") || parts.includes("..")) return notFound();
+	if (!key.startsWith(storage.applications.root) || parts.includes("..")) return notFound();
 
 	const head = await bucket().head(key);
 	if (head === null) return notFound();

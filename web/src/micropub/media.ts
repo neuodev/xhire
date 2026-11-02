@@ -7,7 +7,7 @@
  *   curl -H "Authorization: Bearer xb_…" -F file=@team.png https://xhire.net/micropub/media
  *   → 201, Location: https://assets.xhire.net/blog/media/8c2e4d6f-….png
  */
-import { safeAsync } from "@xhire/common";
+import { safeAsync, storage } from "@xhire/common";
 import { z } from "zod";
 
 import { IMAGE_TYPES, type ImageProblem, imageProblem, MAX_IMAGE_BYTES } from "@/blog/images";
@@ -15,7 +15,7 @@ import { isRefusal, type Refusal, refused } from "@/micropub/answer";
 import { bearerOf, type Read, tokenOf } from "@/micropub/request";
 
 /** The folder of blog/ the media endpoint's images go in: blog/media/<random>.png. */
-export const MEDIA_FOLDER = "media";
+export const MEDIA_FOLDER = storage.blog.media;
 
 /** One megabyte, in bytes. */
 const MEGABYTE = 1024 * 1024;

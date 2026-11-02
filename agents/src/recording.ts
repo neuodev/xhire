@@ -6,7 +6,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { once, type RetryPolicy, safeAsync, safeRetry } from "@xhire/common";
+import { once, type RetryPolicy, safeAsync, safeRetry, storage } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
@@ -119,14 +119,14 @@ export function record(ctx: JobContext, folder: string): void {
 		const track = publication.sid;
 		if (participant.kind !== ParticipantKind.STANDARD) return;
 		if (publication.source !== TrackSource.SOURCE_CAMERA || track === undefined) return;
-		const output = new DirectFileOutput({ filepath: `${folder}/camera-${track}-{utc}` });
+		const output = new DirectFileOutput({ filepath: storage.calls.camera(folder, track) });
 		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
 	/** Both voices, mixed into one Ogg file from now on. */
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
-		filepath: `${folder}/audio-{utc}`,
+		filepath: storage.calls.audio(folder),
 	});
 	void start("the audio", () =>
 		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),

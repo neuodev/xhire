@@ -6,6 +6,7 @@ import {
 	type Model,
 	QUESTION_PRIORITIES,
 	SCREENING_MINUTES,
+	storage,
 	type Tokens,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
@@ -51,7 +52,7 @@ export const PLAN_MODEL: Model = "claude-sonnet-5-5";
  *   planKey("0b6f…", "7c1e…") → interviews/0b6f…/7c1e…/plan.json
  */
 export function planKey(applicationId: string, interviewId: string): string {
-	return `interviews/${applicationId}/${interviewId}/plan.json`;
+	return storage.plans.plan(applicationId, interviewId);
 }
 
 /** Minutes kept for greeting the candidate and closing the call, out of SCREENING_MINUTES. */

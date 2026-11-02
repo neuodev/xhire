@@ -7,16 +7,17 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { storage } from "@xhire/common";
 
 import { ASSESSMENT, LIBRARY } from "@/assessments/copy";
 import type { Bucket } from "@/lib/buckets";
 import { slugs } from "@/lib/files";
 
 /** Where the assessments are in a bucket, one folder each by slug. */
-export const PREFIX = "assessments/curated";
+export const PREFIX = storage.assessments.curated;
 
 /** All of them in one archive beside that folder, for sync (lib/archive.ts). */
-export const ARCHIVE = `${PREFIX}.tar.gz`;
+export const ARCHIVE = storage.assessments.archive;
 
 /** Every assessment.json in the library, relative to LIBRARY: recommender/assessment.json. */
 export async function libraryFiles(): Promise<string[]> {

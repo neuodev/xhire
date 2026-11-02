@@ -1,6 +1,6 @@
 import type { Payload, PayloadCodec } from "@temporalio/common";
 import proto from "@temporalio/proto";
-import { safe } from "@xhire/common";
+import { safe, storage } from "@xhire/common";
 import { REFERENCE_ENCODING, REFERENCE_KEYS } from "@xhire/workflows";
 
 import type { PayloadCache } from "@/codec/cache";
@@ -46,13 +46,6 @@ export const OFFLOAD_BYTES = 1024;
 /** How a reference is marked, and where it points: shared with web's codec server. */
 const { encoding: ENCODING, bucket: BUCKET, key: KEY } = REFERENCE_KEYS;
 
-/**
- * Where offloaded payloads are kept in the bucket: with the rest of Temporal's, apart from its
- * other files. A reference holds its whole key, so payloads kept under an earlier prefix still
- * read back.
- */
-const KEY_PREFIX = "temporal/payloads";
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -73,7 +66,8 @@ export function offloadCodec({
 		const size = payload.data?.byteLength;
 		// A payload with no data (an undefined result) is as small as one gets.
 		if (size === undefined || size < OFFLOAD_BYTES) return payload;
-		const key = `${KEY_PREFIX}/${crypto.randomUUID()}`;
+		/** A reference holds its whole key, so payloads kept under an earlier path still read back. */
+		const key = storage.temporal.payload(crypto.randomUUID());
 		const bytes = temporal.api.common.v1.Payload.encode(payload).finish();
 		await store.put(key, bytes);
 		await cache.set(key, bytes);
