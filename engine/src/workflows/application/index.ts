@@ -10,10 +10,19 @@ import {
 	remindOfAssessment,
 } from "@/workflows/application/assessment";
 import { charged } from "@/workflows/application/billing";
-import { complete, invite, lapse } from "@/workflows/application/interview";
+import {
+	endScreening,
+	expireScreening,
+	inviteToScreening,
+} from "@/workflows/application/interview";
 import { type IdlePhase, isIdle, phaseOf, type WorkPhase } from "@/workflows/application/phase";
 import { screen } from "@/workflows/application/screening";
 import { type ApplicationRunState, ApplicationState } from "@/workflows/application/state";
+import {
+	endTechnical,
+	expireTechnical,
+	inviteToTechnical,
+} from "@/workflows/application/technical";
 
 /**
  * The application workflow: one run per application, from the moment the candidate applies to
@@ -31,7 +40,8 @@ import { type ApplicationRunState, ApplicationState } from "@/workflows/applicat
  *   its charge held until the agent ends it or the invitation runs out (interview.ts). Once it
  *   is over, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated, or go dormant
- *   (assessment.ts).
+ *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
+ *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
  *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
  *   analysis it screens, as `applied` would; to the screening interview, screened already, it
  *   goes straight to inviting (state.ts). Rewinding to after the invitation to the screening
@@ -88,15 +98,18 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 /** Each phase with work, and what runs it and records it on the state. */
 const WORK: Record<WorkPhase, (state: ApplicationState) => Promise<void>> = {
 	screening: screenPaid,
-	inviting: invite,
-	"ending-interview": complete,
-	"expiring-interview": lapse,
+	inviting: inviteToScreening,
+	"ending-interview": endScreening,
+	"expiring-interview": expireScreening,
 	"inviting-to-assessment": inviteToAssessment,
 	reminding: remindOfAssessment,
 	"marking-dormant": giveUpOnAssessment,
 	"holding-assessment-charge": holdAssessmentCharge,
 	"archiving-assessment": archiveAssessment,
 	"evaluating-assessment": evaluateAssessment,
+	"inviting-to-technical": inviteToTechnical,
+	"ending-technical": endTechnical,
+	"expiring-technical": expireTechnical,
 };
 
 /** The screening phase: screens the candidate, paid for as candidate analysis, and records it. */

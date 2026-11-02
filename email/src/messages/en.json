@@ -6,9 +6,14 @@
 	"preview": {
 		"name": "Galal"
 	},
-	"interview": {
+	"screening": {
 		"subject": "Your {role} screening interview is ready",
 		"body": "Hi {name}, you've moved on to the screening interview at {company}, a live video interview with the assistant.",
+		"start": "Start the interview"
+	},
+	"technical": {
+		"subject": "Your {role} technical interview is ready",
+		"body": "Hi {name}, you've moved on to the technical interview at {company}, a live video interview with the assistant. You'll go through the code you submitted, then solve a problem.",
 		"start": "Start the interview"
 	},
 	"assessment": {

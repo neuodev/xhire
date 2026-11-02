@@ -173,7 +173,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  * Takes the application back to the moment it was screened, before its screening interview, and
  * runs its workflow again from there, inviting the candidate afresh, for a week from now:
  *
- *   1. one not screened yet is refused, before anything changes (models.dev.screened);
+ *   1. one not screened yet is refused, before anything changes (models.dev.isScreeningDone);
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. every row from the screening interview on is deleted from D1, the assessment's and the
  *      technical interview's too (models.dev.rewindPreScreeningInterview);
@@ -186,7 +186,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  */
 export async function rewindPreScreeningInterview(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	const screened = await models.dev.screened(checked.applicationId);
+	const screened = await models.dev.isScreeningDone(checked.applicationId);
 	if (!screened)
 		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(

@@ -138,11 +138,11 @@ In `engine/src/workflows/application/`, following the screening interview's shap
   `expiring-technical`, `technical-interviewed`, `technical-expired`.
 - Inviting holds the `technical-interview` charge, writes `head.tar.gz` (its own activity), writes the
   plan, saves the interview (`kind: "technical"`) for `INVITATION_DAYS`, and emails the invitation: a
-  new template, `email/src/emails/interview/technical.tsx`, saying they will go through their code and
+  new template, `email/src/emails/interviews/technical.tsx`, saying they will go through their code and
   then solve a problem.
 - An archive with no repository gives no `head.tar.gz`, so no plan: not invited, charge cancelled.
 - `interview-ended` applies to the interview its id names, settling its charge.
-- `APPLICATION_RESETS` gains `technical-interview`, and `web/src/server/inspect.ts` its rewind.
+- `APPLICATION_RESETS` gains `technical-interview`, and `web/src/server/technical/rewind.ts` its rewind.
 - `connectTechnical` (`web/src/server/calls.ts`) gains the screening's checks: `interviewStanding`
   open, and `models.interviews.start`.
 

@@ -4,28 +4,15 @@ import { describe, expect, it } from "vitest";
 import { outputFormat } from "@/clients/anthropic";
 import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/fixed";
 import {
-	afterAttempt,
 	callPlan,
 	callSections,
-	type Feedback,
 	MUST_MINUTES,
-	type NextStep,
 	PLAN_MUST_MINUTES,
 	PLANNED_SECTIONS,
-	type PlanAnswer,
 	PlanSchema,
 	planKey,
 	review,
 } from "@/interview/plan";
-
-/** A rule the plan broke. */
-const GENERIC = { key: "grounded", rationale: "The AI question is generic." };
-
-/** An answer whose plan breaks these rules; none for a plan to keep. */
-function answered(failed: PlanAnswer["failed"]): PlanAnswer {
-	const tokens = { inputTokens: 1, outputTokens: 1, cacheWriteTokens: 0, cacheReadTokens: 0 };
-	return { plan: plan(), failed, tokens };
-}
 
 describe("PlanSchema", () => {
 	it("reads a plan, and asks its fields in ARQ's order: recap, evidence, answer, checks", () => {
@@ -230,6 +217,8 @@ describe("callSections", () => {
 					listenFor: ["Concrete numbers and her own part in it."],
 					priority: "must",
 					minutes: 2,
+					code: null,
+					truth: null,
 				},
 				{
 					id: "id-4",
@@ -239,6 +228,8 @@ describe("callSections", () => {
 					listenFor: ["Concrete numbers and her own part in it."],
 					priority: "if-time",
 					minutes: 3,
+					code: null,
+					truth: null,
 				},
 			],
 		});
@@ -247,54 +238,5 @@ describe("callSections", () => {
 			...questions.map((asked) => asked.id),
 		]);
 		expect(new Set(ids).size).toBe(next);
-	});
-});
-
-describe("afterAttempt", () => {
-	it.each<[string, number, Feedback, PlanAnswer | null, NextStep]>([
-		[
-			"attempt 1, a plan breaking no rule: keep it",
-			1,
-			null,
-			answered([]),
-			{ kind: "keep", plan: plan() },
-		],
-		[
-			"attempt 1, a plan breaking a rule: ask again, told that plan and that rule",
-			1,
-			null,
-			answered([GENERIC]),
-			{ kind: "ask-again", feedback: { plan: plan(), failed: [GENERIC] } },
-		],
-		[
-			"attempt 1, unanswered: ask again, with the same feedback",
-			1,
-			null,
-			null,
-			{ kind: "ask-again", feedback: null },
-		],
-		[
-			"attempt 2, unanswered: give up, no attempt left",
-			2,
-			{ plan: plan(), failed: [GENERIC] },
-			null,
-			{ kind: "give-up" },
-		],
-		[
-			"attempt 2, a plan breaking a rule again: give up",
-			2,
-			{ plan: plan(), failed: [GENERIC] },
-			answered([GENERIC]),
-			{ kind: "give-up" },
-		],
-		[
-			"attempt 2, a plan breaking no rule: keep it",
-			2,
-			{ plan: plan(), failed: [GENERIC] },
-			answered([]),
-			{ kind: "keep", plan: plan() },
-		],
-	])("%s", (_, attempt, feedback, answer, next) => {
-		expect(afterAttempt({ attempt, feedback, answer })).toEqual(next);
 	});
 });

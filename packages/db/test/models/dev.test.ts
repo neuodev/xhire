@@ -124,6 +124,8 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 						minutes: 3,
 						followUps: [],
 						listenFor: [],
+						code: null,
+						truth: null,
 					},
 				],
 			},
@@ -594,7 +596,7 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 	});
 });
 
-describe("Dev.rewindToTechnicalInterview", () => {
+describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 	it("invites to a technical interview open for a week, keeping the screening one", async () => {
 		const applied = await application();
 		await transactions.grant({
@@ -605,7 +607,7 @@ describe("Dev.rewindToTechnicalInterview", () => {
 		});
 		await worked(applied);
 
-		await dev.rewindToTechnicalInterview(applied.applicationId);
+		await dev.rewindPostTechnicalInterviewInvitation(applied.applicationId);
 
 		const technical = await interviews.ofApplication({
 			applicationId: applied.applicationId,
@@ -621,7 +623,7 @@ describe("Dev.rewindToTechnicalInterview", () => {
 
 	it("replaces the technical interview the candidate had, with its code", async () => {
 		const { applicationId } = await application();
-		await dev.rewindToTechnicalInterview(applicationId);
+		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
 		const first = await interviews.ofApplication({ applicationId, kind: "technical" });
 		if (first === null) throw new Error("the technical interview should be invited");
 		await interviews.saveCode({
@@ -631,7 +633,7 @@ describe("Dev.rewindToTechnicalInterview", () => {
 			savedAt: 1,
 		});
 
-		await dev.rewindToTechnicalInterview(applicationId);
+		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
 
 		const second = await interviews.ofApplication({ applicationId, kind: "technical" });
 		expect(second?.id).not.toBe(first.id);
@@ -639,11 +641,11 @@ describe("Dev.rewindToTechnicalInterview", () => {
 	});
 
 	it("refuses an id no uuid", async () => {
-		await expect(dev.rewindToTechnicalInterview("nope")).rejects.toThrow();
+		await expect(dev.rewindPostTechnicalInterviewInvitation("nope")).rejects.toThrow();
 	});
 });
 
-describe("Dev.screened", () => {
+describe("Dev.isScreeningDone", () => {
 	it("is screened once candidate analysis's charge is settled, not while it is held", async () => {
 		const applied = await application();
 		await transactions.grant({
@@ -652,18 +654,18 @@ describe("Dev.screened", () => {
 			amount: 50_000,
 			note: "Test",
 		});
-		expect(await dev.screened(applied.applicationId)).toBe(false);
+		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
 		const analysis = await transactions.hold({
 			id: crypto.randomUUID(),
 			applicationId: applied.applicationId,
 			stage: "candidate-analysis",
 		});
 		if (analysis === null) throw new Error("the analysis should be held");
-		expect(await dev.screened(applied.applicationId)).toBe(false);
+		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
 
 		await transactions.settle(analysis.id);
 
-		expect(await dev.screened(applied.applicationId)).toBe(true);
+		expect(await dev.isScreeningDone(applied.applicationId)).toBe(true);
 	});
 });
 
@@ -716,5 +718,97 @@ describe("Dev.rewindToAssessment", () => {
 
 		expect(await rowsOf(applied.applicationId)).toEqual(before);
 		await expect(dev.rewindToAssessment("nope")).rejects.toThrow();
+	});
+});
+
+describe("Dev.rewindPreTechnicalInterview", () => {
+	/** The cost of a model request made for this application, under `task`, reading `prompt`. */
+	async function recordSpending({
+		applied,
+		task,
+		prompt,
+	}: {
+		applied: Applied;
+		task: "interview-plan" | "technical-interview";
+		prompt: string;
+	}): Promise<void> {
+		await usage.record([
+			{
+				id: crypto.randomUUID(),
+				orgId: applied.orgId,
+				jobId: applied.jobId,
+				applicationId: applied.applicationId,
+				sessionId: null,
+				phase: "interview",
+				task,
+				provider: "anthropic",
+				model: "claude-sonnet-5-5",
+				mode: "batch",
+				inputTokens: 1_000,
+				outputTokens: 0,
+				cacheWriteTokens: 0,
+				cacheReadTokens: 0,
+				audioMs: 0,
+				characters: 0,
+				inputPrice: 0.24,
+				outputPrice: 0,
+				cacheWritePrice: 0,
+				cacheReadPrice: 0,
+				audioPrice: 0,
+				characterPrice: 0,
+				costUsd: 0.00024,
+				prompt,
+				createdAt: 1,
+			},
+		]);
+	}
+
+	it("deletes what the technical interview wrote, keeping every stage before it", async () => {
+		const applied = await application();
+		const { applicationId } = applied;
+		await granted(applied);
+		await worked(applied);
+		const before = await rowsOf(applicationId);
+		const balance = await transactions.balance(applied.orgId);
+		await technical(applied);
+		const invited = await interviews.ofApplication({ applicationId, kind: "technical" });
+		if (invited === null) throw new Error("the technical interview should be saved");
+		await recordSpending({
+			applied,
+			task: "interview-plan",
+			prompt: `prompts/${applicationId}/interviews/${invited.id}/plan.txt`,
+		});
+		await recordSpending({ applied, task: "technical-interview", prompt: "calls/1.txt" });
+
+		await dev.rewindPreTechnicalInterview(applicationId);
+
+		expect(await interviews.ofApplication({ applicationId, kind: "technical" })).toBeNull();
+		expect(await rowsOf(applicationId)).toEqual(before);
+		expect(await transactions.balance(applied.orgId)).toEqual(balance);
+	});
+
+	it("does nothing for an application never invited to it, and refuses an id no uuid", async () => {
+		const applied = await application();
+		await granted(applied);
+		await worked(applied);
+		const before = await rowsOf(applied.applicationId);
+
+		await dev.rewindPreTechnicalInterview(applied.applicationId);
+
+		expect(await rowsOf(applied.applicationId)).toEqual(before);
+		await expect(dev.rewindPreTechnicalInterview("nope")).rejects.toThrow();
+	});
+
+	it("leaves another application's technical interview as it was", async () => {
+		const applied = await application();
+		await granted(applied);
+		const other = await application(applied.orgId);
+		await technical(applied);
+		await technical(other);
+		const before = await rowsOf(other.applicationId);
+
+		await dev.rewindPreTechnicalInterview(applied.applicationId);
+
+		expect(await rowsOf(other.applicationId)).toEqual(before);
 	});
 });

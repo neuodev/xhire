@@ -3,6 +3,7 @@ import {
 	type AssessmentRunState,
 	type InterviewRunState,
 	MAX_REMINDERS,
+	type TechnicalRunState,
 } from "@/workflows/application/state";
 
 /**
@@ -25,7 +26,14 @@ import {
  * - archiving-assessment: archiving the repository they submitted in the bucket;
  * - evaluating-assessment: asking Clef about the submission, saving its report, and settling the
  *   charge;
- * - assessment-evaluated: the report is saved, and the next stage's events awaited.
+ * - assessment-evaluated: the report is saved, and the next stage's events awaited;
+ * - inviting-to-technical: the candidate moved on; holding the technical interview's charge,
+ *   packing their repository's HEAD, writing its plan and inviting them;
+ * - technical-not-invited: no plan could be written, so the candidate was not invited;
+ * - technical-invited: the candidate may join the interview until the invitation runs out;
+ * - ending-technical: the agent ended it; recording that, and settling the charge;
+ * - expiring-technical: the invitation ran out first; recording that, and cancelling the charge;
+ * - technical-interviewed, technical-expired: the interview is over.
  */
 export const APPLICATION_PHASES = [
 	"awaiting-application",
@@ -45,6 +53,13 @@ export const APPLICATION_PHASES = [
 	"archiving-assessment",
 	"evaluating-assessment",
 	"assessment-evaluated",
+	"inviting-to-technical",
+	"technical-not-invited",
+	"technical-invited",
+	"ending-technical",
+	"expiring-technical",
+	"technical-interviewed",
+	"technical-expired",
 ] as const;
 
 export type ApplicationPhase = (typeof APPLICATION_PHASES)[number];
@@ -59,6 +74,17 @@ const INTERVIEW_PHASES = {
 	expired: "interview-expired",
 } as const satisfies Record<InterviewRunState["status"], ApplicationPhase>;
 
+/** The phase each of the technical interview's statuses puts the application in. */
+const TECHNICAL_PHASES = {
+	inviting: "inviting-to-technical",
+	"not-invited": "technical-not-invited",
+	invited: "technical-invited",
+	ending: "ending-technical",
+	expiring: "expiring-technical",
+	completed: "technical-interviewed",
+	expired: "technical-expired",
+} as const satisfies Record<TechnicalRunState["status"], ApplicationPhase>;
+
 /**
  * The phase an application is in, worked out from its state, never stored, so the two cannot
  * disagree:
@@ -70,11 +96,13 @@ const INTERVIEW_PHASES = {
  *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
  *
  * The assessment, assigned only once the interview is over, puts it in its own phases
- * (assessmentPhase).
+ * (assessmentPhase), and the technical interview, moved on to only once the assessment is evaluated,
+ * in its own after those (TECHNICAL_PHASES).
  */
 export function phaseOf(state: ApplicationState): ApplicationPhase {
 	if (!state.applied) return "awaiting-application";
 	if (!state.screened) return "screening";
+	if (state.technical !== null) return TECHNICAL_PHASES[state.technical.status];
 	if (state.assessment !== null) return assessmentPhase(state.assessment);
 	if (state.interview === null) return "inviting";
 	return INTERVIEW_PHASES[state.interview.status];
@@ -117,6 +145,10 @@ export type IdlePhase = Extract<
 	| "interview-expired"
 	| "assessing"
 	| "assessment-evaluated"
+	| "technical-not-invited"
+	| "technical-invited"
+	| "technical-interviewed"
+	| "technical-expired"
 >;
 
 /** The phases with work to run. */
@@ -130,6 +162,10 @@ const IDLE: ReadonlySet<ApplicationPhase> = new Set<IdlePhase>([
 	"interview-expired",
 	"assessing",
 	"assessment-evaluated",
+	"technical-not-invited",
+	"technical-invited",
+	"technical-interviewed",
+	"technical-expired",
 ]);
 
 /** Whether the phase waits for an event rather than does work. */

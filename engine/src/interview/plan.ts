@@ -7,11 +7,11 @@ import {
 	QUESTION_PRIORITIES,
 	SCREENING_MINUTES,
 	storage,
-	type Tokens,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import type * as Attempts from "@/interview/attempts";
 import {
 	type CallSection,
 	CallSectionSchema,
@@ -257,59 +257,11 @@ export const PlanSchema = z.strictObject({
 
 export type Plan = z.infer<typeof PlanSchema>;
 
-/**
- * What Sonnet is asked again with, when its plan broke a rule: that plan, and the rules it broke
- * with the reason for each (`review`). Null on the first attempt.
- *
- *   { plan: <the last plan>, failed: [{ key: "grounded", rationale: "The AI question is generic." }] }
- */
-export type Feedback = { plan: Plan; failed: FailedCheck[] } | null;
+/** What Sonnet is asked again with, when this plan broke a rule (`review`; interview/attempts.ts). */
+export type Feedback = Attempts.Feedback<Plan>;
 
-/**
- * Sonnet's answer, read: the plan, the rules it breaks (`review`; none for a plan to keep), and
- * the tokens it took. Asked again, Sonnet answers in the same schema: the broken rules are in the
- * message (prompt.ts, `revision`), as a schema of its own per broken rule made the grammar Claude
- * compiles from it too large to accept.
- */
-export type PlanAnswer = { plan: Plan; failed: FailedCheck[]; tokens: Tokens };
-
-/**
- * How many times Sonnet is asked for the plan before the candidate is not invited: once, then
- * once more with feedback (`afterAttempt`).
- */
-export const MAX_PLAN_ATTEMPTS = 2;
-
-/** What follows an attempt at the plan: keep its plan, ask again with this feedback, or give up. */
-export type NextStep =
-	| { kind: "keep"; plan: Plan }
-	| { kind: "ask-again"; feedback: Feedback }
-	| { kind: "give-up" };
-
-/**
- * What follows attempt number `attempt`, asked with `feedback`, which `answer`ed (null when its
- * batch ended unanswered):
- *
- *   attempt 1, a plan breaking no rule              → keep it
- *   attempt 1, a plan breaking "grounded"           → ask again, with that plan and that rule
- *   attempt 1, unanswered                           → ask again, with the same feedback (none)
- *   attempt 2, asked with feedback, unanswered      → give up: no attempt left
- *   attempt 2, a plan breaking a rule again         → give up
- *   attempt 2, a plan breaking no rule              → keep it
- */
-export function afterAttempt({
-	attempt,
-	feedback,
-	answer,
-}: {
-	attempt: number;
-	feedback: Feedback;
-	answer: PlanAnswer | null;
-}): NextStep {
-	if (answer !== null && answer.failed.length === 0) return { kind: "keep", plan: answer.plan };
-	if (attempt >= MAX_PLAN_ATTEMPTS) return { kind: "give-up" };
-	if (answer === null) return { kind: "ask-again", feedback };
-	return { kind: "ask-again", feedback: { plan: answer.plan, failed: answer.failed } };
-}
+/** Sonnet's answer, read: this plan, the rules it breaks (`review`), and the tokens it took. */
+export type PlanAnswer = Attempts.PlanAnswer<Plan>;
 
 /**
  * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
@@ -410,6 +362,8 @@ export function callSections(
 			...question,
 			id: id(),
 			position: questionPosition,
+			code: null,
+			truth: null,
 		})),
 	}));
 }

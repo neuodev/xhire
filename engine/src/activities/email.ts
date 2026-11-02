@@ -1,0 +1,70 @@
+import { ApplicationFailure } from "@temporalio/activity";
+import { route } from "@xhire/common";
+import { models } from "@xhire/db/node";
+import { type ReminderLine, renderEmail } from "@xhire/email";
+
+import { readContact, readOrganizationName } from "@/clients/clerk";
+import { sendEmail } from "@/clients/email";
+import { config } from "@/config";
+
+/**
+ * Emailing an application's candidate about a stage: by their first name, in the language they use,
+ * about the job, with the link to where they act on it.
+ */
+
+/** An email to a candidate about a stage, by its template, with what only it says. */
+export type StageEmail =
+	| { template: "assessment-invitation" }
+	| { template: "assessment-reminder"; line: ReminderLine }
+	| { template: "assessment-submission" }
+	| { template: "technical-invitation" };
+
+/** The page each stage's emails link to, by the route's name. */
+export type StagePage = "cAssessment" | "cTechnicalInterview";
+
+/**
+ * Emails the application's candidate. An unknown application or job, or a candidate with no name or
+ * email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried after a timeout
+ * may arrive twice.
+ */
+export async function sendStageEmail({
+	applicationId,
+	email,
+	page,
+}: {
+	applicationId: string;
+	email: StageEmail;
+	page: StagePage;
+}): Promise<void> {
+	const application = await models.applications.byId(applicationId);
+	if (application === null)
+		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+
+	/** Who the email is to, and what it is about; each must be there to write it. */
+	const [job, candidate, recipient] = await Promise.all([
+		models.jobs.byId(application.jobId),
+		models.candidates.get(application.userId),
+		readContact(application.userId),
+	]);
+	if (job === null || job.role === null || candidate === null)
+		throw ApplicationFailure.nonRetryable(
+			`Application ${applicationId} has lost its job, its title, or its candidate`,
+			"ApplicationIncomplete",
+		);
+	if (recipient === null || recipient.firstName === null || recipient.email === null)
+		throw ApplicationFailure.nonRetryable(
+			`The candidate of application ${applicationId} has no name or email`,
+			"CandidateUnreachable",
+		);
+
+	/** The email in their language, with the link to the stage's page. */
+	const rendered = await renderEmail({
+		...email,
+		locale: candidate.locale,
+		name: recipient.firstName,
+		role: job.role,
+		company: await readOrganizationName(job.orgId),
+		link: route(page, { id: applicationId }, { origin: config.app().url }),
+	});
+	await sendEmail({ to: recipient.email, ...rendered });
+}

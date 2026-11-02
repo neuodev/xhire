@@ -16,11 +16,11 @@ export type Reopened = { interviewId: string; chargeId: string; expiresAt: numbe
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
- * once screened; rewindToAssessment: once moved on to it; rewindToTechnicalInterview: once invited
- * to it), deleting what happened since; its caller checks first that it runs in development
- * (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts,
- * web/src/server/technical/rewind.ts), and does what D1 does not hold itself (the workflow's run,
- * ended before and started again after, and the bucket's files).
+ * once screened; rewindToAssessment: once moved on to it; rewindPreTechnicalInterview: once the
+ * assessment is evaluated; rewindPostTechnicalInterviewInvitation: once invited to it), deleting what
+ * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
+ * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
+ * not hold itself (the workflow's run, ended before and started again after, and the bucket's files).
  */
 export class Dev {
 	/**
@@ -189,7 +189,7 @@ export class Dev {
 	 * Whether the application's screening is done: its charge, candidate analysis, settled, which
 	 * the workflow does once every report is saved. Held, cancelled or never made, it is not.
 	 */
-	async screened(applicationId: string): Promise<boolean> {
+	async isScreeningDone(applicationId: string): Promise<boolean> {
 		const charge = await db
 			.selectFrom("transactions")
 			.select("id")
@@ -227,14 +227,15 @@ export class Dev {
 	}
 
 	/**
-	 * Takes an application back to the moment the candidate was invited to the technical interview,
-	 * inviting them afresh, open for a week from now, in one atomic batch. The engine has no
-	 * technical stage yet, so this writes the invitation itself, with no plan, sections or charge,
-	 * and works before any invitation too, as nothing else invites to it. The stages before stay.
+	 * Takes an application back to just after the candidate was invited to the technical interview,
+	 * inviting them afresh, open for a week from now, in one atomic batch. It writes the invitation
+	 * itself, with no plan, sections or charge, so the editor and the call can be tried without paying
+	 * Sonnet, and works before any invitation too. The stages before stay. No workflow run knows of
+	 * this interview: rewindPreTechnicalInterview is the one that runs the stage for real.
 	 *
 	 *   interviews  the technical one (its code and snapshots go with it), then a new invitation
 	 */
-	async rewindToTechnicalInterview(applicationId: string): Promise<void> {
+	async rewindPostTechnicalInterviewInvitation(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		const interviewId = crypto.randomUUID();
 		const invitedAt = Date.now();
@@ -255,4 +256,48 @@ export class Dev {
 			db.insertInto("interviews").values(interview),
 		]);
 	}
+
+	/**
+	 * Takes an application back to before the technical interview: before its charge is held, its plan
+	 * written and the candidate invited, so a fresh run does all three again, paying Sonnet for a new
+	 * plan. Deleted in one atomic batch; the assessment and what evaluating it found stay. With no
+	 * invitation yet, there is nothing but its charge to delete.
+	 *
+	 *   interviews    the technical one (its sections, questions and notes go with it)
+	 *   model_usage   its plan's requests, by the interview's id in their prompts, and its calls'
+	 *   transactions  its charge; the credit it took is free again
+	 */
+	async rewindPreTechnicalInterview(applicationId: string): Promise<void> {
+		const id = z.uuid().parse(applicationId);
+		const interview = await db
+			.selectFrom("interviews")
+			.select("id")
+			.where("applicationId", "=", id)
+			.where("kind", "=", "technical")
+			.executeTakeFirst();
+		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("task", "=", "technical-interview"),
+			...deletePlanUsage(id, interview?.id),
+			db
+				.deleteFrom("transactions")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "technical-interview"),
+		]);
+	}
+}
+
+/** Deletes what writing this interview's plan cost, by its id in the prompts; none for no interview. */
+function deletePlanUsage(applicationId: string, interviewId: string | undefined) {
+	if (interviewId === undefined) return [];
+	return [
+		db
+			.deleteFrom("modelUsage")
+			.where("applicationId", "=", applicationId)
+			.where("task", "=", "interview-plan")
+			.where("prompt", "like", `%/${interviewId}/%`),
+	];
 }

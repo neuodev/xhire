@@ -23,6 +23,8 @@ function question(position: number, text: string, priority: "must" | "if-time" =
 		minutes: 3,
 		followUps: ["Why that way?", "What would you change?"],
 		listenFor: ["Their own part in it."],
+		code: null,
+		truth: null,
 	};
 }
 
@@ -230,6 +232,37 @@ describe("Interviews", () => {
 				questions: questions.map((asked) => ({ ...asked, sectionId: section.id, ...pending })),
 			})),
 		);
+	});
+
+	it("keeps the lines a question shows and what they really do, for the technical interview", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		const shown = {
+			...question(0, "What happens to the tokens after an hour?"),
+			code: { path: "src/limiter.ts", from: 1, to: 3 },
+			truth: "Tokens grow by the gap times the rate, with no cap.",
+		};
+		const [first] = interview.sections;
+		if (first === undefined) throw new Error("the invitation has a section");
+
+		await interviews.invite({ ...interview, sections: [{ ...first, questions: [shown] }] });
+
+		const [read] = await interviews.sections(interview.id);
+		expect(read?.questions.at(0)).toMatchObject({ code: shown.code, truth: shown.truth });
+	});
+
+	it("fails to read a question whose lines are not the shape a question shows", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+
+		await db
+			.updateTable("interviewQuestions")
+			.set({ code: JSON.stringify({ path: "src/limiter.ts" }) })
+			.where("id", "=", questionAt(interview, 0, 0))
+			.execute();
+
+		await expect(interviews.sections(interview.id)).rejects.toThrow();
 	});
 
 	it("fails to read a question whose follow-ups are not JSON", async () => {

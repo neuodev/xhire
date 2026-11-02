@@ -11,6 +11,10 @@ import { Document } from "@/components/common/document";
 import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
+import {
+	MoveToTechnicalInterviewCommand,
+	RewindPreTechnicalInterviewCommand,
+} from "@/components/dev/technical";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { readPeople } from "@/server/people";
@@ -77,6 +81,12 @@ export default async function ApplicantPage({
 			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<AssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<RewindAssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
+			<MoveToTechnicalInterviewCommand
+				target={{ side: "recruiter", jobId: job.id, applicationId }}
+			/>
+			<RewindPreTechnicalInterviewCommand
+				target={{ side: "recruiter", jobId: job.id, applicationId }}
+			/>
 		</>
 	);
 }

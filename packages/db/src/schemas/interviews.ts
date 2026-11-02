@@ -72,6 +72,18 @@ export const HeardPointSchema = z.strictObject({
 
 export type HeardPoint = z.infer<typeof HeardPointSchema>;
 
+/**
+ * The lines of the candidate's repository a question shows, from 1, both ends included:
+ *   { path: "src/limiter.ts", from: 42, to: 67 }
+ */
+export const QuestionCodeSchema = z.strictObject({
+	path: z.string().min(1),
+	from: z.number().int().positive(),
+	to: z.number().int().positive(),
+});
+
+export type QuestionCode = z.infer<typeof QuestionCodeSchema>;
+
 /** A question of a section, and where the call stands with it. */
 export const InterviewQuestionSchema = z.strictObject({
 	id: z.uuid(),
@@ -87,6 +99,10 @@ export const InterviewQuestionSchema = z.strictObject({
 	followUps: z.array(z.string()),
 	/** What a strong answer shows, and a weak one: never said aloud; for judging the call later. */
 	listenFor: z.array(z.string()),
+	/** The lines the editor highlights as it is asked; null for a question that shows none. */
+	code: QuestionCodeSchema.nullable(),
+	/** What the answer is judged against: never said aloud; null for nothing to weigh against. */
+	truth: z.string().nullable(),
 	/** The agent's recap of the answer as it finished the question, or why it skipped it. */
 	recap: z.string().nullable(),
 	/** Each listen-for point, and whether the answer showed it; null until it is finished. */
@@ -163,7 +179,15 @@ export type InterviewSection = z.infer<typeof InterviewSectionSchema>;
 /** A question as the plan gives it: pending, until the call reaches it. */
 export type NewInterviewQuestion = Pick<
 	InterviewQuestion,
-	"id" | "position" | "question" | "priority" | "minutes" | "followUps" | "listenFor"
+	| "id"
+	| "position"
+	| "question"
+	| "priority"
+	| "minutes"
+	| "followUps"
+	| "listenFor"
+	| "code"
+	| "truth"
 >;
 
 /** A section as the plan gives it, with its questions. */

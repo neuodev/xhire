@@ -115,7 +115,7 @@ questions. Topics are named in `interviews.topics` in the message files.
 
 ## Known gaps
 
-- **No invitation email goes out.** `email/src/emails/interview.tsx` exists, but nothing sends it.
+- **No invitation email goes out.** `email/src/emails/interviews/screening.tsx` exists, but nothing sends it.
 - **The agent does not pause without a camera.** `pauseWithoutCamera` (`agents/src/tasks/pause.ts`) is
   only wired into `callTask`, so the screening task talks on while the candidate's page shows the pause.
 - **Nothing judges the call yet.** The agent records `recap`, `heard` and notes, for a report that does

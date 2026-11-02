@@ -26,7 +26,10 @@ import {
 } from "@/components/common/document";
 import { RewindAssessmentCommand } from "@/components/dev/assessment";
 import { SideCommand } from "@/components/dev/side";
-import { RewindTechnicalInterviewCommand } from "@/components/dev/technical";
+import {
+	RewindPostTechnicalInterviewInvitationCommand,
+	RewindPreTechnicalInterviewCommand,
+} from "@/components/dev/technical";
 import { jobTitle } from "@/components/jobs/overview";
 import { JobStatusValue } from "@/components/jobs/row";
 import { Navbar } from "@/components/navbar";
@@ -93,7 +96,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			<SubmittedDialog />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />
-			<RewindTechnicalInterviewCommand applicationId={application.id} />
+			<RewindPreTechnicalInterviewCommand
+				target={{ side: "candidate", applicationId: application.id }}
+			/>
+			<RewindPostTechnicalInterviewInvitationCommand applicationId={application.id} />
 		</>
 	);
 }

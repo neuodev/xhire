@@ -867,7 +867,9 @@
 		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
 		"moveToAssessment": "انقل إلى الاختبار العملي",
 		"rewindToAssessment": "أرجِع الطلب إلى الاختبار العملي",
-		"rewindToTechnicalInterview": "أرجِع الطلب إلى المقابلة التقنية",
+		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
+		"rewindPreTechnicalInterview": "أرجِع الطلب إلى ما قبل المقابلة التقنية",
+		"rewindPostTechnicalInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة التقنية",
 		"confirm": {
 			"title": "تشغيل \"{label}\"؟",
 			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",

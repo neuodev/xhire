@@ -1,0 +1,140 @@
+import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
+import { type RequestMode, safeAsync } from "@xhire/common";
+
+import type { Applicant } from "@/activities/application";
+import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
+import { PLAN_MODEL } from "@/interview/plan";
+import { promptKey, requestKey } from "@/screening/prompts";
+import type { Spent } from "@/screening/screened";
+import { recordUsage } from "@/workflows/application/activities";
+import { usageRows } from "@/workflows/application/usage";
+
+/**
+ * Drafting an interview's plan, whichever interview's (interview.ts, technical.ts): asking Sonnet,
+ * and again with feedback while its plan breaks a rule, recording what each answer cost. `P` is the
+ * plan, and each interview brings the activities that ask for its own.
+ */
+
+/** The failure a batch's request ends in when it is worth sending again (clients/anthropic.ts). */
+const UNANSWERED = "BatchRequestUnanswered";
+
+/**
+ * The failures that leave an attempt at the plan with none, for good (clients/anthropic.ts):
+ * Claude refused the request (a 400, such as a schema whose grammar is too large), declined to
+ * answer, ran out of tokens, or answered outside the schema. Sending the same again gives the
+ * same, so the candidate is not invited, as when no plan keeps every rule, and the application
+ * goes on rather than the run failing.
+ */
+const NO_PLAN = new Set([
+	"ClaudeRequestRejected",
+	"ClaudeRefused",
+	"ClaudeAnswerTruncated",
+	"ClaudeAnswerUnreadable",
+]);
+
+/**
+ * What drafting one interview's plan works from, attempt after attempt: the application, the
+ * interview, the text Sonnet reads, the key that text is kept under (prompts/…/plan.txt), and the
+ * interview's own way to ask for its plan and to collect a batched answer.
+ */
+export type Drafting<P> = {
+	applicant: Applicant;
+	interviewId: string;
+	message: string;
+	prompt: string;
+	askForPlan: (args: {
+		interviewId: string;
+		message: string;
+		feedback: Feedback<P>;
+		requestKey: string;
+	}) => Promise<Asked<P>>;
+	collectPlan: (batchId: string) => Promise<PlanAnswer<P>>;
+};
+
+/** Sonnet's answer, and how its request was sent, which prices it. */
+type Answered<P> = { answer: PlanAnswer<P>; mode: RequestMode };
+
+/**
+ * One attempt at the plan, then what follows it (interview/attempts.ts, `chooseNextStep`): keep it,
+ * or ask again, with the plan Sonnet wrote and the rules it broke, until MAX_PLAN_ATTEMPTS are spent.
+ * Every answer's cost is recorded, kept or not. An attempt Claude can give no plan for (NO_PLAN)
+ * gives up at once: null, as when no attempt is left.
+ *
+ *   attempt 1 → a plan breaking "grounded" → attempt 2, told so → a plan breaking none → kept
+ *   attempt 1 → a plan breaking "must-minutes" → attempt 2, rejected with a 400 → null
+ */
+export async function draftPlan<P>(
+	drafting: Drafting<P>,
+	{ attempt, feedback }: { attempt: number; feedback: Feedback<P> },
+): Promise<P | null> {
+	const asked = await safeAsync(() => askSonnet(drafting, { attempt, feedback }));
+	if (asked.errored()) {
+		const error = asked.error();
+		if (!isNoPlan(error)) throw error;
+		// The activity's own failure, Claude's answer, under the "Activity task failed" wrapper.
+		log.warn("Claude gave no plan", { attempt, error: error.cause?.message });
+		return null;
+	}
+	const answered = asked.unwrap();
+	if (answered !== null) await recordPlanUsage(drafting, answered);
+	const answer = answered === null ? null : answered.answer;
+
+	const next = chooseNextStep({ attempt, feedback, answer });
+	if (next.kind === "keep") return next.plan;
+	if (next.kind === "give-up") {
+		log.warn("No plan kept every rule", { attempt, failed: answer?.failed });
+		return null;
+	}
+	log.warn("Asking Sonnet for the plan again", { attempt, failed: answer?.failed });
+	return await draftPlan(drafting, { attempt: attempt + 1, feedback: next.feedback });
+}
+
+/**
+ * One answer from Sonnet: at once (development), or batched and collected once its batch has
+ * ended (production). Null when the batch ended without answering, which is worth asking again;
+ * any other failure is thrown. The attempt's whole request is kept first, under its own key:
+ *   attempt 2 → prompts/<application>/interviews/<id>/plan-attempt-2.request.json
+ */
+async function askSonnet<P>(
+	{ applicant, interviewId, message, askForPlan, collectPlan }: Drafting<P>,
+	{ attempt, feedback }: { attempt: number; feedback: Feedback<P> },
+): Promise<Answered<P> | null> {
+	const name = `plan-attempt-${attempt}`;
+	const kept = requestKey(promptKey(applicant.applicationId, "interviews", interviewId, name));
+	const asked = await askForPlan({ interviewId, message, feedback, requestKey: kept });
+	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
+	const collected = await safeAsync(() => collectPlan(asked.batchId));
+	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
+	const error = collected.error();
+	if (isUnanswered(error)) return null;
+	throw error;
+}
+
+/** Records what an answer cost (model_usage), as the interview's plan. */
+async function recordPlanUsage<P>(
+	{ applicant, prompt }: Drafting<P>,
+	{ answer, mode }: Answered<P>,
+): Promise<void> {
+	const spent: Spent[] = [
+		{ model: PLAN_MODEL, mode, prompt, ...answer.tokens, task: "interview-plan" },
+	];
+	// The workflow's clock, which replays the same.
+	await recordUsage(usageRows({ applicant, phase: "interview", spent, now: Date.now() }));
+}
+
+/** Whether an activity failed with one of NO_PLAN's failures. */
+function isNoPlan(error: Error): error is ActivityFailure {
+	if (!(error instanceof ActivityFailure)) return false;
+	if (!(error.cause instanceof ApplicationFailure)) return false;
+	const { type } = error.cause;
+	return typeof type === "string" && NO_PLAN.has(type);
+}
+
+/** Whether an activity failed with BatchRequestUnanswered. */
+function isUnanswered(error: Error): boolean {
+	return (
+		error instanceof ActivityFailure &&
+		error.cause instanceof ApplicationFailure &&
+		error.cause.type === UNANSWERED
+	);
+}

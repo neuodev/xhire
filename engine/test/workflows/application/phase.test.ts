@@ -6,6 +6,7 @@ import {
 	ApplicationState,
 	type AssessmentRunState,
 	type InterviewRunState,
+	type TechnicalRunState,
 } from "@/workflows/application/state";
 
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
@@ -75,6 +76,32 @@ describe("phaseOf", () => {
 		expect(worked).toBe(phase);
 		expect(isIdle(worked)).toBe(idle);
 	});
+
+	it.each<[TechnicalRunState, string, boolean]>([
+		[{ status: "inviting" }, "inviting-to-technical", false],
+		[{ status: "not-invited" }, "technical-not-invited", true],
+		[{ status: "invited", id, chargeId, expiresAt: 1 }, "technical-invited", true],
+		[{ status: "ending", id, chargeId, reason: "covered" }, "ending-technical", false],
+		[{ status: "expiring", id, chargeId }, "expiring-technical", false],
+		[{ status: "completed", id, reason: "covered" }, "technical-interviewed", true],
+		[{ status: "expired", id }, "technical-expired", true],
+	])(
+		"reads an application whose technical interview is %j as %s, idle: %s",
+		(technical, phase, idle) => {
+			const state = carriedState({
+				applicationId,
+				applied: true,
+				screened: true,
+				interview: { status: "completed", id, reason: "covered" },
+				assessment: { status: "evaluated" },
+				technical,
+			});
+			const worked = phaseOf(state);
+
+			expect(worked).toBe(phase);
+			expect(isIdle(worked)).toBe(idle);
+		},
+	);
 });
 
 /** An assessment reminded to start, nothing due, with `overrides`. */

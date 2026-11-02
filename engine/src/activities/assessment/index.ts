@@ -1,11 +1,11 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
-import { CloudflareEmail } from "@xhire/api";
-import { route, storage } from "@xhire/common";
+import { storage } from "@xhire/common";
 import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
-import { type ReminderLine, renderEmail } from "@xhire/email";
+import type { ReminderLine } from "@xhire/email";
 import { z } from "zod";
 
 import { withBundle } from "@/activities/assessment/repository";
+import { sendStageEmail } from "@/activities/email";
 import { TimeSchema } from "@/activities/github/schema";
 import { type Judgement, judge } from "@/activities/screening/judge";
 import { budget, type Fileless } from "@/assessment/budget";
@@ -16,10 +16,8 @@ import { cutFile, pack, readable } from "@/assessment/pack";
 import { QUESTIONS } from "@/assessment/questions";
 import { submissionState } from "@/assessment/state";
 import type { Issue, PullRequest, Submission } from "@/assessment/submission";
-import { readContact, readOrganizationName } from "@/clients/clerk";
 import { rest } from "@/clients/github";
 import { getObject, putObject } from "@/clients/r2";
-import { config } from "@/config";
 import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
 import { listing, treeFacts } from "@/github/tree";
@@ -68,10 +66,8 @@ export type AssessmentEmail =
 	| { template: "assessment-submission" };
 
 /**
- * Emails the application's candidate, by their first name and in the language they use, about the
- * job's assessment, with the link to it. An unknown application or job, or a candidate with no
- * name or email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried
- * after a timeout may arrive twice.
+ * Emails the application's candidate about the job's assessment, with the link to it
+ * (activities/email.ts).
  */
 export async function sendAssessmentEmail({
 	applicationId,
@@ -80,37 +76,7 @@ export async function sendAssessmentEmail({
 	applicationId: string;
 	email: AssessmentEmail;
 }): Promise<void> {
-	const application = await models.applications.byId(applicationId);
-	if (application === null)
-		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
-
-	/** Who the email is to, and what it is about; each must be there to write it. */
-	const [job, candidate, recipient] = await Promise.all([
-		models.jobs.byId(application.jobId),
-		models.candidates.get(application.userId),
-		readContact(application.userId),
-	]);
-	if (job === null || job.role === null || candidate === null)
-		throw ApplicationFailure.nonRetryable(
-			`Application ${applicationId} has lost its job, its title, or its candidate`,
-			"ApplicationIncomplete",
-		);
-	if (recipient === null || recipient.firstName === null || recipient.email === null)
-		throw ApplicationFailure.nonRetryable(
-			`The candidate of application ${applicationId} has no name or email`,
-			"CandidateUnreachable",
-		);
-
-	/** The email in their language, with the link to the assessment. */
-	const rendered = await renderEmail({
-		...email,
-		locale: candidate.locale,
-		name: recipient.firstName,
-		role: job.role,
-		company: await readOrganizationName(job.orgId),
-		link: route("cAssessment", { id: applicationId }, { origin: config.app().url }),
-	});
-	await new CloudflareEmail(config.cloudflare()).send({ to: recipient.email, ...rendered });
+	await sendStageEmail({ applicationId, email, page: "cAssessment" });
 }
 
 /** A git bundle's content type: binary, read only by git. */

@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 import { type InvitationProps, invitation } from "@/emails/assessment/invitation";
 import { type ReminderProps, reminder } from "@/emails/assessment/reminder";
 import { type SubmissionProps, submission } from "@/emails/assessment/submission";
-import { type InterviewProps, interview } from "@/emails/interview";
+import { type ScreeningInvitationProps, screeningInvitation } from "@/emails/interviews/screening";
+import { type TechnicalInvitationProps, technicalInvitation } from "@/emails/interviews/technical";
 
 /**
  * A template's subject and body. `body` builds its own element, e.g.
@@ -16,18 +17,20 @@ export type Template<Props> = {
 
 /** Each template's props, by name: a stage's emails are named for it, e.g. assessment-reminder. */
 export type Templates = {
-	interview: InterviewProps;
+	"screening-invitation": ScreeningInvitationProps;
 	"assessment-invitation": InvitationProps;
 	"assessment-reminder": ReminderProps;
 	"assessment-submission": SubmissionProps;
+	"technical-invitation": TechnicalInvitationProps;
 };
 
 /** Each template, by name. */
 export const TEMPLATES: { [Name in keyof Templates]: Template<Templates[Name]> } = {
-	interview,
+	"screening-invitation": screeningInvitation,
 	"assessment-invitation": invitation,
 	"assessment-reminder": reminder,
 	"assessment-submission": submission,
+	"technical-invitation": technicalInvitation,
 };
 
 /** The email that template `Name` renders. */
@@ -37,7 +40,7 @@ export type EmailOf<Name extends keyof Templates> = { template: Name } & Templat
  * Any email, discriminated by `template`, which decides the rest of its fields.
  *
  * @example
- * { template: "interview", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link }
+ * { template: "screening-invitation", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link }
  * { template: "assessment-reminder", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link } // error: a reminder needs a line
  */
 export type EmailProps = { [Name in keyof Templates]: EmailOf<Name> }[keyof Templates];
