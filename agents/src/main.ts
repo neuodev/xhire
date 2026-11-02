@@ -7,6 +7,7 @@
 import { Agent as HttpsAgent } from "node:https";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
+import { type ThinkingConfig, ThinkingLevel } from "@google/genai";
 import {
 	Agent,
 	AgentSession,
@@ -23,12 +24,16 @@ import {
 } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
+import * as google from "@livekit/agents-plugin-google";
 import * as openai from "@livekit/agents-plugin-openai";
 import * as silero from "@livekit/agents-plugin-silero";
 import {
 	AGENT_NAME,
 	type AgentMetadata,
 	AgentMetadataSchema,
+	GEMINI_MODEL,
+	type GeminiThinking,
+	geminiVoiceName,
 	LIVE_MODEL,
 	type Locale,
 	once,
@@ -131,6 +136,7 @@ function talkingOn({
 	archive: Archive;
 }): voice.AgentSessionOptions {
 	if (setup.kind === "pipeline") return pipeline({ models: setup, locale, archive });
+	if (setup.kind === "gemini") return { llm: geminiModel({ setup, instructions, archive }) };
 	return { llm: openAiModel({ setup, instructions, backend, archive }) };
 }
 
@@ -194,7 +200,7 @@ function openAiModel({
 	backend,
 	archive,
 }: {
-	setup: Exclude<VoiceSetup, { kind: "pipeline" }>;
+	setup: Extract<VoiceSetup, { kind: "realtime" | "live" }>;
 	instructions: string;
 	backend: string | undefined;
 	archive: Archive;
@@ -218,8 +224,62 @@ function openAiModel({
 }
 
 /**
- * What the call's models use, recorded. A call on OpenAI's models records nothing: model_usage has
- * no such provider, and they are development's experiment, never billed to a job.
+ * Gemini's sliding window, at its default settings. Without it Google ends an audio session at 15
+ * minutes, inside a screening interview's 15 plus overtime; with it a session has no such limit.
+ * The plugin itself resumes the session when Google resets its connection, about every 10 minutes.
+ */
+const GEMINI_COMPRESSION = { slidingWindow: {} };
+
+/** Each thinking level as Google's SDK names it; a level added fails the typecheck until it is here. */
+const THINKING_LEVELS = {
+	low: ThinkingLevel.LOW,
+	medium: ThinkingLevel.MEDIUM,
+	high: ThinkingLevel.HIGH,
+} as const satisfies Record<GeminiThinking, ThinkingLevel>;
+
+/**
+ * How the call's Gemini Live model is told to think, which Google is strict about either way: the
+ * extended model refuses a session without a level, and the plain one a session with one.
+ *   gemini-3.8-live                         → nothing
+ *   gemini-3.8-live-extended-thinking, high → { thinkingLevel: HIGH }
+ */
+function thinkingOf(setup: Extract<VoiceSetup, { kind: "gemini" }>): ThinkingConfig | undefined {
+	if (setup.model === GEMINI_MODEL) return undefined;
+	return { thinkingLevel: THINKING_LEVELS[setup.thinking] };
+}
+
+/**
+ * A Gemini Live model. What it is asked is kept as Claude's requests are, though only its
+ * instructions and how it thinks: the audio goes straight to it. The instructions are given here, so
+ * they open the session as its system instruction; the agent's copy of them then changes nothing. It
+ * is given no language, as Google's native audio models refuse one and follow the prompt's instead.
+ */
+function geminiModel({
+	setup,
+	instructions,
+	archive,
+}: {
+	setup: Extract<VoiceSetup, { kind: "gemini" }>;
+	instructions: string;
+	archive: Archive;
+}): google.realtime.RealtimeModel {
+	const thinkingConfig = thinkingOf(setup);
+	archive.request(
+		JSON.stringify({ model: setup.model, voice: setup.voice, thinkingConfig, instructions }),
+	);
+	return new google.realtime.RealtimeModel({
+		model: setup.model,
+		voice: geminiVoiceName(setup.voice),
+		apiKey: config.gemini().apiKey,
+		instructions,
+		thinkingConfig,
+		contextWindowCompression: GEMINI_COMPRESSION,
+	});
+}
+
+/**
+ * What the call's models use, recorded. A call on OpenAI's or Gemini's models records nothing:
+ * model_usage has no such provider, and they are development's experiment, never billed to a job.
  */
 async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
 	if (metadata.voice.kind !== "pipeline") return () => {};
@@ -242,9 +302,9 @@ async function usageOf(ctx: JobContext, metadata: AgentMetadata): Promise<CallUs
  * Interruption is by VAD alone in every command: the user's "آه" under half a second
  * (LiveKit's default minDuration) is ignored, and a longer one stops the agent mid-sentence.
  *
- * In development the call may run on OpenAI's Realtime or Live model instead (openAiModel): it
- * hears, thinks and speaks by itself, and decides when a turn ends. The VAD stays, as Live needs
- * it to be interrupted at all.
+ * In development the call may run on OpenAI's Realtime or Live model (openAiModel) or a Gemini Live
+ * model (geminiModel) instead: it hears, thinks and speaks by itself, and decides when a turn ends.
+ * The VAD stays, as OpenAI's Live needs it to be interrupted at all.
  */
 async function voiceSession({
 	setup,

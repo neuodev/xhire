@@ -2,9 +2,9 @@ import { z } from "zod";
 
 /**
  * The models a voice call runs on: speech-to-text, the Claude that answers, and text-to-speech, or
- * one OpenAI model doing all three. A call runs on DEFAULT_VOICE; the price list (pricing.ts, MODELS)
- * prices every id of the three slots, so one added here fails the typecheck until it has a price. In
- * development a call may run on another voice setup instead (VOICE_OPTIONS).
+ * one OpenAI or Gemini model doing all three. A call runs on DEFAULT_VOICE; the price list
+ * (pricing.ts, MODELS) prices every id of the three slots, so one added here fails the typecheck
+ * until it has a price. In development a call may run on another voice setup instead (VOICE_OPTIONS).
  */
 
 /**
@@ -45,6 +45,67 @@ export const REALTIME_MODEL = "gpt-realtime-2.1";
 export const LIVE_MODEL = "gpt-live-1";
 
 /**
+ * Google's stable Live model, on the Gemini API: one speech-to-speech model. Its older ones are left
+ * out: 3.1 is legacy, and 2.5 is open only to those who already used it
+ * (ai.google.dev/gemini-api/docs/models, checked 2026-11-01).
+ */
+export const GEMINI_MODEL = "gemini-3.8-live";
+
+/**
+ * GEMINI_MODEL thinking in the background as it talks, for as long as GEMINI_THINKING says. Google is
+ * strict about it either way: this model refuses a session without a level, the other one with one.
+ */
+export const GEMINI_THINKING_MODEL = "gemini-3.8-live-extended-thinking";
+
+/** How much GEMINI_THINKING_MODEL thinks, the least first; it has no "minimal", unlike Google's others. */
+export const GEMINI_THINKING = ["low", "medium", "high"] as const;
+
+/** A thinking level of GEMINI_THINKING_MODEL. */
+export type GeminiThinking = (typeof GEMINI_THINKING)[number];
+
+/** The voices both Gemini Live models speak in, in lower case as our enums are (geminiVoiceName). */
+export const GEMINI_VOICES = [
+	"achernar",
+	"achird",
+	"algenib",
+	"algieba",
+	"alnilam",
+	"aoede",
+	"autonoe",
+	"callirrhoe",
+	"charon",
+	"despina",
+	"enceladus",
+	"erinome",
+	"fenrir",
+	"gacrux",
+	"iapetus",
+	"kore",
+	"laomedeia",
+	"leda",
+	"orus",
+	"pulcherrima",
+	"puck",
+	"rasalgethi",
+	"sadachbia",
+	"sadaltager",
+	"schedar",
+	"sulafat",
+	"umbriel",
+	"vindemiatrix",
+	"zephyr",
+	"zubenelgenubi",
+] as const;
+
+/** A voice of the Gemini Live models. */
+export type GeminiVoice = (typeof GEMINI_VOICES)[number];
+
+/** A voice as Google spells it, which the Gemini API takes: "puck" → "Puck". */
+export function geminiVoiceName(voice: GeminiVoice): string {
+	return `${voice.charAt(0).toUpperCase()}${voice.slice(1)}`;
+}
+
+/**
  * The voices REALTIME_MODEL speaks in, as the palette lists them; REALTIME_GENDERS says how each
  * sounds.
  */
@@ -64,7 +125,10 @@ export const REALTIME_VOICES = [
 /** The voices LIVE_MODEL speaks in, as LiveKit's plugin names them. */
 export const LIVE_VOICES = ["cinder", "stone", "beacon", "aster", "marin", "vesper"] as const;
 
-/** How a voice sounds, as the palette marks it: "unknown" until someone has listened to it. */
+/**
+ * How a voice sounds, as the palette marks it: "unknown" until its maker says or someone has
+ * listened to it.
+ */
 export type VoiceGender = "male" | "female" | "unknown";
 
 /**
@@ -95,10 +159,50 @@ const LIVE_GENDERS: Record<(typeof LIVE_VOICES)[number], VoiceGender> = {
 };
 
 /**
+ * How each Gemini Live voice sounds, as Google publishes it for the same 30 voices under
+ * Chirp 3: HD (docs.cloud.google.com/text-to-speech/docs/chirp3-hd, checked 2026-11-01); a voice
+ * added above fails the typecheck until it has a line here.
+ */
+const GEMINI_GENDERS: Record<GeminiVoice, VoiceGender> = {
+	achernar: "female",
+	achird: "male",
+	algenib: "male",
+	algieba: "male",
+	alnilam: "male",
+	aoede: "female",
+	autonoe: "female",
+	callirrhoe: "female",
+	charon: "male",
+	despina: "female",
+	enceladus: "male",
+	erinome: "female",
+	fenrir: "male",
+	gacrux: "female",
+	iapetus: "male",
+	kore: "female",
+	laomedeia: "female",
+	leda: "female",
+	orus: "male",
+	pulcherrima: "female",
+	puck: "male",
+	rasalgethi: "male",
+	sadachbia: "male",
+	sadaltager: "male",
+	schedar: "male",
+	sulafat: "female",
+	umbriel: "male",
+	vindemiatrix: "female",
+	zephyr: "female",
+	zubenelgenubi: "male",
+};
+
+/**
  * What a call talks through, as web dispatches it (agent.ts, the metadata's `voice`):
  *   pipeline  a model for each slot, named here: speech-to-text, the Claude, text-to-speech
  *   realtime  OpenAI's REALTIME_MODEL hears, thinks and speaks, in the voice named here
  *   live      OpenAI's LIVE_MODEL hears, thinks and speaks, in the voice named here
+ *   gemini    the Gemini Live model named here hears, thinks and speaks, in the voice named here,
+ *             GEMINI_THINKING_MODEL also for as long as named here, and only that one
  */
 export const VoiceSetupSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -109,6 +213,19 @@ export const VoiceSetupSchema = z.discriminatedUnion("kind", [
 	}),
 	z.strictObject({ kind: z.literal("realtime"), voice: z.enum(REALTIME_VOICES) }),
 	z.strictObject({ kind: z.literal("live"), voice: z.enum(LIVE_VOICES) }),
+	z.discriminatedUnion("model", [
+		z.strictObject({
+			kind: z.literal("gemini"),
+			model: z.literal(GEMINI_MODEL),
+			voice: z.enum(GEMINI_VOICES),
+		}),
+		z.strictObject({
+			kind: z.literal("gemini"),
+			model: z.literal(GEMINI_THINKING_MODEL),
+			voice: z.enum(GEMINI_VOICES),
+			thinking: z.enum(GEMINI_THINKING),
+		}),
+	]),
 ]);
 
 /** What a call talks through, once parsed. */
@@ -122,6 +239,8 @@ export type VoiceOption = {
 	model: string;
 	/** What the palette lists under the model; null for a model with no voices to pick from. */
 	voice: { name: string; gender: VoiceGender } | null;
+	/** How much it thinks, as the palette lets it be picked; null for a model with no such choice. */
+	thinking: GeminiThinking | null;
 	/** What web dispatches to the agent for this option. */
 	setup: VoiceSetup;
 };
@@ -132,9 +251,41 @@ function realtimeOption(voice: (typeof REALTIME_VOICES)[number]): VoiceOption {
 		id: `realtime-${voice}`,
 		model: `OpenAI Realtime (${REALTIME_MODEL})`,
 		voice: { name: voice, gender: REALTIME_GENDERS[voice] },
+		thinking: null,
 		setup: { kind: "realtime", voice },
 	};
 }
+
+/** GEMINI_MODEL speaking in one of its voices, as the palette offers it. */
+function geminiOption(voice: GeminiVoice): VoiceOption {
+	return {
+		id: `${GEMINI_MODEL}-${voice}`,
+		model: `Gemini Live (${GEMINI_MODEL})`,
+		voice: { name: voice, gender: GEMINI_GENDERS[voice] },
+		thinking: null,
+		setup: { kind: "gemini", model: GEMINI_MODEL, voice },
+	};
+}
+
+/** GEMINI_THINKING_MODEL in one of its voices, thinking this much, as the palette offers it. */
+function geminiThinkingOption(voice: GeminiVoice, thinking: GeminiThinking): VoiceOption {
+	return {
+		id: `${GEMINI_THINKING_MODEL}-${voice}-${thinking}`,
+		model: `Gemini Live (${GEMINI_THINKING_MODEL})`,
+		voice: { name: voice, gender: GEMINI_GENDERS[voice] },
+		thinking,
+		setup: { kind: "gemini", model: GEMINI_THINKING_MODEL, voice, thinking },
+	};
+}
+
+/** The voice a Gemini Live model starts on: LiveKit's own default, and male. */
+const DEFAULT_GEMINI_VOICE: GeminiVoice = "puck";
+
+/** The Gemini Live voices as the palette lists them, the default first. */
+const LISTED_GEMINI_VOICES: readonly GeminiVoice[] = [
+	DEFAULT_GEMINI_VOICE,
+	...GEMINI_VOICES.filter((voice) => voice !== DEFAULT_GEMINI_VOICE),
+];
 
 /** The voice a call speaks in unless development's palette picks another. */
 const DEFAULT_REALTIME_VOICE = "cedar";
@@ -153,18 +304,25 @@ export const VOICE_OPTIONS: readonly VoiceOption[] = [
 		id: "pipeline-haiku",
 		model: "STT (Scribe v2) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)",
 		voice: null,
+		thinking: null,
 		setup: { kind: "pipeline", ...VOICE_MODELS },
 	},
 	{
 		id: "pipeline-sonnet",
 		model: "STT (Scribe v2) - LLM (Sonnet 5.5) - TTS (Eleven v4 Turbo)",
 		voice: null,
+		thinking: null,
 		setup: { kind: "pipeline", ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
 	},
 	...LIVE_VOICES.map((voice) => ({
 		id: `live-${voice}`,
 		model: `OpenAI Live (${LIVE_MODEL})`,
 		voice: { name: voice, gender: LIVE_GENDERS[voice] },
+		thinking: null,
 		setup: { kind: "live", voice } as const,
 	})),
+	...LISTED_GEMINI_VOICES.map(geminiOption),
+	...LISTED_GEMINI_VOICES.flatMap((voice) =>
+		GEMINI_THINKING.map((thinking) => geminiThinkingOption(voice, thinking)),
+	),
 ];

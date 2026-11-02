@@ -2,6 +2,9 @@ import { expect, it } from "vitest";
 
 import {
 	DEFAULT_VOICE,
+	GEMINI_THINKING,
+	GEMINI_VOICES,
+	geminiVoiceName,
 	LLM_MODELS,
 	STT_MODELS,
 	TTS_MODELS,
@@ -48,6 +51,47 @@ it("marks each voice with how it sounds, as far as anyone has listened", () => {
 	expect(genderOf("live-cinder")).toBe("unknown");
 });
 
+it("offers every voice on Gemini Live, with no thinking to pick", () => {
+	const plain = VOICE_OPTIONS.filter(({ model }) => model === "Gemini Live (gemini-3.8-live)");
+	const puck = VOICE_OPTIONS.find(({ id }) => id === "gemini-3.8-live-puck");
+
+	expect(plain).toHaveLength(GEMINI_VOICES.length);
+	expect(puck?.voice).toEqual({ name: "puck", gender: "male" });
+	expect(puck?.thinking).toBeNull();
+	expect(puck?.setup).toEqual({ kind: "gemini", model: "gemini-3.8-live", voice: "puck" });
+});
+
+it("offers every voice at every thinking level on Gemini Live's extended thinking", () => {
+	const extended = VOICE_OPTIONS.filter(
+		({ model }) => model === "Gemini Live (gemini-3.8-live-extended-thinking)",
+	);
+	const kore = VOICE_OPTIONS.find(({ id }) => id === "gemini-3.8-live-extended-thinking-kore-high");
+
+	expect(extended).toHaveLength(GEMINI_VOICES.length * GEMINI_THINKING.length);
+	expect(kore?.voice).toEqual({ name: "kore", gender: "female" });
+	expect(kore?.thinking).toBe("high");
+	expect(kore?.setup).toEqual({
+		kind: "gemini",
+		model: "gemini-3.8-live-extended-thinking",
+		voice: "kore",
+		thinking: "high",
+	});
+});
+
+it("lists each Gemini Live model's default first: puck, thinking least", () => {
+	const first = (model: string) => VOICE_OPTIONS.find((option) => option.model === model);
+
+	expect(first("Gemini Live (gemini-3.8-live)")?.id).toBe("gemini-3.8-live-puck");
+	expect(first("Gemini Live (gemini-3.8-live-extended-thinking)")?.id).toBe(
+		"gemini-3.8-live-extended-thinking-puck-low",
+	);
+});
+
+it("spells a Gemini voice as Google does", () => {
+	expect(geminiVoiceName("puck")).toBe("Puck");
+	expect(geminiVoiceName("zubenelgenubi")).toBe("Zubenelgenubi");
+});
+
 it("offers no voice to pick on the pipeline", () => {
 	const pipeline = VOICE_OPTIONS.filter(({ setup }) => setup.kind === "pipeline");
 
@@ -66,6 +110,25 @@ it("refuses a setup that is not one of ours", () => {
 	expect(VoiceSetupSchema.safeParse({ kind: "live" }).success).toBe(false);
 	expect(VoiceSetupSchema.safeParse({ kind: "live", voice: "cedar" }).success).toBe(false);
 	expect(VoiceSetupSchema.safeParse({ kind: "realtime", voice: "cinder" }).success).toBe(false);
+	expect(VoiceSetupSchema.safeParse({ kind: "gemini", voice: "puck" }).success).toBe(false);
+	expect(
+		VoiceSetupSchema.safeParse({ kind: "gemini", model: "gemini-3.8-live", voice: "Puck" }).success,
+	).toBe(false);
+	expect(
+		VoiceSetupSchema.safeParse({ kind: "gemini", model: "gemini-2.0-flash-exp", voice: "puck" })
+			.success,
+	).toBe(false);
+});
+
+it("takes a thinking level on Gemini's extended thinking alone, as Google does", () => {
+	const plain = { kind: "gemini", model: "gemini-3.8-live", voice: "puck" };
+	const extended = { kind: "gemini", model: "gemini-3.8-live-extended-thinking", voice: "puck" };
+
+	expect(VoiceSetupSchema.safeParse(plain).success).toBe(true);
+	expect(VoiceSetupSchema.safeParse({ ...plain, thinking: "low" }).success).toBe(false);
+	expect(VoiceSetupSchema.safeParse({ ...extended, thinking: "low" }).success).toBe(true);
+	expect(VoiceSetupSchema.safeParse(extended).success).toBe(false);
+	expect(VoiceSetupSchema.safeParse({ ...extended, thinking: "minimal" }).success).toBe(false);
 });
 
 it("hears with ElevenLabs Scribe v2 Realtime, the one speech-to-text model", () => {
