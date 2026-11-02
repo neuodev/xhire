@@ -87,10 +87,10 @@ workspace needs its own entry in the root `package.json` scripts.
 - Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string
   values, SQL `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`,
   `in-progress`; never `full_time` or `InProgress`).
-- File names are a single lower-case word; the folder carries the context
-  (`components/header.tsx`, `auth/appearance.ts`, `test/migrate.ts`; not
-  `app-header.tsx` or `clerk-appearance.ts`). The only exceptions are names a framework or
-  tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
+- File names are a single lower-case word; the folder carries the context (`auth/appearance.ts`, not
+  `clerk-appearance.ts`). When one word can't say what the file is, nest it under folders that do:
+  `docs/interview/technical/plan.md`, not `docs/technical.md`. The only exceptions are names a
+  framework or tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
 - Fields, parameters and tool inputs are named with one word when one says it; the type or
   object carries the context: an edit is `{ old, new, all: true }`, not
   `{ oldText, newText, replaceAll: true }`. When one word can't say it, nest the fields that
@@ -195,6 +195,7 @@ workspace needs its own entry in the root `package.json` scripts.
 
 ## Web
 
+- Users never join from a phone or tablet: we expect professional knowledge workers on a computer.
 - Every user-facing string exists in both `web/messages/ar.json` and `web/messages/en.json`.
   Arabic is the default locale.
 - All copy follows [VOICE.md](VOICE.md): our positioning, the 80/20 Arabic rule and its
@@ -231,8 +232,7 @@ workspace needs its own entry in the root `package.json` scripts.
 - Never commit to `main`. Before the first commit of a change, create a branch for it off
   `main` (`git switch -c feat/waitlist-onboarding`), named `<type>/<short-kebab-summary>` after
   the change's commit type, and commit there.
-- Never push; pushing is the user's call.
-- Never push to `main`; changes reach it only through a merged pull request.
+- Never push; pushing is the user's call. Changes reach `main` only through a merged pull request.
 - Build a larger feature in stages, laid out up front. Finish one stage, verify it (typecheck,
   tests, lint), and stop for the user's review. Commit it alone once they approve, then start
   the next, so a reviewer can follow the change commit by commit. Work from a later stage stays
