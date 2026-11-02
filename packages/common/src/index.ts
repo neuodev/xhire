@@ -7,6 +7,7 @@ export * from "@/diff";
 export * from "@/graphql";
 export * from "@/ids";
 export * from "@/interview";
+export * from "@/markdown";
 export * from "@/once";
 export * from "@/pricing";
 export * from "@/prompt";
