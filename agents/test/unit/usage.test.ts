@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { migratedFile, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { type OrgId, OrgIdSchema, pricesFor, VOICE_MODELS } from "@xhire/common";
+import { type OrgId, OrgIdSchema, pricesFor, type VoiceModels } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -19,6 +19,13 @@ import {
 
 /** The database every test here reads and writes: one migrated file, made once. */
 const FILE = migratedFile();
+
+/** A call on the models that bill each way: by the minute, by the token and by the character. */
+const ELEVEN_MODELS = {
+	stt: "elevenlabs/scribe-v2-realtime",
+	llm: "claude-haiku-5-5",
+	tts: "elevenlabs/eleven-v4-turbo",
+} as const satisfies VoiceModels;
 
 /** An organisation, job and application to charge, not in the database. */
 const CHARGED: Charged = {
@@ -104,7 +111,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: heard,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		// 5,000 / 60,000 × $0.39 / 60 = $0.000542
@@ -140,7 +147,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "technical-interview",
 			metric: answered,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 		const prices = pricesFor("claude-haiku-5-5");
 
@@ -167,7 +174,7 @@ describe("usageRow", () => {
 				charged: CHARGED,
 				task: "screening-interview",
 				metric: cancelled,
-				models: VOICE_MODELS,
+				models: ELEVEN_MODELS,
 			}),
 		).toBeNull();
 	});
@@ -185,7 +192,7 @@ describe("usageRow", () => {
 					cacheReadTokens: 100_000,
 				},
 			},
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		// 1 + 100,000 = 100,001 prompt tokens, over the 100,000 where the higher prices start.
@@ -197,7 +204,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: answered,
-			models: { ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
+			models: { ...ELEVEN_MODELS, llm: "claude-sonnet-5-5" },
 		});
 
 		expect(row).toMatchObject({
@@ -211,7 +218,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: said,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		// 250 / 1,000 × $0.04 = $0.01
@@ -226,7 +233,7 @@ describe("usageRow", () => {
 	});
 
 	describe("on Gemini's text-to-speech, which bills tokens", () => {
-		const models = { ...VOICE_MODELS, tts: "google/gemini-3.8-flash-tts" } as const;
+		const models = { ...ELEVEN_MODELS, tts: "google/gemini-3.8-flash-tts" } as const;
 		/** Google's report of one sentence: 28 tokens of text, 147 of audio. */
 		const spoken = (timestamp: number): SpeechUsage => ({
 			type: "speech_usage",
@@ -270,7 +277,7 @@ describe("usageRow", () => {
 				charged: CHARGED,
 				task: "screening-interview",
 				metric: turned,
-				models: VOICE_MODELS,
+				models: ELEVEN_MODELS,
 			}),
 		).toBeNull();
 	});
@@ -309,7 +316,7 @@ describe("callUsage", () => {
 		const seeded = seededApplication(FILE);
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
 		const charged = await chargedTo(seeded.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview", models: VOICE_MODELS });
+		const usage = callUsage({ ctx, charged, task: "screening-interview", models: ELEVEN_MODELS });
 
 		usage(heard);
 		usage(turned);
@@ -336,7 +343,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...charged, jobId },
 			task: "screening-interview",
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		usage(said);
@@ -360,7 +367,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...CHARGED, orgId },
 			task: "screening-interview",
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		usage(said);

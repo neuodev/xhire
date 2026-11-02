@@ -13,9 +13,22 @@ import {
 	VoiceSetupSchema,
 } from "@/voice";
 
-it("runs on OpenAI Realtime by default, listed first", () => {
-	expect(DEFAULT_VOICE.setup).toEqual({ kind: "realtime", voice: "cedar" });
+it("runs on Gemini Transcribe, Claude Sonnet and Gemini Flash TTS by default, listed first", () => {
+	expect(DEFAULT_VOICE.id).toBe("pipeline-gemini-sonnet-flash-tts");
+	expect(DEFAULT_VOICE.setup).toEqual({
+		kind: "pipeline",
+		stt: "google/gemini-3.5-transcribe-live",
+		llm: "claude-sonnet-5-5",
+		tts: "google/gemini-3.8-flash-tts",
+	});
 	expect(VOICE_OPTIONS.at(0)).toBe(DEFAULT_VOICE);
+});
+
+it("offers OpenAI Realtime in each of its voices, cedar first", () => {
+	const realtime = VOICE_OPTIONS.filter(({ setup }) => setup.kind === "realtime");
+
+	expect(realtime.at(0)?.id).toBe("realtime-cedar");
+	expect(realtime).toHaveLength(10);
 });
 
 it("offers the pipeline, on our own speech-to-text, Claude and text-to-speech", () => {
@@ -132,12 +145,12 @@ it("takes a thinking level on Gemini's extended thinking alone, as Google does",
 	expect(VoiceSetupSchema.safeParse({ ...extended, thinking: "minimal" }).success).toBe(false);
 });
 
-it("hears with ElevenLabs Scribe v2 Realtime unless Gemini's speech-to-text is picked", () => {
+it("hears with Gemini's speech-to-text unless ElevenLabs Scribe v2 Realtime is picked", () => {
 	expect(STT_MODELS).toEqual([
 		"elevenlabs/scribe-v2-realtime",
 		"google/gemini-3.5-transcribe-live",
 	]);
-	expect(VOICE_MODELS.stt).toBe("elevenlabs/scribe-v2-realtime");
+	expect(VOICE_MODELS.stt).toBe("google/gemini-3.5-transcribe-live");
 });
 
 it("offers Gemini's speech-to-text with each Claude, the other two slots as usual", () => {
@@ -157,18 +170,18 @@ it("offers Gemini's speech-to-text with each Claude, the other two slots as usua
 	});
 });
 
-it("thinks with Claude Haiku, of the Claude models it may run", () => {
+it("thinks with Claude Sonnet, of the Claude models it may run", () => {
 	expect(LLM_MODELS).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"]);
-	expect(VOICE_MODELS.llm).toBe("claude-haiku-5-5");
+	expect(VOICE_MODELS.llm).toBe("claude-sonnet-5-5");
 });
 
-it("speaks with ElevenLabs v4 Turbo unless one of Gemini's text-to-speech models is picked", () => {
+it("speaks with Gemini 3.8 Flash TTS unless another text-to-speech model is picked", () => {
 	expect(TTS_MODELS).toEqual([
 		"elevenlabs/eleven-v4-turbo",
 		"google/gemini-3.8-flash-tts",
 		"google/gemini-3.8-flash-lite-tts",
 	]);
-	expect(VOICE_MODELS.tts).toBe("elevenlabs/eleven-v4-turbo");
+	expect(VOICE_MODELS.tts).toBe("google/gemini-3.8-flash-tts");
 });
 
 it("offers Gemini's text-to-speech with every pair of the other two slots", () => {

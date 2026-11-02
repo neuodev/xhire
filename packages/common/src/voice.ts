@@ -44,11 +44,14 @@ export type TtsModel = (typeof TTS_MODELS)[number];
 /** One model per slot. */
 export type VoiceModels = { stt: SttModel; llm: LlmModel; tts: TtsModel };
 
-/** The pipeline's usual models, which our cost estimates assume; change the LLM here to switch it. */
+/**
+ * The pipeline's usual models: what every call runs on (DEFAULT_VOICE), and what our cost estimates
+ * assume; change a slot here to switch it.
+ */
 export const VOICE_MODELS = {
-	stt: "elevenlabs/scribe-v2-realtime",
-	llm: "claude-haiku-5-5",
-	tts: "elevenlabs/eleven-v4-turbo",
+	stt: "google/gemini-3.5-transcribe-live",
+	llm: "claude-sonnet-5-5",
+	tts: "google/gemini-3.8-flash-tts",
 } as const satisfies VoiceModels;
 
 /** OpenAI's Realtime model: one speech-to-speech model, taking turns. */
@@ -300,16 +303,10 @@ const LISTED_GEMINI_VOICES: readonly GeminiVoice[] = [
 	...GEMINI_VOICES.filter((voice) => voice !== DEFAULT_GEMINI_VOICE),
 ];
 
-/** The voice a call speaks in unless development's palette picks another. */
-const DEFAULT_REALTIME_VOICE = "cedar";
-
-/** What every call runs on unless development's palette picks another. */
-export const DEFAULT_VOICE: VoiceOption = realtimeOption(DEFAULT_REALTIME_VOICE);
-
 /** A pipeline slot's model as an option shows it: its part of the id, and its name. */
 type SlotLabel = { id: string; name: string };
 
-/** Each speech-to-text model as an option shows it; the usual one adds nothing to the id. */
+/** Each speech-to-text model as an option shows it; ElevenLabs' adds nothing to the id. */
 const STT_LABELS: Record<SttModel, SlotLabel> = {
 	"elevenlabs/scribe-v2-realtime": { id: "", name: "Scribe v2" },
 	"google/gemini-3.5-transcribe-live": { id: "gemini-", name: "Gemini 3.5 Transcribe" },
@@ -321,7 +318,7 @@ const LLM_LABELS: Record<LlmModel, SlotLabel> = {
 	"claude-sonnet-5-5": { id: "sonnet", name: "Sonnet 5.5" },
 };
 
-/** Each text-to-speech model as an option shows it; the usual one adds nothing to the id. */
+/** Each text-to-speech model as an option shows it; ElevenLabs' adds nothing to the id. */
 const TTS_LABELS: Record<TtsModel, SlotLabel> = {
 	"elevenlabs/eleven-v4-turbo": { id: "", name: "Eleven v4 Turbo" },
 	"google/gemini-3.8-flash-tts": { id: "-flash-tts", name: "Gemini 3.8 Flash TTS" },
@@ -351,14 +348,17 @@ const PIPELINE_OPTIONS: readonly VoiceOption[] = TTS_MODELS.flatMap((tts) =>
 	STT_MODELS.flatMap((stt) => LLM_MODELS.map((llm) => pipelineOption({ stt, llm, tts }))),
 );
 
+/** What every call runs on unless development's palette picks another: the pipeline's usual models. */
+export const DEFAULT_VOICE: VoiceOption = pipelineOption(VOICE_MODELS);
+
 /**
- * Every voice setup development's palette offers, the default's model first: a new model in a slot
- * is a new name in its list and its label, and a new voice a new name in its list.
+ * Every voice setup development's palette offers, the default first: a new model in a slot is a new
+ * name in its list and its label, and a new voice a new name in its list.
  */
 export const VOICE_OPTIONS: readonly VoiceOption[] = [
 	DEFAULT_VOICE,
-	...REALTIME_VOICES.filter((voice) => voice !== DEFAULT_REALTIME_VOICE).map(realtimeOption),
-	...PIPELINE_OPTIONS,
+	...PIPELINE_OPTIONS.filter((option) => option.id !== DEFAULT_VOICE.id),
+	...REALTIME_VOICES.map(realtimeOption),
 	...LIVE_VOICES.map((voice) => ({
 		id: `live-${voice}`,
 		model: `OpenAI Live (${LIVE_MODEL})`,

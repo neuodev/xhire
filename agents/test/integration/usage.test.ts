@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { removeApplication, type Seeded, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { OrgIdSchema, VOICE_MODELS } from "@xhire/common";
+import { OrgIdSchema, type VoiceModels } from "@xhire/common";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
@@ -17,6 +17,13 @@ import { type ClaudeUsage, callUsage, chargedTo, type UsageReport, usageRow } fr
 
 /** The agents workspace, which a relative D1_FILE is resolved from. */
 const AGENTS = path.join(import.meta.dirname, "../..");
+
+/** A call on the models that bill each way: by the minute, by the token and by the character. */
+const ELEVEN_MODELS = {
+	stt: "elevenlabs/scribe-v2-realtime",
+	llm: "claude-haiku-5-5",
+	tts: "elevenlabs/eleven-v4-turbo",
+} as const satisfies VoiceModels;
 
 /** When each metric here was reported, in ms. */
 const AT = 1_700_000_000_000;
@@ -97,7 +104,7 @@ describe("usageRow", () => {
 			applicationId: "0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c",
 		};
 		const row = (metric: UsageReport) =>
-			usageRow({ charged, task: "screening-interview", metric, models: VOICE_MODELS });
+			usageRow({ charged, task: "screening-interview", metric, models: ELEVEN_MODELS });
 
 		expect(row(heard)).toMatchObject({ audioMs: 5_000, model: "elevenlabs/scribe-v2-realtime" });
 		expect(row(answered)).toMatchObject({ inputTokens: 1_000, cacheWriteTokens: 2_000 });
@@ -141,7 +148,7 @@ describe("callUsage", () => {
 		const application = seed();
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
 		const charged = await chargedTo(application.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview", models: VOICE_MODELS });
+		const usage = callUsage({ ctx, charged, task: "screening-interview", models: ELEVEN_MODELS });
 
 		usage(heard);
 		usage(turned);
@@ -168,7 +175,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...charged, jobId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" },
 			task: "technical-interview",
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		usage(said);

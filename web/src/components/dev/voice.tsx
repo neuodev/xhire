@@ -17,8 +17,8 @@ type Translate = ReturnType<typeof useTranslations<"call">>;
  * Nothing here runs outside development, where there is no palette and the server ignores the choice
  * (server/calls.ts, voiceOf).
  *
+ *   Interview on STT (Gemini 3.5 Transcribe) - LLM (Sonnet 5.5) - TTS (Gemini 3.8 Flash TTS)
  *   Interview on OpenAI Realtime (gpt-realtime-2.1) ›
- *   Interview on STT (Scribe v2) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)
  *   Interview on Gemini Live (…-extended-thinking): puck, Low (current) ›   →  Thinking  Low  Medium  High
  *                                                                               Voice
  *                                                                               puck    Male  ✓
