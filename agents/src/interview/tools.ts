@@ -226,7 +226,7 @@ function endRefusal({
 }
 
 /** Tells the candidate's call how the interview goes on (INTERVIEW_TOPIC). */
-async function tell(room: Room, update: InterviewUpdate): Promise<void> {
+export async function tell(room: Room, update: InterviewUpdate): Promise<void> {
 	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(update)), {
 		reliable: true,
 		topic: INTERVIEW_TOPIC,

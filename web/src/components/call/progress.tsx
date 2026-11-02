@@ -13,44 +13,67 @@ import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import type { ClockReading } from "@/components/call/clock";
 import { type Status, StatusIcon } from "@/components/common/status";
 import { useData } from "@/hooks/data";
 
 /** One section of the interview as the candidate sees it: its name and where it stands. */
 type Topic = InterviewProgress["sections"][number];
 
-/** Where an interview's call stands: its progress, and why it ended once the agent ended it. */
+/**
+ * Where an interview's call stands: its progress, the agent's latest word on the time left, and why
+ * it ended once the agent ended it.
+ */
 export type InterviewState = {
 	progress: InterviewProgress | null;
+	clock: ClockReading | null;
 	ended: InterviewEndReason | null;
 };
 
 /**
  * The interview's progress, from `initial` (read from D1 when the page loaded) and then from the
- * agent, which tells the call after each question it marks and when it ends the interview
- * (INTERVIEW_TOPIC, agents/src/interview/tools.ts): no polling. A call that is no interview (the
- * technical call, for now) has no initial progress and shows none.
+ * agent, which tells the call after each question it marks, every few seconds how long is left, and
+ * when it ends the interview (INTERVIEW_TOPIC, agents/src/interview/tools.ts): no polling. A call
+ * that is no interview (the technical call, for now) has no initial progress and shows none.
  */
 export function useInterview(initial: InterviewProgress | null): InterviewState {
 	const { room } = useSessionContext();
-	const [state, setState] = useState<InterviewState>({ progress: initial, ended: null });
+	const [state, setState] = useState<InterviewState>({
+		progress: initial,
+		clock: null,
+		ended: null,
+	});
 	useData({
 		room,
 		topic: INTERVIEW_TOPIC,
 		schema: InterviewUpdateSchema,
-		onMessage: (update) => setState((now) => apply(now, update)),
+		onMessage: (update) => {
+			/** When it arrived, read here: React may run the update later, or twice. */
+			const at = performance.now();
+			setState((now) => apply({ state: now, update, at }));
+		},
 	});
 	return state;
 }
 
 /**
- * The call's state after an update from the agent:
+ * The call's state after an update from the agent, which arrived at `at`:
  *
  *   { kind: "progress", sections }  → the progress is those sections
- *   { kind: "ended", reason }       → ended for that reason, the progress as it was
+ *   { kind: "clock", remaining }    → the clock counts down from that, from `at`
+ *   { kind: "ended", reason }       → ended for that reason, the rest as it was
  */
-function apply(state: InterviewState, update: InterviewUpdate): InterviewState {
+function apply({
+	state,
+	update,
+	at,
+}: {
+	state: InterviewState;
+	update: InterviewUpdate;
+	at: number;
+}): InterviewState {
 	if (update.kind === "ended") return { ...state, ended: update.reason };
+	if (update.kind === "clock") return { ...state, clock: { remaining: update.remaining, at } };
 	return { ...state, progress: { sections: update.sections } };
 }
 

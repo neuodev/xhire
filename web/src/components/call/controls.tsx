@@ -15,22 +15,26 @@ import {
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import type { ClockReading } from "@/components/call/clock";
+import { Timer } from "@/components/call/timer";
 import { Button } from "@/components/common/button";
 import { ConfirmDialog } from "@/components/common/confirm";
 
 /**
- * The call's title and a floating dock of its controls: mic, camera, captions, leave. Leaving asks
- * first (ConfirmDialog), then `leave`s for the application's page. A mic that fails to turn on
- * goes to `onMicError`.
+ * The time left and the call's title, as a meeting shows them at its corner, and a floating dock of
+ * its controls: mic, camera, captions, leave. Leaving asks first (ConfirmDialog), then `leave`s for
+ * the application's page. A mic that fails to turn on goes to `onMicError`.
  */
 export function Controls({
 	title,
+	clock,
 	leave,
 	captions,
 	toggleCaptions,
 	onMicError,
 }: {
 	title: string;
+	clock: ClockReading | null;
 	leave: () => void;
 	captions: boolean;
 	toggleCaptions: () => void;
@@ -40,7 +44,10 @@ export function Controls({
 	const [confirming, setConfirming] = useState(false);
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-			<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
+			<div className="flex min-w-0 items-center gap-1">
+				<Timer clock={clock} />
+				<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
+			</div>
 			<div className="col-start-2 flex items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated p-2 shadow-float">
 				<DeviceToggle
 					source={Track.Source.Microphone}

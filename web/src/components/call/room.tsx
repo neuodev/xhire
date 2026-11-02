@@ -23,8 +23,8 @@ import { useEver } from "@/hooks/ever";
 
 /**
  * The call: the interview's topics above, the agent and its transcript, the user's movable camera,
- * the controls below, whose leave button `leave`s for the application. The stage pauses while the
- * camera is off, and the mic's problems open their help over it.
+ * the time left and the controls below, whose leave button `leave`s for the application. The stage
+ * pauses while the camera is off, and the mic's problems open their help over it.
  */
 export function Room({
 	title,
@@ -54,6 +54,7 @@ export function Room({
 			</div>
 			<Controls
 				title={title}
+				clock={interview.clock}
 				leave={leave}
 				captions={captions}
 				toggleCaptions={() => setCaptions((shown) => !shown)}

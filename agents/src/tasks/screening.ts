@@ -3,6 +3,7 @@ import {
 	prompt,
 	render,
 	SCREENING_MINUTES,
+	safeAsync,
 	section,
 	type TaskMetadata,
 	type VoiceSetup,
@@ -18,8 +19,8 @@ import {
 
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
-import { interviewClock, MINUTE_MS } from "@/interview/clock";
-import { interviewTools } from "@/interview/tools";
+import { type Clock, interviewClock, MINUTE_MS } from "@/interview/clock";
+import { interviewTools, tell } from "@/interview/tools";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 import { liveBackendRules, liveVoiceRules } from "@/tasks/live";
@@ -29,7 +30,7 @@ import { liveBackendRules, liveVoiceRules } from "@/tasks/live";
  * the job it is for, and marks each question as it asks and finishes it (interview/tools.ts), so
  * the candidate's call shows how far it is and a call joined again continues from the first
  * question not finished. A clock before every reply keeps it to the interview's minutes; it closes
- * the call itself.
+ * the call itself. The candidate's call counts down from that same clock (syncClock).
  */
 
 const identity = section({
@@ -269,12 +270,30 @@ const TIME_UP =
 	"Time is up. Thank the candidate, say the team will review the interview and get back to them, say goodbye, then call end-interview with out-of-time.";
 
 /** Has the agent close the call once it runs past the interview's minutes and the overtime. */
-function closeOnOvertime(ctx: JobContext, session: AgentSession, spent: number): void {
+function closeOnOvertime(ctx: JobContext, session: AgentSession, clock: Clock): void {
 	const overtime = setTimeout(
 		() => session.generateReply({ instructions: TIME_UP }),
-		(SCREENING_MINUTES + OVERTIME_MINUTES - spent) * MINUTE_MS,
+		clock.remaining() + OVERTIME_MINUTES * MINUTE_MS,
 	);
 	ctx.addShutdownCallback(async () => clearTimeout(overtime));
+}
+
+/**
+ * How often the candidate's call is told the time left, in ms. Its countdown runs by itself between
+ * two; each one corrects it, and shows a timer to a call that joined after the last.
+ */
+const CLOCK_SYNC_MS = 5_000;
+
+/**
+ * Keeps the candidate's call on the agent's clock, from now until the call closes. A message that
+ * fails is dropped: the next one says the same, more recently.
+ */
+function syncClock(ctx: JobContext, clock: Clock): void {
+	const send = () =>
+		safeAsync(() => tell(ctx.room, { kind: "clock", remaining: clock.remaining() }));
+	void send();
+	const sync = setInterval(send, CLOCK_SYNC_MS);
+	ctx.addShutdownCallback(async () => clearInterval(sync));
 }
 
 /**
@@ -295,8 +314,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			models.interviews.sections(interviewId),
 			appliedJob(applicationId),
 		]);
-		const spent = minutesSpent(sections);
-		const clock = interviewClock(spent, Date.now());
+		const clock = interviewClock(minutesSpent(sections), Date.now());
 		return {
 			instructions: instructions.render({
 				tags: usesAudioTags(voice),
@@ -311,7 +329,8 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			tools: interviewTools({ applicationId, interviewId, room: ctx.room, clock }),
 			context: clock.text,
 			onStart(session) {
-				closeOnOvertime(ctx, session, spent);
+				closeOnOvertime(ctx, session, clock);
+				syncClock(ctx, clock);
 			},
 		};
 	},

@@ -80,4 +80,11 @@ describe("InterviewUpdateSchema", () => {
 		expect(InterviewUpdateSchema.parse(ended)).toEqual(ended);
 		expect(InterviewUpdateSchema.safeParse({ kind: "ended", reason: "bored" }).success).toBe(false);
 	});
+
+	it("reads the time left, never below none", () => {
+		const clock = { kind: "clock", remaining: 330_000 };
+
+		expect(InterviewUpdateSchema.parse(clock)).toEqual(clock);
+		expect(InterviewUpdateSchema.safeParse({ kind: "clock", remaining: -1 }).success).toBe(false);
+	});
 });

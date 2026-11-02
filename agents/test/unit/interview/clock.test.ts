@@ -32,6 +32,20 @@ it("leaves no minutes, never fewer, once the interview runs over", () => {
 	expect(clock.left()).toBe(0);
 });
 
+it("gives the time left exactly, which the whole minutes the agent reads round up", () => {
+	const clock = interviewClock(5, OPENED);
+	/** 4.5 minutes in: (15 − 5) − 4.5 = 5.5 minutes, as the agent's "6 left". */
+	vi.setSystemTime(OPENED + 4.5 * MINUTE_MS);
+	expect(clock.remaining()).toBe(5.5 * MINUTE_MS);
+	expect(clock.left()).toBe(6);
+});
+
+it("leaves no time, never less, once the interview runs over", () => {
+	const clock = interviewClock(0, OPENED);
+	vi.setSystemTime(OPENED + 17 * MINUTE_MS);
+	expect(clock.remaining()).toBe(0);
+});
+
 it("reads the time anew on every call", () => {
 	const clock = interviewClock(0, OPENED);
 	expect(clock.used()).toBe(0);

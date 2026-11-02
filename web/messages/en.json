@@ -1159,6 +1159,7 @@
 		"cameraOn": "Turn on camera",
 		"captionsOff": "Hide captions",
 		"captionsOn": "Show captions",
+		"timeLeft": "{time} left",
 		"voice": "Interview on {setup}",
 		"voiceCurrent": "Interview on {setup} (current)",
 		"voiceOptions": "Voice",

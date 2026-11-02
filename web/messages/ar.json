@@ -1159,6 +1159,7 @@
 		"cameraOn": "افتح الكاميرا",
 		"captionsOff": "أخفِ النص",
 		"captionsOn": "اعرض النص",
+		"timeLeft": "باقي {time}",
 		"voice": "المقابلة على {setup}",
 		"voiceCurrent": "المقابلة على {setup} (الحالي)",
 		"voiceOptions": "الصوت",

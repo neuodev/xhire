@@ -101,14 +101,17 @@ export function interviewProgress(
 
 /**
  * What the interviewer tells the candidate's call, as JSON on INTERVIEW_TOPIC: the progress after
- * each question it marks, and that the interview ended, and why, just before it leaves the room,
- * so the call closes as finished rather than dropped.
+ * each question it marks, the time left by its own clock, and that the interview ended, and why,
+ * just before it leaves the room, so the call closes as finished rather than dropped. The time goes
+ * as what is left, in ms, never as when it ends: the two machines' clocks may disagree by minutes.
  *
  *   { kind: "progress", sections: [{ name: "resume-walkthrough", status: "done" }, …] }
+ *   { kind: "clock", remaining: 330000 }  → 5:30 left
  *   { kind: "ended", reason: "covered" }
  */
 export const InterviewUpdateSchema = z.discriminatedUnion("kind", [
 	InterviewProgressSchema.extend({ kind: z.literal("progress") }),
+	z.strictObject({ kind: z.literal("clock"), remaining: z.number().nonnegative() }),
 	z.strictObject({ kind: z.literal("ended"), reason: z.enum(INTERVIEW_END_REASONS) }),
 ]);
 
