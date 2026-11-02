@@ -61,9 +61,9 @@ workspace needs its own entry in the root `package.json` scripts.
   every calculation (`4 steps → (1200 − 2 × 80 − 3 × 60) / 4 = 215 px`). A body too long to
   document this way is split into small named functions. `//` is only for a one-line aside (a
   tool directive, a pointer elsewhere).
-- Migrate as you go: much of the code predates this way of documenting. A change that touches
-  a file brings the whole file up to it (its docs, its examples, and its bodies documented group
-  by group) in the same change, ahead of the change itself.
+- We are mid-migration: much of the code predates these rules, so it can mislead as a reference. Use
+  `engine/scripts/plan.ts` for now. A change that touches a file brings its whole documentation up to
+  them (docs, examples, bodies documented group by group) in the same change, ahead of the change itself.
 - Tests come in three types, each in its own folder mirroring the source tree file for file:
   `src/models/jobs.ts` is tested in `test/unit/models/jobs.test.ts`,
   `test/integration/models/jobs.test.ts` and `test/e2e/models/jobs.test.ts`. Helpers shared by
@@ -91,11 +91,11 @@ workspace needs its own entry in the root `package.json` scripts.
   `clerk-appearance.ts`). When one word can't say what the file is, nest it under folders that do:
   `docs/interview/technical/plan.md`, not `docs/technical.md`. The only exceptions are names a
   framework or tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
-- Fields, parameters and tool inputs are named with one word when one says it; the type or
-  object carries the context: an edit is `{ old, new, all: true }`, not
-  `{ oldText, newText, replaceAll: true }`. When one word can't say it, nest the fields that
-  share a word under it: `{ instructions: { md, html } }`, not
-  `{ instructionsMd, instructionsHtml }`.
+- A function's name says clearly what it does: `askSonnet`, `writeJson`; never `attempt`, `keep`.
+- Fields, parameters and tool inputs are named with one word when one says it; the type or object
+  carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.
+  When one word can't say it, nest the fields that share a word under it:
+  `{ instructions: { md, html } }`, not `{ instructionsMd, instructionsHtml }`.
 
 ## Temporal
 
