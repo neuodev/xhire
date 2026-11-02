@@ -45,7 +45,7 @@ export class Autosave {
 	private pause: ReturnType<typeof setTimeout> | null = null;
 	/** The requests sent, each after the one before. */
 	private queue = Promise.resolve();
-	/** Told the code at each snapshot, ahead of the requests; null while nothing listens. */
+	/** Told the code at each snapshot and language move; null while nothing listens. */
 	private listener: ((code: Code) => void) | null = null;
 
 	/**
@@ -87,7 +87,7 @@ export class Autosave {
 		};
 	}
 
-	/** Tells `listener` the code at each snapshot. Returns how to stop. */
+	/** Tells `listener` the code at each snapshot and language move. Returns how to stop. */
 	subscribe(listener: (code: Code) => void): () => void {
 		this.listener = listener;
 		return () => {
@@ -97,10 +97,12 @@ export class Autosave {
 
 	/**
 	 * The candidate changed the code: in the store at once, snapshotted once they pause. Moving to
-	 * another language, the snapshot waiting on the one they leave goes first.
+	 * another language, the snapshot waiting on the one they leave goes first, and the listener hears
+	 * the new one at once.
 	 */
 	change(code: Code): void {
-		if (this.pause !== null && code.language !== this.code.language) this.snapshot();
+		const moved = code.language !== this.code.language;
+		if (this.pause !== null && moved) this.snapshot();
 		this.code = code;
 		this.drafts[code.language] = code.code;
 		this.unsaved.delete(code.language);
@@ -108,6 +110,7 @@ export class Autosave {
 		this.store();
 		if (this.pause !== null) clearTimeout(this.pause);
 		this.pause = setTimeout(() => this.snapshot(), PAUSE_MS);
+		if (moved) this.listener?.(code);
 	}
 
 	/** The candidate leaves the page: the snapshot they paused on, if one is waiting, else a save. */

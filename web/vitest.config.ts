@@ -23,6 +23,7 @@ export default defineConfig({
 				"src/editor/code.ts",
 				"src/editor/guides.ts",
 				"src/editor/mirror.ts",
+				"src/editor/presence.ts",
 				"src/editor/shifted.ts",
 				"src/server/range.ts",
 				"src/server/repository.ts",
