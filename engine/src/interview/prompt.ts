@@ -219,7 +219,7 @@ function bestOption(probabilities: Record<string, number>): string | null {
 /**
  * A recommendation and Clef's two answers about it, on one line, its writer named so the two
  * read as theirs:
- *   recommendation from Oleg Smirnov (CTO at Aguru): relationship managed-directly (41%), quality relevant (66%)
+ *   recommendation from Omar Hassan (Engineering Manager at Paymob): relationship managed-directly (41%), quality relevant (66%)
  *   recommendation from an unnamed writer: relationship not answered, quality generic (90%)
  */
 function recommendationLine({
