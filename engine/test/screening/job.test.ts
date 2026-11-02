@@ -1,7 +1,7 @@
 import { prompt } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { cut, jobSection, jobValues } from "@/screening/job";
+import { buildJobValues, cut, jobSection } from "@/screening/job";
 
 describe("cut", () => {
 	it("keeps a short text, and cuts a long one with an ellipsis", () => {
@@ -13,7 +13,7 @@ describe("cut", () => {
 describe("jobSection", () => {
 	it("reads the job, saying what the recruiter left out", () => {
 		const text = prompt(jobSection).render(
-			jobValues({ role: "Backend Engineer", seniority: null, skills: [], description: null }),
+			buildJobValues({ role: "Backend Engineer", seniority: null, skills: [], description: null }),
 		);
 
 		expect(text).toContain("Role: Backend Engineer");

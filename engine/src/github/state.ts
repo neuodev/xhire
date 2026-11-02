@@ -9,7 +9,7 @@ import {
 } from "@/github/criteria";
 import type { PullRequest, Repository } from "@/github/profile";
 import type { Commit, FileText, RepositoryCode } from "@/github/repository";
-import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * The texts Clef reads about a GitHub (its "state"), with the questions in questions.ts:
@@ -120,7 +120,7 @@ export function pickState({
 	repositories: readonly Repository[];
 }): string {
 	return pickPrompt.render({
-		...jobValues(brief),
+		...buildJobValues(brief),
 		repositories: all.map((item, index) => ({
 			n: index + 1,
 			name: item.name,

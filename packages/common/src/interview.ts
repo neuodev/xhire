@@ -90,6 +90,12 @@ export type Highlight = z.infer<typeof HighlightSchema>;
 export const SCREENING_MINUTES = 15;
 
 /**
+ * The assessment review's length, in minutes: the technical interview's first half, the plan timed
+ * to it and the agent keeping to it.
+ */
+export const ASSESSMENT_REVIEW_MINUTES = 30;
+
+/**
  * Where a section stands, as the candidate's call shows it: pending (none of its questions
  * reached), in-progress, or done (every question done or skipped).
  */

@@ -8,8 +8,9 @@ import { vi } from "vitest";
  * it does not hold. The S3 client reaches it over HTTP, as it reaches R2.
  *
  * `put` stores an object as web would upload it; `text` reads one back as text, such as a
- * prompt the engine stored; `stubEnv` points the engine's settings at it; `fail` makes every
- * request answer an error status, as a bucket refusing the keys would.
+ * prompt the engine stored, and `bytes` as it is, such as a zip; `stubEnv` points the engine's
+ * settings at it; `fail` makes every request answer an error status, as a bucket refusing the keys
+ * would.
  *
  *   const { put, text, stubEnv } = await localBucket("xhire");
  *   beforeAll(stubEnv);
@@ -20,6 +21,7 @@ export async function localBucket(bucket: string): Promise<{
 	endpoint: string;
 	put: (key: string, bytes: Uint8Array) => void;
 	text: (key: string) => string | null;
+	bytes: (key: string) => Uint8Array | null;
 	stubEnv: () => void;
 	fail: (status: number | null) => void;
 }> {
@@ -66,6 +68,7 @@ export async function localBucket(bucket: string): Promise<{
 			if (object === undefined) return null;
 			return new TextDecoder().decode(object);
 		},
+		bytes: (key) => objects.get(key) ?? null,
 		stubEnv: () => {
 			vi.stubEnv("R2_S3_ENDPOINT", endpoint);
 			vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");

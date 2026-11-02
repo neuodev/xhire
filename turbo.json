@@ -133,6 +133,10 @@
 		"evaluate": {
 			"dependsOn": ["^build"],
 			"cache": false
+		},
+		"dev:plan": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }

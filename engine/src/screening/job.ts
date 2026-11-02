@@ -51,7 +51,7 @@ export const jobSection = section({
 });
 
 /** The values jobSection renders, from the brief: its description cut to fit. */
-export function jobValues({ role, seniority, skills, description }: JobBrief) {
+export function buildJobValues({ role, seniority, skills, description }: JobBrief) {
 	return {
 		role,
 		seniority,
