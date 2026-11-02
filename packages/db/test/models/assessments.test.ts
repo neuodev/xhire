@@ -66,6 +66,18 @@ describe("Assessments.search", () => {
 	});
 });
 
+describe("Assessments.curated.add", () => {
+	it("adds one with a folder and no source", async () => {
+		const assessment = { ...newCuratedAssessment(), url: null };
+
+		expect(await assessments.curated.add([assessment])).toBe(1);
+		expect(await assessments.curated.get(assessment.id)).toMatchObject({
+			slug: assessment.slug,
+			url: null,
+		});
+	});
+});
+
 describe("Assessments.create", () => {
 	it("creates a custom assessment made by the recruiter, with no tags or checks", async () => {
 		const orgId = newOrgId();
@@ -220,7 +232,7 @@ describe("the assessments table", () => {
 			{ ...draft, status: "published" as const },
 			{ ...draft, orgId: newOrgId() },
 			{ ...draft, createdBy: newUserId() },
-			{ ...draft, slug: "quiz" },
+			{ ...draft, url: "https://github.com/acme/quiz" },
 			{ ...custom, orgId: null },
 			{ ...custom, createdBy: null },
 			{ ...custom, status: "draft" as const },
@@ -228,7 +240,7 @@ describe("the assessments table", () => {
 			{ ...custom, url: "https://github.com/acme/quiz" },
 		];
 
-		for (const columns of [draft, custom])
+		for (const columns of [draft, { ...draft, slug: newWord() }, custom])
 			await expect(
 				db
 					.insertInto("assessments")

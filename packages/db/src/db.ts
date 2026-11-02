@@ -87,7 +87,7 @@ export type Tables = {
 		status: CuratedStatus | null;
 		/** A curated one's R2 folder: "sticky-notes-board"; null for a custom one or one we wrote. */
 		slug: string | null;
-		/** The take-home a curated one was rewritten from; null for a custom one or one we wrote. */
+		/** The take-home a curated one was rewritten from; null for a custom one or no public source. */
 		url: string | null;
 		/** How well a curated one holds up as a take-home, from 1 to 5; null for a custom one. */
 		quality: number | null;
