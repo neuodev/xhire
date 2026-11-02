@@ -2,8 +2,9 @@ import { localBucket } from "@test/bucket";
 import { bundled, cleanUp, FIRST_COMMIT, type TestCommit } from "@test/git";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type Repository, withBundle } from "@/activities/assessment/repository";
+import { withBundle } from "@/activities/assessment/repository";
 import { TITLE_CHARACTERS } from "@/assessment/criteria";
+import type { Repository } from "@/assessment/repository";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 
 /** The local bucket the archive is read from. */

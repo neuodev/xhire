@@ -1,6 +1,7 @@
 import { PULL_REQUEST_STATES } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import { parseCommitMessage } from "@/github/commit";
 import type { ContributionDay, Issue, OpenSource, PullRequest, Repository } from "@/github/profile";
 import type { Commit } from "@/github/repository";
 import type { TreeFile } from "@/github/tree";
@@ -164,14 +165,6 @@ export const TreeDataSchema = z
 		}),
 	}));
 
-/** A commit's message: its first line, then the rest, without the blank line between. */
-export function message(text: string): { headline: string; body: string | null } {
-	const end = text.indexOf("\n");
-	if (end < 0) return { headline: text.trim(), body: null };
-	const body = text.slice(end + 1).trim();
-	return { headline: text.slice(0, end).trim(), body: body === "" ? null : body };
-}
-
 const CommitSchema = z
 	.strictObject({
 		message: z.string(),
@@ -182,7 +175,7 @@ const CommitSchema = z
 	})
 	.transform(
 		(item): Commit => ({
-			...message(item.message),
+			...parseCommitMessage(item.message),
 			committedAt: item.committedDate,
 			additions: item.additions,
 			deletions: item.deletions,

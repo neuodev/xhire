@@ -15,11 +15,13 @@ export {
 } from "@/activities/agent";
 export { loadApplication } from "@/activities/application";
 export {
+	archiveHead,
 	archiveIssues,
 	archiveRepository,
 	assignAssessment,
 	judgeSubmission,
 	markAssessmentDormant,
+	readArchivedPlanFiles,
 	readSubmission,
 	saveEvaluation,
 	sendAssessmentEmail,

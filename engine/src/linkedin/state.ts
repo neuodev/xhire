@@ -12,7 +12,7 @@ import {
 	type Recommendation,
 	type School,
 } from "@/linkedin/profile";
-import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's
@@ -156,7 +156,7 @@ export function state({
 	comments: readonly Comment[];
 }): string {
 	return linkedinPrompt.render({
-		...jobValues(brief),
+		...buildJobValues(brief),
 		cvText: cv === null ? null : cut(cv.text, MAX_CV_CHARACTERS),
 		headline: linkedin.headline,
 		about: linkedin.about === null ? null : cut(linkedin.about, LIMIT.about),

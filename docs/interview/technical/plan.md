@@ -41,8 +41,8 @@ share the 27 minutes (3 + 6 + 7 + 4 + 4 + 3 = 27), which the model may change:
 | `assessment-walkthrough` | 3 | understanding | asks them to walk through what they built and one request's path through it, with them driving the editor |
 | `code-reading` | 6 | understanding | highlights core logic; asks what it does, and what happens on a specific input the plan picked |
 | `decisions` | 7 | both | highlights a decision in the code; asks why this, what came closest, what it costs. "The AI chose it" leads to "why did you keep it?" |
-| `weak-spots` | 4 | responsibility | highlights a weakness Sonnet found in the code (a requirement of the instructions not met, no error path, a README claim the code does not back, dead code); asks what goes wrong here |
-| `change` | 4 | both | gives a changed requirement; asks where they would start and what breaks, and has them find it |
+| `weak-spots` | 4 | responsibility | highlights a weakness Sonnet found (a requirement of the instructions not met, no error path, a README claim the code does not back, dead code), or nothing when what is weak is not there; asks what goes wrong here |
+| `change` | 4 | both | gives a changed requirement, highlighting nothing; asks where they would start and what breaks, and has them find it |
 | `ownership` | 3 | responsibility | asks what they reviewed closely, where they overruled their tools, and what they trust least |
 
 ## Writing the plan
@@ -78,17 +78,18 @@ code reference is a string our code parses, not a `{ path, from, to }` object. I
 - `checks`: `open`; `discreet` (nothing reveals the truth or leads to the answer); `blameless` (nothing asks or assumes who wrote the code); `core` (anchors are the
   task's logic, not boilerplate); `lawful`.
 
-**What our code measures** (`review`):
+**What our code measures** (`findBrokenRules`):
 
 - `must-minutes`, `question-minutes`: must questions take at most 27; each, 1 to `MAX_QUESTION_MINUTES`.
 - `anchors`: each resolves against what Sonnet read: the file exists, the lines are in range, and
   line `from` matches `firstLine` once trimmed, which catches a miscounted line.
 - `anchor-lines`: at most `MAX_ANCHOR_LINES` = 30, as 30 × 20 px = 600 px fits a laptop's pane.
-  `src/limiter.ts:42-67` is 26 lines.
-- `code-sections`: every question of `code-reading`, `decisions` and `weak-spots` has an anchor.
+- `code-sections`: every question of `code-reading` and `decisions` has an anchor.
+- `driven-sections`, `change-truth`: the walkthrough and `change` show none, as a highlight would give
+  the place away, and a change has its truth: where it belongs and what breaks.
 
-**D1.** `interview_questions` gains one nullable JSON column, `code`: `{ path, from, to, truth }`
-(migration 0050). Screening's questions leave it null.
+**D1.** `interview_questions` gains two nullable columns (migration 0050): `code`, JSON
+`{ path, from, to }`, and `truth`. Screening's questions leave them null.
 
 ## The source
 
@@ -97,13 +98,13 @@ engine packs the repository's HEAD into one object from the archived bundle (its
 complete copy with images, SVGs, lock files and committed secrets:
 
 ```
-git archive --format=zip HEAD → applications/<application>/assessment/head.zip
+git archive --format=tar.gz HEAD → applications/<application>/assessment/head.tar.gz
 ```
 
-- It is what was submitted: a later push changes nothing on screen. A zip, not a tar.gz, as its index
-  gives the tree at once and each file unpacks only when opened.
+- It is what was submitted: a later push changes nothing on screen. A .tar.gz, as `scripts/src/lib/archive.ts`
+  keeps a folder. Git's first entry is a global header holding the commit, which a reader skips.
 - The clone's `info/attributes` holds `* -export-ignore -export-subst`, as a repository's own
-  `.gitattributes` could otherwise hide a folder from the zip or rewrite the lines anchors point at.
+  `.gitattributes` could otherwise hide a folder from it or rewrite the lines anchors point at.
 - `HEAD_BYTES` = 50,000,000: over it, the largest files are left out (`:(exclude)<path>`) until the rest
   fits. 120 MB with an 80 MB model → 40 MB. A file left out is not in the tree.
 
@@ -121,10 +122,9 @@ files, dependencies or build output (`isOwn`), no secret-looking paths, nothing 
 binaries. The engine reads it from the bundle (`repository.texts`). The limit is `SOURCE_CHARACTERS` =
 2,000,000, line numbers counted: 2,000,000 / 2.3 = 869,565 of Sonnet's 1M tokens, leaving some 130,000
 for the prompt, job, instructions and answer. A larger repository loses files by `pack`'s ranks, tests
-and the rest first, with its `FILE_CHARACTERS` cap now a parameter.
+and the rest first (`orderForReading`, `keepWhatFits`).
 
-Nothing of theirs runs on our origin: text goes in CodeMirror, and images in `<img>` from a blob URL,
-where an SVG cannot run script.
+Nothing of theirs runs on our origin: text goes in CodeMirror, and images in `<img>` from a blob URL.
 
 ## The workflow
 
@@ -136,11 +136,11 @@ In `engine/src/workflows/application/`, following the screening interview's shap
   on by older builds. `phaseOf` reads it before the assessment.
 - Phases: `inviting-to-technical`, `technical-not-invited`, `technical-invited`, `ending-technical`,
   `expiring-technical`, `technical-interviewed`, `technical-expired`.
-- Inviting holds the `technical-interview` charge, writes `head.zip` (its own activity), writes the
+- Inviting holds the `technical-interview` charge, writes `head.tar.gz` (its own activity), writes the
   plan, saves the interview (`kind: "technical"`) for `INVITATION_DAYS`, and emails the invitation: a
   new template, `email/src/emails/interview/technical.tsx`, saying they will go through their code and
   then solve a problem.
-- An archive with no repository gives no `head.zip`, so no plan: not invited, charge cancelled.
+- An archive with no repository gives no `head.tar.gz`, so no plan: not invited, charge cancelled.
 - `interview-ended` applies to the interview its id names, settling its charge.
 - `APPLICATION_RESETS` gains `technical-interview`, and `web/src/server/inspect.ts` its rewind.
 - `connectTechnical` (`web/src/server/calls.ts`) gains the screening's checks: `interviewStanding`
@@ -196,10 +196,10 @@ at the limit  (869,565 − 8,500) × $2 / M × 0.5 = $0.861 for the plan's input
 
 ## The editor
 
-A read-only, VS Code-style view of `head.zip` in the call: file tree, tabs, numbered lines, highlighted
+A read-only, VS Code-style view of `head.tar.gz` in the call: file tree, tabs, numbered lines, highlighted
 code, find in file, and a preview of images and SVGs. A binary file, or a file over `PREVIEW_BYTES` =
-5,000,000, shows its name and size only. No editing, terminal, running or splits. A file unpacks when
-opened, with no network call. `fflate` reads the zip, a new pinned dependency.
+5,000,000, shows its name and size only. No editing, terminal, running or splits. The lobby unpacks it
+whole, with the browser's `DecompressionStream`, and the call holds its files in memory.
 
 - **CodeMirror 6**, as `web/src/components/vault/editor.tsx` already uses, not Monaco: no megabytes of
   bundle or web workers for a viewer. Colours come from our Shiki highlighter (`tokensOf`,
@@ -219,7 +219,7 @@ opened, with no network call. `fflate` reads the zip, a new pinned dependency.
 
 ## Stages
 
-1. **The plan.** `head.zip`, numbered sources, schema, prompt, `review`, tests. Send one real
+1. **The plan.** `head.tar.gz`, numbered sources, schema, prompt, `findBrokenRules`, tests. Send one real
    request early, for the grammar's limit. Run it on real submissions, with an engineer checking each
    anchor and truth by hand: everything downstream leans on them.
 2. **The workflow.** Signal, state, phases, charge, column, invitation email, rewind.

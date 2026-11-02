@@ -3,7 +3,7 @@ import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/fixed";
-import { cut, type JobBrief, jobSection, jobValues } from "@/screening/job";
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * What Sonnet reads to write the interview's plan (plan.ts). Three parts:
@@ -176,7 +176,7 @@ const ISO_DATE_LENGTH = "2026-10-16".length;
  */
 export function sources({ brief, cv, linkedin, github, screened, now }: Sources): string {
 	return sourcesPrompt.render({
-		...jobValues(brief),
+		...buildJobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
 		cv: cv === null ? null : cut(cv, MAX_CV_CHARACTERS),
 		linkedin,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	ASSESSMENT_REVIEW_MINUTES,
 	HighlightSchema,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
@@ -21,6 +22,12 @@ const KEBAB = /^[a-z]+(-[a-z]+)*$/u;
 function questions(...statuses: QuestionStatus[]) {
 	return statuses.map((status) => ({ status }));
 }
+
+describe("the assessment review", () => {
+	it("takes half of the technical interview's hour", () => {
+		expect(ASSESSMENT_REVIEW_MINUTES).toBe(30);
+	});
+});
 
 describe("interviews", () => {
 	it("names its kinds, end reasons, and questions' and sections' statuses in lower kebab-case", () => {

@@ -1,15 +1,15 @@
 import { COMMITS, fileAlias, files } from "@/activities/github/queries";
 import { CommitsDataSchema, FilesDataSchema, TreeDataSchema } from "@/activities/github/schema";
 import { graphql, rest } from "@/clients/github";
+import { cutCommitBody } from "@/github/commit";
 import {
-	COMMIT_BODY_CHARACTERS,
 	COMMIT_WINDOW_YEARS,
 	MANIFEST_CHARACTERS,
 	README_CHARACTERS,
 	SOURCE_CHARACTERS,
 	TEST_CHARACTERS,
 } from "@/github/criteria";
-import type { Commit, FileText, RepositoryCode } from "@/github/repository";
+import type { FileText, RepositoryCode } from "@/github/repository";
 import { choose, listing, type TreeFile, treeFacts } from "@/github/tree";
 import { cut } from "@/screening/job";
 
@@ -87,7 +87,7 @@ export async function readGithubRepository({
 		manifests: all(chosen.manifests, MANIFEST_CHARACTERS),
 		sources: all(chosen.sources, SOURCE_CHARACTERS),
 		tests: all(chosen.tests, TEST_CHARACTERS),
-		commits: history.commits.map(cutBody),
+		commits: history.commits.map(cutCommitBody),
 		commitCount: history.count,
 	};
 }
@@ -107,10 +107,4 @@ async function readFiles({
 }): Promise<Texts | null> {
 	if (paths.length === 0) return {};
 	return graphql(files(paths), { owner, name }, FilesDataSchema);
-}
-
-/** The commit, its body cut at COMMIT_BODY_CHARACTERS. */
-export function cutBody(commit: Commit): Commit {
-	if (commit.body === null) return commit;
-	return { ...commit, body: cut(commit.body, COMMIT_BODY_CHARACTERS) };
 }
