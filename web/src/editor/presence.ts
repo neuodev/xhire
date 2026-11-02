@@ -11,9 +11,9 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemir
 import type { Highlight } from "@xhire/common";
 
 /**
- * The interviewer's cursor in the technical interview's code: a caret at the start of the lines it
- * highlights, those lines selected, and its name just after the first. All of it moves with the
- * code as the candidate types, and the selection clears once they edit it.
+ * The interviewer's cursor in the technical interview's code: the lines it highlights selected, and
+ * its name just after the first. All of it moves with the code as the candidate types, and the
+ * selection clears once they edit it.
  */
 
 /** The page sent the agent the code as it is now, so the agent's line numbers count from here. */
@@ -38,21 +38,19 @@ const sent = StateField.define<{ doc: Text; changes: ChangeSet }>({
 	},
 });
 
-/** A piece of the cursor drawn in the line: its caret or its name. */
-class Part extends WidgetType {
+/** The interviewer's name, drawn in the line. */
+class Name extends WidgetType {
 	constructor(
-		/** Its class, which mirror.ts styles. */
-		private readonly className: string,
 		/** The text it shows. */
 		private readonly text: string,
 	) {
 		super();
 	}
 
-	/** Its element. */
+	/** Its element, which mirror.ts styles. */
 	toDOM(): HTMLElement {
 		const element = document.createElement("span");
-		element.className = this.className;
+		element.className = "cm-interviewer-name";
 		element.textContent = this.text;
 		return element;
 	}
@@ -62,7 +60,7 @@ class Part extends WidgetType {
  * The cursor on the lines from `from` to `to`. The selection starts at the lines' smallest indent,
  * so it reads as one shape, and skips blank lines; only blank lines draw nothing.
  *
- *   "    if a:\n      b" → selected from column 4 on both lines, the caret at the first's column 4
+ *   "    if a:\n      b" → selected from column 4 on both lines
  */
 function cursorOn(doc: Text, range: { from: number; to: number }, name: string): DecorationSet {
 	const first = doc.lineAt(range.from).number;
@@ -85,13 +83,7 @@ function cursorOn(doc: Text, range: { from: number; to: number }, name: string):
 		return mark.range(line.from + indent, line.to);
 	});
 	return Decoration.set(
-		[
-			Decoration.widget({ widget: new Part("cm-interviewer-caret", ""), side: -1 }).range(
-				head.from + indent,
-			),
-			...selected,
-			Decoration.widget({ widget: new Part("cm-interviewer-name", name), side: 1 }).range(head.to),
-		],
+		[...selected, Decoration.widget({ widget: new Name(name), side: 1 }).range(head.to)],
 		true,
 	);
 }
@@ -114,7 +106,7 @@ export function highlighting(state: EditorState, lines: Highlight, name: string)
 	return { effects: [drawn, EditorView.scrollIntoView(from, { y: "nearest" })] };
 }
 
-/** Whether `changes` edit the selected code; the caret and name, which take no room, never count. */
+/** Whether `changes` edit the selected code; the name, which takes no room, never counts. */
 function editsSelection(cursor: DecorationSet, changes: ChangeSet): boolean {
 	let edited = false;
 	cursor.between(0, changes.length, (from, to) => {

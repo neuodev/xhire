@@ -101,14 +101,6 @@ const LOOK = EditorView.theme({
 	},
 	".cm-interviewer-first": { borderStartStartRadius: "6px", borderStartEndRadius: "6px" },
 	".cm-interviewer-last": { borderEndStartRadius: "6px", borderEndEndRadius: "6px" },
-	".cm-interviewer-caret": {
-		display: "inline-block",
-		width: "2px",
-		height: "1lh",
-		marginInlineStart: "-2px",
-		verticalAlign: "top",
-		backgroundColor: "var(--interviewer)",
-	},
 	".cm-interviewer-name": {
 		display: "inline-block",
 		marginBlockStart: "1px",

@@ -57,26 +57,23 @@ function selected(state: EditorState): string[] {
 		.map((piece) => state.sliceDoc(piece.from, piece.to));
 }
 
-/** The caret's and name's elements, in order. */
-function parts(state: EditorState): HTMLElement[] {
+/** The name's element, when drawn. */
+function names(state: EditorState): HTMLElement[] {
 	return pieces(state)
 		.map((piece): WidgetType | undefined => piece.value.spec.widget)
 		.flatMap((widget) => (widget === undefined ? [] : [widget.toDOM(new EditorView())]));
 }
 
 describe("highlighting", () => {
-	it("selects the lines from their smallest indent, with the caret and name on the first", () => {
+	it("selects the lines from their smallest indent, with the name on the first", () => {
 		const state = highlight(editing(), 7, 8);
 		const line = state.doc.line(7);
 
 		expect(selected(state)).toEqual(["if need in seen:", "  return [seen[need], i]"]);
 		expect(pieces(state).at(0)?.from).toBe(line.from + 4);
-		expect(pieces(state).at(2)?.from).toBe(line.to);
-		expect(parts(state).map((part) => part.textContent)).toEqual(["", "Xhire"]);
-		expect(parts(state).map((part) => part.className)).toEqual([
-			"cm-interviewer-caret",
-			"cm-interviewer-name",
-		]);
+		expect(pieces(state).at(1)?.from).toBe(line.to);
+		expect(names(state).map((name) => name.textContent)).toEqual(["Xhire"]);
+		expect(names(state).map((name) => name.className)).toEqual(["cm-interviewer-name"]);
 	});
 
 	it("rounds the shape at its first and last lines, a single line at both", () => {
@@ -155,14 +152,11 @@ describe("the cursor as the code changes", () => {
 		expect(state.doc.lineAt(pieces(state).at(0)?.from ?? 0).number).toBe(8);
 	});
 
-	it("clears all of the selection, and keeps the caret, when the candidate edits part of it", () => {
+	it("clears all of the selection, and keeps the name, when the candidate edits part of it", () => {
 		const state = highlight(editing(), 7, 8);
 		const edited = state.update({ changes: { from: state.doc.line(8).to, insert: "x" } }).state;
 		expect(selected(edited)).toEqual([]);
-		expect(parts(edited).map((part) => part.className)).toEqual([
-			"cm-interviewer-caret",
-			"cm-interviewer-name",
-		]);
+		expect(names(edited).map((name) => name.textContent)).toEqual(["Xhire"]);
 	});
 
 	it("keeps the selection when the candidate edits only the indent before it", () => {
