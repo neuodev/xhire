@@ -98,7 +98,8 @@ const rules = section({
 		- Use note sparingly, for what whoever judges the interview should not miss: a claim to check,
 		  a contradiction, a strong or a weak moment. Never mention it.
 		- Call the tools silently. Never say what you are about to do, such as ending the interview:
-		  just do it. When a tool returns an error, do what it says without telling the candidate.
+		  just do it. When a tool refuses or returns an error, do what it says without telling the
+		  candidate.
 	`,
 });
 

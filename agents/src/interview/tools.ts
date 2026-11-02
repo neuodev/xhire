@@ -34,7 +34,10 @@ import { workflows } from "@/workflows";
  * the answer and lists what it heard, then decides, then checks itself; our code reads the check
  * back, and measures against the clock and the plan what the model cannot be trusted to: the
  * plan's order (`startRefusal`), and when a question or the interview may end (`finishRefusal`,
- * `endRefusal`). A refusal is an error the model reads, and acts on.
+ * `endRefusal`). A refusal is the tool's answer (`{ refused }`), which the model reads and acts on,
+ * not a thrown error: it is the interview going as planned, and LiveKit logs whatever a tool throws
+ * as an ERROR. What is thrown is what should not happen: a question that is not the interview's, or
+ * one that did not end up as it was marked.
  */
 
 /** The interview the call holds, the room the candidate's call is in, and the call's clock. */
@@ -254,13 +257,13 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 		llm.tool({
 			name: "start-question",
 			description:
-				"Mark a question as being asked, just before you ask it, once every question before it is done or skipped. Returns where it stands.",
+				"Mark a question as being asked, just before you ask it, once every question before it is done or skipped. Returns where it stands, or why it refused.",
 			parameters: QuestionInput,
 			execute: async ({ questionId }) => {
 				const sections = await models.interviews.sections(interviewId);
 				findQuestion(sections, questionId);
 				const refused = startRefusal(sections, questionId);
-				if (refused !== null) throw new llm.ToolError(refused);
+				if (refused !== null) return { refused };
 				await models.interviews.startQuestion({ interviewId, questionId, startedAt: Date.now() });
 				return marked(scope, { questionId, wanted: "in-progress" });
 			},
@@ -268,7 +271,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 		llm.tool({
 			name: "finish-question",
 			description:
-				"Finish the question you were on: done once the candidate has answered it, or skipped when you move on without it. Recap what you heard first. Do it before starting the next question. Returns where it stands.",
+				"Finish the question you were on: done once the candidate has answered it, or skipped when you move on without it. Recap what you heard first. Do it before starting the next question. Returns where it stands, or why it refused.",
 			parameters: FinishInput,
 			execute: async ({ questionId, recap, heard, status, checks }) => {
 				const now = Date.now();
@@ -276,7 +279,7 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 				const question = findQuestion(sections, questionId);
 				const failed = failedChecks(checks);
 				const refused = finishRefusal({ question, status, failed, left: clock.left(), now });
-				if (refused !== null) throw new llm.ToolError(refused);
+				if (refused !== null) return { refused };
 				await models.interviews.finishQuestion({
 					interviewId,
 					questionId,
@@ -307,12 +310,12 @@ export function interviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
 		llm.tool({
 			name: "end-interview",
 			description:
-				"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it.",
+				"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it, unless it returns why it refused.",
 			parameters: EndInput,
 			execute: async ({ reason }, { ctx }) => {
 				const sections = await models.interviews.sections(interviewId);
 				const refused = endRefusal({ reason, sections, left: clock.left() });
-				if (refused !== null) throw new llm.ToolError(refused);
+				if (refused !== null) return { refused };
 				await workflows().application.signal(applicationId, "interview-ended", {
 					interviewId,
 					reason,
