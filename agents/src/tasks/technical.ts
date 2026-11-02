@@ -1,7 +1,9 @@
-import { prompt, section, type TaskMetadata } from "@xhire/common";
+import { prompt, section, type TaskMetadata, TECHNICAL_MINUTES } from "@xhire/common";
 
 import { models } from "@/database";
+import { buildClock } from "@/interview/clock";
 import { buildHighlightCodeTool, buildReadSolutionTool, loadLiveCode } from "@/interview/code";
+import { syncClock } from "@/interview/pacing";
 import { loadRepository } from "@/interview/repository";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
@@ -80,7 +82,10 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 			opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, open the interview as step 1 of "How the interview goes" says.`,
 			tools: [buildReadSolutionTool(code), buildHighlightCodeTool(code, ctx.room)],
 			readContext: () => code.readChangeNote() ?? CODE_UNCHANGED,
-			onStart: (session) => pauseWithoutCamera(ctx.room, session),
+			onStart(session) {
+				pauseWithoutCamera(ctx.room, session);
+				syncClock(ctx, buildClock({ minutes: TECHNICAL_MINUTES, spent: 0, openedAt: Date.now() }));
+			},
 		};
 	},
 };
