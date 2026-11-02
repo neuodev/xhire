@@ -381,7 +381,7 @@ export type Tables = {
 		 * "screening-interview", the agent's "agent-turn".
 		 */
 		task: string;
-		/** "cloudflare", which runs Clef, "anthropic", which runs Claude, or "elevenlabs". */
+		/** "cloudflare", which runs Clef, "anthropic", which runs Claude, "elevenlabs", or "google". */
 		provider: ModelUsage["provider"];
 		/** The model, by the name we call it: "clef", "elevenlabs/eleven-v4-turbo". */
 		model: string;

@@ -18,6 +18,38 @@ export function storedVoice(id: string | null): VoiceOption {
 }
 
 /**
+ * What choosing a model picks without listing its voices: the voice already picked, while it is
+ * this model's; else the model's first, which is its default. Null-safe for a model with no options:
+ *   picked gemini-3.8-live-kore, gemini-3.8-live's options → gemini-3.8-live-kore
+ *   picked realtime-cedar, gemini-3.8-live's options       → gemini-3.8-live-puck
+ *   picked realtime-cedar, no options                      → undefined
+ */
+export function modelVoice(
+	options: readonly VoiceOption[],
+	voice: VoiceOption,
+): VoiceOption | undefined {
+	const current = options.find((option) => option.id === voice.id);
+	if (current !== undefined) return current;
+	return options.at(0);
+}
+
+/**
+ * The model's option with this voice and thinking, as the palette's panel marks them; undefined for a
+ * pair it does not offer:
+ *   puck, low  on gemini-3.8-live-extended-thinking → gemini-3.8-live-extended-thinking-puck-low
+ *   puck, null on gemini-3.8-live                   → gemini-3.8-live-puck
+ *   puck, low  on gemini-3.8-live                   → undefined
+ */
+export function markedVoice(
+	options: readonly VoiceOption[],
+	marked: { voice: string; thinking: string | null },
+): VoiceOption | undefined {
+	return options.find(
+		(option) => option.voice?.name === marked.voice && option.thinking === marked.thinking,
+	);
+}
+
+/**
  * The setup a call runs on and how to pick another, kept in the browser. It starts on the default,
  * as the server renders, and reads the browser once mounted, before anyone can join. Outside
  * development nothing is ever picked, as there is no palette, and the server ignores it

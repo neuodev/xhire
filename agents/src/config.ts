@@ -65,6 +65,14 @@ export const config = {
 	),
 
 	/**
+	 * Google's Gemini API, for a call on a Gemini Live model, Gemini 3.5 Transcribe or Gemini's
+	 * text-to-speech; read only when one runs.
+	 */
+	gemini: once(() =>
+		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.GEMINI_API_KEY }),
+	),
+
+	/**
 	 * The bucket web keeps its files in, over R2's S3 API, where each call's Claude requests and
 	 * transcript are archived (archive.ts): r2dev locally (http://localhost:9100, any keys), as the
 	 * engine reaches it; R2's own endpoint in production, with an R2 API token's S3 keys.

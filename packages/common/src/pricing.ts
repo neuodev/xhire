@@ -5,21 +5,25 @@ import type { LlmModel, SttModel, TtsModel } from "@/voice";
  * the agent record each request's cost with, and web's cost simulator (web/src/cost) estimates
  * with. Every price is in US dollars, as the provider bills it: per million tokens for the
  * models that read and write text, per minute of audio for speech-to-text, per 1,000 characters
- * for text-to-speech. Re-check each source before relying on a figure: model prices move fast.
- * A price marked `assumed` was not published; it is our best guess.
+ * or per million tokens for text-to-speech. Re-check each source before relying on a figure: model
+ * prices move fast.
+ *
+ * Each model says how it truly bills (Pricing); pricesFor turns that into the flat prices a request
+ * pays (Prices), which costOf reads and a row of usage keeps.
  */
 
 /** Who serves a model, and bills us for it. */
-export const PROVIDERS = ["cloudflare", "anthropic", "elevenlabs"] as const;
+export const PROVIDERS = ["cloudflare", "anthropic", "elevenlabs", "google"] as const;
 
 export type Provider = (typeof PROVIDERS)[number];
 
 /**
- * What a model costs, in USD, each by what it bills; a model bills a few of them, the rest
- * are 0:
+ * What one request pays, in USD, each by what it bills; a model bills a few of them, the rest are
+ * 0 (pricesFor):
  *
  *   input       per million tokens we send that are not read from a prompt cache
- *   output      per million tokens the model writes; thinking tokens are billed as output too
+ *   output      per million tokens the model writes; thinking tokens are billed as output too, and
+ *               so are the audio tokens Gemini's text-to-speech speaks
  *   cacheWrite  per million tokens written into the cache the first time a prefix is sent
  *   cacheRead   per million tokens served from the cache on later requests with the same prefix
  *   audio       per minute of audio speech-to-text listens to, silences included
@@ -34,17 +38,51 @@ export type Prices = {
 	characters: number;
 };
 
-/** A model's provider and its prices. */
-type Priced = { provider: Provider; prices: Prices };
+/** What a model that reads and writes text costs, in USD per million tokens. */
+type TokenRates = { input: number; output: number; cacheWrite: number; cacheRead: number };
 
-/** A model that bills nothing per minute of audio or per character: one that reads text. */
-const TEXT_ONLY = { audio: 0, characters: 0 } as const;
-
-/** A model that bills no tokens: one that listens or speaks. */
-const NO_TOKENS = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 } as const;
+/** A model's rates for a request whose prompt is over `over` tokens, up to the next tier's. */
+type TokenTier = { over: number; rates: TokenRates };
 
 /**
- * The models, by the name we call them: their provider and their prices. Every voice model a
+ * How a model truly bills:
+ *
+ *   tokens        per million tokens, at the rates of the tier its prompt falls in
+ *   audio         per minute of audio it listens to
+ *   audio-tokens  per million tokens of audio it hears and text it writes back, which Google also
+ *                 gives per minute. A request is charged by the minute: the model reports no token
+ *                 counts, so the minutes are all we can measure.
+ *   characters    per 1,000 characters it speaks
+ */
+type Pricing =
+	| { bills: "tokens"; tiers: readonly [TokenTier, ...TokenTier[]] }
+	| { bills: "audio"; perMinute: number }
+	| {
+			bills: "audio-tokens";
+			tokens: { input: number; output: number };
+			perMinute: { audio: number; text: number };
+	  }
+	| { bills: "characters"; per1k: number };
+
+/**
+ * A model's provider and how it bills, with `next` for a price the provider has already announced:
+ * a request at `from` (ms since the epoch) or later pays that one.
+ */
+type Priced = { provider: Provider; pricing: Pricing; next?: { from: number; pricing: Pricing } };
+
+/** A model with the same token rates whatever the length of its prompt. */
+function flatRates(rates: TokenRates) {
+	return { bills: "tokens", tiers: [{ over: 0, rates }] } as const;
+}
+
+/**
+ * When Google doubles Gemini 3.8's text-to-speech prices: January 1, 2027. Google gives no time zone,
+ * so this takes UTC.
+ */
+const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
+
+/**
+ * The models, by the name we call them: their provider and how they bill. Every voice model a
  * call can run on (voice.ts) has its price here, or the typecheck fails.
  *
  * Clef, Cloudflare's decision models on Workers AI, bill input tokens only: they write no text,
@@ -53,48 +91,146 @@ const NO_TOKENS = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 } as const;
  * dev.classmethod.jp/en/articles/cloudflare-clef-overview, llmreference.com, checked
  * 2026-10-07; confirm on Cloudflare's Workers AI pricing page.
  *
- * Claude, Anthropic's models: source, Anthropic's API pricing, as listed on 2026-10-06. The
- * Batch API halves every price (BATCH_MULTIPLIER).
+ * Claude, Anthropic's models: source, platform.claude.com/docs/en/about-claude/pricing, checked
+ * 2026-11-02. The Batch API halves every price (BATCH_MULTIPLIER). Haiku 5.5 alone has two tiers,
+ * and a request over 100,000 prompt tokens pays the higher prices on all of it.
  *
  * ElevenLabs, a call's ears and voice; source, elevenlabs.io/pricing/api:
  * - elevenlabs/scribe-v2-realtime: $0.39 an hour on every plan, so $0.39 / 60 = $0.0065 a
  *   minute. Keyterm prompting would add $0.08 an hour; we send no keyterms. Checked 2026-10-31.
  * - elevenlabs/eleven-v4-turbo: $0.04 per 1,000 characters on every plan; its $0.011 launch
  *   price ended on 2026-10-12. Checked 2026-10-15.
+ *
+ * Google, a call's ears and voice; source, ai.google.dev/gemini-api/docs/pricing:
+ * - google/gemini-3.5-transcribe-live: billed in tokens, $3.50 per million of audio in and $21 per
+ *   million of text out, which Google also gives as $0.005 and $0.004 a minute. Checked 2026-11-02.
+ * - google/gemini-3.8-flash-tts: $0.50 per million tokens of text in and $9 per million of audio
+ *   out, until both double on 2027-01-01. Audio is 25 tokens a second: Google says so, and 5.88 s
+ *   came back as 147 tokens. Checked 2026-11-02.
+ * - google/gemini-3.8-flash-lite-tts: the same, with $6 per million of audio out. Checked 2026-11-02.
  */
 export const MODELS = {
 	clef: {
 		provider: "cloudflare",
-		prices: { input: 0.24, output: 0, cacheWrite: 0, cacheRead: 0, ...TEXT_ONLY },
+		pricing: flatRates({ input: 0.24, output: 0, cacheWrite: 0, cacheRead: 0 }),
 	},
 	"clef-flash": {
 		provider: "cloudflare",
-		prices: { input: 0.09, output: 0, cacheWrite: 0, cacheRead: 0, ...TEXT_ONLY },
+		pricing: flatRates({ input: 0.09, output: 0, cacheWrite: 0, cacheRead: 0 }),
 	},
 	"claude-haiku-5-5": {
 		provider: "anthropic",
-		/** Assumed: Anthropic's usual 1.25x input for cache writes and 0.1x for reads. */
-		prices: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01, ...TEXT_ONLY },
+		pricing: {
+			bills: "tokens",
+			tiers: [
+				{ over: 0, rates: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
+				{ over: 100_000, rates: { input: 0.5, output: 2.5, cacheWrite: 0.625, cacheRead: 0.05 } },
+			],
+		},
 	},
 	"claude-sonnet-5-5": {
 		provider: "anthropic",
-		prices: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2, ...TEXT_ONLY },
+		pricing: flatRates({ input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 }),
 	},
 	"claude-opus-5-5": {
 		provider: "anthropic",
-		prices: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2, ...TEXT_ONLY },
+		pricing: flatRates({ input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }),
 	},
 	"elevenlabs/scribe-v2-realtime": {
 		provider: "elevenlabs",
-		prices: { ...NO_TOKENS, audio: 0.39 / 60, characters: 0 },
+		pricing: { bills: "audio", perMinute: 0.39 / 60 },
 	},
 	"elevenlabs/eleven-v4-turbo": {
 		provider: "elevenlabs",
-		prices: { ...NO_TOKENS, audio: 0, characters: 0.04 },
+		pricing: { bills: "characters", per1k: 0.04 },
+	},
+	"google/gemini-3.5-transcribe-live": {
+		provider: "google",
+		pricing: {
+			bills: "audio-tokens",
+			tokens: { input: 3.5, output: 21 },
+			perMinute: { audio: 0.005, text: 0.004 },
+		},
+	},
+	"google/gemini-3.8-flash-tts": {
+		provider: "google",
+		pricing: flatRates({ input: 0.5, output: 9, cacheWrite: 0, cacheRead: 0 }),
+		next: {
+			from: GEMINI_SPEECH_RAISE,
+			pricing: flatRates({ input: 1, output: 18, cacheWrite: 0, cacheRead: 0 }),
+		},
+	},
+	"google/gemini-3.8-flash-lite-tts": {
+		provider: "google",
+		pricing: flatRates({ input: 0.5, output: 6, cacheWrite: 0, cacheRead: 0 }),
+		next: {
+			from: GEMINI_SPEECH_RAISE,
+			pricing: flatRates({ input: 1, output: 12, cacheWrite: 0, cacheRead: 0 }),
+		},
 	},
 } as const satisfies Record<string, Priced> & Record<SttModel | LlmModel | TtsModel, Priced>;
 
 export type Model = keyof typeof MODELS;
+
+/** No token billed: what a model that listens or speaks pays for tokens. */
+const NO_TOKENS: TokenRates = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+
+/**
+ * The rates of the tier a prompt falls in: the last one it is over, or else the first.
+ *   Haiku, 100,000 prompt tokens → the first; 100,001 → the second
+ */
+function tierRates(tiers: readonly [TokenTier, ...TokenTier[]], prompt: number): TokenRates {
+	const [first, ...others] = tiers;
+	return others.reduce((chosen, tier) => (prompt > tier.over ? tier : chosen), first).rates;
+}
+
+/**
+ * A request's whole prompt, as Anthropic reads it to pick a tier, cached or not:
+ *   1,000 input, 2,000 written to the cache, 9,000 read from it → 12,000
+ */
+function promptOf(tokens: Tokens): number {
+	return tokens.inputTokens + tokens.cacheWriteTokens + tokens.cacheReadTokens;
+}
+
+/**
+ * How a model bills at a time: `next` from its date on. With no time, as for an estimate, `next`
+ * too, as what is already announced is what calls will go on paying:
+ *   google/gemini-3.8-flash-tts, 2026-12-31 → audio out at $9
+ *   google/gemini-3.8-flash-tts, 2027-01-01 → audio out at $18
+ *   google/gemini-3.8-flash-tts, no time    → audio out at $18
+ */
+function pricingAt(priced: Priced, at: number | undefined): Pricing {
+	if (priced.next === undefined) return priced.pricing;
+	if (at !== undefined && at < priced.next.from) return priced.pricing;
+	return priced.next.pricing;
+}
+
+/**
+ * What a request to `model` pays per unit, flat, by how the model bills, what the request used and
+ * when it was sent (`at`, in ms since the epoch). Without `tokens`, as for an estimate, the prices of
+ * a short prompt; without `at`, the last price announced (pricingAt):
+ *
+ *   claude-haiku-5-5, 12,000 prompt tokens   → input $0.10, output $0.50, cache $0.125 and $0.01
+ *   claude-haiku-5-5, 150,000 prompt tokens  → input $0.50, output $2.50, cache $0.625 and $0.05
+ *   elevenlabs/scribe-v2-realtime            → audio $0.39 / 60 = $0.0065 a minute
+ *   google/gemini-3.5-transcribe-live        → audio $0.005 + $0.004 = $0.009 a minute
+ *   elevenlabs/eleven-v4-turbo               → characters $0.04 per 1,000
+ *   google/gemini-3.8-flash-tts, 2026-11-02  → input $0.50, output $9
+ */
+export function pricesFor(
+	model: Model,
+	{ tokens, at }: { tokens?: Tokens; at?: number } = {},
+): Prices {
+	const pricing = pricingAt(MODELS[model], at);
+	if (pricing.bills === "tokens") {
+		const prompt = tokens === undefined ? 0 : promptOf(tokens);
+		return { ...tierRates(pricing.tiers, prompt), audio: 0, characters: 0 };
+	}
+	if (pricing.bills === "audio") return { ...NO_TOKENS, audio: pricing.perMinute, characters: 0 };
+	if (pricing.bills === "audio-tokens")
+		return { ...NO_TOKENS, audio: pricing.perMinute.audio + pricing.perMinute.text, characters: 0 };
+	return { ...NO_TOKENS, audio: 0, characters: pricing.per1k };
+}
 
 /** Fraction of the price left after Anthropic's Batch API discount. */
 export const BATCH_MULTIPLIER = 0.5;
@@ -147,6 +283,8 @@ export function textOnly(tokens: Tokens): Used {
  *     → 90,000 / 60,000 × 0.0065 = $0.00975
  *   250 characters from elevenlabs/eleven-v4-turbo, at $0.04 per 1,000
  *     → 250 / 1,000 × 0.04 = $0.01
+ *   28 tokens of text and 147 of audio from google/gemini-3.8-flash-tts, at $0.50 and $9
+ *     → (28 × 0.5 + 147 × 9) / 1,000,000 = $0.001337
  */
 export function costOf(used: Used, prices: Prices, mode: RequestMode): number {
 	const listed = tokensCost(used, prices) + mediaCost(used, prices);

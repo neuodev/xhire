@@ -82,7 +82,7 @@ The local environment's keys to outside services, by workspace:
 | Workspace | Settings                                                         |
 | --------- | ---------------------------------------------------------------- |
 | web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `MANAGEMENT_ORG_ID`, `GITHUB_TOKEN` |
-| agents    | `ANTHROPIC_API_KEY`, `ELEVEN_API_KEY`, `OPENAI_API_KEY`          |
+| agents    | `ANTHROPIC_API_KEY`, `ELEVEN_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` |
 | engine    | `CLOUDFLARE_API_TOKEN`, `ANTHROPIC_API_KEY`, `CLERK_SECRET_KEY`, `APIFY_TOKEN`, `GITHUB_TOKEN` |
 
 `./start.sh` warns about each one still empty after the pull. A workspace starts without them

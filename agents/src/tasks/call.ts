@@ -17,8 +17,8 @@ export const LANGUAGES = { ar: "Arabic", en: "English" } as const satisfies Reco
  * Everything the agent writes is spoken aloud, by ElevenLabs' Eleven v4 Turbo (main.ts), which
  * takes no SSML but acts on audio tags in square brackets ([laughs], [pause]) and never says them.
  * The agent may use one where a person would; the candidate's call shows its words without them
- * (web, components/call/transcript.tsx). A call on OpenAI's Realtime or Live model has no such
- * voice, and would say a tag aloud, so `{tags}` forbids them there (usesAudioTags).
+ * (web, components/call/transcript.tsx). A call on OpenAI's Realtime or Live model or a Gemini Live
+ * model has no such voice, and would say a tag aloud, so `{tags}` forbids them there (usesAudioTags).
  */
 export const speech = section({
 	title: "Output rules",

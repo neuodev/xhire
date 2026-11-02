@@ -3,14 +3,29 @@ import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { migratedFile, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { MODELS, type OrgId, OrgIdSchema, VOICE_MODELS } from "@xhire/common";
+import { type OrgId, OrgIdSchema, pricesFor, type VoiceModels } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { type Charged, callUsage, chargedTo, usageRow } from "@/usage";
+import {
+	type Charged,
+	type ClaudeUsage,
+	callUsage,
+	chargedTo,
+	type SpeechUsage,
+	type UsageReport,
+	usageRow,
+} from "@/usage";
 
 /** The database every test here reads and writes: one migrated file, made once. */
 const FILE = migratedFile();
+
+/** A call on the models that bill each way: by the minute, by the token and by the character. */
+const ELEVEN_MODELS = {
+	stt: "elevenlabs/scribe-v2-realtime",
+	llm: "claude-haiku-5-5",
+	tts: "elevenlabs/eleven-v4-turbo",
+} as const satisfies VoiceModels;
 
 /** An organisation, job and application to charge, not in the database. */
 const CHARGED: Charged = {
@@ -33,21 +48,33 @@ const heard: metrics.STTMetrics = {
 	streamed: true,
 };
 
-/** Claude's answer to one request: 12,000 tokens read, 9,000 from the cache, 2,000 into it. */
-const answered: metrics.LLMMetrics = {
+/** Anthropic's report of one request: 1,000 tokens at full price, 9,000 from the cache, 2,000 into it. */
+const answered: ClaudeUsage = {
+	type: "claude_usage",
+	timestamp: AT,
+	tokens: {
+		inputTokens: 1_000,
+		outputTokens: 300,
+		cacheWriteTokens: 2_000,
+		cacheReadTokens: 9_000,
+	},
+};
+
+/** LiveKit's report of a cancelled request, which says it used nothing. */
+const cancelled: metrics.LLMMetrics = {
 	type: "llm_metrics",
 	label: "anthropic.LLM",
-	requestId: "llm-1",
+	requestId: "",
 	timestamp: AT,
 	durationMs: 900,
-	ttftMs: 400,
-	cancelled: false,
-	completionTokens: 300,
-	promptTokens: 12_000,
-	promptCachedTokens: 9_000,
-	cacheCreationTokens: 2_000,
-	totalTokens: 12_300,
-	tokensPerSecond: 333,
+	ttftMs: -1,
+	cancelled: true,
+	completionTokens: 0,
+	promptTokens: 0,
+	promptCachedTokens: 0,
+	cacheCreationTokens: 0,
+	totalTokens: 0,
+	tokensPerSecond: 0,
 };
 
 /** Text-to-speech's report of one reply of 250 characters. */
@@ -84,7 +111,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: heard,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		// 5,000 / 60,000 × $0.39 / 60 = $0.000542
@@ -120,11 +147,10 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "technical-interview",
 			metric: answered,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
-		const prices = MODELS["claude-haiku-5-5"].prices;
+		const prices = pricesFor("claude-haiku-5-5");
 
-		// 12,000 − 9,000 − 2,000 = 1,000 input tokens at full price.
 		expect(row).toMatchObject({
 			task: "technical-interview",
 			provider: "anthropic",
@@ -142,17 +168,35 @@ describe("usageRow", () => {
 		expect(row?.costUsd).toBeCloseTo(0.00059, 12);
 	});
 
-	it("takes a request whose provider reports no cache writes as writing none", () => {
-		const { cacheCreationTokens: _, ...unreported } = answered;
+	it("has no row for LiveKit's metric of Claude, which Anthropic's report replaces", () => {
+		expect(
+			usageRow({
+				charged: CHARGED,
+				task: "screening-interview",
+				metric: cancelled,
+				models: ELEVEN_MODELS,
+			}),
+		).toBeNull();
+	});
+
+	it("charges a long prompt on Haiku at its higher prices, cached tokens counted", () => {
 		const row = usageRow({
 			charged: CHARGED,
 			task: "screening-interview",
-			metric: unreported,
-			models: VOICE_MODELS,
+			metric: {
+				...answered,
+				tokens: {
+					inputTokens: 1,
+					outputTokens: 0,
+					cacheWriteTokens: 0,
+					cacheReadTokens: 100_000,
+				},
+			},
+			models: ELEVEN_MODELS,
 		});
 
-		// 12,000 − 9,000 − 0 = 3,000 input tokens.
-		expect(row).toMatchObject({ inputTokens: 3_000, cacheWriteTokens: 0 });
+		// 1 + 100,000 = 100,001 prompt tokens, over the 100,000 where the higher prices start.
+		expect(row).toMatchObject({ inputPrice: 0.5, cacheReadPrice: 0.05, outputPrice: 2.5 });
 	});
 
 	it("charges Claude as the model the call runs on, at its prices", () => {
@@ -160,12 +204,12 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: answered,
-			models: { ...VOICE_MODELS, llm: "claude-sonnet-5-5" },
+			models: { ...ELEVEN_MODELS, llm: "claude-sonnet-5-5" },
 		});
 
 		expect(row).toMatchObject({
 			model: "claude-sonnet-5-5",
-			inputPrice: MODELS["claude-sonnet-5-5"].prices.input,
+			inputPrice: pricesFor("claude-sonnet-5-5").input,
 		});
 	});
 
@@ -174,7 +218,7 @@ describe("usageRow", () => {
 			charged: CHARGED,
 			task: "screening-interview",
 			metric: said,
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		// 250 / 1,000 × $0.04 = $0.01
@@ -188,13 +232,52 @@ describe("usageRow", () => {
 		expect(row?.costUsd).toBeCloseTo(0.01, 12);
 	});
 
+	describe("on Gemini's text-to-speech, which bills tokens", () => {
+		const models = { ...ELEVEN_MODELS, tts: "google/gemini-3.8-flash-tts" } as const;
+		/** Google's report of one sentence: 28 tokens of text, 147 of audio. */
+		const spoken = (timestamp: number): SpeechUsage => ({
+			type: "speech_usage",
+			timestamp,
+			tokens: { inputTokens: 28, outputTokens: 147, cacheWriteTokens: 0, cacheReadTokens: 0 },
+		});
+		const rowOf = (metric: UsageReport) =>
+			usageRow({ charged: CHARGED, task: "screening-interview", metric, models });
+
+		it("charges the tokens Google reports, at the price of the day", () => {
+			// (28 × $0.50 + 147 × $9) / 1,000,000 = $0.001337
+			expect(rowOf(spoken(Date.UTC(2026, 10, 2)))).toMatchObject({
+				provider: "google",
+				model: "google/gemini-3.8-flash-tts",
+				inputTokens: 28,
+				outputTokens: 147,
+				inputPrice: 0.5,
+				outputPrice: 9,
+				characters: 0,
+				costUsd: expect.closeTo(0.001337, 12),
+			});
+		});
+
+		it("charges a sentence after the price rise at the new price", () => {
+			// (28 × $1 + 147 × $18) / 1,000,000 = $0.002674
+			expect(rowOf(spoken(Date.UTC(2027, 0, 1)))).toMatchObject({
+				inputPrice: 1,
+				outputPrice: 18,
+				costUsd: expect.closeTo(0.002674, 12),
+			});
+		});
+
+		it("has no row for LiveKit's metric, which would count the sentence again", () => {
+			expect(rowOf(said)).toBeNull();
+		});
+	});
+
 	it("has no row for a metric of no model we pay for", () => {
 		expect(
 			usageRow({
 				charged: CHARGED,
 				task: "screening-interview",
 				metric: turned,
-				models: VOICE_MODELS,
+				models: ELEVEN_MODELS,
 			}),
 		).toBeNull();
 	});
@@ -233,7 +316,7 @@ describe("callUsage", () => {
 		const seeded = seededApplication(FILE);
 		const { ctx, later } = job({ name: "screening-interview-1", people: [] });
 		const charged = await chargedTo(seeded.applicationId);
-		const usage = callUsage({ ctx, charged, task: "screening-interview", models: VOICE_MODELS });
+		const usage = callUsage({ ctx, charged, task: "screening-interview", models: ELEVEN_MODELS });
 
 		usage(heard);
 		usage(turned);
@@ -260,7 +343,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...charged, jobId },
 			task: "screening-interview",
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		usage(said);
@@ -284,7 +367,7 @@ describe("callUsage", () => {
 			ctx,
 			charged: { ...CHARGED, orgId },
 			task: "screening-interview",
-			models: VOICE_MODELS,
+			models: ELEVEN_MODELS,
 		});
 
 		usage(said);

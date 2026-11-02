@@ -33,6 +33,7 @@ allowedDeprecatedVersions:
 # optional packages), and onnxruntime-node (via Silero VAD) ships its CPU binaries, so its
 # script would only download the CUDA ones we do not use.
 allowBuilds:
+  '@google/genai': true
   '@livekit/local-inference': false
   '@parcel/watcher': true
   '@swc/core': true

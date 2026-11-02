@@ -1,4 +1,4 @@
-import { BATCH_MULTIPLIER, MODELS } from "@xhire/common";
+import { BATCH_MULTIPLIER, pricesFor } from "@xhire/common";
 
 /**
  * Vendor prices and the exchange rate: the only numbers here that come from outside. The
@@ -33,9 +33,9 @@ export const currency = {
  * instead of seconds.
  */
 export const claude = {
-	"claude-haiku-5-5": MODELS["claude-haiku-5-5"].prices,
-	"claude-sonnet-5-5": MODELS["claude-sonnet-5-5"].prices,
-	"claude-opus-5-5": MODELS["claude-opus-5-5"].prices,
+	"claude-haiku-5-5": pricesFor("claude-haiku-5-5"),
+	"claude-sonnet-5-5": pricesFor("claude-sonnet-5-5"),
+	"claude-opus-5-5": pricesFor("claude-opus-5-5"),
 };
 
 export type ClaudeModel = keyof typeof claude;
@@ -51,8 +51,8 @@ export const batchMultiplier = BATCH_MULTIPLIER;
  * shared across the account; we ignore it.
  */
 export const clef = {
-	clef: MODELS.clef.prices,
-	"clef-flash": MODELS["clef-flash"].prices,
+	clef: pricesFor("clef"),
+	"clef-flash": pricesFor("clef-flash"),
 };
 
 export type ClefModel = keyof typeof clef;
@@ -116,9 +116,31 @@ export const monthly = {
  */
 export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
 	"elevenlabs/scribe-v2-realtime": {
-		usdPerMinute: MODELS["elevenlabs/scribe-v2-realtime"].prices.audio,
+		usdPerMinute: pricesFor("elevenlabs/scribe-v2-realtime").audio,
+	},
+	"google/gemini-3.5-transcribe-live": {
+		usdPerMinute: pricesFor("google/gemini-3.5-transcribe-live").audio,
 	},
 };
+
+/**
+ * What Gemini's text-to-speech uses to speak 1,000 characters, which it bills in tokens: tokens of
+ * text in, and tokens of audio out. Measured on four Egyptian Arabic interview questions on
+ * gemini-3.8-flash-tts, 2026-11-02: 249 characters took 98 tokens of text and 461 of audio.
+ *   98 / 249 × 1,000 = 394, 461 / 249 × 1,000 = 1,851
+ */
+const geminiSpeech = { textTokens: 394, audioTokens: 1_851 };
+
+/**
+ * A model that bills speech in tokens, in USD per 1,000 characters, at its last price announced:
+ *   google/gemini-3.8-flash-tts at $1 and $18 → (394 × 1 + 1,851 × 18) / 1,000,000 = $0.0337
+ */
+function usdPer1kSpoken(model: "google/gemini-3.8-flash-tts" | "google/gemini-3.8-flash-lite-tts") {
+	const prices = pricesFor(model);
+	return (
+		(geminiSpeech.textTokens * prices.input + geminiSpeech.audioTokens * prices.output) / 1_000_000
+	);
+}
 
 /**
  * Text-to-speech, one rate per TTS_MODELS id in @xhire/common, in USD per 1,000 characters
@@ -126,7 +148,13 @@ export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
  */
 export const textToSpeech: Record<TtsModel, { usdPer1000Characters: number }> = {
 	"elevenlabs/eleven-v4-turbo": {
-		usdPer1000Characters: MODELS["elevenlabs/eleven-v4-turbo"].prices.characters,
+		usdPer1000Characters: pricesFor("elevenlabs/eleven-v4-turbo").characters,
+	},
+	"google/gemini-3.8-flash-tts": {
+		usdPer1000Characters: usdPer1kSpoken("google/gemini-3.8-flash-tts"),
+	},
+	"google/gemini-3.8-flash-lite-tts": {
+		usdPer1000Characters: usdPer1kSpoken("google/gemini-3.8-flash-lite-tts"),
 	},
 };
 
