@@ -474,6 +474,10 @@ export type Tables = {
 		followUps: string;
 		/** What a strong answer shows, never said aloud, as followUps: ["Concrete numbers"]. */
 		listenFor: string;
+		/** The lines it highlights, as JSON: {"path":"src/a.ts","from":1,"to":3}; null for none. */
+		code: string | null;
+		/** What the answer is judged against, never said aloud; null for nothing to weigh against. */
+		truth: string | null;
 		/** The agent's one-sentence recap of the answer, or why it skipped it; null until finished. */
 		recap: string | null;
 		/** Whether it showed each listenFor point: [{"point":"…","shown":true}]; null until finished. */

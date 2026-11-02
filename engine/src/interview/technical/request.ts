@@ -1,11 +1,15 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import type { FailedCheck, Tokens } from "@xhire/common";
 
 import { answerOf, type ClaudeRequest, outputFormat } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
 import { PLAN_MODEL } from "@/interview/plan";
 import { revision } from "@/interview/prompt";
-import { findBrokenRules, type Plan, PlanSchema } from "@/interview/technical/plan";
+import {
+	type Feedback,
+	findBrokenRules,
+	type PlanAnswer,
+	PlanSchema,
+} from "@/interview/technical/plan";
 import { instructions } from "@/interview/technical/prompt";
 
 /**
@@ -28,15 +32,6 @@ const PLAN_EFFORT = "medium";
 
 /** The format Sonnet answers in, which is also what is kept next to the text it reads. */
 export const PLAN_FORMAT = outputFormat(PlanSchema);
-
-/**
- * What Sonnet is asked again with, when its plan broke a rule: that plan, and the rules it broke with
- * the reason for each (`findBrokenRules`). Null on the first attempt.
- */
-export type Feedback = { plan: Plan; failed: FailedCheck[] } | null;
-
-/** Sonnet's answer, read: the plan, the rules it breaks, and the tokens it took. */
-export type PlanAnswer = { plan: Plan; failed: FailedCheck[]; tokens: Tokens };
 
 /**
  * The conversation so far: the sources, cached as the bulk of the input, and when asked again, the

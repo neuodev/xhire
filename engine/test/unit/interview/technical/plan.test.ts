@@ -3,6 +3,7 @@ import { ASSESSMENT_REVIEW_MINUTES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
+	buildCallSections,
 	findBrokenRules,
 	MAX_ANCHOR_LINES,
 	MUST_MINUTES,
@@ -36,6 +37,74 @@ describe("the plan's timing", () => {
 			"change",
 			"ownership",
 		]);
+	});
+});
+
+describe("buildCallSections", () => {
+	/** Ids in the order asked for: id-0, id-1, … */
+	function buildIdCounter(): () => string {
+		let next = 0;
+		return () => `id-${next++}`;
+	}
+
+	it("gives each section and question its position, each named by `id`", () => {
+		const sections = buildCallSections(buildPlan(), buildIdCounter());
+
+		expect(sections.map(({ name, position }) => [name, position])).toEqual([
+			["assessment-walkthrough", 0],
+			["code-reading", 1],
+			["decisions", 2],
+			["weak-spots", 3],
+			["change", 4],
+			["ownership", 5],
+		]);
+		const ids = sections.flatMap(({ id, questions }) => [
+			id,
+			...questions.map((asked) => asked.id),
+		]);
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	it("carries the lines a question shows, and what they really do, for the agent", () => {
+		const plan = buildPlan({ "weak-spots": { questions: [buildAnchoredQuestion(4)] } });
+
+		const sections = buildCallSections(plan, buildIdCounter());
+
+		const weak = sections.find(({ name }) => name === "weak-spots");
+		expect(weak?.questions).toEqual([
+			{
+				id: expect.any(String),
+				position: 0,
+				question: "What happens to the tokens after an hour with no requests?",
+				priority: "must",
+				minutes: 4,
+				followUps: ["What would you change?"],
+				listenFor: ["Sees that nothing caps the tokens."],
+				code: { path: "src/limiter.ts", from: 1, to: 3 },
+				truth: "Tokens grow by the gap times the rate, with no cap.",
+			},
+		]);
+	});
+
+	it("shows no lines for a question with no anchor", () => {
+		const plan = buildPlan({ ownership: { questions: [buildSpokenQuestion(3)] } });
+
+		const ownership = buildCallSections(plan, buildIdCounter()).find(
+			({ name }) => name === "ownership",
+		);
+
+		expect(ownership?.questions.at(0)).toMatchObject({ code: null, truth: null });
+	});
+
+	it("shows no lines for an anchor it cannot read, which review refuses before this", () => {
+		const question = buildAnchoredQuestion(4, { anchor: "src/limiter.ts:1" });
+		const plan = buildPlan({ "weak-spots": { questions: [question] } });
+
+		const weak = buildCallSections(plan, buildIdCounter()).find(
+			({ name }) => name === "weak-spots",
+		);
+
+		expect(weak?.questions.at(0)?.code).toBeNull();
 	});
 });
 

@@ -7,6 +7,7 @@ import { document } from "@test/cv/fixtures";
 import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
+import { buildPlan, FILES } from "@test/technical";
 import { OrgIdSchema, pricesFor, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
 import type {
 	AssessmentEvaluation,
@@ -37,6 +38,7 @@ import {
 	type PlanAnswer,
 	type StoredPlan,
 } from "@/interview/plan";
+import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import type { ModelRequest } from "@/screening/screened";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
@@ -214,6 +216,16 @@ const REJECTED: PlanAnswer = {
 	tokens: PLAN_TOKENS,
 };
 
+/** Sonnet's answer about the repository, a plan that breaks no rule. */
+const TECHNICAL_KEPT: TechnicalAnswer = { plan: buildPlan(), failed: [], tokens: PLAN_TOKENS };
+
+/** Sonnet's answer about the repository, a plan that shows lines it did not read. */
+const TECHNICAL_REJECTED: TechnicalAnswer = {
+	plan: buildPlan(),
+	failed: [{ key: "anchors", rationale: "src/gone.ts is not in the repository." }],
+	tokens: PLAN_TOKENS,
+};
+
 /** The item the stubbed profile actor returned, whole: kept as it is. */
 const PROFILE_ITEM = { publicIdentifier: "sara-ahmed", followerCount: 812 };
 
@@ -268,6 +280,11 @@ function stub(overrides: Partial<Activities> = {}) {
 		dormant: Parameters<Activities["markAssessmentDormant"]>[0][];
 		evaluations: AssessmentEvaluation[];
 	} = { assigned: [], emails: [], dormant: [], evaluations: [] };
+	const technical: {
+		prompts: { key: string; text: string }[];
+		plans: Parameters<Activities["storeTechnicalPlan"]>[0][];
+		emailed: string[];
+	} = { prompts: [], plans: [], emailed: [] };
 	const activities: Activities = {
 		...real,
 		holdCharge: async (args) => {
@@ -348,6 +365,19 @@ function stub(overrides: Partial<Activities> = {}) {
 		saveEvaluation: async (evaluation) => {
 			assessment.evaluations.push(evaluation);
 		},
+		archiveHead: async () => true,
+		readTechnicalPlanSources: async () => ({ message: PLAN_SOURCES, files: FILES }),
+		storeTechnicalPlanPrompt: async (prompt) => {
+			technical.prompts.push(prompt);
+		},
+		askForTechnicalPlan: async () => ({ kind: "answered", answer: TECHNICAL_KEPT }),
+		collectTechnicalPlan: async () => TECHNICAL_KEPT,
+		storeTechnicalPlan: async (stored) => {
+			technical.plans.push(stored);
+		},
+		sendTechnicalInvitation: async (applicationId) => {
+			technical.emailed.push(applicationId);
+		},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -368,6 +398,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		charges,
 		interviews,
 		assessment,
+		technical,
 		allSaved,
 		paid,
 		invited,
@@ -1564,5 +1595,239 @@ describe("the assessment", () => {
 		});
 
 		expect(calls).not.toContain("assignAssessment");
+	});
+});
+
+/** The candidate moved on to the technical interview, as development's reset starts them there. */
+const RESET_TO_TECHNICAL: Signalled = ["reset", { to: "technical-interview" }];
+
+/** The interview saved for the technical stage; every other one is the screening's. */
+function findSavedTechnical({ interviews }: ReturnType<typeof stub>): NewInterview {
+	const saved = interviews.saved.find(({ kind }) => kind === "technical");
+	if (saved === undefined) throw new Error("the technical interview should be saved");
+	return saved;
+}
+
+/** The charge held for the technical stage. */
+function findTechnicalCharge({ charges }: ReturnType<typeof stub>): Transaction {
+	const [charge] = heldFor(charges, "technical-interview");
+	if (charge === undefined) throw new Error("the technical interview should be charged");
+	return charge;
+}
+
+describe("the technical interview", () => {
+	it("holds its charge, packs HEAD, writes the plan, saves the interview for a week, then emails", async () => {
+		const stubbed = stub();
+		const { activities, calls, charges, technical, usage } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual([
+			"holdCharge",
+			"archiveHead",
+			"loadApplication",
+			"readTechnicalPlanSources",
+			"storeTechnicalPlanPrompt",
+			"askForTechnicalPlan",
+			"recordUsage",
+			"storeTechnicalPlan",
+			"saveInterview",
+			"sendTechnicalInvitation",
+		]);
+		const interview = findSavedTechnical(stubbed);
+		expect(interview.expiresAt).toBe(interview.invitedAt + WEEK_MS);
+		expect(interview.plan).toBe(technical.plans.at(0)?.key);
+		expect(interview.sections.map(({ name }) => name)).toEqual([
+			"assessment-walkthrough",
+			"code-reading",
+			"decisions",
+			"weak-spots",
+			"change",
+			"ownership",
+		]);
+		expect(technical.prompts.at(0)?.text).toBe(PLAN_SOURCES);
+		expect(technical.plans.at(0)?.plan.plan).toEqual(buildPlan());
+		expect(technical.emailed).toHaveLength(1);
+		expect(usage.map(({ task }) => task)).toEqual(["interview-plan"]);
+		expect(findTechnicalCharge(stubbed).status).toBe("pending");
+		expect(charges.settled).toEqual([]);
+		expect(charges.cancelled).toEqual([]);
+	});
+
+	it("moves on only once the assessment is evaluated, and once", async () => {
+		const stubbed = stub();
+		const { activities, calls } = stubbed;
+
+		await run(activities, APPLIED, async (handle) => {
+			await interview(handle, stubbed);
+			await handle.signal("technical-assigned", {});
+			expect(await idle(handle)).toBe(true);
+			expect(calls).not.toContain("archiveHead");
+			await handle.signal("assessment-assigned", {});
+			await idle(handle);
+			await handle.signal("assessment-submitted", {});
+			await idle(handle);
+			await handle.signal("technical-assigned", {});
+			await handle.signal("technical-assigned", {});
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls.filter((name) => name === "archiveHead")).toHaveLength(1);
+		expect(findSavedTechnical(stubbed).kind).toBe("technical");
+	});
+
+	it("asks again with what the plan broke, and keeps the second", async () => {
+		const asked: Parameters<Activities["askForTechnicalPlan"]>[0][] = [];
+		const stubbed = stub({
+			askForTechnicalPlan: async (args) => {
+				asked.push(args);
+				const answer = asked.length === 1 ? TECHNICAL_REJECTED : TECHNICAL_KEPT;
+				return { kind: "answered", answer };
+			},
+		});
+
+		await run(stubbed.activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(asked.map(({ feedback }) => feedback)).toEqual([
+			null,
+			{ plan: buildPlan(), failed: TECHNICAL_REJECTED.failed },
+		]);
+		expect(asked.at(0)?.files).toEqual(FILES);
+		expect(findSavedTechnical(stubbed).kind).toBe("technical");
+	});
+
+	it("collects a batched answer, against the files Sonnet read", async () => {
+		const collected: Parameters<Activities["collectTechnicalPlan"]>[0][] = [];
+		const stubbed = stub({
+			askForTechnicalPlan: async () => ({ kind: "batched", batchId: "batch_1" }),
+			collectTechnicalPlan: async (args) => {
+				collected.push(args);
+				return TECHNICAL_KEPT;
+			},
+		});
+
+		await run(stubbed.activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(collected).toEqual([{ batchId: "batch_1", files: FILES }]);
+		expect(findSavedTechnical(stubbed).kind).toBe("technical");
+	});
+
+	it("gives up on a plan that keeps breaking a rule: not invited, the charge cancelled", async () => {
+		const stubbed = stub({
+			askForTechnicalPlan: async () => ({ kind: "answered", answer: TECHNICAL_REJECTED }),
+		});
+		const { activities, calls, charges, interviews, technical } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(calls.filter((name) => name === "askForTechnicalPlan")).toHaveLength(2);
+		expect(interviews.saved).toEqual([]);
+		expect(technical.plans).toEqual([]);
+		expect(technical.emailed).toEqual([]);
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+	});
+
+	it("invites to nothing when the archive holds no repository, asking Sonnet nothing", async () => {
+		const stubbed = stub({ archiveHead: async () => false });
+		const { activities, calls, charges, interviews } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).not.toContain("askForTechnicalPlan");
+		expect(interviews.saved).toEqual([]);
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+	});
+
+	it("invites to nothing when the sources hold no repository after all", async () => {
+		const stubbed = stub({ readTechnicalPlanSources: async () => null });
+		const { activities, calls, charges, interviews } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).not.toContain("askForTechnicalPlan");
+		expect(interviews.saved).toEqual([]);
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+	});
+
+	it("cancels the charge and fails as it failed when the plan's steps fail for good", async () => {
+		const stubbed = stub({
+			readTechnicalPlanSources: async () => {
+				throw ApplicationFailure.nonRetryable("No assessment", "AssessmentNotAssigned");
+			},
+		});
+		const { activities, charges } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			await idle(handle);
+			expect((await handle.describe()).status.name).toBe("FAILED");
+		});
+
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+	});
+
+	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
+		const stubbed = stub({
+			sendTechnicalInvitation: async () => {
+				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
+			},
+		});
+		const { activities, charges } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(findSavedTechnical(stubbed).kind).toBe("technical");
+		expect(charges.cancelled).toEqual([]);
+	});
+
+	it("settles the charge when the agent ends it", async () => {
+		const stubbed = stub();
+		const { activities, charges, interviews } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			await idle(handle);
+			const interviewId = findSavedTechnical(stubbed).id;
+			await handle.signal("interview-ended", { interviewId, reason: "covered" });
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(interviews.ended).toEqual([
+			{ id: findSavedTechnical(stubbed).id, reason: "covered", endedAt: expect.any(Number) },
+		]);
+		expect(charges.settled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(charges.cancelled).toEqual([]);
+	});
+
+	it("cancels the charge when the invitation runs out first", async () => {
+		const stubbed = stub();
+		const { activities, charges, interviews, closed } = stubbed;
+
+		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+			await idle(handle);
+			await env.sleep(WEEK_MS);
+			await closed;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(interviews.expired).toEqual([
+			{ id: findSavedTechnical(stubbed).id, endedAt: expect.any(Number) },
+		]);
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(charges.settled).toEqual([]);
 	});
 });

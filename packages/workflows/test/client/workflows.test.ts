@@ -69,7 +69,7 @@ describe("workflows.application.signal", () => {
 
 		await expect(workflows.application.signal("1", "applied", {})).rejects.toThrow();
 		/** A reset to a stage no reset goes to, as an untyped caller could send it. */
-		const unknownStage = JSON.parse('{ "to": "technical-interview" }');
+		const unknownStage = JSON.parse('{ "to": "offer" }');
 		await expect(
 			workflows.application.signal(applicationId, "reset", unknownStage),
 		).rejects.toThrow();

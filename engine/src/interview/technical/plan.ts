@@ -6,9 +6,11 @@ import {
 	failedChecks,
 	QUESTION_PRIORITIES,
 } from "@xhire/common";
+import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { FileText } from "@/github/repository";
+import type * as Attempts from "@/interview/attempts";
 import { MAX_QUESTION_MINUTES } from "@/interview/plan";
 import { splitLines } from "@/interview/technical/source";
 
@@ -215,6 +217,26 @@ export const PlanSchema = z.strictObject({
 
 export type Plan = z.infer<typeof PlanSchema>;
 
+/** The version of the plan's schema and prompt, saved with each plan. */
+export const PLAN_VERSION = 1;
+
+/** What Sonnet is asked again with, when this plan broke a rule (interview/attempts.ts). */
+export type Feedback = Attempts.Feedback<Plan>;
+
+/** Sonnet's answer, read: this plan, the rules it breaks, and the tokens it took. */
+export type PlanAnswer = Attempts.PlanAnswer<Plan>;
+
+/** A plan as it is kept in the bucket: Sonnet's whole answer, and how it was made. */
+export type StoredPlan = {
+	version: number;
+	model: string;
+	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
+	prompt: string;
+	/** When it was written, in ms since the epoch: the workflow's clock. */
+	createdAt: number;
+	plan: Plan;
+};
+
 /** A file's lines a question shows, from 1, both ends included. */
 export type Anchor = { path: string; from: number; to: number };
 
@@ -267,6 +289,39 @@ function findAnchorProblem({
 	if (line?.trim() !== question.firstLine.trim())
 		return `Line ${anchor.from} of ${anchor.path} is "${line}", not "${question.firstLine}"`;
 	return null;
+}
+
+/**
+ * The call's sections and questions as D1 keeps them (interview_sections, interview_questions), in
+ * the order the call holds them, each anchor read into the lines the editor highlights. `id` names
+ * each row, with the workflow's uuid4, so a retried write writes the same rows.
+ *
+ *   a question anchored at src/limiter.ts:42-67
+ *   → { id, position: 0, code: { path: "src/limiter.ts", from: 42, to: 67 }, truth: "…", … }
+ */
+export function buildCallSections(plan: Plan, id: () => string): NewInterviewSection[] {
+	return PLANNED_SECTIONS.map((name, position) => ({
+		id: id(),
+		name,
+		position,
+		questions: plan.sections[name].questions.map((question, questionPosition) => ({
+			id: id(),
+			position: questionPosition,
+			question: question.question,
+			priority: question.priority,
+			minutes: question.minutes,
+			followUps: question.followUps,
+			listenFor: question.listenFor,
+			code: readQuestionCode(question),
+			truth: question.truth,
+		})),
+	}));
+}
+
+/** The lines a question shows; null for none, or an anchor `findBrokenRules` would have refused. */
+function readQuestionCode(question: PlanQuestion): Anchor | null {
+	if (question.anchor === null) return null;
+	return parseAnchor(question.anchor);
 }
 
 /** How many lines an anchor shows, both ends included: 42-67 → 67 − 42 + 1 = 26; 0 for no anchor. */

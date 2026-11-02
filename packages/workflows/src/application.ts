@@ -24,14 +24,15 @@ export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 
 /**
  * The stages a fresh run can be started at by a `reset`, in order: candidate analysis, as the
- * candidate applied, screening them again; the screening interview (not the technical one, which
- * comes later), screening's results kept; the assessment, once the screening interview is over,
- * assigning it again.
+ * candidate applied, screening them again; the screening interview, screening's results kept; the
+ * assessment, once the screening interview is over, assigning it again; the technical interview,
+ * once the assessment is evaluated, inviting them to it again.
  */
 export const APPLICATION_RESETS = [
 	"candidate-analysis",
 	"screening-interview",
 	"assessment",
+	"technical-interview",
 ] as const;
 
 export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
@@ -45,14 +46,16 @@ const Nothing = z.strictObject({});
  * The name is the event: the payload never says it again.
  *
  * - applied: the candidate applied; screening starts.
- * - interview-ended: our agent ended the screening interview, for this reason; its charge is
- *   settled. The agent sends it when it closes the call (agents/src/interview/tools.ts).
- * - reset: development's rewind (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts),
- *   which first ends the run and deletes everything written from the stage on, then sends this to
- *   start a fresh run at the start of that stage (`to`). To "candidate-analysis": applied, the
- *   candidate is screened again; to "screening-interview": screened, they are invited to it
- *   afresh; to "assessment": interviewed, it is assigned and they are invited to it afresh. A run
- *   that has done anything already rejects it.
+ * - interview-ended: our agent ended the interview it names, screening or technical, for this
+ *   reason; its charge is settled. The agent sends it when it closes the call
+ *   (agents/src/interview/tools.ts).
+ * - reset: development's rewind (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts,
+ *   web/src/server/interviews/technical.ts), which first ends the run and deletes everything written
+ *   from the stage on, then sends this to start a fresh run at the start of that stage (`to`). To
+ *   "candidate-analysis": applied, the candidate is screened again; to "screening-interview":
+ *   screened, they are invited to it afresh; to "assessment": interviewed, it is assigned and they
+ *   are invited to it afresh; to "technical-interview": evaluated, they are invited to it afresh. A
+ *   run that has done anything already rejects it.
  * - interview-reopened: development's rewind to after the invitation to the screening interview
  *   (web/src/server/inspect.ts): it keeps the interview and its plan, wipes what happened since
  *   the invitation (the calls, the answers, the stages after it), holds its charge again and
@@ -63,6 +66,8 @@ const Nothing = z.strictObject({});
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
  *   submit it count from then.
  * - assessment-submitted: the candidate's repository was accepted; the stage's charge is held.
+ * - technical-assigned: the candidate moves on to the technical interview, once their assessment is
+ *   evaluated; its charge is held, its plan written, and they are invited.
  *
  *   signal "reset", payload { to: "screening-interview" }
  *   signal "applied", payload {}
@@ -82,6 +87,7 @@ const SCHEMAS = {
 	"assessment-assigned": Nothing,
 	"assessment-opened": z.strictObject({ openedAt: z.number().int() }),
 	"assessment-submitted": Nothing,
+	"technical-assigned": Nothing,
 };
 
 /** A signal's name: "applied", "interview-ended", … */

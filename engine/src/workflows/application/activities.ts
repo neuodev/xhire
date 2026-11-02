@@ -160,19 +160,23 @@ export const {
 	expireInterview,
 	storePlanPrompt,
 	storePlan,
+	storeTechnicalPlanPrompt,
+	storeTechnicalPlan,
 	keepLinkedin,
 	assignAssessment,
 	markAssessmentDormant,
 	saveEvaluation,
 } = proxyActivities<typeof activities>(DATABASE);
 
-export const { sendAssessmentEmail } = proxyActivities<typeof activities>(EMAIL);
+export const { sendAssessmentEmail, sendTechnicalInvitation } =
+	proxyActivities<typeof activities>(EMAIL);
 
-export const { archiveRepository, readSubmission } = proxyActivities<typeof activities>(ARCHIVING);
+export const { archiveRepository, readSubmission, archiveHead, readTechnicalPlanSources } =
+	proxyActivities<typeof activities>(ARCHIVING);
 
-export const { askForPlan } = proxyActivities<typeof activities>(PLANNING);
+export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activities>(PLANNING);
 
-export const { collectPlan } = proxyActivities<typeof activities>(BATCH);
+export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
 
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 

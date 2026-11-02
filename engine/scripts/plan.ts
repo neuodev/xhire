@@ -21,15 +21,10 @@ import { git } from "@/assessment/git";
 import { openClone, type Repository } from "@/assessment/repository";
 import { ask, type ClaudeRequest } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
+import type { Feedback, PlanAnswer } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
 import { buildReport } from "@/interview/technical/report";
-import {
-	buildPlanRequest,
-	type Feedback,
-	PLAN_FORMAT,
-	type PlanAnswer,
-	readPlanAnswer,
-} from "@/interview/technical/request";
+import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
 import { readPlanFiles, SOURCE_CHARACTERS } from "@/interview/technical/source";
 
 /** What the script takes, each a path or a URL. */

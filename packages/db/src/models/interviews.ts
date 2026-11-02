@@ -19,6 +19,7 @@ import {
 	type InterviewSnapshot,
 	InterviewSnapshotSchema,
 	type NewInterview,
+	QuestionCodeSchema,
 } from "@/schemas/interviews";
 
 /**
@@ -338,10 +339,17 @@ const StringListColumn = jsonColumn(z.array(z.string()));
 /** Each listen-for point, and whether the answer showed it, as heard keeps them. */
 const HeardColumn = jsonColumn(z.array(HeardPointSchema));
 
-/** A question as its row keeps it: its follow-ups, what to listen for and what was heard as JSON. */
+/** The lines a question shows, as code keeps them. */
+const CodeColumn = jsonColumn(QuestionCodeSchema);
+
+/**
+ * A question as its row keeps it: its follow-ups, what to listen for, what was heard and the lines it
+ * shows as JSON.
+ */
 const QuestionRowSchema = InterviewQuestionSchema.extend({
 	followUps: StringListColumn,
 	listenFor: StringListColumn,
+	code: CodeColumn.nullable(),
 	heard: HeardColumn.nullable(),
 });
 

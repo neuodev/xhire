@@ -34,6 +34,7 @@ describe("the application workflow", () => {
 			"assessment-assigned",
 			"assessment-opened",
 			"assessment-submitted",
+			"technical-assigned",
 		]);
 		expect(isApplicationSignal("reset")).toBe(true);
 		expect(isApplicationSignal("hired")).toBe(false);
@@ -41,17 +42,26 @@ describe("the application workflow", () => {
 	});
 
 	it("carries nothing on a signal whose name says it all, and refuses anything more", () => {
-		for (const signal of ["applied", "assessment-assigned", "assessment-submitted"] as const) {
+		for (const signal of [
+			"applied",
+			"assessment-assigned",
+			"assessment-submitted",
+			"technical-assigned",
+		] as const) {
 			expect(APPLICATION_SIGNALS[signal].parse({})).toEqual({});
 			expect(APPLICATION_SIGNALS[signal].safeParse({ kind: signal }).success).toBe(false);
 		}
 	});
 
-	it("takes a reset to candidate analysis, the screening interview or the assessment, and to no other stage", () => {
-		for (const to of ["candidate-analysis", "screening-interview", "assessment"])
+	it("takes a reset to candidate analysis, either interview or the assessment, and to no other stage", () => {
+		for (const to of [
+			"candidate-analysis",
+			"screening-interview",
+			"assessment",
+			"technical-interview",
+		])
 			expect(APPLICATION_SIGNALS.reset.parse({ to })).toEqual({ to });
 		expect(APPLICATION_SIGNALS.reset.safeParse({ to: "interview" }).success).toBe(false);
-		expect(APPLICATION_SIGNALS.reset.safeParse({ to: "technical-interview" }).success).toBe(false);
 	});
 
 	it("takes the end of an interview with its id and the agent's reason", () => {

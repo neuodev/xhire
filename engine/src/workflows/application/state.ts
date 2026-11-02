@@ -41,6 +41,14 @@ export type InterviewRunState =
 	| { status: "expired"; id: string };
 
 /**
+ * The technical interview, as the workflow follows it: being invited to, then as the screening
+ * interview goes.
+ *
+ *   inviting  the candidate moved on: its charge is to hold, and its plan to write
+ */
+export type TechnicalRunState = { status: "inviting" } | InterviewRunState;
+
+/**
  * The candidate's assessment, as the workflow follows it, with the stage's charge held once they
  * submit:
  *
@@ -98,6 +106,11 @@ export type ApplicationRunState = {
 	 * from before assessments, which reads as null.
 	 */
 	assessment?: AssessmentRunState | null;
+	/**
+	 * The technical interview; null until the candidate moves on to it. Absent in a run handed on by
+	 * a build from before it, which reads as null.
+	 */
+	technical?: TechnicalRunState | null;
 };
 
 /** How the state applies each signal's payload, by the signal, saying whether it fit. */
@@ -106,7 +119,7 @@ type Handlers = { [S in ApplicationSignal]: (payload: SignalPayload<S>) => boole
 /** The part of the state a reset sets: where the application stands. */
 type Start = Pick<
 	Required<ApplicationRunState>,
-	"applied" | "screened" | "interview" | "assessment"
+	"applied" | "screened" | "interview" | "assessment" | "technical"
 >;
 
 /**
@@ -115,20 +128,69 @@ type Start = Pick<
  *   candidate-analysis    applied, not screened              → screening
  *   screening-interview   applied, screened, not invited     → inviting
  *   assessment            screened, interview over, assigned → inviting-to-assessment
- * A reset carries no interview to name, so the assessment's start has it only over: not-invited,
+ *   technical-interview   screened, assessment evaluated     → inviting-to-technical
+ * A reset carries no interview to name, so a later stage's start has it only over: not-invited,
  * the one status over without an id. The run reads no more of it once the assessment is
  * assigned, and D1 keeps the interview as it was.
  */
 const RESETS: Record<ApplicationReset, Start> = {
-	"candidate-analysis": { applied: true, screened: false, interview: null, assessment: null },
-	"screening-interview": { applied: true, screened: true, interview: null, assessment: null },
+	"candidate-analysis": {
+		applied: true,
+		screened: false,
+		interview: null,
+		assessment: null,
+		technical: null,
+	},
+	"screening-interview": {
+		applied: true,
+		screened: true,
+		interview: null,
+		assessment: null,
+		technical: null,
+	},
 	assessment: {
 		applied: true,
 		screened: true,
 		interview: { status: "not-invited" },
 		assessment: { status: "inviting" },
+		technical: null,
+	},
+	"technical-interview": {
+		applied: true,
+		screened: true,
+		interview: { status: "not-invited" },
+		assessment: { status: "evaluated" },
+		technical: { status: "inviting" },
 	},
 };
+
+/**
+ * The interview once the agent ended it, when it is the invited one `ended` names; null when it is
+ * not, so nothing changes:
+ *   invited, its id, covered → ending, covered
+ *   invited, another id      → null
+ *   expired, its id          → null
+ */
+function endInvited(
+	interview: TechnicalRunState | null,
+	{ interviewId, reason }: SignalPayload<"interview-ended">,
+): InterviewRunState | null {
+	if (interview?.status !== "invited" || interview.id !== interviewId) return null;
+	return { status: "ending", id: interview.id, chargeId: interview.chargeId, reason };
+}
+
+/**
+ * The interview once its end is recorded and its charge settled, or its expiry recorded and its
+ * charge cancelled; any other as it is:
+ *   ending, covered → completed, covered
+ *   expiring        → expired
+ */
+function closeInterview<I extends TechnicalRunState | null>(interview: I): I | InterviewRunState {
+	if (interview?.status === "ending")
+		return { status: "completed", id: interview.id, reason: interview.reason };
+	if (interview?.status === "expiring") return { status: "expired", id: interview.id };
+	return interview;
+}
 
 /**
  * What the application workflow knows. A signal's payload is checked against it and applied at
@@ -156,6 +218,7 @@ export class ApplicationState {
 	private isScreened: boolean;
 	private interviewState: InterviewRunState | null;
 	private assessmentState: AssessmentRunState | null;
+	private technicalState: TechnicalRunState | null;
 
 	private constructor(data: ApplicationRunState) {
 		this.applicationId = data.applicationId;
@@ -164,6 +227,8 @@ export class ApplicationState {
 		// A run handed on by a build from before interviews carries no interview.
 		this.interviewState = data.interview ?? null;
 		this.assessmentState = data.assessment ?? null;
+		// So too a run from before the technical interview.
+		this.technicalState = data.technical ?? null;
 	}
 
 	/**
@@ -186,6 +251,7 @@ export class ApplicationState {
 			screened: false,
 			interview: null,
 			assessment: null,
+			technical: null,
 		});
 	}
 
@@ -234,6 +300,7 @@ export class ApplicationState {
 			screened: this.isScreened,
 			interview: this.interviewState,
 			assessment: this.assessmentState,
+			technical: this.technicalState,
 		};
 	}
 
@@ -253,6 +320,10 @@ export class ApplicationState {
 		return this.assessmentState;
 	}
 
+	get technical(): TechnicalRunState | null {
+		return this.technicalState;
+	}
+
 	/**
 	 * Applies what the signal says happened, with its payload, if it fits the state, and says
 	 * whether it did. One that does not fit changes nothing. Each signal has its own method,
@@ -268,6 +339,7 @@ export class ApplicationState {
 			"assessment-assigned": () => this.applyAssessmentAssigned(),
 			"assessment-opened": (opened) => this.applyAssessmentOpened(opened),
 			"assessment-submitted": () => this.applyAssessmentSubmitted(),
+			"technical-assigned": () => this.applyTechnicalAssigned(),
 		};
 		const handler: Handlers[S] = handlers[signal];
 		return handler(payload);
@@ -284,18 +356,19 @@ export class ApplicationState {
 	}
 
 	/**
-	 * The agent ended the interview: it is ending, its charge to settle. Rejected for an
-	 * interview the candidate is not invited to, or one already ended or expired.
+	 * The agent ended the interview its id names, screening or technical: it is ending, its charge to
+	 * settle. Rejected for an interview the candidate is not invited to, or one already ended or
+	 * expired.
 	 */
-	private applyInterviewEnded({ interviewId, reason }: SignalPayload<"interview-ended">): boolean {
-		const interview = this.interviewState;
-		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
-		this.interviewState = {
-			status: "ending",
-			id: interview.id,
-			chargeId: interview.chargeId,
-			reason,
-		};
+	private applyInterviewEnded(ended: SignalPayload<"interview-ended">): boolean {
+		const screening = endInvited(this.interviewState, ended);
+		if (screening !== null) {
+			this.interviewState = screening;
+			return true;
+		}
+		const technical = endInvited(this.technicalState, ended);
+		if (technical === null) return false;
+		this.technicalState = technical;
 		return true;
 	}
 
@@ -313,6 +386,7 @@ export class ApplicationState {
 		this.isScreened = start.screened;
 		this.interviewState = start.interview;
 		this.assessmentState = start.assessment;
+		this.technicalState = start.technical;
 		return true;
 	}
 
@@ -372,6 +446,16 @@ export class ApplicationState {
 		return true;
 	}
 
+	/**
+	 * The candidate moves on to the technical interview: they are to be invited. Rejected until the
+	 * assessment is evaluated, and once they moved on.
+	 */
+	private applyTechnicalAssigned(): boolean {
+		if (this.assessmentState?.status !== "evaluated" || this.technicalState !== null) return false;
+		this.technicalState = { status: "inviting" };
+		return true;
+	}
+
 	/** Screening has run and its results are saved. */
 	markScreened(): void {
 		this.isScreened = true;
@@ -395,12 +479,31 @@ export class ApplicationState {
 		this.interviewState = { status: "not-invited" };
 	}
 
+	/** The candidate is invited to the technical interview, its charge held, until expiresAt. */
+	markTechnicalInvited({
+		id,
+		chargeId,
+		expiresAt,
+	}: {
+		id: string;
+		chargeId: string;
+		expiresAt: number;
+	}): void {
+		this.technicalState = { status: "invited", id, chargeId, expiresAt };
+	}
+
+	/** No plan could be written: the candidate is not invited, and the charge was cancelled. */
+	markTechnicalNotInvited(): void {
+		this.technicalState = { status: "not-invited" };
+	}
+
 	/**
-	 * When the run next has work of its own, in ms since the epoch: the interview's invitation
+	 * When the run next has work of its own, in ms since the epoch: an interview's invitation
 	 * running out, or the assessment's next reminder (2 sent → since + 3 × 2 days). Null when
 	 * nothing waits on the clock.
 	 */
 	get deadline(): number | null {
+		if (this.technicalState?.status === "invited") return this.technicalState.expiresAt;
 		if (this.interviewState?.status === "invited") return this.interviewState.expiresAt;
 		const assessment = this.assessmentState;
 		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
@@ -408,10 +511,15 @@ export class ApplicationState {
 	}
 
 	/**
-	 * The deadline passed: the interview's invitation ran out before it ended, its charge to
+	 * The deadline passed: an interview's invitation ran out before it ended, its charge to
 	 * cancel, or the assessment's next reminder is due.
 	 */
 	markDeadlinePassed(): void {
+		const technical = this.technicalState;
+		if (technical?.status === "invited") {
+			this.technicalState = { status: "expiring", id: technical.id, chargeId: technical.chargeId };
+			return;
+		}
 		const interview = this.interviewState;
 		if (interview?.status === "invited") {
 			this.interviewState = { status: "expiring", id: interview.id, chargeId: interview.chargeId };
@@ -427,11 +535,15 @@ export class ApplicationState {
 	 * charge cancelled: completed, or expired.
 	 */
 	markInterviewClosed(): void {
-		const interview = this.interviewState;
-		if (interview?.status === "ending")
-			this.interviewState = { status: "completed", id: interview.id, reason: interview.reason };
-		if (interview?.status === "expiring")
-			this.interviewState = { status: "expired", id: interview.id };
+		this.interviewState = closeInterview(this.interviewState);
+	}
+
+	/**
+	 * The technical interview's end is recorded and its charge settled, or its expiry recorded and
+	 * its charge cancelled: completed, or expired.
+	 */
+	markTechnicalClosed(): void {
+		this.technicalState = closeInterview(this.technicalState);
 	}
 
 	/** The assessment is assigned at assignedAt: the candidate is reminded to start it from then. */

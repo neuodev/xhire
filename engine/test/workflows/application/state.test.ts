@@ -32,6 +32,7 @@ describe("ApplicationState", () => {
 			screened: false,
 			interview: null,
 			assessment: null,
+			technical: null,
 		});
 	});
 
@@ -151,6 +152,7 @@ describe("ApplicationState's interview", () => {
 			screened: true,
 			interview: null,
 			assessment: null,
+			technical: null,
 		});
 		expect(state.apply("applied", {})).toBe(false);
 	});
@@ -165,6 +167,7 @@ describe("ApplicationState's interview", () => {
 			screened: false,
 			interview: null,
 			assessment: null,
+			technical: null,
 		});
 		expect(state.apply("applied", {})).toBe(false);
 	});
@@ -179,6 +182,7 @@ describe("ApplicationState's interview", () => {
 			screened: true,
 			interview: { status: "not-invited" },
 			assessment: { status: "inviting" },
+			technical: null,
 		});
 		expect(phaseOf(state)).toBe("inviting-to-assessment");
 		expect(state.apply("assessment-assigned", {})).toBe(false);
@@ -204,6 +208,7 @@ describe("ApplicationState's interview", () => {
 				expiresAt: reopened.expiresAt,
 			},
 			assessment: null,
+			technical: null,
 		});
 		expect(phaseOf(state)).toBe("invited");
 		expect(state.deadline).toBe(reopened.expiresAt);
@@ -326,5 +331,154 @@ describe("ApplicationState's assessment", () => {
 
 		state.markAssessmentEvaluated();
 		expect(state.assessment).toEqual({ status: "evaluated" });
+	});
+});
+
+/** The technical interview's id, its charge's, and when its invitation runs out, in ms. */
+const TECHNICAL_ID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
+const TECHNICAL_CHARGE = "9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d";
+const TECHNICAL_EXPIRES_AT = 1_209_600_000;
+
+/** A state whose assessment is evaluated, the screening interview over. */
+function buildEvaluatedState(): ApplicationState {
+	const state = assessing();
+	state.apply("assessment-submitted", {});
+	state.markAssessmentCharged(chargeId);
+	state.markAssessmentArchived();
+	state.markAssessmentEvaluated();
+	return state;
+}
+
+/** A state invited to the technical interview. */
+function buildStateInvitedToTechnical(): ApplicationState {
+	const state = buildEvaluatedState();
+	state.apply("technical-assigned", {});
+	state.markTechnicalInvited({
+		id: TECHNICAL_ID,
+		chargeId: TECHNICAL_CHARGE,
+		expiresAt: TECHNICAL_EXPIRES_AT,
+	});
+	return state;
+}
+
+describe("ApplicationState's technical interview", () => {
+	it("is assigned once, and only once the assessment is evaluated", () => {
+		expect(assessing().apply("technical-assigned", {})).toBe(false);
+
+		const state = buildEvaluatedState();
+		expect(state.apply("technical-assigned", {})).toBe(true);
+		expect(state.technical).toEqual({ status: "inviting" });
+		expect(state.apply("technical-assigned", {})).toBe(false);
+	});
+
+	it("is not invited when no plan could be written, and then waits on nothing", () => {
+		const state = buildEvaluatedState();
+		state.apply("technical-assigned", {});
+
+		state.markTechnicalNotInvited();
+
+		expect(state.technical).toEqual({ status: "not-invited" });
+		expect(state.deadline).toBeNull();
+	});
+
+	it("is invited until the invitation runs out", () => {
+		const state = buildStateInvitedToTechnical();
+
+		expect(state.technical).toEqual({
+			status: "invited",
+			id: TECHNICAL_ID,
+			chargeId: TECHNICAL_CHARGE,
+			expiresAt: TECHNICAL_EXPIRES_AT,
+		});
+		expect(state.deadline).toBe(TECHNICAL_EXPIRES_AT);
+	});
+
+	it("ends when the agent ends it by its id, once, and closes completed", () => {
+		const state = buildStateInvitedToTechnical();
+		const ended: SignalPayload<"interview-ended"> = {
+			interviewId: TECHNICAL_ID,
+			reason: "covered",
+		};
+
+		expect(state.apply("interview-ended", ended)).toBe(true);
+		expect(state.technical).toEqual({
+			status: "ending",
+			id: TECHNICAL_ID,
+			chargeId: TECHNICAL_CHARGE,
+			reason: "covered",
+		});
+		expect(state.apply("interview-ended", ended)).toBe(false);
+
+		state.markTechnicalClosed();
+		expect(state.technical).toEqual({
+			status: "completed",
+			id: TECHNICAL_ID,
+			reason: "covered",
+		});
+	});
+
+	it("rejects the end of an interview that is neither of the two", () => {
+		const state = buildStateInvitedToTechnical();
+		const before = state.toObject();
+
+		const ended = state.apply("interview-ended", { interviewId: chargeId, reason: "covered" });
+
+		expect(ended).toBe(false);
+		expect(state.toObject()).toEqual(before);
+	});
+
+	it("leaves the closed screening interview alone when its old id comes again", () => {
+		const state = buildStateInvitedToTechnical();
+		const before = state.toObject();
+
+		expect(state.apply("interview-ended", { interviewId, reason: "covered" })).toBe(false);
+		expect(state.toObject()).toEqual(before);
+	});
+
+	it("expires when the invitation runs out, and rejects an end that comes after", () => {
+		const state = buildStateInvitedToTechnical();
+
+		state.markDeadlinePassed();
+		expect(state.technical).toEqual({
+			status: "expiring",
+			id: TECHNICAL_ID,
+			chargeId: TECHNICAL_CHARGE,
+		});
+		const late = state.apply("interview-ended", { interviewId: TECHNICAL_ID, reason: "covered" });
+		expect(late).toBe(false);
+
+		state.markTechnicalClosed();
+		expect(state.technical).toEqual({ status: "expired", id: TECHNICAL_ID });
+	});
+
+	it("starts a fresh run at the technical interview on a reset, the stages before it over", () => {
+		const state = ApplicationState.new({ applicationId });
+
+		expect(state.apply("reset", { to: "technical-interview" })).toBe(true);
+		expect(state.toObject()).toEqual({
+			applicationId,
+			applied: true,
+			screened: true,
+			interview: { status: "not-invited" },
+			assessment: { status: "evaluated" },
+			technical: { status: "inviting" },
+		});
+		expect(phaseOf(state)).toBe("inviting-to-technical");
+		expect(state.apply("technical-assigned", {})).toBe(false);
+	});
+
+	it("reads a run handed on by a build from before it as not yet assigned", () => {
+		const state = ApplicationState.new({
+			applicationId,
+			carried: {
+				applicationId,
+				applied: true,
+				screened: true,
+				assessment: { status: "evaluated" },
+			},
+		});
+
+		expect(state.technical).toBeNull();
+		expect(state.apply("technical-assigned", {})).toBe(true);
 	});
 });

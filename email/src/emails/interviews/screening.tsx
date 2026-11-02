@@ -7,8 +7,8 @@ import { Paragraph } from "@/components/paragraph";
 import { fill, MESSAGES } from "@/messages";
 import type { Template } from "@/templates";
 
-/** Props of {@link Interview}. */
-export type InterviewProps = {
+/** Props of {@link ScreeningInvitation}. */
+export type ScreeningInvitationProps = {
 	locale: Locale;
 	/** The candidate's first name. */
 	name: string;
@@ -21,8 +21,14 @@ export type InterviewProps = {
 };
 
 /** Says the job's interview is ready, greets the candidate, and links to it. */
-export default function Interview({ locale, name, role, company, link }: InterviewProps) {
-	const { subject, body, start } = MESSAGES[locale].interview;
+export default function ScreeningInvitation({
+	locale,
+	name,
+	role,
+	company,
+	link,
+}: ScreeningInvitationProps) {
+	const { subject, body, start } = MESSAGES[locale].screening;
 	const text = fill(body, { name, company });
 	return (
 		<Layout locale={locale} preview={text} job={{ role, company }}>
@@ -34,16 +40,16 @@ export default function Interview({ locale, name, role, company, link }: Intervi
 }
 
 /** What `pnpm email dev` previews it with. */
-Interview.PreviewProps = {
+ScreeningInvitation.PreviewProps = {
 	locale: "ar",
 	name: MESSAGES.ar.preview.name,
 	role: "Senior Backend Engineer",
 	company: "Xhire",
 	link: "https://xhire.net/c/applications/01JZ8Q3K7M/interview/screening",
-} satisfies InterviewProps;
+} satisfies ScreeningInvitationProps;
 
-/** {@link Interview} with its subject, for `renderEmail`. */
-export const interview: Template<InterviewProps> = {
-	subject: ({ locale, role }) => fill(MESSAGES[locale].interview.subject, { role }),
-	body: (props) => <Interview {...props} />,
+/** {@link ScreeningInvitation} with its subject, for `renderEmail`. */
+export const screeningInvitation: Template<ScreeningInvitationProps> = {
+	subject: ({ locale, role }) => fill(MESSAGES[locale].screening.subject, { role }),
+	body: (props) => <ScreeningInvitation {...props} />,
 };
