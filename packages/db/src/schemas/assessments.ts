@@ -182,8 +182,8 @@ export const AssessmentFileSchema = z.strictObject({
 	rubric: z.array(z.string()),
 	/** How well it holds up as a take-home, from 1 to 5. */
 	quality: z.int().min(1).max(5),
-	/** The take-home it was rewritten from. */
-	url: z.url(),
+	/** The take-home it was rewritten from; null for one with no public source. */
+	url: z.url().nullable(),
 });
 
 /** A curated assessment as its assessment.json holds it. */
@@ -217,14 +217,15 @@ const content = {
 
 /**
  * A curated assessment not yet published, or taken back: it may lack what publishing needs. One
- * we wrote has no folder (`slug`) or `url`; the columns of a custom one are null.
+ * we wrote has no folder (`slug`), one with no public source no `url`; the columns of a custom one
+ * are null.
  */
 const CuratedDraftSchema = z.strictObject({
 	...content,
 	kind: z.literal("curated"),
 	status: z.literal("draft"),
 	slug: z.string().nullable(),
-	url: shape.url.nullable(),
+	url: shape.url,
 	quality: shape.quality.nullable(),
 	orgId: z.null(),
 	createdBy: z.null(),

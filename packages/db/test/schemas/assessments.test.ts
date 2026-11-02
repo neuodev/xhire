@@ -14,6 +14,10 @@ describe("AssessmentFileSchema", () => {
 		expect(AssessmentFileSchema.safeParse(file()).success).toBe(true);
 	});
 
+	it("accepts one with no source", () => {
+		expect(AssessmentFileSchema.safeParse(file({ url: null })).success).toBe(true);
+	});
+
 	it.each([
 		["a tag off the list", { tags: ["blockchain"] }],
 		["a level off the list", { levels: ["staff"] }],
