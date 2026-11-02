@@ -54,7 +54,7 @@ const FlagSchema = z.strictObject({
  * A recommendation Clef was asked about, whole, as LinkedIn shows it, in the order asked, with
  * Clef's two answers about it beside it (asked as relationship-n and quality-n, the nth
  * recommendation; migrations/0029 moved them here from the report's answers):
- *   { writer: "Oleg Smirnov", headline: "CTO at Aguru", text: "Ahmed is …",
+ *   { writer: "Omar Hassan", headline: "Engineering Manager at Paymob", text: "Ahmed is …",
  *     relationship: { "managed-directly": 0.41, senior: 0.28, … },
  *     quality: { relevant: 0.66, specific: 0.32, generic: 0.02 } }
  */
