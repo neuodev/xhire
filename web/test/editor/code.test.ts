@@ -1,6 +1,8 @@
+import { CODE_LANGUAGES } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+	DEFAULT_CODE_LANGUAGE,
 	isReady,
 	LANGUAGES,
 	type Language,
@@ -8,6 +10,7 @@ import {
 	load,
 	loadAll,
 	parser,
+	startingLanguage,
 	subscribe,
 	tokensOf,
 } from "@/editor/code";
@@ -141,6 +144,23 @@ describe("parser", () => {
 
 		expect(parser(block("<a/>", "xml"))).toEqual([]);
 		error.mockRestore();
+	});
+});
+
+describe("startingLanguage", () => {
+	it("starts in the first of the job's skills candidates can code in, by any name", () => {
+		expect(startingLanguage(["React", "TypeScript", "Go"])).toBe("typescript");
+		expect(startingLanguage(["Golang", "Python"])).toBe("go");
+		expect(startingLanguage(["C++"])).toBe("cpp");
+	});
+
+	it("starts in Python when no skill is one, highlighted or not", () => {
+		expect(startingLanguage(["Figma", "YAML"])).toBe(DEFAULT_CODE_LANGUAGE);
+		expect(startingLanguage([])).toBe("python");
+	});
+
+	it("offers only languages it highlights", () => {
+		for (const id of CODE_LANGUAGES) expect(languageOf(id), id).not.toBeNull();
 	});
 });
 

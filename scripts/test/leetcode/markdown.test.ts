@@ -5,6 +5,7 @@ import { fenceOf, solutionOf, statementOf } from "@/leetcode/markdown";
 describe("fenceOf", () => {
 	it("names a language as Markdown does, in lower case", () => {
 		expect(fenceOf("Python3")).toBe("python");
+		expect(fenceOf("pythondata")).toBe("python");
 		expect(fenceOf("golang")).toBe("go");
 		expect(fenceOf("C")).toBe("c");
 	});

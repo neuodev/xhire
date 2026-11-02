@@ -1,8 +1,8 @@
 /**
  * Packages the questions in tmp/leetcode/raw for indexing, into tmp/leetcode/packaged/<slug>/:
  * question.json, each text with its Markdown (leetcode/markdown.ts), each playground replaced by
- * its code and each image link pointing at the image copied beside it. A playground or image that
- * was never downloaded keeps its link.
+ * its code and each image link pointing at the image copied beside it, and its templates in the
+ * languages we offer. A playground or image that was never downloaded keeps its link.
  *
  * - Reads tmp/leetcode/raw and leaves it untouched; needs no network.
  * - Packages a question again only when its files in tmp/leetcode/raw changed since, e.g. once
@@ -17,6 +17,8 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
+import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
+import type { QuestionTemplates } from "@xhire/db/schemas";
 
 import {
 	type Converted,
@@ -32,12 +34,35 @@ import {
 	QUESTION,
 	type Question,
 	QuestionSchema,
+	TEMPLATES,
+	TemplatesSchema,
 } from "@/leetcode/copy";
 import { fenceOf, solutionOf, statementOf } from "@/leetcode/markdown";
 import { PART, read, save, slugs } from "@/lib/files";
 
 /** The files a question needs from fetch before it can be packaged. */
-const FETCHED_FILES = [QUESTION, PLAYGROUNDS, IMAGES];
+const FETCHED_FILES = [QUESTION, PLAYGROUNDS, TEMPLATES, IMAGES];
+
+/**
+ * LeetCode's languages whose templates we skip: Python 2, as its `python3` is our `python`, and
+ * the SQL dialects but MySQL, whose is our `sql`.
+ */
+const SKIPPED = new Set(["python", "mssql", "postgresql", "oraclesql"]);
+
+/**
+ * The templates in the languages we offer, by our id:
+ *   [python3: a, python: b, golang: c, mysql: d, mssql: e, dart: f] → { python: a, go: c, sql: d }
+ */
+function templatesOf(templates: leetcode.Template[]): QuestionTemplates {
+	return Object.fromEntries(
+		templates
+			.filter(({ language }) => !SKIPPED.has(language))
+			.flatMap(({ language, code }): [CodeLanguage, string][] => {
+				const id = CODE_LANGUAGES.find((each) => each === fenceOf(language));
+				return id === undefined ? [] : [[id, code]];
+			}),
+	);
+}
 
 /** The text with each image link pointing at its downloaded file. */
 function withImages(text: string, images: Record<string, string | null>) {
@@ -69,9 +94,10 @@ function withCode(text: string, codes: Record<string, leetcode.PlaygroundCode[] 
  */
 async function packageQuestion(slug: string) {
 	const from = path.join(FETCHED, slug);
-	const [question, codes, images] = await Promise.all([
+	const [question, codes, templates, images] = await Promise.all([
 		read(path.join(from, QUESTION), QuestionSchema),
 		read(path.join(from, PLAYGROUNDS), PlaygroundsSchema),
+		read(path.join(from, TEMPLATES), TemplatesSchema),
 		read(path.join(from, IMAGES), ImagesSchema),
 	]);
 	const rewrite = (text: string) => withCode(withImages(text, images), codes);
@@ -89,6 +115,7 @@ async function packageQuestion(slug: string) {
 			...each,
 			content: solution(each.content),
 		})),
+		templates: templatesOf(templates),
 	};
 
 	const folder = path.join(PACKAGED, slug);

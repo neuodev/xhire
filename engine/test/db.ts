@@ -71,6 +71,7 @@ export async function asked(): Promise<string> {
 			tags: ["Array"],
 			statement: "Given an array of integers `nums`, return the largest sum of a subarray.",
 			solution: null,
+			templates: {},
 		},
 	]);
 	const filters = { query: title, difficulty: null, topic: null, page: 1 };

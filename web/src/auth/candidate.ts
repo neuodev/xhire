@@ -1,5 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { asUserId, route, type UserId } from "@xhire/common";
+import type { ApplicationView } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -47,12 +48,14 @@ export async function requireCandidate(): Promise<Candidate> {
 	return candidate;
 }
 
-/** The signed-in candidate, owning the application `id`; anyone else gets a 404. */
-export async function requireApplication(id: string): Promise<Candidate> {
+/** The signed-in candidate, with their application `id`; anyone else gets a 404. */
+export async function requireApplication(
+	id: string,
+): Promise<Candidate & { application: ApplicationView }> {
 	const candidate = await requireCandidate();
 	const applicationId = z.uuid().safeParse(id);
 	if (!applicationId.success) notFound();
 	const application = await models.applications.view(candidate.userId, applicationId.data);
 	if (application === null) notFound();
-	return candidate;
+	return { ...candidate, application };
 }

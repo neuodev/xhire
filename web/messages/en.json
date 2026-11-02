@@ -867,6 +867,7 @@
 		"viewAsRecruiter": "View the application as the recruiter",
 		"moveToAssessment": "Move to assessment",
 		"rewindToAssessment": "Rewind the application to the assessment",
+		"rewindToTechnicalInterview": "Rewind the application to the technical interview",
 		"confirm": {
 			"title": "Run “{label}”?",
 			"description": "It deletes what can't be got back. Hold Shift as you choose a command like this to skip this question.",
@@ -1231,14 +1232,20 @@
 				"other": "Trying again or restarting the browser usually fixes it."
 			},
 			"close": "Close"
-		}
+		},
+		"question": "Question",
+		"code": "Code",
+		"room": "Call"
 	},
 	"interviews": {
 		"screening": "Screening interview",
 		"technical": "Technical interview",
 		"back": "Back",
 		"closed": {
-			"notInvited": "Your interview is not ready yet. We invite you as soon as we have read your application.",
+			"notInvited": {
+				"screening": "Your interview is not ready yet. We invite you as soon as we have read your application.",
+				"technical": "Your interview is not ready yet. We invite you as soon as we have reviewed your assessment."
+			},
 			"expired": "The invitation to this interview ended on {date}.",
 			"completed": "You finished this interview on {date}."
 		},
@@ -1286,7 +1293,9 @@
 	},
 	"resize": {
 		"sidebar": "Resize the sidebar",
-		"agent": "Resize the agent's panel"
+		"agent": "Resize the agent's panel",
+		"question": "Resize the question",
+		"call": "Resize the call"
 	},
 	"modal": {
 		"close": "Close",
@@ -1386,7 +1395,11 @@
 			},
 			"interview": {
 				"title": "Technical interview",
-				"body": "A one-hour live video interview with our assistant on the job's technical work."
+				"body": "A one-hour live video interview with our assistant on the job's technical work.",
+				"open": "Your interview is ready. Start it any time before {date}.",
+				"expired": "The invitation to this interview ended on {date}.",
+				"completed": "You finished the interview on {date}.",
+				"start": "Start the interview"
 			}
 		},
 		"assessment": {

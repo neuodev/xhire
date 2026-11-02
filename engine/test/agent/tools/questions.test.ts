@@ -40,6 +40,7 @@ async function sharing(word: string, count: number): Promise<string[]> {
 			tags: ["Array"],
 			statement: "Return the answer.",
 			solution: null,
+			templates: {},
 		})),
 	);
 	const { items } = await models.questions.search({

@@ -10,7 +10,7 @@ import { cx } from "class-variance-authority";
 import type { LocalVideoTrack } from "livekit-client";
 import { UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Voice } from "@/components/call/voice";
@@ -18,37 +18,50 @@ import { useDrag } from "@/hooks/drag";
 
 /**
  * The user's camera in a tile they move by drag or arrow keys, starting at the top end on a phone
- * and the bottom start from md. Outlined while they speak, through the pauses LiveKit's server
- * smooths; muting clears it at once. Focus is a ring, so it never hides the outline.
+ * and the bottom start from md. Focus is a ring, so it never hides the speaking outline.
  */
 export function Camera() {
 	const t = useTranslations("call");
-	const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
-	const speaking = useIsSpeaking(localParticipant) && isMicrophoneEnabled;
 	const { moved, style, handlers } = useDrag();
 	useEffect(() => {
 		if (moved) track("call-camera-moved", {});
 	}, [moved]);
 	return (
 		<div className="pointer-events-none absolute inset-4">
-			<section
-				// biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys move it.
+			<CameraTile
 				tabIndex={0}
 				aria-label={t("camera")}
 				style={style}
 				{...handlers}
-				className={cx(
-					"pointer-events-auto absolute end-0 top-0 isolate grid aspect-video w-36 cursor-grab touch-none select-none place-items-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-float outline-2 outline-offset-2 transition-[outline-color] duration-200 focus-visible:ring-2 focus-visible:ring-link active:cursor-grabbing md:start-0 md:end-auto md:top-auto md:bottom-0 md:w-60",
-					speaking ? "outline-ink" : "outline-transparent",
-				)}
-			>
-				<Feed />
-				<Voice speaking={speaking} muted={!isMicrophoneEnabled} />
-				<span className="absolute start-2 bottom-2 rounded-pill bg-canvas/80 px-2 py-0.5 text-body-sm text-ink">
-					{t("you")}
-				</span>
-			</section>
+				className="pointer-events-auto absolute end-0 top-0 w-36 cursor-grab touch-none select-none focus-visible:ring-2 focus-visible:ring-link active:cursor-grabbing md:start-0 md:end-auto md:top-auto md:bottom-0 md:w-60"
+			/>
 		</div>
+	);
+}
+
+/**
+ * The user's camera tile: their video, their voice and "You" in its corners. Outlined while they
+ * speak, through the pauses LiveKit's server smooths; muting clears it at once.
+ */
+export function CameraTile({ className, ...props }: ComponentProps<"section">) {
+	const t = useTranslations("call");
+	const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+	const speaking = useIsSpeaking(localParticipant) && isMicrophoneEnabled;
+	return (
+		<section
+			{...props}
+			className={cx(
+				"isolate grid aspect-video place-items-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-float outline-2 outline-offset-2 transition-[outline-color] duration-200",
+				speaking ? "outline-ink" : "outline-transparent",
+				className,
+			)}
+		>
+			<Feed />
+			<Voice speaking={speaking} muted={!isMicrophoneEnabled} />
+			<span className="absolute start-2 bottom-2 rounded-pill bg-canvas/80 px-2 py-0.5 text-body-sm text-ink">
+				{t("you")}
+			</span>
+		</section>
 	);
 }
 

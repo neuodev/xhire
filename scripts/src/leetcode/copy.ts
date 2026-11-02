@@ -3,14 +3,17 @@
  * files, their shapes, and the links a question's text holds.
  *
  *   tmp/leetcode/raw/<slug>/       scrape, premium: question.json as its source has it,
- *                                  playgrounds.json, images.json, and the images, named by a
- *                                  hash of their URL; what backup and sync move
+ *                                  playgrounds.json, templates.json, images.json, and the
+ *                                  images, named by a hash of their URL; what backup and sync move
  *   tmp/leetcode/packaged/<slug>/  package: question.json, each text with its Markdown and its
- *                                  links pointing at the images beside it; what indexing reads
+ *                                  links pointing at the images beside it, and its templates in
+ *                                  the languages we offer; what indexing reads
  */
 
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
+import { QuestionTemplatesSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { ROOT } from "@/lib/root";
@@ -26,6 +29,18 @@ export const QUESTION = "question.json";
 
 /** The code of the playgrounds a fetched question's solutions embed, by id. */
 export const PLAYGROUNDS = "playgrounds.json";
+
+/** The code a fetched question's editor starts with, per language; empty when it has none. */
+export const TEMPLATES = "templates.json";
+
+/** The fetched questions among these with no templates saved yet. */
+export function withoutTemplates(slugs: string[]): string[] {
+	return slugs.filter(
+		(slug) =>
+			existsSync(path.join(FETCHED, slug, QUESTION)) &&
+			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
+	);
+}
 
 /** The image file each link in a fetched question shows, by link; null for one not downloaded. */
 export const IMAGES = "images.json";
@@ -88,11 +103,15 @@ export const QuestionSchema = FetchedSchema.extend({
 /** See QuestionSchema. */
 export type Question = z.output<typeof QuestionSchema>;
 
-/** A question as package writes it, and indexing reads it. */
+/**
+ * A question as package writes it, and indexing reads it. Its templates are keyed by our
+ * language ids, only those we offer: `{ cpp: "class Solution {…};", go: "func twoSum(…) {…}" }`.
+ */
 export const ConvertedSchema = FetchedSchema.extend({
 	statement: StatementSchema,
 	officialSolution: SolutionSchema.nullable(),
 	communitySolutions: z.array(CommunitySolutionSchema.extend({ content: SolutionSchema })),
+	templates: QuestionTemplatesSchema,
 });
 
 /** See ConvertedSchema. */
@@ -109,6 +128,11 @@ export const PlaygroundsSchema = z.record(
 	z.string(),
 	z.array(z.strictObject({ language: z.string(), code: z.string() })).nullable(),
 ) satisfies z.ZodType<Record<string, leetcode.PlaygroundCode[] | null>>;
+
+/** templates.json: each language's starter code, by LeetCode's name for it (`cpp`, `python3`). */
+export const TemplatesSchema = z.array(
+	z.strictObject({ language: z.string(), code: z.string() }),
+) satisfies z.ZodType<leetcode.Template[]>;
 
 /** images.json: each image link's file, null for one not downloaded. */
 export const ImagesSchema = z.record(z.string(), z.string().nullable());

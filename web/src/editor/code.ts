@@ -1,3 +1,4 @@
+import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
 import type { Parser } from "prosemirror-highlight";
 import { createParser } from "prosemirror-highlight/shiki";
 import {
@@ -134,6 +135,21 @@ export function languageOf(name: string | null | undefined): Language | null {
 	const found = LANGUAGES.find(({ id, aliases }) => id === wanted || aliases.includes(wanted));
 	if (found === undefined) return null;
 	return found;
+}
+
+/** The language a technical interview starts in when the job's skills name none it offers. */
+export const DEFAULT_CODE_LANGUAGE: CodeLanguage = "python";
+
+/**
+ * The language a technical interview's editor starts in: the first of the job's skills, in
+ * order, that candidates can code in (CODE_LANGUAGES); else DEFAULT_CODE_LANGUAGE.
+ *   ["React", "TypeScript", "Go"] → typescript;  ["C++"] → cpp;  ["Figma"] → python
+ */
+export function startingLanguage(skills: readonly string[]): CodeLanguage {
+	const offered = skills.flatMap((skill) =>
+		CODE_LANGUAGES.filter((id) => id === languageOf(skill)?.id),
+	);
+	return offered.at(0) ?? DEFAULT_CODE_LANGUAGE;
 }
 
 /** A grammar once asked for: still loading, ready to highlight, or failed (its code stays plain). */

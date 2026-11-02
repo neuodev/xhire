@@ -1,9 +1,9 @@
 /**
- * How the user left the shell's panes, kept in cookies as the theme is, so the server draws the
- * next page as they left it, with no jump before hydration: the width of the panes they resize by
- * dragging their edge (components/common/resize.tsx), the sidebar and the agent's panel, which
- * the root layout sets as CSS variables on <html>; and whether the agent's panel is open, which
- * the recruiter's layout hands its dock (AgentDock).
+ * How the user left the app's panes, kept in cookies as the theme is, so the server draws the
+ * next page as they left it, with no jump before hydration: the size of the panes they resize by
+ * dragging their edge (components/common/resize.tsx), the sidebar, the agent's panel and the
+ * technical interview's question and call, which the root layout sets as CSS variables on <html>;
+ * and whether the agent's panel is open, which the recruiter's layout hands its dock (AgentDock).
  */
 
 /** The cookie keeping whether the agent's panel is open: "open" or "closed". */
@@ -28,67 +28,97 @@ export function isAgentOpen(value: string | undefined): boolean {
 }
 
 /** A pane that resizes. */
-export type Pane = "sidebar" | "agent";
+export type Pane = "sidebar" | "agent" | "question" | "call";
 
-/** What a pane's width is kept and drawn by, and the widths it may take, in pixels. */
-type PaneWidth = {
-	/** The cookie keeping the width, kebab-case as every cookie of ours. */
+/** What a pane's size is kept and drawn by, and the sizes it may take, in pixels. */
+type PaneSize = {
+	/** What resizes: its width (x) or its height (y). */
+	axis: "x" | "y";
+	/** The cookie keeping the size, kebab-case as every cookie of ours. */
 	cookie: string;
-	/** The CSS variable the pane takes its width from, set on <html>. */
+	/** The CSS variable the pane takes its size from, set on <html>. */
 	variable: `--${string}`;
-	/** The narrowest it goes. */
+	/** The smallest it goes. */
 	min: number;
-	/** The widest it goes. */
+	/** The largest it goes. */
 	max: number;
-	/** Its width until the user drags it, and once they double-click its edge. */
+	/** Its size until the user drags it, and once they double-click its edge. */
 	initial: number;
 };
 
 /**
- * Each pane's width and bounds. The sidebar is 192px, Linear's own (DESIGN.md §6), from 176 (its
- * company switcher and links still read) to 320 (room for a long company name); the agent's
+ * Each pane's size and bounds. The sidebar is 192px wide, Linear's own (DESIGN.md §6), from 176
+ * (its company switcher and links still read) to 320 (room for a long company name); the agent's
  * panel 448px (28rem), from 360 (a message still reads on a line) to 720 (half a 1440px screen,
- * so the page keeps the rest).
+ * so the page keeps the rest); the question 480px beside the candidate's code, from 320 (its
+ * examples still read on a line) to 720 (half a 1440px screen, so the code keeps the rest); the
+ * call 224px tall under the code, from 160 (its camera still 160 − 36 header − 24 padding = 100px
+ * tall) to 480 (half a 960px screen, so the code keeps the rest).
  */
-export const PANES: Record<Pane, PaneWidth> = {
+export const PANES: Record<Pane, PaneSize> = {
 	sidebar: {
+		axis: "x",
 		cookie: "sidebar-width",
 		variable: "--sidebar-width",
 		min: 176,
 		max: 320,
 		initial: 192,
 	},
-	agent: { cookie: "agent-width", variable: "--agent-width", min: 360, max: 720, initial: 448 },
+	agent: {
+		axis: "x",
+		cookie: "agent-width",
+		variable: "--agent-width",
+		min: 360,
+		max: 720,
+		initial: 448,
+	},
+	question: {
+		axis: "x",
+		cookie: "question-width",
+		variable: "--question-width",
+		min: 320,
+		max: 720,
+		initial: 480,
+	},
+	call: {
+		axis: "y",
+		cookie: "call-height",
+		variable: "--call-height",
+		min: 160,
+		max: 480,
+		initial: 224,
+	},
 };
 
 /**
- * `width` held within the pane's bounds, in whole pixels.
+ * `size` held within the pane's bounds, in whole pixels.
  *   sidebar: 150 → 176;  260.4 → 260;  400 → 320
  */
-export function clampWidth(pane: Pane, width: number): number {
+export function clampSize(pane: Pane, size: number): number {
 	const { min, max } = PANES[pane];
-	return Math.round(Math.min(Math.max(width, min), max));
+	return Math.round(Math.min(Math.max(size, min), max));
 }
 
 /**
- * Every pane's width as the CSS variable it is drawn by, from the cookies `read` gives, for
+ * Every pane's size as the CSS variable it is drawn by, from the cookies `read` gives, for
  * <html>'s style.
- *   no cookies → { "--sidebar-width": "192px", "--agent-width": "448px" }
+ *   no cookies → { "--sidebar-width": "192px", "--agent-width": "448px",
+ *                  "--question-width": "480px", "--call-height": "224px" }
  */
-export function paneWidths(read: (cookie: string) => string | undefined): Record<string, string> {
-	const panes: Pane[] = ["sidebar", "agent"];
+export function paneSizes(read: (cookie: string) => string | undefined): Record<string, string> {
+	const panes: Pane[] = ["sidebar", "agent", "question", "call"];
 	return Object.fromEntries(
-		panes.map((pane) => [PANES[pane].variable, `${toWidth(pane, read(PANES[pane].cookie))}px`]),
+		panes.map((pane) => [PANES[pane].variable, `${toSize(pane, read(PANES[pane].cookie))}px`]),
 	);
 }
 
 /**
- * The width a pane's cookie holds, within its bounds; its initial width when it holds none or
+ * The size a pane's cookie holds, within its bounds; its initial size when it holds none or
  * something that is no number.
  *   sidebar: "260" → 260;  "9000" → 320;  undefined, "wide" → 192
  */
-export function toWidth(pane: Pane, value: string | undefined): number {
-	const width = Number(value);
-	if (value === undefined || !Number.isFinite(width)) return PANES[pane].initial;
-	return clampWidth(pane, width);
+export function toSize(pane: Pane, value: string | undefined): number {
+	const size = Number(value);
+	if (value === undefined || !Number.isFinite(size)) return PANES[pane].initial;
+	return clampSize(pane, size);
 }

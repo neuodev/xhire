@@ -142,10 +142,15 @@
 }
 
 /* While a pane's edge is dragged (components/common/resize.tsx): the resize cursor everywhere,
-   even off the edge, and no text selected as the pointer sweeps over the page. */
+   even off the edge, across for a width and up and down for a height, and no text selected as
+   the pointer sweeps over the page. */
 :root[data-resizing] {
 	cursor: col-resize;
 	user-select: none;
+}
+
+:root[data-resizing="y"] {
+	cursor: row-resize;
 }
 
 @theme inline {

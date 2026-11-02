@@ -43,13 +43,17 @@ const PROGRESS: Record<InterviewStanding, Progress> = {
 };
 
 /**
- * How far the application has got: by where its assessment stands once the candidate is invited
- * to it, by where its screening call stands before. The engine runs no stage past it yet.
+ * How far the application has got: by its latest stage the candidate is invited to, the
+ * technical interview, the assessment, then the screening call.
  *
- *   assessment open       → the call done, the assessment under way
- *   assessment in review  → the call done, the assessment in review
+ *   interview completed  → the interview done, nothing under way
+ *   interview invited    → the assessment done, the interview under way
+ *   assessment open      → the call done, the assessment under way
+ *   assessment in review → the call done, the assessment in review
  */
-function progressOf(call: CallProgress, task: TaskProgress): Progress {
+function progressOf({ call, task, interview }: Stages): Progress {
+	if (interview.standing === "completed") return { done: "interview", current: null };
+	if (interview.standing !== "not-invited") return { done: "task", current: "interview" };
 	if (task.standing === "open") return { done: "call", current: "task" };
 	if (task.standing === "in-review") return { done: "call", current: "task", review: true };
 	return PROGRESS[call.standing];
@@ -124,17 +128,20 @@ export function taskProgress(submission: AssessmentSubmission | null, href: stri
 	return { standing: "in-review", submittedAt: submission.submittedAt };
 }
 
-/** What each stage tells: the application sent, the call's invitation and the assessment's. */
-type Stages = { sent: Sent; call: CallProgress; task: TaskProgress };
+/** What each stage tells: the application sent, and the calls' and the assessment's invitations. */
+type Stages = { sent: Sent; call: CallProgress; task: TaskProgress; interview: CallProgress };
+
+/** The stages held as live calls: the screening call and the technical interview. */
+type CallStage = "call" | "interview";
 
 /**
  * Where the candidate's application to a job stands: each stage with what happens in it, the
- * ones done checked, the current one marked; the call's and the assessment's stages with their
+ * ones done checked, the current one marked; the calls' and the assessment's stages with their
  * invitations.
  */
 export function Timeline(stages: Stages) {
 	const t = useTranslations("application");
-	const progress = progressOf(stages.call, stages.task);
+	const progress = progressOf(stages);
 	return (
 		<ol aria-label={t("title")} className="flex flex-col">
 			{STAGES.map((stage) => (
@@ -198,7 +205,7 @@ function Step({ stage, standing, stages }: { stage: Stage; standing: Standing; s
 			<div className="flex min-w-0 flex-col gap-1">
 				<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
 				<Body stage={stage} stages={stages} />
-				<StartCall stage={stage} call={stages.call} />
+				<StartCall stage={stage} stages={stages} />
 				<OpenTask stage={stage} task={stages.task} />
 			</div>
 		</li>
@@ -207,14 +214,21 @@ function Step({ stage, standing, stages }: { stage: Stage; standing: Standing; s
 
 /**
  * What happens in a stage. The first tells when it was sent: "You applied on Oct 8, 2026 with
- * cv.pdf.", the CV's name (its <cv> tag) opening the PDF. The call's and the assessment's tell
+ * cv.pdf.", the CV's name (its <cv> tag) opening the PDF. The calls' and the assessment's tell
  * their invitations once there are any: "Your call is ready. Start it any time before Oct 25,
  * 2026, 3:00 PM."
  */
-function Body({ stage, stages: { sent, call, task } }: { stage: Stage; stages: Stages }) {
+function Body({
+	stage,
+	stages: { sent, call, task, interview },
+}: {
+	stage: Stage;
+	stages: Stages;
+}) {
 	const t = useTranslations("application");
 	const format = useFormatter();
-	if (stage === "call") return <CallBody call={call} />;
+	if (stage === "call") return <CallBody stage={stage} call={call} />;
+	if (stage === "interview") return <CallBody stage={stage} call={interview} />;
 	if (stage === "task") return <TaskBody task={task} />;
 	const body = t.rich(`stages.${stage}.body`, {
 		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
@@ -224,9 +238,9 @@ function Body({ stage, stages: { sent, call, task } }: { stage: Stage; stages: S
 	return <p className="text-body-sm text-body">{body}</p>;
 }
 
-/** What the call's stage tells, as the call stands; before the invitation, what the call is. */
-function CallBody({ call }: { call: CallProgress }) {
-	const t = useTranslations("application.stages.call");
+/** What a call's stage tells, as the call stands; before the invitation, what the call is. */
+function CallBody({ stage, call }: { stage: CallStage; call: CallProgress }) {
+	const t = useTranslations(`application.stages.${stage}`);
 	const format = useFormatter();
 	/** A moment of the call's, with its time: "Oct 25, 2026, 3:00 PM". */
 	const when = (at: number) => format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
@@ -247,13 +261,16 @@ function CallBody({ call }: { call: CallProgress }) {
 	return <p className="text-body-sm text-body">{describe(call)}</p>;
 }
 
-/** The way into the screening call, while it is open. */
-function StartCall({ stage, call }: { stage: Stage; call: CallProgress }) {
-	const t = useTranslations("application.stages.call");
-	if (stage !== "call" || call.standing !== "open") return null;
+/** The way into a call, the screening one or the technical interview, while it is open. */
+function StartCall({ stage, stages }: { stage: Stage; stages: Stages }) {
+	const t = useTranslations("application.stages");
+	if (stage !== "call" && stage !== "interview") return null;
+	const call = stages[stage];
+	if (call.standing !== "open") return null;
+	const track = stage === "call" ? "start-screening-call" : "start-technical-interview";
 	return (
-		<ButtonLink href={call.href} track="start-screening-call" className="mt-2 self-start">
-			{t("start")}
+		<ButtonLink href={call.href} track={track} className="mt-2 self-start">
+			{t(`${stage}.start`)}
 		</ButtonLink>
 	);
 }

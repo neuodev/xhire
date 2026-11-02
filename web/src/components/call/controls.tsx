@@ -20,30 +20,40 @@ import { RecordingBadge } from "@/components/call/recording";
 import { Timer } from "@/components/call/timer";
 import { Button } from "@/components/common/button";
 import { ConfirmDialog } from "@/components/common/confirm";
+import { Tooltip } from "@/components/common/tooltip";
 
 /**
- * The time left, that the call is being recorded and its title, as a meeting shows them at its
- * corner, and a floating dock of its controls: mic, camera, captions, leave. Leaving asks first
- * (ConfirmDialog), then `leave`s for the application's page. A mic that fails to turn on goes to
- * `onMicError`.
+ * What the call's buttons act on. Leaving asks first (ConfirmDialog), then `leave`s for the
+ * application's page. A mic that fails to turn on goes to `onMicError`.
  */
-export function Controls({
-	title,
-	clock,
-	leave,
-	captions,
-	toggleCaptions,
-	onMicError,
-}: {
-	title: string;
-	clock: ClockReading | null;
+export type CallButtonsProps = {
 	leave: () => void;
 	captions: boolean;
 	toggleCaptions: () => void;
 	onMicError: (error: Error) => void;
-}) {
-	const t = useTranslations("call");
-	const [confirming, setConfirming] = useState(false);
+};
+
+/**
+ * The buttons' look by size, with their icon's size and their fill while not red: large and
+ * secondary in the dock, small and ghost in a pane's header, as DESIGN.md's panel controls.
+ */
+const SIZES = {
+	"icon-lg": { icon: "size-5", variant: "secondary" },
+	icon: { icon: "size-4", variant: "ghost" },
+} as const;
+
+/** A button size the call's buttons take. */
+type Size = keyof typeof SIZES;
+
+/**
+ * The time left, that the call is being recorded and its title, as a meeting shows them at its
+ * corner, and a floating dock of its buttons.
+ */
+export function Controls({
+	title,
+	clock,
+	...buttons
+}: { title: string; clock: ClockReading | null } & CallButtonsProps) {
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<div className="flex min-w-0 items-center gap-2">
@@ -52,39 +62,60 @@ export function Controls({
 				<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
 			</div>
 			<div className="col-start-2 flex items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated p-2 shadow-float">
-				<DeviceToggle
-					source={Track.Source.Microphone}
-					icons={{ on: Mic, off: MicOff }}
-					labels={{ on: t("micOff"), off: t("micOn") }}
-					track="toggle-microphone"
-					onError={onMicError}
-				/>
-				<DeviceToggle
-					source={Track.Source.Camera}
-					icons={{ on: Video, off: VideoOff }}
-					labels={{ on: t("cameraOff"), off: t("cameraOn") }}
-					track="toggle-camera"
-				/>
-				<Toggle
-					on={captions}
-					onToggle={toggleCaptions}
-					icons={{ on: CaptionsIcon, off: CaptionsOff }}
-					labels={{ on: t("captionsOff"), off: t("captionsOn") }}
-					track="toggle-captions"
-				/>
+				<CallButtons size="icon-lg" {...buttons} />
+			</div>
+		</footer>
+	);
+}
+
+/** The call's buttons, at `size`: mic, camera, captions, leave. */
+export function CallButtons({
+	size,
+	leave,
+	captions,
+	toggleCaptions,
+	onMicError,
+}: { size: Size } & CallButtonsProps) {
+	const t = useTranslations("call");
+	const [confirming, setConfirming] = useState(false);
+	return (
+		<>
+			<DeviceToggle
+				source={Track.Source.Microphone}
+				icons={{ on: Mic, off: MicOff }}
+				labels={{ on: t("micOff"), off: t("micOn") }}
+				track="toggle-microphone"
+				size={size}
+				onError={onMicError}
+			/>
+			<DeviceToggle
+				source={Track.Source.Camera}
+				icons={{ on: Video, off: VideoOff }}
+				labels={{ on: t("cameraOff"), off: t("cameraOn") }}
+				track="toggle-camera"
+				size={size}
+			/>
+			<Toggle
+				on={captions}
+				onToggle={toggleCaptions}
+				icons={{ on: CaptionsIcon, off: CaptionsOff }}
+				labels={{ on: t("captionsOff"), off: t("captionsOn") }}
+				track="toggle-captions"
+				size={size}
+			/>
+			<Tooltip content={t("leave")}>
 				<Button
 					variant="danger"
-					size="icon-lg"
+					size={size}
 					track="leave-call"
 					aria-label={t("leave")}
-					title={t("leave")}
 					onClick={() => setConfirming(true)}
 				>
-					<PhoneOff className="size-5" aria-hidden />
+					<PhoneOff className={SIZES[size].icon} aria-hidden />
 				</Button>
-			</div>
+			</Tooltip>
 			<LeaveConfirm open={confirming} leave={leave} onClose={() => setConfirming(false)} />
-		</footer>
+		</>
 	);
 }
 
@@ -125,6 +156,7 @@ type ToggleProps = {
 	icons: { on: LucideIcon; off: LucideIcon };
 	labels: { on: string; off: string };
 	track: string;
+	size: Size;
 };
 
 /** Turns the microphone or camera on and off; red while off. */
@@ -149,21 +181,23 @@ function Toggle({
 	icons,
 	labels,
 	track,
+	size,
 }: ToggleProps & { on: boolean; onToggle: () => void; pending?: boolean; alarm?: boolean }) {
 	const Icon = on ? icons.on : icons.off;
 	const label = on ? labels.on : labels.off;
-	const variant = !on && alarm ? "danger" : "secondary";
+	const variant = !on && alarm ? "danger" : SIZES[size].variant;
 	return (
-		<Button
-			variant={variant}
-			size="icon-lg"
-			track={track}
-			aria-label={label}
-			title={label}
-			disabled={pending}
-			onClick={onToggle}
-		>
-			<Icon className="size-5" aria-hidden />
-		</Button>
+		<Tooltip content={label}>
+			<Button
+				variant={variant}
+				size={size}
+				track={track}
+				aria-label={label}
+				disabled={pending}
+				onClick={onToggle}
+			>
+				<Icon className={SIZES[size].icon} aria-hidden />
+			</Button>
+		</Tooltip>
 	);
 }

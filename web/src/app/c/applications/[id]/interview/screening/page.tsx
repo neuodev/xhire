@@ -36,7 +36,7 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 	const t = await getTranslations("interviews");
 	const call = callProgress(interview, Date.now(), route("cScreeningInterview", { id }));
 	const back = route("cApplication", { id });
-	if (call.standing !== "open") return <Closed title={t("screening")} call={call} back={back} />;
+	if (call.standing !== "open") return <Closed kind="screening" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
 	if (interview === null) notFound();
 	const progress = interviewProgress(await models.interviews.sections(interview.id));
@@ -48,6 +48,7 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 			progress={progress}
 			back={back}
 			userAgent={(await headers()).get("user-agent")}
+			panel={null}
 		/>
 	);
 }

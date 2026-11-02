@@ -1,14 +1,16 @@
-import { application } from "@test/seed";
+import { application, technical } from "@test/seed";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Interviews } from "@/models/interviews";
-import type { NewInterview } from "@/schemas/interviews";
+import { MAX_CODE_LENGTH, type NewInterview } from "@/schemas/interviews";
 
+/** The model under test. */
 const interviews = new Interviews();
 
-/** An hour, and a week, in ms. */
+/** An hour, in ms. */
 const HOUR_MS = 3_600_000;
+/** A week, in ms: 7 × 24 × 3,600,000 = 604,800,000. */
 const WEEK_MS = 7 * 24 * HOUR_MS;
 
 /** A question the plan asks, pending, with how to dig in and what to listen for. */
@@ -82,6 +84,119 @@ const ANSWERED = {
 
 /** Why the agent skipped a question it never asked. */
 const UNASKED = { recap: "Skipped: time was short for an if-time question.", heard: [] };
+
+/** Code a candidate writes. */
+const TWO_SUM = { language: "python", code: "def two_sum(nums):" } as const;
+/** TWO_SUM with its target added. */
+const TARGET = { language: "python", code: "def two_sum(nums, target):" } as const;
+
+/** The interview's snapshots as code and time. */
+async function snapshotsOf(interviewId: string) {
+	const snapshots = await interviews.snapshots(interviewId);
+	return snapshots.map(({ code, takenAt }) => ({ code, takenAt }));
+}
+
+describe("Interviews' code", () => {
+	it("saves the code, keeping the newest save, and has none before", async () => {
+		const interviewId = await technical();
+		expect(await interviews.code(interviewId)).toBeNull();
+
+		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 2 });
+		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
+
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 2 });
+	});
+
+	it("keeps each language's code, the one saved last open", async () => {
+		const interviewId = await technical();
+		const go = { language: "go", code: "func twoSum() {}" } as const;
+
+		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
+		await interviews.saveCode({ interviewId, ...go, savedAt: 2 });
+
+		expect(await interviews.codes(interviewId)).toEqual([
+			{ interviewId, ...go, savedAt: 2 },
+			{ interviewId, ...TWO_SUM, savedAt: 1 },
+		]);
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...go, savedAt: 2 });
+
+		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 3 });
+
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 3 });
+	});
+
+	it("takes code in SQL, which the tables leave to CodeSchema", async () => {
+		const interviewId = await technical();
+		const sql = { language: "sql", code: "SELECT name FROM employees;" } as const;
+
+		await interviews.addSnapshot({ interviewId, ...sql, takenAt: 40 });
+
+		expect(await interviews.snapshots(interviewId)).toMatchObject([{ ...sql, takenAt: 40 }]);
+		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...sql, savedAt: 40 });
+	});
+
+	it("keeps a snapshot each time, and the latest as the saved code", async () => {
+		const interviewId = await technical();
+
+		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 5 });
+		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 40 });
+		await interviews.addSnapshot({ interviewId, ...TARGET, takenAt: 50 });
+		await interviews.addSnapshot({ interviewId, ...TARGET, language: "ruby", takenAt: 60 });
+
+		expect(await snapshotsOf(interviewId)).toEqual([
+			{ code: TWO_SUM.code, takenAt: 5 },
+			{ code: TWO_SUM.code, takenAt: 40 },
+			{ code: TARGET.code, takenAt: 50 },
+			{ code: TARGET.code, takenAt: 60 },
+		]);
+		expect(await interviews.code(interviewId)).toEqual({
+			interviewId,
+			...TARGET,
+			language: "ruby",
+			savedAt: 60,
+		});
+	});
+
+	it("orders snapshots by time, and never moves the saved code back", async () => {
+		const interviewId = await technical();
+
+		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 40 });
+		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 50 });
+		await interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 10 });
+
+		expect(await snapshotsOf(interviewId)).toEqual([
+			{ code: TWO_SUM.code, takenAt: 10 },
+			{ code: TWO_SUM.code, takenAt: 40 },
+		]);
+		expect(await interviews.code(interviewId)).toMatchObject({ ...TARGET, savedAt: 50 });
+	});
+
+	it("keeps each interview's snapshots apart", async () => {
+		const [mine, theirs] = await Promise.all([technical(), technical()]);
+
+		await interviews.addSnapshot({ interviewId: mine, ...TWO_SUM, takenAt: 5 });
+		await interviews.addSnapshot({ interviewId: theirs, ...TWO_SUM, takenAt: 6 });
+
+		expect(await snapshotsOf(mine)).toEqual([{ code: TWO_SUM.code, takenAt: 5 }]);
+		expect(await snapshotsOf(theirs)).toEqual([{ code: TWO_SUM.code, takenAt: 6 }]);
+	});
+
+	it("keeps no code past MAX_CODE_LENGTH", async () => {
+		const interviewId = await technical();
+		const long = { language: "python", code: "x".repeat(MAX_CODE_LENGTH + 1) } as const;
+
+		await expect(interviews.saveCode({ interviewId, ...long, savedAt: 1 })).rejects.toThrow();
+		expect(await interviews.code(interviewId)).toBeNull();
+	});
+
+	it("keeps no snapshot, nor code, for an interview it does not hold", async () => {
+		const interviewId = crypto.randomUUID();
+
+		await expect(interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 1 })).rejects.toThrow();
+		expect(await interviews.snapshots(interviewId)).toEqual([]);
+		expect(await interviews.code(interviewId)).toBeNull();
+	});
+});
 
 describe("Interviews", () => {
 	it("invites the candidate, once however many times it is asked", async () => {
@@ -368,7 +483,7 @@ describe("Interviews", () => {
 		expect(await interviews.get(crypto.randomUUID())).toBeNull();
 	});
 
-	it("goes with its application, its sections, questions and notes with it", async () => {
+	it("goes with its application, its sections, questions, notes and code with it", async () => {
 		const { applicationId } = await application();
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
@@ -379,6 +494,7 @@ describe("Interviews", () => {
 			text: "Led the refunds rewrite.",
 			createdAt: HOUR_MS,
 		});
+		await interviews.addSnapshot({ interviewId: interview.id, ...TWO_SUM, takenAt: HOUR_MS });
 		const sectionIds = interview.sections.map(({ id }) => id);
 
 		await db.deleteFrom("applications").where("id", "=", applicationId).execute();
@@ -386,6 +502,8 @@ describe("Interviews", () => {
 		expect(await interviews.get(interview.id)).toBeNull();
 		expect(await interviews.sections(interview.id)).toEqual([]);
 		expect(await interviews.notes(interview.id)).toEqual([]);
+		expect(await interviews.code(interview.id)).toBeNull();
+		expect(await interviews.snapshots(interview.id)).toEqual([]);
 		const questions = await db
 			.selectFrom("interviewQuestions")
 			.select("id")

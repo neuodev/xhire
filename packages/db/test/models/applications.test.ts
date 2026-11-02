@@ -22,10 +22,15 @@ import type { Page } from "@/schemas/page";
 /** The salary these tests apply with, unless they say otherwise. */
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
 
+/** The model under test. */
 const applications = new Applications();
+/** The models the tests seed around it. */
 const submissions = new Submissions();
+/** See submissions. */
 const cvs = new Cvs();
+/** See submissions. */
 const jobs = new Jobs();
+/** See submissions. */
 const skills = new Skills();
 
 describe("Applications.apply", () => {
@@ -329,6 +334,18 @@ describe("Applications.pageForJob", () => {
 			expect(await paged(orgId, open.id, sort, 1)).toEqual(listed.map(({ id }) => id));
 		}
 		expect(await paged(newOrgId(), open.id, "newest", 2)).toEqual([]);
+	});
+
+	it("pages on past a candidate who gave no experience", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		await applicant(open.id, { experienceYears: null });
+		await applicant(open.id, { experienceYears: null });
+
+		const listed = await applications.listForJob({ orgId, jobId: open.id, sort: "experience" });
+
+		expect(listed).toHaveLength(2);
+		expect(await paged(orgId, open.id, "experience", 1)).toEqual(listed.map(({ id }) => id));
 	});
 
 	it("refuses a cursor read in another sort", async () => {

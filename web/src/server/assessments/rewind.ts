@@ -27,14 +27,16 @@ const REWIND_ASSESSMENT_REASON =
  *
  *   1. one never assigned the assessment is refused, before anything changes;
  *   2. its open run is ended, so nothing writes while the rest is deleted;
- *   3. the assessment's rows are deleted from D1 (models.dev.rewindToAssessment);
+ *   3. the assessment's rows, and the technical interview's after it, are deleted from D1
+ *      (models.dev.rewindToAssessment);
  *   4. the repository's archive (applications/<application>/assessment/) and Clef's evaluation
  *      of it are deleted from the bucket, each attempt's prompt, schema and response
  *      (engine/src/activities/assessment, archiveKey and promptKey);
  *   5. a `reset` to the assessment is sent, which starts a fresh run there: it assigns the
  *      assessment and emails the invitation again.
  *
- * Screening and the interview stay, and so do the application, the candidate and their CV.
+ * Screening and the screening interview stay, and so do the application, the candidate and their
+ * CV.
  */
 export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);

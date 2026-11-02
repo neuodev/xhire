@@ -55,6 +55,16 @@ type QuestionNode = {
 	content: string | null;
 	/** The official solution; null when there is none. */
 	solution: ArticleNode | null;
+	/** The code its editor starts with, per language; null for a premium question. */
+	codeSnippets: CodeSnippetNode[] | null;
+};
+
+/** A question's starter code in one language: its signature, and the types it needs. */
+type CodeSnippetNode = {
+	__typename: "CodeSnippetNode";
+	/** e.g. `cpp` or `python3`. */
+	langSlug: string;
+	code: string;
 };
 
 type TopicTagNode = { __typename: "TopicTagNode"; name: string; slug: string };

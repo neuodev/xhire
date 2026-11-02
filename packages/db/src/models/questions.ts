@@ -1,10 +1,11 @@
 /**
- * Technical questions as recruiters read them: ours, indexed from their source, and companies'
- * copies, which their recruiters edit for a job (models/questions/edits.ts). Our admins manage
- * ours, drafts included, in models/questions/curated.ts.
+ * Technical questions as recruiters read them, and as a candidate's technical interview asks
+ * them (ofApplication): ours, indexed from their source, and companies' copies, which their
+ * recruiters edit for a job (models/questions/edits.ts). Our admins manage ours, drafts
+ * included, in models/questions/curated.ts.
  */
 
-import type { OrgId } from "@xhire/common";
+import { CODE_LANGUAGES, type OrgId } from "@xhire/common";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -27,6 +28,8 @@ import { CuratedQuestions } from "@/models/questions/curated";
 import { editBatch, type QuestionEdit } from "@/models/questions/edits";
 import { CursorSchema, type Page } from "@/schemas/page";
 import {
+	type AskedQuestion,
+	AskedQuestionSchema,
 	type NewQuestion,
 	QUESTION_SUMMARY_COLUMNS,
 	QUESTIONS_PER_PAGE,
@@ -37,7 +40,41 @@ import {
 	QuestionSchema,
 	type QuestionSummary,
 	QuestionSummarySchema,
+	type QuestionTemplates,
+	QuestionTemplatesSchema,
 } from "@/schemas/questions";
+
+/**
+ * Writes the question's templates, a row per language, finding the question by its source id as
+ * the same batch indexes it. Each row binds 4 values, so 14 languages bind 56, under D1's 100.
+ * None for a question without templates; throws for a language we do not offer.
+ */
+function upsertTemplates(
+	question: Pick<NewQuestion, "source" | "sourceId">,
+	templates: QuestionTemplates,
+) {
+	const parsed = QuestionTemplatesSchema.parse(templates);
+	const questionId = db
+		.selectFrom("questions")
+		.select("id")
+		.where("source", "=", question.source)
+		.where("sourceId", "=", question.sourceId);
+	const rows = CODE_LANGUAGES.flatMap((language) => {
+		const code = parsed[language];
+		return code === undefined ? [] : [{ questionId, language, code }];
+	});
+	if (rows.length === 0) return [];
+	return [
+		db
+			.insertInto("questionTemplates")
+			.values(rows)
+			.onConflict((conflict) =>
+				conflict
+					.columns(["questionId", "language"])
+					.doUpdateSet((eb) => ({ code: eb.ref("excluded.code") })),
+			),
+	];
+}
 
 /** Each difficulty's count, as list() reads it. */
 const CountsSchema = z.strictObject({ easy: z.number(), medium: z.number(), hard: z.number() });
@@ -207,6 +244,47 @@ export class Questions {
 	}
 
 	/**
+	 * The question the application's job asks; null for no such application. A published job
+	 * always has one (PUBLISH_FIELDS).
+	 */
+	async ofApplication(applicationId: string): Promise<AskedQuestion | null> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("questions", "questions.id", "jobs.questionId")
+			.select(["questions.title", "questions.difficulty", "questions.statement"])
+			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.executeTakeFirst();
+		return row === undefined ? null : AskedQuestionSchema.parse(row);
+	}
+
+	/**
+	 * The code the application's question opens with, by language. A company's copy, as a published
+	 * job asks, takes the templates of the one of ours it is based on.
+	 */
+	async templates(applicationId: string): Promise<QuestionTemplates> {
+		const rows = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("questions", "questions.id", "jobs.questionId")
+			.innerJoin("questionTemplates", (join) =>
+				join.on((eb) =>
+					eb(
+						"questionTemplates.questionId",
+						"=",
+						eb.fn.coalesce("questions.basedOn", "questions.id"),
+					),
+				),
+			)
+			.select(["questionTemplates.language", "questionTemplates.code"])
+			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.execute();
+		return QuestionTemplatesSchema.parse(
+			Object.fromEntries(rows.map((row) => [row.language, row.code])),
+		);
+	}
+
+	/**
 	 * A page of the matches the organization chooses from (see listedTo): its own first, then ours
 	 * by number, custom ones last; and each difficulty's count.
 	 */
@@ -331,16 +409,16 @@ export class Questions {
 	}
 
 	/**
-	 * Indexes our questions, published. One indexed before, by source and source id, is updated and
-	 * keeps its id and status, so what links to it still does; one an admin edited is left as it
-	 * is. One batch: all of it, or none. One statement per row, as D1 binds at most 100 values a
-	 * statement.
+	 * Indexes our questions, published, with their templates. One indexed before, by source and
+	 * source id, is updated and keeps its id and status, so what links to it still does; one an
+	 * admin edited is left as it is, but for its templates, which admins do not edit. One batch:
+	 * all of it, or none. One statement per row, as D1 binds at most 100 values a statement.
 	 */
 	async upsert(questions: readonly NewQuestion[]): Promise<void> {
 		if (questions.length === 0) return;
 		const now = Date.now();
 		await batch(
-			questions.map((question) =>
+			questions.flatMap(({ templates, ...question }) => [
 				db
 					.insertInto("questions")
 					.values({
@@ -365,7 +443,8 @@ export class Questions {
 							}))
 							.where("questions.editedAt", "is", null),
 					),
-			),
+				...upsertTemplates(question, templates),
+			]),
 		);
 	}
 

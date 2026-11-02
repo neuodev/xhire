@@ -3,7 +3,7 @@
  * models query through (`db`), and `batch()`, which runs several writes atomically on D1.
  * Plus `rowid` and `matchRank()`, the two pieces of SQL the models order by.
  */
-import { type Locale, type Stage, searchable } from "@xhire/common";
+import { type CodeLanguage, type Locale, type Stage, searchable } from "@xhire/common";
 import {
 	CamelCasePlugin,
 	type Compilable,
@@ -560,6 +560,30 @@ export type Tables = {
 		/** When it was evaluated, in milliseconds. */
 		createdAt: number;
 	};
+	/** A candidate's code in their technical interview, per language (0050_interview_code.sql). */
+	interviewCode: {
+		/** The interview (interviews). */
+		interviewId: string;
+		/** "python", "typescript", …. */
+		language: CodeLanguage;
+		/** At most MAX_CODE_LENGTH characters. */
+		code: string;
+		/** When it was last saved, in milliseconds. */
+		savedAt: number;
+	};
+	/** The code each time the candidate paused typing (0050_interview_code.sql). */
+	interviewSnapshots: {
+		/** A UUID. */
+		id: string;
+		/** The interview (interviews). */
+		interviewId: string;
+		/** "python", "typescript", …. */
+		language: CodeLanguage;
+		/** At most MAX_CODE_LENGTH characters. */
+		code: string;
+		/** When the candidate paused on it, in milliseconds. */
+		takenAt: number;
+	};
 	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */
 	jobBudgets: {
 		/** The job (jobs). */
@@ -605,6 +629,15 @@ export type Tables = {
 		createdAt: number;
 		/** When it last changed, in milliseconds. */
 		updatedAt: number;
+	};
+	/** The code a question's editor opens with, per language (0051_question_templates.sql). */
+	questionTemplates: {
+		/** The question (questions). */
+		questionId: string;
+		/** "python", "typescript", …. */
+		language: CodeLanguage;
+		/** Its signature and the types it needs, its body empty. */
+		code: string;
 	};
 	/** The credit ledger: each movement of an organization's credit (0016_transactions.sql). */
 	transactions: {

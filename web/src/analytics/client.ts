@@ -1,4 +1,4 @@
-import type { CallTask } from "@xhire/common";
+import type { CallTask, CodeLanguage } from "@xhire/common";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Role } from "@/auth/metadata";
@@ -48,6 +48,8 @@ type Events = {
 	};
 	/** The first time in a call the user moves their camera tile. */
 	"call-camera-moved": Record<string, never>;
+	/** The candidate picked another language for their code in the technical interview. */
+	"code-language-changed": { language: CodeLanguage };
 };
 
 /**

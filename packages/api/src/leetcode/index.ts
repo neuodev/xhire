@@ -2,7 +2,14 @@ import { type AnyQuery, type Reads, safe, type VariablesOf } from "@xhire/common
 import { z } from "zod";
 
 import { send } from "@/http";
-import { LIST, playgroundCodes, QUESTION, RANKING, solutions } from "@/leetcode/queries";
+import {
+	LIST,
+	playgroundCodes,
+	QUESTION,
+	questionTemplates,
+	RANKING,
+	solutions,
+} from "@/leetcode/queries";
 import {
 	type Access,
 	type CommunitySolution,
@@ -14,18 +21,22 @@ import {
 	type QuestionSummary,
 	RankingSchema,
 	SolutionsSchema,
+	type Template,
+	TemplatesSchema,
 } from "@/leetcode/schema";
 
 /**
  * LeetCode's questions and their solutions, through the GraphQL API behind leetcode.com.
  * It is unofficial and needs no login, so it can change under us: every answer is parsed
  * strictly, and a change fails loudly. Premium questions are only listed: without a Premium
- * login LeetCode hides their statement and solutions, and its API cannot filter them itself.
+ * login LeetCode hides their statement, solutions and templates, and its API cannot filter
+ * them itself.
  *
  *   const { questions, next } = await leetcode.list({ skip: 0, pageSize: 50, access: "free" });
  *   const twoSum = await leetcode.question("two-sum");
  *   const top = await leetcode.communitySolutions({ slug: "two-sum", limit: 3 });
  *   const codes = await leetcode.playgrounds(["WTVGRyeD"]);
+ *   const starters = await leetcode.templates(["two-sum", "add-two-numbers"]);
  */
 
 export type {
@@ -34,6 +45,7 @@ export type {
 	PlaygroundCode,
 	Question,
 	QuestionSummary,
+	Template,
 } from "@/leetcode/schema";
 
 /** The one URL every query is posted to. */
@@ -134,6 +146,29 @@ export async function communitySolutions(
 	const ids = ranked.slice(0, limit);
 	if (ids.length === 0) return [];
 	return request({ query: solutions(ids), variables: {}, schema: SolutionsSchema }, options);
+}
+
+/**
+ * The starter templates of these questions, the code each one's editor opens with, by slug, in
+ * one query: each language in LeetCode's order; null for a premium question, whose LeetCode
+ * hides, or a slug it does not have.
+ *   ["two-sum", "meeting-rooms"] → { "two-sum": [{ language: "cpp", code }, …], "meeting-rooms": null }
+ */
+export async function templates(
+	slugs: readonly string[],
+	options: Options = {},
+): Promise<Record<string, Template[] | null>> {
+	if (slugs.length === 0) return {};
+
+	/** Each slug under an alias, as GraphQL answers one field per alias: `{ q0: "two-sum" }`. */
+	const aliases = Object.fromEntries(slugs.map((slug, index) => [`q${index}`, slug]));
+	const answers = await request(
+		{ query: questionTemplates(aliases), variables: {}, schema: TemplatesSchema },
+		options,
+	);
+
+	/** The answers back under their slugs: `{ q0: [...] }` → `{ "two-sum": [...] }`. */
+	return Object.fromEntries(Object.entries(aliases).map(([alias, slug]) => [slug, answers[alias]]));
 }
 
 /**

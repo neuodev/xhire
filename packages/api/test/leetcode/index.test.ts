@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { communitySolutions, list, playgrounds, question } from "@/leetcode";
-import { LIST, playgroundCodes, RANKING, solutions } from "@/leetcode/queries";
+import { communitySolutions, list, playgrounds, question, templates } from "@/leetcode";
+import { LIST, playgroundCodes, questionTemplates, RANKING, solutions } from "@/leetcode/queries";
 
 /** How long a test against the live API may take: a few queries of about a second each. */
 const LIVE_TIMEOUT_MS = 30_000;
@@ -124,6 +124,16 @@ describe("against the live API", { timeout: LIVE_TIMEOUT_MS, retry: LIVE_RETRIES
 		const { [TWO_SUM_PLAYGROUND]: codes } = await playgrounds([TWO_SUM_PLAYGROUND]);
 
 		expect(codes).toContainEqual({ language: "cpp", code: expect.stringContaining("twoSum") });
+	});
+
+	it("reads a free question's templates, and none for a premium one", async () => {
+		const found = await templates(["two-sum", "meeting-rooms"]);
+
+		expect(found["two-sum"]).toContainEqual({
+			language: "python3",
+			code: expect.stringContaining("def twoSum"),
+		});
+		expect(found["meeting-rooms"]).toBeNull();
 	});
 });
 
@@ -283,6 +293,42 @@ describe("playgrounds", () => {
 		const fetch = answer();
 
 		expect(await playgrounds([])).toEqual({});
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("templates", () => {
+	it("reads every question's templates in one query, by slug", async () => {
+		const fetch = answer({
+			q0: { codeSnippets: [{ langSlug: "cpp", code: "class Solution {};" }] },
+			q1: { codeSnippets: [{ langSlug: "golang", code: "func twoSum() {}" }] },
+		});
+
+		const found = await templates(["two-sum", "add-two-numbers"]);
+
+		expect(posted(fetch, 0)).toEqual({
+			query: questionTemplates({ q0: "two-sum", q1: "add-two-numbers" }).print(),
+			variables: {},
+		});
+		expect(found).toEqual({
+			"two-sum": [{ language: "cpp", code: "class Solution {};" }],
+			"add-two-numbers": [{ language: "golang", code: "func twoSum() {}" }],
+		});
+	});
+
+	it("reads none for a premium question, or a slug LeetCode does not have", async () => {
+		answer({ q0: { codeSnippets: null }, q1: null });
+
+		expect(await templates(["meeting-rooms", "unknown"])).toEqual({
+			"meeting-rooms": null,
+			unknown: null,
+		});
+	});
+
+	it("asks nothing for no questions", async () => {
+		const fetch = answer();
+
+		expect(await templates([])).toEqual({});
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

@@ -2,18 +2,22 @@ import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/c
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { batch, db, type Tables } from "@/db";
+import { batch, db, rowid, type Tables } from "@/db";
 import {
 	type FinishedStatus,
 	type HeardPoint,
 	HeardPointSchema,
 	type Interview,
+	type InterviewCode,
+	InterviewCodeSchema,
 	type InterviewNote,
 	InterviewNoteSchema,
 	InterviewQuestionSchema,
 	InterviewSchema,
 	type InterviewSection,
 	InterviewSectionSchema,
+	type InterviewSnapshot,
+	InterviewSnapshotSchema,
 	type NewInterview,
 } from "@/schemas/interviews";
 
@@ -21,7 +25,8 @@ import {
  * The interviews candidates are invited to, and their plans as the call follows them. The
  * engine invites, ends and expires them, each a step of the application workflow that Temporal
  * may retry, so each is safe to run again. The agent marks the questions and takes notes during
- * the call, and may mark one again after a dropped call.
+ * the call, and may mark one again after a dropped call. In the technical interview, the
+ * candidate's page saves their code and its snapshots.
  */
 
 /**
@@ -261,6 +266,60 @@ export class Interviews {
 		return rows.map((row) => InterviewNoteSchema.parse(row));
 	}
 
+	/**
+	 * Saves the interview's code in its language, unless that language's code already saved is
+	 * newer. The caller checks the interview is open and stamps the time when it saves.
+	 */
+	async saveCode(saved: InterviewCode): Promise<void> {
+		await upsertCode(InterviewCodeSchema.parse(saved)).execute();
+	}
+
+	/** The code in the language open, the one saved last; null before the candidate typed any. */
+	async code(interviewId: string): Promise<InterviewCode | null> {
+		const codes = await this.codes(interviewId);
+		return codes.at(0) ?? null;
+	}
+
+	/** The interview's code in each language, the one saved last first. */
+	async codes(interviewId: string): Promise<InterviewCode[]> {
+		const rows = await db
+			.selectFrom("interviewCode")
+			.selectAll()
+			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.orderBy("savedAt", "desc")
+			.execute();
+		return rows.map((row) => InterviewCodeSchema.parse(row));
+	}
+
+	/**
+	 * Keeps the code the candidate paused on as a snapshot, and saves it as the interview's code,
+	 * in one batch.
+	 */
+	async addSnapshot(snapshot: NewSnapshot): Promise<void> {
+		const parsed = NewSnapshotSchema.parse(snapshot);
+		await batch([
+			db.insertInto("interviewSnapshots").values({ ...parsed, id: crypto.randomUUID() }),
+			upsertCode({
+				interviewId: parsed.interviewId,
+				language: parsed.language,
+				code: parsed.code,
+				savedAt: parsed.takenAt,
+			}),
+		]);
+	}
+
+	/** The interview's snapshots, the first first. */
+	async snapshots(interviewId: string): Promise<InterviewSnapshot[]> {
+		const rows = await db
+			.selectFrom("interviewSnapshots")
+			.selectAll()
+			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.orderBy("takenAt")
+			.orderBy(rowid)
+			.execute();
+		return rows.map((row) => InterviewSnapshotSchema.parse(row));
+	}
+
 	/** Whether the question is one of the interview's. */
 	private async holdsQuestion(interviewId: string, questionId: string): Promise<boolean> {
 		const row = await db
@@ -285,6 +344,28 @@ const QuestionRowSchema = InterviewQuestionSchema.extend({
 	listenFor: StringListColumn,
 	heard: HeardColumn.nullable(),
 });
+
+/** A snapshot to keep: its id is the model's to give. */
+const NewSnapshotSchema = InterviewSnapshotSchema.omit({ id: true });
+
+/** See NewSnapshotSchema. */
+type NewSnapshot = z.infer<typeof NewSnapshotSchema>;
+
+/** Saves the interview's code, as Interviews.saveCode says. */
+function upsertCode(row: InterviewCode) {
+	return db
+		.insertInto("interviewCode")
+		.values(row)
+		.onConflict((conflict) =>
+			conflict
+				.columns(["interviewId", "language"])
+				.doUpdateSet((eb) => ({
+					code: eb.ref("excluded.code"),
+					savedAt: eb.ref("excluded.savedAt"),
+				}))
+				.whereRef("excluded.savedAt", ">=", "interviewCode.savedAt"),
+		);
+}
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
 function sectionsOf(interviewId: string) {

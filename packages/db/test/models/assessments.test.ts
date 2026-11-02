@@ -10,7 +10,9 @@ import { Jobs } from "@/models/jobs";
 import type { AssessmentSummary } from "@/schemas/assessments";
 import type { Page } from "@/schemas/page";
 
+/** The model under test. */
 const assessments = new Assessments();
+/** The model that puts an assessment on a job. */
 const jobs = new Jobs();
 
 /** A custom assessment made from scratch in the organization. */
@@ -43,6 +45,18 @@ describe("Assessments.search", () => {
 		expect((await searched(orgId, word, 2)).flat()).toHaveLength(3);
 		expect((await searched(orgId, word, 2)).flat().at(-1)).toBe(`${word} RATE limiter`);
 		expect(await searched(newOrgId(), word, 5)).toEqual([[`${word} RATE limiter`]]);
+	});
+
+	it("pages on past a curated one", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		const titles = [`${word} first`, `${word} second`];
+		await assessments.curated.add(titles.map((title) => ({ ...newCuratedAssessment(), title })));
+
+		const pages = await searched(orgId, word, 1);
+
+		expect(pages).toHaveLength(2);
+		expect(pages.flat()).toEqual(expect.arrayContaining(titles));
 	});
 
 	it("refuses a cursor that is not one of its own", async () => {

@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { batch, db } from "@/db";
+import { InterviewSchema } from "@/schemas/interviews";
+
+/** How long an invitation stays open, in ms, as the engine's (INVITATION_MS): 7 × 86,400,000. */
+const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * A screening interview reopened (Dev.rewindPostScreeningInterviewInvitation): the interview, its charge held
@@ -12,10 +16,11 @@ export type Reopened = { interviewId: string; chargeId: string; expiresAt: numbe
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
- * once screened; rewindToAssessment: once moved on to it), deleting what happened since; its
- * caller checks first that it runs in development (web/src/server/inspect.ts,
- * web/src/server/assessments/rewind.ts), and does what D1 does not hold itself (the workflow's
- * run, ended before and started again after, and the bucket's files).
+ * once screened; rewindToAssessment: once moved on to it; rewindToTechnicalInterview: once invited
+ * to it), deleting what happened since; its caller checks first that it runs in development
+ * (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts,
+ * web/src/server/technical/rewind.ts), and does what D1 does not hold itself (the workflow's run,
+ * ended before and started again after, and the bucket's files).
  */
 export class Dev {
 	/**
@@ -26,8 +31,8 @@ export class Dev {
 	 *
 	 *   linkedin_profiles       what screening scraped (its lists go with it)
 	 *   screenings              the three reports
-	 *   interviews              both kinds, screening and technical (their sections, questions
-	 *                           and notes go with them)
+	 *   interviews              both kinds, screening and technical (their sections, questions,
+	 *                           notes and code go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             what its requests to models cost
@@ -197,23 +202,57 @@ export class Dev {
 
 	/**
 	 * Takes an application back to the moment the candidate moved on to the assessment, deleting
-	 * every row the assessment wrote in one atomic batch. Screening and the interview stay.
+	 * every row the assessment wrote in one atomic batch. The technical interview goes too, as it
+	 * followed from it. Screening and the screening interview stay.
 	 *
+	 *   interviews              the technical one (its code and snapshots go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   model_usage             what evaluating it cost (phase "assessment")
-	 *   transactions            its charge (stage "assessment"), whose credit is free again
+	 *   transactions            the assessment's and the technical interview's charges, whose
+	 *                           credit is free again
 	 */
 	async rewindToAssessment(applicationId: string): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "=", "assessment"),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "=", "assessment"),
+				.where("stage", "in", ["assessment", "technical-interview"]),
+		]);
+	}
+
+	/**
+	 * Takes an application back to the moment the candidate was invited to the technical interview,
+	 * inviting them afresh, open for a week from now, in one atomic batch. The engine has no
+	 * technical stage yet, so this writes the invitation itself, with no plan, sections or charge,
+	 * and works before any invitation too, as nothing else invites to it. The stages before stay.
+	 *
+	 *   interviews  the technical one (its code and snapshots go with it), then a new invitation
+	 */
+	async rewindToTechnicalInterview(applicationId: string): Promise<void> {
+		const id = z.uuid().parse(applicationId);
+		const interviewId = crypto.randomUUID();
+		const invitedAt = Date.now();
+		const interview = InterviewSchema.parse({
+			id: interviewId,
+			applicationId: id,
+			kind: "technical",
+			status: "invited",
+			plan: `interviews/${id}/${interviewId}/plan.json`,
+			invitedAt,
+			expiresAt: invitedAt + INVITATION_MS,
+			startedAt: null,
+			endedAt: null,
+			endReason: null,
+		});
+		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
+			db.insertInto("interviews").values(interview),
 		]);
 	}
 }

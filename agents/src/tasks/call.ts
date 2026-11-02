@@ -1,13 +1,9 @@
-import { type Locale, prompt, render, section, type VoiceSetup } from "@xhire/common";
-
-import type { Task } from "@/tasks";
-import { pauseWithoutCamera } from "@/tasks/pause";
+import { type Locale, render, section, type VoiceSetup } from "@xhire/common";
 
 /**
- * A voice call with a candidate: the shared rules below, plus each call's own role and goal.
- * Every call is recorded (main.ts, recording.ts) from the moment the session starts. The
- * screening interview builds its own prompt from these rules (screening.ts); other calls are a
- * `callTask`.
+ * A voice call with a candidate: the rules every call shares, which each interview builds its own
+ * prompt from (screening.ts, technical.ts). Every call is recorded (main.ts, recording.ts) from
+ * the moment the session starts.
  */
 
 /** Each locale's language, as a prompt names it. */
@@ -99,45 +95,3 @@ export const address = section({
 	`,
 	variables: { candidate: render.optionalString("(not given)") },
 });
-
-/**
- * A voice task from its role (who the agent is), its goal, and how it opens after greeting
- * the candidate, e.g. `opening: "ask how they are."`.
- */
-export function callTask({
-	role,
-	goal,
-	opening,
-}: {
-	role: string;
-	goal: string;
-	opening: string;
-}): Task<{
-	applicationId: string;
-	locale: Locale;
-	voice: VoiceSetup;
-	candidate: { name: string | null };
-}> {
-	const instructions = prompt(
-		section({ body: role }),
-		speech,
-		language,
-		manner,
-		address,
-		section({ title: "Goal", body: goal }),
-	);
-	return {
-		async prepare(ctx, { locale, voice, candidate }) {
-			return {
-				instructions: instructions.render({
-					tags: usesAudioTags(voice),
-					language: LANGUAGES[locale],
-					candidate: candidate.name,
-				}),
-				opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[locale]}, greet them in one or two short sentences, then ${opening}`,
-				tools: [],
-				onStart: (session) => pauseWithoutCamera(ctx.room, session),
-			};
-		},
-	};
-}

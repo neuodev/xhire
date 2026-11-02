@@ -77,6 +77,13 @@ export type PlaygroundCode = {
 	code: string;
 };
 
+/** A question's starter code in one language, what its editor opens with. */
+export type Template = {
+	/** LeetCode's name for it, e.g. `cpp` or `python3`. */
+	language: string;
+	code: string;
+};
+
 /** What an escape stands for, its backslash left out: `n` a line break, `u00e9` é, `'` itself. */
 function unescaped(escaped: string): string {
 	if (escaped.length === 1) return CONTROLS[escaped] ?? escaped;
@@ -191,6 +198,28 @@ const ArticleSchema = z
 export const SolutionsSchema = z
 	.record(z.string(), ArticleSchema.nullable())
 	.transform((articles) => Object.values(articles).filter((article) => article !== null));
+
+/** A question as `questionTemplates` selects it; its templates are null for a premium question. */
+const TemplatedSchema = z.strictObject({
+	codeSnippets: z.array(z.strictObject({ langSlug: z.string(), code: z.string() })).nullable(),
+});
+
+/**
+ * A question's templates in our names; null for an unknown slug, or a premium question, whose
+ * LeetCode hides:
+ *   { codeSnippets: [{ langSlug: "cpp", code }] } → [{ language: "cpp", code }]
+ *   { codeSnippets: null } → null
+ */
+function templates(question: z.output<typeof TemplatedSchema> | null): Template[] | null {
+	if (question === null || question.codeSnippets === null) return null;
+	return question.codeSnippets.map(({ langSlug, code }) => ({ language: langSlug, code }));
+}
+
+/** `questionTemplates`' answer, by alias: each question's templates, or null. */
+export const TemplatesSchema = z.record(
+	z.string(),
+	TemplatedSchema.nullable().transform(templates),
+);
 
 /** `playgroundCodes`' answer, by alias: each playground's code per language, or null. */
 export const PlaygroundsSchema = z.record(

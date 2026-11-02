@@ -1,6 +1,6 @@
 import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
-import { ourQuestion } from "@test/seed";
+import { application, ourQuestion } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ const jobs = new Jobs();
 const questions = new Questions();
 const ours = new CuratedQuestions();
 
-/** The question's row, or undefined if it is not indexed. */
+/** The question's row with its templates, or undefined if it is not indexed. */
 async function indexed({ source, sourceId }: NewQuestion) {
 	const row = await db
 		.selectFrom("questions")
@@ -31,7 +31,15 @@ async function indexed({ source, sourceId }: NewQuestion) {
 		.where("sourceId", "=", sourceId)
 		.executeTakeFirst();
 	if (row === undefined) return undefined;
-	return QuestionSchema.parse(row);
+	const templates = await db
+		.selectFrom("questionTemplates")
+		.select(["language", "code"])
+		.where("questionId", "=", row.id)
+		.execute();
+	return {
+		...QuestionSchema.parse(row),
+		templates: Object.fromEntries(templates.map(({ language, code }) => [language, code])),
+	};
 }
 
 describe("Questions.upsert", () => {
@@ -53,15 +61,15 @@ describe("Questions.upsert", () => {
 		});
 	});
 
-	it("indexes a question with no solution or number", async () => {
-		const custom = newQuestion({ source: "custom", number: null, solution: null });
+	it("indexes a question with no solution, number or templates", async () => {
+		const custom = newQuestion({ source: "custom", number: null, solution: null, templates: {} });
 
 		await questions.upsert([custom]);
 
-		expect(await indexed(custom)).toMatchObject({ number: null, solution: null });
+		expect(await indexed(custom)).toMatchObject({ number: null, solution: null, templates: {} });
 	});
 
-	it("updates a question indexed before, keeping its id", async () => {
+	it("updates a question indexed before and its templates, keeping its id", async () => {
 		const twoSum = newQuestion();
 		await questions.upsert([twoSum]);
 		const before = await indexed(twoSum);
@@ -73,13 +81,14 @@ describe("Questions.upsert", () => {
 			tags: ["Array"],
 			statement: "A sorted array",
 			solution: null,
+			templates: { python: "class Solution:\n    pass", go: "func twoSum() {}" },
 		});
 		await questions.upsert([renamed]);
 
 		expect(await indexed(twoSum)).toMatchObject({ ...renamed, id: before?.id });
 	});
 
-	it("leaves one an admin edited as it is, and one taken back to a draft a draft", async () => {
+	it("leaves one an admin edited as it is but for its templates, and a draft a draft", async () => {
 		const edited = newQuestion();
 		const hidden = newQuestion();
 		await questions.upsert([edited, hidden]);
@@ -90,11 +99,14 @@ describe("Questions.upsert", () => {
 		await ours.unpublish(hiddenId);
 
 		await questions.upsert([
-			{ ...edited, title: "Two Sum II" },
+			{ ...edited, title: "Two Sum II", templates: { go: "func twoSum() {}" } },
 			{ ...hidden, title: "Two Sum III" },
 		]);
 
-		expect(await indexed(edited)).toMatchObject({ title: "Edited by us" });
+		expect(await indexed(edited)).toMatchObject({
+			title: "Edited by us",
+			templates: { ...edited.templates, go: "func twoSum() {}" },
+		});
 		expect(await indexed(hidden)).toMatchObject({ title: "Two Sum III", status: "draft" });
 	});
 
@@ -142,6 +154,28 @@ describe("Questions.get", () => {
 		expect(await questions.get(orgId, question.id)).toMatchObject({ status: "draft" });
 		expect(await questions.get(newOrgId(), question.id)).toBeNull();
 		expect(await questions.get(null, question.id)).toBeNull();
+	});
+});
+
+describe("Questions.ofApplication", () => {
+	it("asks the application's job's question, never its solution nor its tags", async () => {
+		const { applicationId } = await application();
+
+		expect(await questions.ofApplication(applicationId)).toEqual({
+			title: expect.any(String),
+			difficulty: "easy",
+			statement: "Given an array of integers `nums`",
+		});
+		expect(await questions.ofApplication(crypto.randomUUID())).toBeNull();
+	});
+});
+
+describe("Questions.templates", () => {
+	it("opens the job's copy with the templates of the one of ours it is based on", async () => {
+		const { applicationId } = await application();
+
+		expect(await questions.templates(applicationId)).toEqual(newQuestion().templates);
+		expect(await questions.templates(crypto.randomUUID())).toEqual({});
 	});
 });
 
