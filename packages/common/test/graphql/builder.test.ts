@@ -31,6 +31,7 @@ type User = {
 	repositories: Arguments<
 		{
 			first?: number;
+			isFork?: boolean | null;
 			orderBy?: { field: Enum<"PUSHED_AT" | "NAME">; direction: Enum<"ASC" | "DESC"> };
 		},
 		RepositoryConnection
@@ -314,6 +315,42 @@ describe("gql", () => {
 		).toThrow(/no alias named "1st"/);
 		expect(() => gql.variable("$login")).toThrow(/no variable named/);
 		expect(() => gql.enum("true")).toThrow(/no enum value named true/);
+	});
+
+	it("prints a boolean and null as GraphQL writes them", () => {
+		/** The query, with `isFork` as this value. */
+		const printed = (isFork: boolean | null) =>
+			schema
+				.query("Q")
+				.field("viewer", (viewer) =>
+					viewer.field("repositories", (repositories) =>
+						repositories.args({ isFork }).field("nodes", (nodes) => nodes.select("name")),
+					),
+				)
+				.print();
+
+		expect(printed(true)).toContain("repositories(isFork: true)");
+		expect(printed(false)).toContain("repositories(isFork: false)");
+		expect(printed(null)).toContain("repositories(isFork: null)");
+	});
+
+	it("refuses a value GraphQL has no literal for", () => {
+		expect(() =>
+			schema
+				.query("Q")
+				.field("search", (search) =>
+					search
+						// @ts-expect-error: `first` takes a number, never a bigint.
+						.args({ query: "x", type: gql.enum("ISSUE"), first: 1n })
+						.select("issueCount"),
+				)
+				.print(),
+		).toThrow(/no literal for 1/);
+	});
+
+	it("refuses a variable of a type GraphQL does not take", () => {
+		// @ts-expect-error: a variable is a built-in scalar, or a list of one.
+		expect(() => schema.query("Q").variable("a", "[Int")).toThrow(/no variable type \[Int/);
 	});
 
 	it("refuses two fields answering under one key, and a variable declared twice", () => {
