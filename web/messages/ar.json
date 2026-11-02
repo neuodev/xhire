@@ -870,6 +870,8 @@
 		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
 		"rewindPreTechnicalInterview": "أرجِع الطلب إلى ما قبل المقابلة التقنية",
 		"rewindPostTechnicalInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة التقنية",
+		"highlightNextLines": "حدّد سطور السؤال التالي",
+		"endAssessmentReview": "أنهِ مراجعة الاختبار العملي",
 		"confirm": {
 			"title": "تشغيل \"{label}\"؟",
 			"description": "هذا الأمر يحذف ما لا يمكن استرجاعه. اضغط Shift مع اختيار أمر كهذا لتتخطى هذا السؤال.",
@@ -1238,7 +1240,21 @@
 		},
 		"question": "السؤال",
 		"code": "الكود",
-		"room": "المكالمة"
+		"room": "المكالمة",
+		"repository": {
+			"title": "ال Repository",
+			"files": "الملفات",
+			"label": "{path}، للقراءة فقط",
+			"back": "الرجوع إلى السطور المحددة",
+			"close": "إغلاق {name}",
+			"empty": "اختر ملفًا لفتحه.",
+			"tooLarge": "حجم {path} هو {size}، وهو أكبر من أن يُعرض هنا.",
+			"binary": "{path} ملف Binary حجمه {size}، ولا يمكن عرضه هنا.",
+			"check": "ال Repository الخاص بك",
+			"downloading": "جاري تنزيله للمقابلة…",
+			"ready": "جاهز",
+			"failed": "لم نتمكن من تنزيله."
+		}
 	},
 	"interviews": {
 		"screening": "المقابلة المبدئية",
@@ -1258,7 +1274,13 @@
 			"technical-skills": "المهارات التقنية",
 			"ai-in-daily-work": "الـ AI في العمل",
 			"culture-fit": "أسلوب العمل",
-			"past-situations": "مواقف من العمل"
+			"past-situations": "مواقف من العمل",
+			"assessment-walkthrough": "الاختبار العملي",
+			"code-reading": "قراءة الكود",
+			"decisions": "القرارات التقنية",
+			"weak-spots": "ما يمكن تحسينه",
+			"change": "تعديل على الكود",
+			"ownership": "المسؤولية عن العمل"
 		}
 	},
 	"paging": {

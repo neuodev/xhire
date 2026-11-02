@@ -11,6 +11,7 @@ import {
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
 	type QuestionStatus,
+	RepositoryHighlightSchema,
 	SECTION_STATUSES,
 	sectionStatus,
 } from "@/interview";
@@ -110,5 +111,26 @@ describe("InterviewUpdateSchema", () => {
 
 		expect(InterviewUpdateSchema.parse(clock)).toEqual(clock);
 		expect(InterviewUpdateSchema.safeParse({ kind: "clock", remaining: -1 }).success).toBe(false);
+	});
+
+	it("reads the end of the assessment review", () => {
+		const ended = { kind: "assessment-review-ended" };
+
+		expect(InterviewUpdateSchema.parse(ended)).toEqual(ended);
+	});
+});
+
+describe("RepositoryHighlightSchema", () => {
+	const highlight = { path: "src/limiter.ts", start: 42, end: 67 };
+
+	it("reads the same lines as a highlight in the candidate's code, and the file they are in", () => {
+		expect(RepositoryHighlightSchema.parse(highlight)).toEqual(highlight);
+		expect(RepositoryHighlightSchema.safeParse({ start: 42, end: 67 }).success).toBe(false);
+		expect(RepositoryHighlightSchema.safeParse({ ...highlight, path: "" }).success).toBe(false);
+		expect(RepositoryHighlightSchema.safeParse({ ...highlight, start: 0 }).success).toBe(false);
+	});
+
+	it("is not a highlight in the candidate's code, which has no files to name", () => {
+		expect(HighlightSchema.safeParse(highlight).success).toBe(false);
 	});
 });

@@ -27,6 +27,7 @@ import {
 import { RewindAssessmentCommand } from "@/components/dev/assessment";
 import { SideCommand } from "@/components/dev/side";
 import {
+	MoveToTechnicalInterviewCommand,
 	RewindPostTechnicalInterviewInvitationCommand,
 	RewindPreTechnicalInterviewCommand,
 } from "@/components/dev/technical";
@@ -96,6 +97,9 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			<SubmittedDialog />
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />
+			<MoveToTechnicalInterviewCommand
+				target={{ side: "candidate", applicationId: application.id }}
+			/>
 			<RewindPreTechnicalInterviewCommand
 				target={{ side: "candidate", applicationId: application.id }}
 			/>

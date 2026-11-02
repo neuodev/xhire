@@ -86,6 +86,19 @@ export const HighlightSchema = z.strictObject({
 /** See HighlightSchema. */
 export type Highlight = z.infer<typeof HighlightSchema>;
 
+/**
+ * The same highlight in the assessment review, on the same HIGHLIGHT_TOPIC, in the candidate's
+ * repository: as it has many files, it also names the one the lines are in.
+ *
+ *   { path: "src/limiter.ts", start: 42, end: 67 }
+ */
+export const RepositoryHighlightSchema = HighlightSchema.extend({
+	path: z.string().min(1).describe("The file the lines are in, from the repository's root."),
+});
+
+/** See RepositoryHighlightSchema. */
+export type RepositoryHighlight = z.infer<typeof RepositoryHighlightSchema>;
+
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;
 
@@ -148,15 +161,19 @@ export function interviewProgress(
  * each question it marks, the time left by its own clock, and that the interview ended, and why,
  * just before it leaves the room, so the call closes as finished rather than dropped. The time goes
  * as what is left, in ms, never as when it ends: the two machines' clocks may disagree by minutes.
+ * It also tells the technical interview's call that the assessment review ended, so the call moves
+ * on to the coding question.
  *
  *   { kind: "progress", sections: [{ name: "resume-walkthrough", status: "done" }, …] }
  *   { kind: "clock", remaining: 330000 }  → 5:30 left
  *   { kind: "ended", reason: "covered" }
+ *   { kind: "assessment-review-ended" }
  */
 export const InterviewUpdateSchema = z.discriminatedUnion("kind", [
 	InterviewProgressSchema.extend({ kind: z.literal("progress") }),
 	z.strictObject({ kind: z.literal("clock"), remaining: z.number().nonnegative() }),
 	z.strictObject({ kind: z.literal("ended"), reason: z.enum(INTERVIEW_END_REASONS) }),
+	z.strictObject({ kind: z.literal("assessment-review-ended") }),
 ]);
 
 export type InterviewUpdate = z.infer<typeof InterviewUpdateSchema>;

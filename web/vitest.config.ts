@@ -25,6 +25,7 @@ export default defineConfig({
 				"src/editor/mirror.ts",
 				"src/editor/presence.ts",
 				"src/editor/shifted.ts",
+				"src/repository/**/*.ts",
 				"src/server/range.ts",
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",

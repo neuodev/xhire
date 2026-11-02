@@ -14,8 +14,8 @@ import { Pane } from "@/components/call/pane";
 import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
 import { LANGUAGES } from "@/editor/code";
-import { codeExtensions } from "@/editor/mirror";
-import { highlighting, PRESENCE, snapshotted } from "@/editor/presence";
+import { buildCodeExtensions } from "@/editor/mirror";
+import { buildHighlightSpec, PRESENCE, snapshotted } from "@/editor/presence";
 import { useData } from "@/hooks/data";
 
 /** The languages candidates code in, as the language menu offers them. */
@@ -47,7 +47,7 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 			parent: host.current,
 			doc: autosave.code.code,
 			extensions: [
-				codeExtensions(language, label),
+				buildCodeExtensions(language, label),
 				PRESENCE,
 				EditorView.updateListener.of((update) => {
 					if (!update.docChanged) return;
@@ -127,7 +127,7 @@ function useHighlights(view: RefObject<EditorView | null>): void {
 		onMessage: (lines) => {
 			const editor = view.current;
 			if (editor === null) return;
-			editor.dispatch(highlighting(editor.state, lines, t("interviewer")));
+			editor.dispatch(buildHighlightSpec(editor.state, lines, t("interviewer")));
 		},
 	});
 }

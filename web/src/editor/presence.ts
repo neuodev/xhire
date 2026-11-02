@@ -23,16 +23,16 @@ export const snapshotted = StateEffect.define<void>();
 const highlighted = StateEffect.define<DecorationSet>();
 
 /** The code `doc` as the agent last got it, and the edits made since: none yet. */
-function sinceSnapshot(doc: Text): { doc: Text; changes: ChangeSet } {
+function buildSnapshot(doc: Text): { doc: Text; changes: ChangeSet } {
 	return { doc, changes: ChangeSet.empty(doc.length) };
 }
 
 /** The code the agent last got, and the edits made since. */
 const sent = StateField.define<{ doc: Text; changes: ChangeSet }>({
-	create: (state) => sinceSnapshot(state.doc),
+	create: (state) => buildSnapshot(state.doc),
 	update(snapshot, transaction) {
 		if (transaction.effects.some((effect) => effect.is(snapshotted)))
-			return sinceSnapshot(transaction.newDoc);
+			return buildSnapshot(transaction.newDoc);
 		if (!transaction.docChanged) return snapshot;
 		return { doc: snapshot.doc, changes: snapshot.changes.compose(transaction.changes) };
 	},
@@ -62,7 +62,7 @@ class Name extends WidgetType {
  *
  *   "    if a:\n      b" → selected from column 4 on both lines
  */
-function cursorOn(doc: Text, range: { from: number; to: number }, name: string): DecorationSet {
+function buildCursor(doc: Text, range: { from: number; to: number }, name: string): DecorationSet {
 	const first = doc.lineAt(range.from).number;
 	const count = doc.lineAt(range.to).number - first + 1;
 	/** The lines that hold code: a blank one takes no selection. */
@@ -96,18 +96,22 @@ function cursorOn(doc: Text, range: { from: number; to: number }, name: string):
  *
  * The code scrolls to it, unless the candidate is typing.
  */
-export function highlighting(state: EditorState, lines: Highlight, name: string): TransactionSpec {
+export function buildHighlightSpec(
+	state: EditorState,
+	lines: Highlight,
+	name: string,
+): TransactionSpec {
 	const snapshot = state.field(sent);
 	if (lines.end > snapshot.doc.lines) return {};
 	const from = snapshot.changes.mapPos(snapshot.doc.line(lines.start).from, 1);
 	const to = snapshot.changes.mapPos(snapshot.doc.line(lines.end).to, -1);
-	const drawn = highlighted.of(cursorOn(state.doc, { from, to }, name));
+	const drawn = highlighted.of(buildCursor(state.doc, { from, to }, name));
 	if (!snapshot.changes.empty) return { effects: drawn };
 	return { effects: [drawn, EditorView.scrollIntoView(from, { y: "nearest" })] };
 }
 
 /** Whether `changes` edit the selected code; the name, which takes no room, never counts. */
-function editsSelection(cursor: DecorationSet, changes: ChangeSet): boolean {
+function isSelectionEdited(cursor: DecorationSet, changes: ChangeSet): boolean {
 	let edited = false;
 	cursor.between(0, changes.length, (from, to) => {
 		if (from < to && changes.touchesRange(from, to)) edited = true;
@@ -123,7 +127,7 @@ const cursor = StateField.define<DecorationSet>({
 		if (next !== undefined) return next.value;
 		if (!transaction.docChanged) return drawn;
 		const mapped = drawn.map(transaction.changes);
-		if (!editsSelection(drawn, transaction.changes)) return mapped;
+		if (!isSelectionEdited(drawn, transaction.changes)) return mapped;
 		return mapped.update({ filter: (from, to) => from === to });
 	},
 	provide: (field) => EditorView.outerDecorations.from(field),

@@ -10,8 +10,17 @@ import { Button } from "@/components/common/button";
 /**
  * The lobby's checks: the camera passes once it plays, the mic gates joining, and the speaker is
  * a test the candidate hears. `voice` is null while the devices open, so neither passes yet.
+ * `children` are the checks this call adds (CheckItem).
  */
-export function Checklist({ voice, play }: { voice: Voice | null; play: () => void }) {
+export function Checklist({
+	voice,
+	play,
+	children,
+}: {
+	voice: Voice | null;
+	play: () => void;
+	children?: ReactNode;
+}) {
 	const t = useTranslations("call.lobby");
 	const heard = voice?.heard === true;
 	return (
@@ -19,20 +28,26 @@ export function Checklist({ voice, play }: { voice: Voice | null; play: () => vo
 			aria-live="polite"
 			className="w-full divide-y divide-hairline rounded-md border border-hairline bg-canvas-elevated"
 		>
-			<Item
+			<CheckItem
 				icon={Video}
 				label={t("camera")}
 				hint={voice ? t("cameraOn") : t("cameraStarting")}
 				done={voice !== null}
 			/>
-			<Item icon={Mic} label={t("microphone")} hint={heard ? t("heard") : t("speak")} done={heard}>
+			<CheckItem
+				icon={Mic}
+				label={t("microphone")}
+				hint={heard ? t("heard") : t("speak")}
+				done={heard}
+			>
 				<Wake voice={voice} />
-			</Item>
-			<Item icon={Volume2} label={t("speaker")} hint={t("listen")} done={false}>
+			</CheckItem>
+			<CheckItem icon={Volume2} label={t("speaker")} hint={t("listen")} done={false}>
 				<Button variant="secondary" track="test-speaker" onClick={play}>
 					{t("play")}
 				</Button>
-			</Item>
+			</CheckItem>
+			{children}
 		</ul>
 	);
 }
@@ -49,7 +64,7 @@ function Wake({ voice }: { voice: Voice | null }) {
 }
 
 /** One check: its status, its device, what to do or what passed, and any control it needs. */
-function Item({
+export function CheckItem({
 	icon,
 	label,
 	hint,

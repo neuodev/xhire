@@ -1,11 +1,13 @@
 "use client";
 
-import { route } from "@xhire/common";
+import { type RepositoryHighlight, route } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 
 import { useCommand } from "@/components/dev/commands";
 import type { DevTarget } from "@/server/scope";
+import { readQuestionLines } from "@/server/technical/lines";
 import { moveToTechnicalInterview } from "@/server/technical/move";
 import {
 	rewindPostTechnicalInterviewInvitation,
@@ -44,6 +46,46 @@ export function RewindPreTechnicalInterviewCommand({ target }: { target: DevTarg
 		label: t("rewindPreTechnicalInterview"),
 		dangerous: true,
 		run: () => rewindPreTechnicalInterview(target),
+	});
+	return null;
+}
+
+/**
+ * "Highlight the next question's lines", going through the plan's lines as the agent will, one each
+ * time, from the first again after the last (server/technical/lines.ts). In the call, on the
+ * candidate's side, with nothing to see on it.
+ */
+export function HighlightNextLinesCommand({
+	applicationId,
+	highlight,
+}: {
+	applicationId: string;
+	highlight: (lines: RepositoryHighlight) => void;
+}) {
+	const t = useTranslations("commands");
+	const next = useRef(0);
+	useCommand({
+		id: "highlight-next-lines",
+		section: "interview",
+		label: t("highlightNextLines"),
+		run: async () => {
+			const lines = await readQuestionLines({ side: "candidate", applicationId });
+			const line = lines.at(next.current % Math.max(lines.length, 1));
+			next.current += 1;
+			if (line !== undefined) highlight(line);
+		},
+	});
+	return null;
+}
+
+/** "End the assessment review", moving the call on to the coding question, as the agent will. */
+export function EndAssessmentReviewCommand({ end }: { end: () => void }) {
+	const t = useTranslations("commands");
+	useCommand({
+		id: "end-assessment-review",
+		section: "interview",
+		label: t("endAssessmentReview"),
+		run: end,
 	});
 	return null;
 }

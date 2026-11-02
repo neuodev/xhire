@@ -3,7 +3,7 @@ import { EditorState } from "@codemirror/state";
 import { type Decoration, EditorView, type WidgetType } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 
-import { highlighting, PRESENCE, snapshotted } from "@/editor/presence";
+import { buildHighlightSpec, PRESENCE, snapshotted } from "@/editor/presence";
 
 /** The code these tests start from: lines 7 and 8 are the ones highlighted. */
 const CODE = [
@@ -31,7 +31,7 @@ function editing(doc = CODE): EditorState {
 
 /** The state with lines from `start` to `end` highlighted. */
 function highlight(state: EditorState, start: number, end: number): EditorState {
-	return state.update(highlighting(state, { start, end }, "Xhire")).state;
+	return state.update(buildHighlightSpec(state, { start, end }, "Xhire")).state;
 }
 
 /** The state with `insert` typed at the start of line `number`. */
@@ -64,7 +64,7 @@ function names(state: EditorState): HTMLElement[] {
 		.flatMap((widget) => (widget === undefined ? [] : [widget.toDOM(new EditorView())]));
 }
 
-describe("highlighting", () => {
+describe("buildHighlightSpec", () => {
 	it("selects the lines from their smallest indent, with the name on the first", () => {
 		const state = highlight(editing(), 7, 8);
 		const line = state.doc.line(7);
@@ -138,7 +138,7 @@ describe("highlighting", () => {
 
 	it("scrolls to the lines, unless the candidate is typing", () => {
 		const effects = (state: EditorState) =>
-			state.update(highlighting(state, { start: 7, end: 8 }, "Xhire")).effects.length;
+			state.update(buildHighlightSpec(state, { start: 7, end: 8 }, "Xhire")).effects.length;
 
 		expect(effects(editing())).toBe(2);
 		expect(effects(typedAt(editing(), 2, "x"))).toBe(1);
