@@ -1,4 +1,4 @@
-import { route } from "@xhire/common";
+import { interviewProgress, route } from "@xhire/common";
 import { type InterviewCode, type QuestionTemplates, skillLabel } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
@@ -22,10 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The technical interview: a live video interview with our agent, the job's question beside the
- * candidate's code, held while its invitation is open (server/calls.ts checks again). Each
- * language's code comes back as it was saved, or starts from the question's template (draftsOf).
- * Otherwise, why it cannot be held, and the way back to the application.
+ * The technical interview: a live video interview with our agent, the candidate's repository first,
+ * then the job's question beside their code, held while its invitation is open (server/calls.ts
+ * checks again). Its topics show when it has a plan's sections. Each language's code comes back as
+ * it was saved, or starts from the question's template (draftsOf). Otherwise, why it cannot be held,
+ * and the way back to the application.
  */
 export default async function TechnicalPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
@@ -40,11 +41,12 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 	if (call.standing !== "open") return <Closed kind="technical" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
 	if (interview === null) notFound();
-	const [question, codes, templates, skills, t] = await Promise.all([
+	const [question, codes, templates, skills, sections, t] = await Promise.all([
 		models.questions.ofApplication(id),
 		models.interviews.codes(interview.id),
 		models.questions.templates(id),
 		models.jobs.skills(application.job.id),
+		models.interviews.sections(interview.id),
 		getTranslations("interviews"),
 	]);
 	// A job is published only with its question (PUBLISH_FIELDS).
@@ -61,6 +63,7 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 			saved={saved}
 			question={<Question question={question} applicationId={id} />}
 			title={t("technical")}
+			progress={sections.length === 0 ? null : interviewProgress(sections)}
 			back={back}
 			userAgent={(await headers()).get("user-agent")}
 		/>

@@ -161,11 +161,11 @@ truth. Rules on top of the screening's:
 
 **Showing code.** The highlight must be on screen before the agent speaks, and a tool call costs a turn:
 
-- `start-question` shows the question's anchor itself, as part of marking it: nothing for the model
-  to decide, and a rejoined call gets it back when the question starts again.
-- `show-code({ path, from, to })` is for follow-ups and files the candidate brings up, returning
-  `{ ok: true }`. It goes to the call as `{ kind: "show", path, from, to }` on `INTERVIEW_TOPIC`.
-- `read-code({ path, from, to })` returns those lines, at most `MAX_READ_LINES` = 120, for anything
+- `start-question` highlights the question's anchor itself, as part of marking it: nothing for the
+  model to decide, and a rejoined call gets it back when the question starts again.
+- `highlight-code({ path, start, end })`, the coding half's tool plus `path`, is for follow-ups and files
+  they bring up, returning `{ ok: true }`. It goes to the call as that, on `HIGHLIGHT_TOPIC`.
+- `read-code({ path, start, end })` returns those lines, at most `MAX_READ_LINES` = 120, for anything
   outside the anchors, and shows nothing.
 - Both read the `readable()` files in memory, with no network call, and raise a `ToolError` outside them.
 
@@ -201,19 +201,18 @@ code, find in file, and a preview of images and SVGs. A binary file, or a file o
 5,000,000, shows its name and size only. No editing, terminal, running or splits. The lobby unpacks it
 whole, with the browser's `DecompressionStream`, and the call holds its files in memory.
 
-- **CodeMirror 6**, as `web/src/components/vault/editor.tsx` already uses, not Monaco: no megabytes of
-  bundle or web workers for a viewer. Colours come from our Shiki highlighter (`tokensOf`,
-  `web/src/editor/code.ts`) drawn as decorations, so code reads as in every other block. Find is
-  `@codemirror/search`, a new pinned dependency.
-- **The agent's highlight:** `show` opens the file, centres the range, and tints it with `--link-soft`
-  and a gutter bar, until the next `show`.
+- **CodeMirror 6**, as the coding half's editor (`web/src/editor/mirror.ts`, `buildViewerExtensions`), with
+  the same colours, so both halves read alike. Find is `@codemirror/search`, a new pinned dependency.
+- **The agent's highlight:** one highlight for both halves: it opens the file, centres the range, and
+  draws the interviewer's cursor (`web/src/editor/presence.ts`), until the next one.
 - **Their own movement is free.** They may browse while the agent talks; a "back to the highlight"
-  button returns them. A new `show` always moves them, as the agent has just pointed at it.
+  button returns them. A new highlight always moves them, as the agent has just pointed at it.
 - **Direction:** in Arabic the page stays right-to-left, with logical utilities; the code pane is
-  `dir="ltr"`, as `EnvEditor` is.
-- **Parts:** `web/src/components/call/code/` holds `workspace.tsx`, `tree.tsx`, `tabs.tsx`, `pane.tsx`.
-  `Room` takes the workspace as a prop, moving agent, captions and camera to the rail, so the
-  screening call renders as now. `loading.tsx`'s skeleton takes the workspace's shape.
+  `dir="ltr"`.
+- **Two halves, one call:** `TechnicalCall` shows the repository's panes, then, on
+  `{ kind: "assessment-review-ended" }`, the coding question's. No `head.tar.gz` starts at the question.
+- **Parts:** `web/src/components/call/repository/` holds `tree.tsx`, `tabs.tsx`, `viewer.tsx`,
+  `check.tsx`, `download.ts`; `web/src/repository/` the rules, with no browser to test them.
 - **Copy and analytics:** the six topics' names in `interviews.topics`, in both message files, after
   VOICE.md; `data-track` on the back button and tabs; `code-opened` and `code-selected` events.
 
@@ -223,7 +222,7 @@ whole, with the browser's `DecompressionStream`, and the call holds its files in
    request early, for the grammar's limit. Run it on real submissions, with an engineer checking each
    anchor and truth by hand: everything downstream leans on them.
 2. **The workflow.** Signal, state, phases, charge, column, invitation email, rewind.
-3. **The editor.** The route, and the workspace in the call, with `show` driven from dev's palette.
+3. **The editor.** The route, and the workspace in the call, with the highlight driven from dev's palette.
 4. **The agent.** The task, prompt, tools, context, editor log, cost model.
 
 The second half adds to this: the same `interviews` row, room and clock, with its sections after
@@ -236,7 +235,7 @@ these. Until then, the assessment review ends the call with `end-interview`.
 - **Live help from a second screen.** They have their repository and tools open, and we cannot stop
   it. New inputs and follow-ups make it slow and audible. See question 3.
 - **Instructions planted in a repository.** Both prompts treat code as data, as `interview/prompt.ts`
-  does a CV; context carries no code; and the candidate's browser only ever gets `show`, never the plan.
+  does a CV; context carries no code; and the candidate's browser only ever gets a highlight, never the plan.
 
 ## Open questions
 

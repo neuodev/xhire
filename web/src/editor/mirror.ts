@@ -14,23 +14,31 @@ import {
 	syntaxHighlighting,
 } from "@codemirror/language";
 import { c, cpp, csharp, java, kotlin } from "@codemirror/legacy-modes/mode/clike";
+import { css } from "@codemirror/legacy-modes/mode/css";
 import { go } from "@codemirror/legacy-modes/mode/go";
-import { javascript, typescript } from "@codemirror/legacy-modes/mode/javascript";
+import { javascript, json, typescript } from "@codemirror/legacy-modes/mode/javascript";
 import { python } from "@codemirror/legacy-modes/mode/python";
 import { ruby } from "@codemirror/legacy-modes/mode/ruby";
 import { rust } from "@codemirror/legacy-modes/mode/rust";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
 import { swift } from "@codemirror/legacy-modes/mode/swift";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
+import { html, xml } from "@codemirror/legacy-modes/mode/xml";
+import { yaml } from "@codemirror/legacy-modes/mode/yaml";
+import { search, searchKeymap } from "@codemirror/search";
 import { EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import type { CodeLanguage } from "@xhire/common";
 
 import { INDENT_GUIDES } from "@/editor/guides";
+import { readExtension } from "@/repository/preview";
 
 /**
- * How the technical interview's code is edited in CodeMirror: brackets close themselves, Enter
- * keeps the line's indent, Tab goes a level deeper, and guides mark each level.
+ * How the technical interview's code is shown in CodeMirror. The candidate's own is edited: brackets
+ * close themselves, Enter keeps the line's indent, Tab goes a level deeper, and guides mark each
+ * level. Their repository is only read, and searched.
  */
 
 /** How each language is coloured. PHP has no mode of its own, and C's is close to it. */
@@ -49,6 +57,41 @@ const MODES: Record<CodeLanguage, StreamParser<unknown>> = {
 	sql: standardSQL,
 	swift,
 	typescript,
+};
+
+/** How a repository's files are coloured, by extension. Any other shows as plain text. */
+const FILE_MODES: Record<string, StreamParser<unknown>> = {
+	bash: shell,
+	c,
+	cc: cpp,
+	cjs: javascript,
+	cpp,
+	cs: csharp,
+	css,
+	go,
+	h: c,
+	hpp: cpp,
+	htm: html,
+	html,
+	java,
+	js: javascript,
+	json,
+	jsx: javascript,
+	kt: kotlin,
+	mjs: javascript,
+	php: c,
+	py: python,
+	rb: ruby,
+	rs: rust,
+	sh: shell,
+	sql: standardSQL,
+	swift,
+	toml,
+	ts: typescript,
+	tsx: typescript,
+	xml,
+	yaml,
+	yml: yaml,
 };
 
 /** The spaces Tab indents by: small, as pressing it twice is easier than erasing. */
@@ -119,7 +162,7 @@ const LOOK = EditorView.theme({
 });
 
 /** Everything the editor of code in `language` needs; `label` names it for screen readers. */
-export function codeExtensions(language: CodeLanguage, label: string): Extension {
+export function buildCodeExtensions(language: CodeLanguage, label: string): Extension {
 	return [
 		lineNumbers(),
 		history(),
@@ -136,6 +179,33 @@ export function codeExtensions(language: CodeLanguage, label: string): Extension
 			...historyKeymap,
 		]),
 		StreamLanguage.define(MODES[language]),
+		syntaxHighlighting(TOKENS),
+		EditorView.contentAttributes.of({ "aria-label": label }),
+		LOOK,
+	];
+}
+
+/** How the file at `path` is coloured: nothing for one we have no mode for. */
+function buildFileColours(path: string): Extension {
+	const mode = FILE_MODES[readExtension(path)];
+	if (mode === undefined) return [];
+	return StreamLanguage.define(mode);
+}
+
+/**
+ * Everything showing a repository's file at `path` needs: read-only, with find in file (Mod-F).
+ * `label` names it for screen readers.
+ */
+export function buildViewerExtensions(path: string, label: string): Extension {
+	return [
+		lineNumbers(),
+		drawSelection(),
+		EditorState.readOnly.of(true),
+		EditorState.tabSize.of(INDENT_SIZE),
+		INDENT_GUIDES,
+		search({ top: true }),
+		keymap.of([...searchKeymap, ...defaultKeymap]),
+		buildFileColours(path),
 		syntaxHighlighting(TOKENS),
 		EditorView.contentAttributes.of({ "aria-label": label }),
 		LOOK,

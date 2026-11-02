@@ -127,7 +127,7 @@ const MEGABYTE = 1024 * 1024;
  * least 1 so a tiny PDF is not "0 kB" (300 bytes reads "1 kB", 120,000 bytes "117 kB"); from a
  * megabyte on, in megabytes to one decimal (2,500,000 bytes reads "2.4 MB").
  */
-function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOptions } {
+export function fileSize(bytes: number): { value: number; options: Intl.NumberFormatOptions } {
 	const unit: Intl.NumberFormatOptions = {
 		style: "unit",
 		unitDisplay: "short",

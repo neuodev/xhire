@@ -62,6 +62,7 @@ export function useInterview(initial: InterviewProgress | null): InterviewState 
  *   { kind: "progress", sections }  → the progress is those sections
  *   { kind: "clock", remaining }    → the clock counts down from that, from `at`
  *   { kind: "ended", reason }       → ended for that reason, the rest as it was
+ *   { kind: "assessment-review-ended" } → as it was: the technical call's panes act on that
  */
 function apply({
 	state,
@@ -74,7 +75,8 @@ function apply({
 }): InterviewState {
 	if (update.kind === "ended") return { ...state, ended: update.reason };
 	if (update.kind === "clock") return { ...state, clock: { remaining: update.remaining, at } };
-	return { ...state, progress: { sections: update.sections } };
+	if (update.kind === "progress") return { ...state, progress: { sections: update.sections } };
+	return state;
 }
 
 /**

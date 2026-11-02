@@ -1,18 +1,19 @@
 import { deleteBracketPair, insertBracket } from "@codemirror/autocomplete";
 import { indentMore, insertNewlineKeepIndent } from "@codemirror/commands";
+import { language } from "@codemirror/language";
 import { EditorState, type StateCommand } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { codeExtensions } from "@/editor/mirror";
+import { buildCodeExtensions, buildViewerExtensions } from "@/editor/mirror";
 
 /** `doc` in the language's editor, its caret at the end. */
 function editing(doc: string, language: CodeLanguage = "python"): EditorState {
 	return EditorState.create({
 		doc,
 		selection: { anchor: doc.length },
-		extensions: codeExtensions(language, "code"),
+		extensions: buildCodeExtensions(language, "code"),
 	});
 }
 
@@ -45,6 +46,26 @@ describe("the keys", () => {
 
 	it("indents a line by two spaces on Tab", () => {
 		expect(applying(indentMore, editing("x = 1")).doc.toString()).toBe("  x = 1");
+	});
+});
+
+describe("buildViewerExtensions", () => {
+	/** A repository's file at `path`, as the call shows it. */
+	function buildViewer(path: string): EditorState {
+		return EditorState.create({ doc: "x", extensions: buildViewerExtensions(path, "file") });
+	}
+
+	it("only reads", () => {
+		expect(buildViewer("a.ts").readOnly).toBe(true);
+		expect(editing("x").readOnly).toBe(false);
+	});
+
+	it("colours a file by its extension, and shows any other as plain text", () => {
+		const coloured = buildViewer("src/a.ts");
+		const plain = buildViewer("Makefile");
+
+		expect(coloured.facet(language)).not.toBeNull();
+		expect(plain.facet(language)).toBeNull();
 	});
 });
 

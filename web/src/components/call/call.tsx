@@ -15,7 +15,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
-import { Lobby } from "@/components/call/lobby";
+import { Lobby, type Preparation } from "@/components/call/lobby";
 import { type Panel, Room } from "@/components/call/room";
 import { joinTokens } from "@/components/call/tokens";
 import { Button, ButtonLink } from "@/components/common/button";
@@ -49,7 +49,7 @@ const ROOM_OPTIONS = {
  * `progress` as the page read it (null for a call that is no interview), and once the agent
  * finishes it, the way `back` to the application, where leaving the call takes the user too.
  * `userAgent` is the request's. `panel` lays the call out as the technical interview's panes
- * (null for none).
+ * (null for none), and `preparation` is what its lobby waits for before Join (null for nothing).
  */
 export function Call({
 	task,
@@ -59,6 +59,7 @@ export function Call({
 	back,
 	userAgent,
 	panel,
+	preparation,
 }: {
 	task: CallTask;
 	connect: (voice: VoiceSetup) => Promise<Connection>;
@@ -67,6 +68,7 @@ export function Call({
 	back: string;
 	userAgent: string | null;
 	panel: Panel | null;
+	preparation: Preparation | null;
 }) {
 	/** What the call talks through: the default, unless development's palette picks another. */
 	const [voice, setVoice] = useVoiceSetup();
@@ -145,6 +147,7 @@ export function Call({
 				back={back}
 				userAgent={userAgent}
 				panel={panel}
+				preparation={preparation}
 				join={join}
 				end={end}
 				leave={leave}
@@ -166,6 +169,7 @@ function Screen({
 	back,
 	userAgent,
 	panel,
+	preparation,
 	join,
 	end,
 	leave,
@@ -181,6 +185,7 @@ function Screen({
 	back: string;
 	userAgent: string | null;
 	panel: Panel | null;
+	preparation: Preparation | null;
 	join: (tracks: Tracks) => Promise<void>;
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
@@ -200,7 +205,14 @@ function Screen({
 		return (
 			<>
 				<VoiceCommands voice={voice} pick={pickVoice} />
-				<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
+				<Lobby
+					title={title}
+					task={task}
+					room={session.room}
+					userAgent={userAgent}
+					preparation={preparation}
+					join={join}
+				/>
 			</>
 		);
 	if (stage === "paused")

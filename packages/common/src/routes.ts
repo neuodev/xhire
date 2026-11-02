@@ -57,6 +57,8 @@ export const ROUTES = {
 	/** The application's interviews, voice calls with our agent, each under /interview. */
 	cScreeningInterview: "/c/applications/:id/interview/screening",
 	cTechnicalInterview: "/c/applications/:id/interview/technical",
+	/** The repository's HEAD as a .tar.gz, which the technical interview's lobby downloads once. */
+	cTechnicalHead: "/c/applications/:id/interview/technical/head",
 	/** The application's assessment: its instructions, and where the repository is submitted. */
 	cAssessment: "/c/applications/:id/assessment",
 	/** An image in the statement of the question the application's job asks (rQuestionImage). */

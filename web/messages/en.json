@@ -870,6 +870,8 @@
 		"moveToTechnicalInterview": "Move to the technical interview",
 		"rewindPreTechnicalInterview": "Rewind the application to before the technical interview",
 		"rewindPostTechnicalInterviewInvitation": "Rewind the application to after the invitation to the technical interview",
+		"highlightNextLines": "Highlight the next question's lines",
+		"endAssessmentReview": "End the assessment review",
 		"confirm": {
 			"title": "Run “{label}”?",
 			"description": "It deletes what can't be got back. Hold Shift as you choose a command like this to skip this question.",
@@ -1238,7 +1240,21 @@
 		},
 		"question": "Question",
 		"code": "Code",
-		"room": "Call"
+		"room": "Call",
+		"repository": {
+			"title": "Repository",
+			"files": "Files",
+			"label": "{path}, read-only",
+			"back": "Back to the highlight",
+			"close": "Close {name}",
+			"empty": "Choose a file to open it.",
+			"tooLarge": "{path} is {size}, too large to show here.",
+			"binary": "{path} is a binary file of {size}, which can't be shown here.",
+			"check": "Your repository",
+			"downloading": "Downloading it for the interview…",
+			"ready": "Ready",
+			"failed": "We couldn't download it."
+		}
 	},
 	"interviews": {
 		"screening": "Screening interview",
@@ -1258,7 +1274,13 @@
 			"technical-skills": "Technical skills",
 			"ai-in-daily-work": "AI at work",
 			"culture-fit": "How you like to work",
-			"past-situations": "Situations from your work"
+			"past-situations": "Situations from your work",
+			"assessment-walkthrough": "Your assessment",
+			"code-reading": "Reading the code",
+			"decisions": "Technical decisions",
+			"weak-spots": "What could be better",
+			"change": "A change to the code",
+			"ownership": "Standing behind the work"
 		}
 	},
 	"paging": {
