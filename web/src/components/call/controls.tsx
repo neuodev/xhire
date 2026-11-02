@@ -16,14 +16,16 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type { ClockReading } from "@/components/call/clock";
+import { RecordingBadge } from "@/components/call/recording";
 import { Timer } from "@/components/call/timer";
 import { Button } from "@/components/common/button";
 import { ConfirmDialog } from "@/components/common/confirm";
 
 /**
- * The time left and the call's title, as a meeting shows them at its corner, and a floating dock of
- * its controls: mic, camera, captions, leave. Leaving asks first (ConfirmDialog), then `leave`s for
- * the application's page. A mic that fails to turn on goes to `onMicError`.
+ * The time left, that the call is being recorded and its title, as a meeting shows them at its
+ * corner, and a floating dock of its controls: mic, camera, captions, leave. Leaving asks first
+ * (ConfirmDialog), then `leave`s for the application's page. A mic that fails to turn on goes to
+ * `onMicError`.
  */
 export function Controls({
 	title,
@@ -44,8 +46,9 @@ export function Controls({
 	const [confirming, setConfirming] = useState(false);
 	return (
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-			<div className="flex min-w-0 items-center gap-1">
+			<div className="flex min-w-0 items-center gap-2">
 				<Timer clock={clock} />
+				<RecordingBadge />
 				<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
 			</div>
 			<div className="col-start-2 flex items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated p-2 shadow-float">
