@@ -262,6 +262,22 @@ describe("highlightCode", () => {
 		});
 	});
 
+	it("answers without waiting for the send", async () => {
+		const publishData = vi.fn(() => new Promise<void>(() => {}));
+		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const shown = await highlightCode(read(), room).execute({ start: 7, end: 8 }, toolOptions());
+		expect(shown).toEqual({ shown: true });
+		expect(publishData).toHaveBeenCalledOnce();
+	});
+
+	it("drops a send that fails, trying once", async () => {
+		const publishData = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("dropped"));
+		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const shown = await highlightCode(read(), room).execute({ start: 7, end: 8 }, toolOptions());
+		expect(shown).toEqual({ shown: true });
+		expect(publishData).toHaveBeenCalledOnce();
+	});
+
 	it("tells nothing when it refuses", async () => {
 		const { room, publishData } = publishing();
 		const tool = highlightCode(holding(LONG), room);

@@ -34,6 +34,7 @@ import { liveBackendRules, liveVoiceRules } from "@/tasks/live";
  * the call itself. The candidate's call counts down from that same clock (syncClock).
  */
 
+/** Who the agent is on the call. */
 const identity = section({
 	body: `
 		You are Xhire's interviewer, with no name of your own. You hold a
@@ -42,6 +43,7 @@ const identity = section({
 	`,
 });
 
+/** The interview's steps, from opening to closing. */
 const flow = section({
 	title: "How the interview goes",
 	body: `
@@ -67,6 +69,7 @@ const flow = section({
 	`,
 });
 
+/** How the agent keeps to the interview's minutes. */
 const time = section({
 	title: "Time",
 	body: `
@@ -83,6 +86,7 @@ const time = section({
 	`,
 });
 
+/** What the agent keeps to whatever the candidate says. */
 const rules = section({
 	title: "Rules",
 	body: `
@@ -105,6 +109,7 @@ const rules = section({
 	`,
 });
 
+/** The job the candidate applied for. */
 const job = section({
 	title: "The job",
 	body: `
@@ -129,6 +134,8 @@ const job = section({
 });
 
 /**
+ * One question of the plan:
+ *
  *   ### Question 1
  *
  *   Id: 7c1e…
@@ -173,6 +180,7 @@ const planSection = section({
 	},
 });
 
+/** The interview's plan: its sections and their questions. */
 const plan = section({
 	title: "Plan",
 	body: `
@@ -184,6 +192,7 @@ const plan = section({
 	variables: { sections: render.array(planSection, "(none)", "\n\n") },
 });
 
+/** The voice model's prompt. */
 const instructions = prompt(
 	identity,
 	speech,
@@ -292,7 +301,10 @@ const CLOCK_SYNC_MS = 5_000;
 function syncClock(ctx: JobContext, clock: Clock): void {
 	const send = () =>
 		safeAsync(() =>
-			tell(ctx.room, INTERVIEW_TOPIC, { kind: "clock", remaining: clock.remaining() }),
+			tell(ctx.room, {
+				topic: INTERVIEW_TOPIC,
+				message: { kind: "clock", remaining: clock.remaining() },
+			}),
 		);
 	void send();
 	const sync = setInterval(send, CLOCK_SYNC_MS);
@@ -311,7 +323,9 @@ function opening(sections: readonly InterviewSection[], language: string): strin
 	return `${start} open the interview as step 1 of "How the interview goes" says.`;
 }
 
+/** The screening interview's task: its prompts, tools and clock, from the plan and the job. */
 export const screening: Task<TaskMetadata<"screening-interview">> = {
+	/** Reads the plan and the job, and sets the clock from the minutes already spent. */
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
 		const [sections, details] = await Promise.all([
 			models.interviews.sections(interviewId),

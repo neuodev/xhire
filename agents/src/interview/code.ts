@@ -95,6 +95,7 @@ export class LiveCode {
 		const seen = this.seen;
 		if (seen === null || this.note() !== null)
 			throw new llm.ToolError("Read the latest code first: call read-solution.");
+		/** The last line of the code as read: "a\nb" → 2. */
 		const last = seen.code.split("\n").length;
 		if (lines.start > lines.end || lines.end > last)
 			throw new llm.ToolError(`Invalid lines: use 1 to ${last}, with start no later than end.`);
@@ -107,6 +108,7 @@ export class LiveCode {
  */
 export async function liveCode(room: Room, interviewId: string): Promise<LiveCode> {
 	const code = new LiveCode();
+	/** Each message the page sends, parsed; only what parses as code is kept. */
 	room.registerTextStreamHandler(CODE_TOPIC, async (reader) => {
 		const received = await safeAsync(async () =>
 			CodeSchema.parse(JSON.parse(await reader.readAll())),
@@ -130,7 +132,9 @@ export function readSolution(code: LiveCode) {
 
 /**
  * The tool the model selects lines of the candidate's code with. It returns a value so the model
- * goes on to speak: LiveKit asks for no reply after a tool that returns nothing.
+ * goes on to speak: LiveKit asks for no reply after a tool that returns nothing. The send is best
+ * effort: it answers without waiting, so the model's next words are not held up, and a send that
+ * fails is dropped, so `shown` means sent on its way, not seen.
  */
 export function highlightCode(code: LiveCode, room: Room) {
 	return llm.tool({
@@ -139,7 +143,7 @@ export function highlightCode(code: LiveCode, room: Room) {
 		parameters: HighlightSchema,
 		execute: async (lines) => {
 			code.check(lines);
-			await tell(room, HIGHLIGHT_TOPIC, lines);
+			void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: lines }));
 			return { shown: true };
 		},
 	});
