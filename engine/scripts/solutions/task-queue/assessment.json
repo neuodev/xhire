@@ -1,0 +1,43 @@
+{
+	"id": "983cac84-38ac-4ee8-9beb-3eabe95d0525",
+	"title": "Task queue",
+	"focus": "Build a typed task queue with a worker harness, leases, retries, a dead-letter queue and a small UI, keeping its own queue primitives correct when several workers compete; tests concurrency, failure handling, idempotency and design judgement.",
+	"instructions": "## Context\n\nA system hands slow or unreliable work to background workers: LLM calls, scripts and outbound HTTP requests. Workers crash, requests fail and several workers compete for the same work, so the queue must not lose a task or complete one twice.\n\n## Task\n\nBuild a small, self-contained task queue with a worker harness and a minimal UI. Producers enqueue typed tasks; worker processes claim them, dispatch each to the handler for its type, and ack or nack. Failed tasks retry with backoff, and exhausted tasks land in a dead-letter queue (DLQ).\n\n## Requirements\n\n- Every task declares a `type`, one of:\n  - `llm`: makes an LLM call. The payload carries the model and the prompt or messages; the handler returns the completion. The provider may be a stub behind an interface, but the call path, error handling and result capture must be real.\n  - `js`: runs a JS script from the payload and captures its return value.\n  - `http`: makes the outbound HTTP request the payload describes (method, URL, headers, body) and captures the status and response body.\n- A handler's return value is the task's result, stored so it can be read after `ack`. A thrown error is a `nack`. What counts as retryable may differ by type (a `503` from an `http` task, a `SyntaxError` from a `js` task).\n- An HTTP API, JSON in and out, in any framework, with consistent status codes and error shapes:\n\n  ```\n  POST /queues/:name/tasks   enqueue { type, payload, delay?, dedupeKey? }\n  POST /queues/:name/claim   { workerId, max } → up to N tasks + leaseUntil\n  POST /tasks/:id/ack\n  POST /tasks/:id/nack       { reason }\n  POST /tasks/:id/extend     { workerId } → renew the lease (heartbeat)\n  GET  /queues/:name/stats   { ready, inFlight, dlq }\n  GET  /queues/:name/dlq     paginated DLQ list\n  POST /tasks/:id/requeue    replay from the DLQ\n  ```\n\n- A worker harness, a small library a worker process imports, that registers one handler per type (`register(\"llm\", handler)`), claims tasks in batches and dispatches each by its type, acks on success and nacks on failure, retries with backoff up to a configurable number of attempts, renews the leases of long-running tasks, and moves tasks past their last attempt to the DLQ.\n- A single web page: a list of queues with ready, in-flight and DLQ counts that refresh live (polling or SSE), and a drill-in to a queue's DLQ list with a requeue action per row. Functional over pretty; spend no more than about 90 minutes on it.\n- At-least-once delivery: a task is processed at least once, even if a worker dies mid-task.\n- No double-claim: if 10 workers call `claim` at the same instant, no two ever hold the same task at the same time.\n- Lease-based liveness: a worker that dies holding a task never leaves it stuck; recovery is automatic.\n- Idempotent enqueue: two enqueues with the same `dedupeKey` within a window collapse to one task.\n- Retry with backoff, configurable per queue.\n- A DLQ on max attempts, with a requeue that resets the attempt count.\n- Storage of your choice (Postgres, Redis, SQLite) through a low-level driver. No off-the-shelf queue or library that abstracts the queue model: not BullMQ, Bee-Queue, Sidekiq, Celery, Temporal, SQS or a RabbitMQ wrapper.\n- One integration test named `concurrent-claim` (`concurrent-claim.test.ts` in TypeScript) that enqueues 50 tasks mixing the three types, runs 4 concurrent claim-and-process loops, and asserts that every task is processed at least once and that no task is processed by two workers at the same time.\n- Leave out priority queues, fairness and weighted scheduling, pub/sub fan-out, authentication beyond a static `X-Worker-Id` header, multi-tenancy, horizontal-scaling proofs and exactly-once delivery.\n\n## What we look at\n\n- Correctness under concurrency: the `claim` path works, and your design explains why.\n- Failure model: how you reason about partial failures, retries and recovery.\n- Idempotency treated as a property of the whole system, not a checkbox.\n- API hygiene: predictable shapes, validated inputs and sensible status codes.\n- Testing maturity: the integration test demonstrates what it claims.\n- Decision quality: a smaller, correct slice and a clear account of what you would build next beat a sprawling unfinished feature.\n\n## Prerequisites\n\n- Nothing beyond your usual development tools.\n\n## Deliverables\n\nA repository with the code, tests and a README explaining how to run it and the decisions you made, in any programming language and framework you choose.\n\n- Running it takes one command if possible, and the README also says how to run the tests, what is implemented and what is not, why exactly-once delivery is not on the table, where your time went, and what you would change with another day.\n- A `DESIGN.md`, about 2 pages and at most 4, covering: your storage choice and why; how `claim` works under concurrency; the lease model (duration, renewal, expiry, the recovery query); what happens when a worker dies holding a task, state by state; how the harness routes a task to its handler and how the three handlers are isolated; the retry policy (backoff curve and why, max attempts, what counts as retryable for each type); idempotency end to end (enqueue dedupe and the consumer side); and what you would build next and what you cut and why. State your assumptions there.\n\n## Time\n\nPlan for about 8 hours.",
+	"durationMinutes": 480,
+	"category": "backend",
+	"difficulty": "hard",
+	"tags": [
+		"queues",
+		"concurrency",
+		"idempotency",
+		"background-jobs",
+		"rest-api",
+		"llm",
+		"web-ui",
+		"testing"
+	],
+	"levels": [],
+	"rubric": [
+		"`claim` is atomic: one statement or locked transaction (`UPDATE … RETURNING`, `FOR UPDATE SKIP LOCKED`, a Lua script), so two concurrent claims cannot get the same task. A select followed by a separate update does not pass.",
+		"`claim` returns at most `max` tasks, each with a `leaseUntil`, and counts the attempt.",
+		"A task whose lease expired returns to ready automatically, through a sweeper or the claim query itself, with no manual step.",
+		"`extend` renews the lease only for the worker holding it, and the harness heartbeats while a long-running handler runs.",
+		"Two enqueues with the same `dedupeKey` within the window give one task, enforced atomically (a unique constraint or equivalent), not by checking and then inserting.",
+		"All eight endpoints exist, with validated inputs, predictable JSON, consistent error shapes and sensible status codes.",
+		"Retries use a backoff curve configurable per queue, and a `nack` schedules the next attempt by it.",
+		"A task past its max attempts moves to the DLQ, the DLQ list is paginated, and `requeue` returns a task to ready with its attempt count reset.",
+		"The harness registers one handler per type and routes each claimed task by its `type`; an unknown type fails rather than being dropped.",
+		"The `llm` handler calls its provider through an interface (a stub is fine), with real error handling and result capture.",
+		"The `js` handler runs the payload's script and captures its return value, isolated from the worker process.",
+		"The `http` handler makes the request the payload describes and captures the status and response body.",
+		"A handler's return value is stored and readable after `ack`, and a thrown error becomes a `nack`.",
+		"Retryability differs by type in the code (a `503` retries, a `SyntaxError` does not), and `DESIGN.md` defends where the line sits.",
+		"The queue is built on a low-level storage driver: no BullMQ, Bee-Queue, Sidekiq, Celery, Temporal, SQS or similar in its dependencies or code.",
+		"The `concurrent-claim` test enqueues 50 mixed tasks, runs 4 truly concurrent loops against real storage, and asserts every task is processed at least once and no two workers overlap on one.",
+		"A single page shows each queue's ready, in-flight and DLQ counts, refreshing live, and drills into a DLQ list with a requeue action per row.",
+		"The README says how to run it and its tests, what is and is not implemented, and why exactly-once delivery is not offered.",
+		"`DESIGN.md` covers storage, `claim`, the lease model, a dead worker state by state, dispatch and isolation, retries, idempotency including the consumer side, and what comes next and what was cut."
+	],
+	"quality": 4,
+	"url": null
+}

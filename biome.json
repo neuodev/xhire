@@ -12,7 +12,8 @@
 			"!**/cloudflare-env.d.ts",
 			"!packages/db/data/egypt",
 			"!packages/db/data/skills/tech.json",
-			"!video/.agents"
+			"!video/.agents",
+			"!engine/scripts/solutions"
 		]
 	},
 	"overrides": [
