@@ -7,9 +7,11 @@ import {
 	asUserId,
 	cached,
 	JobIdSchema,
+	type OrgId,
 	type RetryPolicy,
 	route,
 	safeRetry,
+	type UserId,
 } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
@@ -58,7 +60,7 @@ const CLERK_RETRY: RetryPolicy = {
 
 /** An account of the development instance, as the palette lists it. */
 export type Account = {
-	id: string;
+	id: UserId;
 	/** The first and last name, or null while the account has neither. */
 	name: string | null;
 	/** The primary email, or the user ID for an account without one. */
@@ -138,7 +140,7 @@ function organizationsByUser(memberships: OrganizationMembership[]): Map<string,
 
 /** A Clerk user as the palette lists them, with the organizations they belong to. */
 function toAccount(user: User, organizations: string[]): Account {
-	return { id: user.id, name: nameOf(user), email: emailOf(user), organizations };
+	return { id: asUserId(user.id), name: nameOf(user), email: emailOf(user), organizations };
 }
 
 /**
@@ -236,7 +238,7 @@ export async function recruiterSignInUrl(applicationId: ApplicationId): Promise<
  * A single-use token signing the user in, for a minute (TICKET_SECONDS); with `orgId`, their
  * session starts in that organization.
  */
-async function signInToken(ticket: { userId: string; orgId?: string }): Promise<string> {
+async function signInToken(ticket: { userId: UserId; orgId?: OrgId }): Promise<string> {
 	const { token } = await (await clerkClient()).signInTokens.createSignInToken({
 		...ticket,
 		expiresInSeconds: TICKET_SECONDS,

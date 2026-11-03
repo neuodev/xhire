@@ -1,3 +1,4 @@
+import type { UserId } from "@xhire/common";
 import { KeyRound } from "lucide-react";
 
 import { Avatar } from "@/components/applicants/avatar";
@@ -13,7 +14,7 @@ const AVATAR_PX = 24;
  * readers.
  *   <By people={people} userId="user_2Z8s…" label="Changed by Ahmed Ghait 4 days ago" />
  */
-export function By({ people, userId, label }: { people: People; userId: string; label: string }) {
+export function By({ people, userId, label }: { people: People; userId: UserId; label: string }) {
 	const person = people[userId];
 	return (
 		<Tooltip content={label}>

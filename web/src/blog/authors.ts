@@ -18,7 +18,7 @@ export type Someone = { name: string | null; imageUrl: string };
 export type TeamMember = Someone & { id: UserId; email: string | null };
 
 /** An author as a byline names them. */
-export type BylineAuthor = { id: string; name: string };
+export type BylineAuthor = { id: UserId; name: string };
 
 /**
  * The byline the post's authors make, in their order, each by their name. One the provider no
@@ -27,7 +27,7 @@ export type BylineAuthor = { id: string; name: string };
  *   (["user_2a", "user_gone", "user_9f"], { user_2a: Sara, user_9f: Omar })   → [Sara, Omar]
  *   (["user_2a"], { user_2a: { name: null, … } })                             → []
  */
-export function bylineOf(ids: string[], people: Map<string, Someone>): BylineAuthor[] {
+export function bylineOf(ids: UserId[], people: Map<UserId, Someone>): BylineAuthor[] {
 	return ids.flatMap((id) => {
 		const person = people.get(id);
 		if (person === undefined || person.name === null) return [];

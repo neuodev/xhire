@@ -121,7 +121,7 @@ async function peopleOf(ids: (string | null)[]): Promise<People> {
  * People who acted in the vault but are no longer in management, from Clerk; none, without a
  * call.
  */
-async function formerMembers(userIds: UserId[]): Promise<Map<string, Person>> {
+async function formerMembers(userIds: UserId[]): Promise<Map<UserId, Person>> {
 	if (userIds.length === 0) return new Map();
 	return readPeople(userIds);
 }

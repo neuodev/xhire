@@ -1,7 +1,7 @@
 import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { orNull, type UserId } from "@xhire/common";
+import { asUserId, orNull, type UserId } from "@xhire/common";
 
 import type { Person } from "@/components/applicants/person";
 
@@ -9,7 +9,7 @@ import type { Person } from "@/components/applicants/person";
 const CLERK_LIMIT = 100;
 
 // The candidates' Clerk accounts by user id. A deleted account is missing.
-export async function readPeople(userIds: readonly UserId[]): Promise<Map<string, Person>> {
+export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
 	const clerk = await clerkClient();
 	const batches = Array.from({ length: Math.ceil(userIds.length / CLERK_LIMIT) }, (_, index) =>
 		userIds.slice(index * CLERK_LIMIT, (index + 1) * CLERK_LIMIT),
@@ -21,7 +21,7 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<string
 		pages
 			.flatMap((page) => page.data)
 			.map((user) => [
-				user.id,
+				asUserId(user.id),
 				{
 					name: orNull([user.firstName, user.lastName].filter((part) => part !== null).join(" ")),
 					email: user.primaryEmailAddress?.emailAddress ?? null,

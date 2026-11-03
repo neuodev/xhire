@@ -94,7 +94,7 @@ const MAX_MEMBERS = 500;
  * names who changed what without asking again.
  *   → Map { "user_2a…" → { name: "Sara Adel", email: "sara@xhire.net", imageUrl: "https://…" } }
  */
-export const readManagement = cache(async (): Promise<Map<string, Person>> => {
+export const readManagement = cache(async (): Promise<Map<UserId, Person>> => {
 	/** The organization's memberships, every one in a single page (MAX_MEMBERS). */
 	const clerk = await clerkClient();
 	const { data } = await clerk.organizations.getOrganizationMembershipList({
@@ -116,7 +116,7 @@ export const readManagement = cache(async (): Promise<Map<string, Person>> => {
 				email: user.identifier,
 				imageUrl: user.imageUrl,
 			};
-			return [[user.userId, person]];
+			return [[asUserId(user.userId), person]];
 		}),
 	);
 });

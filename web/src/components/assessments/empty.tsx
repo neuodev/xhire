@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { type AssessmentId, safeAsync } from "@xhire/common";
 import type { AssessmentSummary } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
@@ -27,7 +27,7 @@ export function EmptyAssessment({
 }: {
 	library: LibraryState;
 	steps: ReactNode;
-	onUse(id: string): Promise<void>;
+	onUse(id: AssessmentId): Promise<void>;
 	onBrowse(): void;
 	required: boolean;
 }) {
@@ -57,7 +57,7 @@ function Suggestions({
 	onUse,
 }: {
 	library: LibraryState;
-	onUse(id: string): Promise<void>;
+	onUse(id: AssessmentId): Promise<void>;
 }) {
 	const t = useTranslations("assessment");
 	const loading = useTranslations("library");
@@ -102,7 +102,7 @@ function Suggestion({
 	onUse,
 }: {
 	entry: AssessmentSummary;
-	onUse(id: string): Promise<void>;
+	onUse(id: AssessmentId): Promise<void>;
 }) {
 	const t = useTranslations("assessment");
 	const [busy, setBusy] = useState(false);

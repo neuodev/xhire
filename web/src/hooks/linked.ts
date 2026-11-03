@@ -1,5 +1,6 @@
 "use client";
 
+import type { AssessmentId, JobId, QuestionId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
 import { z } from "zod";
@@ -8,7 +9,9 @@ import { useFormAutosave } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 
 /** What a draft links and its recruiter edits in place: its assessment, or its question. */
-type Linked = { id: string; basedOn: string | null };
+type Linked =
+	| { id: AssessmentId; basedOn: AssessmentId | null }
+	| { id: QuestionId; basedOn: QuestionId | null };
 
 /**
  * A required text of at most `max` characters, trimmed, its errors in the page's language: a
@@ -50,10 +53,10 @@ export function useLinked<Row extends Linked, Schema extends z.ZodObject, Patch,
 	toValues(row: Row | null): z.infer<Schema>;
 	/** The edit the values make to the row as saved: only what changed. */
 	toPatch(values: z.infer<Schema>, saved: z.infer<Schema>): Patch;
-	edit(jobId: string, patch: Patch): Promise<Row>;
-	choose(jobId: string, id: string): Promise<Row>;
-	restore(jobId: string): Promise<Row>;
-	ensureJob(): Promise<string>;
+	edit(jobId: JobId, patch: Patch): Promise<Row>;
+	choose(jobId: JobId, id: Row["id"]): Promise<Row>;
+	restore(jobId: JobId): Promise<Row>;
+	ensureJob(): Promise<JobId>;
 }) {
 	const [current, setCurrent] = useState(initial);
 	const [missing, setMissing] = useState<Missing | null>(null);
@@ -94,7 +97,7 @@ export function useLinked<Row extends Linked, Schema extends z.ZodObject, Patch,
 	}
 
 	/** Saves what waits, then takes the row `act` answers. */
-	async function replace(act: (jobId: string) => Promise<Row>) {
+	async function replace(act: (jobId: JobId) => Promise<Row>) {
 		await flush();
 		take(await act(await ensureJob()));
 	}
@@ -108,7 +111,7 @@ export function useLinked<Row extends Linked, Schema extends z.ZodObject, Patch,
 		setMissing,
 		flush,
 		take,
-		choose: (id: string) => replace((jobId) => choose(jobId, id)),
+		choose: (id: Row["id"]) => replace((jobId) => choose(jobId, id)),
 		restore: () => replace(restore),
 	};
 }

@@ -1,4 +1,4 @@
-import { type OrgId, orNull, type UserId } from "@xhire/common";
+import { type OrgId, orNull, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -24,7 +24,7 @@ export type Person = { name: string | null; email: string | null };
  * change as it adds features, so the rest are dropped rather than refused.
  */
 const UserSchema = z.object({
-	id: z.string(),
+	id: UserIdSchema,
 	first_name: z.string().nullable(),
 	last_name: z.string().nullable(),
 	primary_email_address_id: z.string().nullable(),
@@ -38,7 +38,7 @@ type User = z.infer<typeof UserSchema>;
  *
  *   readPeople(["user_1"]) → Map { "user_1" → { name: "Sara Ahmed", email: "sara@example.com" } }
  */
-export async function readPeople(userIds: readonly UserId[]): Promise<Map<string, Person>> {
+export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
 	const batches = Array.from({ length: Math.ceil(userIds.length / CLERK_LIMIT) }, (_, index) =>
 		userIds.slice(index * CLERK_LIMIT, (index + 1) * CLERK_LIMIT),
 	);

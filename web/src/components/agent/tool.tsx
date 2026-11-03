@@ -1,5 +1,6 @@
 "use client";
 
+import type { JobId } from "@xhire/common";
 import { Ban, Check, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -120,7 +121,7 @@ function Sentence({ call, form }: { call: Call; form: Form }) {
  * The title of the job a call is about, as the conversation last knew it: an untitled draft
  * says so, and a job the conversation has not seen is "a job".
  */
-function useJobTitle(jobId: string | null): string {
+function useJobTitle(jobId: JobId | null): string {
 	const t = useTranslations();
 	const { titles } = useConversation();
 	if (jobId === null) return t("agent.someJob");

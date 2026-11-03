@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { type QuestionId, safeAsync } from "@xhire/common";
 import {
 	QUESTION_DIFFICULTIES,
 	type QuestionFilters,
@@ -90,10 +90,10 @@ export function QuestionLibrary({
 }: {
 	open: boolean;
 	onClose(): void;
-	onUse(id: string): Promise<void>;
+	onUse(id: QuestionId): Promise<void>;
 }) {
 	const [filters, setFilters] = useState(NO_FILTERS);
-	const [picked, setPicked] = useState<string | null>(null);
+	const [picked, setPicked] = useState<QuestionId | null>(null);
 	const { pages, more, retry } = usePages(filters, open);
 	const { questions } = pages;
 	const shown = questions.find(({ id }) => id === picked) ?? questions.at(0);
@@ -128,7 +128,7 @@ export function QuestionLibrary({
 }
 
 /** A question's statement, for its preview. */
-async function statementOf(id: string): Promise<string> {
+async function statementOf(id: QuestionId): Promise<string> {
 	return (await getQuestion(id)).statement;
 }
 
@@ -207,7 +207,7 @@ function Item({
 }: {
 	question: QuestionSummary;
 	picked: boolean;
-	onPick(id: string): void;
+	onPick(id: QuestionId): void;
 }) {
 	const t = useTranslations("question");
 	return (
