@@ -229,7 +229,19 @@ export async function endInterview(ended: {
 	await models.interviews.end(ended);
 }
 
-/** The interview's time to join ran out: expired, unless it was completed meanwhile. */
-export async function expireInterview(expired: { id: string; endedAt: number }): Promise<void> {
+/**
+ * The interview's time to join ran out: expired, unless the agent ended it first, which the run may
+ * never have heard, as its signal can fail for good. Gives why the agent ended it; null when it
+ * expired, or is gone:
+ *   invited                → expired, null
+ *   completed, out-of-time → stays completed, "out-of-time"
+ */
+export async function expireInterview(expired: {
+	id: string;
+	endedAt: number;
+}): Promise<InterviewEndReason | null> {
 	await models.interviews.expire(expired);
+	const interview = await models.interviews.get(expired.id);
+	if (interview === null) return null;
+	return interview.endReason;
 }

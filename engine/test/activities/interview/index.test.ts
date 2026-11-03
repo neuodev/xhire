@@ -350,7 +350,29 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			id: expired,
 			sections: [],
 		});
-		await expireInterview({ id: expired, endedAt: NOW + 1 });
+		expect(await expireInterview({ id: expired, endedAt: NOW + 1 })).toBeNull();
 		expect(await models.interviews.get(expired)).toMatchObject({ status: "expired" });
+	});
+
+	it("leaves an interview the agent ended completed, and gives why it ended", async () => {
+		const { applicationId } = await sara();
+		const id = crypto.randomUUID();
+		await saveInterview({
+			id,
+			applicationId,
+			kind: "screening",
+			plan: "interviews/0b6f/plan.json",
+			invitedAt: NOW,
+			expiresAt: NOW + 1,
+			sections: [],
+		});
+		await models.interviews.end({ id, reason: "out-of-time", endedAt: NOW });
+
+		expect(await expireInterview({ id, endedAt: NOW + 1 })).toBe("out-of-time");
+		expect(await models.interviews.get(id)).toMatchObject({ status: "completed" });
+	});
+
+	it("gives null for an interview that is gone", async () => {
+		expect(await expireInterview({ id: crypto.randomUUID(), endedAt: NOW })).toBeNull();
 	});
 });

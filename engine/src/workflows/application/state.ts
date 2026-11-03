@@ -14,6 +14,14 @@ import type {
 	AssessmentIdle,
 	AssessmentWork,
 } from "@/workflows/application/phase";
+import {
+	ON_SIGNAL,
+	ON_STEP,
+	type SignalTransitions,
+	type Step,
+	type StepPayloads,
+	type StepTransitions,
+} from "@/workflows/application/transitions";
 
 /** How many reminders of each type the candidate gets before they are marked dormant. */
 export const MAX_REMINDERS = 3;
@@ -99,9 +107,6 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 
 export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
 
-/** An assessment the candidate is invited to, reminded until they submit it. */
-type InvitedAssessment = Extract<AssessmentRunState, { status: "invited" }>;
-
 /**
  * The one stage the application is at, and only what the run needs of it. The stages before it are
  * over and the run reads no more of them, so none of them is kept, and no impossible mix (a technical
@@ -139,16 +144,6 @@ export const ApplicationRunStateSchema = z.strictObject({
 
 export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
 
-/** How the state applies each signal's payload, by the signal, saying whether it fit. */
-type Handlers = { [S in ApplicationSignal]: (payload: SignalPayload<S>) => boolean };
-
-/** The interview's statuses after which the candidate may move on to the assessment. */
-const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
-	"uninvited",
-	"completed",
-	"expired",
-]);
-
 /**
  * The sub-phase the assessment is in. Its status, except that an invited one waits until a reminder
  * is due, then reminds, or lapses once MAX_REMINDERS were sent, and waits for good once dormant:
@@ -166,15 +161,15 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentWork 
 }
 
 /**
- * What the application workflow knows. A signal's payload is checked against it and applied at
- * once, or rejected when it does not fit (`apply`); the main loop reacts to what changed. The
- * phase is worked out from it (`determinePhase`), never stored.
+ * What the application workflow knows. It changes in one place, by the tables in transitions.ts: what
+ * the outside world says happened (`apply`), or what the run has just done (`record`). The phase is
+ * worked out from it (`determinePhase`), never stored.
  *
  *   const state = ApplicationState.from({ applicationId, stage: { name: "analysis" } });
- *   state.markScreened();  // screening, inviting
- *   state.markInterviewInvited({ id, chargeId, expiresAt });
+ *   state.record("screened", {});  // screening, inviting
+ *   state.record("interview-invited", { id, chargeId, expiresAt });
  *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // settling
- *   state.markInterviewClosed();  // completed
+ *   state.record("interview-closed", {});  // completed
  *   state.apply("assessment-assigned", {});  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  */
@@ -269,113 +264,28 @@ export class ApplicationState {
 	}
 
 	/**
-	 * Applies what the signal says happened, with its payload, if it fits the state, and says
-	 * whether it did. One that does not fit changes nothing. Each signal has its own method,
-	 * saying when it fits, in a map by signal: a signal added to the workflow (@xhire/workflows)
-	 * without one does not compile.
-	 *
-	 * `applied` and `resume` only start a run, which reads where the application stands from D1, so
-	 * there is nothing left for them to change, and a repeat is harmless.
+	 * Applies what the signal says happened, with its payload, by its row in ON_SIGNAL, and says
+	 * whether it fit. One that does not fit changes nothing.
 	 */
 	apply<S extends ApplicationSignal>(signal: S, payload: SignalPayload<S>): boolean {
-		const handlers: Handlers = {
-			applied: () => true,
-			"interview-ended": (ended) => this.applyInterviewEnded(ended),
-			resume: () => true,
-			"assessment-assigned": () => this.applyAssessmentAssigned(),
-			"assessment-opened": (opened) => this.applyAssessmentOpened(opened),
-			"assessment-submitted": () => this.applyAssessmentSubmitted(),
-			"technical-assigned": () => this.applyTechnicalAssigned(),
-		};
-		const handler: Handlers[S] = handlers[signal];
-		return handler(payload);
+		const transition: SignalTransitions[S] = ON_SIGNAL[signal];
+		return this.move(transition(this.current, payload));
 	}
 
 	/**
-	 * The agent ended the interview its id names: its charge is to settle. Rejected for an interview
-	 * the candidate is not invited to, or one already ended or expired:
-	 *   invited, its id, covered → settling, covered
-	 *   invited, another id      → rejected
-	 *   expired, its id          → rejected
+	 * Records a step the run has just done, with its payload, by its row in ON_STEP. One that no
+	 * longer fits changes nothing: a reminder sent as the candidate opened the assessment.
 	 */
-	private applyInterviewEnded({ interviewId, reason }: SignalPayload<"interview-ended">): boolean {
-		const interview = this.interview;
-		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
-		this.replaceInterview({
-			status: "settling",
-			id: interview.id,
-			chargeId: interview.chargeId,
-			reason,
-		});
+	record<S extends Step>(step: S, payload: StepPayloads[S]): void {
+		const transition: StepTransitions[S] = ON_STEP[step];
+		this.move(transition(this.current, payload));
+	}
+
+	/** The one place the state changes: to the stage a transition gave, unless it did not fit. */
+	private move(next: ApplicationStage | null): boolean {
+		if (next === null) return false;
+		this.current = next;
 		return true;
-	}
-
-	/**
-	 * The candidate moves on to the assessment: they are to be invited. Rejected until the
-	 * screening interview is over, and once assigned.
-	 */
-	private applyAssessmentAssigned(): boolean {
-		if (this.current.name !== "screening") return false;
-		if (!INTERVIEW_OVER.has(this.current.interview.status)) return false;
-		this.current = { name: "assessment", assessment: { status: "inviting" } };
-		return true;
-	}
-
-	/**
-	 * The candidate opened the assessment: the reminders to submit it start from openedAt, unless
-	 * they went dormant, which stops the reminders for good. Only the first opening counts.
-	 */
-	private applyAssessmentOpened({ openedAt }: SignalPayload<"assessment-opened">): boolean {
-		const assessment = this.assessment;
-		if (assessment?.status !== "invited" || assessment.type !== "start") return false;
-		this.replaceAssessment({
-			...assessment,
-			type: "submit",
-			since: openedAt,
-			reminders: 0,
-			due: false,
-		});
-		return true;
-	}
-
-	/** The candidate's repository was accepted: the charge is to hold. Only the first counts. */
-	private applyAssessmentSubmitted(): boolean {
-		if (this.assessment?.status !== "invited") return false;
-		this.replaceAssessment({ status: "holding" });
-		return true;
-	}
-
-	/**
-	 * The candidate moves on to the technical interview: they are to be invited. Rejected until the
-	 * assessment is evaluated, and once they moved on.
-	 */
-	private applyTechnicalAssigned(): boolean {
-		if (this.assessment?.status !== "evaluated") return false;
-		this.current = { name: "technical", interview: { status: "inviting" } };
-		return true;
-	}
-
-	/** Screening has run and its results are saved: the candidate is to be invited. */
-	markScreened(): void {
-		this.current = { name: "screening", interview: { status: "inviting" } };
-	}
-
-	/** The candidate is invited to the stage's interview, its charge held, until expiresAt. */
-	markInterviewInvited({
-		id,
-		chargeId,
-		expiresAt,
-	}: {
-		id: string;
-		chargeId: string;
-		expiresAt: number;
-	}): void {
-		this.replaceInterview({ status: "invited", id, chargeId, expiresAt });
-	}
-
-	/** No plan could be written: the candidate is not invited, and the charge was cancelled. */
-	markInterviewNotInvited(): void {
-		this.replaceInterview({ status: "uninvited" });
 	}
 
 	/**
@@ -389,104 +299,5 @@ export class ApplicationState {
 		const assessment = this.assessment;
 		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
 		return assessment.since + (assessment.reminders + 1) * REMINDER_INTERVAL_MS;
-	}
-
-	/**
-	 * The deadline passed: an interview's invitation ran out before it ended, its charge to
-	 * cancel, or the assessment's next reminder is due.
-	 */
-	markDeadlinePassed(): void {
-		const interview = this.interview;
-		if (interview?.status === "invited") {
-			this.replaceInterview({
-				status: "cancelling",
-				id: interview.id,
-				chargeId: interview.chargeId,
-			});
-			return;
-		}
-		const assessment = this.assessment;
-		if (assessment?.status === "invited" && !assessment.dormant)
-			this.replaceAssessment({ ...assessment, due: true });
-	}
-
-	/**
-	 * The interview's end is recorded and its charge settled, or its expiry recorded and its charge
-	 * cancelled; any other stays as it is:
-	 *   settling, covered → completed, covered
-	 *   cancelling        → expired
-	 */
-	markInterviewClosed(): void {
-		const interview = this.interview;
-		if (interview?.status === "settling")
-			this.replaceInterview({ status: "completed", id: interview.id, reason: interview.reason });
-		if (interview?.status === "cancelling")
-			this.replaceInterview({ status: "expired", id: interview.id });
-	}
-
-	/** The assessment is assigned at assignedAt: the candidate is reminded to start it from then. */
-	markAssessmentInvited(assignedAt: number): void {
-		if (this.assessment?.status !== "inviting") return;
-		this.replaceAssessment({
-			status: "invited",
-			type: "start",
-			since: assignedAt,
-			reminders: 0,
-			due: false,
-			dormant: false,
-		});
-	}
-
-	/**
-	 * The reminder due, of this type, was sent. One of a type the candidate has since moved past, by
-	 * opening the assessment while it was sent, changes nothing.
-	 */
-	markAssessmentReminded(type: ReminderType): void {
-		const assessment = this.findAssessmentDue(type);
-		if (assessment !== null)
-			this.replaceAssessment({ ...assessment, reminders: assessment.reminders + 1, due: false });
-	}
-
-	/** The reminders of this type went unanswered: dormant, with no reminder after. */
-	markAssessmentDormant(type: ReminderType): void {
-		const assessment = this.findAssessmentDue(type);
-		if (assessment !== null) this.replaceAssessment({ ...assessment, due: false, dormant: true });
-	}
-
-	/** The assessment's charge is held: the submitted repository is to archive. */
-	markAssessmentCharged(chargeId: string): void {
-		if (this.assessment?.status === "holding")
-			this.replaceAssessment({ status: "archiving", chargeId });
-	}
-
-	/** The submitted repository is archived: it is to evaluate. */
-	markAssessmentArchived(): void {
-		const assessment = this.assessment;
-		if (assessment?.status === "archiving")
-			this.replaceAssessment({ status: "evaluating", chargeId: assessment.chargeId });
-	}
-
-	/** The submission is evaluated, and its charge settled or cancelled. */
-	markAssessmentEvaluated(): void {
-		if (this.assessment?.status === "evaluating") this.replaceAssessment({ status: "evaluated" });
-	}
-
-	/** The assessment, when a reminder of this type is due; null otherwise. */
-	private findAssessmentDue(type: ReminderType): InvitedAssessment | null {
-		const assessment = this.assessment;
-		if (assessment?.status !== "invited" || !assessment.due || assessment.type !== type)
-			return null;
-		return assessment;
-	}
-
-	/** Replaces the interview of the stage the application is at; at a stage with none, nothing. */
-	private replaceInterview(interview: InterviewRunState): void {
-		const name = this.current.name;
-		if (name === "screening" || name === "technical") this.current = { name, interview };
-	}
-
-	/** Replaces the assessment, at its stage, the only one that calls this. */
-	private replaceAssessment(assessment: AssessmentRunState): void {
-		this.current = { name: "assessment", assessment };
 	}
 }

@@ -1,9 +1,18 @@
-import { log } from "@livekit/agents";
+import { log, voice } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
-import { made } from "@test/livekit";
+import { migratedFile, seededInvitation, seedPlan } from "@test/db";
+import { made, toolOptions } from "@test/livekit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { announceInterviewEnd } from "@/interview/tools";
+import { models } from "@/database";
+import { buildClock } from "@/interview/clock";
+import { announceInterviewEnd, buildInterviewTools } from "@/interview/tools";
+
+/** The database these tests share, as database.ts plugs in one per process. */
+const FILE = migratedFile();
+
+/** How long the seeded call is, in minutes: any above what its plan needs. */
+const CALL_MINUTES = 15;
 
 const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
 const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
@@ -30,6 +39,83 @@ function announce(publishData: () => Promise<void>): Promise<void> {
 beforeEach(() => {
 	vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
+	vi.stubEnv("D1_FILE", FILE);
+});
+
+/** A seeded interview's end-interview tool, as the model calls it, and what it reaches. */
+function buildEndTool() {
+	const seeded = seededInvitation(FILE);
+	const publishData = vi.fn(async () => {});
+	const room = made(Room.prototype, { localParticipant: { publishData } });
+	const tool = buildInterviewTools({
+		applicationId: seeded.applicationId,
+		interviewId: seeded.interviewId,
+		room,
+		clock: buildClock({ minutes: CALL_MINUTES, spent: 0, openedAt: Date.now() }),
+	}).find(({ id }) => id === "end-interview");
+	if (tool === undefined || !("execute" in tool)) throw new Error("the plan should end interviews");
+	const addDoneCallback = vi.fn<(callback: () => void) => void>();
+	const shutdown = vi.fn();
+	const ctx = made(voice.RunContext.prototype, {
+		speechHandle: { addDoneCallback },
+		session: { shutdown },
+	});
+	const end = (reason: string) => tool.execute({ reason }, { ...toolOptions(), ctx });
+	return { end, interviewId: seeded.interviewId, publishData, addDoneCallback, shutdown };
+}
+
+describe("the end-interview tool", () => {
+	it("writes the end to D1, tells the workflow and the call, and closes once its turn is over", async () => {
+		const fetch = vi.fn(async () => accepted());
+		vi.stubGlobal("fetch", fetch);
+		const { end, interviewId, publishData, addDoneCallback, shutdown } = buildEndTool();
+
+		expect(await end("covered")).toEqual({ ended: true });
+
+		expect(await models.interviews.get(interviewId)).toMatchObject({
+			status: "completed",
+			endReason: "covered",
+		});
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(publishData).toHaveBeenCalledTimes(1);
+		expect(shutdown).not.toHaveBeenCalled();
+		addDoneCallback.mock.calls.at(0)?.at(0)?.();
+		expect(shutdown).toHaveBeenCalledWith({ drain: true });
+	});
+
+	it("keeps the end in D1, and still closes, when the workflow cannot be told", async () => {
+		const fetch = vi.fn(async () => unavailable());
+		vi.stubGlobal("fetch", fetch);
+		const { end, interviewId, publishData, addDoneCallback } = buildEndTool();
+		vi.useFakeTimers();
+
+		const ended = end("candidate-left");
+		await vi.advanceTimersByTimeAsync(RETRIES_MS);
+		const answer = await ended;
+		vi.useRealTimers();
+
+		expect(answer).toEqual({ ended: true });
+		expect(await models.interviews.get(interviewId)).toMatchObject({
+			status: "completed",
+			endReason: "candidate-left",
+		});
+		expect(publishData).toHaveBeenCalledTimes(1);
+		expect(addDoneCallback).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses while questions are left, writing nothing and telling no one", async () => {
+		const fetch = vi.fn(async () => accepted());
+		vi.stubGlobal("fetch", fetch);
+		const { end, interviewId, publishData, addDoneCallback } = buildEndTool();
+		seedPlan(FILE, interviewId);
+
+		expect(await end("covered")).toEqual({ refused: expect.stringContaining("not done") });
+
+		expect(await models.interviews.get(interviewId)).toMatchObject({ status: "invited" });
+		expect(fetch).not.toHaveBeenCalled();
+		expect(publishData).not.toHaveBeenCalled();
+		expect(addDoneCallback).not.toHaveBeenCalled();
+	});
 });
 
 describe("announceInterviewEnd", () => {

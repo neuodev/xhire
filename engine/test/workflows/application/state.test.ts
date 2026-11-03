@@ -23,8 +23,8 @@ function buildStateInAnalysis(): ApplicationState {
 /** A state screened and invited to the interview. */
 function buildInvitedState(): ApplicationState {
 	const state = buildStateInAnalysis();
-	state.markScreened();
-	state.markInterviewInvited({ id: interviewId, chargeId, expiresAt: EXPIRES_AT });
+	state.record("screened", {});
+	state.record("interview-invited", { id: interviewId, chargeId, expiresAt: EXPIRES_AT });
 	return state;
 }
 
@@ -86,12 +86,21 @@ describe("ApplicationState", () => {
 	it("moves to inviting to the screening interview once screened", () => {
 		const state = buildStateInAnalysis();
 
-		state.markScreened();
+		state.record("screened", {});
 
 		expect(state.stage).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});
+	});
+
+	it("moves on from analysis only once", () => {
+		const state = buildInvitedState();
+		const before = state.toObject();
+
+		state.record("screened", {});
+
+		expect(state.toObject()).toEqual(before);
 	});
 
 	it.each(["applied", "resume"] as const)("accepts %s, which changes nothing", (signal) => {
@@ -106,9 +115,9 @@ describe("ApplicationState", () => {
 		const state = buildStateInAnalysis();
 		const before = state.toObject();
 
-		state.markInterviewNotInvited();
-		state.markInterviewClosed();
-		state.markDeadlinePassed();
+		state.record("interview-uninvited", {});
+		state.record("interview-closed", {});
+		state.record("deadline-passed", {});
 
 		expect(state.interview).toBeNull();
 		expect(state.assessment).toBeNull();
@@ -144,7 +153,7 @@ describe("ApplicationState's interview", () => {
 		expect(state.deadline).toBeNull();
 		expect(state.apply("interview-ended", ended)).toBe(false);
 
-		state.markInterviewClosed();
+		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "completed", id: interviewId, reason: "covered" });
 		expect(state.apply("interview-ended", ended)).toBe(false);
 	});
@@ -165,26 +174,43 @@ describe("ApplicationState's interview", () => {
 	it("expires when the invitation runs out, and rejects an end that comes after", () => {
 		const state = buildInvitedState();
 
-		state.markDeadlinePassed();
+		state.record("deadline-passed", {});
 		expect(state.interview).toEqual({ status: "cancelling", id: interviewId, chargeId });
 		expect(state.apply("interview-ended", { interviewId, reason: "covered" })).toBe(false);
 
-		state.markInterviewClosed();
+		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "expired", id: interviewId });
 	});
 
-	it("expires only an invited interview, and closes only one ending or expiring", () => {
+	it("settles instead when D1 says the agent ended it, only once it is cancelling", () => {
+		const state = buildInvitedState();
+		const before = state.toObject();
+
+		state.record("interview-unheard", { reason: "covered" });
+		expect(state.toObject()).toEqual(before);
+
+		state.record("deadline-passed", {});
+		state.record("interview-unheard", { reason: "covered" });
+		expect(state.interview).toEqual({
+			status: "settling",
+			id: interviewId,
+			chargeId,
+			reason: "covered",
+		});
+	});
+
+	it("expires only an invited interview, and closes only one settling or cancelling", () => {
 		const state = buildInvitedState();
 		state.apply("interview-ended", { interviewId, reason: "out-of-time" });
 
-		state.markDeadlinePassed();
+		state.record("deadline-passed", {});
 		expect(state.interview?.status).toBe("settling");
 
 		const notInvited = buildStateInAnalysis();
-		notInvited.markScreened();
-		notInvited.markInterviewNotInvited();
-		notInvited.markInterviewClosed();
-		notInvited.markDeadlinePassed();
+		notInvited.record("screened", {});
+		notInvited.record("interview-uninvited", {});
+		notInvited.record("interview-closed", {});
+		notInvited.record("deadline-passed", {});
 		expect(notInvited.interview).toEqual({ status: "uninvited" });
 		expect(notInvited.deadline).toBeNull();
 	});
@@ -198,9 +224,9 @@ const OPENED_AT = 5_000;
 function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
 	state.apply("interview-ended", { interviewId, reason: "covered" });
-	state.markInterviewClosed();
+	state.record("interview-closed", {});
 	state.apply("assessment-assigned", {});
-	state.markAssessmentInvited(ASSIGNED_AT);
+	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
 	return state;
 }
 
@@ -211,8 +237,8 @@ describe("ApplicationState's assessment", () => {
 		expect(buildStateInAnalysis().apply("assessment-assigned", {})).toBe(false);
 
 		const over = buildStateInAnalysis();
-		over.markScreened();
-		over.markInterviewNotInvited();
+		over.record("screened", {});
+		over.record("interview-uninvited", {});
 		expect(over.apply("assessment-assigned", {})).toBe(true);
 		expect(over.stage).toEqual({ name: "assessment", assessment: { status: "inviting" } });
 		expect(over.apply("assessment-assigned", {})).toBe(false);
@@ -222,7 +248,7 @@ describe("ApplicationState's assessment", () => {
 		const state = buildAssessingState();
 		const before = state.toObject();
 
-		state.markAssessmentInvited(ASSIGNED_AT + 1);
+		state.record("assessment-invited", { assignedAt: ASSIGNED_AT + 1 });
 
 		expect(state.toObject()).toEqual(before);
 	});
@@ -232,12 +258,12 @@ describe("ApplicationState's assessment", () => {
 
 		for (let sent = 0; sent < MAX_REMINDERS; sent++) {
 			expect(state.deadline).toBe(ASSIGNED_AT + (sent + 1) * REMINDER_INTERVAL_MS);
-			state.markDeadlinePassed();
+			state.record("deadline-passed", {});
 			expect(state.deadline).toBeNull();
-			state.markAssessmentReminded("start");
+			state.record("assessment-reminded", { type: "start" });
 		}
-		state.markDeadlinePassed();
-		state.markAssessmentDormant("start");
+		state.record("deadline-passed", {});
+		state.record("assessment-lapsed", { type: "start" });
 
 		expect(state.assessment).toMatchObject({
 			type: "start",
@@ -247,14 +273,14 @@ describe("ApplicationState's assessment", () => {
 		expect(state.deadline).toBeNull();
 
 		const before = state.toObject();
-		state.markDeadlinePassed();
+		state.record("deadline-passed", {});
 		expect(state.toObject()).toEqual(before);
 	});
 
 	it("counts the reminders to submit from the opening, once", () => {
 		const state = buildAssessingState();
-		state.markDeadlinePassed();
-		state.markAssessmentReminded("start");
+		state.record("deadline-passed", {});
+		state.record("assessment-reminded", { type: "start" });
 
 		expect(state.apply("assessment-opened", { openedAt: OPENED_AT })).toBe(true);
 		expect(state.assessment).toMatchObject({ type: "submit", since: OPENED_AT, reminders: 0 });
@@ -264,11 +290,11 @@ describe("ApplicationState's assessment", () => {
 
 	it("ignores a reminder of a type the candidate moved past while it was sent", () => {
 		const state = buildAssessingState();
-		state.markDeadlinePassed();
+		state.record("deadline-passed", {});
 		state.apply("assessment-opened", { openedAt: OPENED_AT });
 
-		state.markAssessmentReminded("start");
-		state.markAssessmentDormant("start");
+		state.record("assessment-reminded", { type: "start" });
+		state.record("assessment-lapsed", { type: "start" });
 
 		expect(state.assessment).toMatchObject({ type: "submit", reminders: 0, dormant: false });
 	});
@@ -276,11 +302,11 @@ describe("ApplicationState's assessment", () => {
 	it("keeps a dormant candidate dormant when they open it: no reminder restarts", () => {
 		const state = buildAssessingState();
 		for (let sent = 0; sent < MAX_REMINDERS; sent++) {
-			state.markDeadlinePassed();
-			state.markAssessmentReminded("start");
+			state.record("deadline-passed", {});
+			state.record("assessment-reminded", { type: "start" });
 		}
-		state.markDeadlinePassed();
-		state.markAssessmentDormant("start");
+		state.record("deadline-passed", {});
+		state.record("assessment-lapsed", { type: "start" });
 
 		expect(state.apply("assessment-opened", { openedAt: OPENED_AT })).toBe(true);
 		expect(state.deadline).toBeNull();
@@ -296,13 +322,13 @@ describe("ApplicationState's assessment", () => {
 		expect(state.deadline).toBeNull();
 		expect(state.apply("assessment-submitted", {})).toBe(false);
 
-		state.markAssessmentCharged(chargeId);
+		state.record("assessment-charged", { chargeId });
 		expect(state.assessment).toEqual({ status: "archiving", chargeId });
 
-		state.markAssessmentArchived();
+		state.record("assessment-archived", {});
 		expect(state.assessment).toEqual({ status: "evaluating", chargeId });
 
-		state.markAssessmentEvaluated();
+		state.record("assessment-evaluated", {});
 		expect(state.assessment).toEqual({ status: "evaluated" });
 	});
 
@@ -310,9 +336,9 @@ describe("ApplicationState's assessment", () => {
 		const state = buildAssessingState();
 		const before = state.toObject();
 
-		state.markAssessmentCharged(chargeId);
-		state.markAssessmentArchived();
-		state.markAssessmentEvaluated();
+		state.record("assessment-charged", { chargeId });
+		state.record("assessment-archived", {});
+		state.record("assessment-evaluated", {});
 
 		expect(state.toObject()).toEqual(before);
 	});
@@ -327,9 +353,9 @@ const TECHNICAL_EXPIRES_AT = 1_209_600_000;
 function buildEvaluatedState(): ApplicationState {
 	const state = buildAssessingState();
 	state.apply("assessment-submitted", {});
-	state.markAssessmentCharged(chargeId);
-	state.markAssessmentArchived();
-	state.markAssessmentEvaluated();
+	state.record("assessment-charged", { chargeId });
+	state.record("assessment-archived", {});
+	state.record("assessment-evaluated", {});
 	return state;
 }
 
@@ -337,7 +363,7 @@ function buildEvaluatedState(): ApplicationState {
 function buildStateInvitedToTechnical(): ApplicationState {
 	const state = buildEvaluatedState();
 	state.apply("technical-assigned", {});
-	state.markInterviewInvited({
+	state.record("interview-invited", {
 		id: TECHNICAL_ID,
 		chargeId: TECHNICAL_CHARGE,
 		expiresAt: TECHNICAL_EXPIRES_AT,
@@ -362,7 +388,7 @@ describe("ApplicationState's technical interview", () => {
 		const state = buildEvaluatedState();
 		state.apply("technical-assigned", {});
 
-		state.markInterviewNotInvited();
+		state.record("interview-uninvited", {});
 
 		expect(state.stage).toEqual({
 			name: "technical",
@@ -399,7 +425,7 @@ describe("ApplicationState's technical interview", () => {
 		});
 		expect(state.apply("interview-ended", ended)).toBe(false);
 
-		state.markInterviewClosed();
+		state.record("interview-closed", {});
 		expect(state.stage).toEqual({
 			name: "technical",
 			interview: { status: "completed", id: TECHNICAL_ID, reason: "covered" },
@@ -427,7 +453,7 @@ describe("ApplicationState's technical interview", () => {
 	it("expires when the invitation runs out, and rejects an end that comes after", () => {
 		const state = buildStateInvitedToTechnical();
 
-		state.markDeadlinePassed();
+		state.record("deadline-passed", {});
 		expect(state.interview).toEqual({
 			status: "cancelling",
 			id: TECHNICAL_ID,
@@ -436,7 +462,7 @@ describe("ApplicationState's technical interview", () => {
 		const late = state.apply("interview-ended", { interviewId: TECHNICAL_ID, reason: "covered" });
 		expect(late).toBe(false);
 
-		state.markInterviewClosed();
+		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "expired", id: TECHNICAL_ID });
 	});
 });
