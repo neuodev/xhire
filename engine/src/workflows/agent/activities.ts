@@ -8,9 +8,9 @@ import type * as activities from "@/activities";
  * that outlasts its attempts ends the turn with a word to the recruiter instead.
  */
 
-/** Reading and writing D1: quick, and a failure is passing. */
+/** Reading and writing D1: minutes at most on a busy production worker; a failure is passing. */
 const DATABASE: ActivityOptions = {
-	startToCloseTimeout: "30 seconds",
+	startToCloseTimeout: "2 minutes",
 	retry: {
 		maximumAttempts: 5,
 		initialInterval: "1 second",

@@ -8,9 +8,12 @@ import type * as activities from "@/activities";
  * request, a payload we do not read) ends the attempts at once, whatever the policy.
  */
 
-/** Reading and writing D1, or writing one object to the bucket: quick, and a failure is passing. */
+/**
+ * Reading and writing D1, or writing one object to the bucket: minutes at most on a busy production
+ * worker, and a failure is passing.
+ */
 const DATABASE: ActivityOptions = {
-	startToCloseTimeout: "30 seconds",
+	startToCloseTimeout: "2 minutes",
 	retry: {
 		maximumAttempts: 5,
 		initialInterval: "1 second",
@@ -81,7 +84,7 @@ const GITHUB: ActivityOptions = {
  * Retries add nothing to the run's history while it waits.
  */
 const CREDIT: ActivityOptions = {
-	startToCloseTimeout: "30 seconds",
+	startToCloseTimeout: "2 minutes",
 	// No maximumAttempts: Temporal tries again without limit.
 	retry: {
 		initialInterval: "1 minute",
