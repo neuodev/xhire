@@ -81,10 +81,10 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
-		state.markInterviewNotInvited();
+		state.record("interview-uninvited", {});
 		return;
 	}
-	state.markInterviewInvited({ ...invited, chargeId: charge.id });
+	state.record("interview-invited", { ...invited, chargeId: charge.id });
 }
 
 /** The plan kept: its key in the bucket, and the call's sections, Sonnet's then ours. */
@@ -148,14 +148,22 @@ export async function recordInterviewEnd(state: ApplicationState): Promise<void>
 	if (interview?.status !== "settling") throw new Error("No interview is settling");
 	await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
 	await settleCharge(interview.chargeId);
-	state.markInterviewClosed();
+	state.record("interview-closed", {});
 }
 
-/** The cancelling sub-phase, of either interview: records that it ran out, and cancels the charge. */
+/**
+ * The cancelling sub-phase, of either interview: records that it ran out, and cancels the charge.
+ * Unless D1 says the agent ended it after all, with a signal that never got through: the call
+ * happened, so the charge is to settle instead, never to cancel.
+ */
 export async function recordInterviewExpiry(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
 	if (interview?.status !== "cancelling") throw new Error("No interview is cancelling");
-	await expireInterview({ id: interview.id, endedAt: Date.now() });
+	const endReason = await expireInterview({ id: interview.id, endedAt: Date.now() });
+	if (endReason !== null) {
+		state.record("interview-unheard", { reason: endReason });
+		return;
+	}
 	await cancelCharge(interview.chargeId);
-	state.markInterviewClosed();
+	state.record("interview-closed", {});
 }

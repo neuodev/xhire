@@ -113,7 +113,7 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 	const left = deadline - Date.now();
 	const movedInTime = left > 0 && (await condition(moved, left));
 	if (movedInTime) return;
-	state.markDeadlinePassed();
+	state.record("deadline-passed", {});
 }
 
 /** What runs a phase's work and records it on the state. */
@@ -160,5 +160,5 @@ async function screenPaid(state: ApplicationState): Promise<void> {
 		stage: "candidate-analysis",
 		work: () => screen(state.applicationId),
 	});
-	state.markScreened();
+	state.record("screened", {});
 }

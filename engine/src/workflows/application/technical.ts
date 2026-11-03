@@ -51,10 +51,10 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
-		state.markInterviewNotInvited();
+		state.record("interview-uninvited", {});
 		return;
 	}
-	state.markInterviewInvited({ ...invited, chargeId: charge.id });
+	state.record("interview-invited", { ...invited, chargeId: charge.id });
 	await emailInvitation(applicationId);
 }
 

@@ -409,6 +409,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		expireInterview: async (expired) => {
 			interviews.expired.push(expired);
 			close();
+			return null;
 		},
 		assignAssessment: async (assignment) => {
 			assessment.assigned.push(assignment);
@@ -1581,6 +1582,30 @@ describe("a run terminated, then started again", () => {
 
 		expect(calls).toEqual(["expireInterview", "cancelCharge"]);
 		expect(charges.cancelled).toEqual([CHARGE_ID]);
+	});
+
+	it("settles, never cancels, an interview the agent ended with a signal that never got through", async () => {
+		const { activities, calls, charges, interviews } = stub({
+			expireInterview: async () => "covered",
+		});
+		const dbState: ApplicationFullState = {
+			...SCREENED,
+			charges: [
+				...SCREENED.charges,
+				{ id: CHARGE_ID, stage: "screening-interview", status: "pending" },
+			],
+			// The run read this before the agent ended it: invited, and the signal never came.
+			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual(["expireInterview", "endInterview", "settleCharge"]);
+		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
+		expect(charges.settled).toEqual([CHARGE_ID]);
+		expect(charges.cancelled).toEqual([]);
 	});
 
 	it("keeps the reminders on the clock: 3 days in, the next goes on day 4, and no invitation again", async () => {

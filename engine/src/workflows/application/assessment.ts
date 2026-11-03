@@ -39,7 +39,7 @@ export async function inviteToAssessment(state: ApplicationState): Promise<void>
 	// The workflow's clock, which replays the same.
 	const assignedAt = await assignAssessment({ applicationId, assignedAt: Date.now() });
 	// Invited before the email goes, so an opening or a submission while it is sent is kept.
-	state.markAssessmentInvited(assignedAt);
+	state.record("assessment-invited", { assignedAt });
 	await emailCandidate(state, { template: "assessment-invitation" });
 }
 
@@ -47,7 +47,7 @@ export async function inviteToAssessment(state: ApplicationState): Promise<void>
 export async function remindOfAssessment(state: ApplicationState): Promise<void> {
 	const { type } = invitedAssessment(state);
 	await emailCandidate(state, { template: "assessment-reminder", type });
-	state.markAssessmentReminded(type);
+	state.record("assessment-reminded", { type });
 }
 
 /** The marking-dormant phase: the reminders went unanswered, so the assessment is dormant. */
@@ -55,7 +55,7 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 	const { type } = invitedAssessment(state);
 	// The workflow's clock, which replays the same.
 	await markAssessmentDormant({ applicationId: state.applicationId, dormantAt: Date.now(), type });
-	state.markAssessmentDormant(type);
+	state.record("assessment-lapsed", { type });
 }
 
 /**
@@ -68,7 +68,7 @@ export async function holdAssessmentCharge(state: ApplicationState): Promise<voi
 	const { applicationId } = state;
 	await emailCandidate(state, { template: "assessment-submission" });
 	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
-	state.markAssessmentCharged(charge.id);
+	state.record("assessment-charged", { chargeId: charge.id });
 }
 
 /**
@@ -85,7 +85,7 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
 	for (const result of archived)
 		if (result.status === "rejected")
 			log.warn("Could not archive the repository", { applicationId, error: result.reason });
-	state.markAssessmentArchived();
+	state.record("assessment-archived", {});
 }
 
 /**
@@ -102,7 +102,7 @@ export async function evaluateAssessment(state: ApplicationState): Promise<void>
 	}
 	if (evaluated.unwrap().silence === null) await settleCharge(chargeId);
 	else await cancelCharge(chargeId);
-	state.markAssessmentEvaluated();
+	state.record("assessment-evaluated", {});
 }
 
 /** A submission whose archive holds no repository: nothing read, nothing asked. */
