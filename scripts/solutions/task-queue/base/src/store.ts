@@ -43,14 +43,14 @@ export class HttpError extends Error {
 const ENSURE_QUEUE = "INSERT INTO queues (name) VALUES ($1) ON CONFLICT DO NOTHING";
 
 export class Store {
-	readonly #pool: pg.Pool;
+	private readonly pool: pg.Pool;
 
 	constructor(pool: pg.Pool) {
-		this.#pool = pool;
+		this.pool = pool;
 	}
 
-	async #transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-		const client = await this.#pool.connect();
+	private async transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+		const client = await this.pool.connect();
 		try {
 			await client.query("BEGIN");
 			const result = await work(client);
@@ -66,8 +66,8 @@ export class Store {
 
 	/** Sets a queue's retry, lease and dedupe settings, creating it if needed. */
 	async configure(queue: string, config: QueueConfig): Promise<void> {
-		await this.#pool.query(ENSURE_QUEUE, [queue]);
-		await this.#pool.query(
+		await this.pool.query(ENSURE_QUEUE, [queue]);
+		await this.pool.query(
 			`UPDATE queues SET
 				max_attempts = COALESCE($2, max_attempts),
 				backoff_base_ms = COALESCE($3, backoff_base_ms),
@@ -93,7 +93,7 @@ export class Store {
 	 * key, the second waits for the first to commit, then finds its live row and adds nothing.
 	 */
 	async enqueue(queue: string, task: NewTask): Promise<{ id: string; deduped: boolean }> {
-		return this.#transaction(async (client) => {
+		return this.transaction(async (client) => {
 			await client.query(ENSURE_QUEUE, [queue]);
 			const { rows } = await client.query<{ id: string }>("SELECT gen_random_uuid() AS id");
 			const id = rows[0].id;
@@ -130,7 +130,7 @@ export class Store {
 	 */
 	async claim(queue: string, workerId: string, max: number): Promise<ClaimedTask[]> {
 		await this.sweep();
-		const { rows } = await this.#pool.query<ClaimedTask>(
+		const { rows } = await this.pool.query<ClaimedTask>(
 			`WITH next AS (
 				SELECT id FROM tasks
 				WHERE queue = $1 AND status = 'ready' AND run_at <= now()
@@ -152,7 +152,7 @@ export class Store {
 
 	/** Recovers tasks whose lease ran out: back to ready, or to the DLQ past their last attempt. */
 	async sweep(): Promise<number> {
-		const { rowCount } = await this.#pool.query(
+		const { rowCount } = await this.pool.query(
 			`UPDATE tasks SET
 				status = CASE WHEN attempts >= queues.max_attempts THEN 'dead' ELSE 'ready' END,
 				finished_at = CASE WHEN attempts >= queues.max_attempts THEN now() END,
@@ -167,25 +167,25 @@ export class Store {
 	}
 
 	/** Why a request on a task it does not hold failed: gone, or no longer this worker's. */
-	async #refusal(id: string): Promise<HttpError> {
-		const { rowCount } = await this.#pool.query("SELECT 1 FROM tasks WHERE id = $1", [id]);
+	private async refusal(id: string): Promise<HttpError> {
+		const { rowCount } = await this.pool.query("SELECT 1 FROM tasks WHERE id = $1", [id]);
 		if (rowCount === 0) return new HttpError(404, "task-not-found", `No task ${id}`);
 		return new HttpError(409, "lease-lost", `This worker does not hold task ${id}`);
 	}
 
 	async ack(id: string, workerId: string, result: unknown): Promise<void> {
-		const { rowCount } = await this.#pool.query(
+		const { rowCount } = await this.pool.query(
 			`UPDATE tasks SET status = 'done', result = $3, worker_id = NULL, lease_until = NULL,
 				finished_at = now()
 			WHERE id = $1 AND status = 'in_flight' AND worker_id = $2`,
 			[id, workerId, JSON.stringify(result ?? null)],
 		);
-		if (rowCount === 0) throw await this.#refusal(id);
+		if (rowCount === 0) throw await this.refusal(id);
 	}
 
 	/** Schedules the next attempt by the queue's backoff, or moves the task to the DLQ. */
 	async nack(id: string, workerId: string, reason: string, retryable: boolean): Promise<void> {
-		const refused = await this.#transaction(async (client) => {
+		const refused = await this.transaction(async (client) => {
 			const { rows } = await client.query(
 				`SELECT attempts, max_attempts, backoff_base_ms, backoff_factor, backoff_max_ms
 				FROM tasks JOIN queues ON queues.name = tasks.queue
@@ -217,12 +217,12 @@ export class Store {
 			);
 			return false;
 		});
-		if (refused) throw await this.#refusal(id);
+		if (refused) throw await this.refusal(id);
 	}
 
 	/** Renews the lease, only for the worker holding it and only while it has not run out. */
 	async extend(id: string, workerId: string): Promise<{ leaseUntil: string }> {
-		const { rows } = await this.#pool.query<{ leaseUntil: string }>(
+		const { rows } = await this.pool.query<{ leaseUntil: string }>(
 			`UPDATE tasks SET lease_until = now() + queues.lease_ms * interval '1 millisecond'
 			FROM queues
 			WHERE queues.name = tasks.queue AND id = $1 AND status = 'in_flight' AND worker_id = $2
@@ -231,23 +231,23 @@ export class Store {
 			[id, workerId],
 		);
 		const extended = rows.at(0);
-		if (extended === undefined) throw await this.#refusal(id);
+		if (extended === undefined) throw await this.refusal(id);
 		return extended;
 	}
 
 	async task(id: string) {
-		const { rows } = await this.#pool.query(
+		const { rows } = await this.pool.query(
 			`SELECT id, queue, type, payload, status, attempts, result, last_error AS "lastError"
 			FROM tasks WHERE id = $1`,
 			[id],
 		);
 		const task = rows.at(0);
-		if (task === undefined) throw await this.#refusal(id);
+		if (task === undefined) throw await this.refusal(id);
 		return task;
 	}
 
 	async stats(queue: string): Promise<{ ready: number; inFlight: number; dlq: number }> {
-		const { rows } = await this.#pool.query(
+		const { rows } = await this.pool.query(
 			`SELECT
 				count(*) FILTER (WHERE status = 'ready')::int AS ready,
 				count(*) FILTER (WHERE status = 'in_flight')::int AS "inFlight",
@@ -259,7 +259,7 @@ export class Store {
 	}
 
 	async queues() {
-		const { rows } = await this.#pool.query(
+		const { rows } = await this.pool.query(
 			`SELECT queues.name,
 				count(*) FILTER (WHERE status = 'ready')::int AS ready,
 				count(*) FILTER (WHERE status = 'in_flight')::int AS "inFlight",
@@ -271,7 +271,7 @@ export class Store {
 	}
 
 	async dlq(queue: string, limit: number, offset: number) {
-		const { rows } = await this.#pool.query(
+		const { rows } = await this.pool.query(
 			`SELECT id, type, payload, attempts, last_error AS "lastError", finished_at AS "finishedAt",
 				count(*) OVER ()::int AS total
 			FROM tasks WHERE queue = $1 AND status = 'dead'
@@ -285,13 +285,13 @@ export class Store {
 
 	/** Replays a DLQ task from its first attempt. */
 	async requeue(id: string): Promise<void> {
-		const { rowCount } = await this.#pool.query(
+		const { rowCount } = await this.pool.query(
 			`UPDATE tasks SET status = 'ready', attempts = 0, run_at = now(), finished_at = NULL
 			WHERE id = $1 AND status = 'dead'`,
 			[id],
 		);
 		if (rowCount !== 0) return;
-		const refusal = await this.#refusal(id);
+		const refusal = await this.refusal(id);
 		if (refusal.status === 404) throw refusal;
 		throw new HttpError(409, "task-not-dead", `Task ${id} is not in the DLQ`);
 	}
