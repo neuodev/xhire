@@ -129,6 +129,10 @@
 		"evaluate": {
 			"dependsOn": ["^build"],
 			"cache": false
+		},
+		"solutions": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }
