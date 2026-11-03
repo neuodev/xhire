@@ -104,6 +104,12 @@ workspace needs its own entry in the root `package.json` scripts.
   slots that move workflows forward. Read state where it is written instead: D1, which
   activities update, or the run's history, read directly (`handle.fetchHistory()`).
 
+## Database
+
+- Moving forward, a value's rules live in zod, not in the SQL schema: a new table or column gets no
+  `CHECK`, and its rules go in the zod schema every write to it parses through. `UNIQUE` indexes and
+  foreign keys stay in SQL, as zod cannot hold them against concurrent writers. Existing `CHECK`s stay.
+
 ## Models
 
 - Every request to a model (Claude, Clef) keeps what it sends in R2, under `prompts/`, before
