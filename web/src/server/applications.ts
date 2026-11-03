@@ -33,13 +33,13 @@ const ApplySchema = z.strictObject({
 
 /**
  * Applies the candidate to the job at `code` with one of their CVs and the salary they ask for,
- * tells the engine's application workflow (which starts screening it), and takes them to their
- * application's page. Having applied already takes them there too, the first application
+ * tells the engine's job workflow (which starts the application's own, screening it), and takes them
+ * to their application's page. Having applied already takes them there too, the first application
  * unchanged. Otherwise, why it did not go through.
  *
  * The application is saved before the workflow hears of it. Should Temporal fail, the action
  * throws and the candidate applies again: the application is the same one, and the workflow
- * hears of it this time, or ignores an `applied` it already had.
+ * hears of it this time, or changes nothing on an `applied` it already had.
  */
 export async function apply(input: {
 	code: string;
@@ -53,7 +53,7 @@ export async function apply(input: {
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
 	if (application === null) return refusal(job.id);
-	await workflows().application.signal(application.id, "applied", {});
+	await workflows().job.signal(job.id, "applied", { applicationId: application.id });
 	revalidatePath(route("cJob", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));

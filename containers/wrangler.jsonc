@@ -31,6 +31,7 @@
 	// & Write on `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
 	"vars": {
 		"TEMPORAL_ADDRESS": "temporal.example.com:443",
+		"TEMPORAL_HTTP_URL": "https://temporal.example.com",
 		"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
 		"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
 		"R2_BUCKET": "xhire",

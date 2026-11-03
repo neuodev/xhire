@@ -16,7 +16,7 @@ import { BUILD_ID, DEPLOYMENT_NAME } from "@/version";
 const NOT_FOUND = 5;
 const DEADLINE = Date.now() + 60_000;
 
-const temporal = config.temporal();
+const temporal = config.temporal.grpc();
 const connection = await Connection.connect({
 	address: temporal.address,
 	apiKey: temporal.apiKey,

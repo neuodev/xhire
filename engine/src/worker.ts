@@ -39,7 +39,7 @@ connectDb();
 // Payloads too large for a run's history go to R2, with Redis in front (codec/).
 const payloads = payloadCodec();
 
-const temporal = config.temporal();
+const temporal = config.temporal.grpc();
 const connection = await NativeConnection.connect({
 	address: temporal.address,
 	apiKey: temporal.apiKey,

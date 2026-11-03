@@ -77,6 +77,36 @@ describe("workflows.application.signal", () => {
 	});
 });
 
+describe("workflows.job.signal", () => {
+	const jobId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+	it("signals with start over the HTTP API, with the job as the run's argument", async () => {
+		const fetch = respond(200, { runId: "run", started: true });
+
+		expect(await workflows.job.signal(jobId, "applied", { applicationId })).toBe("started");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/job-${jobId}/signal-with-start/applied`,
+		);
+		expect(JSON.parse(String(init?.body))).toMatchObject({
+			workflowType: { name: "job" },
+			input: [{ jobId }],
+			signalInput: [{ applicationId }],
+		});
+	});
+
+	it("refuses an id that is not a job's, or a payload not its signal's, before calling Temporal", async () => {
+		const fetch = respond(200, { runId: "run" });
+		/** An application with no id, as an untyped caller could send it. */
+		const unnamed = JSON.parse('{ "applicationId": "1" }');
+
+		await expect(workflows.job.signal("1", "resume", {})).rejects.toThrow();
+		await expect(workflows.job.signal(jobId, "applied", unnamed)).rejects.toThrow();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
 describe("workflows.application.terminate", () => {
 	it("ends the application's open run over the HTTP API, saying why", async () => {
 		const fetch = respond(200, {});

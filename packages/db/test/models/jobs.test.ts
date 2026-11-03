@@ -1,8 +1,9 @@
 import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
 import { companyCopy, draftAsking } from "@test/questions";
-import { graded, ourQuestion } from "@test/seed";
+import { candidate, graded, ourQuestion, job as publishedJob } from "@test/seed";
 import type { OrgId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
@@ -27,6 +28,7 @@ afterEach(() => {
 });
 
 const jobs = new Jobs();
+const applications = new Applications();
 const assessments = new Assessments();
 const ours = assessments.curated;
 const locations = new Locations();
@@ -148,6 +150,38 @@ describe("Jobs.byId", () => {
 
 		expect(await jobs.byId(job.id)).toEqual(job);
 		expect(await jobs.byId(crypto.randomUUID())).toBeNull();
+	});
+});
+
+describe("Jobs.getFullState", () => {
+	/** A fresh candidate's application to this job. */
+	async function applyTo(jobId: string): Promise<string> {
+		const { userId, cv } = await candidate();
+		const salary = { salaryMin: 20000, salaryMax: 30000 };
+		const applied = await applications.apply({ userId, jobId, cvId: cv.id, salary });
+		if (applied === null) throw new Error("the candidate should have applied");
+		return applied.id;
+	}
+
+	it("reads the applications a run rebuilds its Temporal state from, and only the job's", async () => {
+		const open = await publishedJob(newOrgId());
+		const ids = [await applyTo(open.id), await applyTo(open.id)];
+		await applyTo((await publishedJob(newOrgId())).id);
+
+		const state = await jobs.getFullState(open.id);
+
+		expect(state?.applicationIds.sort()).toEqual(ids.sort());
+	});
+
+	it("reads a job with no applications as none", async () => {
+		const open = await publishedJob(newOrgId());
+
+		expect(await jobs.getFullState(open.id)).toEqual({ applicationIds: [] });
+	});
+
+	it("gives null for an unknown job, and refuses an id no uuid", async () => {
+		expect(await jobs.getFullState(crypto.randomUUID())).toBeNull();
+		await expect(jobs.getFullState("nope")).rejects.toThrow();
 	});
 });
 

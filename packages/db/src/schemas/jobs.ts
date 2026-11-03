@@ -1,8 +1,21 @@
 import { OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
+import { jsonColumn } from "@/columns";
 import type { Location } from "@/schemas/locations";
 import type { ChosenSkill } from "@/schemas/skills";
+
+/**
+ * Everything in D1 the job workflow needs to rebuild its Temporal state after a restart, as
+ * Jobs.getFullState reads it in one query: the job's applications:
+ *
+ *   applicationIds column '["0b6f2c9e-…"]' → applicationIds: ["0b6f2c9e-…"]
+ */
+export const JobFullStateSchema = z.strictObject({
+	applicationIds: jsonColumn(z.array(z.uuid())),
+});
+
+export type JobFullState = z.infer<typeof JobFullStateSchema>;
 
 export const JOB_STATUSES = ["draft", "open", "closed"] as const;
 export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "principal"] as const;
