@@ -30,6 +30,7 @@ import {
 	type AssessmentSummary,
 	AssessmentSummarySchema,
 	type NewCustomAssessment,
+	NewCustomAssessmentSchema,
 	SUMMARY_COLUMNS,
 } from "@/schemas/assessments";
 import { CursorSchema, type Page } from "@/schemas/page";
@@ -129,18 +130,19 @@ export class Assessments {
 
 	/** A custom assessment made from scratch, with no tags or checks yet. */
 	async create(assessment: NewCustomAssessment): Promise<Assessment> {
+		const parsed = NewCustomAssessmentSchema.parse(assessment);
 		const now = Date.now();
 		const row = await db
 			.insertInto("assessments")
 			.values({
 				id: crypto.randomUUID(),
 				kind: "custom",
-				orgId: assessment.orgId,
-				createdBy: assessment.createdBy,
-				title: assessment.title,
-				focus: assessment.focus,
-				instructions: assessment.instructions ?? null,
-				durationMinutes: assessment.durationMinutes ?? null,
+				orgId: parsed.orgId,
+				createdBy: parsed.createdBy,
+				title: parsed.title,
+				focus: parsed.focus,
+				instructions: parsed.instructions ?? null,
+				durationMinutes: parsed.durationMinutes ?? null,
 				tags: JSON.stringify([]),
 				rubric: JSON.stringify([]),
 				createdAt: now,

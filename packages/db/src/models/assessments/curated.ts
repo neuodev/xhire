@@ -23,6 +23,7 @@ import {
 	type CuratedUsage,
 	isUnset,
 	type NewCuratedAssessment,
+	NewCuratedAssessmentSchema,
 } from "@/schemas/assessments";
 
 /** The jobs a curated assessment reaches, as usage() counts them. */
@@ -30,6 +31,11 @@ const UsageSchema = z.strictObject({ drafts: z.number(), published: z.number() }
 
 /** An assessment of the curated kind. */
 const CURATED = expr("assessments.kind", "=", "curated");
+
+/** One with all a published one needs, read as it is written. */
+const COMPLETE = sql<SqlBool>`title <> '' AND focus <> '' AND instructions <> ''
+	AND json_array_length(rubric) > 0 AND duration_minutes IS NOT NULL AND category IS NOT NULL
+	AND difficulty IS NOT NULL AND quality IS NOT NULL`;
 
 /** A new curated draft: a patch, empty where it sets nothing. */
 const NewDraftSchema = CuratedPatchSchema.extend({
@@ -161,8 +167,8 @@ export class Curated {
 	}
 
 	/**
-	 * Publishes a curated draft, or says what it lacks, in the editor's order. Null for none, or
-	 * when a concurrent call published it first.
+	 * Publishes a curated draft, or says what it lacks, in the editor's order. Null for none, when
+	 * a concurrent call published it first, or when an edit emptied it since the read.
 	 *   no time or quality → { published: false, missing: ["durationMinutes", "quality"] }
 	 */
 	async publish(id: string): Promise<CuratedPublishResult | null> {
@@ -173,7 +179,6 @@ export class Curated {
 		const missing = CURATED_REQUIREMENTS.filter((requirement) => isUnset(assessment[requirement]));
 		if (missing.length > 0) return { published: false, missing };
 
-		// The table's CHECK refuses one an edit emptied since the read.
 		const published = await this.move(id, "published");
 		if (published === null) return null;
 		return { published: true, assessment: published };
@@ -210,9 +215,10 @@ export class Curated {
 	 */
 	async add(assessments: readonly NewCuratedAssessment[]): Promise<number> {
 		if (assessments.length === 0) return 0;
+		const parsed = z.array(NewCuratedAssessmentSchema).parse(assessments);
 		const now = Date.now();
 		const results = await batch(
-			assessments.map(({ levels, tags, rubric, ...assessment }) =>
+			parsed.map(({ levels, tags, rubric, ...assessment }) =>
 				db
 					.insertInto("assessments")
 					.values({
@@ -230,7 +236,10 @@ export class Curated {
 		return results.reduce((added, { changes }) => added + changes, 0);
 	}
 
-	/** Moves a curated assessment to `status` from the other; null when it is not there to move. */
+	/**
+	 * Moves a curated assessment to `status` from the other; null when it is not there to move, or
+	 * is not complete enough to publish.
+	 */
 	private async move(id: string, status: CuratedStatus): Promise<CuratedAssessment | null> {
 		const row = await db
 			.updateTable("assessments")
@@ -238,6 +247,7 @@ export class Curated {
 			.where("id", "=", id)
 			.where(CURATED)
 			.where("status", "<>", status)
+			.$if(status === "published", (query) => query.where(COMPLETE))
 			.returningAll()
 			.executeTakeFirst();
 		return curatedOrNull(row);

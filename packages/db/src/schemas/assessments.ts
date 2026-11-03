@@ -6,7 +6,7 @@
  * candidates make for one, and what evaluating each found.
  */
 
-import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
+import { OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { json } from "@/schemas/names";
@@ -189,8 +189,20 @@ export const AssessmentFileSchema = z.strictObject({
 /** A curated assessment as its assessment.json holds it. */
 export type AssessmentFile = z.infer<typeof AssessmentFileSchema>;
 
-/** A curated assessment to index: its assessment.json, and the folder it sits in. */
-export type NewCuratedAssessment = AssessmentFile & { slug: string };
+/**
+ * A curated assessment to index: its assessment.json and the folder it sits in. It goes in
+ * published, so it needs all a published one does: no empty text, and at least one check.
+ */
+export const NewCuratedAssessmentSchema = AssessmentFileSchema.extend({
+	slug: z.string().min(1),
+	title: z.string().min(1),
+	focus: z.string().min(1),
+	instructions: z.string().min(1),
+	rubric: z.array(z.string()).min(1),
+});
+
+/** See NewCuratedAssessmentSchema. */
+export type NewCuratedAssessment = z.infer<typeof NewCuratedAssessmentSchema>;
 
 /** An assessment.json's fields, which the rows below reuse. */
 const { shape } = AssessmentFileSchema;
@@ -270,7 +282,7 @@ export const CustomAssessmentSchema = z.strictObject({
 /** A custom assessment, as its row holds it. */
 export type CustomAssessment = z.infer<typeof CustomAssessmentSchema>;
 
-/** An assessment of either kind, as its row holds it, as the table's CHECK keeps each kind. */
+/** An assessment of either kind, as its row holds it, as the models keep each kind. */
 export const AssessmentSchema = z.discriminatedUnion("kind", [
 	CuratedAssessmentSchema,
 	CustomAssessmentSchema,
@@ -335,14 +347,17 @@ export const AssessmentPatchSchema = z.strictObject({
 export type AssessmentPatch = z.infer<typeof AssessmentPatchSchema>;
 
 /** A custom assessment to make from scratch; its instructions and time may come later. */
-export type NewCustomAssessment = {
-	orgId: OrgId;
-	createdBy: UserId;
-	title: string;
-	focus: string;
-	instructions?: string | null;
-	durationMinutes?: number | null;
-};
+export const NewCustomAssessmentSchema = z.strictObject({
+	orgId: OrgIdSchema,
+	createdBy: UserIdSchema,
+	title: z.string(),
+	focus: z.string(),
+	instructions: shape.instructions.nullish(),
+	durationMinutes: shape.durationMinutes.nullish(),
+});
+
+/** See NewCustomAssessmentSchema. */
+export type NewCustomAssessment = z.infer<typeof NewCustomAssessmentSchema>;
 
 /**
  * An admin's edit to a curated assessment: a recruiter's, plus what only we set. Its text may be
