@@ -3,7 +3,7 @@
  * look, shared with a draft's steps (jobs/steps.tsx).
  */
 
-import { route } from "@xhire/common";
+import { type JobId, route } from "@xhire/common";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -31,7 +31,7 @@ export function JobTabs({
 	question,
 	children,
 }: {
-	jobId: string;
+	jobId: JobId;
 	count: number;
 	current: JobTab;
 	assessment: boolean;
@@ -130,7 +130,7 @@ function LinkedTab({
 	show,
 	current,
 }: {
-	jobId: string;
+	jobId: JobId;
 	tab: "assessment" | "question";
 	show: boolean;
 	current: JobTab;

@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { type PostId, safeAsync } from "@xhire/common";
 import { ImageUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
@@ -32,7 +32,7 @@ export type ImageUpload = {
  * server again. Nothing uploads while the post has no id yet (`postId` null: a new post with
  * nothing written in it), as an image is stored in its post's folder.
  */
-export function useImageUpload(postId: string | null): ImageUpload {
+export function useImageUpload(postId: PostId | null): ImageUpload {
 	const t = useTranslations("admin.blog.editor");
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
@@ -130,7 +130,7 @@ export function PreviewImage({
 	image,
 	onChange,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	image: string | null;
 	onChange(key: string): void;
 }) {

@@ -1,4 +1,4 @@
-import { STAGES } from "@xhire/common";
+import { type JobId, STAGES } from "@xhire/common";
 import { type AgentEvent, type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -139,7 +139,7 @@ export function changesOf(call: Call): FieldChange[] {
  * The jobs the events' tool calls changed, by id, for a page showing one of them to read it
  * again: every write shows the page the job as it left it.
  */
-export function jobsIn(events: AgentEvent[]): Set<string> {
+export function jobsIn(events: AgentEvent[]): Set<JobId> {
 	return new Set(
 		events.flatMap(({ block }) => {
 			if (block.kind !== "tool-result" || block.failed) return [];

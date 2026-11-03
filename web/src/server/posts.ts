@@ -1,6 +1,6 @@
 "use server";
 
-import { PostIdSchema, RevisionIdSchema } from "@xhire/common";
+import { type PostId, PostIdSchema, RevisionIdSchema } from "@xhire/common";
 import type { PostRevision } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
@@ -48,7 +48,7 @@ import {
  *   → { id: "3f9a…" }
  *   { slug: "hiring-in-egypt", … } while another post is at it → "taken"
  */
-export async function createPost({ form }: { form: unknown }): Promise<{ id: string } | "taken"> {
+export async function createPost({ form }: { form: unknown }): Promise<{ id: PostId } | "taken"> {
 	const userId = await requireManagement();
 
 	/**

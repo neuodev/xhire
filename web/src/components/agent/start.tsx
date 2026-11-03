@@ -1,6 +1,6 @@
 "use client";
 
-import { route } from "@xhire/common";
+import { route, type SessionId } from "@xhire/common";
 import type { AgentSession, Page } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -13,7 +13,7 @@ import { History } from "@/components/agent/history";
  * history) until the first message, which starts the session and moves the address to the
  * session's own page, without leaving this one, so the conversation carries on where it is.
  */
-export function NewSession({ sessionId, welcome }: { sessionId: string; welcome: ReactNode }) {
+export function NewSession({ sessionId, welcome }: { sessionId: SessionId; welcome: ReactNode }) {
 	return (
 		<Conversation
 			sessionId={sessionId}
@@ -43,6 +43,6 @@ export function Welcome({ first }: { first: Page<AgentSession> }) {
 }
 
 /** Puts the session's own address in the location bar; Next keeps its router in step. */
-function showSession(sessionId: string): void {
+function showSession(sessionId: SessionId): void {
 	window.history.replaceState(null, "", route("rAgentSession", { id: sessionId }));
 }

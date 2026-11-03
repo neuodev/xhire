@@ -47,7 +47,7 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<string
 }
 
 /** One request for up to CLERK_LIMIT users. */
-async function listUsers(userIds: readonly string[]): Promise<User[]> {
+async function listUsers(userIds: readonly UserId[]): Promise<User[]> {
 	const query = new URLSearchParams({ limit: String(CLERK_LIMIT) });
 	for (const id of userIds) query.append("user_id", id);
 	return z.array(UserSchema).parse(await get(`users?${query}`));

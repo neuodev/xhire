@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { type OrgId, safeAsync } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -21,7 +21,7 @@ type GrantForm = ReturnType<typeof useForm<typeof GrantFormSchema>>;
  * reloads its data, so the credit and the transaction show at once, and a fresh, empty form
  * takes this one's place (a new key), ready for the next grant.
  */
-export function GrantForm({ companyId }: { companyId: string }) {
+export function GrantForm({ companyId }: { companyId: OrgId }) {
 	const router = useRouter();
 	const [granted, setGranted] = useState(0);
 
@@ -33,7 +33,7 @@ export function GrantForm({ companyId }: { companyId: string }) {
 	return <Grant key={granted} companyId={companyId} onGranted={onGranted} />;
 }
 
-function Grant({ companyId, onGranted }: { companyId: string; onGranted: () => void }) {
+function Grant({ companyId, onGranted }: { companyId: OrgId; onGranted: () => void }) {
 	const t = useTranslations("admin.grant");
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);

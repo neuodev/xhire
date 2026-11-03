@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_CAP, route } from "@xhire/common";
+import { type JobId, MAX_CAP, route } from "@xhire/common";
 import {
 	EMPLOYMENT_TYPES,
 	type Missing,
@@ -117,7 +117,7 @@ export function PublishButton({
 	onMissing,
 }: {
 	form: Form;
-	savedId(): string | null;
+	savedId(): JobId | null;
 	flush(): Promise<boolean>;
 	onMissing(missing: readonly Missing[]): void;
 }) {
@@ -157,7 +157,7 @@ export function PublishButton({
  * What publishing the job answers; a new job's page with nothing saved has no job, which lacks
  * everything.
  */
-async function publishSaved(jobId: string | null): ReturnType<typeof publishJob> {
+async function publishSaved(jobId: JobId | null): ReturnType<typeof publishJob> {
 	if (jobId === null) return { published: false, missing: [...PUBLISH_FIELDS, "skills"] };
 	return publishJob(jobId);
 }

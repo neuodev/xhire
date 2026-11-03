@@ -5,7 +5,7 @@ import type { BlogPublisher, Post, PostText } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 
 import { inManagement } from "@/auth/management";
-import { imageKey } from "@/blog/images";
+import { imageKeyIn } from "@/blog/images";
 import { assetUrl } from "@/blog/posts";
 import { isReady, postProblems } from "@/blog/publish";
 import { EMPTY_TEXT, type PostForm, toPostForm } from "@/components/posts/schema";
@@ -375,7 +375,7 @@ function configOf(origin: string) {
  *   team.png → "https://assets.xhire.net/blog/media/8c2e4d6f-….png"
  */
 export async function storeUpload(image: File): Promise<string> {
-	const key = imageKey({ postId: MEDIA_FOLDER, type: image.type });
+	const key = imageKeyIn(MEDIA_FOLDER, image.type);
 	await storeImage({ key, image });
 	return assetAddress(key);
 }

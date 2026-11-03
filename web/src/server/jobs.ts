@@ -102,7 +102,7 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<void> {
  * Creates a job from a new job's page, at its first save, and returns its id: until then the
  * page has none, so leaving it untouched leaves no job behind.
  */
-export async function createDraft(values: JobForm): Promise<string> {
+export async function createDraft(values: JobForm): Promise<JobId> {
 	const { orgId, userId } = await requireRecruiter();
 	const id = newJobId();
 	await writeDraft({ orgId, userId, id, values });

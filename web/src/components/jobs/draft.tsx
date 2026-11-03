@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safeAsync, searchable } from "@xhire/common";
+import { type JobId, route, safeAsync, searchable } from "@xhire/common";
 import { type Assessment, type Missing, skillLabel } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -56,7 +56,7 @@ export function JobDraft({
 	solution,
 	tab: initialTab,
 }: {
-	jobId: string | null;
+	jobId: JobId | null;
 	initial: Values;
 	assessment: Assessment | null;
 	question: QuestionView | null;
@@ -161,7 +161,7 @@ export function JobDraft({
  * history's own entry is replaced, so the page is not read again and the form keeps what is
  * being typed.
  */
-function useTabUrl(jobId: string | null, tab: DraftTab): void {
+function useTabUrl(jobId: JobId | null, tab: DraftTab): void {
 	useEffect(() => {
 		const query = tab === "job" ? undefined : { tab };
 		const path =
@@ -187,12 +187,12 @@ function flagged(assessment: DraftAssessment, question: DraftQuestion): DraftTab
 /** The draft's job, and how the form saves to it. */
 type DraftJob = {
 	/** The job's id; null on a new job's page until its first save created it. */
-	jobId: string | null;
+	jobId: JobId | null;
 	save(values: Values): Promise<void>;
 	/** The job's id, creating it with these values on a new job's page. */
-	ensure(values: Values): Promise<string>;
+	ensure(values: Values): Promise<JobId>;
 	/** The id as it stands right after a save, before the page shows it: for Publish. */
-	savedId(): string | null;
+	savedId(): JobId | null;
 };
 
 /**
@@ -201,15 +201,15 @@ type DraftJob = {
  * being created waits for it and writes to the same job. Saving it untouched (Publish before any
  * change) saves nothing, so leaving the page leaves no empty job behind.
  */
-function useDraftJob({ jobId, initial }: { jobId: string | null; initial: Values }): DraftJob {
+function useDraftJob({ jobId, initial }: { jobId: JobId | null; initial: Values }): DraftJob {
 	const [shown, setShown] = useState(jobId);
 	/** The job's id, or its creation under way; null until the first save starts one. */
-	const job = useRef<Promise<string> | null>(jobId === null ? null : Promise.resolve(jobId));
+	const job = useRef<Promise<JobId> | null>(jobId === null ? null : Promise.resolve(jobId));
 	/** The id once a save made it, before the page shows it. */
 	const saved = useRef(jobId);
 
 	/** Creates the job with these values, and returns its id. */
-	async function create(values: Values): Promise<string> {
+	async function create(values: Values): Promise<JobId> {
 		const creating = createDraft(values);
 		job.current = creating;
 		const created = await safeAsync(() => creating);
@@ -232,7 +232,7 @@ function useDraftJob({ jobId, initial }: { jobId: string | null; initial: Values
 	}
 
 	/** The job's id, creating the job if there is none yet. */
-	function ensure(values: Values): Promise<string> {
+	function ensure(values: Values): Promise<JobId> {
 		if (job.current !== null) return job.current;
 		return create(values);
 	}

@@ -1,3 +1,4 @@
+import { newPostId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -46,7 +47,7 @@ describe("imageProblem", () => {
 });
 
 describe("imageKey", () => {
-	const postId = crypto.randomUUID();
+	const postId = newPostId();
 
 	it("puts each image in the post's folder, under a name of its own", () => {
 		const key = imageKey({ postId, type: "image/svg+xml" });

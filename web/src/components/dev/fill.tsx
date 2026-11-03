@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALES, type Locale, type UserId } from "@xhire/common";
+import { LOCALES, type Locale, type PostId, type UserId } from "@xhire/common";
 import type { PostText } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
@@ -14,7 +14,7 @@ import { createPost, savePost, uploadImage } from "@/server/posts";
 /** A post the palette filled: its id, a new one's on the new post page, and what it now holds. */
 export type Filled = {
 	/** The post's id: the page's own, or the one just made on the new post page. */
-	id: string;
+	id: PostId;
 	/** What the post now holds: its slug, its authors, and its text in each language. */
 	form: PostForm;
 };
@@ -22,7 +22,7 @@ export type Filled = {
 /** The post being edited, as filling it needs it. */
 type Editing = {
 	/** The post's id; null on the new post page until a save made one. */
-	postId: string | null;
+	postId: PostId | null;
 	/** Its address as the editor holds it, kept when another language already has text. */
 	slug: string;
 	/** Who the filled article is by: the post's authors as the editor holds them. */
@@ -165,9 +165,9 @@ async function postFor({
 	postId,
 	article,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	article: SampleArticle;
-}): Promise<string> {
+}): Promise<PostId> {
 	if (postId !== null) return postId;
 
 	/**
@@ -201,7 +201,7 @@ function suffixed(slug: string): string {
  * Uploads a picture to the post as the writer would a file, with the site's fonts inside it
  * (withFonts), and gives its key.
  */
-async function upload(postId: string, figure: SampleFigure): Promise<string> {
+async function upload(postId: PostId, figure: SampleFigure): Promise<string> {
 	/**
 	 * The form a file input sends: the post's id, and the SVG, fonts and all, as a file of its
 	 * name.

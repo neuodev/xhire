@@ -1,3 +1,4 @@
+import type { OrgId } from "@xhire/common";
 import type { Balance } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
@@ -10,7 +11,7 @@ import type { Member } from "@/server/companies";
  * A company's credit as our admins see it: what is available, the balance and what pending
  * charges hold, then the form giving it free credit.
  */
-export function CompanyCredit({ companyId, balance }: { companyId: string; balance: Balance }) {
+export function CompanyCredit({ companyId, balance }: { companyId: OrgId; balance: Balance }) {
 	const t = useTranslations("admin.company");
 	return (
 		<Section title={t("credit")}>

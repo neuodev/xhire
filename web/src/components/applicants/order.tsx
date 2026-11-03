@@ -14,7 +14,7 @@
  */
 
 import { Menu } from "@base-ui/react/menu";
-import { route } from "@xhire/common";
+import { type JobId, route } from "@xhire/common";
 import { APPLICANT_SORTS, type ApplicantSort } from "@xhire/db/schemas";
 import { Check, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -23,7 +23,7 @@ import { useTranslations } from "next-intl";
 import { menuItem, menuList, menuPopup } from "@/components/common/select";
 
 /** The order's menu, for the applicants of `jobId` listed in `sort`. */
-export function OrderMenu({ jobId, sort }: { jobId: string; sort: ApplicantSort }) {
+export function OrderMenu({ jobId, sort }: { jobId: JobId; sort: ApplicantSort }) {
 	const t = useTranslations("applicants");
 	const router = useRouter();
 

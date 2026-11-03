@@ -1,3 +1,4 @@
+import type { CvId } from "@xhire/common";
 import {
 	type AssessmentSubmission,
 	type Interview,
@@ -77,7 +78,7 @@ function standing(stage: Stage, { done, current, review }: Progress): Standing {
 }
 
 /** What the first stage tells of the application: when it was sent, and with which CV. */
-type Sent = { appliedAt: number; cvId: string; cvName: string };
+type Sent = { appliedAt: number; cvId: CvId; cvName: string };
 
 /**
  * Where the screening call stands, with what its stage tells: while open, until when and the
