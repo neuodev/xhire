@@ -106,9 +106,9 @@ workspace needs its own entry in the root `package.json` scripts.
 
 ## Database
 
-- Moving forward, a value's rules live in zod, not in the SQL schema: a new table or column gets no
-  `CHECK`, and its rules go in the zod schema every write to it parses through. `UNIQUE` indexes and
-  foreign keys stay in SQL, as zod cannot hold them against concurrent writers. Existing `CHECK`s stay.
+- A value's rules live in zod, not in the SQL schema: no new `CHECK`, and a migration touching a table
+  moves that table's existing `CHECK`s into the zod schema every write to it parses through, rebuilding
+  it. `UNIQUE` indexes and foreign keys stay in SQL, as zod cannot hold them against concurrent writers.
 
 ## Models
 
@@ -165,6 +165,9 @@ workspace needs its own entry in the root `package.json` scripts.
 - Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
 - Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and
   derive the type from it (`z.infer<typeof Schema>`), not the other way round.
+- An id is never a plain `string`: each kind has a branded schema in `packages/common/src/ids.ts`
+  (`InterviewIdSchema`, `InterviewId`), parsed where the string enters: a request, a row, a signal.
+  `interviewId: InterviewId`, `Record<ApplicationId, Phase>`; only Kysely's table types stay `string`.
 - Never read an array or tuple by position with brackets: no `items[0]`, `items[i]`, or
   `entry[1]` on an `Object.entries` pair, not even when the type says it is there. Use
   `.at(i)` and handle the `undefined` it can return, or destructure
