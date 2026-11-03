@@ -2,7 +2,7 @@
 
 import { newUserId } from "@test/fixtures";
 import { job } from "@test/seed";
-import type { OrgId } from "@xhire/common";
+import type { OrgId, QuestionId } from "@xhire/common";
 
 import type { JobScope } from "@/models/drafts";
 import { Jobs } from "@/models/jobs";
@@ -13,14 +13,14 @@ const jobs = new Jobs();
 const questions = new Questions();
 
 /** A new draft in the organization asking the question. */
-export async function draftAsking(orgId: OrgId, questionId: string) {
+export async function draftAsking(orgId: OrgId, questionId: QuestionId) {
 	const draft = await jobs.create(orgId, newUserId());
 	await jobs.update(orgId, draft.id, { questionId });
 	return draft;
 }
 
 /** A complete job in the organization, published asking the question. */
-export async function publishedAsking(orgId: OrgId, questionId: string) {
+export async function publishedAsking(orgId: OrgId, questionId: QuestionId) {
 	const draft = await job(orgId, { publish: false });
 	await jobs.update(orgId, draft.id, { questionId });
 	await jobs.publish(orgId, draft.id);

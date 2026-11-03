@@ -1,4 +1,4 @@
-import { asOrgId, route } from "@xhire/common";
+import { isOrgId, route } from "@xhire/common";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
@@ -17,8 +17,8 @@ import { readCompany } from "@/server/companies";
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
 	await requireManagement();
 	const t = await getTranslations("admin");
-	const orgId = asOrgId((await params).id);
-	if (orgId === null) notFound();
+	const orgId = (await params).id;
+	if (!isOrgId(orgId)) notFound();
 	const company = await readCompany(orgId, Date.now());
 	if (company === null) notFound();
 

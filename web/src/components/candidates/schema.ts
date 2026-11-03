@@ -124,7 +124,8 @@ export const ProfileSchema = z.strictObject({
 		.max(MAX_CANDIDATE_SKILLS, error("tooManySkills")),
 });
 
-export type ProfileForm = z.input<typeof ProfileSchema>;
+/** The form as it holds the profile: all text, with the ids of the place and skills it was given. */
+export type ProfileForm = z.output<typeof ProfileSchema>;
 export type ProfileValues = z.output<typeof ProfileSchema>;
 
 /**
@@ -133,7 +134,7 @@ export type ProfileValues = z.output<typeof ProfileSchema>;
  * FIELD_SCHEMAS.skills a list of skills, where ProfileSchema.shape[field] would mix them.
  */
 export const FIELD_SCHEMAS: {
-	[K in keyof ProfileForm]: z.ZodType<ProfileValues[K], ProfileForm[K]>;
+	[K in keyof ProfileForm]: z.ZodType<ProfileValues[K]>;
 } = ProfileSchema.shape;
 
 /**

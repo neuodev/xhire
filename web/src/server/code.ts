@@ -1,5 +1,6 @@
 "use server";
 
+import type { ApplicationId, InterviewId } from "@xhire/common";
 import type { Code } from "@xhire/db/schemas";
 import { interviewStanding, models } from "@xhire/db/worker";
 
@@ -15,7 +16,7 @@ import { requireApplication } from "@/auth/candidate";
 export type Kept = "kept" | "closed";
 
 /** Saves the code as the interview's, which the editor comes back with. */
-export async function saveCode(applicationId: string, code: Code): Promise<Kept> {
+export async function saveCode(applicationId: ApplicationId, code: Code): Promise<Kept> {
 	const interviewId = await openInterview(applicationId);
 	if (interviewId === null) return "closed";
 	await models.interviews.saveCode({ ...code, interviewId, savedAt: Date.now() });
@@ -23,7 +24,7 @@ export async function saveCode(applicationId: string, code: Code): Promise<Kept>
 }
 
 /** Keeps the code the candidate paused on as a snapshot, and saves it. */
-export async function snapshotCode(applicationId: string, code: Code): Promise<Kept> {
+export async function snapshotCode(applicationId: ApplicationId, code: Code): Promise<Kept> {
 	const interviewId = await openInterview(applicationId);
 	if (interviewId === null) return "closed";
 	await models.interviews.addSnapshot({ ...code, interviewId, takenAt: Date.now() });
@@ -31,7 +32,7 @@ export async function snapshotCode(applicationId: string, code: Code): Promise<K
 }
 
 /** The candidate's technical interview while it is open; null once it is not. */
-async function openInterview(applicationId: string): Promise<string | null> {
+async function openInterview(applicationId: ApplicationId): Promise<InterviewId | null> {
 	await requireApplication(applicationId);
 	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
 	if (interview === null || interviewStanding(interview, Date.now()) !== "open") return null;

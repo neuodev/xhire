@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asUserId, type UserId } from "@xhire/common";
+import { isUserId, type UserId } from "@xhire/common";
 
 import { readManagement } from "@/auth/management";
 import type { TeamMember } from "@/blog/authors";
@@ -18,9 +18,8 @@ export async function readTeam(authors: UserId[]): Promise<TeamMember[]> {
 	const former = await readPeople(authors.filter((id) => !members.has(id)));
 	return [...members, ...former]
 		.flatMap(([id, person]) => {
-			const userId = asUserId(id);
-			if (userId === null) return [];
-			return [{ id: userId, ...person }];
+			if (!isUserId(id)) return [];
+			return [{ id, ...person }];
 		})
 		.sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
 }

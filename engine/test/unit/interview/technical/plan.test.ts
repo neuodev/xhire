@@ -1,3 +1,4 @@
+import { buildCallIds } from "@test/ids";
 import { buildAnchoredQuestion, buildPlan, buildSpokenQuestion, FILES } from "@test/technical";
 import { ASSESSMENT_REVIEW_MINUTES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
@@ -41,14 +42,8 @@ describe("the plan's timing", () => {
 });
 
 describe("buildCallSections", () => {
-	/** Ids in the order asked for: id-0, id-1, … */
-	function buildIdCounter(): () => string {
-		let next = 0;
-		return () => `id-${next++}`;
-	}
-
 	it("gives each section and question its position, each named by `id`", () => {
-		const sections = buildCallSections(buildPlan(), buildIdCounter());
+		const sections = buildCallSections(buildPlan(), buildCallIds());
 
 		expect(sections.map(({ name, position }) => [name, position])).toEqual([
 			["assessment-walkthrough", 0],
@@ -68,7 +63,7 @@ describe("buildCallSections", () => {
 	it("carries the lines a question shows, and what they really do, for the agent", () => {
 		const plan = buildPlan({ "weak-spots": { questions: [buildAnchoredQuestion(4)] } });
 
-		const sections = buildCallSections(plan, buildIdCounter());
+		const sections = buildCallSections(plan, buildCallIds());
 
 		const weak = sections.find(({ name }) => name === "weak-spots");
 		expect(weak?.questions).toEqual([
@@ -89,7 +84,7 @@ describe("buildCallSections", () => {
 	it("shows no lines for a question with no anchor", () => {
 		const plan = buildPlan({ ownership: { questions: [buildSpokenQuestion(3)] } });
 
-		const ownership = buildCallSections(plan, buildIdCounter()).find(
+		const ownership = buildCallSections(plan, buildCallIds()).find(
 			({ name }) => name === "ownership",
 		);
 
@@ -100,9 +95,7 @@ describe("buildCallSections", () => {
 		const question = buildAnchoredQuestion(4, { anchor: "src/limiter.ts:1" });
 		const plan = buildPlan({ "weak-spots": { questions: [question] } });
 
-		const weak = buildCallSections(plan, buildIdCounter()).find(
-			({ name }) => name === "weak-spots",
-		);
+		const weak = buildCallSections(plan, buildCallIds()).find(({ name }) => name === "weak-spots");
 
 		expect(weak?.questions.at(0)?.code).toBeNull();
 	});

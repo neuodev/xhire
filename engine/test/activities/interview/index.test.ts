@@ -2,6 +2,12 @@ import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview/fixtures";
 import { pdf } from "@test/pdf";
+import {
+	InterviewIdSchema,
+	newInterviewId,
+	newInterviewQuestionId,
+	newSectionId,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +34,7 @@ const { put, text, stubEnv } = await localBucket("xhire");
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
 
-const INTERVIEW = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
+const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 /** Where the plan's first and second requests are kept, as the workflow names them. */
 const REQUEST = "prompts/0b6f/interviews/7c1e/plan-attempt-1.request.json";
@@ -327,9 +333,12 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			invitedAt: NOW,
 			expiresAt: NOW + 1,
 		};
-		const ended = crypto.randomUUID();
+		const ended = newInterviewId();
 		const call = callPlan(plan());
-		const sections = callSections(call, () => crypto.randomUUID());
+		const sections = callSections(call, {
+			section: newSectionId,
+			question: newInterviewQuestionId,
+		});
 		await saveInterview({ ...invitation, id: ended, sections });
 
 		expect((await models.interviews.sections(ended)).map(({ name }) => name)).toEqual(
@@ -343,7 +352,7 @@ describe("saveInterview, endInterview, expireInterview", () => {
 		});
 
 		const other = await loadApplication(await application({ linkedin: "omar" }));
-		const expired = crypto.randomUUID();
+		const expired = newInterviewId();
 		await saveInterview({
 			...invitation,
 			applicationId: other.applicationId,
@@ -356,7 +365,7 @@ describe("saveInterview, endInterview, expireInterview", () => {
 
 	it("leaves an interview the agent ended completed, and gives why it ended", async () => {
 		const { applicationId } = await sara();
-		const id = crypto.randomUUID();
+		const id = newInterviewId();
 		await saveInterview({
 			id,
 			applicationId,
@@ -373,6 +382,8 @@ describe("saveInterview, endInterview, expireInterview", () => {
 	});
 
 	it("gives null for an interview that is gone", async () => {
-		expect(await expireInterview({ id: crypto.randomUUID(), endedAt: NOW })).toBeNull();
+		const id = newInterviewId();
+
+		expect(await expireInterview({ id, endedAt: NOW })).toBeNull();
 	});
 });

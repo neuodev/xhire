@@ -1,4 +1,4 @@
-import { type OrgId, STAGES, type Stage } from "@xhire/common";
+import { type JobId, JobIdSchema, type OrgId, STAGES, type Stage } from "@xhire/common";
 import type { ExpressionBuilder } from "kysely";
 import { z } from "zod";
 
@@ -12,8 +12,8 @@ import { byStage, type Caps, CapsSchema, type JobBudget, JobBudgetSchema } from 
  */
 export class Budgets {
 	/** The organization's job's budget, and what it has taken; null when it has no such job. */
-	async get(orgId: OrgId, jobId: string): Promise<JobBudget | null> {
-		const id = z.uuid().parse(jobId);
+	async get(orgId: OrgId, jobId: JobId): Promise<JobBudget | null> {
+		const id = JobIdSchema.parse(jobId);
 		const job = await db
 			.selectFrom("jobs")
 			.select("id")
@@ -52,7 +52,7 @@ export class Budgets {
 	/**
 	 * Replaces the organization's job's caps, all at once, and gives its budget; null when it has
 	 * no such job. A null cap lifts the stage's cap.
-	 *   { "candidate-analysis": 100, assessment: 15, others null } → two rows
+	 *   { analysis: 100, assessment: 15, others null } → two rows
 	 */
 	async set({
 		orgId,
@@ -60,10 +60,10 @@ export class Budgets {
 		caps,
 	}: {
 		orgId: OrgId;
-		jobId: string;
+		jobId: JobId;
 		caps: Caps;
 	}): Promise<JobBudget | null> {
-		const id = z.uuid().parse(jobId);
+		const id = JobIdSchema.parse(jobId);
 		const parsed = CapsSchema.parse(caps);
 		const now = Date.now();
 		const ownJob = db
@@ -100,22 +100,22 @@ export class Budgets {
 	}
 
 	/** Whether the job has as many applications as its candidate analysis's cap: it takes no more. */
-	async isFull(jobId: string): Promise<boolean> {
+	async isFull(jobId: JobId): Promise<boolean> {
 		const full = await db
 			.selectFrom("jobs")
 			.select("id")
-			.where("id", "=", z.uuid().parse(jobId))
+			.where("id", "=", JobIdSchema.parse(jobId))
 			.where((eb) => eb.not(takesApplications(eb)))
 			.executeTakeFirst();
 		return full !== undefined;
 	}
 
 	/** Whether the job has charged as many candidates for the stage as its cap: the rest wait. */
-	async isStageFull({ jobId, stage }: { jobId: string; stage: Stage }): Promise<boolean> {
+	async isStageFull({ jobId, stage }: { jobId: JobId; stage: Stage }): Promise<boolean> {
 		const full = await db
 			.selectFrom("jobs")
 			.select("id")
-			.where("id", "=", z.uuid().parse(jobId))
+			.where("id", "=", JobIdSchema.parse(jobId))
 			.where((eb) => eb.not(takesCandidates(eb, z.enum(STAGES).parse(stage))))
 			.executeTakeFirst();
 		return full !== undefined;
@@ -134,7 +134,7 @@ export function takesApplications(eb: ExpressionBuilder<Tables, "jobs">) {
 				.selectFrom("jobBudgets")
 				.select("jobBudgets.jobId")
 				.whereRef("jobBudgets.jobId", "=", "jobs.id")
-				.where("jobBudgets.stage", "=", "candidate-analysis")
+				.where("jobBudgets.stage", "=", "analysis")
 				.where((capped) =>
 					capped(
 						"jobBudgets.maxCandidates",

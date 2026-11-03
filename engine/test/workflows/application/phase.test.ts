@@ -1,20 +1,27 @@
+import {
+	ApplicationIdSchema,
+	asTransactionId,
+	InterviewIdSchema,
+	JobIdSchema,
+} from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { isIdle, isSamePhase } from "@/workflows/application/phase";
 import {
-	type ApplicationStage,
+	type ApplicationStageState,
 	ApplicationState,
 	type AssessmentRunState,
 	type InterviewRunState,
 } from "@/workflows/application/state";
 
-const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
-const id = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
-const chargeId = "3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b";
+const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+const id = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
 /** The phase an application at this stage is in. */
-function determinePhaseAt(stage: ApplicationStage) {
-	return ApplicationState.from({ applicationId, stage }).determinePhase();
+function determinePhaseAt(stage: ApplicationStageState) {
+	return ApplicationState.from({ applicationId, jobId, stage, reported: null }).determinePhase();
 }
 
 /** Every status an interview can be in, its sub-phase the same word, and whether it waits. */
@@ -71,6 +78,38 @@ describe("ApplicationState.determinePhase", () => {
 
 		expect(phase).toEqual({ name: "assessment", sub });
 		expect(isIdle(phase)).toBe(idle);
+	});
+});
+
+describe("ApplicationState.hasReported", () => {
+	const invited = { name: "screening", sub: "invited" } as const;
+	const completed = { name: "screening", sub: "completed" } as const;
+
+	/** A state whose job was last told of this phase. */
+	function buildReported(reported: typeof invited | null) {
+		const stage: ApplicationStageState = { name: "analysis" };
+		return ApplicationState.from({ applicationId, jobId, stage, reported });
+	}
+
+	it("has reported nothing on a fresh run", () => {
+		expect(buildReported(null).hasReported(invited)).toBe(false);
+	});
+
+	it("has reported the phase the job was last told of, and no other", () => {
+		const state = buildReported(invited);
+
+		expect(state.hasReported(invited)).toBe(true);
+		expect(state.hasReported(completed)).toBe(false);
+		expect(state.hasReported({ name: "technical", sub: "invited" })).toBe(false);
+	});
+
+	it("records a report, and hands it on to the next run", () => {
+		const state = buildReported(null);
+
+		state.recordPhaseReported(completed);
+
+		expect(state.hasReported(completed)).toBe(true);
+		expect(state.toObject().reported).toEqual(completed);
 	});
 });
 

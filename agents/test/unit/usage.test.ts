@@ -1,9 +1,16 @@
-import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { migratedFile, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { type OrgId, OrgIdSchema, pricesFor, type VoiceModels } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	asJobId,
+	newJobId,
+	type OrgId,
+	OrgIdSchema,
+	pricesFor,
+	type VoiceModels,
+} from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -30,8 +37,8 @@ const ELEVEN_MODELS = {
 /** An organisation, job and application to charge, not in the database. */
 const CHARGED: Charged = {
 	orgId: OrgIdSchema.parse("org_test"),
-	jobId: "6b1f0c1e-2a4d-4c7e-9a3b-5d8e7f6a1b2c",
-	applicationId: "0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c",
+	jobId: asJobId("6b1f0c1e-2a4d-4c7e-9a3b-5d8e7f6a1b2c"),
+	applicationId: ApplicationIdSchema.parse("0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c"),
 };
 
 /** When each metric here was reported, in ms. */
@@ -295,7 +302,7 @@ describe("readChargedParty", () => {
 	});
 
 	it("has no one to charge for an application that is gone", async () => {
-		const missing = "9e8d7c6b-5a49-4382-9716-0f1e2d3c4b5a";
+		const missing = ApplicationIdSchema.parse("9e8d7c6b-5a49-4382-9716-0f1e2d3c4b5a");
 
 		await expect(readChargedParty(missing)).rejects.toThrow(`No application ${missing}`);
 	});
@@ -343,7 +350,7 @@ describe("buildCallUsage", () => {
 		const { ctx, later } = job({ name: "screening-interview-2", people: [] });
 		const charged = await readChargedParty(seeded.applicationId);
 		// A job not there yet: the first attempt's foreign key refuses the row.
-		const jobId = randomUUID();
+		const jobId = newJobId();
 		const usage = buildCallUsage({
 			ctx,
 			charged: { ...charged, jobId },

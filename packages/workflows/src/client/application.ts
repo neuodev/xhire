@@ -1,3 +1,5 @@
+import type { ApplicationId } from "@xhire/common";
+
 import {
 	APPLICATION_SIGNALS,
 	APPLICATION_WORKFLOW,
@@ -24,7 +26,7 @@ export class ApplicationWorkflow {
 	 * ignores an event that changes nothing.
 	 */
 	async signal<S extends ApplicationSignal>(
-		applicationId: string,
+		applicationId: ApplicationId,
 		signal: S,
 		payload: SignalPayload<S>,
 	): Promise<SignalResult> {
@@ -43,7 +45,10 @@ export class ApplicationWorkflow {
 	 * the run wrote is deleted (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts).
 	 * "not-running" when none is open.
 	 */
-	async terminate(applicationId: string, reason: string): Promise<"terminated" | "not-running"> {
+	async terminate(
+		applicationId: ApplicationId,
+		reason: string,
+	): Promise<"terminated" | "not-running"> {
 		const args = ApplicationArgsSchema.parse({ applicationId });
 		return this.temporal.terminate({ id: applicationWorkflowId(args.applicationId), reason });
 	}

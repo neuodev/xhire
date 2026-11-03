@@ -6,7 +6,7 @@
  * candidates make for one, and what evaluating each found.
  */
 
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { ApplicationIdSchema, AssessmentIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { json } from "@/schemas/names";
@@ -162,7 +162,7 @@ const DurationSchema = z
  * reads.
  */
 export const AssessmentFileSchema = z.strictObject({
-	id: z.uuid(),
+	id: AssessmentIdSchema,
 	title: z.string(),
 	/** One sentence: what it asks for and what it tests. */
 	focus: z.string(),
@@ -212,7 +212,7 @@ const { shape } = AssessmentFileSchema;
  * are JSON text, [] when empty.
  */
 const content = {
-	id: z.uuid(),
+	id: AssessmentIdSchema,
 	title: z.string(),
 	focus: z.string(),
 	instructions: shape.instructions.nullable(),
@@ -276,7 +276,7 @@ export const CustomAssessmentSchema = z.strictObject({
 	quality: z.null(),
 	orgId: OrgIdSchema,
 	createdBy: UserIdSchema,
-	basedOn: z.uuid().nullable(),
+	basedOn: AssessmentIdSchema.nullable(),
 });
 
 /** A custom assessment, as its row holds it. */
@@ -455,7 +455,7 @@ export const MAX_REPOSITORY_MB = 200;
  * application, from the moment it is assigned until they submit. Times are in ms since the epoch.
  */
 export const AssessmentSubmissionSchema = z.strictObject({
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 	/** When the engine assigned it to them. */
 	assignedAt: z.int(),
 	/** When they first opened it; null until then. */
@@ -540,7 +540,7 @@ export type AssessmentReport = z.infer<typeof AssessmentReportSchema>;
 
 /** What evaluating an application's submission found (the assessment_evaluations table). */
 export const AssessmentEvaluationSchema = z.strictObject({
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 	/** The version of the evaluation that wrote the report. */
 	version: z.int().positive(),
 	report: AssessmentReportSchema,

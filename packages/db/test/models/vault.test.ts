@@ -1,4 +1,5 @@
 import { newUserId } from "@test/fixtures";
+import { newVaultEntryId, newVaultTokenId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { vaultKey } from "@/cipher";
@@ -419,7 +420,7 @@ describe("Vault.remove", () => {
 
 	it("gives false, and logs nothing, when there is no such entry", async () => {
 		const from = origin();
-		expect(await vault.remove({ id: crypto.randomUUID(), userId: newUserId(), origin: from })).toBe(
+		expect(await vault.remove({ id: newVaultEntryId(), userId: newUserId(), origin: from })).toBe(
 			false,
 		);
 		expect(await logOf(from)).toEqual([]);
@@ -584,7 +585,7 @@ describe("Vault.revokeToken", () => {
 
 	it("gives null when there is no such token", async () => {
 		const revoked = await vault.revokeToken({
-			id: crypto.randomUUID(),
+			id: newVaultTokenId(),
 			userId: newUserId(),
 			origin: origin(),
 		});

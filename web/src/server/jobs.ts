@@ -1,10 +1,17 @@
 "use server";
 
-import { type OrgId, orNull, route, type UserId } from "@xhire/common";
+import {
+	type JobId,
+	JobIdSchema,
+	newJobId,
+	type OrgId,
+	orNull,
+	route,
+	type UserId,
+} from "@xhire/common";
 import { type ListedJob, type Missing, models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { toCaps } from "@/components/budgets/schema";
@@ -21,7 +28,7 @@ import { jobLink } from "@/server/links";
 
 async function findDraft(jobId: string) {
 	const { orgId, userId } = await requireRecruiter();
-	const id = z.uuid().safeParse(jobId);
+	const id = JobIdSchema.safeParse(jobId);
 	if (!id.success) notFound();
 	const job = await models.jobs.get(orgId, id.data);
 	if (job === null || job.status !== "draft") notFound();
@@ -52,7 +59,7 @@ async function resolveSkillEntry(orgId: OrgId, entry: JobForm["skills"][number])
 export type JobRow = ListedJob & { link: string | null };
 
 /** A page of the jobs list, and where the next page starts; null after the last. */
-export type JobRows = { jobs: JobRow[]; next: string | null };
+export type JobRows = { jobs: JobRow[]; next: JobId | null };
 
 /**
  * A page of the recruiter's jobs, newest first: the first when `from` is null, else the page
@@ -60,7 +67,7 @@ export type JobRows = { jobs: JobRow[]; next: string | null };
  */
 export async function listJobs(from: string | null): Promise<JobRows> {
 	const { orgId } = await requireRecruiter();
-	const start = z.uuid().nullable().parse(from);
+	const start = JobIdSchema.nullable().parse(from);
 	const page = await models.jobs.list({ orgId, from: start, limit: 20 });
 	return { jobs: page.jobs.map(toRow), next: page.next };
 }
@@ -97,7 +104,7 @@ export async function saveDraft(jobId: string, values: JobForm): Promise<void> {
  */
 export async function createDraft(values: JobForm): Promise<string> {
 	const { orgId, userId } = await requireRecruiter();
-	const id = crypto.randomUUID();
+	const id = newJobId();
 	await writeDraft({ orgId, userId, id, values });
 	return id;
 }
@@ -111,7 +118,7 @@ async function writeDraft({
 }: {
 	orgId: OrgId;
 	userId: UserId;
-	id: string;
+	id: JobId;
 	values: JobForm;
 }): Promise<void> {
 	const form = JobFormSchema.parse(values);
@@ -155,7 +162,7 @@ export async function publishJob(
 // Closes an open job and shows it again. Any other job is not found.
 export async function closeJob(jobId: string): Promise<void> {
 	const { orgId } = await requireRecruiter();
-	const id = z.uuid().safeParse(jobId);
+	const id = JobIdSchema.safeParse(jobId);
 	if (!id.success) notFound();
 	if ((await models.jobs.close(orgId, id.data)) === null) notFound();
 	redirect(route("rJob", { id: id.data }));

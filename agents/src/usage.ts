@@ -17,13 +17,15 @@
  * (@xhire/common, MODELS). A row that fails to record is tried again, three times in all, then
  * logged, and the call goes on: the interview matters more than its cost.
  */
-import { randomUUID } from "node:crypto";
 import { type JobContext, log, type metrics } from "@livekit/agents";
 import {
+	type ApplicationId,
 	type CallTask,
 	costOf,
+	type JobId,
 	MODELS,
 	type Model,
+	newUsageId,
 	type OrgId,
 	pricesFor,
 	type RetryPolicy,
@@ -37,7 +39,7 @@ import type { ModelUsage } from "@xhire/db/schemas";
 import { models } from "@/database";
 
 /** Who a call's spending is charged to: its application, the job, and the job's organisation. */
-export type Charged = { orgId: OrgId; jobId: string; applicationId: string };
+export type Charged = { orgId: OrgId; jobId: JobId; applicationId: ApplicationId };
 
 /** What Anthropic reports one request to Claude used (meter.ts), and when it finished. */
 export type ClaudeUsage = { type: "claude_usage"; timestamp: number; tokens: Tokens };
@@ -70,7 +72,7 @@ const NOTHING: Used = {
  * Who the application's calls are charged to, read once as the call starts. An application or
  * job that is gone throws: there is no one to charge, and no call to hold.
  */
-export async function readChargedParty(applicationId: string): Promise<Charged> {
+export async function readChargedParty(applicationId: ApplicationId): Promise<Charged> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
 	const job = await models.jobs.byId(application.jobId);
@@ -117,7 +119,7 @@ export function buildUsageRow({
 	const { provider } = MODELS[spent.model];
 	const prices = pricesFor(spent.model, { tokens: spent.used, at: metric.timestamp });
 	return {
-		id: randomUUID(),
+		id: newUsageId(),
 		...charged,
 		sessionId: null,
 		phase: "interview",

@@ -2,8 +2,10 @@
 
 import { useSessionContext } from "@livekit/components-react";
 import {
+	type ApplicationId,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
+	type InterviewId,
 	type InterviewProgress,
 	InterviewUpdateSchema,
 	type RepositoryFile,
@@ -61,8 +63,8 @@ export function TechnicalCall({
 	back,
 	userAgent,
 }: {
-	applicationId: string;
-	interviewId: string;
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
 	saved: Drafts;
 	question: ReactNode;
 	title: string;
@@ -119,7 +121,7 @@ function AssessmentReview({
 	endReview,
 	call,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	files: RepositoryFile[];
 	endReview: () => void;
 	call: ReactNode;
@@ -262,8 +264,8 @@ function useAutosave({
 	interviewId,
 	saved,
 }: {
-	applicationId: string;
-	interviewId: string;
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
 	saved: Drafts;
 }): Autosave {
 	const [autosave] = useState(

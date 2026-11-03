@@ -1,10 +1,10 @@
-import type { OrgId } from "@xhire/common";
+import { type JobId, type OrgId, QuestionIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { QUESTION_DIFFICULTIES, type Question, QuestionPatchSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { changesOf, editedTexts, editsInput, type TextField } from "@/agent/tools/edits";
-import { JobId, NOT_A_DRAFT, questionView, savedJob } from "@/agent/tools/jobs";
+import { JobIdInput, NOT_A_DRAFT, questionView, savedJob } from "@/agent/tools/jobs";
 import { AfterInput } from "@/agent/tools/pages";
 import { ToolError, tool } from "@/agent/tools/tool";
 
@@ -53,7 +53,7 @@ export const chooseQuestion = tool({
 	name: "choose-question",
 	description:
 		"Choose a coding question from find-questions for a draft's technical interview, in place of any it has; get-job reads it whole. Only drafts can change.",
-	input: z.strictObject({ jobId: JobId, questionId: z.uuid() }),
+	input: z.strictObject({ jobId: JobIdInput, questionId: QuestionIdSchema }),
 	async run({ session }, { jobId, questionId }) {
 		if ((await models.questions.get(session.orgId, questionId)) === null)
 			throw new ToolError("No such question; find one with find-questions.");
@@ -73,7 +73,7 @@ const QUESTION_TEXT_FIELDS: Record<(typeof QUESTION_TEXTS)[number], TextField> =
 };
 
 /** The question the draft uses, whole; a ToolError when it has none to edit. */
-async function questionOfDraft(orgId: OrgId, jobId: string): Promise<Question> {
+async function questionOfDraft(orgId: OrgId, jobId: JobId): Promise<Question> {
 	const job = await models.jobs.get(orgId, jobId);
 	if (job === null || job.questionId === null) throw new ToolError(NO_QUESTION);
 	const question = await models.questions.get(orgId, job.questionId);
@@ -91,7 +91,7 @@ export const editQuestion = tool({
 	description:
 		"Edit a draft's coding question, sending only what changes. Change its title or statement with edits, each replacing text copied exactly from it; send one whole only to rewrite it. Editing one of ours makes it the company's own copy, which the draft then uses. Only a draft with a question can change; get-job reads it whole.",
 	input: z.strictObject({
-		jobId: JobId,
+		jobId: JobIdInput,
 		title: shape.title.describe("The title, whole."),
 		statement: shape.statement.describe(
 			"The whole statement candidates solve, in Markdown, its examples and constraints included, only to rewrite it; for anything less, send edits.",

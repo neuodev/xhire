@@ -1,4 +1,17 @@
-import { type InterviewKind, type OrgId, type UserId, UserIdSchema } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	type CvId,
+	CvIdSchema,
+	type InterviewKind,
+	type JobId,
+	JobIdSchema,
+	LocationIdSchema,
+	newApplicationId,
+	type OrgId,
+	type UserId,
+	UserIdSchema,
+} from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -38,6 +51,35 @@ function selectStoredInterview(kind: InterviewKind) {
 		select json_object('id', id, 'status', status, 'expiresAt', expires_at, 'endReason', end_reason)
 		from interviews where application_id = applications.id and kind = ${kind}
 	)`;
+}
+
+/**
+ * What a workflow rebuilds an application's Temporal state from, as columns of a query on
+ * `applications`, shared by Applications.getFullState and Jobs.getFullState.
+ */
+export function selectFullStateColumns() {
+	return [
+		sql<string>`(
+			select json_group_array(json_object('id', id, 'status', status, 'stage', stage))
+			from (
+				select id, status, stage from transactions
+				where application_id = applications.id and kind = 'charge'
+				order by created_at, rowid
+			)
+		)`.as("charges"),
+		selectStoredInterview("screening").as("screening"),
+		selectStoredInterview("technical").as("technical"),
+		sql<string | null>`(
+			select json_object(
+				'applicationId', application_id, 'assignedAt', assigned_at, 'openedAt', opened_at,
+				'submittedAt', submitted_at, 'repositoryUrl', repository_url, 'dormantAt', dormant_at
+			)
+			from assessment_submissions where application_id = applications.id
+		)`.as("submission"),
+		sql<number>`exists(
+			select 1 from assessment_evaluations where application_id = applications.id
+		)`.as("evaluated"),
+	] as const;
 }
 
 /**
@@ -119,12 +161,12 @@ function selectApplicants(orgId: OrgId) {
 type ApplicantQuery = ReturnType<typeof selectApplicants>;
 
 /** An application as a recruiter's URL names it: within an organization's job. */
-type ApplicationRef = { orgId: OrgId; jobId: string; id: string };
+type ApplicationRef = { orgId: OrgId; jobId: JobId; id: ApplicationId };
 
 /** The place columns as a ChosenLocation ("Maadi" with its parent "Cairo"). Names are JSON text. */
 const PlaceSchema = z
 	.strictObject({
-		locationId: z.uuid(),
+		locationId: LocationIdSchema,
 		locationName: json(NameSchema),
 		parentName: json(NameSchema).nullable(),
 	})
@@ -162,20 +204,20 @@ function sortedBy(query: ApplicantQuery, sort: ApplicantSort): ApplicantQuery {
  * the last applicant's keys in that sort's order (APPLICANT_KEYS), by the same names.
  */
 const ApplicantCursorSchema = z.discriminatedUnion("sort", [
-	z.strictObject({ sort: z.literal("newest"), createdAt: z.int(), id: z.uuid() }),
+	z.strictObject({ sort: z.literal("newest"), createdAt: z.int(), id: ApplicationIdSchema }),
 	z.strictObject({
 		sort: z.literal("experience"),
 		unknown: z.union([z.literal(0), z.literal(1)]),
 		years: z.int(),
 		createdAt: z.int(),
-		id: z.uuid(),
+		id: ApplicationIdSchema,
 	}),
 	z.strictObject({
 		sort: z.literal("salary"),
 		min: z.int(),
 		max: z.int(),
 		createdAt: z.int(),
-		id: z.uuid(),
+		id: ApplicationIdSchema,
 	}),
 ]);
 
@@ -264,7 +306,7 @@ export class Applications {
 		after,
 	}: {
 		orgId: OrgId;
-		jobId: string;
+		jobId: JobId;
 		sort: ApplicantSort;
 		limit: number;
 		after: string | null;
@@ -299,7 +341,7 @@ export class Applications {
 		sort,
 	}: {
 		orgId: OrgId;
-		jobId: string;
+		jobId: JobId;
 		sort: ApplicantSort;
 	}): Promise<Applicant[]> {
 		const query = selectApplicants(orgId).where("applications.jobId", "=", jobId);
@@ -314,7 +356,7 @@ export class Applications {
 	 * How many applied to one of the organization's jobs, for its tab. 0 for another
 	 * organization's job.
 	 */
-	async countForJob(orgId: OrgId, jobId: string): Promise<number> {
+	async countForJob(orgId: OrgId, jobId: JobId): Promise<number> {
 		const row = await db
 			.selectFrom("applications")
 			.innerJoin("jobs", "jobs.id", "applications.jobId")
@@ -379,7 +421,7 @@ export class Applications {
 	 * One of the candidate's applications with its job: its own page. Null for an unknown id or
 	 * someone else's.
 	 */
-	async view(userId: UserId, id: string): Promise<ApplicationView | null> {
+	async view(userId: UserId, id: ApplicationId): Promise<ApplicationView | null> {
 		const row = await selectViews()
 			.where("applications.id", "=", id)
 			.where("applications.userId", "=", userId)
@@ -391,11 +433,11 @@ export class Applications {
 	 * Any application, by its id, for code acting for no user (the engine screening it). Null for
 	 * an unknown id.
 	 */
-	async byId(id: string): Promise<Application | null> {
+	async byId(id: ApplicationId): Promise<Application | null> {
 		const row = await db
 			.selectFrom("applications")
 			.selectAll()
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", ApplicationIdSchema.parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : ApplicationSchema.parse(row);
 	}
@@ -406,38 +448,17 @@ export class Applications {
 	 * (engine/src/workflows/application/rebuild.ts). One query, so a restart costs one read and sees
 	 * one moment. Null for an unknown id.
 	 */
-	async getFullState(id: string): Promise<ApplicationFullState | null> {
+	async getFullState(id: ApplicationId): Promise<ApplicationFullState | null> {
 		const row = await db
 			.selectFrom("applications")
-			.select([
-				sql<string>`(
-					select json_group_array(json_object('id', id, 'status', status, 'stage', stage))
-					from (
-						select id, status, stage from transactions
-						where application_id = applications.id and kind = 'charge'
-						order by created_at, rowid
-					)
-				)`.as("charges"),
-				selectStoredInterview("screening").as("screening"),
-				selectStoredInterview("technical").as("technical"),
-				sql<string | null>`(
-					select json_object(
-						'applicationId', application_id, 'assignedAt', assigned_at, 'openedAt', opened_at,
-						'submittedAt', submitted_at, 'repositoryUrl', repository_url, 'dormantAt', dormant_at
-					)
-					from assessment_submissions where application_id = applications.id
-				)`.as("submission"),
-				sql<number>`exists(
-					select 1 from assessment_evaluations where application_id = applications.id
-				)`.as("evaluated"),
-			])
-			.where("id", "=", z.uuid().parse(id))
+			.select(["id as applicationId", "jobId", ...selectFullStateColumns()])
+			.where("id", "=", ApplicationIdSchema.parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : ApplicationFullStateSchema.parse(row);
 	}
 
 	/** The candidate's application to the job; null while they have not applied. */
-	async get(userId: UserId, jobId: string): Promise<Application | null> {
+	async get(userId: UserId, jobId: JobId): Promise<Application | null> {
 		const row = await db
 			.selectFrom("applications")
 			.selectAll()
@@ -460,8 +481,8 @@ export class Applications {
 		salary,
 	}: {
 		userId: UserId;
-		jobId: string;
-		cvId: string;
+		jobId: JobId;
+		cvId: CvId;
 		salary: Salary;
 	}): Promise<Application | null> {
 		const { salaryMin, salaryMax } = SalarySchema.parse(salary);
@@ -473,12 +494,12 @@ export class Applications {
 					.selectFrom("jobs")
 					.innerJoin("cvs", (join) =>
 						join
-							.on("cvs.id", "=", z.uuid().parse(cvId))
+							.on("cvs.id", "=", CvIdSchema.parse(cvId))
 							.on("cvs.userId", "=", userId)
 							.on("cvs.removedAt", "is", null),
 					)
 					.select((eb) => [
-						eb.val(crypto.randomUUID()).as("id"),
+						eb.val(newApplicationId()).as("id"),
 						"jobs.id as jobId",
 						eb.val(userId).as("userId"),
 						"cvs.id as cvId",
@@ -486,7 +507,7 @@ export class Applications {
 						eb.val(salaryMax).as("salaryMax"),
 						eb.val(Date.now()).as("createdAt"),
 					])
-					.where("jobs.id", "=", z.uuid().parse(jobId))
+					.where("jobs.id", "=", JobIdSchema.parse(jobId))
 					.where("jobs.status", "=", "open")
 					.where((eb) => takesApplications(eb)),
 			)

@@ -1,6 +1,6 @@
+import { QuestionIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { QuestionEditor } from "@/components/questions/curated/editor";
@@ -12,7 +12,7 @@ import { QuestionEditor } from "@/components/questions/curated/editor";
  */
 export default async function AdminQuestionPage({ params }: { params: Promise<{ id: string }> }) {
 	await requireManagement();
-	const id = z.uuid().safeParse((await params).id);
+	const id = QuestionIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const [question, usage, topics] = await Promise.all([
 		models.questions.curated.get(id.data),

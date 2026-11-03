@@ -1,4 +1,14 @@
-import { type OrgId, STAGE_PRICES, STAGES, type Stage } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	newTransactionId,
+	type OrgId,
+	STAGE_PRICES,
+	STAGES,
+	type Stage,
+	type TransactionId,
+	TransactionIdSchema,
+} from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -11,6 +21,7 @@ import {
 	BalanceSchema,
 	type Grant,
 	GrantSchema,
+	HoldSchema,
 	type StageUsage,
 	StageUsageSchema,
 	type Transaction,
@@ -18,7 +29,10 @@ import {
 } from "@/schemas/transactions";
 
 /** Where a page of transactions ends, as its cursor keeps it (see Transactions.page). */
-const TransactionCursorSchema = z.strictObject({ createdAt: z.number().int(), id: z.uuid() });
+const TransactionCursorSchema = z.strictObject({
+	createdAt: z.number().int(),
+	id: TransactionIdSchema,
+});
 
 /**
  * The credit ledger (transactions): each organisation's credit, given, held, spent and freed,
@@ -28,7 +42,7 @@ const TransactionCursorSchema = z.strictObject({ createdAt: z.number().int(), id
  * A candidate's stage is paid for in two steps, so candidates entering a stage together cannot
  * spend the same credit twice:
  *
- *   const charge = await transactions.hold({ id, applicationId, stage: "candidate-analysis" });
+ *   const charge = await transactions.hold({ id, applicationId, stage: "analysis" });
  *   if (charge === null) …            // not enough credit: wait for more
  *   … the stage's work …
  *   await transactions.settle(charge.id);   // done: the credit is spent
@@ -39,23 +53,25 @@ export class Transactions {
 	async grant(grant: Grant): Promise<Transaction> {
 		const { orgId, actorId, amount, note } = GrantSchema.parse(grant);
 		const now = Date.now();
-		const row = await db
-			.insertInto("transactions")
-			.values({
-				id: crypto.randomUUID(),
-				orgId,
-				kind: "grant",
-				source: "admin",
-				status: "settled",
-				amount,
-				actorId,
-				note,
-				createdAt: now,
-				resolvedAt: now,
-			})
-			.returningAll()
-			.executeTakeFirstOrThrow();
-		return TransactionSchema.parse(row);
+		const transaction = TransactionSchema.parse({
+			id: newTransactionId(),
+			orgId,
+			kind: "grant",
+			source: "admin",
+			status: "settled",
+			amount,
+			gateway: null,
+			gatewayReference: null,
+			actorId,
+			note,
+			jobId: null,
+			applicationId: null,
+			stage: null,
+			createdAt: now,
+			resolvedAt: now,
+		});
+		await db.insertInto("transactions").values(transaction).execute();
+		return transaction;
 	}
 
 	/**
@@ -80,12 +96,12 @@ export class Transactions {
 		applicationId,
 		stage,
 	}: {
-		id: string;
-		applicationId: string;
+		id: TransactionId;
+		applicationId: ApplicationId;
 		stage: Stage;
 	}): Promise<Transaction | null> {
-		const application = z.uuid().parse(applicationId);
-		const price = STAGE_PRICES[z.enum(STAGES).parse(stage)];
+		const charge = HoldSchema.parse({ id, applicationId, stage, amount: -STAGE_PRICES[stage] });
+		const price = STAGE_PRICES[charge.stage];
 		await db
 			.insertInto("transactions")
 			.columns([
@@ -105,19 +121,19 @@ export class Transactions {
 					.selectFrom("applications")
 					.innerJoin("jobs", "jobs.id", "applications.jobId")
 					.select((eb) => [
-						eb.val(z.uuid().parse(id)).as("id"),
+						eb.val(charge.id).as("id"),
 						"jobs.orgId",
 						eb.val<Transaction["kind"]>("charge").as("kind"),
 						eb.val<Transaction["source"]>("system").as("source"),
 						eb.val<Transaction["status"]>("pending").as("status"),
-						eb.val(-price).as("amount"),
+						eb.val(charge.amount).as("amount"),
 						"jobs.id as jobId",
 						"applications.id as applicationId",
-						eb.val(stage).as("stage"),
+						eb.val(charge.stage).as("stage"),
 						eb.val(Date.now()).as("createdAt"),
 					])
-					.where("applications.id", "=", application)
-					.where((eb) => takesCandidates(eb, stage))
+					.where("applications.id", "=", charge.applicationId)
+					.where((eb) => takesCandidates(eb, charge.stage))
 					.where((eb) =>
 						eb(
 							eb
@@ -149,8 +165,8 @@ export class Transactions {
 		const row = await db
 			.selectFrom("transactions")
 			.selectAll()
-			.where("applicationId", "=", application)
-			.where("stage", "=", stage)
+			.where("applicationId", "=", charge.applicationId)
+			.where("stage", "=", charge.stage)
 			.where("kind", "=", "charge")
 			.where("status", "!=", "cancelled")
 			.executeTakeFirst();
@@ -163,7 +179,7 @@ export class Transactions {
 	 * Settling one that is no longer pending (settled or cancelled already) changes nothing, so
 	 * a retry is safe.
 	 */
-	async settle(id: string): Promise<void> {
+	async settle(id: TransactionId): Promise<void> {
 		await this.resolve(id, "settled");
 	}
 
@@ -171,7 +187,7 @@ export class Transactions {
 	 * Cancels a pending transaction: a held charge frees its credit, a pending purchase never
 	 * arrives. Cancelling one that is no longer pending changes nothing, so a retry is safe.
 	 */
-	async cancel(id: string): Promise<void> {
+	async cancel(id: TransactionId): Promise<void> {
 		await this.resolve(id, "cancelled");
 	}
 
@@ -253,11 +269,11 @@ export class Transactions {
 	}
 
 	/** The charges for an application's stages, whatever became of them, the oldest first. */
-	async ofApplication(applicationId: string): Promise<Transaction[]> {
+	async ofApplication(applicationId: ApplicationId): Promise<Transaction[]> {
 		const rows = await db
 			.selectFrom("transactions")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.orderBy("createdAt")
 			.orderBy(rowid)
 			.execute();
@@ -272,8 +288,8 @@ export class Transactions {
 	 * role left, come last.
 	 *
 	 *   150 candidates analysed and 45 given the screening interview for "Frontend Engineer"
-	 *   → { role: "Frontend Engineer", stage: "candidate-analysis", candidates: 150, spent: 120,000 }
-	 *     { role: "Frontend Engineer", stage: "screening-interview", candidates: 45, spent: 270,000 }
+	 *   → { role: "Frontend Engineer", stage: "analysis", candidates: 150, spent: 120,000 }
+	 *     { role: "Frontend Engineer", stage: "screening", candidates: 45, spent: 270,000 }
 	 */
 	async usage({
 		orgId,
@@ -310,11 +326,11 @@ export class Transactions {
 	}
 
 	/** Moves a pending transaction to `status`; one no longer pending is left as it was. */
-	private async resolve(id: string, status: Exclude<Transaction["status"], "pending">) {
+	private async resolve(id: TransactionId, status: Exclude<Transaction["status"], "pending">) {
 		await db
 			.updateTable("transactions")
 			.set({ status, resolvedAt: Date.now() })
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", TransactionIdSchema.parse(id))
 			.where("status", "=", "pending")
 			.execute();
 	}
@@ -322,7 +338,7 @@ export class Transactions {
 
 /**
  * A charge's stage by its place in the hiring order (STAGES), for ordering by it:
- *   case stage when 'candidate-analysis' then 0 when 'screening-interview' then 1 … end
+ *   case stage when 'analysis' then 0 when 'screening' then 1 … end
  */
 const STAGE_POSITION = sql<number>`case ${sql.ref("transactions.stage")} ${sql.join(
 	STAGES.map((stage, position) => sql`when ${stage} then ${position}`),

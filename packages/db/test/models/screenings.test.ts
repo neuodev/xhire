@@ -1,5 +1,6 @@
 import { newOrgId } from "@test/fixtures";
 import { candidate, job } from "@test/seed";
+import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Applications } from "@/models/applications";
@@ -107,7 +108,7 @@ const github: GithubReport = {
 };
 
 /** A fresh application to screen. */
-async function application(): Promise<string> {
+async function application(): Promise<ApplicationId> {
 	const { userId, cv } = await candidate();
 	const open = await job(newOrgId());
 	const salary = { salaryMin: 20000, salaryMax: 30000 };
@@ -116,7 +117,7 @@ async function application(): Promise<string> {
 	return applied.id;
 }
 
-function linkedinScreening(applicationId: string): Screening {
+function linkedinScreening(applicationId: ApplicationId): Screening {
 	return { applicationId, source: "linkedin", version: 2, report: linkedin, createdAt: 1 };
 }
 

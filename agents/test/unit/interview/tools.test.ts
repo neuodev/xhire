@@ -2,6 +2,7 @@ import { log, voice } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
 import { migratedFile, seededInvitation, seedPlan } from "@test/db";
 import { made, toolOptions } from "@test/livekit";
+import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -14,8 +15,8 @@ const FILE = migratedFile();
 /** How long the seeded call is, in minutes: any above what its plan needs. */
 const CALL_MINUTES = 15;
 
-const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
-const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
+const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 /** The longest the signal is retried for, in ms: 1 + 2 + 4 + 8 s (tools.ts, END_SIGNAL_RETRY). */
 const RETRIES_MS = 15_000;

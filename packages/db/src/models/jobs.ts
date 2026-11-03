@@ -1,4 +1,16 @@
-import type { OrgId, UserId } from "@xhire/common";
+import {
+	type AssessmentId,
+	type JobId,
+	JobIdSchema,
+	type LocationId,
+	newAssessmentId,
+	newJobId,
+	newQuestionId,
+	type OrgId,
+	type QuestionId,
+	type SkillId,
+	type UserId,
+} from "@xhire/common";
 import {
 	type Compilable,
 	type ExpressionBuilder,
@@ -9,19 +21,20 @@ import {
 import { z } from "zod";
 
 import { batch, db, rowid, type Tables } from "@/db";
+import { selectFullStateColumns } from "@/models/applications";
 import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
 import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
 import { listedTo as questionListedTo, visibleTo as questionVisibleTo } from "@/models/questions";
 import { copyQuestion } from "@/models/questions/edits";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
+import { ApplicationFullStateSchema } from "@/schemas/applications";
 import { ASSESSMENT_KINDS } from "@/schemas/assessments";
 import {
 	type Draft,
 	type Job,
 	type JobDetails,
 	type JobFullState,
-	JobFullStateSchema,
 	type JobPage,
 	type JobPatch,
 	JobSchema,
@@ -48,13 +61,13 @@ const GradingSchema = z.strictObject({
 type Grading = { checks: number; curated: boolean };
 
 /** A skill row with the job it belongs to, as a page of jobs reads them. */
-const JobSkillSchema = SkillSchema.extend({ jobId: z.uuid() });
+const JobSkillSchema = SkillSchema.extend({ jobId: JobIdSchema });
 
 /**
  * The organization's jobs from `from` on, in list order (newest first, then by insertion):
  * those at or after it. Every job when from is null.
  */
-function startingAt(orgId: OrgId, from: string | null) {
+function startingAt(orgId: OrgId, from: JobId | null) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (from === null) return eb.lit(true);
 		return sql<boolean>`(jobs.created_at, jobs.rowid) <= (
@@ -69,7 +82,7 @@ function startingAt(orgId: OrgId, from: string | null) {
  * insertion): those at or after it. Every open job when from is null. A `from` that has closed
  * since keeps its place, so the next page still follows on.
  */
-function publishedFrom(from: string | null) {
+function publishedFrom(from: JobId | null) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (from === null) return eb.lit(true);
 		return sql<boolean>`(jobs.published_at, jobs.rowid) <= (
@@ -98,7 +111,7 @@ function matching(filters: OpeningFilters) {
 }
 
 /** Whether the job is at one of these places, or in a district of one that is a governorate. */
-function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly string[]) {
+function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly LocationId[]) {
 	return eb.or([
 		eb("jobs.locationId", "in", locationIds),
 		eb.exists(
@@ -112,7 +125,7 @@ function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly
 }
 
 /** Whether the job asks for at least one of these skills. */
-function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly string[]) {
+function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly SkillId[]) {
 	return eb.exists(
 		eb
 			.selectFrom("jobSkills")
@@ -123,7 +136,7 @@ function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly st
 }
 
 /** One organization's job. */
-type Scope = { orgId: OrgId; id: string };
+type Scope = { orgId: OrgId; id: JobId };
 
 /** The organization's draft with this id. */
 function isOwnDraft(scope: Scope) {
@@ -182,7 +195,7 @@ async function freeCode(): Promise<string> {
  * The statements replacing a draft's skills, in order, each guarded by ownDraft. A skill the
  * organization cannot use is left out.
  */
-function replaceSkills(scope: Scope, skillIds: readonly string[]): Compilable[] {
+function replaceSkills(scope: Scope, skillIds: readonly SkillId[]): Compilable[] {
 	return [
 		db
 			.deleteFrom("jobSkills")
@@ -213,7 +226,7 @@ function replaceSkills(scope: Scope, skillIds: readonly string[]): Compilable[] 
 export class Jobs {
 	/** An empty draft, which our agent then fills in with the recruiter. */
 	async create(orgId: OrgId, createdBy: UserId): Promise<Job> {
-		const insert = await insertJob({ orgId, id: crypto.randomUUID() }, createdBy, Date.now());
+		const insert = await insertJob({ orgId, id: newJobId() }, createdBy, Date.now());
 		const row = await insert.returningAll().executeTakeFirst();
 		return JobSchema.parse(row);
 	}
@@ -224,14 +237,14 @@ export class Jobs {
 	 * write calls this. False when the id is taken by another organization's job, or by a job
 	 * that is no longer a draft.
 	 */
-	async ensure(orgId: OrgId, createdBy: UserId, id: string): Promise<boolean> {
+	async ensure(orgId: OrgId, createdBy: UserId, id: JobId): Promise<boolean> {
 		const scope = { orgId, id };
 		const insert = await insertJob(scope, createdBy, Date.now());
 		await insert.execute();
 		return (await ownDraft(scope).executeTakeFirst()) !== undefined;
 	}
 
-	async get(orgId: OrgId, id: string): Promise<Job | null> {
+	async get(orgId: OrgId, id: JobId): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
@@ -245,11 +258,11 @@ export class Jobs {
 	 * Any organization's job, by its id, for code acting for no organization (the engine
 	 * screening an application to it). Null for an unknown id.
 	 */
-	async byId(id: string): Promise<Job | null> {
+	async byId(id: JobId): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", JobIdSchema.parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : JobSchema.parse(row);
 	}
@@ -257,27 +270,30 @@ export class Jobs {
 	/**
 	 * Used only to rebuild the job workflow's Temporal state: a run started with no state handed on
 	 * (the last one was terminated) reads this and picks up from where that one was. One query, so a
-	 * restart costs one read and sees one moment. Null for an unknown id.
+	 * restart costs one read and sees one moment. Joined from the job, so a job with no applications
+	 * gives one row with no application, and an unknown id none, which is null.
 	 */
-	async getFullState(id: string): Promise<JobFullState | null> {
-		const row = await db
+	async getFullState(id: JobId): Promise<JobFullState | null> {
+		const rows = await db
 			.selectFrom("jobs")
-			.select(
-				sql<string>`(
-					select json_group_array(applications.id)
-					from applications where applications.job_id = jobs.id
-				)`.as("applicationIds"),
-			)
-			.where("id", "=", z.uuid().parse(id))
-			.executeTakeFirst();
-		return row === undefined ? null : JobFullStateSchema.parse(row);
+			.leftJoin("applications", "applications.jobId", "jobs.id")
+			.select([
+				"applications.id as applicationId",
+				"applications.jobId",
+				...selectFullStateColumns(),
+			])
+			.where("jobs.id", "=", JobIdSchema.parse(id))
+			.execute();
+		if (rows.length === 0) return null;
+		const applied = rows.filter((row) => row.applicationId !== null);
+		return { applications: applied.map((row) => ApplicationFullStateSchema.parse(row)) };
 	}
 
 	/**
 	 * The organization's job with its skills, location and assessment focus. Null when the
 	 * organization has no job with this id.
 	 */
-	async details(orgId: OrgId, id: string): Promise<JobDetails | null> {
+	async details(orgId: OrgId, id: JobId): Promise<JobDetails | null> {
 		const job = await this.get(orgId, id);
 		if (job === null) return null;
 
@@ -315,7 +331,7 @@ export class Jobs {
 		limit,
 	}: {
 		orgId: OrgId;
-		from: string | null;
+		from: JobId | null;
 		limit: number;
 	}): Promise<JobPage> {
 		const rows = await db
@@ -341,7 +357,7 @@ export class Jobs {
 		limit,
 		filters,
 	}: {
-		from: string | null;
+		from: JobId | null;
 		limit: number;
 		filters: OpeningFilters;
 	}): Promise<JobPage> {
@@ -377,7 +393,7 @@ export class Jobs {
 	}
 
 	/** The skills of a page of jobs, each job's in order, in one query. */
-	private async skillsOf(jobIds: string[]) {
+	private async skillsOf(jobIds: JobId[]) {
 		if (jobIds.length === 0) return [];
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
@@ -393,7 +409,7 @@ export class Jobs {
 	 * organization has no draft with this id, or the location, assessment or question is not one
 	 * it can use.
 	 */
-	async update(orgId: OrgId, id: string, patch: JobPatch): Promise<Job | null> {
+	async update(orgId: OrgId, id: JobId, patch: JobPatch): Promise<Job | null> {
 		const { locationId, assessmentId, questionId } = patch;
 		const row = await db
 			.updateTable("jobs")
@@ -421,7 +437,7 @@ export class Jobs {
 	 * A job's skills, in the order the recruiter listed them. Takes only the job's id: the
 	 * caller has already loaded the job through get() or getPublished(), which scope it.
 	 */
-	async skills(jobId: string): Promise<ChosenSkill[]> {
+	async skills(jobId: JobId): Promise<ChosenSkill[]> {
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
 			.where("jobSkills.jobId", "=", jobId)
@@ -434,7 +450,7 @@ export class Jobs {
 	 * Replaces a draft's skills, in order. False when the organization has no draft with this
 	 * id; the skills of a published job are frozen.
 	 */
-	async setSkills(orgId: OrgId, id: string, skillIds: readonly string[]): Promise<boolean> {
+	async setSkills(orgId: OrgId, id: JobId, skillIds: readonly SkillId[]): Promise<boolean> {
 		const scope = { orgId, id };
 		const [touched] = await batch([
 			db.updateTable("jobs").set({ updatedAt: Date.now() }).where(isOwnDraft(scope)),
@@ -457,7 +473,7 @@ export class Jobs {
 	}: {
 		orgId: OrgId;
 		createdBy: UserId;
-		id: string;
+		id: JobId;
 		draft: Draft;
 	}): Promise<boolean> {
 		const now = Date.now();
@@ -490,7 +506,7 @@ export class Jobs {
 	 * Opens a complete draft to candidates. Null when the organization has no draft with
 	 * this id; otherwise either the published job or what the draft still lacks.
 	 */
-	async publish(orgId: OrgId, id: string): Promise<PublishResult | null> {
+	async publish(orgId: OrgId, id: JobId): Promise<PublishResult | null> {
 		const job = await this.get(orgId, id);
 		if (job === null || job.status !== "draft") return null;
 
@@ -527,8 +543,16 @@ export class Jobs {
 	): Promise<UnknownRow | undefined> {
 		const now = Date.now();
 		const made = { scope: { orgId: job.orgId, jobId: job.id }, createdBy: job.createdBy, now };
-		const assessment = copyOfOurs(ours.assessment, job.assessmentId);
-		const question = copyOfOurs(ours.question, job.questionId);
+		const assessment = copyOfOurs({
+			ours: ours.assessment,
+			source: job.assessmentId,
+			newId: newAssessmentId,
+		});
+		const question = copyOfOurs({
+			ours: ours.question,
+			source: job.questionId,
+			newId: newQuestionId,
+		});
 		const copies = [
 			...(assessment === null ? [] : [copyAssessment({ ...made, ...assessment })]),
 			...(question === null ? [] : [copyQuestion({ ...made, ...question })]),
@@ -551,7 +575,7 @@ export class Jobs {
 	}
 
 	/** Whether the job's question is one of ours, which publishing copies; false for none. */
-	private async isOurQuestion(orgId: OrgId, id: string | null): Promise<boolean> {
+	private async isOurQuestion(orgId: OrgId, id: QuestionId | null): Promise<boolean> {
 		if (id === null) return false;
 		const row = await db
 			.selectFrom("questions")
@@ -566,7 +590,7 @@ export class Jobs {
 	 * Stops an open job from taking applications. Null when the organization has no open job
 	 * with this id.
 	 */
-	async close(orgId: OrgId, id: string): Promise<Job | null> {
+	async close(orgId: OrgId, id: JobId): Promise<Job | null> {
 		const now = Date.now();
 		const row = await db
 			.updateTable("jobs")
@@ -579,14 +603,14 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	private async location(id: string | null): Promise<Location | null> {
+	private async location(id: LocationId | null): Promise<Location | null> {
 		if (id === null) return null;
 		// The foreign key guarantees the row.
 		const row = await selectLocations().where("locations.id", "=", id).executeTakeFirst();
 		return LocationSchema.parse(row);
 	}
 
-	private async assessmentFocus(orgId: OrgId, id: string | null): Promise<string | null> {
+	private async assessmentFocus(orgId: OrgId, id: AssessmentId | null): Promise<string | null> {
 		if (id === null) return null;
 		// update() only links an assessment the organization can see.
 		const row = await db
@@ -599,7 +623,7 @@ export class Jobs {
 	}
 
 	/** The job's assessment's checks, and whether it is curated; null for none. */
-	private async grading(orgId: OrgId, id: string | null): Promise<Grading | null> {
+	private async grading(orgId: OrgId, id: AssessmentId | null): Promise<Grading | null> {
 		if (id === null) return null;
 		const row = await db
 			.selectFrom("assessments")
@@ -613,7 +637,7 @@ export class Jobs {
 }
 
 /** The locations an organization can use with this id: one, or none. */
-function locationsAvailable(orgId: OrgId, locationId: string) {
+function locationsAvailable(orgId: OrgId, locationId: LocationId) {
 	return db
 		.selectFrom("locations")
 		.select("locations.id")
@@ -622,7 +646,7 @@ function locationsAvailable(orgId: OrgId, locationId: string) {
 }
 
 /** A job may point only at a location its organization can use: ours, or its own. */
-function canUseLocation(orgId: OrgId, locationId: string | null | undefined) {
+function canUseLocation(orgId: OrgId, locationId: LocationId | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof locationId !== "string") return eb.lit(true);
 		return eb.exists(locationsAvailable(orgId, locationId));
@@ -630,7 +654,7 @@ function canUseLocation(orgId: OrgId, locationId: string | null | undefined) {
 }
 
 /** The location a save links: the one given if the organization can use it, otherwise none. */
-function usableLocation(orgId: OrgId, locationId: string | null) {
+function usableLocation(orgId: OrgId, locationId: LocationId | null) {
 	if (locationId === null) return null;
 	return locationsAvailable(orgId, locationId);
 }
@@ -639,16 +663,24 @@ function usableLocation(orgId: OrgId, locationId: string | null) {
  * The copy publishing makes of one of ours: its source, which it is based on, and its id; null
  * when the job keeps what it has.
  */
-function copyOfOurs(ours: boolean, source: string | null) {
+function copyOfOurs<Id extends AssessmentId | QuestionId>({
+	ours,
+	source,
+	newId,
+}: {
+	ours: boolean;
+	source: Id | null;
+	newId: () => Id;
+}) {
 	if (!ours || source === null) return null;
-	return { source, basedOn: source, id: crypto.randomUUID() };
+	return { source, basedOn: source, id: newId() };
 }
 
 /**
  * A job may be given only a question its organization can choose: one of our published ones, or
  * its own copy (see listedTo).
  */
-function canUseQuestion(orgId: OrgId, questionId: string | null | undefined) {
+function canUseQuestion(orgId: OrgId, questionId: QuestionId | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof questionId !== "string") return eb.lit(true);
 		return eb.exists(
@@ -662,7 +694,7 @@ function canUseQuestion(orgId: OrgId, questionId: string | null | undefined) {
 }
 
 /** A job may be given only an assessment its organization can choose (see listedTo). */
-function canUseAssessment(orgId: OrgId, assessmentId: string | null | undefined) {
+function canUseAssessment(orgId: OrgId, assessmentId: AssessmentId | null | undefined) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		if (typeof assessmentId !== "string") return eb.lit(true);
 		return eb.exists(

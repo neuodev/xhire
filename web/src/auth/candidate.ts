@@ -1,9 +1,8 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { asUserId, route, type UserId } from "@xhire/common";
+import { ApplicationIdSchema, asUserId, route, type UserId } from "@xhire/common";
 import type { ApplicationView } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
-import { z } from "zod";
 
 import { roleOf } from "@/auth/metadata";
 
@@ -33,9 +32,7 @@ export async function requireCandidateAccount(): Promise<Candidate> {
 	if (orgId) redirect(route("rJobs"));
 	if (!(await isCandidate())) redirect(route("onboarding"));
 
-	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
-	return { userId: user };
+	return { userId: asUserId(userId) };
 }
 
 /**
@@ -53,7 +50,7 @@ export async function requireApplication(
 	id: string,
 ): Promise<Candidate & { application: ApplicationView }> {
 	const candidate = await requireCandidate();
-	const applicationId = z.uuid().safeParse(id);
+	const applicationId = ApplicationIdSchema.safeParse(id);
 	if (!applicationId.success) notFound();
 	const application = await models.applications.view(candidate.userId, applicationId.data);
 	if (application === null) notFound();

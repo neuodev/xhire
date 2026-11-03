@@ -1,3 +1,4 @@
+import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { type Interview, interviewStanding } from "@/schemas/interviews";
@@ -9,8 +10,8 @@ const OCT_25 = Date.UTC(2026, 9, 25);
 /** A screening interview, invited until Oct 25, as `overrides` change it. */
 function interview(overrides: Partial<Interview> = {}): Interview {
 	return {
-		id: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
-		applicationId: "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90",
+		id: InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
+		applicationId: ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90"),
 		kind: "screening",
 		status: "invited",
 		plan: "interviews/0b6f/7c1e/plan.json",

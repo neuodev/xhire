@@ -1,6 +1,6 @@
 import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
-import type { Stage } from "@xhire/common";
+import { newTransactionId, type Stage } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -32,7 +32,7 @@ async function applyTo(applied: Applied) {
 /** Holds the stage for the application under a fresh id. */
 function hold(applied: Applied, stage: Stage) {
 	return transactions.hold({
-		id: crypto.randomUUID(),
+		id: newTransactionId(),
 		applicationId: applied.applicationId,
 		stage,
 	});
@@ -62,10 +62,10 @@ describe("Budgets.get and set", () => {
 			caps: NO_CAPS,
 			applications: 1,
 			charged: {
-				"candidate-analysis": 0,
-				"screening-interview": 0,
+				analysis: 0,
+				screening: 0,
 				assessment: 0,
-				"technical-interview": 0,
+				technical: 0,
 			},
 		});
 	});
@@ -73,7 +73,7 @@ describe("Budgets.get and set", () => {
 	it("replaces every cap at once, a null lifting the stage's", async () => {
 		const { orgId, jobId } = await application();
 
-		await budgets.set({ orgId, jobId, caps: caps({ "candidate-analysis": 100, assessment: 15 }) });
+		await budgets.set({ orgId, jobId, caps: caps({ analysis: 100, assessment: 15 }) });
 		const replaced = await budgets.set({ orgId, jobId, caps: caps({ assessment: 0 }) });
 
 		expect(replaced?.caps).toEqual(caps({ assessment: 0 }));
@@ -84,16 +84,16 @@ describe("Budgets.get and set", () => {
 		const second = await applyTo(first);
 		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
-		await hold(first, "candidate-analysis");
-		const cancelled = await hold(second, "candidate-analysis");
+		await hold(first, "analysis");
+		const cancelled = await hold(second, "analysis");
 		if (cancelled === null) throw new Error("the stage should be held");
 		await transactions.cancel(cancelled.id);
-		await hold(second, "screening-interview");
+		await hold(second, "screening");
 
 		const budget = await budgets.get(first.orgId, first.jobId);
 
 		expect(budget?.applications).toBe(2);
-		expect(budget?.charged).toMatchObject({ "candidate-analysis": 1, "screening-interview": 1 });
+		expect(budget?.charged).toMatchObject({ analysis: 1, screening: 1 });
 	});
 
 	it("finds no budget for another organization's job, and sets none", async () => {
@@ -119,7 +119,7 @@ describe("candidate analysis's cap on applications", () => {
 		await budgets.set({
 			orgId: first.orgId,
 			jobId: first.jobId,
-			caps: caps({ "candidate-analysis": 2 }),
+			caps: caps({ analysis: 2 }),
 		});
 
 		expect(await budgets.isFull(first.jobId)).toBe(false);
@@ -132,7 +132,7 @@ describe("candidate analysis's cap on applications", () => {
 		const { userId, cv } = await candidate();
 		const { orgId, jobId } = await application();
 		const mine = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
-		await budgets.set({ orgId, jobId, caps: caps({ "candidate-analysis": 2 }) });
+		await budgets.set({ orgId, jobId, caps: caps({ analysis: 2 }) });
 
 		const again = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
 
@@ -144,7 +144,7 @@ describe("candidate analysis's cap on applications", () => {
 		await budgets.set({
 			orgId: first.orgId,
 			jobId: first.jobId,
-			caps: caps({ "candidate-analysis": 1 }),
+			caps: caps({ analysis: 1 }),
 		});
 		expect(await applyTo(first)).toBeNull();
 
@@ -166,7 +166,7 @@ describe("a stage's cap on charges", () => {
 		expect(await budgets.isStageFull({ jobId: first.jobId, stage: "assessment" })).toBe(true);
 		expect(await hold(second, "assessment")).toBeNull();
 		// Other stages are not capped.
-		expect(await hold(second, "screening-interview")).not.toBeNull();
+		expect(await hold(second, "screening")).not.toBeNull();
 
 		await budgets.set({ orgId: first.orgId, jobId: first.jobId, caps: caps({ assessment: 2 }) });
 
@@ -193,15 +193,15 @@ describe("a stage's cap on charges", () => {
 		const second = await applyTo(first);
 		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
-		await hold(first, "candidate-analysis");
+		await hold(first, "analysis");
 
 		await budgets.set({
 			orgId: first.orgId,
 			jobId: first.jobId,
-			caps: caps({ "candidate-analysis": 1 }),
+			caps: caps({ analysis: 1 }),
 		});
 
-		expect(await hold(second, "candidate-analysis")).toBeNull();
+		expect(await hold(second, "analysis")).toBeNull();
 	});
 
 	it("drops a deleted job's caps with it", async () => {

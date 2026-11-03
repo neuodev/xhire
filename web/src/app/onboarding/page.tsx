@@ -28,7 +28,6 @@ export default async function OnboardingPage() {
 	if (await isCandidate()) redirect(route("cJobs"));
 	if (orgId) redirect(route("rJobs"));
 	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
 	const t = await getTranslations("onboarding");
 
 	return (

@@ -1,6 +1,6 @@
 "use server";
 
-import { route } from "@xhire/common";
+import { BlogTokenIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 
@@ -33,7 +33,7 @@ export async function createBlogToken({ form }: { form: unknown }): Promise<stri
 /** Revokes a token, as the member: it publishes nothing from then on. */
 export async function revokeBlogToken({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
-	await models.blog.revokeToken({ id, userId });
+	await models.blog.revokeToken({ id: BlogTokenIdSchema.parse(id), userId });
 	revalidatePath(route("adminBlogTokens"));
 	return null;
 }

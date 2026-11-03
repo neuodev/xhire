@@ -1,4 +1,12 @@
-import { LOCALES, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import {
+	EventIdSchema,
+	JobIdSchema,
+	LOCALES,
+	OrgIdSchema,
+	type SessionId,
+	SessionIdSchema,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -14,7 +22,7 @@ import { z } from "zod";
 export const AGENT_WORKFLOW = "agent";
 
 /** One workflow per session: agent-0b6f2c9e-…. */
-export function agentWorkflowId(sessionId: string): string {
+export function agentWorkflowId(sessionId: SessionId): string {
 	return `${AGENT_WORKFLOW}-${sessionId}`;
 }
 
@@ -23,7 +31,7 @@ export function agentWorkflowId(sessionId: string): string {
  * The agent acts within the organisation, as the recruiter, in their language.
  */
 export const AgentArgsSchema = z.strictObject({
-	sessionId: z.uuid(),
+	sessionId: SessionIdSchema,
 	orgId: OrgIdSchema,
 	userId: UserIdSchema,
 	locale: z.enum(LOCALES),
@@ -48,7 +56,7 @@ export const MAX_PATH_LENGTH = 300;
  */
 export const AgentPageSchema = z.strictObject({
 	path: z.string().startsWith("/").max(MAX_PATH_LENGTH),
-	jobId: z.uuid().nullable(),
+	jobId: JobIdSchema.nullable(),
 });
 
 export type AgentPage = z.infer<typeof AgentPageSchema>;
@@ -58,7 +66,7 @@ export type AgentPage = z.infer<typeof AgentPageSchema>;
  * on. It travels as an input of kind "message" (AgentInputSchema).
  */
 export const AgentMessageSchema = z.strictObject({
-	id: z.uuid(),
+	id: EventIdSchema,
 	text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
 	page: AgentPageSchema,
 });

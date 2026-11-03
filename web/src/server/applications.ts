@@ -1,6 +1,6 @@
 "use server";
 
-import { route } from "@xhire/common";
+import { CvIdSchema, type JobId, route } from "@xhire/common";
 import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -27,7 +27,7 @@ export type ApplyProblem = "closed" | "cvGone";
 /** Checked again here, since anyone can call this action without the form. */
 const ApplySchema = z.strictObject({
 	code: z.string().regex(JOB_CODE),
-	cvId: z.uuid(),
+	cvId: CvIdSchema,
 	salary: SalarySchema,
 });
 
@@ -63,7 +63,7 @@ export async function apply(input: {
  * Why the application was refused: the job filled up its budget's applications, just now or
  * before ("closed"), or else the CV went ("cvGone").
  */
-async function refusal(jobId: string): Promise<ApplyProblem> {
+async function refusal(jobId: JobId): Promise<ApplyProblem> {
 	const full = await models.budgets.isFull(jobId);
 	if (full) return "closed";
 	return "cvGone";

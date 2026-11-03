@@ -6,6 +6,7 @@ import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
+import { type ApplicationId, ApplicationIdSchema, newApplicationId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,7 +121,7 @@ describe("sendAssessmentEmail", () => {
 
 	it("fails without retry for an unknown application", async () => {
 		const failure = await sendAssessmentEmail({
-			applicationId: crypto.randomUUID(),
+			applicationId: newApplicationId(),
 			email: { template: "assessment-invitation" },
 		}).catch((error: unknown) => error);
 
@@ -152,7 +153,7 @@ describe("markAssessmentDormant", () => {
 const REPOSITORY_URL = "https://github.com/galal/rate-limiter";
 
 /** An application whose candidate submitted REPOSITORY_URL. */
-async function submittedApplication(): Promise<string> {
+async function submittedApplication(): Promise<ApplicationId> {
 	const applicationId = await application({ linkedin: null });
 	const { submissions } = models.assessments;
 	await submissions.assign({ applicationId, assignedAt: 1 });
@@ -166,7 +167,7 @@ async function submittedApplication(): Promise<string> {
 }
 
 /** Runs archiveRepository as Temporal runs an activity, with its context. */
-function inActivity(applicationId: string): Promise<void> {
+function inActivity(applicationId: ApplicationId): Promise<void> {
 	return new MockActivityEnvironment().run(archiveRepository, applicationId);
 }
 
@@ -246,7 +247,7 @@ function issue(number: number, createdAt: string, state = "open") {
 
 describe("readSubmission", () => {
 	/** Runs readSubmission as Temporal runs an activity, with its context. */
-	const read = (applicationId: string) =>
+	const read = (applicationId: ApplicationId) =>
 		new MockActivityEnvironment().run(readSubmission, applicationId);
 
 	it("reads the assessment, and the repository and its history from the archive", async () => {
@@ -323,7 +324,7 @@ describe("readSubmission", () => {
 
 describe("judgeSubmission", () => {
 	it("asks Clef about the whole submission in one request, keeping its text", async () => {
-		const applicationId = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
+		const applicationId = ApplicationIdSchema.parse("0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40");
 		const requests = mockClef({ "rubric-1": { met: 0.9, "partly-met": 0.1 } });
 
 		const judged = await judgeSubmission({ applicationId, submission: submission() });

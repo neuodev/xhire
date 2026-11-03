@@ -1,4 +1,6 @@
+import { buildCallIds, countedId } from "@test/ids";
 import { plan, question } from "@test/interview/fixtures";
+import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";
@@ -77,7 +79,12 @@ describe("PlanSchema", () => {
 
 describe("planKey", () => {
 	it("keeps the plan under the application and the interview", () => {
-		expect(planKey("0b6f", "7c1e")).toBe("interviews/0b6f/7c1e/plan.json");
+		const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+		const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+
+		expect(planKey(applicationId, interviewId)).toBe(
+			`interviews/${applicationId}/${interviewId}/plan.json`,
+		);
 	});
 });
 
@@ -192,10 +199,7 @@ describe("callPlan", () => {
 
 describe("callSections", () => {
 	it("gives each section and question its position, each named by `id`, with all it is asked by", () => {
-		let next = 0;
-		const id = () => `id-${next++}`;
-
-		const sections = callSections(callPlan(plan()), id);
+		const sections = callSections(callPlan(plan()), buildCallIds());
 
 		expect(sections.map(({ name, position }) => [name, position])).toEqual([
 			["resume-walkthrough", 0],
@@ -205,12 +209,12 @@ describe("callSections", () => {
 			["past-situations", 4],
 		]);
 		expect(sections.at(1)).toEqual({
-			id: "id-2",
+			id: countedId(2),
 			name: "technical-skills",
 			position: 1,
 			questions: [
 				{
-					id: "id-3",
+					id: countedId(3),
 					position: 0,
 					question: "How did you approach ledger at Paymob?",
 					followUps: ["Why that way?", "What would you change?"],
@@ -221,7 +225,7 @@ describe("callSections", () => {
 					truth: null,
 				},
 				{
-					id: "id-4",
+					id: countedId(4),
 					position: 1,
 					question: "How did you approach currency rounding at Paymob?",
 					followUps: ["Why that way?", "What would you change?"],
@@ -237,6 +241,6 @@ describe("callSections", () => {
 			id,
 			...questions.map((asked) => asked.id),
 		]);
-		expect(new Set(ids).size).toBe(next);
+		expect(new Set(ids).size).toBe(ids.length);
 	});
 });

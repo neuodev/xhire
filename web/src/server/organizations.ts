@@ -39,9 +39,7 @@ export async function createOrganization(form: unknown): Promise<OrgId> {
 		createdBy: userId,
 		publicMetadata: metadata,
 	});
-	const orgId = asOrgId(organization.id);
-	if (orgId === null) throw new Error(`Unexpected Clerk organization ID: ${organization.id}`);
-	return orgId;
+	return asOrgId(organization.id);
 }
 
 /**
@@ -51,7 +49,5 @@ export async function createOrganization(form: unknown): Promise<OrgId> {
 async function requireOnboarding(): Promise<UserId> {
 	const { userId } = await auth.protect();
 	if (await isCandidate()) throw new Error("A candidate cannot create an organization");
-	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
-	return user;
+	return asUserId(userId);
 }

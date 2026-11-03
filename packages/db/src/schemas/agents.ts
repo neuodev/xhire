@@ -1,4 +1,10 @@
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import {
+	EventIdSchema,
+	JobIdSchema,
+	OrgIdSchema,
+	SessionIdSchema,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { type Caps, CapsSchema } from "@/schemas/budgets";
@@ -20,7 +26,7 @@ import { ChosenSkillSchema } from "@/schemas/skills";
  */
 
 export const AgentSessionSchema = z.strictObject({
-	id: z.uuid(),
+	id: SessionIdSchema,
 	orgId: OrgIdSchema,
 	/** The recruiter talking to the agent: the session is theirs alone. */
 	userId: UserIdSchema,
@@ -47,10 +53,10 @@ export type NewAgentSession = Omit<AgentSession, "title" | "updatedAt">;
  *   { id, status: "draft", role: "Staff Software Engineer", seniority: "lead", …,
  *     location: { id, name: { ar: "مدينة نصر", en: "Nasr City" }, parent: { … } },
  *     skills: [{ id, name: { ar: null, en: "TypeScript" }, iconUrl: "…" }],
- *     budget: { "candidate-analysis": 150, …, "technical-interview": null }, link: null }
+ *     budget: { analysis: 150, …, technical: null }, link: null }
  */
 export const JobSnapshotSchema = z.strictObject({
-	id: z.uuid(),
+	id: JobIdSchema,
 	status: z.enum(JOB_STATUSES),
 	role: z.string().nullable(),
 	description: z.string().nullable(),
@@ -103,7 +109,7 @@ export function toJobSnapshot({
 export const ViewedPageSchema = z.strictObject({
 	path: z.string().min(1),
 	job: z
-		.strictObject({ id: z.uuid(), role: z.string().nullable(), status: z.enum(JOB_STATUSES) })
+		.strictObject({ id: JobIdSchema, role: z.string().nullable(), status: z.enum(JOB_STATUSES) })
 		.nullable(),
 });
 
@@ -183,8 +189,8 @@ export type AgentBlockKind = AgentBlock["kind"];
 
 /** A block in its place in a session. */
 export const AgentEventSchema = z.strictObject({
-	id: z.uuid(),
-	sessionId: z.uuid(),
+	id: EventIdSchema,
+	sessionId: SessionIdSchema,
 	/** Its place in the session, from 1. */
 	seq: z.number().int().positive(),
 	block: AgentBlockSchema,

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { asOrgId, type OrgId, type UserId } from "@xhire/common";
+import { isOrgId, type JobId, JobIdSchema, type OrgId, type UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -33,8 +33,9 @@ async function listOrganizations(userId: UserId): Promise<Organization[]> {
 	const clerk = await clerkClient();
 	const { data } = await clerk.users.getOrganizationMembershipList({ userId, limit: 100 });
 	return data.flatMap((membership) => {
-		const id = asOrgId(membership.organization.id);
-		return id === null ? [] : [{ id, name: membership.organization.name, role: membership.role }];
+		const id = membership.organization.id;
+		if (!isOrgId(id)) return [];
+		return [{ id, name: membership.organization.name, role: membership.role }];
 	});
 }
 
@@ -62,7 +63,7 @@ const OrganizationInput = z
 	.optional()
 	.describe("The organization's id from list-organizations; only needed if you belong to several.");
 
-const JobInput = z.strictObject({ jobId: z.uuid(), organizationId: OrganizationInput });
+const JobInput = z.strictObject({ jobId: JobIdSchema, organizationId: OrganizationInput });
 
 function isoDate(timestamp: number | null): string | null {
 	return timestamp === null ? null : new Date(timestamp).toISOString();
@@ -70,7 +71,7 @@ function isoDate(timestamp: number | null): string | null {
 
 export function recruiterTools(userId: UserId): Tool[] {
 	// A job id from the arguments becomes a scope only inside the recruiter's organization.
-	async function resolveScope(jobId: string, organizationId: string | undefined): Promise<Scope> {
+	async function resolveScope(jobId: JobId, organizationId: string | undefined): Promise<Scope> {
 		return { orgId: await resolveOrganization(userId, organizationId), jobId };
 	}
 
@@ -88,9 +89,7 @@ export function recruiterTools(userId: UserId): Tool[] {
 				"List an organization's jobs, newest first: drafts, open and closed ones, a page at a time. Pass the result's `next` as `from` for the following page; it is null after the last.",
 			input: z.strictObject({
 				organizationId: OrganizationInput,
-				from: z
-					.uuid()
-					.nullable()
+				from: JobIdSchema.nullable()
 					.default(null)
 					.describe("The `next` of the previous page; leave out for the first page."),
 			}),

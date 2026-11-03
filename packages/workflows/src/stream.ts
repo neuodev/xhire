@@ -1,3 +1,4 @@
+import type { SessionId } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -70,7 +71,7 @@ function isDraft(message: AgentStreamMessage): message is AgentStreamDraft {
 }
 
 /** Where a session's stream is, on web's Worker: /streams/0b6f2c9e-…. */
-export function agentStreamPath(sessionId: string): string {
+export function agentStreamPath(sessionId: SessionId): string {
 	return `/streams/${sessionId}`;
 }
 
@@ -96,7 +97,7 @@ export async function signTicket({
 	secret,
 	now,
 }: {
-	sessionId: string;
+	sessionId: SessionId;
 	secret: string;
 	now: number;
 }): Promise<string> {
@@ -116,7 +117,7 @@ export async function verifyTicket({
 	now,
 }: {
 	ticket: string;
-	sessionId: string;
+	sessionId: SessionId;
 	secret: string;
 	now: number;
 }): Promise<boolean> {

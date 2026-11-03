@@ -5,6 +5,7 @@
  * hard assessment best. Assessments.suggested() pages through them.
  */
 
+import { AssessmentIdSchema } from "@xhire/common";
 import { type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 
@@ -108,7 +109,7 @@ export const SuggestionCursorSchema = z.strictObject({
 	fits: z.int(),
 	worth: z.int(),
 	createdAt: z.int(),
-	id: z.uuid(),
+	id: AssessmentIdSchema,
 });
 
 /** See SuggestionCursorSchema. */

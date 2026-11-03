@@ -1,4 +1,10 @@
-import { CODE_LANGUAGES, OrgIdSchema, storage, UserIdSchema } from "@xhire/common";
+import {
+	CODE_LANGUAGES,
+	OrgIdSchema,
+	QuestionIdSchema,
+	storage,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { isUnset } from "@/schemas/assessments";
@@ -18,7 +24,7 @@ export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 
 /** What every question holds, ours or a company's. Its images are in R2. */
 const CONTENT = {
-	id: z.uuid(),
+	id: QuestionIdSchema,
 	title: z.string().min(1),
 	difficulty: z.enum(QUESTION_DIFFICULTIES),
 	/** Its topics, e.g. `["Array", "Hash Table"]`. */
@@ -59,7 +65,7 @@ const CompanyRowSchema = z.strictObject({
 	...CONTENT,
 	orgId: OrgIdSchema,
 	createdBy: UserIdSchema,
-	basedOn: z.uuid(),
+	basedOn: QuestionIdSchema,
 	source: z.null(),
 	sourceId: z.null(),
 	number: z.null(),

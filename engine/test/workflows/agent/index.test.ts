@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { session } from "@test/agent/fixtures";
+import { asJobId, type JobId, newEventId } from "@xhire/common";
 import type { AgentBlock, AgentEvent, ModelUsage, ViewedPage } from "@xhire/db/schemas";
 import {
 	AGENT_SIGNAL,
@@ -41,7 +42,7 @@ afterAll(async () => {
 });
 
 /** The draft's id. */
-const JOB_ID = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+const JOB_ID = asJobId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e");
 
 /** The draft's page, as viewPage describes it. */
 const VIEWED: ViewedPage = {
@@ -69,9 +70,9 @@ function calls(tool: string, n: number, input: object = {}): AgentAnswer {
 }
 
 /** A message from the recruiter, on the job's page when one is given, else the agent's. */
-function message(text: string, jobId: string | null = null): AgentInput {
+function message(text: string, jobId: JobId | null = null): AgentInput {
 	const page = jobId === null ? { path: "/r/agent", jobId } : { path: `/r/jobs/${jobId}`, jobId };
-	return { kind: "message", id: crypto.randomUUID(), text, page };
+	return { kind: "message", id: newEventId(), text, page };
 }
 
 /**

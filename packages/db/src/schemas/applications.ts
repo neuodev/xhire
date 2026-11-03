@@ -1,4 +1,11 @@
-import { INTERVIEW_END_REASONS, UserIdSchema } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	CvIdSchema,
+	INTERVIEW_END_REASONS,
+	InterviewIdSchema,
+	JobIdSchema,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
@@ -7,38 +14,41 @@ import { CandidateProfileSchema } from "@/schemas/candidates";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
 import { ChosenSkillSchema } from "@/schemas/skills";
-import { TransactionSchema } from "@/schemas/transactions";
+import { TransactionFieldsSchema } from "@/schemas/transactions";
 
 /**
  * An interview, as the application workflow rebuilds its Temporal state from it, by its status, so a
  * completed one always has its reason. Non-strict: the rest of the row stays out of the run's history.
  */
 const StoredInterviewSchema = z.discriminatedUnion("status", [
-	z.object({ status: z.literal("invited"), id: z.uuid(), expiresAt: z.number().int() }),
+	z.object({ status: z.literal("invited"), id: InterviewIdSchema, expiresAt: z.number().int() }),
 	z.object({
 		status: z.literal("completed"),
-		id: z.uuid(),
+		id: InterviewIdSchema,
 		endReason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	z.object({ status: z.literal("expired"), id: z.uuid() }),
+	z.object({ status: z.literal("expired"), id: InterviewIdSchema }),
 ]);
 
 export type StoredInterview = z.infer<typeof StoredInterviewSchema>;
 
 /** A charge, as the application workflow rebuilds its Temporal state from it. */
-const StoredChargeSchema = TransactionSchema.pick({ id: true, status: true, stage: true });
+const StoredChargeSchema = TransactionFieldsSchema.pick({ id: true, status: true, stage: true });
 
 export type StoredCharge = z.infer<typeof StoredChargeSchema>;
 
 /**
  * Everything in D1 the application workflow needs to rebuild its Temporal state after a restart, as
- * Applications.getFullState reads it in one query: the charges, oldest first; both interviews, null
- * until invited; the assessment's submission, null until assigned; and whether it was evaluated:
+ * Applications.getFullState reads it in one query: the application and its job; the charges, oldest
+ * first; both interviews, null until invited; the assessment's submission, null until assigned; and
+ * whether it was evaluated:
  *
  *   evaluated column 1 → evaluated: true
  *   charges column '[{"id":"…","status":"settled","stage":"assessment"}]' → charges: [{ id, … }]
  */
 export const ApplicationFullStateSchema = z.strictObject({
+	applicationId: ApplicationIdSchema,
+	jobId: JobIdSchema,
 	charges: jsonColumn(z.array(StoredChargeSchema)),
 	screening: jsonColumn(StoredInterviewSchema).nullable(),
 	technical: jsonColumn(StoredInterviewSchema).nullable(),
@@ -74,10 +84,10 @@ export type Salary = z.infer<typeof SalarySchema>;
  * the salary's order, so reading it back needs only its shape.
  */
 export const ApplicationSchema = z.strictObject({
-	id: z.uuid(),
-	jobId: z.uuid(),
+	id: ApplicationIdSchema,
+	jobId: JobIdSchema,
 	userId: UserIdSchema,
-	cvId: z.uuid(),
+	cvId: CvIdSchema,
 	...salaryShape,
 	createdAt: z.number().int(),
 });
@@ -134,7 +144,7 @@ export const ApplicantDetailsSchema = z.strictObject({
 	...CandidateProfileSchema.pick({ phone: true, github: true, linkedin: true, portfolio: true })
 		.shape,
 	skills: z.array(ChosenSkillSchema),
-	cvId: z.uuid(),
+	cvId: CvIdSchema,
 	cvName: z.string().min(1),
 });
 

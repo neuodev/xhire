@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { ApplicationIdSchema, asCvId, asSessionId, asUserId, InterviewIdSchema } from "@/ids";
 import { storage } from "@/storage";
+
+/** An application's id, in the paths below. */
+const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+
+/** An interview's id, in the paths below. */
+const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+
+/** A session with the agent, in the paths below. */
+const SESSION = asSessionId("8e76c2f1-1a2b-4c3d-8e9f-0a1b2c3d4e5f");
+
+/** A candidate, and one of their CVs, in the paths below. */
+const USER = asUserId("user_2Z");
+const CV = asCvId("3f9ac0d2-5b6e-4f7a-9c8d-1e2f3a4b5c6d");
 
 /**
  * Every path, written out. A path changed in storage.ts only moves where new files go, so one that
@@ -9,49 +23,54 @@ import { storage } from "@/storage";
 describe("storage", () => {
 	it("keeps an application's own files under its folder", () => {
 		expect(storage.applications.root).toBe("applications/");
-		expect(storage.applications.folder("0b6f")).toBe("applications/0b6f/");
+		expect(storage.applications.folder(APPLICATION)).toBe(`applications/${APPLICATION}/`);
 	});
 
 	it("keeps a submission's archive in its application's folder", () => {
-		expect(storage.assessment.folder("0b6f")).toBe("applications/0b6f/assessment/");
-		expect(storage.assessment.bundle("0b6f")).toBe("applications/0b6f/assessment/repo.bundle");
-		expect(storage.assessment.issues("0b6f")).toBe("applications/0b6f/assessment/issues.json");
-		expect(storage.assessment.pulls("0b6f")).toBe("applications/0b6f/assessment/pulls.json");
-		expect(storage.assessment.head("0b6f")).toBe("applications/0b6f/assessment/head.tar.gz");
+		const folder = `applications/${APPLICATION}/assessment`;
+
+		expect(storage.assessment.folder(APPLICATION)).toBe(`${folder}/`);
+		expect(storage.assessment.bundle(APPLICATION)).toBe(`${folder}/repo.bundle`);
+		expect(storage.assessment.issues(APPLICATION)).toBe(`${folder}/issues.json`);
+		expect(storage.assessment.pulls(APPLICATION)).toBe(`${folder}/pulls.json`);
+		expect(storage.assessment.head(APPLICATION)).toBe(`${folder}/head.tar.gz`);
 	});
 
 	it("keeps an interview's calls in its application's folder, by kind", () => {
-		const folder = storage.calls.folder("0b6f", "screening");
+		const interviews = `applications/${APPLICATION}/interviews`;
+		const folder = storage.calls.folder(APPLICATION, "screening");
 
-		expect(storage.calls.root("0b6f")).toBe("applications/0b6f/interviews/");
-		expect(folder).toBe("applications/0b6f/interviews/screening");
-		expect(storage.calls.folder("0b6f", "technical")).toBe(
-			"applications/0b6f/interviews/technical",
-		);
+		expect(storage.calls.root(APPLICATION)).toBe(`${interviews}/`);
+		expect(folder).toBe(`${interviews}/screening`);
+		expect(storage.calls.folder(APPLICATION, "technical")).toBe(`${interviews}/technical`);
 		expect(storage.calls.record({ folder, record: "transcript", room: "RM_9" })).toBe(
-			"applications/0b6f/interviews/screening/transcript-RM_9.json",
+			`${interviews}/screening/transcript-RM_9.json`,
 		);
 		expect(storage.calls.record({ folder, record: "request", room: "RM_9" })).toBe(
-			"applications/0b6f/interviews/screening/request-RM_9.json",
+			`${interviews}/screening/request-RM_9.json`,
 		);
-		expect(storage.calls.audio(folder)).toBe("applications/0b6f/interviews/screening/audio-{utc}");
-		expect(storage.calls.camera(folder, "TR_1")).toBe(
-			"applications/0b6f/interviews/screening/camera-TR_1-{utc}",
-		);
+		expect(storage.calls.audio(folder)).toBe(`${interviews}/screening/audio-{utc}`);
+		expect(storage.calls.camera(folder, "TR_1")).toBe(`${interviews}/screening/camera-TR_1-{utc}`);
 	});
 
 	it("keeps interviews' plans apart from the application's folder", () => {
-		expect(storage.plans.root("0b6f")).toBe("interviews/0b6f/");
-		expect(storage.plans.folder("0b6f", "7c1e")).toBe("interviews/0b6f/7c1e/");
-		expect(storage.plans.plan("0b6f", "7c1e")).toBe("interviews/0b6f/7c1e/plan.json");
+		const root = `interviews/${APPLICATION}`;
+
+		expect(storage.plans.root(APPLICATION)).toBe(`${root}/`);
+		expect(storage.plans.folder(APPLICATION, INTERVIEW)).toBe(`${root}/${INTERVIEW}/`);
+		expect(storage.plans.plan(APPLICATION, INTERVIEW)).toBe(`${root}/${INTERVIEW}/plan.json`);
 	});
 
 	it("keeps what each model was sent by whose it is", () => {
+		const prompts = `prompts/${APPLICATION}`;
+
 		expect(storage.prompts.folder("0b6f")).toBe("prompts/0b6f/");
-		expect(storage.prompts.interviews("0b6f")).toBe("prompts/0b6f/interviews/");
-		expect(storage.prompts.interview("0b6f", "7c1e")).toBe("prompts/0b6f/interviews/7c1e/");
-		expect(storage.prompts.assessment("0b6f")).toBe("prompts/0b6f/assessment");
-		expect(storage.prompts.agent("8e76")).toBe("prompts/agent/8e76/");
+		expect(storage.prompts.interviews(APPLICATION)).toBe(`${prompts}/interviews/`);
+		expect(storage.prompts.interview(APPLICATION, INTERVIEW)).toBe(
+			`${prompts}/interviews/${INTERVIEW}/`,
+		);
+		expect(storage.prompts.assessment(APPLICATION)).toBe(`${prompts}/assessment`);
+		expect(storage.prompts.agent(SESSION)).toBe(`prompts/agent/${SESSION}/`);
 		expect(storage.prompts.text("0b6f", "github", "pick")).toBe("prompts/0b6f/github/pick.txt");
 		expect(storage.prompts.text("agent", "8e76", "turn-12")).toBe("prompts/agent/8e76/turn-12.txt");
 	});
@@ -72,7 +91,7 @@ describe("storage", () => {
 	});
 
 	it("keeps CVs, the libraries and Temporal's payloads under their own folders", () => {
-		expect(storage.cvs.file("user_2Z", "3f9a")).toBe("cvs/user_2Z/3f9a.pdf");
+		expect(storage.cvs.file(USER, CV)).toBe(`cvs/user_2Z/${CV}.pdf`);
 		expect(storage.questions.leetcode).toBe("questions/leetcode");
 		expect(storage.questions.archive).toBe("questions/leetcode.tar.gz");
 		expect(storage.questions.file("leetcode", "two-sum", "e16f.png")).toBe(

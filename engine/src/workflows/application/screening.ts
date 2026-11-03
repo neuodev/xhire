@@ -1,3 +1,5 @@
+import type { ApplicationId } from "@xhire/common";
+
 import { VERSION as CV_VERSION } from "@/cv/criteria";
 import { VERSION as GITHUB_VERSION } from "@/github/criteria";
 import { VERSION as LINKEDIN_VERSION } from "@/linkedin/criteria";
@@ -18,7 +20,7 @@ import { usageRows } from "@/workflows/application/usage";
  * Clef reads it on its own, and next to LinkedIn to compare the two. GitHub is screened side by
  * side with both, needing neither.
  */
-export async function screen(applicationId: string): Promise<void> {
+export async function screen(applicationId: ApplicationId): Promise<void> {
 	const applicant = await loadApplication(applicationId);
 	const cv = await readCv(applicant.cv);
 	const [linkedin, read, github] = await Promise.all([

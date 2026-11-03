@@ -5,6 +5,7 @@
  * so edits never reach it.
  */
 
+import { type AssessmentId, newAssessmentId } from "@xhire/common";
 import { type Expression, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
@@ -82,7 +83,7 @@ function curatedOrNull(row: unknown): CuratedAssessment | null {
 
 export class Curated {
 	/** A curated assessment; null for none, or a custom one. */
-	async get(id: string): Promise<CuratedAssessment | null> {
+	async get(id: AssessmentId): Promise<CuratedAssessment | null> {
 		const row = await db
 			.selectFrom("assessments")
 			.selectAll()
@@ -114,7 +115,7 @@ export class Curated {
 	}
 
 	/** The drafts using a curated assessment, and the published jobs using it or a copy of it. */
-	async usage(id: string): Promise<CuratedUsage> {
+	async usage(id: AssessmentId): Promise<CuratedUsage> {
 		const copies = db.selectFrom("assessments").select("id").where("basedOn", "=", id);
 		const row = await db
 			.selectFrom("jobs")
@@ -135,7 +136,7 @@ export class Curated {
 			.insertInto("assessments")
 			.values({
 				...fields,
-				id: crypto.randomUUID(),
+				id: newAssessmentId(),
 				kind: "curated",
 				status: "draft",
 				tags: JSON.stringify(tags),
@@ -152,7 +153,7 @@ export class Curated {
 	 * Edits a curated assessment; a published one's edit reaches recruiters at once. Null for none,
 	 * or for an edit that would empty a published one's text or checks.
 	 */
-	async update(id: string, patch: CuratedPatch): Promise<CuratedAssessment | null> {
+	async update(id: AssessmentId, patch: CuratedPatch): Promise<CuratedAssessment | null> {
 		const parsed = CuratedPatchSchema.parse(patch);
 		if (Object.keys(parsed).length === 0) return this.get(id);
 		const row = await db
@@ -171,7 +172,7 @@ export class Curated {
 	 * a concurrent call published it first, or when an edit emptied it since the read.
 	 *   no time or quality → { published: false, missing: ["durationMinutes", "quality"] }
 	 */
-	async publish(id: string): Promise<CuratedPublishResult | null> {
+	async publish(id: AssessmentId): Promise<CuratedPublishResult | null> {
 		const assessment = await this.get(id);
 		if (assessment === null) return null;
 		if (assessment.status === "published") return { published: true, assessment };
@@ -185,12 +186,12 @@ export class Curated {
 	}
 
 	/** Takes a curated one back to a draft; jobs using it keep it. Null for no published one. */
-	unpublish(id: string): Promise<CuratedAssessment | null> {
+	unpublish(id: AssessmentId): Promise<CuratedAssessment | null> {
 		return this.move(id, "draft");
 	}
 
 	/** Deletes a curated draft that no job uses and no company copied. False when it can't. */
-	async remove(id: string): Promise<boolean> {
+	async remove(id: AssessmentId): Promise<boolean> {
 		const removed = await db
 			.deleteFrom("assessments")
 			.where("id", "=", id)
@@ -240,7 +241,7 @@ export class Curated {
 	 * Moves a curated assessment to `status` from the other; null when it is not there to move, or
 	 * is not complete enough to publish.
 	 */
-	private async move(id: string, status: CuratedStatus): Promise<CuratedAssessment | null> {
+	private async move(id: AssessmentId, status: CuratedStatus): Promise<CuratedAssessment | null> {
 		const row = await db
 			.updateTable("assessments")
 			.set({ status, updatedAt: Date.now() })

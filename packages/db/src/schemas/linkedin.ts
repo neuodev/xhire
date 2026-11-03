@@ -1,3 +1,4 @@
+import { ApplicationIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -102,7 +103,7 @@ export const LinkedinCommentSchema = z.strictObject({
 
 /** Everything read of the LinkedIn for one application, each list in the actor's order. */
 export const LinkedinScrapeSchema = z.strictObject({
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 	/** When the actors ran, in ms since the epoch. */
 	fetchedAt: z.number().int(),
 	profile: LinkedinProfileSchema,

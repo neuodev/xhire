@@ -22,7 +22,13 @@
  * and the call goes on: the interview matters more than its record.
  */
 import { log } from "@livekit/agents";
-import { type CallRecord, type CallTask, safeAsync, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	type CallRecord,
+	type CallTask,
+	safeAsync,
+	storage,
+} from "@xhire/common";
 
 import { putObject } from "@/bucket";
 
@@ -54,7 +60,7 @@ export function buildCallFolder({
 	applicationId,
 	task,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	task: CallTask;
 }): string {
 	return storage.calls.folder(applicationId, KINDS[task]);

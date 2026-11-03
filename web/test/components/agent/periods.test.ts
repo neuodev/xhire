@@ -1,4 +1,4 @@
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { newSessionId, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { AgentSession } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
@@ -17,9 +17,9 @@ const ORG_ID = OrgIdSchema.parse("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
 const USER_ID = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
 
 /** A session that last moved at `updatedAt`. */
-function session(id: string, updatedAt: number): AgentSession {
+function session(updatedAt: number): AgentSession {
 	return {
-		id,
+		id: newSessionId(),
 		orgId: ORG_ID,
 		userId: USER_ID,
 		title: null,
@@ -53,10 +53,10 @@ describe("periodOf", () => {
 describe("byPeriod", () => {
 	it("groups the sessions latest period first, keeping their order inside each", () => {
 		const sessions = [
-			session("a", at(29, 20)),
-			session("b", at(29, 9)),
-			session("c", at(25, 9)),
-			session("d", at(1, 9)),
+			session(at(29, 20)),
+			session(at(29, 9)),
+			session(at(25, 9)),
+			session(at(1, 9)),
 		];
 		expect(byPeriod(sessions, NOW)).toEqual([
 			{ value: "today", items: [sessions.at(0), sessions.at(1)] },

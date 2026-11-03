@@ -1,3 +1,4 @@
+import type { ApplicationId } from "@xhire/common";
 import { type LinkedinScrape, RawSchema } from "@xhire/db/node";
 import { z } from "zod";
 
@@ -31,7 +32,7 @@ const SkillSchema = z.object({ name: z.string() });
 
 /** What the three actors returned for an application, and when they ran. */
 export type Scraped = {
-	applicationId: string;
+	applicationId: ApplicationId;
 	fetchedAt: number;
 	/** The profile actor's item. */
 	profile: unknown;

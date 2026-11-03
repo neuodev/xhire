@@ -1,4 +1,4 @@
-import { type OrgId, searchable } from "@xhire/common";
+import { newSkillId, type OrgId, type SkillId, searchable } from "@xhire/common";
 import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 
@@ -39,7 +39,7 @@ export class Skills {
 	 * A skill the organization can use; null for an unknown id or another's custom skill. With
 	 * orgId null (a candidate), a skill from our catalogue only.
 	 */
-	async get(orgId: OrgId | null, id: string): Promise<Skill | null> {
+	async get(orgId: OrgId | null, id: SkillId): Promise<Skill | null> {
 		const row = await selectSkills()
 			.where("skills.id", "=", id)
 			.where(availableTo(orgId))
@@ -140,7 +140,7 @@ export class Skills {
 		await db
 			.insertInto("skills")
 			.values({
-				id: crypto.randomUUID(),
+				id: newSkillId(),
 				kind: "custom",
 				orgId,
 				name: JSON.stringify(typedName(typed)),

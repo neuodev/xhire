@@ -1,9 +1,10 @@
+import { asSessionId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgentStream } from "@/client";
 import { verifyTicket } from "@/stream";
 
-const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 const now = 1_760_800_000_000;
 
 afterEach(() => {

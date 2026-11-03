@@ -1,6 +1,8 @@
 "use server";
 
 import {
+	type ApplicationId,
+	ApplicationIdSchema,
 	DEFAULT_VOICE,
 	type InterviewKind,
 	type Locale,
@@ -55,12 +57,15 @@ async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
  * joining again after a dropped call holds the same interview. `voice` is development's choice
  * (voiceOf).
  */
-export async function connectScreening(applicationId: string, voice: unknown): Promise<Connection> {
+export async function connectScreening(
+	applicationId: ApplicationId,
+	voice: unknown,
+): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
 	const interview = await startInterview(applicationId, "screening");
 	return agentConnection(userId, {
 		task: "screening-interview",
-		applicationId,
+		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: voiceOf(voice),
@@ -72,12 +77,15 @@ export async function connectScreening(applicationId: string, voice: unknown): P
  * The technical interview the candidate was invited to, while it is open, as connectScreening:
  * its room is its id, as the screening interview's is. `voice` is development's choice (voiceOf).
  */
-export async function connectTechnical(applicationId: string, voice: unknown): Promise<Connection> {
+export async function connectTechnical(
+	applicationId: ApplicationId,
+	voice: unknown,
+): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
 	const interview = await startInterview(applicationId, "technical");
 	return agentConnection(userId, {
 		task: "technical-interview",
-		applicationId,
+		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: voiceOf(voice),
@@ -86,7 +94,10 @@ export async function connectTechnical(applicationId: string, voice: unknown): P
 }
 
 /** The application's interview of this kind, marked started at the first join; throws unless open. */
-async function startInterview(applicationId: string, kind: InterviewKind): Promise<Interview> {
+async function startInterview(
+	applicationId: ApplicationId,
+	kind: InterviewKind,
+): Promise<Interview> {
 	const interview = await models.interviews.ofApplication({ applicationId, kind });
 	const now = Date.now();
 	if (interview === null || interviewStanding(interview, now) !== "open")

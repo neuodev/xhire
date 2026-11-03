@@ -26,10 +26,10 @@ const CapFieldSchema = z
 	.refine((digits) => digits === "" || Number(digits) <= MAX_CAP, { message: "tooLarge" });
 
 export const BudgetFormSchema = z.strictObject({
-	"candidate-analysis": CapFieldSchema,
-	"screening-interview": CapFieldSchema,
+	analysis: CapFieldSchema,
+	screening: CapFieldSchema,
 	assessment: CapFieldSchema,
-	"technical-interview": CapFieldSchema,
+	technical: CapFieldSchema,
 });
 
 export type BudgetForm = z.infer<typeof BudgetFormSchema>;
@@ -60,10 +60,10 @@ export type Counts = Record<Stage, number>;
  * (landing/prices.ts, START), 150 applicants, 45 screened, 20 assessed, 10 interviewed.
  */
 export const START_COUNTS: Counts = {
-	"candidate-analysis": START.applied,
-	"screening-interview": START.call,
+	analysis: START.applied,
+	screening: START.call,
 	assessment: START.task,
-	"technical-interview": START.interview,
+	technical: START.interview,
 };
 
 /** The fewest applicants a budget takes, as the landing calculator's. */
@@ -82,9 +82,9 @@ function stageBefore(stage: Stage): Stage | null {
  * What each stage's stepper and slider allow, as the landing calculator's: candidate analysis
  * from 20 to 500 applicants, each later stage from 1 to the count of the stage before it.
  *
- *   limits({ candidate-analysis: 150, screening-interview: 45, assessment: 20, … })
- *   → candidate-analysis { min: 20, max: 500 }, screening-interview { min: 1, max: 150 },
- *     assessment { min: 1, max: 45 }, technical-interview { min: 1, max: 20 }
+ *   limits({ analysis: 150, screening: 45, assessment: 20, … })
+ *   → analysis { min: 20, max: 500 }, screening { min: 1, max: 150 },
+ *     assessment { min: 1, max: 45 }, technical { min: 1, max: 20 }
  */
 export function budgetLimits(counts: Counts): Record<Stage, { min: number; max: number }> {
 	return byStage((stage) => {
@@ -98,8 +98,8 @@ export function budgetLimits(counts: Counts): Record<Stage, { min: number; max: 
  * The counts after one changed, as the landing calculator settles them: each stage cut down to
  * the smallest of itself and every stage before it, so a drop carries all the way down.
  *
- *   settleBudget({ candidate-analysis: 150, screening-interview: 8, assessment: 20, … })
- *   → { …, screening-interview: 8, assessment: 8, technical-interview: 8 }
+ *   settleBudget({ analysis: 150, screening: 8, assessment: 20, … })
+ *   → { …, screening: 8, assessment: 8, technical: 8 }
  */
 export function settleBudget(counts: Counts): Counts {
 	return byStage((stage) => {
@@ -113,8 +113,8 @@ export function settleBudget(counts: Counts): Counts {
  * agent may leave one, the most it can take: the stage before's count (500 for candidate
  * analysis). Settled, so they read as the calculator's always do.
  *
- *   { candidate-analysis: "150", screening-interview: "", assessment: "20", … }
- *   → { candidate-analysis: 150, screening-interview: 150, assessment: 20, … }
+ *   { analysis: "150", screening: "", assessment: "20", … }
+ *   → { analysis: 150, screening: 150, assessment: 20, … }
  */
 export function budgetCounts(form: BudgetForm): Counts {
 	const counts = STAGES.reduce<Counts>(

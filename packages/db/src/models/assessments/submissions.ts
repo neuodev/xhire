@@ -5,7 +5,7 @@
  * opens it and submits it from their application's page.
  */
 
-import { type UserId, UserIdSchema } from "@xhire/common";
+import { type ApplicationId, ApplicationIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { db } from "@/db";
@@ -29,13 +29,13 @@ export class Submissions {
 		applicationId,
 		assignedAt,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		assignedAt: number;
 	}): Promise<AssessmentSubmission> {
 		// A conflict keeps the row as it is, and returns it.
 		const row = await db
 			.insertInto("assessmentSubmissions")
-			.values({ applicationId: z.uuid().parse(applicationId), assignedAt })
+			.values({ applicationId: ApplicationIdSchema.parse(applicationId), assignedAt })
 			.onConflict((conflict) =>
 				conflict
 					.column("applicationId")
@@ -47,11 +47,11 @@ export class Submissions {
 	}
 
 	/** The application's submission; null before the assessment is assigned. */
-	async get(applicationId: string): Promise<AssessmentSubmission | null> {
+	async get(applicationId: ApplicationId): Promise<AssessmentSubmission | null> {
 		const row = await db
 			.selectFrom("assessmentSubmissions")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return AssessmentSubmissionSchema.parse(row);
@@ -66,7 +66,7 @@ export class Submissions {
 		applicationId,
 	}: {
 		userId: UserId;
-		applicationId: string;
+		applicationId: ApplicationId;
 	}): Promise<{ submission: AssessmentSubmission; assessment: AssignedAssessment } | null> {
 		const row = await db
 			.selectFrom("assessmentSubmissions")
@@ -75,7 +75,7 @@ export class Submissions {
 			.innerJoin("assessments", "assessments.id", "jobs.assessmentId")
 			.selectAll("assessmentSubmissions")
 			.select(["assessments.title", "assessments.instructions", "assessments.durationMinutes"])
-			.where("assessmentSubmissions.applicationId", "=", z.uuid().parse(applicationId))
+			.where("assessmentSubmissions.applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("applications.userId", "=", UserIdSchema.parse(userId))
 			.executeTakeFirst();
 		if (row === undefined) return null;
@@ -87,14 +87,14 @@ export class Submissions {
 	}
 
 	/** What the application's submission is graded against; null before the assessment is assigned. */
-	async grading(applicationId: string): Promise<Grading | null> {
+	async grading(applicationId: ApplicationId): Promise<Grading | null> {
 		const row = await db
 			.selectFrom("assessmentSubmissions")
 			.innerJoin("applications", "applications.id", "assessmentSubmissions.applicationId")
 			.innerJoin("jobs", "jobs.id", "applications.jobId")
 			.innerJoin("assessments", "assessments.id", "jobs.assessmentId")
 			.select(["assessments.instructions", "assessments.rubric"])
-			.where("assessmentSubmissions.applicationId", "=", z.uuid().parse(applicationId))
+			.where("assessmentSubmissions.applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return GradingSchema.parse(row);
@@ -108,13 +108,13 @@ export class Submissions {
 		applicationId,
 		openedAt,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		openedAt: number;
 	}): Promise<void> {
 		await db
 			.updateTable("assessmentSubmissions")
 			.set({ openedAt, dormantAt: null })
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("openedAt", "is", null)
 			.execute();
 	}
@@ -129,7 +129,7 @@ export class Submissions {
 		repositoryUrl,
 		submittedAt,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		repositoryUrl: string;
 		submittedAt: number;
 	}): Promise<boolean> {
@@ -140,7 +140,7 @@ export class Submissions {
 				submittedAt,
 				dormantAt: null,
 			})
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("openedAt", "is not", null)
 			.where("submittedAt", "is", null)
 			.returning("applicationId")
@@ -157,7 +157,7 @@ export class Submissions {
 		dormantAt,
 		type,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		dormantAt: number;
 		/** The reminders that went unanswered: to start it, or to submit it. */
 		type: "start" | "submit";
@@ -165,7 +165,7 @@ export class Submissions {
 		await db
 			.updateTable("assessmentSubmissions")
 			.set({ dormantAt })
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("submittedAt", "is", null)
 			.where("dormantAt", "is", null)
 			.$if(type === "start", (query) => query.where("openedAt", "is", null))

@@ -5,6 +5,7 @@
  * edit marks one as edited, so indexing leaves it as it is (see Questions.upsert).
  */
 
+import { newQuestionId, type QuestionId } from "@xhire/common";
 import { type Expression, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
@@ -82,7 +83,7 @@ function oursOrNull(row: unknown): CuratedQuestion | null {
 
 export class CuratedQuestions {
 	/** One of ours, whole; null for none, or a company's. */
-	async get(id: string): Promise<CuratedQuestion | null> {
+	async get(id: QuestionId): Promise<CuratedQuestion | null> {
 		const row = await db
 			.selectFrom("questions")
 			.selectAll()
@@ -131,7 +132,7 @@ export class CuratedQuestions {
 	}
 
 	/** The drafts using one of ours, and the published jobs using it or a copy of it. */
-	async usage(id: string): Promise<QuestionUsage> {
+	async usage(id: QuestionId): Promise<QuestionUsage> {
 		const copies = db.selectFrom("questions").select("id").where("basedOn", "=", id);
 		const row = await db
 			.selectFrom("jobs")
@@ -150,7 +151,7 @@ export class CuratedQuestions {
 	 */
 	async create(patch: CuratedQuestionPatch): Promise<CuratedQuestion> {
 		const draft = NewDraftSchema.parse(patch);
-		const id = crypto.randomUUID();
+		const id = newQuestionId();
 		const now = Date.now();
 		const row = await db
 			.insertInto("questions")
@@ -174,7 +175,7 @@ export class CuratedQuestions {
 	 * Edits one of ours and marks it edited; a published one's edit reaches recruiters at once.
 	 * Null for none, or for an edit that would empty a published one's text.
 	 */
-	async update(id: string, patch: CuratedQuestionPatch): Promise<CuratedQuestion | null> {
+	async update(id: QuestionId, patch: CuratedQuestionPatch): Promise<CuratedQuestion | null> {
 		const parsed = CuratedQuestionPatchSchema.parse(patch);
 		if (Object.keys(parsed).length === 0) return this.get(id);
 		const now = Date.now();
@@ -194,7 +195,7 @@ export class CuratedQuestions {
 	 * when a concurrent call published it first.
 	 *   no statement or difficulty → { published: false, missing: ["statement", "difficulty"] }
 	 */
-	async publish(id: string): Promise<CuratedQuestionPublishResult | null> {
+	async publish(id: QuestionId): Promise<CuratedQuestionPublishResult | null> {
 		const question = await this.get(id);
 		if (question === null) return null;
 		if (question.status === "published") return { published: true, question };
@@ -209,12 +210,12 @@ export class CuratedQuestions {
 	}
 
 	/** Takes one of ours back to a draft; jobs using it keep it. Null for no published one. */
-	unpublish(id: string): Promise<CuratedQuestion | null> {
+	unpublish(id: QuestionId): Promise<CuratedQuestion | null> {
 		return this.move(id, "draft");
 	}
 
 	/** Deletes a draft of ours that no job uses and no company copied. False when it can't. */
-	async remove(id: string): Promise<boolean> {
+	async remove(id: QuestionId): Promise<boolean> {
 		const removed = await db
 			.deleteFrom("questions")
 			.where("id", "=", id)
@@ -232,7 +233,7 @@ export class CuratedQuestions {
 	}
 
 	/** Moves one of ours to `status` from the other; null when it is not there to move. */
-	private async move(id: string, status: QuestionStatus): Promise<CuratedQuestion | null> {
+	private async move(id: QuestionId, status: QuestionStatus): Promise<CuratedQuestion | null> {
 		const row = await db
 			.updateTable("questions")
 			.set({ status, updatedAt: Date.now() })

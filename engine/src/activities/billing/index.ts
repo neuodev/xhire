@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import type { Stage } from "@xhire/common";
+import type { ApplicationId, Stage, TransactionId } from "@xhire/common";
 import { models, type Transaction } from "@xhire/db/node";
 
 /**
@@ -25,8 +25,8 @@ export async function holdCharge({
 	applicationId,
 	stage,
 }: {
-	id: string;
-	applicationId: string;
+	id: TransactionId;
+	applicationId: ApplicationId;
 	stage: Stage;
 }): Promise<Transaction> {
 	const charge = await models.transactions.hold({ id, applicationId, stage });
@@ -46,11 +46,11 @@ export async function holdCharge({
 }
 
 /** Spends a held charge, its stage done; one settled or cancelled already is left as it was. */
-export async function settleCharge(id: string): Promise<void> {
+export async function settleCharge(id: TransactionId): Promise<void> {
 	await models.transactions.settle(id);
 }
 
 /** Frees a held charge's credit, its stage failed; one no longer pending is left as it was. */
-export async function cancelCharge(id: string): Promise<void> {
+export async function cancelCharge(id: TransactionId): Promise<void> {
 	await models.transactions.cancel(id);
 }

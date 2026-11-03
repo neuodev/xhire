@@ -1,10 +1,10 @@
 /**
  * Archiving a call to the real bucket: r2dev locally, as agents/.env names it, under
- * applications/integration-test-<id>/, a fresh application each test. Needs the local stack.
+ * applications/<id>/, a fresh application each test. Needs the local stack.
  */
-import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
 import { readObject } from "@test/r2";
+import { newApplicationId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 /** archive.ts imported anew, so its bucket client is made from the environment now. */
@@ -17,7 +17,7 @@ async function freshArchive() {
 async function freshFolder(): Promise<string> {
 	const { buildCallFolder } = await freshArchive();
 	return buildCallFolder({
-		applicationId: `integration-test-${randomUUID()}`,
+		applicationId: newApplicationId(),
 		task: "screening-interview",
 	});
 }
@@ -68,7 +68,7 @@ it("logs a file it cannot store when the bucket does not answer, and the call go
 	const error = vi.spyOn(log(), "error");
 	const { buildCallArchive, buildCallFolder } = await freshArchive();
 	const folder = buildCallFolder({
-		applicationId: "integration-test",
+		applicationId: newApplicationId(),
 		task: "technical-interview",
 	});
 	expect(buildCallArchive({ folder, room: ROOM }).storeRequest("{}")).toBeUndefined();

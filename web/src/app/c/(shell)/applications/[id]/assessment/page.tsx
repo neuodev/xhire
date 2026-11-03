@@ -1,10 +1,9 @@
-import { route } from "@xhire/common";
+import { ApplicationIdSchema, route } from "@xhire/common";
 import { type AssessmentSubmission, models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { SubmitForm } from "@/components/applications/assessment/submission";
@@ -34,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function AssessmentPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
-	const id = z.uuid().safeParse((await params).id);
+	const id = ApplicationIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const [application, assigned] = await Promise.all([
 		models.applications.view(userId, id.data),

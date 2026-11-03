@@ -1,4 +1,7 @@
+import { ApplicationIdSchema, type JobId, JobIdSchema } from "@xhire/common";
 import { z } from "zod";
+
+import { ApplicationIdlePhaseSchema } from "@/application";
 
 /**
  * The workflow above a job's applications: one run per job. So far it only starts each application's
@@ -11,7 +14,7 @@ import { z } from "zod";
 export const JOB_WORKFLOW = "job";
 
 /** One run per job: job-7c9e6679-…. */
-export function jobWorkflowId(jobId: string): string {
+export function jobWorkflowId(jobId: JobId): string {
 	return `${JOB_WORKFLOW}-${jobId}`;
 }
 
@@ -19,7 +22,7 @@ export function jobWorkflowId(jobId: string): string {
  * What a run starts with: the job. A fresh run reads its applications from D1, so any run can be
  * terminated, and the next signal picks it up.
  */
-export const JobArgsSchema = z.strictObject({ jobId: z.uuid() });
+export const JobArgsSchema = z.strictObject({ jobId: JobIdSchema });
 
 export type JobArgs = z.infer<typeof JobArgsSchema>;
 
@@ -29,12 +32,21 @@ export type JobArgs = z.infer<typeof JobArgsSchema>;
  *
  * - applied: a candidate applied to it; their application's workflow is to start.
  * - resume: nothing happened; it only starts a run when none is open, which then picks up from D1.
+ * - phase-reached: an application's workflow came to rest in this phase, and D1 already says so.
  *
  *   signal "applied", payload { applicationId: "0b6f2c9e-…" }
+ *   signal "phase-reached", payload {
+ *     applicationId: "0b6f2c9e-…",
+ *     phase: { name: "screening", sub: "expired" },
+ *   }
  */
 const SCHEMAS = {
-	applied: z.strictObject({ applicationId: z.uuid() }),
+	applied: z.strictObject({ applicationId: ApplicationIdSchema }),
 	resume: z.strictObject({}),
+	"phase-reached": z.strictObject({
+		applicationId: ApplicationIdSchema,
+		phase: ApplicationIdlePhaseSchema,
+	}),
 };
 
 /** A job signal's name: "applied", "resume". */
@@ -52,4 +64,4 @@ export const JOB_SIGNALS: {
 } = SCHEMAS;
 
 /** Every job signal, by name. */
-export const JOB_SIGNAL_NAMES: readonly JobSignal[] = ["applied", "resume"];
+export const JOB_SIGNAL_NAMES: readonly JobSignal[] = ["applied", "resume", "phase-reached"];

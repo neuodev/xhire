@@ -1,3 +1,5 @@
+import type { JobId } from "@xhire/common";
+
 import type { SignalResult, Temporal } from "@/client/temporal";
 import {
 	JOB_SIGNALS,
@@ -22,7 +24,7 @@ export class JobWorkflow {
 	 * is sent (JOB_SIGNALS). Safe to send again: a repeat changes nothing.
 	 */
 	async signal<S extends JobSignal>(
-		jobId: string,
+		jobId: JobId,
 		signal: S,
 		payload: JobSignalPayload<S>,
 	): Promise<SignalResult> {

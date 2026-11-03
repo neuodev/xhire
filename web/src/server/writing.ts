@@ -1,6 +1,6 @@
 import "server-only";
 
-import { LOCALES, type Locale, type UserId } from "@xhire/common";
+import { LOCALES, type Locale, type PostId, type UserId } from "@xhire/common";
 import { type Post, type PostAuthor, PostAuthorSchema, type PostText } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { updateTag } from "next/cache";
@@ -282,10 +282,11 @@ export async function unpublishPostAs({
 	id,
 	userId,
 }: {
-	id: string;
+	id: PostId;
 	userId: UserId;
 }): Promise<"missing" | null> {
-	if ((await models.posts.unpublish({ id, userId })) === null) return "missing";
+	const unpublished = await models.posts.unpublish({ id, userId });
+	if (unpublished === null) return "missing";
 	updateTag(BLOG_TAG);
 	return null;
 }
@@ -295,8 +296,9 @@ export async function unpublishPostAs({
  * blog's cache. Its images stay in xhire-assets, as another post may show them. "missing" when
  * there was no such post.
  */
-export async function deletePostAs(id: string): Promise<"missing" | null> {
-	if (!(await models.posts.remove(id))) return "missing";
+export async function deletePostAs(id: PostId): Promise<"missing" | null> {
+	const removed = await models.posts.remove(id);
+	if (!removed) return "missing";
 	updateTag(BLOG_TAG);
 	return null;
 }

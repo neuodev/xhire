@@ -1,21 +1,26 @@
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import {
+	AssessmentIdSchema,
+	type JobId,
+	JobIdSchema,
+	LocationIdSchema,
+	OrgIdSchema,
+	QuestionIdSchema,
+	type SkillId,
+	SkillIdSchema,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
-import { jsonColumn } from "@/columns";
+import type { ApplicationFullState } from "@/schemas/applications";
 import type { Location } from "@/schemas/locations";
 import type { ChosenSkill } from "@/schemas/skills";
 
 /**
  * Everything in D1 the job workflow needs to rebuild its Temporal state after a restart, as
- * Jobs.getFullState reads it in one query: the job's applications:
- *
- *   applicationIds column '["0b6f2c9e-…"]' → applicationIds: ["0b6f2c9e-…"]
+ * Jobs.getFullState reads it in one query: each of the job's applications, read as its own workflow
+ * reads it, so the two can only agree on how far a candidate has got.
  */
-export const JobFullStateSchema = z.strictObject({
-	applicationIds: jsonColumn(z.array(z.uuid())),
-});
-
-export type JobFullState = z.infer<typeof JobFullStateSchema>;
+export type JobFullState = { applications: ApplicationFullState[] };
 
 export const JOB_STATUSES = ["draft", "open", "closed"] as const;
 export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "principal"] as const;
@@ -26,7 +31,7 @@ export const WORKPLACES = ["on-site", "hybrid", "remote"] as const;
 export const JOB_CODE = /^[0-9A-Za-z]{7}$/;
 
 export const JobSchema = z.strictObject({
-	id: z.uuid(),
+	id: JobIdSchema,
 	orgId: OrgIdSchema,
 	code: z.string().regex(JOB_CODE),
 	createdBy: UserIdSchema,
@@ -36,9 +41,9 @@ export const JobSchema = z.strictObject({
 	seniority: z.enum(SENIORITIES).nullable(),
 	employmentType: z.enum(EMPLOYMENT_TYPES).nullable(),
 	workplace: z.enum(WORKPLACES).nullable(),
-	locationId: z.uuid().nullable(),
-	assessmentId: z.uuid().nullable(),
-	questionId: z.uuid().nullable(),
+	locationId: LocationIdSchema.nullable(),
+	assessmentId: AssessmentIdSchema.nullable(),
+	questionId: QuestionIdSchema.nullable(),
 	createdAt: z.int(),
 	updatedAt: z.int(),
 	publishedAt: z.int().nullable(),
@@ -58,7 +63,7 @@ export type JobDetails = Job & {
 export type ListedJob = Job & { skills: ChosenSkill[] };
 
 /** A page of the jobs list, and the id of the job the next page starts at; null after the last. */
-export type JobPage = { jobs: ListedJob[]; next: string | null };
+export type JobPage = { jobs: ListedJob[]; next: JobId | null };
 
 /** The most places, and the most skills, a candidate can filter the open jobs by at once. */
 export const MAX_FILTER_PLACES = 10;
@@ -76,8 +81,8 @@ export const OpeningFiltersSchema = z.strictObject({
 	seniorities: z.array(z.enum(SENIORITIES)),
 	employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)),
 	workplaces: z.array(z.enum(WORKPLACES)),
-	locationIds: z.array(z.uuid()).max(MAX_FILTER_PLACES),
-	skillIds: z.array(z.uuid()).max(MAX_FILTER_SKILLS),
+	locationIds: z.array(LocationIdSchema).max(MAX_FILTER_PLACES),
+	skillIds: z.array(SkillIdSchema).max(MAX_FILTER_SKILLS),
 });
 
 export type OpeningFilters = z.infer<typeof OpeningFiltersSchema>;
@@ -126,7 +131,7 @@ export type Missing = (typeof PUBLISH_FIELDS)[number] | "skills" | "rubric";
  * are.
  */
 export type Draft = Required<Omit<JobPatch, "assessmentId" | "questionId">> & {
-	skillIds: readonly string[];
+	skillIds: readonly SkillId[];
 };
 
 export type PublishResult =

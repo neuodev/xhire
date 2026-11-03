@@ -1,9 +1,10 @@
+import { ApplicationIdSchema, InterviewIdSchema, JobIdSchema, newEventId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgentArgsSchema, type AgentInput } from "@/agent";
 import { Workflows } from "@/client";
 
-const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 const workflows = new Workflows({ url: "http://localhost:7243", apiKey: "jwt" });
 
 /** Answers the next request, and returns the mock to inspect it. */
@@ -39,7 +40,7 @@ describe("workflows.application.signal", () => {
 	it("sends each event on its own signal, its payload without the name", async () => {
 		const fetch = respond(200, { runId: "run" });
 		const ended = {
-			interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+			interviewId: InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
 			reason: "covered",
 		} as const;
 
@@ -67,7 +68,9 @@ describe("workflows.application.signal", () => {
 	it("refuses an id that is not an application's, or a payload not its signal's, before calling Temporal", async () => {
 		const fetch = respond(200, { runId: "run" });
 
-		await expect(workflows.application.signal("1", "applied", {})).rejects.toThrow();
+		/** An id that is not an application's, as an untyped caller could send it. */
+		const unknown = JSON.parse('"1"');
+		await expect(workflows.application.signal(unknown, "applied", {})).rejects.toThrow();
 		/** An opening with no time, as an untyped caller could send it. */
 		const undated = JSON.parse('{ "openedAt": "today" }');
 		await expect(
@@ -78,7 +81,7 @@ describe("workflows.application.signal", () => {
 });
 
 describe("workflows.job.signal", () => {
-	const jobId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+	const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 
 	it("signals with start over the HTTP API, with the job as the run's argument", async () => {
 		const fetch = respond(200, { runId: "run", started: true });
@@ -100,8 +103,10 @@ describe("workflows.job.signal", () => {
 		const fetch = respond(200, { runId: "run" });
 		/** An application with no id, as an untyped caller could send it. */
 		const unnamed = JSON.parse('{ "applicationId": "1" }');
+		/** An id that is not a job's, as an untyped caller could send it. */
+		const unknown = JSON.parse('"1"');
 
-		await expect(workflows.job.signal("1", "resume", {})).rejects.toThrow();
+		await expect(workflows.job.signal(unknown, "resume", {})).rejects.toThrow();
 		await expect(workflows.job.signal(jobId, "applied", unnamed)).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});
@@ -144,9 +149,9 @@ describe("workflows.agent.send", () => {
 		userId: "user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
 		locale: "en",
 	});
-	const message: AgentInput = {
+	const message: Extract<AgentInput, { kind: "message" }> = {
 		kind: "message",
-		id: applicationId,
+		id: newEventId(),
 		text: "Publish it",
 		page: { path: "/r/agent", jobId: null },
 	};

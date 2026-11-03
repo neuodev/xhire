@@ -7,7 +7,13 @@ import { AgentSession } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import { migratedFile, QUESTION, seededInterview, seededInvitation } from "@test/db";
 import { jobOf, joined, made } from "@test/livekit";
-import { CODE_TOPIC, DEFAULT_VOICE, type TaskMetadata } from "@xhire/common";
+import {
+	type ApplicationId,
+	CODE_TOPIC,
+	DEFAULT_VOICE,
+	type InterviewId,
+	type TaskMetadata,
+} from "@xhire/common";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -21,8 +27,8 @@ let room: Room;
 
 /** A technical call's dispatch for a seeded interview. */
 function dispatch(seeded: {
-	applicationId: string;
-	interviewId: string;
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
 }): TaskMetadata<"technical-interview"> {
 	return {
 		task: "technical-interview",

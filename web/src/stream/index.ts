@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { type SessionId, SessionIdSchema, safePromise } from "@xhire/common";
 import { AgentStreamBatchSchema, verifyTicket } from "@xhire/workflows";
 import { z } from "zod";
 
@@ -29,7 +29,7 @@ const STREAM_PATH = /^\/streams\/([^/]+)$/u;
 type Routed = { request: Request; env: CloudflareEnv; id: string };
 
 async function route({ request, env, id }: Routed): Promise<Response> {
-	const sessionId = z.uuid().safeParse(id);
+	const sessionId = SessionIdSchema.safeParse(id);
 	if (!sessionId.success) return new Response("not found", { status: 404 });
 	const session = env.SESSIONS.getByName(sessionId.data);
 	if (request.method === "POST") return publish({ request, session });
@@ -65,7 +65,7 @@ async function watch({
 	request,
 	sessionId,
 	session,
-}: Reached & { sessionId: string }): Promise<Response> {
+}: Reached & { sessionId: SessionId }): Promise<Response> {
 	const ticket = new URL(request.url).searchParams.get("ticket");
 	if (ticket === null) return new Response("forbidden", { status: 403 });
 	const valid = await verifyTicket({ ticket, sessionId, secret: streamSecret(), now: Date.now() });

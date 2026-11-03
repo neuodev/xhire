@@ -1,4 +1,4 @@
-import { UserIdSchema } from "@xhire/common";
+import { BlogTokenIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { MAX_NOTE_LENGTH } from "@/schemas/vault";
@@ -21,7 +21,7 @@ export const BlogTokenNameSchema = z.string().trim().min(1).max(MAX_NOTE_LENGTH)
 /** A token, as /admin/blog/tokens lists it: never the token itself, which only its maker saw. */
 export const BlogTokenSchema = z.strictObject({
 	/** A UUID. */
-	id: z.uuid(),
+	id: BlogTokenIdSchema,
 	/** Whose or what it is: "xsocial". */
 	name: BlogTokenNameSchema,
 	/** The token's start, to tell it apart: "xb_Lr7Wq0aP". */
@@ -43,7 +43,7 @@ export type BlogToken = z.infer<typeof BlogTokenSchema>;
 /** Whom a live token acts as, once it is recognised: its id, and the member who made it. */
 export const BlogPublisherSchema = z.strictObject({
 	/** The token's id. */
-	tokenId: z.uuid(),
+	tokenId: BlogTokenIdSchema,
 	/** The member of management who made it. */
 	userId: UserIdSchema,
 });

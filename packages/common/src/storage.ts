@@ -1,3 +1,4 @@
+import type { ApplicationId, CvId, InterviewId, SessionId, UserId } from "@/ids";
 import type { InterviewKind } from "@/interview";
 
 /**
@@ -58,29 +59,33 @@ export const storage = {
 	/** An application's own folder, and the folder of them all, in the private bucket. */
 	applications: {
 		root: APPLICATIONS,
-		folder: (applicationId: string) => `${APPLICATIONS}${applicationId}/`,
+		folder: (applicationId: ApplicationId) => `${APPLICATIONS}${applicationId}/`,
 	},
 
 	/** A submission's archive, in its application's folder. */
 	assessment: {
 		/** applications/0b6f…/assessment/ */
-		folder: (applicationId: string) => `${APPLICATIONS}${applicationId}/assessment/`,
+		folder: (applicationId: ApplicationId) => `${APPLICATIONS}${applicationId}/assessment/`,
 		/** The repository as submitted, every branch and tag: …/assessment/repo.bundle */
-		bundle: (applicationId: string) => `${APPLICATIONS}${applicationId}/assessment/repo.bundle`,
+		bundle: (applicationId: ApplicationId) =>
+			`${APPLICATIONS}${applicationId}/assessment/repo.bundle`,
 		/** Its issues, as GitHub lists them: …/assessment/issues.json */
-		issues: (applicationId: string) => `${APPLICATIONS}${applicationId}/assessment/issues.json`,
+		issues: (applicationId: ApplicationId) =>
+			`${APPLICATIONS}${applicationId}/assessment/issues.json`,
 		/** Its pull requests, as GitHub lists them: …/assessment/pulls.json */
-		pulls: (applicationId: string) => `${APPLICATIONS}${applicationId}/assessment/pulls.json`,
+		pulls: (applicationId: ApplicationId) =>
+			`${APPLICATIONS}${applicationId}/assessment/pulls.json`,
 		/** Its default branch, for a call to download once: …/assessment/head.tar.gz */
-		head: (applicationId: string) => `${APPLICATIONS}${applicationId}/assessment/head.tar.gz`,
+		head: (applicationId: ApplicationId) =>
+			`${APPLICATIONS}${applicationId}/assessment/head.tar.gz`,
 	},
 
 	/** An interview's calls, in its application's folder, each file named for its room's instance. */
 	calls: {
 		/** Every interview's calls: applications/0b6f…/interviews/ */
-		root: (applicationId: string) => `${APPLICATIONS}${applicationId}/interviews/`,
+		root: (applicationId: ApplicationId) => `${APPLICATIONS}${applicationId}/interviews/`,
 		/** One kind's calls, with no slash after: applications/0b6f…/interviews/screening */
-		folder: (applicationId: string, kind: InterviewKind) =>
+		folder: (applicationId: ApplicationId, kind: InterviewKind) =>
 			`${APPLICATIONS}${applicationId}/interviews/${kind}`,
 		/** A call's record, by its room's sid: <folder>/transcript-RM_9kFi.json */
 		record: ({ folder, record, room }: { folder: string; record: CallRecord; room: string }) =>
@@ -94,12 +99,12 @@ export const storage = {
 	/** Interviews' plans, in the private bucket. */
 	plans: {
 		/** Every plan of an application: interviews/0b6f…/ */
-		root: (applicationId: string) => `${PLANS}${applicationId}/`,
+		root: (applicationId: ApplicationId) => `${PLANS}${applicationId}/`,
 		/** One interview's: interviews/0b6f…/7c1e…/ */
-		folder: (applicationId: string, interviewId: string) =>
+		folder: (applicationId: ApplicationId, interviewId: InterviewId) =>
 			`${PLANS}${applicationId}/${interviewId}/`,
 		/** Its plan: interviews/0b6f…/7c1e…/plan.json */
-		plan: (applicationId: string, interviewId: string) =>
+		plan: (applicationId: ApplicationId, interviewId: InterviewId) =>
 			`${PLANS}${applicationId}/${interviewId}/plan.json`,
 	},
 
@@ -108,14 +113,14 @@ export const storage = {
 		/** Everything of one owner's: prompts/0b6f…/ */
 		folder: (owner: string) => `${PROMPTS}${owner}/`,
 		/** Every interview's of an application: prompts/0b6f…/interviews/ */
-		interviews: (applicationId: string) => `${PROMPTS}${applicationId}/interviews/`,
+		interviews: (applicationId: ApplicationId) => `${PROMPTS}${applicationId}/interviews/`,
 		/** One interview's: prompts/0b6f…/interviews/7c1e…/ */
-		interview: (applicationId: string, interviewId: string) =>
+		interview: (applicationId: ApplicationId, interviewId: InterviewId) =>
 			`${PROMPTS}${applicationId}/interviews/${interviewId}/`,
 		/** What evaluating a submission kept, with no slash after, as a name's start: prompts/0b6f…/assessment */
-		assessment: (applicationId: string) => `${PROMPTS}${applicationId}/assessment`,
+		assessment: (applicationId: ApplicationId) => `${PROMPTS}${applicationId}/assessment`,
 		/** One session of the recruiter's agent: prompts/agent/8e76…/ */
-		agent: (sessionId: string) => `${PROMPTS}agent/${sessionId}/`,
+		agent: (sessionId: SessionId) => `${PROMPTS}agent/${sessionId}/`,
 		/**
 		 * The text a model read, from whose it is and what it read; a bad part throws:
 		 *   ("0b6f…", "github", "repositories", "ledger") → prompts/0b6f…/github/repositories/ledger.txt
@@ -137,7 +142,7 @@ export const storage = {
 
 	/** A candidate's CV, in the private bucket: cvs/user_2Z…/3f9a….pdf */
 	cvs: {
-		file: (userId: string, id: string) => `cvs/${userId}/${id}.pdf`,
+		file: (userId: UserId, id: CvId) => `cvs/${userId}/${id}.pdf`,
 	},
 
 	/** Our library of questions, in the private bucket, a folder per provider. */

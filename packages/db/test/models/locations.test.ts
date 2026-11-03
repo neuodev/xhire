@@ -1,4 +1,5 @@
 import { newOrgId, newUserId } from "@test/fixtures";
+import { newLocationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";
@@ -164,7 +165,7 @@ describe("Locations.get", () => {
 	it("returns null for an unknown id and another organization's place", async () => {
 		const theirs = await locations.add(newOrgId(), "Their office");
 
-		expect(await locations.get(newOrgId(), crypto.randomUUID())).toBeNull();
+		expect(await locations.get(newOrgId(), newLocationId())).toBeNull();
 		expect(await locations.get(newOrgId(), theirs.id)).toBeNull();
 	});
 });

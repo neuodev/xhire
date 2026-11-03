@@ -1,9 +1,9 @@
-import { uuid4 } from "@temporalio/workflow";
 import { costOf, MODELS, pricesFor, type Tokens, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 import type { AgentArgs } from "@xhire/workflows";
 
 import { AGENT_MODEL } from "@/agent/model";
+import { newUsageId } from "@/workflows/ids";
 
 /**
  * What one of the agent's turns cost, as a row to record (model_usage): the session's, in the
@@ -29,7 +29,7 @@ export function turnUsage({
 	const used = textOnly(tokens);
 	const prices = pricesFor(AGENT_MODEL, { tokens: used, at: now });
 	return {
-		id: uuid4(),
+		id: newUsageId(),
 		orgId: args.orgId,
 		// A turn is the session's, not any one job's, however many jobs it touches.
 		jobId: null,

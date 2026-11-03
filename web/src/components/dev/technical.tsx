@@ -1,6 +1,6 @@
 "use client";
 
-import { type RepositoryHighlight, route } from "@xhire/common";
+import { type ApplicationId, type RepositoryHighlight, route } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
@@ -59,7 +59,7 @@ export function HighlightNextLinesCommand({
 	applicationId,
 	highlight,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	highlight: (lines: RepositoryHighlight) => void;
 }) {
 	const t = useTranslations("commands");
@@ -98,7 +98,7 @@ export function EndAssessmentReviewCommand({ end }: { end: () => void }) {
 export function RewindPostTechnicalInterviewInvitationCommand({
 	applicationId,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 }) {
 	const t = useTranslations("commands");
 	const router = useRouter();

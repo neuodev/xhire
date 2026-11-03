@@ -8,7 +8,7 @@ import type {
 
 import {
 	type ApplicationRunState,
-	type ApplicationStage,
+	type ApplicationStageState,
 	type AssessmentRunState,
 	type InterviewRunState,
 	MAX_REMINDERS,
@@ -106,7 +106,7 @@ function rebuildInterviewFromRow(
  *   no row, all cancelled  → uninvited
  */
 function rebuildScreeningInterview(dbState: ApplicationFullState): InterviewRunState {
-	const stage = "screening-interview";
+	const stage = "screening";
 	if (dbState.screening !== null) {
 		const pending = findPendingCharge(dbState.charges, stage);
 		const interview = rebuildInterviewFromRow(dbState.screening, pending);
@@ -125,7 +125,7 @@ function rebuildScreeningInterview(dbState: ApplicationFullState): InterviewRunS
  *   no row, all cancelled  → uninvited
  */
 function rebuildTechnicalInterview(dbState: ApplicationFullState): InterviewRunState | null {
-	const stage = "technical-interview";
+	const stage = "technical";
 	if (dbState.technical !== null)
 		return rebuildInterviewFromRow(dbState.technical, findPendingCharge(dbState.charges, stage));
 	if (findLiveCharge(dbState.charges, stage) !== null) return { status: "inviting" };
@@ -198,8 +198,8 @@ function rebuildStage({
 }: {
 	dbState: ApplicationFullState;
 	now: number;
-}): ApplicationStage {
-	const analysis = findLiveCharge(dbState.charges, "candidate-analysis");
+}): ApplicationStageState {
+	const analysis = findLiveCharge(dbState.charges, "analysis");
 	if (analysis?.status !== "settled") return { name: "analysis" };
 	const technical = rebuildTechnicalInterview(dbState);
 	if (technical !== null) return { name: "technical", interview: technical };
@@ -211,13 +211,16 @@ function rebuildStage({
 
 /** The state a fresh run picks up from. */
 export function rebuildState({
-	applicationId,
 	dbState,
 	now,
 }: {
-	applicationId: string;
 	dbState: ApplicationFullState;
 	now: number;
 }): ApplicationRunState {
-	return { applicationId, stage: rebuildStage({ dbState, now }) };
+	return {
+		applicationId: dbState.applicationId,
+		jobId: dbState.jobId,
+		stage: rebuildStage({ dbState, now }),
+		reported: null,
+	};
 }

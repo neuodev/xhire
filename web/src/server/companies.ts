@@ -161,7 +161,5 @@ function fullName(first: string | null, last: string | null): string | null {
 
 /** A Clerk organization's id as ours; Clerk only ever gives well-formed ones. */
 function companyId(id: string): OrgId {
-	const orgId = asOrgId(id);
-	if (orgId === null) throw new Error(`Unexpected Clerk organization ID: ${id}`);
-	return orgId;
+	return asOrgId(id);
 }

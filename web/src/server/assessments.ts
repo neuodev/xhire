@@ -1,6 +1,6 @@
 "use server";
 
-import type { OrgId } from "@xhire/common";
+import { type AssessmentId, AssessmentIdSchema, JobIdSchema, type OrgId } from "@xhire/common";
 import {
 	type Assessment,
 	type AssessmentPatch,
@@ -12,7 +12,7 @@ import {
 import { notFound } from "next/navigation";
 
 import { requireRecruiter } from "@/auth/recruiter";
-import { uuid, withJob } from "@/server/scope";
+import { parseId, withJob } from "@/server/scope";
 
 /**
  * The assessment server actions: the library a recruiter chooses from, one assessment as its tab
@@ -22,7 +22,7 @@ import { uuid, withJob } from "@/server/scope";
  */
 
 /** What a job can choose from, and the ids of those that fit it best. */
-export type Library = { assessments: AssessmentSummary[]; suggested: string[] };
+export type Library = { assessments: AssessmentSummary[]; suggested: AssessmentId[] };
 
 /** The assessment; not found for none. */
 function found(assessment: Assessment | null): Assessment {
@@ -36,7 +36,7 @@ function found(assessment: Assessment | null): Assessment {
  */
 export async function getLibrary(jobId: string | null): Promise<Library> {
 	const { orgId } = await requireRecruiter();
-	const id = jobId === null ? null : uuid(jobId);
+	const id = jobId === null ? null : parseId(JobIdSchema, jobId);
 	const [assessments, job] = await Promise.all([
 		models.assessments.library(orgId),
 		id === null ? null : models.jobs.details(orgId, id),
@@ -46,7 +46,7 @@ export async function getLibrary(jobId: string | null): Promise<Library> {
 }
 
 /** The ids of the SUGGESTIONS assessments that fit the job best, best first; none without a job. */
-async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<string[]> {
+async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<AssessmentId[]> {
 	if (job === null) return [];
 	const page = await models.assessments.suggested({
 		orgId,
@@ -60,7 +60,7 @@ async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<strin
 /** One of the organization's assessments or a curated one, whole. */
 export async function getAssessment(id: string): Promise<Assessment> {
 	const { orgId } = await requireRecruiter();
-	return found(await models.assessments.get(orgId, uuid(id)));
+	return found(await models.assessments.get(orgId, parseId(AssessmentIdSchema, id)));
 }
 
 /** The draft's assessment as it now stands, our agent's changes included; null while it has none. */
@@ -75,7 +75,7 @@ export async function getDraftAssessment(jobId: string): Promise<Assessment | nu
 /** Sets the draft's assessment and returns it as chosen. */
 export async function chooseAssessment(jobId: string, assessmentId: string): Promise<Assessment> {
 	const scope = await withJob(jobId);
-	const id = uuid(assessmentId);
+	const id = parseId(AssessmentIdSchema, assessmentId);
 	const job = await models.jobs.update(scope.orgId, scope.jobId, { assessmentId: id });
 	if (job === null) notFound();
 	return found(await models.assessments.get(scope.orgId, id));

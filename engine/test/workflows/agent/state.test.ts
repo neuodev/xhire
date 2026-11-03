@@ -1,10 +1,11 @@
+import { asEventId, asJobId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { AgentState } from "@/workflows/agent/state";
 
-const ID = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
-const OTHER_ID = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
-const JOB_ID = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+const ID = asEventId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+const OTHER_ID = asEventId("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+const JOB_ID = asJobId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e");
 
 /** A job's page, as a message written on it carries it. */
 const JOB_PAGE = { path: `/r/jobs/${JOB_ID}`, jobId: JOB_ID };

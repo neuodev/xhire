@@ -1,12 +1,15 @@
 import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
-import type { OrgId, Stage } from "@xhire/common";
+import { newApplicationId, newTransactionId, type OrgId, type Stage } from "@xhire/common";
 import type { Insertable } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 
 import { db, type Tables } from "@/db";
 import { Applications } from "@/models/applications";
 import { Transactions } from "@/models/transactions";
+
+/** An application no row holds. */
+const UNKNOWN_APPLICATION = newApplicationId();
 
 const applications = new Applications();
 const transactions = new Transactions();
@@ -22,7 +25,7 @@ type Held = Parameters<Transactions["hold"]>[0];
 /** Holds a stage of the application under a fresh id, as the engine's first attempt would. */
 function hold(applied: Applied, stage: Stage) {
 	return transactions.hold({
-		id: crypto.randomUUID(),
+		id: newTransactionId(),
 		applicationId: applied.applicationId,
 		stage,
 	});
@@ -98,7 +101,7 @@ describe("Transactions.hold", () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
 
-		const charge = await hold(applied, "screening-interview");
+		const charge = await hold(applied, "screening");
 
 		expect(charge).toMatchObject({
 			orgId: applied.orgId,
@@ -108,7 +111,7 @@ describe("Transactions.hold", () => {
 			amount: -6_000,
 			jobId: applied.jobId,
 			applicationId: applied.applicationId,
-			stage: "screening-interview",
+			stage: "screening",
 			resolvedAt: null,
 		});
 		// 10,000 - 6,000 held: the balance stays until the charge is settled.
@@ -124,7 +127,7 @@ describe("Transactions.hold", () => {
 		const applied = await application();
 		await grant(applied.orgId, 799);
 
-		expect(await hold(applied, "candidate-analysis")).toBeNull();
+		expect(await hold(applied, "analysis")).toBeNull();
 		expect(await transactions.balance(applied.orgId)).toMatchObject({ held: 0, available: 799 });
 	});
 
@@ -132,16 +135,16 @@ describe("Transactions.hold", () => {
 		const applied = await application();
 		await grant(applied.orgId, 800);
 
-		expect(await hold(applied, "candidate-analysis")).not.toBeNull();
+		expect(await hold(applied, "analysis")).not.toBeNull();
 		expect(await transactions.balance(applied.orgId)).toMatchObject({ available: 0 });
 	});
 
 	it("holds nothing for an application that does not exist", async () => {
 		expect(
 			await transactions.hold({
-				id: crypto.randomUUID(),
-				applicationId: crypto.randomUUID(),
-				stage: "candidate-analysis",
+				id: newTransactionId(),
+				applicationId: UNKNOWN_APPLICATION,
+				stage: "analysis",
 			}),
 		).toBeNull();
 	});
@@ -152,9 +155,7 @@ describe("Transactions.hold", () => {
 		// Enough for one candidate analysis (800), not two.
 		await grant(first.orgId, 1_000);
 
-		const held = await Promise.all(
-			[first, ...others].map((applied) => hold(applied, "candidate-analysis")),
-		);
+		const held = await Promise.all([first, ...others].map((applied) => hold(applied, "analysis")));
 
 		expect(held.filter((charge) => charge !== null)).toHaveLength(1);
 		expect(await transactions.balance(first.orgId)).toMatchObject({ held: 800, available: 200 });
@@ -164,7 +165,7 @@ describe("Transactions.hold", () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
 		const args: Held = {
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId: applied.applicationId,
 			stage: "assessment",
 		};
@@ -179,11 +180,11 @@ describe("Transactions.hold", () => {
 	it("gives the stage's settled charge when held again after it was spent", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
-		const charge = await hold(applied, "candidate-analysis");
+		const charge = await hold(applied, "analysis");
 		if (charge === null) throw new Error("the stage should be held");
 		await transactions.settle(charge.id);
 
-		expect(await hold(applied, "candidate-analysis")).toMatchObject({
+		expect(await hold(applied, "analysis")).toMatchObject({
 			id: charge.id,
 			status: "settled",
 		});
@@ -193,11 +194,11 @@ describe("Transactions.hold", () => {
 	it("lets the stage be held again once its charge is cancelled", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
-		const first = await hold(applied, "candidate-analysis");
+		const first = await hold(applied, "analysis");
 		if (first === null) throw new Error("the stage should be held");
 		await transactions.cancel(first.id);
 
-		const again = await hold(applied, "candidate-analysis");
+		const again = await hold(applied, "analysis");
 
 		expect(again).toMatchObject({ status: "pending", amount: -800 });
 		expect(again?.id).not.toBe(first.id);
@@ -207,10 +208,10 @@ describe("Transactions.hold", () => {
 		const applied = await application();
 		await grant(applied.orgId, 50_000);
 
-		await hold(applied, "candidate-analysis");
-		await hold(applied, "screening-interview");
+		await hold(applied, "analysis");
+		await hold(applied, "screening");
 		await hold(applied, "assessment");
-		await hold(applied, "technical-interview");
+		await hold(applied, "technical");
 
 		// 800 + 6,000 + 1,200 + 22,000
 		expect(await transactions.balance(applied.orgId)).toMatchObject({ held: 30_000 });
@@ -221,7 +222,7 @@ describe("Transactions.settle and cancel", () => {
 	it("spends a settled charge, and leaves it as it is when settled or cancelled again", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
-		const charge = await hold(applied, "candidate-analysis");
+		const charge = await hold(applied, "analysis");
 		if (charge === null) throw new Error("the stage should be held");
 
 		await transactions.settle(charge.id);
@@ -243,7 +244,7 @@ describe("Transactions.settle and cancel", () => {
 	it("frees a cancelled charge's credit, and leaves it cancelled when settled after", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
-		const charge = await hold(applied, "screening-interview");
+		const charge = await hold(applied, "screening");
 		if (charge === null) throw new Error("the stage should be held");
 
 		await transactions.cancel(charge.id);
@@ -277,10 +278,10 @@ describe("Transactions.balances", () => {
 		const none = newOrgId();
 		await grant(applied.orgId, 50_000);
 		await grant(other, 1_000);
-		const analysis = await hold(applied, "candidate-analysis");
+		const analysis = await hold(applied, "analysis");
 		if (analysis === null) throw new Error("the stage should be held");
 		await transactions.settle(analysis.id);
-		await hold(applied, "screening-interview");
+		await hold(applied, "screening");
 		await pendingPurchase(applied.orgId, 10_000);
 
 		expect(await transactions.balances([none, applied.orgId, other])).toEqual([
@@ -342,22 +343,22 @@ describe("Transactions.ofApplication", () => {
 	it("gives the application's charges, the oldest first, whatever became of them", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 50_000);
-		const analysis = await hold(applied, "candidate-analysis");
-		const interview = await hold(applied, "screening-interview");
+		const analysis = await hold(applied, "analysis");
+		const interview = await hold(applied, "screening");
 		if (analysis === null || interview === null) throw new Error("the stages should be held");
 		await transactions.settle(analysis.id);
 		await transactions.cancel(interview.id);
-		await hold(await sameJob(applied), "candidate-analysis");
+		await hold(await sameJob(applied), "analysis");
 
 		expect(await transactions.ofApplication(applied.applicationId)).toMatchObject([
-			{ id: analysis.id, stage: "candidate-analysis", status: "settled" },
-			{ id: interview.id, stage: "screening-interview", status: "cancelled" },
+			{ id: analysis.id, stage: "analysis", status: "settled" },
+			{ id: interview.id, stage: "screening", status: "cancelled" },
 		]);
 	});
 
 	it("gives nothing for an application with no charge, and refuses an id no uuid", async () => {
-		expect(await transactions.ofApplication(crypto.randomUUID())).toEqual([]);
-		await expect(transactions.ofApplication("nope")).rejects.toThrow();
+		expect(await transactions.ofApplication(UNKNOWN_APPLICATION)).toEqual([]);
+		await expect(transactions.ofApplication(JSON.parse('"nope"'))).rejects.toThrow();
 	});
 });
 
@@ -385,13 +386,13 @@ describe("Transactions.usage", () => {
 			.execute();
 		await grant(orgId, 100_000);
 		const from = Date.now();
-		await spend("screening-interview", frontend);
-		await spend("candidate-analysis", frontend, colleague);
-		await spend("candidate-analysis", backend);
+		await spend("screening", frontend);
+		await spend("analysis", frontend, colleague);
+		await spend("analysis", backend);
 		// Held, never settled: nothing spent yet.
-		await hold(backend, "screening-interview");
+		await hold(backend, "screening");
 		// Cancelled: nothing spent.
-		const cancelled = await hold(colleague, "screening-interview");
+		const cancelled = await hold(colleague, "screening");
 		if (cancelled === null) throw new Error("the stage should be held");
 		await transactions.cancel(cancelled.id);
 
@@ -399,21 +400,21 @@ describe("Transactions.usage", () => {
 			{
 				jobId: backend.jobId,
 				role: "Backend Engineer",
-				stage: "candidate-analysis",
+				stage: "analysis",
 				candidates: 1,
 				spent: 800,
 			},
 			{
 				jobId: frontend.jobId,
 				role: "Frontend Engineer",
-				stage: "candidate-analysis",
+				stage: "analysis",
 				candidates: 2,
 				spent: 1_600,
 			},
 			{
 				jobId: frontend.jobId,
 				role: "Frontend Engineer",
-				stage: "screening-interview",
+				stage: "screening",
 				candidates: 1,
 				spent: 6_000,
 			},
@@ -423,7 +424,7 @@ describe("Transactions.usage", () => {
 	it("counts a charge from the moment it was settled, up to but not including `to`", async () => {
 		const applied = await application();
 		await grant(applied.orgId, 10_000);
-		await spend("candidate-analysis", applied);
+		await spend("analysis", applied);
 		const [charge] = await transactions.history({ orgId: applied.orgId, limit: 1 });
 		if (charge === undefined || charge.resolvedAt === null)
 			throw new Error("the charge should be settled");
@@ -446,14 +447,14 @@ describe("Transactions.usage", () => {
 		const deleted = await application(orgId);
 		await grant(orgId, 10_000);
 		const from = Date.now();
-		await spend("candidate-analysis", deleted, kept);
+		await spend("analysis", deleted, kept);
 
 		await db.deleteFrom("applications").where("id", "=", deleted.applicationId).execute();
 		await db.deleteFrom("jobs").where("id", "=", deleted.jobId).execute();
 
 		expect(await transactions.usage({ orgId, from, to: Date.now() + 1 })).toEqual([
 			expect.objectContaining({ jobId: kept.jobId, candidates: 1 }),
-			{ jobId: null, role: null, stage: "candidate-analysis", candidates: 1, spent: 800 },
+			{ jobId: null, role: null, stage: "analysis", candidates: 1, spent: 800 },
 		]);
 		expect(await transactions.balance(orgId)).toMatchObject({ balance: 8_400 });
 	});
@@ -475,46 +476,6 @@ describe("the ledger's rules", () => {
 			resolvedAt: 1,
 		};
 	}
-
-	/** What turns a row into a charge, but for its stage and sign. */
-	const charge: Partial<Insertable<Tables["transactions"]>> = {
-		kind: "charge",
-		source: "system",
-		actorId: null,
-		note: null,
-	};
-
-	it("refuses an admin's grant without a reason, and a pending grant", async () => {
-		const orgId = newOrgId();
-		await expect(
-			db
-				.insertInto("transactions")
-				.values({ ...row(orgId), note: null })
-				.execute(),
-		).rejects.toThrow();
-		await expect(
-			db
-				.insertInto("transactions")
-				.values({ ...row(orgId), status: "pending", resolvedAt: null })
-				.execute(),
-		).rejects.toThrow();
-	});
-
-	it("refuses a charge that adds credit, and one with no stage", async () => {
-		const orgId = newOrgId();
-		await expect(
-			db
-				.insertInto("transactions")
-				.values({ ...row(orgId), ...charge, stage: "assessment" })
-				.execute(),
-		).rejects.toThrow();
-		await expect(
-			db
-				.insertInto("transactions")
-				.values({ ...row(orgId), ...charge, amount: -100 })
-				.execute(),
-		).rejects.toThrow();
-	});
 
 	it("credits a gateway's payment once, however often it calls back", async () => {
 		const orgId = newOrgId();

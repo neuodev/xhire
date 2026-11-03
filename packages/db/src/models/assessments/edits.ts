@@ -6,7 +6,7 @@
  * edit racing another job's change writes nothing.
  */
 
-import type { UserId } from "@xhire/common";
+import { type AssessmentId, newAssessmentId, type UserId } from "@xhire/common";
 import type { Compilable, Expression, SqlBool } from "kysely";
 
 import { db, expr } from "@/db";
@@ -38,7 +38,7 @@ const CONTENT = [
  * Whether the draft may change this assessment in place: the draft uses it, it is the
  * organization's own, and no other job uses it.
  */
-function editable(scope: JobScope, assessmentId: string): Expression<SqlBool> {
+function editable(scope: JobScope, assessmentId: AssessmentId): Expression<SqlBool> {
 	return expr.and([
 		expr.exists(draftUsing(scope, "assessmentId", assessmentId)),
 		expr.exists(
@@ -67,9 +67,9 @@ export function copyAssessment({
 }: {
 	scope: JobScope;
 	createdBy: UserId;
-	source: string;
-	basedOn: string | null;
-	id: string;
+	source: AssessmentId;
+	basedOn: AssessmentId | null;
+	id: AssessmentId;
 	now: number;
 }): Compilable {
 	return db
@@ -106,7 +106,7 @@ function copyOf({
 }: {
 	edit: Edit;
 	source: Assessment;
-	id: string;
+	id: AssessmentId;
 	now: number;
 }): Compilable[] {
 	const basedOn = source.kind === "curated" ? source.id : source.basedOn;
@@ -140,11 +140,11 @@ export async function editBatch({
 	edit: Edit;
 	patch: AssessmentPatch;
 	source: Assessment;
-}): Promise<EditBatch> {
+}): Promise<EditBatch<AssessmentId>> {
 	const shared =
 		(await othersUsing(edit, "assessmentId", source.id).executeTakeFirst()) !== undefined;
 	const copy = source.kind === "curated" || shared;
-	const target = copy ? crypto.randomUUID() : source.id;
+	const target = copy ? newAssessmentId() : source.id;
 	const now = Date.now();
 	const update = db
 		.updateTable("assessments")

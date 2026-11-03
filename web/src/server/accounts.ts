@@ -1,7 +1,16 @@
 "use server";
 
 import { auth, clerkClient, type OrganizationMembership, type User } from "@clerk/nextjs/server";
-import { asUserId, cached, type RetryPolicy, route, safeRetry } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	asUserId,
+	cached,
+	JobIdSchema,
+	type RetryPolicy,
+	route,
+	safeRetry,
+} from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -164,7 +173,6 @@ function emailOf(user: User): string {
 export async function signInUrl(accountId: string): Promise<string> {
 	if (!isDev()) throw new Error("Switching accounts is for development only");
 	const userId = asUserId(accountId);
-	if (userId === null) throw new Error(`Unexpected Clerk user ID: ${accountId}`);
 
 	const orgId = await firstOrganization(userId);
 	const token = await signInToken({ userId, ...(orgId === null ? {} : { orgId }) });
@@ -172,7 +180,10 @@ export async function signInUrl(accountId: string): Promise<string> {
 }
 
 /** The application the recruiter is looking at: the job, and the application to it. */
-const ApplicationSchema = z.strictObject({ jobId: z.uuid(), applicationId: z.uuid() });
+const ApplicationSchema = z.strictObject({
+	jobId: JobIdSchema,
+	applicationId: ApplicationIdSchema,
+});
 
 /**
  * Where the browser goes to switch from the recruiter's applicant page to the candidate's own
@@ -182,10 +193,9 @@ const ApplicationSchema = z.strictObject({ jobId: z.uuid(), applicationId: z.uui
  * recruiter's own organization:
  *   /sign-in?__clerk_ticket=eyJhbGciOi…&redirect_url=%2Fc%2Fapplications%2F7b1c…
  */
-export async function candidateSignInUrl(application: {
-	jobId: string;
-	applicationId: string;
-}): Promise<string> {
+export async function candidateSignInUrl(
+	application: z.input<typeof ApplicationSchema>,
+): Promise<string> {
 	if (!isDev()) throw new Error("Switching accounts is for development only");
 	const { jobId, applicationId } = ApplicationSchema.parse(application);
 	const { orgId } = await requireRecruiter();
@@ -206,9 +216,9 @@ export async function candidateSignInUrl(application: {
  * as where <SignIn /> goes once it has traded the token. Only the candidate's own application:
  *   /sign-in?__clerk_ticket=eyJhbGciOi…&redirect_url=%2Fr%2Fjobs%2F4e2a…%2Fapplicants%2F7b1c…
  */
-export async function recruiterSignInUrl(applicationId: string): Promise<string> {
+export async function recruiterSignInUrl(applicationId: ApplicationId): Promise<string> {
 	if (!isDev()) throw new Error("Switching accounts is for development only");
-	const id = z.uuid().parse(applicationId);
+	const id = ApplicationIdSchema.parse(applicationId);
 	const { userId } = await requireCandidate();
 	const application = await models.applications.view(userId, id);
 	if (application === null) throw new Error("No such application of the candidate's");

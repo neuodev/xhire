@@ -1,4 +1,5 @@
 import { newOrgId, newUserId } from "@test/fixtures";
+import { newSkillId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
@@ -148,7 +149,7 @@ describe("Skills.get", () => {
 
 		expect(await skills.get(orgId, own.id)).toEqual(own);
 		expect(await skills.get(orgId, theirs.id)).toBeNull();
-		expect(await skills.get(orgId, crypto.randomUUID())).toBeNull();
+		expect(await skills.get(orgId, newSkillId())).toBeNull();
 	});
 
 	it("returns a catalogue skill to a candidate, never an organization's own", async () => {

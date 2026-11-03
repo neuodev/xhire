@@ -1,4 +1,5 @@
 import { newOrgId, newSha256, newUserId } from "@test/fixtures";
+import { newSkillId, type SkillId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
@@ -49,7 +50,7 @@ function newCv() {
 }
 
 /** Onboards the candidate in Arabic, with the skills given. */
-async function onboarded(userId: ReturnType<typeof newUserId>, skillIds: string[] = []) {
+async function onboarded(userId: ReturnType<typeof newUserId>, skillIds: SkillId[] = []) {
 	return candidates.onboard({
 		userId,
 		profile: await profile(),
@@ -172,13 +173,15 @@ describe("Candidates.onboard", () => {
 		await expect(onboard({ profile: { ...values, phone: "0100" } })).rejects.toThrow();
 		// @ts-expect-error a language we do not speak
 		await expect(onboard({ locale: "fr" })).rejects.toThrow();
+		// @ts-expect-error A bad id, which the model must refuse however it was called.
 		await expect(onboard({ profile: { ...values, locationId: "maadi" } })).rejects.toThrow();
 		// 51 years is more than a career; half a year is not a whole one.
 		await expect(onboard({ profile: { ...values, experienceYears: 51 } })).rejects.toThrow();
 		await expect(onboard({ profile: { ...values, experienceYears: 0.5 } })).rejects.toThrow();
+		// @ts-expect-error A bad id, which the model must refuse however it was called.
 		await expect(onboard({ skillIds: ["react"] })).rejects.toThrow();
 		await expect(
-			onboard({ skillIds: Array.from({ length: 31 }, () => crypto.randomUUID()) }),
+			onboard({ skillIds: Array.from({ length: 31 }, () => newSkillId()) }),
 		).rejects.toThrow();
 		await expect(onboard({ cv: { ...newCv(), size: 0 } })).rejects.toThrow();
 		await expect(onboard({ cv: { ...newCv(), sha256: "x" } })).rejects.toThrow();
@@ -250,7 +253,7 @@ describe("Candidates.setSkills", () => {
 		await onboarded(userId);
 		const own = await skills.add(newOrgId(), "Zamalek internal tooling");
 
-		await candidates.setSkills(userId, [own.id, crypto.randomUUID(), go.id]);
+		await candidates.setSkills(userId, [own.id, newSkillId(), go.id]);
 
 		// Go keeps the place it was given: positions only order the list.
 		expect(await skillIds(userId)).toEqual([go.id]);

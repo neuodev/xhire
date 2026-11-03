@@ -1,5 +1,5 @@
 import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
-import type { OrgId } from "@xhire/common";
+import { type AssessmentId, newSkillId, type OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Assessments } from "@/models/assessments";
@@ -9,21 +9,21 @@ import type { NewCuratedAssessment } from "@/schemas/assessments";
 const assessments = new Assessments();
 
 /** One of ours, published, a hard backend one unless changed; its id. */
-async function curated(fields: Partial<NewCuratedAssessment> = {}): Promise<string> {
+async function curated(fields: Partial<NewCuratedAssessment> = {}): Promise<AssessmentId> {
 	const assessment = { ...newCuratedAssessment(), ...fields };
 	await assessments.curated.add([assessment]);
 	return assessment.id;
 }
 
 /** A company's own, made from scratch with this title, so no tags or difficulty yet; its id. */
-async function own(orgId: OrgId, title: string): Promise<string> {
+async function own(orgId: OrgId, title: string): Promise<AssessmentId> {
 	return (await assessments.create({ orgId, createdBy: newUserId(), title, focus: title })).id;
 }
 
 /** A job with this role and seniority, asking for skills with these English names. */
 function job(role: string | null, seniority: JobTerms["seniority"], skills: string[] = []) {
 	const chosen = skills.map((en) => ({
-		id: crypto.randomUUID(),
+		id: newSkillId(),
 		name: { ar: null, en },
 		iconUrl: null,
 	}));

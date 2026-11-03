@@ -11,6 +11,7 @@
  */
 
 import { useAuth } from "@clerk/nextjs";
+import type { ApplicationId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
 import { useCommand } from "@/components/dev/commands";
@@ -22,8 +23,8 @@ import { candidateSignInUrl, recruiterSignInUrl } from "@/server/accounts";
  * application, the candidate's the application alone.
  */
 type Side =
-	| { side: "recruiter"; jobId: string; applicationId: string }
-	| { side: "candidate"; applicationId: string };
+	| { side: "recruiter"; jobId: string; applicationId: ApplicationId }
+	| { side: "candidate"; applicationId: ApplicationId };
 
 /** The command switching to the other side, registered while the page is open; nothing in production. */
 export function SideCommand({ target }: { target: Side }) {

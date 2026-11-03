@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import type { OrgId } from "@xhire/common";
+import type { ApplicationId, JobId, OrgId } from "@xhire/common";
 import type { ApplicationFullState } from "@xhire/db/node";
 import { models, skillLabel } from "@xhire/db/node";
 
@@ -7,10 +7,10 @@ import type { JobBrief } from "@/screening/job";
 
 /** What screening reads of an application: the job it is to, and what the candidate gave us. */
 export type Applicant = {
-	applicationId: string;
+	applicationId: ApplicationId;
 	/** The organisation hiring, which what screening spends is charged to, and its job. */
 	orgId: OrgId;
-	jobId: string;
+	jobId: JobId;
 	brief: JobBrief;
 	/** Their LinkedIn username, the slug of linkedin.com/in/<username>; null when they gave none. */
 	linkedin: string | null;
@@ -28,7 +28,7 @@ export type Applicant = {
  * more. A CV the candidate has since removed from their list is still read: it is the one they
  * applied with.
  */
-export async function loadApplication(applicationId: string): Promise<Applicant> {
+export async function loadApplication(applicationId: ApplicationId): Promise<Applicant> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
@@ -67,7 +67,9 @@ export async function loadApplication(applicationId: string): Promise<Applicant>
  * (workflows/application/rebuild.ts). An unknown application fails without retry: there is nothing
  * for the run to do, and reading again finds nothing more.
  */
-export async function readApplicationDbState(applicationId: string): Promise<ApplicationFullState> {
+export async function readApplicationDbState(
+	applicationId: ApplicationId,
+): Promise<ApplicationFullState> {
 	const dbState = await models.applications.getFullState(applicationId);
 	if (dbState === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");

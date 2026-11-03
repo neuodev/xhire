@@ -1,4 +1,4 @@
-import { type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
+import { newAssessmentId, type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 
 import type { NewCuratedAssessment } from "@/schemas/assessments";
 import type { NewQuestion } from "@/schemas/questions";
@@ -51,7 +51,7 @@ export function newQuestion(changes: Partial<NewQuestion> = {}): NewQuestion {
 
 /** A curated assessment to index, with a fresh id and folder. */
 export function newCuratedAssessment(): NewCuratedAssessment {
-	const id = crypto.randomUUID();
+	const id = newAssessmentId();
 	return {
 		id,
 		slug: `prepaid-wallet-metering-api-${id}`,

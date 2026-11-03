@@ -1,4 +1,5 @@
 import {
+	type ApplicationId,
 	prompt,
 	render,
 	SCREENING_MINUTES,
@@ -242,7 +243,7 @@ function buildPlanValues(sections: readonly InterviewSection[]) {
 }
 
 /** The job the application is for, with everything it is drafted from. */
-async function readAppliedJob(applicationId: string): Promise<JobDetails> {
+async function readAppliedJob(applicationId: ApplicationId): Promise<JobDetails> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
 	const applied = await models.jobs.byId(application.jobId);

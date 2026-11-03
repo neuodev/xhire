@@ -1,10 +1,10 @@
-import type { OrgId } from "@xhire/common";
+import { AssessmentIdSchema, type JobId, type OrgId } from "@xhire/common";
 import { type JobTerms, models } from "@xhire/db/node";
 import { type Assessment, type AssessmentPatch, AssessmentPatchSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { changesOf, editedTexts, editsInput, type TextField } from "@/agent/tools/edits";
-import { assessmentView, JobId, NO_SUCH_JOB, NOT_A_DRAFT, savedJob } from "@/agent/tools/jobs";
+import { assessmentView, JobIdInput, NO_SUCH_JOB, NOT_A_DRAFT, savedJob } from "@/agent/tools/jobs";
 import { AfterInput } from "@/agent/tools/pages";
 import { ToolError, tool } from "@/agent/tools/tool";
 
@@ -31,7 +31,7 @@ export const findAssessments = tool({
 	name: "find-assessments",
 	description: `Find assessments for a draft in the library: ours, and the company's own. Without a query, the few that fit the job best, from its role, seniority and skills, best first; with one, those whose title, focus, category or tags hold every word of it. A page of ${SEARCH_LIMIT} at most, and the cursor of the next page, null after the last.`,
 	input: z.strictObject({
-		jobId: JobId,
+		jobId: JobIdInput,
 		query: z.string().trim().min(1).optional().describe('Words to search for: "rate limiter".'),
 		after: AfterInput,
 	}),
@@ -70,7 +70,7 @@ export const chooseAssessment = tool({
 	name: "choose-assessment",
 	description:
 		"Choose an assessment from find-assessments for a draft, in place of any it has. Only drafts can change.",
-	input: z.strictObject({ jobId: JobId, assessmentId: z.uuid() }),
+	input: z.strictObject({ jobId: JobIdInput, assessmentId: AssessmentIdSchema }),
 	async run({ session }, { jobId, assessmentId }) {
 		if ((await models.assessments.get(session.orgId, assessmentId)) === null)
 			throw new ToolError("No such assessment; find one with find-assessments.");
@@ -91,7 +91,7 @@ const ASSESSMENT_TEXT_FIELDS: Record<(typeof ASSESSMENT_TEXTS)[number], TextFiel
 
 /** edit-assessment's input: the fields it sets, its title and brief sent whole or as edits. */
 const EditInput = z.strictObject({
-	jobId: JobId,
+	jobId: JobIdInput,
 	title: shape.title.describe("The title, whole."),
 	instructions: shape.instructions.describe(
 		"The whole brief candidates read, in Markdown, only to rewrite it; for anything less, send edits.",
@@ -106,7 +106,7 @@ const EditInput = z.strictObject({
 });
 
 /** The assessment the draft uses, whole; a ToolError when it has none to edit. */
-async function assessmentOfDraft(orgId: OrgId, jobId: string): Promise<Assessment> {
+async function assessmentOfDraft(orgId: OrgId, jobId: JobId): Promise<Assessment> {
 	const job = await models.jobs.get(orgId, jobId);
 	if (job === null || job.assessmentId === null) throw new ToolError(NO_ASSESSMENT);
 	const assessment = await models.assessments.get(orgId, job.assessmentId);

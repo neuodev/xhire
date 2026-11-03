@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import type { FileText } from "@/github/repository";
 import type * as Attempts from "@/interview/attempts";
-import { MAX_QUESTION_MINUTES } from "@/interview/plan";
+import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/plan";
 
 /**
  * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
@@ -294,19 +294,19 @@ function findAnchorProblem({
 
 /**
  * The call's sections and questions as D1 keeps them (interview_sections, interview_questions), in
- * the order the call holds them, each anchor read into the lines the editor highlights. `id` names
- * each row, with the workflow's uuid4, so a retried write writes the same rows.
+ * the order the call holds them, each anchor read into the lines the editor highlights. `ids` names
+ * each row, so a retried write writes the same rows.
  *
  *   a question anchored at src/limiter.ts:42-67
  *   → { id, position: 0, code: { path: "src/limiter.ts", from: 42, to: 67 }, truth: "…", … }
  */
-export function buildCallSections(plan: Plan, id: () => string): NewInterviewSection[] {
+export function buildCallSections(plan: Plan, ids: CallIds): NewInterviewSection[] {
 	return PLANNED_SECTIONS.map((name, position) => ({
-		id: id(),
+		id: ids.section(),
 		name,
 		position,
 		questions: plan.sections[name].questions.map((question, questionPosition) => ({
-			id: id(),
+			id: ids.question(),
 			position: questionPosition,
 			question: question.question,
 			priority: question.priority,

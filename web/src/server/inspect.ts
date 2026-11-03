@@ -1,6 +1,14 @@
 "use server";
 
-import { INTERVIEW_KINDS, type InterviewKind, type Stage, safe, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	INTERVIEW_KINDS,
+	type InterviewId,
+	type InterviewKind,
+	type Stage,
+	safe,
+	storage,
+} from "@xhire/common";
 import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
@@ -245,8 +253,8 @@ function planFolders({
 	applicationId,
 	interview,
 }: {
-	applicationId: string;
-	interview: { id: string } | null;
+	applicationId: ApplicationId;
+	interview: { id: InterviewId } | null;
 }): string[] {
 	if (interview === null) return [];
 	return [
@@ -284,7 +292,7 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
  * each with its request, transcript and recordings (agents/src/archive.ts). listGroups reads
  * them in this order.
  */
-function folders(applicationId: string): string[] {
+function folders(applicationId: ApplicationId): string[] {
 	return [
 		storage.prompts.folder(applicationId),
 		storage.plans.root(applicationId),
@@ -303,7 +311,7 @@ function folders(applicationId: string): string[] {
  *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt
  */
-function screenedFolders(applicationId: string): string[] {
+function screenedFolders(applicationId: ApplicationId): string[] {
 	return [
 		storage.prompts.interviews(applicationId),
 		storage.plans.root(applicationId),
@@ -319,7 +327,7 @@ function screenedFolders(applicationId: string): string[] {
  *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt, assessment.schema.json, assessment.json, …
  */
-function assessmentFolders(applicationId: string): string[] {
+function assessmentFolders(applicationId: ApplicationId): string[] {
 	return [storage.assessment.folder(applicationId), storage.prompts.assessment(applicationId)];
 }
 
@@ -339,7 +347,10 @@ function fileUrl(key: string): string {
  * the assessment's submission and its evaluation, then what it cost (model usage) and what it was
  * charged (transactions). A part not there yet is left out.
  */
-async function readRecords(applicationId: string, applicant: unknown): Promise<InspectedRecord[]> {
+async function readRecords(
+	applicationId: ApplicationId,
+	applicant: unknown,
+): Promise<InspectedRecord[]> {
 	const [
 		application,
 		linkedin,
@@ -378,7 +389,7 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 			.filter((interview) => interview !== null)
 			.map((interview) => ({
 				id: `interview/${interview.kind}`,
-				section: INTERVIEW_STAGES[interview.kind],
+				section: interview.kind,
 				value: interview.value,
 			})),
 		...[submission]
@@ -398,19 +409,13 @@ async function readRecords(applicationId: string, applicant: unknown): Promise<I
 }
 
 /** The stage what screening scraped and judged belongs to. */
-const ANALYSIS: Section = "candidate-analysis";
+const ANALYSIS: Section = "analysis";
 
 /** The stage the assessment's submission, evaluation and files belong to. */
 const ASSESSMENT: Section = "assessment";
 
-/** The stage each kind of interview is. */
-const INTERVIEW_STAGES = {
-	screening: "screening-interview",
-	technical: "technical-interview",
-} as const satisfies Record<InterviewKind, Stage>;
-
 /** An interview of the kind, with its sections and notes; null before it was invited to. */
-async function readInterview(applicationId: string, kind: (typeof INTERVIEW_KINDS)[number]) {
+async function readInterview(applicationId: ApplicationId, kind: (typeof INTERVIEW_KINDS)[number]) {
 	const interview = await models.interviews.ofApplication({ applicationId, kind });
 	if (interview === null) return null;
 	const [sections, notes] = await Promise.all([
@@ -432,7 +437,7 @@ const EGRESS_MANIFEST = /\/EG_[^/]+\.json$/u;
  * Every file in the application's folders but Egress's manifests, listed by the entry it goes
  * under in the inspector's side list, the files of one entry together, in name order.
  */
-async function listGroups(applicationId: string): Promise<FileGroup[]> {
+async function listGroups(applicationId: ApplicationId): Promise<FileGroup[]> {
 	const [[prompts, plans, own], kinds] = await Promise.all([
 		Promise.all(folders(applicationId).map((folder) => listAll(folder))),
 		interviewKinds(applicationId),
@@ -475,7 +480,7 @@ function fileOrder(a: InspectedFile, b: InspectedFile): number {
 }
 
 /** The kind of each of the application's interviews, by its id: 5e1a… → screening. */
-async function interviewKinds(applicationId: string): Promise<Map<string, InterviewKind>> {
+async function interviewKinds(applicationId: ApplicationId): Promise<Map<string, InterviewKind>> {
 	const interviews = await Promise.all(
 		INTERVIEW_KINDS.map((kind) => models.interviews.ofApplication({ applicationId, kind })),
 	);
@@ -497,12 +502,12 @@ const ASSESSMENT_ENTRY = /^assessment(-|\/|$)/u;
  * evaluation under the assessment, an interview's plan by the interview's kind, its calls by
  * theirs, anything else candidate analysis's prompts. A plan of an interview no longer there, or
  * calls of no kind we hold, are listed under the application.
- *   github/pick                                   → candidate-analysis
+ *   github/pick                                   → analysis
  *   assessment, assessment-attempt-2              → assessment
  *   assessment/repo.bundle                        → assessment
- *   interviews/5e1a/plan, 5e1a the screening one  → screening-interview
+ *   interviews/5e1a/plan, 5e1a the screening one  → screening
  *   interviews/9f9f/plan, no such interview       → application
- *   calls/technical                               → technical-interview
+ *   calls/technical                               → technical
  */
 function sectionOf(name: string, kinds: Map<string, InterviewKind>): Section {
 	if (ASSESSMENT_ENTRY.test(name)) return ASSESSMENT;
@@ -512,14 +517,14 @@ function sectionOf(name: string, kinds: Map<string, InterviewKind>): Section {
 	if (folder !== "interviews") return ANALYSIS;
 	const kind = kinds.get(interview);
 	if (kind === undefined) return "application";
-	return INTERVIEW_STAGES[kind];
+	return kind;
 }
 
 /** The section an interview's calls are listed under, by its kind; the application's for another. */
 function callsSection(kind: string): Section {
 	const named = z.enum(INTERVIEW_KINDS).safeParse(kind);
 	if (!named.success) return "application";
-	return INTERVIEW_STAGES[named.data];
+	return named.data;
 }
 
 /** A file, and the entry of the side list it goes under. */
@@ -531,7 +536,7 @@ type Entry = { object: R2Object; name: string };
  *   prompts/7d3d/github/pick.txt           → github/pick
  *   prompts/7d3d/github/pick.schema.json   → github/pick
  */
-function promptEntry(object: R2Object, applicationId: string): Entry {
+function promptEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	return { object, name: nameOf(object.key, storage.prompts.folder(applicationId)) };
 }
 
@@ -540,7 +545,7 @@ function promptEntry(object: R2Object, applicationId: string): Entry {
  *   interviews/7d3d/5e1a/plan.json         → interviews/5e1a/plan
  *   prompts/7d3d/interviews/5e1a/plan.txt  → interviews/5e1a/plan (promptEntry)
  */
-function planEntry(object: R2Object, applicationId: string): Entry {
+function planEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	return { object, name: `interviews/${nameOf(object.key, storage.plans.root(applicationId))}` };
 }
 
@@ -548,7 +553,7 @@ function planEntry(object: R2Object, applicationId: string): Entry {
  * A file of the application's own folder: one of the assessment's archive, each under its own
  * entry, as they are not one request's; any other, a call's, under its interview.
  */
-function ownEntry(object: R2Object, applicationId: string): Entry {
+function ownEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	if (object.key.startsWith(storage.assessment.folder(applicationId)))
 		return archiveEntry(object, applicationId);
 	return callEntry(object);
@@ -559,7 +564,7 @@ function ownEntry(object: R2Object, applicationId: string): Entry {
  *   applications/7d3d/assessment/repo.bundle  → assessment/repo.bundle
  *   applications/7d3d/assessment/issues.json  → assessment/issues
  */
-function archiveEntry(object: R2Object, applicationId: string): Entry {
+function archiveEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	return {
 		object,
 		name: `assessment/${nameOf(object.key, storage.assessment.folder(applicationId))}`,

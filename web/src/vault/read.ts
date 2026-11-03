@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asUserId, type UserId } from "@xhire/common";
+import { isUserId, type UserId } from "@xhire/common";
 import {
 	models,
 	type VaultAccess,
@@ -128,6 +128,6 @@ async function formerMembers(userIds: UserId[]): Promise<Map<string, Person>> {
 
 /** An id as a user id; null for a null, or anything Clerk would not have made. */
 function userIdOf(id: string | null): UserId | null {
-	if (id === null) return null;
-	return asUserId(id);
+	if (id === null || !isUserId(id)) return null;
+	return id;
 }

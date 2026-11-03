@@ -1,6 +1,7 @@
 import { llm, log } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
+	type ApplicationId,
 	check,
 	type FailedCheck,
 	failedChecks,
@@ -9,8 +10,12 @@ import {
 	INTERVIEW_END_REASONS,
 	INTERVIEW_TOPIC,
 	type InterviewEndReason,
+	type InterviewId,
+	type InterviewQuestionId,
+	InterviewQuestionIdSchema,
 	type InterviewUpdate,
 	interviewProgress,
+	newNoteId,
 	type QuestionStatus,
 	type RepositoryHighlight,
 	type RetryPolicy,
@@ -49,9 +54,9 @@ import { workflows } from "@/workflows";
 /** The interview the call holds, the room the candidate's call is in, and the call's clock. */
 export type InterviewScope = {
 	/** The application the interview belongs to. */
-	applicationId: string;
+	applicationId: ApplicationId;
 	/** The interview the call holds. */
-	interviewId: string;
+	interviewId: InterviewId;
 	/** The room the candidate's call is in. */
 	room: Room;
 	/** The call's clock. */
@@ -66,7 +71,7 @@ export type InterviewScope = {
 /** Naming a question. */
 const QuestionInput = z.strictObject({
 	/** The question, one of the plan's. */
-	questionId: z.uuid().describe("The question's id, as the plan gives it."),
+	questionId: InterviewQuestionIdSchema.describe("The question's id, as the plan gives it."),
 });
 
 /** Finishing a question, in ARQ's order: recap, evidence, the decision, then the check. */
@@ -114,10 +119,9 @@ const NoteInput = z.strictObject({
 		.min(1)
 		.describe("The note, in one or two sentences of English, for whoever judges the call."),
 	/** The question it is about; null for the whole interview. */
-	questionId: z
-		.uuid()
-		.nullable()
-		.describe("The question it is about, as the plan gives it; null for the interview as a whole."),
+	questionId: InterviewQuestionIdSchema.nullable().describe(
+		"The question it is about, as the plan gives it; null for the interview as a whole.",
+	),
 });
 
 /** Ending the interview. */
@@ -151,7 +155,7 @@ export function listQuestions(sections: readonly InterviewSection[]): InterviewQ
 }
 
 /** The interview's question; an error the model reads when it is not one of the interview's. */
-function findQuestion(sections: readonly InterviewSection[], questionId: string) {
+function findQuestion(sections: readonly InterviewSection[], questionId: InterviewQuestionId) {
 	const question = listQuestions(sections).find(({ id }) => id === questionId);
 	if (question === undefined)
 		throw new llm.ToolError("No such question in this interview: use an id from the plan.");
@@ -183,7 +187,7 @@ function hasHadItsMinutes(question: InterviewQuestion, now: number): boolean {
  */
 function findStartRefusal(
 	sections: readonly InterviewSection[],
-	questionId: string,
+	questionId: InterviewQuestionId,
 ): string | null {
 	const questions = listQuestions(sections);
 	const position = questions.findIndex(({ id }) => id === questionId);
@@ -348,7 +352,7 @@ async function tellCallInterviewEnd(end: InterviewEnd): Promise<void> {
  */
 async function confirmMarked(
 	{ interviewId, room }: InterviewScope,
-	{ questionId, wanted }: { questionId: string; wanted: QuestionStatus },
+	{ questionId, wanted }: { questionId: InterviewQuestionId; wanted: QuestionStatus },
 ): Promise<{ status: QuestionStatus }> {
 	const sections = await models.interviews.sections(interviewId);
 	const question = findQuestion(sections, questionId);
@@ -416,7 +420,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 			parameters: NoteInput,
 			execute: async ({ text, questionId }) => {
 				await models.interviews.addNote({
-					id: crypto.randomUUID(),
+					id: newNoteId(),
 					interviewId,
 					questionId,
 					text,

@@ -19,24 +19,21 @@ describe("STAGE_PRICES", () => {
 describe("stagePriceList", () => {
 	it("lists every stage's price in pounds, in order", () => {
 		expect(stagePriceList()).toBe(
-			"candidate-analysis 8 EGP, screening-interview 60 EGP, assessment 12 EGP, technical-interview 220 EGP",
+			"analysis 8 EGP, screening 60 EGP, assessment 12 EGP, technical 220 EGP",
 		);
 	});
 });
 
 describe("mergeCaps", () => {
 	const saved: StageCaps = {
-		"candidate-analysis": null,
-		"screening-interview": null,
+		analysis: null,
+		screening: null,
 		assessment: 15,
-		"technical-interview": null,
+		technical: null,
 	};
 
 	it("takes the caps sent, keeping the stages left out", () => {
-		expect(mergeCaps(saved, { "candidate-analysis": 100 })).toEqual({
-			...saved,
-			"candidate-analysis": 100,
-		});
+		expect(mergeCaps(saved, { analysis: 100 })).toEqual({ ...saved, analysis: 100 });
 	});
 
 	it("lifts a stage's cap sent as null", () => {

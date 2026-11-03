@@ -4,19 +4,26 @@
  * models/questions/edits.ts).
  */
 
-import type { OrgId, UserId } from "@xhire/common";
+import type { AssessmentId, JobId, OrgId, QuestionId, UserId } from "@xhire/common";
 import type { Compilable } from "kysely";
 
 import { batch, db } from "@/db";
 
 /** An organization's job, by id. */
-export type JobScope = { orgId: OrgId; jobId: string };
+export type JobScope = { orgId: OrgId; jobId: JobId };
 
 /** An edit to what an organization's draft links, made by one of its recruiters. */
 export type DraftEdit<Patch> = JobScope & { createdBy: UserId; patch: Patch };
 
+/** A row a draft links: an assessment or a question. */
+type LinkedId = AssessmentId | QuestionId;
+
 /** An edit's batch: the row it edits, its statements, and the one whose change says it did. */
-export type EditBatch = { target: string; queries: Compilable[]; update: Compilable };
+export type EditBatch<Id extends LinkedId = LinkedId> = {
+	target: Id;
+	queries: Compilable[];
+	update: Compilable;
+};
 
 /** The column a job links a row by: its assessment's, or its question's. */
 type Link = "assessmentId" | "questionId";
@@ -25,7 +32,7 @@ type Link = "assessmentId" | "questionId";
 const EDIT_ATTEMPTS = 2;
 
 /** The organization's draft with this id, while it links this row. */
-export function draftUsing({ orgId, jobId }: JobScope, link: Link, id: string) {
+export function draftUsing({ orgId, jobId }: JobScope, link: Link, id: LinkedId) {
 	return db
 		.selectFrom("jobs")
 		.select("id")
@@ -36,7 +43,7 @@ export function draftUsing({ orgId, jobId }: JobScope, link: Link, id: string) {
 }
 
 /** The jobs other than the draft linking this row, drafts and published alike. */
-export function othersUsing({ jobId }: JobScope, link: Link, id: string) {
+export function othersUsing({ jobId }: JobScope, link: Link, id: LinkedId) {
 	return db.selectFrom("jobs").select("id").where(link, "=", id).where("id", "<>", jobId);
 }
 
@@ -46,7 +53,7 @@ export function othersUsing({ jobId }: JobScope, link: Link, id: string) {
  * runs again against what it then finds. The source as it is when the patch is empty; null for no
  * source, or a draft that kept changing.
  */
-export async function editDraft<Row>({
+export async function editDraft<Row, Id extends LinkedId>({
 	empty,
 	source,
 	batchOver,
@@ -54,8 +61,8 @@ export async function editDraft<Row>({
 }: {
 	empty: boolean;
 	source(): Promise<Row | null>;
-	batchOver(row: Row): Promise<EditBatch>;
-	get(id: string): Promise<Row | null>;
+	batchOver(row: Row): Promise<EditBatch<Id>>;
+	get(id: Id): Promise<Row | null>;
 }): Promise<Row | null> {
 	for (let attempt = 0; attempt < EDIT_ATTEMPTS; attempt++) {
 		const row = await source();

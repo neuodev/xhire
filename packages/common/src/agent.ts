@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { type ApplicationId, ApplicationIdSchema, InterviewIdSchema } from "@/ids";
 import { VoiceSetupSchema } from "@/voice";
 
 /**
@@ -51,12 +52,12 @@ export type Localized<T> = Record<Locale, T>;
 function callShape<const T extends string>(task: T) {
 	return {
 		task: z.literal(task),
-		applicationId: z.uuid(),
+		applicationId: ApplicationIdSchema,
 		/**
 		 * The interview the call holds; its id is the call's LiveKit room, the same each time the
 		 * candidate joins (web/src/server/livekit.ts).
 		 */
-		interviewId: z.uuid(),
+		interviewId: InterviewIdSchema,
 		/**
 		 * The language the call is held in, from greeting to goodbye: Arabic for every call, as web
 		 * sends it (web/src/server/calls.ts, CALL_LOCALE).
@@ -89,7 +90,7 @@ export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;
 export type AgentTask = AgentMetadata["task"];
 
 /** A voice call with a candidate, about one application, e.g. `screening-interview`. */
-export type CallTask = Extract<AgentMetadata, { applicationId: string }>["task"];
+export type CallTask = Extract<AgentMetadata, { applicationId: ApplicationId }>["task"];
 
 /** One task's metadata: `TaskMetadata<"screening-interview">` has the interview it holds. */
 export type TaskMetadata<T extends AgentTask> = Extract<AgentMetadata, { task: T }>;

@@ -1,7 +1,7 @@
 import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
 import { companyCopy, draftAsking } from "@test/questions";
 import { candidate, graded, ourQuestion, job as publishedJob } from "@test/seed";
-import type { OrgId } from "@xhire/common";
+import { type ApplicationId, type JobId, newJobId, type OrgId, type SkillId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
@@ -80,7 +80,7 @@ async function completeDraft(orgId: OrgId): Promise<Job> {
 }
 
 /** The ids of a job's skills, in order. */
-async function skillIds(jobId: string): Promise<string[]> {
+async function skillIds(jobId: JobId): Promise<SkillId[]> {
 	return (await jobs.skills(jobId)).map((skill) => skill.id);
 }
 
@@ -149,13 +149,13 @@ describe("Jobs.byId", () => {
 		const job = await jobs.create(newOrgId(), newUserId());
 
 		expect(await jobs.byId(job.id)).toEqual(job);
-		expect(await jobs.byId(crypto.randomUUID())).toBeNull();
+		expect(await jobs.byId(newJobId())).toBeNull();
 	});
 });
 
 describe("Jobs.getFullState", () => {
 	/** A fresh candidate's application to this job. */
-	async function applyTo(jobId: string): Promise<string> {
+	async function applyTo(jobId: JobId): Promise<ApplicationId> {
 		const { userId, cv } = await candidate();
 		const salary = { salaryMin: 20000, salaryMax: 30000 };
 		const applied = await applications.apply({ userId, jobId, cvId: cv.id, salary });
@@ -170,17 +170,29 @@ describe("Jobs.getFullState", () => {
 
 		const state = await jobs.getFullState(open.id);
 
-		expect(state?.applicationIds.sort()).toEqual(ids.sort());
+		expect(state?.applications.map(({ applicationId }) => applicationId).sort()).toEqual(
+			ids.sort(),
+		);
+		expect(state?.applications.at(0)).toEqual({
+			applicationId: expect.any(String),
+			jobId: open.id,
+			charges: [],
+			screening: null,
+			technical: null,
+			submission: null,
+			evaluated: false,
+		});
 	});
 
 	it("reads a job with no applications as none", async () => {
 		const open = await publishedJob(newOrgId());
 
-		expect(await jobs.getFullState(open.id)).toEqual({ applicationIds: [] });
+		expect(await jobs.getFullState(open.id)).toEqual({ applications: [] });
 	});
 
 	it("gives null for an unknown job, and refuses an id no uuid", async () => {
-		expect(await jobs.getFullState(crypto.randomUUID())).toBeNull();
+		expect(await jobs.getFullState(newJobId())).toBeNull();
+		// @ts-expect-error A bad id, which the model must refuse however it was called.
 		await expect(jobs.getFullState("nope")).rejects.toThrow();
 	});
 });
@@ -303,7 +315,7 @@ describe("Jobs.listOpen", () => {
 
 describe("Jobs.listOpen with filters", () => {
 	// A complete draft with these changes and skills, published.
-	async function openedWith(patch: JobPatch, skillIds: string[]): Promise<Job> {
+	async function openedWith(patch: JobPatch, skillIds: SkillId[]): Promise<Job> {
 		const orgId = newOrgId();
 		const draft = await completeDraft(orgId);
 		await jobs.update(orgId, draft.id, patch);
@@ -415,6 +427,7 @@ describe("Jobs.listOpen with filters", () => {
 
 	it("rejects filters that do not parse", async () => {
 		const filters = { ...NO_FILTERS, skillIds: ["react"] };
+		// @ts-expect-error A bad id, which the model must refuse however it was called.
 		await expect(jobs.listOpen({ from: null, limit: 1, filters })).rejects.toThrow();
 	});
 });
@@ -423,7 +436,7 @@ describe("Jobs.ensure", () => {
 	it("creates an empty draft with the id on first use, and keeps it after", async () => {
 		const orgId = newOrgId();
 		const createdBy = newUserId();
-		const id = crypto.randomUUID();
+		const id = newJobId();
 
 		expect(await jobs.ensure(orgId, createdBy, id)).toBe(true);
 		await jobs.update(orgId, id, { role: "Designer" });
@@ -822,7 +835,7 @@ describe("Jobs.saveDraft", async () => {
 	}
 
 	// Saves a draft of the organization's job as one of its recruiters.
-	function save(orgId: OrgId, id: string, draft: Draft): Promise<boolean> {
+	function save(orgId: OrgId, id: JobId, draft: Draft): Promise<boolean> {
 		return jobs.saveDraft({ orgId, createdBy: newUserId(), id, draft });
 	}
 
@@ -846,7 +859,7 @@ describe("Jobs.saveDraft", async () => {
 	it("creates the job on its first save", async () => {
 		const orgId = newOrgId();
 		const createdBy = newUserId();
-		const id = crypto.randomUUID();
+		const id = newJobId();
 
 		expect(await jobs.saveDraft({ orgId, createdBy, id, draft: draftOf() })).toBe(true);
 

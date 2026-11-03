@@ -1,4 +1,13 @@
-import { LOCALES, type Locale, type UserId } from "@xhire/common";
+import {
+	LOCALES,
+	type Locale,
+	newPostId,
+	newRevisionId,
+	type PostId,
+	PostIdSchema,
+	type RevisionId,
+	type UserId,
+} from "@xhire/common";
 import {
 	type Compilable,
 	type Expression,
@@ -68,7 +77,7 @@ export class Posts {
 		description: string;
 		userId: UserId;
 	}): Promise<Post | "taken"> {
-		const id = crypto.randomUUID();
+		const id = newPostId();
 		const now = Date.now();
 		const text = PostTextSchema.parse({ ...EMPTY_TEXT, title, description });
 		const [created] = await batch([
@@ -94,8 +103,8 @@ export class Posts {
 	}
 
 	/** The post, with each language's draft; null for an unknown id. */
-	async get(id: string): Promise<Post | null> {
-		const row = await selectPost(z.uuid().parse(id)).executeTakeFirst();
+	async get(id: PostId): Promise<Post | null> {
+		const row = await selectPost(PostIdSchema.parse(id)).executeTakeFirst();
 		if (row === undefined) return null;
 		return withDrafts(row);
 	}
@@ -136,7 +145,7 @@ export class Posts {
 		text,
 		userId,
 	}: {
-		id: string;
+		id: PostId;
 		locale: Locale;
 		text: PostText;
 		userId: UserId;
@@ -160,7 +169,7 @@ export class Posts {
 		locale,
 		userId,
 	}: {
-		id: string;
+		id: PostId;
 		locale: Locale;
 		userId: UserId;
 	}): Promise<Post | null> {
@@ -199,7 +208,7 @@ export class Posts {
 		authors,
 		userId,
 	}: {
-		id: string;
+		id: PostId;
 		authors: string[];
 		userId: UserId;
 	}): Promise<Post | null> {
@@ -226,7 +235,7 @@ export class Posts {
 		slug,
 		userId,
 	}: {
-		id: string;
+		id: PostId;
 		slug: string;
 		userId: UserId;
 	}): Promise<Post | "missing" | "taken"> {
@@ -265,7 +274,7 @@ export class Posts {
 		publishAt,
 		authors,
 	}: {
-		id: string;
+		id: PostId;
 		userId: UserId;
 		publishAt: number | null;
 		authors: PostAuthor[];
@@ -277,7 +286,7 @@ export class Posts {
 		);
 		if (!drafts.every(isPublishable)) return "incomplete";
 
-		const revisionId = crypto.randomUUID();
+		const revisionId = newRevisionId();
 		const now = Date.now();
 		const at = z
 			.number()
@@ -321,7 +330,7 @@ export class Posts {
 	 * Takes the post off the public blog, as the admin, keeping its drafts and revisions; null for
 	 * an unknown post.
 	 */
-	async unpublish({ id, userId }: { id: string; userId: UserId }): Promise<Post | null> {
+	async unpublish({ id, userId }: { id: PostId; userId: UserId }): Promise<Post | null> {
 		const unpublished = await db
 			.updateTable("posts")
 			.set({ revisionId: null, publishAt: null, updatedBy: userId, updatedAt: Date.now() })
@@ -333,7 +342,7 @@ export class Posts {
 	}
 
 	/** Deletes the post, its drafts and its revisions; false for an unknown post. */
-	async remove(id: string): Promise<boolean> {
+	async remove(id: PostId): Promise<boolean> {
 		const removed = await db
 			.deleteFrom("posts")
 			.where("id", "=", id)
@@ -343,7 +352,7 @@ export class Posts {
 	}
 
 	/** Every version the post was published as, the newest first; none for an unknown post. */
-	async revisions(id: string): Promise<PostRevision[]> {
+	async revisions(id: PostId): Promise<PostRevision[]> {
 		const rows = await db
 			.selectFrom("postRevisions")
 			.select([
@@ -372,8 +381,8 @@ export class Posts {
 		revisionId,
 		userId,
 	}: {
-		id: string;
-		revisionId: string;
+		id: PostId;
+		revisionId: RevisionId;
 		userId: UserId;
 	}): Promise<Post | null> {
 		const now = Date.now();
@@ -470,13 +479,13 @@ export class Posts {
 	}
 
 	/** The post, which was just written; throws when it is gone, deleted in the meantime. */
-	private async found(id: string): Promise<Post> {
+	private async found(id: PostId): Promise<Post> {
 		return withDrafts(await selectPost(id).executeTakeFirstOrThrow());
 	}
 }
 
 /** A post's own row, by its id. */
-function selectPost(id: string) {
+function selectPost(id: PostId) {
 	return db
 		.selectFrom("posts")
 		.select([
@@ -543,7 +552,7 @@ function writeDraft({
 	userId,
 	now,
 }: {
-	id: string;
+	id: PostId;
 	locale: Locale;
 	text: PostText;
 	userId: UserId;
@@ -582,7 +591,7 @@ function writeDraft({
 }
 
 /** Marks the post as changed by the admin, now. */
-function touch({ id, userId, now }: { id: string; userId: UserId; now: number }) {
+function touch({ id, userId, now }: { id: PostId; userId: UserId; now: number }) {
 	return db.updateTable("posts").set({ updatedBy: userId, updatedAt: now }).where("id", "=", id);
 }
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { type ApplicationId, ApplicationIdSchema } from "@xhire/common";
 
 import { db } from "@/db";
 import { type Screening, ScreeningSchema } from "@/schemas/screenings";
@@ -26,11 +26,11 @@ export class Screenings {
 	}
 
 	/** What screening the source of the application found; null before it ran. */
-	async get(applicationId: string, source: Screening["source"]): Promise<Screening | null> {
+	async get(applicationId: ApplicationId, source: Screening["source"]): Promise<Screening | null> {
 		const row = await db
 			.selectFrom("screenings")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("source", "=", source)
 			.executeTakeFirst();
 		if (row === undefined) return null;

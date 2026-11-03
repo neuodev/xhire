@@ -1,10 +1,17 @@
-import { OrgIdSchema, STAGES, UserIdSchema } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	JobIdSchema,
+	OrgIdSchema,
+	STAGES,
+	TransactionIdSchema,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
  * The credit ledger (the transactions table): every movement of an organisation's credit, in
  * signed piastres, and the balances worked out from it. The rules tying kinds, sources and
- * statuses together are in migrations/0016_transactions.sql.
+ * statuses together are here (TRANSACTION_RULES), as the table holds no CHECK.
  */
 
 /** What moved the credit: bought, given free, or spent on a candidate's stage. */
@@ -19,8 +26,9 @@ export const TRANSACTION_STATUSES = ["pending", "settled", "cancelled"] as const
 /** An amount of money, in whole piastres. */
 const PiastresSchema = z.number().int();
 
-export const TransactionSchema = z.strictObject({
-	id: z.uuid(),
+/** A transaction's columns, each on its own: TransactionSchema adds what ties them together. */
+export const TransactionFieldsSchema = z.strictObject({
+	id: TransactionIdSchema,
 	orgId: OrgIdSchema,
 	kind: z.enum(TRANSACTION_KINDS),
 	source: z.enum(TRANSACTION_SOURCES),
@@ -35,8 +43,8 @@ export const TransactionSchema = z.strictObject({
 	/** Why an admin gave a grant; null otherwise. */
 	note: z.string().nullable(),
 	/** A charge's job and application: null for the other kinds, and once either is deleted. */
-	jobId: z.uuid().nullable(),
-	applicationId: z.uuid().nullable(),
+	jobId: JobIdSchema.nullable(),
+	applicationId: ApplicationIdSchema.nullable(),
 	/** The stage a charge is for; null for the other kinds. */
 	stage: z.enum(STAGES).nullable(),
 	createdAt: z.number().int(),
@@ -44,7 +52,81 @@ export const TransactionSchema = z.strictObject({
 	resolvedAt: z.number().int().nullable(),
 });
 
+/** One rule a transaction must keep, and what it says when broken. */
+type TransactionRule = {
+	message: string;
+	holds: (row: z.infer<typeof TransactionFieldsSchema>) => boolean;
+};
+
+/**
+ * What ties a transaction's columns together:
+ *
+ *   kind      source          amount  status
+ *   purchase  gateway         > 0     pending → settled | cancelled
+ *   grant     admin, system   > 0     settled
+ *   charge    system          < 0     pending → settled | cancelled
+ */
+const TRANSACTION_RULES: readonly TransactionRule[] = [
+	{ message: "An amount is never 0", holds: (row) => row.amount !== 0 },
+	{
+		message: "A charge takes credit, and nothing else does",
+		holds: (row) => (row.kind === "charge") === row.amount < 0,
+	},
+	{
+		message: "A purchase comes through a gateway, and nothing else does",
+		holds: (row) => (row.kind === "purchase") === (row.source === "gateway"),
+	},
+	{
+		message: "A charge is made by our system",
+		holds: (row) => row.kind !== "charge" || row.source === "system",
+	},
+	{
+		message: "A grant is settled when it is made",
+		holds: (row) => row.kind !== "grant" || row.status === "settled",
+	},
+	{
+		message: "A gateway's payment names the gateway and its reference there, and only that",
+		holds: (row) =>
+			(row.source === "gateway") === (row.gateway !== null && row.gatewayReference !== null),
+	},
+	{
+		message: "An admin's grant names who gave it and why, and only that",
+		holds: (row) => (row.source === "admin") === (row.actorId !== null && row.note !== null),
+	},
+	{
+		message: "A charge names its stage, and nothing else does",
+		holds: (row) => (row.kind === "charge") === (row.stage !== null),
+	},
+	{
+		message: "Only a charge names a job and an application",
+		holds: (row) => row.kind === "charge" || (row.jobId === null && row.applicationId === null),
+	},
+	{
+		message: "A transaction is resolved once it stops being pending, and not before",
+		holds: (row) => (row.status === "pending") === (row.resolvedAt === null),
+	},
+];
+
+/** A whole transaction, parsed on every row written and read, its columns agreeing. */
+export const TransactionSchema = TransactionFieldsSchema.superRefine((row, context) => {
+	for (const rule of TRANSACTION_RULES)
+		if (!rule.holds(row)) context.addIssue({ code: "custom", message: rule.message });
+});
+
 export type Transaction = z.infer<typeof TransactionSchema>;
+
+/**
+ * What holding a charge writes that is not read from D1, as its organisation and job are: the amount
+ * it takes is negative.
+ *   { id, applicationId, stage: "analysis", amount: -800 }  → as it is
+ *   { id, applicationId, stage: "analysis", amount: 800 }   → refused
+ */
+export const HoldSchema = z.strictObject({
+	id: TransactionIdSchema,
+	applicationId: ApplicationIdSchema,
+	stage: z.enum(STAGES),
+	amount: PiastresSchema.negative(),
+});
 
 /**
  * Free credit one of our admins gives an organisation: a positive amount, and why, which the
@@ -78,12 +160,12 @@ export type Balance = z.infer<typeof BalanceSchema>;
 /**
  * What an organisation spent on one stage of one job over a period: how many candidates went
  * through it, and what their settled charges came to, in piastres.
- *   { jobId, role: "Frontend Engineer", stage: "candidate-analysis", candidates: 150,
+ *   { jobId, role: "Frontend Engineer", stage: "analysis", candidates: 150,
  *     spent: 120000 }  → 150 × 8 EGP = 1,200 EGP
  * The job is null, and its role with it, once the job is deleted.
  */
 export const StageUsageSchema = z.strictObject({
-	jobId: z.uuid().nullable(),
+	jobId: JobIdSchema.nullable(),
 	role: z.string().nullable(),
 	stage: z.enum(STAGES),
 	candidates: z.number().int().positive(),

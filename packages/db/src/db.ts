@@ -592,9 +592,9 @@ export type Tables = {
 	jobBudgets: {
 		/** The job (jobs). */
 		jobId: string;
-		/** The stage capped: "candidate-analysis", "assessment", …. */
+		/** The stage capped: "analysis", "assessment", …. */
 		stage: Stage;
-		/** The cap, in candidates; 0 takes no one. 100 on candidate-analysis turns the 101st away. */
+		/** The cap, in candidates; 0 takes no one. 100 on analysis turns the 101st away. */
 		maxCandidates: number;
 		/** When the recruiter last set it, in milliseconds. */
 		updatedAt: number;

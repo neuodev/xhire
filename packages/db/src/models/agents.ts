@@ -1,4 +1,4 @@
-import type { OrgId, UserId } from "@xhire/common";
+import { type OrgId, type SessionId, SessionIdSchema, type UserId } from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -19,7 +19,7 @@ import {
 import { CursorSchema, type Page } from "@/schemas/page";
 
 /** What a page of sessions' cursor holds: the last session's sort keys (see Agents.sessions). */
-const SessionCursorSchema = z.strictObject({ updatedAt: z.number().int(), id: z.uuid() });
+const SessionCursorSchema = z.strictObject({ updatedAt: z.number().int(), id: SessionIdSchema });
 
 /**
  * A recruiter's sessions with our agent, and the events of each. The workflow running a session
@@ -45,12 +45,12 @@ export class Agents {
 	}: {
 		orgId: OrgId;
 		userId: UserId;
-		id: string;
+		id: SessionId;
 	}): Promise<AgentSession | null> {
 		const row = await db
 			.selectFrom("agentSessions")
 			.selectAll()
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", SessionIdSchema.parse(id))
 			.where("orgId", "=", orgId)
 			.where("userId", "=", userId)
 			.executeTakeFirst();
@@ -152,11 +152,11 @@ export class Agents {
 	}
 
 	/** Names the session, as the history lists it. */
-	async name(id: string, title: string): Promise<void> {
+	async name(id: SessionId, title: string): Promise<void> {
 		await db
 			.updateTable("agentSessions")
 			.set({ title: z.string().trim().min(1).parse(title) })
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", SessionIdSchema.parse(id))
 			.execute();
 	}
 
@@ -184,11 +184,17 @@ export class Agents {
 	}
 
 	/** The session's events after the one at `after` (0 for all of them), in order. */
-	async events({ sessionId, after }: { sessionId: string; after: number }): Promise<AgentEvent[]> {
+	async events({
+		sessionId,
+		after,
+	}: {
+		sessionId: SessionId;
+		after: number;
+	}): Promise<AgentEvent[]> {
 		const rows = await db
 			.selectFrom("agentEvents")
 			.selectAll()
-			.where("sessionId", "=", z.uuid().parse(sessionId))
+			.where("sessionId", "=", SessionIdSchema.parse(sessionId))
 			.where("seq", ">", z.number().int().nonnegative().parse(after))
 			.orderBy("seq")
 			.execute();

@@ -1,4 +1,4 @@
-import { once, safePromise } from "@xhire/common";
+import { once, type SessionId, safePromise } from "@xhire/common";
 import type { AgentStreamMessage } from "@xhire/workflows";
 import { AgentStream } from "@xhire/workflows/client";
 
@@ -12,7 +12,7 @@ const stream = once(() => new AgentStream(config.stream()));
  * stream only shows the pages early what D1 keeps anyway, so a publish that fails is logged and
  * dropped: failing the activity for it would ask Claude again, or save again, for nothing.
  */
-export async function publish(sessionId: string, messages: AgentStreamMessage[]): Promise<void> {
+export async function publish(sessionId: SessionId, messages: AgentStreamMessage[]): Promise<void> {
 	const published = await safePromise(stream().publish(sessionId, messages));
 	if (published.errored())
 		console.warn(

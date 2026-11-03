@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log, sleep } from "@temporalio/workflow";
-import { safeAsync } from "@xhire/common";
+import { type ApplicationId, safeAsync } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
@@ -155,7 +155,7 @@ async function closely({
 	profile,
 	repository,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	profile: GithubProfile;
 	repository: Repository;
 }): Promise<Screened<RepositoryReport>[]> {
@@ -169,7 +169,7 @@ async function judge({
 	repository,
 	code,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 } & Read): Promise<Screened<RepositoryReport>[]> {
 	if (code === null) return [];
 	const judgement = await judgeGithubRepository({

@@ -1,6 +1,14 @@
 import { newOrgId, newSha256 } from "@test/fixtures";
 import { candidate, job, type Profile } from "@test/seed";
-import type { OrgId } from "@xhire/common";
+import {
+	type ApplicationId,
+	type InterviewId,
+	type JobId,
+	newApplicationId,
+	newInterviewId,
+	newTransactionId,
+	type OrgId,
+} from "@xhire/common";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { CursorError } from "@/cursor";
@@ -20,6 +28,12 @@ import {
 	type Salary,
 } from "@/schemas/applications";
 import type { Page } from "@/schemas/page";
+
+/** An application no row holds. */
+const UNKNOWN_APPLICATION = newApplicationId();
+
+/** An id that is no UUID, as an untyped caller could send it. */
+const MALFORMED_APPLICATION = JSON.parse('"nope"');
 
 /** The salary these tests apply with, unless they say otherwise. */
 const salary: Salary = { salaryMin: 20000, salaryMax: 30000 };
@@ -200,7 +214,7 @@ describe("Applications.list and view", () => {
 			job: { code: open.code },
 		});
 		expect(await applications.view((await candidate()).userId, applied.id)).toBeNull();
-		expect(await applications.view(userId, crypto.randomUUID())).toBeNull();
+		expect(await applications.view(userId, UNKNOWN_APPLICATION)).toBeNull();
 	});
 });
 
@@ -209,7 +223,7 @@ describe("Applications.list and view", () => {
  * pause keeps every application's time apart, so "newest first" has one answer.
  */
 async function applicant(
-	jobId: string,
+	jobId: JobId,
 	{ range = salary, ...profile }: Profile & { range?: Salary } = {},
 ) {
 	const { userId, cv } = await candidate(profile);
@@ -306,7 +320,7 @@ describe("Applications.listForJob and countForJob", () => {
 });
 
 /** The ids of a job's applicants in a sort, every page of `limit` read in order. */
-async function paged(orgId: OrgId, jobId: string, sort: ApplicantSort, limit: number) {
+async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: number) {
 	const ids: string[] = [];
 	let after: string | null = null;
 	do {
@@ -436,7 +450,7 @@ describe("Applications.viewForOrg and cvForOrg", () => {
 		const refs = [
 			{ orgId: newOrgId(), jobId: open.id, id: applied.id },
 			{ orgId, jobId: (await job(orgId)).id, id: applied.id },
-			{ orgId, jobId: open.id, id: crypto.randomUUID() },
+			{ orgId, jobId: open.id, id: UNKNOWN_APPLICATION },
 		];
 
 		for (const ref of refs) {
@@ -463,7 +477,7 @@ describe("Applications.byId", () => {
 		if (applied === null) throw new Error("the candidate should have applied");
 
 		expect(await applications.byId(applied.id)).toEqual(applied);
-		expect(await applications.byId(crypto.randomUUID())).toBeNull();
+		expect(await applications.byId(UNKNOWN_APPLICATION)).toBeNull();
 	});
 });
 
@@ -484,8 +498,11 @@ async function applyToFreshJob() {
 }
 
 /** Invites the candidate to an interview of this kind, whose plan has no sections. */
-async function inviteTo(applicationId: string, kind: "screening" | "technical"): Promise<string> {
-	const id = crypto.randomUUID();
+async function inviteTo(
+	applicationId: ApplicationId,
+	kind: "screening" | "technical",
+): Promise<InterviewId> {
+	const id = newInterviewId();
 	await interviews.invite({
 		id,
 		applicationId,
@@ -503,6 +520,8 @@ describe("Applications.getFullState", () => {
 		const { applicationId } = await applyToFreshJob();
 
 		expect(await applications.getFullState(applicationId)).toEqual({
+			applicationId,
+			jobId: expect.any(String),
 			charges: [],
 			screening: null,
 			technical: null,
@@ -512,15 +531,15 @@ describe("Applications.getFullState", () => {
 	});
 
 	it("gives null for an unknown application, and refuses an id no uuid", async () => {
-		expect(await applications.getFullState(crypto.randomUUID())).toBeNull();
-		await expect(applications.getFullState("nope")).rejects.toThrow();
+		expect(await applications.getFullState(UNKNOWN_APPLICATION)).toBeNull();
+		await expect(applications.getFullState(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 
 	it("reads every row a run rebuilds its Temporal state from, in one query", async () => {
 		const { orgId, userId, applicationId } = await applyToFreshJob();
 		await transactions.grant({ orgId, actorId: userId, amount: CREDIT, note: "Pilot" });
 		const hold = () =>
-			transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "screening-interview" });
+			transactions.hold({ id: newTransactionId(), applicationId, stage: "screening" });
 		const cancelled = await hold();
 		if (cancelled === null) throw new Error("the stage should be held");
 		await transactions.cancel(cancelled.id);
@@ -537,9 +556,11 @@ describe("Applications.getFullState", () => {
 			.execute();
 
 		expect(await applications.getFullState(applicationId)).toEqual({
+			applicationId,
+			jobId: expect.any(String),
 			charges: [
-				{ id: cancelled.id, stage: "screening-interview", status: "cancelled" },
-				{ id: pending.id, stage: "screening-interview", status: "pending" },
+				{ id: cancelled.id, stage: "screening", status: "cancelled" },
+				{ id: pending.id, stage: "screening", status: "pending" },
 			],
 			screening: { status: "completed", id: screening, endReason: "covered" },
 			technical: { status: "invited", id: technical, expiresAt: EXPIRES_AT },

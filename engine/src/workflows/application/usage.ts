@@ -1,9 +1,9 @@
-import { uuid4 } from "@temporalio/workflow";
 import { costOf, MODELS, pricesFor, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import type { Spent } from "@/screening/screened";
+import { newUsageId } from "@/workflows/ids";
 
 /**
  * What a phase spent on models, priced as rows to record (model_usage): each request with its
@@ -35,7 +35,7 @@ export function usageRows({
 		const used = textOnly(request);
 		const prices = pricesFor(request.model, { tokens: used, at: now });
 		return {
-			id: uuid4(),
+			id: newUsageId(),
 			orgId: applicant.orgId,
 			jobId: applicant.jobId,
 			applicationId: applicant.applicationId,

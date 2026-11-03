@@ -1,4 +1,5 @@
 import { application } from "@test/seed";
+import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -16,7 +17,7 @@ const RAW_RECOMMENDATION = {
 };
 
 /** Sara's LinkedIn as screening read it: one of each list, two posts, and a comment. */
-function scrape(applicationId: string): LinkedinScrape {
+function scrape(applicationId: ApplicationId): LinkedinScrape {
 	return {
 		applicationId,
 		fetchedAt: 1_792_519_277_735,
@@ -117,7 +118,7 @@ describe("Linkedin", () => {
 		const { applicationId } = await application();
 
 		expect(await linkedin.ofApplication(applicationId)).toBeNull();
-		await expect(linkedin.ofApplication("nope")).rejects.toThrow();
+		await expect(linkedin.ofApplication(JSON.parse('"nope"'))).rejects.toThrow();
 	});
 
 	it("goes with its application", async () => {

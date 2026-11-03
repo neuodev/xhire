@@ -3,16 +3,11 @@
  * the engine charges with and the landing page shows. Every candidate goes through them in
  * this order, each stage holding at most the candidates who got through the one before:
  *
- *   candidate-analysis → screening-interview → assessment → technical-interview
+ *   analysis → screening → assessment → technical
  */
 
-/** The paid stages, in order. */
-export const STAGES = [
-	"candidate-analysis",
-	"screening-interview",
-	"assessment",
-	"technical-interview",
-] as const;
+/** The stages an application goes through, in order, each one paid for. */
+export const STAGES = ["analysis", "screening", "assessment", "technical"] as const;
 
 export type Stage = (typeof STAGES)[number];
 
@@ -26,22 +21,21 @@ export const PIASTRES_PER_EGP = 100;
  * The price per candidate at each stage, in piastres. A charge copies its stage's price when
  * it is made, so changing one here leaves past charges as they were.
  *
- *   candidate-analysis     8 EGP =    800 piastres
- *   screening-interview   60 EGP =  6,000 piastres
- *   assessment            12 EGP =  1,200 piastres
- *   technical-interview  220 EGP = 22,000 piastres
+ *   analysis      8 EGP =    800 piastres
+ *   screening    60 EGP =  6,000 piastres
+ *   assessment   12 EGP =  1,200 piastres
+ *   technical   220 EGP = 22,000 piastres
  */
 export const STAGE_PRICES: Record<Stage, number> = {
-	"candidate-analysis": 8 * PIASTRES_PER_EGP,
-	"screening-interview": 60 * PIASTRES_PER_EGP,
+	analysis: 8 * PIASTRES_PER_EGP,
+	screening: 60 * PIASTRES_PER_EGP,
 	assessment: 12 * PIASTRES_PER_EGP,
-	"technical-interview": 220 * PIASTRES_PER_EGP,
+	technical: 220 * PIASTRES_PER_EGP,
 };
 
 /**
  * Each stage's price per candidate, as a line a model reads, e.g. in a budget tool's description:
- *   "candidate-analysis 8 EGP, screening-interview 60 EGP, assessment 12 EGP,
- *    technical-interview 220 EGP"
+ *   "analysis 8 EGP, screening 60 EGP, assessment 12 EGP, technical 220 EGP"
  */
 export function stagePriceList(): string {
 	return STAGES.map((stage) => `${stage} ${toEgp(STAGE_PRICES[stage])} EGP`).join(", ");
@@ -57,8 +51,8 @@ export type StageCaps = Record<Stage, number | null>;
  * The caps after a change that names only some stages: a cap sent replaces the saved one, null
  * lifting it; a stage left out keeps its own.
  *
- *   saved { assessment: 15, others null }, sent { "candidate-analysis": 100 }
- *   → { "candidate-analysis": 100, assessment: 15, others null }
+ *   saved { assessment: 15, others null }, sent { analysis: 100 }
+ *   → { analysis: 100, assessment: 15, others null }
  *   saved { assessment: 15, others null }, sent { assessment: null }
  *   → every stage null
  */
@@ -69,10 +63,10 @@ export function mergeCaps(saved: StageCaps, sent: Partial<StageCaps>): StageCaps
 		return cap;
 	};
 	return {
-		"candidate-analysis": after("candidate-analysis"),
-		"screening-interview": after("screening-interview"),
+		analysis: after("analysis"),
+		screening: after("screening"),
 		assessment: after("assessment"),
-		"technical-interview": after("technical-interview"),
+		technical: after("technical"),
 	};
 }
 

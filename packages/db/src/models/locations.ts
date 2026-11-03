@@ -1,4 +1,4 @@
-import { type OrgId, searchable } from "@xhire/common";
+import { type LocationId, newLocationId, type OrgId, searchable } from "@xhire/common";
 import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 
@@ -43,7 +43,7 @@ export class Locations {
 	 * A place the organization can use (a listed one, with orgId null); null for an unknown id
 	 * or another's custom place.
 	 */
-	async get(orgId: OrgId | null, id: string): Promise<Location | null> {
+	async get(orgId: OrgId | null, id: LocationId): Promise<Location | null> {
 		const row = await selectLocations()
 			.where("locations.id", "=", id)
 			.where(availableTo(orgId))
@@ -118,7 +118,7 @@ export class Locations {
 		await db
 			.insertInto("locations")
 			.values({
-				id: crypto.randomUUID(),
+				id: newLocationId(),
 				kind: "custom",
 				orgId,
 				name: JSON.stringify(typedName(typed)),

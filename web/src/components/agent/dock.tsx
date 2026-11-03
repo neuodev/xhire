@@ -1,6 +1,6 @@
 "use client";
 
-import { matchRoute, route, safePromise } from "@xhire/common";
+import { matchRoute, newSessionId, route, safePromise } from "@xhire/common";
 import { Maximize2, Plus, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -369,7 +369,7 @@ function useDockedSession(shown: boolean): void {
 
 /** A new session, which its first message starts. */
 function fresh(): Docked {
-	return { id: crypto.randomUUID(), initial: null, started: false };
+	return { id: newSessionId(), initial: null, started: false };
 }
 
 /**

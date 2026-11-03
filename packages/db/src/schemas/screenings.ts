@@ -1,3 +1,4 @@
+import { ApplicationIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /** The sources screening reads, each reported on by its own algorithm in the engine. */
@@ -235,7 +236,7 @@ export type GithubReport = z.infer<typeof GithubReportSchema>;
 
 /** What every screening records, whatever its source. */
 const base = {
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 	/** The version of the source's algorithm that wrote the report. */
 	version: z.number().int().positive(),
 	createdAt: z.number().int(),

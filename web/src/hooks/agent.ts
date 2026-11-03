@@ -1,6 +1,6 @@
 "use client";
 
-import { safe, safePromise } from "@xhire/common";
+import { newEventId, safe, safePromise } from "@xhire/common";
 import type { AgentEvent } from "@xhire/db/schemas";
 import {
 	AgentStreamBatchSchema,
@@ -105,7 +105,7 @@ export function useAgentSession({
 
 	/** A message, with the page it is written on: the path the recruiter is at, and its job. */
 	async function send(text: string): Promise<boolean> {
-		const message = { id: crypto.randomUUID(), text, page: { path, jobId } };
+		const message = { id: newEventId(), text, page: { path, jobId } };
 		setFailure(null);
 		setSent((before) => [...before, { id: message.id, text }]);
 		const done = await safePromise(sendToAgent({ sessionId, message }));

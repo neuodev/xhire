@@ -1,3 +1,9 @@
+import {
+	ApplicationIdSchema,
+	asTransactionId,
+	InterviewIdSchema,
+	JobIdSchema,
+} from "@xhire/common";
 import type { SignalPayload } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
@@ -8,16 +14,25 @@ import {
 	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
 
-const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
-const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
-const chargeId = "3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b";
+const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
+
+/** An interview no run here was invited to. */
+const OTHER_INTERVIEW = InterviewIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
 /** A week from the epoch, in ms. */
 const EXPIRES_AT = 604_800_000;
 
 /** A state at the first stage: the candidate is being screened. */
 function buildStateInAnalysis(): ApplicationState {
-	return ApplicationState.from({ applicationId, stage: { name: "analysis" } });
+	return ApplicationState.from({
+		applicationId,
+		jobId,
+		stage: { name: "analysis" },
+		reported: null,
+	});
 }
 
 /** A state screened and invited to the interview. */
@@ -35,7 +50,9 @@ describe("ApplicationRunStateSchema", () => {
 		expect(ApplicationRunStateSchema.parse(state.toObject())).toEqual(state.toObject());
 		expect(ApplicationRunStateSchema.parse(buildStateInAnalysis().toObject())).toEqual({
 			applicationId,
+			jobId,
 			stage: { name: "analysis" },
+			reported: null,
 		});
 	});
 
@@ -47,7 +64,9 @@ describe("ApplicationRunStateSchema", () => {
 		expect(
 			ApplicationRunStateSchema.safeParse({
 				applicationId,
+				jobId,
 				stage: { name: "analysis" },
+				reported: null,
 				applied: true,
 			}).success,
 		).toBe(false);
@@ -65,14 +84,16 @@ describe("ApplicationRunStateSchema", () => {
 				dormant: false,
 			},
 		};
+		const handed = { applicationId, jobId, stage, reported: null };
 
-		expect(ApplicationRunStateSchema.safeParse({ applicationId, stage }).success).toBe(false);
+		expect(ApplicationRunStateSchema.safeParse(handed).success).toBe(false);
 	});
 
 	it("refuses a stage that lacks what it needs", () => {
 		const stage = { name: "screening" };
+		const handed = { applicationId, jobId, stage, reported: null };
 
-		expect(ApplicationRunStateSchema.safeParse({ applicationId, stage }).success).toBe(false);
+		expect(ApplicationRunStateSchema.safeParse(handed).success).toBe(false);
 	});
 });
 
@@ -162,9 +183,9 @@ describe("ApplicationState's interview", () => {
 		const state = buildInvitedState();
 		const before = state.toObject();
 
-		expect(state.apply("interview-ended", { interviewId: chargeId, reason: "covered" })).toBe(
-			false,
-		);
+		expect(
+			state.apply("interview-ended", { interviewId: OTHER_INTERVIEW, reason: "covered" }),
+		).toBe(false);
 		expect(state.toObject()).toEqual(before);
 
 		const uninvited = buildStateInAnalysis();
@@ -345,8 +366,8 @@ describe("ApplicationState's assessment", () => {
 });
 
 /** The technical interview's id, its charge's, and when its invitation runs out, in ms. */
-const TECHNICAL_ID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
-const TECHNICAL_CHARGE = "9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d";
+const TECHNICAL_ID = InterviewIdSchema.parse("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a");
+const TECHNICAL_CHARGE = asTransactionId("9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d");
 const TECHNICAL_EXPIRES_AT = 1_209_600_000;
 
 /** A state whose assessment is evaluated, the screening interview over. */
@@ -436,7 +457,10 @@ describe("ApplicationState's technical interview", () => {
 		const state = buildStateInvitedToTechnical();
 		const before = state.toObject();
 
-		const ended = state.apply("interview-ended", { interviewId: chargeId, reason: "covered" });
+		const ended = state.apply("interview-ended", {
+			interviewId: OTHER_INTERVIEW,
+			reason: "covered",
+		});
 
 		expect(ended).toBe(false);
 		expect(state.toObject()).toEqual(before);

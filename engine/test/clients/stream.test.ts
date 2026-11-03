@@ -1,8 +1,9 @@
+import { asSessionId } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publish } from "@/clients/stream";
 
-const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 beforeEach(() => {
 	vi.stubEnv("STREAM_URL", "http://localhost:8787");

@@ -1,11 +1,15 @@
 import {
+	type ApplicationId,
 	type Check,
 	check,
 	type FailedCheck,
 	failedChecks,
+	type InterviewId,
+	type InterviewQuestionId,
 	type Model,
 	QUESTION_PRIORITIES,
 	SCREENING_MINUTES,
+	type SectionId,
 	storage,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
@@ -51,7 +55,7 @@ export const PLAN_MODEL: Model = "claude-sonnet-5-5";
  * Where an interview's plan is kept in the bucket, for the agent to read during the call:
  *   planKey("0b6f…", "7c1e…") → interviews/0b6f…/7c1e…/plan.json
  */
-export function planKey(applicationId: string, interviewId: string): string {
+export function planKey(applicationId: ApplicationId, interviewId: InterviewId): string {
 	return storage.plans.plan(applicationId, interviewId);
 }
 
@@ -340,11 +344,14 @@ export function callPlan(plan: Plan): CallSection[] {
 	return [...planned, ...FIXED_SECTIONS];
 }
 
+/** What names a call's rows: the workflow's own, which replay the same (workflows/ids.ts). */
+export type CallIds = { section: () => SectionId; question: () => InterviewQuestionId };
+
 /**
  * The call's sections and questions as D1 keeps them (interview_sections, interview_questions),
  * everything the agent holds the call by: each section at its position, each question at its
- * position in its section, with its follow-ups and what to listen for. `id` names each row, with
- * the workflow's uuid4, so a retried write writes the same rows.
+ * position in its section, with its follow-ups and what to listen for. `ids` names each row, so a
+ * retried write writes the same rows.
  *
  *   [{ name: "culture-fit", questions: [feedback, environment] }]
  *   → [{ id, name: "culture-fit", position: 0,
@@ -352,15 +359,15 @@ export function callPlan(plan: Plan): CallSection[] {
  */
 export function callSections(
 	sections: readonly CallSection[],
-	id: () => string,
+	ids: CallIds,
 ): NewInterviewSection[] {
 	return sections.map(({ name, questions }, position) => ({
-		id: id(),
+		id: ids.section(),
 		name,
 		position,
 		questions: questions.map((question, questionPosition) => ({
 			...question,
-			id: id(),
+			id: ids.question(),
 			position: questionPosition,
 			code: null,
 			truth: null,

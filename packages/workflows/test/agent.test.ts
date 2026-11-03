@@ -1,3 +1,4 @@
+import { asSessionId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,7 +12,7 @@ import {
 	MAX_PATH_LENGTH,
 } from "@/agent";
 
-const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 /** A recruiter's session, in Arabic. */
 const args = {
