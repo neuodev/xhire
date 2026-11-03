@@ -1,19 +1,19 @@
 import { SAMPLES } from "@test/samples";
 import { LOCALES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
-import type { ReminderLine } from "@/emails/assessment/reminder";
+import type { ReminderType } from "@/emails/assessment/reminder";
 import { fill, MESSAGES } from "@/messages";
 import { renderEmail } from "@/render";
 
-/** Each line a reminder is on, its copy under assessment.reminder. */
-const LINES: ReminderLine[] = ["start", "submit"];
+/** Each type of reminder, its copy under assessment.reminder. */
+const TYPES: ReminderType[] = ["start", "submit"];
 
 describe("assessment-reminder", () => {
-	it.each(LOCALES.flatMap((locale) => LINES.map((line) => ({ locale, line }))))(
-		"reminds the candidate to $line their assessment in $locale",
-		async ({ locale, line }) => {
-			const email = { ...SAMPLES["assessment-reminder"], locale, line };
-			const { subject, body, action } = MESSAGES[locale].assessment.reminder[line];
+	it.each(LOCALES.flatMap((locale) => TYPES.map((type) => ({ locale, type }))))(
+		"reminds the candidate to $type their assessment in $locale",
+		async ({ locale, type }) => {
+			const email = { ...SAMPLES["assessment-reminder"], locale, type };
+			const { subject, body, action } = MESSAGES[locale].assessment.reminder[type];
 			const rendered = await renderEmail(email);
 			expect(rendered.subject).toBe(fill(subject, email));
 			// The plain text, as the HTML escapes apostrophes ("isn't").

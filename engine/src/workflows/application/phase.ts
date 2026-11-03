@@ -1,174 +1,81 @@
-import {
-	type ApplicationState,
-	type AssessmentRunState,
-	type InterviewRunState,
-	MAX_REMINDERS,
-	type TechnicalRunState,
-} from "@/workflows/application/state";
-
 /**
- * Where an application stands, the state machine's phases in order:
- * - awaiting-application: the run started before the candidate applied;
- * - screening: reading their CV, LinkedIn and GitHub;
- * - inviting: holding the screening interview's charge, as the budget allows, writing its plan
- *   and inviting the candidate;
- * - not-invited: no plan could be written, so the candidate was not invited;
- * - invited: the candidate may join the interview until the invitation runs out;
- * - ending-interview: the agent ended it; recording that, and settling the charge;
- * - expiring-interview: the invitation ran out first; recording that, and cancelling the charge;
- * - interviewed, interview-expired: the interview is over, and the next stage's events awaited;
- * - inviting-to-assessment: the assessment is assigned; inviting the candidate and emailing them;
- * - assessing: the candidate may open and submit it, reminded until they do or go dormant;
- * - reminding: a reminder is due; emailing it;
- * - marking-dormant: the last reminder went unanswered; marking the submission dormant;
- * - holding-assessment-charge: the candidate submitted; emailing their receipt, and holding the
- *   charge;
- * - archiving-assessment: archiving the repository they submitted in the bucket;
- * - evaluating-assessment: asking Clef about the submission, saving its report, and settling the
- *   charge;
- * - assessment-evaluated: the report is saved, and the next stage's events awaited;
- * - inviting-to-technical: the candidate moved on; holding the technical interview's charge,
- *   packing their repository's HEAD, writing its plan and inviting them;
- * - technical-not-invited: no plan could be written, so the candidate was not invited;
- * - technical-invited: the candidate may join the interview until the invitation runs out;
- * - ending-technical: the agent ended it; recording that, and settling the charge;
- * - expiring-technical: the invitation ran out first; recording that, and cancelling the charge;
- * - technical-interviewed, technical-expired: the interview is over.
- */
-export const APPLICATION_PHASES = [
-	"awaiting-application",
-	"screening",
-	"inviting",
-	"not-invited",
-	"invited",
-	"ending-interview",
-	"expiring-interview",
-	"interviewed",
-	"interview-expired",
-	"inviting-to-assessment",
-	"assessing",
-	"reminding",
-	"marking-dormant",
-	"holding-assessment-charge",
-	"archiving-assessment",
-	"evaluating-assessment",
-	"assessment-evaluated",
-	"inviting-to-technical",
-	"technical-not-invited",
-	"technical-invited",
-	"ending-technical",
-	"expiring-technical",
-	"technical-interviewed",
-	"technical-expired",
-] as const;
-
-export type ApplicationPhase = (typeof APPLICATION_PHASES)[number];
-
-/** The phase each of the interview's statuses puts the application in. */
-const INTERVIEW_PHASES = {
-	"not-invited": "not-invited",
-	invited: "invited",
-	ending: "ending-interview",
-	expiring: "expiring-interview",
-	completed: "interviewed",
-	expired: "interview-expired",
-} as const satisfies Record<InterviewRunState["status"], ApplicationPhase>;
-
-/** The phase each of the technical interview's statuses puts the application in. */
-const TECHNICAL_PHASES = {
-	inviting: "inviting-to-technical",
-	"not-invited": "technical-not-invited",
-	invited: "technical-invited",
-	ending: "ending-technical",
-	expiring: "expiring-technical",
-	completed: "technical-interviewed",
-	expired: "technical-expired",
-} as const satisfies Record<TechnicalRunState["status"], ApplicationPhase>;
-
-/**
- * The phase an application is in, worked out from its state, never stored, so the two cannot
- * disagree:
+ * Where an application stands: a phase, the stage it is at, and a sub-phase within it, each one word,
+ * worked out by `state.determinePhase()` (state.ts). Some sub-phases have work to run, and the rest
+ * wait for an event or the clock:
  *
- *   applied  screened  interview   phase
- *   no       no        none        awaiting-application
- *   yes      no        none        screening
- *   yes      yes       none        inviting
- *   yes      yes       invited     invited (and so on, by INTERVIEW_PHASES)
+ *   analysis    reading     work  reading their CV, LinkedIn and GitHub
  *
- * The assessment, assigned only once the interview is over, puts it in its own phases
- * (assessmentPhase), and the technical interview, moved on to only once the assessment is evaluated,
- * in its own after those (TECHNICAL_PHASES).
+ *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
+ *   technical   uninvited   idle  no plan could be written, so the candidate was not invited
+ *               invited     idle  the candidate may join until the invitation runs out
+ *               settling    work  the agent ended it; recording that, and settling the charge
+ *               cancelling  work  the invitation ran out first; recording that, and cancelling the charge
+ *               completed   idle  over, and paid for
+ *               expired     idle  over, and not paid for
+ *
+ *   assessment  inviting    work  assigning it, and emailing the candidate
+ *               invited     idle  the candidate may open and submit it
+ *               reminding   work  a reminder is due; emailing it
+ *               lapsing     work  the last reminder went unanswered; marking the submission dormant
+ *               dormant     idle  no more reminders; the candidate may still submit
+ *               holding     work  they submitted; emailing their receipt, and holding the charge
+ *               archiving   work  archiving their repository in the bucket
+ *               evaluating  work  asking Clef about it, saving its report, and settling the charge
+ *               evaluated   idle  the report is saved
  */
-export function phaseOf(state: ApplicationState): ApplicationPhase {
-	if (!state.applied) return "awaiting-application";
-	if (!state.screened) return "screening";
-	if (state.technical !== null) return TECHNICAL_PHASES[state.technical.status];
-	if (state.assessment !== null) return assessmentPhase(state.assessment);
-	if (state.interview === null) return "inviting";
-	return INTERVIEW_PHASES[state.interview.status];
-}
 
-/**
- * The phase the assessment puts the application in. An invited one is assessing until a reminder
- * is due, then reminding, or marking it dormant once MAX_REMINDERS were sent:
- *   { due: true, reminders: 2 } → reminding;  { due: true, reminders: 3 } → marking-dormant
- */
-function assessmentPhase(assessment: AssessmentRunState): ApplicationPhase {
-	switch (assessment.status) {
-		case "inviting":
-			return "inviting-to-assessment";
-		case "invited":
-			if (!assessment.due) return "assessing";
-			if (assessment.reminders < MAX_REMINDERS) return "reminding";
-			return "marking-dormant";
-		case "holding":
-			return "holding-assessment-charge";
-		case "archiving":
-			return "archiving-assessment";
-		case "evaluating":
-			return "evaluating-assessment";
-		case "evaluated":
-			return "assessment-evaluated";
-	}
-}
+/** What an interview's run has left to do. */
+type InterviewWork = "inviting" | "settling" | "cancelling";
+
+/** What an interview's run waits in. */
+type InterviewIdle = "uninvited" | "invited" | "completed" | "expired";
+
+/** What the assessment's run has left to do. */
+export type AssessmentWork =
+	| "inviting"
+	| "reminding"
+	| "lapsing"
+	| "holding"
+	| "archiving"
+	| "evaluating";
+
+/** What the assessment's run waits in. */
+export type AssessmentIdle = "invited" | "dormant" | "evaluated";
+
+/** The phases with work to run. */
+export type WorkPhase =
+	| { name: "analysis"; sub: "reading" }
+	| { name: "screening"; sub: InterviewWork }
+	| { name: "assessment"; sub: AssessmentWork }
+	| { name: "technical"; sub: InterviewWork };
 
 /**
  * The phases with nothing to do but wait for the next event: the run sleeps in them until a
  * signal arrives, or until the deadline the state sets (an invitation running out, a reminder).
  */
-export type IdlePhase = Extract<
-	ApplicationPhase,
-	| "awaiting-application"
-	| "not-invited"
-	| "invited"
-	| "interviewed"
-	| "interview-expired"
-	| "assessing"
-	| "assessment-evaluated"
-	| "technical-not-invited"
-	| "technical-invited"
-	| "technical-interviewed"
-	| "technical-expired"
->;
+export type IdlePhase =
+	| { name: "screening"; sub: InterviewIdle }
+	| { name: "assessment"; sub: AssessmentIdle }
+	| { name: "technical"; sub: InterviewIdle };
 
-/** The phases with work to run. */
-export type WorkPhase = Exclude<ApplicationPhase, IdlePhase>;
+export type ApplicationPhase = WorkPhase | IdlePhase;
 
-const IDLE: ReadonlySet<ApplicationPhase> = new Set<IdlePhase>([
-	"awaiting-application",
-	"not-invited",
+/** The sub-phases that wait: the same in every phase that has them. */
+const IDLE: ReadonlySet<ApplicationPhase["sub"]> = new Set<IdlePhase["sub"]>([
+	"uninvited",
 	"invited",
-	"interviewed",
-	"interview-expired",
-	"assessing",
-	"assessment-evaluated",
-	"technical-not-invited",
-	"technical-invited",
-	"technical-interviewed",
-	"technical-expired",
+	"completed",
+	"expired",
+	"dormant",
+	"evaluated",
 ]);
 
 /** Whether the phase waits for an event rather than does work. */
 export function isIdle(phase: ApplicationPhase): phase is IdlePhase {
-	return IDLE.has(phase);
+	return IDLE.has(phase.sub);
+}
+
+/** Whether two phases are the same, as each is worked out afresh and never the same object. */
+export function isSamePhase(one: ApplicationPhase, other: ApplicationPhase): boolean {
+	return one.name === other.name && one.sub === other.sub;
 }

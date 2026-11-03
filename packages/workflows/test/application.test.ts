@@ -29,14 +29,14 @@ describe("the application workflow", () => {
 		expect(APPLICATION_SIGNAL_NAMES).toEqual([
 			"applied",
 			"interview-ended",
-			"reset",
-			"interview-reopened",
+			"resume",
 			"assessment-assigned",
 			"assessment-opened",
 			"assessment-submitted",
 			"technical-assigned",
 		]);
-		expect(isApplicationSignal("reset")).toBe(true);
+		expect(isApplicationSignal("resume")).toBe(true);
+		expect(isApplicationSignal("reset")).toBe(false);
 		expect(isApplicationSignal("hired")).toBe(false);
 		expect(isApplicationSignal("toString")).toBe(false);
 	});
@@ -44,6 +44,7 @@ describe("the application workflow", () => {
 	it("carries nothing on a signal whose name says it all, and refuses anything more", () => {
 		for (const signal of [
 			"applied",
+			"resume",
 			"assessment-assigned",
 			"assessment-submitted",
 			"technical-assigned",
@@ -51,17 +52,6 @@ describe("the application workflow", () => {
 			expect(APPLICATION_SIGNALS[signal].parse({})).toEqual({});
 			expect(APPLICATION_SIGNALS[signal].safeParse({ kind: signal }).success).toBe(false);
 		}
-	});
-
-	it("takes a reset to candidate analysis, either interview or the assessment, and to no other stage", () => {
-		for (const to of [
-			"candidate-analysis",
-			"screening-interview",
-			"assessment",
-			"technical-interview",
-		])
-			expect(APPLICATION_SIGNALS.reset.parse({ to })).toEqual({ to });
-		expect(APPLICATION_SIGNALS.reset.safeParse({ to: "interview" }).success).toBe(false);
 	});
 
 	it("takes the end of an interview with its id and the agent's reason", () => {
@@ -72,21 +62,6 @@ describe("the application workflow", () => {
 		expect(schema.safeParse({ ...ended, reason: "bored" }).success).toBe(false);
 		expect(schema.safeParse({ ...ended, interviewId: "1" }).success).toBe(false);
 		expect(schema.safeParse({ ...ended, kind: "interview-ended" }).success).toBe(false);
-	});
-
-	it("takes a reopened interview with its id, its charge and when its invitation runs out", () => {
-		const reopened = {
-			interviewId,
-			chargeId: "3d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a",
-			expiresAt: 1_700_000_000_000,
-		};
-		const schema = APPLICATION_SIGNALS["interview-reopened"];
-
-		expect(schema.parse(reopened)).toEqual(reopened);
-		expect(schema.safeParse({ ...reopened, chargeId: "1" }).success).toBe(false);
-		expect(schema.safeParse({ ...reopened, expiresAt: 1.5 }).success).toBe(false);
-		const { interviewId: _, ...unnamed } = reopened;
-		expect(schema.safeParse(unnamed).success).toBe(false);
 	});
 
 	it("takes the assessment opened with when it was", () => {

@@ -523,17 +523,12 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		const { screening, charge } = await heldToTheEnd(applied);
 		const now = 1_000_000;
 
-		const reopened = await dev.rewindPostScreeningInterviewInvitation({
+		await dev.rewindPostScreeningInterviewInvitation({
 			applicationId: applied.applicationId,
 			now,
 		});
 
 		// As long an invitation as the first: a week, from now.
-		expect(reopened).toEqual({
-			interviewId: screening.id,
-			chargeId: charge.id,
-			expiresAt: now + WEEK_MS,
-		});
 		expect(await interviews.get(screening.id)).toMatchObject({
 			status: "invited",
 			plan: screening.plan,

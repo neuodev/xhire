@@ -152,15 +152,15 @@ describe("Submissions.markDormant", () => {
 	it("marks the submission dormant, keeping the first moment", async () => {
 		const applicationId = await assigned();
 
-		await submissions.markDormant({ applicationId, dormantAt: 9, line: "start" });
-		await submissions.markDormant({ applicationId, dormantAt: 10, line: "start" });
+		await submissions.markDormant({ applicationId, dormantAt: 9, type: "start" });
+		await submissions.markDormant({ applicationId, dormantAt: 10, type: "start" });
 
 		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: 9 });
 	});
 
 	it("is woken by the candidate opening it", async () => {
 		const applicationId = await assigned();
-		await submissions.markDormant({ applicationId, dormantAt: 9, line: "start" });
+		await submissions.markDormant({ applicationId, dormantAt: 9, type: "start" });
 
 		await submissions.open({ applicationId, openedAt: 10 });
 
@@ -169,7 +169,7 @@ describe("Submissions.markDormant", () => {
 
 	it("is woken by the candidate submitting", async () => {
 		const applicationId = await opened();
-		await submissions.markDormant({ applicationId, dormantAt: 10, line: "submit" });
+		await submissions.markDormant({ applicationId, dormantAt: 10, type: "submit" });
 
 		await submissions.submit({ applicationId, repositoryUrl: REPOSITORY_URL, submittedAt: 11 });
 
@@ -182,7 +182,7 @@ describe("Submissions.markDormant", () => {
 	it("leaves a submission opened since the reminders to start it", async () => {
 		const applicationId = await opened();
 
-		await submissions.markDormant({ applicationId, dormantAt: 10, line: "start" });
+		await submissions.markDormant({ applicationId, dormantAt: 10, type: "start" });
 
 		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: null });
 	});
@@ -191,7 +191,7 @@ describe("Submissions.markDormant", () => {
 		const applicationId = await opened();
 		await submissions.submit({ applicationId, repositoryUrl: REPOSITORY_URL, submittedAt: 3 });
 
-		await submissions.markDormant({ applicationId, dormantAt: 10, line: "submit" });
+		await submissions.markDormant({ applicationId, dormantAt: 10, type: "submit" });
 
 		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: null });
 	});

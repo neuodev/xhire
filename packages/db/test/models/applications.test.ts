@@ -8,8 +8,10 @@ import { db } from "@/db";
 import { Applications } from "@/models/applications";
 import { Submissions } from "@/models/assessments/submissions";
 import { Cvs } from "@/models/cvs";
+import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
+import { Transactions } from "@/models/transactions";
 import {
 	APPLICANT_SORTS,
 	type Applicant,
@@ -32,6 +34,10 @@ const cvs = new Cvs();
 const jobs = new Jobs();
 /** See submissions. */
 const skills = new Skills();
+/** See submissions. */
+const interviews = new Interviews();
+/** See submissions. */
+const transactions = new Transactions();
 
 describe("Applications.apply", () => {
 	it("applies the candidate to an open job with one of their CVs", async () => {
@@ -272,7 +278,7 @@ describe("Applications.listForJob and countForJob", () => {
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
 		await submissions.assign({ applicationId: applied.id, assignedAt: 1 });
-		await submissions.markDormant({ applicationId: applied.id, dormantAt: 9, line: "start" });
+		await submissions.markDormant({ applicationId: applied.id, dormantAt: 9, type: "start" });
 
 		expect(await applications.listForJob({ orgId, jobId: open.id, sort: "newest" })).toMatchObject([
 			{ id: applied.id, dormantAt: 9 },
@@ -458,6 +464,105 @@ describe("Applications.byId", () => {
 
 		expect(await applications.byId(applied.id)).toEqual(applied);
 		expect(await applications.byId(crypto.randomUUID())).toBeNull();
+	});
+});
+
+/** A week from the epoch, in ms: any moment after an invitation. */
+const EXPIRES_AT = 604_800_000;
+
+/** Credit enough for every stage, in piastres. */
+const CREDIT = 1_000_000;
+
+/** A fresh candidate's application to a fresh job, with the organisation hiring. */
+async function applyToFreshJob() {
+	const orgId = newOrgId();
+	const { userId, cv } = await candidate();
+	const open = await job(orgId);
+	const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
+	if (applied === null) throw new Error("the candidate should have applied");
+	return { orgId, userId, applicationId: applied.id };
+}
+
+/** Invites the candidate to an interview of this kind, whose plan has no sections. */
+async function inviteTo(applicationId: string, kind: "screening" | "technical"): Promise<string> {
+	const id = crypto.randomUUID();
+	await interviews.invite({
+		id,
+		applicationId,
+		kind,
+		plan: `interviews/${applicationId}/${id}/plan.json`,
+		invitedAt: 1,
+		expiresAt: EXPIRES_AT,
+		sections: [],
+	});
+	return id;
+}
+
+describe("Applications.getFullState", () => {
+	it("reads an application nothing has happened to as nothing done", async () => {
+		const { applicationId } = await applyToFreshJob();
+
+		expect(await applications.getFullState(applicationId)).toEqual({
+			charges: [],
+			screening: null,
+			technical: null,
+			submission: null,
+			evaluated: false,
+		});
+	});
+
+	it("gives null for an unknown application, and refuses an id no uuid", async () => {
+		expect(await applications.getFullState(crypto.randomUUID())).toBeNull();
+		await expect(applications.getFullState("nope")).rejects.toThrow();
+	});
+
+	it("reads every row a run rebuilds its Temporal state from, in one query", async () => {
+		const { orgId, userId, applicationId } = await applyToFreshJob();
+		await transactions.grant({ orgId, actorId: userId, amount: CREDIT, note: "Pilot" });
+		const hold = () =>
+			transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "screening-interview" });
+		const cancelled = await hold();
+		if (cancelled === null) throw new Error("the stage should be held");
+		await transactions.cancel(cancelled.id);
+		const pending = await hold();
+		if (pending === null) throw new Error("the stage should be held again");
+		const screening = await inviteTo(applicationId, "screening");
+		const technical = await inviteTo(applicationId, "technical");
+		await interviews.end({ id: screening, reason: "covered", endedAt: 2 });
+		await submissions.assign({ applicationId, assignedAt: 3 });
+		await submissions.open({ applicationId, openedAt: 4 });
+		await db
+			.insertInto("assessmentEvaluations")
+			.values({ applicationId, version: 1, report: "{}", createdAt: 5 })
+			.execute();
+
+		expect(await applications.getFullState(applicationId)).toEqual({
+			charges: [
+				{ id: cancelled.id, stage: "screening-interview", status: "cancelled" },
+				{ id: pending.id, stage: "screening-interview", status: "pending" },
+			],
+			screening: { status: "completed", id: screening, endReason: "covered" },
+			technical: { status: "invited", id: technical, expiresAt: EXPIRES_AT },
+			submission: {
+				applicationId,
+				assignedAt: 3,
+				openedAt: 4,
+				submittedAt: null,
+				repositoryUrl: null,
+				dormantAt: null,
+			},
+			evaluated: true,
+		});
+	});
+
+	it("reads an interview that expired, with no more than a run needs", async () => {
+		const { applicationId } = await applyToFreshJob();
+		const id = await inviteTo(applicationId, "screening");
+		await interviews.expire({ id, endedAt: 2 });
+
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			screening: { status: "expired", id },
+		});
 	});
 });
 

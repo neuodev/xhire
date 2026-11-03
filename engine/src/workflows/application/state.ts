@@ -1,15 +1,21 @@
 import { defineSignal, log, setHandler } from "@temporalio/workflow";
-import type { InterviewEndReason } from "@xhire/common";
-import type { ReminderLine } from "@xhire/email";
+import { INTERVIEW_END_REASONS } from "@xhire/common";
+import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_SIGNAL_NAMES,
 	APPLICATION_SIGNALS,
-	type ApplicationReset,
 	type ApplicationSignal,
 	type SignalPayload,
 } from "@xhire/workflows";
+import { z } from "zod";
 
-/** How many reminders the candidate gets on each line before they are marked dormant. */
+import type {
+	ApplicationPhase,
+	AssessmentIdle,
+	AssessmentWork,
+} from "@/workflows/application/phase";
+
+/** How many reminders of each type the candidate gets before they are marked dormant. */
 export const MAX_REMINDERS = 3;
 
 /** A day, in ms. */
@@ -22,244 +28,175 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_INTERVAL_MS = 2 * DAY_MS;
 
 /**
- * The screening interview, as the workflow follows it, with the charge for the stage it holds
- * until the interview is over:
+ * An interview, screening or technical, as the workflow follows it, with the charge for the stage it
+ * holds until the interview is over:
  *
- *   not-invited  no plan could be written; the charge was cancelled
- *   invited      the candidate may join until expiresAt
- *   ending       the agent ended it (reason); the charge is to settle
- *   expiring     expiresAt passed first; the charge is to cancel
- *   completed    ended, the charge settled
- *   expired      expired, the charge cancelled
+ *   inviting    its charge is to hold, and its plan to write
+ *   uninvited   no plan could be written; the charge was cancelled
+ *   invited     the candidate may join until expiresAt
+ *   settling    the agent ended it (reason); the end is to record, and the charge to settle
+ *   cancelling  expiresAt passed first; the expiry is to record, and the charge to cancel
+ *   completed   ended, the charge settled
+ *   expired     expired, the charge cancelled
  */
-export type InterviewRunState =
-	| { status: "not-invited" }
-	| { status: "invited"; id: string; chargeId: string; expiresAt: number }
-	| { status: "ending"; id: string; chargeId: string; reason: InterviewEndReason }
-	| { status: "expiring"; id: string; chargeId: string }
-	| { status: "completed"; id: string; reason: InterviewEndReason }
-	| { status: "expired"; id: string };
+const InterviewRunStateSchema = z.discriminatedUnion("status", [
+	z.strictObject({ status: z.literal("inviting") }),
+	z.strictObject({ status: z.literal("uninvited") }),
+	z.strictObject({
+		status: z.literal("invited"),
+		id: z.uuid(),
+		chargeId: z.uuid(),
+		expiresAt: z.number().int(),
+	}),
+	z.strictObject({
+		status: z.literal("settling"),
+		id: z.uuid(),
+		chargeId: z.uuid(),
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.strictObject({ status: z.literal("cancelling"), id: z.uuid(), chargeId: z.uuid() }),
+	z.strictObject({
+		status: z.literal("completed"),
+		id: z.uuid(),
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.strictObject({ status: z.literal("expired"), id: z.uuid() }),
+]);
 
-/**
- * The technical interview, as the workflow follows it: being invited to, then as the screening
- * interview goes.
- *
- *   inviting  the candidate moved on: its charge is to hold, and its plan to write
- */
-export type TechnicalRunState = { status: "inviting" } | InterviewRunState;
+export type InterviewRunState = z.infer<typeof InterviewRunStateSchema>;
+
+/** What the candidate is reminded to do: the same values as the email's `ReminderType`. */
+const ReminderTypeSchema = z.enum(["start", "submit"]) satisfies z.ZodType<ReminderType>;
 
 /**
  * The candidate's assessment, as the workflow follows it, with the stage's charge held once they
  * submit:
  *
- *   inviting   assigned; inviting them and emailing the invitation
- *   invited    reminded on `line`, to start it until they open it, then to submit it, every
- *              REMINDER_INTERVAL_MS from `since` (assignedAt, then openedAt); `due` once a
- *              reminder is, and `dormant` once MAX_REMINDERS went unanswered, with none after
- *   holding    submitted; the receipt is to email, and the charge to hold
+ *   inviting    assigned; inviting them and emailing the invitation
+ *   invited     reminded by `type`, to start it until they open it, then to submit it, every
+ *               REMINDER_INTERVAL_MS from `since` (assignedAt, then openedAt); `due` once a
+ *               reminder is, and `dormant` once MAX_REMINDERS went unanswered, with none after
+ *   holding     submitted; the receipt is to email, and the charge to hold
  *   archiving   the charge held; the repository is to archive
  *   evaluating  the charge held, and the repository archived; it is to evaluate
  *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read
  */
-export type AssessmentRunState =
-	| { status: "inviting" }
-	| {
-			status: "invited";
-			line: ReminderLine;
-			since: number;
-			reminders: number;
-			due: boolean;
-			dormant: boolean;
-	  }
-	| { status: "holding" }
-	| { status: "archiving"; chargeId: string }
-	| { status: "evaluating"; chargeId: string }
-	| { status: "evaluated" };
+const AssessmentRunStateSchema = z.discriminatedUnion("status", [
+	z.strictObject({ status: z.literal("inviting") }),
+	z.strictObject({
+		status: z.literal("invited"),
+		type: ReminderTypeSchema,
+		since: z.number().int(),
+		reminders: z.number().int().min(0),
+		due: z.boolean(),
+		dormant: z.boolean(),
+	}),
+	z.strictObject({ status: z.literal("holding") }),
+	z.strictObject({ status: z.literal("archiving"), chargeId: z.uuid() }),
+	z.strictObject({ status: z.literal("evaluating"), chargeId: z.uuid() }),
+	z.strictObject({ status: z.literal("evaluated") }),
+]);
+
+export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
 
 /** An assessment the candidate is invited to, reminded until they submit it. */
 type InvitedAssessment = Extract<AssessmentRunState, { status: "invited" }>;
 
+/**
+ * The one stage the application is at, and only what the run needs of it. The stages before it are
+ * over and the run reads no more of them, so none of them is kept, and no impossible mix (a technical
+ * interview with no assessment) can be written:
+ *
+ *   analysis    being screened
+ *   screening   screened; `interview` follows the screening call, and stays once it is over
+ *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
+ *   technical   moved on; `interview` follows the technical call, and stays once it is over
+ *
+ * Each name is also the phase (phase.ts). The ledger's stages (STAGES in @xhire/common) have longer
+ * names of their own: candidate-analysis, screening-interview, and so on.
+ */
+const ApplicationStageSchema = z.discriminatedUnion("name", [
+	z.strictObject({ name: z.literal("analysis") }),
+	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
+	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
+	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
+]);
+
+export type ApplicationStage = z.infer<typeof ApplicationStageSchema>;
+
+/**
+ * What a run hands the next at continue-as-new: plain data, no methods. Parsed when a run picks it
+ * up, so a shape from an older build is refused rather than half read, and the run rebuilds from D1
+ * instead (index.ts, `readStartingState`):
+ *
+ *   { applicationId, stage: { name: "analysis" } }    → as it is
+ *   { applicationId, applied: true, screened: true }  → refused: not this shape
+ */
+export const ApplicationRunStateSchema = z.strictObject({
+	applicationId: z.uuid(),
+	stage: ApplicationStageSchema,
+});
+
+export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
+
+/** How the state applies each signal's payload, by the signal, saying whether it fit. */
+type Handlers = { [S in ApplicationSignal]: (payload: SignalPayload<S>) => boolean };
+
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
-	"not-invited",
+	"uninvited",
 	"completed",
 	"expired",
 ]);
 
 /**
- * What a run hands the next at continue-as-new: plain data, no methods, rebuilt into an
- * ApplicationState with `ApplicationState.new({ applicationId, carried })`.
+ * The sub-phase the assessment is in. Its status, except that an invited one waits until a reminder
+ * is due, then reminds, or lapses once MAX_REMINDERS were sent, and waits for good once dormant:
+ *   { due: false }               → invited
+ *   { due: true, reminders: 2 }  → reminding
+ *   { due: true, reminders: 3 }  → lapsing
+ *   { dormant: true }            → dormant
  */
-export type ApplicationRunState = {
-	applicationId: string;
-	/** Whether the candidate has applied; the `applied` event sets it. */
-	applied: boolean;
-	/** Whether screening has run and its results are saved. */
-	screened: boolean;
-	/**
-	 * The screening interview; null until the candidate is invited. Absent in a run handed on
-	 * by a build from before interviews, which reads as null.
-	 */
-	interview?: InterviewRunState | null;
-	/**
-	 * The assessment; null until it is assigned. Absent in a run handed on by a build
-	 * from before assessments, which reads as null.
-	 */
-	assessment?: AssessmentRunState | null;
-	/**
-	 * The technical interview; null until the candidate moves on to it. Absent in a run handed on by
-	 * a build from before it, which reads as null.
-	 */
-	technical?: TechnicalRunState | null;
-};
-
-/** How the state applies each signal's payload, by the signal, saying whether it fit. */
-type Handlers = { [S in ApplicationSignal]: (payload: SignalPayload<S>) => boolean };
-
-/** The part of the state a reset sets: where the application stands. */
-type Start = Pick<
-	Required<ApplicationRunState>,
-	"applied" | "screened" | "interview" | "assessment" | "technical"
->;
-
-/**
- * The state at the start of each stage a reset starts a fresh run at (APPLICATION_RESETS), so the
- * phase follows from it (phase.ts):
- *   candidate-analysis    applied, not screened              → screening
- *   screening-interview   applied, screened, not invited     → inviting
- *   assessment            screened, interview over, assigned → inviting-to-assessment
- *   technical-interview   screened, assessment evaluated     → inviting-to-technical
- * A reset carries no interview to name, so a later stage's start has it only over: not-invited,
- * the one status over without an id. The run reads no more of it once the assessment is
- * assigned, and D1 keeps the interview as it was.
- */
-const RESETS: Record<ApplicationReset, Start> = {
-	"candidate-analysis": {
-		applied: true,
-		screened: false,
-		interview: null,
-		assessment: null,
-		technical: null,
-	},
-	"screening-interview": {
-		applied: true,
-		screened: true,
-		interview: null,
-		assessment: null,
-		technical: null,
-	},
-	assessment: {
-		applied: true,
-		screened: true,
-		interview: { status: "not-invited" },
-		assessment: { status: "inviting" },
-		technical: null,
-	},
-	"technical-interview": {
-		applied: true,
-		screened: true,
-		interview: { status: "not-invited" },
-		assessment: { status: "evaluated" },
-		technical: { status: "inviting" },
-	},
-};
-
-/**
- * The interview once the agent ended it, when it is the invited one `ended` names; null when it is
- * not, so nothing changes:
- *   invited, its id, covered → ending, covered
- *   invited, another id      → null
- *   expired, its id          → null
- */
-function endInvited(
-	interview: TechnicalRunState | null,
-	{ interviewId, reason }: SignalPayload<"interview-ended">,
-): InterviewRunState | null {
-	if (interview?.status !== "invited" || interview.id !== interviewId) return null;
-	return { status: "ending", id: interview.id, chargeId: interview.chargeId, reason };
-}
-
-/**
- * The interview once its end is recorded and its charge settled, or its expiry recorded and its
- * charge cancelled; any other as it is:
- *   ending, covered → completed, covered
- *   expiring        → expired
- */
-function closeInterview<I extends TechnicalRunState | null>(interview: I): I | InterviewRunState {
-	if (interview?.status === "ending")
-		return { status: "completed", id: interview.id, reason: interview.reason };
-	if (interview?.status === "expiring") return { status: "expired", id: interview.id };
-	return interview;
+function determineAssessmentSub(assessment: AssessmentRunState): AssessmentWork | AssessmentIdle {
+	if (assessment.status !== "invited") return assessment.status;
+	if (assessment.dormant) return "dormant";
+	if (!assessment.due) return "invited";
+	if (assessment.reminders < MAX_REMINDERS) return "reminding";
+	return "lapsing";
 }
 
 /**
  * What the application workflow knows. A signal's payload is checked against it and applied at
  * once, or rejected when it does not fit (`apply`); the main loop reacts to what changed. The
- * phase is worked out from it (phase.ts), never stored.
+ * phase is worked out from it (`determinePhase`), never stored.
  *
- *   const state = ApplicationState.new({ applicationId });
- *   state.apply("applied", {});  // true: applied
- *   state.apply("applied", {});  // false: already applied, nothing changes
- *   state.markScreened();        // screened
+ *   const state = ApplicationState.from({ applicationId, stage: { name: "analysis" } });
+ *   state.markScreened();  // screening, inviting
  *   state.markInterviewInvited({ id, chargeId, expiresAt });
- *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // ending
- *   state.markInterviewClosed(); // completed
- *   state.apply("assessment-assigned", {});  // inviting
+ *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // settling
+ *   state.markInterviewClosed();  // completed
+ *   state.apply("assessment-assigned", {});  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
- *
- *   const fresh = ApplicationState.new({ applicationId });
- *   fresh.apply("reset", { to: "screening-interview" });  // true: screened, inviting
- *   fresh.apply("applied", {});  // false: already applied
- *   // "reset" { to: "candidate-analysis" } on a fresh run: applied, screening
  */
 export class ApplicationState {
 	readonly applicationId: string;
-	private isApplied: boolean;
-	private isScreened: boolean;
-	private interviewState: InterviewRunState | null;
-	private assessmentState: AssessmentRunState | null;
-	private technicalState: TechnicalRunState | null;
+	private current: ApplicationStage;
 
 	private constructor(data: ApplicationRunState) {
 		this.applicationId = data.applicationId;
-		this.isApplied = data.applied;
-		this.isScreened = data.screened;
-		// A run handed on by a build from before interviews carries no interview.
-		this.interviewState = data.interview ?? null;
-		this.assessmentState = data.assessment ?? null;
-		// So too a run from before the technical interview.
-		this.technicalState = data.technical ?? null;
+		this.current = data.stage;
 	}
 
-	/**
-	 * A run's state: the one the previous run handed on at continue-as-new, or, with none carried,
-	 * a new run's, where nothing has happened yet:
-	 *   ApplicationState.new({ applicationId })           → not applied, not screened
-	 *   ApplicationState.new({ applicationId, carried })  → as the previous run left it
-	 */
-	static new({
-		applicationId,
-		carried,
-	}: {
-		applicationId: string;
-		carried?: ApplicationRunState;
-	}): ApplicationState {
-		if (carried !== undefined) return new ApplicationState(carried);
-		return new ApplicationState({
-			applicationId,
-			applied: false,
-			screened: false,
-			interview: null,
-			assessment: null,
-			technical: null,
-		});
+	/** The live state around a run's plain data: rebuilt from D1, or handed on by the last run. */
+	static from(data: ApplicationRunState): ApplicationState {
+		return new ApplicationState(data);
 	}
 
 	/**
 	 * Listens for the outside world's events, each on its own signal (APPLICATION_SIGNALS), named
 	 * for what happened so Temporal's UI lists it, and applies them to the state; returns the
 	 * state, so a run makes it and listens in one line:
-	 *   const state = ApplicationState.new({ applicationId, carried }).listen();
+	 *   const state = ApplicationState.from(starting).listen();
 	 * Only a workflow listens: it is Temporal's setHandler, which needs a running workflow.
 	 */
 	listen(): this {
@@ -273,7 +210,7 @@ export class ApplicationState {
 	 * against the signal's schema first, never trusted:
 	 *   interview-ended { interviewId, reason }  → applied, if it fits
 	 *   interview-ended { interviewId }          → dropped: not this signal's payload
-	 *   applied {} a second time                 → dropped: it changes nothing
+	 *   assessment-submitted {} a second time    → dropped: it changes nothing
 	 */
 	private listenTo<S extends ApplicationSignal>(signal: S): void {
 		setHandler(defineSignal<[unknown]>(signal), (input) => {
@@ -294,34 +231,41 @@ export class ApplicationState {
 
 	/** The plain data to hand the next run. */
 	toObject(): ApplicationRunState {
-		return {
-			applicationId: this.applicationId,
-			applied: this.isApplied,
-			screened: this.isScreened,
-			interview: this.interviewState,
-			assessment: this.assessmentState,
-			technical: this.technicalState,
-		};
+		return { applicationId: this.applicationId, stage: this.current };
 	}
 
-	get applied(): boolean {
-		return this.isApplied;
+	get stage(): ApplicationStage {
+		return this.current;
 	}
 
-	get screened(): boolean {
-		return this.isScreened;
+	/**
+	 * The phase the application is in (phase.ts), worked out from its stage, never stored, so the two
+	 * cannot disagree. A stage's name is the phase, and an interview's status its sub-phase:
+	 *
+	 *   analysis             → analysis, reading
+	 *   screening, inviting  → screening, inviting
+	 *   assessment, holding  → assessment, holding (determineAssessmentSub)
+	 *   technical, invited   → technical, invited
+	 */
+	determinePhase(): ApplicationPhase {
+		const stage = this.current;
+		if (stage.name === "analysis") return { name: "analysis", sub: "reading" };
+		if (stage.name === "assessment")
+			return { name: "assessment", sub: determineAssessmentSub(stage.assessment) };
+		return { name: stage.name, sub: stage.interview.status };
 	}
 
+	/** The interview of the stage the application is at; null at a stage with none. */
 	get interview(): InterviewRunState | null {
-		return this.interviewState;
+		if (this.current.name === "screening") return this.current.interview;
+		if (this.current.name === "technical") return this.current.interview;
+		return null;
 	}
 
+	/** The assessment, while the application is at that stage; null otherwise. */
 	get assessment(): AssessmentRunState | null {
-		return this.assessmentState;
-	}
-
-	get technical(): TechnicalRunState | null {
-		return this.technicalState;
+		if (this.current.name === "assessment") return this.current.assessment;
+		return null;
 	}
 
 	/**
@@ -329,13 +273,15 @@ export class ApplicationState {
 	 * whether it did. One that does not fit changes nothing. Each signal has its own method,
 	 * saying when it fits, in a map by signal: a signal added to the workflow (@xhire/workflows)
 	 * without one does not compile.
+	 *
+	 * `applied` and `resume` only start a run, which reads where the application stands from D1, so
+	 * there is nothing left for them to change, and a repeat is harmless.
 	 */
 	apply<S extends ApplicationSignal>(signal: S, payload: SignalPayload<S>): boolean {
 		const handlers: Handlers = {
-			applied: () => this.applyApplied(),
+			applied: () => true,
 			"interview-ended": (ended) => this.applyInterviewEnded(ended),
-			reset: (reset) => this.applyReset(reset),
-			"interview-reopened": (reopened) => this.applyInterviewReopened(reopened),
+			resume: () => true,
 			"assessment-assigned": () => this.applyAssessmentAssigned(),
 			"assessment-opened": (opened) => this.applyAssessmentOpened(opened),
 			"assessment-submitted": () => this.applyAssessmentSubmitted(),
@@ -346,67 +292,21 @@ export class ApplicationState {
 	}
 
 	/**
-	 * The candidate applied: screening starts. Only the first counts: a second, from a request
-	 * retried after a timeout, is rejected, so the candidate is not screened again.
+	 * The agent ended the interview its id names: its charge is to settle. Rejected for an interview
+	 * the candidate is not invited to, or one already ended or expired:
+	 *   invited, its id, covered → settling, covered
+	 *   invited, another id      → rejected
+	 *   expired, its id          → rejected
 	 */
-	private applyApplied(): boolean {
-		if (this.isApplied) return false;
-		this.isApplied = true;
-		return true;
-	}
-
-	/**
-	 * The agent ended the interview its id names, screening or technical: it is ending, its charge to
-	 * settle. Rejected for an interview the candidate is not invited to, or one already ended or
-	 * expired.
-	 */
-	private applyInterviewEnded(ended: SignalPayload<"interview-ended">): boolean {
-		const screening = endInvited(this.interviewState, ended);
-		if (screening !== null) {
-			this.interviewState = screening;
-			return true;
-		}
-		const technical = endInvited(this.technicalState, ended);
-		if (technical === null) return false;
-		this.technicalState = technical;
-		return true;
-	}
-
-	/**
-	 * Development's rewind started this run at the start of a stage (`to`), having ended the run
-	 * before and deleted everything from the stage on (web/src/server/inspect.ts,
-	 * web/src/server/assessments/rewind.ts): the run takes that stage's start (RESETS). Fits only
-	 * a run that has done nothing yet: one that has (applied, or reset already) rejects it, as its
-	 * work would go on beside the reset's.
-	 */
-	private applyReset({ to }: SignalPayload<"reset">): boolean {
-		if (this.isApplied) return false;
-		const start = RESETS[to];
-		this.isApplied = start.applied;
-		this.isScreened = start.screened;
-		this.interviewState = start.interview;
-		this.assessmentState = start.assessment;
-		this.technicalState = start.technical;
-		return true;
-	}
-
-	/**
-	 * Development's rewind to after the invitation reopened the screening interview, having ended
-	 * the run before, kept the interview and its plan, wiped what happened since the invitation,
-	 * held its charge again and opened the invitation afresh (web/src/server/inspect.ts): the run
-	 * starts screened and invited to it, until expiresAt, so it waits for the call with no plan
-	 * written again. Fits only a run that has done nothing yet, as a reset does.
-	 */
-	private applyInterviewReopened({
-		interviewId,
-		chargeId,
-		expiresAt,
-	}: SignalPayload<"interview-reopened">): boolean {
-		if (this.isApplied) return false;
-		this.isApplied = true;
-		this.isScreened = true;
-		this.interviewState = { status: "invited", id: interviewId, chargeId, expiresAt };
-		this.assessmentState = null;
+	private applyInterviewEnded({ interviewId, reason }: SignalPayload<"interview-ended">): boolean {
+		const interview = this.interview;
+		if (interview?.status !== "invited" || interview.id !== interviewId) return false;
+		this.replaceInterview({
+			status: "settling",
+			id: interview.id,
+			chargeId: interview.chargeId,
+			reason,
+		});
 		return true;
 	}
 
@@ -415,10 +315,9 @@ export class ApplicationState {
 	 * screening interview is over, and once assigned.
 	 */
 	private applyAssessmentAssigned(): boolean {
-		const status = this.interviewState?.status;
-		if (this.assessmentState !== null || status === undefined || !INTERVIEW_OVER.has(status))
-			return false;
-		this.assessmentState = { status: "inviting" };
+		if (this.current.name !== "screening") return false;
+		if (!INTERVIEW_OVER.has(this.current.interview.status)) return false;
+		this.current = { name: "assessment", assessment: { status: "inviting" } };
 		return true;
 	}
 
@@ -427,22 +326,22 @@ export class ApplicationState {
 	 * they went dormant, which stops the reminders for good. Only the first opening counts.
 	 */
 	private applyAssessmentOpened({ openedAt }: SignalPayload<"assessment-opened">): boolean {
-		const assessment = this.assessmentState;
-		if (assessment?.status !== "invited" || assessment.line !== "start") return false;
-		this.assessmentState = {
+		const assessment = this.assessment;
+		if (assessment?.status !== "invited" || assessment.type !== "start") return false;
+		this.replaceAssessment({
 			...assessment,
-			line: "submit",
+			type: "submit",
 			since: openedAt,
 			reminders: 0,
 			due: false,
-		};
+		});
 		return true;
 	}
 
 	/** The candidate's repository was accepted: the charge is to hold. Only the first counts. */
 	private applyAssessmentSubmitted(): boolean {
-		if (this.assessmentState?.status !== "invited") return false;
-		this.assessmentState = { status: "holding" };
+		if (this.assessment?.status !== "invited") return false;
+		this.replaceAssessment({ status: "holding" });
 		return true;
 	}
 
@@ -451,17 +350,17 @@ export class ApplicationState {
 	 * assessment is evaluated, and once they moved on.
 	 */
 	private applyTechnicalAssigned(): boolean {
-		if (this.assessmentState?.status !== "evaluated" || this.technicalState !== null) return false;
-		this.technicalState = { status: "inviting" };
+		if (this.assessment?.status !== "evaluated") return false;
+		this.current = { name: "technical", interview: { status: "inviting" } };
 		return true;
 	}
 
-	/** Screening has run and its results are saved. */
+	/** Screening has run and its results are saved: the candidate is to be invited. */
 	markScreened(): void {
-		this.isScreened = true;
+		this.current = { name: "screening", interview: { status: "inviting" } };
 	}
 
-	/** The candidate is invited to the interview, its charge held, until expiresAt. */
+	/** The candidate is invited to the stage's interview, its charge held, until expiresAt. */
 	markInterviewInvited({
 		id,
 		chargeId,
@@ -471,30 +370,12 @@ export class ApplicationState {
 		chargeId: string;
 		expiresAt: number;
 	}): void {
-		this.interviewState = { status: "invited", id, chargeId, expiresAt };
+		this.replaceInterview({ status: "invited", id, chargeId, expiresAt });
 	}
 
 	/** No plan could be written: the candidate is not invited, and the charge was cancelled. */
 	markInterviewNotInvited(): void {
-		this.interviewState = { status: "not-invited" };
-	}
-
-	/** The candidate is invited to the technical interview, its charge held, until expiresAt. */
-	markTechnicalInvited({
-		id,
-		chargeId,
-		expiresAt,
-	}: {
-		id: string;
-		chargeId: string;
-		expiresAt: number;
-	}): void {
-		this.technicalState = { status: "invited", id, chargeId, expiresAt };
-	}
-
-	/** No plan could be written: the candidate is not invited, and the charge was cancelled. */
-	markTechnicalNotInvited(): void {
-		this.technicalState = { status: "not-invited" };
+		this.replaceInterview({ status: "uninvited" });
 	}
 
 	/**
@@ -503,9 +384,9 @@ export class ApplicationState {
 	 * nothing waits on the clock.
 	 */
 	get deadline(): number | null {
-		if (this.technicalState?.status === "invited") return this.technicalState.expiresAt;
-		if (this.interviewState?.status === "invited") return this.interviewState.expiresAt;
-		const assessment = this.assessmentState;
+		const interview = this.interview;
+		if (interview?.status === "invited") return interview.expiresAt;
+		const assessment = this.assessment;
 		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
 		return assessment.since + (assessment.reminders + 1) * REMINDER_INTERVAL_MS;
 	}
@@ -515,90 +396,97 @@ export class ApplicationState {
 	 * cancel, or the assessment's next reminder is due.
 	 */
 	markDeadlinePassed(): void {
-		const technical = this.technicalState;
-		if (technical?.status === "invited") {
-			this.technicalState = { status: "expiring", id: technical.id, chargeId: technical.chargeId };
-			return;
-		}
-		const interview = this.interviewState;
+		const interview = this.interview;
 		if (interview?.status === "invited") {
-			this.interviewState = { status: "expiring", id: interview.id, chargeId: interview.chargeId };
+			this.replaceInterview({
+				status: "cancelling",
+				id: interview.id,
+				chargeId: interview.chargeId,
+			});
 			return;
 		}
-		const assessment = this.assessmentState;
+		const assessment = this.assessment;
 		if (assessment?.status === "invited" && !assessment.dormant)
-			this.assessmentState = { ...assessment, due: true };
+			this.replaceAssessment({ ...assessment, due: true });
 	}
 
 	/**
-	 * The interview's end is recorded and its charge settled, or its expiry recorded and its
-	 * charge cancelled: completed, or expired.
+	 * The interview's end is recorded and its charge settled, or its expiry recorded and its charge
+	 * cancelled; any other stays as it is:
+	 *   settling, covered → completed, covered
+	 *   cancelling        → expired
 	 */
 	markInterviewClosed(): void {
-		this.interviewState = closeInterview(this.interviewState);
-	}
-
-	/**
-	 * The technical interview's end is recorded and its charge settled, or its expiry recorded and
-	 * its charge cancelled: completed, or expired.
-	 */
-	markTechnicalClosed(): void {
-		this.technicalState = closeInterview(this.technicalState);
+		const interview = this.interview;
+		if (interview?.status === "settling")
+			this.replaceInterview({ status: "completed", id: interview.id, reason: interview.reason });
+		if (interview?.status === "cancelling")
+			this.replaceInterview({ status: "expired", id: interview.id });
 	}
 
 	/** The assessment is assigned at assignedAt: the candidate is reminded to start it from then. */
 	markAssessmentInvited(assignedAt: number): void {
-		if (this.assessmentState?.status !== "inviting") return;
-		this.assessmentState = {
+		if (this.assessment?.status !== "inviting") return;
+		this.replaceAssessment({
 			status: "invited",
-			line: "start",
+			type: "start",
 			since: assignedAt,
 			reminders: 0,
 			due: false,
 			dormant: false,
-		};
+		});
 	}
 
 	/**
-	 * The reminder due on `line` was sent. One for a line the candidate has since moved past, by
+	 * The reminder due, of this type, was sent. One of a type the candidate has since moved past, by
 	 * opening the assessment while it was sent, changes nothing.
 	 */
-	markAssessmentReminded(line: ReminderLine): void {
-		const assessment = this.dueOn(line);
+	markAssessmentReminded(type: ReminderType): void {
+		const assessment = this.findAssessmentDue(type);
 		if (assessment !== null)
-			this.assessmentState = { ...assessment, reminders: assessment.reminders + 1, due: false };
+			this.replaceAssessment({ ...assessment, reminders: assessment.reminders + 1, due: false });
 	}
 
-	/** The reminders on `line` went unanswered: dormant, with no reminder after. */
-	markAssessmentDormant(line: ReminderLine): void {
-		const assessment = this.dueOn(line);
-		if (assessment !== null) this.assessmentState = { ...assessment, due: false, dormant: true };
+	/** The reminders of this type went unanswered: dormant, with no reminder after. */
+	markAssessmentDormant(type: ReminderType): void {
+		const assessment = this.findAssessmentDue(type);
+		if (assessment !== null) this.replaceAssessment({ ...assessment, due: false, dormant: true });
 	}
 
 	/** The assessment's charge is held: the submitted repository is to archive. */
 	markAssessmentCharged(chargeId: string): void {
-		if (this.assessmentState?.status === "holding")
-			this.assessmentState = { status: "archiving", chargeId };
+		if (this.assessment?.status === "holding")
+			this.replaceAssessment({ status: "archiving", chargeId });
 	}
 
 	/** The submitted repository is archived: it is to evaluate. */
 	markAssessmentArchived(): void {
-		const assessment = this.assessmentState;
+		const assessment = this.assessment;
 		if (assessment?.status === "archiving")
-			this.assessmentState = { status: "evaluating", chargeId: assessment.chargeId };
+			this.replaceAssessment({ status: "evaluating", chargeId: assessment.chargeId });
 	}
 
 	/** The submission is evaluated, and its charge settled or cancelled. */
 	markAssessmentEvaluated(): void {
-		if (this.assessmentState?.status === "evaluating")
-			this.assessmentState = { status: "evaluated" };
+		if (this.assessment?.status === "evaluating") this.replaceAssessment({ status: "evaluated" });
 	}
 
-	/** The assessment, when a reminder is due on `line`; null otherwise. */
-	private dueOn(line: ReminderLine): InvitedAssessment | null {
-		const assessment = this.assessmentState;
-		if (assessment?.status !== "invited" || !assessment.due || assessment.line !== line)
+	/** The assessment, when a reminder of this type is due; null otherwise. */
+	private findAssessmentDue(type: ReminderType): InvitedAssessment | null {
+		const assessment = this.assessment;
+		if (assessment?.status !== "invited" || !assessment.due || assessment.type !== type)
 			return null;
 		return assessment;
+	}
+
+	/** Replaces the interview of the stage the application is at; at a stage with none, nothing. */
+	private replaceInterview(interview: InterviewRunState): void {
+		const name = this.current.name;
+		if (name === "screening" || name === "technical") this.current = { name, interview };
+	}
+
+	/** Replaces the assessment, at its stage, the only one that calls this. */
+	private replaceAssessment(assessment: AssessmentRunState): void {
+		this.current = { name: "assessment", assessment };
 	}
 }

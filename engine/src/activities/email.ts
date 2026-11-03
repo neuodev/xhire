@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { route } from "@xhire/common";
 import { models } from "@xhire/db/node";
-import { type ReminderLine, renderEmail } from "@xhire/email";
+import { type ReminderType, renderEmail } from "@xhire/email";
 
 import { readContact, readOrganizationName } from "@/clients/clerk";
 import { sendEmail } from "@/clients/email";
@@ -15,7 +15,7 @@ import { config } from "@/config";
 /** An email to a candidate about a stage, by its template, with what only it says. */
 export type StageEmail =
 	| { template: "assessment-invitation" }
-	| { template: "assessment-reminder"; line: ReminderLine }
+	| { template: "assessment-reminder"; type: ReminderType }
 	| { template: "assessment-submission" }
 	| { template: "technical-invitation" };
 

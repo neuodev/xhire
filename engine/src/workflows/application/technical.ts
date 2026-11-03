@@ -15,14 +15,11 @@ import {
 	askForTechnicalPlan,
 	cancelCharge,
 	collectTechnicalPlan,
-	endInterview,
-	expireInterview,
 	holdCharge,
 	loadApplication,
 	readTechnicalPlanSources,
 	saveInterview,
 	sendTechnicalInvitation,
-	settleCharge,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/workflows/application/activities";
@@ -54,10 +51,10 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
-		state.markTechnicalNotInvited();
+		state.markInterviewNotInvited();
 		return;
 	}
-	state.markTechnicalInvited({ ...invited, chargeId: charge.id });
+	state.markInterviewInvited({ ...invited, chargeId: charge.id });
 	await emailInvitation(applicationId);
 }
 
@@ -141,22 +138,4 @@ async function writePlan(
 async function emailInvitation(applicationId: string): Promise<void> {
 	const sent = await safeAsync(() => sendTechnicalInvitation(applicationId));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
-}
-
-/** The ending-technical phase: records the agent's end of it, and settles its charge. */
-export async function endTechnical(state: ApplicationState): Promise<void> {
-	const technical = state.technical;
-	if (technical?.status !== "ending") throw new Error("No technical interview is ending");
-	await endInterview({ id: technical.id, reason: technical.reason, endedAt: Date.now() });
-	await settleCharge(technical.chargeId);
-	state.markTechnicalClosed();
-}
-
-/** The expiring-technical phase: records that the invitation ran out, and cancels the charge. */
-export async function expireTechnical(state: ApplicationState): Promise<void> {
-	const technical = state.technical;
-	if (technical?.status !== "expiring") throw new Error("No technical interview is expiring");
-	await expireInterview({ id: technical.id, endedAt: Date.now() });
-	await cancelCharge(technical.chargeId);
-	state.markTechnicalClosed();
 }

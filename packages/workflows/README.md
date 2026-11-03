@@ -39,7 +39,7 @@ const workflows = new Workflows({ url: "http://localhost:7243", apiKey });
 await workflows.application.signal(applicationId, "applied", {}); // "started" or "signalled"
 ```
 
-Each event is its own signal, named for it (`applied`, `interview-ended`, `reset`, …), so
+Each event is its own signal, named for it (`applied`, `interview-ended`, `resume`, …), so
 Temporal's UI lists a run's events by what happened. Its payload carries only what the name
 does not say, and both ends parse it against the signal's schema (`APPLICATION_SIGNALS`).
 

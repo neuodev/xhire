@@ -1,6 +1,6 @@
 import { condition, makeContinueAsNewFunc, workflowInfo } from "@temporalio/workflow";
 import type { ApplicationArgs } from "@xhire/workflows";
-
+import { readApplicationDbState } from "@/workflows/application/activities";
 import {
 	archiveAssessment,
 	evaluateAssessment,
@@ -11,18 +11,19 @@ import {
 } from "@/workflows/application/assessment";
 import { charged } from "@/workflows/application/billing";
 import {
-	endScreening,
-	expireScreening,
 	inviteToScreening,
+	recordInterviewEnd,
+	recordInterviewExpiry,
 } from "@/workflows/application/interview";
-import { type IdlePhase, isIdle, phaseOf, type WorkPhase } from "@/workflows/application/phase";
+import { type IdlePhase, isIdle, isSamePhase, type WorkPhase } from "@/workflows/application/phase";
+import { rebuildState } from "@/workflows/application/rebuild";
 import { screen } from "@/workflows/application/screening";
-import { type ApplicationRunState, ApplicationState } from "@/workflows/application/state";
 import {
-	endTechnical,
-	expireTechnical,
-	inviteToTechnical,
-} from "@/workflows/application/technical";
+	type ApplicationRunState,
+	ApplicationRunStateSchema,
+	ApplicationState,
+} from "@/workflows/application/state";
+import { inviteToTechnical } from "@/workflows/application/technical";
 
 /**
  * The application workflow: one run per application, from the moment the candidate applies to
@@ -31,7 +32,7 @@ import {
  * - The outside world reaches it only through signalWithStart, each event on its own signal
  *   (APPLICATION_SIGNALS), its payload without its name. The state listens for them (`listen`,
  *   state.ts): it parses each payload against its signal's schema, checks it fits, and applies
- *   it, or rejects it, such as a second `applied`.
+ *   it, or rejects it, such as a second `assessment-submitted`.
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
  *   or sleeps until an accepted event moves it to another phase. Screening, the candidate
  *   analysis stage, comes first; its results go to D1, and it is paid for from the
@@ -42,16 +43,18 @@ import {
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
- *   Development's rewinds start a fresh run with `reset` rather than `applied`: to candidate
- *   analysis it screens, as `applied` would; to the screening interview, screened already, it
- *   goes straight to inviting (state.ts). Rewinding to after the invitation to the screening
- *   interview starts it with `interview-reopened` instead: invited already, it waits for the call.
+ * - Any run can be terminated: a fresh one reads where the application stands from D1 before
+ *   anything else (rebuild.ts), and picks up from there. Development's rewinds lean on this: they
+ *   end the run, change D1 and start a fresh one.
  * - A sleeping run continues as new when its history grows long, or when a newer build of
  *   the engine is the deployment's target, so no run stays on an old build forever.
  */
 
-/** What a run starts with: the application, and the state the previous run handed on. */
-export type ApplicationRun = ApplicationArgs & { state?: ApplicationRunState };
+/**
+ * What a run starts with: the application, and the state the previous run handed on. Unknown, as an
+ * older build may have handed on another shape (`readStartingState`).
+ */
+export type ApplicationRun = ApplicationArgs & { state?: unknown };
 
 /** Continues as new on the newest build, carrying the state. */
 const continueOnNewestBuild = makeContinueAsNewFunc<typeof application>({
@@ -62,15 +65,33 @@ export async function application({
 	applicationId,
 	state: carried,
 }: ApplicationRun): Promise<void> {
-	const state = ApplicationState.new({ applicationId, carried }).listen();
+	const starting = await readStartingState({ applicationId, state: carried });
+	const state = ApplicationState.from(starting).listen();
 	while (true) {
-		const phase = phaseOf(state);
+		const phase = state.determinePhase();
 		if (isIdle(phase)) {
 			await sleep(state, phase);
 			continue;
 		}
-		await WORK[phase](state);
+		await findWork(phase)(state);
 	}
+}
+
+/**
+ * What the run picks up from: the state handed on at continue-as-new, when it is this build's shape.
+ * On a fresh run, or one handed another shape by an older build, where D1 says the application
+ * stands. Signals that arrive during the read wait until the run listens, so they apply to the state
+ * as it stands.
+ */
+async function readStartingState({
+	applicationId,
+	state,
+}: ApplicationRun): Promise<ApplicationRunState> {
+	const carried = ApplicationRunStateSchema.safeParse(state);
+	if (carried.success) return carried.data;
+	const dbState = await readApplicationDbState(applicationId);
+	// The workflow's clock, which replays the same.
+	return rebuildState({ applicationId, dbState, now: Date.now() });
 }
 
 /**
@@ -86,7 +107,7 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 	// Read once, so the null check narrows it for the arithmetic below.
 	const deadline = state.deadline;
 	// An event may move the deadline without changing the phase: opening the assessment.
-	const moved = () => phaseOf(state) !== phase || state.deadline !== deadline;
+	const moved = () => !isSamePhase(state.determinePhase(), phase) || state.deadline !== deadline;
 	if (deadline === null) return await condition(moved);
 	// The workflow's clock, which replays the same. A deadline already past needs no timer.
 	const left = deadline - Date.now();
@@ -95,24 +116,44 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 	state.markDeadlinePassed();
 }
 
-/** Each phase with work, and what runs it and records it on the state. */
-const WORK: Record<WorkPhase, (state: ApplicationState) => Promise<void>> = {
-	screening: screenPaid,
-	inviting: inviteToScreening,
-	"ending-interview": endScreening,
-	"expiring-interview": expireScreening,
-	"inviting-to-assessment": inviteToAssessment,
-	reminding: remindOfAssessment,
-	"marking-dormant": giveUpOnAssessment,
-	"holding-assessment-charge": holdAssessmentCharge,
-	"archiving-assessment": archiveAssessment,
-	"evaluating-assessment": evaluateAssessment,
-	"inviting-to-technical": inviteToTechnical,
-	"ending-technical": endTechnical,
-	"expiring-technical": expireTechnical,
+/** What runs a phase's work and records it on the state. */
+type Work = (state: ApplicationState) => Promise<void>;
+
+/**
+ * Each phase's sub-phases with work, and what runs each: a sub-phase added to WorkPhase (phase.ts)
+ * without one does not compile.
+ */
+const WORK: { [N in WorkPhase["name"]]: Record<Extract<WorkPhase, { name: N }>["sub"], Work> } = {
+	analysis: { reading: screenPaid },
+	screening: {
+		inviting: inviteToScreening,
+		settling: recordInterviewEnd,
+		cancelling: recordInterviewExpiry,
+	},
+	assessment: {
+		inviting: inviteToAssessment,
+		reminding: remindOfAssessment,
+		lapsing: giveUpOnAssessment,
+		holding: holdAssessmentCharge,
+		archiving: archiveAssessment,
+		evaluating: evaluateAssessment,
+	},
+	technical: {
+		inviting: inviteToTechnical,
+		settling: recordInterviewEnd,
+		cancelling: recordInterviewExpiry,
+	},
 };
 
-/** The screening phase: screens the candidate, paid for as candidate analysis, and records it. */
+/** What runs this phase's work. */
+function findWork(phase: WorkPhase): Work {
+	if (phase.name === "analysis") return WORK.analysis[phase.sub];
+	if (phase.name === "screening") return WORK.screening[phase.sub];
+	if (phase.name === "assessment") return WORK.assessment[phase.sub];
+	return WORK.technical[phase.sub];
+}
+
+/** The analysis phase: screens the candidate, paid for as candidate analysis, and records it. */
 async function screenPaid(state: ApplicationState): Promise<void> {
 	await charged({
 		applicationId: state.applicationId,

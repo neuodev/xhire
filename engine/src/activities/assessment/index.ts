@@ -1,7 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { storage } from "@xhire/common";
 import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
-import type { ReminderLine } from "@xhire/email";
+import type { ReminderType } from "@xhire/email";
 import { z } from "zod";
 
 import { withBundle } from "@/activities/assessment/repository";
@@ -51,18 +51,18 @@ export async function assignAssessment(args: {
 export async function markAssessmentDormant(args: {
 	applicationId: string;
 	dormantAt: number;
-	line: ReminderLine;
+	type: ReminderType;
 }): Promise<void> {
 	await models.assessments.submissions.markDormant(args);
 }
 
 /**
- * An email about the assessment: the invitation, a reminder on one of its lines, or the receipt
- * of a submission.
+ * An email about the assessment: the invitation, a reminder of either type, or the receipt of a
+ * submission.
  */
 export type AssessmentEmail =
 	| { template: "assessment-invitation" }
-	| { template: "assessment-reminder"; line: ReminderLine }
+	| { template: "assessment-reminder"; type: ReminderType }
 	| { template: "assessment-submission" };
 
 /**

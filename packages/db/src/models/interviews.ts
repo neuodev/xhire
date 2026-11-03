@@ -26,7 +26,8 @@ import {
  * The interviews candidates are invited to, and their plans as the call follows them. The
  * engine invites, ends and expires them, each a step of the application workflow that Temporal
  * may retry, so each is safe to run again. The agent marks the questions and takes notes during
- * the call, and may mark one again after a dropped call. In the technical interview, the
+ * the call, may mark one again after a dropped call, and ends the interview before telling the
+ * workflow, so the end outlives a terminated run. In the technical interview, the
  * candidate's page saves their code and its snapshots.
  */
 

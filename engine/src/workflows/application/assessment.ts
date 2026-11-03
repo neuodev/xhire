@@ -43,19 +43,19 @@ export async function inviteToAssessment(state: ApplicationState): Promise<void>
 	await emailCandidate(state, { template: "assessment-invitation" });
 }
 
-/** The reminding phase: emails the reminder due on the assessment's line. */
+/** The reminding phase: emails the reminder due, of the type the assessment is on. */
 export async function remindOfAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedAssessment(state);
-	await emailCandidate(state, { template: "assessment-reminder", line });
-	state.markAssessmentReminded(line);
+	const { type } = invitedAssessment(state);
+	await emailCandidate(state, { template: "assessment-reminder", type });
+	state.markAssessmentReminded(type);
 }
 
 /** The marking-dormant phase: the reminders went unanswered, so the assessment is dormant. */
 export async function giveUpOnAssessment(state: ApplicationState): Promise<void> {
-	const { line } = invitedAssessment(state);
+	const { type } = invitedAssessment(state);
 	// The workflow's clock, which replays the same.
-	await markAssessmentDormant({ applicationId: state.applicationId, dormantAt: Date.now(), line });
-	state.markAssessmentDormant(line);
+	await markAssessmentDormant({ applicationId: state.applicationId, dormantAt: Date.now(), type });
+	state.markAssessmentDormant(type);
 }
 
 /**
