@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync, searchable } from "@xhire/common";
+import { type AssessmentId, type JobId, safeAsync, searchable } from "@xhire/common";
 import { type AssessmentSummary, CATEGORIES, DIFFICULTIES } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
@@ -20,10 +20,10 @@ export type LibraryState = { state: Loading<Library>; ensure(): void; retry(): v
  * new job's first save gives it an id, so its suggestions follow what it now says. It lives with
  * the draft, so switching tabs does not load it again.
  */
-export function useLibrary(jobId: string | null): LibraryState {
+export function useLibrary(jobId: JobId | null): LibraryState {
 	const [state, setState] = useState<Loading<Library>>({ status: "loading" });
 	/** The job the library was last loaded for; undefined before the first load. */
-	const loadedFor = useRef<string | null | undefined>(undefined);
+	const loadedFor = useRef<JobId | null | undefined>(undefined);
 
 	/** Loads the library for the job as it now is. */
 	const load = useCallback(async () => {
@@ -65,11 +65,11 @@ export function AssessmentLibrary({
 	open: boolean;
 	onClose(): void;
 	library: LibraryState;
-	onUse(id: string): Promise<void>;
+	onUse(id: AssessmentId): Promise<void>;
 }) {
 	const t = useTranslations("assessment");
 	const [filters, setFilters] = useState(NO_FILTERS);
-	const [picked, setPicked] = useState<string | null>(null);
+	const [picked, setPicked] = useState<AssessmentId | null>(null);
 
 	const groups = library.state.status === "ready" ? group(library.state.value, filters, t) : [];
 	const entries = groups.flatMap((part) => part.entries);
@@ -104,7 +104,7 @@ export function AssessmentLibrary({
 }
 
 /** An assessment's brief, for its preview; null for one without. */
-async function briefOf(id: string): Promise<string | null> {
+async function briefOf(id: AssessmentId): Promise<string | null> {
 	return (await getAssessment(id)).instructions;
 }
 
@@ -202,8 +202,8 @@ function ListGroup({
 	onPick,
 }: {
 	group: Group;
-	picked: string | undefined;
-	onPick(id: string): void;
+	picked: AssessmentId | undefined;
+	onPick(id: AssessmentId): void;
 }) {
 	return (
 		<section className="flex flex-col gap-0.5 pb-3">
@@ -223,7 +223,7 @@ function Item({
 }: {
 	entry: AssessmentSummary;
 	picked: boolean;
-	onPick(id: string): void;
+	onPick(id: AssessmentId): void;
 }) {
 	return (
 		<LibraryItem

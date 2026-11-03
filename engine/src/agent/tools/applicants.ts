@@ -50,12 +50,12 @@ function applicantView({
 }
 
 /** The people behind these applicants, by user id. */
-async function peopleOf(applicants: readonly Applicant[]): Promise<Map<string, Person>> {
+async function peopleOf(applicants: readonly Applicant[]): Promise<Map<UserId, Person>> {
 	return readPeople(applicants.map((applicant) => UserIdSchema.parse(applicant.userId)));
 }
 
 /** The person by their user id; NO_ONE once Clerk has deleted them. */
-function personIn(people: Map<string, Person>, userId: UserId): Person {
+function personIn(people: Map<UserId, Person>, userId: UserId): Person {
 	const person = people.get(userId);
 	if (person === undefined) return NO_ONE;
 	return person;

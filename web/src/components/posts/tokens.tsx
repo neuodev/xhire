@@ -1,3 +1,4 @@
+import type { UserId } from "@xhire/common";
 import type { BlogToken } from "@xhire/db/schemas";
 import { KeyRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -240,7 +241,7 @@ function nameOf({
 	unknown,
 }: {
 	team: TeamMember[];
-	userId: string;
+	userId: UserId;
 	unknown: string;
 }): string {
 	const member = team.find(({ id }) => id === userId);

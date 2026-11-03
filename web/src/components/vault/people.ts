@@ -1,3 +1,5 @@
+import type { UserId } from "@xhire/common";
+
 import type { People } from "@/vault/read";
 
 /**
@@ -11,7 +13,7 @@ export function nameOf({
 	unknown,
 }: {
 	people: People;
-	userId: string | null;
+	userId: UserId | null;
 	unknown: string;
 }): string {
 	if (userId === null) return unknown;

@@ -1,4 +1,4 @@
-import { type JobId, STAGES } from "@xhire/common";
+import { type JobId, JobIdSchema, STAGES } from "@xhire/common";
 import { type AgentEvent, type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -57,8 +57,8 @@ export function toolOf(call: Call): Tool {
 }
 
 /** The job a call is about: the one its input names, else the one it made (create-job). */
-export function jobIdOf(call: Call): string | null {
-	const input = z.looseObject({ jobId: z.string() }).safeParse(call.input);
+export function jobIdOf(call: Call): JobId | null {
+	const input = z.looseObject({ jobId: JobIdSchema }).safeParse(call.input);
 	if (input.success) return input.data.jobId;
 	const job = jobOf(call);
 	if (job === null) return null;
@@ -255,12 +255,12 @@ export function missingOf(call: Call): string[] {
  * The title of every job the conversation knows, by id (null for an untitled draft): from what
  * its calls returned. Later wins: a call that renamed a job shows its new title from then on.
  */
-export function titlesOf(items: Item[]): Map<string, string | null> {
+export function titlesOf(items: Item[]): Map<JobId, string | null> {
 	return new Map(items.flatMap(titled));
 }
 
 /** A job as list-jobs lists it: its id and title, the rest left unread. */
-const ListedJobSchema = z.looseObject({ id: z.string(), role: z.string().nullable() });
+const ListedJobSchema = z.looseObject({ id: JobIdSchema, role: z.string().nullable() });
 
 /**
  * The jobs list-jobs listed: its page's, or (kept before it paged) the list alone.
@@ -272,11 +272,11 @@ const ListedJobsSchema = z.union([
 ]);
 
 /** The jobs an item names, with their titles: a call's job, or the jobs it listed. */
-function titled(item: Item): [string, string | null][] {
+function titled(item: Item): [JobId, string | null][] {
 	if (item.kind !== "tool") return [];
 	const job = jobOf(item);
 	if (job !== null) return [[job.id, job.role]];
 	const listed = ListedJobsSchema.safeParse(item.result?.output);
 	if (!listed.success) return [];
-	return listed.data.map((listedJob): [string, string | null] => [listedJob.id, listedJob.role]);
+	return listed.data.map((listedJob): [JobId, string | null] => [listedJob.id, listedJob.role]);
 }

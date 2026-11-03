@@ -1,6 +1,13 @@
 "use server";
 
-import { orNull, route, type UserId, VaultEntryIdSchema, VaultTokenIdSchema } from "@xhire/common";
+import {
+	orNull,
+	route,
+	type UserId,
+	type VaultEntryId,
+	VaultEntryIdSchema,
+	VaultTokenIdSchema,
+} from "@xhire/common";
 import {
 	models,
 	VAULT_ENVS,
@@ -166,7 +173,7 @@ async function importOne({
 	kind: VaultKind;
 	workspaces: string[];
 	setting: BulkSetting;
-	id: string | null;
+	id: VaultEntryId | null;
 	key: CryptoKey;
 	userId: UserId;
 	origin: VaultOrigin;
@@ -182,7 +189,7 @@ async function importOne({
 }
 
 /** The entry an import's setting replaces: its id; null for one it adds ("free"). */
-function idOf(place: { id: string } | "free" | "taken"): string | null {
+function idOf(place: { id: VaultEntryId } | "free" | "taken"): VaultEntryId | null {
 	if (typeof place === "string") return null;
 	return place.id;
 }

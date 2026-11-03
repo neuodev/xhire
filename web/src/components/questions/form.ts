@@ -1,5 +1,6 @@
 "use client";
 
+import type { JobId } from "@xhire/common";
 import {
 	MAX_QUESTION_TITLE_LENGTH,
 	MAX_STATEMENT_LENGTH,
@@ -52,7 +53,7 @@ export function useQuestion({
 	ensureJob,
 }: {
 	initial: QuestionView | null;
-	ensureJob(): Promise<string>;
+	ensureJob(): Promise<JobId>;
 }) {
 	return useLinked<QuestionView, ReturnType<typeof useSchema>, QuestionPatch, "questionId">({
 		initial,

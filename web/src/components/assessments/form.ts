@@ -1,5 +1,6 @@
 "use client";
 
+import type { JobId } from "@xhire/common";
 import {
 	type Assessment,
 	type AssessmentPatch,
@@ -81,7 +82,7 @@ export function useAssessment({
 	ensureJob,
 }: {
 	initial: Assessment | null;
-	ensureJob(): Promise<string>;
+	ensureJob(): Promise<JobId>;
 }) {
 	return useLinked<Assessment, ReturnType<typeof useSchema>, AssessmentPatch, AssessmentMissing>({
 		initial,

@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safeAsync } from "@xhire/common";
+import { type QuestionId, route, safeAsync } from "@xhire/common";
 import {
 	CURATED_QUESTION_REQUIREMENTS,
 	type CuratedQuestionPatch,
@@ -94,7 +94,7 @@ function toPatch(values: Values, saved: Values): CuratedQuestionPatch {
  * characters): one opened from the list loads it the first time `open` is called, as its section
  * scrolls into view; a new one starts it empty. It saves through `write`, as the rest does.
  */
-function useSolution(id: string | null, write: (patch: CuratedQuestionPatch) => Promise<void>) {
+function useSolution(id: QuestionId | null, write: (patch: CuratedQuestionPatch) => Promise<void>) {
 	const text = useText();
 	const [asked, setAsked] = useState(false);
 	const [opened, setOpened] = useState(id === null);
@@ -125,7 +125,7 @@ function useSolution(id: string | null, write: (patch: CuratedQuestionPatch) => 
 }
 
 /** One of ours' solution; none for a new one, as nothing loads it. */
-async function solutionOf(id: string | null): Promise<string | null> {
+async function solutionOf(id: QuestionId | null): Promise<string | null> {
 	if (id === null) return null;
 	return getCuratedSolution(id);
 }

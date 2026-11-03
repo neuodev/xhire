@@ -1,5 +1,6 @@
 "use client";
 
+import type { JobId } from "@xhire/common";
 import { createContext, use } from "react";
 
 import type { Item, Phase } from "@/components/agent/items";
@@ -19,7 +20,7 @@ export type Conversation = {
 	session: AgentSession;
 	items: Item[];
 	phase: Phase;
-	titles: Map<string, string | null>;
+	titles: Map<JobId, string | null>;
 	look: ConversationLook;
 };
 

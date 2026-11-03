@@ -22,10 +22,10 @@ import { type Loading, useLoaded } from "@/hooks/loaded";
  */
 
 /** An entry of the list, as the preview and the use button read it. */
-type Entry = { id: string; title: string };
+type Entry<Id extends string> = { id: Id; title: string };
 
-/** A LibraryDialog's props. */
-type Props = {
+/** A LibraryDialog's props: of a library of assessments or of questions, by their kind of id. */
+type Props<Id extends string> = {
 	/** What it lists, which names its messages and analytics. */
 	kind: Kind;
 	/** Whether it is shown. */
@@ -47,17 +47,17 @@ type Props = {
 	/** Clears the search and filters, when nothing matches them. */
 	onClear(): void;
 	/** The entry previewed and used; undefined while nothing matches. */
-	shown: Entry | undefined;
+	shown: Entry<Id> | undefined;
 	/** The text an entry's preview shows, as Markdown; null for none. */
-	preview(id: string): Promise<string | null>;
+	preview(id: Id): Promise<string | null>;
 	/** Makes the entry the job's; the dialog closes once it has. */
-	onUse(id: string): Promise<void>;
+	onUse(id: Id): Promise<void>;
 	/** The entries, each a LibraryItem. */
 	children: ReactNode;
 };
 
 /** The dialog, over the draft's step. */
-export function LibraryDialog({
+export function LibraryDialog<Id extends string>({
 	kind,
 	open,
 	onClose,
@@ -66,7 +66,7 @@ export function LibraryDialog({
 	filters,
 	count,
 	...body
-}: Props) {
+}: Props<Id>) {
 	const t = useTranslations(kind);
 	return (
 		<Dialog.Root open={open} onOpenChange={(next) => next || onClose()}>
@@ -97,7 +97,7 @@ function SearchBar({
 	onQuery,
 	filters,
 	count,
-}: Pick<Props, "kind" | "query" | "onQuery" | "filters" | "count">) {
+}: Pick<Props<string>, "kind" | "query" | "onQuery" | "filters" | "count">) {
 	const t = useTranslations(kind);
 	const modal = useTranslations("modal");
 	const amount = useAmount();
@@ -127,7 +127,7 @@ function SearchBar({
 }
 
 /** The entries and the preview; the skeleton, the failure or that nothing matches instead. */
-function Body({
+function Body<Id extends string>({
 	kind,
 	query,
 	status,
@@ -136,7 +136,7 @@ function Body({
 	shown,
 	preview,
 	children,
-}: Omit<Props, "open" | "onClose" | "onQuery" | "filters" | "count" | "onUse">) {
+}: Omit<Props<Id>, "open" | "onClose" | "onQuery" | "filters" | "count" | "onUse">) {
 	const t = useTranslations(kind);
 	const library = useTranslations("library");
 	if (status === "loading") return <LibrarySkeleton />;
@@ -253,14 +253,14 @@ export function CompanyTag({ own }: { own: boolean }) {
 }
 
 /** The entry picked, read whole as candidates will: its title, then its text, loaded the first time it is picked. */
-function Preview({
+function Preview<Id extends string>({
 	kind,
 	entry,
 	load,
 }: {
 	kind: Kind;
-	entry: Entry;
-	load(id: string): Promise<string | null>;
+	entry: Entry<Id>;
+	load(id: Id): Promise<string | null>;
 }) {
 	const state = useLoaded(entry.id, () => load(entry.id));
 	return (
@@ -284,15 +284,15 @@ function PreviewText({ kind, state }: { kind: Kind; state: Loading<string | null
 }
 
 /** Using the entry shown, the dialog closing once it is; why it could not, when it fails. */
-function Footer({
+function Footer<Id extends string>({
 	kind,
 	shown,
 	onUse,
 	onUsed,
 }: {
 	kind: Kind;
-	shown: Entry | undefined;
-	onUse(id: string): Promise<void>;
+	shown: Entry<Id> | undefined;
+	onUse(id: Id): Promise<void>;
 	onUsed(): void;
 }) {
 	const t = useTranslations(kind);
