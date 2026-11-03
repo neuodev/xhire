@@ -1,7 +1,7 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CloudflareEmail } from "@xhire/api";
 import { route } from "@xhire/common";
-import { type AssessmentEvaluation, GITHUB_REPOSITORY, models } from "@xhire/db/node";
+import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
 import { type ReminderLine, renderEmail } from "@xhire/email";
 import { z } from "zod";
 
@@ -126,7 +126,20 @@ const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
  */
 export async function archiveRepository(applicationId: string): Promise<void> {
 	const { url } = await submitted(applicationId);
-	const bytes = await bundle(url, Context.current().cancellationSignal);
+	await archiveBundle({ applicationId, url, signal: Context.current().cancellationSignal });
+}
+
+/** Archives the repository at `url` as a git bundle, for `archiveRepository` and scripts. */
+export async function archiveBundle({
+	applicationId,
+	url,
+	signal,
+}: {
+	applicationId: string;
+	url: string;
+	signal?: AbortSignal;
+}): Promise<void> {
+	const bytes = await bundle(url, signal);
 	if (bytes === null) return;
 	await putObject({
 		key: archiveKey(applicationId, "repo.bundle"),
@@ -142,6 +155,19 @@ export async function archiveRepository(applicationId: string): Promise<void> {
  */
 export async function archiveIssues(applicationId: string): Promise<void> {
 	const { owner, name } = await submitted(applicationId);
+	await archiveItems({ applicationId, owner, name });
+}
+
+/** Archives a repository's issues and pull requests, for `archiveIssues` and scripts. */
+export async function archiveItems({
+	applicationId,
+	owner,
+	name,
+}: {
+	applicationId: string;
+	owner: string;
+	name: string;
+}): Promise<void> {
 	const list = (items: "issues" | "pulls") =>
 		rest(
 			async (github) => ({
@@ -210,18 +236,30 @@ const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nulla
  * private before it was archived. An application with no assessment assigned fails without retry.
  */
 export async function readSubmission(applicationId: string): Promise<Submission | null> {
-	const [grading, pullRequests, issues] = await Promise.all([
-		models.assessments.submissions.grading(applicationId),
-		readArchived(archiveKey(applicationId, "pulls.json"), PullRequestSchema),
-		readArchived(archiveKey(applicationId, "issues.json"), IssueSchema),
-	]);
+	const grading = await models.assessments.submissions.grading(applicationId);
 	if (grading === null)
 		throw ApplicationFailure.nonRetryable(
 			`Application ${applicationId} has no assessment assigned`,
 			"AssessmentNotAssigned",
 		);
+	return readArchive({ applicationId, grading, signal: Context.current().cancellationSignal });
+}
+
+/** The submission under `applicationId`'s archive, graded by `grading`; see `readSubmission`. */
+export async function readArchive({
+	applicationId,
+	grading,
+	signal,
+}: {
+	applicationId: string;
+	grading: Grading;
+	signal?: AbortSignal;
+}): Promise<Submission | null> {
+	const [pullRequests, issues] = await Promise.all([
+		readArchived(archiveKey(applicationId, "pulls.json"), PullRequestSchema),
+		readArchived(archiveKey(applicationId, "issues.json"), IssueSchema),
+	]);
 	const key = archiveKey(applicationId, "repo.bundle");
-	const signal = Context.current().cancellationSignal;
 	return withBundle({ key, signal }, async (repository) => {
 		const [entries, commits] = await Promise.all([repository.tree(), repository.history()]);
 		const fileless: Fileless = {

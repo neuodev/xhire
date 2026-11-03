@@ -125,6 +125,10 @@
 		"dev:promote": {
 			"dependsOn": ["^build"],
 			"cache": false
+		},
+		"evaluate": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }
