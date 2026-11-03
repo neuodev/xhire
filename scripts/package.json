@@ -18,7 +18,8 @@
 		"leetcode:indexing": "node dist/leetcode/indexing.js",
 		"assessments:backup": "node dist/assessments/backup.js",
 		"assessments:sync": "node dist/assessments/sync.js",
-		"assessments:indexing": "node dist/assessments/indexing.js"
+		"assessments:indexing": "node dist/assessments/indexing.js",
+		"assessments:solutions": "node dist/assessments/solutions.js"
 	},
 	"devDependencies": {
 		"@types/hast": "3.0.5",

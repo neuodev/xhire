@@ -6,6 +6,7 @@ export default defineConfig({
 		alias: { "@": path.join(import.meta.dirname, "src") },
 	},
 	test: {
+		include: ["test/**/*.test.ts"],
 		coverage: {
 			provider: "v8",
 			// The libraries the commands run on; the commands themselves are run, not unit tested.
