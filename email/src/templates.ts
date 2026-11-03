@@ -41,6 +41,6 @@ export type EmailOf<Name extends keyof Templates> = { template: Name } & Templat
  *
  * @example
  * { template: "screening-invitation", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link }
- * { template: "assessment-reminder", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link } // error: a reminder needs a line
+ * { template: "assessment-reminder", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link } // error: a reminder needs a type
  */
 export type EmailProps = { [Name in keyof Templates]: EmailOf<Name> }[keyof Templates];

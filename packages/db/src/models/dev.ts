@@ -7,12 +7,6 @@ import { InterviewSchema } from "@/schemas/interviews";
 const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * A screening interview reopened (Dev.rewindPostScreeningInterviewInvitation): the interview, its charge held
- * again, and when its invitation now runs out, in ms since the epoch.
- */
-export type Reopened = { interviewId: string; chargeId: string; expiresAt: number };
-
-/**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
@@ -87,8 +81,8 @@ export class Dev {
 	/**
 	 * Takes an application back to the moment it was invited to the screening interview, its plan
 	 * written: the interview and its plan stay, and everything since the invitation is wiped, in
-	 * one atomic batch, so a fresh run started invited to it (the workflow's interview-reopened)
-	 * waits for the candidate to join, with no plan written again:
+	 * one atomic batch, so a fresh run, reading all this, waits for the candidate to join, with no
+	 * plan written again:
 	 *
 	 *   interviews              the screening interview invited again: invitedAt now, expiring
 	 *                           as long after as it first did (7 days → 7 days from now), never
@@ -104,11 +98,10 @@ export class Dev {
 	 *                           the assessment's and the technical interview's deleted, their
 	 *                           credit free again
 	 *
-	 * What screening wrote stays. Gives what the fresh run is started with: the interview, its
-	 * charge, and when the invitation now runs out. Throws for an application with no screening
-	 * interview, or none charged: there is no plan to keep, so the rewind before the plan
-	 * (rewindPreScreeningInterview) is the one to use.
-	 *   invited 1 → expires 1 + 7 days; reopened at now → { expiresAt: now + 7 days }
+	 * What screening wrote stays. Throws for an application with no screening interview, or none
+	 * charged: there is no plan to keep, so the rewind before the plan (rewindPreScreeningInterview)
+	 * is the one to use.
+	 *   invited 1 → expires 1 + 7 days; reopened at now → expires now + 7 days
 	 */
 	async rewindPostScreeningInterviewInvitation({
 		applicationId,
@@ -116,7 +109,7 @@ export class Dev {
 	}: {
 		applicationId: string;
 		now: number;
-	}): Promise<Reopened> {
+	}): Promise<void> {
 		const id = z.uuid().parse(applicationId);
 		const [interview, charge] = await Promise.all([
 			db
@@ -182,7 +175,6 @@ export class Dev {
 				.set({ status: "pending", resolvedAt: null })
 				.where("id", "=", charge.id),
 		]);
-		return { interviewId: interview.id, chargeId: charge.id, expiresAt };
 	}
 
 	/**

@@ -32,7 +32,7 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 		name: "Galal",
 		role: "Senior Backend Engineer",
 		company: "Xhire",
-		line: "submit",
+		type: "submit",
 		link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
 	},
 	"assessment-submission": {

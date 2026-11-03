@@ -1,4 +1,4 @@
-import { llm } from "@livekit/agents";
+import { llm, log } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
 	check,
@@ -13,6 +13,9 @@ import {
 	interviewProgress,
 	type QuestionStatus,
 	type RepositoryHighlight,
+	type RetryPolicy,
+	safeAsync,
+	safeRetry,
 } from "@xhire/common";
 import {
 	FINISHED_STATUSES,
@@ -289,6 +292,55 @@ export async function tell(room: Room, { topic, message }: CallMessage): Promise
 }
 
 /**
+ * How telling the workflow the interview ended is tried again, Temporal being a moment away. Safe to
+ * repeat, as the run drops a second `interview-ended`. 5 attempts wait at most 1 + 2 + 4 + 8 = 15 s.
+ */
+const END_SIGNAL_RETRY: RetryPolicy = {
+	maximumAttempts: 5,
+	initialInterval: "1s",
+	backoffCoefficient: 2,
+	maximumInterval: "8s",
+};
+
+/** How an interview ended, and everyone there is to tell. */
+type InterviewEnd = Pick<InterviewScope, "applicationId" | "interviewId" | "room"> & {
+	reason: InterviewEndReason;
+};
+
+/**
+ * Tells the application's workflow and the candidate's call that the interview ended, at the same
+ * time, so the call closes at once however long the workflow takes to hear. Neither failing stops
+ * the other, or the end: D1 already holds it, so each logs its own failure and the tool goes on.
+ */
+export async function announceInterviewEnd(end: InterviewEnd): Promise<void> {
+	await Promise.all([signalInterviewEnd(end), tellCallInterviewEnd(end)]);
+}
+
+/** Tells the application's workflow the interview ended, trying again as END_SIGNAL_RETRY says. */
+async function signalInterviewEnd(end: InterviewEnd): Promise<void> {
+	const payload = { interviewId: end.interviewId, reason: end.reason };
+	const signal = () =>
+		workflows().application.signal(end.applicationId, "interview-ended", payload);
+	const signalled = await safeRetry(signal, END_SIGNAL_RETRY);
+	if (signalled.errored())
+		log().error(
+			{ err: signalled.error(), interviewId: end.interviewId },
+			"could not tell the workflow it ended",
+		);
+}
+
+/** Tells the candidate's call the interview ended, and why. */
+async function tellCallInterviewEnd(end: InterviewEnd): Promise<void> {
+	const message: InterviewUpdate = { kind: "ended", reason: end.reason };
+	const told = await safeAsync(() => tell(end.room, { topic: INTERVIEW_TOPIC, message }));
+	if (told.errored())
+		log().error(
+			{ err: told.error(), interviewId: end.interviewId },
+			"could not tell the call it ended",
+		);
+}
+
+/**
  * After marking a question: tells the candidate's call the interview's progress, and returns where
  * the question stands, for the model; an error it reads when the question did not end up
  * `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat itself after a
@@ -382,11 +434,12 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 				const sections = await models.interviews.sections(interviewId);
 				const refused = findEndRefusal({ reason, sections, left: clock.readMinutesLeft() });
 				if (refused !== null) return { refused };
-				await workflows().application.signal(applicationId, "interview-ended", {
-					interviewId,
-					reason,
-				});
-				await tell(room, { topic: INTERVIEW_TOPIC, message: { kind: "ended", reason } });
+				/**
+				 * Written before the signal, so a run terminated before it hears still finds the end
+				 * when the next one reads D1. The run ending it again changes nothing.
+				 */
+				await models.interviews.end({ id: interviewId, reason, endedAt: Date.now() });
+				await announceInterviewEnd({ applicationId, interviewId, room, reason });
 				/**
 				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
 				 * turn to play out, and the turn waits for this tool, so LiveKit throws

@@ -1,11 +1,52 @@
-import { UserIdSchema } from "@xhire/common";
+import { INTERVIEW_END_REASONS, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
+import { jsonColumn } from "@/columns";
 import { AssessmentSubmissionSchema } from "@/schemas/assessments";
 import { CandidateProfileSchema } from "@/schemas/candidates";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
 import { ChosenSkillSchema } from "@/schemas/skills";
+import { TransactionSchema } from "@/schemas/transactions";
+
+/**
+ * An interview, as the application workflow rebuilds its Temporal state from it, by its status, so a
+ * completed one always has its reason. Non-strict: the rest of the row stays out of the run's history.
+ */
+const StoredInterviewSchema = z.discriminatedUnion("status", [
+	z.object({ status: z.literal("invited"), id: z.uuid(), expiresAt: z.number().int() }),
+	z.object({
+		status: z.literal("completed"),
+		id: z.uuid(),
+		endReason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.object({ status: z.literal("expired"), id: z.uuid() }),
+]);
+
+export type StoredInterview = z.infer<typeof StoredInterviewSchema>;
+
+/** A charge, as the application workflow rebuilds its Temporal state from it. */
+const StoredChargeSchema = TransactionSchema.pick({ id: true, status: true, stage: true });
+
+export type StoredCharge = z.infer<typeof StoredChargeSchema>;
+
+/**
+ * Everything in D1 the application workflow needs to rebuild its Temporal state after a restart, as
+ * Applications.getFullState reads it in one query: the charges, oldest first; both interviews, null
+ * until invited; the assessment's submission, null until assigned; and whether it was evaluated:
+ *
+ *   evaluated column 1 → evaluated: true
+ *   charges column '[{"id":"…","status":"settled","stage":"assessment"}]' → charges: [{ id, … }]
+ */
+export const ApplicationFullStateSchema = z.strictObject({
+	charges: jsonColumn(z.array(StoredChargeSchema)),
+	screening: jsonColumn(StoredInterviewSchema).nullable(),
+	technical: jsonColumn(StoredInterviewSchema).nullable(),
+	submission: jsonColumn(AssessmentSubmissionSchema).nullable(),
+	evaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
+});
+
+export type ApplicationFullState = z.infer<typeof ApplicationFullStateSchema>;
 
 /** The most a candidate can ask for, in EGP a month: refuses a typo such as an extra zero. */
 export const MAX_MONTHLY_SALARY = 1_000_000;

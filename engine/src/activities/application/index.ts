@@ -1,5 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import type { OrgId } from "@xhire/common";
+import type { ApplicationFullState } from "@xhire/db/node";
 import { models, skillLabel } from "@xhire/db/node";
 
 import type { JobBrief } from "@/screening/job";
@@ -59,4 +60,16 @@ export async function loadApplication(applicationId: string): Promise<Applicant>
 		experienceYears: candidate.experienceYears,
 		cv: cv.key,
 	};
+}
+
+/**
+ * Reads what a run started with no state handed on needs to rebuild its Temporal state from D1
+ * (workflows/application/rebuild.ts). An unknown application fails without retry: there is nothing
+ * for the run to do, and reading again finds nothing more.
+ */
+export async function readApplicationDbState(applicationId: string): Promise<ApplicationFullState> {
+	const dbState = await models.applications.getFullState(applicationId);
+	if (dbState === null)
+		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+	return dbState;
 }

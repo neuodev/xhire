@@ -6,8 +6,8 @@ describe("EmailProps", () => {
 	it("asks each template for what it needs, and nothing more", () => {
 		const { link } = SAMPLES["screening-invitation"];
 		const emails: EmailProps[] = [
-			// @ts-expect-error an invitation takes no line
-			{ ...SAMPLES["assessment-invitation"], line: "start" },
+			// @ts-expect-error an invitation takes no reminder type
+			{ ...SAMPLES["assessment-invitation"], type: "start" },
 			// @ts-expect-error an interview's invitation needs a link
 			{
 				template: "screening-invitation",
@@ -16,7 +16,7 @@ describe("EmailProps", () => {
 				role: "Backend",
 				company: "Xhire",
 			},
-			// @ts-expect-error a reminder needs a line
+			// @ts-expect-error a reminder needs a type
 			{
 				template: "assessment-reminder",
 				locale: "en",

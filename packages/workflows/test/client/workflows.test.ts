@@ -68,10 +68,10 @@ describe("workflows.application.signal", () => {
 		const fetch = respond(200, { runId: "run" });
 
 		await expect(workflows.application.signal("1", "applied", {})).rejects.toThrow();
-		/** A reset to a stage no reset goes to, as an untyped caller could send it. */
-		const unknownStage = JSON.parse('{ "to": "offer" }');
+		/** An opening with no time, as an untyped caller could send it. */
+		const undated = JSON.parse('{ "openedAt": "today" }');
 		await expect(
-			workflows.application.signal(applicationId, "reset", unknownStage),
+			workflows.application.signal(applicationId, "assessment-opened", undated),
 		).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});

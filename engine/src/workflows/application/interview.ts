@@ -142,19 +142,19 @@ async function storeScreeningPlan(
 	return { key, sections };
 }
 
-/** The ending-interview phase: records the agent's end of it, and settles its charge. */
-export async function endScreening(state: ApplicationState): Promise<void> {
+/** The settling sub-phase, of either interview: records the agent's end, and settles its charge. */
+export async function recordInterviewEnd(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
-	if (interview?.status !== "ending") throw new Error("No interview is ending");
+	if (interview?.status !== "settling") throw new Error("No interview is settling");
 	await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
 	await settleCharge(interview.chargeId);
 	state.markInterviewClosed();
 }
 
-/** The expiring-interview phase: records that the invitation ran out, and cancels the charge. */
-export async function expireScreening(state: ApplicationState): Promise<void> {
+/** The cancelling sub-phase, of either interview: records that it ran out, and cancels the charge. */
+export async function recordInterviewExpiry(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
-	if (interview?.status !== "expiring") throw new Error("No interview is expiring");
+	if (interview?.status !== "cancelling") throw new Error("No interview is cancelling");
 	await expireInterview({ id: interview.id, endedAt: Date.now() });
 	await cancelCharge(interview.chargeId);
 	state.markInterviewClosed();

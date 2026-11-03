@@ -8,7 +8,7 @@ import { fill, MESSAGES } from "@/messages";
 import type { Template } from "@/templates";
 
 /** What the candidate is reminded to do: open the assessment, or submit it. */
-export type ReminderLine = "start" | "submit";
+export type ReminderType = "start" | "submit";
 
 /** Props of {@link Reminder}. */
 export type ReminderProps = {
@@ -19,19 +19,19 @@ export type ReminderProps = {
 	role: string;
 	/** The company hiring. */
 	company: string;
-	line: ReminderLine;
+	type: ReminderType;
 	/** Where the candidate reads the assessment and submits it. */
 	link: string;
 };
 
-/** The line's copy in `locale`. */
-function copyOf(locale: Locale, line: ReminderLine) {
-	return MESSAGES[locale].assessment.reminder[line];
+/** The copy for this type of reminder in `locale`. */
+function copyOf(locale: Locale, type: ReminderType) {
+	return MESSAGES[locale].assessment.reminder[type];
 }
 
 /** Says what the job's assessment still needs, greets the candidate, and links to it. */
-export default function Reminder({ locale, name, role, company, line, link }: ReminderProps) {
-	const { subject, body, action } = copyOf(locale, line);
+export default function Reminder({ locale, name, role, company, type, link }: ReminderProps) {
+	const { subject, body, action } = copyOf(locale, type);
 	const text = fill(body, { name, company });
 	return (
 		<Layout locale={locale} preview={text} job={{ role, company }}>
@@ -48,12 +48,12 @@ Reminder.PreviewProps = {
 	name: MESSAGES.ar.preview.name,
 	role: "Senior Backend Engineer",
 	company: "Xhire",
-	line: "start",
+	type: "start",
 	link: "https://xhire.net/c/applications/01JZ8Q3K7M/assessment",
 } satisfies ReminderProps;
 
 /** {@link Reminder} with its subject, for `renderEmail`. */
 export const reminder: Template<ReminderProps> = {
-	subject: ({ locale, role, line }) => fill(copyOf(locale, line).subject, { role }),
+	subject: ({ locale, role, type }) => fill(copyOf(locale, type).subject, { role }),
 	body: (props) => <Reminder {...props} />,
 };

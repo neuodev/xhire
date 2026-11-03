@@ -151,6 +151,7 @@ const BATCH: ActivityOptions = {
 
 export const {
 	loadApplication,
+	readApplicationDbState,
 	saveScreening,
 	recordUsage,
 	settleCharge,

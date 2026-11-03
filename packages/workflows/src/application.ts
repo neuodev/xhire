@@ -17,25 +17,13 @@ export function applicationWorkflowId(applicationId: string): string {
 	return `${APPLICATION_WORKFLOW}-${applicationId}`;
 }
 
-/** What a run starts with: the application, which it reads everything else from. */
+/**
+ * What a run starts with: the application. A fresh run reads where it stands from D1, so any run
+ * can be terminated, and the next signal picks it up from where it was.
+ */
 export const ApplicationArgsSchema = z.strictObject({ applicationId: z.uuid() });
 
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
-
-/**
- * The stages a fresh run can be started at by a `reset`, in order: candidate analysis, as the
- * candidate applied, screening them again; the screening interview, screening's results kept; the
- * assessment, once the screening interview is over, assigning it again; the technical interview,
- * once the assessment is evaluated, inviting them to it again.
- */
-export const APPLICATION_RESETS = [
-	"candidate-analysis",
-	"screening-interview",
-	"assessment",
-	"technical-interview",
-] as const;
-
-export type ApplicationReset = (typeof APPLICATION_RESETS)[number];
 
 /** A payload with nothing in it: the signal's name says all that happened. */
 const Nothing = z.strictObject({});
@@ -49,18 +37,9 @@ const Nothing = z.strictObject({});
  * - interview-ended: our agent ended the interview it names, screening or technical, for this
  *   reason; its charge is settled. The agent sends it when it closes the call
  *   (agents/src/interview/tools.ts).
- * - reset: development's rewind (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts,
- *   web/src/server/interviews/technical.ts), which first ends the run and deletes everything written
- *   from the stage on, then sends this to start a fresh run at the start of that stage (`to`). To
- *   "candidate-analysis": applied, the candidate is screened again; to "screening-interview":
- *   screened, they are invited to it afresh; to "assessment": interviewed, it is assigned and they
- *   are invited to it afresh; to "technical-interview": evaluated, they are invited to it afresh. A
- *   run that has done anything already rejects it.
- * - interview-reopened: development's rewind to after the invitation to the screening interview
- *   (web/src/server/inspect.ts): it keeps the interview and its plan, wipes what happened since
- *   the invitation (the calls, the answers, the stages after it), holds its charge again and
- *   opens the invitation afresh, then sends this to start a fresh run already invited to it, until
- *   expiresAt, no plan written again. A run that has done anything already rejects it.
+ * - resume: nothing happened; it only starts a run when none is open, which then picks up from D1.
+ *   Sent after a run was terminated, as development's rewinds do once they have changed D1
+ *   (web/src/server/inspect.ts).
  * - assessment-assigned: the candidate moves on to the job's assessment, once the screening
  *   interview is over; they are invited, and reminded to start it.
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
@@ -69,8 +48,8 @@ const Nothing = z.strictObject({});
  * - technical-assigned: the candidate moves on to the technical interview, once their assessment is
  *   evaluated; its charge is held, its plan written, and they are invited.
  *
- *   signal "reset", payload { to: "screening-interview" }
  *   signal "applied", payload {}
+ *   signal "assessment-opened", payload { openedAt: 1761600000000 }
  */
 const SCHEMAS = {
 	applied: Nothing,
@@ -78,12 +57,7 @@ const SCHEMAS = {
 		interviewId: z.uuid(),
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	reset: z.strictObject({ to: z.enum(APPLICATION_RESETS) }),
-	"interview-reopened": z.strictObject({
-		interviewId: z.uuid(),
-		chargeId: z.uuid(),
-		expiresAt: z.number().int(),
-	}),
+	resume: Nothing,
 	"assessment-assigned": Nothing,
 	"assessment-opened": z.strictObject({ openedAt: z.number().int() }),
 	"assessment-submitted": Nothing,
@@ -93,14 +67,14 @@ const SCHEMAS = {
 /** A signal's name: "applied", "interview-ended", … */
 export type ApplicationSignal = keyof typeof SCHEMAS;
 
-/** What a signal carries: SignalPayload<"reset"> is { to }; SignalPayload<"applied"> is {}. */
+/** What a signal carries: SignalPayload<"assessment-opened"> is { openedAt }; "applied"'s is {}. */
 export type SignalPayload<S extends ApplicationSignal> = z.infer<(typeof SCHEMAS)[S]>;
 
 /**
  * Each signal's payload schema, by its name (SCHEMAS, above, says what each carries). Typed by
  * signal, so the schema looked up for any one signal parses to that signal's payload, as the
  * workflow's handler and the client need:
- *   APPLICATION_SIGNALS["reset"].parse({ to: "assessment" }) → { to: "assessment" }
+ *   APPLICATION_SIGNALS["assessment-opened"].parse({ openedAt: 1 }) → { openedAt: 1 }
  */
 export const APPLICATION_SIGNALS: {
 	readonly [S in ApplicationSignal]: z.ZodType<SignalPayload<S>>;

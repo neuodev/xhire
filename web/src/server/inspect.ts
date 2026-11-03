@@ -154,8 +154,8 @@ export async function inspectApplication(target: DevTarget): Promise<Inspection>
  *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
  *   3. every file kept in the bucket for it is deleted: the prompts, the interviews' plans, the
  *      assessment's archive and the calls;
- *   4. a `reset` to candidate analysis is sent, which starts a fresh run there: screening, then
- *      the invitation.
+ *   4. a `resume` is sent, which starts a fresh run, finding nothing done: screening, then the
+ *      invitation.
  *
  * The application, the candidate and their CV stay.
  */
@@ -164,9 +164,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
 	await deleteAll(folders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, "reset", {
-		to: "candidate-analysis",
-	});
+	await workflows().application.signal(checked.applicationId, "resume", {});
 }
 
 /**
@@ -179,8 +177,8 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  *      technical interview's too (models.dev.rewindPreScreeningInterview);
  *   4. every file from the screening interview on is deleted from the bucket: the interviews'
  *      plans' prompts and plans, their calls, and the assessment's archive;
- *   5. a `reset` to the screening interview is sent, which starts a fresh run there: screened
- *      already, it invites at once.
+ *   5. a `resume` is sent, which starts a fresh run, finding the candidate screened: it invites at
+ *      once.
  *
  * What screening wrote stays, and so do the application, the candidate and their CV.
  */
@@ -195,9 +193,7 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
 	);
 	await models.dev.rewindPreScreeningInterview(checked.applicationId);
 	await deleteAll(screenedFolders(checked.applicationId));
-	await workflows().application.signal(checked.applicationId, "reset", {
-		to: "screening-interview",
-	});
+	await workflows().application.signal(checked.applicationId, "resume", {});
 }
 
 /**
@@ -213,7 +209,8 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
  *   4. every file since the invitation is deleted from the bucket: both interviews' calls, the
  *      technical interview's plan, and the assessment's archive; the screening interview's plan
  *      and its prompt stay;
- *   5. `interview-reopened` is sent, which starts a fresh run already invited to it.
+ *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
+ *      the call.
  *
  * What screening wrote stays, and so do the application, the candidate and their CV.
  */
@@ -230,16 +227,13 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 		applicationId,
 		REWIND_POST_SCREENING_INTERVIEW_INVITATION_REASON,
 	);
-	const reopened = await models.dev.rewindPostScreeningInterviewInvitation({
-		applicationId,
-		now: Date.now(),
-	});
+	await models.dev.rewindPostScreeningInterviewInvitation({ applicationId, now: Date.now() });
 	await deleteAll([
 		storage.calls.root(applicationId),
 		...planFolders({ applicationId, interview: technical }),
 		...assessmentFolders(applicationId),
 	]);
-	await workflows().application.signal(applicationId, "interview-reopened", reopened);
+	await workflows().application.signal(applicationId, "resume", {});
 }
 
 /**

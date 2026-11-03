@@ -10,13 +10,14 @@ import { brief, profile } from "@test/linkedin/fixtures";
 import { buildPlan, FILES } from "@test/technical";
 import { OrgIdSchema, pricesFor, STAGE_PRICES, type Stage, safePromise } from "@xhire/common";
 import type {
+	ApplicationFullState,
 	AssessmentEvaluation,
 	ModelUsage,
 	NewInterview,
 	Screening,
 	Transaction,
 } from "@xhire/db/node";
-import type { ReminderLine } from "@xhire/email";
+import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_WORKFLOW,
 	type ApplicationSignal,
@@ -177,6 +178,67 @@ function judged(answered: Answers, prompt: string, inputTokens: number): Judgeme
 	return { answers: answered, prompt, request };
 }
 
+/** What D1 holds of an application the candidate has only just applied with. */
+const NOTHING_DONE: ApplicationFullState = {
+	charges: [],
+	screening: null,
+	technical: null,
+	submission: null,
+	evaluated: false,
+};
+
+/** A charge's id, for the states in D1 that name one. */
+const CHARGE_ID = "3d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a";
+
+/** An interview's id, for the states in D1 that name one. */
+const INTERVIEW_ID = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
+
+/** What D1 holds once candidate analysis is settled, and the candidate not yet invited. */
+const SCREENED: ApplicationFullState = {
+	...NOTHING_DONE,
+	charges: [{ id: crypto.randomUUID(), stage: "candidate-analysis", status: "settled" }],
+};
+
+/** What D1 holds once the screening interview is over, its charge settled. */
+const INTERVIEWED: ApplicationFullState = {
+	...SCREENED,
+	charges: [
+		...SCREENED.charges,
+		{ id: crypto.randomUUID(), stage: "screening-interview", status: "settled" },
+	],
+	screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+};
+
+/** What D1 holds of an assessment assigned at this moment, not yet opened. */
+function makeSubmissionAssigned(assignedAt: number): ApplicationFullState["submission"] {
+	return {
+		applicationId: crypto.randomUUID(),
+		assignedAt,
+		openedAt: null,
+		submittedAt: null,
+		repositoryUrl: null,
+		dormantAt: null,
+	};
+}
+
+/** What D1 holds once the assessment is evaluated, its charge settled. */
+const EVALUATED: ApplicationFullState = {
+	...INTERVIEWED,
+	charges: [
+		...INTERVIEWED.charges,
+		{ id: crypto.randomUUID(), stage: "assessment", status: "settled" },
+	],
+	submission: {
+		applicationId: crypto.randomUUID(),
+		assignedAt: 1,
+		openedAt: 2,
+		submittedAt: 3,
+		repositoryUrl: "https://github.com/galal/rate-limiter",
+		dormantAt: null,
+	},
+	evaluated: true,
+};
+
 /** A charge as the ledger holds it: the stage's price set aside, pending. */
 function heldCharge({ id, applicationId, stage }: Parameters<Activities["holdCharge"]>[0]) {
 	return {
@@ -287,6 +349,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	} = { prompts: [], plans: [], emailed: [] };
 	const activities: Activities = {
 		...real,
+		readApplicationDbState: async () => NOTHING_DONE,
 		holdCharge: async (args) => {
 			const charge = heldCharge(args);
 			charges.held.push(charge);
@@ -384,7 +447,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		Object.entries(activities).map(([name, activity]) => [
 			name,
 			(...args: unknown[]) => {
-				calls.push(name);
+				// Every fresh run reads this first, so `calls` lists only the work it goes on to do.
+				if (name !== "readApplicationDbState") calls.push(name);
 				return Reflect.apply(activity, undefined, args);
 			},
 		]),
@@ -447,16 +511,18 @@ async function run(
 /**
  * An event as a test sends it: its signal, and the payload on it, as @xhire/workflows/client
  * sends them, the workflow checking the payload against the signal's schema:
- *   ["reset", { to: "screening-interview" }]
+ *   ["assessment-opened", { openedAt: 1761600000000 }]
  */
 type Signalled = readonly [signal: ApplicationSignal, payload: unknown];
 
 /** The candidate applied: the event most runs start with. */
 const APPLIED: Signalled = ["applied", {}];
 
+/** Nothing happened: the event that starts a run after one was terminated. */
+const RESUME: Signalled = ["resume", {}];
+
 /** signalWithStart, as @xhire/workflows/client sends it over the HTTP API. */
-function start([signal, payload]: Signalled) {
-	const applicationId = crypto.randomUUID();
+function start([signal, payload]: Signalled, applicationId: string = crypto.randomUUID()) {
 	return env.client.workflow.signalWithStart(APPLICATION_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
 		workflowId: applicationWorkflowId(applicationId),
@@ -512,7 +578,9 @@ function ids(history: History, kind: (event: HistoryEvent) => unknown): number[]
  * completed workflow task, and nothing pending, neither an activity nor a workflow task.
  * Read from history, not asked of the run: no query (AGENTS.md, "Temporal").
  */
-async function idle(handle: Awaited<ReturnType<typeof start>>): Promise<boolean> {
+async function idle(
+	handle: Pick<Awaited<ReturnType<typeof start>>, "fetchHistory">,
+): Promise<boolean> {
 	for (let poll = 0; poll < POLLS; poll++) {
 		const history = await handle.fetchHistory();
 		const signals = ids(history, (event) => event.workflowExecutionSignaledEventAttributes);
@@ -932,18 +1000,30 @@ describe("the application workflow", () => {
 		expect(usage.filter(({ phase }) => phase === "screening")).toEqual([]);
 	});
 
-	it("ignores an event it cannot read, and waits for the application", async () => {
-		const { activities, calls, saved, allSaved } = stub();
+	it("ignores an event it cannot read, and stays where D1 says it stands", async () => {
+		const { activities, calls } = stub();
+		const dbState: ApplicationFullState = {
+			...SCREENED,
+			charges: [
+				...SCREENED.charges,
+				{ id: CHARGE_ID, stage: "screening-interview", status: "pending" },
+			],
+			screening: {
+				status: "invited",
+				id: INTERVIEW_ID,
+				expiresAt: (await env.currentTimeMs()) + WEEK_MS,
+			},
+		};
 
-		// On `applied`'s own signal, but with a field no event has: the schema refuses it.
-		await run(activities, ["applied", { hired: true }], async (handle) => {
+		// On `interview-ended`'s own signal, but with a field no event has: the schema refuses it.
+		const unreadable: Signalled = [
+			"interview-ended",
+			{ interviewId: INTERVIEW_ID, reason: "covered", hired: true },
+		];
+		await runFrom(dbState, activities, unreadable, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 			expect(calls).toEqual([]);
-			await handle.signal("applied", {});
-			await allSaved;
 		});
-
-		expect(saved).toHaveLength(SOURCES);
 	});
 });
 
@@ -1304,14 +1384,21 @@ describe("the screening interview", () => {
 	});
 });
 
-/** Development's reset to the screening interview, as web sends it once it rewound. */
-const RESET: Signalled = ["reset", { to: "screening-interview" }];
+/** Runs the workflow as `run` does, on a run that reads this state from D1. */
+function runFrom(
+	dbState: ApplicationFullState,
+	activities: object,
+	first: Signalled,
+	check: Parameters<typeof run>[2],
+) {
+	return run({ ...activities, readApplicationDbState: async () => dbState }, first, check);
+}
 
-describe("development's reset to candidate analysis", () => {
-	it("starts a fresh run screening, then inviting, as applied does", async () => {
+describe("a fresh run", () => {
+	it("screens, then invites, when D1 says nothing is done, as development's first rewind leaves it", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
-		await run(activities, ["reset", { to: "candidate-analysis" }], async (handle) => {
+		await run(activities, RESUME, async (handle) => {
 			await invited;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1320,13 +1407,11 @@ describe("development's reset to candidate analysis", () => {
 		expect(saved).toHaveLength(SOURCES);
 		expect(interviews.saved).toHaveLength(1);
 	});
-});
 
-describe("development's reset to the screening interview", () => {
-	it("starts a fresh run inviting at once, for a week, screening nothing", async () => {
+	it("invites at once, for a week, screening nothing, when D1 says the candidate is screened", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
-		await run(activities, RESET, async (handle) => {
+		await runFrom(SCREENED, activities, RESUME, async (handle) => {
 			await invited;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1346,25 +1431,193 @@ describe("development's reset to the screening interview", () => {
 		expect(interview?.expiresAt).toBe((interview?.invitedAt ?? 0) + WEEK_MS);
 	});
 
-	it("is rejected by a run that has done anything, which goes on as it was", async () => {
-		const { activities, calls, interviews, invited } = stub();
+	it("fails, doing nothing, for an application that does not exist", async () => {
+		const { activities, calls } = stub({
+			readApplicationDbState: async () => {
+				throw ApplicationFailure.nonRetryable("No application", "ApplicationNotFound");
+			},
+		});
+
+		await run(activities, RESUME, async (handle) => {
+			await idle(handle);
+			expect((await handle.describe()).status.name).toBe("FAILED");
+		});
+
+		expect(calls).toEqual([]);
+	});
+});
+
+describe("a run handed a state at continue-as-new", () => {
+	/** Starts a run handed this state by the run before it, as a new build's first would be. */
+	function startHanded(state: unknown) {
+		const applicationId = crypto.randomUUID();
+		return env.client.workflow.start(APPLICATION_WORKFLOW, {
+			taskQueue: TASK_QUEUE,
+			workflowId: applicationWorkflowId(applicationId),
+			args: [{ applicationId, state }],
+		});
+	}
+
+	/** Runs a worker with these activities until `check` is done, then ends the run. */
+	async function runHanded(state: unknown, activities: object, check: () => Promise<void>) {
+		const worker = await Worker.create({
+			connection: env.nativeConnection,
+			taskQueue: TASK_QUEUE,
+			workflowBundle: { code: bundle },
+			activities,
+		});
+		await worker.runUntil(async () => {
+			const handle = await startHanded(state);
+			expect(await idle(handle)).toBe(true);
+			await check();
+			await handle.terminate("the test is done");
+		});
+	}
+
+	it("takes this build's shape as it is, reading nothing from D1", async () => {
+		let reads = 0;
+		const { activities, calls } = stub({
+			readApplicationDbState: async () => {
+				reads += 1;
+				return NOTHING_DONE;
+			},
+		});
+		const stage = { name: "assessment", assessment: { status: "evaluated" } };
+
+		await runHanded({ applicationId: crypto.randomUUID(), stage }, activities, async () => {
+			expect(reads).toBe(0);
+			expect(calls).toEqual([]);
+		});
+	});
+
+	it("rebuilds from D1 when an older build handed on another shape", async () => {
+		let reads = 0;
+		const { activities, calls } = stub({
+			readApplicationDbState: async () => {
+				reads += 1;
+				return EVALUATED;
+			},
+		});
+		const older = {
+			applied: true,
+			screened: true,
+			interview: { status: "completed" },
+			assessment: { status: "evaluated" },
+		};
+
+		await runHanded(older, activities, async () => {
+			expect(reads).toBe(1);
+			expect(calls).toEqual([]);
+		});
+	});
+});
+
+describe("a run terminated, then started again", () => {
+	it("picks up invited, screening and planning nothing again, though `applied` is sent twice", async () => {
+		let dbState = NOTHING_DONE;
+		const stubbed = stub({ readApplicationDbState: async () => dbState });
+		const { activities, calls, charges, interviews, invited, closed } = stubbed;
 
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
+			const [saved] = interviews.saved;
+			if (saved === undefined) throw new Error("the interview should be saved");
+			const [charge] = heldFor(charges, "screening-interview");
+			if (charge === undefined) throw new Error("the interview should be charged");
+			dbState = {
+				...SCREENED,
+				charges: [...SCREENED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
+				screening: { status: "invited", id: saved.id, expiresAt: saved.expiresAt },
+			};
+			await handle.terminate("the test restarts it");
 			const before = calls.length;
-			await handle.signal(...RESET);
+
+			await start(APPLIED, handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, ""));
 			expect(await idle(handle)).toBe(true);
 			expect(calls).toHaveLength(before);
+
+			await handle.signal("interview-ended", { interviewId: saved.id, reason: "covered" });
+			await closed;
+			expect(await idle(handle)).toBe(true);
+			expect(charges.settled).toContain(charge.id);
+		});
+	});
+
+	it("settles the charge of an interview the agent ended before the run heard", async () => {
+		const { activities, calls, charges, interviews } = stub();
+		const dbState: ApplicationFullState = {
+			...SCREENED,
+			charges: [
+				...SCREENED.charges,
+				{ id: CHARGE_ID, stage: "screening-interview", status: "pending" },
+			],
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time" },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviews.saved).toHaveLength(1);
+		expect(calls).toEqual(["endInterview", "settleCharge"]);
+		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "out-of-time" }]);
+		expect(charges.settled).toEqual([CHARGE_ID]);
+	});
+
+	it("expires an invitation that ran out while no run was open", async () => {
+		const { activities, calls, charges } = stub();
+		const dbState: ApplicationFullState = {
+			...SCREENED,
+			charges: [
+				...SCREENED.charges,
+				{ id: CHARGE_ID, stage: "screening-interview", status: "pending" },
+			],
+			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual(["expireInterview", "cancelCharge"]);
+		expect(charges.cancelled).toEqual([CHARGE_ID]);
+	});
+
+	it("keeps the reminders on the clock: 3 days in, the next goes on day 4, and no invitation again", async () => {
+		const { activities, assessment } = stub();
+		const now = await env.currentTimeMs();
+		const dbState: ApplicationFullState = {
+			...INTERVIEWED,
+			submission: makeSubmissionAssigned(now - REMINDER_INTERVAL_MS - REMINDER_INTERVAL_MS / 2),
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			expect(assessment.emails).toEqual([]);
+			await env.sleep(REMINDER_INTERVAL_MS / 2);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(assessment.emails).toEqual(reminders("start", 1));
+	});
+
+	it("carries on with the assessment when told again it was assigned, as development's rewind does", async () => {
+		const { activities, assessment, saved, interviews } = stub();
+
+		await runFrom(INTERVIEWED, activities, ["assessment-assigned", {}], async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(saved).toEqual([]);
+		expect(interviews.saved).toEqual([]);
+		expect(assessment.assigned).toHaveLength(1);
+		expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 	});
 });
 
-/** The reminder emails on one line, as many as the run sent. */
-function reminders(line: ReminderLine, count: number): AssessmentEmail[] {
-	return Array.from({ length: count }, () => ({ template: "assessment-reminder", line }));
+/** The reminder emails of one type, as many as the run sent. */
+function reminders(type: ReminderType, count: number): AssessmentEmail[] {
+	return Array.from({ length: count }, () => ({ template: "assessment-reminder", type }));
 }
 
 /** Takes the run through the screening interview: invited, then ended by the agent. */
@@ -1423,19 +1676,6 @@ describe("the assessment", () => {
 		expect(assessment.assigned).toHaveLength(1);
 		expect(assessment.emails).toHaveLength(MAX_REMINDERS + 1);
 		expect(heldFor(charges, "assessment")).toEqual([]);
-	});
-
-	it("starts afresh on development's reset to it: assigned and invited again, screening and interviewing nothing", async () => {
-		const { activities, assessment, saved, interviews } = stub();
-
-		await run(activities, ["reset", { to: "assessment" }], async (handle) => {
-			expect(await idle(handle)).toBe(true);
-		});
-
-		expect(saved).toEqual([]);
-		expect(interviews.saved).toEqual([]);
-		expect(assessment.assigned).toHaveLength(1);
-		expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 	});
 
 	it("reminds to submit from the opening, then emails the receipt, holds the stage and archives the repository once submitted", async () => {
@@ -1598,8 +1838,10 @@ describe("the assessment", () => {
 	});
 });
 
-/** The candidate moved on to the technical interview, as development's reset starts them there. */
-const RESET_TO_TECHNICAL: Signalled = ["reset", { to: "technical-interview" }];
+/** Runs the workflow with the assessment evaluated in D1, and the candidate moved on from it. */
+function runMovedToTechnical(activities: object, check: Parameters<typeof run>[2]) {
+	return runFrom(EVALUATED, activities, ["technical-assigned", {}], check);
+}
 
 /** The interview saved for the technical stage; every other one is the screening's. */
 function findSavedTechnical({ interviews }: ReturnType<typeof stub>): NewInterview {
@@ -1620,7 +1862,7 @@ describe("the technical interview", () => {
 		const stubbed = stub();
 		const { activities, calls, charges, technical, usage } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1688,7 +1930,7 @@ describe("the technical interview", () => {
 			},
 		});
 
-		await run(stubbed.activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(stubbed.activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1710,7 +1952,7 @@ describe("the technical interview", () => {
 			},
 		});
 
-		await run(stubbed.activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(stubbed.activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1724,7 +1966,7 @@ describe("the technical interview", () => {
 		});
 		const { activities, calls, charges, interviews, technical } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
@@ -1740,7 +1982,7 @@ describe("the technical interview", () => {
 		const stubbed = stub({ archiveHead: async () => false });
 		const { activities, calls, charges, interviews } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1753,7 +1995,7 @@ describe("the technical interview", () => {
 		const stubbed = stub({ readTechnicalPlanSources: async () => null });
 		const { activities, calls, charges, interviews } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1770,7 +2012,7 @@ describe("the technical interview", () => {
 		});
 		const { activities, charges } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			await idle(handle);
 			expect((await handle.describe()).status.name).toBe("FAILED");
 		});
@@ -1786,7 +2028,7 @@ describe("the technical interview", () => {
 		});
 		const { activities, charges } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
@@ -1799,7 +2041,7 @@ describe("the technical interview", () => {
 		const stubbed = stub();
 		const { activities, charges, interviews } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			await idle(handle);
 			const interviewId = findSavedTechnical(stubbed).id;
 			await handle.signal("interview-ended", { interviewId, reason: "covered" });
@@ -1817,7 +2059,7 @@ describe("the technical interview", () => {
 		const stubbed = stub();
 		const { activities, charges, interviews, closed } = stubbed;
 
-		await run(activities, RESET_TO_TECHNICAL, async (handle) => {
+		await runMovedToTechnical(activities, async (handle) => {
 			await idle(handle);
 			await env.sleep(WEEK_MS);
 			await closed;

@@ -33,8 +33,8 @@ const REWIND_ASSESSMENT_REASON =
  *   4. the repository's archive (applications/<application>/assessment/) and Clef's evaluation
  *      of it are deleted from the bucket, each attempt's prompt, schema and response
  *      (engine/src/activities/assessment, archiveKey and promptKey);
- *   5. a `reset` to the assessment is sent, which starts a fresh run there: it assigns the
- *      assessment and emails the invitation again.
+ *   5. `assessment-assigned` is sent, which starts a fresh run, finding the interview over: it
+ *      assigns the assessment and emails the invitation again.
  *
  * Screening and the screening interview stay, and so do the application, the candidate and their
  * CV.
@@ -49,5 +49,5 @@ export async function rewindToAssessment(target: DevTarget): Promise<void> {
 		storage.assessment.folder(checked.applicationId),
 		storage.prompts.assessment(checked.applicationId),
 	]);
-	await workflows().application.signal(checked.applicationId, "reset", { to: "assessment" });
+	await workflows().application.signal(checked.applicationId, "assessment-assigned", {});
 }

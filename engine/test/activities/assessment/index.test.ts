@@ -81,7 +81,7 @@ function sent(fetch: ReturnType<typeof answer>): unknown {
 describe("sendAssessmentEmail", () => {
 	it.each<AssessmentEmail>([
 		{ template: "assessment-invitation" },
-		{ template: "assessment-reminder", line: "submit" },
+		{ template: "assessment-reminder", type: "submit" },
 		{ template: "assessment-submission" },
 	])(
 		"sends $template about the job in the candidate's language, linking to the assessment",
@@ -142,7 +142,7 @@ describe("markAssessmentDormant", () => {
 		const applicationId = await application({ linkedin: null });
 		await assignAssessment({ applicationId, assignedAt: 1 });
 
-		await markAssessmentDormant({ applicationId, dormantAt: 3, line: "start" });
+		await markAssessmentDormant({ applicationId, dormantAt: 3, type: "start" });
 
 		expect(await models.assessments.submissions.get(applicationId)).toMatchObject({ dormantAt: 3 });
 	});

@@ -12,7 +12,7 @@ import type { SignalResult, Temporal } from "@/client/temporal";
  * The application workflow, as web drives it:
  *
  *   await workflows.application.signal(applicationId, "applied", {});
- *   await workflows.application.signal(applicationId, "reset", { to: "screening-interview" });
+ *   await workflows.application.signal(applicationId, "resume", {});
  */
 export class ApplicationWorkflow {
 	constructor(private readonly temporal: Temporal) {}

@@ -1,4 +1,4 @@
-import { type OrgId, type UserId, UserIdSchema } from "@xhire/common";
+import { type InterviewKind, type OrgId, type UserId, UserIdSchema } from "@xhire/common";
 import { sql } from "kysely";
 import { z } from "zod";
 
@@ -20,6 +20,8 @@ import {
 	ApplicantSchema,
 	type ApplicantSort,
 	type Application,
+	type ApplicationFullState,
+	ApplicationFullStateSchema,
 	ApplicationSchema,
 	type ApplicationView,
 	ApplicationViewSchema,
@@ -29,6 +31,14 @@ import {
 import { type Cv, CvSchema } from "@/schemas/cvs";
 import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
+
+/** The application's interview of this kind, as JSON, for getFullState; null before an invitation. */
+function selectStoredInterview(kind: InterviewKind) {
+	return sql<string | null>`(
+		select json_object('id', id, 'status', status, 'expiresAt', expires_at, 'endReason', end_reason)
+		from interviews where application_id = applications.id and kind = ${kind}
+	)`;
+}
 
 /**
  * Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
@@ -388,6 +398,42 @@ export class Applications {
 			.where("id", "=", z.uuid().parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : ApplicationSchema.parse(row);
+	}
+
+	/**
+	 * Used only to rebuild the application workflow's Temporal state: a run started with no state
+	 * handed on (the last one was terminated) reads this and picks up from where that one was
+	 * (engine/src/workflows/application/rebuild.ts). One query, so a restart costs one read and sees
+	 * one moment. Null for an unknown id.
+	 */
+	async getFullState(id: string): Promise<ApplicationFullState | null> {
+		const row = await db
+			.selectFrom("applications")
+			.select([
+				sql<string>`(
+					select json_group_array(json_object('id', id, 'status', status, 'stage', stage))
+					from (
+						select id, status, stage from transactions
+						where application_id = applications.id and kind = 'charge'
+						order by created_at, rowid
+					)
+				)`.as("charges"),
+				selectStoredInterview("screening").as("screening"),
+				selectStoredInterview("technical").as("technical"),
+				sql<string | null>`(
+					select json_object(
+						'applicationId', application_id, 'assignedAt', assigned_at, 'openedAt', opened_at,
+						'submittedAt', submitted_at, 'repositoryUrl', repository_url, 'dormantAt', dormant_at
+					)
+					from assessment_submissions where application_id = applications.id
+				)`.as("submission"),
+				sql<number>`exists(
+					select 1 from assessment_evaluations where application_id = applications.id
+				)`.as("evaluated"),
+			])
+			.where("id", "=", z.uuid().parse(id))
+			.executeTakeFirst();
+		return row === undefined ? null : ApplicationFullStateSchema.parse(row);
 	}
 
 	/** The candidate's application to the job; null while they have not applied. */
