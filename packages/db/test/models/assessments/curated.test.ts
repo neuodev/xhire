@@ -58,6 +58,21 @@ describe("Curated.add", () => {
 		);
 	});
 
+	it.each([
+		["no folder", { slug: "" }],
+		["no title", { title: "" }],
+		["no focus", { focus: "" }],
+		["no instructions", { instructions: "" }],
+		["no checks", { rubric: [] }],
+		["a time not in whole hours", { durationMinutes: 90 }],
+		["a quality off the scale", { quality: 6 }],
+	])("refuses one with %s, and stores nothing", async (_, fields) => {
+		const indexed = { ...newCuratedAssessment(), ...fields };
+
+		await expect(ours.add([indexed])).rejects.toThrow();
+		expect(await ours.get(indexed.id)).toBeNull();
+	});
+
 	it("never overwrites a custom one with the same id", async () => {
 		const orgId = newOrgId();
 		const own = await assessments.create({ orgId, createdBy: newUserId(), title: "O", focus: "O" });
@@ -173,6 +188,15 @@ describe("Curated.publish and unpublish", () => {
 
 		expect(results.filter((result) => result?.published === true)).toHaveLength(1);
 		expect(results.filter((result) => result === null)).toHaveLength(1);
+	});
+
+	it("never publishes one an edit is emptying", async () => {
+		const draft = await ours.create(COMPLETE);
+
+		await Promise.all([ours.publish(draft.id), ours.update(draft.id, { title: "" })]);
+
+		const stored = await ours.get(draft.id);
+		expect(stored?.status === "published" && stored.title === "").toBe(false);
 	});
 
 	it("leaves a published one as it is", async () => {

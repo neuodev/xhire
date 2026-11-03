@@ -3,12 +3,14 @@ import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessmen
 import { newOrgId } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 
+import { db } from "@/db";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 
 /**
- * migrations/0052_assessment_sources.sql: a curated assessment's folder no longer needs a url. The
- * setup already applied it to an empty database, so the test stores rows and runs it again.
+ * migrations/0052_assessment_sources.sql: a curated assessment's folder no longer needs a url, and
+ * the table's rules move to the code. The setup already applied it to an empty database, so the
+ * test stores rows and runs it again.
  */
 
 /** The model holding the assessments. */
@@ -43,5 +45,25 @@ describe("0052_assessment_sources", () => {
 		});
 		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
 		expect(await jobs.get(orgId, open.id)).toMatchObject({ assessmentId: copy.id });
+	});
+
+	it("leaves the table's rules to the code", async () => {
+		await migrate();
+
+		/** A custom one with no owner, and a time not in whole hours, both once refused by CHECKs. */
+		const now = Date.now();
+		const row = db.insertInto("assessments").values({
+			id: crypto.randomUUID(),
+			kind: "custom",
+			title: "Quiz",
+			focus: "SQL",
+			durationMinutes: 90,
+			tags: "[]",
+			rubric: "[]",
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		await expect(row.execute()).resolves.toBeDefined();
 	});
 });
