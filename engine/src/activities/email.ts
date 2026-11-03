@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import { route } from "@xhire/common";
+import { type ApplicationId, route } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { type ReminderType, renderEmail } from "@xhire/email";
 
@@ -32,7 +32,7 @@ export async function sendStageEmail({
 	email,
 	page,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	email: StageEmail;
 	page: StagePage;
 }): Promise<void> {

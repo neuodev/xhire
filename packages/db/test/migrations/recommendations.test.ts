@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { application } from "@test/seed";
+import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -24,7 +25,7 @@ async function migrate() {
 }
 
 /** Stores a LinkedIn report as it was written before the migration, past the model's checks. */
-async function storeOld(applicationId: string, report: object) {
+async function storeOld(applicationId: ApplicationId, report: object) {
 	await db
 		.insertInto("screenings")
 		.values({

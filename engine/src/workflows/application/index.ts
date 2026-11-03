@@ -1,6 +1,6 @@
 import { condition, makeContinueAsNewFunc, workflowInfo } from "@temporalio/workflow";
-import type { ApplicationArgs } from "@xhire/workflows";
-import { readApplicationDbState } from "@/workflows/application/activities";
+import type { ApplicationArgs, ApplicationIdlePhase, ApplicationWorkPhase } from "@xhire/workflows";
+import { readApplicationDbState, signalPhaseReached } from "@/workflows/application/activities";
 import {
 	archiveAssessment,
 	evaluateAssessment,
@@ -15,7 +15,7 @@ import {
 	recordInterviewEnd,
 	recordInterviewExpiry,
 } from "@/workflows/application/interview";
-import { type IdlePhase, isIdle, isSamePhase, type WorkPhase } from "@/workflows/application/phase";
+import { isIdle, isSamePhase } from "@/workflows/application/phase";
 import { rebuildState } from "@/workflows/application/rebuild";
 import { screen } from "@/workflows/application/screening";
 import {
@@ -43,6 +43,8 @@ import { inviteToTechnical } from "@/workflows/application/technical";
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
+ * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
+ *   Work passes in seconds, so resting is where a candidate stands: completed, or expired.
  * - Any run can be terminated: a fresh one reads where the application stands from D1 before
  *   anything else (rebuild.ts), and picks up from there. Development's rewinds lean on this: they
  *   end the run, change D1 and start a fresh one.
@@ -69,11 +71,12 @@ export async function application({
 	const state = ApplicationState.from(starting).listen();
 	while (true) {
 		const phase = state.determinePhase();
-		if (isIdle(phase)) {
-			await sleep(state, phase);
+		if (!isIdle(phase)) {
+			await findWork(phase)(state);
 			continue;
 		}
-		await findWork(phase)(state);
+		const rest = state.hasReported(phase) ? sleep : reportPhase;
+		await rest(state, phase);
 	}
 }
 
@@ -91,7 +94,7 @@ async function readStartingState({
 	if (carried.success) return carried.data;
 	const dbState = await readApplicationDbState(applicationId);
 	// The workflow's clock, which replays the same.
-	return rebuildState({ applicationId, dbState, now: Date.now() });
+	return rebuildState({ dbState, now: Date.now() });
 }
 
 /**
@@ -100,7 +103,7 @@ async function readStartingState({
  * continues as new if Temporal suggests it or a newer build is the target: only an idle run
  * can, with no work half done.
  */
-async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
+async function sleep(state: ApplicationState, phase: ApplicationIdlePhase): Promise<void> {
 	const info = workflowInfo();
 	if (info.continueAsNewSuggested || info.targetWorkerDeploymentVersionChanged)
 		await continueOnNewestBuild({ applicationId: state.applicationId, state: state.toObject() });
@@ -120,10 +123,15 @@ async function sleep(state: ApplicationState, phase: IdlePhase): Promise<void> {
 type Work = (state: ApplicationState) => Promise<void>;
 
 /**
- * Each phase's sub-phases with work, and what runs each: a sub-phase added to WorkPhase (phase.ts)
- * without one does not compile.
+ * Each phase's sub-phases with work, and what runs each: a sub-phase added to ApplicationWorkPhase
+ * (@xhire/workflows) without one does not compile.
  */
-const WORK: { [N in WorkPhase["name"]]: Record<Extract<WorkPhase, { name: N }>["sub"], Work> } = {
+const WORK: {
+	[N in ApplicationWorkPhase["name"]]: Record<
+		Extract<ApplicationWorkPhase, { name: N }>["sub"],
+		Work
+	>;
+} = {
 	analysis: { reading: screenPaid },
 	screening: {
 		inviting: inviteToScreening,
@@ -146,18 +154,28 @@ const WORK: { [N in WorkPhase["name"]]: Record<Extract<WorkPhase, { name: N }>["
 };
 
 /** What runs this phase's work. */
-function findWork(phase: WorkPhase): Work {
+function findWork(phase: ApplicationWorkPhase): Work {
 	if (phase.name === "analysis") return WORK.analysis[phase.sub];
 	if (phase.name === "screening") return WORK.screening[phase.sub];
 	if (phase.name === "assessment") return WORK.assessment[phase.sub];
 	return WORK.technical[phase.sub];
 }
 
+/** Tells the job the application came to rest in this phase, which D1 already says. */
+async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase): Promise<void> {
+	await signalPhaseReached({
+		jobId: state.jobId,
+		applicationId: state.applicationId,
+		phase,
+	});
+	state.recordPhaseReported(phase);
+}
+
 /** The analysis phase: screens the candidate, paid for as candidate analysis, and records it. */
 async function screenPaid(state: ApplicationState): Promise<void> {
 	await charged({
 		applicationId: state.applicationId,
-		stage: "candidate-analysis",
+		stage: "analysis",
 		work: () => screen(state.applicationId),
 	});
 	state.record("screened", {});

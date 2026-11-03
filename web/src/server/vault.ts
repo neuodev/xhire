@@ -1,6 +1,6 @@
 "use server";
 
-import { orNull, route, type UserId } from "@xhire/common";
+import { orNull, route, type UserId, VaultEntryIdSchema, VaultTokenIdSchema } from "@xhire/common";
 import {
 	models,
 	VAULT_ENVS,
@@ -190,7 +190,11 @@ function idOf(place: { id: string } | "free" | "taken"): string | null {
 /** Removes an entry; removing one already gone changes nothing. */
 export async function removeEntry({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
-	await models.vault.remove({ id, userId, origin: originOf(await headers()) });
+	await models.vault.remove({
+		id: VaultEntryIdSchema.parse(id),
+		userId,
+		origin: originOf(await headers()),
+	});
 	revalidatePath(route("adminVault"));
 	return null;
 }
@@ -249,7 +253,11 @@ export async function createToken({ form }: { form: unknown }): Promise<string> 
 /** Revokes a token: it pulls nothing from then on. */
 export async function revokeToken({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
-	await models.vault.revokeToken({ id, userId, origin: originOf(await headers()) });
+	await models.vault.revokeToken({
+		id: VaultTokenIdSchema.parse(id),
+		userId,
+		origin: originOf(await headers()),
+	});
 	revalidatePath(route("adminVaultTokens"));
 	return null;
 }

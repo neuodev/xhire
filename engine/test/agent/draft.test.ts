@@ -1,4 +1,5 @@
 import type { MessageStreamEvent } from "@anthropic-ai/sdk/resources/messages";
+import { asSessionId } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Draft, PUBLISH_EVERY_MS } from "@/agent/draft";
@@ -6,7 +7,7 @@ import { publish } from "@/clients/stream";
 
 vi.mock("@/clients/stream", () => ({ publish: vi.fn(async () => undefined) }));
 
-const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 /** A piece of block `index`'s reply. */
 function text(index: number, piece: string): MessageStreamEvent {

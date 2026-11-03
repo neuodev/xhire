@@ -1,5 +1,6 @@
 "use server";
 
+import { PostIdSchema, RevisionIdSchema } from "@xhire/common";
 import type { PostRevision } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
@@ -83,7 +84,7 @@ export async function savePost({
 	 * post that does not exist (deleted in another tab).
 	 */
 	const checked = PostFormSchema.parse(form);
-	const post = await models.posts.get(z.uuid().parse(id));
+	const post = await models.posts.get(PostIdSchema.parse(id));
 	if (post === null) notFound();
 
 	const saved = await savePostAs({ post, form: checked, userId });
@@ -109,7 +110,7 @@ export async function publishPost({
 
 	/** When to go public, checked, and the post as it is stored; a 404 for one that does not exist. */
 	const at = WhenSchema.parse(when);
-	const post = await models.posts.get(z.uuid().parse(id));
+	const post = await models.posts.get(PostIdSchema.parse(id));
 	if (post === null) notFound();
 
 	const published = await publishPostAs({ post, when: at, userId });
@@ -123,7 +124,8 @@ export async function publishPost({
  */
 export async function unpublishPost({ id }: { id: string }): Promise<null> {
 	const userId = await requireManagement();
-	if ((await unpublishPostAs({ id: z.uuid().parse(id), userId })) === "missing") notFound();
+	const unpublished = await unpublishPostAs({ id: PostIdSchema.parse(id), userId });
+	if (unpublished === "missing") notFound();
 	return null;
 }
 
@@ -134,7 +136,8 @@ export async function unpublishPost({ id }: { id: string }): Promise<null> {
  */
 export async function deletePost({ id }: { id: string }): Promise<null> {
 	await requireManagement();
-	if ((await deletePostAs(z.uuid().parse(id))) === "missing") notFound();
+	const deleted = await deletePostAs(PostIdSchema.parse(id));
+	if (deleted === "missing") notFound();
 	return null;
 }
 
@@ -144,7 +147,7 @@ export async function deletePost({ id }: { id: string }): Promise<null> {
  */
 export async function listRevisions({ id }: { id: string }): Promise<PostRevision[]> {
 	await requireManagement();
-	return models.posts.revisions(z.uuid().parse(id));
+	return models.posts.revisions(PostIdSchema.parse(id));
 }
 
 /**
@@ -164,8 +167,8 @@ export async function restoreRevision({
 
 	/** The version restored; null for an unknown post, or a version of another one. */
 	const restored = await models.posts.restore({
-		id: z.uuid().parse(id),
-		revisionId: z.uuid().parse(revisionId),
+		id: PostIdSchema.parse(id),
+		revisionId: RevisionIdSchema.parse(revisionId),
 		userId,
 	});
 	if (restored === null) notFound();
@@ -186,7 +189,7 @@ export async function uploadImage(data: FormData): Promise<{ key: string } | Ima
 	 * The form's post id and file, checked, and what is wrong with the file, before the post is
 	 * read: a 7 MB PNG is "image-size" whatever post it is for.
 	 */
-	const postId = z.uuid().parse(data.get("postId"));
+	const postId = PostIdSchema.parse(data.get("postId"));
 	const image = z.instanceof(File).parse(data.get("image"));
 	const problem = imageProblem(image);
 	if (problem !== null) return problem;

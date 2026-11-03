@@ -3,7 +3,13 @@ import { NoSuchKey } from "@aws-sdk/client-s3";
 import { AgentSession } from "@livekit/agents";
 import { migratedFile, QUESTION, seededInterview, seededInvitation, seedPlan } from "@test/db";
 import { job, made, textReader } from "@test/livekit";
-import { CODE_TOPIC, DEFAULT_VOICE, type TaskMetadata } from "@xhire/common";
+import {
+	type ApplicationId,
+	CODE_TOPIC,
+	DEFAULT_VOICE,
+	type InterviewId,
+	type TaskMetadata,
+} from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { technical } from "@/tasks/technical";
@@ -24,8 +30,8 @@ const FILE = migratedFile();
 
 /** A technical call's dispatch for a seeded interview. */
 function metadata(seeded: {
-	applicationId: string;
-	interviewId: string;
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
 }): TaskMetadata<"technical-interview"> {
 	return {
 		task: "technical-interview",

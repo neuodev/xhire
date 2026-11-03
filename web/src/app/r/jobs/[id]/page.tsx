@@ -1,4 +1,4 @@
-import type { OrgId } from "@xhire/common";
+import { JobIdSchema, type OrgId } from "@xhire/common";
 import { type JobDetails, models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
@@ -31,7 +31,7 @@ export default async function JobPage({
 	searchParams: Promise<{ tab?: string }>;
 }) {
 	const { orgId } = await requireRecruiter();
-	const id = z.uuid().safeParse((await params).id);
+	const id = JobIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const { tab } = await searchParams;
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { QuestionIdSchema } from "@xhire/common";
 import {
 	models,
 	type QuestionFilters,
@@ -12,7 +13,7 @@ import { notFound } from "next/navigation";
 import { requireRecruiter } from "@/auth/recruiter";
 import { type Solution, solutionOf } from "@/components/questions/languages";
 import { type QuestionView, viewOf } from "@/server/questions/view";
-import { uuid, withJob } from "@/server/scope";
+import { parseId, withJob } from "@/server/scope";
 
 /**
  * The question server actions: the library a recruiter chooses from, one question as its step
@@ -37,13 +38,13 @@ export async function getTopics(): Promise<string[]> {
 /** One of the organization's questions or ours. */
 export async function getQuestion(id: string): Promise<QuestionView> {
 	const { orgId } = await requireRecruiter();
-	return viewOf(await models.questions.get(orgId, uuid(id)));
+	return viewOf(await models.questions.get(orgId, parseId(QuestionIdSchema, id)));
 }
 
 /** The question's solution in a language (see inLanguage); null for one without a solution. */
 export async function getSolution(id: string, language: string): Promise<Solution | null> {
 	const { orgId } = await requireRecruiter();
-	const question = await models.questions.get(orgId, uuid(id));
+	const question = await models.questions.get(orgId, parseId(QuestionIdSchema, id));
 	if (question === null) notFound();
 	return solutionOf(question, language);
 }
@@ -51,7 +52,7 @@ export async function getSolution(id: string, language: string): Promise<Solutio
 /** Sets the draft's question and returns it as chosen. */
 export async function chooseQuestion(jobId: string, questionId: string): Promise<QuestionView> {
 	const scope = await withJob(jobId);
-	const id = uuid(questionId);
+	const id = parseId(QuestionIdSchema, questionId);
 	const job = await models.jobs.update(scope.orgId, scope.jobId, { questionId: id });
 	if (job === null) notFound();
 	return viewOf(await models.questions.get(scope.orgId, id));

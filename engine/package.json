@@ -30,6 +30,7 @@
 		"@xhire/db": "workspace:*",
 		"@xhire/email": "workspace:*",
 		"@xhire/workflows": "workspace:*",
+		"immer": "11.2.9",
 		"ioredis": "6.0.0",
 		"unpdf": "1.9.0",
 		"zod": "4.6.5"

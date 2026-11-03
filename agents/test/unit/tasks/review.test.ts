@@ -3,7 +3,14 @@ import { AgentSession } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
 import { migratedFile, QUESTION, seededApplication } from "@test/db";
 import { made, textReader, toolOptions } from "@test/livekit";
-import { DEFAULT_VOICE, EDITOR_TOPIC, type TaskMetadata } from "@xhire/common";
+import {
+	DEFAULT_VOICE,
+	EDITOR_TOPIC,
+	newInterviewId,
+	newInterviewQuestionId,
+	newSectionId,
+	type TaskMetadata,
+} from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,13 +45,13 @@ function buildSections(): NewInterviewSection[] {
 	};
 	return [
 		{
-			id: crypto.randomUUID(),
+			id: newSectionId(),
 			name: "code-reading",
 			position: 0,
 			questions: [
 				{
 					...base,
-					id: crypto.randomUUID(),
+					id: newInterviewQuestionId(),
 					position: 0,
 					question: "What does refill do after an hour?",
 					code: { path: "src/limiter.ts", from: 1, to: 2 },
@@ -52,7 +59,7 @@ function buildSections(): NewInterviewSection[] {
 				},
 				{
 					...base,
-					id: crypto.randomUUID(),
+					id: newInterviewQuestionId(),
 					position: 1,
 					question: "What would you own in production?",
 					code: null,
@@ -60,7 +67,7 @@ function buildSections(): NewInterviewSection[] {
 				},
 				{
 					...base,
-					id: crypto.randomUUID(),
+					id: newInterviewQuestionId(),
 					position: 2,
 					question: "What did this file do?",
 					code: { path: "src/gone.ts", from: 1, to: 1 },
@@ -77,7 +84,7 @@ function buildSections(): NewInterviewSection[] {
  */
 async function prepare(finished = 0) {
 	const applied = seededApplication(FILE);
-	const seeded = { ...applied, interviewId: crypto.randomUUID() };
+	const seeded = { ...applied, interviewId: newInterviewId() };
 	const sections = buildSections();
 	const invitedAt = Date.now();
 	await models.interviews.invite({

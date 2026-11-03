@@ -1,4 +1,5 @@
 import { type Applied, application } from "@test/seed";
+import { newUsageId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -10,7 +11,7 @@ const usage = new Usage();
 /** Clef picking a candidate's repositories: 26,050 input tokens at $0.24 per million. */
 function pick({ orgId, jobId, applicationId }: Applied): ModelUsage {
 	return {
-		id: crypto.randomUUID(),
+		id: newUsageId(),
 		orgId,
 		jobId,
 		applicationId,
@@ -45,7 +46,7 @@ describe("Usage", () => {
 		// 2,000) / 1,000,000 × 0.5 = $0.007.
 		const sonnet: ModelUsage = {
 			...pick(ids),
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			task: "github-repository",
 			provider: "anthropic",
 			model: "claude-sonnet-5-5",
@@ -167,7 +168,7 @@ describe("Usage", () => {
 		// 250 / 1,000 × $0.04 = $0.01 of speech.
 		const said: ModelUsage = {
 			...heard,
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			task: "technical-interview",
 			provider: "elevenlabs",
 			model: "elevenlabs/eleven-v4-turbo",

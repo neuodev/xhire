@@ -1,5 +1,6 @@
 import { curated, customCopy, draftUsing, edit, publishedUsing } from "@test/assessments";
 import { newOrgId, newUserId } from "@test/fixtures";
+import type { AssessmentId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
@@ -110,10 +111,11 @@ describe("an edit to a draft's assessment", () => {
 		const [first, second] = await Promise.all([curated(), curated()]);
 		const draft = await draftUsing(orgId, first.id);
 		const actual = await vi.importActual<typeof import("@/db")>("@/db");
-		const repointTo = (assessmentId: string) => async (queries: Parameters<typeof batch>[0]) => {
-			await jobs.update(orgId, draft.id, { assessmentId });
-			return actual.batch(queries);
-		};
+		const repointTo =
+			(assessmentId: AssessmentId) => async (queries: Parameters<typeof batch>[0]) => {
+				await jobs.update(orgId, draft.id, { assessmentId });
+				return actual.batch(queries);
+			};
 		vi.mocked(batch).mockImplementationOnce(repointTo(second.id));
 		vi.mocked(batch).mockImplementationOnce(repointTo(first.id));
 

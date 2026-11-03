@@ -1,5 +1,13 @@
 import { newOrgId, newUserId } from "@test/fixtures";
-import type { OrgId, UserId } from "@xhire/common";
+import {
+	asJobId,
+	asSkillId,
+	newEventId,
+	newSessionId,
+	type OrgId,
+	type SessionId,
+	type UserId,
+} from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -10,12 +18,12 @@ const agents = new Agents();
 
 /** A recruiter's new session on the agent's page, started at `createdAt`. */
 function newSession(orgId: OrgId, userId: UserId, createdAt = 1): NewAgentSession {
-	return { id: crypto.randomUUID(), orgId, userId, createdAt };
+	return { id: newSessionId(), orgId, userId, createdAt };
 }
 
 /** A draft as a job block keeps it, with its first stage capped. */
 const STAFF_ENGINEER: JobSnapshot = {
-	id: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+	id: asJobId("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
 	status: "draft",
 	role: "Staff Engineer",
 	description: null,
@@ -24,20 +32,24 @@ const STAFF_ENGINEER: JobSnapshot = {
 	workplace: "remote",
 	location: null,
 	skills: [
-		{ id: "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e", name: { ar: null, en: "Go" }, iconUrl: null },
+		{
+			id: asSkillId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e"),
+			name: { ar: null, en: "Go" },
+			iconUrl: null,
+		},
 	],
 	budget: {
-		"candidate-analysis": 150,
-		"screening-interview": null,
+		analysis: 150,
+		screening: null,
 		assessment: null,
-		"technical-interview": null,
+		technical: null,
 	},
 	link: null,
 };
 
 /** The block as an event of the session, at `seq`, written at that time. */
-function event(sessionId: string, seq: number, block: AgentBlock): AgentEvent {
-	return { id: crypto.randomUUID(), sessionId, seq, block, createdAt: 100 + seq };
+function event(sessionId: SessionId, seq: number, block: AgentBlock): AgentEvent {
+	return { id: newEventId(), sessionId, seq, block, createdAt: 100 + seq };
 }
 
 /**
@@ -45,7 +57,7 @@ function event(sessionId: string, seq: number, block: AgentBlock): AgentEvent {
  * agent thinks and calls publish-job, the recruiter approves, the tool answers, the agent
  * replies, and the next turn fails.
  */
-function exchange(sessionId: string): AgentEvent[] {
+function exchange(sessionId: SessionId): AgentEvent[] {
 	const blocks: AgentBlock[] = [
 		{ kind: "job", job: STAFF_ENGINEER },
 		{ kind: "user-message", text: "Publish this job" },

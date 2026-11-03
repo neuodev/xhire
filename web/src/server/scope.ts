@@ -1,7 +1,13 @@
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
-import { asOrgId, asUserId } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	asOrgId,
+	asUserId,
+	JobIdSchema,
+} from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -9,9 +15,12 @@ import { z } from "zod";
 import { requireRecruiter } from "@/auth/recruiter";
 import { isDev } from "@/env";
 
-/** The id an action was sent, checked to be a uuid; not found otherwise. */
-export function uuid(value: string): string {
-	const id = z.uuid().safeParse(value);
+/**
+ * The id an action was sent, parsed as its kind; not found otherwise.
+ *   parseId(JobIdSchema, "0b6f2c9e-…") → the JobId;  parseId(JobIdSchema, "nope") → 404
+ */
+export function parseId<Schema extends z.ZodType>(schema: Schema, value: string): z.output<Schema> {
+	const id = schema.safeParse(value);
 	if (!id.success) notFound();
 	return id.data;
 }
@@ -22,23 +31,23 @@ export function found<T>(value: T | null): T {
 	return value;
 }
 
-/** The recruiter, and the job id they sent, checked to be a uuid. */
+/** The recruiter, and the job id they sent, parsed. */
 export async function withJob(jobId: string) {
 	const { orgId, userId } = await requireRecruiter();
-	return { orgId, userId, jobId: uuid(jobId) };
+	return { orgId, userId, jobId: parseId(JobIdSchema, jobId) };
 }
 
 /** An application as the recruiter's applicant page names it: the job it is to, and its id. */
 const RecruiterTargetSchema = z.strictObject({
 	side: z.literal("recruiter"),
-	jobId: z.uuid(),
-	applicationId: z.uuid(),
+	jobId: JobIdSchema,
+	applicationId: ApplicationIdSchema,
 });
 
 /** An application as the candidate's application page names it: its id, theirs alone. */
 const CandidateTargetSchema = z.strictObject({
 	side: z.literal("candidate"),
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 });
 
 /**
@@ -51,11 +60,14 @@ const DevTargetSchema = z.discriminatedUnion("side", [
 	CandidateTargetSchema,
 ]);
 
-/** Which application a development tool acts on, and from whose page (DevTargetSchema). */
-export type DevTarget = z.infer<typeof DevTargetSchema>;
+/**
+ * Which application a development tool acts on, and from whose page (DevTargetSchema), as a page sends
+ * it: plain ids, which devApplication checks.
+ */
+export type DevTarget = z.input<typeof DevTargetSchema>;
 
 /** What an action reads of a checked application: its id, and the applicant as its page reads them. */
-type DevApplication = { applicationId: string; applicant: unknown };
+type DevApplication = { applicationId: ApplicationId; applicant: unknown };
 
 /**
  * The application a development tool acts on, once it is checked: development only, and from the
@@ -95,19 +107,19 @@ async function recruiterApplication({
 }: z.infer<typeof RecruiterTargetSchema>): Promise<DevApplication> {
 	const { orgId } = await auth.protect();
 	if (orgId === undefined) throw new Error("No organization is active in this session");
-	const org = asOrgId(orgId);
-	if (org === null) throw new Error(`Unexpected Clerk organization ID: ${orgId}`);
-	const applicant = await models.applications.viewForOrg({ orgId: org, jobId, id: applicationId });
+	const applicant = await models.applications.viewForOrg({
+		orgId: asOrgId(orgId),
+		jobId,
+		id: applicationId,
+	});
 	if (applicant === null) throw new Error("No such application to the organization's job");
 	return { applicationId, applicant };
 }
 
 /** The signed-in user's own application, as their application page reads it. */
-async function candidateApplication(applicationId: string): Promise<DevApplication> {
+async function candidateApplication(applicationId: ApplicationId): Promise<DevApplication> {
 	const { userId } = await auth.protect();
-	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
-	const applicant = await models.applications.view(user, applicationId);
+	const applicant = await models.applications.view(asUserId(userId), applicationId);
 	if (applicant === null) throw new Error("No such application of the candidate's");
 	return { applicationId, applicant };
 }

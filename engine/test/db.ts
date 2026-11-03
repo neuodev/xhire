@@ -2,7 +2,15 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { type Locale, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import {
+	type ApplicationId,
+	type AssessmentId,
+	type Locale,
+	newAssessmentId,
+	OrgIdSchema,
+	type QuestionId,
+	UserIdSchema,
+} from "@xhire/common";
 import { local, models, setDb } from "@xhire/db/node";
 
 /** The schema D1 runs, as numbered SQL files. */
@@ -36,8 +44,8 @@ function clerkId(prefix: string): string {
 }
 
 /** A curated backend assessment with one check, indexed: what a job needs to be published. */
-export async function graded(): Promise<string> {
-	const id = crypto.randomUUID();
+export async function graded(): Promise<AssessmentId> {
+	const id = newAssessmentId();
 	await models.assessments.curated.add([
 		{
 			id,
@@ -59,7 +67,7 @@ export async function graded(): Promise<string> {
 }
 
 /** One of our questions, indexed: what a job's technical interview asks, needed to publish it. */
-export async function asked(): Promise<string> {
+export async function asked(): Promise<QuestionId> {
 	const title = crypto.randomUUID();
 	await models.questions.upsert([
 		{
@@ -93,7 +101,7 @@ export async function application({
 	linkedin: string | null;
 	github?: string | null;
 	locale?: Locale;
-}): Promise<string> {
+}): Promise<ApplicationId> {
 	/** The company and its recruiter, and the place, skill and assessment their job uses. */
 	const orgId = OrgIdSchema.parse(clerkId("org_"));
 	const userId = UserIdSchema.parse(clerkId("user_"));

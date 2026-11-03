@@ -1,4 +1,4 @@
-import { LOCALES, safe, UserIdSchema } from "@xhire/common";
+import { LOCALES, LocationIdSchema, safe, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /** E.164: a plus, a country code, then the number, digits only, 8 to 15 of them in all. */
@@ -81,7 +81,7 @@ export const CandidateProfileSchema = z.strictObject({
 	 * it (see migrations/0010_candidate_phone.sql).
 	 */
 	phone: z.string().regex(PHONE).nullable(),
-	locationId: z.uuid(),
+	locationId: LocationIdSchema,
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
 	portfolio: httpsUrl().nullable(),

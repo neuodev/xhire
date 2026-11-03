@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { type ApplicationId, ApplicationIdSchema } from "@xhire/common";
+import type { z } from "zod";
 
 import { jsonColumn } from "@/columns";
 import { batch, db } from "@/db";
@@ -64,8 +65,8 @@ export class Linkedin {
 	}
 
 	/** What was read of the application's LinkedIn, each list in order; null before it was. */
-	async ofApplication(applicationId: string): Promise<LinkedinScrape | null> {
-		const id = z.uuid().parse(applicationId);
+	async ofApplication(applicationId: ApplicationId): Promise<LinkedinScrape | null> {
+		const id = ApplicationIdSchema.parse(applicationId);
 		const profile = await db
 			.selectFrom("linkedinProfiles")
 			.selectAll()
@@ -96,7 +97,7 @@ export class Linkedin {
 }
 
 /** The application's rows of a list's table, in the list's order. */
-function readList(table: ListTable, applicationId: string) {
+function readList(table: ListTable, applicationId: ApplicationId) {
 	return db
 		.selectFrom(table)
 		.selectAll()
@@ -115,7 +116,7 @@ function item({
 	raw,
 	...columns
 }: {
-	applicationId: string;
+	applicationId: unknown;
 	position: number;
 	raw: string;
 }): Record<string, unknown> {

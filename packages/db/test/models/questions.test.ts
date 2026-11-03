@@ -1,7 +1,7 @@
 import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
 import { application, ourQuestion } from "@test/seed";
-import type { OrgId } from "@xhire/common";
+import { newApplicationId, newQuestionId, type OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { CursorError, encodeCursor } from "@/cursor";
@@ -17,6 +17,9 @@ import {
 	QuestionSchema,
 	type QuestionSummary,
 } from "@/schemas/questions";
+
+/** An application no row holds. */
+const UNKNOWN_APPLICATION = newApplicationId();
 
 const jobs = new Jobs();
 const questions = new Questions();
@@ -142,7 +145,7 @@ describe("Questions.get", () => {
 		expect(await questions.get(orgId, copy.id)).toEqual(copy);
 		expect(await questions.get(newOrgId(), copy.id)).toBeNull();
 		expect(await questions.get(null, copy.id)).toBeNull();
-		expect(await questions.get(null, crypto.randomUUID())).toBeNull();
+		expect(await questions.get(null, newQuestionId())).toBeNull();
 	});
 
 	it("reads a draft of ours only to an organization whose job uses it", async () => {
@@ -166,7 +169,7 @@ describe("Questions.ofApplication", () => {
 			difficulty: "easy",
 			statement: "Given an array of integers `nums`",
 		});
-		expect(await questions.ofApplication(crypto.randomUUID())).toBeNull();
+		expect(await questions.ofApplication(UNKNOWN_APPLICATION)).toBeNull();
 	});
 });
 
@@ -175,7 +178,7 @@ describe("Questions.templates", () => {
 		const { applicationId } = await application();
 
 		expect(await questions.templates(applicationId)).toEqual(newQuestion().templates);
-		expect(await questions.templates(crypto.randomUUID())).toEqual({});
+		expect(await questions.templates(UNKNOWN_APPLICATION)).toEqual({});
 	});
 });
 

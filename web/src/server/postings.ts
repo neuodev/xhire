@@ -1,6 +1,6 @@
 import "server-only";
 
-import { route, type UserId } from "@xhire/common";
+import { type ApplicationId, type JobId, route, type UserId } from "@xhire/common";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { type Cv, type JobDetails, models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
  */
 
 /** A published job: what it is, and whether it still takes applications. */
-export type Posting = { code: string; id: string; details: JobDetails; open: boolean };
+export type Posting = { code: string; id: JobId; details: JobDetails; open: boolean };
 
 /**
  * The published job with this code. A draft is not public yet, so its code finds nothing; a
@@ -40,7 +40,7 @@ export async function findPosting(code: string): Promise<Posting> {
 export type Step =
 	| { name: "signUp" | "onboard"; href: string }
 	| { name: "apply"; cvs: Cv[] }
-	| { name: "applied"; id: string; appliedAt: number };
+	| { name: "applied"; id: ApplicationId; appliedAt: number };
 
 /**
  * The candidate's step for the job. A closed job takes no new applications, so only "applied"

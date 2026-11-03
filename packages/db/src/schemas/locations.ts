@@ -1,4 +1,4 @@
-import { type Locale, type Localized, OrgIdSchema } from "@xhire/common";
+import { type Locale, type Localized, LocationIdSchema, OrgIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { AliasesSchema, json, localName, NameSchema } from "@/schemas/names";
@@ -11,12 +11,12 @@ export const LOCATION_KINDS = ["governorate", "district", "custom"] as const;
  */
 export const LocationSchema = z
 	.strictObject({
-		id: z.uuid(),
+		id: LocationIdSchema,
 		kind: z.enum(LOCATION_KINDS),
 		orgId: OrgIdSchema.nullable(),
 		name: json(NameSchema),
 		aliases: json(AliasesSchema),
-		parentId: z.uuid().nullable(),
+		parentId: LocationIdSchema.nullable(),
 		parentName: json(NameSchema).nullable(),
 		latitude: z.number().nullable(),
 		longitude: z.number().nullable(),
@@ -30,7 +30,7 @@ export type Location = z.output<typeof LocationSchema>;
 
 /** What a form or a search result keeps of a place: enough to save it and to show it. */
 export const ChosenLocationSchema = z.strictObject({
-	id: z.uuid(),
+	id: LocationIdSchema,
 	name: NameSchema,
 	parent: z.strictObject({ name: NameSchema }).nullable(),
 });

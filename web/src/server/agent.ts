@@ -1,6 +1,6 @@
 "use server";
 
-import { storage } from "@xhire/common";
+import { type SessionId, SessionIdSchema, storage } from "@xhire/common";
 import {
 	type AgentEvent,
 	type AgentSession,
@@ -29,7 +29,7 @@ import { workflows } from "@/server/workflows";
 
 /** What the recruiter writes to a session: its id, and the message with the page it is from. */
 const MessageSchema = z.strictObject({
-	sessionId: z.uuid(),
+	sessionId: SessionIdSchema,
 	message: AgentMessageSchema,
 });
 
@@ -51,7 +51,7 @@ export async function sendToAgent(input: z.input<typeof MessageSchema>): Promise
 
 /** The recruiter's answer to a call that waits for it (publishing a job, closing it, a budget). */
 const DecisionSchema = z.strictObject({
-	sessionId: z.uuid(),
+	sessionId: SessionIdSchema,
 	callId: z.string().min(1),
 	approved: z.boolean(),
 });
@@ -103,9 +103,10 @@ export type AgentRead = { events: AgentEvent[] };
 
 export async function readAgent(sessionId: string, after: number): Promise<AgentRead> {
 	const recruiter = await requireRecruiter();
-	await findSession(recruiter, z.uuid().parse(sessionId));
+	const id = SessionIdSchema.parse(sessionId);
+	await findSession(recruiter, id);
 	const from = z.int().nonnegative().parse(after);
-	return { events: await models.agents.events({ sessionId, after: from }) };
+	return { events: await models.agents.events({ sessionId: id, after: from }) };
 }
 
 /**
@@ -114,8 +115,9 @@ export async function readAgent(sessionId: string, after: number): Promise<Agent
  */
 export async function watchAgent(sessionId: string): Promise<string> {
 	const recruiter = await requireRecruiter();
-	await findSession(recruiter, z.uuid().parse(sessionId));
-	return agentStream().watchUrl(sessionId, Date.now());
+	const id = SessionIdSchema.parse(sessionId);
+	await findSession(recruiter, id);
+	return agentStream().watchUrl(id, Date.now());
 }
 
 /**
@@ -143,7 +145,7 @@ function turnOf(key: string): number | null {
 export async function inspectAgent(sessionId: string): Promise<AgentInspection> {
 	if (!isDev()) throw new Error("Inspecting a session is for development only");
 	const recruiter = await requireRecruiter();
-	const id = z.uuid().parse(sessionId);
+	const id = SessionIdSchema.parse(sessionId);
 	await findSession(recruiter, id);
 	const [events, files] = await Promise.all([
 		models.agents.events({ sessionId: id, after: 0 }),
@@ -168,14 +170,14 @@ export async function inspectAgent(sessionId: string): Promise<AgentInspection> 
 }
 
 /** The recruiter's session by its id; not found when it is not theirs, or there is none. */
-async function findSession(recruiter: Recruiter, id: string) {
+async function findSession(recruiter: Recruiter, id: SessionId) {
 	const session = await models.agents.session({ ...recruiter, id });
 	if (session === null) notFound();
 	return session;
 }
 
 /** What the session's workflow runs with: the recruiter, in the language they use the app in. */
-async function argsOf(recruiter: Recruiter, sessionId: string): Promise<AgentArgs> {
+async function argsOf(recruiter: Recruiter, sessionId: SessionId): Promise<AgentArgs> {
 	return { sessionId, ...recruiter, locale: toLocale(await getLocale()) };
 }
 

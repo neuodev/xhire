@@ -317,10 +317,10 @@
 		"loading": "جارٍ تحميل الرصيد",
 		"money": "<amount></amount> ج.م",
 		"stages": {
-			"candidate-analysis": "تحليل المرشح",
-			"screening-interview": "المقابلة المبدئية",
+			"analysis": "تحليل المرشح",
+			"screening": "المقابلة المبدئية",
 			"assessment": "الاختبار العملي",
-			"technical-interview": "المقابلة التقنية"
+			"technical": "المقابلة التقنية"
 		},
 		"credit": {
 			"title": "رصيدي",
@@ -888,10 +888,10 @@
 		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة المبدئية",
 		"sections": {
 			"application": "الطلب",
-			"candidate-analysis": "تحليل المرشح",
-			"screening-interview": "المقابلة المبدئية",
+			"analysis": "تحليل المرشح",
+			"screening": "المقابلة المبدئية",
 			"assessment": "الاختبار العملي",
-			"technical-interview": "المقابلة التقنية"
+			"technical": "المقابلة التقنية"
 		},
 		"nothing": "لا شيء بعد.",
 		"entries": {

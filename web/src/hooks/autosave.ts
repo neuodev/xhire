@@ -37,7 +37,7 @@ type Config<T> = {
 	/** The value the field starts from, as saved. */
 	initial: T;
 	/** What the field accepts; its error messages are what the field shows. */
-	schema: z.ZodType<unknown, T>;
+	schema: z.ZodType;
 	/**
 	 * Saves a value the schema accepted. Resolves to the error of what is wrong with it (a phone
 	 * another account has, say), or null once it is saved.

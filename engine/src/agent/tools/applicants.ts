@@ -1,4 +1,4 @@
-import { type Locale, UserIdSchema } from "@xhire/common";
+import { ApplicationIdSchema, JobIdSchema, type Locale, UserIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { APPLICANT_SORTS, type Applicant, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { z } from "zod";
@@ -59,7 +59,7 @@ export const listApplicants = tool({
 	name: "list-applicants",
 	description: `List the applicants to a job, a page of ${LIST_LIMIT} at most, with how many there are in all: each with their name, email, location, years of experience, the monthly salary they ask for in EGP, and when they applied; and the cursor of the next page, null after the last. Sorted newest first, by most experience, or by lowest salary; read every page in the same sort.`,
 	input: z.strictObject({
-		jobId: z.uuid().describe("The job's id."),
+		jobId: JobIdSchema.describe("The job's id."),
 		sort: z.enum(APPLICANT_SORTS).default("newest"),
 		after: AfterInput,
 	}),
@@ -98,8 +98,8 @@ export const getApplicant = tool({
 	description:
 		"Read one applicant to a job in full: what list-applicants shows, and their phone, GitHub, LinkedIn, portfolio and skills, strongest first.",
 	input: z.strictObject({
-		jobId: z.uuid().describe("The job's id."),
-		applicationId: z.uuid().describe("The application's id, from list-applicants."),
+		jobId: JobIdSchema.describe("The job's id."),
+		applicationId: ApplicationIdSchema.describe("The application's id, from list-applicants."),
 	}),
 	async run({ session }, { jobId, applicationId }) {
 		const applicant = await models.applications.viewForOrg({

@@ -1,9 +1,10 @@
+import { ApplicationIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { scrapeRows } from "@/activities/linkedin/rows";
 
 /** Whose, and when. */
-const APPLICATION_ID = "0b6f9c55-2f4e-4d43-9a76-1f3b7f2a1c10";
+const APPLICATION_ID = ApplicationIdSchema.parse("0b6f9c55-2f4e-4d43-9a76-1f3b7f2a1c10");
 const FETCHED_AT = 1_792_519_277_735;
 
 /** A position as the profile actor gives it, with a field we do not read. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { type RepositoryFile, route, safeAsync } from "@xhire/common";
+import { type ApplicationId, type RepositoryFile, route, safeAsync } from "@xhire/common";
 import { useCallback, useEffect, useState } from "react";
 
 import { downloadRepository } from "@/repository/download";
@@ -15,7 +15,7 @@ export type RepositoryDownload =
  * Downloads the application's repository as the page opens, in the lobby, once; `retry` starts again
  * after a failure. A download that a newer one replaced, or a page left, is ignored.
  */
-export function useRepositoryDownload(applicationId: string): {
+export function useRepositoryDownload(applicationId: ApplicationId): {
 	download: RepositoryDownload;
 	retry: () => void;
 } {

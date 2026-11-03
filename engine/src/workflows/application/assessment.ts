@@ -1,5 +1,5 @@
-import { log, uuid4 } from "@temporalio/workflow";
-import { safeAsync } from "@xhire/common";
+import { log } from "@temporalio/workflow";
+import { type ApplicationId, safeAsync, type TransactionId } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
 import type { AssessmentEmail } from "@/activities/assessment";
 import { VERSION } from "@/assessment/criteria";
@@ -24,6 +24,7 @@ import {
 import { withinLimits } from "@/workflows/application/github";
 import type { ApplicationState } from "@/workflows/application/state";
 import { usageRows } from "@/workflows/application/usage";
+import { newTxId } from "@/workflows/ids";
 
 /**
  * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
@@ -67,7 +68,7 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 export async function holdAssessmentCharge(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	await emailCandidate(state, { template: "assessment-submission" });
-	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "assessment" });
+	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "assessment" });
 	state.record("assessment-charged", { chargeId: charge.id });
 }
 
@@ -115,7 +116,7 @@ const UNREADABLE: Screened<AssessmentReport> = {
  * Reads the submission from its archive and asks Clef about it, then saves the report and records
  * what the request cost. Gives the report.
  */
-async function evaluate(applicationId: string): Promise<AssessmentReport> {
+async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport> {
 	const [applicant, submission] = await Promise.all([
 		loadApplication(applicationId),
 		readSubmission(applicationId),
@@ -136,7 +137,7 @@ async function evaluate(applicationId: string): Promise<AssessmentReport> {
  * commits' format is of the latest commits Clef reads, at most MAX_COMMITS.
  */
 async function judge(
-	applicationId: string,
+	applicationId: ApplicationId,
 	submission: Submission,
 ): Promise<Screened<AssessmentReport>> {
 	const judgement = await judgeSubmission({ applicationId, submission });
@@ -175,7 +176,7 @@ function invitedAssessment(state: ApplicationState) {
 }
 
 /** The charge held for the submission to evaluate; a phase that runs without one is a bug. */
-function evaluatingCharge(state: ApplicationState): string {
+function evaluatingCharge(state: ApplicationState): TransactionId {
 	const { assessment } = state;
 	if (assessment?.status !== "evaluating") throw new Error("No assessment is evaluating");
 	return assessment.chargeId;

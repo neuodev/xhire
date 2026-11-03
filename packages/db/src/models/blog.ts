@@ -1,6 +1,5 @@
-import type { UserId } from "@xhire/common";
+import { type BlogTokenId, BlogTokenIdSchema, newBlogTokenId, type UserId } from "@xhire/common";
 import type { Selectable } from "kysely";
-import { z } from "zod";
 
 import { hashToken, newToken } from "@/cipher";
 import { db, rowid, type Tables } from "@/db";
@@ -56,7 +55,7 @@ export class Blog {
 		const row = await db
 			.insertInto("blogTokens")
 			.values({
-				id: crypto.randomUUID(),
+				id: newBlogTokenId(),
 				name: BlogTokenNameSchema.parse(name),
 				hash: await hashToken(secret),
 				hint,
@@ -73,8 +72,14 @@ export class Blog {
 	 * Revokes the token, as the member, and gives it; null when there is no such token. Revoking
 	 * one already revoked changes nothing: it keeps who revoked it first, and when.
 	 */
-	async revokeToken({ id, userId }: { id: string; userId: UserId }): Promise<BlogToken | null> {
-		const tokenId = z.uuid().parse(id);
+	async revokeToken({
+		id,
+		userId,
+	}: {
+		id: BlogTokenId;
+		userId: UserId;
+	}): Promise<BlogToken | null> {
+		const tokenId = BlogTokenIdSchema.parse(id);
 
 		/** Revoked now, unless it already was. */
 		await db

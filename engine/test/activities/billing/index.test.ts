@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
-import { UserIdSchema } from "@xhire/common";
+import { newApplicationId, newTransactionId, UserIdSchema } from "@xhire/common";
 import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -25,9 +25,9 @@ describe("holdCharge", () => {
 	it("holds the stage's price from the organisation's credit, once however often", async () => {
 		const { applicationId, orgId } = await funded(10_000);
 		const args: Parameters<typeof holdCharge>[0] = {
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		};
 
 		const charge = await holdCharge(args);
@@ -41,9 +41,9 @@ describe("holdCharge", () => {
 		const { applicationId } = await funded(799);
 
 		const failure = await holdCharge({
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		}).catch((error: unknown) => error);
 
 		expect(failure).toBeInstanceOf(ApplicationFailure);
@@ -53,12 +53,12 @@ describe("holdCharge", () => {
 	it("fails as BudgetReached, to be tried again, once the job took the stage's cap", async () => {
 		const { applicationId, orgId } = await funded(10_000);
 		const { jobId } = await loadApplication(applicationId);
-		await models.budgets.set({ orgId, jobId, caps: { ...NO_CAPS, "candidate-analysis": 0 } });
+		await models.budgets.set({ orgId, jobId, caps: { ...NO_CAPS, analysis: 0 } });
 
 		const failure = await holdCharge({
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		}).catch((error: unknown) => error);
 
 		expect(failure).toMatchObject({ type: "BudgetReached", nonRetryable: false });
@@ -66,9 +66,9 @@ describe("holdCharge", () => {
 
 	it("fails without retry for an application that does not exist", async () => {
 		const failure = await holdCharge({
-			id: crypto.randomUUID(),
-			applicationId: crypto.randomUUID(),
-			stage: "candidate-analysis",
+			id: newTransactionId(),
+			applicationId: newApplicationId(),
+			stage: "analysis",
 		}).catch((error: unknown) => error);
 
 		expect(failure).toMatchObject({ type: "ApplicationNotFound", nonRetryable: true });
@@ -79,9 +79,9 @@ describe("settleCharge and cancelCharge", () => {
 	it("spends a settled charge", async () => {
 		const { applicationId, orgId } = await funded(10_000);
 		const charge = await holdCharge({
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		});
 
 		await settleCharge(charge.id);
@@ -97,9 +97,9 @@ describe("settleCharge and cancelCharge", () => {
 	it("frees a cancelled charge's credit", async () => {
 		const { applicationId, orgId } = await funded(10_000);
 		const charge = await holdCharge({
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		});
 
 		await cancelCharge(charge.id);

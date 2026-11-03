@@ -1,5 +1,5 @@
 import { newSha256, newUserId } from "@test/fixtures";
-import type { UserId } from "@xhire/common";
+import { newCvId, type UserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";
@@ -153,7 +153,7 @@ describe("Cvs.remove", () => {
 		const theirs = await addCv(userId, "Second.pdf");
 
 		expect(await cvs.remove(await onboarded(), theirs.id)).toBeNull();
-		expect(await cvs.remove(userId, crypto.randomUUID())).toBeNull();
+		expect(await cvs.remove(userId, newCvId())).toBeNull();
 		expect(await cvs.list(userId)).toHaveLength(2);
 	});
 });
@@ -166,7 +166,7 @@ describe("Cvs.stored", () => {
 
 		expect(await cvs.stored(userId, added.id)).toEqual(removed);
 		expect(await cvs.stored(await onboarded(), added.id)).toBeNull();
-		expect(await cvs.stored(userId, crypto.randomUUID())).toBeNull();
+		expect(await cvs.stored(userId, newCvId())).toBeNull();
 	});
 });
 

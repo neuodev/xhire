@@ -1,5 +1,5 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
-import { storage } from "@xhire/common";
+import { type ApplicationId, storage } from "@xhire/common";
 import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
 import type { ReminderType } from "@xhire/email";
 import { z } from "zod";
@@ -40,7 +40,7 @@ import { promptKey } from "@/screening/prompts";
  * when it was: the first assignment's, on a retry.
  */
 export async function assignAssessment(args: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	assignedAt: number;
 }): Promise<number> {
 	const { assignedAt } = await models.assessments.submissions.assign(args);
@@ -49,7 +49,7 @@ export async function assignAssessment(args: {
 
 /** Marks the candidate's submission dormant (models.assessments.submissions.markDormant). */
 export async function markAssessmentDormant(args: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	dormantAt: number;
 	type: ReminderType;
 }): Promise<void> {
@@ -73,7 +73,7 @@ export async function sendAssessmentEmail({
 	applicationId,
 	email,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	email: AssessmentEmail;
 }): Promise<void> {
 	await sendStageEmail({ applicationId, email, page: "cAssessment" });
@@ -101,7 +101,7 @@ const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
  * Archives the submitted repository whole, every branch and tag, as a git bundle
  * (assessment/bundle.ts). An empty repository has nothing to keep.
  */
-export async function archiveRepository(applicationId: string): Promise<void> {
+export async function archiveRepository(applicationId: ApplicationId): Promise<void> {
 	const { url } = await submitted(applicationId);
 	await archiveBundle({ applicationId, url, signal: Context.current().cancellationSignal });
 }
@@ -112,7 +112,7 @@ export async function archiveBundle({
 	url,
 	signal,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	url: string;
 	signal?: AbortSignal;
 }): Promise<void> {
@@ -130,7 +130,7 @@ export async function archiveBundle({
  * API lists them; GitHub lists pull requests among the issues too, so issues.json leaves them out.
  * A repository gone since it was submitted has nothing to keep.
  */
-export async function archiveIssues(applicationId: string): Promise<void> {
+export async function archiveIssues(applicationId: ApplicationId): Promise<void> {
 	const { owner, name } = await submitted(applicationId);
 	await archiveItems({ applicationId, owner, name });
 }
@@ -141,7 +141,7 @@ export async function archiveItems({
 	owner,
 	name,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	owner: string;
 	name: string;
 }): Promise<void> {
@@ -184,7 +184,7 @@ export async function archiveItems({
  * largest left out when they do not fit (assessment/head.ts). Says whether it did: not when the archive
  * holds no repository, as of one gone private before it was archived. A retry writes the same key.
  */
-export async function archiveHead(applicationId: string): Promise<boolean> {
+export async function archiveHead(applicationId: ApplicationId): Promise<boolean> {
 	const key = storage.assessment.bundle(applicationId);
 	const signal = Context.current().cancellationSignal;
 	const archived = await withBundle({ key, signal }, async (repository) => {
@@ -199,7 +199,9 @@ export async function archiveHead(applicationId: string): Promise<boolean> {
  * What Sonnet reads of the archived repository to plan the assessment review: its HEAD's readable
  * files, whole (interview/technical/source.ts). Null when the archive holds no repository.
  */
-export async function readArchivedPlanFiles(applicationId: string): Promise<FileText[] | null> {
+export async function readArchivedPlanFiles(
+	applicationId: ApplicationId,
+): Promise<FileText[] | null> {
 	const key = storage.assessment.bundle(applicationId);
 	const signal = Context.current().cancellationSignal;
 	return withBundle({ key, signal }, readPlanFiles);
@@ -242,7 +244,7 @@ const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nulla
  * never read (assessment/pack.ts). Null when the archive holds no repository, as of one gone
  * private before it was archived. An application with no assessment assigned fails without retry.
  */
-export async function readSubmission(applicationId: string): Promise<Submission | null> {
+export async function readSubmission(applicationId: ApplicationId): Promise<Submission | null> {
 	const grading = await models.assessments.submissions.grading(applicationId);
 	if (grading === null)
 		throw ApplicationFailure.nonRetryable(
@@ -258,7 +260,7 @@ export async function readArchive({
 	grading,
 	signal,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	grading: Grading;
 	signal?: AbortSignal;
 }): Promise<Submission | null> {
@@ -303,7 +305,7 @@ export async function judgeSubmission({
 	applicationId,
 	submission,
 }: {
-	applicationId: string;
+	applicationId: ApplicationId;
 	submission: Submission;
 }): Promise<Judgement> {
 	return judge({
@@ -335,7 +337,7 @@ function latest<T extends Issue>(items: readonly T[], max: number): T[] {
  * fails without retry, as archiving before a submission is a bug.
  */
 async function submitted(
-	applicationId: string,
+	applicationId: ApplicationId,
 ): Promise<{ url: string; owner: string; name: string }> {
 	const submission = await models.assessments.submissions.get(applicationId);
 	const url = submission?.repositoryUrl ?? null;

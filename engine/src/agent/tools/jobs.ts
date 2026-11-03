@@ -1,4 +1,18 @@
-import { MAX_CAP, mergeCaps, type OrgId, route, stagePriceList } from "@xhire/common";
+import {
+	type AssessmentId,
+	asJobId,
+	type JobId,
+	JobIdSchema,
+	type LocationId,
+	LocationIdSchema,
+	MAX_CAP,
+	mergeCaps,
+	type OrgId,
+	type QuestionId,
+	route,
+	type SkillId,
+	stagePriceList,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import {
 	type AssessmentSummary,
@@ -17,7 +31,7 @@ import {
 import { z } from "zod";
 
 import { changesOf, editedTexts, editsInput, type TextField } from "@/agent/tools/edits";
-import { AfterInput } from "@/agent/tools/pages";
+import { AFTER } from "@/agent/tools/pages";
 import { done, type OK, type Reply, ToolError, tool } from "@/agent/tools/tool";
 import { config } from "@/config";
 
@@ -30,9 +44,9 @@ import { config } from "@/config";
  */
 
 /** A job's id, as the model sends it. */
-export const JobId = z
-	.uuid()
-	.describe("The job's id, from list-jobs, create-job, or the job the recruiter is looking at.");
+export const JobIdInput = JobIdSchema.describe(
+	"The job's id, from list-jobs, create-job, or the job the recruiter is looking at.",
+);
 
 /** What a write that changed nothing tells the model: the job is published, or not there. */
 export const NOT_A_DRAFT = "This job is no longer a draft, so its details cannot be changed.";
@@ -53,7 +67,7 @@ function linkOf(job: Job): string | null {
  * The organisation's job as saved now, as the model and a job block read it (JobSnapshot): its
  * place and skills in both languages; null when the organisation has no such job.
  */
-export async function jobSnapshot(orgId: OrgId, jobId: string): Promise<JobSnapshot | null> {
+export async function jobSnapshot(orgId: OrgId, jobId: JobId): Promise<JobSnapshot | null> {
 	const [job, budget] = await Promise.all([
 		models.jobs.details(orgId, jobId),
 		models.budgets.get(orgId, jobId),
@@ -63,7 +77,7 @@ export async function jobSnapshot(orgId: OrgId, jobId: string): Promise<JobSnaps
 }
 
 /** The job as saved now, as the model reads it; a ToolError when the organisation has none. */
-async function readJob(orgId: OrgId, jobId: string): Promise<JobSnapshot> {
+async function readJob(orgId: OrgId, jobId: JobId): Promise<JobSnapshot> {
 	const snapshot = await jobSnapshot(orgId, jobId);
 	if (snapshot === null) throw new ToolError(NO_SUCH_JOB);
 	return snapshot;
@@ -88,7 +102,7 @@ export function assessmentView(assessment: AssessmentSummary) {
  * grade them against) and its question whole (the statement candidates solve, never its
  * solution); each null while it has none.
  */
-export async function readJobWhole(orgId: OrgId, jobId: string) {
+export async function readJobWhole(orgId: OrgId, jobId: JobId) {
 	const [job, saved] = await Promise.all([readJob(orgId, jobId), models.jobs.get(orgId, jobId)]);
 	if (saved === null) throw new ToolError(NO_SUCH_JOB);
 	const [assessment, question] = await Promise.all([
@@ -111,7 +125,7 @@ export function questionView(question: QuestionSummary) {
 }
 
 /** The question a job uses, whole but for its solution, as the model reads it; null for none. */
-export async function questionOf(orgId: OrgId, questionId: string | null) {
+export async function questionOf(orgId: OrgId, questionId: QuestionId | null) {
 	if (questionId === null) return null;
 	const question = await models.questions.get(orgId, questionId);
 	if (question === null) return null;
@@ -119,7 +133,7 @@ export async function questionOf(orgId: OrgId, questionId: string | null) {
 }
 
 /** The assessment a job uses, whole, as the model reads it; null for none. */
-async function assessmentOf(orgId: OrgId, assessmentId: string | null) {
+async function assessmentOf(orgId: OrgId, assessmentId: AssessmentId | null) {
 	if (assessmentId === null) return null;
 	const assessment = await models.assessments.get(orgId, assessmentId);
 	if (assessment === null) return null;
@@ -128,7 +142,7 @@ async function assessmentOf(orgId: OrgId, assessmentId: string | null) {
 }
 
 /** A place a name partly matches, for the recruiter to pick from by its id. */
-type Match = { id: string; en: string; ar: string };
+type Match = { id: LocationId; en: string; ar: string };
 
 /**
  * The place the model means: the one picked from earlier matches; else the one our list or the
@@ -137,8 +151,8 @@ type Match = { id: string; en: string; ar: string };
  */
 async function resolveLocation(
 	orgId: OrgId,
-	{ place, locationId }: { place: string; locationId?: string },
-): Promise<{ id: string } | { matches: Match[] }> {
+	{ place, locationId }: { place: string; locationId?: LocationId },
+): Promise<{ id: LocationId } | { matches: Match[] }> {
 	if (locationId !== undefined) {
 		const picked = await models.locations.get(orgId, locationId);
 		if (picked === null) throw new ToolError("No such location; search again by name.");
@@ -162,7 +176,7 @@ async function resolveLocation(
  * The skill a name means: the one our catalogue or the organisation has by exactly that name (or
  * one of its aliases); else the name, added as the organisation's own skill.
  */
-async function resolveSkill(orgId: OrgId, name: string): Promise<string> {
+async function resolveSkill(orgId: OrgId, name: string): Promise<SkillId> {
 	const found = await models.skills.find(orgId, name);
 	if (found !== null) return found.id;
 	return (await models.skills.add(orgId, name)).id;
@@ -175,7 +189,7 @@ const CapInput = z.number().int().min(0).max(MAX_CAP).nullable().optional();
  * A write's reply: OK for the model, and for the page the job as the write left it, with
  * anything more it draws of the call (what changed in its text).
  */
-export async function savedJob(orgId: OrgId, jobId: string, more: object = {}) {
+export async function savedJob(orgId: OrgId, jobId: JobId, more: object = {}) {
 	return done({ job: await readJob(orgId, jobId), ...more });
 }
 
@@ -186,7 +200,7 @@ export async function savedJob(orgId: OrgId, jobId: string, more: object = {}) {
 export const listJobs = tool({
 	name: "list-jobs",
 	description: `List the organisation's jobs, newest first, a page of ${LIST_LIMIT} at most: each with its id, status (draft, open or closed), role and skills; and the cursor of the next page, null after the last.`,
-	input: z.strictObject({ after: AfterInput }),
+	input: z.strictObject({ after: JobIdSchema.optional().describe(AFTER) }),
 	async run({ session }, { after }) {
 		const page = await models.jobs.list({
 			orgId: session.orgId,
@@ -213,8 +227,9 @@ export const createJob = tool({
 		"Create a new, empty job draft, and return its id. Fill it in with update-job, set-location, set-skills and set-budget.",
 	input: z.strictObject({}),
 	async run({ session, id }) {
-		await models.jobs.ensure(session.orgId, session.userId, id);
-		return { output: { jobId: id }, display: { job: await readJob(session.orgId, id) } };
+		const jobId = asJobId(id);
+		await models.jobs.ensure(session.orgId, session.userId, jobId);
+		return { output: { jobId }, display: { job: await readJob(session.orgId, jobId) } };
 	},
 });
 
@@ -223,7 +238,7 @@ export const getJob = tool({
 	name: "get-job",
 	description:
 		"Read a job as it is saved now: its status, fields, location, skills, budget and public link; its assessment whole, and the coding question of its technical interview whole, each null while it has none. Fields not yet decided are null, and so is a stage with no cap in the budget.",
-	input: z.strictObject({ jobId: JobId }),
+	input: z.strictObject({ jobId: JobIdInput }),
 	run: async ({ session }, { jobId }) => ({ output: await readJobWhole(session.orgId, jobId) }),
 });
 
@@ -246,7 +261,7 @@ export const updateJob = tool({
 	description:
 		"Save one or more of a draft's fields as soon as they are agreed. Send only the fields that changed; send null to clear one. Change the title or description already saved with edits, each replacing text copied exactly from it; send it whole only to write it for the first time or rewrite it. Only drafts can change.",
 	input: z.strictObject({
-		jobId: JobId,
+		jobId: JobIdInput,
 		role: z.string().min(1).nullable().optional().describe("The job title, whole."),
 		description: z
 			.string()
@@ -283,15 +298,14 @@ export const setLocation = tool({
 	description:
 		"Save where a draft is based, as the recruiter said it: a governorate, a district or an address. Not needed for a remote job. When the name fits several places, nothing is saved and the matches come back: ask the recruiter which one, then call again with its id.",
 	input: z.strictObject({
-		jobId: JobId,
+		jobId: JobIdInput,
 		place: z
 			.string()
 			.min(1)
 			.describe('The place in the recruiter\'s words, in Arabic or English, e.g. "Nasr City".'),
-		locationId: z
-			.uuid()
-			.optional()
-			.describe("To pick one of the matches an earlier call returned: its id."),
+		locationId: LocationIdSchema.optional().describe(
+			"To pick one of the matches an earlier call returned: its id.",
+		),
 	}),
 	async run({ session }, { jobId, ...input }): Promise<Reply<Located>> {
 		const location = await resolveLocation(session.orgId, input);
@@ -308,7 +322,7 @@ export const setSkills = tool({
 	description:
 		"Replace a draft's skills with this list, in order of importance. Each name is matched to our catalogue (React, Go, PostgreSQL, system design…); a skill it lacks is added as written.",
 	input: z.strictObject({
-		jobId: JobId,
+		jobId: JobIdInput,
 		skills: z
 			.array(z.string().min(1))
 			.describe('Every skill the job needs, in order, as the recruiter says them: "React", "Go".'),
@@ -326,13 +340,13 @@ export const setBudget = tool({
 	name: "set-budget",
 	description: `Save a draft's budget: the most candidates it takes through each stage, in candidate analysis, screening interview, assessment and technical interview order. Send only the stages that changed; send null to lift a stage's cap, so only the company's credit limits it. Each candidate a stage takes is charged at its price: ${stagePriceList()}. The recruiter approves the call before it runs. Only drafts can change.`,
 	input: z.strictObject({
-		jobId: JobId,
-		"candidate-analysis": CapInput.describe(
+		jobId: JobIdInput,
+		analysis: CapInput.describe(
 			"The most applicants the job takes; once it has them, it stops taking applications.",
 		),
-		"screening-interview": CapInput.describe("The most candidates given the screening interview."),
+		screening: CapInput.describe("The most candidates given the screening interview."),
 		assessment: CapInput.describe("The most candidates given the assessment."),
-		"technical-interview": CapInput.describe("The most candidates given the technical interview."),
+		technical: CapInput.describe("The most candidates given the technical interview."),
 	}),
 	async run({ session }, { jobId, ...caps }) {
 		const [job, current] = await Promise.all([
@@ -363,7 +377,7 @@ export const publishJob = tool({
 	name: "publish-job",
 	description:
 		"Publish a complete draft: it opens to candidates, its public link goes live and comes back, and each stage charges the company's credit per candidate. When the draft lacks a field, its skills, an assessment or a check to grade, nothing is published and what it lacks comes back. The recruiter approves the call before it runs.",
-	input: z.strictObject({ jobId: JobId }),
+	input: z.strictObject({ jobId: JobIdInput }),
 	async run({ session }, { jobId }): Promise<Reply<Published>> {
 		const result = await models.jobs.publish(session.orgId, jobId);
 		if (result !== null && !result.published)
@@ -380,7 +394,7 @@ export const closeJob = tool({
 	name: "close-job",
 	description:
 		"Close an open job: it stops taking applications, for good; it cannot be reopened. Its applicants stay. The recruiter approves the call before it runs.",
-	input: z.strictObject({ jobId: JobId }),
+	input: z.strictObject({ jobId: JobIdInput }),
 	async run({ session }, { jobId }) {
 		await models.jobs.close(session.orgId, jobId);
 		// Closed already, by an earlier attempt of this call, counts.

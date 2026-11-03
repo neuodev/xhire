@@ -1,7 +1,7 @@
 "use server";
 
+import { JobIdSchema } from "@xhire/common";
 import { type JobPage, models, type OpeningFilters, OpeningFiltersSchema } from "@xhire/db/worker";
-import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 
@@ -24,7 +24,7 @@ export async function listOpenings({
 }): Promise<JobPage> {
 	await requireCandidate();
 	return models.jobs.listOpen({
-		from: z.uuid().nullable().parse(from),
+		from: JobIdSchema.nullable().parse(from),
 		limit: 20,
 		filters: OpeningFiltersSchema.parse(filters),
 	});

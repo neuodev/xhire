@@ -2,7 +2,7 @@ import { log } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
 import { job, made, textReader, toolOptions } from "@test/livekit";
-import { CODE_TOPIC, HIGHLIGHT_TOPIC } from "@xhire/common";
+import { CODE_TOPIC, HIGHLIGHT_TOPIC, type InterviewId, InterviewIdSchema } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,7 +48,7 @@ function read(): LiveCode {
 }
 
 /** A job's room and a live code over it, with how to deliver `text` on the code's topic. */
-async function listening(interviewId: string) {
+async function listening(interviewId: InterviewId) {
 	const { ctx, later } = job({ name: "room", people: [] });
 	const live = await loadLiveCode(ctx.room, interviewId);
 	const deliver = (text: string) => {
@@ -184,7 +184,8 @@ describe("readChangeNote", () => {
 });
 
 describe("seed", () => {
-	const saved = { ...LONG, interviewId: "interview", savedAt: NOW - 40_000 };
+	const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+	const saved = { ...LONG, interviewId, savedAt: NOW - 40_000 };
 
 	it("takes code saved before the call", () => {
 		const live = new LiveCode();

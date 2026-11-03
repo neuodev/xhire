@@ -1,4 +1,9 @@
-import { INTERVIEW_END_REASONS } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	INTERVIEW_END_REASONS,
+	InterviewIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -13,7 +18,7 @@ import { z } from "zod";
 export const APPLICATION_WORKFLOW = "application";
 
 /** One run per application: application-0b6f2c9e-…. */
-export function applicationWorkflowId(applicationId: string): string {
+export function applicationWorkflowId(applicationId: ApplicationId): string {
 	return `${APPLICATION_WORKFLOW}-${applicationId}`;
 }
 
@@ -21,9 +26,82 @@ export function applicationWorkflowId(applicationId: string): string {
  * What a run starts with: the application. A fresh run reads where it stands from D1, so any run
  * can be terminated, and the next signal picks it up from where it was.
  */
-export const ApplicationArgsSchema = z.strictObject({ applicationId: z.uuid() });
+export const ApplicationArgsSchema = z.strictObject({ applicationId: ApplicationIdSchema });
 
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
+
+/** What an interview's run has left to do. */
+const InterviewWorkSchema = z.enum(["inviting", "settling", "cancelling"]);
+
+/** What an interview's run waits in. */
+const InterviewIdleSchema = z.enum(["uninvited", "invited", "completed", "expired"]);
+
+/** What the assessment's run has left to do. */
+const AssessmentWorkSchema = z.enum([
+	"inviting",
+	"reminding",
+	"lapsing",
+	"holding",
+	"archiving",
+	"evaluating",
+]);
+
+/** What the assessment's run waits in. */
+const AssessmentIdleSchema = z.enum(["invited", "dormant", "evaluated"]);
+
+/** The phases with work to run. */
+const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
+	z.strictObject({ name: z.literal("analysis"), sub: z.literal("reading") }),
+	z.strictObject({ name: z.literal("screening"), sub: InterviewWorkSchema }),
+	z.strictObject({ name: z.literal("assessment"), sub: AssessmentWorkSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: InterviewWorkSchema }),
+]);
+
+export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
+
+/**
+ * The phases with nothing to do but wait for the next event: the run sleeps in them until a signal
+ * arrives, or until the deadline its state sets (an invitation running out, a reminder). Each one the
+ * run comes to rest in, it tells the job.
+ */
+export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
+	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
+	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
+]);
+
+export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
+
+/**
+ * Where an application stands: a phase, the stage it is at, and a sub-phase within it, each one word.
+ * Some sub-phases have work to run, and the rest wait for an event or the clock:
+ *
+ *   analysis    reading     work  reading their CV, LinkedIn and GitHub
+ *
+ *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
+ *   technical   uninvited   idle  no plan could be written, so the candidate was not invited
+ *               invited     idle  the candidate may join until the invitation runs out
+ *               settling    work  the agent ended it; recording that, and settling the charge
+ *               cancelling  work  the invitation ran out first; recording that, and cancelling the charge
+ *               completed   idle  over, and paid for
+ *               expired     idle  over, and not paid for
+ *
+ *   assessment  inviting    work  assigning it, and emailing the candidate
+ *               invited     idle  the candidate may open and submit it
+ *               reminding   work  a reminder is due; emailing it
+ *               lapsing     work  the last reminder went unanswered; marking the submission dormant
+ *               dormant     idle  no more reminders; the candidate may still submit
+ *               holding     work  they submitted; emailing their receipt, and holding the charge
+ *               archiving   work  archiving their repository in the bucket
+ *               evaluating  work  asking Clef about it, saving its report, and settling the charge
+ *               evaluated   idle  the report is saved
+ */
+export const ApplicationPhaseSchema = z.union([
+	ApplicationWorkPhaseSchema,
+	ApplicationIdlePhaseSchema,
+]);
+
+export type ApplicationPhase = z.infer<typeof ApplicationPhaseSchema>;
 
 /** A payload with nothing in it: the signal's name says all that happened. */
 const Nothing = z.strictObject({});
@@ -54,7 +132,7 @@ const Nothing = z.strictObject({});
 const SCHEMAS = {
 	applied: Nothing,
 	"interview-ended": z.strictObject({
-		interviewId: z.uuid(),
+		interviewId: InterviewIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
 	resume: Nothing,

@@ -1,4 +1,4 @@
-import { LOCALES, UserIdSchema } from "@xhire/common";
+import { LOCALES, PostIdSchema, RevisionIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -119,10 +119,10 @@ export type PostDraft = z.infer<typeof PostDraftSchema>;
 
 /** A post as the editor opens it: each language it is written in, by locale. */
 export const PostSchema = z.strictObject({
-	id: z.uuid(),
+	id: PostIdSchema,
 	slug: PostSlugSchema,
 	/** The revision the public reads; null while the post is unpublished. */
-	revisionId: z.uuid().nullable(),
+	revisionId: RevisionIdSchema.nullable(),
 	/**
 	 * When it is public from, in ms since the epoch; later than now while it is scheduled, null
 	 * while it is unpublished.
@@ -141,9 +141,9 @@ export type Post = z.infer<typeof PostSchema>;
 
 /** A post as /admin/blog lists it. */
 export const PostSummarySchema = z.strictObject({
-	id: z.uuid(),
+	id: PostIdSchema,
 	slug: PostSlugSchema,
-	revisionId: z.uuid().nullable(),
+	revisionId: RevisionIdSchema.nullable(),
 	publishAt: z.number().int().nullable(),
 	/** Each language's draft title, by locale; empty while it has none. */
 	titles: z.partialRecord(z.enum(LOCALES), z.string()),
@@ -184,8 +184,8 @@ export function hasChanges(post: Pick<PostSummary, "revisedAt" | "draftedAt">): 
 
 /** A version of the post as it was published, and the languages it holds. */
 export const PostRevisionSchema = z.strictObject({
-	id: z.uuid(),
-	postId: z.uuid(),
+	id: RevisionIdSchema,
+	postId: PostIdSchema,
 	locales: z.array(z.enum(LOCALES)),
 	createdBy: UserIdSchema,
 	createdAt: z.number().int(),
@@ -208,7 +208,7 @@ export type PublishedText = z.infer<typeof PublishedTextSchema>;
  * scheduled (publishAt later than now); the reader hides it until then.
  */
 export const PublishedPostSchema = z.strictObject({
-	id: z.uuid(),
+	id: PostIdSchema,
 	slug: PostSlugSchema,
 	publishAt: z.number().int(),
 	/** When the version read was published: the post's last update. */

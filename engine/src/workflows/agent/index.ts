@@ -1,5 +1,5 @@
 import { condition, log, makeContinueAsNewFunc, uuid4, workflowInfo } from "@temporalio/workflow";
-import { safePromise } from "@xhire/common";
+import { type EventId, safePromise } from "@xhire/common";
 import type { AgentBlock, AgentEvent } from "@xhire/db/schemas";
 import { AGENT_CONFIRM_TOOLS, type AgentArgs } from "@xhire/workflows";
 
@@ -15,6 +15,7 @@ import {
 } from "@/workflows/agent/activities";
 import { type AgentRunState, AgentState, type Message } from "@/workflows/agent/state";
 import { turnUsage } from "@/workflows/agent/usage";
+import { newEventId } from "@/workflows/ids";
 
 /**
  * The agent workflow: one run per session at a time (@xhire/workflows, agent.ts). A finite state
@@ -145,11 +146,11 @@ async function keepMessages(args: AgentArgs, state: AgentState): Promise<void> {
 /** Keeps the blocks as the session's next events, in order. */
 async function keep(args: AgentArgs, state: AgentState, blocks: readonly AgentBlock[]) {
 	if (blocks.length === 0) return;
-	await saveAgentEvents(blocks.map((block) => eventOf(args, state, block, uuid4())));
+	await saveAgentEvents(blocks.map((block) => eventOf(args, state, block, newEventId())));
 }
 
 /** The block as the session's next event, written now. */
-function eventOf(args: AgentArgs, state: AgentState, block: AgentBlock, id: string): AgentEvent {
+function eventOf(args: AgentArgs, state: AgentState, block: AgentBlock, id: EventId): AgentEvent {
 	return { id, sessionId: args.sessionId, seq: state.next(), block, createdAt: Date.now() };
 }
 

@@ -1,5 +1,5 @@
 import { newUserId } from "@test/fixtures";
-import type { Locale } from "@xhire/common";
+import { type Locale, newPostId, type PostId, type RevisionId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
@@ -66,12 +66,18 @@ async function written(...locales: Locale[]): Promise<Post> {
 }
 
 /** The post's draft rows, as the table holds them. */
-function draftsOf(postId: string) {
+function draftsOf(postId: PostId) {
 	return db.selectFrom("postDrafts").selectAll().where("postId", "=", postId).execute();
 }
 
+/** The version a post was published as; it must have been. */
+function revisionOf(post: Post): RevisionId {
+	if (post.revisionId === null) throw new Error("the post should have been published");
+	return post.revisionId;
+}
+
 /** Publishes the post; it must be published. */
-async function publish(id: string, publishAt: number | null = null): Promise<Post> {
+async function publish(id: PostId, publishAt: number | null = null): Promise<Post> {
 	const published = await posts.publish({ id, userId: newUserId(), publishAt, authors: [] });
 	if (typeof published === "string") throw new Error(`the post should publish: ${published}`);
 	return published;
@@ -108,7 +114,8 @@ describe("Posts.create", () => {
 				},
 			},
 		});
-		expect(await posts.get(typeof post === "string" ? "" : post.id)).toEqual(post);
+		if (typeof post === "string") throw new Error("the post should be created");
+		expect(await posts.get(post.id)).toEqual(post);
 	});
 
 	it("refuses a slug another post has, and writes nothing", async () => {
@@ -133,7 +140,7 @@ describe("Posts.create", () => {
 
 describe("Posts.get", () => {
 	it("finds no post for an unknown id", async () => {
-		expect(await posts.get(crypto.randomUUID())).toBeNull();
+		expect(await posts.get(newPostId())).toBeNull();
 	});
 });
 
@@ -171,7 +178,7 @@ describe("Posts.saveDraft", () => {
 	});
 
 	it("saves nothing for an unknown post", async () => {
-		const id = crypto.randomUUID();
+		const id = newPostId();
 
 		expect(
 			await posts.saveDraft({ id, locale: "en", text: text("Lost"), userId: newUserId() }),
@@ -216,7 +223,7 @@ describe("Posts.removeDraft", () => {
 
 		expect(await posts.removeDraft({ id: post.id, locale: "ar", userId: newUserId() })).toBeNull();
 		expect(
-			await posts.removeDraft({ id: crypto.randomUUID(), locale: "en", userId: newUserId() }),
+			await posts.removeDraft({ id: newPostId(), locale: "en", userId: newUserId() }),
 		).toBeNull();
 		expect(await posts.get(post.id)).toEqual(post);
 	});
@@ -252,7 +259,7 @@ describe("Posts.setAuthors", () => {
 
 	it("assigns no unknown post's authors", async () => {
 		expect(
-			await posts.setAuthors({ id: crypto.randomUUID(), authors: [], userId: newUserId() }),
+			await posts.setAuthors({ id: newPostId(), authors: [], userId: newUserId() }),
 		).toBeNull();
 	});
 });
@@ -287,9 +294,9 @@ describe("Posts.rename", () => {
 	});
 
 	it("renames no unknown post", async () => {
-		expect(
-			await posts.rename({ id: crypto.randomUUID(), slug: newSlug(), userId: newUserId() }),
-		).toBe("missing");
+		expect(await posts.rename({ id: newPostId(), slug: newSlug(), userId: newUserId() })).toBe(
+			"missing",
+		);
 	});
 });
 
@@ -363,7 +370,7 @@ describe("Posts.publish", () => {
 	it("publishes no unknown post", async () => {
 		expect(
 			await posts.publish({
-				id: crypto.randomUUID(),
+				id: newPostId(),
 				userId: newUserId(),
 				publishAt: null,
 				authors: [],
@@ -386,7 +393,7 @@ describe("Posts.unpublish", () => {
 	});
 
 	it("unpublishes no unknown post", async () => {
-		expect(await posts.unpublish({ id: crypto.randomUUID(), userId: newUserId() })).toBeNull();
+		expect(await posts.unpublish({ id: newPostId(), userId: newUserId() })).toBeNull();
 	});
 });
 
@@ -402,7 +409,7 @@ describe("Posts.remove", () => {
 	});
 
 	it("deletes no unknown post", async () => {
-		expect(await posts.remove(crypto.randomUUID())).toBe(false);
+		expect(await posts.remove(newPostId())).toBe(false);
 	});
 });
 
@@ -421,7 +428,7 @@ describe("Posts.restore", () => {
 
 		const restored = await posts.restore({
 			id: post.id,
-			revisionId: first.revisionId ?? "",
+			revisionId: revisionOf(first),
 			userId,
 		});
 
@@ -449,7 +456,7 @@ describe("Posts.restore", () => {
 
 		const restored = await posts.restore({
 			id: post.id,
-			revisionId: published.revisionId ?? "",
+			revisionId: revisionOf(published),
 			userId: newUserId(),
 		});
 
@@ -465,7 +472,7 @@ describe("Posts.restore", () => {
 		expect(
 			await posts.restore({
 				id: post.id,
-				revisionId: theirs.revisionId ?? "",
+				revisionId: revisionOf(theirs),
 				userId: newUserId(),
 			}),
 		).toBeNull();

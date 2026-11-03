@@ -317,10 +317,10 @@
 		"loading": "Loading billing",
 		"money": "<amount></amount> EGP",
 		"stages": {
-			"candidate-analysis": "Candidate analysis",
-			"screening-interview": "Screening interview",
+			"analysis": "Candidate analysis",
+			"screening": "Screening interview",
 			"assessment": "Assessment",
-			"technical-interview": "Technical interview"
+			"technical": "Technical interview"
 		},
 		"credit": {
 			"title": "Credit",
@@ -888,10 +888,10 @@
 		"rewindPostScreeningInterviewInvitation": "Rewind the application to after the invitation to the screening interview",
 		"sections": {
 			"application": "Application",
-			"candidate-analysis": "Candidate analysis",
-			"screening-interview": "Screening interview",
+			"analysis": "Candidate analysis",
+			"screening": "Screening interview",
 			"assessment": "Assessment",
-			"technical-interview": "Technical interview"
+			"technical": "Technical interview"
 		},
 		"nothing": "Nothing yet.",
 		"entries": {

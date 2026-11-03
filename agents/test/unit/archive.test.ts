@@ -1,7 +1,11 @@
 import { log } from "@livekit/agents";
+import { ApplicationIdSchema } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildCallArchive, buildCallFolder } from "@/archive";
+
+/** The application whose calls are filed. */
+const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 /** R2's S3 API, faked: what each archived file sends it. */
 const s3 = vi.hoisted(() => ({ send: vi.fn() }));
@@ -41,8 +45,8 @@ describe("buildCallFolder", () => {
 		["screening-interview", "screening"],
 		["technical-interview", "technical"],
 	] as const)("files a %s's calls in its application's %s folder", (task, kind) => {
-		expect(buildCallFolder({ applicationId: "0b6f", task })).toBe(
-			`applications/0b6f/interviews/${kind}`,
+		expect(buildCallFolder({ applicationId: APPLICATION, task })).toBe(
+			`applications/${APPLICATION}/interviews/${kind}`,
 		);
 	});
 });

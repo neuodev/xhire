@@ -9,7 +9,14 @@ import { AgentSession, log } from "@livekit/agents";
 import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { migratedFile, QUESTION, seededInterview, seededInvitation } from "@test/db";
 import { jobOf, joined, made, toolOptions } from "@test/livekit";
-import { CODE_TOPIC, DEFAULT_VOICE, HIGHLIGHT_TOPIC, type Highlight } from "@xhire/common";
+import {
+	type ApplicationId,
+	CODE_TOPIC,
+	DEFAULT_VOICE,
+	HIGHLIGHT_TOPIC,
+	type Highlight,
+	type InterviewId,
+} from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -40,7 +47,10 @@ let candidate: Room;
 const agents: Room[] = [];
 
 /** An agent joining the room with the plan of this interview, as main.ts prepares it. */
-async function joining(seeded: { applicationId: string; interviewId: string }): Promise<Plan> {
+async function joining(seeded: {
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
+}): Promise<Plan> {
 	const room = await joined(ROOM, `agent-${agents.length}`);
 	agents.push(room);
 	return technical.prepare(jobOf(room).ctx, {

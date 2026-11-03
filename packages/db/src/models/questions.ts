@@ -5,7 +5,15 @@
  * included, in models/questions/curated.ts.
  */
 
-import { CODE_LANGUAGES, type OrgId } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	CODE_LANGUAGES,
+	newQuestionId,
+	type OrgId,
+	type QuestionId,
+	QuestionIdSchema,
+} from "@xhire/common";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -92,7 +100,7 @@ const QuestionCursorSchema = z.strictObject({
 	unnumbered: z.union([z.literal(0), z.literal(1)]),
 	number: z.int(),
 	title: z.string(),
-	id: z.uuid(),
+	id: QuestionIdSchema,
 });
 
 /** A question's place in search()'s order, as its cursor keeps it. */
@@ -233,7 +241,7 @@ export class Questions {
 	readonly curated = new CuratedQuestions();
 
 	/** A question the organization can read (see visibleTo), whole; null otherwise. */
-	async get(orgId: OrgId | null, id: string): Promise<Question | null> {
+	async get(orgId: OrgId | null, id: QuestionId): Promise<Question | null> {
 		const row = await db
 			.selectFrom("questions")
 			.selectAll()
@@ -247,13 +255,13 @@ export class Questions {
 	 * The question the application's job asks; null for no such application. A published job
 	 * always has one (PUBLISH_FIELDS).
 	 */
-	async ofApplication(applicationId: string): Promise<AskedQuestion | null> {
+	async ofApplication(applicationId: ApplicationId): Promise<AskedQuestion | null> {
 		const row = await db
 			.selectFrom("applications")
 			.innerJoin("jobs", "jobs.id", "applications.jobId")
 			.innerJoin("questions", "questions.id", "jobs.questionId")
 			.select(["questions.title", "questions.difficulty", "questions.statement"])
-			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.where("applications.id", "=", ApplicationIdSchema.parse(applicationId))
 			.executeTakeFirst();
 		return row === undefined ? null : AskedQuestionSchema.parse(row);
 	}
@@ -262,7 +270,7 @@ export class Questions {
 	 * The code the application's question opens with, by language. A company's copy, as a published
 	 * job asks, takes the templates of the one of ours it is based on.
 	 */
-	async templates(applicationId: string): Promise<QuestionTemplates> {
+	async templates(applicationId: ApplicationId): Promise<QuestionTemplates> {
 		const rows = await db
 			.selectFrom("applications")
 			.innerJoin("jobs", "jobs.id", "applications.jobId")
@@ -277,7 +285,7 @@ export class Questions {
 				),
 			)
 			.select(["questionTemplates.language", "questionTemplates.code"])
-			.where("applications.id", "=", z.uuid().parse(applicationId))
+			.where("applications.id", "=", ApplicationIdSchema.parse(applicationId))
 			.execute();
 		return QuestionTemplatesSchema.parse(
 			Object.fromEntries(rows.map((row) => [row.language, row.code])),
@@ -405,7 +413,7 @@ export class Questions {
 			.returning("questionId")
 			.executeTakeFirst();
 		if (row === undefined || row.questionId === null) return null;
-		return this.get(orgId, row.questionId);
+		return this.get(orgId, QuestionIdSchema.parse(row.questionId));
 	}
 
 	/**
@@ -423,7 +431,7 @@ export class Questions {
 					.insertInto("questions")
 					.values({
 						...question,
-						id: crypto.randomUUID(),
+						id: newQuestionId(),
 						status: "published",
 						tags: JSON.stringify(question.tags),
 						createdAt: now,

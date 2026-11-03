@@ -1,5 +1,5 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import type { InterviewEndReason } from "@xhire/common";
+import type { InterviewEndReason, InterviewId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
 
@@ -148,7 +148,7 @@ export async function askForPlan({
 	feedback,
 	requestKey,
 }: {
-	interviewId: string;
+	interviewId: InterviewId;
 	message: string;
 	feedback: Feedback;
 	/** Where to keep the request: prompts/<application>/interviews/<id>/plan-attempt-<n>.request.json. */
@@ -222,7 +222,7 @@ export async function saveInterview(interview: NewInterview): Promise<void> {
 
 /** The agent ended the interview, for this reason: completed, once. */
 export async function endInterview(ended: {
-	id: string;
+	id: InterviewId;
 	reason: InterviewEndReason;
 	endedAt: number;
 }): Promise<void> {
@@ -237,7 +237,7 @@ export async function endInterview(ended: {
  *   completed, out-of-time → stays completed, "out-of-time"
  */
 export async function expireInterview(expired: {
-	id: string;
+	id: InterviewId;
 	endedAt: number;
 }): Promise<InterviewEndReason | null> {
 	await models.interviews.expire(expired);

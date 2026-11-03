@@ -1,9 +1,8 @@
-import { route } from "@xhire/common";
+import { ApplicationIdSchema, route } from "@xhire/common";
 import { type ApplicationView, models, type Salary } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { CvValue } from "@/components/applicants/cv";
@@ -49,7 +48,7 @@ import { Navbar } from "@/components/navbar";
  */
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
-	const id = z.uuid().safeParse((await params).id);
+	const id = ApplicationIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();

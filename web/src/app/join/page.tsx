@@ -37,7 +37,6 @@ async function isWaiting(): Promise<boolean> {
 	const { userId, orgId } = await auth();
 	if (!userId || !orgId) return false;
 	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
 	if (await hasEarlyAccess(user)) redirect(route("rJobs"));
 	return true;
 }

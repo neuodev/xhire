@@ -1,15 +1,16 @@
 import type { ContentBlock } from "@anthropic-ai/sdk/resources/messages";
+import { asJobId, asSessionId, newEventId } from "@xhire/common";
 import type { AgentBlock, AgentEvent, JobSnapshot } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
 import { blocksOf, historyOf } from "@/agent/history";
 
-const SESSION = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const SESSION = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 /** The blocks as a session's events, in order from 1. */
 function events(...blocks: AgentBlock[]): AgentEvent[] {
 	return blocks.map((block, index) => ({
-		id: crypto.randomUUID(),
+		id: newEventId(),
 		sessionId: SESSION,
 		seq: index + 1,
 		block,
@@ -93,7 +94,7 @@ describe("historyOf", () => {
 	});
 
 	it("hands over the page a message was written on as one line of our context, before it", () => {
-		const id = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+		const id = asJobId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e");
 		const onJob: AgentBlock = {
 			kind: "user-message",
 			text: "Make five years bold",
@@ -125,7 +126,7 @@ describe("historyOf", () => {
 	});
 
 	it("names an untitled draft's page as an untitled job", () => {
-		const id = "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e";
+		const id = asJobId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e");
 		const message: AgentBlock = {
 			kind: "user-message",
 			text: "Fill it in",
@@ -137,7 +138,7 @@ describe("historyOf", () => {
 
 	it("hands over a job brought in before messages carried their page, ahead of their message", () => {
 		const job: JobSnapshot = {
-			id: "3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
+			id: asJobId("3f2b8c1d-5e6a-4b7c-8d9e-0f1a2b3c4d5e"),
 			status: "draft",
 			role: "Staff Engineer",
 			description: null,
@@ -147,10 +148,10 @@ describe("historyOf", () => {
 			location: null,
 			skills: [],
 			budget: {
-				"candidate-analysis": null,
-				"screening-interview": null,
+				analysis: null,
+				screening: null,
 				assessment: null,
-				"technical-interview": null,
+				technical: null,
 			},
 			link: null,
 		};

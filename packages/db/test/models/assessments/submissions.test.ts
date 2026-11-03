@@ -1,4 +1,5 @@
 import { application } from "@test/seed";
+import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Submissions } from "@/models/assessments/submissions";
@@ -9,14 +10,14 @@ const submissions = new Submissions();
 const REPOSITORY_URL = "https://github.com/galal/rate-limiter";
 
 /** A fresh application, its job's assessment assigned at 1. */
-async function assigned(): Promise<string> {
+async function assigned(): Promise<ApplicationId> {
 	const { applicationId } = await application();
 	await submissions.assign({ applicationId, assignedAt: 1 });
 	return applicationId;
 }
 
 /** A fresh application, assigned at 1 and opened at 2. */
-async function opened(): Promise<string> {
+async function opened(): Promise<ApplicationId> {
 	const applicationId = await assigned();
 	await submissions.open({ applicationId, openedAt: 2 });
 	return applicationId;

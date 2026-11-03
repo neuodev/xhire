@@ -1,5 +1,5 @@
+import { CvIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
-import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { cvResponse, notFound } from "@/server/cvs";
@@ -10,7 +10,7 @@ import { cvResponse, notFound } from "@/server/cvs";
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { userId } = await requireCandidate();
-	const id = z.uuid().safeParse((await params).id);
+	const id = CvIdSchema.safeParse((await params).id);
 	if (!id.success) return notFound();
 	return cvResponse(await models.cvs.stored(userId, id.data));
 }

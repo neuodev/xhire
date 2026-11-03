@@ -1,6 +1,6 @@
 "use server";
 
-import { storage } from "@xhire/common";
+import { type ApplicationId, type InterviewId, storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
 import { deleteAll } from "@/server/bucket";
@@ -49,7 +49,10 @@ export async function rewindPreTechnicalInterview(target: DevTarget): Promise<vo
 }
 
 /** Where this interview's plan and the prompts it was written from are; none for no interview. */
-function buildPlanFolders(applicationId: string, interviewId: string | undefined): string[] {
+function buildPlanFolders(
+	applicationId: ApplicationId,
+	interviewId: InterviewId | undefined,
+): string[] {
 	if (interviewId === undefined) return [];
 	return [
 		storage.prompts.interview(applicationId, interviewId),

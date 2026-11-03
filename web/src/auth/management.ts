@@ -1,5 +1,13 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { asUserId, type OrgId, OrgIdSchema, orNull, safeAsync, type UserId } from "@xhire/common";
+import {
+	asUserId,
+	isUserId,
+	type OrgId,
+	OrgIdSchema,
+	orNull,
+	safeAsync,
+	type UserId,
+} from "@xhire/common";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
@@ -42,7 +50,6 @@ export async function requireManagement(): Promise<UserId> {
 
 	/** Their id as ours: Clerk's are "user_…", so another shape is a bug, and throws. */
 	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
 
 	/** Someone outside management gets the 404 any unknown page gets. */
 	if (!(await inManagement(user))) notFound();
@@ -67,12 +74,10 @@ export async function inManagement(userId: UserId): Promise<boolean> {
 export async function readerInManagement(): Promise<boolean> {
 	/** Who reads the page; nobody signed in is not in management, and Clerk is not asked. */
 	const { userId } = await auth();
-	if (userId === null) return false;
-	const user = asUserId(userId);
-	if (user === null) return false;
+	if (userId === null || !isUserId(userId)) return false;
 
 	/** Whether they are a member, a failure to tell counting as not. */
-	const member = await safeAsync(() => inManagement(user));
+	const member = await safeAsync(() => inManagement(userId));
 	if (member.errored()) return false;
 	return member.unwrap();
 }

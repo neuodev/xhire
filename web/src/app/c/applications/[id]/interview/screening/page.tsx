@@ -1,10 +1,9 @@
-import { interviewProgress, route } from "@xhire/common";
+import { ApplicationIdSchema, interviewProgress, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { callProgress } from "@/components/applications/timeline";
@@ -24,9 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * and the way back to the application.
  */
 export default async function ScreeningPage({ params }: { params: Promise<{ id: string }> }) {
-	const { id } = await params;
 	// Not found before anything is read, as reading the interview throws on an id no uuid.
-	if (!z.uuid().safeParse(id).success) notFound();
+	const parsed = ApplicationIdSchema.safeParse((await params).id);
+	if (!parsed.success) notFound();
+	const id = parsed.data;
 	// The interview is read while the candidate is checked, not after; nothing of it is shown
 	// unless the check passes, as a failed check ends the page first.
 	const [, interview] = await Promise.all([

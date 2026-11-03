@@ -1,4 +1,4 @@
-import type { UserId } from "@xhire/common";
+import { type CvId, newCvId, type UserId } from "@xhire/common";
 import { z } from "zod";
 
 import { db, rowid } from "@/db";
@@ -25,7 +25,7 @@ export class Cvs {
 	 * One of the CVs on the candidate's list; null for an unknown id, someone else's, or one they
 	 * removed.
 	 */
-	async get(userId: UserId, id: string): Promise<Cv | null> {
+	async get(userId: UserId, id: CvId): Promise<Cv | null> {
 		const row = await db
 			.selectFrom("cvs")
 			.selectAll()
@@ -40,7 +40,7 @@ export class Cvs {
 	 * One of the candidate's CVs, on their list or removed from it: to open its file, as an
 	 * application they sent it with still names it. Null for an unknown id or someone else's.
 	 */
-	async stored(userId: UserId, id: string): Promise<Cv | null> {
+	async stored(userId: UserId, id: CvId): Promise<Cv | null> {
 		const row = await db
 			.selectFrom("cvs")
 			.selectAll()
@@ -70,7 +70,7 @@ export class Cvs {
 		const now = Date.now();
 		const row = await db
 			.insertInto("cvs")
-			.values({ id: crypto.randomUUID(), userId, key, ...values, createdAt: now })
+			.values({ id: newCvId(), userId, key, ...values, createdAt: now })
 			.onConflict((conflict) =>
 				conflict
 					.columns(["userId", "sha256", "name"])
@@ -88,7 +88,7 @@ export class Cvs {
 	 * it. Null for an unknown id, someone else's, one already removed, or the last on their list:
 	 * a candidate always keeps one to apply with.
 	 */
-	async remove(userId: UserId, id: string): Promise<Cv | null> {
+	async remove(userId: UserId, id: CvId): Promise<Cv | null> {
 		const row = await db
 			.updateTable("cvs")
 			.set({ removedAt: Date.now() })

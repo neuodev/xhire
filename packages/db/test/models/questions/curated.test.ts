@@ -1,6 +1,7 @@
 import { newOrgId, newQuestion, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, publishedAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
+import { newQuestionId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Questions } from "@/models/questions";
@@ -108,7 +109,7 @@ describe("CuratedQuestions.create and update", () => {
 		});
 
 		expect(await ours.update(copy.id, { title: "Ours" })).toBeNull();
-		expect(await ours.update(crypto.randomUUID(), { title: "Ours" })).toBeNull();
+		expect(await ours.update(newQuestionId(), { title: "Ours" })).toBeNull();
 		expect(await ours.get(copy.id)).toBeNull();
 	});
 });
@@ -152,7 +153,7 @@ describe("CuratedQuestions.publish and unpublish", () => {
 	});
 
 	it("returns null for no question", async () => {
-		expect(await ours.publish(crypto.randomUUID())).toBeNull();
+		expect(await ours.publish(newQuestionId())).toBeNull();
 	});
 
 	it("takes a published one back to a draft, once", async () => {

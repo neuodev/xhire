@@ -2,6 +2,7 @@ import { session } from "@test/agent/fixtures";
 import { localBucket } from "@test/bucket";
 import { type Answer, streamedAnswer } from "@test/claude";
 import { memoryDb } from "@test/db";
+import { newEventId, type SessionId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { AgentEvent } from "@xhire/db/schemas";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,9 +67,9 @@ afterEach(() => {
 });
 
 /** The recruiter's message as the session's event at `seq`. */
-function said(sessionId: string, seq: number, text: string): AgentEvent {
+function said(sessionId: SessionId, seq: number, text: string): AgentEvent {
 	return {
-		id: crypto.randomUUID(),
+		id: newEventId(),
 		sessionId,
 		seq,
 		block: { kind: "user-message", text },

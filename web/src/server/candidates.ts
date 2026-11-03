@@ -1,6 +1,14 @@
 "use server";
 
-import { orNull, route, safe, type UserId } from "@xhire/common";
+import {
+	CvIdSchema,
+	type LocationId,
+	orNull,
+	route,
+	type SkillId,
+	safe,
+	type UserId,
+} from "@xhire/common";
 import {
 	type CandidateProfile,
 	type ChosenLocation,
@@ -166,7 +174,7 @@ export async function addCv(data: FormData): Promise<ProfileError | null> {
  */
 export async function removeCv(id: string): Promise<void> {
 	const { userId } = await requireCandidate();
-	const removed = await models.cvs.remove(userId, z.uuid().parse(id));
+	const removed = await models.cvs.remove(userId, CvIdSchema.parse(id));
 	if (removed === null) return;
 	revalidatePath(route("cProfile"));
 }
@@ -179,7 +187,7 @@ function parseProfile(form: unknown): ProfileValues {
 }
 
 /** What of the profile goes to our database: all but the name, which goes to Clerk. */
-function toProfile(values: ProfileValues, locationId: string): CandidateProfile {
+function toProfile(values: ProfileValues, locationId: LocationId): CandidateProfile {
 	return {
 		phone: values.phone,
 		locationId,
@@ -194,7 +202,7 @@ function toProfile(values: ProfileValues, locationId: string): CandidateProfile 
  * The listed place the address field names: the one picked from its suggestions, else the one
  * with exactly the typed name. Null when neither is one of ours: a candidate cannot add places.
  */
-async function resolvePlace(location: ProfileValues["location"]): Promise<string | null> {
+async function resolvePlace(location: ProfileValues["location"]): Promise<LocationId | null> {
 	const place = await findPlace(location);
 	if (place === null) return null;
 	return place.id;
@@ -211,13 +219,13 @@ function findPlace(location: ProfileValues["location"]) {
  * Null when any typed text names none of ours, or several: a candidate cannot add skills. A
  * picked id outside our catalogue is dropped when saving (see Candidates.update).
  */
-async function resolveSkills(entries: ProfileValues["skills"]): Promise<string[] | null> {
+async function resolveSkills(entries: ProfileValues["skills"]): Promise<SkillId[] | null> {
 	const ids = await Promise.all(entries.map(resolveSkill));
 	if (ids.some((id) => id === null)) return null;
 	return ids.filter((id) => id !== null);
 }
 
-async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<string | null> {
+async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<SkillId | null> {
 	if (!("typed" in entry)) return entry.id;
 	const skill = await models.skills.find(null, entry.typed);
 	if (skill === null) return null;

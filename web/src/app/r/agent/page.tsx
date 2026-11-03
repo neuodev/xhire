@@ -1,3 +1,4 @@
+import { newSessionId } from "@xhire/common";
 import { getTranslations } from "next-intl/server";
 
 import { requireRecruiter } from "@/auth/recruiter";
@@ -18,7 +19,7 @@ export default async function AgentPage() {
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
-			<NewSession sessionId={crypto.randomUUID()} welcome={<Welcome first={first} />} />
+			<NewSession sessionId={newSessionId()} welcome={<Welcome first={first} />} />
 		</div>
 	);
 }

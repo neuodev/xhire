@@ -1,8 +1,7 @@
-import { route } from "@xhire/common";
+import { route, SessionIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { Conversation } from "@/components/agent/conversation";
@@ -18,7 +17,7 @@ import { readAgent } from "@/server/agent";
 export default async function AgentSessionPage({ params }: { params: Promise<{ id: string }> }) {
 	const recruiter = await requireRecruiter();
 	const t = await getTranslations("agent");
-	const id = z.uuid().safeParse((await params).id);
+	const id = SessionIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const session = await models.agents.session({ ...recruiter, id: id.data });
 	if (session === null) notFound();

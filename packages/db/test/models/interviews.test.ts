@@ -1,4 +1,13 @@
 import { application, technical } from "@test/seed";
+import {
+	type ApplicationId,
+	type InterviewId,
+	type InterviewQuestionId,
+	newInterviewId,
+	newInterviewQuestionId,
+	newNoteId,
+	newSectionId,
+} from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -16,7 +25,7 @@ const WEEK_MS = 7 * 24 * HOUR_MS;
 /** A question the plan asks, pending, with how to dig in and what to listen for. */
 function question(position: number, text: string, priority: "must" | "if-time" = "must") {
 	return {
-		id: crypto.randomUUID(),
+		id: newInterviewQuestionId(),
 		position,
 		question: text,
 		priority,
@@ -32,9 +41,9 @@ function question(position: number, text: string, priority: "must" | "if-time" =
  * The screening interview the engine invites the candidate of `applicationId` to: two
  * sections, the walkthrough with one question, culture fit with two.
  */
-function invitation(applicationId: string): NewInterview {
+function invitation(applicationId: ApplicationId): NewInterview {
 	return {
-		id: crypto.randomUUID(),
+		id: newInterviewId(),
 		applicationId,
 		kind: "screening",
 		plan: `interviews/${applicationId}/plan.json`,
@@ -42,13 +51,13 @@ function invitation(applicationId: string): NewInterview {
 		expiresAt: 1 + WEEK_MS,
 		sections: [
 			{
-				id: crypto.randomUUID(),
+				id: newSectionId(),
 				name: "resume-walkthrough",
 				position: 0,
 				questions: [question(0, "Walk me through your work on refunds at Paymob.")],
 			},
 			{
-				id: crypto.randomUUID(),
+				id: newSectionId(),
 				name: "culture-fit",
 				position: 1,
 				questions: [
@@ -61,14 +70,18 @@ function invitation(applicationId: string): NewInterview {
 }
 
 /** The id of the invitation's question at this position of the section at this position. */
-function questionAt(interview: NewInterview, section: number, position: number): string {
+function questionAt(
+	interview: NewInterview,
+	section: number,
+	position: number,
+): InterviewQuestionId {
 	const question = interview.sections.at(section)?.questions.at(position);
 	if (question === undefined) throw new Error(`No question ${section}.${position}`);
 	return question.id;
 }
 
 /** Where the call stands with the interview's question: its status, moments and what was heard. */
-async function statusOf(interviewId: string, questionId: string) {
+async function statusOf(interviewId: InterviewId, questionId: InterviewQuestionId) {
 	const sections = await interviews.sections(interviewId);
 	const question = sections
 		.flatMap(({ questions }) => questions)
@@ -93,7 +106,7 @@ const TWO_SUM = { language: "python", code: "def two_sum(nums):" } as const;
 const TARGET = { language: "python", code: "def two_sum(nums, target):" } as const;
 
 /** The interview's snapshots as code and time. */
-async function snapshotsOf(interviewId: string) {
+async function snapshotsOf(interviewId: InterviewId) {
 	const snapshots = await interviews.snapshots(interviewId);
 	return snapshots.map(({ code, takenAt }) => ({ code, takenAt }));
 }
@@ -192,7 +205,7 @@ describe("Interviews' code", () => {
 	});
 
 	it("keeps no snapshot, nor code, for an interview it does not hold", async () => {
-		const interviewId = crypto.randomUUID();
+		const interviewId = newInterviewId();
 
 		await expect(interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 1 })).rejects.toThrow();
 		expect(await interviews.snapshots(interviewId)).toEqual([]);
@@ -472,14 +485,14 @@ describe("Interviews", () => {
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
 		const about = {
-			id: crypto.randomUUID(),
+			id: newNoteId(),
 			interviewId: interview.id,
 			questionId: questionAt(interview, 0, 0),
 			text: "Led the refunds rewrite herself; the team was two people.",
 			createdAt: 2 * HOUR_MS,
 		};
 		const whole = {
-			id: crypto.randomUUID(),
+			id: newNoteId(),
 			interviewId: interview.id,
 			questionId: null,
 			text: "Asked to switch to English halfway.",
@@ -502,7 +515,7 @@ describe("Interviews", () => {
 
 		await expect(
 			interviews.addNote({
-				id: crypto.randomUUID(),
+				id: newNoteId(),
 				interviewId: mine.id,
 				questionId: questionAt(theirs, 0, 0),
 				text: "Not mine.",
@@ -513,7 +526,7 @@ describe("Interviews", () => {
 	});
 
 	it("finds no interview by an id it does not hold", async () => {
-		expect(await interviews.get(crypto.randomUUID())).toBeNull();
+		expect(await interviews.get(newInterviewId())).toBeNull();
 	});
 
 	it("goes with its application, its sections, questions, notes and code with it", async () => {
@@ -521,7 +534,7 @@ describe("Interviews", () => {
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
 		await interviews.addNote({
-			id: crypto.randomUUID(),
+			id: newNoteId(),
 			interviewId: interview.id,
 			questionId: questionAt(interview, 0, 0),
 			text: "Led the refunds rewrite.",

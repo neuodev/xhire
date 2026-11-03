@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { type ApplicationId, ApplicationIdSchema } from "@xhire/common";
 
 import { db } from "@/db";
 import { type ModelUsage, ModelUsageSchema } from "@/schemas/usage";
@@ -21,11 +21,11 @@ export class Usage {
 	}
 
 	/** The requests spent on an application, the oldest first. */
-	async ofApplication(applicationId: string): Promise<ModelUsage[]> {
+	async ofApplication(applicationId: ApplicationId): Promise<ModelUsage[]> {
 		const rows = await db
 			.selectFrom("modelUsage")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.orderBy("createdAt")
 			.orderBy("id")
 			.execute();

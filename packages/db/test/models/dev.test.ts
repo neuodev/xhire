@@ -1,6 +1,15 @@
 import { newUserId } from "@test/fixtures";
 import { type Applied, application } from "@test/seed";
-import { STAGE_PRICES } from "@xhire/common";
+import {
+	type ApplicationId,
+	newInterviewId,
+	newInterviewQuestionId,
+	newNoteId,
+	newSectionId,
+	newTransactionId,
+	newUsageId,
+	STAGE_PRICES,
+} from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -13,6 +22,9 @@ import { Linkedin } from "@/models/linkedin";
 import { Screenings } from "@/models/screenings";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
+
+/** An id that is no UUID, as an untyped caller could send it. */
+const MALFORMED_APPLICATION = JSON.parse('"nope"');
 
 const dev = new Dev();
 const applications = new Applications();
@@ -67,16 +79,16 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		report: { silence: null, answers: {}, prompt: null },
 	});
 	const analysis = await transactions.hold({
-		id: crypto.randomUUID(),
+		id: newTransactionId(),
 		applicationId,
-		stage: "candidate-analysis",
+		stage: "analysis",
 	});
 	if (analysis === null) throw new Error("the analysis should be held");
 	await transactions.settle(analysis.id);
-	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "screening-interview" });
+	await transactions.hold({ id: newTransactionId(), applicationId, stage: "screening" });
 	await usage.record([
 		{
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			orgId,
 			jobId,
 			applicationId,
@@ -104,7 +116,7 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		},
 	]);
 	await interviews.invite({
-		id: crypto.randomUUID(),
+		id: newInterviewId(),
 		applicationId,
 		kind: "screening",
 		plan: `interviews/${applicationId}/plan.json`,
@@ -112,12 +124,12 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		expiresAt: 1 + WEEK_MS,
 		sections: [
 			{
-				id: crypto.randomUUID(),
+				id: newSectionId(),
 				name: "resume-walkthrough",
 				position: 0,
 				questions: [
 					{
-						id: crypto.randomUUID(),
+						id: newInterviewQuestionId(),
 						position: 0,
 						question: "Walk me through your work on refunds at Paymob.",
 						priority: "must",
@@ -139,7 +151,7 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
  */
 async function assessed({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	await submissions.assign({ applicationId, assignedAt: 1 });
-	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "assessment" });
+	await transactions.hold({ id: newTransactionId(), applicationId, stage: "assessment" });
 	await evaluations.save({
 		applicationId,
 		version: 1,
@@ -148,7 +160,7 @@ async function assessed({ orgId, jobId, applicationId }: Applied): Promise<void>
 	});
 	await usage.record([
 		{
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			orgId,
 			jobId,
 			applicationId,
@@ -187,7 +199,7 @@ async function worked(applied: Applied): Promise<void> {
 async function planned({ orgId, jobId, applicationId }: Applied): Promise<void> {
 	await usage.record([
 		{
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			orgId,
 			jobId,
 			applicationId,
@@ -250,7 +262,7 @@ async function called({ orgId, jobId, applicationId }: Applied): Promise<void> {
 		{
 			...none,
 			...call,
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			provider: "elevenlabs",
 			model: "elevenlabs/scribe-v2-realtime",
 			audioMs: 5_000,
@@ -260,7 +272,7 @@ async function called({ orgId, jobId, applicationId }: Applied): Promise<void> {
 		{
 			...none,
 			...call,
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			provider: "anthropic",
 			model: "claude-haiku-5-5",
 			inputTokens: 1_000,
@@ -270,7 +282,7 @@ async function called({ orgId, jobId, applicationId }: Applied): Promise<void> {
 		{
 			...none,
 			...call,
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			provider: "elevenlabs",
 			model: "elevenlabs/eleven-v4-turbo",
 			characters: 250,
@@ -281,7 +293,7 @@ async function called({ orgId, jobId, applicationId }: Applied): Promise<void> {
 }
 
 /** How many rows of each table the workflow writes to hold the application. */
-async function rowsOf(applicationId: string) {
+async function rowsOf(applicationId: ApplicationId) {
 	const count = async (
 		table:
 			| "linkedinProfiles"
@@ -376,15 +388,15 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		await dev.rewindToCandidateAnalysis(applicationId);
 
 		expect(await applications.byId(applicationId)).not.toBeNull();
-		await expect(dev.rewindToCandidateAnalysis("nope")).rejects.toThrow();
+		await expect(dev.rewindToCandidateAnalysis(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 });
 
 /** The technical interview, after the screening one: its charge held, and its invitation. */
 async function technical({ applicationId }: Applied): Promise<void> {
-	await transactions.hold({ id: crypto.randomUUID(), applicationId, stage: "technical-interview" });
+	await transactions.hold({ id: newTransactionId(), applicationId, stage: "technical" });
 	await interviews.invite({
-		id: crypto.randomUUID(),
+		id: newInterviewId(),
 		applicationId,
 		kind: "technical",
 		plan: `interviews/${applicationId}/technical.json`,
@@ -432,14 +444,14 @@ describe("Dev.rewindPreScreeningInterview", () => {
 		// 50,000 − 800 = 49,200, none of it held.
 		expect(await transactions.balance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
-			balance: 50_000 - STAGE_PRICES["candidate-analysis"],
+			balance: 50_000 - STAGE_PRICES.analysis,
 			held: 0,
-			available: 50_000 - STAGE_PRICES["candidate-analysis"],
+			available: 50_000 - STAGE_PRICES.analysis,
 		});
 	});
 
 	it("refuses an id no uuid", async () => {
-		await expect(dev.rewindPreScreeningInterview("nope")).rejects.toThrow();
+		await expect(dev.rewindPreScreeningInterview(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 });
 
@@ -458,7 +470,7 @@ async function heldToTheEnd(applied: Applied) {
 	if (screening === null) throw new Error("the screening interview should be invited");
 	await usage.record([
 		{
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			orgId: applied.orgId,
 			jobId: applied.jobId,
 			applicationId,
@@ -503,7 +515,7 @@ async function heldToTheEnd(applied: Applied) {
 		heard: [],
 	});
 	await interviews.addNote({
-		id: crypto.randomUUID(),
+		id: newNoteId(),
 		interviewId: screening.id,
 		questionId: null,
 		text: "Clear and concrete.",
@@ -511,7 +523,7 @@ async function heldToTheEnd(applied: Applied) {
 	});
 	await interviews.end({ id: screening.id, reason: "covered", endedAt: 30 });
 	const charges = await transactions.ofApplication(applicationId);
-	const charge = charges.find(({ stage }) => stage === "screening-interview");
+	const charge = charges.find(({ stage }) => stage === "screening");
 	if (charge === undefined) throw new Error("the screening interview should be charged");
 	await transactions.settle(charge.id);
 	return { screening, charge };
@@ -574,8 +586,8 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 			resolvedAt: null,
 		});
 		expect(await transactions.balance(applied.orgId)).toMatchObject({
-			balance: GRANT - STAGE_PRICES["candidate-analysis"],
-			held: STAGE_PRICES["screening-interview"],
+			balance: GRANT - STAGE_PRICES.analysis,
+			held: STAGE_PRICES.screening,
 		});
 	});
 
@@ -586,7 +598,10 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 			dev.rewindPostScreeningInterviewInvitation({ applicationId, now: 1 }),
 		).rejects.toThrow("No screening interview to reopen");
 		await expect(
-			dev.rewindPostScreeningInterviewInvitation({ applicationId: "nope", now: 1 }),
+			dev.rewindPostScreeningInterviewInvitation({
+				applicationId: MALFORMED_APPLICATION,
+				now: 1,
+			}),
 		).rejects.toThrow();
 	});
 });
@@ -636,7 +651,9 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 	});
 
 	it("refuses an id no uuid", async () => {
-		await expect(dev.rewindPostTechnicalInterviewInvitation("nope")).rejects.toThrow();
+		await expect(
+			dev.rewindPostTechnicalInterviewInvitation(MALFORMED_APPLICATION),
+		).rejects.toThrow();
 	});
 });
 
@@ -651,9 +668,9 @@ describe("Dev.isScreeningDone", () => {
 		});
 		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
 		const analysis = await transactions.hold({
-			id: crypto.randomUUID(),
+			id: newTransactionId(),
 			applicationId: applied.applicationId,
-			stage: "candidate-analysis",
+			stage: "analysis",
 		});
 		if (analysis === null) throw new Error("the analysis should be held");
 		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
@@ -712,7 +729,7 @@ describe("Dev.rewindToAssessment", () => {
 		await dev.rewindToAssessment(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual(before);
-		await expect(dev.rewindToAssessment("nope")).rejects.toThrow();
+		await expect(dev.rewindToAssessment(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 });
 
@@ -729,7 +746,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 	}): Promise<void> {
 		await usage.record([
 			{
-				id: crypto.randomUUID(),
+				id: newUsageId(),
 				orgId: applied.orgId,
 				jobId: applied.jobId,
 				applicationId: applied.applicationId,
@@ -791,7 +808,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 		await dev.rewindPreTechnicalInterview(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual(before);
-		await expect(dev.rewindPreTechnicalInterview("nope")).rejects.toThrow();
+		await expect(dev.rewindPreTechnicalInterview(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 
 	it("leaves another application's technical interview as it was", async () => {

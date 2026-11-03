@@ -28,12 +28,7 @@ async function requireMember(): Promise<Recruiter> {
 	const { userId, orgId } = await auth.protect();
 	if (!orgId) redirect(await withoutOrganization());
 
-	const user = asUserId(userId);
-	if (user === null) throw new Error(`Unexpected Clerk user ID: ${userId}`);
-	const org = asOrgId(orgId);
-	if (org === null) throw new Error(`Unexpected Clerk organization ID: ${orgId}`);
-
-	return { userId: user, orgId: org };
+	return { userId: asUserId(userId), orgId: asOrgId(orgId) };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { application } from "@test/seed";
+import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Evaluations } from "@/models/assessments/evaluations";
@@ -7,7 +8,7 @@ import type { AssessmentEvaluation, AssessmentReport } from "@/schemas/assessmen
 const evaluations = new Evaluations();
 
 /** A rate limiter that meets its one check, with a README, one test and two commits. */
-function evaluated(applicationId: string): AssessmentEvaluation {
+function evaluated(applicationId: ApplicationId): AssessmentEvaluation {
 	const report: AssessmentReport = {
 		silence: null,
 		rubric: ["Returns 429 past the limit"],

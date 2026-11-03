@@ -1,3 +1,4 @@
+import { asLocationId, asSkillId, isLocationId, isSkillId } from "@xhire/common";
 import {
 	EMPLOYMENT_TYPES,
 	MAX_FILTER_PLACES,
@@ -6,7 +7,6 @@ import {
 	SENIORITIES,
 	WORKPLACES,
 } from "@xhire/db/schemas";
-import { z } from "zod";
 
 import type { Option } from "@/components/common/select";
 
@@ -40,8 +40,8 @@ export function parseFilters(params: SearchParams): OpeningFilters {
 		seniorities: known(params[PARAMS.seniorities], SENIORITIES),
 		employmentTypes: known(params[PARAMS.employmentTypes], EMPLOYMENT_TYPES),
 		workplaces: known(params[PARAMS.workplaces], WORKPLACES),
-		locationIds: uuids(params[PARAMS.locationIds]).slice(0, MAX_FILTER_PLACES),
-		skillIds: uuids(params[PARAMS.skillIds]).slice(0, MAX_FILTER_SKILLS),
+		locationIds: idsOf(params[PARAMS.locationIds], isLocationId).slice(0, MAX_FILTER_PLACES),
+		skillIds: idsOf(params[PARAMS.skillIds], isSkillId).slice(0, MAX_FILTER_SKILLS),
 	};
 }
 
@@ -95,8 +95,8 @@ export function toFilters(chosen: ChosenFilters): OpeningFilters {
 	const { places, skills, ...rest } = chosen;
 	return {
 		...rest,
-		locationIds: places.map((place) => place.value),
-		skillIds: skills.map((skill) => skill.value),
+		locationIds: places.map((place) => asLocationId(place.value)),
+		skillIds: skills.map((skill) => asSkillId(skill.value)),
 	};
 }
 
@@ -122,9 +122,10 @@ function known<T extends string>(param: string | string[] | undefined, allowed: 
 	return allowed.filter((value) => named.includes(value));
 }
 
-const UuidSchema = z.uuid();
-
-/** The ids a parameter holds, in its order; anything that is not an id is dropped. */
-function uuids(param: string | string[] | undefined): string[] {
-	return values(param).filter((value) => UuidSchema.safeParse(value).success);
+/** The ids of a kind a parameter holds, in its order; anything that is not one is dropped. */
+function idsOf<Id extends string>(
+	param: string | string[] | undefined,
+	isId: (value: string) => value is Id,
+): Id[] {
+	return values(param).filter(isId);
 }

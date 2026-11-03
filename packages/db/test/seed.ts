@@ -6,7 +6,16 @@ import {
 	newUserId,
 	newWord,
 } from "@test/fixtures";
-import type { OrgId, UserId } from "@xhire/common";
+import {
+	type ApplicationId,
+	type AssessmentId,
+	type InterviewId,
+	type JobId,
+	newInterviewId,
+	type OrgId,
+	type SkillId,
+	type UserId,
+} from "@xhire/common";
 
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
@@ -32,7 +41,7 @@ const questions = new Questions();
 const skills = new Skills();
 
 /** What a test can change about a candidate; the rest stays as candidate() sets it. */
-export type Profile = { experienceYears?: number | null; skillIds?: string[]; place?: string };
+export type Profile = { experienceYears?: number | null; skillIds?: SkillId[]; place?: string };
 
 /**
  * An onboarded candidate and the CV they onboarded with: in Maadi, with 3 years of experience
@@ -65,7 +74,7 @@ export async function candidate({
 }
 
 /** An application and the ids around it: the organisation and job it is to, and its candidate. */
-export type Applied = { orgId: OrgId; jobId: string; userId: UserId; applicationId: string };
+export type Applied = { orgId: OrgId; jobId: JobId; userId: UserId; applicationId: ApplicationId };
 
 /**
  * A fresh candidate's application to a fresh open job of the organisation: a new organisation
@@ -84,9 +93,9 @@ export async function application(orgId: OrgId = newOrgId()): Promise<Applied> {
 const INVITATION_MS = 7 * 24 * 3_600_000;
 
 /** A technical interview the candidate of a fresh application is invited to: its id. */
-export async function technical(): Promise<string> {
+export async function technical(): Promise<InterviewId> {
 	const { applicationId } = await application();
-	const id = crypto.randomUUID();
+	const id = newInterviewId();
 	await interviews.invite({
 		id,
 		applicationId,
@@ -100,7 +109,7 @@ export async function technical(): Promise<string> {
 }
 
 /** A curated assessment with one check, indexed: what a job needs to be published. Its id. */
-export async function graded(): Promise<string> {
+export async function graded(): Promise<AssessmentId> {
 	const assessment = newCuratedAssessment();
 	await assessments.curated.add([assessment]);
 	return assessment.id;

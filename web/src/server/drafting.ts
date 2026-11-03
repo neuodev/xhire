@@ -1,6 +1,15 @@
 import "server-only";
 
-import { MAX_CAP, mergeCaps, type OrgId, stagePriceList } from "@xhire/common";
+import {
+	type JobId,
+	type LocationId,
+	LocationIdSchema,
+	MAX_CAP,
+	mergeCaps,
+	type OrgId,
+	type SkillId,
+	stagePriceList,
+} from "@xhire/common";
 import {
 	chosenLocation,
 	EMPLOYMENT_TYPES,
@@ -17,7 +26,7 @@ import { z } from "zod";
  * always works from what is stored. Our own agent has its copy in the engine (agent/tools).
  */
 
-export type Scope = { orgId: OrgId; jobId: string };
+export type Scope = { orgId: OrgId; jobId: JobId };
 
 /** Tool inputs, without any scope: a recruiter's tools add a jobId. */
 export const UpdateInput = z.strictObject({
@@ -38,10 +47,9 @@ export const LocationInput = z.strictObject({
 		.string()
 		.min(1)
 		.describe('The place in the recruiter\'s words, in Arabic or English, e.g. "Nasr City".'),
-	locationId: z
-		.uuid()
-		.optional()
-		.describe("To pick one of the matches an earlier call returned: its id."),
+	locationId: LocationIdSchema.optional().describe(
+		"To pick one of the matches an earlier call returned: its id.",
+	),
 });
 
 export const SkillsInput = z.strictObject({
@@ -54,12 +62,12 @@ export const SkillsInput = z.strictObject({
 const CapInput = z.number().int().min(0).max(MAX_CAP).nullable().optional();
 
 export const BudgetInput = z.strictObject({
-	"candidate-analysis": CapInput.describe(
+	analysis: CapInput.describe(
 		"The most applicants the job takes; once it has them, it stops taking applications.",
 	),
-	"screening-interview": CapInput.describe("The most candidates given the screening interview."),
+	screening: CapInput.describe("The most candidates given the screening interview."),
 	assessment: CapInput.describe("The most candidates given the assessment."),
-	"technical-interview": CapInput.describe("The most candidates given the technical interview."),
+	technical: CapInput.describe("The most candidates given the technical interview."),
 });
 
 /** Shared descriptions, so both callers' tools explain themselves the same way. */
@@ -95,7 +103,7 @@ export async function updateJob(scope: Scope, patch: z.infer<typeof UpdateInput>
 	return readJob(scope);
 }
 
-type Match = { id: string; en: string; ar: string };
+type Match = { id: LocationId; en: string; ar: string };
 
 /**
  * The place the agent means: the one picked from earlier matches; else the one our list or the
@@ -105,7 +113,7 @@ type Match = { id: string; en: string; ar: string };
 async function resolveLocation(
 	orgId: OrgId,
 	{ place, locationId }: z.infer<typeof LocationInput>,
-): Promise<{ id: string } | { matches: Match[] }> {
+): Promise<{ id: LocationId } | { matches: Match[] }> {
 	if (locationId !== undefined) {
 		const picked = await models.locations.get(orgId, locationId);
 		if (picked === null) throw new Error("No such location; search again by name.");
@@ -136,7 +144,7 @@ export async function setLocation(scope: Scope, input: z.infer<typeof LocationIn
  * The skill a name means: the one our catalogue or the organization has by exactly that name
  * (or one of its aliases); else the name, added as the organization's own skill.
  */
-export async function resolveSkill(orgId: OrgId, name: string): Promise<string> {
+export async function resolveSkill(orgId: OrgId, name: string): Promise<SkillId> {
 	const found = await models.skills.find(orgId, name);
 	if (found !== null) return found.id;
 	return (await models.skills.add(orgId, name)).id;
@@ -144,8 +152,8 @@ export async function resolveSkill(orgId: OrgId, name: string): Promise<string> 
 
 /**
  * Saves the stages of the budget the input names, keeping the others as they are (mergeCaps):
- *   saved { assessment: 15 }, input { "candidate-analysis": 100 }
- *   → { "candidate-analysis": 100, assessment: 15 }
+ *   saved { assessment: 15 }, input { analysis: 100 }
+ *   → { analysis: 100, assessment: 15 }
  */
 export async function setBudget(scope: Scope, input: z.infer<typeof BudgetInput>) {
 	const job = await models.jobs.get(scope.orgId, scope.jobId);

@@ -1,4 +1,10 @@
-import { z } from "zod";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	type InterviewId,
+	InterviewIdSchema,
+	newInterviewId,
+} from "@xhire/common";
 
 import { batch, db } from "@/db";
 import { InterviewSchema } from "@/schemas/interviews";
@@ -33,8 +39,8 @@ export class Dev {
 	 *   transactions            its charges, settled, pending or cancelled: the credit they took
 	 *                           is the organisation's again
 	 */
-	async rewindToCandidateAnalysis(applicationId: string): Promise<void> {
-		const id = z.uuid().parse(applicationId);
+	async rewindToCandidateAnalysis(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
 			db.deleteFrom("screenings").where("applicationId", "=", id),
@@ -61,11 +67,11 @@ export class Dev {
 	 *   model_usage             every request but screening's (phase "screening"): the
 	 *                           interviews' plans, their calls' speech-to-text, Claude and voice,
 	 *                           and the assessment's evaluation
-	 *   transactions            every charge but candidate analysis's: screening-interview,
-	 *                           assessment, technical-interview; the credit they took is free again
+	 *   transactions            every charge but analysis's: screening, assessment, technical; the
+	 *                           credit they took is free again
 	 */
-	async rewindPreScreeningInterview(applicationId: string): Promise<void> {
-		const id = z.uuid().parse(applicationId);
+	async rewindPreScreeningInterview(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
@@ -74,7 +80,7 @@ export class Dev {
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "!=", "candidate-analysis"),
+				.where("stage", "!=", "analysis"),
 		]);
 	}
 
@@ -107,10 +113,10 @@ export class Dev {
 		applicationId,
 		now,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		now: number;
 	}): Promise<void> {
-		const id = z.uuid().parse(applicationId);
+		const id = ApplicationIdSchema.parse(applicationId);
 		const [interview, charge] = await Promise.all([
 			db
 				.selectFrom("interviews")
@@ -122,7 +128,7 @@ export class Dev {
 				.selectFrom("transactions")
 				.select("id")
 				.where("applicationId", "=", id)
-				.where("stage", "=", "screening-interview")
+				.where("stage", "=", "screening")
 				.executeTakeFirst(),
 		]);
 		if (interview === undefined || charge === undefined)
@@ -169,7 +175,7 @@ export class Dev {
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "in", ["assessment", "technical-interview"]),
+				.where("stage", "in", ["assessment", "technical"]),
 			db
 				.updateTable("transactions")
 				.set({ status: "pending", resolvedAt: null })
@@ -181,12 +187,12 @@ export class Dev {
 	 * Whether the application's screening is done: its charge, candidate analysis, settled, which
 	 * the workflow does once every report is saved. Held, cancelled or never made, it is not.
 	 */
-	async isScreeningDone(applicationId: string): Promise<boolean> {
+	async isScreeningDone(applicationId: ApplicationId): Promise<boolean> {
 		const charge = await db
 			.selectFrom("transactions")
 			.select("id")
-			.where("applicationId", "=", z.uuid().parse(applicationId))
-			.where("stage", "=", "candidate-analysis")
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
+			.where("stage", "=", "analysis")
 			.where("status", "=", "settled")
 			.executeTakeFirst();
 		return charge !== undefined;
@@ -204,8 +210,8 @@ export class Dev {
 	 *   transactions            the assessment's and the technical interview's charges, whose
 	 *                           credit is free again
 	 */
-	async rewindToAssessment(applicationId: string): Promise<void> {
-		const id = z.uuid().parse(applicationId);
+	async rewindToAssessment(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
@@ -214,7 +220,7 @@ export class Dev {
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "in", ["assessment", "technical-interview"]),
+				.where("stage", "in", ["assessment", "technical"]),
 		]);
 	}
 
@@ -227,9 +233,9 @@ export class Dev {
 	 *
 	 *   interviews  the technical one (its code and snapshots go with it), then a new invitation
 	 */
-	async rewindPostTechnicalInterviewInvitation(applicationId: string): Promise<void> {
-		const id = z.uuid().parse(applicationId);
-		const interviewId = crypto.randomUUID();
+	async rewindPostTechnicalInterviewInvitation(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+		const interviewId = newInterviewId();
 		const invitedAt = Date.now();
 		const interview = InterviewSchema.parse({
 			id: interviewId,
@@ -259,8 +265,8 @@ export class Dev {
 	 *   model_usage   its plan's requests, by the interview's id in their prompts, and its calls'
 	 *   transactions  its charge; the credit it took is free again
 	 */
-	async rewindPreTechnicalInterview(applicationId: string): Promise<void> {
-		const id = z.uuid().parse(applicationId);
+	async rewindPreTechnicalInterview(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
 		const interview = await db
 			.selectFrom("interviews")
 			.select("id")
@@ -273,17 +279,23 @@ export class Dev {
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
 				.where("task", "=", "technical-interview"),
-			...deletePlanUsage(id, interview?.id),
+			...deletePlanUsage(id, readInterviewId(interview)),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
-				.where("stage", "=", "technical-interview"),
+				.where("stage", "=", "technical"),
 		]);
 	}
 }
 
+/** The id of a row read from the interviews table; undefined for no row. */
+function readInterviewId(interview: { id: string } | undefined): InterviewId | undefined {
+	if (interview === undefined) return undefined;
+	return InterviewIdSchema.parse(interview.id);
+}
+
 /** Deletes what writing this interview's plan cost, by its id in the prompts; none for no interview. */
-function deletePlanUsage(applicationId: string, interviewId: string | undefined) {
+function deletePlanUsage(applicationId: ApplicationId, interviewId: InterviewId | undefined) {
 	if (interviewId === undefined) return [];
 	return [
 		db

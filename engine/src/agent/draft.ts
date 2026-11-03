@@ -1,4 +1,5 @@
 import type { MessageStreamEvent } from "@anthropic-ai/sdk/resources/messages";
+import type { SessionId } from "@xhire/common";
 import type { AgentStreamDraft } from "@xhire/workflows";
 
 import { publish } from "@/clients/stream";
@@ -26,7 +27,7 @@ export class Draft {
 	/** Every publish so far, one after the other, so the pages get them in order. */
 	private published: Promise<void> = Promise.resolve();
 
-	constructor(private readonly sessionId: string) {}
+	constructor(private readonly sessionId: SessionId) {}
 
 	/** Takes one of Claude's stream events; what a page shows of it is published shortly. */
 	see(event: MessageStreamEvent): void {

@@ -1,26 +1,96 @@
 import { describe, expect, it } from "vitest";
 
-import { asOrgId, asUserId } from "@/ids";
+import * as ids from "@/ids";
 
-describe("asOrgId", () => {
-	it("accepts a Clerk organization id", () => {
-		expect(asOrgId("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa")).toBe("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
+const ORG = "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa";
+const USER = "user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa";
+const UUID = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+
+describe("an organization's id", () => {
+	it("takes a Clerk organization id", () => {
+		expect(ids.asOrgId(ORG)).toBe(ORG);
+		expect(ids.isOrgId(ORG)).toBe(true);
 	});
 
-	it("rejects anything else", () => {
-		expect(asOrgId("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa")).toBeNull();
-		expect(asOrgId("org_")).toBeNull();
-		expect(asOrgId("org_with-dash")).toBeNull();
+	it.each([USER, "org_", "org_with-dash"])("refuses %s", (value) => {
+		expect(() => ids.asOrgId(value)).toThrow();
+		expect(ids.isOrgId(value)).toBe(false);
 	});
 });
 
-describe("asUserId", () => {
-	it("accepts a Clerk user id", () => {
-		expect(asUserId("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa")).toBe("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
+describe("a user's id", () => {
+	it("takes a Clerk user id", () => {
+		expect(ids.asUserId(USER)).toBe(USER);
+		expect(ids.isUserId(USER)).toBe(true);
 	});
 
-	it("rejects anything else", () => {
-		expect(asUserId("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa")).toBeNull();
-		expect(asUserId("user_")).toBeNull();
+	it.each([ORG, "user_"])("refuses %s", (value) => {
+		expect(() => ids.asUserId(value)).toThrow();
+		expect(ids.isUserId(value)).toBe(false);
+	});
+});
+
+describe.each([
+	["application", ids.asApplicationId, ids.isApplicationId],
+	["job", ids.asJobId, ids.isJobId],
+	["interview", ids.asInterviewId, ids.isInterviewId],
+	["section", ids.asSectionId, ids.isSectionId],
+	["interview question", ids.asInterviewQuestionId, ids.isInterviewQuestionId],
+	["note", ids.asNoteId, ids.isNoteId],
+	["snapshot", ids.asSnapshotId, ids.isSnapshotId],
+	["transaction", ids.asTransactionId, ids.isTransactionId],
+	["session", ids.asSessionId, ids.isSessionId],
+	["event", ids.asEventId, ids.isEventId],
+	["CV", ids.asCvId, ids.isCvId],
+	["skill", ids.asSkillId, ids.isSkillId],
+	["location", ids.asLocationId, ids.isLocationId],
+	["assessment", ids.asAssessmentId, ids.isAssessmentId],
+	["question", ids.asQuestionId, ids.isQuestionId],
+	["post", ids.asPostId, ids.isPostId],
+	["revision", ids.asRevisionId, ids.isRevisionId],
+	["blog token", ids.asBlogTokenId, ids.isBlogTokenId],
+	["vault entry", ids.asVaultEntryId, ids.isVaultEntryId],
+	["vault token", ids.asVaultTokenId, ids.isVaultTokenId],
+	["vault access", ids.asVaultAccessId, ids.isVaultAccessId],
+	["usage", ids.asUsageId, ids.isUsageId],
+])("a %s's id", (_, as, is) => {
+	it("takes a UUID", () => {
+		expect(as(UUID)).toBe(UUID);
+		expect(is(UUID)).toBe(true);
+	});
+
+	it.each(["anything", "", ORG])("refuses %j", (value) => {
+		expect(() => as(value)).toThrow();
+		expect(is(value)).toBe(false);
+	});
+});
+
+describe.each([
+	["application", ids.newApplicationId, ids.isApplicationId],
+	["job", ids.newJobId, ids.isJobId],
+	["interview", ids.newInterviewId, ids.isInterviewId],
+	["section", ids.newSectionId, ids.isSectionId],
+	["interview question", ids.newInterviewQuestionId, ids.isInterviewQuestionId],
+	["note", ids.newNoteId, ids.isNoteId],
+	["usage", ids.newUsageId, ids.isUsageId],
+	["assessment", ids.newAssessmentId, ids.isAssessmentId],
+	["question", ids.newQuestionId, ids.isQuestionId],
+	["post", ids.newPostId, ids.isPostId],
+	["vault entry", ids.newVaultEntryId, ids.isVaultEntryId],
+	["vault token", ids.newVaultTokenId, ids.isVaultTokenId],
+	["vault access", ids.newVaultAccessId, ids.isVaultAccessId],
+	["CV", ids.newCvId, ids.isCvId],
+	["session", ids.newSessionId, ids.isSessionId],
+	["event", ids.newEventId, ids.isEventId],
+	["snapshot", ids.newSnapshotId, ids.isSnapshotId],
+	["transaction", ids.newTransactionId, ids.isTransactionId],
+	["location", ids.newLocationId, ids.isLocationId],
+	["skill", ids.newSkillId, ids.isSkillId],
+	["revision", ids.newRevisionId, ids.isRevisionId],
+	["blog token", ids.newBlogTokenId, ids.isBlogTokenId],
+])("a new %s id", (_, make, is) => {
+	it("is a valid id, different each time", () => {
+		expect(is(make())).toBe(true);
+		expect(make()).not.toBe(make());
 	});
 });

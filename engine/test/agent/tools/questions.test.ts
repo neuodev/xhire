@@ -1,5 +1,6 @@
 import { session, shownJob } from "@test/agent/fixtures";
 import { asked, memoryDb } from "@test/db";
+import { newQuestionId, type QuestionId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -29,7 +30,7 @@ async function chosen() {
  * `count` of ours whose titles share a word no other question has, numbered "1" to `count`, and
  * their ids, read in one page.
  */
-async function sharing(word: string, count: number): Promise<string[]> {
+async function sharing(word: string, count: number): Promise<QuestionId[]> {
 	await models.questions.upsert(
 		Array.from({ length: count }, (_, at) => ({
 			source: "leetcode" as const,
@@ -108,7 +109,7 @@ describe("choose-question", () => {
 		const stranger = { session: session(), id: crypto.randomUUID() };
 
 		await expect(
-			chooseQuestion.run(context, { jobId, questionId: crypto.randomUUID() }),
+			chooseQuestion.run(context, { jobId, questionId: newQuestionId() }),
 		).rejects.toThrow("No such question");
 		await expect(
 			chooseQuestion.run(stranger, { jobId, questionId: await asked() }),

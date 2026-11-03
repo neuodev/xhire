@@ -15,10 +15,10 @@ const JOB = {
 	location: null,
 	skills: [],
 	budget: {
-		"candidate-analysis": null,
-		"screening-interview": null,
+		analysis: null,
+		screening: null,
 		assessment: null,
-		"technical-interview": null,
+		technical: null,
 	},
 	link: null,
 };

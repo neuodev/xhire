@@ -7,10 +7,12 @@ import { CursorSchema } from "@xhire/db/node";
  * `after` to read on.
  */
 
+/** How a listing tool's `after` is told to the model. */
+export const AFTER =
+	"The next cursor of the page before, to read the page after it; left out for the first page.";
+
 /** The `after` a listing tool takes: the cursor its last page gave; left out for the first. */
-export const AfterInput = CursorSchema.optional().describe(
-	"The next cursor of the page before, to read the page after it; left out for the first page.",
-);
+export const AfterInput = CursorSchema.optional().describe(AFTER);
 
 /**
  * What the model is told of a cursor that is not its list's (a CursorError from the database):

@@ -1,4 +1,4 @@
-import type { Locale } from "@xhire/common";
+import { type Locale, newRevisionId } from "@xhire/common";
 import type { PostText } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
@@ -28,7 +28,7 @@ const SHARED = {
 
 describe("sourceOf", () => {
 	it("gives a published post's every property", () => {
-		const post = { slug: "hiring", revisionId: "9b1e", publishAt: 1793602800000 };
+		const post = { slug: "hiring", revisionId: newRevisionId(), publishAt: 1793602800000 };
 		expect(sourceOf({ ...SHARED, post }, [])).toEqual({
 			type: ["h-entry"],
 			lang: "en",

@@ -62,10 +62,10 @@ describe("create-job", () => {
 		expect(reply.output).toEqual({ jobId: context.id });
 		expect(job).toMatchObject({ id: context.id, status: "draft", role: null, link: null });
 		expect(job.budget).toEqual({
-			"candidate-analysis": null,
-			"screening-interview": null,
+			analysis: null,
+			screening: null,
 			assessment: null,
-			"technical-interview": null,
+			technical: null,
 		});
 		const page = await models.jobs.list({ orgId: context.session.orgId, from: null, limit: 10 });
 		expect(page.jobs).toHaveLength(1);
@@ -209,19 +209,19 @@ describe("set-budget", () => {
 	it("caps only the stages sent, and lifts a cap sent as null", async () => {
 		const { context, jobId } = await draft();
 
-		await setBudget.run(context, { jobId, "candidate-analysis": 150, assessment: 20 });
+		await setBudget.run(context, { jobId, analysis: 150, assessment: 20 });
 		const reply = await setBudget.run(context, {
 			jobId,
 			assessment: null,
-			"screening-interview": 45,
+			screening: 45,
 		});
 
 		expect(reply.output).toEqual({ ok: true });
 		expect(shownJob(reply).budget).toEqual({
-			"candidate-analysis": 150,
-			"screening-interview": 45,
+			analysis: 150,
+			screening: 45,
 			assessment: null,
-			"technical-interview": null,
+			technical: null,
 		});
 	});
 

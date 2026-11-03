@@ -2,7 +2,7 @@
 
 import { newCuratedAssessment, newUserId } from "@test/fixtures";
 import { job } from "@test/seed";
-import type { OrgId } from "@xhire/common";
+import type { AssessmentId, JobId, OrgId } from "@xhire/common";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import type { Assessment, AssessmentPatch } from "@/schemas/assessments";
@@ -11,7 +11,7 @@ const assessments = new Assessments();
 const jobs = new Jobs();
 
 /** An organization's job, by id. */
-type Scope = { orgId: OrgId; jobId: string };
+type Scope = { orgId: OrgId; jobId: JobId };
 
 /** A curated assessment with three checks, indexed. */
 export async function curated() {
@@ -21,14 +21,14 @@ export async function curated() {
 }
 
 /** A new draft in the organization using the assessment. */
-export async function draftUsing(orgId: OrgId, assessmentId: string) {
+export async function draftUsing(orgId: OrgId, assessmentId: AssessmentId) {
 	const draft = await jobs.create(orgId, newUserId());
 	await jobs.update(orgId, draft.id, { assessmentId });
 	return draft;
 }
 
 /** A complete job in the organization, published with the assessment. */
-export async function publishedUsing(orgId: OrgId, assessmentId: string) {
+export async function publishedUsing(orgId: OrgId, assessmentId: AssessmentId) {
 	const draft = await job(orgId, { publish: false });
 	await jobs.update(orgId, draft.id, { assessmentId });
 	await jobs.publish(orgId, draft.id);

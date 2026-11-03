@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
-import { type RequestMode, safeAsync } from "@xhire/common";
+import { type InterviewId, type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
@@ -39,11 +39,11 @@ const NO_PLAN = new Set([
  */
 export type Drafting<P> = {
 	applicant: Applicant;
-	interviewId: string;
+	interviewId: InterviewId;
 	message: string;
 	prompt: string;
 	askForPlan: (args: {
-		interviewId: string;
+		interviewId: InterviewId;
 		message: string;
 		feedback: Feedback<P>;
 		requestKey: string;

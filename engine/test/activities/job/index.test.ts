@@ -1,9 +1,14 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
+import { newApplicationId, newJobId, newTransactionId, UserIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readJobDbState, signalApplications } from "@/activities/job";
+import { loadApplication } from "@/activities/application";
+import { readJobDbState, signalApplications, signalPhaseReached } from "@/activities/job";
+
+/** Credit enough for every stage, for the application's organisation. */
+const CREDIT_PIASTRES = 1_000_000;
 
 beforeAll(() => {
 	memoryDb();
@@ -20,19 +25,66 @@ afterEach(() => {
 });
 
 describe("readJobDbState", () => {
-	it("reads the job's applications", async () => {
+	it("reads the job's applications, each one nothing has happened to still being read", async () => {
 		const applicationId = await application({ linkedin: null });
 		const applied = await models.applications.byId(applicationId);
 		if (applied === null) throw new Error("the application should exist");
 
-		expect(await readJobDbState(applied.jobId)).toEqual({ applicationIds: [applicationId] });
+		expect(await readJobDbState(applied.jobId)).toEqual({
+			applications: [{ id: applicationId, phase: { name: "analysis", sub: "reading" } }],
+		});
+	});
+
+	it("works out each application's phase and sub-phase, as its own workflow would", async () => {
+		const applicationId = await application({ linkedin: null });
+		const applied = await models.applications.byId(applicationId);
+		if (applied === null) throw new Error("the application should exist");
+		const { orgId } = await loadApplication(applicationId);
+		await models.transactions.grant({
+			orgId,
+			actorId: UserIdSchema.parse("user_2Zadmin"),
+			amount: CREDIT_PIASTRES,
+			note: "Pilot",
+		});
+		const charge = await models.transactions.hold({
+			id: newTransactionId(),
+			applicationId,
+			stage: "analysis",
+		});
+		if (charge === null) throw new Error("the stage should be held");
+		await models.transactions.settle(charge.id);
+
+		expect(await readJobDbState(applied.jobId)).toEqual({
+			applications: [{ id: applicationId, phase: { name: "screening", sub: "inviting" } }],
+		});
 	});
 
 	it("fails without retry for a job that does not exist", async () => {
-		const error = await readJobDbState(crypto.randomUUID()).catch((e) => e);
+		const error = await readJobDbState(newJobId()).catch((e) => e);
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "JobNotFound" });
+	});
+});
+
+describe("signalPhaseReached", () => {
+	it("tells the job's workflow over the HTTP API, starting it when no run is open", async () => {
+		const fetch = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () => Response.json({ runId: "run" }));
+		const jobId = newJobId();
+		const applicationId = newApplicationId();
+		const phase = { name: "screening", sub: "expired" } as const;
+
+		await signalPhaseReached({ jobId, applicationId, phase });
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/job-${jobId}/signal-with-start/phase-reached`,
+		);
+		expect(JSON.parse(String(init?.body))).toMatchObject({
+			signalInput: [{ applicationId, phase }],
+		});
 	});
 });
 
@@ -41,7 +93,7 @@ describe("signalApplications", () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
 			.mockImplementation(async () => Response.json({ runId: "run", started: true }));
-		const applicationIds = [crypto.randomUUID(), crypto.randomUUID()];
+		const applicationIds = [newApplicationId(), newApplicationId()];
 
 		await signalApplications({ applicationIds });
 
@@ -58,7 +110,7 @@ describe("signalApplications", () => {
 			async () => new Response("unavailable", { status: 503 }),
 		);
 
-		await expect(signalApplications({ applicationIds: [crypto.randomUUID()] })).rejects.toThrow(
+		await expect(signalApplications({ applicationIds: [newApplicationId()] })).rejects.toThrow(
 			"HTTP 503",
 		);
 	});

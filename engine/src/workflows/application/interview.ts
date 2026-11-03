@@ -1,5 +1,4 @@
-import { uuid4 } from "@temporalio/workflow";
-import { safeAsync } from "@xhire/common";
+import { type InterviewId, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { CallSection } from "@/interview/fixed";
@@ -29,6 +28,7 @@ import {
 } from "@/workflows/application/activities";
 import { draftPlan } from "@/workflows/application/drafting";
 import { type ApplicationState, DAY_MS } from "@/workflows/application/state";
+import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
  * The screening interview's phases. Every screened candidate is invited while the job's budget
@@ -53,10 +53,10 @@ export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
  */
 export async function inviteToScreening(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
-	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "screening-interview" });
+	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "screening" });
 	const result = await safeAsync(async () => {
 		const applicant = await loadApplication(applicationId);
-		const interviewId = uuid4();
+		const interviewId = newInterviewId();
 		const written = await writePlan(applicant, interviewId);
 		if (written === null) return null;
 		// The workflow's clock, which replays the same.
@@ -69,8 +69,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 			plan: written.key,
 			invitedAt,
 			expiresAt,
-			// Named by the workflow's uuid4, which replays the same, so a retry writes the same rows.
-			sections: callSections(written.sections, uuid4),
+			sections: callSections(written.sections, CALL_IDS),
 		});
 		return { id: interviewId, expiresAt };
 	});
@@ -99,7 +98,7 @@ type Written = { key: string; sections: CallSection[] };
  *
  * Null when no attempt kept every rule: the candidate is not invited.
  */
-async function writePlan(applicant: Applicant, interviewId: string): Promise<Written | null> {
+async function writePlan(applicant: Applicant, interviewId: InterviewId): Promise<Written | null> {
 	const message = await readPlanSources({ applicant, now: Date.now() });
 	const prompt = promptKey(applicant.applicationId, "interviews", interviewId, "plan");
 	await storePlanPrompt({ key: prompt, text: message });
@@ -124,7 +123,11 @@ async function writePlan(applicant: Applicant, interviewId: string): Promise<Wri
  * (interview/plan.ts, `callPlan`: Sonnet's, then ours), and how it was made.
  */
 async function storeScreeningPlan(
-	{ applicant, interviewId, prompt }: { applicant: Applicant; interviewId: string; prompt: string },
+	{
+		applicant,
+		interviewId,
+		prompt,
+	}: { applicant: Applicant; interviewId: InterviewId; prompt: string },
 	plan: Plan,
 ): Promise<Written> {
 	const key = planKey(applicant.applicationId, interviewId);

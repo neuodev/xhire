@@ -1,4 +1,15 @@
-import type { InterviewEndReason, InterviewKind, QuestionStatus } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	type InterviewEndReason,
+	type InterviewId,
+	InterviewIdSchema,
+	type InterviewKind,
+	type InterviewQuestionId,
+	InterviewQuestionIdSchema,
+	newSnapshotId,
+	type QuestionStatus,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
@@ -92,14 +103,14 @@ export class Interviews {
 		reason,
 		endedAt,
 	}: {
-		id: string;
+		id: InterviewId;
 		reason: InterviewEndReason;
 		endedAt: number;
 	}): Promise<void> {
 		await db
 			.updateTable("interviews")
 			.set({ status: "completed", endReason: reason, endedAt })
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
 			.execute();
 	}
@@ -108,11 +119,11 @@ export class Interviews {
 	 * The interview's time to join ran out before it ended: `expired`. Only an invited interview
 	 * expires, so a completed one stays as it is.
 	 */
-	async expire({ id, endedAt }: { id: string; endedAt: number }): Promise<void> {
+	async expire({ id, endedAt }: { id: InterviewId; endedAt: number }): Promise<void> {
 		await db
 			.updateTable("interviews")
 			.set({ status: "expired", endedAt })
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
 			.execute();
 	}
@@ -121,11 +132,11 @@ export class Interviews {
 	 * The candidate joined the call: the moment it first started, kept from their first join, as
 	 * they may join again after a dropped call. Only an invited interview starts.
 	 */
-	async start({ id, startedAt }: { id: string; startedAt: number }): Promise<void> {
+	async start({ id, startedAt }: { id: InterviewId; startedAt: number }): Promise<void> {
 		await db
 			.updateTable("interviews")
 			.set({ startedAt })
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
 			.where("startedAt", "is", null)
 			.execute();
@@ -136,13 +147,13 @@ export class Interviews {
 		applicationId,
 		kind,
 	}: {
-		applicationId: string;
+		applicationId: ApplicationId;
 		kind: InterviewKind;
 	}): Promise<Interview | null> {
 		const row = await db
 			.selectFrom("interviews")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.where("kind", "=", kind)
 			.executeTakeFirst();
 		if (row === undefined) return null;
@@ -150,19 +161,19 @@ export class Interviews {
 	}
 
 	/** The interview; null when there is none with this id. */
-	async get(id: string): Promise<Interview | null> {
+	async get(id: InterviewId): Promise<Interview | null> {
 		const row = await db
 			.selectFrom("interviews")
 			.selectAll()
-			.where("id", "=", z.uuid().parse(id))
+			.where("id", "=", InterviewIdSchema.parse(id))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return InterviewSchema.parse(row);
 	}
 
 	/** The interview's sections in order, each with its questions in order; none for no plan. */
-	async sections(interviewId: string): Promise<InterviewSection[]> {
-		const id = z.uuid().parse(interviewId);
+	async sections(interviewId: InterviewId): Promise<InterviewSection[]> {
+		const id = InterviewIdSchema.parse(interviewId);
 		const [sections, questions] = await Promise.all([
 			db
 				.selectFrom("interviewSections")
@@ -198,14 +209,14 @@ export class Interviews {
 		questionId,
 		startedAt,
 	}: {
-		interviewId: string;
-		questionId: string;
+		interviewId: InterviewId;
+		questionId: InterviewQuestionId;
 		startedAt: number;
 	}): Promise<void> {
 		await db
 			.updateTable("interviewQuestions")
 			.set({ status: "in-progress", startedAt })
-			.where("id", "=", z.uuid().parse(questionId))
+			.where("id", "=", InterviewQuestionIdSchema.parse(questionId))
 			.where("sectionId", "in", sectionsOf(interviewId))
 			.where("status", "=", "pending")
 			.execute();
@@ -230,8 +241,8 @@ export class Interviews {
 		recap,
 		heard,
 	}: {
-		interviewId: string;
-		questionId: string;
+		interviewId: InterviewId;
+		questionId: InterviewQuestionId;
 		status: FinishedStatus;
 		endedAt: number;
 		recap: string;
@@ -240,7 +251,7 @@ export class Interviews {
 		await db
 			.updateTable("interviewQuestions")
 			.set({ status, endedAt, recap, heard: HeardColumn.encode(heard) })
-			.where("id", "=", z.uuid().parse(questionId))
+			.where("id", "=", InterviewQuestionIdSchema.parse(questionId))
 			.where("sectionId", "in", sectionsOf(interviewId))
 			.where("status", "in", FINISHED_FROM[status])
 			.execute();
@@ -258,11 +269,11 @@ export class Interviews {
 	}
 
 	/** The notes taken during the interview, the first first. */
-	async notes(interviewId: string): Promise<InterviewNote[]> {
+	async notes(interviewId: InterviewId): Promise<InterviewNote[]> {
 		const rows = await db
 			.selectFrom("interviewNotes")
 			.selectAll()
-			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
 			.orderBy("createdAt")
 			.execute();
 		return rows.map((row) => InterviewNoteSchema.parse(row));
@@ -277,17 +288,17 @@ export class Interviews {
 	}
 
 	/** The code in the language open, the one saved last; null before the candidate typed any. */
-	async code(interviewId: string): Promise<InterviewCode | null> {
+	async code(interviewId: InterviewId): Promise<InterviewCode | null> {
 		const codes = await this.codes(interviewId);
 		return codes.at(0) ?? null;
 	}
 
 	/** The interview's code in each language, the one saved last first. */
-	async codes(interviewId: string): Promise<InterviewCode[]> {
+	async codes(interviewId: InterviewId): Promise<InterviewCode[]> {
 		const rows = await db
 			.selectFrom("interviewCode")
 			.selectAll()
-			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
 			.orderBy("savedAt", "desc")
 			.execute();
 		return rows.map((row) => InterviewCodeSchema.parse(row));
@@ -300,7 +311,7 @@ export class Interviews {
 	async addSnapshot(snapshot: NewSnapshot): Promise<void> {
 		const parsed = NewSnapshotSchema.parse(snapshot);
 		await batch([
-			db.insertInto("interviewSnapshots").values({ ...parsed, id: crypto.randomUUID() }),
+			db.insertInto("interviewSnapshots").values({ ...parsed, id: newSnapshotId() }),
 			upsertCode({
 				interviewId: parsed.interviewId,
 				language: parsed.language,
@@ -311,11 +322,11 @@ export class Interviews {
 	}
 
 	/** The interview's snapshots, the first first. */
-	async snapshots(interviewId: string): Promise<InterviewSnapshot[]> {
+	async snapshots(interviewId: InterviewId): Promise<InterviewSnapshot[]> {
 		const rows = await db
 			.selectFrom("interviewSnapshots")
 			.selectAll()
-			.where("interviewId", "=", z.uuid().parse(interviewId))
+			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
 			.orderBy("takenAt")
 			.orderBy(rowid)
 			.execute();
@@ -323,7 +334,10 @@ export class Interviews {
 	}
 
 	/** Whether the question is one of the interview's. */
-	private async holdsQuestion(interviewId: string, questionId: string): Promise<boolean> {
+	private async holdsQuestion(
+		interviewId: InterviewId,
+		questionId: InterviewQuestionId,
+	): Promise<boolean> {
 		const row = await db
 			.selectFrom("interviewQuestions")
 			.select("id")
@@ -377,11 +391,11 @@ function upsertCode(row: InterviewCode) {
 }
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
-function sectionsOf(interviewId: string) {
+function sectionsOf(interviewId: InterviewId) {
 	return db
 		.selectFrom("interviewSections")
 		.select("id")
-		.where("interviewId", "=", z.uuid().parse(interviewId));
+		.where("interviewId", "=", InterviewIdSchema.parse(interviewId));
 }
 
 /**

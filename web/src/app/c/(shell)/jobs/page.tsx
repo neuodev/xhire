@@ -1,4 +1,4 @@
-import type { Locale } from "@xhire/common";
+import type { Locale, LocationId, SkillId } from "@xhire/common";
 import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -65,14 +65,14 @@ async function nameChosen({
 }
 
 /** A place's option, named in the page's language; null for an id that names none of ours. */
-async function placeOption(id: string, locale: Locale): Promise<Option | null> {
+async function placeOption(id: LocationId, locale: Locale): Promise<Option | null> {
 	const place = await models.locations.get(null, id);
 	if (place === null) return null;
 	return { value: place.id, label: locationLabel(chosenLocation(place), locale) };
 }
 
 /** A skill's option, named in the page's language; null for an id that names none of ours. */
-async function skillOption(id: string, locale: Locale): Promise<Option | null> {
+async function skillOption(id: SkillId, locale: Locale): Promise<Option | null> {
 	const skill = await models.skills.get(null, id);
 	if (skill === null) return null;
 	return { value: skill.id, label: skillLabel(skill, locale) };

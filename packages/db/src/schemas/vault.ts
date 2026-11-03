@@ -1,4 +1,9 @@
-import { UserIdSchema } from "@xhire/common";
+import {
+	UserIdSchema,
+	VaultAccessIdSchema,
+	VaultEntryIdSchema,
+	VaultTokenIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -120,7 +125,7 @@ export const VaultEntryWorkspacesSchema = z
 
 /** An entry as the admin pages see it: a secret's value is never read out of the vault for them. */
 export const VaultEntrySchema = z.strictObject({
-	id: z.uuid(),
+	id: VaultEntryIdSchema,
 	env: z.enum(VAULT_ENVS),
 	name: VaultNameSchema,
 	workspaces: VaultEntryWorkspacesSchema,
@@ -160,7 +165,7 @@ export type NewVaultEntry = z.input<typeof NewVaultEntrySchema>;
  */
 export const VaultChangeSchema = z
 	.strictObject({
-		id: z.uuid(),
+		id: VaultEntryIdSchema,
 		value: VaultValueSchema.optional(),
 		note: NoteSchema.nullable().optional(),
 		workspaces: VaultEntryWorkspacesSchema.optional(),
@@ -185,7 +190,7 @@ export const VaultTokenEnvsSchema = z
 
 /** A token, as the admin pages list it: never the token itself, which only its maker saw. */
 export const VaultTokenSchema = z.strictObject({
-	id: z.uuid(),
+	id: VaultTokenIdSchema,
 	name: NoteSchema,
 	envs: VaultTokenEnvsSchema,
 	/** The token's start, e.g. "xv_3fA9kQ2z", to tell it apart. */
@@ -233,10 +238,10 @@ export type VaultOrigin = z.input<typeof VaultOriginSchema>;
  * unknown one), or the one an admin made or revoked.
  */
 export const VaultAccessSchema = z.strictObject({
-	id: z.uuid(),
+	id: VaultAccessIdSchema,
 	action: z.enum(VAULT_ACTIONS),
 	userId: UserIdSchema.nullable(),
-	tokenId: z.uuid().nullable(),
+	tokenId: VaultTokenIdSchema.nullable(),
 	env: z.enum(VAULT_ENVS).nullable(),
 	name: z.string().nullable(),
 	/** The workspace a pull asked for, or our admins added or removed; null otherwise. */

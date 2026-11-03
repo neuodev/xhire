@@ -53,7 +53,11 @@ async function readStartingState({ jobId, state }: JobRun): Promise<JobRunState>
 	const carried = JobRunStateSchema.safeParse(state);
 	if (carried.success) return carried.data;
 	const dbState = await readJobDbState(jobId);
-	return { jobId, unsignalled: dbState.applicationIds };
+	return {
+		jobId,
+		unsignalled: dbState.applications.map(({ id }) => id),
+		phases: Object.fromEntries(dbState.applications.map(({ id, phase }) => [id, phase])),
+	};
 }
 
 /**

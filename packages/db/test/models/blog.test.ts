@@ -1,4 +1,5 @@
 import { newUserId } from "@test/fixtures";
+import { newBlogTokenId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -68,7 +69,7 @@ describe("Blog.revokeToken", () => {
 	});
 
 	it("gives null when there is no such token", async () => {
-		const revoked = await blog.revokeToken({ id: crypto.randomUUID(), userId: newUserId() });
+		const revoked = await blog.revokeToken({ id: newBlogTokenId(), userId: newUserId() });
 		expect(revoked).toBeNull();
 	});
 });

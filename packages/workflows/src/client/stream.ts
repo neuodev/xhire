@@ -1,3 +1,5 @@
+import type { SessionId } from "@xhire/common";
+
 import {
 	AgentStreamBatchSchema,
 	type AgentStreamMessage,
@@ -28,7 +30,7 @@ export class AgentStream {
 	constructor(private readonly connection: StreamConnection) {}
 
 	/** Hands the messages to every page watching the session; throws when the Worker refuses. */
-	async publish(sessionId: string, messages: AgentStreamMessage[]): Promise<void> {
+	async publish(sessionId: SessionId, messages: AgentStreamMessage[]): Promise<void> {
 		const { url, secret } = this.connection;
 		const path = agentStreamPath(sessionId);
 		const response = await fetch(new URL(path, url), {
@@ -47,7 +49,7 @@ export class AgentStream {
 	 * The WebSocket address a page watches the session at, with a ticket good for a minute from
 	 * `now`. Only for a session already checked to be the recruiter's.
 	 */
-	async watchUrl(sessionId: string, now: number): Promise<string> {
+	async watchUrl(sessionId: SessionId, now: number): Promise<string> {
 		const { url, secret } = this.connection;
 		const address = new URL(agentStreamPath(sessionId), url);
 		address.protocol = address.protocol === "https:" ? "wss:" : "ws:";

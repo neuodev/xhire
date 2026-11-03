@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safeAsync } from "@xhire/common";
+import { type ApplicationId, route, safeAsync } from "@xhire/common";
 import { MAX_REPOSITORY_MB } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -30,7 +30,7 @@ const ERRORS = {
  * again; once accepted, it leads back to the application, which says it is in review
  * (assessment/submitted.tsx).
  */
-export function SubmitForm({ applicationId }: { applicationId: string }) {
+export function SubmitForm({ applicationId }: { applicationId: ApplicationId }) {
 	const t = useTranslations("application.assessment.submission");
 	const router = useRouter();
 	const [repositoryUrl, setRepositoryUrl] = useState("");

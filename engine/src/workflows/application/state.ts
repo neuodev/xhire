@@ -1,19 +1,27 @@
 import { defineSignal, log, setHandler } from "@temporalio/workflow";
-import { INTERVIEW_END_REASONS } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	INTERVIEW_END_REASONS,
+	InterviewIdSchema,
+	type JobId,
+	JobIdSchema,
+	TransactionIdSchema,
+} from "@xhire/common";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_SIGNAL_NAMES,
 	APPLICATION_SIGNALS,
+	type ApplicationIdlePhase,
+	ApplicationIdlePhaseSchema,
+	type ApplicationPhase,
 	type ApplicationSignal,
 	type SignalPayload,
 } from "@xhire/workflows";
+import { produce } from "immer";
 import { z } from "zod";
 
-import type {
-	ApplicationPhase,
-	AssessmentIdle,
-	AssessmentWork,
-} from "@/workflows/application/phase";
+import { isSamePhase } from "@/workflows/application/phase";
 import {
 	ON_SIGNAL,
 	ON_STEP,
@@ -52,23 +60,27 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("uninvited") }),
 	z.strictObject({
 		status: z.literal("invited"),
-		id: z.uuid(),
-		chargeId: z.uuid(),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
 		expiresAt: z.number().int(),
 	}),
 	z.strictObject({
 		status: z.literal("settling"),
-		id: z.uuid(),
-		chargeId: z.uuid(),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	z.strictObject({ status: z.literal("cancelling"), id: z.uuid(), chargeId: z.uuid() }),
+	z.strictObject({
+		status: z.literal("cancelling"),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
+	}),
 	z.strictObject({
 		status: z.literal("completed"),
-		id: z.uuid(),
+		id: InterviewIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	z.strictObject({ status: z.literal("expired"), id: z.uuid() }),
+	z.strictObject({ status: z.literal("expired"), id: InterviewIdSchema }),
 ]);
 
 export type InterviewRunState = z.infer<typeof InterviewRunStateSchema>;
@@ -100,8 +112,8 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 		dormant: z.boolean(),
 	}),
 	z.strictObject({ status: z.literal("holding") }),
-	z.strictObject({ status: z.literal("archiving"), chargeId: z.uuid() }),
-	z.strictObject({ status: z.literal("evaluating"), chargeId: z.uuid() }),
+	z.strictObject({ status: z.literal("archiving"), chargeId: TransactionIdSchema }),
+	z.strictObject({ status: z.literal("evaluating"), chargeId: TransactionIdSchema }),
 	z.strictObject({ status: z.literal("evaluated") }),
 ]);
 
@@ -117,32 +129,39 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
  *   technical   moved on; `interview` follows the technical call, and stays once it is over
  *
- * Each name is also the phase (phase.ts). The ledger's stages (STAGES in @xhire/common) have longer
- * names of their own: candidate-analysis, screening-interview, and so on.
+ * Each name is one of STAGES (@xhire/common), and also the phase.
  */
-const ApplicationStageSchema = z.discriminatedUnion("name", [
+const ApplicationStageStateSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("analysis") }),
 	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
 	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
 ]);
 
-export type ApplicationStage = z.infer<typeof ApplicationStageSchema>;
+export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;
 
 /**
  * What a run hands the next at continue-as-new: plain data, no methods. Parsed when a run picks it
  * up, so a shape from an older build is refused rather than half read, and the run rebuilds from D1
  * instead (index.ts, `readStartingState`):
  *
- *   { applicationId, stage: { name: "analysis" } }    → as it is
- *   { applicationId, applied: true, screened: true }  → refused: not this shape
+ *   { applicationId, jobId, stage: { name: "analysis" }, reported: null }  → as it is
+ *   { applicationId, applied: true, screened: true }                       → refused: not this shape
+ *
+ * `reported` is the last idle phase the job was told of. A fresh run starts with none, so it tells the
+ * job again, which changes nothing there.
  */
 export const ApplicationRunStateSchema = z.strictObject({
-	applicationId: z.uuid(),
-	stage: ApplicationStageSchema,
+	applicationId: ApplicationIdSchema,
+	jobId: JobIdSchema,
+	stage: ApplicationStageStateSchema,
+	reported: ApplicationIdlePhaseSchema.nullable(),
 });
 
 export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
+
+/** The assessment phase's sub-phases. */
+type AssessmentSub = Extract<ApplicationPhase, { name: "assessment" }>["sub"];
 
 /**
  * The sub-phase the assessment is in. Its status, except that an invited one waits until a reminder
@@ -152,7 +171,7 @@ export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
  *   { due: true, reminders: 3 }  → lapsing
  *   { dormant: true }            → dormant
  */
-function determineAssessmentSub(assessment: AssessmentRunState): AssessmentWork | AssessmentIdle {
+function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
 	if (assessment.status !== "invited") return assessment.status;
 	if (assessment.dormant) return "dormant";
 	if (!assessment.due) return "invited";
@@ -165,21 +184,20 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentWork 
  * the outside world says happened (`apply`), or what the run has just done (`record`). The phase is
  * worked out from it (`determinePhase`), never stored.
  *
- *   const state = ApplicationState.from({ applicationId, stage: { name: "analysis" } });
+ *   const state = ApplicationState.from({ applicationId, jobId, stage, reported: null });
  *   state.record("screened", {});  // screening, inviting
- *   state.record("interview-invited", { id, chargeId, expiresAt });
+ *   state.record("interview-invited", { id, chargeId, expiresAt });  // screening, invited
+ *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // settling
  *   state.record("interview-closed", {});  // completed
  *   state.apply("assessment-assigned", {});  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  */
 export class ApplicationState {
-	readonly applicationId: string;
-	private current: ApplicationStage;
+	private data: ApplicationRunState;
 
 	private constructor(data: ApplicationRunState) {
-		this.applicationId = data.applicationId;
-		this.current = data.stage;
+		this.data = data;
 	}
 
 	/** The live state around a run's plain data: rebuilt from D1, or handed on by the last run. */
@@ -226,16 +244,44 @@ export class ApplicationState {
 
 	/** The plain data to hand the next run. */
 	toObject(): ApplicationRunState {
-		return { applicationId: this.applicationId, stage: this.current };
+		return this.data;
 	}
 
-	get stage(): ApplicationStage {
-		return this.current;
+	get applicationId(): ApplicationId {
+		return this.data.applicationId;
+	}
+
+	get jobId(): JobId {
+		return this.data.jobId;
+	}
+
+	get stage(): ApplicationStageState {
+		return this.data.stage;
 	}
 
 	/**
-	 * The phase the application is in (phase.ts), worked out from its stage, never stored, so the two
-	 * cannot disagree. A stage's name is the phase, and an interview's status its sub-phase:
+	 * Whether the job was last told of this phase. A reminder sent comes back to the phase it left, so
+	 * the job, which knows it, is not told again:
+	 *   reported assessment, invited; assessment, invited  → true
+	 *   reported screening, invited;  screening, completed → false
+	 *   reported nothing;             screening, invited   → false
+	 */
+	hasReported(phase: ApplicationIdlePhase): boolean {
+		return this.data.reported !== null && isSamePhase(this.data.reported, phase);
+	}
+
+	/** The job was told the application came to rest in this phase. */
+	recordPhaseReported(phase: ApplicationIdlePhase): void {
+		this.move((data) => {
+			data.reported = phase;
+			return true;
+		});
+	}
+
+	/**
+	 * The phase the application is in (ApplicationPhaseSchema in @xhire/workflows), worked out from its
+	 * stage, never stored, so the two cannot disagree. A stage's name is the phase, and an interview's
+	 * status its sub-phase:
 	 *
 	 *   analysis             → analysis, reading
 	 *   screening, inviting  → screening, inviting
@@ -243,7 +289,7 @@ export class ApplicationState {
 	 *   technical, invited   → technical, invited
 	 */
 	determinePhase(): ApplicationPhase {
-		const stage = this.current;
+		const stage = this.data.stage;
 		if (stage.name === "analysis") return { name: "analysis", sub: "reading" };
 		if (stage.name === "assessment")
 			return { name: "assessment", sub: determineAssessmentSub(stage.assessment) };
@@ -252,14 +298,15 @@ export class ApplicationState {
 
 	/** The interview of the stage the application is at; null at a stage with none. */
 	get interview(): InterviewRunState | null {
-		if (this.current.name === "screening") return this.current.interview;
-		if (this.current.name === "technical") return this.current.interview;
+		const stage = this.data.stage;
+		if (stage.name === "screening" || stage.name === "technical") return stage.interview;
 		return null;
 	}
 
 	/** The assessment, while the application is at that stage; null otherwise. */
 	get assessment(): AssessmentRunState | null {
-		if (this.current.name === "assessment") return this.current.assessment;
+		const stage = this.data.stage;
+		if (stage.name === "assessment") return stage.assessment;
 		return null;
 	}
 
@@ -269,7 +316,7 @@ export class ApplicationState {
 	 */
 	apply<S extends ApplicationSignal>(signal: S, payload: SignalPayload<S>): boolean {
 		const transition: SignalTransitions[S] = ON_SIGNAL[signal];
-		return this.move(transition(this.current, payload));
+		return this.move((data) => transition(data, payload));
 	}
 
 	/**
@@ -278,14 +325,19 @@ export class ApplicationState {
 	 */
 	record<S extends Step>(step: S, payload: StepPayloads[S]): void {
 		const transition: StepTransitions[S] = ON_STEP[step];
-		this.move(transition(this.current, payload));
+		this.move((data) => transition(data, payload));
 	}
 
-	/** The one place the state changes: to the stage a transition gave, unless it did not fit. */
-	private move(next: ApplicationStage | null): boolean {
-		if (next === null) return false;
-		this.current = next;
-		return true;
+	/**
+	 * The one place the state changes: the change edits a draft, Immer makes the new state of it, and
+	 * this says whether it fit. One that does not fit edits nothing, so the state stays as it was.
+	 */
+	private move(change: (data: ApplicationRunState) => boolean): boolean {
+		let fit = false;
+		this.data = produce(this.data, (draft) => {
+			fit = change(draft);
+		});
+		return fit;
 	}
 
 	/**

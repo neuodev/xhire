@@ -1,6 +1,7 @@
 import { newOrgId, newUserId } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
+import type { QuestionId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
@@ -101,7 +102,7 @@ describe("an edit to a draft's question", () => {
 		const [first, second] = await Promise.all([ourQuestion(), ourQuestion()]);
 		const draft = await draftAsking(orgId, first.id);
 		const actual = await vi.importActual<typeof import("@/db")>("@/db");
-		const repointTo = (questionId: string) => async (queries: Parameters<typeof batch>[0]) => {
+		const repointTo = (questionId: QuestionId) => async (queries: Parameters<typeof batch>[0]) => {
 			await jobs.update(orgId, draft.id, { questionId });
 			return actual.batch(queries);
 		};

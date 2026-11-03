@@ -113,7 +113,7 @@ function StageControl({
 }) {
 	const t = useTranslations();
 	const label = t(`billing.stages.${stage}`);
-	const step = stage === "candidate-analysis" ? APPLICANT_STEP : 1;
+	const step = stage === "analysis" ? APPLICANT_STEP : 1;
 	return (
 		<div className="flex flex-col gap-1">
 			<div className="flex items-center justify-between gap-3">

@@ -5,6 +5,7 @@ import {
 	HIGHLIGHT_TOPIC,
 	type Highlight,
 	HighlightSchema,
+	type InterviewId,
 	safeAsync,
 } from "@xhire/common";
 import { type Code, CodeSchema, type InterviewCode } from "@xhire/db/node";
@@ -106,7 +107,7 @@ export class LiveCode {
  * The interview's code: listens for what the page sends, then reads D1 once, in that order so code
  * sent during the read is not missed. A message that is not code is logged and ignored.
  */
-export async function loadLiveCode(room: Room, interviewId: string): Promise<LiveCode> {
+export async function loadLiveCode(room: Room, interviewId: InterviewId): Promise<LiveCode> {
 	const code = new LiveCode();
 	/** Each message the page sends, parsed; only what parses as code is kept. */
 	room.registerTextStreamHandler(CODE_TOPIC, async (reader) => {

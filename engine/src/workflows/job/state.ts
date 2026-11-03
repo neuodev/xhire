@@ -1,10 +1,14 @@
 import { defineSignal, log, setHandler } from "@temporalio/workflow";
+import { type ApplicationId, ApplicationIdSchema, type JobId, JobIdSchema } from "@xhire/common";
 import {
+	type ApplicationPhase,
+	ApplicationPhaseSchema,
 	JOB_SIGNAL_NAMES,
 	JOB_SIGNALS,
 	type JobSignal,
 	type JobSignalPayload,
 } from "@xhire/workflows";
+import { type Draft, produce } from "immer";
 import { z } from "zod";
 
 import type { JobPhase } from "@/workflows/job/phase";
@@ -16,14 +20,17 @@ export const SIGNAL_BATCH = 50;
  * What a run hands the next at continue-as-new: plain data, no methods. Parsed when a run picks it
  * up, so a shape from an older build is refused rather than half read, and the run rebuilds from D1
  * instead (index.ts, `readStartingState`). `unsignalled` holds the applications whose workflow is
- * still to start, once each:
+ * still to start, once each, and `phases` where each application stands, by application:
  *
- *   { jobId, unsignalled: ["0b6f2c9e-…"] }  → as it is
- *   { jobId, applicants: 3 }                → refused: not this shape
+ *   { jobId, unsignalled: ["0b6f2c9e-…"], phases: { "3e2d1c0b-…": { name: "screening", sub: "expired" } } }
+ *     → as it is
+ *   { jobId, unsignalled: ["0b6f2c9e-…"] }
+ *     → refused
  */
 export const JobRunStateSchema = z.strictObject({
-	jobId: z.uuid(),
-	unsignalled: z.array(z.uuid()),
+	jobId: JobIdSchema,
+	unsignalled: z.array(ApplicationIdSchema),
+	phases: z.record(ApplicationIdSchema, ApplicationPhaseSchema),
 });
 
 export type JobRunState = z.infer<typeof JobRunStateSchema>;
@@ -31,36 +38,58 @@ export type JobRunState = z.infer<typeof JobRunStateSchema>;
 /** What the run records of each step it has just done. */
 type StepPayloads = {
 	/** These applications' workflows have started. */
-	"applications-signalled": { applicationIds: readonly string[] };
+	"applications-signalled": { applicationIds: readonly ApplicationId[] };
 };
 
 /** A step the run records. */
 type Step = keyof StepPayloads;
 
-/** Each signal's change to the applications still to signal, by the signal. */
+/** A change to the job's data: it edits a draft, and Immer makes the new data of it (`move`). */
+type Change = (data: Draft<JobRunState>) => void;
+
+/** Each signal's change to the job's data, by the signal. */
 type SignalChanges = {
-	[S in JobSignal]: (unsignalled: readonly string[], payload: JobSignalPayload<S>) => string[];
+	[S in JobSignal]: (data: Draft<JobRunState>, payload: JobSignalPayload<S>) => void;
 };
 
-/** Each step's change to the applications still to signal, by the step. */
+/** Each step's change to the job's data, by the step. */
 type StepChanges = {
-	[S in Step]: (unsignalled: readonly string[], payload: StepPayloads[S]) => string[];
+	[S in Step]: (data: Draft<JobRunState>, payload: StepPayloads[S]) => void;
 };
+
+/** Where an application stands from the moment its candidate applies: being read. */
+const APPLIED_PHASE: ApplicationPhase = { name: "analysis", sub: "reading" };
 
 /** What each signal changes. */
 const ON_SIGNAL: SignalChanges = {
-	/** Added once, however often it is sent: [a] + a → [a]; [a] + b → [a, b]. */
-	applied: (unsignalled, { applicationId }) => [...new Set([...unsignalled, applicationId])],
+	/**
+	 * Added once, however often it is sent, and a repeat leaves where it stands alone:
+	 *   [a] + a → [a]; [a] + b → [a, b]
+	 *   a at screening, invited + a → still screening, invited
+	 */
+	applied: (data, { applicationId }) => {
+		if (!data.unsignalled.includes(applicationId)) data.unsignalled.push(applicationId);
+		data.phases[applicationId] ??= APPLIED_PHASE;
+	},
 	/** Only starts a run, which has already read its applications from D1. */
-	resume: (unsignalled) => [...unsignalled],
+	resume: () => {},
+	/**
+	 * The last phase heard is where it stands, as an application sends one at a time, each after the
+	 * last was accepted. So a rewind in development moves it back, as it should:
+	 *   screening, invited + screening, expired  → screening, expired
+	 *   screening, expired + screening, invited  → screening, invited
+	 */
+	"phase-reached": (data, { applicationId, phase }) => {
+		data.phases[applicationId] = phase;
+	},
 };
 
 /** What each step the run has just done changes. */
 const ON_STEP: StepChanges = {
 	/** They leave the list, and one a signal added while they were sent stays: [a, b, c] − [a, b] → [c]. */
-	"applications-signalled": (unsignalled, { applicationIds }) => {
+	"applications-signalled": (data, { applicationIds }) => {
 		const signalled = new Set(applicationIds);
-		return unsignalled.filter((id) => !signalled.has(id));
+		data.unsignalled = data.unsignalled.filter((id) => !signalled.has(id));
 	},
 };
 
@@ -69,17 +98,17 @@ const ON_STEP: StepChanges = {
  * happened (`apply`), or what the run has just done (`record`). The phase is worked out from it
  * (`determinePhase`), never stored.
  *
- *   const state = JobState.from({ jobId, unsignalled: [] });
+ *   const state = JobState.from({ jobId, unsignalled: [], phases: {} });
  *   state.apply("applied", { applicationId: "a" });  // intake, signalling
  *   state.record("applications-signalled", { applicationIds: ["a"] });  // intake, waiting
+ *   const phase = { name: "screening", sub: "invited" };
+ *   state.apply("phase-reached", { applicationId: "a", phase });  // intake, waiting
  */
 export class JobState {
-	readonly jobId: string;
-	private unsignalled: readonly string[];
+	private data: JobRunState;
 
 	private constructor(data: JobRunState) {
-		this.jobId = data.jobId;
-		this.unsignalled = data.unsignalled;
+		this.data = data;
 	}
 
 	/** The live state around a run's plain data: rebuilt from D1, or handed on by the last run. */
@@ -110,7 +139,11 @@ export class JobState {
 
 	/** The plain data to hand the next run. */
 	toObject(): JobRunState {
-		return { jobId: this.jobId, unsignalled: [...this.unsignalled] };
+		return this.data;
+	}
+
+	get jobId(): JobId {
+		return this.data.jobId;
 	}
 
 	/**
@@ -120,29 +153,29 @@ export class JobState {
 	 *   []    → intake, waiting
 	 */
 	determinePhase(): JobPhase {
-		if (this.unsignalled.length > 0) return { name: "intake", sub: "signalling" };
+		if (this.data.unsignalled.length > 0) return { name: "intake", sub: "signalling" };
 		return { name: "intake", sub: "waiting" };
 	}
 
 	/** The applications to signal next, at most SIGNAL_BATCH, the oldest first. */
-	readApplicationsToSignal(): string[] {
-		return this.unsignalled.slice(0, SIGNAL_BATCH);
+	readApplicationsToSignal(): ApplicationId[] {
+		return this.data.unsignalled.slice(0, SIGNAL_BATCH);
 	}
 
 	/** Applies what the signal says happened, by its row in ON_SIGNAL. */
 	apply<S extends JobSignal>(signal: S, payload: JobSignalPayload<S>): void {
 		const change: SignalChanges[S] = ON_SIGNAL[signal];
-		this.move(change(this.unsignalled, payload));
+		this.move((data) => change(data, payload));
 	}
 
 	/** Records a step the run has just done, by its row in ON_STEP. */
 	record<S extends Step>(step: S, payload: StepPayloads[S]): void {
 		const change: StepChanges[S] = ON_STEP[step];
-		this.move(change(this.unsignalled, payload));
+		this.move((data) => change(data, payload));
 	}
 
-	/** The one place the state changes. */
-	private move(unsignalled: readonly string[]): void {
-		this.unsignalled = unsignalled;
+	/** The one place the state changes: the rows edit a draft, and Immer makes the new data of it. */
+	private move(change: Change): void {
+		this.data = produce(this.data, change);
 	}
 }

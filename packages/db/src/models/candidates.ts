@@ -1,4 +1,4 @@
-import type { Locale, UserId } from "@xhire/common";
+import { type Locale, newCvId, type SkillId, SkillIdSchema, type UserId } from "@xhire/common";
 import type { Compilable } from "kysely";
 import { z } from "zod";
 
@@ -15,7 +15,7 @@ import { type Cv, type CvFile, CvFileSchema, CvSchema } from "@/schemas/cvs";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
 /** The skills a candidate lists, by id, strongest first: at most MAX_CANDIDATE_SKILLS. */
-const SkillIdsSchema = z.array(z.uuid()).max(MAX_CANDIDATE_SKILLS);
+const SkillIdsSchema = z.array(SkillIdSchema).max(MAX_CANDIDATE_SKILLS);
 
 /** Whether the candidate has a profile: guards the skill rows, which need one to point to. */
 function onboarded(userId: UserId) {
@@ -28,7 +28,7 @@ function onboarded(userId: UserId) {
  * place: ["React", "Go", "React"] saves React at 0 and Go at 1. Nothing is inserted for a user
  * with no profile, so the rows never dangle.
  */
-function replaceSkills(userId: UserId, skillIds: readonly string[]): Compilable[] {
+function replaceSkills(userId: UserId, skillIds: readonly SkillId[]): Compilable[] {
 	return [
 		db.deleteFrom("candidateSkills").where("userId", "=", userId),
 		...skillIds.map((skillId, position) =>
@@ -95,7 +95,7 @@ export class Candidates {
 		userId: UserId;
 		profile: CandidateProfile;
 		locale: Locale;
-		skillIds: readonly string[];
+		skillIds: readonly SkillId[];
 		cv: CvFile & { key: string };
 	}): Promise<{ candidate: Candidate; cv: Cv | null }> {
 		const values = {
@@ -116,7 +116,7 @@ export class Candidates {
 				.returningAll(),
 			db
 				.insertInto("cvs")
-				.values({ id: crypto.randomUUID(), userId, key: cv.key, ...file, createdAt: now })
+				.values({ id: newCvId(), userId, key: cv.key, ...file, createdAt: now })
 				.onConflict((conflict) => conflict.columns(["userId", "sha256", "name"]).doNothing())
 				.returningAll(),
 			...replaceSkills(userId, skills),
@@ -157,7 +157,7 @@ export class Candidates {
 	 * Replaces an onboarded candidate's skills, in order (see replaceSkills); none are saved
 	 * before onboarding.
 	 */
-	async setSkills(userId: UserId, skillIds: readonly string[]): Promise<void> {
+	async setSkills(userId: UserId, skillIds: readonly SkillId[]): Promise<void> {
 		await batch(replaceSkills(userId, SkillIdsSchema.parse(skillIds)));
 	}
 }

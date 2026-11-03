@@ -1,4 +1,4 @@
-import { UserIdSchema } from "@xhire/common";
+import { CvIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /** CVs are PDFs, up to 5 MB. */
@@ -18,7 +18,7 @@ export const CvFileSchema = z.strictObject({
 export type CvFile = z.infer<typeof CvFileSchema>;
 
 export const CvSchema = z.strictObject({
-	id: z.uuid(),
+	id: CvIdSchema,
 	userId: UserIdSchema,
 	/** The object's key in the bucket. */
 	key: z.string().min(1),

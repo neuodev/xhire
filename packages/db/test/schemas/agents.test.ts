@@ -16,7 +16,7 @@ describe("toJobSnapshot", () => {
 		const published = await job(orgId);
 		const details = await jobs.details(orgId, published.id);
 		if (details === null) throw new Error("the job should exist");
-		const caps = { ...NO_CAPS, "candidate-analysis": 150 };
+		const caps = { ...NO_CAPS, analysis: 150 };
 		const link = "https://xhire.net/ab12cd";
 
 		const snapshot = toJobSnapshot({ job: details, caps, link });

@@ -1,4 +1,4 @@
-import { type Locale, OrgIdSchema } from "@xhire/common";
+import { type Locale, OrgIdSchema, SkillIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 import { AliasesSchema, json, localName, NameSchema } from "@/schemas/names";
@@ -6,7 +6,7 @@ import { AliasesSchema, json, localName, NameSchema } from "@/schemas/names";
 export const SKILL_KINDS = ["catalog", "custom"] as const;
 
 export const SkillSchema = z.strictObject({
-	id: z.uuid(),
+	id: SkillIdSchema,
 	kind: z.enum(SKILL_KINDS),
 	orgId: OrgIdSchema.nullable(),
 	name: json(NameSchema),
@@ -19,7 +19,7 @@ export type Skill = z.infer<typeof SkillSchema>;
 
 /** What a form or a search result keeps of a skill: enough to save it and to show it. */
 export const ChosenSkillSchema = z.strictObject({
-	id: z.uuid(),
+	id: SkillIdSchema,
 	name: NameSchema,
 	iconUrl: z.url().nullable(),
 });

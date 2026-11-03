@@ -1,4 +1,14 @@
-import { type UserId, UserIdSchema } from "@xhire/common";
+import {
+	newVaultAccessId,
+	newVaultEntryId,
+	newVaultTokenId,
+	type UserId,
+	UserIdSchema,
+	type VaultEntryId,
+	VaultEntryIdSchema,
+	type VaultTokenId,
+	VaultTokenIdSchema,
+} from "@xhire/common";
 import {
 	type Compilable,
 	type Expression,
@@ -120,7 +130,7 @@ export class Vault {
 	}): Promise<VaultEntry | "taken"> {
 		const { env, name, workspaces, kind, value, note } = NewVaultEntrySchema.parse(entry);
 		if (await clashes({ env, name, workspaces, except: null })) return "taken";
-		const id = crypto.randomUUID();
+		const id = newVaultEntryId();
 		const now = Date.now();
 		await logged([
 			db.insertInto("vaultEntries").values({
@@ -184,11 +194,11 @@ export class Vault {
 		userId,
 		origin,
 	}: {
-		id: string;
+		id: VaultEntryId;
 		userId: UserId;
 		origin: VaultOrigin;
 	}): Promise<boolean> {
-		const found = await byId(z.uuid().parse(id)).selectAll().executeTakeFirst();
+		const found = await byId(VaultEntryIdSchema.parse(id)).selectAll().executeTakeFirst();
 		if (found === undefined) return false;
 		const { env, name } = found;
 		const [, , removed] = await logged([
@@ -213,7 +223,7 @@ export class Vault {
 		env: VaultEnv;
 		name: string;
 		workspaces: readonly string[];
-	}): Promise<{ id: string } | "free" | "taken"> {
+	}): Promise<{ id: VaultEntryId } | "free" | "taken"> {
 		const where = z.enum(VAULT_ENVS).parse(env);
 		const wanted = VaultEntryWorkspacesSchema.parse(workspaces);
 		const [rows, taken] = await Promise.all([
@@ -226,7 +236,7 @@ export class Vault {
 			workspacesIn(where),
 		]);
 		const same = rows.find((row) => sameWorkspaces(workspacesOf(taken, row.id), wanted));
-		if (same !== undefined) return { id: same.id };
+		if (same !== undefined) return { id: VaultEntryIdSchema.parse(same.id) };
 		if (await clashes({ env: where, name, workspaces: wanted, except: null })) return "taken";
 		return "free";
 	}
@@ -336,7 +346,7 @@ export class Vault {
 	}): Promise<{ token: VaultToken; secret: string }> {
 		const { name, envs } = NewVaultTokenSchema.parse(token);
 		const { token: secret, hint } = newToken();
-		const id = crypto.randomUUID();
+		const id = newVaultTokenId();
 		await logged([
 			db.insertInto("vaultTokens").values({
 				id,
@@ -362,11 +372,11 @@ export class Vault {
 		userId,
 		origin,
 	}: {
-		id: string;
+		id: VaultTokenId;
 		userId: UserId;
 		origin: VaultOrigin;
 	}): Promise<VaultToken | null> {
-		const tokenId = z.uuid().parse(id);
+		const tokenId = VaultTokenIdSchema.parse(id);
 		const found = await db
 			.selectFrom("vaultTokens")
 			.select("id")
@@ -445,7 +455,7 @@ export class Vault {
 			.where("hash", "=", await hashToken(z.string().parse(token)))
 			.executeTakeFirst();
 		if (found === undefined) return deny({ tokenId: null, env: askedEnv, origin });
-		const { id: tokenId } = found;
+		const tokenId = VaultTokenIdSchema.parse(found.id);
 		const { envs } = await this.token(tokenId);
 		const pulling = askedEnv ?? soleOf(envs);
 		if (found.revokedAt !== null) return deny({ tokenId, env: pulling, origin });
@@ -531,13 +541,13 @@ export class Vault {
 	 * The entry just written, by its id, as the admin pages see it; throws when it is gone, which only
 	 * another admin removing it that very moment could make so.
 	 */
-	private async entry({ id, key }: { id: string; key: CryptoKey }): Promise<VaultEntry> {
+	private async entry({ id, key }: { id: VaultEntryId; key: CryptoKey }): Promise<VaultEntry> {
 		const row = await byId(id).selectAll().executeTakeFirstOrThrow();
 		return entryOf({ row, workspaces: await workspacesIn(row.env), key });
 	}
 
 	/** The token by its id, with its environments; throws when there is none. */
-	private async token(id: string): Promise<VaultToken> {
+	private async token(id: VaultTokenId): Promise<VaultToken> {
 		const [row, envs] = await Promise.all([
 			db.selectFrom("vaultTokens").selectAll().where("id", "=", id).executeTakeFirstOrThrow(),
 			db.selectFrom("vaultTokenEnvs").selectAll().where("tokenId", "=", id).execute(),
@@ -570,7 +580,7 @@ function logged(queries: readonly Compilable[]) {
 type Logged = {
 	action: VaultAction;
 	userId?: UserId;
-	tokenId?: string | null;
+	tokenId?: VaultTokenId | null;
 	env?: VaultEnv | null;
 	name?: string | null;
 	workspace?: string | null;
@@ -602,7 +612,7 @@ const ACCESS_COLUMNS = [
  */
 function record({ action, userId, tokenId, env, name, workspace, origin, when }: Logged) {
 	const row: Selectable<Tables["vaultAccess"]> = {
-		id: crypto.randomUUID(),
+		id: newVaultAccessId(),
 		action,
 		userId: userOf(userId),
 		tokenId: orNull(tokenId),
@@ -629,7 +639,7 @@ async function deny({
 	env,
 	origin,
 }: {
-	tokenId: string | null;
+	tokenId: VaultTokenId | null;
 	env: VaultEnv | null;
 	origin: VaultOrigin;
 }): Promise<null> {
@@ -648,7 +658,7 @@ function notExists(query: Compilable & Expression<unknown>): Expression<SqlBool>
 }
 
 /** The entry by its id, to select from or test for. */
-function byId(id: string) {
+function byId(id: VaultEntryId) {
 	return db.selectFrom("vaultEntries").where("id", "=", id);
 }
 
@@ -692,7 +702,10 @@ function sameWorkspaces(first: readonly string[], second: readonly string[]): bo
 }
 
 /** The entry's workspaces, from workspacesIn(); none (every workspace) when it is missing there. */
-function workspacesOf(byEntry: ReadonlyMap<string, string[]>, id: string): string[] {
+function workspacesOf(
+	byEntry: ReadonlyMap<string, string[]>,
+	id: Tables["vaultEntries"]["id"],
+): string[] {
 	const workspaces = byEntry.get(id);
 	if (workspaces === undefined) return [];
 	return workspaces;
@@ -735,7 +748,7 @@ async function clashes({
  * The statements moving an entry to new workspaces: its old ones removed, the new ones added;
  * none when its workspaces stay.
  */
-function movedTo({ id, workspaces }: { id: string; workspaces: string[] | undefined }) {
+function movedTo({ id, workspaces }: { id: VaultEntryId; workspaces: string[] | undefined }) {
 	if (workspaces === undefined) return [];
 	return [
 		db.deleteFrom("vaultEntryWorkspaces").where("entryId", "=", id),
@@ -746,7 +759,12 @@ function movedTo({ id, workspaces }: { id: string; workspaces: string[] | undefi
 }
 
 /** An entry as a pull reads it: enough to choose it, open it, and say its kind. */
-type PulledRow = { id: string; name: string; kind: VaultKind; sealed: string };
+type PulledRow = {
+	id: Tables["vaultEntries"]["id"];
+	name: string;
+	kind: VaultKind;
+	sealed: string;
+};
 
 /**
  * The entry a pull gives a workspace for the name: the one for that workspace, else the one for
@@ -840,7 +858,7 @@ function envsOf({
 	tokenId,
 }: {
 	rows: Selectable<Tables["vaultTokenEnvs"]>[];
-	tokenId: string;
+	tokenId: Tables["vaultTokenEnvs"]["tokenId"];
 }): VaultEnv[] {
 	return rows.filter((row) => row.tokenId === tokenId).map((row) => row.env);
 }

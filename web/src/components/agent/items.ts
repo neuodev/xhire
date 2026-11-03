@@ -1,3 +1,4 @@
+import type { EventId } from "@xhire/common";
 import type { AgentBlock, AgentError, AgentEvent } from "@xhire/db/schemas";
 import { AGENT_CONFIRM_TOOLS, type AgentStreamDraft } from "@xhire/workflows";
 import type { z } from "zod";
@@ -42,7 +43,7 @@ export type Result = {
 };
 
 /** A message the recruiter sent, which D1 may not have yet. */
-export type Sent = { id: string; text: string };
+export type Sent = { id: EventId; text: string };
 
 /**
  * Where the turn stands, for the page to show what comes next:

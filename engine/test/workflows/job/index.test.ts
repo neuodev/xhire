@@ -2,11 +2,12 @@ import { fileURLToPath } from "node:url";
 import { ApplicationFailure } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
-import type { JobFullState } from "@xhire/db/node";
+import { type ApplicationId, type JobId, newApplicationId, newJobId } from "@xhire/common";
 import { JOB_WORKFLOW, type JobSignal, jobWorkflowId } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as real from "@/activities";
+import type { JobDbState } from "@/activities/job";
 import { bundlerOptions } from "@/bundler";
 import { SIGNAL_BATCH } from "@/workflows/job/state";
 
@@ -37,10 +38,18 @@ async function waitUntil(check: () => boolean): Promise<void> {
 	expect(check()).toBe(true);
 }
 
+/** What D1 holds of these applications, each still being read. */
+function buildDbState(applicationIds: ApplicationId[]): JobDbState {
+	return {
+		applications: applicationIds.map((id) => ({ id, phase: { name: "analysis", sub: "reading" } })),
+	};
+}
+
 /** The job's activities stubbed: D1 holding `applicationIds`, and every batch signalled kept. */
-function stub(applicationIds: string[] = []) {
+function stub(applicationIds: ApplicationId[] = []) {
 	const batches: string[][] = [];
-	const dbState = { current: { applicationIds } satisfies JobFullState, reads: 0 };
+	const current = buildDbState(applicationIds);
+	const dbState = { current, reads: 0 };
 	const activities = {
 		...real,
 		readJobDbState: async () => {
@@ -71,7 +80,7 @@ async function runWorker(activities: object, check: () => Promise<void>): Promis
 }
 
 /** signalWithStart, as @xhire/workflows/client sends it. */
-function sendSignal(jobId: string, signal: JobSignal, payload: unknown) {
+function sendSignal(jobId: JobId, signal: JobSignal, payload: unknown) {
 	return env.client.workflow.signalWithStart(JOB_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
 		workflowId: jobWorkflowId(jobId),
@@ -82,7 +91,7 @@ function sendSignal(jobId: string, signal: JobSignal, payload: unknown) {
 }
 
 /** A run started with this state, as one handed it at continue-as-new. */
-function startHanded(jobId: string, state: unknown) {
+function startHanded(jobId: JobId, state: unknown) {
 	return env.client.workflow.start(JOB_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
 		workflowId: jobWorkflowId(jobId),
@@ -93,8 +102,8 @@ function startHanded(jobId: string, state: unknown) {
 describe("the job workflow", () => {
 	it("starts an application's workflow when its candidate applies, and stays open", async () => {
 		const { activities, signalled } = stub();
-		const jobId = crypto.randomUUID();
-		const applicationId = crypto.randomUUID();
+		const jobId = newJobId();
+		const applicationId = newApplicationId();
 
 		await runWorker(activities, async () => {
 			const handle = await sendSignal(jobId, "applied", { applicationId });
@@ -102,7 +111,7 @@ describe("the job workflow", () => {
 			expect(signalled()).toEqual([applicationId]);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 
-			const later = crypto.randomUUID();
+			const later = newApplicationId();
 			await handle.signal("applied", { applicationId: later });
 			await waitUntil(() => signalled().length === 2);
 			expect(signalled()).toEqual([applicationId, later]);
@@ -111,11 +120,11 @@ describe("the job workflow", () => {
 	});
 
 	it("signals an application once when D1 and the signal both name it", async () => {
-		const applicationId = crypto.randomUUID();
+		const applicationId = newApplicationId();
 		const { activities, signalled } = stub([applicationId]);
 
 		await runWorker(activities, async () => {
-			const handle = await sendSignal(crypto.randomUUID(), "applied", { applicationId });
+			const handle = await sendSignal(newJobId(), "applied", { applicationId });
 			await waitUntil(() => signalled().length > 0);
 			await handle.terminate("the test is done");
 		});
@@ -124,11 +133,11 @@ describe("the job workflow", () => {
 	});
 
 	it("signals a large job in batches, every application once", async () => {
-		const applicationIds = Array.from({ length: SIGNAL_BATCH * 2 + 1 }, () => crypto.randomUUID());
+		const applicationIds = Array.from({ length: SIGNAL_BATCH * 2 + 1 }, newApplicationId);
 		const { activities, batches, signalled } = stub(applicationIds);
 
 		await runWorker(activities, async () => {
-			const handle = await sendSignal(crypto.randomUUID(), "resume", {});
+			const handle = await sendSignal(newJobId(), "resume", {});
 			await waitUntil(() => signalled().length === applicationIds.length);
 			await handle.terminate("the test is done");
 		});
@@ -137,13 +146,32 @@ describe("the job workflow", () => {
 		expect(signalled()).toEqual(applicationIds);
 	});
 
+	it("takes a phase reached in, staying open with nothing to do", async () => {
+		const { activities, signalled, dbState } = stub();
+		const applicationId = newApplicationId();
+
+		await runWorker(activities, async () => {
+			const handle = await sendSignal(newJobId(), "phase-reached", {
+				applicationId,
+				phase: { name: "screening", sub: "invited" },
+			});
+			await waitUntil(() => dbState.reads === 1);
+			const later = newApplicationId();
+			await handle.signal("applied", { applicationId: later });
+			await waitUntil(() => signalled().length === 1);
+			expect(signalled()).toEqual([later]);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			await handle.terminate("the test is done");
+		});
+	});
+
 	it("drops a payload that is not its signal's", async () => {
 		const { activities, signalled, dbState } = stub();
 
 		await runWorker(activities, async () => {
-			const handle = await sendSignal(crypto.randomUUID(), "applied", { applicationId: "1" });
+			const handle = await sendSignal(newJobId(), "applied", { applicationId: "1" });
 			await waitUntil(() => dbState.reads === 1);
-			const applicationId = crypto.randomUUID();
+			const applicationId = newApplicationId();
 			await handle.signal("applied", { applicationId });
 			await waitUntil(() => signalled().length === 1);
 			expect(signalled()).toEqual([applicationId]);
@@ -161,7 +189,7 @@ describe("the job workflow", () => {
 		};
 
 		await runWorker(failing, async () => {
-			const handle = await sendSignal(crypto.randomUUID(), "resume", {});
+			const handle = await sendSignal(newJobId(), "resume", {});
 			await expect(handle.result()).rejects.toThrow();
 		});
 
@@ -171,16 +199,16 @@ describe("the job workflow", () => {
 
 describe("a job run terminated, then started again", () => {
 	it("signals every application in D1 again, healing any that was terminated too", async () => {
-		const first = crypto.randomUUID();
-		const second = crypto.randomUUID();
+		const first = newApplicationId();
+		const second = newApplicationId();
 		const { activities, signalled, dbState } = stub();
-		const jobId = crypto.randomUUID();
+		const jobId = newJobId();
 
 		await runWorker(activities, async () => {
 			const handle = await sendSignal(jobId, "applied", { applicationId: first });
 			await waitUntil(() => signalled().length === 1);
 			await handle.terminate("the test restarts it");
-			dbState.current = { applicationIds: [first, second] };
+			dbState.current = buildDbState([first, second]);
 
 			const restarted = await sendSignal(jobId, "resume", {});
 			await waitUntil(() => signalled().length === 3);
@@ -194,11 +222,15 @@ describe("a job run terminated, then started again", () => {
 describe("a job run handed a state at continue-as-new", () => {
 	it("takes this build's shape as it is, reading nothing from D1", async () => {
 		const { activities, signalled, dbState } = stub();
-		const jobId = crypto.randomUUID();
-		const applicationId = crypto.randomUUID();
+		const jobId = newJobId();
+		const applicationId = newApplicationId();
 
 		await runWorker(activities, async () => {
-			const handle = await startHanded(jobId, { jobId, unsignalled: [applicationId] });
+			const handle = await startHanded(jobId, {
+				jobId,
+				unsignalled: [applicationId],
+				phases: {},
+			});
 			await waitUntil(() => signalled().length === 1);
 			await handle.terminate("the test is done");
 		});
@@ -208,11 +240,11 @@ describe("a job run handed a state at continue-as-new", () => {
 	});
 
 	it("rebuilds from D1 when an older build handed on another shape", async () => {
-		const applicationId = crypto.randomUUID();
+		const applicationId = newApplicationId();
 		const { activities, signalled, dbState } = stub([applicationId]);
 
 		await runWorker(activities, async () => {
-			const handle = await startHanded(crypto.randomUUID(), { applicants: 3 });
+			const handle = await startHanded(newJobId(), { applicants: 3 });
 			await waitUntil(() => signalled().length === 1);
 			await handle.terminate("the test is done");
 		});

@@ -1,3 +1,4 @@
+import { asSessionId, newSessionId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,7 +11,7 @@ import {
 	verifyTicket,
 } from "@/stream";
 
-const sessionId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 const secret = "stream-secret";
 const now = 1_760_800_000_000;
 
@@ -98,7 +99,7 @@ describe("tickets", () => {
 	it("let no one watch another session", async () => {
 		const ticket = await signTicket({ sessionId, secret, now });
 
-		expect(await verifyTicket({ ticket, sessionId: crypto.randomUUID(), secret, now })).toBe(false);
+		expect(await verifyTicket({ ticket, sessionId: newSessionId(), secret, now })).toBe(false);
 	});
 
 	it("are refused when signed with another secret, or changed", async () => {

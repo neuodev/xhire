@@ -3,7 +3,7 @@
  * models.assessments.evaluations.
  */
 
-import { z } from "zod";
+import { type ApplicationId, ApplicationIdSchema } from "@xhire/common";
 
 import { db } from "@/db";
 import { type AssessmentEvaluation, AssessmentEvaluationSchema } from "@/schemas/assessments";
@@ -31,11 +31,11 @@ export class Evaluations {
 	}
 
 	/** What evaluating the application's submission found; null before it ran. */
-	async get(applicationId: string): Promise<AssessmentEvaluation | null> {
+	async get(applicationId: ApplicationId): Promise<AssessmentEvaluation | null> {
 		const row = await db
 			.selectFrom("assessmentEvaluations")
 			.selectAll()
-			.where("applicationId", "=", z.uuid().parse(applicationId))
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return AssessmentEvaluationSchema.parse({ ...row, report: JSON.parse(row.report) });

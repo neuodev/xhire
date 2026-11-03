@@ -63,7 +63,7 @@ function Held({ held }: { held: number }) {
  */
 function Short({ available }: { available: number }) {
 	const t = useTranslations("billing.credit");
-	if (available >= STAGE_PRICES["candidate-analysis"]) return null;
+	if (available >= STAGE_PRICES.analysis) return null;
 	return (
 		<li className="flex items-start gap-2 px-4 py-3">
 			<TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />

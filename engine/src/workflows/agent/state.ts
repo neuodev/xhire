@@ -1,10 +1,11 @@
 import { log, setHandler } from "@temporalio/workflow";
+import type { EventId } from "@xhire/common";
 import { type AgentInput, AgentInputSchema, type AgentPage } from "@xhire/workflows";
 
 import { agentSignal } from "@/workflows/agent/signal";
 
 /** A message the recruiter sent, waiting for the agent to read it, with the page they wrote on. */
-export type Message = { id: string; text: string; page: AgentPage };
+export type Message = { id: EventId; text: string; page: AgentPage };
 
 /**
  * What a run hands the next at continue-as-new: plain data, no methods, rebuilt into an

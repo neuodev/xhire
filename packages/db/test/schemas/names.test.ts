@@ -1,3 +1,4 @@
+import { newSkillId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { allNames, localName, typedName } from "@/schemas/names";
@@ -32,7 +33,7 @@ describe("allNames", () => {
 
 describe("skillLabel", () => {
 	it("keeps a technical skill's English name in Arabic", () => {
-		const react = { id: crypto.randomUUID(), name: { ar: null, en: "React" }, iconUrl: null };
+		const react = { id: newSkillId(), name: { ar: null, en: "React" }, iconUrl: null };
 
 		expect(skillLabel(react, "ar")).toBe("React");
 	});

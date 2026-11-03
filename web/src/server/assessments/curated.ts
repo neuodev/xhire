@@ -1,5 +1,6 @@
 "use server";
 
+import { AssessmentIdSchema } from "@xhire/common";
 import {
 	type CuratedAssessment,
 	CuratedPatchSchema,
@@ -8,7 +9,7 @@ import {
 import { models } from "@xhire/db/worker";
 
 import { requireManagement } from "@/auth/management";
-import { found, uuid } from "@/server/scope";
+import { found, parseId } from "@/server/scope";
 
 /**
  * Management's actions on the curated assessments, from /admin/assessments. Every export of a
@@ -16,6 +17,11 @@ import { found, uuid } from "@/server/scope";
  * management and parses what it is sent; a curated one that does not exist (deleted in another
  * tab) is a 404.
  */
+
+/** The curated assessment an action was sent; not found for an id that is not one. */
+function assessmentIdOf(id: string) {
+	return parseId(AssessmentIdSchema, id);
+}
 
 /** Starts a curated draft with the patch: a new assessment's first save. */
 export async function createCurated(patch: unknown): Promise<CuratedAssessment> {
@@ -35,23 +41,24 @@ export async function updateCurated({
 	patch: unknown;
 }): Promise<CuratedAssessment> {
 	await requireManagement();
-	return found(await models.assessments.curated.update(uuid(id), CuratedPatchSchema.parse(patch)));
+	const patched = CuratedPatchSchema.parse(patch);
+	return found(await models.assessments.curated.update(assessmentIdOf(id), patched));
 }
 
 /** Publishes a curated draft, or says what it lacks. */
 export async function publishCurated(id: string): Promise<CuratedPublishResult> {
 	await requireManagement();
-	return found(await models.assessments.curated.publish(uuid(id)));
+	return found(await models.assessments.curated.publish(assessmentIdOf(id)));
 }
 
 /** Takes a curated assessment back to a draft; the jobs using it keep it. */
 export async function unpublishCurated(id: string): Promise<CuratedAssessment> {
 	await requireManagement();
-	return found(await models.assessments.curated.unpublish(uuid(id)));
+	return found(await models.assessments.curated.unpublish(assessmentIdOf(id)));
 }
 
 /** Deletes a curated draft that nothing uses; false when a job started using it since. */
 export async function removeCurated(id: string): Promise<boolean> {
 	await requireManagement();
-	return models.assessments.curated.remove(uuid(id));
+	return models.assessments.curated.remove(assessmentIdOf(id));
 }

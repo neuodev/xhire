@@ -1,3 +1,4 @@
+import { ApplicationIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +10,7 @@ import {
 	isApplicationSignal,
 } from "@/application";
 
-const applicationId = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
+const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 

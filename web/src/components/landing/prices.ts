@@ -38,10 +38,10 @@ export type Counts = Record<Stage, number>;
  * STAGE_PRICES, and the charges, the landing and the simulator all follow.
  */
 export const PRICE: Record<PaidStage, number> = {
-	applied: toEgp(STAGE_PRICES["candidate-analysis"]),
-	call: toEgp(STAGE_PRICES["screening-interview"]),
+	applied: toEgp(STAGE_PRICES.analysis),
+	call: toEgp(STAGE_PRICES.screening),
 	task: toEgp(STAGE_PRICES.assessment),
-	interview: toEgp(STAGE_PRICES["technical-interview"]),
+	interview: toEgp(STAGE_PRICES.technical),
 };
 
 /**

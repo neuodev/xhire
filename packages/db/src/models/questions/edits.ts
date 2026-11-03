@@ -5,7 +5,7 @@
  * place. Every statement is guarded, so an edit racing another job's change writes nothing.
  */
 
-import type { UserId } from "@xhire/common";
+import { newQuestionId, type QuestionId, type UserId } from "@xhire/common";
 import type { Compilable, Expression, SqlBool } from "kysely";
 
 import { db, expr } from "@/db";
@@ -28,7 +28,7 @@ const CONTENT = ["title", "difficulty", "tags", "statement", "solution"] as cons
  * Whether the draft may change this question in place: the draft uses it, it is the
  * organization's own, and no other job uses it.
  */
-function editable(scope: JobScope, questionId: string): Expression<SqlBool> {
+function editable(scope: JobScope, questionId: QuestionId): Expression<SqlBool> {
 	return expr.and([
 		expr.exists(draftUsing(scope, "questionId", questionId)),
 		expr.exists(
@@ -57,9 +57,9 @@ export function copyQuestion({
 }: {
 	scope: JobScope;
 	createdBy: UserId;
-	source: string;
-	basedOn: string;
-	id: string;
+	source: QuestionId;
+	basedOn: QuestionId;
+	id: QuestionId;
 	now: number;
 }): Compilable {
 	return db
@@ -94,11 +94,11 @@ export async function editBatch({
 	edit: QuestionEdit;
 	patch: QuestionPatch;
 	source: Question;
-}): Promise<EditBatch> {
+}): Promise<EditBatch<QuestionId>> {
 	const shared =
 		(await othersUsing(edit, "questionId", source.id).executeTakeFirst()) !== undefined;
 	const copy = source.orgId === null || shared;
-	const target = copy ? crypto.randomUUID() : source.id;
+	const target = copy ? newQuestionId() : source.id;
 	const now = Date.now();
 	const update = db
 		.updateTable("questions")

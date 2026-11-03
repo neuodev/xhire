@@ -1,11 +1,10 @@
-import { interviewProgress, route } from "@xhire/common";
+import { ApplicationIdSchema, interviewProgress, route } from "@xhire/common";
 import { type InterviewCode, type QuestionTemplates, skillLabel } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { callProgress } from "@/components/applications/timeline";
@@ -29,9 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * and the way back to the application.
  */
 export default async function TechnicalPage({ params }: { params: Promise<{ id: string }> }) {
-	const { id } = await params;
 	// Not found before anything is read, as reading the interview throws on an id no uuid.
-	if (!z.uuid().safeParse(id).success) notFound();
+	const parsed = ApplicationIdSchema.safeParse((await params).id);
+	if (!parsed.success) notFound();
+	const id = parsed.data;
 	const [{ application }, interview] = await Promise.all([
 		requireApplication(id),
 		models.interviews.ofApplication({ applicationId: id, kind: "technical" }),

@@ -1,4 +1,4 @@
-import { route } from "@xhire/common";
+import { ApplicationIdSchema, JobIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -20,7 +20,7 @@ import { Navbar } from "@/components/navbar";
 import { readPeople } from "@/server/people";
 
 /** The page's address: the job's id, then the application's. */
-const ParamsSchema = z.strictObject({ id: z.uuid(), applicationId: z.uuid() });
+const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
 
 /**
  * One applicant to one of the organization's jobs, laid out as Linear lays out an issue: their

@@ -12,8 +12,8 @@ export async function GET(
 	{ params }: { params: Promise<RouteParams<"cQuestionImage">> },
 ) {
 	const path = await params;
-	await requireApplication(path.id);
-	const question = await models.questions.ofApplication(path.id);
+	const { application } = await requireApplication(path.id);
+	const question = await models.questions.ofApplication(application.id);
 	if (question === null) return notFound();
 	const image = statementImage(question.statement, path.file);
 	if (image === null) return notFound();

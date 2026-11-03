@@ -1,5 +1,5 @@
-import { log, uuid4 } from "@temporalio/workflow";
-import { safeAsync, storage } from "@xhire/common";
+import { log } from "@temporalio/workflow";
+import { type ApplicationId, type InterviewId, safeAsync, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { PLAN_MODEL } from "@/interview/plan";
@@ -26,6 +26,7 @@ import {
 import { draftPlan } from "@/workflows/application/drafting";
 import { INVITATION_MS } from "@/workflows/application/interview";
 import type { ApplicationState } from "@/workflows/application/state";
+import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
  * The technical interview's phases. Once the assessment is evaluated and the candidate moves on,
@@ -42,7 +43,7 @@ import type { ApplicationState } from "@/workflows/application/state";
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
-	const charge = await holdCharge({ id: uuid4(), applicationId, stage: "technical-interview" });
+	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "technical" });
 	const result = await safeAsync(() => prepareInterview(applicationId));
 	if (result.errored()) {
 		await cancelCharge(charge.id);
@@ -63,12 +64,12 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
  * invitation runs out, or null when there is nothing to invite to.
  */
 async function prepareInterview(
-	applicationId: string,
-): Promise<{ id: string; expiresAt: number } | null> {
+	applicationId: ApplicationId,
+): Promise<{ id: InterviewId; expiresAt: number } | null> {
 	const archived = await archiveHead(applicationId);
 	if (!archived) return null;
 	const applicant = await loadApplication(applicationId);
-	const interviewId = uuid4();
+	const interviewId = newInterviewId();
 	const written = await writePlan(applicant, interviewId);
 	if (written === null) return null;
 	// The workflow's clock, which replays the same.
@@ -81,8 +82,7 @@ async function prepareInterview(
 		plan: written.key,
 		invitedAt,
 		expiresAt,
-		// Named by the workflow's uuid4, which replays the same, so a retry writes the same rows.
-		sections: buildCallSections(written.plan, uuid4),
+		sections: buildCallSections(written.plan, CALL_IDS),
 	});
 	return { id: interviewId, expiresAt };
 }
@@ -98,7 +98,7 @@ async function prepareInterview(
  */
 async function writePlan(
 	applicant: Applicant,
-	interviewId: string,
+	interviewId: InterviewId,
 ): Promise<{ key: string; plan: Plan } | null> {
 	const sources = await readTechnicalPlanSources(applicant);
 	if (sources === null) return null;
@@ -135,7 +135,7 @@ async function writePlan(
  * Emails the candidate their invitation. A send that fails for good is logged and the run goes on:
  * the invitation stands, and one email is not worth the application.
  */
-async function emailInvitation(applicationId: string): Promise<void> {
+async function emailInvitation(applicationId: ApplicationId): Promise<void> {
 	const sent = await safeAsync(() => sendTechnicalInvitation(applicationId));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }

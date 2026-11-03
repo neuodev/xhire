@@ -1,6 +1,6 @@
 "use server";
 
-import { route } from "@xhire/common";
+import { ApplicationIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -21,7 +21,7 @@ import { workflows } from "@/server/workflows";
  *   "https://github.com/galal/rate-limiter.git/" → "https://github.com/galal/rate-limiter"
  */
 const SubmitSchema = z.strictObject({
-	applicationId: z.uuid(),
+	applicationId: ApplicationIdSchema,
 	repositoryUrl: z
 		.string()
 		.trim()

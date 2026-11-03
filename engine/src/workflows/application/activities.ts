@@ -152,6 +152,23 @@ const BATCH: ActivityOptions = {
 	},
 };
 
+/**
+ * Telling the job where the application came to rest. Tried again without end while the server is
+ * away: a signal the server accepted is safe, so sending until it is accepted is all the reliability
+ * this needs.
+ */
+const SIGNALLING: ActivityOptions = {
+	startToCloseTimeout: "1 minute",
+	// No maximumAttempts: Temporal tries again without limit.
+	retry: {
+		initialInterval: "1 second",
+		backoffCoefficient: 2,
+		maximumInterval: "1 minute",
+	},
+};
+
+export const { signalPhaseReached } = proxyActivities<typeof activities>(SIGNALLING);
+
 export const {
 	loadApplication,
 	readApplicationDbState,

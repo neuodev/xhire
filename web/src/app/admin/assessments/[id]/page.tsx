@@ -1,6 +1,6 @@
+import { AssessmentIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { AssessmentEditor } from "@/components/assessments/curated/editor";
@@ -12,7 +12,7 @@ import { AssessmentEditor } from "@/components/assessments/curated/editor";
  */
 export default async function AdminAssessmentPage({ params }: { params: Promise<{ id: string }> }) {
 	await requireManagement();
-	const id = z.uuid().safeParse((await params).id);
+	const id = AssessmentIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const [assessment, usage] = await Promise.all([
 		models.assessments.curated.get(id.data),

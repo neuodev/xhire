@@ -1,9 +1,15 @@
 import {
+	ApplicationIdSchema,
 	CODE_LANGUAGES,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
+	InterviewIdSchema,
+	InterviewQuestionIdSchema,
+	NoteIdSchema,
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
+	SectionIdSchema,
+	SnapshotIdSchema,
 } from "@xhire/common";
 import { z } from "zod";
 
@@ -22,8 +28,8 @@ import { z } from "zod";
 export const INTERVIEW_STATUSES = ["invited", "completed", "expired"] as const;
 
 export const InterviewSchema = z.strictObject({
-	id: z.uuid(),
-	applicationId: z.uuid(),
+	id: InterviewIdSchema,
+	applicationId: ApplicationIdSchema,
 	kind: z.enum(INTERVIEW_KINDS),
 	status: z.enum(INTERVIEW_STATUSES),
 	/** The key, in the bucket, of its plan: interviews/<application id>/<id>/plan.json. */
@@ -86,8 +92,8 @@ export type QuestionCode = z.infer<typeof QuestionCodeSchema>;
 
 /** A question of a section, and where the call stands with it. */
 export const InterviewQuestionSchema = z.strictObject({
-	id: z.uuid(),
-	sectionId: z.uuid(),
+	id: InterviewQuestionIdSchema,
+	sectionId: SectionIdSchema,
 	/** Where it comes in its section: 0 first. */
 	position: z.number().int().nonnegative(),
 	/** The question, as the agent asks it. Never shown to the candidate. */
@@ -121,10 +127,10 @@ export type FinishedStatus = (typeof FINISHED_STATUSES)[number];
 
 /** A note the agent took during the interview, about a question or the interview as a whole. */
 export const InterviewNoteSchema = z.strictObject({
-	id: z.uuid(),
-	interviewId: z.uuid(),
+	id: NoteIdSchema,
+	interviewId: InterviewIdSchema,
 	/** The question it is about; null for the interview as a whole. */
-	questionId: z.uuid().nullable(),
+	questionId: InterviewQuestionIdSchema.nullable(),
 	text: z.string().min(1),
 	createdAt: z.number().int(),
 });
@@ -145,7 +151,7 @@ export type Code = z.infer<typeof CodeSchema>;
 
 /** The interview's code in one language, which brings the editor back when the candidate rejoins. */
 export const InterviewCodeSchema = CodeSchema.extend({
-	interviewId: z.uuid(),
+	interviewId: InterviewIdSchema,
 	savedAt: z.number().int(),
 });
 
@@ -154,8 +160,8 @@ export type InterviewCode = z.infer<typeof InterviewCodeSchema>;
 
 /** The interview's code when the candidate paused typing, for judging the call later. */
 export const InterviewSnapshotSchema = CodeSchema.extend({
-	id: z.uuid(),
-	interviewId: z.uuid(),
+	id: SnapshotIdSchema,
+	interviewId: InterviewIdSchema,
 	/** When the candidate paused on it. */
 	takenAt: z.number().int(),
 });
@@ -165,8 +171,8 @@ export type InterviewSnapshot = z.infer<typeof InterviewSnapshotSchema>;
 
 /** A section of an interview, in order, with its questions in order. */
 export const InterviewSectionSchema = z.strictObject({
-	id: z.uuid(),
-	interviewId: z.uuid(),
+	id: SectionIdSchema,
+	interviewId: InterviewIdSchema,
 	/** As the interview's plan names it: resume-walkthrough, culture-fit, … */
 	name: z.string().min(1),
 	/** Where it comes in the interview: 0 first. */

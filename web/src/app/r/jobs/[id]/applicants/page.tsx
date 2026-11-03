@@ -1,4 +1,4 @@
-import { route } from "@xhire/common";
+import { JobIdSchema, route } from "@xhire/common";
 import { APPLICANT_SORTS } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
@@ -27,7 +27,7 @@ export default async function ApplicantsPage({
 	searchParams: Promise<{ sort?: string }>;
 }) {
 	const { orgId } = await requireRecruiter();
-	const id = z.uuid().safeParse((await params).id);
+	const id = JobIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const sort = SortSchema.parse((await searchParams).sort);
 	const [job, applicants] = await Promise.all([

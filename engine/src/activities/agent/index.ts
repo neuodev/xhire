@@ -3,7 +3,7 @@ import type {
 	MessageParam,
 	StopReason,
 } from "@anthropic-ai/sdk/resources/messages";
-import { safeAsync, type Tokens } from "@xhire/common";
+import { type SessionId, safeAsync, type Tokens } from "@xhire/common";
 import { CursorError, models } from "@xhire/db/node";
 import type { AgentBlock, AgentEvent, ViewedPage } from "@xhire/db/schemas";
 import type { AgentArgs, AgentPage } from "@xhire/workflows";
@@ -99,7 +99,7 @@ export async function nameAgentSession({
 	sessionId,
 	title,
 }: {
-	sessionId: string;
+	sessionId: SessionId;
 	title: string;
 }): Promise<void> {
 	await models.agents.name(sessionId, title);

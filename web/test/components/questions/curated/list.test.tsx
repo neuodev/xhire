@@ -1,4 +1,5 @@
 import { renderInEnglish } from "@test/intl";
+import { newQuestionId } from "@xhire/common";
 import type {
 	CuratedQuestionFilters,
 	CuratedQuestionPage,
@@ -16,7 +17,7 @@ const FILTERS = { query: "", status: null, difficulty: null, topic: null, page: 
 
 /** A published LeetCode question, and an empty custom draft. */
 const TWO_SUM: CuratedQuestionSummary = {
-	id: "q1",
+	id: newQuestionId(),
 	number: "1",
 	title: "Two Sum",
 	difficulty: "easy",
@@ -24,7 +25,7 @@ const TWO_SUM: CuratedQuestionSummary = {
 	status: "published",
 };
 const EMPTY_DRAFT: CuratedQuestionSummary = {
-	id: "q2",
+	id: newQuestionId(),
 	number: null,
 	title: "",
 	difficulty: null,
@@ -56,7 +57,7 @@ describe("QuestionList", () => {
 		);
 
 		expect(html).toContain('data-track="open-question"');
-		expect(html).toContain('href="/admin/questions/q1"');
+		expect(html).toContain(`href="/admin/questions/${TWO_SUM.id}"`);
 		expect(html).toContain('tabular-nums">1</span>');
 		expect(html).toContain(">Two Sum</span>");
 		expect(html).toContain(">Array, Hash Table</span>");

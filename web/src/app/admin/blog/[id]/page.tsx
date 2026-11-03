@@ -1,6 +1,6 @@
+import { PostIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { PostEditor } from "@/components/posts/editor";
@@ -16,7 +16,7 @@ export default async function AdminPostPage({ params }: { params: Promise<{ id: 
 	await requireManagement();
 
 	/** The id from the address, a 404 when it is not a uuid, as no post has one. */
-	const id = z.uuid().safeParse((await params).id);
+	const id = PostIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 
 	/**

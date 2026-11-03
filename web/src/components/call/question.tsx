@@ -1,3 +1,4 @@
+import type { ApplicationId } from "@xhire/common";
 import type { AskedQuestion } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
@@ -15,7 +16,7 @@ export function Question({
 	applicationId,
 }: {
 	question: AskedQuestion;
-	applicationId: string;
+	applicationId: ApplicationId;
 }) {
 	const t = useTranslations("question");
 	return (

@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { ApplicationId, InterviewId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import type { Applicant } from "@/activities/application";
@@ -99,7 +100,7 @@ export async function askForTechnicalPlan({
 	requestKey,
 	files,
 }: {
-	interviewId: string;
+	interviewId: InterviewId;
 	message: string;
 	feedback: Feedback;
 	requestKey: string;
@@ -139,7 +140,7 @@ export async function storeTechnicalPlan({
 }
 
 /** Emails the candidate their invitation to the technical interview, with the link to it. */
-export async function sendTechnicalInvitation(applicationId: string): Promise<void> {
+export async function sendTechnicalInvitation(applicationId: ApplicationId): Promise<void> {
 	await sendStageEmail({
 		applicationId,
 		email: { template: "technical-invitation" },

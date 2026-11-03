@@ -1,5 +1,6 @@
 import { session } from "@test/agent/fixtures";
 import { application, memoryDb } from "@test/db";
+import { newJobId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -109,8 +110,8 @@ describe("get-applicant", () => {
 	it("refuses an applicant to another job", async () => {
 		const { context, applicationId } = await applied();
 
-		await expect(
-			getApplicant.run(context, { jobId: crypto.randomUUID(), applicationId }),
-		).rejects.toThrow("No such applicant");
+		await expect(getApplicant.run(context, { jobId: newJobId(), applicationId })).rejects.toThrow(
+			"No such applicant",
+		);
 	});
 });

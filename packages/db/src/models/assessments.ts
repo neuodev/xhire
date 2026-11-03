@@ -6,7 +6,7 @@
  * (models/assessments/evaluations.ts).
  */
 
-import type { OrgId } from "@xhire/common";
+import { type AssessmentId, AssessmentIdSchema, newAssessmentId, type OrgId } from "@xhire/common";
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
@@ -73,7 +73,7 @@ const SEARCHED = sql<string>`lower(title || ' ' || focus || ' ' || coalesce(cate
 const LibraryCursorSchema = z.strictObject({
 	curated: z.union([z.literal(0), z.literal(1)]),
 	createdAt: z.int(),
-	id: z.uuid(),
+	id: AssessmentIdSchema,
 });
 
 /**
@@ -135,7 +135,7 @@ export class Assessments {
 		const row = await db
 			.insertInto("assessments")
 			.values({
-				id: crypto.randomUUID(),
+				id: newAssessmentId(),
 				kind: "custom",
 				orgId: parsed.orgId,
 				createdBy: parsed.createdBy,
@@ -154,7 +154,7 @@ export class Assessments {
 	}
 
 	/** An assessment the organization can read (see visibleTo); null otherwise. */
-	async get(orgId: OrgId, id: string): Promise<Assessment | null> {
+	async get(orgId: OrgId, id: AssessmentId): Promise<Assessment | null> {
 		const row = await db
 			.selectFrom("assessments")
 			.selectAll()
@@ -317,7 +317,7 @@ export class Assessments {
 			.returning("assessmentId")
 			.executeTakeFirst();
 		if (row === undefined || row.assessmentId === null) return null;
-		return this.get(orgId, row.assessmentId);
+		return this.get(orgId, AssessmentIdSchema.parse(row.assessmentId));
 	}
 
 	/** The assessment the organization's draft uses; null for no draft or no assessment. */

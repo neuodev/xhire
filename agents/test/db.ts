@@ -8,6 +8,12 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import {
+	type ApplicationId,
+	type InterviewId,
+	newApplicationId,
+	newInterviewId,
+} from "@xhire/common";
 
 /** The schema D1 runs, as numbered SQL files. */
 const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
@@ -41,7 +47,7 @@ export function migratedFile(): string {
 export type Seeded = {
 	orgId: string;
 	jobId: string;
-	applicationId: string;
+	applicationId: ApplicationId;
 	userId: string;
 	cvId: string;
 };
@@ -59,7 +65,7 @@ export function seededApplication(file: string): Seeded {
 	const seeded: Seeded = {
 		orgId: `org_${token()}`,
 		jobId: randomUUID(),
-		applicationId: randomUUID(),
+		applicationId: newApplicationId(),
 		userId: `user_${token()}`,
 		cvId: randomUUID(),
 	};
@@ -107,9 +113,9 @@ export const QUESTION = {
 const INVITATION_MS = 1_000;
 
 /** A new application invited to its technical interview, its job asking no question yet. */
-export function seededInvitation(file: string): Seeded & { interviewId: string } {
+export function seededInvitation(file: string): Seeded & { interviewId: InterviewId } {
 	const seeded = seededApplication(file);
-	const interviewId = randomUUID();
+	const interviewId = newInterviewId();
 	const now = Date.now();
 	const sqlite = new DatabaseSync(file);
 	sqlite
@@ -122,7 +128,7 @@ export function seededInvitation(file: string): Seeded & { interviewId: string }
 }
 
 /** A new application invited to its technical interview, its job asking QUESTION. */
-export function seededInterview(file: string): Seeded & { interviewId: string } {
+export function seededInterview(file: string): Seeded & { interviewId: InterviewId } {
 	const seeded = seededInvitation(file);
 	const questionId = randomUUID();
 	const now = Date.now();
@@ -147,7 +153,7 @@ export function seededInterview(file: string): Seeded & { interviewId: string } 
 }
 
 /** Gives a seeded interview a plan of one spoken question, as the engine writes it. */
-export function seedPlan(file: string, interviewId: string): void {
+export function seedPlan(file: string, interviewId: InterviewId): void {
 	const sectionId = randomUUID();
 	const sqlite = new DatabaseSync(file);
 	sqlite

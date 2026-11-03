@@ -1,4 +1,12 @@
-import { OrgIdSchema, PROVIDERS, REQUEST_MODES } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	JobIdSchema,
+	OrgIdSchema,
+	PROVIDERS,
+	REQUEST_MODES,
+	SessionIdSchema,
+	UsageIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -44,15 +52,15 @@ const CountSchema = z.number().int().nonnegative();
 const PriceSchema = z.number().nonnegative();
 
 export const ModelUsageSchema = z.strictObject({
-	id: z.uuid(),
+	id: UsageIdSchema,
 	/** The organisation charged for it. */
 	orgId: OrgIdSchema,
 	/** Null once the job is deleted: the cost stays. */
-	jobId: z.uuid().nullable(),
+	jobId: JobIdSchema.nullable(),
 	/** Null once the application is deleted: the cost stays. */
-	applicationId: z.uuid().nullable(),
+	applicationId: ApplicationIdSchema.nullable(),
 	/** The agent session it was spent in; null for the other phases, or once it is deleted. */
-	sessionId: z.uuid().nullable(),
+	sessionId: SessionIdSchema.nullable(),
 	phase: z.enum(USAGE_PHASES),
 	task: z.enum(USAGE_TASKS),
 	provider: z.enum(PROVIDERS),

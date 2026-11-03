@@ -1,18 +1,23 @@
-import type { InterviewEndReason } from "@xhire/common";
+import type { InterviewEndReason, InterviewId, TransactionId } from "@xhire/common";
 import type { ReminderType } from "@xhire/email";
 import type { ApplicationSignal, SignalPayload } from "@xhire/workflows";
 
 import type {
-	ApplicationStage,
+	ApplicationRunState,
+	ApplicationStageState,
 	AssessmentRunState,
 	InterviewRunState,
 } from "@/workflows/application/state";
 
 /**
  * Every way the application's state can change, as tables of rows: what it must be `from`, `when` it
- * also fits, and what it goes `to`. A row that does not fit changes nothing:
+ * also fits, and the `change` to make, which just edits a draft (`move` in state.ts hands it, and Immer
+ * makes the new state of it). A row that does not fit changes nothing:
  *
- *   "assessment-submitted": onAssessment({ from: "invited", to: () => ({ status: "holding" }) })
+ *   "assessment-submitted": onAssessment({
+ *     from: "invited",
+ *     change: ({ stage }) => { stage.assessment = { status: "holding" }; },
+ *   })
  *     assessment, invited  → assessment, holding
  *     assessment, holding  → does not fit: already submitted
  *     screening, invited   → does not fit: no assessment yet
@@ -20,8 +25,8 @@ import type {
  * ON_SIGNAL is what the outside world says happened. ON_STEP is what the run itself has just done.
  */
 
-/** A change to the stage: what it becomes, or null when it does not fit, so nothing changes. */
-export type Transition<P> = (stage: ApplicationStage, payload: P) => ApplicationStage | null;
+/** A change to a draft of the state, and whether it fit: one that does not, changes nothing. */
+export type Transition<P> = (data: ApplicationRunState, payload: P) => boolean;
 
 /** A payload with nothing in it: the step's name says all that happened. */
 type Nothing = Record<string, never>;
@@ -31,7 +36,7 @@ export type StepPayloads = {
 	/** Screening has run and its results are saved. */
 	screened: Nothing;
 	/** The candidate is invited to the stage's interview, its charge held. */
-	"interview-invited": { id: string; chargeId: string; expiresAt: number };
+	"interview-invited": { id: InterviewId; chargeId: TransactionId; expiresAt: number };
 	/** No plan could be written, and the charge was cancelled. */
 	"interview-uninvited": Nothing;
 	/** The invitation ran out, but D1 says the agent had ended it, with a signal that never came. */
@@ -47,7 +52,7 @@ export type StepPayloads = {
 	/** The reminders of this type went unanswered. */
 	"assessment-lapsed": { type: ReminderType };
 	/** The assessment's charge is held. */
-	"assessment-charged": { chargeId: string };
+	"assessment-charged": { chargeId: TransactionId };
 	/** The submitted repository is archived. */
 	"assessment-archived": Nothing;
 	/** The submission is evaluated, and its charge settled or cancelled. */
@@ -69,11 +74,14 @@ type InterviewAt<S> = Extract<InterviewRunState, { status: S }>;
 /** An assessment at this status. */
 type AssessmentAt<S> = Extract<AssessmentRunState, { status: S }>;
 
-/** A row of a table: what it must be `from`, `when` it also fits, and what it goes `to`. */
-type Row<F, From, To, P> = {
+/** A stage of this name, narrowed to what that stage holds. */
+type StageNamed<N> = Extract<ApplicationStageState, { name: N }>;
+
+/** A row of a table: what it must be `from`, `when` it also fits, and the `change` to make. */
+type Row<F, From, P, Edit> = {
 	from: F;
 	when?: (current: From, payload: P) => boolean;
-	to: (current: From, payload: P) => To;
+	change: Edit;
 };
 
 /** Whether the interview is at this status, narrowing it to what that status holds. */
@@ -93,10 +101,10 @@ function isAssessmentAt<S extends AssessmentRunState["status"]>(
 }
 
 /** Whether the stage has this name, narrowing it to what that stage holds. */
-function isStage<N extends ApplicationStage["name"]>(
-	stage: ApplicationStage,
+function isStage<N extends ApplicationStageState["name"]>(
+	stage: ApplicationStageState,
 	name: N,
-): stage is Extract<ApplicationStage, { name: N }> {
+): stage is StageNamed<N> {
 	return stage.name === name;
 }
 
@@ -104,14 +112,25 @@ function isStage<N extends ApplicationStage["name"]>(
 function onInterview<S extends InterviewRunState["status"], P>({
 	from,
 	when = () => true,
-	to,
-}: Row<S, InterviewAt<S>, InterviewRunState, P>): Transition<P> {
-	return (stage, payload) => {
-		if (stage.name !== "screening" && stage.name !== "technical") return null;
+	change,
+}: Row<
+	S,
+	InterviewAt<S>,
+	P,
+	(row: {
+		stage: StageNamed<"screening" | "technical">;
+		interview: InterviewAt<S>;
+		payload: P;
+	}) => void
+>): Transition<P> {
+	return (data, payload) => {
+		const stage = data.stage;
+		if (stage.name !== "screening" && stage.name !== "technical") return false;
 		const interview = stage.interview;
-		if (!isInterviewAt(interview, from)) return null;
-		if (!when(interview, payload)) return null;
-		return { name: stage.name, interview: to(interview, payload) };
+		if (!isInterviewAt(interview, from)) return false;
+		if (!when(interview, payload)) return false;
+		change({ stage, interview, payload });
+		return true;
 	};
 }
 
@@ -119,41 +138,46 @@ function onInterview<S extends InterviewRunState["status"], P>({
 function onAssessment<S extends AssessmentRunState["status"], P>({
 	from,
 	when = () => true,
-	to,
-}: Row<S, AssessmentAt<S>, AssessmentRunState, P>): Transition<P> {
-	return (stage, payload) => {
-		if (stage.name !== "assessment") return null;
+	change,
+}: Row<
+	S,
+	AssessmentAt<S>,
+	P,
+	(row: { stage: StageNamed<"assessment">; assessment: AssessmentAt<S>; payload: P }) => void
+>): Transition<P> {
+	return (data, payload) => {
+		const stage = data.stage;
+		if (stage.name !== "assessment") return false;
 		const assessment = stage.assessment;
-		if (!isAssessmentAt(assessment, from)) return null;
-		if (!when(assessment, payload)) return null;
-		return { name: "assessment", assessment: to(assessment, payload) };
+		if (!isAssessmentAt(assessment, from)) return false;
+		if (!when(assessment, payload)) return false;
+		change({ stage, assessment, payload });
+		return true;
 	};
 }
 
 /** A row that moves the application on from one stage to the next. */
-function leaveStage<N extends ApplicationStage["name"], P>({
+function leaveStage<N extends ApplicationStageState["name"], P>({
 	from,
 	when = () => true,
-	to,
-}: Row<N, Extract<ApplicationStage, { name: N }>, ApplicationStage, P>): Transition<P> {
-	return (stage, payload) => {
-		if (!isStage(stage, from)) return null;
-		if (!when(stage, payload)) return null;
-		return to(stage, payload);
+	change,
+}: Row<N, StageNamed<N>, P, (data: ApplicationRunState) => void>): Transition<P> {
+	return (data, payload) => {
+		const stage = data.stage;
+		if (!isStage(stage, from)) return false;
+		if (!when(stage, payload)) return false;
+		change(data);
+		return true;
 	};
 }
 
 /** The first of these rows that fits: for a change that means something different at each status. */
 function firstOf<P>(...rows: readonly Transition<P>[]): Transition<P> {
-	return (stage, payload) =>
-		rows.reduce<ApplicationStage | null>(
-			(found, row) => (found === null ? row(stage, payload) : found),
-			null,
-		);
+	return (data, payload) => rows.some((row) => row(data, payload));
 }
 
 /** A signal that only starts a run: it fits, and there is nothing left for it to change. */
-const keepStage: Transition<unknown> = (stage) => stage;
+const keepStage: Transition<unknown> = () => true;
 
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
@@ -176,37 +200,44 @@ export const ON_SIGNAL: SignalTransitions = {
 	"interview-ended": onInterview({
 		from: "invited",
 		when: (interview, { interviewId }) => interview.id === interviewId,
-		to: (interview, { reason }) => ({
-			status: "settling",
-			id: interview.id,
-			chargeId: interview.chargeId,
-			reason,
-		}),
+		change: ({ stage, interview, payload }) => {
+			stage.interview = {
+				status: "settling",
+				id: interview.id,
+				chargeId: interview.chargeId,
+				reason: payload.reason,
+			};
+		},
 	}),
 	"assessment-assigned": leaveStage({
 		from: "screening",
 		when: (stage) => INTERVIEW_OVER.has(stage.interview.status),
-		to: () => ({ name: "assessment", assessment: { status: "inviting" } }),
+		change: (data) => {
+			data.stage = { name: "assessment", assessment: { status: "inviting" } };
+		},
 	}),
 	"assessment-opened": onAssessment({
 		from: "invited",
 		when: (assessment) => assessment.type === "start",
-		to: (assessment, { openedAt }) => ({
-			...assessment,
-			type: "submit",
-			since: openedAt,
-			reminders: 0,
-			due: false,
-		}),
+		change: ({ assessment, payload }) => {
+			assessment.type = "submit";
+			assessment.since = payload.openedAt;
+			assessment.reminders = 0;
+			assessment.due = false;
+		},
 	}),
 	"assessment-submitted": onAssessment({
 		from: "invited",
-		to: () => ({ status: "holding" }),
+		change: ({ stage }) => {
+			stage.assessment = { status: "holding" };
+		},
 	}),
 	"technical-assigned": leaveStage({
 		from: "assessment",
 		when: (stage) => stage.assessment.status === "evaluated",
-		to: () => ({ name: "technical", interview: { status: "inviting" } }),
+		change: (data) => {
+			data.stage = { name: "technical", interview: { status: "inviting" } };
+		},
 	}),
 };
 
@@ -222,81 +253,116 @@ export const ON_SIGNAL: SignalTransitions = {
 export const ON_STEP: StepTransitions = {
 	screened: leaveStage({
 		from: "analysis",
-		to: () => ({ name: "screening", interview: { status: "inviting" } }),
+		change: (data) => {
+			data.stage = { name: "screening", interview: { status: "inviting" } };
+		},
 	}),
 	"interview-invited": onInterview({
 		from: "inviting",
-		to: (_, { id, chargeId, expiresAt }) => ({ status: "invited", id, chargeId, expiresAt }),
+		change: ({ stage, payload }) => {
+			stage.interview = {
+				status: "invited",
+				id: payload.id,
+				chargeId: payload.chargeId,
+				expiresAt: payload.expiresAt,
+			};
+		},
 	}),
 	"interview-uninvited": onInterview({
 		from: "inviting",
-		to: () => ({ status: "uninvited" }),
+		change: ({ stage }) => {
+			stage.interview = { status: "uninvited" };
+		},
 	}),
 	"interview-unheard": onInterview({
 		from: "cancelling",
-		to: (interview, { reason }) => ({
-			status: "settling",
-			id: interview.id,
-			chargeId: interview.chargeId,
-			reason,
-		}),
+		change: ({ stage, interview, payload }) => {
+			stage.interview = {
+				status: "settling",
+				id: interview.id,
+				chargeId: interview.chargeId,
+				reason: payload.reason,
+			};
+		},
 	}),
 	"interview-closed": firstOf(
 		onInterview({
 			from: "settling",
-			to: (interview) => ({ status: "completed", id: interview.id, reason: interview.reason }),
+			change: ({ stage, interview }) => {
+				stage.interview = { status: "completed", id: interview.id, reason: interview.reason };
+			},
 		}),
 		onInterview({
 			from: "cancelling",
-			to: (interview) => ({ status: "expired", id: interview.id }),
+			change: ({ stage, interview }) => {
+				stage.interview = { status: "expired", id: interview.id };
+			},
 		}),
 	),
 	"deadline-passed": firstOf(
 		onInterview({
 			from: "invited",
-			to: (interview) => ({
-				status: "cancelling",
-				id: interview.id,
-				chargeId: interview.chargeId,
-			}),
+			change: ({ stage, interview }) => {
+				stage.interview = {
+					status: "cancelling",
+					id: interview.id,
+					chargeId: interview.chargeId,
+				};
+			},
 		}),
 		onAssessment({
 			from: "invited",
 			when: (assessment) => !assessment.dormant,
-			to: (assessment) => ({ ...assessment, due: true }),
+			change: ({ assessment }) => {
+				assessment.due = true;
+			},
 		}),
 	),
 	"assessment-invited": onAssessment({
 		from: "inviting",
-		to: (_, { assignedAt }) => ({
-			status: "invited",
-			type: "start",
-			since: assignedAt,
-			reminders: 0,
-			due: false,
-			dormant: false,
-		}),
+		change: ({ stage, payload }) => {
+			stage.assessment = {
+				status: "invited",
+				type: "start",
+				since: payload.assignedAt,
+				reminders: 0,
+				due: false,
+				dormant: false,
+			};
+		},
 	}),
 	"assessment-reminded": onAssessment({
 		from: "invited",
 		when: (assessment, { type }) => assessment.due && assessment.type === type,
-		to: (assessment) => ({ ...assessment, reminders: assessment.reminders + 1, due: false }),
+		change: ({ assessment }) => {
+			assessment.reminders += 1;
+			assessment.due = false;
+		},
 	}),
 	"assessment-lapsed": onAssessment({
 		from: "invited",
 		when: (assessment, { type }) => assessment.due && assessment.type === type,
-		to: (assessment) => ({ ...assessment, due: false, dormant: true }),
+		change: ({ assessment }) => {
+			assessment.due = false;
+			assessment.dormant = true;
+		},
 	}),
 	"assessment-charged": onAssessment({
 		from: "holding",
-		to: (_, { chargeId }) => ({ status: "archiving", chargeId }),
+		change: ({ stage, payload }) => {
+			stage.assessment = { status: "archiving", chargeId: payload.chargeId };
+		},
 	}),
 	"assessment-archived": onAssessment({
 		from: "archiving",
-		to: (assessment) => ({ status: "evaluating", chargeId: assessment.chargeId }),
+		change: ({ stage, assessment }) => {
+			stage.assessment = { status: "evaluating", chargeId: assessment.chargeId };
+		},
 	}),
 	"assessment-evaluated": onAssessment({
 		from: "evaluating",
-		to: () => ({ status: "evaluated" }),
+		change: ({ stage }) => {
+			stage.assessment = { status: "evaluated" };
+		},
 	}),
 };

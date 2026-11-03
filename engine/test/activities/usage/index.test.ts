@@ -1,4 +1,5 @@
 import { application, memoryDb } from "@test/db";
+import { newUsageId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { ModelUsage } from "@xhire/db/schemas";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -16,7 +17,7 @@ describe("recordUsage", () => {
 			await application({ linkedin: null }),
 		);
 		const request: ModelUsage = {
-			id: crypto.randomUUID(),
+			id: newUsageId(),
 			orgId,
 			jobId,
 			applicationId,

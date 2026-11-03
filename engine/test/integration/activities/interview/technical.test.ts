@@ -3,7 +3,7 @@ import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { buildPlan, FILES, LIMITER } from "@test/technical";
-import { storage } from "@xhire/common";
+import { ApplicationIdSchema, InterviewIdSchema, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,7 @@ import { PLAN_FORMAT } from "@/interview/technical/request";
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
 
-const INTERVIEW = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
+const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 /** Where the plan's text, and its first request, are kept, as the workflow names them. */
 const PROMPT = "prompts/0b6f/interviews/7c1e/plan.txt";
@@ -225,7 +225,8 @@ describe("collectTechnicalPlan", () => {
 
 describe("storeTechnicalPlan", () => {
 	it("keeps the plan under the key the workflow names", async () => {
-		const key = storage.plans.plan("0b6f", "7c1e");
+		const application = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+		const key = storage.plans.plan(application, INTERVIEW);
 		const plan = {
 			version: 1,
 			model: "claude-sonnet-5-5",

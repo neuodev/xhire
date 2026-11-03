@@ -1,5 +1,6 @@
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
 import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
+import { newAssessmentId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Assessments } from "@/models/assessments";
@@ -135,7 +136,7 @@ describe("Curated.create and update", () => {
 		const own = await assessments.create({ orgId, createdBy: newUserId(), title: "O", focus: "O" });
 
 		expect(await ours.update(own.id, { title: "Taken" })).toBeNull();
-		expect(await ours.update(crypto.randomUUID(), { title: "Missing" })).toBeNull();
+		expect(await ours.update(newAssessmentId(), { title: "Missing" })).toBeNull();
 		expect(await assessments.get(orgId, own.id)).toMatchObject({ title: "O" });
 	});
 
@@ -217,7 +218,7 @@ describe("Curated.publish and unpublish", () => {
 		});
 
 		expect(await ours.publish(own.id)).toBeNull();
-		expect(await ours.publish(crypto.randomUUID())).toBeNull();
+		expect(await ours.publish(newAssessmentId())).toBeNull();
 	});
 
 	it("takes a published one back to a draft, once", async () => {
