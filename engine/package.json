@@ -8,7 +8,6 @@
 		"dev": "tsx watch src/worker.ts",
 		"dev:promote": "tsx scripts/promote.ts",
 		"evaluate": "tsx scripts/evaluate.ts",
-		"solutions": "tsx scripts/solutions.ts",
 		"start": "node dist/worker.js",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",

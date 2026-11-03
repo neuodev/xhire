@@ -114,6 +114,10 @@
 			"dependsOn": ["build"],
 			"cache": false
 		},
+		"assessments:solutions": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
 		"image:build": {
 			"cache": false,
 			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]
@@ -127,10 +131,6 @@
 			"cache": false
 		},
 		"evaluate": {
-			"dependsOn": ["^build"],
-			"cache": false
-		},
-		"solutions": {
 			"dependsOn": ["^build"],
 			"cache": false
 		}

@@ -1,13 +1,14 @@
 /**
- * Development only: creates an assessment's sample repositories on the signed-in gh account, from
- * solutions/<assessment>/: manifest.json plans each repository, base/ holds the code they share, and
- * overlays/<name>/ what one adds or replaces. A repository holding the same files is left alone, as
- * GitHub limits how many can be created; --force replaces it anyway, for a change to its history.
- * Commits use this machine's git identity. docs/solutions.md lists what each repository tests.
+ * Creates an assessment's sample repositories on the signed-in gh account, from
+ * scripts/solutions/<assessment>/: manifest.json plans each repository, base/ holds the code they
+ * share, and overlays/<name>/ what one adds or replaces. A repository holding the same files is left
+ * alone, as GitHub limits how many can be created; --force replaces it anyway, for a change to its
+ * history. Commits use this machine's git identity. scripts/solutions/README.md lists what each one
+ * tests.
  *
- *   gh auth login -s delete_repo,workflow
- *   pnpm engine solutions -- task-queue
- *   pnpm engine solutions -- task-queue tq-1 tq-3 --force
+ * Usage: gh auth login -s delete_repo,workflow
+ *        pnpm scripts assessments:solutions -- task-queue
+ *        pnpm scripts assessments:solutions -- task-queue tq-1 tq-3 --force
  */
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,6 +18,8 @@ import { setTimeout } from "node:timers/promises";
 import { parseArgs, promisify } from "node:util";
 import { safeAsync } from "@xhire/common";
 import { z } from "zod";
+
+import { ROOT } from "@/lib/root";
 
 /** The wait between requests that create something, in ms, inside GitHub's limit on creating. */
 const PACE_MS = 2_000;
@@ -374,7 +377,7 @@ async function spawn(
 /** Creates the repositories side by side, building each under `root`. */
 async function main(assessment: string, names: string[], root: string): Promise<void> {
 	const account = await gh("api", "user", "--jq", ".login");
-	const source = path.join(import.meta.dirname, "solutions", assessment);
+	const source = path.join(ROOT, "scripts/solutions", assessment);
 	const manifest = ManifestSchema.parse(
 		JSON.parse(await readFile(path.join(source, "manifest.json"), "utf8")),
 	);
@@ -401,7 +404,9 @@ const args = parseArgs({
 });
 const [assessment, ...names] = args.positionals;
 if (assessment === undefined)
-	throw new Error("Usage: pnpm engine solutions -- <assessment> [repository]... [--force]");
+	throw new Error(
+		"Usage: pnpm scripts assessments:solutions -- <assessment> [repository]... [--force]",
+	);
 
 /** Read before anything is deleted, so a machine with no git identity stops here. */
 const env = await identity();

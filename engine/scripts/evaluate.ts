@@ -1,5 +1,5 @@
 /**
- * Development only: evaluates GitHub repositories against solutions/<assessment>/assessment.json
+ * Development only: evaluates GitHub repositories against scripts/solutions/<assessment>/assessment.json
  * with the workflow's own steps, archiving each in the local bucket and asking Clef, and writes what
  * Clef read and answered to tmp/evaluations/<owner>-<name>-<assessment>/, with report.md to read it by.
  *
@@ -46,7 +46,7 @@ const [slug, ...urls] = process.argv.slice(2);
 if (slug === undefined || urls.length === 0)
 	throw new Error("Usage: pnpm engine evaluate -- <assessment> <github repository url>...");
 
-const file = new URL(`solutions/${slug}/assessment.json`, import.meta.url);
+const file = new URL(`../../scripts/solutions/${slug}/assessment.json`, import.meta.url);
 const assessment = AssessmentFileSchema.parse(JSON.parse(await readFile(file, "utf8")));
 
 /** Evaluates one repository, and writes what Clef read and answered to its own folder. */

@@ -9,7 +9,6 @@ export default defineConfig({
 		},
 	},
 	test: {
-		include: ["test/**/*.test.ts"],
 		// Starting the test server (downloaded on the first run) and bundling the workflows
 		// take longer than Vitest's defaults.
 		hookTimeout: 120_000,
