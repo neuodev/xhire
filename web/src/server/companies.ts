@@ -1,7 +1,7 @@
 import "server-only";
 
 import { clerkClient, type Organization, type OrganizationMembership } from "@clerk/nextjs/server";
-import { asOrgId, type OrgId, safeAsync } from "@xhire/common";
+import { asOrgId, asUserId, type OrgId, safeAsync, type UserId } from "@xhire/common";
 import { type Balance, models } from "@xhire/db/worker";
 
 import { type Billing, readBilling } from "@/server/billing";
@@ -35,7 +35,7 @@ export type CompanyPage = { companies: CompanyRow[]; page: number; pages: number
 
 /** Someone in a company, as Clerk knows them; null where their account has none. */
 export type Member = {
-	userId: string;
+	userId: UserId;
 	name: string | null;
 	email: string | null;
 	role: string;
@@ -135,7 +135,7 @@ async function findCompany(orgId: OrgId): Promise<Organization | null> {
 function toMember({ publicUserData, role }: OrganizationMembership): Member | null {
 	if (publicUserData === null || publicUserData === undefined) return null;
 	return {
-		userId: publicUserData.userId,
+		userId: asUserId(publicUserData.userId),
 		name: fullName(publicUserData.firstName, publicUserData.lastName),
 		email: publicUserData.identifier,
 		role,

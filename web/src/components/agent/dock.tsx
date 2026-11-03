@@ -1,6 +1,13 @@
 "use client";
 
-import { matchRoute, newSessionId, route, safePromise } from "@xhire/common";
+import {
+	type JobId,
+	matchRoute,
+	newSessionId,
+	route,
+	type SessionId,
+	safePromise,
+} from "@xhire/common";
 import { Maximize2, Plus, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -54,10 +61,10 @@ const TOGGLE_KEYS: Keys = { letter: "j" };
 const NEW_SESSION_KEYS: Keys = { letter: "o", shift: true };
 
 /** The session the panel holds: what D1 had of it as the panel took it, and whether it started. */
-type Docked = { id: string; initial: AgentRead | null; started: boolean };
+type Docked = { id: SessionId; initial: AgentRead | null; started: boolean };
 
 /** Hears of the jobs the agent's saves touched, by id. */
-type SavesListener = (jobIds: Set<string>) => void;
+type SavesListener = (jobIds: Set<JobId>) => void;
 
 /** What AgentDock holds for the pages under it and its panel. */
 type Dock = {
@@ -66,9 +73,9 @@ type Dock = {
 	/** Opens or closes the panel, or flips it (a function of whether it is open). */
 	setOpen: Dispatch<SetStateAction<boolean>>;
 	/** The job the page shown is about; null on a page about no job. */
-	jobId: string | null;
+	jobId: JobId | null;
 	/** Names the job the page shown is about, or none. */
-	setJobId: (jobId: string | null) => void;
+	setJobId: (jobId: JobId | null) => void;
 	/** The panel's session; null until the panel first opens and finds it. */
 	docked: Docked | null;
 	/** Puts another session in the panel: the one found, or a new one. */
@@ -100,7 +107,7 @@ export function AgentDock({
 	children: ReactNode;
 }) {
 	const [open, setOpen] = useState(initialOpen);
-	const [jobId, setJobId] = useState<string | null>(null);
+	const [jobId, setJobId] = useState<JobId | null>(null);
 	const [docked, setDocked] = useState<Docked | null>(null);
 	const [listeners] = useState(() => new Set<SavesListener>());
 	useToggleShortcut(setOpen);
@@ -145,7 +152,7 @@ function useToggleShortcut(setOpen: Dispatch<SetStateAction<boolean>>): void {
  * it. The panel stays as the recruiter left it: a page never opens it. A new job's page names none
  * until its first save created the job.
  */
-export function useDockedJob(jobId: string | null): void {
+export function useDockedJob(jobId: JobId | null): void {
 	const { setJobId } = useDock();
 	useEffect(() => {
 		setJobId(jobId);
@@ -157,7 +164,7 @@ export function useDockedJob(jobId: string | null): void {
  * Calls `onSaved` with the job's id each time the agent saved something of it, e.g. to show it
  * again. Nothing while there is no job (a new job's page before its first save).
  */
-export function useAgentSaves(jobId: string | null, onSaved: (jobId: string) => void): void {
+export function useAgentSaves(jobId: JobId | null, onSaved: (jobId: JobId) => void): void {
 	const { listeners } = useDock();
 	const latest = useLatest(onSaved);
 	useEffect(() => {
@@ -175,7 +182,7 @@ export function useAgentSaves(jobId: string | null, onSaved: (jobId: string) => 
  * For a job's page rendered on the server (a published job, its applicants): names its job to
  * the agent while shown, and renders the page again when the agent saves the job (closes it).
  */
-export function DockedJob({ jobId }: { jobId: string }) {
+export function DockedJob({ jobId }: { jobId: JobId }) {
 	const router = useRouter();
 	useDockedJob(jobId);
 	useAgentSaves(jobId, () => router.refresh());
@@ -486,7 +493,7 @@ function PanelBody() {
 	if (docked === null) return <PanelLoading />;
 
 	/** Tells every page listening which jobs the agent's saves touched. */
-	function tell(jobIds: Set<string>) {
+	function tell(jobIds: Set<JobId>) {
 		for (const listener of listeners) listener(jobIds);
 	}
 

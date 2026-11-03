@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { route } from "@xhire/common";
+import { type PostId, route } from "@xhire/common";
 import { EyeOff, History, MoreHorizontal, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -35,7 +35,7 @@ export function PostMenu({
 	onHistory,
 	onUnpublished,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	live: LivePost | null;
 	onHistory(): void;
 	onUnpublished(): void;
@@ -122,7 +122,7 @@ function Confirm({
 	onDone,
 	onCancel,
 }: {
-	postId: string;
+	postId: PostId;
 	confirming: Confirming | null;
 	onDone(done: Confirming): void;
 	onCancel(): void;

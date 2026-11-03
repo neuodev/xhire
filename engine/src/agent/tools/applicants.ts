@@ -1,4 +1,10 @@
-import { ApplicationIdSchema, JobIdSchema, type Locale, UserIdSchema } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	JobIdSchema,
+	type Locale,
+	type UserId,
+	UserIdSchema,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { APPLICANT_SORTS, type Applicant, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { z } from "zod";
@@ -49,7 +55,7 @@ async function peopleOf(applicants: readonly Applicant[]): Promise<Map<string, P
 }
 
 /** The person by their user id; NO_ONE once Clerk has deleted them. */
-function personIn(people: Map<string, Person>, userId: string): Person {
+function personIn(people: Map<string, Person>, userId: UserId): Person {
 	const person = people.get(userId);
 	if (person === undefined) return NO_ONE;
 	return person;

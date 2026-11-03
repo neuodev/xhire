@@ -1,6 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import type { SessionId } from "@xhire/common";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -35,7 +36,7 @@ import { type AgentInspection, inspectAgent } from "@/server/agent";
  *   request   that whole request: the system prompt, the tools and the messages
  *   events    every block D1 keeps of the session, in order, each tool result's display too
  */
-export function SessionInspector({ sessionId }: { sessionId: string }) {
+export function SessionInspector({ sessionId }: { sessionId: SessionId }) {
 	if (!isDev()) return null;
 	return <Panel sessionId={sessionId} />;
 }
@@ -46,7 +47,7 @@ type View = "messages" | "request" | "events";
 /** The views, in the order their tabs show. */
 const VIEWS: View[] = ["messages", "request", "events"];
 
-function Panel({ sessionId }: { sessionId: string }) {
+function Panel({ sessionId }: { sessionId: SessionId }) {
 	const t = useTranslations("inspect.session");
 	const [open, setOpen] = useState(false);
 	useCommand({
@@ -81,7 +82,7 @@ function Panel({ sessionId }: { sessionId: string }) {
  * The session, read each time the inspector opens (its content mounts on opening): its views'
  * tabs, then the one picked, the messages to start with.
  */
-function Body({ sessionId }: { sessionId: string }) {
+function Body({ sessionId }: { sessionId: SessionId }) {
 	const [view, setView] = useState<View>("messages");
 	const inspection = useLoaded(sessionId, inspectAgent);
 	return (
@@ -116,7 +117,7 @@ function Loaded({
 }: {
 	inspection: ReturnType<typeof useLoaded<AgentInspection>>;
 	view: View;
-	sessionId: string;
+	sessionId: SessionId;
 }) {
 	const t = useTranslations("inspect");
 	if (inspection.state === "loading") return <ContentSkeleton label={t("loading")} />;

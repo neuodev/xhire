@@ -1,4 +1,4 @@
-import { type Locale, route } from "@xhire/common";
+import { type Locale, type PostId, route } from "@xhire/common";
 import { ArrowLeft, PenLine } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -78,7 +78,7 @@ async function Back() {
  * small button at the end of the row the way back starts, as Linear offers it on a document. It
  * keeps to that row's height, so the page does not move for whoever sees it.
  */
-async function EditPost({ postId }: { postId: string }) {
+async function EditPost({ postId }: { postId: PostId }) {
 	if (!(await readerInManagement())) return null;
 	const t = await getTranslations("blog");
 	return (

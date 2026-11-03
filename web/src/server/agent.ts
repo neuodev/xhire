@@ -88,7 +88,7 @@ export async function agentSessions(after: string | null): Promise<Page<AgentSes
  * (models.agents.resumable), which would open on its error after every reload. Null before their
  * first, or while every session they have ended failing, and the panel starts a new one.
  */
-export async function latestAgentSession(): Promise<{ id: string; read: AgentRead } | null> {
+export async function latestAgentSession(): Promise<{ id: SessionId; read: AgentRead } | null> {
 	const recruiter = await requireRecruiter();
 	const latest = await models.agents.resumable(recruiter);
 	if (latest === null) return null;

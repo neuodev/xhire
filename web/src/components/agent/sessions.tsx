@@ -1,7 +1,7 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
-import { safePromise } from "@xhire/common";
+import { type SessionId, safePromise } from "@xhire/common";
 import type { AgentSession } from "@xhire/db/schemas";
 import { History } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -43,7 +43,7 @@ import { type AgentRead, agentSessions, readAgent } from "@/server/agent";
  */
 
 /** A session picked from the history, with what D1 keeps of it, for the panel to show. */
-export type PickedSession = { id: string; read: AgentRead };
+export type PickedSession = { id: SessionId; read: AgentRead };
 
 /**
  * The history's button and menu. `current` is the panel's session, marked in the list (null

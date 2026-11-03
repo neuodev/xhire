@@ -1,6 +1,6 @@
 "use client";
 
-import { newEventId, safe, safePromise } from "@xhire/common";
+import { type JobId, newEventId, type SessionId, safe, safePromise } from "@xhire/common";
 import type { AgentEvent } from "@xhire/db/schemas";
 import {
 	AgentStreamBatchSchema,
@@ -54,10 +54,10 @@ export function useAgentSession({
 	onStart,
 	onSaved,
 }: {
-	sessionId: string;
+	sessionId: SessionId;
 	initial: AgentRead | null;
-	jobId: string | null;
-	onStart?: (sessionId: string) => void;
+	jobId: JobId | null;
+	onStart?: (sessionId: SessionId) => void;
 	onSaved?: (events: AgentEvent[]) => void;
 }): AgentSession {
 	const path = usePathname();
@@ -141,7 +141,7 @@ function watch({
 	onOpen,
 	onBatch,
 }: {
-	sessionId: string;
+	sessionId: SessionId;
 	onOpen: () => Promise<void>;
 	onBatch: (data: unknown) => void;
 }): () => void {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { safeAsync } from "@xhire/common";
+import { type PostId, type RevisionId, safeAsync } from "@xhire/common";
 import type { PostRevision } from "@xhire/db/schemas";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -34,9 +34,9 @@ export function HistoryDialog({
 	onClose,
 }: {
 	open: boolean;
-	postId: string;
+	postId: PostId;
 	/** The version the blog reads; null while the post is unpublished. */
-	liveId: string | null;
+	liveId: RevisionId | null;
 	/** The team, to name who published each version. */
 	team: TeamMember[];
 	save(): Promise<boolean>;
@@ -89,8 +89,8 @@ function Versions({
 	save,
 	onRestored,
 }: {
-	postId: string;
-	liveId: string | null;
+	postId: PostId;
+	liveId: RevisionId | null;
 	team: TeamMember[];
 	save(): Promise<boolean>;
 	onRestored(form: PostForm): void;
@@ -107,7 +107,7 @@ function Versions({
 	const [failed, setFailed] = useState(false);
 
 	/** Saves what is waiting, then puts the version back into the editor (onRestored). */
-	async function restore(revisionId: string) {
+	async function restore(revisionId: RevisionId) {
 		/** Restoring from the yes, and the last failure cleared, as this try starts afresh. */
 		setRestoring(true);
 		setFailed(false);
@@ -160,7 +160,7 @@ function Versions({
 }
 
 /** The post's versions, read when the history opens; "failed" when they could not be. */
-function useVersions(postId: string): PostRevision[] | "loading" | "failed" {
+function useVersions(postId: PostId): PostRevision[] | "loading" | "failed" {
 	const [versions, setVersions] = useState<PostRevision[] | "loading" | "failed">("loading");
 
 	/**

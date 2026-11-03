@@ -4,7 +4,7 @@
  * its size, and the key it is stored under in xhire-assets; how one is written into a post; and
  * how the library of every one uploaded is searched.
  */
-import { searchable, storage } from "@xhire/common";
+import { type PostId, searchable, storage } from "@xhire/common";
 
 /**
  * The image types a post takes, and each one's extension in its key. SVG is ours to trust: only
@@ -60,10 +60,18 @@ export const BLOG_ASSETS = storage.blog.folder;
  * overwritten and its address can be cached for good. Throws for a type imageProblem refuses.
  *   (post "3f9a…", "image/png") → "blog/3f9a…/8c2e4d6f-….png"
  */
-export function imageKey({ postId, type }: { postId: string; type: string }): string {
+export function imageKey({ postId, type }: { postId: PostId; type: string }): string {
+	return imageKeyIn(postId, type);
+}
+
+/**
+ * A new image's key in this folder of the blog's, which an image no post names yet goes in too.
+ *   ("media", "image/png") → "blog/media/8c2e4d6f-….png"
+ */
+export function imageKeyIn(folder: string, type: string): string {
 	const extension = IMAGE_TYPES[type];
 	if (extension === undefined) throw new Error(`${type} is not an image type a post takes`);
-	return storage.blog.image(postId, `${crypto.randomUUID()}.${extension}`);
+	return storage.blog.image(folder, `${crypto.randomUUID()}.${extension}`);
 }
 
 /** An image in the library: its key in xhire-assets, its name, and when it was uploaded (ms). */

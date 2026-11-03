@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALES, type Locale, route, safeAsync } from "@xhire/common";
+import { LOCALES, type Locale, type PostId, route, safeAsync } from "@xhire/common";
 import {
 	MAX_DESCRIPTION_LENGTH,
 	MAX_TAGS,
@@ -58,7 +58,7 @@ type Editing = {
 	/** Opens another language the post is written in. */
 	setLocale(locale: Locale): void;
 	/** Null on the new post page until its first save created the post. */
-	postId: string | null;
+	postId: PostId | null;
 	/** Sets the language's text fields given, leaving the rest. */
 	setText(change: Partial<PostText>): void;
 	/** The blog's other posts, titled in the language being edited, for the @ menu to link to. */
@@ -98,7 +98,7 @@ export function PostEditor({
 	others,
 	team,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	initial: PostForm;
 	/** What the public reads of the post; null while it is unpublished. */
 	live: LivePost | null;
@@ -151,14 +151,14 @@ function Editor({
 	onLive,
 	onRestored,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	initial: PostForm;
 	live: LivePost | null;
 	tags: Record<Locale, string[]>;
 	others: PostSummary[];
 	team: TeamMember[];
 	/** The new post page's first save made the post, with this id. */
-	onCreated(id: string): void;
+	onCreated(id: PostId): void;
 	/** What the public reads changed: published, scheduled, or unpublished (null). */
 	onLive(live: LivePost | null): void;
 	/** A version was restored: the editor opens afresh on the post as it now is. */
@@ -311,7 +311,7 @@ function ownSlugAtOpen({
 	live,
 	initial,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	live: LivePost | null;
 	initial: PostForm;
 }): boolean {
@@ -390,7 +390,7 @@ const PROPERTIES_COLUMN =
 function History({
 	postId,
 	...props
-}: Omit<Parameters<typeof HistoryDialog>[0], "postId"> & { postId: string | null }) {
+}: Omit<Parameters<typeof HistoryDialog>[0], "postId"> & { postId: PostId | null }) {
 	if (postId === null) return null;
 	return <HistoryDialog postId={postId} {...props} />;
 }
@@ -943,11 +943,11 @@ function suggestSlug(form: PostForm, fallback: string): string {
 /** The post being edited, and how the form saves to it. */
 type DraftPost = {
 	/** Null on the new post page until its first save created the post. */
-	id: string | null;
+	id: PostId | null;
 	/** Saves the form; "taken" when another post has its address, and nothing was saved. */
 	save(values: PostForm): Promise<"taken" | null>;
 	/** The post's id once the saves under way are done; null while there is no post yet. */
-	savedId(): Promise<string | null>;
+	savedId(): Promise<PostId | null>;
 };
 
 /**
@@ -961,10 +961,10 @@ function useDraftPost({
 	initial,
 	onCreated,
 }: {
-	postId: string | null;
+	postId: PostId | null;
 	initial: PostForm;
 	/** The first save made the post, with this id. */
-	onCreated(id: string): void;
+	onCreated(id: PostId): void;
 }): DraftPost {
 	/** The post's id as the editor shows it: null on the new post page until it is made. */
 	const [shown, setShown] = useState(postId);
@@ -974,7 +974,7 @@ function useDraftPost({
 	 * first save starts one.
 	 *   a saved post "p_123" → Promise of "p_123";  the new post page → null
 	 */
-	const creation = useRef<Promise<string | "taken"> | null>(
+	const creation = useRef<Promise<PostId | "taken"> | null>(
 		postId === null ? null : Promise.resolve(postId),
 	);
 
@@ -983,7 +983,7 @@ function useDraftPost({
 	 * it, and the page moves to its address.
 	 *   the new post page's first save → createPost → "p_123", the page at /admin/blog/p_123
 	 */
-	async function idFor(values: PostForm): Promise<string | "taken"> {
+	async function idFor(values: PostForm): Promise<PostId | "taken"> {
 		const pending = creation.current;
 		if (pending !== null) return pending;
 		const creating = startCreating(values);
@@ -1010,7 +1010,7 @@ function useDraftPost({
 	async function save(values: PostForm): Promise<"taken" | null> {
 		if (creation.current === null && isUntouched(values, initial)) return null;
 		const id = await idFor(values);
-		if (id === "taken") return id;
+		if (id === "taken") return "taken";
 		return savePost({ id, form: values });
 	}
 
@@ -1018,7 +1018,7 @@ function useDraftPost({
 	 * The post's id once its creation is done: none before the first save, or when the address it
 	 * was made at was taken.
 	 */
-	async function savedId(): Promise<string | null> {
+	async function savedId(): Promise<PostId | null> {
 		const pending = creation.current;
 		if (pending === null) return null;
 		const id = await pending;
@@ -1034,7 +1034,7 @@ function useDraftPost({
  * language's title and description; its id, or "taken" when another post has the address.
  *   { slug: "hiring-in-egypt", texts: { en: { title: "Hiring in Egypt", … } } } → "p_123"
  */
-function startCreating(values: PostForm): Promise<string | "taken"> {
+function startCreating(values: PostForm): Promise<PostId | "taken"> {
 	const locale = firstLocale(values);
 	const { title, description } = textOf(values, locale);
 	return createPost({ form: { slug: values.slug, locale, title, description } }).then((answer) =>

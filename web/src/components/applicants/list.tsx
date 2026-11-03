@@ -13,7 +13,7 @@
  *   ◉  Omar Khaled    Maadi, Cairo · 2 yrs                     12K EGP/month       21 Oct
  */
 
-import { route, searchable } from "@xhire/common";
+import { type JobId, route, searchable } from "@xhire/common";
 import { type Applicant, type ApplicantSort, locationLabel } from "@xhire/db/schemas";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -44,7 +44,7 @@ export type ApplicantRow = Applicant & { person: Person | null };
 
 /** The job the applicants applied to, as its tabs need it. */
 type Job = {
-	id: string;
+	id: JobId;
 	/** Whether it has an assessment, which gets a tab of its own. */
 	assessment: boolean;
 	/** Whether it has a technical question, which gets a tab of its own. */
@@ -139,7 +139,7 @@ function matches(person: Person | null, query: string): boolean {
 }
 
 /** The applicants the search leaves; a line saying none match it. */
-function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; query: string }) {
+function Rows({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; query: string }) {
 	const t = useTranslations("applicants");
 	if (rows.length === 0) return <ListNone text={t("noMatch", { query })} />;
 	return (
@@ -157,7 +157,7 @@ function Rows({ jobId, rows, query }: { jobId: string; rows: ApplicantRow[]; que
  * sm up), and the day they applied.
  *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   [Inactive]   20K–30K EGP/month   24 Oct
  */
-function ApplicantItem({ jobId, row }: { jobId: string; row: ApplicantRow }) {
+function ApplicantItem({ jobId, row }: { jobId: JobId; row: ApplicantRow }) {
 	return (
 		<li>
 			<Link

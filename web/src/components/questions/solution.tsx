@@ -1,5 +1,6 @@
 "use client";
 
+import type { QuestionId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -24,7 +25,7 @@ export function QuestionSolution({
 	language: opened,
 	initial,
 }: {
-	questionId: string;
+	questionId: QuestionId;
 	language: string;
 	initial?: Solution | null;
 }) {

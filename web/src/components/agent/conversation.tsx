@@ -1,5 +1,6 @@
 "use client";
 
+import type { JobId, SessionId } from "@xhire/common";
 import type { AgentEvent } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
@@ -43,10 +44,10 @@ export function Conversation({
 	empty,
 	look = "page",
 }: {
-	sessionId: string;
+	sessionId: SessionId;
 	initial: AgentRead | null;
-	jobId: string | null;
-	onStart?: (sessionId: string) => void;
+	jobId: JobId | null;
+	onStart?: (sessionId: SessionId) => void;
 	onSaved?: (events: AgentEvent[]) => void;
 	empty?: ReactNode;
 	look?: ConversationLook;

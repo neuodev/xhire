@@ -5,7 +5,7 @@
  * in place (CvLink).
  */
 
-import { route } from "@xhire/common";
+import { type CvId, route } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { FileText, Upload } from "lucide-react";
@@ -149,7 +149,7 @@ const link = "truncate hover:underline focus-visible:outline-2 focus-visible:out
  * apply form or an application. Opens the CVs a candidate removed from their list too, since an
  * application may still name one. A download is saved under its name.
  */
-export function CvLink({ id, name, className }: { id: string; name: string; className?: string }) {
+export function CvLink({ id, name, className }: { id: CvId; name: string; className?: string }) {
 	return (
 		<CvOpener
 			cv={{ src: route("cCv", { id }), name }}

@@ -1,4 +1,4 @@
-import { LOCALES, type Locale } from "@xhire/common";
+import { LOCALES, type Locale, type RevisionId } from "@xhire/common";
 import {
 	MAX_DESCRIPTION_LENGTH,
 	MAX_SLUG_LENGTH,
@@ -75,7 +75,7 @@ export type LivePost = {
 	/** When it is public from, in ms since the epoch; later than now while it is scheduled. */
 	publishAt: number;
 	/** The published version the public reads. */
-	revisionId: string;
+	revisionId: RevisionId;
 };
 
 /**
