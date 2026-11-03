@@ -28,6 +28,7 @@ export class EngineContainer extends Container<Env> {
 		await this.start({
 			envVars: {
 				TEMPORAL_ADDRESS: this.env.TEMPORAL_ADDRESS,
+				TEMPORAL_HTTP_URL: this.env.TEMPORAL_HTTP_URL,
 				TEMPORAL_API_KEY: this.env.TEMPORAL_API_KEY,
 				CLOUDFLARE_ACCOUNT_ID: this.env.CLOUDFLARE_ACCOUNT_ID,
 				D1_DATABASE_ID: this.env.D1_DATABASE_ID,

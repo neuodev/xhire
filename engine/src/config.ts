@@ -15,26 +15,34 @@ if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
  * need (an API token) never stops the worker from starting, nor a test that does not use it.
  */
 export const config = {
-	temporal: once(() =>
-		z
-			.strictObject({
-				address: z.string().min(1),
-				// A JWT from scripts/src/temporal-token.ts; the server rejects every call without
-				// one.
-				apiKey: z.string().min(1),
-				// On unless "false": production reaches Temporal through TLS, the local stack is
-				// plaintext.
-				tls: z
-					.enum(["true", "false"])
-					.default("true")
-					.transform((value) => value === "true"),
-			})
-			.parse({
-				address: process.env.TEMPORAL_ADDRESS,
-				apiKey: process.env.TEMPORAL_API_KEY,
-				tls: process.env.TEMPORAL_TLS,
-			}),
-	),
+	/** Temporal, reached two ways: each parsed on its own, so the worker starts without `http`. */
+	temporal: {
+		/** The server's gRPC API, which the worker polls. */
+		grpc: once(() =>
+			z
+				.strictObject({
+					address: z.string().min(1),
+					/** A JWT from scripts/src/temporal-token.ts; the server rejects every call without one. */
+					apiKey: z.string().min(1),
+					/** On unless "false": production reaches Temporal through TLS, the local stack is plaintext. */
+					tls: z
+						.enum(["true", "false"])
+						.default("true")
+						.transform((value) => value === "true"),
+				})
+				.parse({
+					address: process.env.TEMPORAL_ADDRESS,
+					apiKey: process.env.TEMPORAL_API_KEY,
+					tls: process.env.TEMPORAL_TLS,
+				}),
+		),
+		/** The server's HTTP API, as web and the agents reach it, for a workflow signalling another. */
+		http: once(() =>
+			z
+				.strictObject({ url: z.url({ protocol: /^https?$/ }), apiKey: z.string().min(1) })
+				.parse({ url: process.env.TEMPORAL_HTTP_URL, apiKey: process.env.TEMPORAL_API_KEY }),
+		),
+	},
 
 	/**
 	 * Cloudflare's REST API: Workers AI (Clef), Email Sending and, in production, D1. The token

@@ -11,6 +11,8 @@ export interface Env {
 	WORKER_CONTROLLER_TOKEN: string;
 
 	TEMPORAL_ADDRESS: string;
+	/** Temporal's HTTP API, for the job workflow starting its applications'. */
+	TEMPORAL_HTTP_URL: string;
 	/**
 	 * JWT the engine presents to Temporal (scripts/src/temporal-token.ts). Set with
 	 * `wrangler secret put`.

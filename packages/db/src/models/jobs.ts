@@ -20,6 +20,8 @@ import {
 	type Draft,
 	type Job,
 	type JobDetails,
+	type JobFullState,
+	JobFullStateSchema,
 	type JobPage,
 	type JobPatch,
 	JobSchema,
@@ -250,6 +252,25 @@ export class Jobs {
 			.where("id", "=", z.uuid().parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : JobSchema.parse(row);
+	}
+
+	/**
+	 * Used only to rebuild the job workflow's Temporal state: a run started with no state handed on
+	 * (the last one was terminated) reads this and picks up from where that one was. One query, so a
+	 * restart costs one read and sees one moment. Null for an unknown id.
+	 */
+	async getFullState(id: string): Promise<JobFullState | null> {
+		const row = await db
+			.selectFrom("jobs")
+			.select(
+				sql<string>`(
+					select json_group_array(applications.id)
+					from applications where applications.job_id = jobs.id
+				)`.as("applicationIds"),
+			)
+			.where("id", "=", z.uuid().parse(id))
+			.executeTakeFirst();
+		return row === undefined ? null : JobFullStateSchema.parse(row);
 	}
 
 	/**
