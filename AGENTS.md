@@ -162,7 +162,9 @@ workspace needs its own entry in the root `package.json` scripts.
   that only reads a value (`isIdle(phase)`, `result.errored()`) may stay inline.
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the
   missing case explicitly, or return `null` and let the caller decide.
-- Use `safe` / `safeAsync` from `@xhire/common` instead of ad-hoc `try`/`catch`.
+- Use `safe` / `safeAsync` / `safePromise` from `@xhire/common` instead of ad-hoc `try`/`catch`. One
+  call that already returns a promise is `safePromise(save(row))`, never `safeAsync(() => save(row))`;
+  `safeAsync` is for a block of several statements, or a function handed in as a value.
 - Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and
   derive the type from it (`z.infer<typeof Schema>`), not the other way round.
 - An id is never a plain `string`: each kind has a branded schema in `packages/common/src/ids.ts`
