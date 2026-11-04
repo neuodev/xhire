@@ -7,6 +7,7 @@
  *   pnpm engine evaluate -- task-queue https://github.com/galal/{one,two}
  */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { newApplicationId } from "@xhire/common";
 import { AssessmentFileSchema, GITHUB_REPOSITORY } from "@xhire/db/node";
 
 import { archiveBundle, archiveItems, judgeSubmission, readArchive } from "@/activities/assessment";
@@ -63,7 +64,7 @@ async function evaluate(url: string): Promise<void> {
 	const json = (value: unknown) => JSON.stringify(value, null, JSON_INDENT);
 
 	/** A fresh id on every run, so a repository emptied since the last one finds no old archive. */
-	const applicationId = crypto.randomUUID();
+	const applicationId = newApplicationId();
 
 	/**
 	 * A repository that cannot be cloned reads as unreadable, as in the workflow. A failure to list
