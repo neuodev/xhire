@@ -55,7 +55,8 @@ Written at the session's start, every 30 seconds (default) while it lasts, and o
 - **The time talked:** `seen_at − opened_at`, below. A crash loses at most the last 30 seconds of it.
 - **The transcripts, in order.** Each call's file is named for its room's sid, and they hold no
   timestamps, as `session.history.toJSON()` leaves them out by default. The archive should keep them.
-- **Why a call ended,** to debug from: `participant_disconnected`, `error`, `job_shutdown`, or none.
+- **Why a call ended,** to debug from: `participant-disconnected`, `error`, `job-shutdown`,
+  `user-initiated`, or none.
 
 ## Time across sessions
 

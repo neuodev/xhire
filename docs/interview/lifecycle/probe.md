@@ -10,7 +10,7 @@ the interview is over, so a LiveKit outage can never hold up an interview that h
 | Source | What it gives | How |
 | --- | --- | --- |
 | D1 | Status, end reason, `joined_at`, `rejoined_at`, `started_at`, `left_at`, `expires_at`; must questions left; the interview's sessions | One read |
-| LiveKit | The room: empty, occupied (candidate? agent? opened when?), or unknown | `listRooms([id])`, then `listParticipants(id)`, counting `STANDARD` and `AGENT` kinds, so Egress is ignored |
+| LiveKit | The room: empty, occupied or unknown | `listRooms([id])`, then `listParticipants(id)`, counting `STANDARD` and `AGENT` kinds, so Egress is ignored |
 
 **A LiveKit failure is retried like any other.** The read throws, and Temporal tries again, as for D1: 5
 attempts, waiting 1 + 2 + 4 + 8 = 15 s. Only when those run out is the room `unknown` (row 3), and the next
@@ -25,23 +25,28 @@ The engine has no LiveKit access yet: it needs `livekit-server-sdk`, its config,
 
 **The engine never touches a call.** It only reads the room: ending a call is the agent's alone. A room
 still occupied at 22 minutes for screening (15 + 2 + 5) or 67 for technical (60 + 2 + 5), both default, logs
-an error for a person, and the probe goes on looking.
+an error for a person, and the probe goes on looking. Those minutes are the longer of the time talked and the
+time since the last connect, as an agent that died stops counting the first.
 
 First match wins. "Time used up" is the limit: 15 or 60 minutes talked across all sessions.
 
 | # | Evidence | Does | Then looks again |
 | --- | --- | --- | --- |
-| 1 | D1 says `completed` | Ends with the row's reason, whatever the room says | Never |
-| 2 | Room occupied | Nothing: never remind or close a live call | +5 min (default) |
+| 1 | D1 says `completed` or `dormant` | Closes as D1 says, whatever the room says | Never |
+| 2 | Room occupied, or connected under 2 minutes ago (default) | Nothing: never remind or close a live call | +5 min (default) |
 | 3 | Room unknown, for under 6 hours (default) | Nothing | +5 min |
-| 4 | Must questions all finished, room empty | Ends `covered`: the agent never said so | Never |
+| 4 | `started_at` set, must questions all finished, room empty | Ends `covered`: the agent never said so | Never |
 | 5 | `started_at` set, time used up, room empty | Ends `out-of-time` | Never |
 | 6 | Past `expires_at`, `started_at` set, room empty | Ends `candidate-left` | Never |
 | 7 | Past `expires_at`, `started_at` null, room empty | `cancelling`: dormant | Never |
 | 8 | `started_at` set, room empty, `left_at` not set | Writes `left_at` | Next due |
-| 9 | `started_at` set, room empty, follow-up due | `reminding`, type `resume` | Next due |
-| 10 | `started_at` null, room empty, reminder due | `reminding`, type `start` | Next due |
+| 9 | `started_at` set, room empty, follow-up due | Emails it, type `resume` | Next due |
+| 10 | `started_at` null, room empty, reminder due | Emails it, type `start` | Next due |
 | 11 | Otherwise | Nothing | Next due |
+
+**Just connected counts as a call.** Web hints the engine as it hands out the token, so the look that
+follows finds the room empty until the candidate gets there. Without row 2's 2 minutes, it would write
+`left_at` for someone arriving, and start their follow-ups.
 
 **Next due** is the earliest of the next reminder or follow-up, `expires_at`, and, while a join is recent,
 the first look: the latest of `joined_at` and `rejoined_at`, + minutes + 2 + 3, so 20 for screening and
