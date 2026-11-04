@@ -280,10 +280,10 @@ export async function endInterview(ended: {
 }
 
 /**
- * The interview's time to join ran out: expired, unless the agent ended it first, which the run may
+ * The interview's time to join ran out: dormant, unless the agent ended it first, which the run may
  * never have heard, as its signal can fail for good. Gives why the agent ended it; null when it
- * expired, or is gone:
- *   invited                → expired, null
+ * went dormant, or is gone:
+ *   invited                → dormant, null
  *   completed, out-of-time → stays completed, "out-of-time"
  */
 export async function expireInterview(expired: {
@@ -292,9 +292,9 @@ export async function expireInterview(expired: {
 	/** When it ran out, in ms since the epoch: the workflow's clock. */
 	endedAt: number;
 }): Promise<InterviewEndReason | null> {
-	await models.interviews.expire(expired);
+	await models.interviews.markDormant(expired);
 
-	/** Read back, as expiring leaves an interview the agent ended as it was. */
+	/** Read back, as going dormant leaves an interview the agent ended as it was. */
 	const interview = await models.interviews.get(expired.id);
 	if (interview === null) return null;
 	return interview.endReason;

@@ -12,7 +12,12 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
 import { Interviews } from "@/models/interviews";
-import { MAX_CODE_LENGTH, type NewInterview } from "@/schemas/interviews";
+import {
+	CALL_HOLD_MS,
+	MAX_CODE_LENGTH,
+	type NewInterview,
+	START_GRACE_MS,
+} from "@/schemas/interviews";
 
 /** The model under test. */
 const interviews = new Interviews();
@@ -82,7 +87,7 @@ function questionAt(
 
 /** Where the call stands with the interview's question: its status, moments and what was heard. */
 async function statusOf(interviewId: InterviewId, questionId: InterviewQuestionId) {
-	const sections = await interviews.sections(interviewId);
+	const sections = await interviews.readSections(interviewId);
 	const question = sections
 		.flatMap(({ questions }) => questions)
 		.find(({ id }) => id === questionId);
@@ -107,19 +112,19 @@ const TARGET = { language: "python", code: "def two_sum(nums, target):" } as con
 
 /** The interview's snapshots as code and time. */
 async function snapshotsOf(interviewId: InterviewId) {
-	const snapshots = await interviews.snapshots(interviewId);
+	const snapshots = await interviews.readSnapshots(interviewId);
 	return snapshots.map(({ code, takenAt }) => ({ code, takenAt }));
 }
 
 describe("Interviews' code", () => {
 	it("saves the code, keeping the newest save, and has none before", async () => {
 		const interviewId = await technical();
-		expect(await interviews.code(interviewId)).toBeNull();
+		expect(await interviews.readCode(interviewId)).toBeNull();
 
 		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 2 });
 		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
 
-		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 2 });
+		expect(await interviews.readCode(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 2 });
 	});
 
 	it("keeps each language's code, the one saved last open", async () => {
@@ -129,15 +134,15 @@ describe("Interviews' code", () => {
 		await interviews.saveCode({ interviewId, ...TWO_SUM, savedAt: 1 });
 		await interviews.saveCode({ interviewId, ...go, savedAt: 2 });
 
-		expect(await interviews.codes(interviewId)).toEqual([
+		expect(await interviews.readCodes(interviewId)).toEqual([
 			{ interviewId, ...go, savedAt: 2 },
 			{ interviewId, ...TWO_SUM, savedAt: 1 },
 		]);
-		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...go, savedAt: 2 });
+		expect(await interviews.readCode(interviewId)).toEqual({ interviewId, ...go, savedAt: 2 });
 
 		await interviews.saveCode({ interviewId, ...TARGET, savedAt: 3 });
 
-		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 3 });
+		expect(await interviews.readCode(interviewId)).toEqual({ interviewId, ...TARGET, savedAt: 3 });
 	});
 
 	it("takes code in SQL, which the tables leave to CodeSchema", async () => {
@@ -146,8 +151,8 @@ describe("Interviews' code", () => {
 
 		await interviews.addSnapshot({ interviewId, ...sql, takenAt: 40 });
 
-		expect(await interviews.snapshots(interviewId)).toMatchObject([{ ...sql, takenAt: 40 }]);
-		expect(await interviews.code(interviewId)).toEqual({ interviewId, ...sql, savedAt: 40 });
+		expect(await interviews.readSnapshots(interviewId)).toMatchObject([{ ...sql, takenAt: 40 }]);
+		expect(await interviews.readCode(interviewId)).toEqual({ interviewId, ...sql, savedAt: 40 });
 	});
 
 	it("keeps a snapshot each time, and the latest as the saved code", async () => {
@@ -164,7 +169,7 @@ describe("Interviews' code", () => {
 			{ code: TARGET.code, takenAt: 50 },
 			{ code: TARGET.code, takenAt: 60 },
 		]);
-		expect(await interviews.code(interviewId)).toEqual({
+		expect(await interviews.readCode(interviewId)).toEqual({
 			interviewId,
 			...TARGET,
 			language: "ruby",
@@ -183,7 +188,7 @@ describe("Interviews' code", () => {
 			{ code: TWO_SUM.code, takenAt: 10 },
 			{ code: TWO_SUM.code, takenAt: 40 },
 		]);
-		expect(await interviews.code(interviewId)).toMatchObject({ ...TARGET, savedAt: 50 });
+		expect(await interviews.readCode(interviewId)).toMatchObject({ ...TARGET, savedAt: 50 });
 	});
 
 	it("keeps each interview's snapshots apart", async () => {
@@ -201,15 +206,15 @@ describe("Interviews' code", () => {
 		const long = { language: "python", code: "x".repeat(MAX_CODE_LENGTH + 1) } as const;
 
 		await expect(interviews.saveCode({ interviewId, ...long, savedAt: 1 })).rejects.toThrow();
-		expect(await interviews.code(interviewId)).toBeNull();
+		expect(await interviews.readCode(interviewId)).toBeNull();
 	});
 
 	it("keeps no snapshot, nor code, for an interview it does not hold", async () => {
 		const interviewId = newInterviewId();
 
 		await expect(interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 1 })).rejects.toThrow();
-		expect(await interviews.snapshots(interviewId)).toEqual([]);
-		expect(await interviews.code(interviewId)).toBeNull();
+		expect(await interviews.readSnapshots(interviewId)).toEqual([]);
+		expect(await interviews.readCode(interviewId)).toBeNull();
 	});
 });
 
@@ -224,21 +229,25 @@ describe("Interviews", () => {
 		expect(await interviews.get(interview.id)).toEqual({
 			...interview,
 			status: "invited",
+			openedAt: null,
+			joinedAt: null,
+			rejoinedAt: null,
 			startedAt: null,
+			leftAt: null,
 			endedAt: null,
 			endReason: null,
 		});
-		expect(await interviews.sections(interview.id)).toHaveLength(2);
+		expect(await interviews.readSections(interview.id)).toHaveLength(2);
 	});
 
 	it("writes the plan's sections and their questions, in order, every question pending", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 
 		await interviews.invite(interview);
 
 		const pending = { status: "pending", startedAt: null, endedAt: null, recap: null, heard: null };
-		expect(await interviews.sections(interview.id)).toEqual(
+		expect(await interviews.readSections(interview.id)).toEqual(
 			interview.sections.map(({ questions, ...section }) => ({
 				...section,
 				interviewId: interview.id,
@@ -248,8 +257,8 @@ describe("Interviews", () => {
 	});
 
 	it("keeps the lines a question shows and what they really do, for the technical interview", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		const shown = {
 			...question(0, "What happens to the tokens after an hour?"),
 			code: { path: "src/limiter.ts", from: 1, to: 3 },
@@ -260,13 +269,13 @@ describe("Interviews", () => {
 
 		await interviews.invite({ ...interview, sections: [{ ...first, questions: [shown] }] });
 
-		const [read] = await interviews.sections(interview.id);
+		const [read] = await interviews.readSections(interview.id);
 		expect(read?.questions.at(0)).toMatchObject({ code: shown.code, truth: shown.truth });
 	});
 
 	it("fails to read a question whose lines are not the shape a question shows", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 
 		await db
@@ -275,12 +284,12 @@ describe("Interviews", () => {
 			.where("id", "=", questionAt(interview, 0, 0))
 			.execute();
 
-		await expect(interviews.sections(interview.id)).rejects.toThrow();
+		await expect(interviews.readSections(interview.id)).rejects.toThrow();
 	});
 
 	it("fails to read a question whose follow-ups are not JSON", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 
 		await db
@@ -289,7 +298,7 @@ describe("Interviews", () => {
 			.where("id", "=", questionAt(interview, 0, 0))
 			.execute();
 
-		await expect(interviews.sections(interview.id)).rejects.toThrow("json");
+		await expect(interviews.readSections(interview.id)).rejects.toThrow("json");
 	});
 
 	it("invites to one interview of each kind per application, writing nothing of a second", async () => {
@@ -299,7 +308,7 @@ describe("Interviews", () => {
 
 		await expect(interviews.invite(second)).rejects.toThrow();
 
-		expect(await interviews.sections(second.id)).toEqual([]);
+		expect(await interviews.readSections(second.id)).toEqual([]);
 		await interviews.invite({ ...invitation(applicationId), kind: "technical" });
 	});
 
@@ -310,7 +319,7 @@ describe("Interviews", () => {
 		await interviews.invite(interview);
 
 		expect(await interviews.get(interview.id)).toMatchObject({ status: "invited" });
-		expect(await interviews.sections(interview.id)).toEqual([]);
+		expect(await interviews.readSections(interview.id)).toEqual([]);
 	});
 
 	it("ends an invited interview with the agent's reason, once", async () => {
@@ -328,15 +337,15 @@ describe("Interviews", () => {
 		});
 	});
 
-	it("expires an invited interview, but never one already completed", async () => {
-		const { applicationId } = await application();
-		const expiring = invitation(applicationId);
-		await interviews.invite(expiring);
+	it("marks an invited interview dormant, but never one already completed", async () => {
+		const applied = await application();
+		const lapsing = invitation(applied.applicationId);
+		await interviews.invite(lapsing);
 
-		await interviews.expire({ id: expiring.id, endedAt: WEEK_MS });
+		await interviews.markDormant({ id: lapsing.id, endedAt: WEEK_MS });
 
-		expect(await interviews.get(expiring.id)).toMatchObject({
-			status: "expired",
+		expect(await interviews.get(lapsing.id)).toMatchObject({
+			status: "dormant",
 			endedAt: WEEK_MS,
 			endReason: null,
 		});
@@ -345,48 +354,307 @@ describe("Interviews", () => {
 		const completed = invitation(other.applicationId);
 		await interviews.invite(completed);
 		await interviews.end({ id: completed.id, reason: "covered", endedAt: HOUR_MS });
-		await interviews.expire({ id: completed.id, endedAt: WEEK_MS });
-		await interviews.end({ id: expiring.id, reason: "covered", endedAt: WEEK_MS });
+		await interviews.markDormant({ id: completed.id, endedAt: WEEK_MS });
+		await interviews.end({ id: lapsing.id, reason: "covered", endedAt: WEEK_MS });
 
 		expect(await interviews.get(completed.id)).toMatchObject({ status: "completed" });
-		expect(await interviews.get(expiring.id)).toMatchObject({ status: "expired" });
+		expect(await interviews.get(lapsing.id)).toMatchObject({ status: "dormant" });
 	});
 
-	it("starts an invited interview at the candidate's first join, and keeps that moment", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+	it("keeps the first time the page was opened, of an invited interview only", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 
-		await interviews.start({ id: interview.id, startedAt: HOUR_MS });
-		await interviews.start({ id: interview.id, startedAt: 2 * HOUR_MS });
+		await interviews.markOpened({ id: interview.id, openedAt: HOUR_MS });
+		await interviews.markOpened({ id: interview.id, openedAt: 2 * HOUR_MS });
 
-		expect(await interviews.get(interview.id)).toMatchObject({ startedAt: HOUR_MS });
+		expect(await interviews.get(interview.id)).toMatchObject({ openedAt: HOUR_MS });
 
 		const other = await application();
-		const expired = invitation(other.applicationId);
-		await interviews.invite(expired);
-		await interviews.expire({ id: expired.id, endedAt: WEEK_MS });
-		await interviews.start({ id: expired.id, startedAt: WEEK_MS });
-		expect(await interviews.get(expired.id)).toMatchObject({ startedAt: null });
+		const dormant = invitation(other.applicationId);
+		await interviews.invite(dormant);
+		await interviews.markDormant({ id: dormant.id, endedAt: WEEK_MS });
+		await interviews.markOpened({ id: dormant.id, openedAt: WEEK_MS });
+
+		expect(await interviews.get(dormant.id)).toMatchObject({ openedAt: null });
+	});
+
+	it("joins, keeping the first connect and the latest one, and clearing that they left", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		expect(await interviews.join({ id: interview.id, now: HOUR_MS })).toBe(true);
+		expect(await interviews.get(interview.id)).toMatchObject({
+			joinedAt: HOUR_MS,
+			rejoinedAt: null,
+		});
+
+		await db
+			.updateTable("interviews")
+			.set({ leftAt: 2 * HOUR_MS })
+			.where("id", "=", interview.id)
+			.execute();
+
+		expect(await interviews.join({ id: interview.id, now: 3 * HOUR_MS })).toBe(true);
+		expect(await interviews.get(interview.id)).toMatchObject({
+			joinedAt: HOUR_MS,
+			rejoinedAt: 3 * HOUR_MS,
+			leftAt: null,
+		});
+	});
+
+	it("holds the invitation open for the call, and never shortens it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		await interviews.join({ id: interview.id, now: HOUR_MS });
+		expect(await interviews.get(interview.id)).toMatchObject({ expiresAt: interview.expiresAt });
+
+		const nearly = interview.expiresAt - HOUR_MS;
+		await interviews.join({ id: interview.id, now: nearly });
+		expect(await interviews.get(interview.id)).toMatchObject({ expiresAt: nearly + CALL_HOLD_MS });
+	});
+
+	it("joins nothing past its expiry, nor once it is over", async () => {
+		const applied = await application();
+		const late = invitation(applied.applicationId);
+		await interviews.invite(late);
+
+		expect(await interviews.join({ id: late.id, now: late.expiresAt })).toBe(false);
+		expect(await interviews.get(late.id)).toMatchObject({ joinedAt: null });
+
+		const other = await application();
+		const ended = invitation(other.applicationId);
+		await interviews.invite(ended);
+		await interviews.end({ id: ended.id, reason: "covered", endedAt: HOUR_MS });
+
+		expect(await interviews.join({ id: ended.id, now: 2 * HOUR_MS })).toBe(false);
+		expect(await interviews.join({ id: newInterviewId(), now: HOUR_MS })).toBe(false);
+	});
+
+	it("starts the interview at its first question only, leaving a day to finish it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const late = interview.expiresAt - HOUR_MS;
+
+		await interviews.join({ id: interview.id, now: 1 });
+		expect(await interviews.get(interview.id)).toMatchObject({ startedAt: null });
+
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			startedAt: late,
+		});
+		expect(await interviews.get(interview.id)).toMatchObject({
+			startedAt: late,
+			expiresAt: late + START_GRACE_MS,
+		});
+
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 1, 0),
+			startedAt: late + HOUR_MS,
+		});
+		expect(await interviews.get(interview.id)).toMatchObject({
+			startedAt: late,
+			expiresAt: late + START_GRACE_MS,
+		});
+	});
+
+	it("leaves a start early enough as it is, and an expiry already far enough", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			startedAt: HOUR_MS,
+		});
+
+		expect(await interviews.get(interview.id)).toMatchObject({
+			startedAt: HOUR_MS,
+			expiresAt: interview.expiresAt,
+		});
+	});
+
+	it("starts no interview by a question of another, or one finished unasked", async () => {
+		const applied = await application();
+		const mine = invitation(applied.applicationId);
+		await interviews.invite(mine);
+		const other = await application();
+		const theirs = invitation(other.applicationId);
+		await interviews.invite(theirs);
+
+		await interviews.startQuestion({
+			interviewId: mine.id,
+			questionId: questionAt(theirs, 0, 0),
+			startedAt: HOUR_MS,
+		});
+		expect(await interviews.get(mine.id)).toMatchObject({ startedAt: null });
+
+		const scope = { interviewId: mine.id, questionId: questionAt(mine, 0, 0) };
+		await interviews.finishQuestion({ ...scope, ...UNASKED, status: "skipped", endedAt: HOUR_MS });
+		await interviews.startQuestion({ ...scope, startedAt: 2 * HOUR_MS });
+		expect(await interviews.get(mine.id)).toMatchObject({ startedAt: null });
+	});
+
+	it("reads a new interview with every must question left, and nothing talked", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		expect(await interviews.readWithProgress(interview.id)).toEqual({
+			id: interview.id,
+			applicationId: applied.applicationId,
+			kind: "screening",
+			status: "invited",
+			plan: interview.plan,
+			invitedAt: interview.invitedAt,
+			expiresAt: interview.expiresAt,
+			openedAt: null,
+			joinedAt: null,
+			rejoinedAt: null,
+			startedAt: null,
+			leftAt: null,
+			endedAt: null,
+			endReason: null,
+			mustLeft: 2,
+			talkedMs: 0,
+		});
+	});
+
+	it("counts only must questions not finished", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const scope = { interviewId: interview.id, endedAt: HOUR_MS };
+
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			startedAt: 1,
+		});
+		expect(await interviews.readWithProgress(interview.id)).toMatchObject({ mustLeft: 2 });
+
+		await interviews.finishQuestion({
+			...scope,
+			...ANSWERED,
+			questionId: questionAt(interview, 0, 0),
+			status: "done",
+		});
+		expect(await interviews.readWithProgress(interview.id)).toMatchObject({ mustLeft: 1 });
+
+		await interviews.finishQuestion({
+			...scope,
+			...UNASKED,
+			questionId: questionAt(interview, 1, 0),
+			status: "skipped",
+		});
+		expect(await interviews.readWithProgress(interview.id)).toMatchObject({ mustLeft: 0 });
+	});
+
+	it("adds up the time talked across its own sessions only", async () => {
+		const applied = await application();
+		const mine = invitation(applied.applicationId);
+		await interviews.invite(mine);
+		const other = await application();
+		const theirs = invitation(other.applicationId);
+		await interviews.invite(theirs);
+		const talk = { closeReason: null };
+
+		await interviews.saveSession({
+			...talk,
+			roomSid: `RM_first_${mine.id}`,
+			interviewId: mine.id,
+			openedAt: 0,
+			seenAt: 360_000,
+		});
+		await interviews.saveSession({
+			...talk,
+			roomSid: `RM_second_${mine.id}`,
+			interviewId: mine.id,
+			openedAt: 400_000,
+			seenAt: 580_000,
+		});
+		await interviews.saveSession({
+			...talk,
+			roomSid: `RM_${theirs.id}`,
+			interviewId: theirs.id,
+			openedAt: 0,
+			seenAt: 60_000,
+		});
+
+		expect(await interviews.readWithProgress(mine.id)).toMatchObject({ talkedMs: 540_000 });
+		expect(await interviews.readWithProgress(theirs.id)).toMatchObject({ talkedMs: 60_000 });
+	});
+
+	it("reads nothing of an interview it does not hold", async () => {
+		expect(await interviews.readWithProgress(newInterviewId())).toBeNull();
+	});
+
+	it("keeps a session from its start to its close, in order, the first moment kept", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const first = { roomSid: `RM_first_${interview.id}`, interviewId: interview.id, openedAt: 10 };
+		const second = {
+			roomSid: `RM_second_${interview.id}`,
+			interviewId: interview.id,
+			openedAt: 50,
+		};
+
+		expect(await interviews.readSessions(interview.id)).toEqual([]);
+
+		await interviews.saveSession({ ...second, seenAt: 50, closeReason: null });
+		await interviews.saveSession({ ...first, seenAt: 10, closeReason: null });
+		await interviews.saveSession({ ...first, openedAt: 20, seenAt: 40, closeReason: null });
+
+		expect(await interviews.readSessions(interview.id)).toEqual([
+			{ ...first, seenAt: 40, closeReason: null },
+			{ ...second, seenAt: 50, closeReason: null },
+		]);
+	});
+
+	it("keeps a closed session as it closed, whatever heartbeat comes late", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const session = { roomSid: `RM_${interview.id}`, interviewId: interview.id, openedAt: 10 };
+
+		await interviews.saveSession({
+			...session,
+			seenAt: 40,
+			closeReason: "participant-disconnected",
+		});
+		await interviews.saveSession({ ...session, seenAt: 70, closeReason: null });
+
+		expect(await interviews.readSessions(interview.id)).toEqual([
+			{ ...session, seenAt: 40, closeReason: "participant-disconnected" },
+		]);
 	});
 
 	it("finds the application's interview of a kind, or none before the invitation", async () => {
 		const { applicationId } = await application();
 
-		expect(await interviews.ofApplication({ applicationId, kind: "screening" })).toBeNull();
+		expect(await interviews.readByKind({ applicationId, kind: "screening" })).toBeNull();
 
 		const interview = invitation(applicationId);
 		await interviews.invite(interview);
-		expect(await interviews.ofApplication({ applicationId, kind: "screening" })).toMatchObject({
+		expect(await interviews.readByKind({ applicationId, kind: "screening" })).toMatchObject({
 			id: interview.id,
 			status: "invited",
 		});
-		expect(await interviews.ofApplication({ applicationId, kind: "technical" })).toBeNull();
+		expect(await interviews.readByKind({ applicationId, kind: "technical" })).toBeNull();
 	});
 
 	it("starts a pending question of the interview, keeping the first moment it was asked", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 		const scope = { interviewId: interview.id, questionId: questionAt(interview, 0, 0) };
 
@@ -403,8 +671,8 @@ describe("Interviews", () => {
 	});
 
 	it("finishes a question asked as done, and any unfinished one as skipped, with what was heard", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 		const asked = questionAt(interview, 1, 0);
 		const unasked = questionAt(interview, 1, 1);
@@ -434,8 +702,8 @@ describe("Interviews", () => {
 	});
 
 	it("never finishes an unasked question as done, nor changes a finished one", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 		const questionId = questionAt(interview, 0, 0);
 		const scope = { interviewId: interview.id, questionId };
@@ -460,8 +728,8 @@ describe("Interviews", () => {
 	});
 
 	it("marks no question of another interview", async () => {
-		const { applicationId } = await application();
-		const mine = invitation(applicationId);
+		const applied = await application();
+		const mine = invitation(applied.applicationId);
 		await interviews.invite(mine);
 		const other = await application();
 		const theirs = invitation(other.applicationId);
@@ -481,8 +749,8 @@ describe("Interviews", () => {
 	});
 
 	it("keeps the agent's notes, about a question or the whole interview, the first first", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 		const about = {
 			id: newNoteId(),
@@ -502,12 +770,12 @@ describe("Interviews", () => {
 		await interviews.addNote(about);
 		await interviews.addNote(whole);
 
-		expect(await interviews.notes(interview.id)).toEqual([whole, about]);
+		expect(await interviews.readNotes(interview.id)).toEqual([whole, about]);
 	});
 
 	it("keeps no note about a question of another interview", async () => {
-		const { applicationId } = await application();
-		const mine = invitation(applicationId);
+		const applied = await application();
+		const mine = invitation(applied.applicationId);
 		await interviews.invite(mine);
 		const other = await application();
 		const theirs = invitation(other.applicationId);
@@ -522,16 +790,16 @@ describe("Interviews", () => {
 				createdAt: HOUR_MS,
 			}),
 		).rejects.toThrow("not one of the interview's");
-		expect(await interviews.notes(mine.id)).toEqual([]);
+		expect(await interviews.readNotes(mine.id)).toEqual([]);
 	});
 
 	it("finds no interview by an id it does not hold", async () => {
 		expect(await interviews.get(newInterviewId())).toBeNull();
 	});
 
-	it("goes with its application, its sections, questions, notes and code with it", async () => {
-		const { applicationId } = await application();
-		const interview = invitation(applicationId);
+	it("goes with its application, its sections, questions, notes, sessions and code with it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
 		await interviews.invite(interview);
 		await interviews.addNote({
 			id: newNoteId(),
@@ -541,15 +809,23 @@ describe("Interviews", () => {
 			createdAt: HOUR_MS,
 		});
 		await interviews.addSnapshot({ interviewId: interview.id, ...TWO_SUM, takenAt: HOUR_MS });
+		await interviews.saveSession({
+			roomSid: `RM_${interview.id}`,
+			interviewId: interview.id,
+			openedAt: 1,
+			seenAt: 2,
+			closeReason: null,
+		});
 		const sectionIds = interview.sections.map(({ id }) => id);
 
-		await db.deleteFrom("applications").where("id", "=", applicationId).execute();
+		await db.deleteFrom("applications").where("id", "=", applied.applicationId).execute();
 
 		expect(await interviews.get(interview.id)).toBeNull();
-		expect(await interviews.sections(interview.id)).toEqual([]);
-		expect(await interviews.notes(interview.id)).toEqual([]);
-		expect(await interviews.code(interview.id)).toBeNull();
-		expect(await interviews.snapshots(interview.id)).toEqual([]);
+		expect(await interviews.readSessions(interview.id)).toEqual([]);
+		expect(await interviews.readSections(interview.id)).toEqual([]);
+		expect(await interviews.readNotes(interview.id)).toEqual([]);
+		expect(await interviews.readCode(interview.id)).toBeNull();
+		expect(await interviews.readSnapshots(interview.id)).toEqual([]);
 		const questions = await db
 			.selectFrom("interviewQuestions")
 			.select("id")

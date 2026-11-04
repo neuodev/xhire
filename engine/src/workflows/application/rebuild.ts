@@ -64,8 +64,8 @@ function hasOnlyCancelledCharges(charges: readonly StoredCharge[], stage: Stage)
  *   invited,   pending  → invited, until expiresAt
  *   completed, pending  → settling: its charge is still to settle
  *   completed, none     → completed
- *   expired,   pending  → cancelling: its charge is still to cancel
- *   expired,   none     → expired
+ *   dormant,   pending  → cancelling: its charge is still to cancel
+ *   dormant,   none     → expired: the run's own name for it, until the probe replaces this
  *
  * An invited row with no charge is one no run follows, as development's
  * rewindPostTechnicalInterviewInvitation writes: null, so the run leaves it alone.
@@ -83,7 +83,7 @@ function rebuildInterviewFromRow(
 			expiresAt: interview.expiresAt,
 		};
 	}
-	if (interview.status === "expired") {
+	if (interview.status === "dormant") {
 		if (pending === null) return { status: "expired", id: interview.id };
 		return { status: "cancelling", id: interview.id, chargeId: pending.id };
 	}

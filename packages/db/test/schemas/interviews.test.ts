@@ -1,7 +1,12 @@
-import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
+import { ApplicationIdSchema, InterviewIdSchema, SectionIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { type Interview, interviewStanding } from "@/schemas/interviews";
+import {
+	type Interview,
+	InterviewQuestionSchema,
+	InterviewSchema,
+	interviewStanding,
+} from "@/schemas/interviews";
 
 /** Oct 20 and Oct 25, 2026, in ms since the epoch. */
 const OCT_20 = Date.UTC(2026, 9, 20);
@@ -17,24 +22,92 @@ function interview(overrides: Partial<Interview> = {}): Interview {
 		plan: "interviews/0b6f/7c1e/plan.json",
 		invitedAt: OCT_20,
 		expiresAt: OCT_25,
+		openedAt: null,
+		joinedAt: null,
+		rejoinedAt: null,
 		startedAt: null,
+		leftAt: null,
 		endedAt: null,
 		endReason: null,
 		...overrides,
 	};
 }
 
+describe("InterviewSchema", () => {
+	it.each<[string, Interview]>([
+		["an invited one", interview()],
+		["a dormant one", interview({ status: "dormant", endedAt: OCT_25 })],
+		["a completed one", interview({ status: "completed", endedAt: OCT_25, endReason: "covered" })],
+	])("takes %s", (_, given) => {
+		expect(InterviewSchema.parse(given)).toEqual(given);
+	});
+
+	it.each<[string, Partial<Interview>, string]>([
+		["expiring before its invitation", { expiresAt: OCT_20 }, "expires after"],
+		["invited, with an end", { endedAt: OCT_25 }, "has an end"],
+		["dormant, with no end", { status: "dormant" }, "has an end"],
+		["completed, with no reason", { status: "completed", endedAt: OCT_25 }, "end reason"],
+		["invited, with a reason", { endReason: "covered" }, "end reason"],
+	])("refuses one %s", (_, overrides, message) => {
+		expect(() => InterviewSchema.parse(interview(overrides))).toThrow(message);
+	});
+});
+
+describe("InterviewQuestionSchema", () => {
+	/** A question, pending, as `overrides` change it. */
+	const question = (overrides: object) => ({
+		id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+		sectionId: SectionIdSchema.parse("2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"),
+		position: 0,
+		question: "Why?",
+		priority: "must",
+		minutes: 3,
+		followUps: [],
+		listenFor: [],
+		code: null,
+		truth: null,
+		recap: null,
+		heard: null,
+		status: "pending",
+		startedAt: null,
+		endedAt: null,
+		...overrides,
+	});
+
+	it.each([
+		["pending", {}],
+		["in progress", { status: "in-progress", startedAt: 1 }],
+		["done", { status: "done", startedAt: 1, endedAt: 2 }],
+		["skipped, once asked", { status: "skipped", startedAt: 1, endedAt: 2 }],
+		["skipped, never asked", { status: "skipped", endedAt: 2 }],
+	])("takes one %s", (_, overrides) => {
+		expect(InterviewQuestionSchema.safeParse(question(overrides)).success).toBe(true);
+	});
+
+	it.each([
+		["pending, started", { startedAt: 1 }, "pending"],
+		["pending, ended", { endedAt: 1 }, "pending"],
+		["in progress, never started", { status: "in-progress" }, "has started"],
+		["done, never started", { status: "done", endedAt: 2 }, "has started"],
+		["done, never ended", { status: "done", startedAt: 1 }, "has ended"],
+		["skipped, never ended", { status: "skipped" }, "has ended"],
+		["in progress, ended", { status: "in-progress", startedAt: 1, endedAt: 2 }, "has ended"],
+	])("refuses one %s", (_, overrides, message) => {
+		expect(() => InterviewQuestionSchema.parse(question(overrides))).toThrow(message);
+	});
+});
+
 describe("interviewStanding", () => {
 	it.each<[string, Interview | null, number, string]>([
 		["no interview: not invited", null, OCT_20, "not-invited"],
 		["invited, before it expires: open", interview(), OCT_20, "open"],
 		[
-			"invited, once it expires, before the engine marks it: expired",
+			"invited, once it expires, before the engine marks it: dormant",
 			interview(),
 			OCT_25,
-			"expired",
+			"dormant",
 		],
-		["expired", interview({ status: "expired", endedAt: OCT_25 }), OCT_20, "expired"],
+		["dormant", interview({ status: "dormant", endedAt: OCT_25 }), OCT_20, "dormant"],
 		[
 			"completed",
 			interview({ status: "completed", endedAt: OCT_20, endReason: "covered" }),

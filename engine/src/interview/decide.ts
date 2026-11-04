@@ -1,0 +1,307 @@
+import {
+	type InterviewEndReason,
+	type InterviewKind,
+	SCREENING_MINUTES,
+	TECHNICAL_MINUTES,
+} from "@xhire/common";
+import type { InterviewWithProgress } from "@xhire/db/schemas";
+
+import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
+
+/**
+ * What the engine does about an interview, given what D1 and LiveKit say (docs/interview/lifecycle/
+ * probe.md). A pure function, with no Temporal, LiveKit or clock in it, so each rule is a row in a
+ * table test: the first row to match wins.
+ *
+ *   1  ended in D1, whatever the room says                → already-ended (or mark-dormant, to finish it)
+ *   2  room occupied, or a connect moments ago            → wait (or flag-stuck-call, long past its time)
+ *   3  room unknown, for under 6 hours                    → wait
+ *   4  started, must questions finished, room empty       → end-interview, covered
+ *   5  started, time used up, room empty                  → end-interview, out-of-time
+ *   6  started, past expiresAt, room empty                → end-interview, candidate-left
+ *   7  not started, past expiresAt, room empty            → mark-dormant
+ *   8  started, room empty, not yet found gone            → mark-left
+ *   9  started, room empty, follow-up due                 → send-follow-up
+ *  10  not started, room empty, reminder due              → send-reminder
+ *  11  otherwise                                          → wait
+ */
+
+/** A minute, in ms. */
+const MINUTE_MS = 60_000;
+
+/** An hour, in ms: 60 × 60,000. */
+const HOUR_MS = 60 * MINUTE_MS;
+
+/** A day, in ms: 24 × 3,600,000. */
+const DAY_MS = 24 * HOUR_MS;
+
+/** The minutes each kind of interview has, across all its sessions. */
+const MINUTES: Record<InterviewKind, number> = {
+	screening: SCREENING_MINUTES,
+	technical: TECHNICAL_MINUTES,
+};
+
+/** The minutes past the limit the agent has to say goodbye, before its own code ends the call. */
+const CLOSING_MINUTES = 2;
+
+/** The minutes past the closing the first look waits, so it finds the agent's own end first. */
+const FIRST_LOOK_MINUTES = 3;
+
+/** The minutes past the closing a room may stay occupied before a person is asked to look. */
+const STUCK_MINUTES = 5;
+
+/** How long until the next look while a call may be going on, in ms: 5 minutes. */
+const LOOK_AGAIN_MS = 5 * MINUTE_MS;
+
+/**
+ * How long a connect counts as a call going on, in ms: 2 minutes. Web hints the engine as it hands out
+ * the token, so the first look finds the room empty until the candidate gets there, and must not take
+ * them for gone.
+ */
+const JOIN_GRACE_MS = 2 * MINUTE_MS;
+
+/**
+ * How long a room may stay unknown before it is assumed empty, in ms: 6 hours. LiveKit is the call, so
+ * with it out for that long no call is going on, and a closing cannot wait for ever.
+ */
+const UNKNOWN_LIMIT_MS = 6 * HOUR_MS;
+
+/** When each follow-up goes, after the candidate was found gone, in ms: at +1 hour and +2 days. */
+const FOLLOW_UP_DELAYS_MS = [HOUR_MS, 2 * DAY_MS] as const;
+
+/** What LiveKit says of the room: nobody there, someone there, or no answer since `since`. */
+export type Room =
+	| { status: "empty" }
+	| { status: "occupied" }
+	| {
+			status: "unknown";
+			/** When it first could not be read, in ms since the epoch. */
+			since: number;
+	  };
+
+/** The interview, what LiveKit says of its room, and what the run has already sent. */
+export type Evidence = InterviewWithProgress & {
+	/** What LiveKit says of the room. */
+	room: Room;
+	/** The invitation's reminders sent so far. */
+	reminders: number;
+	/** The follow-ups sent since they were last found gone. */
+	followUps: number;
+};
+
+/**
+ * What to do about the interview. `lookAt` is when to look again, in ms since the epoch; an action
+ * without one is the last. `sent` is how many have gone once this one has, from the clock, so an engine
+ * asleep through two sends one: two due, one sent → one email, `sent: 2`.
+ */
+export type Decision =
+	| { action: "already-ended"; reason: InterviewEndReason }
+	| { action: "end-interview"; reason: InterviewEndReason }
+	| { action: "mark-dormant" }
+	/** Also starts the follow-ups' count again from none. */
+	| { action: "mark-left"; lookAt: number }
+	| { action: "send-reminder"; sent: number; lookAt: number }
+	| { action: "send-follow-up"; sent: number; lookAt: number }
+	/** Only logs an error for a person: the engine never touches a call. */
+	| { action: "flag-stuck-call"; lookAt: number }
+	| { action: "wait"; lookAt: number };
+
+/**
+ * The latest moment the candidate connected; null before their first.
+ *
+ *   joined 10:00, never again       → 10:00
+ *   joined 10:00, rejoined 11:00    → 11:00
+ *   never joined                    → null
+ */
+function readLatestJoin(evidence: Evidence): number | null {
+	return evidence.rejoinedAt ?? evidence.joinedAt;
+}
+
+/**
+ * Whether the room still stands as a call going on: occupied, or connected to moments ago.
+ *
+ *   occupied                          → true
+ *   empty, connected 1 minute ago     → true
+ *   empty, connected 3 minutes ago    → false
+ */
+function isCallGoing(evidence: Evidence, now: number): boolean {
+	if (evidence.room.status === "occupied") return true;
+	const joined = readLatestJoin(evidence);
+	return joined !== null && now - joined < JOIN_GRACE_MS;
+}
+
+/**
+ * Whether a room still occupied is long past its time, by the longer of the time talked and the time
+ * since the last connect, as a dead agent stops counting the first. The limit is minutes + closing +
+ * stuck:
+ *
+ *   screening, talked 23 minutes                     → 23 ≥ 15 + 2 + 5 → true
+ *   screening, talked 4, connected 30 minutes ago    → 30 ≥ 22         → true
+ *   technical, talked 23, connected 10 minutes ago   → 23 < 60 + 2 + 5 → false
+ *   empty, just connected after 23 minutes talked    → false: nobody is there to be stuck
+ */
+function isStuck(evidence: Evidence, now: number): boolean {
+	if (evidence.room.status !== "occupied") return false;
+	const limit = (MINUTES[evidence.kind] + CLOSING_MINUTES + STUCK_MINUTES) * MINUTE_MS;
+	const joined = readLatestJoin(evidence);
+	const since = joined === null ? 0 : now - joined;
+	return Math.max(evidence.talkedMs, since) >= limit;
+}
+
+/**
+ * Whether the room is still unknown, for too short a time to assume it empty.
+ *
+ *   unknown for 5 hours  → true
+ *   unknown for 6 hours  → false: assumed empty
+ *   empty                → false
+ */
+function isStillUnknown(room: Room, now: number): boolean {
+	return room.status === "unknown" && now - room.since < UNKNOWN_LIMIT_MS;
+}
+
+/**
+ * How many reminders should have gone by now, from the clock, whatever was sent:
+ *
+ *   5 days in   → min(3, floor(5 / 2)) = 2
+ *   20 days in  → min(3, floor(20 / 2)) = 3
+ */
+function countRemindersDue(invitedAt: number, now: number): number {
+	return Math.min(MAX_REMINDERS, Math.floor((now - invitedAt) / REMINDER_INTERVAL_MS));
+}
+
+/**
+ * How many follow-ups should have gone by now, from the clock:
+ *
+ *   gone 30 minutes → 0
+ *   gone 2 hours    → 1
+ *   gone 3 days     → 2
+ */
+function countFollowUpsDue(leftAt: number, now: number): number {
+	return FOLLOW_UP_DELAYS_MS.filter((delay) => leftAt + delay <= now).length;
+}
+
+/**
+ * When the next look is due, the earliest of whichever apply, all still ahead of `now`: the invitation
+ * running out; the next reminder, before they start; the next follow-up, once gone; and the first look
+ * after a connect, so a call is always looked at, even if every hint is lost. A connect's first look is
+ * minutes + closing + 3:
+ *
+ *   screening, invited at 0, one reminder sent, now day 2.5, ends day 7       → day 4
+ *   screening, gone at 10:00, no follow-up sent, now 10:00, ends in 3 days    → 11:00
+ *   screening, joined at 10:00, now 10:05, ends in 3 days                     → 10:20
+ */
+function readNextLook({
+	evidence,
+	now,
+	reminders,
+	followUps,
+	leftAt,
+}: {
+	/** What the probe found. */
+	evidence: Evidence;
+	/** The moment of this look. */
+	now: number;
+	/** The reminders sent, with any this look sends. */
+	reminders: number;
+	/** The follow-ups sent, with any this look sends. */
+	followUps: number;
+	/** When they were found gone, with this look's; null while they are not. */
+	leftAt: number | null;
+}): number {
+	const candidates = [evidence.expiresAt];
+
+	/** The next reminder, while they have not started and any is left to send. */
+	if (evidence.startedAt === null && reminders < MAX_REMINDERS)
+		candidates.push(evidence.invitedAt + (reminders + 1) * REMINDER_INTERVAL_MS);
+
+	/** The next follow-up, once started and gone, while any is left to send. */
+	const delay = FOLLOW_UP_DELAYS_MS.at(followUps);
+	if (evidence.startedAt !== null && leftAt !== null && delay !== undefined)
+		candidates.push(leftAt + delay);
+
+	/** The first look after the latest connect. */
+	const joined = readLatestJoin(evidence);
+	const minutes = MINUTES[evidence.kind] + CLOSING_MINUTES + FIRST_LOOK_MINUTES;
+	if (joined !== null) candidates.push(joined + minutes * MINUTE_MS);
+
+	return Math.min(...candidates.filter((candidate) => candidate > now));
+}
+
+/**
+ * What to do about the interview at `now`, in ms since the epoch: the table at the top of this file,
+ * first match wins, and an empty room from row 4 on is one found empty, or unknown for 6 hours. The
+ * rows are kept as the table has them, so the order of the `if`s is the order of its rules.
+ */
+export function decideInterview(evidence: Evidence, now: number): Decision {
+	/** Row 1: it is over in D1, so the room no longer matters. */
+	if (evidence.endReason !== null) return { action: "already-ended", reason: evidence.endReason };
+	if (evidence.status === "dormant") return { action: "mark-dormant" };
+
+	/** Row 2: never remind or close a live call. */
+	const soon = now + LOOK_AGAIN_MS;
+	if (isStuck(evidence, now)) return { action: "flag-stuck-call", lookAt: soon };
+	if (isCallGoing(evidence, now)) return { action: "wait", lookAt: soon };
+
+	/** Row 3: not knowing is not the same as gone. */
+	if (isStillUnknown(evidence.room, now)) return { action: "wait", lookAt: soon };
+
+	const started = evidence.startedAt !== null;
+
+	/** Rows 4 to 6: started, with nobody in the room, and over by one of three measures. */
+	if (started && evidence.mustLeft === 0) return { action: "end-interview", reason: "covered" };
+	if (started && evidence.talkedMs >= MINUTES[evidence.kind] * MINUTE_MS)
+		return { action: "end-interview", reason: "out-of-time" };
+	if (started && now >= evidence.expiresAt)
+		return { action: "end-interview", reason: "candidate-left" };
+
+	/** Row 7: never reached a question, and the invitation has run out. */
+	if (now >= evidence.expiresAt) return { action: "mark-dormant" };
+
+	/** Row 8: found gone for the first time since they last connected, which starts the follow-ups. */
+	if (started && evidence.leftAt === null) {
+		const lookAt = readNextLook({
+			evidence,
+			now,
+			reminders: evidence.reminders,
+			followUps: 0,
+			leftAt: now,
+		});
+		return { action: "mark-left", lookAt };
+	}
+
+	/** Row 9: a follow-up is due, keeping the count the clock gives. */
+	const followUps = evidence.leftAt === null ? 0 : countFollowUpsDue(evidence.leftAt, now);
+	if (started && followUps > evidence.followUps) {
+		const lookAt = readNextLook({
+			evidence,
+			now,
+			reminders: evidence.reminders,
+			followUps,
+			leftAt: evidence.leftAt,
+		});
+		return { action: "send-follow-up", sent: followUps, lookAt };
+	}
+
+	/** Row 10: a reminder is due, keeping the count the clock gives. */
+	const reminders = countRemindersDue(evidence.invitedAt, now);
+	if (!started && reminders > evidence.reminders) {
+		const lookAt = readNextLook({
+			evidence,
+			now,
+			reminders,
+			followUps: evidence.followUps,
+			leftAt: evidence.leftAt,
+		});
+		return { action: "send-reminder", sent: reminders, lookAt };
+	}
+
+	/** Row 11: nothing is due yet. */
+	const lookAt = readNextLook({
+		evidence,
+		now,
+		reminders: evidence.reminders,
+		followUps: evidence.followUps,
+		leftAt: evidence.leftAt,
+	});
+	return { action: "wait", lookAt };
+}

@@ -53,16 +53,16 @@ async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
 /**
  * The screening interview the candidate was invited to, while it is open (@xhire/db,
  * interviewStanding): the page offers the call only then, and this checks again, as the
- * invitation may run out with the page open. Marks the interview started at the first join;
- * joining again after a dropped call holds the same interview. `voice` is development's choice
- * (voiceOf).
+ * invitation may run out with the page open. Each connect is marked, and holds the invitation open
+ * for the call (joinInterview); joining again after a dropped call holds the same interview. `voice`
+ * is development's choice (voiceOf).
  */
 export async function connectScreening(
 	applicationId: ApplicationId,
 	voice: unknown,
 ): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
-	const interview = await startInterview(applicationId, "screening");
+	const interview = await joinInterview(applicationId, "screening");
 	return agentConnection(userId, {
 		task: "screening-interview",
 		applicationId: ApplicationIdSchema.parse(applicationId),
@@ -82,7 +82,7 @@ export async function connectTechnical(
 	voice: unknown,
 ): Promise<Connection> {
 	const { userId } = await requireApplication(applicationId);
-	const interview = await startInterview(applicationId, "technical");
+	const interview = await joinInterview(applicationId, "technical");
 	return agentConnection(userId, {
 		task: "technical-interview",
 		applicationId: ApplicationIdSchema.parse(applicationId),
@@ -93,15 +93,19 @@ export async function connectTechnical(
 	});
 }
 
-/** The application's interview of this kind, marked started at the first join; throws unless open. */
-async function startInterview(
+/**
+ * The application's interview of this kind, joined; throws unless open. The join's own answer is what
+ * counts, as the engine may close the interview between the read and the write.
+ */
+async function joinInterview(
 	applicationId: ApplicationId,
 	kind: InterviewKind,
 ): Promise<Interview> {
-	const interview = await models.interviews.ofApplication({ applicationId, kind });
+	const interview = await models.interviews.readByKind({ applicationId, kind });
 	const now = Date.now();
 	if (interview === null || interviewStanding(interview, now) !== "open")
 		throw new Error(`The ${kind} interview is not open`);
-	await models.interviews.start({ id: interview.id, startedAt: now });
+	const joined = await models.interviews.join({ id: interview.id, now });
+	if (!joined) throw new Error(`The ${kind} interview is not open`);
 	return interview;
 }

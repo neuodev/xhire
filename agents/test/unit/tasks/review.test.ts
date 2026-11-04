@@ -108,7 +108,7 @@ async function prepare(finished = 0) {
 			heard: [],
 		});
 	}
-	const sql = await models.interviews.sections(seeded.interviewId);
+	const sql = await models.interviews.readSections(seeded.interviewId);
 	const sent: { topic?: string; message: unknown }[] = [];
 	const streams = new Map<string, (reader: unknown, from: { identity: string }) => void>();
 	const decoder = new TextDecoder();

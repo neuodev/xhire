@@ -176,7 +176,7 @@ it("keeps code the page sent over code saved before the call", async () => {
 	await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
 	const live = new LiveCode();
 	live.receive(EDITED);
-	live.seed(await models.interviews.code(interviewId));
+	live.seed(await models.interviews.readCode(interviewId));
 	expect(await buildReadSolutionTool(live).execute({}, toolOptions())).toEqual(numberCode(EDITED));
 });
 

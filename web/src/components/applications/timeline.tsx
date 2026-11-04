@@ -33,13 +33,13 @@ type Progress = { done: Stage; current: Stage | null; review?: true };
  *
  *   not invited  → applied done, screening under way
  *   open         → screening done, the call under way
- *   expired      → screening done, the call where it stopped
+ *   dormant      → screening done, the call where it stopped
  *   completed    → the call done, nothing under way
  */
 const PROGRESS: Record<InterviewStanding, Progress> = {
 	"not-invited": { done: "applied", current: "screening" },
 	open: { done: "screening", current: "call" },
-	expired: { done: "screening", current: "call" },
+	dormant: { done: "screening", current: "call" },
 	completed: { done: "call", current: null },
 };
 
@@ -87,7 +87,7 @@ type Sent = { appliedAt: number; cvId: CvId; cvName: string };
 export type CallProgress =
 	| { standing: "not-invited" }
 	| { standing: "open"; expiresAt: number; href: string }
-	| { standing: "expired"; expiresAt: number }
+	| { standing: "dormant"; expiresAt: number }
 	| { standing: "completed"; endedAt: number };
 
 /**
@@ -95,14 +95,14 @@ export type CallProgress =
  * (@xhire/db, interviewStanding): `href` is where it is held.
  *
  *   invited until Oct 25, now Oct 20      → { standing: "open", expiresAt: Oct 25, href }
- *   invited until Oct 25, now Oct 26      → { standing: "expired", expiresAt: Oct 25 }
+ *   invited until Oct 25, now Oct 26      → { standing: "dormant", expiresAt: Oct 25 }
  *   completed on Oct 21                   → { standing: "completed", endedAt: Oct 21 }
  */
 export function callProgress(interview: Interview | null, now: number, href: string): CallProgress {
 	const standing = interviewStanding(interview, now);
 	if (interview === null || standing === "not-invited") return { standing: "not-invited" };
 	if (standing === "open") return { standing, expiresAt: interview.expiresAt, href };
-	if (standing === "expired") return { standing, expiresAt: interview.expiresAt };
+	if (standing === "dormant") return { standing, expiresAt: interview.expiresAt };
 	if (interview.endedAt === null) throw new Error(`Interview ${interview.id} completed unended`);
 	return { standing, endedAt: interview.endedAt };
 }
@@ -248,16 +248,10 @@ function CallBody({ stage, call }: { stage: CallStage; call: CallProgress }) {
 
 	/** What the stage says as the call stands, each with the moment it turns on. */
 	function describe(progress: CallProgress): string {
-		switch (progress.standing) {
-			case "not-invited":
-				return t("body");
-			case "open":
-				return t("open", { date: when(progress.expiresAt) });
-			case "expired":
-				return t("expired", { date: when(progress.expiresAt) });
-			case "completed":
-				return t("completed", { date: when(progress.endedAt) });
-		}
+		if (progress.standing === "not-invited") return t("body");
+		if (progress.standing === "open") return t("open", { date: when(progress.expiresAt) });
+		if (progress.standing === "dormant") return t("dormant", { date: when(progress.expiresAt) });
+		return t("completed", { date: when(progress.endedAt) });
 	}
 	return <p className="text-body-sm text-body">{describe(call)}</p>;
 }
@@ -281,16 +275,9 @@ function TaskBody({ task }: { task: TaskProgress }) {
 	const t = useTranslations("application.stages.task");
 	const format = useFormatter();
 	function describe(progress: TaskProgress): string {
-		switch (progress.standing) {
-			case "not-invited":
-				return t("body");
-			case "open":
-				return t("open");
-			case "in-review":
-				return t("review", {
-					date: format.dateTime(progress.submittedAt, { dateStyle: "medium" }),
-				});
-		}
+		if (progress.standing === "not-invited") return t("body");
+		if (progress.standing === "open") return t("open");
+		return t("review", { date: format.dateTime(progress.submittedAt, { dateStyle: "medium" }) });
 	}
 	return <p className="text-body-sm text-body">{describe(task)}</p>;
 }

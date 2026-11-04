@@ -1,9 +1,15 @@
 import { ApplicationIdSchema, interviewProgress, route } from "@xhire/common";
-import { type InterviewCode, type QuestionTemplates, skillLabel } from "@xhire/db/schemas";
+import {
+	type Interview,
+	type InterviewCode,
+	type QuestionTemplates,
+	skillLabel,
+} from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
@@ -21,6 +27,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
+ * Records the candidate's first view of the interview's page, once the page has been served, as it
+ * should not wait on this: it only tells how far they got, and wakes nothing. A write that fails is
+ * logged by Next, and the next visit records it again.
+ */
+async function markOpened(interview: Interview): Promise<void> {
+	if (interview.openedAt !== null) return;
+	await models.interviews.markOpened({ id: interview.id, openedAt: Date.now() });
+}
+
+/**
  * The technical interview: a live video interview with our agent, the candidate's repository first,
  * then the job's question beside their code, held while its invitation is open (server/calls.ts
  * checks again). Its topics show when it has a plan's sections. Each language's code comes back as
@@ -34,19 +50,20 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 	const id = parsed.data;
 	const [{ application }, interview] = await Promise.all([
 		requireApplication(id),
-		models.interviews.ofApplication({ applicationId: id, kind: "technical" }),
+		models.interviews.readByKind({ applicationId: id, kind: "technical" }),
 	]);
 	const call = callProgress(interview, Date.now(), route("cTechnicalInterview", { id }));
 	const back = route("cApplication", { id });
 	if (call.standing !== "open") return <Closed kind="technical" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
 	if (interview === null) notFound();
+	after(() => markOpened(interview));
 	const [question, codes, templates, skills, sections, t] = await Promise.all([
 		models.questions.ofApplication(id),
-		models.interviews.codes(interview.id),
+		models.interviews.readCodes(interview.id),
 		models.questions.templates(id),
 		models.jobs.skills(application.job.id),
-		models.interviews.sections(interview.id),
+		models.interviews.readSections(interview.id),
 		getTranslations("interviews"),
 	]);
 	// A job is published only with its question (PUBLISH_FIELDS).

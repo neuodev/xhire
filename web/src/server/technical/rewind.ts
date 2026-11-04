@@ -37,7 +37,7 @@ export async function rewindPreTechnicalInterview(target: DevTarget): Promise<vo
 	const { applicationId } = await devApplication(target);
 	const evaluation = await models.assessments.evaluations.get(applicationId);
 	if (evaluation === null) throw new Error("This candidate's assessment was never evaluated");
-	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_REASON);
 	await models.dev.rewindPreTechnicalInterview(applicationId);
 	await deleteAll([

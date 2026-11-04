@@ -12,7 +12,7 @@ import { requireApplication } from "@/auth/candidate";
  * while the interview is open. The time is the server's: the candidate can't forge it.
  */
 
-/** Whether the code was kept, or the interview is closed (ended or expired) and keeps no more. */
+/** Whether the code was kept, or the interview is closed (ended or dormant) and keeps no more. */
 export type Kept = "kept" | "closed";
 
 /** Saves the code as the interview's, which the editor comes back with. */
@@ -34,7 +34,7 @@ export async function snapshotCode(applicationId: ApplicationId, code: Code): Pr
 /** The candidate's technical interview while it is open; null once it is not. */
 async function openInterview(applicationId: ApplicationId): Promise<InterviewId | null> {
 	await requireApplication(applicationId);
-	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	if (interview === null || interviewStanding(interview, Date.now()) !== "open") return null;
 	return interview.id;
 }

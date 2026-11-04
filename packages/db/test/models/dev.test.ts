@@ -537,7 +537,7 @@ async function heldToTheEnd(applied: Applied) {
 	await called(applied);
 	await technical(applied);
 	const { applicationId } = applied;
-	const screening = await interviews.ofApplication({ applicationId, kind: "screening" });
+	const screening = await interviews.readByKind({ applicationId, kind: "screening" });
 	if (screening === null) throw new Error("the screening interview should be invited");
 	await usage.record([
 		{
@@ -568,10 +568,18 @@ async function heldToTheEnd(applied: Applied) {
 			createdAt: 1,
 		},
 	]);
-	const [section] = await interviews.sections(screening.id);
+	const [section] = await interviews.readSections(screening.id);
 	const [question] = section?.questions ?? [];
 	if (question === undefined) throw new Error("the interview should have a question");
-	await interviews.start({ id: screening.id, startedAt: 10 });
+	await interviews.markOpened({ id: screening.id, openedAt: 5 });
+	await interviews.join({ id: screening.id, now: 10 });
+	await interviews.saveSession({
+		roomSid: `RM_${screening.id}`,
+		interviewId: screening.id,
+		openedAt: 10,
+		seenAt: 30,
+		closeReason: "user-initiated",
+	});
 	await interviews.startQuestion({
 		interviewId: screening.id,
 		questionId: question.id,
@@ -617,11 +625,16 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 			plan: screening.plan,
 			invitedAt: now,
 			expiresAt: now + WEEK_MS,
+			openedAt: null,
+			joinedAt: null,
+			rejoinedAt: null,
 			startedAt: null,
+			leftAt: null,
 			endedAt: null,
 			endReason: null,
 		});
-		const questions = (await interviews.sections(screening.id)).flatMap(
+		expect(await interviews.readSessions(screening.id)).toEqual([]);
+		const questions = (await interviews.readSections(screening.id)).flatMap(
 			({ questions }) => questions,
 		);
 		expect(questions).toEqual([
@@ -633,9 +646,9 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 				heard: null,
 			}),
 		]);
-		expect(await interviews.notes(screening.id)).toEqual([]);
+		expect(await interviews.readNotes(screening.id)).toEqual([]);
 		expect(
-			await interviews.ofApplication({ applicationId: applied.applicationId, kind: "technical" }),
+			await interviews.readByKind({ applicationId: applied.applicationId, kind: "technical" }),
 		).toBeNull();
 		// Screening's request and the plan's stay; the call's, the assessment's go.
 		expect(await rowsOf(applied.applicationId)).toEqual({
@@ -690,7 +703,7 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 
 		await dev.rewindPostTechnicalInterviewInvitation(applied.applicationId);
 
-		const technical = await interviews.ofApplication({
+		const technical = await interviews.readByKind({
 			applicationId: applied.applicationId,
 			kind: "technical",
 		});
@@ -698,14 +711,14 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 		expect(technical).toMatchObject({ status: "invited", startedAt: null, endedAt: null });
 		expect(technical.expiresAt - technical.invitedAt).toBe(WEEK_MS);
 		expect(
-			await interviews.ofApplication({ applicationId: applied.applicationId, kind: "screening" }),
+			await interviews.readByKind({ applicationId: applied.applicationId, kind: "screening" }),
 		).not.toBeNull();
 	});
 
 	it("replaces the technical interview the candidate had, with its code", async () => {
 		const { applicationId } = await application();
 		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
-		const first = await interviews.ofApplication({ applicationId, kind: "technical" });
+		const first = await interviews.readByKind({ applicationId, kind: "technical" });
 		if (first === null) throw new Error("the technical interview should be invited");
 		await interviews.saveCode({
 			interviewId: first.id,
@@ -716,9 +729,9 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 
 		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
 
-		const second = await interviews.ofApplication({ applicationId, kind: "technical" });
+		const second = await interviews.readByKind({ applicationId, kind: "technical" });
 		expect(second?.id).not.toBe(first.id);
-		expect(await interviews.code(first.id)).toBeNull();
+		expect(await interviews.readCode(first.id)).toBeNull();
 	});
 
 	it("refuses an id no uuid", async () => {
@@ -854,7 +867,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 		const before = await rowsOf(applicationId);
 		const balance = await transactions.balance(applied.orgId);
 		await technical(applied);
-		const invited = await interviews.ofApplication({ applicationId, kind: "technical" });
+		const invited = await interviews.readByKind({ applicationId, kind: "technical" });
 		if (invited === null) throw new Error("the technical interview should be saved");
 		await recordSpending({
 			applied,
@@ -865,7 +878,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 
 		await dev.rewindPreTechnicalInterview(applicationId);
 
-		expect(await interviews.ofApplication({ applicationId, kind: "technical" })).toBeNull();
+		expect(await interviews.readByKind({ applicationId, kind: "technical" })).toBeNull();
 		expect(await rowsOf(applicationId)).toEqual(before);
 		expect(await transactions.balance(applied.orgId)).toEqual(balance);
 	});

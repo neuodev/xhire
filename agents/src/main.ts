@@ -52,6 +52,7 @@ import { CachedClaude } from "@/cache";
 import { captionCall } from "@/captions";
 import { config } from "@/config";
 import { wrapContextNote } from "@/context";
+import { trackSession } from "@/interview/session";
 import { meterClaude } from "@/meter";
 import { record } from "@/recording";
 import { buildGeminiSpeech } from "@/speech";
@@ -413,8 +414,12 @@ async function buildVoiceSession({
 		usage(metric);
 	});
 
-	/** The transcript, with the tool calls, archived anew as each line is added and at the end. */
-	const archiveTranscript = () => archive.storeTranscript(session.history.toJSON());
+	/**
+	 * The transcript, with the tool calls, archived anew as each line is added and at the end. Each line
+	 * keeps its time, which LiveKit leaves out by default, for reading calls joined again in order.
+	 */
+	const archiveTranscript = () =>
+		archive.storeTranscript(session.history.toJSON({ excludeTimestamp: false }));
 	session.on(AgentSessionEventTypes.ConversationItemAdded, archiveTranscript);
 	session.on(AgentSessionEventTypes.Close, archiveTranscript);
 	return session;
@@ -456,15 +461,26 @@ export default defineAgent({
 
 		const plan = await prepareTask(ctx, metadata);
 		const folder = buildCallFolder({ applicationId: metadata.applicationId, task: metadata.task });
+
+		/** This instance of the interview's room, so a call joined again keeps files of its own. */
+		const roomSid = await ctx.room.getSid();
 		const session = await buildVoiceSession({
 			setup: metadata.voice,
 			instructions: plan.instructions,
 			backend: plan.backend,
 			locale: metadata.locale,
-			// This instance of the interview's room, so a call joined again keeps files of its own.
-			archive: buildCallArchive({ folder, room: await ctx.room.getSid() }),
+			archive: buildCallArchive({ folder, room: roomSid }),
 			usage: await loadCallUsage(ctx, metadata),
 		});
+
+		/** Kept in D1 as the call goes on, with the job waiting for its last write as it shuts down. */
+		trackSession({
+			session,
+			interviewId: metadata.interviewId,
+			roomSid,
+			onClose: (closing) => ctx.addShutdownCallback(() => closing),
+		});
+
 		// The session closes itself after repeated model errors; end the job with it, so the agent
 		// leaves the room and the user's page shows the failure.
 		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));

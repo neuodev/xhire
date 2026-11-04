@@ -17,65 +17,168 @@ import { z } from "zod";
  * The interviews a candidate is invited to (the interviews table): one of each kind per
  * application, from the invitation to its end; and each interview's plan as the call follows
  * it, its sections (interview_sections) and their questions (interview_questions); the notes
- * the agent takes during the call (interview_notes); and the code the candidate writes in the
- * technical interview (interview_code) and its snapshots (interview_snapshots).
+ * the agent takes during the call (interview_notes); each instance of its room
+ * (interview_sessions); and the code the candidate writes in the technical interview
+ * (interview_code) and its snapshots (interview_snapshots).
  */
+
+/** An hour, in ms: 60 × 60 × 1,000. */
+const HOUR_MS = 3_600_000;
 
 /**
  * Where an interview stands: invited (the candidate may join until it expires), completed
- * (the agent ended the call), expired (it was never ended in time).
+ * (it ended, with a reason), dormant (they never reached a question in time).
  */
-export const INTERVIEW_STATUSES = ["invited", "completed", "expired"] as const;
+export const INTERVIEW_STATUSES = ["invited", "completed", "dormant"] as const;
 
-export const InterviewSchema = z.strictObject({
+/**
+ * How long a connect holds the invitation open, in ms: longer than any call should run, so it never
+ * runs out during one, and the technical interview's code keeps saving.
+ *
+ *   connects at 10:00, invitation ends in 5 days → unchanged
+ *   connects at 10:00, invitation ends at 10:30  → ends at 12:00
+ */
+export const CALL_HOLD_MS = 2 * HOUR_MS;
+
+/**
+ * How long the first question leaves the candidate to finish, in ms: one day, so someone starting
+ * near the deadline can still come back.
+ *
+ *   starts on day 1 at 10:00 → max(day 7, day 2) = day 7, unchanged
+ *   starts on day 6.9        → max(day 7, day 7.9) = day 7.9
+ */
+export const START_GRACE_MS = 24 * HOUR_MS;
+
+/**
+ * An interview's fields, before the rules across them: what InterviewWithProgressSchema extends, as a
+ * schema with rules cannot be extended.
+ */
+const InterviewFieldsSchema = z.strictObject({
+	/** Its id, also the name of its room in LiveKit. */
 	id: InterviewIdSchema,
+	/** The application it belongs to. */
 	applicationId: ApplicationIdSchema,
+	/** Screening or technical: one of each per application. */
 	kind: z.enum(INTERVIEW_KINDS),
+	/** Where it stands. */
 	status: z.enum(INTERVIEW_STATUSES),
 	/** The key, in the bucket, of its plan: interviews/<application id>/<id>/plan.json. */
 	plan: z.string().min(1),
+	/** When the engine invited them, in ms since the epoch. */
 	invitedAt: z.number().int(),
-	/** The last moment the candidate may join, in ms since the epoch. */
+	/** The last moment the candidate may join, in ms since the epoch. A call and the first question move it. */
 	expiresAt: z.number().int(),
-	/** When the candidate first joined; null until then. */
+	/** When they first opened its page; null until then. */
+	openedAt: z.number().int().nullable(),
+	/** When they first connected to the call; null until then. */
+	joinedAt: z.number().int().nullable(),
+	/** When they last connected again; null until they do. */
+	rejoinedAt: z.number().int().nullable(),
+	/** When its first question began; null until then. Only this starts an interview. */
 	startedAt: z.number().int().nullable(),
-	/** When it was completed or expired; null while invited. */
+	/** When the engine last found them gone; null again once they connect. */
+	leftAt: z.number().int().nullable(),
+	/** When it was completed or went dormant; null while invited. */
 	endedAt: z.number().int().nullable(),
-	/** Why the agent ended it; null unless completed. */
+	/** Why it ended; null unless completed. */
 	endReason: z.enum(INTERVIEW_END_REASONS).nullable(),
 });
 
+/** An interview, with how far it got, as a probe reads it (docs/interview/lifecycle/probe.md). */
+export const InterviewWithProgressSchema = InterviewFieldsSchema.extend({
+	/** Must questions neither done nor skipped. */
+	mustLeft: z.number().int().nonnegative(),
+	/** The time talked across all its sessions, in ms: seenAt − openedAt, summed. */
+	talkedMs: z.number().int().nonnegative(),
+});
+
+/** See InterviewWithProgressSchema. */
+export type InterviewWithProgress = z.infer<typeof InterviewWithProgressSchema>;
+
+/**
+ * An interview as its row keeps it. Its rules are here rather than in the table's CHECKs:
+ *
+ *   expiresAt after invitedAt
+ *   endedAt set      ⇔ no longer invited
+ *   endReason set    ⇔ completed
+ */
+export const InterviewSchema = InterviewFieldsSchema.refine(
+	(interview) => interview.expiresAt > interview.invitedAt,
+	{ error: "An interview expires after its invitation" },
+)
+	.refine((interview) => (interview.status === "invited") === (interview.endedAt === null), {
+		error: "An interview has an end exactly when it is no longer invited",
+	})
+	.refine((interview) => (interview.status === "completed") === (interview.endReason !== null), {
+		error: "An interview has an end reason exactly when it is completed",
+	});
+
+/** See InterviewSchema. */
 export type Interview = z.infer<typeof InterviewSchema>;
 
 /**
  * Where an interview stands for the candidate, at a moment: not invited (no interview yet), open
- * (they may join), expired (the invitation ran out), completed (the agent ended the call).
+ * (they may join), dormant (the invitation ran out), completed (it ended).
  */
-export type InterviewStanding = "not-invited" | "open" | "expired" | "completed";
+export type InterviewStanding = "not-invited" | "open" | "dormant" | "completed";
 
 /**
  * Where `interview` stands at `now`, in ms since the epoch. An invitation past its expiresAt is
- * expired at once, before the engine's timer marks it so, which may lag by seconds:
+ * closed at once, before the engine marks it so, which may lag by seconds:
  *
  *   null                                          → not-invited
  *   invited, expiresAt Oct 25, now Oct 20          → open
- *   invited, expiresAt Oct 25, now Oct 26          → expired
- *   expired                                       → expired
+ *   invited, expiresAt Oct 25, now Oct 26          → dormant
+ *   dormant                                       → dormant
  *   completed                                     → completed
  */
 export function interviewStanding(interview: Interview | null, now: number): InterviewStanding {
 	if (interview === null) return "not-invited";
 	if (interview.status === "completed") return "completed";
-	if (interview.status === "expired" || now >= interview.expiresAt) return "expired";
+	if (interview.status === "dormant" || now >= interview.expiresAt) return "dormant";
 	return "open";
 }
 
+/**
+ * Why an instance of the call's room closed, from LiveKit's own reasons, in our spelling. A session
+ * with none is one whose process died.
+ */
+export const SESSION_CLOSE_REASONS = [
+	"participant-disconnected",
+	"error",
+	"job-shutdown",
+	"user-initiated",
+] as const;
+
+/** See SESSION_CLOSE_REASONS. */
+export type SessionCloseReason = (typeof SESSION_CLOSE_REASONS)[number];
+
+/** One instance of an interview's room, as the agent keeps it while the call lasts. */
+export const InterviewSessionSchema = z.strictObject({
+	/** LiveKit's id for this instance (RM_…): the room closes after a call, and joining opens another. */
+	roomSid: z.string().min(1),
+	/** The interview it is a call of. */
+	interviewId: InterviewIdSchema,
+	/** When the agent's session opened, in ms since the epoch. */
+	openedAt: z.number().int(),
+	/** When the agent last wrote that it was still going, in ms since the epoch. */
+	seenAt: z.number().int(),
+	/** Why it closed; null while it lasts, or when the process died. */
+	closeReason: z.enum(SESSION_CLOSE_REASONS).nullable(),
+});
+
+/** See InterviewSessionSchema. */
+export type InterviewSession = z.infer<typeof InterviewSessionSchema>;
+
 /** One of a question's listen-for points, and whether the candidate's answer showed it. */
 export const HeardPointSchema = z.strictObject({
+	/** What a strong answer shows, as the plan's listenFor says it. */
 	point: z.string().min(1),
+	/** Whether the answer showed it. */
 	shown: z.boolean(),
 });
 
+/** See HeardPointSchema. */
 export type HeardPoint = z.infer<typeof HeardPointSchema>;
 
 /**
@@ -83,21 +186,31 @@ export type HeardPoint = z.infer<typeof HeardPointSchema>;
  *   { path: "src/limiter.ts", from: 42, to: 67 }
  */
 export const QuestionCodeSchema = z.strictObject({
+	/** The file, from the repository's root. */
 	path: z.string().min(1),
+	/** The first line. */
 	from: z.number().int().positive(),
+	/** The last line. */
 	to: z.number().int().positive(),
 });
 
+/** See QuestionCodeSchema. */
 export type QuestionCode = z.infer<typeof QuestionCodeSchema>;
 
-/** A question of a section, and where the call stands with it. */
-export const InterviewQuestionSchema = z.strictObject({
+/**
+ * A question's fields, before the rules across them: what its row's own schema extends
+ * (models/interviews.ts), as a schema with rules cannot be.
+ */
+export const InterviewQuestionFieldsSchema = z.strictObject({
+	/** Its id, the same each time the plan is written. */
 	id: InterviewQuestionIdSchema,
+	/** The section it belongs to. */
 	sectionId: SectionIdSchema,
 	/** Where it comes in its section: 0 first. */
 	position: z.number().int().nonnegative(),
 	/** The question, as the agent asks it. Never shown to the candidate. */
 	question: z.string().min(1),
+	/** Must, always asked, or if-time, asked only while time is left. */
 	priority: z.enum(QUESTION_PRIORITIES),
 	/** The minutes the plan gives it. */
 	minutes: z.number().int().positive(),
@@ -113,28 +226,63 @@ export const InterviewQuestionSchema = z.strictObject({
 	recap: z.string().nullable(),
 	/** Each listen-for point, and whether the answer showed it; null until it is finished. */
 	heard: z.array(HeardPointSchema).nullable(),
+	/** Where the call stands with it. */
 	status: z.enum(QUESTION_STATUSES),
+	/** When it was first asked; null while it was not. */
 	startedAt: z.number().int().nullable(),
+	/** When it was done or skipped; null until then. */
 	endedAt: z.number().int().nullable(),
 });
 
+/**
+ * A question of a section, and where the call stands with it. Its rules are here rather than in the
+ * table's CHECKs:
+ *
+ *   pending              → neither time set
+ *   in-progress or done  → startedAt set
+ *   done or skipped      ⇔ endedAt set
+ */
+export const InterviewQuestionSchema = InterviewQuestionFieldsSchema.refine(
+	(question) =>
+		question.status !== "pending" || (question.startedAt === null && question.endedAt === null),
+	{ error: "A pending question has neither started nor ended" },
+)
+	.refine(
+		(question) =>
+			!(question.status === "in-progress" || question.status === "done") ||
+			question.startedAt !== null,
+		{ error: "A question in progress or done has started" },
+	)
+	.refine(
+		(question) =>
+			(question.status === "done" || question.status === "skipped") === (question.endedAt !== null),
+		{ error: "A question has ended exactly when it is done or skipped" },
+	);
+
+/** See InterviewQuestionSchema. */
 export type InterviewQuestion = z.infer<typeof InterviewQuestionSchema>;
 
 /** How the agent finishes a question: answered (done), or moved on from (skipped). */
 export const FINISHED_STATUSES = ["done", "skipped"] as const;
 
+/** See FINISHED_STATUSES. */
 export type FinishedStatus = (typeof FINISHED_STATUSES)[number];
 
 /** A note the agent took during the interview, about a question or the interview as a whole. */
 export const InterviewNoteSchema = z.strictObject({
+	/** Its id. */
 	id: NoteIdSchema,
+	/** The interview it was taken in. */
 	interviewId: InterviewIdSchema,
 	/** The question it is about; null for the interview as a whole. */
 	questionId: InterviewQuestionIdSchema.nullable(),
+	/** The note, in the agent's words. */
 	text: z.string().min(1),
+	/** When it was taken, in ms since the epoch. */
 	createdAt: z.number().int(),
 });
 
+/** See InterviewNoteSchema. */
 export type InterviewNote = z.infer<typeof InterviewNoteSchema>;
 
 /** The most characters of code an interview keeps: far past any solution, far under a D1 row. */
@@ -142,7 +290,9 @@ export const MAX_CODE_LENGTH = 50_000;
 
 /** Code a candidate wrote in their technical interview, and its language. */
 export const CodeSchema = z.strictObject({
+	/** The language it is written in. */
 	language: z.enum(CODE_LANGUAGES),
+	/** The code, as typed. */
 	code: z.string().max(MAX_CODE_LENGTH),
 });
 
@@ -151,7 +301,9 @@ export type Code = z.infer<typeof CodeSchema>;
 
 /** The interview's code in one language, which brings the editor back when the candidate rejoins. */
 export const InterviewCodeSchema = CodeSchema.extend({
+	/** The interview it was written in. */
 	interviewId: InterviewIdSchema,
+	/** When it was saved, in ms since the epoch, by the server's clock. */
 	savedAt: z.number().int(),
 });
 
@@ -160,7 +312,9 @@ export type InterviewCode = z.infer<typeof InterviewCodeSchema>;
 
 /** The interview's code when the candidate paused typing, for judging the call later. */
 export const InterviewSnapshotSchema = CodeSchema.extend({
+	/** Its id. */
 	id: SnapshotIdSchema,
+	/** The interview it was taken in. */
 	interviewId: InterviewIdSchema,
 	/** When the candidate paused on it. */
 	takenAt: z.number().int(),
@@ -171,15 +325,19 @@ export type InterviewSnapshot = z.infer<typeof InterviewSnapshotSchema>;
 
 /** A section of an interview, in order, with its questions in order. */
 export const InterviewSectionSchema = z.strictObject({
+	/** Its id, the same each time the plan is written. */
 	id: SectionIdSchema,
+	/** The interview it belongs to. */
 	interviewId: InterviewIdSchema,
 	/** As the interview's plan names it: resume-walkthrough, culture-fit, … */
 	name: z.string().min(1),
 	/** Where it comes in the interview: 0 first. */
 	position: z.number().int().nonnegative(),
+	/** Its questions, in order. */
 	questions: z.array(InterviewQuestionSchema),
 });
 
+/** See InterviewSectionSchema. */
 export type InterviewSection = z.infer<typeof InterviewSectionSchema>;
 
 /** A question as the plan gives it: pending, until the call reaches it. */

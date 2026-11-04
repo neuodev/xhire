@@ -345,7 +345,7 @@ export async function prepareBothHalves({
 
 	/** How many of the plan's questions still need finishing, as D1 has them now. */
 	async function countUnfinished(): Promise<number> {
-		const now = await models.interviews.sections(interviewId);
+		const now = await models.interviews.readSections(interviewId);
 		return listQuestions(now).filter(isUnfinished).length;
 	}
 
