@@ -35,7 +35,7 @@ export const LIMITS = {
  * (landing/prices.ts), keyed by the word for who reaches the stage (cost/job.ts).
  */
 const STARTING_PRICES: Record<string, number> = {
-	Screened: PRICE.applied,
+	Analyzed: PRICE.applied,
 	Called: PRICE.call,
 	Assessed: PRICE.task,
 	Interviewed: PRICE.interview,
@@ -125,8 +125,8 @@ export function withVoice(scenario: Scenario, change: Partial<VoiceModels>): Sce
 // --- Candidates at each stage -----------------------------------------------------------
 
 /**
- * The stages after screening whose candidates can be set, in funnel order. Every applicant
- * is screened, so screening has no count of its own; it is the stage before `called`.
+ * The stages after analysis whose candidates can be set, in funnel order. Every applicant
+ * is analyzed, so analysis has no count of its own; it is the stage before `called`.
  */
 export const REACHED = ["called", "assessed", "interviewed"] as const;
 export type Reached = (typeof REACHED)[number];

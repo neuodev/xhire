@@ -1,6 +1,6 @@
+import { cut } from "@/analysis/job";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 import type { Commit } from "@/github/repository";
-import { cut } from "@/screening/job";
 
 /**
  * Reading a commit, wherever it came from: GitHub's API (activities/github) or a clone

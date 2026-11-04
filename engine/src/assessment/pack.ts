@@ -1,3 +1,4 @@
+import { cut } from "@/analysis/job";
 import { FILE_CHARACTERS, FILE_OVERHEAD_CHARACTERS } from "@/assessment/criteria";
 import { MAX_SAMPLE_BYTES } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
@@ -11,7 +12,6 @@ import {
 	shallowFirst,
 	type TreeFile,
 } from "@/github/tree";
-import { cut } from "@/screening/job";
 
 /**
  * Fitting a submission's files into what a model reads, from the tree alone, so only the files

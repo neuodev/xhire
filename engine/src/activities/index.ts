@@ -13,6 +13,7 @@ export {
 	saveAgentEvents,
 	viewPage,
 } from "@/activities/agent";
+export { saveAnalysis } from "@/activities/analysis";
 export { loadApplication, readApplicationDbState } from "@/activities/application";
 export {
 	archiveHead,
@@ -74,7 +75,6 @@ export {
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
 export { saveScore } from "@/activities/scoring";
-export { saveAnalysis } from "@/activities/screening";
 export { recordUsage } from "@/activities/usage";
 
 /**

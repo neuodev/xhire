@@ -1,7 +1,7 @@
 import { prompt } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { buildJobValues, cut, jobSection } from "@/screening/job";
+import { buildJobValues, cut, jobSection } from "@/analysis/job";
 
 describe("cut", () => {
 	it("keeps a short text, and cuts a long one with an ellipsis", () => {

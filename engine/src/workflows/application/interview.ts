@@ -2,6 +2,7 @@ import { log, sleep } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safeAsync, safePromise } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
+import { promptKey } from "@/analysis/prompts";
 import { LOOK_AGAIN_MS } from "@/interview/decide";
 import type { CallSection } from "@/interview/screening/fixed";
 import {
@@ -13,7 +14,6 @@ import {
 	type StoredPlan,
 } from "@/interview/screening/plan";
 import { PLAN_MODEL } from "@/interview/shared";
-import { promptKey } from "@/screening/prompts";
 import {
 	askForPlan,
 	cancelCharge,

@@ -1,6 +1,7 @@
 import { condition, makeContinueAsNewFunc, workflowInfo } from "@temporalio/workflow";
 import type { ApplicationArgs, ApplicationIdlePhase, ApplicationWorkPhase } from "@xhire/workflows";
 import { readApplicationDbState, signalPhaseReached } from "@/workflows/application/activities";
+import { analyze } from "@/workflows/application/analysis";
 import {
 	archiveAssessment,
 	evaluateAssessment,
@@ -18,7 +19,6 @@ import {
 import { isIdle, isSamePhase } from "@/workflows/application/phase";
 import { probeInterview } from "@/workflows/application/probe";
 import { rebuildState } from "@/workflows/application/rebuild";
-import { screen } from "@/workflows/application/screening";
 import {
 	type ApplicationRunState,
 	ApplicationRunStateSchema,
@@ -35,8 +35,8 @@ import { inviteToTechnical } from "@/workflows/application/technical";
  *   state.ts): it parses each payload against its signal's schema, checks it fits, and applies
  *   it, or rejects it, such as a second `assessment-submitted`.
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
- *   or sleeps until an accepted event moves it to another phase. Screening, the candidate
- *   analysis stage, comes first; its results go to D1, and it is paid for from the
+ *   or sleeps until an accepted event moves it to another phase. Candidate
+ *   analysis comes first; its results go to D1, and it is paid for from the
  *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts).
@@ -133,7 +133,7 @@ const WORK: {
 		Work
 	>;
 } = {
-	analysis: { reading: screenAndCharge },
+	analysis: { reading: analyzeAndCharge },
 	screening: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
@@ -175,14 +175,14 @@ async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase)
 }
 
 /**
- * The analysis phase: screens the candidate, paid for as candidate analysis, and records it, flagged
+ * The analysis phase: analyzes the candidate, paid for as candidate analysis, and records it, flagged
  * when their score raised a flag, which leaves them at a phase with no gate (job/selection.ts).
  */
-async function screenAndCharge(state: ApplicationState): Promise<void> {
+async function analyzeAndCharge(state: ApplicationState): Promise<void> {
 	const flagged = await charged({
 		applicationId: state.applicationId,
 		stage: "analysis",
-		work: () => screen(state.applicationId),
+		work: () => analyze(state.applicationId),
 	});
 	state.record(flagged ? "flagged" : "analyzed", {});
 }

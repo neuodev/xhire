@@ -42,9 +42,10 @@ import {
 } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as real from "@/activities";
+import type { Judgement } from "@/activities/analysis/judge";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
-import type { Judgement } from "@/activities/screening/judge";
+import type { ModelRequest } from "@/analysis/analyzed";
 import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
@@ -60,7 +61,6 @@ import {
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
-import type { ModelRequest } from "@/screening/screened";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
 /** Where the workflows are, for the bundle every test runs. */
@@ -88,7 +88,7 @@ afterAll(async () => {
 	await env.teardown();
 });
 
-/** The organisation hiring, which what screening spends is charged to. */
+/** The organisation hiring, which what analysis spends is charged to. */
 const ORG = OrgIdSchema.parse("org_2ZhireAcme");
 
 /** The organisation's job the application is for. */
@@ -149,10 +149,10 @@ const assessmentAnswers = {
 	architecture: { layered: 1 },
 };
 
-/** The activities that screen the CV, which run side by side with LinkedIn's. */
+/** The activities that analyze the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
 
-/** The activities that screen GitHub, which run side by side with LinkedIn's and the CV's. */
+/** The activities that analyze GitHub, which run side by side with LinkedIn's and the CV's. */
 const GITHUB_ACTIVITIES = new Set([
 	"readGithubProfile",
 	"pickGithubRepositories",
@@ -334,10 +334,10 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
 
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
- * calls each got, the screenings saved, the usage recorded, the charges held, settled and
+ * calls each got, the analyses saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
  * expired, and the assessment's assignments, emails, dormant marks and evaluations are kept. `allSaved`
- * settles once screening is done, every report saved and what it cost recorded, which is when a
+ * settles once analysis is done, every report saved and what it cost recorded, which is when a
  * test may look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
  * saved; `closed` once it is ended or expired.
  */
@@ -624,8 +624,8 @@ function buildRowInvited(invitedAt: number): InterviewWithProgress {
 	});
 }
 
-/** Screening's calls: those up to the settling of candidate analysis's charge. */
-function screeningCalls(calls: readonly string[]): string[] {
+/** Analysis's calls: those up to the settling of candidate analysis's charge. */
+function analysisCalls(calls: readonly string[]): string[] {
 	return calls.slice(0, calls.indexOf("settleCharge") + 1);
 }
 
@@ -772,7 +772,7 @@ async function idle(
 }
 
 describe("the application workflow", () => {
-	it("screens the CV, the LinkedIn and the GitHub once the candidate applies, and saves each report", async () => {
+	it("analyzes the CV, the LinkedIn and the GitHub once the candidate applies, and saves each report", async () => {
 		const { activities, calls, saved, allSaved } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
@@ -796,10 +796,10 @@ describe("the application workflow", () => {
 		});
 		expect(report(saved, "github")).toMatchObject({ silence: null });
 		// Candidate analysis is held first, then the application and the CV are read. The CV and
-		// GitHub are then screened side by side with LinkedIn, and posts and comments are read side
+		// GitHub are then analyzed side by side with LinkedIn, and posts and comments are read side
 		// by side, so each in either order. The charge is settled last.
 		expect(calls.slice(0, 3)).toEqual(["holdCharge", "loadApplication", "readCv"]);
-		const linkedin = screeningCalls(calls)
+		const linkedin = analysisCalls(calls)
 			.slice(3)
 			.filter((name) => !CV_ACTIVITIES.has(name) && !GITHUB_ACTIVITIES.has(name));
 		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
@@ -858,7 +858,7 @@ describe("the application workflow", () => {
 		expect(calls).not.toContain("judgeCv");
 	});
 
-	it("screens once however many times applied arrives", async () => {
+	it("analyzes once however many times applied arrives", async () => {
 		const { activities, saved, allSaved } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
@@ -886,7 +886,7 @@ describe("the application workflow", () => {
 			answers: {},
 			prompt: null,
 		});
-		expect(screeningCalls(calls).filter((name) => !GITHUB_ACTIVITIES.has(name))).toEqual([
+		expect(analysisCalls(calls).filter((name) => !GITHUB_ACTIVITIES.has(name))).toEqual([
 			"holdCharge",
 			"loadApplication",
 			"readCv",
@@ -1117,14 +1117,14 @@ describe("the application workflow", () => {
 
 		await run(activities, APPLIED, () => paid);
 
-		/** A Clef request of screening, as the workflow records it. */
+		/** A Clef request of analysis, as the workflow records it. */
 		const clef = (task: string, path: string, inputTokens: number) => ({
 			id: expect.stringMatching(/^[0-9a-f-]{36}$/),
 			orgId: ORG,
 			jobId: JOB,
 			applicationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
 			sessionId: null,
-			phase: "screening",
+			phase: "analysis",
 			task,
 			provider: "cloudflare",
 			model: "clef",
@@ -1145,8 +1145,8 @@ describe("the application workflow", () => {
 			prompt: promptAt(path),
 			createdAt: expect.any(Number),
 		});
-		const screening = usage.filter(({ phase }) => phase === "screening");
-		expect(screening).toEqual([
+		const analysis = usage.filter(({ phase }) => phase === "analysis");
+		expect(analysis).toEqual([
 			clef("linkedin", "linkedin", TOKENS.linkedin),
 			clef("cv", "cv", TOKENS.cv),
 			clef("github-pick", "github/pick", TOKENS.pick),
@@ -1154,10 +1154,10 @@ describe("the application workflow", () => {
 			clef("github-repository", "github/repositories/ledger", TOKENS.repository),
 		]);
 		expect(new Set(usage.map(({ id }) => id)).size).toBe(usage.length);
-		const screened = screeningCalls(calls);
-		expect(screened.filter((name) => name === "recordUsage")).toHaveLength(1);
-		// Recorded last of screening's work, before its charge is settled.
-		expect(screened.slice(-2)).toEqual(["recordUsage", "settleCharge"]);
+		const analyzed = analysisCalls(calls);
+		expect(analyzed.filter((name) => name === "recordUsage")).toHaveLength(1);
+		// Recorded last of analysis's work, before its charge is settled.
+		expect(analyzed.slice(-2)).toEqual(["recordUsage", "settleCharge"]);
 	});
 
 	it("records nothing for a source Clef was not asked about", async () => {
@@ -1169,7 +1169,7 @@ describe("the application workflow", () => {
 
 		await run(activities, APPLIED, () => allSaved);
 
-		expect(usage.filter(({ phase }) => phase === "screening")).toEqual([]);
+		expect(usage.filter(({ phase }) => phase === "analysis")).toEqual([]);
 	});
 
 	it("ignores an event it cannot read, and stays where D1 says it stands", async () => {
@@ -1199,7 +1199,7 @@ describe("the application workflow", () => {
 });
 
 describe("the application workflow's billing", () => {
-	it("holds candidate analysis's price before screening, and settles it once screening is saved", async () => {
+	it("holds candidate analysis's price before analyzing, and settles it once analysis is saved", async () => {
 		const { activities, charges, paid } = stub();
 
 		await run(activities, APPLIED, () => paid);
@@ -1212,7 +1212,7 @@ describe("the application workflow's billing", () => {
 		expect(charges.cancelled).toEqual([]);
 	});
 
-	it("waits until the organisation has the credit, then screens", async () => {
+	it("waits until the organisation has the credit, then analyzes", async () => {
 		let attempts = 0;
 		const { activities, calls, saved, paid } = stub({
 			holdCharge: async (args) => {
@@ -1227,14 +1227,14 @@ describe("the application workflow's billing", () => {
 
 		await run(activities, APPLIED, () => skipUntil(paid));
 
-		const screened = screeningCalls(calls);
+		const analyzed = analysisCalls(calls);
 		expect(attempts).toBe(3);
-		expect(screened.filter((name) => name === "holdCharge")).toHaveLength(3);
-		expect(screened.indexOf("loadApplication")).toBeGreaterThan(screened.lastIndexOf("holdCharge"));
+		expect(analyzed.filter((name) => name === "holdCharge")).toHaveLength(3);
+		expect(analyzed.indexOf("loadApplication")).toBeGreaterThan(analyzed.lastIndexOf("holdCharge"));
 		expect(saved).toHaveLength(SOURCES);
 	});
 
-	it("cancels the charge, freeing the credit, when screening fails, and fails as it did", async () => {
+	it("cancels the charge, freeing the credit, when analysis fails, and fails as it did", async () => {
 		const { activities, charges, saved, paid } = stub({
 			loadApplication: async () => {
 				throw ApplicationFailure.nonRetryable("No application", "ApplicationNotFound");
@@ -1271,7 +1271,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** What the stubbed plan costs at Sonnet's list prices, in USD: (9,000 × 2 + 3,000 × 10 + 1,500 × 2.5) / 1,000,000. */
 const PLAN_COST_USD = 0.05175;
 
-/** The calls the run made after screening: the interview's. */
+/** The calls the run made after analysis: the interview's. */
 function interviewCalls(calls: readonly string[]): string[] {
 	return calls.slice(calls.indexOf("settleCharge") + 1);
 }
@@ -1802,7 +1802,7 @@ function runFrom(
 }
 
 describe("a fresh run", () => {
-	it("screens, then invites, when D1 says nothing is done, as development's first rewind leaves it", async () => {
+	it("analyzes, then invites, when D1 says nothing is done, as development's first rewind leaves it", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
 		await run(activities, RESUME, async (handle) => {
@@ -1815,7 +1815,7 @@ describe("a fresh run", () => {
 		expect(interviews.saved).toHaveLength(1);
 	});
 
-	it("invites at once, for a week, screening nothing, when D1 says the candidate is analyzed", async () => {
+	it("invites at once, for a week, analyzing nothing, when D1 says the candidate is analyzed", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
 		await runFrom(ANALYZED, activities, RESUME, async (handle) => {
@@ -2052,7 +2052,7 @@ describe("reporting where the application came to rest to the job", () => {
 });
 
 describe("a run terminated, then started again", () => {
-	it("picks up invited, screening and planning nothing again, though `applied` is sent twice", async () => {
+	it("picks up invited, analyzing and planning nothing again, though `applied` is sent twice", async () => {
 		let dbState = NOTHING_DONE;
 		const stubbed = stub({
 			readApplicationDbState: async (applicationId) => ({ ...dbState, applicationId }),

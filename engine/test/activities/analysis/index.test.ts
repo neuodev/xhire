@@ -2,7 +2,7 @@ import { application, memoryDb } from "@test/db";
 import { type Analysis, models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { saveAnalysis } from "@/activities/screening";
+import { saveAnalysis } from "@/activities/analysis";
 
 beforeAll(() => {
 	memoryDb();

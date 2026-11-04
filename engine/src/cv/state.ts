@@ -1,8 +1,7 @@
 import { prompt, render, section } from "@xhire/common";
-
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import type { CvDocument } from "@/cv/document";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * The text Clef reads about a CV (its "state"): the job, then the CV's text as extracted from

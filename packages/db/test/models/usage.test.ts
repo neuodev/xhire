@@ -16,7 +16,7 @@ function pick({ orgId, jobId, applicationId }: Applied): ModelUsage {
 		jobId,
 		applicationId,
 		sessionId: null,
-		phase: "screening",
+		phase: "analysis",
 		task: "github-pick",
 		provider: "cloudflare",
 		model: "clef",

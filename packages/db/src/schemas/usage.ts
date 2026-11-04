@@ -16,13 +16,13 @@ import { z } from "zod";
  */
 
 /**
- * The phases models are asked in: an application's screening of its sources, its interview,
+ * The phases models are asked in: an application's analysis of its sources, its interview,
  * and the evaluation of its assessment; a recruiter's session with our agent.
  */
-export const USAGE_PHASES = ["screening", "interview", "assessment", "agent"] as const;
+export const USAGE_PHASES = ["analysis", "interview", "assessment", "agent"] as const;
 
 /**
- * What a request was for, within its phase: screening's sources, GitHub's in three requests
+ * What a request was for, within its phase: analysis's sources, GitHub's in three requests
  * of its own (picking repositories, one per repository read closely, and the pull requests);
  * the interview's plan, written before the call; each request of an interview's call, to its
  * speech-to-text, Claude or text-to-speech, by the interview it is (CallTask in @xhire/common);

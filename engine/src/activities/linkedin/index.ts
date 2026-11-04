@@ -2,7 +2,7 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { safe } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
-
+import { type Judgement, judge } from "@/activities/analysis/judge";
 import { dataUrl } from "@/activities/linkedin/image";
 import { type Scraped, scrapeRows } from "@/activities/linkedin/rows";
 import {
@@ -12,14 +12,13 @@ import {
 	PostSchema,
 	ProfileSchema,
 } from "@/activities/linkedin/schema";
-import { type Judgement, judge } from "@/activities/screening/judge";
+import type { JobBrief } from "@/analysis/job";
 import { runActor } from "@/clients/apify";
 import type { CvDocument } from "@/cv/document";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
 import { linkedinQuestions, readRecommendations } from "@/linkedin/questions";
 import { state } from "@/linkedin/state";
-import type { JobBrief } from "@/screening/job";
 
 /**
  * The LinkedIn activities: reading a profile, its posts and its comments through HarvestAPI's
@@ -60,7 +59,7 @@ function parsed<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
 
 /**
  * The item the profile actor returned, as it returned it; null when HarvestAPI could not read
- * one: a private profile, or a username that names none. Screening then reports the LinkedIn as
+ * one: a private profile, or a username that names none. Analysis then reports the LinkedIn as
  * unreadable. Only fetched here: keepLinkedin reads it.
  */
 export async function scrapeLinkedinProfile(username: string): Promise<NamedItem | null> {
@@ -101,17 +100,17 @@ export async function scrapeLinkedinComments(username: string): Promise<unknown[
 	});
 }
 
-/** What screening reads of a LinkedIn: the profile, and the posts and comments with text. */
+/** What analysis reads of a LinkedIn: the profile, and the posts and comments with text. */
 export type LinkedinRead = { profile: Profile; posts: Post[]; comments: Comment[] };
 
 /**
  * Reads what the three actors returned, keeps it all in D1 (the linkedin_* tables, every field
- * of every item, in place of what an earlier screening kept), and gives what screening reads.
+ * of every item, in place of what an earlier analysis kept), and gives what analysis reads.
  * The reading happens here, in an activity, so the workflow only passes the items on and never
  * parses them, however often its history is replayed; and apart from the scrapes, so a failed
  * write is tried again without paying Apify again.
  *
- * A post or comment with no text is kept, but left out of what screening reads, so it never
+ * A post or comment with no text is kept, but left out of what analysis reads, so it never
  * counts as activity. Items in a shape we do not read fail without retry, keeping nothing.
  */
 export async function keepLinkedin(scraped: Scraped): Promise<LinkedinRead> {
@@ -154,7 +153,7 @@ export async function judgeLinkedin({
 	comments: Comment[];
 	/** The CV they applied with, which the timeline and titles are compared with. */
 	cv: CvDocument | null;
-	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	const recommendations = readRecommendations(profile);

@@ -2,7 +2,7 @@ import { costOf, MODELS, pricesFor, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import type { Spent } from "@/screening/screened";
+import type { Spent } from "@/analysis/analyzed";
 import { newUsageId } from "@/workflows/ids";
 
 /**

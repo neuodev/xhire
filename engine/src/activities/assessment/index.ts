@@ -3,11 +3,12 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
 import type { ReminderType } from "@xhire/email";
 import { z } from "zod";
-
+import { type Judgement, judge } from "@/activities/analysis/judge";
 import { withBundle } from "@/activities/assessment/repository";
 import { sendStageEmail } from "@/activities/email";
 import { TimeSchema } from "@/activities/github/schema";
-import { type Judgement, judge } from "@/activities/screening/judge";
+import { cut } from "@/analysis/job";
+import { promptKey } from "@/analysis/prompts";
 import { budget, type Fileless } from "@/assessment/budget";
 import { bundle } from "@/assessment/bundle";
 import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
@@ -22,8 +23,6 @@ import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
 import { listing, treeFacts } from "@/github/tree";
 import { readPlanFiles } from "@/interview/technical/source";
-import { cut } from "@/screening/job";
-import { promptKey } from "@/screening/prompts";
 
 /**
  * The assessment activities, each one step of the application workflow: assigning the assessment

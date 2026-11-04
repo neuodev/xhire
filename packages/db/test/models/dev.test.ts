@@ -51,7 +51,7 @@ async function granted({ orgId }: Applied): Promise<void> {
 
 /**
  * What the application workflow writes for an application up to the end of the interview: what
- * screening scraped and found, its charges (analysis settled, the interview's pending), what its
+ * analysis scraped and found, its charges (analysis settled, the interview's pending), what its
  * request cost, and the interview it invited the candidate to, with one question.
  */
 async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<void> {
@@ -95,7 +95,7 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 			jobId,
 			applicationId,
 			sessionId: null,
-			phase: "screening",
+			phase: "analysis",
 			task: "cv",
 			provider: "cloudflare",
 			model: "clef",
@@ -478,7 +478,7 @@ async function technical({ applicationId }: Applied): Promise<void> {
 }
 
 describe("Dev.rewindPreScreeningInterview", () => {
-	it("deletes both interviews, the assessment, their plans' and calls' cost and their charges, keeping what screening wrote", async () => {
+	it("deletes both interviews, the assessment, their plans' and calls' cost and their charges, keeping what analysis wrote", async () => {
 		const applied = await application();
 		await transactions.grant({
 			orgId: applied.orgId,
@@ -490,7 +490,7 @@ describe("Dev.rewindPreScreeningInterview", () => {
 		await planned(applied);
 		await called(applied);
 		await technical(applied);
-		// Screening's request, the assessment's, the plan's, and the call's three.
+		// Analysis's request, the assessment's, the plan's, and the call's three.
 		expect(await rowsOf(applied.applicationId)).toMatchObject({
 			interviews: 2,
 			submissions: 1,
@@ -511,7 +511,7 @@ describe("Dev.rewindPreScreeningInterview", () => {
 			usage: 1,
 			transactions: 1,
 		});
-		// The interviews' charges are gone, so only screening's settled 800 piastres are spent:
+		// The interviews' charges are gone, so only analysis's settled 800 piastres are spent:
 		// 50,000 − 800 = 49,200, none of it held.
 		expect(await transactions.balance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
@@ -650,7 +650,7 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		expect(
 			await interviews.readByKind({ applicationId: applied.applicationId, kind: "technical" }),
 		).toBeNull();
-		// Screening's request and the plan's stay; the call's, the assessment's go.
+		// Analysis's request and the plan's stay; the call's, the assessment's go.
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
 			analyses: 1,
@@ -663,7 +663,7 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		});
 		const kept = await usage.ofApplication(applied.applicationId);
 		expect(kept.map(({ task }) => task).sort()).toEqual(["cv", "interview-plan"]);
-		// The interview's charge is held again: screening's 800 piastres spent, its own held.
+		// The interview's charge is held again: analysis's 800 piastres spent, its own held.
 		const charges = await transactions.ofApplication(applied.applicationId);
 		expect(charges.find(({ id }) => id === charge.id)).toMatchObject({
 			status: "pending",
@@ -741,8 +741,8 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 	});
 });
 
-describe("Dev.isScreeningDone", () => {
-	it("is screened once candidate analysis's charge is settled, not while it is held", async () => {
+describe("Dev.isAnalysisDone", () => {
+	it("is analyzed once candidate analysis's charge is settled, not while it is held", async () => {
 		const applied = await application();
 		await transactions.grant({
 			orgId: applied.orgId,
@@ -750,18 +750,18 @@ describe("Dev.isScreeningDone", () => {
 			amount: 50_000,
 			note: "Test",
 		});
-		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
+		expect(await dev.isAnalysisDone(applied.applicationId)).toBe(false);
 		const analysis = await transactions.hold({
 			id: newTransactionId(),
 			applicationId: applied.applicationId,
 			stage: "analysis",
 		});
 		if (analysis === null) throw new Error("the analysis should be held");
-		expect(await dev.isScreeningDone(applied.applicationId)).toBe(false);
+		expect(await dev.isAnalysisDone(applied.applicationId)).toBe(false);
 
 		await transactions.settle(analysis.id);
 
-		expect(await dev.isScreeningDone(applied.applicationId)).toBe(true);
+		expect(await dev.isAnalysisDone(applied.applicationId)).toBe(true);
 	});
 });
 

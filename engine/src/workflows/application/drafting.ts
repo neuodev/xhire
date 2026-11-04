@@ -2,10 +2,10 @@ import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
 import { type InterviewId, type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
+import type { Spent } from "@/analysis/analyzed";
+import { promptKey, requestKey } from "@/analysis/prompts";
 import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
 import { PLAN_MODEL } from "@/interview/shared";
-import { promptKey, requestKey } from "@/screening/prompts";
-import type { Spent } from "@/screening/screened";
 import { recordUsage } from "@/workflows/application/activities";
 import { usageRows } from "@/workflows/application/usage";
 

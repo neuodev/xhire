@@ -1,5 +1,5 @@
 /**
- * Stage 1: screening. We read a candidate's CV, LinkedIn and, for tech roles, GitHub, and
+ * Stage 1: analysis. We read a candidate's CV, LinkedIn and, for tech roles, GitHub, and
  * score them against the job. Nothing here needs Arabic: every candidate writes in
  * English.
  *
@@ -69,7 +69,7 @@ const repos = {
 	summaryTokens: 150,
 	/**
 	 * The most repositories we read. Assumes every candidate has this many worth reading,
-	 * so the estimate is the most screening can cost.
+	 * so the estimate is the most analysis can cost.
 	 */
 	maxReposReviewed: 5,
 };
@@ -175,8 +175,9 @@ const scoringState =
  */
 const githubRequests = 1 + repos.listed + reposReviewed * (2 + repo.filesReadPerRepo);
 
-export const screening: Stage = {
-	name: "Screening",
+/** The analysis stage, as the simulator at /dev/pricing prices it, per candidate. */
+export const analysis: Stage = {
+	name: "Analysis",
 	items: [
 		fee({
 			name: "LinkedIn profile",
@@ -237,7 +238,7 @@ export const screening: Stage = {
 		}),
 		container({
 			name: "Engine",
-			why: "Clean up the CV and profile, and run the screening workflow.",
+			why: "Clean up the CV and profile, and run the analysis workflow.",
 			instance: "basic",
 			seconds: engine.seconds,
 			busyShare: engine.busyShare,

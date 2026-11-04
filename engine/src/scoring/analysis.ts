@@ -5,7 +5,7 @@ import {
 	SCORE_FLAGS,
 	SENIORITIES,
 } from "@xhire/db/schemas";
-
+import type { Seniority } from "@/analysis/job";
 import type { Answers } from "@/clients/clef";
 import type { ACCOMPLISHMENTS, EXPERIENCE, GROWTH, RELEVANCE, SENIORITY } from "@/cv/criteria";
 import { QUESTION as CV } from "@/cv/questions";
@@ -28,7 +28,6 @@ import {
 	scoreRubric,
 	type Values,
 } from "@/scoring/rubric";
-import type { Seniority } from "@/screening/job";
 
 /**
  * The score that decides who moves on from candidate analysis to the screening interview, worked out

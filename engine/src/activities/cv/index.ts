@@ -1,12 +1,11 @@
 import { ApplicationFailure } from "@temporalio/activity";
-
+import { type Judgement, judge } from "@/activities/analysis/judge";
 import { readPdf } from "@/activities/cv/pdf";
-import { type Judgement, judge } from "@/activities/screening/judge";
+import type { JobBrief } from "@/analysis/job";
 import { getObject } from "@/clients/r2";
 import type { CvDocument } from "@/cv/document";
 import { cvQuestions } from "@/cv/questions";
 import { state } from "@/cv/state";
-import type { JobBrief } from "@/screening/job";
 
 /**
  * The CV activities: fetching the CV the candidate applied with from the bucket, reading its
@@ -45,7 +44,7 @@ export async function judgeCv({
 	document: CvDocument;
 	/** Today, in ms since the epoch, from the workflow's clock. */
 	now: number;
-	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({ prompt, state: state({ brief, document, now }), questions: cvQuestions.render() });

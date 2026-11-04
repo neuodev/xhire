@@ -3,7 +3,7 @@ import { mockClef, tokens } from "@test/clef";
 import type { ClefQuestions } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { judge } from "@/activities/screening/judge";
+import { judge } from "@/activities/analysis/judge";
 
 /** The local bucket the text Clef reads is kept in, set before the first write. */
 const { text, stubEnv } = await localBucket("xhire");

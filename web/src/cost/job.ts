@@ -5,7 +5,7 @@
  *
  * A job's stages, in order, each holding at most the candidates of the one before it:
  *
- *   screening (every applicant) → screening call → assessment → interview
+ *   analysis (every applicant) → screening call → assessment → interview
  *
  * Every number below is an assumption: edit it here, and the simulator at
  * /dev/pricing recomputes.
@@ -13,11 +13,11 @@
 
 import { VOICE_MODELS, type VoiceModels } from "@xhire/common";
 
+import { analysis } from "@/cost/analysis";
 import { assessment } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
 import { callMinutes, screeningCall } from "@/cost/call";
 import { interviewCall } from "@/cost/interview";
-import { screening } from "@/cost/screening";
 
 /** Applicants per job: we expect 100–250 on average. The simulator offers each as a preset. */
 export const applicantsPerJob = [100, 150, 200, 250];
@@ -29,7 +29,7 @@ export const applicantsPerJob = [100, 150, 200, 250];
 export const grossMargins = [0.3, 0.5, 0.7];
 
 /**
- * The share of a job's applicants who reach each stage after screening, each out of ALL
+ * The share of a job's applicants who reach each stage after analysis, each out of ALL
  * applicants (not out of the stage before), so called ≥ assessed ≥ interviewed. savings.ts
  * uses the same shares for the work the company would do by hand.
  *
@@ -63,7 +63,7 @@ export function funnelFor({
 	voice: VoiceModels;
 }): Funnel {
 	return [
-		{ stage: screening, share: 1, reached: "Screened" },
+		{ stage: analysis, share: 1, reached: "Analyzed" },
 		{ stage: screeningCall({ minutes, voice }), share: shares.called, reached: "Called" },
 		{ stage: assessment, share: shares.assessed, reached: "Assessed" },
 		{ stage: interviewCall(voice), share: shares.interviewed, reached: "Interviewed" },

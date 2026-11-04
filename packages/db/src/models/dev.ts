@@ -16,7 +16,7 @@ const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
- * once screened; rewindToAssessment: once moved on to it; rewindPreTechnicalInterview: once the
+ * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalInterview: once the
  * assessment is evaluated; rewindPostTechnicalInterviewInvitation: once invited to it), deleting what
  * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
  * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
@@ -55,19 +55,19 @@ export class Dev {
 	}
 
 	/**
-	 * Takes an application back to the moment it was screened, before the candidate was invited
+	 * Takes an application back to the moment it was analyzed, before the candidate was invited
 	 * to the screening interview: every row written from the screening interview on is deleted, in
 	 * one atomic batch, so a fresh run started at the screening interview invites them afresh. The
 	 * stages after it (the assessment, the technical interview) go too, as they followed from it.
-	 * What screening wrote stays; its caller checks first that the application is screened
-	 * (`screened`), as there is nothing to invite from otherwise.
+	 * What analysis wrote stays; its caller checks first that the application is analyzed
+	 * (`isAnalysisDone`), as there is nothing to invite from otherwise.
 	 *
 	 *   interviews              both kinds, screening and technical (their sections, questions
 	 *                           and notes go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   stage_scores            every score but analysis's
-	 *   model_usage             every request but screening's (phase "screening"): the
+	 *   model_usage             every request but analysis's (phase "analysis"): the
 	 *                           interviews' plans, their calls' speech-to-text, Claude and voice,
 	 *                           and the assessment's evaluation
 	 *   transactions            every charge but analysis's: screening, assessment, technical; the
@@ -80,7 +80,7 @@ export class Dev {
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
 			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "!=", "analysis"),
-			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "screening"),
+			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "analysis"),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
@@ -103,13 +103,13 @@ export class Dev {
 	 *   assessment_submissions  deleted, as the assessment followed the interview
 	 *   assessment_evaluations  deleted
 	 *   stage_scores            every score but analysis's, deleted
-	 *   model_usage             every request but screening's and the screening interview's plan's:
+	 *   model_usage             every request but analysis's and the screening interview's plan's:
 	 *                           its calls', the technical interview's and the assessment's
 	 *   transactions            the screening interview's charge held again (pending, unresolved);
 	 *                           the assessment's and the technical interview's deleted, their
 	 *                           credit free again
 	 *
-	 * What screening wrote stays. Throws for an application with no screening interview, or none
+	 * What analysis wrote stays. Throws for an application with no screening interview, or none
 	 * charged: there is no plan to keep, so the rewind before the plan (rewindPreScreeningInterview)
 	 * is the one to use.
 	 *   invited 1 → expires 1 + 7 days; reopened at now → expires now + 7 days
@@ -174,7 +174,7 @@ export class Dev {
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
-				.where("phase", "!=", "screening")
+				.where("phase", "!=", "analysis")
 				.where((usage) =>
 					usage.not(
 						usage.and([
@@ -195,10 +195,10 @@ export class Dev {
 	}
 
 	/**
-	 * Whether the application's screening is done: its charge, candidate analysis, settled, which
+	 * Whether the application's analysis is done: its charge, candidate analysis, settled, which
 	 * the workflow does once every report is saved. Held, cancelled or never made, it is not.
 	 */
-	async isScreeningDone(applicationId: ApplicationId): Promise<boolean> {
+	async isAnalysisDone(applicationId: ApplicationId): Promise<boolean> {
 		const charge = await db
 			.selectFrom("transactions")
 			.select("id")
@@ -212,7 +212,7 @@ export class Dev {
 	/**
 	 * Takes an application back to the moment the candidate moved on to the assessment, deleting
 	 * every row the assessment wrote in one atomic batch. The technical interview goes too, as it
-	 * followed from it. Screening and the screening interview stay.
+	 * followed from it. Analysis and the screening interview stay.
 	 *
 	 *   interviews              the technical one (its code and snapshots go with it)
 	 *   assessment_submissions  the assignment, opening and submission

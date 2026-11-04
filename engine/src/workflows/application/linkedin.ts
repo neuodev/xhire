@@ -1,11 +1,11 @@
 import type { LinkedinReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
+import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { promptKey } from "@/analysis/prompts";
 import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/facts";
 import { answeredRecommendations, readRecommendations } from "@/linkedin/questions";
-import { promptKey } from "@/screening/prompts";
-import { type Screened, spentOn } from "@/screening/screened";
 import {
 	judgeLinkedin,
 	keepLinkedin,
@@ -15,24 +15,24 @@ import {
 } from "@/workflows/application/activities";
 
 /**
- * Screening the candidate's LinkedIn: the activities read it and ask Clef about it, next to the
+ * Analyzing the candidate's LinkedIn: the activities read it and ask Clef about it, next to the
  * job and the CV; the workflow measures the findings itself, as they are pure. Nothing is
  * scored: the report holds Clef's answers and the findings, and the request Clef took goes
  * beside it, to record what it cost.
  *
  * The scrapes only fetch: keepLinkedin reads what the actors returned, keeps it in D1 whole and
- * gives what screening reads, so this workflow parses nothing on replay. It runs before Clef is
+ * gives what analysis reads, so this workflow parses nothing on replay. It runs before Clef is
  * asked, so what was read is kept even when the judging fails.
  *
  *   no LinkedIn given           → silence: no-linkedin
  *   a profile we cannot read    → silence: unreadable
  *   otherwise                   → posts and comments, read and kept, then Clef, the findings
  */
-export async function screenLinkedin(
+export async function analyzeLinkedin(
 	{ applicationId, brief, linkedin, experienceYears }: Applicant,
 	/** The CV they applied with, read; null when it cannot be. */
 	cv: CvDocument | null,
-): Promise<Screened<LinkedinReport>> {
+): Promise<Analyzed<LinkedinReport>> {
 	if (linkedin === null) return silenced("no-linkedin");
 	const item = await scrapeLinkedinProfile(linkedin);
 	if (item === null) return silenced("unreadable");
@@ -70,7 +70,7 @@ export async function screenLinkedin(
 }
 
 /** A LinkedIn with nothing to report, and nothing spent: none given, or none we could read. */
-function silenced(silence: NonNullable<LinkedinReport["silence"]>): Screened<LinkedinReport> {
+function silenced(silence: NonNullable<LinkedinReport["silence"]>): Analyzed<LinkedinReport> {
 	return {
 		report: { silence, flags: [], recommendations: [], answers: {}, prompt: null },
 		spent: [],

@@ -2,7 +2,7 @@ import { render, section } from "@xhire/common";
 import type { Job } from "@xhire/db/schemas";
 
 /**
- * The job every source of an application is screened against, and the section that opens the
+ * The job every source of an application is analyzed against, and the section that opens the
  * text Clef reads about any of them: LinkedIn's (linkedin/state.ts) and the CV's (cv/state.ts).
  */
 

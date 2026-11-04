@@ -4,8 +4,8 @@
  * request by what it asks, a group of files by what they are. Each label is a message under
  * `inspect.entries`, with what varies in it as its values; a retried request's attempt is said
  * after it:
- *   screening/cv                       → screening { source: "cv" }       "CV screening: result"
- *   github/repositories/ecart          → repositoryRequest { repo }      "GitHub screening: reading ecart"
+ *   analysis/cv                        → analysis { source: "cv" }        "CV analysis: result"
+ *   github/repositories/ecart          → repositoryRequest { repo }      "GitHub analysis: reading ecart"
  *   interviews/5e1a/plan-attempt-2     → plan, attempt 2                 "Plan, attempt 2"
  *   calls/screening                    → calls                           "Calls: transcripts and recordings"
  * A name none of them matches is shown as it is.
@@ -28,7 +28,7 @@ const ENTRIES: readonly (readonly [pattern: RegExp, key: string])[] = [
 	[/^model-usage$/u, "modelUsage"],
 	[/^transactions$/u, "transactions"],
 	[/^scraped\/linkedin$/u, "scrapedLinkedin"],
-	[/^screening\/(?<source>linkedin|cv|github)$/u, "screening"],
+	[/^analysis\/(?<source>linkedin|cv|github)$/u, "analysis"],
 	[/^interview\/(screening|technical)$/u, "interview"],
 	[/^assessment\/submission$/u, "submission"],
 	[/^assessment\/evaluation$/u, "evaluation"],

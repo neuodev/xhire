@@ -1,5 +1,6 @@
 import { COMMITS, fileAlias, files } from "@/activities/github/queries";
 import { CommitsDataSchema, FilesDataSchema, TreeDataSchema } from "@/activities/github/schema";
+import { cut } from "@/analysis/job";
 import { graphql, rest } from "@/clients/github";
 import { cutCommitBody } from "@/github/commit";
 import {
@@ -11,7 +12,6 @@ import {
 } from "@/github/criteria";
 import type { FileText, RepositoryCode } from "@/github/repository";
 import { choose, listing, type TreeFile, treeFacts } from "@/github/tree";
-import { cut } from "@/screening/job";
 
 /**
  * Reading a repository Clef picked, closely: its whole tree, through the REST API in one
