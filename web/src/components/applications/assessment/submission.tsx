@@ -1,6 +1,6 @@
 "use client";
 
-import { type ApplicationId, route, safeAsync } from "@xhire/common";
+import { type ApplicationId, route, safePromise } from "@xhire/common";
 import { MAX_REPOSITORY_MB } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -41,7 +41,7 @@ export function SubmitForm({ applicationId }: { applicationId: ApplicationId }) 
 	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setSubmitting(true);
-		const submitted = await safeAsync(() => submitAssessment({ applicationId, repositoryUrl }));
+		const submitted = await safePromise(submitAssessment({ applicationId, repositoryUrl }));
 		const refused = submitted.errored() ? "failed" : submitted.unwrap();
 		if (refused === null)
 			return router.push(route("cApplication", { id: applicationId }, { query: SUBMITTED }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { type OrgId, safeAsync } from "@xhire/common";
+import { type OrgId, safePromise } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -43,7 +43,7 @@ function Grant({ companyId, onGranted }: { companyId: OrgId; onGranted: () => vo
 		defaults: NEW_GRANT,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const granted = await safeAsync(() => grantCredit({ companyId, form: values }));
+			const granted = await safePromise(grantCredit({ companyId, form: values }));
 			setFailed(granted.errored());
 			setBusy(false);
 			if (granted.succeeded()) onGranted();

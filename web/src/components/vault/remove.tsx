@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safePromise } from "@xhire/common";
 import type { VaultEntry } from "@xhire/db/schemas";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -33,7 +33,7 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	async function remove(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
-		const removed = await safeAsync(() => removeEntry({ id: entry.id }));
+		const removed = await safePromise(removeEntry({ id: entry.id }));
 		setBusy(false);
 		setFailed(removed.errored());
 		if (removed.errored()) return;

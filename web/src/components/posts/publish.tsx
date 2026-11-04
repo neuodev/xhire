@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { LOCALES, type Locale, route, safeAsync } from "@xhire/common";
+import { LOCALES, type Locale, route, safeAsync, safePromise } from "@xhire/common";
 import { postStatus } from "@xhire/db/schemas";
 import { CalendarClock, ChevronDown, ExternalLink, Globe } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -86,7 +86,7 @@ async function saveAndPublish({
 	if (id === null) return { kind: "stopped", problems: postProblems(texts) };
 
 	/** Published on the server, which answers with the post as it is live, or what stops it. */
-	const published = await safeAsync(() => publishPost({ id, when }));
+	const published = await safePromise(publishPost({ id, when }));
 	if (published.errored()) return { kind: "failed" };
 	const answer = published.unwrap();
 	if (answer.published) return { kind: "published", live: answer.live };

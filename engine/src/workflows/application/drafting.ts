@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
-import { type InterviewId, type RequestMode, safeAsync } from "@xhire/common";
+import { type InterviewId, type RequestMode, safeAsync, safePromise } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { Spent } from "@/analysis/analyzed";
@@ -91,7 +91,7 @@ export async function draftPlan<P>(
 	},
 ): Promise<P | null> {
 	/** Claude giving no plan ends it here; any other failure is the run's. */
-	const asked = await safeAsync(() => askSonnet(drafting, { attempt, feedback }));
+	const asked = await safePromise(askSonnet(drafting, { attempt, feedback }));
 	if (asked.errored()) {
 		const error = asked.error();
 		if (!isNoPlan(error)) throw error;

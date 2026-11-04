@@ -5,7 +5,7 @@ import {
 	type OrgId,
 	OrgIdSchema,
 	orNull,
-	safeAsync,
+	safePromise,
 	type UserId,
 } from "@xhire/common";
 import { notFound } from "next/navigation";
@@ -77,7 +77,7 @@ export async function readerInManagement(): Promise<boolean> {
 	if (userId === null || !isUserId(userId)) return false;
 
 	/** Whether they are a member, a failure to tell counting as not. */
-	const member = await safeAsync(() => inManagement(userId));
+	const member = await safePromise(inManagement(userId));
 	if (member.errored()) return false;
 	return member.unwrap();
 }

@@ -1,5 +1,5 @@
 import { log } from "@temporalio/workflow";
-import { type ApplicationId, safeAsync, type TransactionId } from "@xhire/common";
+import { type ApplicationId, safePromise, type TransactionId } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
 import type { AssessmentEmail } from "@/activities/assessment";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
@@ -98,7 +98,7 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
  */
 export async function evaluateAssessment(state: ApplicationState): Promise<void> {
 	const chargeId = evaluatingCharge(state);
-	const evaluated = await safeAsync(() => evaluate(state.applicationId));
+	const evaluated = await safePromise(evaluate(state.applicationId));
 	if (evaluated.errored()) {
 		await cancelCharge(chargeId);
 		throw evaluated.error();
@@ -191,7 +191,7 @@ async function judge(
  */
 async function emailCandidate(state: ApplicationState, email: AssessmentEmail): Promise<void> {
 	const { applicationId } = state;
-	const sent = await safeAsync(() => sendAssessmentEmail({ applicationId, email }));
+	const sent = await safePromise(sendAssessmentEmail({ applicationId, email }));
 	if (sent.errored()) log.warn("Could not email the candidate", { email, error: sent.error() });
 }
 

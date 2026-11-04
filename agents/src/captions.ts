@@ -9,7 +9,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { safeAsync } from "@xhire/common";
+import { safePromise } from "@xhire/common";
 
 /**
  * Live captions for a call on a speech-to-speech model, whose own transcript of the candidate comes
@@ -116,12 +116,12 @@ export function captionCall({
 		participant: RemoteParticipant,
 	): void {
 		if (!isCandidateMic(publication, participant)) return;
-		void safeAsync(() => listen(track)).then((listened) => {
+		void safePromise(listen(track)).then((listened) => {
 			if (listened.errored()) log().info({ err: listened.error() }, "captions stopped listening");
 		});
 	}
 
-	void safeAsync(() => showCaptions(session, stream)).then((captioned) => {
+	void safePromise(showCaptions(session, stream)).then((captioned) => {
 		if (captioned.errored()) log().warn({ err: captioned.error() }, "captions stopped");
 	});
 	room.on(RoomEvent.TrackSubscribed, listenToMicrophone);

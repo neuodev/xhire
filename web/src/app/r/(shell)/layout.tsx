@@ -1,4 +1,4 @@
-import { safeAsync, type UserId } from "@xhire/common";
+import { safePromise, type UserId } from "@xhire/common";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
@@ -39,7 +39,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
  *   a member of management → true;  any other recruiter, or Clerk down → false
  */
 async function showsAdmin(userId: UserId): Promise<boolean> {
-	const member = await safeAsync(() => inManagement(userId));
+	const member = await safePromise(inManagement(userId));
 	if (member.errored()) return false;
 	return member.unwrap();
 }

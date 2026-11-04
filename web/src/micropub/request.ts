@@ -12,7 +12,7 @@
  * is in, as our posts hold one text per language, is the item's `lang` (as microformats parsers
  * give it), or a form's lang: "ar" or "en", a region after it ignored ("en-GB").
  */
-import { LOCALES, type Locale, safeAsync } from "@xhire/common";
+import { LOCALES, type Locale, safePromise } from "@xhire/common";
 import { z } from "zod";
 
 import { isRefusal, type Refusal, refused } from "@/micropub/answer";
@@ -68,7 +68,7 @@ export async function readPost(
 
 	/** JSON, whose token can only be a bearer. */
 	if (kind === "json") {
-		const body = await safeAsync(() => request.json());
+		const body = await safePromise(request.json());
 		if (body.errored()) return refused("invalid_request", "Send a JSON object.");
 		const asked = jsonCommand(body.unwrap(), bases);
 		if (isRefusal(asked)) return asked;
@@ -77,7 +77,7 @@ export async function readPost(
 
 	/** A form, form-encoded or multipart, whose token can be a field too, but not as well. */
 	if (kind === "form") {
-		const form = await safeAsync(() => request.formData());
+		const form = await safePromise(request.formData());
 		if (form.errored()) return refused("invalid_request", "Send a well-formed form.");
 		return formRead({ form: form.unwrap(), header, bases });
 	}

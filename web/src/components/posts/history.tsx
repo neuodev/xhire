@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { type PostId, type RevisionId, safeAsync } from "@xhire/common";
+import { type PostId, type RevisionId, safeAsync, safePromise } from "@xhire/common";
 import type { PostRevision } from "@xhire/db/schemas";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -119,7 +119,7 @@ function Versions({
 		await safeAsync(save);
 
 		/** Restored on the server, which answers with the post as the editor now opens it. */
-		const restored = await safeAsync(() => restoreRevision({ id: postId, revisionId }));
+		const restored = await safePromise(restoreRevision({ id: postId, revisionId }));
 		setRestoring(false);
 		if (restored.errored()) return setFailed(true);
 		onRestored(restored.unwrap());
@@ -170,7 +170,7 @@ function useVersions(postId: PostId): PostRevision[] | "loading" | "failed" {
 	 */
 	useEffect(() => {
 		let current = true;
-		void safeAsync(() => listRevisions({ id: postId })).then((listed) => {
+		void safePromise(listRevisions({ id: postId })).then((listed) => {
 			if (!current) return;
 			setVersions(listed.errored() ? "failed" : listed.unwrap());
 		});

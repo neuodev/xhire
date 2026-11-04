@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safePromise } from "@xhire/common";
 import type { BlogToken } from "@xhire/db/schemas";
 import { Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -86,7 +86,7 @@ function TokenForm({
 		defaults: NEW_TOKEN,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const made = await safeAsync(() => createBlogToken({ form: values }));
+			const made = await safePromise(createBlogToken({ form: values }));
 			setBusy(false);
 			setFailed(made.errored());
 			if (made.errored()) return;
@@ -208,7 +208,7 @@ export function RevokeBlogToken({ token }: { token: BlogToken }) {
 	async function revoke(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
-		const revoked = await safeAsync(() => revokeBlogToken({ id: token.id }));
+		const revoked = await safePromise(revokeBlogToken({ id: token.id }));
 		setBusy(false);
 		setFailed(revoked.errored());
 		if (revoked.errored()) return;

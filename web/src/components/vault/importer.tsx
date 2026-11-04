@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safePromise } from "@xhire/common";
 import type { VaultEntry, VaultEnv, VaultKind, VaultWorkspace } from "@xhire/db/schemas";
 import { FileUp } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -101,7 +101,7 @@ function ImportForm({
 		event.preventDefault();
 		if (!ready(bulk)) return;
 		setBusy(true);
-		const imported = await safeAsync(() => importEntries({ env, kind, workspaces: chosen, text }));
+		const imported = await safePromise(importEntries({ env, kind, workspaces: chosen, text }));
 		setBusy(false);
 		if (imported.errored()) return setFailure(t("errors.failed"));
 		const outcome = imported.unwrap();

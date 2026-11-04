@@ -15,7 +15,7 @@ import {
 	stt,
 } from "@livekit/agents";
 import type { AudioFrame } from "@livekit/rtc-node";
-import { type Locale, safe, safeAsync } from "@xhire/common";
+import { type Locale, safe, safePromise } from "@xhire/common";
 
 /**
  * Google's speech-to-text on the Gemini API, for LiveKit, whose Google plugin has none for it. It
@@ -155,7 +155,7 @@ class GeminiStream extends stt.SpeechStream {
 	private async open(): Promise<Link> {
 		let dropped = false;
 		const ai = new GoogleGenAI({ apiKey: this.options.apiKey });
-		const opening = await safeAsync(() =>
+		const opening = await safePromise(
 			ai.live.connect({
 				model: TRANSCRIBE_MODEL,
 				config: {
