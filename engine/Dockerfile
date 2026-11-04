@@ -32,9 +32,10 @@ WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
 RUN corepack enable
 # git, with the certificates it reaches GitHub over, to archive the repositories candidates
-# submit (engine/src/assessment/bundle.ts).
+# submit (engine/src/assessment/bundle.ts); ffmpeg, to build interviews' final videos
+# (engine/src/video/ffmpeg.ts).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+    && apt-get install -y --no-install-recommends git ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./

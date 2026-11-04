@@ -6,7 +6,7 @@ import { localBucket } from "@test/bucket";
 import { safe } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { downloadObject, getObject, putObject } from "@/clients/r2";
+import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
 
 /** The bucket the client reaches over S3, set before the first request. */
 const { put, text, stubEnv, fail } = await localBucket("xhire");
@@ -59,6 +59,37 @@ describe("downloadObject", () => {
 		const key = "applications/0b6f/assessment/gone.bundle";
 		expect(await downloadObject({ key, file })).toBe(false);
 		await expect(readFile(file)).rejects.toThrow();
+	});
+});
+
+describe("listKeys", () => {
+	it("lists every key under the prefix, across S3's pages", async () => {
+		const paged = await localBucket("xhire", { pageSize: 1 });
+		vi.stubEnv("R2_S3_ENDPOINT", paged.endpoint);
+		// The client is made once, for the first bucket: this one is reached in a fresh module.
+		vi.resetModules();
+		const fresh = await import("@/clients/r2");
+		paged.put("calls/a/one.ogg", new Uint8Array([1]));
+		paged.put("calls/a/two.ogg", new Uint8Array([2]));
+		paged.put("calls/b/one.ogg", new Uint8Array([3]));
+
+		const keys = await fresh.listKeys("calls/a/");
+
+		stubEnv();
+		expect(keys).toEqual(["calls/a/one.ogg", "calls/a/two.ogg"]);
+	});
+
+	it("lists nothing for a prefix with no keys", async () => {
+		expect(await listKeys("calls/none/")).toEqual([]);
+	});
+
+	it("fails without retry when R2 refuses the request", async () => {
+		fail(403);
+
+		const listed = await safe(listKeys("calls/a/"));
+
+		expect(listed.error()).toBeInstanceOf(ApplicationFailure);
+		expect(listed.error()).toMatchObject({ type: "R2RequestRejected", nonRetryable: true });
 	});
 });
 

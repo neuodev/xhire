@@ -27,12 +27,14 @@ import type { InterviewKind } from "@/interview";
  *   │   └── prompts/evaluation       prompt.txt, questions.json, answer.json
  *   └── interviews
  *       ├── screening                plan.json
- *       │   ├── calls                transcript-RM_9kFi.json, request-RM_9kFi.json, audio-…, camera-…
+ *       │   ├── calls                transcript-RM_9kFi.json, request-RM_9kFi.json, audio-…, camera-…,
+ *       │   │                        final.mp4 and what builds it
  *       │   └── prompts
  *       │       ├── plan             prompt.txt, schema.json, attempt-1.json, attempt-2.json
  *       │       └── evaluation       prompt.txt, questions.json, answer.json
  *       └── technical                plan.json
- *           ├── calls                transcript-…, request-…, editor-RM_7aQz.json, audio-…, camera-…
+ *           ├── calls                transcript-…, request-…, editor-RM_7aQz.json, audio-…, camera-…,
+ *           │                        final.mp4 and what builds it
  *           └── prompts
  *               ├── plan             prompt.txt, schema.json, attempt-1.json
  *               └── evaluation
@@ -67,6 +69,9 @@ const RELATIVE = new Set([".", ".."]);
 
 /** The slashes at a part's ends, which joining puts back once between parts. */
 const EDGE_SLASHES = /^\/+|\/+$/gu;
+
+/** How many digits a final video's segment number is padded to in its key. */
+const SEGMENT_DIGITS = 4;
 
 /** The file of a call that is written again as the call goes on: its last request, its transcript. */
 export type CallRecord = "request" | "transcript" | "editor";
@@ -297,6 +302,21 @@ export const storage = {
 			/** applications/0b6f…/interviews */
 			folder: (applicationId: ApplicationId): string =>
 				join(storage.applications.folder(applicationId), "interviews"),
+			/**
+			 * An interview's final video and what builds it, by the calls folder it is kept in
+			 * (`calls.folder`), the one thing the activities building it hand on.
+			 */
+			video: {
+				/** <calls>/final.mp4 */
+				final: (folder: string): string => join(folder, "final.mp4"),
+				/** <calls>/video/timeline.json */
+				timeline: (folder: string): string => join(folder, "video", "timeline.json"),
+				/** <calls>/video/audio.m4a */
+				audio: (folder: string): string => join(folder, "video", "audio.m4a"),
+				/** { folder, index: 7 } → <calls>/video/segment-0007.mp4 */
+				segment: ({ folder, index }: { folder: string; index: number }): string =>
+					join(folder, "video", `segment-${String(index).padStart(SEGMENT_DIGITS, "0")}.mp4`),
+			},
 			/** The screening interview's: …/interviews/screening */
 			screening: {
 				...screening,

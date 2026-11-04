@@ -3,9 +3,10 @@ import { vi } from "vitest";
 
 /**
  * A bucket for tests that read and write R2 (clients/r2.ts): a small S3 server, in memory, in
- * the test's own process, answering the two calls the engine makes, as r2dev and R2 answer
- * them: PUT and GET of an object, path style (/<bucket>/<key>), and S3's NoSuchKey for a key
- * it does not hold. The S3 client reaches it over HTTP, as it reaches R2.
+ * the test's own process, answering the calls the engine makes, as r2dev and R2 answer them:
+ * PUT and GET of an object, path style (/<bucket>/<key>), S3's NoSuchKey for a key it does not
+ * hold, and a listing of the bucket by prefix, `pageSize` keys a page. The S3 client reaches it
+ * over HTTP, as it reaches R2.
  *
  * `put` stores an object as web would upload it; `text` reads one back as text, such as a
  * prompt the engine stored, and `bytes` as it is, such as a zip; `stubEnv` points the engine's
@@ -17,7 +18,10 @@ import { vi } from "vitest";
  *   put("cvs/user_2Z…/cv.pdf", pdf({ pages: [["Sara Ahmed"]] }));
  *   text("prompts/0b6f…/cv.txt")   // "# Job …", or null
  */
-export async function localBucket(bucket: string): Promise<{
+export async function localBucket(
+	bucket: string,
+	{ pageSize = DEFAULT_PAGE_SIZE }: { pageSize?: number } = {},
+): Promise<{
 	endpoint: string;
 	put: (key: string, bytes: Uint8Array) => void;
 	text: (key: string) => string | null;
@@ -30,7 +34,7 @@ export async function localBucket(bucket: string): Promise<{
 
 	const server = createServer(async (request, response) => {
 		const body = await read(request);
-		const { pathname } = new URL(request.url ?? "/", "http://bucket");
+		const { pathname, searchParams } = new URL(request.url ?? "/", "http://bucket");
 		const [, name, ...segments] = pathname.split("/");
 		const key = segments.map(decodeURIComponent).join("/");
 		const error = (status: number, code: string) => {
@@ -45,6 +49,10 @@ export async function localBucket(bucket: string): Promise<{
 			objects.set(key, body);
 			response.writeHead(OK, { etag: '"etag"' });
 			return response.end();
+		}
+		if (searchParams.has("list-type")) {
+			response.writeHead(OK, { "content-type": "application/xml" });
+			return response.end(listing({ objects, query: searchParams, pageSize }));
 		}
 		const object = objects.get(key);
 		if (object === undefined) return error(NOT_FOUND, "NoSuchKey");
@@ -84,6 +92,32 @@ export async function localBucket(bucket: string): Promise<{
 /** HTTP's statuses the bucket answers with. */
 const OK = 200;
 const NOT_FOUND = 404;
+
+/** The most keys a page of a listing holds, as S3's. */
+const DEFAULT_PAGE_SIZE = 1000;
+
+/** One page of a listing, as S3's XML: the token to go on from is the next key, by position. */
+function listing({
+	objects,
+	query,
+	pageSize,
+}: {
+	objects: ReadonlyMap<string, Uint8Array>;
+	query: URLSearchParams;
+	pageSize: number;
+}): string {
+	const prefix = query.get("prefix");
+	const token = query.get("continuation-token");
+	const start = token === null ? 0 : Number(token);
+	const keys = [...objects.keys()]
+		.filter((key) => prefix === null || key.startsWith(prefix))
+		.sort();
+	const page = keys.slice(start, start + pageSize);
+	const more = start + pageSize < keys.length;
+	const next = more ? `<NextContinuationToken>${start + pageSize}</NextContinuationToken>` : "";
+	const contents = page.map((key) => `<Contents><Key>${key}</Key></Contents>`).join("");
+	return `<?xml version="1.0"?><ListBucketResult><IsTruncated>${more}</IsTruncated>${next}${contents}</ListBucketResult>`;
+}
 
 /** A request's body, whole. */
 async function read(request: IncomingMessage): Promise<Uint8Array> {
