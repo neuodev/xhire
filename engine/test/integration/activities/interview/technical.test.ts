@@ -5,7 +5,6 @@ import { bundled, cleanUp } from "@test/git";
 import { buildPlan, FILES, LIMITER } from "@test/technical";
 import { ApplicationIdSchema, InterviewIdSchema, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
-import { renderEmail } from "@xhire/email";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Applicant, loadApplication } from "@/activities/application";
@@ -13,7 +12,6 @@ import {
 	askForTechnicalPlan,
 	collectTechnicalPlan,
 	readTechnicalPlanSources,
-	sendTechnicalInvitation,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 	type TechnicalPlanSources,
@@ -28,9 +26,6 @@ const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"
 /** Where the plan's text, and its first request, are kept, as the workflow names them. */
 const PROMPT = "prompts/0b6f/interviews/7c1e/plan.txt";
 const REQUEST = "prompts/0b6f/interviews/7c1e/plan-attempt-1.request.json";
-
-/** Cloudflare's endpoint for sending from the test account. */
-const SEND_URL = "https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send";
 
 /** What the stand-in API bills for each answer. */
 const USAGE = {
@@ -102,10 +97,6 @@ beforeAll(() => {
 	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
 	vi.stubEnv("ANTHROPIC_MODE", "direct");
-	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
-	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
-	vi.stubEnv("APP_URL", "https://xhire.net");
 });
 
 beforeEach(() => {
@@ -240,49 +231,5 @@ describe("storeTechnicalPlan", () => {
 		const kept = text(key);
 		if (kept === null) throw new Error("The plan was not kept");
 		expect(JSON.parse(kept)).toEqual(plan);
-	});
-});
-
-describe("sendTechnicalInvitation", () => {
-	it("emails the candidate about the job, in their language, linking to the interview", async () => {
-		const applicationId = await application({ linkedin: null, locale: "en" });
-		const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-			if (String(url) === SEND_URL) return Response.json({ result: { message_id: "msg_1" } });
-			if (String(url).includes("/organizations/")) return Response.json({ name: "Xhire" });
-			return Response.json([
-				{
-					id: "user_1",
-					first_name: "Galal",
-					last_name: null,
-					primary_email_address_id: "idn_1",
-					email_addresses: [{ id: "idn_1", email_address: "galal@xhire.net" }],
-				},
-			]);
-		});
-
-		await sendTechnicalInvitation(applicationId);
-
-		const {
-			subject,
-			html,
-			text: plain,
-		} = await renderEmail({
-			template: "technical-invitation",
-			locale: "en",
-			name: "Galal",
-			role: "Senior Backend Engineer",
-			company: "Xhire",
-			link: `https://xhire.net/c/applications/${applicationId}/interview/technical`,
-		});
-		const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
-		if (call === undefined) throw new Error("no email was sent");
-		const [, init] = call;
-		expect(JSON.parse(String(init?.body))).toMatchObject({
-			to: "galal@xhire.net",
-			subject,
-			html,
-			text: plain,
-		});
-		expect(plain).toContain("interview/technical");
 	});
 });

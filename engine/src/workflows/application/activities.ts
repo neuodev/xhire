@@ -213,7 +213,7 @@ export const {
 } = proxyActivities<typeof activities>(DATABASE);
 
 /** Emailing the candidate about a stage. */
-export const { sendAssessmentEmail, sendScreeningInvitation, sendTechnicalInvitation } =
+export const { sendAssessmentEmail, sendInterviewInvitation, sendInterviewReminder } =
 	proxyActivities<typeof activities>(EMAIL);
 
 /** Moving a repository in and out of the bucket. */

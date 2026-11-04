@@ -2,7 +2,7 @@ import { application, memoryDb } from "@test/db";
 import { renderEmail } from "@xhire/email";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sendScreeningInvitation } from "@/activities/interview";
+import { sendInterviewInvitation, sendInterviewReminder } from "@/activities/interview";
 
 /**
  * The interview activities against D1 in memory, with Clerk's and Cloudflare's APIs stood in for at
@@ -51,20 +51,27 @@ afterAll(() => {
 	vi.unstubAllEnvs();
 });
 
-describe("sendScreeningInvitation", () => {
-	it("emails the candidate about the job, in their language, linking to the interview", async () => {
+describe("sendInterviewReminder", () => {
+	it.each([
+		["screening", "start", "interview/screening"],
+		["screening", "resume", "interview/screening"],
+		["technical", "start", "interview/technical"],
+		["technical", "resume", "interview/technical"],
+	] as const)("emails a %s reminder to %s, linking to its page", async (kind, type, page) => {
 		const applicationId = await application({ linkedin: null, locale: "en" });
 		const fetch = serveEmailApis();
 
-		await sendScreeningInvitation(applicationId);
+		await sendInterviewReminder({ applicationId, kind, type });
 
 		const rendered = await renderEmail({
-			template: "screening-invitation",
+			template: "interview-reminder",
+			kind,
+			type,
 			locale: "en",
 			name: "Galal",
 			role: "Senior Backend Engineer",
 			company: "Xhire",
-			link: `https://xhire.net/c/applications/${applicationId}/interview/screening`,
+			link: `https://xhire.net/c/applications/${applicationId}/${page}`,
 		});
 		const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 		if (call === undefined) throw new Error("no email was sent");
@@ -75,6 +82,40 @@ describe("sendScreeningInvitation", () => {
 			html: rendered.html,
 			text: rendered.text,
 		});
-		expect(rendered.text).toContain("interview/screening");
 	});
+});
+
+describe("sendInterviewInvitation", () => {
+	it.each([
+		["screening", "interview/screening"],
+		["technical", "interview/technical"],
+	] as const)(
+		"emails the candidate about the job, in their language, linking to the %s interview",
+		async (kind, page) => {
+			const applicationId = await application({ linkedin: null, locale: "en" });
+			const fetch = serveEmailApis();
+
+			await sendInterviewInvitation({ applicationId, kind });
+
+			const rendered = await renderEmail({
+				template: "interview-invitation",
+				kind,
+				locale: "en",
+				name: "Galal",
+				role: "Senior Backend Engineer",
+				company: "Xhire",
+				link: `https://xhire.net/c/applications/${applicationId}/${page}`,
+			});
+			const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
+			if (call === undefined) throw new Error("no email was sent");
+			const [, init] = call;
+			expect(JSON.parse(String(init?.body))).toMatchObject({
+				to: "galal@xhire.net",
+				subject: rendered.subject,
+				html: rendered.html,
+				text: rendered.text,
+			});
+			expect(rendered.text).toContain(page);
+		},
+	);
 });

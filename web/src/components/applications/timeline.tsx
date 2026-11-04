@@ -86,7 +86,13 @@ type Sent = { appliedAt: number; cvId: CvId; cvName: string };
  */
 export type CallProgress =
 	| { standing: "not-invited" }
-	| { standing: "open"; expiresAt: number; href: string }
+	| {
+			standing: "open";
+			expiresAt: number;
+			href: string;
+			/** Whether its first question has begun, so it stopped before it finished. */
+			started: boolean;
+	  }
 	| { standing: "dormant"; expiresAt: number }
 	| { standing: "completed"; endedAt: number };
 
@@ -94,14 +100,21 @@ export type CallProgress =
  * The screening call's progress, from its interview (null before the invitation) at `now`
  * (@xhire/db, interviewStanding): `href` is where it is held.
  *
- *   invited until Oct 25, now Oct 20      → { standing: "open", expiresAt: Oct 25, href }
+ *   invited until Oct 25, now Oct 20      → { standing: "open", expiresAt: Oct 25, href, started: false }
+ *   the same, a question begun            → { standing: "open", expiresAt: Oct 25, href, started: true }
  *   invited until Oct 25, now Oct 26      → { standing: "dormant", expiresAt: Oct 25 }
  *   completed on Oct 21                   → { standing: "completed", endedAt: Oct 21 }
  */
 export function callProgress(interview: Interview | null, now: number, href: string): CallProgress {
 	const standing = interviewStanding(interview, now);
 	if (interview === null || standing === "not-invited") return { standing: "not-invited" };
-	if (standing === "open") return { standing, expiresAt: interview.expiresAt, href };
+	if (standing === "open")
+		return {
+			standing,
+			expiresAt: interview.expiresAt,
+			href,
+			started: interview.startedAt !== null,
+		};
 	if (standing === "dormant") return { standing, expiresAt: interview.expiresAt };
 	if (interview.endedAt === null) throw new Error(`Interview ${interview.id} completed unended`);
 	return { standing, endedAt: interview.endedAt };
@@ -249,23 +262,33 @@ function CallBody({ stage, call }: { stage: CallStage; call: CallProgress }) {
 	/** What the stage says as the call stands, each with the moment it turns on. */
 	function describe(progress: CallProgress): string {
 		if (progress.standing === "not-invited") return t("body");
-		if (progress.standing === "open") return t("open", { date: when(progress.expiresAt) });
+		if (progress.standing === "open") {
+			const line = progress.started ? "resume" : "open";
+			return t(line, { date: when(progress.expiresAt) });
+		}
 		if (progress.standing === "dormant") return t("dormant", { date: when(progress.expiresAt) });
 		return t("completed", { date: when(progress.endedAt) });
 	}
 	return <p className="text-body-sm text-body">{describe(call)}</p>;
 }
 
-/** The way into a call, the screening one or the technical interview, while it is open. */
+/**
+ * The way into a call, the screening one or the technical interview, while it is open: to start it, or
+ * to continue one that stopped before it finished, each with its own analytics id:
+ *
+ *   call, not started → "Start the interview", start-screening-call
+ *   interview, started → "Continue the interview", continue-technical-interview
+ */
 function StartCall({ stage, stages }: { stage: Stage; stages: Stages }) {
 	const t = useTranslations("application.stages");
 	if (stage !== "call" && stage !== "interview") return null;
 	const call = stages[stage];
 	if (call.standing !== "open") return null;
-	const track = stage === "call" ? "start-screening-call" : "start-technical-interview";
+	const verb = call.started ? "continue" : "start";
+	const name = stage === "call" ? "screening-call" : "technical-interview";
 	return (
-		<ButtonLink href={call.href} track={track} className="mt-2 self-start">
-			{t(`${stage}.start`)}
+		<ButtonLink href={call.href} track={`${verb}-${name}`} className="mt-2 self-start">
+			{t(`${stage}.${verb}`)}
 		</ButtonLink>
 	);
 }

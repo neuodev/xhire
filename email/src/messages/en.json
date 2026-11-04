@@ -7,14 +7,42 @@
 		"name": "Galal"
 	},
 	"screening": {
-		"subject": "Your {role} screening interview is ready",
-		"body": "Hi {name}, you've moved on to the screening interview at {company}, a live video interview with the assistant.",
-		"start": "Start the interview"
+		"invitation": {
+			"subject": "Your {role} screening interview is ready",
+			"body": "Hi {name}, you've moved on to the screening interview at {company}, a live video interview with the assistant.",
+			"action": "Start the interview"
+		},
+		"reminder": {
+			"start": {
+				"subject": "Your {role} screening interview hasn't started",
+				"body": "Hi {name}, a reminder of your screening interview at {company}.",
+				"action": "Start the interview"
+			},
+			"resume": {
+				"subject": "Your {role} screening interview isn't finished",
+				"body": "Hi {name}, your screening interview at {company} stopped before it finished. You can continue from where it stopped.",
+				"action": "Continue the interview"
+			}
+		}
 	},
 	"technical": {
-		"subject": "Your {role} technical interview is ready",
-		"body": "Hi {name}, you've moved on to the technical interview at {company}, a live video interview with the assistant. You'll go through the code you submitted, then solve a problem.",
-		"start": "Start the interview"
+		"invitation": {
+			"subject": "Your {role} technical interview is ready",
+			"body": "Hi {name}, you've moved on to the technical interview at {company}, a live video interview with the assistant. You'll go through the code you submitted, then solve a problem.",
+			"action": "Start the interview"
+		},
+		"reminder": {
+			"start": {
+				"subject": "Your {role} technical interview hasn't started",
+				"body": "Hi {name}, a reminder of your technical interview at {company}.",
+				"action": "Start the interview"
+			},
+			"resume": {
+				"subject": "Your {role} technical interview isn't finished",
+				"body": "Hi {name}, your technical interview at {company} stopped before it finished. You can continue from where it stopped.",
+				"action": "Continue the interview"
+			}
+		}
 	},
 	"assessment": {
 		"invitation": {

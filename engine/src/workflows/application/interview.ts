@@ -23,7 +23,7 @@ import {
 	loadApplication,
 	readPlanSources,
 	saveInterview,
-	sendScreeningInvitation,
+	sendInterviewInvitation,
 	settleCharge,
 	storePlan,
 	storePlanPrompt,
@@ -109,7 +109,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
  * application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safePromise(sendScreeningInvitation(applicationId));
+	const sent = await safePromise(sendInterviewInvitation({ applicationId, kind: "screening" }));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }
 

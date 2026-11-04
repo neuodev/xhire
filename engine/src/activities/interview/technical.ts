@@ -1,10 +1,9 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import type { ApplicationId, InterviewId } from "@xhire/common";
+import type { InterviewId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import type { Applicant } from "@/activities/application";
 import { readArchivedPlanFiles } from "@/activities/assessment";
-import { sendStageEmail } from "@/activities/email";
 import { schemaKey } from "@/analysis/prompts";
 import { received, send } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
@@ -137,13 +136,4 @@ export async function storeTechnicalPlan({
 	plan: StoredPlan;
 }): Promise<void> {
 	await putObject({ key, bytes: encoder.encode(JSON.stringify(plan)), contentType: JSON_TYPE });
-}
-
-/** Emails the candidate their invitation to the technical interview, with the link to it. */
-export async function sendTechnicalInvitation(applicationId: ApplicationId): Promise<void> {
-	await sendStageEmail({
-		applicationId,
-		email: { template: "technical-invitation" },
-		page: "cTechnicalInterview",
-	});
 }
