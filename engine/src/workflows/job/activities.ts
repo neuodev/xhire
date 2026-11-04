@@ -22,7 +22,7 @@ export const { readJobDbState } = proxyActivities<typeof activities>({
  * Signalling a batch of applications. Tried again without end while the server is away: a signal the
  * server accepted is safe, so sending until it is accepted is all the reliability this needs.
  */
-export const { signalApplications } = proxyActivities<typeof activities>({
+export const { signalApplications, advanceApplications } = proxyActivities<typeof activities>({
 	startToCloseTimeout: "1 minute",
 	// No maximumAttempts: Temporal tries again without limit.
 	retry: {

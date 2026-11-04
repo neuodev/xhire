@@ -98,10 +98,21 @@ function rebuildInterviewFromRow(
 }
 
 /**
- * The screening interview. With no row, every charge cancelled means no plan could be written.
- * Otherwise the candidate is still to be invited, which holding the charge again carries on with:
+ * Whether the screening interview has begun: it has a row or a charge. Until then the candidate waits
+ * at `analysis, analyzed` for the job to advance them. A run that had advanced them and stopped before
+ * holding the charge looks the same: it waits again, and tells the job, which advances them again.
+ */
+function hasScreeningBegun(dbState: ApplicationFullState): boolean {
+	const invited = dbState.screening !== null;
+	const charged = dbState.charges.some((charge) => charge.stage === "screening");
+	return invited || charged;
+}
+
+/**
+ * The screening interview, once it has begun. With no row, every charge cancelled means no plan could
+ * be written. Otherwise the candidate is still to be invited, which holding the charge again carries
+ * on with:
  *
- *   no row, no charge      → inviting
  *   no row, pending        → inviting, with the charge already held
  *   no row, all cancelled  → uninvited
  */
@@ -183,13 +194,14 @@ function rebuildAssessment({
 }
 
 /**
- * The stage the application is at, the latest D1 has any sign of. A candidate is screened once
- * candidate analysis's charge is settled, the last thing screening does (billing.ts); interrupted
- * before that, they are screened again, holding the same charge:
+ * The stage the application is at, the latest D1 has any sign of. A candidate is analyzed once
+ * candidate analysis's charge is settled, the last thing it does (billing.ts); interrupted before
+ * that, they are read again, holding the same charge:
  *
- *   candidate analysis not settled  → analysis
+ *   candidate analysis not settled  → analysis, reading
  *   a technical interview begun     → technical
  *   an assessment assigned          → assessment
+ *   no sign of the screening call   → analysis, analyzed
  *   otherwise                       → screening
  */
 function rebuildStage({
@@ -200,12 +212,13 @@ function rebuildStage({
 	now: number;
 }): ApplicationStageState {
 	const analysis = findLiveCharge(dbState.charges, "analysis");
-	if (analysis?.status !== "settled") return { name: "analysis" };
+	if (analysis?.status !== "settled") return { name: "analysis", status: "reading" };
 	const technical = rebuildTechnicalInterview(dbState);
 	if (technical !== null) return { name: "technical", interview: technical };
 	const submission = dbState.submission;
 	if (submission !== null)
 		return { name: "assessment", assessment: rebuildAssessment({ dbState, submission, now }) };
+	if (!hasScreeningBegun(dbState)) return { name: "analysis", status: "analyzed" };
 	return { name: "screening", interview: rebuildScreeningInterview(dbState) };
 }
 

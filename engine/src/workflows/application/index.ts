@@ -36,9 +36,10 @@ import { inviteToTechnical } from "@/workflows/application/technical";
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
  *   or sleeps until an accepted event moves it to another phase. Screening, the candidate
  *   analysis stage, comes first; its results go to D1, and it is paid for from the
- *   organisation's credit, waiting until there is enough (billing.ts). Then every screened
- *   candidate is invited to the screening interview while the budget allows: its plan written,
- *   its charge held until the agent ends it or the invitation runs out (interview.ts). Once it
+ *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
+ *   the job to advance them, when they are invited to the screening interview while the budget
+ *   allows: its plan written, its charge held until the agent ends it or the invitation runs out
+ *   (interview.ts). Once it
  *   is over, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
@@ -178,5 +179,5 @@ async function screenPaid(state: ApplicationState): Promise<void> {
 		stage: "analysis",
 		work: () => screen(state.applicationId),
 	});
-	state.record("screened", {});
+	state.record("analyzed", {});
 }

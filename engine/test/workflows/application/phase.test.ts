@@ -36,8 +36,15 @@ const INTERVIEW_STATUSES: [InterviewRunState, boolean][] = [
 ];
 
 describe("ApplicationState.determinePhase", () => {
+	it("reads an analyzed candidate as waiting for the job", () => {
+		const phase = determinePhaseAt({ name: "analysis", status: "analyzed" });
+
+		expect(phase).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(isIdle(phase)).toBe(true);
+	});
+
 	it("reads analysis as reading, with work to do", () => {
-		const phase = determinePhaseAt({ name: "analysis" });
+		const phase = determinePhaseAt({ name: "analysis", status: "reading" });
 
 		expect(phase).toEqual({ name: "analysis", sub: "reading" });
 		expect(isIdle(phase)).toBe(false);
@@ -87,7 +94,7 @@ describe("ApplicationState.hasReported", () => {
 
 	/** A state whose job was last told of this phase. */
 	function buildReported(reported: typeof invited | null) {
-		const stage: ApplicationStageState = { name: "analysis" };
+		const stage: ApplicationStageState = { name: "analysis", status: "reading" };
 		return ApplicationState.from({ applicationId, jobId, stage, reported });
 	}
 

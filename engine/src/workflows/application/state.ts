@@ -124,15 +124,15 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  * over and the run reads no more of them, so none of them is kept, and no impossible mix (a technical
  * interview with no assessment) can be written:
  *
- *   analysis    being screened
- *   screening   screened; `interview` follows the screening call, and stays once it is over
+ *   analysis    being read (`status` reading), then waiting for the job to advance them (analyzed)
+ *   screening   advanced; `interview` follows the screening call, and stays once it is over
  *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
  *   technical   moved on; `interview` follows the technical call, and stays once it is over
  *
  * Each name is one of STAGES (@xhire/common), and also the phase.
  */
 const ApplicationStageStateSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis") }),
+	z.strictObject({ name: z.literal("analysis"), status: z.enum(["reading", "analyzed"]) }),
 	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
 	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
@@ -145,8 +145,8 @@ export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;
  * up, so a shape from an older build is refused rather than half read, and the run rebuilds from D1
  * instead (index.ts, `readStartingState`):
  *
- *   { applicationId, jobId, stage: { name: "analysis" }, reported: null }  → as it is
- *   { applicationId, applied: true, screened: true }                       → refused: not this shape
+ *   { applicationId, jobId, stage: { name: "analysis", status: "reading" }, reported: null }  → as it is
+ *   { applicationId, applied: true, screened: true }  → refused: not this shape
  *
  * `reported` is the last idle phase the job was told of. A fresh run starts with none, so it tells the
  * job again, which changes nothing there.
@@ -185,12 +185,13 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
  * worked out from it (`determinePhase`), never stored.
  *
  *   const state = ApplicationState.from({ applicationId, jobId, stage, reported: null });
- *   state.record("screened", {});  // screening, inviting
+ *   state.record("analyzed", {});  // analysis, analyzed
+ *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
  *   state.record("interview-invited", { id, chargeId, expiresAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // settling
  *   state.record("interview-closed", {});  // completed
- *   state.apply("assessment-assigned", {});  // assessment, inviting
+ *   state.apply("advance", { from: { name: "screening", sub: "completed" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  */
 export class ApplicationState {
@@ -283,14 +284,14 @@ export class ApplicationState {
 	 * stage, never stored, so the two cannot disagree. A stage's name is the phase, and an interview's
 	 * status its sub-phase:
 	 *
-	 *   analysis             → analysis, reading
+	 *   analysis, reading    → analysis, reading
 	 *   screening, inviting  → screening, inviting
 	 *   assessment, holding  → assessment, holding (determineAssessmentSub)
 	 *   technical, invited   → technical, invited
 	 */
 	determinePhase(): ApplicationPhase {
 		const stage = this.data.stage;
-		if (stage.name === "analysis") return { name: "analysis", sub: "reading" };
+		if (stage.name === "analysis") return { name: "analysis", sub: stage.status };
 		if (stage.name === "assessment")
 			return { name: "assessment", sub: determineAssessmentSub(stage.assessment) };
 		return { name: stage.name, sub: stage.interview.status };

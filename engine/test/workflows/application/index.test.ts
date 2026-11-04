@@ -210,15 +210,15 @@ const CHARGE_ID = asTransactionId("3d2c1b0a-9f8e-4d7c-b6a5-4f3e2d1c0b9a");
 const INTERVIEW_ID = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 /** What D1 holds once candidate analysis is settled, and the candidate not yet invited. */
-const SCREENED: ApplicationFullState = {
+const ANALYZED: ApplicationFullState = {
 	...NOTHING_DONE,
 	charges: [{ id: newTransactionId(), stage: "analysis", status: "settled" }],
 };
 
 /** What D1 holds once the screening interview is over, its charge settled. */
 const INTERVIEWED: ApplicationFullState = {
-	...SCREENED,
-	charges: [...SCREENED.charges, { id: newTransactionId(), stage: "screening", status: "settled" }],
+	...ANALYZED,
+	charges: [...ANALYZED.charges, { id: newTransactionId(), stage: "screening", status: "settled" }],
 	screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
 };
 
@@ -366,6 +366,10 @@ function stub(overrides: Partial<Activities> = {}) {
 		readApplicationDbState: async (applicationId) => ({ ...NOTHING_DONE, applicationId }),
 		signalPhaseReached: async (report) => {
 			reports.push(report);
+			// As the job does: everyone analyzed moves on (job/selection.ts).
+			if (report.phase.name !== "analysis") return;
+			const run = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
+			await run.signal("advance", { from: report.phase });
 		},
 		holdCharge: async (args) => {
 			const charge = heldCharge(args);
@@ -539,6 +543,11 @@ const APPLIED: Signalled = ["applied", {}];
 
 /** Nothing happened: the event that starts a run after one was terminated. */
 const RESUME: Signalled = ["resume", {}];
+
+/** The advances the job sends, each naming the phase it saw the candidate at. */
+const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } };
+const FROM_COMPLETED = { from: { name: "screening", sub: "completed" } };
+const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } };
 
 /** signalWithStart, as @xhire/workflows/client sends it over the HTTP API. */
 function start([signal, payload]: Signalled, applicationId: ApplicationId = newApplicationId()) {
@@ -1022,8 +1031,8 @@ describe("the application workflow", () => {
 	it("ignores an event it cannot read, and stays where D1 says it stands", async () => {
 		const { activities, calls } = stub();
 		const dbState: ApplicationFullState = {
-			...SCREENED,
-			charges: [...SCREENED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			screening: {
 				status: "invited",
 				id: INTERVIEW_ID,
@@ -1122,7 +1131,7 @@ function interviewCalls(calls: readonly string[]): string[] {
 }
 
 describe("the screening interview", () => {
-	it("invites every screened candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {
+	it("invites every analyzed candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {
 		const { activities, calls, charges, interviews, usage, invited } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
@@ -1428,10 +1437,10 @@ describe("a fresh run", () => {
 		expect(interviews.saved).toHaveLength(1);
 	});
 
-	it("invites at once, for a week, screening nothing, when D1 says the candidate is screened", async () => {
+	it("invites at once, for a week, screening nothing, when D1 says the candidate is analyzed", async () => {
 		const { activities, calls, saved, interviews, invited } = stub();
 
-		await runFrom(SCREENED, activities, RESUME, async (handle) => {
+		await runFrom(ANALYZED, activities, RESUME, async (handle) => {
 			await invited;
 			expect(await idle(handle)).toBe(true);
 		});
@@ -1539,7 +1548,7 @@ describe("a run handed a state at continue-as-new", () => {
 });
 
 describe("reporting where the application came to rest to the job", () => {
-	it("tells the job the candidate was invited, with nothing of the work on the way", async () => {
+	it("tells the job the candidate waits, then was invited, with nothing of the work on the way", async () => {
 		const { activities, reports, interviews, invited } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
@@ -1547,14 +1556,34 @@ describe("reporting where the application came to rest to the job", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(reports).toEqual([
-			{
-				jobId: JOB,
-				applicationId: expect.any(String),
-				phase: { name: "screening", sub: "invited" },
-			},
+		expect(reports.map(({ phase }) => phase)).toEqual([
+			{ name: "analysis", sub: "analyzed" },
+			{ name: "screening", sub: "invited" },
 		]);
+		expect(reports.at(0)).toMatchObject({ jobId: JOB, applicationId: expect.any(String) });
 		expect(interviews.saved).toHaveLength(1);
+	});
+
+	it("holds an analyzed candidate until the job advances them, charging nothing before", async () => {
+		const { activities, reports, charges, interviews, invited } = stub({
+			signalPhaseReached: async (report) => {
+				if (report.phase.name === "analysis") waiting.push(report);
+			},
+		});
+		const waiting: unknown[] = [];
+
+		await run(activities, APPLIED, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			expect(waiting).toHaveLength(1);
+			expect(charges.held.map(({ stage }) => stage)).toEqual(["analysis"]);
+			expect(interviews.saved).toEqual([]);
+
+			await handle.signal("advance", FROM_ANALYZED);
+			await invited;
+			expect(interviews.saved).toHaveLength(1);
+		});
+
+		expect(reports).toEqual([]);
 	});
 
 	it("tells the job each phase it rests in, in order", async () => {
@@ -1562,7 +1591,7 @@ describe("reporting where the application came to rest to the job", () => {
 
 		await runFrom(EVALUATED, activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
-			await handle.signal("technical-assigned", {});
+			await handle.signal("advance", FROM_EVALUATED);
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1600,8 +1629,8 @@ describe("a run terminated, then started again", () => {
 			const [charge] = heldFor(charges, "screening");
 			if (charge === undefined) throw new Error("the interview should be charged");
 			dbState = {
-				...SCREENED,
-				charges: [...SCREENED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
+				...ANALYZED,
+				charges: [...ANALYZED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
 				screening: { status: "invited", id: saved.id, expiresAt: saved.expiresAt },
 			};
 			await handle.terminate("the test restarts it");
@@ -1622,8 +1651,8 @@ describe("a run terminated, then started again", () => {
 	it("settles the charge of an interview the agent ended before the run heard", async () => {
 		const { activities, calls, charges, interviews } = stub();
 		const dbState: ApplicationFullState = {
-			...SCREENED,
-			charges: [...SCREENED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time" },
 		};
 
@@ -1639,8 +1668,8 @@ describe("a run terminated, then started again", () => {
 	it("expires an invitation that ran out while no run was open", async () => {
 		const { activities, calls, charges } = stub();
 		const dbState: ApplicationFullState = {
-			...SCREENED,
-			charges: [...SCREENED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
 		};
 
@@ -1657,8 +1686,8 @@ describe("a run terminated, then started again", () => {
 			expireInterview: async () => "covered",
 		});
 		const dbState: ApplicationFullState = {
-			...SCREENED,
-			charges: [...SCREENED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			// The run read this before the agent ended it: invited, and the signal never came.
 			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
 		};
@@ -1691,10 +1720,10 @@ describe("a run terminated, then started again", () => {
 		expect(assessment.emails).toEqual(reminders("start", 1));
 	});
 
-	it("carries on with the assessment when told again it was assigned, as development's rewind does", async () => {
+	it("assigns the assessment when a fresh run is advanced from the finished call, as development's rewind does", async () => {
 		const { activities, assessment, saved, interviews } = stub();
 
-		await runFrom(INTERVIEWED, activities, ["assessment-assigned", {}], async (handle) => {
+		await runFrom(INTERVIEWED, activities, ["advance", FROM_COMPLETED], async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1729,7 +1758,7 @@ async function interview(
 /** Takes the run past the interview to an accepted submission, and lets it act on it. */
 async function submit(handle: Awaited<ReturnType<typeof start>>, stubbed: ReturnType<typeof stub>) {
 	await interview(handle, stubbed);
-	await handle.signal("assessment-assigned", {});
+	await handle.signal("advance", FROM_COMPLETED);
 	await idle(handle);
 	await handle.signal("assessment-submitted", {});
 	await idle(handle);
@@ -1748,7 +1777,7 @@ describe("the assessment", () => {
 
 		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("assessment-assigned", {});
+			await handle.signal("advance", FROM_COMPLETED);
 			await idle(handle);
 			expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 			for (let sent = 1; sent <= MAX_REMINDERS; sent++) {
@@ -1774,7 +1803,7 @@ describe("the assessment", () => {
 
 		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("assessment-assigned", {});
+			await handle.signal("advance", FROM_COMPLETED);
 			await idle(handle);
 			// Opened halfway to the first reminder to start: the reminders to submit count from then.
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
@@ -1823,7 +1852,7 @@ describe("the assessment", () => {
 
 		await run(stubbed.activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("assessment-assigned", {});
+			await handle.signal("advance", FROM_COMPLETED);
 			await idle(handle);
 			for (let sent = 0; sent <= MAX_REMINDERS; sent++) await nextReminder(handle);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
@@ -1920,7 +1949,7 @@ describe("the assessment", () => {
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
-			await handle.signal("assessment-assigned", {});
+			await handle.signal("advance", FROM_COMPLETED);
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -1930,7 +1959,7 @@ describe("the assessment", () => {
 
 /** Runs the workflow with the assessment evaluated in D1, and the candidate moved on from it. */
 function runMovedToTechnical(activities: object, check: Parameters<typeof run>[2]) {
-	return runFrom(EVALUATED, activities, ["technical-assigned", {}], check);
+	return runFrom(EVALUATED, activities, ["advance", FROM_EVALUATED], check);
 }
 
 /** The interview saved for the technical stage; every other one is the screening's. */
@@ -1994,15 +2023,15 @@ describe("the technical interview", () => {
 
 		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("technical-assigned", {});
+			await handle.signal("advance", FROM_EVALUATED);
 			expect(await idle(handle)).toBe(true);
 			expect(calls).not.toContain("archiveHead");
-			await handle.signal("assessment-assigned", {});
+			await handle.signal("advance", FROM_COMPLETED);
 			await idle(handle);
 			await handle.signal("assessment-submitted", {});
 			await idle(handle);
-			await handle.signal("technical-assigned", {});
-			await handle.signal("technical-assigned", {});
+			await handle.signal("advance", FROM_EVALUATED);
+			await handle.signal("advance", FROM_EVALUATED);
 			expect(await idle(handle)).toBe(true);
 		});
 

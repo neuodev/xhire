@@ -48,6 +48,7 @@ function buildDbState(applicationIds: ApplicationId[]): JobDbState {
 /** The job's activities stubbed: D1 holding `applicationIds`, and every batch signalled kept. */
 function stub(applicationIds: ApplicationId[] = []) {
 	const batches: string[][] = [];
+	const advanced: string[] = [];
 	const current = buildDbState(applicationIds);
 	const dbState = { current, reads: 0 };
 	const activities = {
@@ -59,9 +60,13 @@ function stub(applicationIds: ApplicationId[] = []) {
 		signalApplications: async (args: { applicationIds: readonly string[] }) => {
 			batches.push([...args.applicationIds]);
 		},
+		advanceApplications: async (args: { advances: readonly { applicationId: string }[] }) => {
+			advanced.push(...args.advances.map(({ applicationId }) => applicationId));
+		},
 	};
 	return {
 		activities,
+		advanced,
 		batches,
 		dbState,
 		signalled: () => batches.flat(),
@@ -161,6 +166,24 @@ describe("the job workflow", () => {
 			await waitUntil(() => signalled().length === 1);
 			expect(signalled()).toEqual([later]);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
+			await handle.terminate("the test is done");
+		});
+	});
+
+	it("advances an application that reports it is analyzed, once for each report", async () => {
+		const { activities, advanced } = stub();
+		const applicationId = newApplicationId();
+		const analyzed = { applicationId, phase: { name: "analysis", sub: "analyzed" } };
+
+		await runWorker(activities, async () => {
+			const handle = await sendSignal(newJobId(), "phase-reached", analyzed);
+			await waitUntil(() => advanced.length === 1);
+			expect(advanced).toEqual([applicationId]);
+
+			const invited = { applicationId, phase: { name: "screening", sub: "invited" } };
+			await handle.signal("phase-reached", invited);
+			await handle.signal("phase-reached", analyzed);
+			await waitUntil(() => advanced.length === 2);
 			await handle.terminate("the test is done");
 		});
 	});

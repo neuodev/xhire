@@ -31,7 +31,7 @@ import { type ApplicationState, DAY_MS } from "@/workflows/application/state";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
- * The screening interview's phases. Every screened candidate is invited while the job's budget
+ * The screening interview's phases. Every candidate advanced is invited while the job's budget
  * for the stage allows: the charge is held first, and holding waits, retried without end, while
  * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
  * writes the plan, and the candidate is invited for INVITATION_DAYS. The charge is held until

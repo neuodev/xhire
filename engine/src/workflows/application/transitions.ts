@@ -2,6 +2,7 @@ import type { InterviewEndReason, InterviewId, TransactionId } from "@xhire/comm
 import type { ReminderType } from "@xhire/email";
 import type { ApplicationSignal, SignalPayload } from "@xhire/workflows";
 
+import { isSamePhase } from "@/workflows/application/phase";
 import type {
 	ApplicationRunState,
 	ApplicationStageState,
@@ -33,8 +34,8 @@ type Nothing = Record<string, never>;
 
 /** What the run records of each step it has just done. */
 export type StepPayloads = {
-	/** Screening has run and its results are saved. */
-	screened: Nothing;
+	/** The candidate's sources are read, the results saved, and candidate analysis paid for. */
+	analyzed: Nothing;
 	/** The candidate is invited to the stage's interview, its charge held. */
 	"interview-invited": { id: InterviewId; chargeId: TransactionId; expiresAt: number };
 	/** No plan could be written, and the charge was cancelled. */
@@ -188,7 +189,14 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 
 /**
  * What each signal does. `applied` and `resume` only start a run, which reads where the application
- * stands from D1. The agent's end must name the interview invited to:
+ * stands from D1. `advance` moves on only a candidate waiting at the phase it names:
+ *   at analysis, analyzed;    from analysis, analyzed    → screening, inviting
+ *   at screening, expired;    from screening, expired    → assessment, inviting
+ *   at assessment, evaluated; from assessment, evaluated → technical, inviting
+ *   at analysis, reading;     from analysis, analyzed    → does not fit: not analyzed yet
+ *   at screening, inviting;   from analysis, analyzed    → does not fit: already advanced
+ *   at screening, invited;    from screening, invited    → does not fit: the call is not over
+ * The agent's end must name the interview invited to:
  *   invited, its id, covered → settling, covered
  *   invited, another id      → does not fit
  *   expired, its id          → does not fit
@@ -197,6 +205,34 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 export const ON_SIGNAL: SignalTransitions = {
 	applied: keepStage,
 	resume: keepStage,
+	advance: firstOf(
+		leaveStage({
+			from: "analysis",
+			when: (stage, { from }) =>
+				stage.status === "analyzed" && isSamePhase(from, { name: "analysis", sub: stage.status }),
+			change: (data) => {
+				data.stage = { name: "screening", interview: { status: "inviting" } };
+			},
+		}),
+		leaveStage({
+			from: "screening",
+			when: (stage, { from }) =>
+				INTERVIEW_OVER.has(stage.interview.status) &&
+				isSamePhase(from, { name: "screening", sub: stage.interview.status }),
+			change: (data) => {
+				data.stage = { name: "assessment", assessment: { status: "inviting" } };
+			},
+		}),
+		leaveStage({
+			from: "assessment",
+			when: (stage, { from }) =>
+				stage.assessment.status === "evaluated" &&
+				isSamePhase(from, { name: "assessment", sub: stage.assessment.status }),
+			change: (data) => {
+				data.stage = { name: "technical", interview: { status: "inviting" } };
+			},
+		}),
+	),
 	"interview-ended": onInterview({
 		from: "invited",
 		when: (interview, { interviewId }) => interview.id === interviewId,
@@ -207,13 +243,6 @@ export const ON_SIGNAL: SignalTransitions = {
 				chargeId: interview.chargeId,
 				reason: payload.reason,
 			};
-		},
-	}),
-	"assessment-assigned": leaveStage({
-		from: "screening",
-		when: (stage) => INTERVIEW_OVER.has(stage.interview.status),
-		change: (data) => {
-			data.stage = { name: "assessment", assessment: { status: "inviting" } };
 		},
 	}),
 	"assessment-opened": onAssessment({
@@ -232,13 +261,6 @@ export const ON_SIGNAL: SignalTransitions = {
 			stage.assessment = { status: "holding" };
 		},
 	}),
-	"technical-assigned": leaveStage({
-		from: "assessment",
-		when: (stage) => stage.assessment.status === "evaluated",
-		change: (data) => {
-			data.stage = { name: "technical", interview: { status: "inviting" } };
-		},
-	}),
 };
 
 /**
@@ -251,10 +273,11 @@ export const ON_SIGNAL: SignalTransitions = {
  *   cancelling        → expired
  */
 export const ON_STEP: StepTransitions = {
-	screened: leaveStage({
+	analyzed: leaveStage({
 		from: "analysis",
+		when: (stage) => stage.status === "reading",
 		change: (data) => {
-			data.stage = { name: "screening", interview: { status: "inviting" } };
+			data.stage = { name: "analysis", status: "analyzed" };
 		},
 	}),
 	"interview-invited": onInterview({

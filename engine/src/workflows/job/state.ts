@@ -12,6 +12,7 @@ import { type Draft, produce } from "immer";
 import { z } from "zod";
 
 import type { JobPhase } from "@/workflows/job/phase";
+import { type Advance, selectAdvancing } from "@/workflows/job/selection";
 
 /** How many applications one activity signals at a time: 1,000 applicants → 20 activities. */
 export const SIGNAL_BATCH = 50;
@@ -39,6 +40,8 @@ export type JobRunState = z.infer<typeof JobRunStateSchema>;
 type StepPayloads = {
 	/** These applications' workflows have started. */
 	"applications-signalled": { applicationIds: readonly ApplicationId[] };
+	/** These applications were told to move on. */
+	"applications-advanced": { advances: readonly Advance[] };
 };
 
 /** A step the run records. */
@@ -91,6 +94,10 @@ const ON_STEP: StepChanges = {
 		const signalled = new Set(applicationIds);
 		data.unsignalled = data.unsignalled.filter((id) => !signalled.has(id));
 	},
+	/** They no longer wait, so they are not advanced again, until one reports that it does. */
+	"applications-advanced": (data, { advances }) => {
+		for (const { applicationId, to } of advances) data.phases[applicationId] = to;
+	},
 };
 
 /**
@@ -103,6 +110,9 @@ const ON_STEP: StepChanges = {
  *   state.record("applications-signalled", { applicationIds: ["a"] });  // intake, waiting
  *   const phase = { name: "screening", sub: "invited" };
  *   state.apply("phase-reached", { applicationId: "a", phase });  // intake, waiting
+ *   const analyzed = { name: "analysis", sub: "analyzed" };
+ *   state.apply("phase-reached", { applicationId: "b", phase: analyzed });  // selection, advancing
+ *   state.record("applications-advanced", { advances: state.readAdvances() });  // intake, waiting
  */
 export class JobState {
 	private data: JobRunState;
@@ -149,17 +159,25 @@ export class JobState {
 	/**
 	 * The phase the job is in (phase.ts), worked out from the state, never stored, so the two cannot
 	 * disagree:
-	 *   ["a"] → intake, signalling
-	 *   []    → intake, waiting
+	 *   unsignalled ["a"]                → intake, signalling
+	 *   none; "b" at a gate              → selection, advancing
+	 *   none; nobody waiting             → intake, waiting
 	 */
 	determinePhase(): JobPhase {
 		if (this.data.unsignalled.length > 0) return { name: "intake", sub: "signalling" };
+		if (selectAdvancing(this.data.phases).length > 0)
+			return { name: "selection", sub: "advancing" };
 		return { name: "intake", sub: "waiting" };
 	}
 
 	/** The applications to signal next, at most SIGNAL_BATCH, the oldest first. */
 	readApplicationsToSignal(): ApplicationId[] {
 		return this.data.unsignalled.slice(0, SIGNAL_BATCH);
+	}
+
+	/** The applications to advance next, at most SIGNAL_BATCH, the oldest first. */
+	readAdvances(): Advance[] {
+		return selectAdvancing(this.data.phases).slice(0, SIGNAL_BATCH);
 	}
 
 	/** Applies what the signal says happened, by its row in ON_SIGNAL. */

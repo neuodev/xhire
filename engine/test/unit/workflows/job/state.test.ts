@@ -12,6 +12,9 @@ const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 const first = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 const second = ApplicationIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
+/** Where an application waits for the job to advance it. */
+const ANALYZED = { name: "analysis", sub: "analyzed" } as const;
+
 /** A state with these applications still to signal. */
 function buildState(unsignalled: ApplicationId[]): JobState {
 	return JobState.from({ jobId, unsignalled, phases: {} });
@@ -123,5 +126,54 @@ describe("JobState", () => {
 		const ids = Array.from({ length: SIGNAL_BATCH + 1 }, () => newApplicationId());
 
 		expect(buildState(ids).readApplicationsToSignal()).toEqual(ids.slice(0, SIGNAL_BATCH));
+	});
+
+	it("advances an application waiting for it once, until it reports that it waits again", () => {
+		const state = buildState([]);
+		const report = { applicationId: first, phase: ANALYZED };
+
+		expect(state.determinePhase()).toEqual({ name: "intake", sub: "waiting" });
+
+		state.apply("phase-reached", report);
+		expect(state.determinePhase()).toEqual({ name: "selection", sub: "advancing" });
+		expect(state.readAdvances().map(({ applicationId }) => applicationId)).toEqual([first]);
+
+		state.record("applications-advanced", { advances: state.readAdvances() });
+		expect(state.determinePhase()).toEqual({ name: "intake", sub: "waiting" });
+		expect(state.toObject().phases[first]).toEqual({ name: "screening", sub: "inviting" });
+
+		state.apply("phase-reached", report);
+		expect(state.determinePhase()).toEqual({ name: "selection", sub: "advancing" });
+	});
+
+	it("starts its applications before it advances any", () => {
+		const state = buildState([second]);
+
+		state.apply("phase-reached", { applicationId: first, phase: ANALYZED });
+
+		expect(state.determinePhase()).toEqual({ name: "intake", sub: "signalling" });
+	});
+
+	it("advances at most a batch at a time, the oldest first", () => {
+		const ids = Array.from({ length: SIGNAL_BATCH + 1 }, () => newApplicationId());
+		const state = buildState([]);
+
+		for (const applicationId of ids)
+			state.apply("phase-reached", { applicationId, phase: ANALYZED });
+
+		expect(state.readAdvances().map(({ applicationId }) => applicationId)).toEqual(
+			ids.slice(0, SIGNAL_BATCH),
+		);
+	});
+
+	it("has one that finished the screening call moving on to the assessment", () => {
+		const state = buildState([]);
+		const phase = { name: "screening", sub: "completed" } as const;
+
+		state.apply("phase-reached", { applicationId: first, phase });
+		state.record("applications-advanced", { advances: state.readAdvances() });
+
+		expect(state.toObject().phases[first]).toEqual({ name: "assessment", sub: "inviting" });
+		expect(state.determinePhase()).toEqual({ name: "intake", sub: "waiting" });
 	});
 });

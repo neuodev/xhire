@@ -5,7 +5,12 @@ import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadApplication } from "@/activities/application";
-import { readJobDbState, signalApplications, signalPhaseReached } from "@/activities/job";
+import {
+	advanceApplications,
+	readJobDbState,
+	signalApplications,
+	signalPhaseReached,
+} from "@/activities/job";
 
 /** Credit enough for every stage, for the application's organisation. */
 const CREDIT_PIASTRES = 1_000_000;
@@ -55,7 +60,7 @@ describe("readJobDbState", () => {
 		await models.transactions.settle(charge.id);
 
 		expect(await readJobDbState(applied.jobId)).toEqual({
-			applications: [{ id: applicationId, phase: { name: "screening", sub: "inviting" } }],
+			applications: [{ id: applicationId, phase: { name: "analysis", sub: "analyzed" } }],
 		});
 	});
 
@@ -85,6 +90,26 @@ describe("signalPhaseReached", () => {
 		expect(JSON.parse(String(init?.body))).toMatchObject({
 			signalInput: [{ applicationId, phase }],
 		});
+	});
+});
+
+describe("advanceApplications", () => {
+	it("tells each application to move on from the phase it was seen at, over the HTTP API", async () => {
+		const fetch = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () => Response.json({ runId: "run" }));
+		const applicationId = newApplicationId();
+		const from = { name: "assessment", sub: "evaluated" } as const;
+
+		await advanceApplications({
+			advances: [{ applicationId, from, to: { name: "technical", sub: "inviting" } }],
+		});
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/advance`,
+		);
+		expect(JSON.parse(String(init?.body))).toMatchObject({ signalInput: [{ from }] });
 	});
 });
 
