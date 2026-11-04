@@ -29,8 +29,8 @@ export class Dev {
 	 * batch, so a fresh run can do it all again from its first event. The application stays, and
 	 * so do the candidate and their CV.
 	 *
-	 *   linkedin_profiles       what screening scraped (its lists go with it)
-	 *   screenings              the three reports
+	 *   linkedin_profiles       what analysis scraped (its lists go with it)
+	 *   analyses                the three reports
 	 *   stage_scores            what they and the later stages scored
 	 *   interviews              both kinds, screening and technical (their sections, questions,
 	 *                           notes and code go with them)
@@ -44,7 +44,7 @@ export class Dev {
 		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
-			db.deleteFrom("screenings").where("applicationId", "=", id),
+			db.deleteFrom("analyses").where("applicationId", "=", id),
 			db.deleteFrom("stageScores").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),

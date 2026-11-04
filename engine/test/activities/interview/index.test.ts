@@ -135,9 +135,9 @@ async function sara(): Promise<Applicant> {
 /** What analysis found about her, with the texts Clef read kept in the bucket. */
 async function screen({ applicationId }: Applicant): Promise<void> {
 	const base = { applicationId, version: 1, createdAt: NOW };
-	await models.screenings.save({ ...base, source: "cv", report: cvReport });
-	await models.screenings.save({ ...base, source: "linkedin", report: linkedinReport });
-	await models.screenings.save({ ...base, source: "github", report: githubReport });
+	await models.analyses.save({ ...base, source: "cv", report: cvReport });
+	await models.analyses.save({ ...base, source: "linkedin", report: linkedinReport });
+	await models.analyses.save({ ...base, source: "github", report: githubReport });
 	put("prompts/0b6f/linkedin.txt", new TextEncoder().encode("Headline: Payments engineer"));
 	put("prompts/0b6f/github/pick.txt", new TextEncoder().encode("## Repository 1: ledger"));
 }
@@ -174,11 +174,11 @@ describe("readPlanSources", () => {
 		expect(message).toContain("- flag gap: from 2020-06, to 2021-04, months 10");
 	});
 
-	it("says what is missing when nothing was screened", async () => {
+	it("says what is missing when nothing was analyzed", async () => {
 		const message = await readPlanSources({ applicant: await sara(), now: NOW });
 
 		expect(message).toContain("(no LinkedIn)");
-		expect(message).toContain("- not screened");
+		expect(message).toContain("- not analyzed");
 	});
 });
 

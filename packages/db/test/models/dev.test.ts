@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
+import { Analyses } from "@/models/analyses";
 import { Applications } from "@/models/applications";
 import { Evaluations } from "@/models/assessments/evaluations";
 import { Submissions } from "@/models/assessments/submissions";
@@ -20,7 +21,6 @@ import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
 import { Scores } from "@/models/scores";
-import { Screenings } from "@/models/screenings";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 
@@ -33,7 +33,7 @@ const evaluations = new Evaluations();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const scores = new Scores();
-const screenings = new Screenings();
+const analyses = new Analyses();
 const submissions = new Submissions();
 const transactions = new Transactions();
 const usage = new Usage();
@@ -73,7 +73,7 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		posts: [],
 		comments: [],
 	});
-	await screenings.save({
+	await analyses.save({
 		applicationId,
 		source: "cv",
 		version: 1,
@@ -299,7 +299,7 @@ async function rowsOf(applicationId: ApplicationId) {
 	const count = async (
 		table:
 			| "linkedinProfiles"
-			| "screenings"
+			| "analyses"
 			| "interviews"
 			| "assessmentSubmissions"
 			| "assessmentEvaluations"
@@ -322,7 +322,7 @@ async function rowsOf(applicationId: ApplicationId) {
 		.execute();
 	return {
 		linkedin: await count("linkedinProfiles"),
-		screenings: await count("screenings"),
+		analyses: await count("analyses"),
 		interviews: await count("interviews"),
 		questions: questions.length,
 		submissions: await count("assessmentSubmissions"),
@@ -412,7 +412,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 0,
-			screenings: 0,
+			analyses: 0,
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
@@ -443,7 +443,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		expect(await rowsOf(other.applicationId)).toEqual(before);
 		expect(before).toEqual({
 			linkedin: 1,
-			screenings: 1,
+			analyses: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 1,
@@ -503,7 +503,7 @@ describe("Dev.rewindPreScreeningInterview", () => {
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
-			screenings: 1,
+			analyses: 1,
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
@@ -640,7 +640,7 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		// Screening's request and the plan's stay; the call's, the assessment's go.
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
-			screenings: 1,
+			analyses: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 0,
@@ -765,7 +765,7 @@ describe("Dev.rewindToAssessment", () => {
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
-			screenings: 1,
+			analyses: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 0,

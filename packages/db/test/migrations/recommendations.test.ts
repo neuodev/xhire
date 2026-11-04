@@ -1,21 +1,33 @@
 import { env } from "cloudflare:workers";
 import { application } from "@test/seed";
 import type { ApplicationId } from "@xhire/common";
-import { describe, expect, it } from "vitest";
-
-import { db } from "@/db";
-import { Screenings } from "@/models/screenings";
+import { beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 /**
  * migrations/0029_recommendation_answers.sql: a LinkedIn report stored before it moves each
- * recommendation's two answers beside it. The setup already applied it to an empty database, so
- * each test stores a report in the old shape, as production held them, and runs it again.
+ * recommendation's two answers beside it. Migration 0056 has since renamed the table it ran on, so
+ * each test makes that table again as it stood, stores a report in the old shape, as production held
+ * them, and runs the migration against it.
  */
-
-const screenings = new Screenings();
 
 /** The migration under test, as the setup read it from migrations/. */
 const MIGRATION = "0029_recommendation_answers.sql";
+
+/** The table the migration ran on, as it stood then. */
+const OLD_TABLE = `
+	CREATE TABLE IF NOT EXISTS screenings (
+		application_id TEXT NOT NULL,
+		source TEXT NOT NULL,
+		version INTEGER NOT NULL,
+		report TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (application_id, source)
+	) STRICT
+`;
+
+/** A row of it, as far as these tests read one. */
+const RowSchema = z.object({ report: z.string() });
 
 /** Runs the migration's statements against the test database. */
 async function migrate() {
@@ -24,18 +36,34 @@ async function migrate() {
 	await env.DB.batch(migration.queries.map((query) => env.DB.prepare(query)));
 }
 
-/** Stores a LinkedIn report as it was written before the migration, past the model's checks. */
-async function storeOld(applicationId: ApplicationId, report: object) {
-	await db
-		.insertInto("screenings")
-		.values({
-			applicationId,
-			source: "linkedin",
-			version: 2,
-			report: JSON.stringify(report),
-			createdAt: Date.now(),
-		})
-		.execute();
+/** Stores a report as it was written before the migration, past the model's checks. */
+async function storeOld({
+	applicationId,
+	source,
+	report,
+}: {
+	/** The application it is about. */
+	applicationId: ApplicationId;
+	/** The source it read. */
+	source: string;
+	/** The report, in the old shape. */
+	report: object;
+}) {
+	await env.DB.prepare(
+		"INSERT INTO screenings (application_id, source, version, report, created_at) VALUES (?, ?, 2, ?, 0)",
+	)
+		.bind(applicationId, source, JSON.stringify(report))
+		.run();
+}
+
+/** The report stored for this source, as JSON read back. */
+async function readReport(applicationId: ApplicationId, source: string): Promise<unknown> {
+	const row = await env.DB.prepare(
+		"SELECT report FROM screenings WHERE application_id = ? AND source = ?",
+	)
+		.bind(applicationId, source)
+		.first();
+	return JSON.parse(RowSchema.parse(row).report);
 }
 
 /** Two recommendations, the second of which Clef gave no quality for. */
@@ -56,15 +84,18 @@ const OLD = {
 	prompt: "prompts/0b6f/linkedin.txt",
 };
 
+beforeEach(async () => {
+	await env.DB.prepare(OLD_TABLE).run();
+});
+
 describe("0029_recommendation_answers", () => {
 	it("moves each recommendation's answers beside it, null where Clef gave none", async () => {
 		const { applicationId } = await application();
-		await storeOld(applicationId, OLD);
+		await storeOld({ applicationId, source: "linkedin", report: OLD });
 
 		await migrate();
 
-		const screening = await screenings.get(applicationId, "linkedin");
-		expect(screening?.report).toEqual({
+		expect(await readReport(applicationId, "linkedin")).toEqual({
 			...OLD,
 			recommendations: [
 				{
@@ -91,28 +122,25 @@ describe("0029_recommendation_answers", () => {
 
 	it("leaves a report already moved as it is, when run again", async () => {
 		const { applicationId } = await application();
-		await storeOld(applicationId, OLD);
+		await storeOld({ applicationId, source: "linkedin", report: OLD });
 		await migrate();
-		const moved = await screenings.get(applicationId, "linkedin");
+		const moved = await readReport(applicationId, "linkedin");
 
 		await migrate();
 
-		expect(await screenings.get(applicationId, "linkedin")).toEqual(moved);
+		expect(await readReport(applicationId, "linkedin")).toEqual(moved);
 	});
 
 	it("leaves a report with no recommendations, and another source's, as they are", async () => {
 		const { applicationId } = await application();
 		const silent = { ...OLD, silence: "no-linkedin", recommendations: [], answers: {} };
-		await storeOld(applicationId, silent);
+		await storeOld({ applicationId, source: "linkedin", report: silent });
 		const cv = { silence: null, answers: { seniority: { senior: 1 } }, prompt: null };
-		await db
-			.insertInto("screenings")
-			.values({ applicationId, source: "cv", version: 1, report: JSON.stringify(cv), createdAt: 0 })
-			.execute();
+		await storeOld({ applicationId, source: "cv", report: cv });
 
 		await migrate();
 
-		expect((await screenings.get(applicationId, "linkedin"))?.report).toEqual(silent);
-		expect((await screenings.get(applicationId, "cv"))?.report).toEqual(cv);
+		expect(await readReport(applicationId, "linkedin")).toEqual(silent);
+		expect(await readReport(applicationId, "cv")).toEqual(cv);
 	});
 });

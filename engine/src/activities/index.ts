@@ -68,7 +68,7 @@ export {
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
 export { saveScore } from "@/activities/scoring";
-export { saveScreening } from "@/activities/screening";
+export { saveAnalysis } from "@/activities/screening";
 export { recordUsage } from "@/activities/usage";
 
 /**

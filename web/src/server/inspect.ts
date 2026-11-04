@@ -9,7 +9,6 @@ import {
 	safe,
 	storage,
 } from "@xhire/common";
-import { SCREENING_SOURCES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -224,29 +223,31 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
  */
 export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	const { applicationId } = checked;
 	const [screening, technical] = await Promise.all([
-		models.interviews.ofApplication({ applicationId, kind: "screening" }),
-		models.interviews.ofApplication({ applicationId, kind: "technical" }),
+		models.interviews.ofApplication({ applicationId: checked.applicationId, kind: "screening" }),
+		models.interviews.ofApplication({ applicationId: checked.applicationId, kind: "technical" }),
 	]);
 	if (screening === null)
 		throw new Error("No screening interview yet: rewind to before the interview instead");
 	await workflows().application.terminate(
-		applicationId,
+		checked.applicationId,
 		REWIND_POST_SCREENING_INTERVIEW_INVITATION_REASON,
 	);
-	await models.dev.rewindPostScreeningInterviewInvitation({ applicationId, now: Date.now() });
+	await models.dev.rewindPostScreeningInterviewInvitation({
+		applicationId: checked.applicationId,
+		now: Date.now(),
+	});
 	await deleteAll([
-		storage.calls.root(applicationId),
-		...planFolders({ applicationId, interview: technical }),
-		...assessmentFolders(applicationId),
+		storage.calls.root(checked.applicationId),
+		...planFolders({ applicationId: checked.applicationId, interview: technical }),
+		...assessmentFolders(checked.applicationId),
 	]);
-	await workflows().application.signal(applicationId, "resume", {});
+	await workflows().application.signal(checked.applicationId, "resume", {});
 }
 
 /**
  * The folders of an interview's plan: the prompt it was written from, and the plan itself
- * (engine/src/interview/plan.ts, planKey); none for no interview.
+ * (engine/src/interview/screening/plan.ts, planKey); none for no interview.
  *   prompts/<application>/interviews/<id>/,  interviews/<application>/<id>/
  */
 function planFolders({
@@ -303,7 +304,7 @@ function folders(applicationId: ApplicationId): string[] {
 /**
  * The application's folders written from the screening interview on: its interviews', screening
  * and technical alike, each under its own id (their plans' prompts, and their plans:
- * engine/src/interview/plan.ts, planKey), their calls, each interview's in its kind's folder, and
+ * engine/src/interview/screening/plan.ts, planKey), their calls, each interview's in its kind's folder, and
  * the assessment's archive and evaluation.
  *   prompts/<application>/interviews/<id>/plan.txt
  *   interviews/<application>/<id>/plan.json
@@ -341,9 +342,9 @@ function fileUrl(key: string): string {
 }
 
 /**
- * D1's rows on the application, in the order the work happens: the application, what screening
+ * D1's rows on the application, in the order the work happens: the application, what analysis
  * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
- * object), its three screenings, each interview with its plan's sections and the agent's notes,
+ * object), its three reports, each interview with its plan's sections and the agent's notes,
  * the assessment's submission and its evaluation, then what it cost (model usage) and what it was
  * charged (transactions). A part not there yet is left out.
  */
@@ -351,25 +352,17 @@ async function readRecords(
 	applicationId: ApplicationId,
 	applicant: unknown,
 ): Promise<InspectedRecord[]> {
-	const [
-		application,
-		linkedin,
-		screenings,
-		interviews,
-		submission,
-		evaluation,
-		usage,
-		transactions,
-	] = await Promise.all([
-		models.applications.byId(applicationId),
-		models.linkedin.ofApplication(applicationId),
-		Promise.all(SCREENING_SOURCES.map((source) => models.screenings.get(applicationId, source))),
-		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-		models.assessments.submissions.get(applicationId),
-		models.assessments.evaluations.get(applicationId),
-		models.usage.ofApplication(applicationId),
-		models.transactions.ofApplication(applicationId),
-	]);
+	const [application, linkedin, analyses, interviews, submission, evaluation, usage, transactions] =
+		await Promise.all([
+			models.applications.byId(applicationId),
+			models.linkedin.ofApplication(applicationId),
+			models.analyses.ofApplication(applicationId),
+			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
+			models.assessments.submissions.get(applicationId),
+			models.assessments.evaluations.get(applicationId),
+			models.usage.ofApplication(applicationId),
+			models.transactions.ofApplication(applicationId),
+		]);
 	/**
 	 * What candidate analysis read and wrote, each interview the candidate was invited to, and the
 	 * assessment they submitted, each under its stage; a part not there yet is left out.
@@ -378,13 +371,11 @@ async function readRecords(
 		...[linkedin]
 			.filter((scraped) => scraped !== null)
 			.map((scraped) => ({ id: "scraped/linkedin", section: ANALYSIS, value: scraped })),
-		...screenings
-			.filter((screening) => screening !== null)
-			.map((screening) => ({
-				id: `screening/${screening.source}`,
-				section: ANALYSIS,
-				value: screening,
-			})),
+		...analyses.map((analysis) => ({
+			id: `screening/${analysis.source}`,
+			section: ANALYSIS,
+			value: analysis,
+		})),
 		...interviews
 			.filter((interview) => interview !== null)
 			.map((interview) => ({

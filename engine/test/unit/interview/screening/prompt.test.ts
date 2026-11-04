@@ -8,13 +8,13 @@ import { answerLines, instructions, sources } from "@/interview/screening/prompt
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
 
-/** Every source there, every source screened. */
+/** Every source there, every source analyzed. */
 const full = {
 	brief,
 	cv: "Sara Ahmed\nBackend Engineer at Paymob, 2021 to now",
 	linkedin: "# Candidate's LinkedIn\n\nHeadline: Backend Engineer at Paymob",
 	github: "# Candidate's GitHub repositories\n\n## Repository 1: ledger",
-	screened: { cv: cvReport, linkedin: linkedinReport, github: githubReport },
+	analyzed: { cv: cvReport, linkedin: linkedinReport, github: githubReport },
 	now: NOW,
 };
 
@@ -59,25 +59,25 @@ describe("sources", () => {
 		);
 	});
 
-	it("says what is missing: no CV text, no LinkedIn, no GitHub, nothing screened", () => {
+	it("says what is missing: no CV text, no LinkedIn, no GitHub, nothing analyzed", () => {
 		const text = sources({
 			...full,
 			cv: null,
 			linkedin: null,
 			github: null,
-			screened: { cv: null, linkedin: null, github: null },
+			analyzed: { cv: null, linkedin: null, github: null },
 		});
 
 		expect(text).toContain("(no readable CV)");
 		expect(text).toContain("(no LinkedIn)");
 		expect(text).toContain("(no GitHub)");
-		expect(text).toContain("## LinkedIn\n\n- not screened");
+		expect(text).toContain("## LinkedIn\n\n- not analyzed");
 	});
 
-	it("says why a source screened had nothing to read", () => {
+	it("says why a source analyzed had nothing to read", () => {
 		const text = sources({
 			...full,
-			screened: {
+			analyzed: {
 				cv: { ...cvReport, silence: "empty" },
 				linkedin: { ...linkedinReport, silence: "no-linkedin" },
 				github: { ...githubReport, silence: "no-github", activity: null, openSource: null },
@@ -96,7 +96,7 @@ describe("sources", () => {
 
 		const text = sources({
 			...full,
-			screened: { ...full.screened, github: { ...githubReport, repositories } },
+			analyzed: { ...full.analyzed, github: { ...githubReport, repositories } },
 		});
 
 		expect(text).toContain("CI: none");

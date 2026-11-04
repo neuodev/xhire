@@ -20,13 +20,13 @@ import {
 import * as database from "@/database";
 import { d1, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
+import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
 import type { Interview, InterviewQuestion } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
 import type { Question, QuestionStatus } from "@/schemas/questions";
-import type { Screening } from "@/schemas/screenings";
 import type { Skill } from "@/schemas/skills";
 import type { Transaction } from "@/schemas/transactions";
 import type { ModelUsage } from "@/schemas/usage";
@@ -235,17 +235,17 @@ export type Tables = {
 		/** When they applied, in milliseconds. */
 		createdAt: number;
 	};
-	/** What screening found about an application, one row per source (0013_screenings.sql). */
-	screenings: {
+	/** What candidate analysis found about an application, one row per source (0056_analyses.sql). */
+	analyses: {
 		/** The application (applications). */
 		applicationId: string;
 		/** The source read: "linkedin", "cv" or "github". */
-		source: Screening["source"];
+		source: Analysis["source"];
 		/** The version of the source's algorithm that wrote the row: 1. */
 		version: number;
 		/** Clef's answers and our measures, as JSON text read through the source's report schema. */
 		report: string;
-		/** When it was screened, in milliseconds. */
+		/** When it was analysed, in milliseconds. */
 		createdAt: number;
 	};
 	/** What a stage's score came to, one row per application and stage (0055_stage_scores.sql). */

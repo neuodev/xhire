@@ -4,6 +4,7 @@
  * `@xhire/db/node`) reach the database, which only exists on the server.
  */
 export * from "@/schemas/agents";
+export * from "@/schemas/analyses";
 export * from "@/schemas/applications";
 export * from "@/schemas/assessments";
 export * from "@/schemas/blog";
@@ -18,7 +19,6 @@ export * from "@/schemas/page";
 export * from "@/schemas/posts";
 export * from "@/schemas/questions";
 export * from "@/schemas/scores";
-export * from "@/schemas/screenings";
 export * from "@/schemas/skills";
 export * from "@/schemas/transactions";
 export * from "@/schemas/usage";

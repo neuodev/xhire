@@ -174,7 +174,7 @@ export const { signalPhaseReached } = proxyActivities<typeof activities>(SIGNALL
 export const {
 	loadApplication,
 	readApplicationDbState,
-	saveScreening,
+	saveAnalysis,
 	saveScore,
 	recordUsage,
 	settleCharge,
