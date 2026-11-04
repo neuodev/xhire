@@ -1,7 +1,7 @@
 # Screening interview
 
 A 15-minute voice call with our agent, the first time a candidate talks to us. It is built: this
-says what it is for and why it works as it does; `engine/src/interview/` and
+says what it is for and why it works as it does; `engine/src/interview/screening/` and
 `agents/src/tasks/screening.ts` hold the details. The
 [technical interview](../technical/plan.md) follows the same shape.
 
@@ -25,7 +25,7 @@ only while the minutes left cover them and the must questions after them.
 ## Sections
 
 Held in this order. Sonnet writes the first three for this candidate, and the last two are ours, the
-same for everyone (`engine/src/interview/fixed.ts`).
+same for everyone (`engine/src/interview/screening/fixed.ts`).
 
 | Section | Written by | Asks about |
 | --- | --- | --- |
@@ -84,8 +84,8 @@ in D1, which the agent holds the call from.
 
 ## The invitation
 
-The candidate may join for 7 days. The agent ending the call settles the charge; the invitation
-running out cancels it. Either way, or when not invited, the candidate may move on to the assessment.
+The candidate is emailed the link, and may join for 7 days. A send that fails for good is logged, and
+the invitation stands. The agent ending the call settles the charge; the invitation running out cancels it. Either way, or when not invited, the candidate may move on to the assessment.
 
 ## The call
 
@@ -115,7 +115,6 @@ questions. Topics are named in `interviews.topics` in the message files.
 
 ## Known gaps
 
-- **No invitation email goes out.** `email/src/emails/interviews/screening.tsx` exists, but nothing sends it.
 - **The agent does not pause without a camera.** `pauseWithoutCamera` (`agents/src/tasks/pause.ts`) is
   only wired into `callTask`, so the screening task talks on while the candidate's page shows the pause.
 - **Nothing judges the call yet.** The agent records `recap`, `heard` and notes, for a report that does
