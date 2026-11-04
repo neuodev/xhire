@@ -33,10 +33,16 @@ export const schemaKey = storage.prompts.schema;
 
 /**
  * The key of the whole request whose text is under `prompt` (a promptKey):
- *   requestKey("prompts/0b6f…/interviews/7c1e…/plan-attempt-2.txt")
- *   → prompts/0b6f…/interviews/7c1e…/plan-attempt-2.request.json
+ *   requestKey("prompts/agent/8e76…/turn-12.txt") → prompts/agent/8e76…/turn-12.request.json
  */
 export const requestKey = storage.prompts.request;
+
+/**
+ * The key of one attempt's whole request, for a request asked again with feedback (shared/attempts.ts):
+ *   attemptKey({ prompt: "prompts/0b6f…/interviews/7c1e…/plan.txt", attempt: 2 })
+ *   → prompts/0b6f…/interviews/7c1e…/plan-attempt-2.request.json
+ */
+export const attemptKey = storage.prompts.attempt;
 
 /**
  * The key of what the model answered to the request whose text is under `prompt` (a promptKey):

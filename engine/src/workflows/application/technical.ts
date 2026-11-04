@@ -2,7 +2,7 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import { PLAN_MODEL } from "@/interview/shared";
+import { PLAN_MODEL, PLAN_USAGE } from "@/interview/shared";
 import {
 	buildCallSections,
 	PLAN_VERSION,
@@ -23,7 +23,7 @@ import {
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/workflows/application/activities";
-import { draftPlan } from "@/workflows/application/drafting";
+import { draft } from "@/workflows/application/drafting";
 import { INVITATION_MS } from "@/workflows/application/interview";
 import { type ApplicationState, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
@@ -38,7 +38,7 @@ import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
  * The inviting-to-technical phase. With no repository in the archive, no plan kept after
- * MAX_PLAN_ATTEMPTS, or none Claude could give, the charge is cancelled and the candidate not invited.
+ * MAX_ATTEMPTS, or none Claude could give, the charge is cancelled and the candidate not invited.
  * Any other failure cancels the charge too, then fails the run as it failed.
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
@@ -131,14 +131,19 @@ async function writePlan(
 	await storeTechnicalPlanPrompt({ key: prompt, text: sources.message });
 
 	/** Step 2: the plan, or null once no attempt kept every rule. */
-	const plan = await draftPlan<Plan>(
+	const plan = await draft<Plan>(
 		{
 			applicant,
-			interviewId,
-			message: sources.message,
 			prompt,
-			askForPlan: (args) => askForTechnicalPlan({ ...args, files: sources.files }),
-			collectPlan: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
+			usage: PLAN_USAGE,
+			ask: (args) =>
+				askForTechnicalPlan({
+					...args,
+					interviewId,
+					message: sources.message,
+					files: sources.files,
+				}),
+			collect: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
 		},
 		{ attempt: 1, feedback: null },
 	);

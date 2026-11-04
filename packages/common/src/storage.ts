@@ -136,6 +136,9 @@ export const storage = {
 		schema: (prompt: string) => swapPromptExtension(prompt, SCHEMA_EXTENSION),
 		/** The whole request whose text is under `prompt`: prompts/0b6f…/cv.request.json */
 		request: (prompt: string) => swapPromptExtension(prompt, REQUEST_EXTENSION),
+		/** One attempt's whole request: { prompt: …/plan.txt, attempt: 2 } → …/plan-attempt-2.request.json */
+		attempt: ({ prompt, attempt }: { prompt: string; attempt: number }) =>
+			swapPromptExtension(prompt, `-attempt-${attempt}${REQUEST_EXTENSION}`),
 		/** What the model answered to it: prompts/0b6f…/cv.json */
 		answer: (prompt: string) => swapPromptExtension(prompt, ANSWER_EXTENSION),
 	},

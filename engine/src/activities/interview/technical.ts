@@ -7,10 +7,10 @@ import { readArchivedPlanFiles } from "@/activities/assessment";
 import { received, send } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import type { FileText } from "@/github/repository";
-import type { Asked } from "@/interview/attempts";
-import type { Feedback, Plan, PlanAnswer, StoredPlan } from "@/interview/technical/plan";
+import type { Feedback, Plan, ReviewedPlan, StoredPlan } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
+import type { Asked } from "@/shared/attempts";
 import { schemaKey } from "@/shared/prompts";
 
 /**
@@ -99,19 +99,26 @@ export async function askForTechnicalPlan({
 	requestKey,
 	files,
 }: {
+	/** Names the request in its batch. */
 	interviewId: InterviewId;
+	/** The text Sonnet writes the plan from. */
 	message: string;
+	/** The last plan and the rules it broke; null the first time. */
 	feedback: Feedback;
+	/** Where to keep the request: prompts/<application>/interviews/<id>/plan-attempt-<n>.request.json. */
 	requestKey: string;
+	/** The files Sonnet read, which the plan's lines are checked against. */
 	files: readonly FileText[];
 }): Promise<Asked<Plan>> {
 	const request = buildPlanRequest(message, feedback);
+
+	/** Kept before it is sent, so a request Claude refuses is kept as well. */
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
 	/** Each event Sonnet streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
 	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
-	return { kind: "answered", answer: readPlanAnswer(sent.message, files) };
+	return { kind: "answered", reviewed: readPlanAnswer(sent.message, files) };
 }
 
 /**
@@ -122,9 +129,11 @@ export async function collectTechnicalPlan({
 	batchId,
 	files,
 }: {
+	/** The batch the request went in. */
 	batchId: string;
+	/** The files Sonnet read, which the plan's lines are checked against. */
 	files: readonly FileText[];
-}): Promise<PlanAnswer> {
+}): Promise<ReviewedPlan> {
 	return readPlanAnswer(await received(batchId), files);
 }
 

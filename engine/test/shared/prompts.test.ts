@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerKey, promptKey, requestKey, schemaKey } from "@/shared/prompts";
+import { answerKey, attemptKey, promptKey, requestKey, schemaKey } from "@/shared/prompts";
 
 const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
 
@@ -35,12 +35,19 @@ describe("schemaKey", () => {
 });
 
 describe("requestKey", () => {
-	it("keeps a whole request next to its text, for a plan's attempt or an agent's turn", () => {
-		expect(requestKey(promptKey(APPLICATION, "interviews", "7c1e", "plan-attempt-2"))).toBe(
-			`prompts/${APPLICATION}/interviews/7c1e/plan-attempt-2.request.json`,
-		);
+	it("keeps a whole request next to its text, for an agent's turn", () => {
 		expect(requestKey(promptKey("agent", "8e76", "turn-12"))).toBe(
 			"prompts/agent/8e76/turn-12.request.json",
+		);
+	});
+});
+
+describe("attemptKey", () => {
+	it("keeps each attempt's whole request next to the text it asked from", () => {
+		const prompt = promptKey(APPLICATION, "interviews", "7c1e", "plan");
+
+		expect(attemptKey({ prompt, attempt: 2 })).toBe(
+			`prompts/${APPLICATION}/interviews/7c1e/plan-attempt-2.request.json`,
 		);
 	});
 });

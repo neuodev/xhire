@@ -80,6 +80,9 @@ describe("storage", () => {
 
 		expect(storage.prompts.schema(prompt)).toBe("prompts/0b6f/github/pick.schema.json");
 		expect(storage.prompts.request(prompt)).toBe("prompts/0b6f/github/pick.request.json");
+		expect(storage.prompts.attempt({ prompt, attempt: 2 })).toBe(
+			"prompts/0b6f/github/pick-attempt-2.request.json",
+		);
 		expect(storage.prompts.answer(prompt)).toBe("prompts/0b6f/github/pick.json");
 	});
 

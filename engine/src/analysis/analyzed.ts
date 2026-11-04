@@ -1,4 +1,4 @@
-import type { USAGE_TASKS } from "@xhire/db/schemas";
+import type { ModelUsage, USAGE_TASKS } from "@xhire/db/schemas";
 import type { ModelRequest } from "@/shared/judge";
 
 /**
@@ -12,6 +12,12 @@ export type Task = (typeof USAGE_TASKS)[number];
 
 /** A request, and what it was for. */
 export type Spent = ModelRequest & { task: Task };
+
+/** What each of a caller's requests is recorded as, in model_usage: its model and task, in a phase. */
+export type Usage = Pick<Spent, "model" | "task"> & {
+	/** The application's phase it is asked in. */
+	phase: ModelUsage["phase"];
+};
 
 /** A source analyzed: its report, and the requests to models it took, which go beside it. */
 export type Analyzed<R> = { report: R; spent: Spent[] };

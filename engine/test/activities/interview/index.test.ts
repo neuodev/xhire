@@ -216,7 +216,7 @@ describe("askForPlan", () => {
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: plan(), failed: [], tokens: TOKENS },
+			reviewed: { answer: plan(), failed: [], tokens: TOKENS },
 		});
 		const [request] = posted;
 		// The whole request, as sent: what the test reads of the body, and the rest of it.
@@ -246,7 +246,7 @@ describe("askForPlan", () => {
 
 		expect(asked).toMatchObject({
 			kind: "answered",
-			answer: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
+			reviewed: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
 		});
 	});
 
@@ -263,7 +263,7 @@ describe("askForPlan", () => {
 		const again = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
-			feedback: { plan: plan(), failed },
+			feedback: { answer: plan(), failed },
 			requestKey: REQUEST_AGAIN,
 		});
 
@@ -307,7 +307,7 @@ describe("collectPlan", () => {
 		serve(plan());
 
 		expect(await collectPlan({ batchId: "msgbatch_1" })).toEqual({
-			plan: plan(),
+			answer: plan(),
 			failed: [],
 			tokens: TOKENS,
 		});

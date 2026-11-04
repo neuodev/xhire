@@ -21,7 +21,7 @@ import {
 	type StoredPlan,
 } from "@/interview/screening/plan";
 import { buildSummary, findSkipReason } from "@/interview/screening/state";
-import { PLAN_MODEL } from "@/interview/shared";
+import { PLAN_MODEL, PLAN_USAGE } from "@/interview/shared";
 import { VERSION as SCORE_VERSION, scoreScreening } from "@/scoring/screening";
 import type { Judgement } from "@/shared/judge";
 import { promptKey } from "@/shared/prompts";
@@ -44,7 +44,7 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/workflows/application/activities";
-import { draftPlan } from "@/workflows/application/drafting";
+import { draft } from "@/workflows/application/drafting";
 import {
 	type ApplicationState,
 	DAY_MS,
@@ -72,7 +72,7 @@ export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
 
 /**
  * The inviting phase: holds the stage's charge, writes the plan, invites the candidate and emails
- * them. With no plan kept after MAX_PLAN_ATTEMPTS (interview/attempts.ts), or none Claude could give
+ * them. With no plan kept after MAX_ATTEMPTS (shared/attempts.ts), or none Claude could give
  * (drafting.ts), the charge is cancelled and the candidate not invited. Any other failure cancels
  * the charge too, then fails the run as it failed.
  */
@@ -160,14 +160,13 @@ async function writePlan(applicant: Applicant, interviewId: InterviewId): Promis
 	await storePlanPrompt({ key: prompt, text: message });
 
 	/** Step 2: the plan, or null once no attempt kept every rule. */
-	const plan = await draftPlan<Plan>(
+	const plan = await draft<Plan>(
 		{
 			applicant,
-			interviewId,
-			message,
 			prompt,
-			askForPlan,
-			collectPlan: (batchId) => collectPlan({ batchId }),
+			usage: PLAN_USAGE,
+			ask: (args) => askForPlan({ ...args, interviewId, message }),
+			collect: (batchId) => collectPlan({ batchId }),
 		},
 		{ attempt: 1, feedback: null },
 	);

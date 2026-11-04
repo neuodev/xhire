@@ -12,7 +12,6 @@ import {
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
-import type * as Attempts from "@/interview/attempts";
 import {
 	type CallSection,
 	CallSectionSchema,
@@ -21,6 +20,7 @@ import {
 	FIXED_TOPICS_TEXT,
 } from "@/interview/screening/fixed";
 import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
+import type * as Attempts from "@/shared/attempts";
 
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
@@ -260,11 +260,11 @@ export const PlanSchema = z.strictObject({
 /** See PlanSchema. */
 export type Plan = z.infer<typeof PlanSchema>;
 
-/** What Sonnet is asked again with, when this plan broke a rule (`review`; interview/attempts.ts). */
+/** What Sonnet is asked again with, when this plan broke a rule (`review`; shared/attempts.ts). */
 export type Feedback = Attempts.Feedback<Plan>;
 
 /** Sonnet's answer, read: this plan, the rules it breaks (`review`), and the tokens it took. */
-export type PlanAnswer = Attempts.PlanAnswer<Plan>;
+export type ReviewedPlan = Attempts.Reviewed<Plan>;
 
 /**
  * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
