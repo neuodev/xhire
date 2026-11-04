@@ -3,8 +3,8 @@ import type { ReactElement } from "react";
 import { type InvitationProps, invitation } from "@/emails/assessment/invitation";
 import { type ReminderProps, reminder } from "@/emails/assessment/reminder";
 import { type SubmissionProps, submission } from "@/emails/assessment/submission";
-import { type ScreeningInvitationProps, screeningInvitation } from "@/emails/interviews/screening";
-import { type TechnicalInvitationProps, technicalInvitation } from "@/emails/interviews/technical";
+import { type InterviewInvitationProps, interviewInvitation } from "@/emails/interviews/invitation";
+import { type InterviewReminderProps, interviewReminder } from "@/emails/interviews/reminder";
 
 /**
  * A template's subject and body. `body` builds its own element, e.g.
@@ -17,20 +17,20 @@ export type Template<Props> = {
 
 /** Each template's props, by name: a stage's emails are named for it, e.g. assessment-reminder. */
 export type Templates = {
-	"screening-invitation": ScreeningInvitationProps;
+	"interview-invitation": InterviewInvitationProps;
+	"interview-reminder": InterviewReminderProps;
 	"assessment-invitation": InvitationProps;
 	"assessment-reminder": ReminderProps;
 	"assessment-submission": SubmissionProps;
-	"technical-invitation": TechnicalInvitationProps;
 };
 
 /** Each template, by name. */
 export const TEMPLATES: { [Name in keyof Templates]: Template<Templates[Name]> } = {
-	"screening-invitation": screeningInvitation,
+	"interview-invitation": interviewInvitation,
+	"interview-reminder": interviewReminder,
 	"assessment-invitation": invitation,
 	"assessment-reminder": reminder,
 	"assessment-submission": submission,
-	"technical-invitation": technicalInvitation,
 };
 
 /** The email that template `Name` renders. */
@@ -40,7 +40,7 @@ export type EmailOf<Name extends keyof Templates> = { template: Name } & Templat
  * Any email, discriminated by `template`, which decides the rest of its fields.
  *
  * @example
- * { template: "screening-invitation", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link }
+ * { template: "interview-invitation", kind: "screening", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link }
  * { template: "assessment-reminder", locale: "en", name: "Galal", role: "Backend Engineer", company: "Xhire", link } // error: a reminder needs a type
  */
 export type EmailProps = { [Name in keyof Templates]: EmailOf<Name> }[keyof Templates];

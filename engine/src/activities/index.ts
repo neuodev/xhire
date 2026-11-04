@@ -42,7 +42,8 @@ export {
 	endInterview,
 	readPlanSources,
 	saveInterview,
-	sendScreeningInvitation,
+	sendInterviewInvitation,
+	sendInterviewReminder,
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
@@ -57,7 +58,6 @@ export {
 	askForTechnicalPlan,
 	collectTechnicalPlan,
 	readTechnicalPlanSources,
-	sendTechnicalInvitation,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/activities/interview/technical";

@@ -1,11 +1,12 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import type { ApplicationId, InterviewEndReason, InterviewId } from "@xhire/common";
+import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
+import type { InterviewReminderType } from "@xhire/email";
 
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
-import { sendStageEmail } from "@/activities/email";
+import { type StagePage, sendStageEmail } from "@/activities/email";
 import { schemaKey } from "@/analysis/prompts";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
@@ -27,7 +28,7 @@ import { PLAN_MODEL, revision } from "@/interview/shared";
  *
  *   readPlanSources → storePlanPrompt → askForPlan ─┬─ answered (development)
  *                                                   └─ batched → collectPlan (production)
- *                   → storePlan → saveInterview → sendScreeningInvitation
+ *                   → storePlan → saveInterview → sendInterviewInvitation
  *
  * An answer comes back read and reviewed (interview/screening/plan.ts, `review`): the workflow keeps a
  * plan that breaks no rule, and asks again otherwise.
@@ -255,15 +256,57 @@ export async function saveInterview(interview: NewInterview): Promise<void> {
 	await models.interviews.invite(interview);
 }
 
+/** The page each kind of interview is held on, which its emails link to. */
+const INTERVIEW_PAGES: Record<InterviewKind, StagePage> = {
+	screening: "cScreeningInterview",
+	technical: "cTechnicalInterview",
+};
+
 /**
- * Emails the candidate their invitation to the screening interview, with the link to it. Cloudflare
- * keeps no idempotency keys, so a send retried after a timeout may arrive twice (activities/email.ts).
+ * Emails the candidate their invitation to the interview, with the link to it. Cloudflare keeps no
+ * idempotency keys, so a send retried after a timeout may arrive twice (activities/email.ts).
+ *
+ *   technical → "Your Backend Engineer technical interview is ready", linking to its page
  */
-export async function sendScreeningInvitation(applicationId: ApplicationId): Promise<void> {
+export async function sendInterviewInvitation({
+	applicationId,
+	kind,
+}: {
+	/** The application the interview belongs to. */
+	applicationId: ApplicationId;
+	/** The interview they are invited to. */
+	kind: InterviewKind;
+}): Promise<void> {
 	await sendStageEmail({
 		applicationId,
-		email: { template: "screening-invitation" },
-		page: "cScreeningInterview",
+		email: { template: "interview-invitation", kind },
+		page: INTERVIEW_PAGES[kind],
+	});
+}
+
+/**
+ * Emails the candidate a reminder of their interview, with the link to it: to start it, or to continue
+ * it once it stopped before it finished. A send retried after a timeout may arrive twice, as for any
+ * stage's email (activities/email.ts).
+ *
+ *   technical, resume → "Your Backend Engineer technical interview isn't finished", linking to its page
+ */
+export async function sendInterviewReminder({
+	applicationId,
+	kind,
+	type,
+}: {
+	/** The application the interview belongs to. */
+	applicationId: ApplicationId;
+	/** The interview it is about. */
+	kind: InterviewKind;
+	/** What they are reminded to do. */
+	type: InterviewReminderType;
+}): Promise<void> {
+	await sendStageEmail({
+		applicationId,
+		email: { template: "interview-reminder", kind, type },
+		page: INTERVIEW_PAGES[kind],
 	});
 }
 

@@ -1409,9 +1409,11 @@
 				"title": "Screening interview",
 				"body": "A 15-minute live video interview with our assistant about your experience and how you work.",
 				"open": "Your interview is ready. Start it any time before {date}.",
+				"resume": "Your interview stopped before it finished. Continue it any time before {date}.",
 				"dormant": "The invitation to this interview ended on {date}.",
 				"completed": "You finished the interview on {date}.",
-				"start": "Start the interview"
+				"start": "Start the interview",
+				"continue": "Continue the interview"
 			},
 			"task": {
 				"title": "Assessment",
@@ -1424,9 +1426,11 @@
 				"title": "Technical interview",
 				"body": "A one-hour live video interview with our assistant on the job's technical work.",
 				"open": "Your interview is ready. Start it any time before {date}.",
+				"resume": "Your interview stopped before it finished. Continue it any time before {date}.",
 				"dormant": "The invitation to this interview ended on {date}.",
 				"completed": "You finished the interview on {date}.",
-				"start": "Start the interview"
+				"start": "Start the interview",
+				"continue": "Continue the interview"
 			}
 		},
 		"assessment": {

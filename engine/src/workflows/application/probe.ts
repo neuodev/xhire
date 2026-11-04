@@ -1,6 +1,7 @@
 import { log } from "@temporalio/workflow";
 import { safePromise } from "@xhire/common";
 import type { InterviewWithProgress } from "@xhire/db/schemas";
+import type { InterviewReminderType } from "@xhire/email";
 
 import { type Decision, decideInterview, LOOK_AGAIN_MS, type Room } from "@/interview/decide";
 import {
@@ -9,6 +10,7 @@ import {
 	markInterviewLeft,
 	readInterview,
 	readInterviewRoom,
+	sendInterviewReminder,
 } from "@/workflows/application/activities";
 import {
 	type ApplicationState,
@@ -25,6 +27,7 @@ import {
  *   D1 says completed                  → settling
  *   nobody there, past its time        → settling, or cancelling if no question began
  *   occupied                           → as it was, looking again in 5 minutes
+ *   nobody there, a reminder due       → as it was, the email sent, looking again at the next one due
  *   nobody there, time left            → as it was, looking again when the next thing is due
  */
 
@@ -157,22 +160,36 @@ async function carryOut(decision: Decision, context: DecisionContext): Promise<v
 		recordLook(context, { followUps: 0, lookAt: decision.lookAt });
 		return;
 	}
-
-	/**
-	 * No email goes yet, as neither template exists (stage 4 of docs/interview/lifecycle/plan.md): only
-	 * the count moves, so the next look waits for the next one due.
-	 */
 	if (decision.action === "send-reminder") {
+		await emailReminder("start", context);
 		recordLook(context, { reminders: decision.sent, lookAt: decision.lookAt });
 		return;
 	}
 	if (decision.action === "send-follow-up") {
+		await emailReminder("resume", context);
 		recordLook(context, { followUps: decision.sent, lookAt: decision.lookAt });
 		return;
 	}
 	if (decision.action === "flag-stuck-call")
 		log.error("A call is stuck, long past its time", { id });
 	recordLook(context, { lookAt: decision.lookAt });
+}
+
+/**
+ * Emails the candidate the reminder the look asked for. A send that fails for good, such as to a
+ * candidate with no name or email, is logged and counted as sent: one email is not worth the
+ * application, and the next one due tries again.
+ */
+async function emailReminder(type: InterviewReminderType, context: DecisionContext): Promise<void> {
+	const sent = await safePromise(
+		sendInterviewReminder({
+			applicationId: context.state.applicationId,
+			kind: context.row.kind,
+			type,
+		}),
+	);
+	if (sent.errored())
+		log.warn("Could not remind the candidate", { id: context.interview.id, error: sent.error() });
 }
 
 /**

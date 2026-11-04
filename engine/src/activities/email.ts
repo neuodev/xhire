@@ -1,7 +1,7 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import { type ApplicationId, route } from "@xhire/common";
+import { type ApplicationId, type InterviewKind, route } from "@xhire/common";
 import { models } from "@xhire/db/node";
-import { type ReminderType, renderEmail } from "@xhire/email";
+import { type InterviewReminderType, type ReminderType, renderEmail } from "@xhire/email";
 
 import { readContact, readOrganizationName } from "@/clients/clerk";
 import { sendEmail } from "@/clients/email";
@@ -17,8 +17,8 @@ export type StageEmail =
 	| { template: "assessment-invitation" }
 	| { template: "assessment-reminder"; type: ReminderType }
 	| { template: "assessment-submission" }
-	| { template: "screening-invitation" }
-	| { template: "technical-invitation" };
+	| { template: "interview-invitation"; kind: InterviewKind }
+	| { template: "interview-reminder"; kind: InterviewKind; type: InterviewReminderType };
 
 /** The page each stage's emails link to, by the route's name. */
 export type StagePage = "cAssessment" | "cScreeningInterview" | "cTechnicalInterview";
@@ -28,7 +28,7 @@ export type StagePage = "cAssessment" | "cScreeningInterview" | "cTechnicalInter
  * email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried after a timeout
  * may arrive twice.
  *
- *   { template: "screening-invitation" }, page "cScreeningInterview", a candidate on English
+ *   { template: "interview-invitation", kind: "screening" }, page "cScreeningInterview", a candidate on English
  *   → their English invitation, linking to https://xhire.net/c/applications/<id>/interview/screening
  */
 export async function sendStageEmail({

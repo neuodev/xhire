@@ -19,7 +19,7 @@ import {
 	loadApplication,
 	readTechnicalPlanSources,
 	saveInterview,
-	sendTechnicalInvitation,
+	sendInterviewInvitation,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/workflows/application/activities";
@@ -163,6 +163,6 @@ async function writePlan(
  * the invitation stands, and one email is not worth the application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safePromise(sendTechnicalInvitation(applicationId));
+	const sent = await safePromise(sendInterviewInvitation({ applicationId, kind: "technical" }));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }

@@ -359,7 +359,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		emailed: string[];
 		ended: Parameters<Activities["endInterview"]>[0][];
 		dormant: Parameters<Activities["markInterviewDormant"]>[0][];
-	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], dormant: [] };
+		reminded: Parameters<Activities["sendInterviewReminder"]>[0][];
+	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], dormant: [], reminded: [] };
 	/** What D1 holds of each interview, as the activities below read and write it. */
 	const rows = new Map<string, InterviewWithProgress>();
 	/** What LiveKit says of every room; null while it cannot be read. */
@@ -447,8 +448,9 @@ function stub(overrides: Partial<Activities> = {}) {
 			rows.set(interview.id, buildInterviewRow(interview));
 			invite();
 		},
-		sendScreeningInvitation: async (applicationId) => {
-			interviews.emailed.push(applicationId);
+		sendInterviewInvitation: async ({ applicationId, kind }) => {
+			if (kind === "screening") interviews.emailed.push(applicationId);
+			else technical.emailed.push(applicationId);
 		},
 		endInterview: async (ended) => {
 			interviews.ended.push(ended);
@@ -461,6 +463,9 @@ function stub(overrides: Partial<Activities> = {}) {
 					endedAt: ended.endedAt,
 				});
 			close();
+		},
+		sendInterviewReminder: async (reminder) => {
+			interviews.reminded.push(reminder);
 		},
 		readInterview: async (id) => rows.get(id) ?? null,
 		readInterviewRoom: async () => {
@@ -513,9 +518,6 @@ function stub(overrides: Partial<Activities> = {}) {
 		collectTechnicalPlan: async () => TECHNICAL_KEPT,
 		storeTechnicalPlan: async (stored) => {
 			technical.plans.push(stored);
-		},
-		sendTechnicalInvitation: async (applicationId) => {
-			technical.emailed.push(applicationId);
 		},
 		...overrides,
 	};
@@ -608,6 +610,9 @@ function findSaved(stubbed: Pick<ReturnType<typeof stub>, "interviews">): NewInt
 	if (saved === undefined) throw new Error("the interview should be saved");
 	return saved;
 }
+
+/** An hour, in ms. */
+const HOUR_MS = 3_600_000;
 
 /** How long a test that looks many times may take, in ms: each look is a few activities. */
 const SLOW_TEST_MS = 180_000;
@@ -1279,7 +1284,7 @@ function interviewCalls(calls: readonly string[]): string[] {
 describe("the screening interview", () => {
 	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
 		const stubbed = stub({
-			sendScreeningInvitation: async () => {
+			sendInterviewInvitation: async () => {
 				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
 			},
 		});
@@ -1326,7 +1331,7 @@ describe("the screening interview", () => {
 			"recordUsage",
 			"storePlan",
 			"saveInterview",
-			"sendScreeningInvitation",
+			"sendInterviewInvitation",
 		]);
 		const [held] = heldFor(charges, "screening");
 		expect(held).toMatchObject({ amount: -STAGE_PRICES.screening, status: "pending" });
@@ -1453,6 +1458,105 @@ describe("the screening interview", () => {
 		]);
 		expect(charges.cancelled).toEqual(heldFor(charges, "screening").map(({ id }) => id));
 		expect(interviews.ended).toEqual([]);
+	});
+
+	it("reminds them on days 2, 4 and 6, of the interview they were invited to", async () => {
+		const stubbed = stub();
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+
+			await env.sleep(REMINDER_INTERVAL_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(stubbed.interviews.reminded).toHaveLength(1);
+
+			await env.sleep(2 * REMINDER_INTERVAL_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(stubbed.interviews.reminded).toHaveLength(3);
+		});
+
+		const reminded = stubbed.interviews.reminded;
+		expect(reminded).toHaveLength(3);
+		expect(reminded.at(0)).toEqual({
+			applicationId: heldFor(stubbed.charges, "screening").at(0)?.applicationId,
+			kind: "screening",
+			type: "start",
+		});
+		expect(reminded.every(({ type }) => type === "start")).toBe(true);
+	});
+
+	it("reminds no one during their call", async () => {
+		const stubbed = stub();
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			stubbed.livekit.room = { status: "occupied" };
+
+			await env.sleep(REMINDER_INTERVAL_MS);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.interviews.reminded).toEqual([]);
+	});
+
+	it("goes on, counting it sent, when a reminder cannot be emailed", async () => {
+		let attempts = 0;
+		const stubbed = stub({
+			sendInterviewReminder: async () => {
+				attempts += 1;
+				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
+			},
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+
+			await env.sleep(REMINDER_INTERVAL_MS);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			expect(attempts).toBe(1);
+
+			await handle.signal("interview-changed", { interviewId: findSaved(stubbed).id });
+			expect(await idle(handle)).toBe(true);
+			expect(attempts).toBe(1);
+		});
+	});
+
+	it("follows up an hour and two days after they left, then starts over once they rejoin", async () => {
+		const stubbed = stub();
+		const { invited, interviews } = stubbed;
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await invited;
+			await idle(handle);
+			const interviewId = findSaved(stubbed).id;
+			changeRow(stubbed, interviewId, { startedAt: 1 });
+			await handle.signal("interview-changed", { interviewId });
+			expect(await idle(handle)).toBe(true);
+			expect(stubbed.rows.get(interviewId)?.leftAt).toEqual(expect.any(Number));
+			expect(interviews.reminded).toEqual([]);
+
+			await env.sleep(HOUR_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(interviews.reminded).toHaveLength(1);
+
+			await env.sleep(REMINDER_INTERVAL_MS - HOUR_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(interviews.reminded).toHaveLength(2);
+
+			changeRow(stubbed, interviewId, { leftAt: null });
+			await handle.signal("interview-changed", { interviewId });
+			expect(await idle(handle)).toBe(true);
+
+			await env.sleep(HOUR_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(interviews.reminded).toHaveLength(3);
+		});
+
+		expect(interviews.reminded.every(({ type }) => type === "resume")).toBe(true);
 	});
 
 	it("finds an end it was never told of, at its next look", async () => {
@@ -1832,7 +1936,7 @@ describe("a fresh run", () => {
 			"recordUsage",
 			"storePlan",
 			"saveInterview",
-			"sendScreeningInvitation",
+			"sendInterviewInvitation",
 		]);
 		expect(saved).toEqual([]);
 		const [interview] = interviews.saved;
@@ -2484,7 +2588,7 @@ describe("the technical interview", () => {
 			"recordUsage",
 			"storeTechnicalPlan",
 			"saveInterview",
-			"sendTechnicalInvitation",
+			"sendInterviewInvitation",
 		]);
 		const interview = findSavedTechnical(stubbed);
 		expect(interview.expiresAt).toBe(interview.invitedAt + WEEK_MS);
@@ -2630,7 +2734,7 @@ describe("the technical interview", () => {
 
 	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
 		const stubbed = stub({
-			sendTechnicalInvitation: async () => {
+			sendInterviewInvitation: async () => {
 				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
 			},
 		});
