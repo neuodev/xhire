@@ -142,6 +142,18 @@ export const TECHNICAL_MINUTES = 60;
  */
 export const ASSESSMENT_REVIEW_MINUTES = 30;
 
+/** The minutes each kind of interview has, across all its sessions. */
+export const INTERVIEW_MINUTES: Record<InterviewKind, number> = {
+	screening: SCREENING_MINUTES,
+	technical: TECHNICAL_MINUTES,
+};
+
+/**
+ * The minutes past the limit the agent has to say goodbye, before its own code ends the call:
+ * 15 + 2 = 17 for screening, 60 + 2 = 62 for technical.
+ */
+export const CLOSING_MINUTES = 2;
+
 /**
  * Where a section stands, as the candidate's call shows it: pending (none of its questions
  * reached), in-progress, or done (every question done or skipped).

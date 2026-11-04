@@ -3,13 +3,17 @@ import { expect, it } from "vitest";
 
 import { buildClock, MINUTE_MS } from "@/interview/clock";
 
-/** A screening interview's clock, with `spent` minutes used before it opened at `openedAt`. */
-function buildScreeningClock(spent: number, openedAt: number) {
-	return buildClock({ minutes: SCREENING_MINUTES, spent, openedAt });
+/** A screening interview's clock, with `talkedMinutes` talked before it opened at `openedAt`. */
+function buildScreeningClock(talkedMinutes: number, openedAt: number) {
+	return buildClock({
+		minutes: SCREENING_MINUTES,
+		talkedMs: talkedMinutes * MINUTE_MS,
+		openedAt,
+	});
 }
 
-it("counts the minutes spent before the call and those since it opened, on the real clock", () => {
-	/** Opened 4.5 minutes ago with 5 spent before: whole minutes only, so 5 + 4 = 9 used, 6 left. */
+it("counts the time talked before the call and the time since it opened, on the real clock", () => {
+	/** Opened 4.5 minutes ago with 5 talked before: 9.5 → 9 used, 6 left. */
 	const clock = buildScreeningClock(5, Date.now() - 4.5 * MINUTE_MS);
 	expect(clock.readMinutesUsed()).toBe(9);
 	expect(clock.readMinutesLeft()).toBe(6);

@@ -18,7 +18,7 @@ import {
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { buildClock } from "@/interview/clock";
-import { scheduleOvertimeClose, sumMinutesSpent, syncClock } from "@/interview/pacing";
+import { readTimeTalked, scheduleCallClose, syncClock } from "@/interview/pacing";
 import { buildInterviewTools, listQuestions } from "@/interview/tools";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
@@ -267,17 +267,14 @@ function buildOpening(sections: readonly InterviewSection[], language: string): 
 
 /** The screening interview's task: its prompts, tools and clock, from the plan and the job. */
 export const screening: Task<TaskMetadata<"screening-interview">> = {
-	/** Reads the plan and the job, and sets the clock from the minutes already spent. */
+	/** Reads the plan and the job, and sets the clock from the time already talked. */
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
-		const [sections, details] = await Promise.all([
+		const [sections, details, talkedMs] = await Promise.all([
 			models.interviews.readSections(interviewId),
 			readAppliedJob(applicationId),
+			readTimeTalked(interviewId),
 		]);
-		const clock = buildClock({
-			minutes: SCREENING_MINUTES,
-			spent: sumMinutesSpent(sections),
-			openedAt: Date.now(),
-		});
+		const clock = buildClock({ minutes: SCREENING_MINUTES, talkedMs, openedAt: Date.now() });
 		return {
 			instructions: instructions.render({
 				tags: usesAudioTags(voice),
@@ -292,7 +289,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			tools: buildInterviewTools({ applicationId, interviewId, room: ctx.room, clock }),
 			readContext: clock.describeTime,
 			onStart(session) {
-				scheduleOvertimeClose(ctx, session, clock);
+				scheduleCallClose({ ctx, session, clock, applicationId, interviewId });
 				syncClock(ctx, clock);
 			},
 		};

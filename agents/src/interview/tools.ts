@@ -61,7 +61,7 @@ export type InterviewScope = {
 	clock: Clock;
 	/**
 	 * What else happens as a question starts, before the model asks it, so nothing is left for it to
-	 * decide: the technical interview highlights the question's lines (tasks/review.ts).
+	 * decide: the technical interview highlights the question's lines (tasks/technical.ts).
 	 */
 	onQuestionStart?: (question: InterviewQuestion) => Promise<void>;
 };

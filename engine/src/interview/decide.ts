@@ -1,9 +1,4 @@
-import {
-	type InterviewEndReason,
-	type InterviewKind,
-	SCREENING_MINUTES,
-	TECHNICAL_MINUTES,
-} from "@xhire/common";
+import { CLOSING_MINUTES, INTERVIEW_MINUTES, type InterviewEndReason } from "@xhire/common";
 import type { InterviewWithProgress } from "@xhire/db/schemas";
 
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
@@ -34,15 +29,6 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 /** A day, in ms: 24 × 3,600,000. */
 const DAY_MS = 24 * HOUR_MS;
-
-/** The minutes each kind of interview has, across all its sessions. */
-const MINUTES: Record<InterviewKind, number> = {
-	screening: SCREENING_MINUTES,
-	technical: TECHNICAL_MINUTES,
-};
-
-/** The minutes past the limit the agent has to say goodbye, before its own code ends the call. */
-const CLOSING_MINUTES = 2;
 
 /** The minutes past the closing the first look waits, so it finds the agent's own end first. */
 const FIRST_LOOK_MINUTES = 3;
@@ -151,7 +137,7 @@ function isCallGoing({ evidence, now }: ProbeResult): boolean {
  */
 function isStuck({ evidence, now }: ProbeResult): boolean {
 	if (evidence.room.status !== "occupied") return false;
-	const limit = (MINUTES[evidence.kind] + CLOSING_MINUTES + STUCK_MINUTES) * MINUTE_MS;
+	const limit = (INTERVIEW_MINUTES[evidence.kind] + CLOSING_MINUTES + STUCK_MINUTES) * MINUTE_MS;
 	const joined = readLatestJoin(evidence);
 	const since = joined === null ? 0 : now - joined;
 	return Math.max(evidence.talkedMs, since) >= limit;
@@ -248,7 +234,7 @@ function readNextLook({
 
 	/** The first look after the latest connect. */
 	const joined = readLatestJoin(evidence);
-	const minutes = MINUTES[evidence.kind] + CLOSING_MINUTES + FIRST_LOOK_MINUTES;
+	const minutes = INTERVIEW_MINUTES[evidence.kind] + CLOSING_MINUTES + FIRST_LOOK_MINUTES;
 	if (joined !== null) candidates.push(joined + minutes * MINUTE_MS);
 
 	return Math.min(...candidates.filter((candidate) => candidate > now));
@@ -276,7 +262,7 @@ export function decideInterview({ evidence, now }: ProbeResult): Decision {
 
 	/** Rows 4 to 6: started, with nobody in the room, and over by one of three measures. */
 	if (started && evidence.mustLeft === 0) return { action: "end-interview", reason: "covered" };
-	if (started && evidence.talkedMs >= MINUTES[evidence.kind] * MINUTE_MS)
+	if (started && evidence.talkedMs >= INTERVIEW_MINUTES[evidence.kind] * MINUTE_MS)
 		return { action: "end-interview", reason: "out-of-time" };
 	if (started && now >= evidence.expiresAt)
 		return { action: "end-interview", reason: "candidate-left" };

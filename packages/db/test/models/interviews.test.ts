@@ -505,6 +505,36 @@ describe("Interviews", () => {
 		expect(await interviews.join({ id: newInterviewId(), now: HOUR_MS })).toBe(false);
 	});
 
+	it.each([
+		["screening", 15],
+		["technical", 60],
+	] as const)(
+		"refuses to join a %s interview once its %i minutes are talked",
+		async (kind, minutes) => {
+			const applied = await application();
+			const interview = { ...invitation(applied.applicationId), kind };
+			await interviews.invite(interview);
+			const talk = (seen: number, part: string) =>
+				interviews.saveSession({
+					roomSid: `RM_${part}_${interview.id}`,
+					interviewId: interview.id,
+					openedAt: 0,
+					seenAt: seen,
+					closeReason: null,
+				});
+
+			/** All but the last ms, across two sessions: still time left. */
+			await talk(60_000, "first");
+			await talk(minutes * 60_000 - 60_000 - 1, "second");
+			expect(await interviews.join({ id: interview.id, now: HOUR_MS })).toBe(true);
+
+			/** The last ms: used up, whatever the invitation says. */
+			await talk(1, "third");
+			expect(await interviews.join({ id: interview.id, now: 2 * HOUR_MS })).toBe(false);
+			expect(await interviews.get(interview.id)).toMatchObject({ rejoinedAt: null });
+		},
+	);
+
 	it("starts the interview at its first question only, leaving a day to finish it", async () => {
 		const applied = await application();
 		const interview = invitation(applied.applicationId);
