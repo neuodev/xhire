@@ -6,6 +6,7 @@ import {
 	SENIORITIES,
 } from "@xhire/db/schemas";
 
+import type { Answers } from "@/clients/clef";
 import type { ACCOMPLISHMENTS, EXPERIENCE, GROWTH, RELEVANCE, SENIORITY } from "@/cv/criteria";
 import { QUESTION as CV } from "@/cv/questions";
 import type {
@@ -20,25 +21,18 @@ import type {
 import { QUESTION as GITHUB } from "@/github/questions";
 import type { ACTIVITY, TIMELINE, TITLES } from "@/linkedin/criteria";
 import { QUESTION as LINKEDIN } from "@/linkedin/questions";
+import {
+	type Question,
+	type RubricScore,
+	SAYS_NOTHING,
+	scoreRubric,
+	type Values,
+} from "@/scoring/rubric";
 import type { Seniority } from "@/screening/job";
 
 /**
  * The score that decides who moves on from candidate analysis to the screening interview, worked out
- * from what the reports already hold, with no new request to a model: Clef answered each question with
- * a probability per option, and this does the arithmetic. It leaves the reports alone. Pure, so the same
- * reports always give the same score.
- *
- * Each option is worth 0 to 1, and a question is worth what its answer makes likely:
- *   relevance { same-role: 0.8, adjacent: 0.2 } → 0.8 × 1 + 0.2 × 0.7 = 0.94
- *
- * An option that says nothing about the candidate ("too few roles to tell") is worth SAYS_NOTHING,
- * neither for them nor against them:
- *   growth { too-few-roles: 0.5, strong: 0.5 } → 0.5 × 0.5 + 0.5 × 1 = 0.75
- *
- * A question with no answer lowers the confidence, not the score, as what we could not read is unknown,
- * not bad. Questions with weights 30 (value 1), 10 (value 0.5) and 10 (unanswered):
- *   score       100 × (30 × 1 + 10 × 0.5) / (30 + 10) = 87.5
- *   confidence  (30 + 10) / (30 + 10 + 10) = 0.8
+ * from what the reports already hold (rubric.ts does the arithmetic). It leaves the reports alone.
  *
  * A flag is the exception. A GitHub or LinkedIn with nothing on it says something of the candidate, so
  * it scores 0, whatever the rest says, and they do not move on. So does a GitHub username naming no
@@ -52,37 +46,17 @@ import type { Seniority } from "@/screening/job";
 /** The version of these weights and values, which a saved score will record. Bump it with any change. */
 export const VERSION = 1;
 
-/** What each option of a question is worth, from 0 to 1. */
-type Values<Options> = { [Option in keyof Options]: number };
-
 /** The report a question is answered in. */
 type Source = "cv" | "linkedin" | "github";
 
 /** What stops a candidate moving on. */
 type ScoreFlag = (typeof SCORE_FLAGS)[number];
 
-/** A question that counts, where it is answered, how much it weighs, and what its options are worth. */
-type Question = {
-	id: string;
-	source: Source;
-	weight: number;
-	values: Record<string, number>;
-};
+/** A question that counts, and where it is answered. */
+type AnalysisQuestion = Question & { source: Source };
 
-/** What a question came to: `value` from 0 to 1. */
-type Part = { id: string; weight: number; value: number };
-
-/**
- * A candidate's score. `score` runs from 0 to 100, and is null when nothing could be read of them at
- * all; `confidence` from 0 to 1 is how much of the rubric was answered; `flags` is what stops them
- * moving on.
- */
-export type AnalysisScore = {
-	score: number | null;
-	confidence: number;
-	parts: Part[];
-	flags: ScoreFlag[];
-};
+/** A candidate's score (rubric.ts), and `flags`, what stops them moving on. */
+export type AnalysisScore = RubricScore & { flags: ScoreFlag[] };
 
 /** The reports and the job a score is worked out from. */
 export type AnalysisReports = {
@@ -92,9 +66,6 @@ export type AnalysisReports = {
 	/** The level the job is posted at: a job cannot be published without one. */
 	seniority: Seniority;
 };
-
-/** What an option that says nothing about the candidate is worth, halfway from 0 to 1. */
-const SAYS_NOTHING = 0.5;
 
 /** How much of a question's worth is lost for each level the candidate's work is below the job's. */
 const LEVEL_BELOW_PENALTY = 0.5;
@@ -151,41 +122,41 @@ const COMPLEXITY_VALUES = {
 	infrastructure: 1,
 } satisfies Values<typeof COMPLEXITY>;
 
-const COMMITS_VALUES = {
+export const COMMITS_VALUES = {
 	dumps: 0,
 	mixed: 0.5,
 	logical: 1,
 } satisfies Values<typeof COMMIT_STREAM>;
 
-const DOCS_VALUES = {
+export const DOCS_VALUES = {
 	none: 0,
 	minimal: 0.2,
 	usage: 0.7,
 	thorough: 1,
 } satisfies Values<typeof DOCS>;
 
-const STRUCTURE_VALUES = {
+export const STRUCTURE_VALUES = {
 	flat: 0,
 	loose: 0.3,
 	conventional: 0.7,
 	deliberate: 1,
 } satisfies Values<typeof STRUCTURE>;
 
-const TESTING_VALUES = {
+export const TESTING_VALUES = {
 	none: 0,
 	token: 0.2,
 	partial: 0.6,
 	thorough: 1,
 } satisfies Values<typeof TESTING>;
 
-const ERROR_HANDLING_VALUES = {
+export const ERROR_HANDLING_VALUES = {
 	unclear: SAYS_NOTHING,
 	ignored: 0,
 	basic: 0.5,
 	deliberate: 1,
 } satisfies Values<typeof ERROR_HANDLING>;
 
-const SECURITY_VALUES = {
+export const SECURITY_VALUES = {
 	unclear: SAYS_NOTHING,
 	risky: 0,
 	basic: 0.5,
@@ -196,7 +167,7 @@ const SECURITY_VALUES = {
  * Every question that counts but seniority, whose values depend on the job. With SENIORITY_WEIGHT the
  * weights add up to 100: the CV 50, LinkedIn 10 and GitHub 40.
  */
-const RUBRIC: readonly Question[] = [
+const RUBRIC: readonly AnalysisQuestion[] = [
 	{ id: CV.relevance, source: "cv", weight: 20, values: RELEVANCE_VALUES },
 	{ id: CV.experience, source: "cv", weight: 5, values: EXPERIENCE_VALUES },
 	{ id: CV.accomplishments, source: "cv", weight: 8, values: ACCOMPLISHMENTS_VALUES },
@@ -236,7 +207,7 @@ function buildSeniorityValues(job: Seniority): Record<Seniority, number> {
 }
 
 /** The rubric for this job: RUBRIC, and seniority against the job's level. */
-function buildRubric(seniority: Seniority): readonly Question[] {
+function buildRubric(seniority: Seniority): readonly AnalysisQuestion[] {
 	return [
 		...RUBRIC,
 		{
@@ -252,55 +223,10 @@ function buildRubric(seniority: Seniority): readonly Question[] {
  * The answer sets a source holds: one for the CV and LinkedIn, one per repository read closely for
  * GitHub, and none for a GitHub with nothing read.
  */
-function readAnswerSets(
-	source: Source,
-	reports: AnalysisReports,
-): readonly Record<string, Record<string, number>>[] {
+function readAnswerSets(source: Source, reports: AnalysisReports): readonly Answers[] {
 	if (source === "cv") return [reports.cv.answers];
 	if (source === "linkedin") return [reports.linkedin.answers];
 	return reports.github.repositories.map((repository) => repository.answers);
-}
-
-/**
- * What an answer is worth: each option's worth, by how likely it is. An option with no worth here, as
- * in a report from an older version, adds nothing:
- *   { too-few-roles: 0.5, strong: 0.3, flat: 0.2 } → 0.5 × 0.5 + 0.3 × 1 + 0.2 × 0.4 = 0.63
- */
-function scoreAnswer({
-	answer,
-	values,
-}: {
-	answer: Record<string, number>;
-	values: Question["values"];
-}): number {
-	return Object.entries(answer).reduce((sum, [option, likelihood]) => {
-		const worth = values[option];
-		if (worth === undefined) return sum;
-		return sum + likelihood * worth;
-	}, 0);
-}
-
-/**
- * What a question comes to, across every answer it has: one, or one per repository, averaged. A
- * repository not asked it (no source code to judge) does not count. Null with no answer at all. Two
- * repositories, testing none and thorough:
- *   { none: 1 }, { thorough: 0.5, partial: 0.5 } with partial at 0.6
- *     (0 + 0.8) / 2 = 0.4
- * Never above 1, as a model's probabilities can add up to a hair over it: 1.0000000000000002 → 1.
- */
-function scoreQuestion(question: Question, reports: AnalysisReports): Part | null {
-	const answers = readAnswerSets(question.source, reports).flatMap((set) => {
-		const answer = set[question.id];
-		if (answer === undefined) return [];
-		return [answer];
-	});
-	if (answers.length === 0) return null;
-	const total = answers.reduce(
-		(sum, answer) => sum + scoreAnswer({ answer, values: question.values }),
-		0,
-	);
-	const value = Math.min(1, total / answers.length);
-	return { id: question.id, weight: question.weight, value };
 }
 
 /**
@@ -334,27 +260,11 @@ function findFlags({ github, linkedin }: AnalysisReports): ScoreFlag[] {
  * not even a GitHub or LinkedIn known to be empty: { score: null, confidence: 0, parts: [], flags: [] }.
  */
 export function scoreAnalysis(reports: AnalysisReports): AnalysisScore {
-	const rubric = buildRubric(reports.seniority);
-	const flags = findFlags(reports);
-	const parts = rubric.flatMap((question) => {
-		const part = scoreQuestion(question, reports);
-		if (part === null) return [];
-		return [part];
+	const rubric = scoreRubric({
+		questions: buildRubric(reports.seniority),
+		read: ({ source }) => readAnswerSets(source, reports),
 	});
-	/**
-	 * possible: the points in the whole rubric. answered: the points of the questions answered. earned:
-	 * the points the candidate took of those. The score grades them only on what was answered, and the
-	 * confidence says how much of the rubric that was. Relevance (weight 20, value 0.9) and growth (weight
-	 * 7, value 1), with nothing else answered:
-	 *   possible 100;  answered 20 + 7 = 27;  earned 20 × 0.9 + 7 × 1 = 25
-	 *   score 100 × 25 / 27 ≈ 92.6;  confidence 27 / 100 = 0.27
-	 * With a flag raised, the score is 0 and the confidence the same.
-	 */
-	const possible = rubric.reduce((sum, { weight }) => sum + weight, 0);
-	const answered = parts.reduce((sum, { weight }) => sum + weight, 0);
-	const confidence = answered / possible;
-	if (flags.length > 0) return { score: 0, confidence, parts, flags };
-	if (answered === 0) return { score: null, confidence, parts, flags };
-	const earned = parts.reduce((sum, { weight, value }) => sum + weight * value, 0);
-	return { score: (100 * earned) / answered, confidence, parts, flags };
+	const flags = findFlags(reports);
+	if (flags.length > 0) return { ...rubric, score: 0, flags };
+	return { ...rubric, flags };
 }

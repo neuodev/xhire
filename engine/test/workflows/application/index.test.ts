@@ -56,6 +56,7 @@ import {
 } from "@/interview/plan";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
+import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import type { ModelRequest } from "@/screening/screened";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
@@ -1973,12 +1974,37 @@ describe("the assessment", () => {
 		expect(charges.settled).toContain(heldFor(charges, "assessment").at(0)?.id);
 	});
 
+	it("scores the submission it evaluated, from Clef's answers", async () => {
+		const scores: StageScore[] = [];
+		const stubbed = stub({
+			saveScore: async (score) => {
+				scores.push(score);
+			},
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await submit(handle, stubbed);
+		});
+
+		expect(scores.filter(({ stage }) => stage === "assessment")).toEqual([
+			expect.objectContaining({
+				version: ASSESSMENT_SCORE_VERSION,
+				score: expect.any(Number),
+				flags: [],
+			}),
+		]);
+	});
+
 	it("reports a submission it could not archive unreadable, asking nothing, and cancels the charge", async () => {
+		const scores: StageScore[] = [];
 		const stubbed = stub({
 			archiveRepository: async () => {
 				throw ApplicationFailure.nonRetryable("Repository not found", "RepositoryUnreadable");
 			},
 			readSubmission: async () => null,
+			saveScore: async (score) => {
+				scores.push(score);
+			},
 		});
 		const { activities, assessment, calls, charges, usage } = stubbed;
 
@@ -1993,6 +2019,7 @@ describe("the assessment", () => {
 		]);
 		expect(usage.filter(({ phase }) => phase === "assessment")).toEqual([]);
 		expect(charges.cancelled).toContain(heldFor(charges, "assessment").at(0)?.id);
+		expect(scores.filter(({ stage }) => stage === "assessment")).toEqual([]);
 	});
 
 	it("cancels the charge and fails when Clef cannot evaluate the submission", async () => {

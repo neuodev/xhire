@@ -5,6 +5,7 @@ import type { AssessmentEmail } from "@/activities/assessment";
 import { VERSION } from "@/assessment/criteria";
 import type { Submission } from "@/assessment/submission";
 import { conventionalCommits } from "@/github/facts";
+import { VERSION as SCORE_VERSION, scoreAssessment } from "@/scoring/assessment";
 import { type Screened, spentOn } from "@/screening/screened";
 import {
 	archiveIssues,
@@ -18,6 +19,7 @@ import {
 	readSubmission,
 	recordUsage,
 	saveEvaluation,
+	saveScore,
 	sendAssessmentEmail,
 	settleCharge,
 } from "@/workflows/application/activities";
@@ -113,8 +115,32 @@ const UNREADABLE: Screened<AssessmentReport> = {
 };
 
 /**
- * Reads the submission from its archive and asks Clef about it, then saves the report and records
- * what the request cost. Gives the report.
+ * Saves the submission's score. One with nothing read is never scored: there is nothing to score, and
+ * it says nothing of the candidate.
+ */
+async function saveSubmissionScore({
+	applicationId,
+	report,
+	createdAt,
+}: {
+	applicationId: ApplicationId;
+	report: AssessmentReport;
+	createdAt: number;
+}): Promise<void> {
+	if (report.silence !== null) return;
+	await saveScore({
+		applicationId,
+		stage: "assessment",
+		version: SCORE_VERSION,
+		...scoreAssessment(report),
+		flags: [],
+		createdAt,
+	});
+}
+
+/**
+ * Reads the submission from its archive and asks Clef about it, then saves the report and its score,
+ * and records what the request cost. Gives the report.
  */
 async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport> {
 	const [applicant, submission] = await Promise.all([
@@ -127,6 +153,7 @@ async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport>
 	const now = Date.now();
 	await Promise.all([
 		saveEvaluation({ applicationId, version: VERSION, report, createdAt: now }),
+		saveSubmissionScore({ applicationId, report, createdAt: now }),
 		recordUsage(usageRows({ applicant, phase: "assessment", spent, now })),
 	]);
 	return report;
