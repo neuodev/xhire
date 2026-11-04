@@ -80,9 +80,8 @@ candidate is never invited (`uninvited`).
 | Sub-phase | Does |
 | --- | --- |
 | `inviting` | Holds the charge, writes the plan, emails the invitation |
-| `probing` | Reads D1 and LiveKit, and decides what comes next |
-| `reminding` | Emails the reminder or follow-up the probe asked for |
-| `cancelling` | Going dormant: writes it to D1, then cancels the charge |
+| `probing` | Reads D1 and LiveKit, decides what comes next, and emails any reminder or follow-up due |
+| `cancelling` | Going dormant: D1 says so, and it cancels the charge |
 | `settling` | Technical, over: settles the charge, or cancels it with no question answered |
 | `evaluating` | Screening, over: evaluates, then settles the charge, or cancels it with nothing to read |
 
