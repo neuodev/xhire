@@ -15,7 +15,7 @@ import type {
  * also fits, and the `change` to make, which just edits a draft (`move` in state.ts hands it, and Immer
  * makes the new state of it). A row that does not fit changes nothing:
  *
- *   "assessment-submitted": onAssessment({
+ *   "assessment-submitted": buildAssessmentRow({
  *     from: "invited",
  *     change: ({ stage }) => { stage.assessment = { status: "holding" }; },
  *   })
@@ -110,7 +110,7 @@ function isStage<N extends ApplicationStageState["name"]>(
 }
 
 /** A row on the interview of the stage the application is at, screening or technical. */
-function onInterview<S extends InterviewRunState["status"], P>({
+function buildInterviewRow<S extends InterviewRunState["status"], P>({
 	from,
 	when = () => true,
 	change,
@@ -136,7 +136,7 @@ function onInterview<S extends InterviewRunState["status"], P>({
 }
 
 /** A row on the assessment, at its stage. */
-function onAssessment<S extends AssessmentRunState["status"], P>({
+function buildAssessmentRow<S extends AssessmentRunState["status"], P>({
 	from,
 	when = () => true,
 	change,
@@ -173,12 +173,12 @@ function leaveStage<N extends ApplicationStageState["name"], P>({
 }
 
 /** The first of these rows that fits: for a change that means something different at each status. */
-function firstOf<P>(...rows: readonly Transition<P>[]): Transition<P> {
+function applyFirstFit<P>(...rows: readonly Transition<P>[]): Transition<P> {
 	return (data, payload) => rows.some((row) => row(data, payload));
 }
 
 /** A signal that only starts a run: it fits, and there is nothing left for it to change. */
-const keepStage: Transition<unknown> = () => true;
+const acceptSignal: Transition<unknown> = () => true;
 
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
@@ -203,9 +203,9 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
  * Opening counts only the first time, and leaves a dormant candidate dormant, with no more reminders.
  */
 export const ON_SIGNAL: SignalTransitions = {
-	applied: keepStage,
-	resume: keepStage,
-	advance: firstOf(
+	applied: acceptSignal,
+	resume: acceptSignal,
+	advance: applyFirstFit(
 		leaveStage({
 			from: "analysis",
 			when: (stage, { from }) =>
@@ -233,7 +233,7 @@ export const ON_SIGNAL: SignalTransitions = {
 			},
 		}),
 	),
-	"interview-ended": onInterview({
+	"interview-ended": buildInterviewRow({
 		from: "invited",
 		when: (interview, { interviewId }) => interview.id === interviewId,
 		change: ({ stage, interview, payload }) => {
@@ -245,7 +245,7 @@ export const ON_SIGNAL: SignalTransitions = {
 			};
 		},
 	}),
-	"assessment-opened": onAssessment({
+	"assessment-opened": buildAssessmentRow({
 		from: "invited",
 		when: (assessment) => assessment.type === "start",
 		change: ({ assessment, payload }) => {
@@ -255,7 +255,7 @@ export const ON_SIGNAL: SignalTransitions = {
 			assessment.due = false;
 		},
 	}),
-	"assessment-submitted": onAssessment({
+	"assessment-submitted": buildAssessmentRow({
 		from: "invited",
 		change: ({ stage }) => {
 			stage.assessment = { status: "holding" };
@@ -280,7 +280,7 @@ export const ON_STEP: StepTransitions = {
 			data.stage = { name: "analysis", status: "analyzed" };
 		},
 	}),
-	"interview-invited": onInterview({
+	"interview-invited": buildInterviewRow({
 		from: "inviting",
 		change: ({ stage, payload }) => {
 			stage.interview = {
@@ -291,13 +291,13 @@ export const ON_STEP: StepTransitions = {
 			};
 		},
 	}),
-	"interview-uninvited": onInterview({
+	"interview-uninvited": buildInterviewRow({
 		from: "inviting",
 		change: ({ stage }) => {
 			stage.interview = { status: "uninvited" };
 		},
 	}),
-	"interview-unheard": onInterview({
+	"interview-unheard": buildInterviewRow({
 		from: "cancelling",
 		change: ({ stage, interview, payload }) => {
 			stage.interview = {
@@ -308,22 +308,22 @@ export const ON_STEP: StepTransitions = {
 			};
 		},
 	}),
-	"interview-closed": firstOf(
-		onInterview({
+	"interview-closed": applyFirstFit(
+		buildInterviewRow({
 			from: "settling",
 			change: ({ stage, interview }) => {
 				stage.interview = { status: "completed", id: interview.id, reason: interview.reason };
 			},
 		}),
-		onInterview({
+		buildInterviewRow({
 			from: "cancelling",
 			change: ({ stage, interview }) => {
 				stage.interview = { status: "expired", id: interview.id };
 			},
 		}),
 	),
-	"deadline-passed": firstOf(
-		onInterview({
+	"deadline-passed": applyFirstFit(
+		buildInterviewRow({
 			from: "invited",
 			change: ({ stage, interview }) => {
 				stage.interview = {
@@ -333,7 +333,7 @@ export const ON_STEP: StepTransitions = {
 				};
 			},
 		}),
-		onAssessment({
+		buildAssessmentRow({
 			from: "invited",
 			when: (assessment) => !assessment.dormant,
 			change: ({ assessment }) => {
@@ -341,7 +341,7 @@ export const ON_STEP: StepTransitions = {
 			},
 		}),
 	),
-	"assessment-invited": onAssessment({
+	"assessment-invited": buildAssessmentRow({
 		from: "inviting",
 		change: ({ stage, payload }) => {
 			stage.assessment = {
@@ -354,7 +354,7 @@ export const ON_STEP: StepTransitions = {
 			};
 		},
 	}),
-	"assessment-reminded": onAssessment({
+	"assessment-reminded": buildAssessmentRow({
 		from: "invited",
 		when: (assessment, { type }) => assessment.due && assessment.type === type,
 		change: ({ assessment }) => {
@@ -362,7 +362,7 @@ export const ON_STEP: StepTransitions = {
 			assessment.due = false;
 		},
 	}),
-	"assessment-lapsed": onAssessment({
+	"assessment-lapsed": buildAssessmentRow({
 		from: "invited",
 		when: (assessment, { type }) => assessment.due && assessment.type === type,
 		change: ({ assessment }) => {
@@ -370,19 +370,19 @@ export const ON_STEP: StepTransitions = {
 			assessment.dormant = true;
 		},
 	}),
-	"assessment-charged": onAssessment({
+	"assessment-charged": buildAssessmentRow({
 		from: "holding",
 		change: ({ stage, payload }) => {
 			stage.assessment = { status: "archiving", chargeId: payload.chargeId };
 		},
 	}),
-	"assessment-archived": onAssessment({
+	"assessment-archived": buildAssessmentRow({
 		from: "archiving",
 		change: ({ stage, assessment }) => {
 			stage.assessment = { status: "evaluating", chargeId: assessment.chargeId };
 		},
 	}),
-	"assessment-evaluated": onAssessment({
+	"assessment-evaluated": buildAssessmentRow({
 		from: "evaluating",
 		change: ({ stage }) => {
 			stage.assessment = { status: "evaluated" };

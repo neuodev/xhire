@@ -133,7 +133,7 @@ const WORK: {
 		Work
 	>;
 } = {
-	analysis: { reading: screenPaid },
+	analysis: { reading: screenAndCharge },
 	screening: {
 		inviting: inviteToScreening,
 		settling: recordInterviewEnd,
@@ -173,7 +173,7 @@ async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase)
 }
 
 /** The analysis phase: screens the candidate, paid for as candidate analysis, and records it. */
-async function screenPaid(state: ApplicationState): Promise<void> {
+async function screenAndCharge(state: ApplicationState): Promise<void> {
 	await charged({
 		applicationId: state.applicationId,
 		stage: "analysis",
