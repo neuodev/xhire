@@ -9,6 +9,7 @@ import {
 	safe,
 	storage,
 } from "@xhire/common";
+import type { Summary } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -390,27 +391,38 @@ function fileUrl(key: string): string {
  * D1's rows on the application, in the order the work happens: the application, what analysis
  * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
  * object), its three reports, each interview with its plan's sections and the agent's notes,
- * the assessment's submission and its evaluation, then what it cost (model usage) and what it was
- * charged (transactions). A part not there yet is left out.
+ * the assessment's submission and its evaluation, each stage's summaries, then what it cost (model
+ * usage) and what it was charged (transactions). A part not there yet is left out.
  */
 async function readRecords(
 	applicationId: ApplicationId,
 	applicant: unknown,
 ): Promise<InspectedRecord[]> {
-	const [application, linkedin, analyses, interviews, submission, evaluation, usage, transactions] =
-		await Promise.all([
-			models.applications.byId(applicationId),
-			models.linkedin.ofApplication(applicationId),
-			models.analyses.ofApplication(applicationId),
-			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-			models.assessments.submissions.get(applicationId),
-			models.assessments.evaluations.get(applicationId),
-			models.usage.ofApplication(applicationId),
-			models.transactions.ofApplication(applicationId),
-		]);
+	const [
+		application,
+		linkedin,
+		analyses,
+		interviews,
+		submission,
+		evaluation,
+		summaries,
+		usage,
+		transactions,
+	] = await Promise.all([
+		models.applications.byId(applicationId),
+		models.linkedin.ofApplication(applicationId),
+		models.analyses.ofApplication(applicationId),
+		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
+		models.assessments.submissions.get(applicationId),
+		models.assessments.evaluations.get(applicationId),
+		models.summaries.ofApplication(applicationId),
+		models.usage.ofApplication(applicationId),
+		models.transactions.ofApplication(applicationId),
+	]);
 	/**
-	 * What candidate analysis read and wrote, each interview the candidate was invited to, and the
-	 * assessment they submitted, each under its stage; a part not there yet is left out.
+	 * What candidate analysis read and wrote, each interview the candidate was invited to, the
+	 * assessment they submitted, and each summary, each under its stage; a part not there yet is
+	 * left out.
 	 */
 	const found: InspectedRecord[] = [
 		...[linkedin]
@@ -434,6 +446,11 @@ async function readRecords(
 		...[evaluation]
 			.filter((evaluated) => evaluated !== null)
 			.map((evaluated) => ({ id: "assessment/evaluation", section: ASSESSMENT, value: evaluated })),
+		...summaries.map((summary) => ({
+			id: `summary/${summary.subject}`,
+			section: SUMMARY_SECTIONS[summary.subject],
+			value: summary,
+		})),
 	];
 	return [
 		{ id: "application", section: "application", value: application },
@@ -449,6 +466,15 @@ const ANALYSIS: Section = "analysis";
 
 /** The stage the assessment's submission, evaluation and files belong to. */
 const ASSESSMENT: Section = "assessment";
+
+/** The stage each summary belongs to: a source's to analysis, an interview's to its own. */
+const SUMMARY_SECTIONS: Record<Summary["subject"], Section> = {
+	cv: ANALYSIS,
+	linkedin: ANALYSIS,
+	github: ANALYSIS,
+	screening: "screening",
+	technical: "technical",
+};
 
 /**
  * An interview of the kind, with its sections, notes, and the solutions the interviewer saved from

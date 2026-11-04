@@ -27,7 +27,8 @@ export const USAGE_PHASES = ["analysis", "interview", "assessment", "agent"] as 
  * the interview's plan, written before the call; each request of an interview's call, to its
  * speech-to-text, Claude or text-to-speech, by the interview it is (CallTask in @xhire/common);
  * one request evaluating the screening interview once it is over; one request evaluating the
- * assessment's submission, or one of its parts; one turn of the agent's, a reply or a tool call.
+ * assessment's submission, or one of its parts; one request summarising a stage for the recruiter, in
+ * that stage's phase; one turn of the agent's, a reply or a tool call.
  */
 export const USAGE_TASKS = [
 	"cv",
@@ -40,6 +41,7 @@ export const USAGE_TASKS = [
 	"technical-interview",
 	"screening-evaluation",
 	"assessment",
+	"summary",
 	"agent-turn",
 ] as const;
 

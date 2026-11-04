@@ -926,6 +926,7 @@
 			"interview": "Interview, with its questions and notes",
 			"submission": "Submission",
 			"evaluation": "Evaluation: result",
+			"summary": "{subject, select, linkedin {LinkedIn} cv {CV} github {GitHub} screening {Screening interview} other {Technical interview}} summary",
 			"linkedinRequest": "LinkedIn analysis: model request",
 			"cvRequest": "CV analysis: model request",
 			"pickRequest": "GitHub analysis: picking the repositories",

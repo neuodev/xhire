@@ -15,6 +15,7 @@ const CASES: [name: string, key: string, values: EntryLabel["values"]][] = [
 	["interview/screening", "interview", {}],
 	["assessment/submission", "submission", {}],
 	["assessment/evaluation", "evaluation", {}],
+	["summary/screening", "summary", { subject: "screening" }],
 	["linkedin", "linkedinRequest", {}],
 	["cv", "cvRequest", {}],
 	["github/pick", "pickRequest", {}],
