@@ -1,6 +1,6 @@
 "use client";
 
-import { type PostId, safeAsync } from "@xhire/common";
+import { type PostId, safePromise } from "@xhire/common";
 import { ImageUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
@@ -52,7 +52,7 @@ export function useImageUpload(postId: PostId | null): ImageUpload {
 		const data = new FormData();
 		data.set("postId", postId);
 		data.set("image", file);
-		const uploaded = await safeAsync(() => uploadImage(data));
+		const uploaded = await safePromise(uploadImage(data));
 		setBusy(false);
 		if (uploaded.errored()) {
 			setProblem(t(PROBLEMS.failed));

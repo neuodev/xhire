@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { safeAsync } from "@xhire/common";
+import { safeAsync, safePromise } from "@xhire/common";
 
 import { BUCKET, type Bucket } from "@/lib/buckets";
 import { accountId, WEB_CONFIG } from "@/lib/cloudflare";
@@ -66,7 +66,7 @@ async function previous({
 	key: string;
 	archive: string;
 }): Promise<boolean> {
-	const got = await safeAsync(() =>
+	const got = await safePromise(
 		bucket.client.send(new GetObjectCommand({ Bucket: bucket.name, Key: key })),
 	);
 	if (got.errored() && got.error().name === NO_SUCH_KEY) return false;

@@ -26,7 +26,7 @@ import {
 	type ApplicationId,
 	type CallRecord,
 	type CallTask,
-	safeAsync,
+	safePromise,
 	storage,
 } from "@xhire/common";
 
@@ -98,7 +98,7 @@ export function buildCallArchive({ folder, room }: { folder: string; room: strin
 		while (slot.waiting !== null) {
 			const body = slot.waiting;
 			slot.waiting = null;
-			const stored = await safeAsync(() => putObject({ key, body, contentType: JSON_TYPE }));
+			const stored = await safePromise(putObject({ key, body, contentType: JSON_TYPE }));
 			if (stored.errored()) log().error({ err: stored.error(), key }, "could not archive the call");
 		}
 		slot.uploading = false;

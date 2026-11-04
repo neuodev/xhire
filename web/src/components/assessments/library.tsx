@@ -1,6 +1,6 @@
 "use client";
 
-import { type AssessmentId, type JobId, safeAsync, searchable } from "@xhire/common";
+import { type AssessmentId, type JobId, safePromise, searchable } from "@xhire/common";
 import { type AssessmentSummary, CATEGORIES, DIFFICULTIES } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
@@ -29,7 +29,7 @@ export function useLibrary(jobId: JobId | null): LibraryState {
 	const load = useCallback(async () => {
 		loadedFor.current = jobId;
 		setState({ status: "loading" });
-		const result = await safeAsync(() => getLibrary(jobId));
+		const result = await safePromise(getLibrary(jobId));
 		if (result.errored()) return setState({ status: "failed" });
 		setState({ status: "ready", value: result.unwrap() });
 	}, [jobId]);

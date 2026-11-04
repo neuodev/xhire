@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safePromise } from "@xhire/common";
 import type { VaultWorkspace } from "@xhire/db/schemas";
 import { Boxes, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -75,7 +75,7 @@ function WorkspaceForm({
 		defaults: NEW_WORKSPACE,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const added = await safeAsync(() => addWorkspace({ form: values }));
+			const added = await safePromise(addWorkspace({ form: values }));
 			setBusy(false);
 			if (added.errored()) return setFailure(t("errors.failed"));
 			if (added.unwrap() === "taken") return setFailure(t("workspaces.taken"));
@@ -143,7 +143,7 @@ export function WorkspaceRow({ workspace, people }: { workspace: VaultWorkspace;
 	/** Removes it; one a setting is for stays, and the line says why. */
 	async function remove() {
 		setBusy(true);
-		const removed = await safeAsync(() => removeWorkspace({ name: workspace.name }));
+		const removed = await safePromise(removeWorkspace({ name: workspace.name }));
 		setBusy(false);
 		setKept(removed.succeeded() && removed.unwrap() === "in-use");
 		router.refresh();

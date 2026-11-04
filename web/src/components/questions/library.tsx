@@ -1,6 +1,6 @@
 "use client";
 
-import { type QuestionId, safeAsync } from "@xhire/common";
+import { type QuestionId, safePromise } from "@xhire/common";
 import {
 	QUESTION_DIFFICULTIES,
 	type QuestionFilters,
@@ -53,7 +53,7 @@ function usePages({ query, difficulty, topic }: Filters, open: boolean) {
 			const mine = sent.current;
 			setPages((current) => ({ ...(page === 1 ? NO_PAGES : current), status: "loading" }));
 			const filters = { query: settled, difficulty, topic, page };
-			const result = await safeAsync(() => listQuestions(filters));
+			const result = await safePromise(listQuestions(filters));
 			if (mine !== sent.current) return;
 			if (result.errored()) return setPages((current) => ({ ...current, status: "failed" }));
 			const found = result.unwrap();
