@@ -124,7 +124,8 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  * over and the run reads no more of them, so none of them is kept, and no impossible mix (a technical
  * interview with no assessment) can be written:
  *
- *   analysis    being read (`status` reading), then waiting for the job to advance them (analyzed)
+ *   analysis    being read (`status` reading), then waiting for the job to advance them (analyzed), or
+ *               staying there, their score having raised a flag (flagged)
  *   screening   advanced; `interview` follows the screening call, and stays once it is over
  *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
  *   technical   moved on; `interview` follows the technical call, and stays once it is over
@@ -132,7 +133,10 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  * Each name is one of STAGES (@xhire/common), and also the phase.
  */
 const ApplicationStageStateSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis"), status: z.enum(["reading", "analyzed"]) }),
+	z.strictObject({
+		name: z.literal("analysis"),
+		status: z.enum(["reading", "analyzed", "flagged"]),
+	}),
 	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
 	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),

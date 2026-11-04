@@ -19,6 +19,7 @@ import { Submissions } from "@/models/assessments/submissions";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
+import { Scores } from "@/models/scores";
 import { Screenings } from "@/models/screenings";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
@@ -31,6 +32,7 @@ const applications = new Applications();
 const evaluations = new Evaluations();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
+const scores = new Scores();
 const screenings = new Screenings();
 const submissions = new Submissions();
 const transactions = new Transactions();
@@ -331,6 +333,24 @@ async function rowsOf(applicationId: ApplicationId) {
 }
 
 describe("Dev.rewindToCandidateAnalysis", () => {
+	it("deletes the application's score, so a flag does not outlive the rewind", async () => {
+		const { applicationId } = await application();
+		await scores.save({
+			applicationId,
+			stage: "analysis",
+			version: 1,
+			score: 0,
+			confidence: 0,
+			parts: [],
+			flags: ["empty-github"],
+			createdAt: 1,
+		});
+
+		await dev.rewindToCandidateAnalysis(applicationId);
+
+		expect(await scores.get(applicationId, "analysis")).toBeNull();
+	});
+
 	it("deletes everything the workflow wrote for the application, keeping the application", async () => {
 		const applied = await application();
 		await granted(applied);

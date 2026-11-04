@@ -42,6 +42,7 @@ const NOTHING_DONE: ApplicationFullState = {
 	technical: null,
 	submission: null,
 	evaluated: false,
+	flagged: false,
 };
 
 /** An assessment assigned, and whatever the test adds to it. */
@@ -93,6 +94,13 @@ describe("rebuildState", () => {
 
 	it("has them wait for the job once candidate analysis is settled", () => {
 		expect(rebuildStage({ charges: [ANALYZED] })).toEqual({ name: "analysis", status: "analyzed" });
+	});
+
+	it("leaves them flagged once candidate analysis is settled and their score raised a flag", () => {
+		expect(rebuildStage({ charges: [ANALYZED], flagged: true })).toEqual({
+			name: "analysis",
+			status: "flagged",
+		});
 	});
 
 	it("has them invited once the job advanced them and the interview's charge is held", () => {

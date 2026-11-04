@@ -6,9 +6,9 @@
 /**
  * The version of LinkedIn's screening, which every saved screening records. Bump it with any
  * change to a question, an option or a finding's threshold. Version 2 stopped scoring: Clef
- * answers questions, and our code measures the findings.
+ * answers questions, and our code measures the findings. Version 3 finds an empty profile.
  */
-export const VERSION = 2;
+export const VERSION = 3;
 
 /**
  * New profile: an account younger than this, for a job at mid-level or above, in months.

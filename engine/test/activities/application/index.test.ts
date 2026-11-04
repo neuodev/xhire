@@ -90,7 +90,28 @@ describe("readApplicationDbState", () => {
 			technical: null,
 			submission: null,
 			evaluated: false,
+			flagged: false,
 		});
+	});
+
+	it("says it is flagged once candidate analysis's score raised a flag, and no other score does", async () => {
+		const applicationId = await application({ linkedin: null });
+		const score = {
+			applicationId,
+			version: 1,
+			score: 0,
+			confidence: 0,
+			parts: [],
+			createdAt: 1,
+		};
+		await models.scores.save({ ...score, stage: "analysis", flags: [] });
+		expect(await readApplicationDbState(applicationId)).toMatchObject({ flagged: false });
+
+		await models.scores.save({ ...score, stage: "assessment", flags: ["empty-github"] });
+		expect(await readApplicationDbState(applicationId)).toMatchObject({ flagged: false });
+
+		await models.scores.save({ ...score, stage: "analysis", flags: ["empty-github"] });
+		expect(await readApplicationDbState(applicationId)).toMatchObject({ flagged: true });
 	});
 
 	it("reads its charges, oldest first and cancelled ones too, its interviews and its assessment", async () => {
@@ -124,6 +145,7 @@ describe("readApplicationDbState", () => {
 			technical: { status: "expired", id: technical },
 			submission: expect.objectContaining({ assignedAt: 3, openedAt: null }),
 			evaluated: false,
+			flagged: false,
 		});
 	});
 

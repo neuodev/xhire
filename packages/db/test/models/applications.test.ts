@@ -527,6 +527,7 @@ describe("Applications.getFullState", () => {
 			technical: null,
 			submission: null,
 			evaluated: false,
+			flagged: false,
 		});
 	});
 
@@ -573,6 +574,7 @@ describe("Applications.getFullState", () => {
 				dormantAt: null,
 			},
 			evaluated: true,
+			flagged: false,
 		});
 	});
 

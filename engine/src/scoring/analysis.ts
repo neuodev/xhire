@@ -2,6 +2,7 @@ import {
 	type CvReport,
 	type GithubReport,
 	type LinkedinReport,
+	SCORE_FLAGS,
 	SENIORITIES,
 } from "@xhire/db/schemas";
 
@@ -30,14 +31,18 @@ import type { Seniority } from "@/screening/job";
  * Each option is worth 0 to 1, and a question is worth what its answer makes likely:
  *   relevance { same-role: 0.8, adjacent: 0.2 } → 0.8 × 1 + 0.2 × 0.7 = 0.94
  *
- * An option that says nothing about the candidate ("too few roles to tell") is worth null. It counts
- * as no evidence, never as a low value:
- *   growth { too-few-roles: 0.5, strong: 0.5 } → value 1, evidence 0.5
+ * An option that says nothing about the candidate ("too few roles to tell") is worth SAYS_NOTHING,
+ * neither for them nor against them:
+ *   growth { too-few-roles: 0.5, strong: 0.5 } → 0.5 × 0.5 + 0.5 × 1 = 0.75
  *
- * Missing evidence lowers the confidence, not the score, as a candidate with no GitHub is unknown, not
- * bad. Questions with weights 30 (value 1, evidence 1), 10 (value 0.5, evidence 1) and 10 (unanswered):
+ * A question with no answer lowers the confidence, not the score, as what we could not read is unknown,
+ * not bad. Questions with weights 30 (value 1), 10 (value 0.5) and 10 (unanswered):
  *   score       100 × (30 × 1 + 10 × 0.5) / (30 + 10) = 87.5
  *   confidence  (30 + 10) / (30 + 10 + 10) = 0.8
+ *
+ * A flag is the exception. A GitHub or LinkedIn with nothing on it says something of the candidate, so
+ * it scores 0, whatever the rest says, and they do not move on. So does a GitHub username naming no
+ * user. A LinkedIn we could not read is not known to be empty, so its questions go unanswered, as above.
  *
  * Read by no question here, on purpose: the photo, which has no bearing on the work and must stay out
  * of a hiring score; career gaps, which often mean illness, family or military service; and LinkedIn's
@@ -47,37 +52,49 @@ import type { Seniority } from "@/screening/job";
 /** The version of these weights and values, which a saved score will record. Bump it with any change. */
 export const VERSION = 1;
 
-/** What each option of a question is worth, from 0 to 1; null for one that says nothing of the candidate. */
-type Values<Options> = { [Option in keyof Options]: number | null };
+/** What each option of a question is worth, from 0 to 1. */
+type Values<Options> = { [Option in keyof Options]: number };
 
 /** The report a question is answered in. */
 type Source = "cv" | "linkedin" | "github";
+
+/** What stops a candidate moving on. */
+type ScoreFlag = (typeof SCORE_FLAGS)[number];
 
 /** A question that counts, where it is answered, how much it weighs, and what its options are worth. */
 type Question = {
 	id: string;
 	source: Source;
 	weight: number;
-	values: Record<string, number | null>;
+	values: Record<string, number>;
 };
 
-/** What a question came to: `value` from 0 to 1, and `evidence`, how much of it there was to go on. */
-type Part = { id: string; weight: number; value: number; evidence: number };
+/** What a question came to: `value` from 0 to 1. */
+type Part = { id: string; weight: number; value: number };
 
 /**
  * A candidate's score. `score` runs from 0 to 100, and is null when nothing could be read of them at
- * all; `confidence` from 0 to 1 is how much of the rubric had evidence.
+ * all; `confidence` from 0 to 1 is how much of the rubric was answered; `flags` is what stops them
+ * moving on.
  */
-export type AnalysisScore = { score: number | null; confidence: number; parts: Part[] };
+export type AnalysisScore = {
+	score: number | null;
+	confidence: number;
+	parts: Part[];
+	flags: ScoreFlag[];
+};
 
 /** The reports and the job a score is worked out from. */
-export type AnalysisEvidence = {
+export type AnalysisReports = {
 	cv: CvReport;
 	linkedin: LinkedinReport;
 	github: GithubReport;
 	/** The level the job is posted at: a job cannot be published without one. */
 	seniority: Seniority;
 };
+
+/** What an option that says nothing about the candidate is worth, halfway from 0 to 1. */
+const SAYS_NOTHING = 0.5;
 
 /** How much of a question's worth is lost for each level the candidate's work is below the job's. */
 const LEVEL_BELOW_PENALTY = 0.5;
@@ -106,7 +123,7 @@ const ACCOMPLISHMENTS_VALUES = {
 } satisfies Values<typeof ACCOMPLISHMENTS>;
 
 const GROWTH_VALUES = {
-	"too-few-roles": null,
+	"too-few-roles": SAYS_NOTHING,
 	declining: 0,
 	flat: 0.4,
 	steady: 0.8,
@@ -162,14 +179,14 @@ const TESTING_VALUES = {
 } satisfies Values<typeof TESTING>;
 
 const ERROR_HANDLING_VALUES = {
-	unclear: null,
+	unclear: SAYS_NOTHING,
 	ignored: 0,
 	basic: 0.5,
 	deliberate: 1,
 } satisfies Values<typeof ERROR_HANDLING>;
 
 const SECURITY_VALUES = {
-	unclear: null,
+	unclear: SAYS_NOTHING,
 	risky: 0,
 	basic: 0.5,
 	deliberate: 1,
@@ -237,77 +254,107 @@ function buildRubric(seniority: Seniority): readonly Question[] {
  */
 function readAnswerSets(
 	source: Source,
-	evidence: AnalysisEvidence,
+	reports: AnalysisReports,
 ): readonly Record<string, Record<string, number>>[] {
-	if (source === "cv") return [evidence.cv.answers];
-	if (source === "linkedin") return [evidence.linkedin.answers];
-	return evidence.github.repositories.map((repository) => repository.answers);
+	if (source === "cv") return [reports.cv.answers];
+	if (source === "linkedin") return [reports.linkedin.answers];
+	return reports.github.repositories.map((repository) => repository.answers);
 }
 
-/** How likely each option that says something of the candidate is, with what it is worth. */
-function readLikelihoods({
+/**
+ * What an answer is worth: each option's worth, by how likely it is. An option with no worth here, as
+ * in a report from an older version, adds nothing:
+ *   { too-few-roles: 0.5, strong: 0.3, flat: 0.2 } → 0.5 × 0.5 + 0.3 × 1 + 0.2 × 0.4 = 0.63
+ */
+function scoreAnswer({
 	answer,
 	values,
 }: {
 	answer: Record<string, number>;
 	values: Question["values"];
-}): { likelihood: number; worth: number }[] {
-	return Object.entries(answer).flatMap(([option, likelihood]) => {
+}): number {
+	return Object.entries(answer).reduce((sum, [option, likelihood]) => {
 		const worth = values[option];
-		if (worth === undefined || worth === null) return [];
-		return [{ likelihood, worth }];
-	});
+		if (worth === undefined) return sum;
+		return sum + likelihood * worth;
+	}, 0);
 }
 
 /**
- * What a question comes to, across every answer it has: one, or one per repository. A repository not
- * asked it (no source code to judge) does not count. Two repositories, testing none and thorough:
+ * What a question comes to, across every answer it has: one, or one per repository, averaged. A
+ * repository not asked it (no source code to judge) does not count. Null with no answer at all. Two
+ * repositories, testing none and thorough:
  *   { none: 1 }, { thorough: 0.5, partial: 0.5 } with partial at 0.6
- *     evidence (1 + 1) / 2 = 1;  value (1 × 0 + 0.5 × 1 + 0.5 × 0.6) / 2 = 0.4
- * Null when there is nothing to go on: no answer, or only options that say nothing.
+ *     (0 + 0.8) / 2 = 0.4
+ * Never above 1, as a model's probabilities can add up to a hair over it: 1.0000000000000002 → 1.
  */
-function scoreQuestion(question: Question, evidence: AnalysisEvidence): Part | null {
-	const answers = readAnswerSets(question.source, evidence).flatMap((set) => {
+function scoreQuestion(question: Question, reports: AnalysisReports): Part | null {
+	const answers = readAnswerSets(question.source, reports).flatMap((set) => {
 		const answer = set[question.id];
 		if (answer === undefined) return [];
 		return [answer];
 	});
-	const likelihoods = answers.flatMap((answer) =>
-		readLikelihoods({ answer, values: question.values }),
+	if (answers.length === 0) return null;
+	const total = answers.reduce(
+		(sum, answer) => sum + scoreAnswer({ answer, values: question.values }),
+		0,
 	);
-	const known = likelihoods.reduce((sum, { likelihood }) => sum + likelihood, 0);
-	if (known === 0) return null;
-	const total = likelihoods.reduce((sum, { likelihood, worth }) => sum + likelihood * worth, 0);
-	return {
-		id: question.id,
-		weight: question.weight,
-		value: total / known,
-		evidence: known / answers.length,
+	const value = Math.min(1, total / answers.length);
+	return { id: question.id, weight: question.weight, value };
+}
+
+/**
+ * Whether the GitHub has no repository worth reading closely. So too for none given, and a username
+ * naming no user (silence: unreadable), as neither report holds a repository.
+ */
+function isGithubEmpty(github: GithubReport): boolean {
+	return github.repositories.length === 0;
+}
+
+/**
+ * Whether the LinkedIn has nothing on it: none given, or one read with no post, or with neither a
+ * position nor a school. One we could not read (silence: unreadable) is not known to be empty.
+ */
+function isLinkedinEmpty(linkedin: LinkedinReport): boolean {
+	if (linkedin.silence !== null) return linkedin.silence === "no-linkedin";
+	return linkedin.flags.some(({ flag }) => flag === "empty-profile");
+}
+
+/** What stops the candidate moving on: { empty GitHub, a full LinkedIn } → ["empty-github"]. */
+function findFlags({ github, linkedin }: AnalysisReports): ScoreFlag[] {
+	const isRaised: Record<ScoreFlag, boolean> = {
+		"empty-github": isGithubEmpty(github),
+		"empty-linkedin": isLinkedinEmpty(linkedin),
 	};
+	return SCORE_FLAGS.filter((flag) => isRaised[flag]);
 }
 
 /**
  * The candidate's score at this gate, as the file's overview works it out. With nothing read of them,
- * no CV, LinkedIn or GitHub: { score: null, confidence: 0, parts: [] }.
+ * not even a GitHub or LinkedIn known to be empty: { score: null, confidence: 0, parts: [], flags: [] }.
  */
-export function scoreAnalysis(evidence: AnalysisEvidence): AnalysisScore {
-	const rubric = buildRubric(evidence.seniority);
+export function scoreAnalysis(reports: AnalysisReports): AnalysisScore {
+	const rubric = buildRubric(reports.seniority);
+	const flags = findFlags(reports);
 	const parts = rubric.flatMap((question) => {
-		const part = scoreQuestion(question, evidence);
+		const part = scoreQuestion(question, reports);
 		if (part === null) return [];
 		return [part];
 	});
 	/**
-	 * possible: the points in the whole rubric. known: the points we had evidence for. earned: the points
-	 * the candidate took of those. The score grades them only on what is known, and the confidence says
-	 * how much of the rubric that was. Relevance (weight 20, value 0.9, evidence 1) and growth (weight 7,
-	 * value 1, evidence 0.5), with nothing else answered:
-	 *   possible 100;  known 20 × 1 + 7 × 0.5 = 23.5;  earned 20 × 1 × 0.9 + 7 × 0.5 × 1 = 21.5
-	 *   score 100 × 21.5 / 23.5 ≈ 91.5;  confidence 23.5 / 100 = 0.235
+	 * possible: the points in the whole rubric. answered: the points of the questions answered. earned:
+	 * the points the candidate took of those. The score grades them only on what was answered, and the
+	 * confidence says how much of the rubric that was. Relevance (weight 20, value 0.9) and growth (weight
+	 * 7, value 1), with nothing else answered:
+	 *   possible 100;  answered 20 + 7 = 27;  earned 20 × 0.9 + 7 × 1 = 25
+	 *   score 100 × 25 / 27 ≈ 92.6;  confidence 27 / 100 = 0.27
+	 * With a flag raised, the score is 0 and the confidence the same.
 	 */
 	const possible = rubric.reduce((sum, { weight }) => sum + weight, 0);
-	const known = parts.reduce((sum, part) => sum + part.weight * part.evidence, 0);
-	if (known === 0) return { score: null, confidence: 0, parts };
-	const earned = parts.reduce((sum, part) => sum + part.weight * part.evidence * part.value, 0);
-	return { score: (100 * earned) / known, confidence: known / possible, parts };
+	const answered = parts.reduce((sum, { weight }) => sum + weight, 0);
+	const confidence = answered / possible;
+	if (flags.length > 0) return { score: 0, confidence, parts, flags };
+	if (answered === 0) return { score: null, confidence, parts, flags };
+	const earned = parts.reduce((sum, { weight, value }) => sum + weight * value, 0);
+	return { score: (100 * earned) / answered, confidence, parts, flags };
 }

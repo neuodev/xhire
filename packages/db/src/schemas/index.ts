@@ -17,6 +17,7 @@ export * from "@/schemas/locations";
 export * from "@/schemas/page";
 export * from "@/schemas/posts";
 export * from "@/schemas/questions";
+export * from "@/schemas/scores";
 export * from "@/schemas/screenings";
 export * from "@/schemas/skills";
 export * from "@/schemas/transactions";

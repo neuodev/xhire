@@ -248,6 +248,25 @@ export type Tables = {
 		/** When it was screened, in milliseconds. */
 		createdAt: number;
 	};
+	/** What a stage's score came to, one row per application and stage (0055_stage_scores.sql). */
+	stageScores: {
+		/** The application (applications). */
+		applicationId: string;
+		/** The stage it scores: "analysis". */
+		stage: Stage;
+		/** The version of the weights that worked it out: 1. */
+		version: number;
+		/** From 0 to 100: 87.5; null when nothing could be read of the candidate. */
+		score: number | null;
+		/** How much of the rubric was answered, from 0 to 1: 0.8. */
+		confidence: number;
+		/** What each question came to, as JSON text read through StageScoreSchema. */
+		parts: string;
+		/** What stops the candidate moving on, as JSON text read through StageScoreSchema. */
+		flags: string;
+		/** When it was scored, in milliseconds. */
+		createdAt: number;
+	};
 	/** A candidate's LinkedIn profile, as screening read it for an application (0030_linkedin.sql). */
 	linkedinProfiles: {
 		/** The application (applications); deleting the row takes every other linkedin_* row. */

@@ -66,6 +66,7 @@ export {
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
+export { saveScore } from "@/activities/scoring";
 export { saveScreening } from "@/activities/screening";
 export { recordUsage } from "@/activities/usage";
 

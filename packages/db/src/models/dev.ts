@@ -31,6 +31,7 @@ export class Dev {
 	 *
 	 *   linkedin_profiles       what screening scraped (its lists go with it)
 	 *   screenings              the three reports
+	 *   stage_scores            what they and the later stages scored
 	 *   interviews              both kinds, screening and technical (their sections, questions,
 	 *                           notes and code go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
@@ -44,6 +45,7 @@ export class Dev {
 		await batch([
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
 			db.deleteFrom("screenings").where("applicationId", "=", id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),

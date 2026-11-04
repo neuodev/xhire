@@ -69,7 +69,7 @@ describe("stints", () => {
 
 describe("flags", () => {
 	const quiet = {
-		posts: [],
+		posts: [{ text: "Shipped our payouts service", postedAt: NOW }],
 		comments: [],
 		seniority: "senior" as const,
 		experienceYears: null,
@@ -83,6 +83,34 @@ describe("flags", () => {
 		});
 
 		expect(raised).toEqual([]);
+	});
+
+	it("flags a profile with no post as empty, whatever work it lists", () => {
+		const active = profile({ recommendations: [recommendation("Mona")] });
+
+		expect(flags({ ...quiet, profile: active, posts: [] })).toEqual([
+			{ flag: "empty-profile", facts: {} },
+		]);
+	});
+
+	it("flags a profile with no position and no school as empty, even with a post", () => {
+		const bare = profile({
+			recommendations: [recommendation("Mona")],
+			positions: [],
+			schools: [],
+		});
+
+		expect(flags({ ...quiet, profile: bare })).toEqual([{ flag: "empty-profile", facts: {} }]);
+	});
+
+	it("takes a school in place of a position", () => {
+		const student = profile({
+			recommendations: [recommendation("Mona")],
+			positions: [],
+			schools: [{ name: "Cairo University", degree: null, start: null, end: null }],
+		});
+
+		expect(flags({ ...quiet, profile: student })).toEqual([]);
 	});
 
 	it("flags a profile under 6 months old for a job at mid-level or above", () => {
@@ -140,8 +168,9 @@ describe("flags", () => {
 	});
 
 	it("flags a silent profile: no posts, no comments, no recommendations", () => {
-		expect(flags({ ...quiet, profile: profile() })).toEqual([
+		expect(flags({ ...quiet, profile: profile(), posts: [] })).toEqual([
 			{ flag: "silent-profile", facts: {} },
+			{ flag: "empty-profile", facts: {} },
 		]);
 	});
 

@@ -201,7 +201,7 @@ function rebuildAssessment({
  *   candidate analysis not settled  → analysis, reading
  *   a technical interview begun     → technical
  *   an assessment assigned          → assessment
- *   no sign of the screening call   → analysis, analyzed
+ *   no sign of the screening call   → analysis, analyzed; flagged if their score raised a flag
  *   otherwise                       → screening
  */
 function rebuildStage({
@@ -218,7 +218,8 @@ function rebuildStage({
 	const submission = dbState.submission;
 	if (submission !== null)
 		return { name: "assessment", assessment: rebuildAssessment({ dbState, submission, now }) };
-	if (!hasScreeningBegun(dbState)) return { name: "analysis", status: "analyzed" };
+	if (!hasScreeningBegun(dbState))
+		return { name: "analysis", status: dbState.flagged ? "flagged" : "analyzed" };
 	return { name: "screening", interview: rebuildScreeningInterview(dbState) };
 }
 

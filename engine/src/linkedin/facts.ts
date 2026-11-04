@@ -139,9 +139,23 @@ export function flags({
 		...jobHopping(all, month),
 		...gaps(all, profile, month),
 		...silent(profile, posts, comments),
+		...emptyProfile(profile, posts),
 		...noPhoto(profile),
 		...experienceMismatch(profile, experienceYears, month),
 	];
+}
+
+/**
+ * Nothing to go on, which stops the candidate moving on: no post in the last year, or neither a
+ * position nor a school.
+ *   jobs, a post         → not empty
+ *   jobs, no post        → empty
+ *   no job or school, a post → empty
+ */
+function emptyProfile(profile: Profile, posts: readonly Post[]): Flag[] {
+	const hasBackground = profile.positions.length > 0 || profile.schools.length > 0;
+	if (hasBackground && posts.length > 0) return [];
+	return [{ flag: "empty-profile", facts: {} }];
 }
 
 /** No profile photo at all. */
