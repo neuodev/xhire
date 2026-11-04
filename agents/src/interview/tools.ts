@@ -18,7 +18,7 @@ import {
 	newNoteId,
 	type QuestionStatus,
 	type RepositoryHighlight,
-	safeAsync,
+	safe,
 } from "@xhire/common";
 import {
 	FINISHED_STATUSES,
@@ -290,7 +290,7 @@ export type CallMessage =
  * the call shows is never worth the interview, and whatever it missed is told again or is in D1.
  */
 export async function safeTell(room: Room, { topic, message }: CallMessage): Promise<void> {
-	const told = await safeAsync(async () => {
+	const told = await safe(async () => {
 		const bytes = new TextEncoder().encode(JSON.stringify(message));
 		await room.localParticipant?.publishData(bytes, { reliable: true, topic });
 	});

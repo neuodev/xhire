@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import {
 	ArrowLeftRight,
 	ClipboardList,
@@ -235,7 +235,7 @@ function Restore({ kind, editing }: { kind: Kind; editing: LinkedEditing }) {
 	/** Restores ours, the button waiting until it is done. */
 	async function restore() {
 		setBusy(true);
-		await safeAsync(editing.onRestore);
+		await safe(editing.onRestore);
 		setBusy(false);
 	}
 

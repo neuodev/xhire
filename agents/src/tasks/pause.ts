@@ -1,6 +1,6 @@
 import { type AgentSession, log } from "@livekit/agents";
 import { type Room, RoomEvent, TrackSource } from "@livekit/rtc-node";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 /**
  * What the agent is told when the candidate's camera is back. The agent spoke last, so the
@@ -35,7 +35,7 @@ export function pauseWithoutCamera(room: Room, session: AgentSession): void {
 
 /** Stops the agent mid-sentence; speech it cannot cut is logged and left to finish. */
 async function interrupt(session: AgentSession): Promise<void> {
-	const stopped = await safePromise(session.interrupt().await);
+	const stopped = await safe(session.interrupt().await);
 	if (stopped.errored()) log().warn(stopped.error(), "could not interrupt for a pause");
 }
 

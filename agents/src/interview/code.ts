@@ -6,7 +6,7 @@ import {
 	type Highlight,
 	HighlightSchema,
 	type InterviewId,
-	safeAsync,
+	safe,
 } from "@xhire/common";
 import { type Code, CodeSchema, type InterviewCode } from "@xhire/db/node";
 
@@ -111,9 +111,7 @@ export async function loadLiveCode(room: Room, interviewId: InterviewId): Promis
 	const code = new LiveCode();
 	/** Each message the page sends, parsed; only what parses as code is kept. */
 	room.registerTextStreamHandler(CODE_TOPIC, async (reader) => {
-		const received = await safeAsync(async () =>
-			CodeSchema.parse(JSON.parse(await reader.readAll())),
-		);
+		const received = await safe(async () => CodeSchema.parse(JSON.parse(await reader.readAll())));
 		if (received.errored()) return log().warn(received.error(), "ignored a code message");
 		code.receive(received.unwrap());
 	});

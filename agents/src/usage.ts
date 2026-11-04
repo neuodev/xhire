@@ -29,7 +29,7 @@ import {
 	type OrgId,
 	pricesFor,
 	type RetryPolicy,
-	safeRetry,
+	safe,
 	type Tokens,
 	type Used,
 	type VoiceModels,
@@ -189,7 +189,7 @@ const RECORD_RETRY: RetryPolicy = {
  *   fails, fails, fails → tried at 0, 500 and 500 + 1,000 = 1,500 ms, then logged
  */
 async function record(row: ModelUsage): Promise<void> {
-	const recorded = await safeRetry(() => models.usage.record([row]), RECORD_RETRY);
+	const recorded = await safe(() => models.usage.record([row]), RECORD_RETRY);
 	if (recorded.errored())
 		log().error({ err: recorded.error(), model: row.model }, "could not record the call's usage");
 }

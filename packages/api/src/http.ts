@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 /** A request a service refused; the caller decides on a retry from its status. */
 export class RequestRejected extends Error {
@@ -23,14 +23,14 @@ type Request = { service: string; url: string; init: RequestInit };
 
 /** The answer's body, as `read` takes it from the response. Fails if it breaks off mid-read. */
 function body<T>(service: string, response: Response, read: (response: Response) => Promise<T>) {
-	return safePromise(read(response)).unwrap(
+	return safe(read(response)).unwrap(
 		`${service}'s HTTP ${response.status} answer broke off mid-read`,
 	);
 }
 
 /** The service's answer; throws `RequestRejected` with its body when the service refuses. */
 async function answer({ service, url, init }: Request): Promise<Response> {
-	const response = await safePromise(fetch(url, init)).unwrap(`${service} did not answer`);
+	const response = await safe(fetch(url, init)).unwrap(`${service} did not answer`);
 	if (response.ok) return response;
 	const detail = await body(service, response, (rejected) => rejected.text());
 	throw new RequestRejected({ service, status: response.status, detail });

@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { useLocalParticipant } from "@livekit/components-react";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { ParticipantEvent, Track, type TrackPublication } from "livekit-client";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -39,7 +39,7 @@ export function MicrophoneHelp({ problem, close }: { problem: Problem | null; cl
 	useEffect(() => {
 		if (problem === null) return;
 		return watch(problem, async () => {
-			const enabled = await safePromise(localParticipant.setMicrophoneEnabled(true));
+			const enabled = await safe(localParticipant.setMicrophoneEnabled(true));
 			if (enabled.succeeded()) close();
 		});
 	}, [problem, localParticipant, close]);

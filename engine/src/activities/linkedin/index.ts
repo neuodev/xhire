@@ -1,5 +1,4 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import { safe } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
 import { type Judgement, judge } from "@/activities/analysis/judge";
@@ -48,13 +47,13 @@ function profileUrl(username: string): string {
  * is the same on every attempt, so it needs a fix, not another run.
  */
 function parsed<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
-	const result = safe(() => schema.parse(items));
-	if (result.errored())
+	const result = schema.safeParse(items);
+	if (!result.success)
 		throw ApplicationFailure.nonRetryable(
-			`HarvestAPI's ${what} came in a shape we do not read: ${result.error().message}`,
+			`HarvestAPI's ${what} came in a shape we do not read: ${result.error.message}`,
 			"LinkedinPayloadChanged",
 		);
-	return result.unwrap();
+	return result.data;
 }
 
 /**

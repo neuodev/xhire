@@ -33,7 +33,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
-import { route, safe, safeAsync } from "@xhire/common";
+import { route, safe } from "@xhire/common";
 import { type VaultKind, type VaultPull, VaultPullSchema } from "@xhire/db/schemas";
 import { unstable_readConfig } from "wrangler";
 import { z } from "zod";
@@ -203,7 +203,7 @@ async function pulled({ url, token }: Source): Promise<VaultPull> {
 	address.searchParams.set("env", PRODUCTION);
 	address.searchParams.set("workspace", WORKSPACE);
 	address.searchParams.set("names", Object.keys(SETTINGS).join(","));
-	const response = await safeAsync(() =>
+	const response = await safe(() =>
 		fetch(address, {
 			headers: { Authorization: `Bearer ${token}` },
 			signal: AbortSignal.timeout(PULL_TIMEOUT_MS),

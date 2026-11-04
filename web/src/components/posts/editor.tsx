@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALES, type Locale, type PostId, route, safePromise } from "@xhire/common";
+import { LOCALES, type Locale, type PostId, route, safe } from "@xhire/common";
 import {
 	MAX_DESCRIPTION_LENGTH,
 	MAX_TAGS,
@@ -988,7 +988,7 @@ function useDraftPost({
 		if (pending !== null) return pending;
 		const creating = startCreating(values);
 		creation.current = creating;
-		const created = await safePromise(creating);
+		const created = await safe(creating);
 
 		/** No post was made, so the next save tries again. */
 		if (created.errored() || created.unwrap() === "taken") creation.current = null;

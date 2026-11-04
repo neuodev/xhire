@@ -1,7 +1,7 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
-import { type SessionId, safePromise } from "@xhire/common";
+import { type SessionId, safe } from "@xhire/common";
 import type { AgentSession } from "@xhire/db/schemas";
 import { History } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -69,7 +69,7 @@ export function SessionHistory({
 	function pick(session: AgentSession | null) {
 		if (session === null || session.id === current) return;
 		startReading(async () => {
-			const read = await safePromise(readAgent(session.id, 0));
+			const read = await safe(readAgent(session.id, 0));
 			if (!read.succeeded()) {
 				toast.error(t("historyFailed"));
 				return;

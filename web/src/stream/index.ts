@@ -1,4 +1,4 @@
-import { type SessionId, SessionIdSchema, safePromise } from "@xhire/common";
+import { type SessionId, SessionIdSchema, safe } from "@xhire/common";
 import { AgentStreamBatchSchema, verifyTicket } from "@xhire/workflows";
 import { z } from "zod";
 
@@ -53,7 +53,7 @@ function streamSecret(): string {
 /** Hands the engine's batch to the session's pages. */
 async function publish({ request, session }: Reached): Promise<Response> {
 	if (!authorized(request, streamSecret())) return new Response("forbidden", { status: 403 });
-	const body = await safePromise(request.json());
+	const body = await safe(request.json());
 	const batch = AgentStreamBatchSchema.safeParse(body.succeeded() ? body.unwrap() : null);
 	if (!batch.success) return new Response(z.prettifyError(batch.error), { status: 400 });
 	await session.publish(batch.data);

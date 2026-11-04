@@ -1,4 +1,4 @@
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 /** The image types Clef reads. */
 const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -15,7 +15,7 @@ const TIMEOUT_MS = 10_000;
  * over MAX_IMAGE_BYTES. The photo is then left unjudged, never the screening failed.
  */
 export async function dataUrl(url: string): Promise<string | null> {
-	const fetched = await safeAsync(async () => {
+	const fetched = await safe(async () => {
 		const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 		if (!response.ok) return null;
 		const type = response.headers.get("content-type")?.split(";").at(0)?.trim();

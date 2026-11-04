@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import { git } from "@/assessment/git";
 
@@ -20,7 +20,7 @@ import { git } from "@/assessment/git";
  */
 export async function bundle(source: string, signal?: AbortSignal): Promise<Uint8Array | null> {
 	const folder = await mkdtemp(path.join(tmpdir(), "bundle-"));
-	const result = await safePromise(create({ source, folder, signal }));
+	const result = await safe(create({ source, folder, signal }));
 	await rm(folder, { recursive: true, force: true });
 	return result.unwrap();
 }

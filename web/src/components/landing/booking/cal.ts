@@ -1,4 +1,4 @@
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -113,7 +113,7 @@ async function request<T>({
 	version: string;
 	schema: z.ZodType<T>;
 }): Promise<T | null> {
-	const result = await safeAsync(async () => {
+	const result = await safe(async () => {
 		const response = await fetch(`${API}${path}`, {
 			headers: { "cal-api-version": version },
 			signal: AbortSignal.timeout(TIMEOUT),

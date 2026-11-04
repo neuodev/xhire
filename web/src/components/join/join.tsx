@@ -2,7 +2,7 @@
 
 /** /join's content: the dot matrix over the waitlist's form, or over the place they joined. */
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -64,7 +64,7 @@ function Waitlist({ onJoin }: { onJoin: () => void }) {
 		defaults: NEW_JOIN,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const joined = await safePromise(joinWaitlist(values));
+			const joined = await safe(joinWaitlist(values));
 			setBusy(false);
 			setFailed(joined.errored());
 			if (joined.errored()) return;

@@ -1,5 +1,5 @@
 import { log, sleep } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safeAsync, safePromise } from "@xhire/common";
+import { type ApplicationId, type InterviewId, safe } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { promptKey } from "@/analysis/prompts";
@@ -62,7 +62,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 	});
 
 	/** The plan and the invitation in D1: what it was invited to, or null with no plan to invite to. */
-	const result = await safeAsync(async () => {
+	const result = await safe(async () => {
 		const applicant = await loadApplication(state.applicationId);
 		const interviewId = newInterviewId();
 		const written = await writePlan(applicant, interviewId);
@@ -109,7 +109,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
  * application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safePromise(sendInterviewInvitation({ applicationId, kind: "screening" }));
+	const sent = await safe(sendInterviewInvitation({ applicationId, kind: "screening" }));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }
 
@@ -194,7 +194,7 @@ async function storeScreeningPlan(
  * to the same phase to try again. Each step is safe to run again.
  */
 async function closeInterview(state: ApplicationState, step: () => Promise<void>): Promise<void> {
-	const done = await safeAsync(step);
+	const done = await safe(step);
 	if (done.errored()) {
 		log.warn("Could not close the interview", { error: done.error() });
 		await sleep(LOOK_AGAIN_MS);

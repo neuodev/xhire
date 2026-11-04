@@ -7,7 +7,7 @@
  *     body: "{…}", contentType: "application/json" });
  */
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { once, safeAsync } from "@xhire/common";
+import { once, safe } from "@xhire/common";
 
 import { config } from "@/config";
 
@@ -30,7 +30,7 @@ const client = once(() => {
 
 /** The bytes stored under `key`, whole; null when nothing is. Any other failure is thrown. */
 export async function getObject(key: string): Promise<Uint8Array | null> {
-	const read = await safeAsync(async () => {
+	const read = await safe(async () => {
 		const object = await client().send(
 			new GetObjectCommand({ Bucket: config.r2().bucket, Key: key }),
 		);

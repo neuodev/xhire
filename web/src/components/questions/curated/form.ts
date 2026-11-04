@@ -1,6 +1,6 @@
 "use client";
 
-import { type QuestionId, route, safePromise } from "@xhire/common";
+import { type QuestionId, route, safe } from "@xhire/common";
 import {
 	CURATED_QUESTION_REQUIREMENTS,
 	type CuratedQuestionPatch,
@@ -154,7 +154,7 @@ export function useCuratedQuestion(initial: CuratedQuestionView | null) {
 			return setRow(await updateCuratedQuestion({ id: (await pending).id, patch }));
 		const creating = createCuratedQuestion(patch);
 		created.current = creating;
-		const made = await safePromise(creating);
+		const made = await safe(creating);
 		if (made.errored()) {
 			created.current = null;
 			throw made.error();

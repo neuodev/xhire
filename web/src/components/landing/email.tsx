@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -14,7 +14,7 @@ export function Email({ address }: { address: string }) {
 
 	/** Copies the address; the toast only shows once the clipboard has it. */
 	async function copy() {
-		const result = await safePromise(navigator.clipboard.writeText(address));
+		const result = await safe(navigator.clipboard.writeText(address));
 		if (result.succeeded()) toast.success(t("copied"));
 	}
 

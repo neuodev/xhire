@@ -1,5 +1,5 @@
 import { log } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safePromise, storage } from "@xhire/common";
+import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { promptKey } from "@/analysis/prompts";
@@ -48,7 +48,7 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 		applicationId: state.applicationId,
 		stage: "technical",
 	});
-	const result = await safePromise(prepareInterview(state.applicationId));
+	const result = await safe(prepareInterview(state.applicationId));
 
 	/** A failure leaves nothing to pay for. */
 	if (result.errored()) {
@@ -163,6 +163,6 @@ async function writePlan(
  * the invitation stands, and one email is not worth the application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safePromise(sendInterviewInvitation({ applicationId, kind: "technical" }));
+	const sent = await safe(sendInterviewInvitation({ applicationId, kind: "technical" }));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }

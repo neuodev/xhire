@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
@@ -304,7 +304,7 @@ function Footer<Id extends string>({
 		if (shown === undefined) return;
 		setBusy(true);
 		setFailed(false);
-		const result = await safeAsync(() => onUse(shown.id));
+		const result = await safe(() => onUse(shown.id));
 		setBusy(false);
 		if (result.errored()) return setFailed(true);
 		onUsed();

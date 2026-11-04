@@ -27,9 +27,12 @@ export function decodeCursor<Schema extends z.ZodType>(
 	schema: Schema,
 	cursor: string,
 ): z.infer<Schema> {
-	const decoded = safe(() => schema.parse(JSON.parse(atob(cursor))));
-	if (!decoded.succeeded()) throw new CursorError(`Not a cursor of this list: ${cursor}`);
-	return decoded.unwrap();
+	const refusal = `Not a cursor of this list: ${cursor}`;
+	const json = safe(() => JSON.parse(atob(cursor)));
+	if (json.errored()) throw new CursorError(refusal);
+	const keys = schema.safeParse(json.unwrap());
+	if (!keys.success) throw new CursorError(refusal);
+	return keys.data;
 }
 
 /**

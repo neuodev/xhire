@@ -1,7 +1,7 @@
 "use client";
 
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -260,7 +260,7 @@ function scheme(): Scheme {
  * error: the video simply stays paused, and its pause state keeps the controls in view.
  */
 async function play(element: HTMLVideoElement | null) {
-	if (element) await safePromise(element.play());
+	if (element) await safe(element.play());
 }
 
 function PlayIcon({ playing }: { playing: boolean }) {

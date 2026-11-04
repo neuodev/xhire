@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import type { VaultEnv, VaultWorkspace } from "@xhire/db/schemas";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -89,7 +89,7 @@ function AddForm({
 		defaults: NEW_ENTRY,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const added = await safePromise(addEntry({ env, form: values }));
+			const added = await safe(addEntry({ env, form: values }));
 			setBusy(false);
 			if (added.errored()) return setFailure(t("errors.failed"));
 			if (added.unwrap() === "taken")

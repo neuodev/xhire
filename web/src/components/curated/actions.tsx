@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import type { CuratedUsage } from "@xhire/db/schemas";
 import { EyeOff, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -48,7 +48,7 @@ export function PublishActions({
 	async function run(action: () => Promise<void>) {
 		setBusy(true);
 		setFailed(false);
-		const done = await safeAsync(action);
+		const done = await safe(action);
 		setBusy(false);
 		setFailed(done.errored());
 	}

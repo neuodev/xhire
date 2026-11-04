@@ -1,4 +1,4 @@
-import { type ApplicationId, type Stage, safeAsync } from "@xhire/common";
+import { type ApplicationId, type Stage, safe } from "@xhire/common";
 
 import { cancelCharge, holdCharge, settleCharge } from "@/workflows/application/activities";
 import { newTxId } from "@/workflows/ids";
@@ -27,7 +27,7 @@ export async function charged<T>({
 	work: () => Promise<T>;
 }): Promise<T> {
 	const charge = await holdCharge({ id: newTxId(), applicationId, stage });
-	const result = await safeAsync(work);
+	const result = await safe(work);
 	if (result.errored()) {
 		await cancelCharge(charge.id);
 		throw result.error();

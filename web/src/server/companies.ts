@@ -1,7 +1,7 @@
 import "server-only";
 
 import { clerkClient, type Organization, type OrganizationMembership } from "@clerk/nextjs/server";
-import { asOrgId, asUserId, type OrgId, safePromise, type UserId } from "@xhire/common";
+import { asOrgId, asUserId, type OrgId, safe, type UserId } from "@xhire/common";
 import { type Balance, models } from "@xhire/db/worker";
 
 import { type Billing, readBilling } from "@/server/billing";
@@ -124,7 +124,7 @@ export async function isCompany(orgId: OrgId): Promise<boolean> {
 async function findCompany(orgId: OrgId): Promise<Organization | null> {
 	const clerk = await clerkClient();
 	// Clerk answers an unknown id with a 404, thrown.
-	const found = await safePromise(clerk.organizations.getOrganization({ organizationId: orgId }));
+	const found = await safe(clerk.organizations.getOrganization({ organizationId: orgId }));
 	if (found.errored()) return null;
 	return found.unwrap();
 }

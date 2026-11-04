@@ -4,7 +4,7 @@ import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/com
 import {
 	type CallTask,
 	type InterviewProgress,
-	safePromise,
+	safe,
 	type VoiceOption,
 	type VoiceSetup,
 } from "@xhire/common";
@@ -95,7 +95,7 @@ export function Call({
 		joinedAt.current = Date.now();
 		const { localParticipant } = session.room;
 		tokens.arm();
-		const joined = await safePromise(
+		const joined = await safe(
 			Promise.all([
 				session.start({ tracks: {} }),
 				localParticipant.publishTrack(microphone),

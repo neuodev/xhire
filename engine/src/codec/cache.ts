@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { Redis } from "ioredis";
 
 /**
@@ -52,14 +52,14 @@ export function redisCache(url: string): PayloadCache {
 
 	return {
 		async get(key) {
-			const result = await safePromise(client.getBuffer(KEY_PREFIX + key));
+			const result = await safe(client.getBuffer(KEY_PREFIX + key));
 			if (result.succeeded()) return result.unwrap();
 			warn("read", result.error());
 			return null;
 		},
 		async set(key, bytes) {
 			if (bytes.byteLength > MAX_CACHED_BYTES) return;
-			const result = await safePromise(
+			const result = await safe(
 				client.set(KEY_PREFIX + key, Buffer.from(bytes), "EX", TTL_SECONDS),
 			);
 			if (result.errored()) warn("write", result.error());
@@ -67,7 +67,7 @@ export function redisCache(url: string): PayloadCache {
 		async close() {
 			// A client that never connected cannot QUIT; disconnecting drops it either way.
 			if (client.status === "wait") return client.disconnect();
-			const quit = await safePromise(client.quit());
+			const quit = await safe(client.quit());
 			if (quit.errored()) client.disconnect();
 		},
 	};

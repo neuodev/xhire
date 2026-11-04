@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -107,7 +107,7 @@ function useLibrary(open: boolean): Library {
 		if (!open) return;
 		let current = true;
 		setLibrary(null);
-		void safeAsync(listImages).then((listed) => {
+		void safe(listImages).then((listed) => {
 			if (!current) return;
 			setLibrary(listed.errored() ? "failed" : listed.unwrap());
 		});

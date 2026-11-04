@@ -22,7 +22,7 @@ import {
 	pricesFor,
 	STAGE_PRICES,
 	type Stage,
-	safePromise,
+	safe,
 } from "@xhire/common";
 import type {
 	Analysis,
@@ -942,7 +942,7 @@ describe("the application workflow", () => {
 
 		// The refusal ends the run, so the test waits for its end, failed as it is.
 		await run(activities, APPLIED, async (handle) => {
-			await safePromise(handle.result());
+			await safe(handle.result());
 		});
 
 		expect(kept).toHaveLength(1);

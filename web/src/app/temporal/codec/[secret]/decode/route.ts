@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import { decodePayloads, isCodecSecret, PayloadsJsonSchema } from "@/server/codec";
 
@@ -27,7 +27,7 @@ export function OPTIONS() {
 export async function POST(request: Request, { params }: { params: Promise<{ secret: string }> }) {
 	const { secret } = await params;
 	if (!(await isCodecSecret(secret))) return new Response(null, { status: 404, headers: CORS });
-	const json = await safePromise(request.json());
+	const json = await safe(request.json());
 	if (json.errored()) return badRequest();
 	const body = PayloadsJsonSchema.safeParse(json.unwrap());
 	if (!body.success) return badRequest();

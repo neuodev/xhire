@@ -23,7 +23,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import { readEnv, writeEnv } from "@/lib/env";
 import { pull } from "@/lib/pull";
@@ -113,7 +113,7 @@ async function pulled({
 	if (source === null || names.length === 0) return {};
 	const { url, token } = source;
 	const { workspace } = target;
-	const result = await safePromise(pull({ url, token, env: LOCAL, workspace, names }));
+	const result = await safe(pull({ url, token, env: LOCAL, workspace, names }));
 	if (result.errored()) {
 		console.error(`${target.file}: could not pull the vault: ${result.error().message}`);
 		return {};

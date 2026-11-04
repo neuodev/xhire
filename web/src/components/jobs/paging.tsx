@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
@@ -71,7 +71,7 @@ const STACKS: Record<RowLook, string> = {
 
 /** Waits for a page; a failure is logged, and the skeletons stay. */
 async function loadPage<Page>(loading: Promise<Page>, onLoad: (page: Page) => void) {
-	const page = await safePromise(loading);
+	const page = await safe(loading);
 	if (page.errored()) return console.error("could not load more jobs", page.error());
 	onLoad(page.unwrap());
 }

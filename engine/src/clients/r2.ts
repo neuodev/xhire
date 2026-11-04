@@ -8,7 +8,7 @@ import {
 	S3Client,
 	S3ServiceException,
 } from "@aws-sdk/client-s3";
-import { once, safeAsync } from "@xhire/common";
+import { once, safe } from "@xhire/common";
 
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
@@ -75,7 +75,7 @@ export async function downloadObject({
  */
 async function read(key: string) {
 	const { bucket } = config.r2();
-	const result = await safeAsync(() =>
+	const result = await safe(() =>
 		client().send(new GetObjectCommand({ Bucket: bucket, Key: key })),
 	);
 	if (result.errored()) {
@@ -99,7 +99,7 @@ export async function putObject({
 	contentType: string;
 }): Promise<void> {
 	const { bucket } = config.r2();
-	const result = await safeAsync(() =>
+	const result = await safe(() =>
 		client().send(
 			new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: contentType }),
 		),

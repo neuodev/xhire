@@ -31,12 +31,14 @@ export function useData<S extends z.ZodType>({
 	useEffect(() => {
 		function onData(payload: Uint8Array, _from?: unknown, _kind?: unknown, received?: string) {
 			if (received !== topic) return;
-			const read = safe(() => schema.parse(JSON.parse(decoder.decode(payload))));
-			if (read.errored()) {
-				console.error(`could not read a message on ${topic}`, read.error());
+			/** Not JSON, or JSON the schema refuses: either way logged and dropped. */
+			const json = safe(() => JSON.parse(decoder.decode(payload)));
+			const read = schema.safeParse(json.errored() ? null : json.unwrap());
+			if (json.errored() || !read.success) {
+				console.error(`could not read a message on ${topic}`, json.error() ?? read.error);
 				return;
 			}
-			deliver(read.unwrap());
+			deliver(read.data);
 		}
 		room.on(RoomEvent.DataReceived, onData);
 		return () => {

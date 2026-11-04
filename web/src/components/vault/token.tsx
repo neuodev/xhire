@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safePromise } from "@xhire/common";
+import { route, safe } from "@xhire/common";
 import { VAULT_ENVS, type VaultEnv, type VaultToken } from "@xhire/db/schemas";
 import { Ban, Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -118,7 +118,7 @@ function TokenForm({
 		defaults: newVaultToken(env),
 		onSubmit: async (values) => {
 			setBusy(true);
-			const made = await safePromise(createToken({ form: values }));
+			const made = await safe(createToken({ form: values }));
 			setBusy(false);
 			setFailed(made.errored());
 			if (made.errored()) return;
@@ -288,7 +288,7 @@ export function RevokeToken({ token }: { token: VaultToken }) {
 	async function revoke(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
-		const revoked = await safePromise(revokeToken({ id: token.id }));
+		const revoked = await safe(revokeToken({ id: token.id }));
 		setBusy(false);
 		setFailed(revoked.errored());
 		if (revoked.errored()) return;

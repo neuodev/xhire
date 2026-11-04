@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useEffect, useState } from "react";
 
 /**
@@ -17,7 +17,7 @@ export function useCopy(): { copied: boolean; copy(text: string): Promise<void> 
 	}, [copied]);
 
 	async function copy(text: string) {
-		const result = await safePromise(navigator.clipboard.writeText(text));
+		const result = await safe(navigator.clipboard.writeText(text));
 		if (result.succeeded()) setCopied(true);
 	}
 

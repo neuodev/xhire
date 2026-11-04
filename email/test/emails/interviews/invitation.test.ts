@@ -6,9 +6,7 @@ import { fill, MESSAGES } from "@/messages";
 import { renderEmail } from "@/render";
 
 /** Every language and interview, as `[locale, kind]`. */
-const CASES = LOCALES.flatMap((locale) =>
-	INTERVIEW_KINDS.map((kind) => [locale, kind] as const),
-);
+const CASES = LOCALES.flatMap((locale) => INTERVIEW_KINDS.map((kind) => [locale, kind] as const));
 
 describe("interview-invitation", () => {
 	it.each(CASES)(

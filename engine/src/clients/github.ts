@@ -1,7 +1,7 @@
 import { Octokit } from "@octokit/rest";
 import { ApplicationFailure } from "@temporalio/activity";
 import { github } from "@xhire/api";
-import { type AnyQuery, type Reads, safeAsync, type VariablesOf } from "@xhire/common";
+import { type AnyQuery, type Reads, safe, type VariablesOf } from "@xhire/common";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -51,7 +51,7 @@ export async function graphql<Q extends AnyQuery, S extends z.ZodType>(
 	variables: VariablesOf<Q>,
 	schema: S & Reads<S, Q>,
 ): Promise<z.output<S>> {
-	const result = await safeAsync(() =>
+	const result = await safe(() =>
 		octokit().request("POST /graphql", { query: query.print(), variables }),
 	);
 	if (result.errored()) throw rejected(result.error());
@@ -84,7 +84,7 @@ export async function rest<S extends z.ZodType>(
 	call: (github: Octokit) => Promise<{ data: unknown }>,
 	schema: S,
 ): Promise<z.output<S> | null> {
-	const result = await safeAsync(() => call(octokit()));
+	const result = await safe(() => call(octokit()));
 	if (result.errored()) {
 		const refused = github.refusal(result.error());
 		if (refused !== null && MISSING_STATUSES.has(refused.status)) return null;

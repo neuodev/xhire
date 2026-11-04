@@ -10,7 +10,7 @@ import {
 	type OrgId,
 	type RetryPolicy,
 	route,
-	safeRetry,
+	safe,
 	type UserId,
 } from "@xhire/common";
 import { models } from "@xhire/db/worker";
@@ -101,11 +101,11 @@ export async function listAccounts(): Promise<Account[]> {
 async function readAccounts(): Promise<Account[]> {
 	const clerk = await clerkClient();
 	const [users, memberships] = await Promise.all([
-		safeRetry(
+		safe(
 			() => clerk.users.getUserList({ limit: MAX_ACCOUNTS, orderBy: "-last_sign_in_at" }),
 			CLERK_RETRY,
 		).unwrap(),
-		safeRetry(
+		safe(
 			() => clerk.organizations.getInstanceOrganizationMembershipList({ limit: MAX_MEMBERSHIPS }),
 			CLERK_RETRY,
 		).unwrap(),

@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { type PostId, type RevisionId, safeAsync, safePromise } from "@xhire/common";
+import { type PostId, type RevisionId, safe } from "@xhire/common";
 import type { PostRevision } from "@xhire/db/schemas";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -116,10 +116,10 @@ function Versions({
 		 * Whatever was waiting saves first, so no save lands after the restore and undoes it; what
 		 * it saved, the restore then replaces, so whether it saved does not matter.
 		 */
-		await safeAsync(save);
+		await safe(save);
 
 		/** Restored on the server, which answers with the post as the editor now opens it. */
-		const restored = await safePromise(restoreRevision({ id: postId, revisionId }));
+		const restored = await safe(restoreRevision({ id: postId, revisionId }));
 		setRestoring(false);
 		if (restored.errored()) return setFailed(true);
 		onRestored(restored.unwrap());
@@ -170,7 +170,7 @@ function useVersions(postId: PostId): PostRevision[] | "loading" | "failed" {
 	 */
 	useEffect(() => {
 		let current = true;
-		void safePromise(listRevisions({ id: postId })).then((listed) => {
+		void safe(listRevisions({ id: postId })).then((listed) => {
 			if (!current) return;
 			setVersions(listed.errored() ? "failed" : listed.unwrap());
 		});

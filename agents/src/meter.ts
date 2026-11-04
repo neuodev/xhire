@@ -1,5 +1,5 @@
 import type { GenerateContentResponse, GenerateContentResponseUsageMetadata } from "@google/genai";
-import { safe, safeAsync, type Tokens } from "@xhire/common";
+import { safe, type Tokens } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -58,7 +58,7 @@ function readReportedCount(count: number | null | undefined): number {
  */
 function addLineTokens(tokens: Tokens | null, line: string): Tokens | null {
 	if (!line.startsWith("data: ")) return tokens;
-	const json = safe((): unknown => JSON.parse(line.slice("data: ".length)));
+	const json = safe(() => JSON.parse(line.slice("data: ".length)));
 	if (json.errored()) return tokens;
 	const event = UsageEventSchema.safeParse(json.unwrap());
 	if (!event.success) return tokens;
@@ -86,7 +86,7 @@ async function readUsage(
 ): Promise<void> {
 	const seen: { tokens: Tokens | null } = { tokens: null };
 	let partial = "";
-	await safeAsync(async () => {
+	await safe(async () => {
 		for await (const text of body.pipeThrough(new TextDecoderStream())) {
 			/** Every whole line so far; what follows the last newline waits for the rest of its line. */
 			const buffered = `${partial}${text}`;

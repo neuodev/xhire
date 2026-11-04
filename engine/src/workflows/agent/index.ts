@@ -1,5 +1,5 @@
 import { condition, log, makeContinueAsNewFunc, uuid4, workflowInfo } from "@temporalio/workflow";
-import { type EventId, safePromise } from "@xhire/common";
+import { type EventId, safe } from "@xhire/common";
 import type { AgentBlock, AgentEvent } from "@xhire/db/schemas";
 import { AGENT_CONFIRM_TOOLS, type AgentArgs } from "@xhire/workflows";
 
@@ -88,7 +88,7 @@ async function respond(args: AgentArgs, state: AgentState): Promise<void> {
 	await name(args, state);
 	for (let turn = 0; turn < MAX_TURNS; turn += 1) {
 		await keepMessages(args, state);
-		const asked = await safePromise(askAgent(args));
+		const asked = await safe(askAgent(args));
 		if (asked.errored()) {
 			log.error("The model could not answer", { error: asked.error().message });
 			return await keep(args, state, [{ kind: "error", reason: "failed" }]);
@@ -187,7 +187,7 @@ async function outcomeOf(
 	session: AgentArgs,
 	{ tool, input }: Extract<AgentBlock, { kind: "tool-call" }>,
 ): Promise<ToolOutcome> {
-	const ran = await safePromise(runAgentTool({ session, tool, input, id: uuid4() }));
+	const ran = await safe(runAgentTool({ session, tool, input, id: uuid4() }));
 	if (ran.errored()) {
 		const { message } = ran.error();
 		log.error("A tool failed", { tool, error: message });

@@ -2,7 +2,7 @@
 
 import { EditorView } from "@codemirror/view";
 import { useSessionContext } from "@livekit/components-react";
-import { CODE_TOPIC, HIGHLIGHT_TOPIC, HighlightSchema, safeAsync } from "@xhire/common";
+import { CODE_TOPIC, HIGHLIGHT_TOPIC, HighlightSchema, safe } from "@xhire/common";
 import { CodeSchema } from "@xhire/db/schemas";
 import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -108,7 +108,7 @@ function useCodeStream(autosave: Autosave, view: RefObject<EditorView | null>): 
 		() =>
 			autosave.subscribe((code) => {
 				view.current?.dispatch({ effects: snapshotted.of() });
-				void safeAsync(() =>
+				void safe(() =>
 					room.localParticipant.sendText(JSON.stringify(code), { topic: CODE_TOPIC }),
 				);
 			}),

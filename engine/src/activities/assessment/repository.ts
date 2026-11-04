@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import { git } from "@/assessment/git";
 import { openClone, type Repository } from "@/assessment/repository";
@@ -27,7 +27,7 @@ export async function withBundle<T>(
 	use: (repository: Repository) => Promise<T>,
 ): Promise<T | null> {
 	const folder = await mkdtemp(join(tmpdir(), "submission-"));
-	const result = await safePromise(cloneBundle({ key, folder, signal, use }));
+	const result = await safe(cloneBundle({ key, folder, signal, use }));
 	await rm(folder, { recursive: true, force: true });
 	return result.unwrap();
 }

@@ -1,13 +1,6 @@
 "use client";
 
-import {
-	type JobId,
-	matchRoute,
-	newSessionId,
-	route,
-	type SessionId,
-	safePromise,
-} from "@xhire/common";
+import { type JobId, matchRoute, newSessionId, route, type SessionId, safe } from "@xhire/common";
 import { Maximize2, Plus, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -362,7 +355,7 @@ function useDockedSession(shown: boolean): void {
 	useEffect(() => {
 		if (!waiting) return;
 		let cancelled = false;
-		void safePromise(latestAgentSession()).then((latest) => {
+		void safe(latestAgentSession()).then((latest) => {
 			if (cancelled) return;
 			const found = latest.succeeded() ? latest.unwrap() : null;
 			if (found === null) setDocked(fresh());

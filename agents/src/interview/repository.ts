@@ -15,7 +15,7 @@ import {
 	type RepositoryView,
 	RepositoryViewSchema,
 	readTarball,
-	safeAsync,
+	safe,
 	splitLines,
 	storage,
 } from "@xhire/common";
@@ -314,7 +314,7 @@ export function watchEditor({
 	const moves: EditorMove[] = [];
 	let latest: RepositoryView | null = null;
 	room.registerTextStreamHandler(EDITOR_TOPIC, async (reader) => {
-		const read = await safeAsync(async () =>
+		const read = await safe(async () =>
 			RepositoryViewSchema.parse(JSON.parse(await reader.readAll())),
 		);
 		if (read.errored()) return;

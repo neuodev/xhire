@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocalParticipant } from "@livekit/components-react";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
@@ -55,12 +55,12 @@ function Cover({ left }: { left: number }) {
 	}, []);
 	useEffect(() => {
 		if (problem === null) return;
-		return watch(problem, () => void safePromise(localParticipant.setCameraEnabled(true)));
+		return watch(problem, () => void safe(localParticipant.setCameraEnabled(true)));
 	}, [problem, localParticipant]);
 
 	async function turnOn() {
 		setTurning(true);
-		const turned = await safePromise(localParticipant.setCameraEnabled(true));
+		const turned = await safe(localParticipant.setCameraEnabled(true));
 		setTurning(false);
 		if (turned.errored()) setProblem(await diagnose({ error: turned.error(), elapsed: 0 }));
 	}

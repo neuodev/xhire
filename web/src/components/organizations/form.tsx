@@ -3,7 +3,7 @@
 /** The onboarding form a recruiter sets up their company with. */
 
 import { useClerk } from "@clerk/nextjs";
-import { route, safeAsync } from "@xhire/common";
+import { route, safe } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -54,7 +54,7 @@ export function OrganizationForm() {
 		defaults: NEW_ORGANIZATION,
 		onSubmit: async (values) => {
 			setBusy(true);
-			const created = await safeAsync(async () => {
+			const created = await safe(async () => {
 				const organization = await createOrganization(values);
 				await setActive({ organization });
 			});

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ApplicationId, type RepositoryFile, route, safePromise } from "@xhire/common";
+import { type ApplicationId, type RepositoryFile, route, safe } from "@xhire/common";
 import { useCallback, useEffect, useState } from "react";
 
 import { downloadRepository } from "@/repository/download";
@@ -30,7 +30,7 @@ export function useRepositoryDownload(applicationId: ApplicationId): {
 	useEffect(() => {
 		let current = true;
 		const url = route("cTechnicalHead", { id: applicationId });
-		void safePromise(downloadRepository(url)).then((result) => {
+		void safe(downloadRepository(url)).then((result) => {
 			if (!current) return;
 			if (result.errored()) return setDownload({ kind: "failed" });
 			setDownload({ kind: "ready", files: result.unwrap() });

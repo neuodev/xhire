@@ -1,5 +1,5 @@
 import { log } from "@temporalio/workflow";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import type { InterviewWithProgress } from "@xhire/db/schemas";
 import type { InterviewReminderType } from "@xhire/email";
 
@@ -50,7 +50,7 @@ export async function probeInterview(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
 	if (interview === null || !isLiveInterview(interview)) throw new Error("No interview to probe");
 	state.record("interview-look-began", {});
-	const looked = await safePromise(lookAtInterview(state, interview));
+	const looked = await safe(lookAtInterview(state, interview));
 	if (!looked.errored()) return;
 
 	/** Nothing was learned, so all that changes is when to look next. */
@@ -104,7 +104,7 @@ async function readRoom({
 	now,
 }: Pick<DecisionContext, "interview" | "row" | "now">): Promise<Room> {
 	if (row.endReason !== null || row.status === "dormant") return { status: "empty" };
-	const room = await safePromise(readInterviewRoom(interview.id));
+	const room = await safe(readInterviewRoom(interview.id));
 	if (room.errored()) return { status: "unknown", since: interview.unknownSince ?? now };
 	return room.unwrap();
 }
@@ -181,7 +181,7 @@ async function carryOut(decision: Decision, context: DecisionContext): Promise<v
  * application, and the next one due tries again.
  */
 async function emailReminder(type: InterviewReminderType, context: DecisionContext): Promise<void> {
-	const sent = await safePromise(
+	const sent = await safe(
 		sendInterviewReminder({
 			applicationId: context.state.applicationId,
 			kind: context.row.kind,

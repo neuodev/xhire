@@ -6,7 +6,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { once, type RetryPolicy, safeAsync, safeRetry, storage } from "@xhire/common";
+import { once, type RetryPolicy, safe, storage } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
@@ -105,10 +105,10 @@ export function record(ctx: JobContext, folder: string): void {
 
 	/** Wakes Egress, then starts one recording, keeping its id, or logs why it could not. */
 	async function start(what: string, request: () => Promise<EgressInfo>): Promise<void> {
-		const result = await safeAsync(async () => {
+		const result = await safe(async () => {
 			await wake(room);
 			// fail, fail, succeed → its answer, after two waits; the last failure is the one thrown.
-			return safeRetry(request, START_RETRY).unwrap();
+			return safe(request, START_RETRY).unwrap();
 		});
 		if (result.succeeded()) started.add(result.unwrap().egressId);
 		else log().error({ err: result.error(), room }, `could not record ${what}`);
@@ -140,6 +140,6 @@ export function record(ctx: JobContext, folder: string): void {
 
 	// A camera's recording ends with its track, so stopping it again fails; that is expected.
 	ctx.addShutdownCallback(async () => {
-		await Promise.all([...started].map((id) => safeAsync(() => egress().stopEgress(id))));
+		await Promise.all([...started].map((id) => safe(() => egress().stopEgress(id))));
 	});
 }
