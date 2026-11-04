@@ -66,6 +66,7 @@ export class Dev {
 	 *                           and notes go with them)
 	 *   assessment_submissions  the assessment's assignment and submission
 	 *   assessment_evaluations  what evaluating the submission found
+	 *   stage_scores            every score but analysis's
 	 *   model_usage             every request but screening's (phase "screening"): the
 	 *                           interviews' plans, their calls' speech-to-text, Claude and voice,
 	 *                           and the assessment's evaluation
@@ -78,6 +79,7 @@ export class Dev {
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "!=", "analysis"),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "!=", "screening"),
 			db
 				.deleteFrom("transactions")
@@ -100,6 +102,7 @@ export class Dev {
 	 *   interview_notes         the screening interview's, deleted
 	 *   assessment_submissions  deleted, as the assessment followed the interview
 	 *   assessment_evaluations  deleted
+	 *   stage_scores            every score but analysis's, deleted
 	 *   model_usage             every request but screening's and the screening interview's plan's:
 	 *                           its calls', the technical interview's and the assessment's
 	 *   transactions            the screening interview's charge held again (pending, unresolved);
@@ -162,6 +165,7 @@ export class Dev {
 				.where("id", "=", interview.id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "!=", "analysis"),
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
@@ -208,6 +212,7 @@ export class Dev {
 	 *   interviews              the technical one (its code and snapshots go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
+	 *   stage_scores            its score
 	 *   model_usage             what evaluating it cost (phase "assessment")
 	 *   transactions            the assessment's and the technical interview's charges, whose
 	 *                           credit is free again
@@ -218,6 +223,10 @@ export class Dev {
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db
+				.deleteFrom("stageScores")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "assessment"),
 			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "=", "assessment"),
 			db
 				.deleteFrom("transactions")

@@ -332,6 +332,57 @@ async function rowsOf(applicationId: ApplicationId) {
 	};
 }
 
+describe("what a rewind does to the scores", () => {
+	/** An application scored at analysis and at the assessment. */
+	async function scored(): Promise<Applied> {
+		const applied = await application();
+		const score = {
+			applicationId: applied.applicationId,
+			version: 1,
+			score: 50,
+			confidence: 1,
+			parts: [],
+			flags: [],
+			createdAt: 1,
+		};
+		await scores.save({ ...score, stage: "analysis" });
+		await scores.save({ ...score, stage: "assessment" });
+		return applied;
+	}
+
+	it("deletes the assessment's and keeps analysis's, going back to before the screening interview", async () => {
+		const { applicationId } = await scored();
+
+		await dev.rewindPreScreeningInterview(applicationId);
+
+		expect(await scores.get(applicationId, "analysis")).not.toBeNull();
+		expect(await scores.get(applicationId, "assessment")).toBeNull();
+	});
+
+	it("deletes the assessment's and keeps analysis's, going back to the invitation", async () => {
+		const applied = await scored();
+		await granted(applied);
+		await interviewed(applied);
+
+		await dev.rewindPostScreeningInterviewInvitation({
+			applicationId: applied.applicationId,
+			now: 1,
+		});
+
+		expect(await scores.get(applied.applicationId, "analysis")).not.toBeNull();
+		expect(await scores.get(applied.applicationId, "assessment")).toBeNull();
+	});
+
+	it("deletes the assessment's and keeps analysis's, going back to the assessment", async () => {
+		const { applicationId } = await scored();
+
+		await dev.rewindToAssessment(applicationId);
+
+		expect(await scores.get(applicationId, "analysis")).not.toBeNull();
+		expect(await scores.get(applicationId, "assessment")).toBeNull();
+	});
+});
+
 describe("Dev.rewindToCandidateAnalysis", () => {
 	it("deletes the application's score, so a flag does not outlive the rewind", async () => {
 		const { applicationId } = await application();
