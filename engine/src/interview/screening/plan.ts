@@ -5,11 +5,8 @@ import {
 	type FailedCheck,
 	failedChecks,
 	type InterviewId,
-	type InterviewQuestionId,
-	type Model,
 	QUESTION_PRIORITIES,
 	SCREENING_MINUTES,
-	type SectionId,
 	storage,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
@@ -22,7 +19,8 @@ import {
 	FIXED_MUST_MINUTES,
 	FIXED_SECTIONS,
 	FIXED_TOPICS_TEXT,
-} from "@/interview/fixed";
+} from "@/interview/screening/fixed";
+import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
 
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
@@ -48,9 +46,6 @@ import {
  */
 export const PLAN_VERSION = 2;
 
-/** The model that writes the plan. */
-export const PLAN_MODEL: Model = "claude-sonnet-5-5";
-
 /**
  * Where an interview's plan is kept in the bucket, for the agent to read during the call:
  *   planKey("0b6f…", "7c1e…") → interviews/0b6f…/7c1e…/plan.json
@@ -74,9 +69,6 @@ export const MUST_MINUTES = SCREENING_MINUTES - GREETING_AND_CLOSING_MINUTES;
  * 13 − 7 = 6.
  */
 export const PLAN_MUST_MINUTES = MUST_MINUTES - FIXED_MUST_MINUTES;
-
-/** The most minutes one question may take, so no question eats the call: 5 of 13. */
-export const MAX_QUESTION_MINUTES = 5;
 
 /** One question: grounded in this candidate, and how to dig into its answer. */
 const QuestionSchema = z.strictObject({
@@ -113,6 +105,7 @@ const QuestionSchema = z.strictObject({
 		),
 });
 
+/** See QuestionSchema. */
 export type PlanQuestion = z.infer<typeof QuestionSchema>;
 
 /**
@@ -162,6 +155,7 @@ const MustMinutesSchema = z
 /** The sections Sonnet plans, in the order the call holds them. */
 export const PLANNED_SECTIONS = SectionsSchema.keyof().options;
 
+/** One of the sections Sonnet plans. */
 export type PlannedSection = (typeof PLANNED_SECTIONS)[number];
 
 /** The section the interview always opens with. */
@@ -170,6 +164,10 @@ const FIRST_SECTION: PlannedSection = "resume-walkthrough";
 /** What makes a claim worth checking: the analysis's flags, and what reading finds. */
 const CONCERNS = ["conflict", "gap", "job-hopping", "experience-mismatch", "unsupported"] as const;
 
+/**
+ * The plan, whose fields Sonnet fills in this order: the job and the candidate in its own words, the
+ * evidence, the must minutes, the sections, then its own checks.
+ */
 export const PlanSchema = z.strictObject({
 	jobInMyOwnWords: z
 		.string()
@@ -259,6 +257,7 @@ export const PlanSchema = z.strictObject({
 	}),
 });
 
+/** See PlanSchema. */
 export type Plan = z.infer<typeof PlanSchema>;
 
 /** What Sonnet is asked again with, when this plan broke a rule (`review`; interview/attempts.ts). */
@@ -282,6 +281,7 @@ export const StoredPlanSchema = z.strictObject({
 	plan: PlanSchema,
 });
 
+/** See StoredPlanSchema. */
 export type StoredPlan = z.infer<typeof StoredPlanSchema>;
 
 /**
@@ -297,14 +297,21 @@ export function review(plan: Plan): FailedCheck[] {
 
 /** The rules our code measures, as checks, so they read as the model's do. */
 function measured(plan: Plan): Record<string, Check> {
+	/** Every question Sonnet planned, in order. */
 	const sections = PLANNED_SECTIONS.map((name) => ({ name, ...plan.sections[name] }));
 	const questions = sections.flatMap(({ questions }) => questions);
+
+	/** What the must questions take: 3 + 2 + 1 = 6. */
 	const mustMinutes = questions
 		.filter(({ priority }) => priority === "must")
 		.reduce((sum, { minutes }) => sum + minutes, 0);
+
+	/** The questions outside 1 to 5 minutes. */
 	const outOfRange = questions.filter(
 		({ minutes }) => minutes < 1 || minutes > MAX_QUESTION_MINUTES,
 	);
+
+	/** The question the call opens with. */
 	const opening = plan.sections[FIRST_SECTION].questions.at(0);
 	return {
 		"must-minutes": {
@@ -329,6 +336,7 @@ function measured(plan: Plan): Record<string, Check> {
  *   → [resume-walkthrough, technical-skills, ai-in-daily-work, culture-fit, past-situations]
  */
 export function callPlan(plan: Plan): CallSection[] {
+	/** Sonnet's sections, keeping only what the agent holds the call by. */
 	const planned = PLANNED_SECTIONS.map((name) => ({
 		name,
 		questions: plan.sections[name].questions.map(
@@ -343,9 +351,6 @@ export function callPlan(plan: Plan): CallSection[] {
 	}));
 	return [...planned, ...FIXED_SECTIONS];
 }
-
-/** What names a call's rows: the workflow's own, which replay the same (workflows/ids.ts). */
-export type CallIds = { section: () => SectionId; question: () => InterviewQuestionId };
 
 /**
  * The call's sections and questions as D1 keeps them (interview_sections, interview_questions),

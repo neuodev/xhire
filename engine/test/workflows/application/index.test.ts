@@ -53,7 +53,7 @@ import {
 	PLAN_VERSION,
 	type PlanAnswer,
 	type StoredPlan,
-} from "@/interview/plan";
+} from "@/interview/screening/plan";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
@@ -163,7 +163,7 @@ const SOURCES = 3;
 
 /** The report saved for one source. */
 function report(saved: readonly Screening[], source: Screening["source"]) {
-	return saved.find((screening) => screening.source === source)?.report;
+	return saved.find((analysis) => analysis.source === source)?.report;
 }
 
 /**
@@ -418,8 +418,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		readGithubRepository: async () => code(),
 		judgeGithubRepository: async ({ prompt }) =>
 			judged(repositoryAnswers, prompt, TOKENS.repository),
-		saveScreening: async (screening) => {
-			saved.push(screening);
+		saveScreening: async (analysis) => {
+			saved.push(analysis);
 		},
 		saveScore: async () => {},
 		recordUsage: async (requests) => {
@@ -1164,35 +1164,35 @@ function interviewCalls(calls: readonly string[]): string[] {
 
 describe("the screening interview", () => {
 	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
-		const { activities, charges, interviews, invited } = stub({
+		const stubbed = stub({
 			sendScreeningInvitation: async () => {
 				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
 			},
 		});
 
-		await run(activities, APPLIED, async (handle) => {
-			await invited;
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
 			expect(await idle(handle)).toBe(true);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
 		});
 
-		expect(interviews.saved).toHaveLength(1);
-		expect(charges.cancelled).toEqual([]);
+		expect(stubbed.interviews.saved).toHaveLength(1);
+		expect(stubbed.charges.cancelled).toEqual([]);
 	});
 
 	it("emails nobody when no plan could be written", async () => {
-		const { activities, interviews } = stub({
+		const stubbed = stub({
 			askForPlan: async () => {
 				throw ApplicationFailure.nonRetryable("Refused", "PlanRefused");
 			},
 		});
 
-		await run(activities, APPLIED, async (handle) => {
+		await run(stubbed.activities, APPLIED, async (handle) => {
 			await idle(handle);
 		});
 
-		expect(interviews.saved).toEqual([]);
-		expect(interviews.emailed).toEqual([]);
+		expect(stubbed.interviews.saved).toEqual([]);
+		expect(stubbed.interviews.emailed).toEqual([]);
 	});
 
 	it("invites every analyzed candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {

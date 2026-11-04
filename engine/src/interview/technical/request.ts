@@ -2,8 +2,7 @@ import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages
 
 import { answerOf, type ClaudeRequest, outputFormat } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
-import { PLAN_MODEL } from "@/interview/plan";
-import { revision } from "@/interview/prompt";
+import { PLAN_MODEL, revision } from "@/interview/shared";
 import {
 	type Feedback,
 	findBrokenRules,
@@ -41,6 +40,7 @@ export const PLAN_FORMAT = outputFormat(PlanSchema);
  *   again:  user: <sources>, assistant: <last plan>, user: <rules>
  */
 function buildConversation(message: string, feedback: Feedback): MessageParam[] {
+	/** Cached up to here, the bulk of the input. */
 	const sources: MessageParam = {
 		role: "user",
 		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
@@ -66,6 +66,10 @@ export function buildPlanRequest(message: string, feedback: Feedback): ClaudeReq
 
 /** The plan in Sonnet's answer, the rules it breaks against the files it read, and its tokens. */
 export function readPlanAnswer(message: Message, files: readonly FileText[]): PlanAnswer {
-	const { answer: plan, tokens } = answerOf(message, PlanSchema);
-	return { plan, failed: findBrokenRules(plan, files), tokens };
+	const answered = answerOf(message, PlanSchema);
+	return {
+		plan: answered.answer,
+		failed: findBrokenRules(answered.answer, files),
+		tokens: answered.tokens,
+	};
 }

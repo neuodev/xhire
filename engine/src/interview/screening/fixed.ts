@@ -19,6 +19,7 @@ export const CallQuestionSchema = z.strictObject({
 	priority: z.enum(QUESTION_PRIORITIES),
 });
 
+/** See CallQuestionSchema. */
 export type CallQuestion = z.infer<typeof CallQuestionSchema>;
 
 /** A section of the call: its name, and its questions in order. */
@@ -27,8 +28,10 @@ export const CallSectionSchema = z.strictObject({
 	questions: z.array(CallQuestionSchema),
 });
 
+/** See CallSectionSchema. */
 export type CallSection = z.infer<typeof CallSectionSchema>;
 
+/** Our own sections, in the order the call holds them, after Sonnet's. */
 export const FIXED_SECTIONS: CallSection[] = [
 	{
 		name: "culture-fit",

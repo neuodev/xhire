@@ -6,7 +6,7 @@ import { buildJobValues, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * What Sonnet reads to write the assessment review's plan (plan.ts). Asked again after a plan that
- * broke a rule, it reads the screening plan's `revision` (interview/prompt.ts), whose words fit both.
+ * broke a rule, it reads `revision` (interview/shared.ts), whose words fit both plans.
  *
  * - `instructions`, the system prompt: the same for every candidate, so it is cached. The questions
  *   themselves live in the plan's schema, field by field (ARQ).

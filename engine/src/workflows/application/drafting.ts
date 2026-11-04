@@ -3,7 +3,7 @@ import { type InterviewId, type RequestMode, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
-import { PLAN_MODEL } from "@/interview/plan";
+import { PLAN_MODEL } from "@/interview/shared";
 import { promptKey, requestKey } from "@/screening/prompts";
 import type { Spent } from "@/screening/screened";
 import { recordUsage } from "@/workflows/application/activities";
@@ -38,21 +38,36 @@ const NO_PLAN = new Set([
  * interview's own way to ask for its plan and to collect a batched answer.
  */
 export type Drafting<P> = {
+	/** The application the plan is for. */
 	applicant: Applicant;
+	/** The interview the plan is for. */
 	interviewId: InterviewId;
+	/** The text Sonnet reads. */
 	message: string;
+	/** The key that text is kept under: prompts/…/plan.txt. */
 	prompt: string;
+	/** Asks for the interview's own plan. */
 	askForPlan: (args: {
+		/** Names the request in its batch. */
 		interviewId: InterviewId;
+		/** The text Sonnet reads. */
 		message: string;
+		/** The last plan and the rules it broke; null the first time. */
 		feedback: Feedback<P>;
+		/** Where the whole request is kept. */
 		requestKey: string;
 	}) => Promise<Asked<P>>;
+	/** Collects a batched answer. */
 	collectPlan: (batchId: string) => Promise<PlanAnswer<P>>;
 };
 
 /** Sonnet's answer, and how its request was sent, which prices it. */
-type Answered<P> = { answer: PlanAnswer<P>; mode: RequestMode };
+type Answered<P> = {
+	/** What Sonnet answered, read. */
+	answer: PlanAnswer<P>;
+	/** Direct or batch. */
+	mode: RequestMode;
+};
 
 /**
  * One attempt at the plan, then what follows it (interview/attempts.ts, `chooseNextStep`): keep it,
@@ -65,8 +80,17 @@ type Answered<P> = { answer: PlanAnswer<P>; mode: RequestMode };
  */
 export async function draftPlan<P>(
 	drafting: Drafting<P>,
-	{ attempt, feedback }: { attempt: number; feedback: Feedback<P> },
+	{
+		attempt,
+		feedback,
+	}: {
+		/** Which attempt this is, from 1. */
+		attempt: number;
+		/** The last plan and the rules it broke; null the first time. */
+		feedback: Feedback<P>;
+	},
 ): Promise<P | null> {
+	/** Claude giving no plan ends it here; any other failure is the run's. */
 	const asked = await safeAsync(() => askSonnet(drafting, { attempt, feedback }));
 	if (asked.errored()) {
 		const error = asked.error();
@@ -75,10 +99,13 @@ export async function draftPlan<P>(
 		log.warn("Claude gave no plan", { attempt, error: error.cause?.message });
 		return null;
 	}
+
+	/** Every answer's cost is recorded, kept or not. */
 	const answered = asked.unwrap();
 	if (answered !== null) await recordPlanUsage(drafting, answered);
 	const answer = answered === null ? null : answered.answer;
 
+	/** Keep it, give up, or ask again with what it broke. */
 	const next = chooseNextStep({ attempt, feedback, answer });
 	if (next.kind === "keep") return next.plan;
 	if (next.kind === "give-up") {
@@ -97,12 +124,25 @@ export async function draftPlan<P>(
  */
 async function askSonnet<P>(
 	{ applicant, interviewId, message, askForPlan, collectPlan }: Drafting<P>,
-	{ attempt, feedback }: { attempt: number; feedback: Feedback<P> },
+	{
+		attempt,
+		feedback,
+	}: {
+		/** Which attempt this is, from 1. */
+		attempt: number;
+		/** The last plan and the rules it broke; null the first time. */
+		feedback: Feedback<P>;
+	},
 ): Promise<Answered<P> | null> {
+	/** The attempt's own key: attempt 2 → plan-attempt-2.request.json. */
 	const name = `plan-attempt-${attempt}`;
 	const kept = requestKey(promptKey(applicant.applicationId, "interviews", interviewId, name));
+
+	/** Answered at once in development. */
 	const asked = await askForPlan({ interviewId, message, feedback, requestKey: kept });
 	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
+
+	/** Batched in production: an unanswered batch is worth asking again, unlike other failures. */
 	const collected = await safeAsync(() => collectPlan(asked.batchId));
 	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
 	const error = collected.error();
@@ -126,8 +166,7 @@ async function recordPlanUsage<P>(
 function isNoPlan(error: Error): error is ActivityFailure {
 	if (!(error instanceof ActivityFailure)) return false;
 	if (!(error.cause instanceof ApplicationFailure)) return false;
-	const { type } = error.cause;
-	return typeof type === "string" && NO_PLAN.has(type);
+	return typeof error.cause.type === "string" && NO_PLAN.has(error.cause.type);
 }
 
 /** Whether an activity failed with BatchRequestUnanswered. */

@@ -14,7 +14,7 @@ import {
 	UsageIdSchema,
 } from "@xhire/common";
 
-import type { CallIds } from "@/interview/plan";
+import type { CallIds } from "@/interview/shared";
 
 /**
  * New ids for a workflow to make, from its own uuid4, which replays the same, so a retried activity

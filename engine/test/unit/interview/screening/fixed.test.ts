@@ -6,7 +6,7 @@ import {
 	FIXED_SECTIONS,
 	FIXED_TOPICS,
 	FIXED_TOPICS_TEXT,
-} from "@/interview/fixed";
+} from "@/interview/screening/fixed";
 
 describe("FIXED_SECTIONS", () => {
 	it("are culture fit's two questions and the three past situations, each a valid section", () => {
