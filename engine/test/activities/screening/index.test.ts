@@ -1,17 +1,17 @@
 import { application, memoryDb } from "@test/db";
-import { models, type Screening } from "@xhire/db/node";
+import { type Analysis, models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { saveScreening } from "@/activities/screening";
+import { saveAnalysis } from "@/activities/screening";
 
 beforeAll(() => {
 	memoryDb();
 });
 
-describe("saveScreening", () => {
-	it("saves what screening found, readable back through the models", async () => {
+describe("saveAnalysis", () => {
+	it("saves what analysis found, readable back through the models", async () => {
 		const applicationId = await application({ linkedin: null });
-		const screening: Screening = {
+		const analysis: Analysis = {
 			applicationId,
 			source: "cv",
 			version: 1,
@@ -23,8 +23,8 @@ describe("saveScreening", () => {
 			},
 		};
 
-		await saveScreening(screening);
+		await saveAnalysis(analysis);
 
-		expect(await models.screenings.get(applicationId, "cv")).toEqual(screening);
+		expect(await models.analyses.ofApplication(applicationId)).toEqual([analysis]);
 	});
 });

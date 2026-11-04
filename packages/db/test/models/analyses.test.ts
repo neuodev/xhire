@@ -3,18 +3,21 @@ import { candidate, job } from "@test/seed";
 import type { ApplicationId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
+import { Analyses } from "@/models/analyses";
 import { Applications } from "@/models/applications";
-import { Screenings } from "@/models/screenings";
 import {
+	type Analysis,
+	AnalysisSchema,
 	type CvReport,
 	type GithubReport,
 	type LinkedinReport,
-	type Screening,
-	ScreeningSchema,
-} from "@/schemas/screenings";
+} from "@/schemas/analyses";
 
+/** The model under test. */
+const analyses = new Analyses();
+
+/** What makes the applications analysed. */
 const applications = new Applications();
-const screenings = new Screenings();
 
 /** A LinkedIn read, with one recommendation, a gap our code measured, and Clef's answers. */
 const linkedin: LinkedinReport = {
@@ -107,7 +110,7 @@ const github: GithubReport = {
 	},
 };
 
-/** A fresh application to screen. */
+/** A fresh application to analyse. */
 async function application(): Promise<ApplicationId> {
 	const { userId, cv } = await candidate();
 	const open = await job(newOrgId());
@@ -117,27 +120,26 @@ async function application(): Promise<ApplicationId> {
 	return applied.id;
 }
 
-function linkedinScreening(applicationId: ApplicationId): Screening {
+function buildLinkedinAnalysis(applicationId: ApplicationId): Analysis {
 	return { applicationId, source: "linkedin", version: 2, report: linkedin, createdAt: 1 };
 }
 
-describe("Screenings", () => {
-	it("saves what screening each source found, and reads it back", async () => {
+describe("Analyses", () => {
+	it("saves what analysing each source found, and reads them back in one go", async () => {
 		const applicationId = await application();
-		const read: Screening = { applicationId, source: "cv", version: 1, report: cv, createdAt: 1 };
+		const read: Analysis = { applicationId, source: "cv", version: 1, report: cv, createdAt: 1 };
 
-		await screenings.save(linkedinScreening(applicationId));
-		await screenings.save(read);
+		await analyses.save(buildLinkedinAnalysis(applicationId));
+		await analyses.save(read);
 
-		expect(await screenings.get(applicationId, "linkedin")).toEqual(
-			linkedinScreening(applicationId),
-		);
-		expect(await screenings.get(applicationId, "cv")).toEqual(read);
+		const found = await analyses.ofApplication(applicationId);
+		expect(found).toHaveLength(2);
+		expect(found).toEqual(expect.arrayContaining([buildLinkedinAnalysis(applicationId), read]));
 	});
 
 	it("saves a GitHub's report, and one with nothing read", async () => {
 		const applicationId = await application();
-		const read: Screening = {
+		const read: Analysis = {
 			applicationId,
 			source: "github",
 			version: 1,
@@ -145,10 +147,10 @@ describe("Screenings", () => {
 			createdAt: 1,
 		};
 
-		await screenings.save(read);
-		expect(await screenings.get(applicationId, "github")).toEqual(read);
+		await analyses.save(read);
+		expect(await analyses.ofApplication(applicationId)).toEqual([read]);
 
-		const silent: Screening = {
+		const silent: Analysis = {
 			...read,
 			report: {
 				silence: "no-github",
@@ -158,43 +160,47 @@ describe("Screenings", () => {
 				openSource: null,
 			},
 		};
-		await screenings.save(silent);
-		expect(await screenings.get(applicationId, "github")).toEqual(silent);
+		await analyses.save(silent);
+		expect(await analyses.ofApplication(applicationId)).toEqual([silent]);
 	});
 
-	it("replaces an earlier screening of the same source", async () => {
+	it("replaces an earlier analysis of the same source", async () => {
 		const applicationId = await application();
-		await screenings.save(linkedinScreening(applicationId));
+		await analyses.save(buildLinkedinAnalysis(applicationId));
 
-		const again: Screening = {
+		const again: Analysis = {
 			applicationId,
 			source: "linkedin",
 			version: 3,
 			report: { ...linkedin, silence: "unreadable", answers: {}, prompt: null },
 			createdAt: 2,
 		};
-		await screenings.save(again);
+		await analyses.save(again);
 
-		expect(await screenings.get(applicationId, "linkedin")).toEqual(again);
+		expect(await analyses.ofApplication(applicationId)).toEqual([again]);
 	});
 
-	it("returns null for a source not screened yet", async () => {
+	it("finds nothing before analysis ran, nor another application's", async () => {
 		const applicationId = await application();
+		await analyses.save(buildLinkedinAnalysis(await application()));
 
-		expect(await screenings.get(applicationId, "cv")).toBeNull();
+		expect(await analyses.ofApplication(applicationId)).toEqual([]);
 	});
 
 	it("refuses a report in another source's shape", async () => {
 		const applicationId = await application();
-		const crossed = { ...linkedinScreening(applicationId), source: "cv" };
+		const crossed = { ...buildLinkedinAnalysis(applicationId), source: "cv" };
 
-		expect(ScreeningSchema.safeParse(crossed).success).toBe(false);
+		expect(AnalysisSchema.safeParse(crossed).success).toBe(false);
 	});
 
 	it("refuses a prompt that is not a key under prompts/: the text itself, say", async () => {
 		const applicationId = await application();
-		const text = { ...linkedinScreening(applicationId), report: { ...linkedin, prompt: "# Job" } };
+		const text = {
+			...buildLinkedinAnalysis(applicationId),
+			report: { ...linkedin, prompt: "# Job" },
+		};
 
-		expect(ScreeningSchema.safeParse(text).success).toBe(false);
+		expect(AnalysisSchema.safeParse(text).success).toBe(false);
 	});
 });

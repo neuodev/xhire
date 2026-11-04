@@ -15,7 +15,7 @@ import {
 	review,
 	type StoredPlan,
 } from "@/interview/screening/plan";
-import { instructions, type Screened, sources } from "@/interview/screening/prompt";
+import { type Analyzed, instructions, sources } from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
 import { schemaKey } from "@/screening/prompts";
 
@@ -77,15 +77,14 @@ export async function readPlanSources({
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): Promise<string> {
-	/** What each source's screening found, whichever of them ran. */
-	const [cv, linkedin, github] = await Promise.all([
-		models.screenings.get(applicant.applicationId, "cv"),
-		models.screenings.get(applicant.applicationId, "linkedin"),
-		models.screenings.get(applicant.applicationId, "github"),
-	]);
+	/** What analysis found, in one query, each report then found under its own source. */
+	const analyses = await models.analyses.ofApplication(applicant.applicationId);
+	const cv = analyses.find(({ source }) => source === "cv");
+	const linkedin = analyses.find(({ source }) => source === "linkedin");
+	const github = analyses.find(({ source }) => source === "github");
 
 	/** Each report under its own source, or null when that source has none. */
-	const screened: Screened = {
+	const analyzed: Analyzed = {
 		cv: cv?.source === "cv" ? cv.report : null,
 		linkedin: linkedin?.source === "linkedin" ? linkedin.report : null,
 		github: github?.source === "github" ? github.report : null,
@@ -94,15 +93,15 @@ export async function readPlanSources({
 	/** The texts themselves, from the bucket: the CV's by its key, the others by their reports'. */
 	const [cvText, linkedinText, githubText] = await Promise.all([
 		readCvText(applicant.cv),
-		readText(screened.linkedin?.prompt),
-		readText(screened.github?.pick?.prompt),
+		readText(analyzed.linkedin?.prompt),
+		readText(analyzed.github?.pick?.prompt),
 	]);
 	return sources({
 		brief: applicant.brief,
 		cv: cvText,
 		linkedin: linkedinText,
 		github: githubText,
-		screened,
+		analyzed,
 		now,
 	});
 }

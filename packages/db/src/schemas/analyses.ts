@@ -1,8 +1,13 @@
 import { ApplicationIdSchema } from "@xhire/common";
 import { z } from "zod";
 
-/** The sources screening reads, each reported on by its own algorithm in the engine. */
-export const SCREENING_SOURCES = ["linkedin", "cv", "github"] as const;
+/**
+ * What candidate analysis finds (the analyses table): one report per source it reads, and the parts
+ * they share with the assessment's evaluation.
+ */
+
+/** The sources analysis reads, each reported on by its own algorithm in the engine. */
+export const ANALYSIS_SOURCES = ["linkedin", "cv", "github"] as const;
 
 /**
  * What Clef answered to one question: each option's probability, summing to 1.
@@ -73,6 +78,7 @@ const RecommendationSchema = z.strictObject({
 	quality: AnswerSchema.nullable(),
 });
 
+/** What analysing a LinkedIn found. */
 export const LinkedinReportSchema = z.strictObject({
 	/** Why there is nothing to report; null when the LinkedIn was read. */
 	silence: z.enum(LINKEDIN_SILENCES).nullable(),
@@ -84,6 +90,7 @@ export const LinkedinReportSchema = z.strictObject({
 	prompt: PromptSchema,
 });
 
+/** See LinkedinReportSchema. */
 export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
 
 /**
@@ -92,6 +99,7 @@ export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
  */
 export const CV_SILENCES = ["unreadable", "empty"] as const;
 
+/** What analysing a CV found. */
 export const CvReportSchema = z.strictObject({
 	/** Why there is nothing to report; null when the CV was read. */
 	silence: z.enum(CV_SILENCES).nullable(),
@@ -100,6 +108,7 @@ export const CvReportSchema = z.strictObject({
 	prompt: PromptSchema,
 });
 
+/** See CvReportSchema. */
 export type CvReport = z.infer<typeof CvReportSchema>;
 
 /**
@@ -116,6 +125,7 @@ const GithubActivitySchema = z.strictObject({
 	contributions: z.number().int().nonnegative(),
 });
 
+/** See GithubActivitySchema. */
 export type GithubActivity = z.infer<typeof GithubActivitySchema>;
 
 /**
@@ -124,6 +134,7 @@ export type GithubActivity = z.infer<typeof GithubActivitySchema>;
  */
 export const OPEN_SOURCE_LEVELS = ["none", "unmerged", "occasional", "regular"] as const;
 
+/** One of OPEN_SOURCE_LEVELS. */
 export type OpenSourceLevel = (typeof OPEN_SOURCE_LEVELS)[number];
 
 /**
@@ -141,6 +152,7 @@ export const ConventionalCommitsSchema = z.strictObject({
 	conventional: z.number().int().nonnegative(),
 });
 
+/** See ConventionalCommitsSchema. */
 export type ConventionalCommits = z.infer<typeof ConventionalCommitsSchema>;
 
 /** Why a GitHub has nothing to report: the candidate gave none, or it names no user. */
@@ -204,7 +216,7 @@ const GithubIssueSchema = z.strictObject({
 });
 
 /**
- * Everything screening a GitHub found. Each part is null, or empty, when the GitHub was not
+ * Everything analysing a GitHub found. Each part is null, or empty, when the GitHub was not
  * read (silence):
  *
  *   activity     how regularly they contribute, over the year and its last half (our code)
@@ -233,9 +245,10 @@ export const GithubReportSchema = z.strictObject({
 		.nullable(),
 });
 
+/** See GithubReportSchema. */
 export type GithubReport = z.infer<typeof GithubReportSchema>;
 
-/** What every screening records, whatever its source. */
+/** What every analysis records, whatever its source. */
 const base = {
 	applicationId: ApplicationIdSchema,
 	/** The version of the source's algorithm that wrote the report. */
@@ -244,13 +257,14 @@ const base = {
 };
 
 /**
- * What screening one source of an application found: Clef's answers and what our code
+ * What analysing one source of an application found: Clef's answers and what our code
  * measured, never a score. The report's shape follows the source.
  */
-export const ScreeningSchema = z.discriminatedUnion("source", [
+export const AnalysisSchema = z.discriminatedUnion("source", [
 	z.strictObject({ ...base, source: z.literal("linkedin"), report: LinkedinReportSchema }),
 	z.strictObject({ ...base, source: z.literal("cv"), report: CvReportSchema }),
 	z.strictObject({ ...base, source: z.literal("github"), report: GithubReportSchema }),
 ]);
 
-export type Screening = z.infer<typeof ScreeningSchema>;
+/** See AnalysisSchema. */
+export type Analysis = z.infer<typeof AnalysisSchema>;

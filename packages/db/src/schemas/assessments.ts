@@ -8,9 +8,8 @@
 
 import { ApplicationIdSchema, AssessmentIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
-
+import { ConventionalCommitsSchema, judgement, TreeFactsSchema } from "@/schemas/analyses";
 import { json } from "@/schemas/names";
-import { ConventionalCommitsSchema, judgement, TreeFactsSchema } from "@/schemas/screenings";
 
 /** The work an assessment mainly tests; everything else it touches goes in its tags. */
 export const CATEGORIES = [
@@ -205,7 +204,7 @@ export const NewCuratedAssessmentSchema = AssessmentFileSchema.extend({
 export type NewCuratedAssessment = z.infer<typeof NewCuratedAssessmentSchema>;
 
 /** An assessment.json's fields, which the rows below reuse. */
-const { shape } = AssessmentFileSchema;
+const shape = AssessmentFileSchema.shape;
 
 /**
  * What an assessment holds whatever its kind, each field unset (null) until written; its lists

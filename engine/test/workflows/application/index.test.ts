@@ -24,11 +24,11 @@ import {
 	safePromise,
 } from "@xhire/common";
 import type {
+	Analysis,
 	ApplicationFullState,
 	AssessmentEvaluation,
 	ModelUsage,
 	NewInterview,
-	Screening,
 	StageScore,
 	Transaction,
 } from "@xhire/db/node";
@@ -158,11 +158,11 @@ const GITHUB_ACTIVITIES = new Set([
 	"judgeGithubRepository",
 ]);
 
-/** Screening saves one report per source: LinkedIn's, the CV's and GitHub's. */
+/** Analysis saves one report per source: LinkedIn's, the CV's and GitHub's. */
 const SOURCES = 3;
 
 /** The report saved for one source. */
-function report(saved: readonly Screening[], source: Screening["source"]) {
+function report(saved: readonly Analysis[], source: Analysis["source"]) {
 	return saved.find((analysis) => analysis.source === source)?.report;
 }
 
@@ -342,7 +342,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
 	const reports: Parameters<Activities["signalPhaseReached"]>[0][] = [];
 	const kept: Parameters<Activities["keepLinkedin"]>[0][] = [];
-	const saved: Screening[] = [];
+	const saved: Analysis[] = [];
 	const usage: ModelUsage[] = [];
 	const charges: { held: Transaction[]; settled: string[]; cancelled: string[] } = {
 		held: [],
@@ -418,7 +418,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		readGithubRepository: async () => code(),
 		judgeGithubRepository: async ({ prompt }) =>
 			judged(repositoryAnswers, prompt, TOKENS.repository),
-		saveScreening: async (analysis) => {
+		saveAnalysis: async (analysis) => {
 			saved.push(analysis);
 		},
 		saveScore: async () => {},
@@ -695,15 +695,15 @@ describe("the application workflow", () => {
 		expect(linkedin.slice(3)).toEqual([
 			"keepLinkedin",
 			"judgeLinkedin",
-			"saveScreening",
-			"saveScreening",
-			"saveScreening",
+			"saveAnalysis",
+			"saveAnalysis",
+			"saveAnalysis",
 			"saveScore",
 			"recordUsage",
 			"settleCharge",
 		]);
-		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveScreening"));
-		expect(calls.indexOf("judgeGithubRepository")).toBeLessThan(calls.indexOf("saveScreening"));
+		expect(calls.indexOf("judgeCv")).toBeLessThan(calls.indexOf("saveAnalysis"));
+		expect(calls.indexOf("judgeGithubRepository")).toBeLessThan(calls.indexOf("saveAnalysis"));
 	});
 
 	it("gives Clef the CV to compare the LinkedIn with", async () => {
@@ -779,9 +779,9 @@ describe("the application workflow", () => {
 			"loadApplication",
 			"readCv",
 			"judgeCv",
-			"saveScreening",
-			"saveScreening",
-			"saveScreening",
+			"saveAnalysis",
+			"saveAnalysis",
+			"saveAnalysis",
 			"saveScore",
 			"recordUsage",
 			"settleCharge",

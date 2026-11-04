@@ -111,8 +111,8 @@ const sourcesPrompt = prompt(
 	}),
 );
 
-/** What analysis found, by source; null for a source not screened. */
-export type Screened = {
+/** What analysis found, by source; null for a source not analyzed. */
+export type Analyzed = {
 	/** What reading the CV found. */
 	cv: CvReport | null;
 	/** What reading the LinkedIn found. */
@@ -132,7 +132,7 @@ export type Sources = {
 	/** The text Clef picked their GitHub repositories from; null when there is none. */
 	github: string | null;
 	/** What analysis found. */
-	screened: Screened;
+	analyzed: Analyzed;
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 };
@@ -143,7 +143,7 @@ const ISO_DATE_LENGTH = "2026-10-16".length;
 /**
  * The message, for this candidate.
  *
- *   sources({ brief, cv, linkedin, github, screened, now }) →
+ *   sources({ brief, cv, linkedin, github, analyzed, now }) →
  *     # Job …
  *     # Candidate's CV …
  *     # Candidate's LinkedIn, as the analysis read it …
@@ -151,7 +151,7 @@ const ISO_DATE_LENGTH = "2026-10-16".length;
  *     # What the analysis found
  *     ## CV …  ## LinkedIn …  ## GitHub …
  */
-export function sources({ brief, cv, linkedin, github, screened, now }: Sources): string {
+export function sources({ brief, cv, linkedin, github, analyzed, now }: Sources): string {
 	return sourcesPrompt.render({
 		...buildJobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
@@ -159,9 +159,9 @@ export function sources({ brief, cv, linkedin, github, screened, now }: Sources)
 		linkedin,
 		github,
 		findings: [
-			{ source: "CV", lines: cvFindings(screened.cv) },
-			{ source: "LinkedIn", lines: linkedinFindings(screened.linkedin) },
-			{ source: "GitHub", lines: githubFindings(screened.github) },
+			{ source: "CV", lines: cvFindings(analyzed.cv) },
+			{ source: "LinkedIn", lines: linkedinFindings(analyzed.linkedin) },
+			{ source: "GitHub", lines: githubFindings(analyzed.github) },
 		],
 	});
 }
@@ -230,7 +230,7 @@ function flagLine({ flag, facts }: LinkedinReport["flags"][number]): string {
 
 /** What analysing the CV found. */
 function cvFindings(report: CvReport | null): string[] {
-	if (report === null) return ["not screened"];
+	if (report === null) return ["not analyzed"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
 	return answerLines(report.answers);
 }
@@ -240,7 +240,7 @@ function cvFindings(report: CvReport | null): string[] {
  * each recommendation with its own.
  */
 function linkedinFindings(report: LinkedinReport | null): string[] {
-	if (report === null) return ["not screened"];
+	if (report === null) return ["not analyzed"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
 	return [
 		...report.flags.map((flag) => `flag ${flagLine(flag)}`),
@@ -251,7 +251,7 @@ function linkedinFindings(report: LinkedinReport | null): string[] {
 
 /** What analysing the GitHub found: activity, each repository read closely, open source. */
 function githubFindings(report: GithubReport | null): string[] {
-	if (report === null) return ["not screened"];
+	if (report === null) return ["not analyzed"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
 	return [
 		...activityLines(report.activity),

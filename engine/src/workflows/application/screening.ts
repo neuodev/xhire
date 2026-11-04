@@ -9,8 +9,8 @@ import {
 	loadApplication,
 	readCv,
 	recordUsage,
+	saveAnalysis,
 	saveScore,
-	saveScreening,
 } from "@/workflows/application/activities";
 import { screenCv } from "@/workflows/application/cv";
 import { screenGithub } from "@/workflows/application/github";
@@ -43,21 +43,21 @@ export async function screen(applicationId: ApplicationId): Promise<boolean> {
 	const now = Date.now();
 	const createdAt = now;
 	await Promise.all([
-		saveScreening({
+		saveAnalysis({
 			applicationId,
 			source: "linkedin",
 			version: LINKEDIN_VERSION,
 			report: linkedin.report,
 			createdAt,
 		}),
-		saveScreening({
+		saveAnalysis({
 			applicationId,
 			source: "cv",
 			version: CV_VERSION,
 			report: read.report,
 			createdAt,
 		}),
-		saveScreening({
+		saveAnalysis({
 			applicationId,
 			source: "github",
 			version: GITHUB_VERSION,

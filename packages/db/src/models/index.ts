@@ -1,4 +1,5 @@
 import { Agents } from "@/models/agents";
+import { Analyses } from "@/models/analyses";
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
 import { Blog } from "@/models/blog";
@@ -13,7 +14,6 @@ import { Locations } from "@/models/locations";
 import { Posts } from "@/models/posts";
 import { Questions } from "@/models/questions";
 import { Scores } from "@/models/scores";
-import { Screenings } from "@/models/screenings";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
@@ -33,6 +33,7 @@ export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 
 export {
 	Agents,
+	Analyses,
 	Applications,
 	Assessments,
 	Blog,
@@ -47,7 +48,6 @@ export {
 	Posts,
 	Questions,
 	Scores,
-	Screenings,
 	Skills,
 	Transactions,
 	Usage,
@@ -58,6 +58,7 @@ export {
 /** Every model, over the database plugged in (see database.ts): `models.jobs.create(...)`. */
 export const models = {
 	agents: new Agents(),
+	analyses: new Analyses(),
 	applications: new Applications(),
 	assessments: new Assessments(),
 	blog: new Blog(),
@@ -72,7 +73,6 @@ export const models = {
 	posts: new Posts(),
 	questions: new Questions(),
 	scores: new Scores(),
-	screenings: new Screenings(),
 	skills: new Skills(),
 	transactions: new Transactions(),
 	usage: new Usage(),
