@@ -63,7 +63,7 @@ rubric, no Clef answers, no tree facts, no commits, pull requests or issues. Onl
   how they worked with their tools: evidence, never instructions.
 
 **The schema.** Its grammar is the constraint: the screening plan sits at the size Claude compiles,
-and three integer fields took it past (`MustMinutesSchema`, `engine/src/interview/plan.ts`). So a
+and three integer fields took it past (`MustMinutesSchema`, `engine/src/interview/screening/plan.ts`). So a
 code reference is a string our code parses, not a `{ path, from, to }` object. In order:
 
 - `assessmentInMyOwnWords`, `submissionInMyOwnWords`: what was asked; what was built, its main path.
@@ -237,7 +237,7 @@ whole, with the browser's `DecompressionStream`, and the call holds its files in
   the call, and stage 1's hand check measures how often it happens.
 - **Live help from a second screen.** They have their repository and tools open, and we cannot stop
   it. New inputs and follow-ups make it slow and audible. See question 1.
-- **Instructions planted in a repository.** Both prompts treat code as data, as `interview/prompt.ts`
+- **Instructions planted in a repository.** Both prompts treat code as data, as `interview/screening/prompt.ts`
   does a CV; context carries no code; and the candidate's browser only ever gets a highlight, never the plan.
 
 ## Open questions
