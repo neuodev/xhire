@@ -19,9 +19,9 @@ import { type DevTarget, devApplication } from "@/server/scope";
  */
 export async function readQuestionLines(target: DevTarget): Promise<RepositoryHighlight[]> {
 	const { applicationId } = await devApplication(target);
-	const interview = await models.interviews.ofApplication({ applicationId, kind: "technical" });
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	if (interview === null) return [];
-	const sections = await models.interviews.sections(interview.id);
+	const sections = await models.interviews.readSections(interview.id);
 	return sections.flatMap(({ questions }) =>
 		questions.flatMap(({ code }) =>
 			code === null ? [] : [{ path: code.path, start: code.from, end: code.to }],

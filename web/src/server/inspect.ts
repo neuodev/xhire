@@ -224,8 +224,8 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
 export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
 	const [screening, technical] = await Promise.all([
-		models.interviews.ofApplication({ applicationId: checked.applicationId, kind: "screening" }),
-		models.interviews.ofApplication({ applicationId: checked.applicationId, kind: "technical" }),
+		models.interviews.readByKind({ applicationId: checked.applicationId, kind: "screening" }),
+		models.interviews.readByKind({ applicationId: checked.applicationId, kind: "technical" }),
 	]);
 	if (screening === null)
 		throw new Error("No screening interview yet: rewind to before the interview instead");
@@ -407,11 +407,11 @@ const ASSESSMENT: Section = "assessment";
 
 /** An interview of the kind, with its sections and notes; null before it was invited to. */
 async function readInterview(applicationId: ApplicationId, kind: (typeof INTERVIEW_KINDS)[number]) {
-	const interview = await models.interviews.ofApplication({ applicationId, kind });
+	const interview = await models.interviews.readByKind({ applicationId, kind });
 	if (interview === null) return null;
 	const [sections, notes] = await Promise.all([
-		models.interviews.sections(interview.id),
-		models.interviews.notes(interview.id),
+		models.interviews.readSections(interview.id),
+		models.interviews.readNotes(interview.id),
 	]);
 	return { kind, value: { interview, sections, notes } };
 }
@@ -473,7 +473,7 @@ function fileOrder(a: InspectedFile, b: InspectedFile): number {
 /** The kind of each of the application's interviews, by its id: 5e1a… → screening. */
 async function interviewKinds(applicationId: ApplicationId): Promise<Map<string, InterviewKind>> {
 	const interviews = await Promise.all(
-		INTERVIEW_KINDS.map((kind) => models.interviews.ofApplication({ applicationId, kind })),
+		INTERVIEW_KINDS.map((kind) => models.interviews.readByKind({ applicationId, kind })),
 	);
 	return new Map(
 		interviews

@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 	if (!parsed.success) return notFound();
 	const id = parsed.data;
 	await requireApplication(id);
-	const interview = await models.interviews.ofApplication({ applicationId: id, kind: "technical" });
+	const interview = await models.interviews.readByKind({ applicationId: id, kind: "technical" });
 	if (interview === null || interviewStanding(interview, Date.now()) !== "open") return notFound();
 	return respondWithHead(id);
 }

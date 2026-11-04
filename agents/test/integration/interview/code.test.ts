@@ -138,7 +138,7 @@ describe("from D1", () => {
 	it("never replaces code the page has already sent", async () => {
 		const { interviewId } = seededInterview(FILE);
 		await models.interviews.saveCode({ ...LONG, interviewId, savedAt: Date.now() });
-		const saved = await models.interviews.code(interviewId);
+		const saved = await models.interviews.readCode(interviewId);
 		const live = new LiveCode();
 		live.receive(EDITED);
 		live.seed(saved);

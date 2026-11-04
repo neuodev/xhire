@@ -41,6 +41,10 @@ export class EngineContainer extends Container<Env> {
 				CLERK_SECRET_KEY: this.env.CLERK_SECRET_KEY,
 				STREAM_URL: this.env.STREAM_URL,
 				STREAM_SECRET: this.env.STREAM_SECRET,
+				// What the engine reads the interviews' rooms from.
+				LIVEKIT_URL: this.env.LIVEKIT_URL,
+				LIVEKIT_API_KEY: this.env.LIVEKIT_API_KEY,
+				LIVEKIT_API_SECRET: this.env.LIVEKIT_API_SECRET,
 				// The payload codec's bucket, over R2's S3 API, and its Redis cache: Egress's own.
 				R2_S3_ENDPOINT: this.env.R2_S3_ENDPOINT,
 				R2_ACCESS_KEY_ID: this.env.R2_ACCESS_KEY_ID,

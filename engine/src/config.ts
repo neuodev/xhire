@@ -94,6 +94,24 @@ export const config = {
 	),
 
 	/**
+	 * LiveKit's server API (clients/livekit.ts), which the engine reads the interviews' rooms from:
+	 * the local server, or the VPS's in production, with an API key pair.
+	 */
+	livekit: once(() =>
+		z
+			.strictObject({
+				url: z.string().min(1),
+				apiKey: z.string().min(1),
+				apiSecret: z.string().min(1),
+			})
+			.parse({
+				url: process.env.LIVEKIT_URL,
+				apiKey: process.env.LIVEKIT_API_KEY,
+				apiSecret: process.env.LIVEKIT_API_SECRET,
+			}),
+	),
+
+	/**
 	 * Claude (clients/anthropic.ts), and how requests reach it (ANTHROPIC_MODE): through the
 	 * Batch API, at half price, answered within minutes to 24 hours, in production (`batch`, the
 	 * default); or straight to the Messages API, answered in the same call, in development

@@ -350,6 +350,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1152.0
         version: 3.1152.0
+      '@livekit/protocol':
+        specifier: 1.51.0
+        version: 1.51.0
       '@octokit/rest':
         specifier: 22.0.1
         version: 22.0.1
@@ -392,6 +395,9 @@ importers:
       ioredis:
         specifier: 6.0.0
         version: 6.0.0(supports-color@10.2.2)
+      livekit-server-sdk:
+        specifier: 2.19.1
+        version: 2.19.1
       unpdf:
         specifier: 1.9.0
         version: 1.9.0

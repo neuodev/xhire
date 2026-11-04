@@ -22,7 +22,7 @@ import { d1, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
 import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
-import type { Interview, InterviewQuestion } from "@/schemas/interviews";
+import type { Interview, InterviewQuestion, InterviewSession } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
@@ -441,7 +441,7 @@ export type Tables = {
 		/** When the request was made, in milliseconds. */
 		createdAt: number;
 	};
-	/** Candidates' interviews, one of each kind per application (0020_interviews.sql). */
+	/** Candidates' interviews, one of each kind per application (0057_interview_lifecycle.sql). */
 	interviews: {
 		/** A UUID from the engine's workflow. */
 		id: string;
@@ -449,20 +449,41 @@ export type Tables = {
 		applicationId: string;
 		/** "screening" or "technical". */
 		kind: Interview["kind"];
-		/** "invited", then "completed" by the agent or "expired". */
+		/** "invited", then "completed" or "dormant". */
 		status: Interview["status"];
 		/** The plan's key in the bucket: "interviews/<application id>/<id>/plan.json". */
 		plan: string;
 		/** When the engine invited them, in milliseconds. */
 		invitedAt: number;
-		/** The last moment they may join, in milliseconds: seven days after invitedAt. */
+		/** The last moment they may join, in milliseconds: seven days after invitedAt, until it moves. */
 		expiresAt: number;
-		/** When the candidate first joined, in milliseconds; null until they do. */
+		/** When the candidate first opened its page, in milliseconds; null until they do. */
+		openedAt: number | null;
+		/** When they first connected to the call, in milliseconds; null until they do. */
+		joinedAt: number | null;
+		/** When they last connected again, in milliseconds; null until they do. */
+		rejoinedAt: number | null;
+		/** When its first question began, in milliseconds; null until it does. */
 		startedAt: number | null;
-		/** When it was completed or expired, in milliseconds; null while invited. */
+		/** When the engine last found them gone, in milliseconds; null again once they connect. */
+		leftAt: number | null;
+		/** When it was completed or went dormant, in milliseconds; null while invited. */
 		endedAt: number | null;
-		/** Why the agent ended it: "covered", "out-of-time", …; null unless completed. */
+		/** Why it ended: "covered", "out-of-time", …; null unless completed. */
 		endReason: Interview["endReason"];
+	};
+	/** Each instance of an interview's room (0057_interview_lifecycle.sql). */
+	interviewSessions: {
+		/** LiveKit's id for this instance: "RM_…". */
+		roomSid: string;
+		/** The interview (interviews). */
+		interviewId: string;
+		/** When the agent's session opened, in milliseconds. */
+		openedAt: number;
+		/** When the agent last wrote that it was going, in milliseconds. */
+		seenAt: number;
+		/** Why it closed: "participant-disconnected", …; null while it lasts, or if its process died. */
+		closeReason: InterviewSession["closeReason"];
 	};
 	/** An interview plan's sections, in the order the call takes them (0021_interview_sections.sql). */
 	interviewSections: {

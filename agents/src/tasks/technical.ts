@@ -66,7 +66,7 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 		const [asked, code, sections] = await Promise.all([
 			models.questions.ofApplication(applicationId),
 			loadLiveCode(ctx.room, interviewId),
-			models.interviews.sections(interviewId),
+			models.interviews.readSections(interviewId),
 		]);
 		if (asked === null) throw new Error(`The job of application ${applicationId} asks no question`);
 		const repository = sections.length === 0 ? null : await loadRepository(applicationId);

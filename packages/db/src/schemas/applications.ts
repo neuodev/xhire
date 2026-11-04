@@ -27,7 +27,7 @@ const StoredInterviewSchema = z.discriminatedUnion("status", [
 		id: InterviewIdSchema,
 		endReason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	z.object({ status: z.literal("expired"), id: InterviewIdSchema }),
+	z.object({ status: z.literal("dormant"), id: InterviewIdSchema }),
 ]);
 
 export type StoredInterview = z.infer<typeof StoredInterviewSchema>;

@@ -117,7 +117,7 @@ export async function loadLiveCode(room: Room, interviewId: InterviewId): Promis
 		if (received.errored()) return log().warn(received.error(), "ignored a code message");
 		code.receive(received.unwrap());
 	});
-	code.seed(await models.interviews.code(interviewId));
+	code.seed(await models.interviews.readCode(interviewId));
 	return code;
 }
 

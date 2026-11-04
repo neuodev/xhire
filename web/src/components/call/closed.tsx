@@ -15,7 +15,7 @@ type Over = Exclude<CallProgress, { standing: "open" }>;
  *
  *   not invited → "Your interview is not ready yet. We invite you as soon as we have read your
  *                  application." (the screening interview's)
- *   expired     → "The invitation to this interview ended on Oct 25, 2026, 3:00 PM."
+ *   dormant     → "The invitation to this interview ended on Oct 25, 2026, 3:00 PM."
  *   completed   → "You finished this interview on Oct 21, 2026, 11:30 AM."
  */
 export function Closed({ kind, call, back }: { kind: InterviewKind; call: Over; back: string }) {
@@ -41,14 +41,9 @@ function Reason({ kind, call }: { kind: InterviewKind; call: Over }) {
 	const when = (at: number) => format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
 	/** The line for how the call stands, with its date once it has one. */
 	function describe(over: Over): string {
-		switch (over.standing) {
-			case "not-invited":
-				return t(`notInvited.${kind}`);
-			case "expired":
-				return t("expired", { date: when(over.expiresAt) });
-			case "completed":
-				return t("completed", { date: when(over.endedAt) });
-		}
+		if (over.standing === "not-invited") return t(`notInvited.${kind}`);
+		if (over.standing === "dormant") return t("dormant", { date: when(over.expiresAt) });
+		return t("completed", { date: when(over.endedAt) });
 	}
 	return <p className="max-w-sm text-body-md text-body">{describe(call)}</p>;
 }

@@ -133,7 +133,7 @@ describe("readApplicationDbState", () => {
 		const screening = await inviteTo(applicationId, "screening");
 		const technical = await inviteTo(applicationId, "technical");
 		await models.interviews.end({ id: screening, reason: "covered", endedAt: 2 });
-		await models.interviews.expire({ id: technical, endedAt: 2 });
+		await models.interviews.markDormant({ id: technical, endedAt: 2 });
 		await models.assessments.submissions.assign({ applicationId, assignedAt: 3 });
 
 		expect(await readApplicationDbState(ApplicationIdSchema.parse(applicationId))).toEqual({
@@ -142,7 +142,7 @@ describe("readApplicationDbState", () => {
 			charges: [{ id: analysis.id, stage: "analysis", status: "cancelled" }],
 			// Only what a run needs of an interview goes into its history: no plan, no times.
 			screening: { status: "completed", id: screening, endReason: "covered" },
-			technical: { status: "expired", id: technical },
+			technical: { status: "dormant", id: technical },
 			submission: expect.objectContaining({ assignedAt: 3, openedAt: null }),
 			evaluated: false,
 			flagged: false,

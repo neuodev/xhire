@@ -578,13 +578,13 @@ describe("Applications.getFullState", () => {
 		});
 	});
 
-	it("reads an interview that expired, with no more than a run needs", async () => {
-		const { applicationId } = await applyToFreshJob();
-		const id = await inviteTo(applicationId, "screening");
-		await interviews.expire({ id, endedAt: 2 });
+	it("reads an interview gone dormant, with no more than a run needs", async () => {
+		const applied = await applyToFreshJob();
+		const id = await inviteTo(applied.applicationId, "screening");
+		await interviews.markDormant({ id, endedAt: 2 });
 
-		expect(await applications.getFullState(applicationId)).toMatchObject({
-			screening: { status: "expired", id },
+		expect(await applications.getFullState(applied.applicationId)).toMatchObject({
+			screening: { status: "dormant", id },
 		});
 	});
 });

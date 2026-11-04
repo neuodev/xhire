@@ -1,8 +1,10 @@
 import { ApplicationIdSchema, interviewProgress, route } from "@xhire/common";
+import type { Interview } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 import { requireApplication } from "@/auth/candidate";
@@ -14,6 +16,16 @@ import { connectScreening } from "@/server/calls";
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("interviews");
 	return { title: t("screening") };
+}
+
+/**
+ * Records the candidate's first view of the interview's page, once the page has been served, as it
+ * should not wait on this: it only tells how far they got, and wakes nothing. A write that fails is
+ * logged by Next, and the next visit records it again.
+ */
+async function markOpened(interview: Interview): Promise<void> {
+	if (interview.openedAt !== null) return;
+	await models.interviews.markOpened({ id: interview.id, openedAt: Date.now() });
 }
 
 /**
@@ -31,7 +43,7 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 	// unless the check passes, as a failed check ends the page first.
 	const [, interview] = await Promise.all([
 		requireApplication(id),
-		models.interviews.ofApplication({ applicationId: id, kind: "screening" }),
+		models.interviews.readByKind({ applicationId: id, kind: "screening" }),
 	]);
 	const t = await getTranslations("interviews");
 	const call = callProgress(interview, Date.now(), route("cScreeningInterview", { id }));
@@ -39,7 +51,8 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 	if (call.standing !== "open") return <Closed kind="screening" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
 	if (interview === null) notFound();
-	const progress = interviewProgress(await models.interviews.sections(interview.id));
+	after(() => markOpened(interview));
+	const progress = interviewProgress(await models.interviews.readSections(interview.id));
 	return (
 		<Call
 			task="screening-interview"

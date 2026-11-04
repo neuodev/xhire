@@ -341,7 +341,7 @@ describe("saveInterview, endInterview, expireInterview", () => {
 		});
 		await saveInterview({ ...invitation, id: ended, sections });
 
-		expect((await models.interviews.sections(ended)).map(({ name }) => name)).toEqual(
+		expect((await models.interviews.readSections(ended)).map(({ name }) => name)).toEqual(
 			call.map(({ name }) => name),
 		);
 		await endInterview({ id: ended, reason: "covered", endedAt: NOW });
@@ -360,7 +360,7 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			sections: [],
 		});
 		expect(await expireInterview({ id: expired, endedAt: NOW + 1 })).toBeNull();
-		expect(await models.interviews.get(expired)).toMatchObject({ status: "expired" });
+		expect(await models.interviews.get(expired)).toMatchObject({ status: "dormant" });
 	});
 
 	it("leaves an interview the agent ended completed, and gives why it ended", async () => {

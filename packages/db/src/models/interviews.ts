@@ -10,11 +10,14 @@ import {
 	newSnapshotId,
 	type QuestionStatus,
 } from "@xhire/common";
+import { sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
 import { batch, db, rowid, type Tables } from "@/db";
 import {
+	CALL_HOLD_MS,
+	FINISHED_STATUSES,
 	type FinishedStatus,
 	type HeardPoint,
 	HeardPointSchema,
@@ -23,34 +26,41 @@ import {
 	InterviewCodeSchema,
 	type InterviewNote,
 	InterviewNoteSchema,
-	InterviewQuestionSchema,
+	InterviewQuestionFieldsSchema,
 	InterviewSchema,
 	type InterviewSection,
 	InterviewSectionSchema,
+	type InterviewSession,
+	InterviewSessionSchema,
 	type InterviewSnapshot,
 	InterviewSnapshotSchema,
+	type InterviewWithProgress,
+	InterviewWithProgressSchema,
 	type NewInterview,
 	QuestionCodeSchema,
+	START_GRACE_MS,
 } from "@/schemas/interviews";
 
 /**
  * The interviews candidates are invited to, and their plans as the call follows them. The
- * engine invites, ends and expires them, each a step of the application workflow that Temporal
- * may retry, so each is safe to run again. The agent marks the questions and takes notes during
- * the call, may mark one again after a dropped call, and ends the interview before telling the
- * workflow, so the end outlives a terminated run. In the technical interview, the
+ * engine invites and closes them, each a step of the application workflow that Temporal
+ * may retry, so each is safe to run again. Web marks how far the candidate got, as the page opens
+ * and as they connect. The agent marks the questions, takes notes and keeps each session during
+ * the call, may mark a question again after a dropped call, and ends the interview before telling
+ * the workflow, so the end outlives a terminated run. In the technical interview, the
  * candidate's page saves their code and its snapshots.
  */
 
 /**
- * The statuses a question may be finished from: done only once it was asked (the table's
- * checks want a started_at for it), skipped whether it was asked or not.
+ * The statuses a question may be finished from: done only once it was asked (InterviewQuestionSchema
+ * wants a startedAt for it), skipped whether it was asked or not.
  */
 const FINISHED_FROM: Record<FinishedStatus, QuestionStatus[]> = {
 	done: ["in-progress"],
 	skipped: ["pending", "in-progress"],
 };
 
+/** The model of the interviews, as the file's overview says. */
 export class Interviews {
 	/**
 	 * Invites the candidate: the interview, `invited`, and its sections and their questions,
@@ -58,19 +68,28 @@ export class Interviews {
 	 * nothing; a second interview of the same kind for the application fails, writing nothing.
 	 */
 	async invite({ sections, ...interview }: NewInterview): Promise<void> {
+		/** The interview, with nothing of how far the candidate got. */
 		const row = InterviewSchema.parse({
 			...interview,
 			status: "invited",
+			openedAt: null,
+			joinedAt: null,
+			rejoinedAt: null,
 			startedAt: null,
+			leftAt: null,
 			endedAt: null,
 			endReason: null,
 		});
+
+		/** Its sections, each under the interview. */
 		const sectionRows = sections.map(({ id, name, position }) => ({
 			id,
 			interviewId: row.id,
 			name,
 			position,
 		}));
+
+		/** Their questions, each pending, under its section. */
 		const questionRows = sections.flatMap(({ id: sectionId, questions }) =>
 			questions.map((question) =>
 				QuestionRowSchema.encode({
@@ -96,15 +115,18 @@ export class Interviews {
 
 	/**
 	 * The agent ended the interview, for this reason: `completed`. Only an invited interview
-	 * ends, so ending it again, or ending an expired one, changes nothing.
+	 * ends, so ending it again, or ending a dormant one, changes nothing.
 	 */
 	async end({
 		id,
 		reason,
 		endedAt,
 	}: {
+		/** The interview. */
 		id: InterviewId;
+		/** Why it ended. */
 		reason: InterviewEndReason;
+		/** When, in ms since the epoch. */
 		endedAt: number;
 	}): Promise<void> {
 		await db
@@ -116,38 +138,91 @@ export class Interviews {
 	}
 
 	/**
-	 * The interview's time to join ran out before it ended: `expired`. Only an invited interview
-	 * expires, so a completed one stays as it is.
+	 * The interview's time to join ran out before it ended: `dormant`. Only an invited interview
+	 * goes dormant, so a completed one stays as it is.
 	 */
-	async expire({ id, endedAt }: { id: InterviewId; endedAt: number }): Promise<void> {
+	async markDormant({
+		id,
+		endedAt,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** When, in ms since the epoch. */
+		endedAt: number;
+	}): Promise<void> {
 		await db
 			.updateTable("interviews")
-			.set({ status: "expired", endedAt })
+			.set({ status: "dormant", endedAt })
 			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
 			.execute();
 	}
 
 	/**
-	 * The candidate joined the call: the moment it first started, kept from their first join, as
-	 * they may join again after a dropped call. Only an invited interview starts.
+	 * The candidate opened the interview's page: the first time is kept, and only an invited
+	 * interview counts it. It tells only how far they got, so nothing is woken for it.
 	 */
-	async start({ id, startedAt }: { id: InterviewId; startedAt: number }): Promise<void> {
+	async markOpened({
+		id,
+		openedAt,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** When, in ms since the epoch. */
+		openedAt: number;
+	}): Promise<void> {
 		await db
 			.updateTable("interviews")
-			.set({ startedAt })
+			.set({ openedAt })
 			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
-			.where("startedAt", "is", null)
+			.where("openedAt", "is", null)
 			.execute();
 	}
 
+	/**
+	 * The candidate connects to the call, in one conditional write, which is what settles a race with
+	 * the engine closing the interview: either this finds it closed and says so, or the engine finds
+	 * expiresAt moved. It holds the invitation open for the call (CALL_HOLD_MS), and clears leftAt, as
+	 * they are back. Whether it joined; false once it is over, or past its expiresAt:
+	 *
+	 *   first connect at 10:00, ends in 5 days  → joinedAt 10:00, expiresAt unchanged, true
+	 *   again at 11:00, ends at 11:30           → rejoinedAt 11:00, expiresAt 13:00, true
+	 *   completed, or past expiresAt            → unchanged, false
+	 */
+	async join({
+		id,
+		now,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** When they connect, in ms since the epoch. */
+		now: number;
+	}): Promise<boolean> {
+		const joined = await db
+			.updateTable("interviews")
+			.set({
+				joinedAt: sql<number>`coalesce(joined_at, ${now})`,
+				rejoinedAt: sql<number | null>`case when joined_at is null then null else ${now} end`,
+				leftAt: null,
+				expiresAt: sql<number>`max(expires_at, ${now + CALL_HOLD_MS})`,
+			})
+			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("status", "=", "invited")
+			.where("expiresAt", ">", now)
+			.returning("id")
+			.executeTakeFirst();
+		return joined !== undefined;
+	}
+
 	/** The application's interview of this kind; null before the candidate is invited to one. */
-	async ofApplication({
+	async readByKind({
 		applicationId,
 		kind,
 	}: {
+		/** The application. */
 		applicationId: ApplicationId;
+		/** Screening or technical. */
 		kind: InterviewKind;
 	}): Promise<Interview | null> {
 		const row = await db
@@ -172,8 +247,10 @@ export class Interviews {
 	}
 
 	/** The interview's sections in order, each with its questions in order; none for no plan. */
-	async sections(interviewId: InterviewId): Promise<InterviewSection[]> {
+	async readSections(interviewId: InterviewId): Promise<InterviewSection[]> {
 		const id = InterviewIdSchema.parse(interviewId);
+
+		/** Both in order: sections by their place, questions by theirs within a section. */
 		const [sections, questions] = await Promise.all([
 			db
 				.selectFrom("interviewSections")
@@ -200,26 +277,129 @@ export class Interviews {
 	}
 
 	/**
+	 * The interview, with how far it got, in one query: its must questions not finished, and the time
+	 * talked across its sessions. Null when there is none with this id. Done or skipped count as
+	 * finished, and an if-time question never counts:
+	 *
+	 *   two must questions, one done, one in progress; talked 6 minutes, then 3
+	 *   → { status: "invited", mustLeft: 1, talkedMs: 360,000 + 180,000 = 540,000, … }
+	 *   no question, no session → { mustLeft: 0, talkedMs: 0, … }
+	 */
+	async readWithProgress(id: InterviewId): Promise<InterviewWithProgress | null> {
+		const row = await db
+			.selectFrom("interviews")
+			.selectAll("interviews")
+			.select((eb) => [
+				eb
+					.selectFrom("interviewQuestions")
+					.innerJoin("interviewSections", "interviewSections.id", "interviewQuestions.sectionId")
+					.select((inner) => inner.fn.countAll<number>().as("left"))
+					.whereRef("interviewSections.interviewId", "=", "interviews.id")
+					.where("interviewQuestions.priority", "=", "must")
+					.where("interviewQuestions.status", "not in", FINISHED_STATUSES)
+					.as("mustLeft"),
+				eb
+					.selectFrom("interviewSessions")
+					.select(sql<number>`coalesce(sum(seen_at - opened_at), 0)`.as("talked"))
+					.whereRef("interviewSessions.interviewId", "=", "interviews.id")
+					.as("talkedMs"),
+			])
+			.where("id", "=", InterviewIdSchema.parse(id))
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return InterviewWithProgressSchema.parse(row);
+	}
+
+	/**
 	 * The agent asks the question: in progress from `startedAt`. Only a pending question of this
 	 * interview starts, so asking it again after a dropped call keeps the first moment, and a
 	 * finished one stays finished.
+	 *
+	 * The first question to start also starts the interview, in the same batch: startedAt is set, and
+	 * at least START_GRACE_MS is left to finish it:
+	 *
+	 *   first question, on day 1 of 7   → interview started, expiresAt unchanged
+	 *   first question, on day 6.9 of 7 → interview started, expiresAt day 7.9
+	 *   any question after              → the interview stays as it is
 	 */
 	async startQuestion({
 		interviewId,
 		questionId,
 		startedAt,
 	}: {
+		/** The interview. */
 		interviewId: InterviewId;
+		/** The question, one of the interview's. */
 		questionId: InterviewQuestionId;
+		/** When it was asked, in ms since the epoch. */
 		startedAt: number;
 	}): Promise<void> {
+		const id = InterviewQuestionIdSchema.parse(questionId);
+		await batch([
+			db
+				.updateTable("interviewQuestions")
+				.set({ status: "in-progress", startedAt })
+				.where("id", "=", id)
+				.where("sectionId", "in", selectSectionIds(interviewId))
+				.where("status", "=", "pending"),
+
+			/** Read after the write above: only a question now in progress starts the interview. */
+			db
+				.updateTable("interviews")
+				.set({
+					startedAt,
+					expiresAt: sql<number>`max(expires_at, ${startedAt + START_GRACE_MS})`,
+				})
+				.where("id", "=", InterviewIdSchema.parse(interviewId))
+				.where("status", "=", "invited")
+				.where("startedAt", "is", null)
+				.where((eb) =>
+					eb.exists(
+						eb
+							.selectFrom("interviewQuestions")
+							.select("id")
+							.where("id", "=", id)
+							.where("sectionId", "in", selectSectionIds(interviewId))
+							.where("status", "=", "in-progress"),
+					),
+				),
+		]);
+	}
+
+	/**
+	 * Keeps one instance of the interview's room as the agent reports it, which one write does at its
+	 * start, at each heartbeat and at its close, so a first write that failed is made up for by the
+	 * next. openedAt stays the first's, and a closed session stays as it closed:
+	 *
+	 *   new sid                     → written
+	 *   known sid, still open       → seenAt and closeReason replaced
+	 *   known sid, already closed   → unchanged, so a late heartbeat cannot reopen it
+	 */
+	async saveSession(session: InterviewSession): Promise<void> {
 		await db
-			.updateTable("interviewQuestions")
-			.set({ status: "in-progress", startedAt })
-			.where("id", "=", InterviewQuestionIdSchema.parse(questionId))
-			.where("sectionId", "in", sectionsOf(interviewId))
-			.where("status", "=", "pending")
+			.insertInto("interviewSessions")
+			.values(InterviewSessionSchema.parse(session))
+			.onConflict((conflict) =>
+				conflict
+					.column("roomSid")
+					.doUpdateSet((eb) => ({
+						seenAt: eb.ref("excluded.seenAt"),
+						closeReason: eb.ref("excluded.closeReason"),
+					}))
+					.where("interviewSessions.closeReason", "is", null),
+			)
 			.execute();
+	}
+
+	/** The interview's sessions, the first first; none before its first call. */
+	async readSessions(interviewId: InterviewId): Promise<InterviewSession[]> {
+		const rows = await db
+			.selectFrom("interviewSessions")
+			.selectAll()
+			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
+			.orderBy("openedAt")
+			.execute();
+		return rows.map((row) => InterviewSessionSchema.parse(row));
 	}
 
 	/**
@@ -241,18 +421,24 @@ export class Interviews {
 		recap,
 		heard,
 	}: {
+		/** The interview. */
 		interviewId: InterviewId;
+		/** The question, one of the interview's. */
 		questionId: InterviewQuestionId;
+		/** Done or skipped. */
 		status: FinishedStatus;
+		/** When, in ms since the epoch. */
 		endedAt: number;
+		/** The agent's recap of the answer, or why it skipped it. */
 		recap: string;
+		/** Each listen-for point, and whether the answer showed it. */
 		heard: HeardPoint[];
 	}): Promise<void> {
 		await db
 			.updateTable("interviewQuestions")
 			.set({ status, endedAt, recap, heard: HeardColumn.encode(heard) })
 			.where("id", "=", InterviewQuestionIdSchema.parse(questionId))
-			.where("sectionId", "in", sectionsOf(interviewId))
+			.where("sectionId", "in", selectSectionIds(interviewId))
 			.where("status", "in", FINISHED_FROM[status])
 			.execute();
 	}
@@ -263,13 +449,14 @@ export class Interviews {
 	 */
 	async addNote(note: InterviewNote): Promise<void> {
 		const row = InterviewNoteSchema.parse(note);
-		if (row.questionId !== null && !(await this.holdsQuestion(row.interviewId, row.questionId)))
-			throw new Error("The question is not one of the interview's");
+		const holds =
+			row.questionId === null || (await this.holdsQuestion(row.interviewId, row.questionId));
+		if (!holds) throw new Error("The question is not one of the interview's");
 		await db.insertInto("interviewNotes").values(row).execute();
 	}
 
 	/** The notes taken during the interview, the first first. */
-	async notes(interviewId: InterviewId): Promise<InterviewNote[]> {
+	async readNotes(interviewId: InterviewId): Promise<InterviewNote[]> {
 		const rows = await db
 			.selectFrom("interviewNotes")
 			.selectAll()
@@ -288,13 +475,13 @@ export class Interviews {
 	}
 
 	/** The code in the language open, the one saved last; null before the candidate typed any. */
-	async code(interviewId: InterviewId): Promise<InterviewCode | null> {
-		const codes = await this.codes(interviewId);
+	async readCode(interviewId: InterviewId): Promise<InterviewCode | null> {
+		const codes = await this.readCodes(interviewId);
 		return codes.at(0) ?? null;
 	}
 
 	/** The interview's code in each language, the one saved last first. */
-	async codes(interviewId: InterviewId): Promise<InterviewCode[]> {
+	async readCodes(interviewId: InterviewId): Promise<InterviewCode[]> {
 		const rows = await db
 			.selectFrom("interviewCode")
 			.selectAll()
@@ -322,7 +509,7 @@ export class Interviews {
 	}
 
 	/** The interview's snapshots, the first first. */
-	async snapshots(interviewId: InterviewId): Promise<InterviewSnapshot[]> {
+	async readSnapshots(interviewId: InterviewId): Promise<InterviewSnapshot[]> {
 		const rows = await db
 			.selectFrom("interviewSnapshots")
 			.selectAll()
@@ -342,7 +529,7 @@ export class Interviews {
 			.selectFrom("interviewQuestions")
 			.select("id")
 			.where("id", "=", questionId)
-			.where("sectionId", "in", sectionsOf(interviewId))
+			.where("sectionId", "in", selectSectionIds(interviewId))
 			.executeTakeFirst();
 		return row !== undefined;
 	}
@@ -361,7 +548,7 @@ const CodeColumn = jsonColumn(QuestionCodeSchema);
  * A question as its row keeps it: its follow-ups, what to listen for, what was heard and the lines it
  * shows as JSON.
  */
-const QuestionRowSchema = InterviewQuestionSchema.extend({
+const QuestionRowSchema = InterviewQuestionFieldsSchema.extend({
 	followUps: StringListColumn,
 	listenFor: StringListColumn,
 	code: CodeColumn.nullable(),
@@ -391,7 +578,7 @@ function upsertCode(row: InterviewCode) {
 }
 
 /** The ids of the interview's sections, as a subquery: what scopes a question to its interview. */
-function sectionsOf(interviewId: InterviewId) {
+function selectSectionIds(interviewId: InterviewId) {
 	return db
 		.selectFrom("interviewSections")
 		.select("id")

@@ -354,7 +354,7 @@ async function confirmMarked(
 	{ interviewId, room }: InterviewScope,
 	{ questionId, wanted }: { questionId: InterviewQuestionId; wanted: QuestionStatus },
 ): Promise<{ status: QuestionStatus }> {
-	const sections = await models.interviews.sections(interviewId);
+	const sections = await models.interviews.readSections(interviewId);
 	const question = findQuestion(sections, questionId);
 	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
 	await tell(room, {
@@ -374,7 +374,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 				"Mark a question as being asked, just before you ask it, once every question before it is done or skipped. Returns where it stands, or why it refused.",
 			parameters: QuestionInput,
 			execute: async ({ questionId }) => {
-				const sections = await models.interviews.sections(interviewId);
+				const sections = await models.interviews.readSections(interviewId);
 				const question = findQuestion(sections, questionId);
 				const refused = findStartRefusal(sections, questionId);
 				if (refused !== null) return { refused };
@@ -391,7 +391,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 			parameters: FinishInput,
 			execute: async ({ questionId, recap, heard, status, checks }) => {
 				const now = Date.now();
-				const sections = await models.interviews.sections(interviewId);
+				const sections = await models.interviews.readSections(interviewId);
 				const question = findQuestion(sections, questionId);
 				const failed = failedChecks(checks);
 				const refused = findFinishRefusal({
@@ -435,7 +435,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 				"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it, unless it returns why it refused.",
 			parameters: EndInput,
 			execute: async ({ reason }, { ctx }) => {
-				const sections = await models.interviews.sections(interviewId);
+				const sections = await models.interviews.readSections(interviewId);
 				const refused = findEndRefusal({ reason, sections, left: clock.readMinutesLeft() });
 				if (refused !== null) return { refused };
 				/**

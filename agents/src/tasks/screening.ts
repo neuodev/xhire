@@ -270,7 +270,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 	/** Reads the plan and the job, and sets the clock from the minutes already spent. */
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
 		const [sections, details] = await Promise.all([
-			models.interviews.sections(interviewId),
+			models.interviews.readSections(interviewId),
 			readAppliedJob(applicationId),
 		]);
 		const clock = buildClock({

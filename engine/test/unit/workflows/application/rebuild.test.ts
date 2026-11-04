@@ -118,7 +118,7 @@ describe("rebuildState", () => {
 			const pending = [ANALYZED, makeCharge(stage, "pending")];
 			const invited = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
 			const completed = { status: "completed", id: interviewId, endReason: "covered" } as const;
-			const expired = { status: "expired", id: interviewId } as const;
+			const expired = { status: "dormant", id: interviewId } as const;
 
 			expect(rebuildStage({ charges: pending, [row]: invited })).toEqual({
 				name,
