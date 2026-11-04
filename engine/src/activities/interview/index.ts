@@ -1,10 +1,11 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import type { InterviewEndReason, InterviewId } from "@xhire/common";
+import type { ApplicationId, InterviewEndReason, InterviewId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
+import { sendStageEmail } from "@/activities/email";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
 import {
@@ -22,11 +23,11 @@ import { schemaKey } from "@/screening/prompts";
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
  * strings together, and each safe to retry: reading what the plan is written from, storing the
  * text Sonnet reads, asking Sonnet, collecting a batched answer, storing the plan; then inviting
- * the candidate, and ending or expiring the interview, in D1.
+ * the candidate, in D1 and by email, and ending or expiring the interview, in D1.
  *
  *   readPlanSources → storePlanPrompt → askForPlan ─┬─ answered (development)
  *                                                   └─ batched → collectPlan (production)
- *                   → storePlan → saveInterview
+ *                   → storePlan → saveInterview → sendScreeningInvitation
  *
  * An answer comes back read and reviewed (interview/plan.ts, `review`): the workflow keeps a
  * plan that breaks no rule, and asks again otherwise.
@@ -41,8 +42,10 @@ const PLAN_MAX_TOKENS = 16_000;
  */
 const PLAN_EFFORT = "medium";
 
-/** How the text Sonnet read, and the plan, are stored. */
+/** How the text Sonnet read is stored. */
 const TEXT_TYPE = "text/plain; charset=utf-8";
+
+/** How the plan, its schema and each request are stored. */
 const JSON_TYPE = "application/json";
 
 /** The indent the stored schema is written with, for a person to read it. */
@@ -54,7 +57,10 @@ const JSON_INDENT = 2;
  */
 const PLAN_FORMAT = outputFormat(PlanSchema);
 
+/** Turns what is stored into the bytes the bucket keeps. */
 const encoder = new TextEncoder();
+
+/** Turns the bytes the bucket keeps back into text. */
 const decoder = new TextDecoder();
 
 /**
@@ -66,21 +72,28 @@ export async function readPlanSources({
 	applicant,
 	now,
 }: {
+	/** The candidate and the job the plan is for. */
 	applicant: Applicant;
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): Promise<string> {
 	const { applicationId } = applicant;
+
+	/** What each source's screening found, whichever of them ran. */
 	const [cv, linkedin, github] = await Promise.all([
 		models.screenings.get(applicationId, "cv"),
 		models.screenings.get(applicationId, "linkedin"),
 		models.screenings.get(applicationId, "github"),
 	]);
+
+	/** Each report under its own source, or null when that source has none. */
 	const screened: Screened = {
 		cv: cv?.source === "cv" ? cv.report : null,
 		linkedin: linkedin?.source === "linkedin" ? linkedin.report : null,
 		github: github?.source === "github" ? github.report : null,
 	};
+
+	/** The texts themselves, from the bucket: the CV's by its key, the others by their reports'. */
 	const [cvText, linkedinText, githubText] = await Promise.all([
 		readCvText(applicant.cv),
 		readText(screened.linkedin?.prompt),
@@ -120,7 +133,15 @@ async function readText(key: string | null | undefined): Promise<string | null> 
  * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON
  * schema it answers in next to it (screening/prompts.ts, `schemaKey`).
  */
-export async function storePlanPrompt({ key, text }: { key: string; text: string }): Promise<void> {
+export async function storePlanPrompt({
+	key,
+	text,
+}: {
+	/** Where the text goes: prompts/<application>/interviews/<id>/plan.txt. */
+	key: string;
+	/** What Sonnet reads. */
+	text: string;
+}): Promise<void> {
 	const schema = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
 	await Promise.all([
 		putObject({ key, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
@@ -148,15 +169,22 @@ export async function askForPlan({
 	feedback,
 	requestKey,
 }: {
+	/** Names the request in its batch. */
 	interviewId: InterviewId;
+	/** The text Sonnet writes the plan from. */
 	message: string;
+	/** The last plan and the rules it broke; null the first time. */
 	feedback: Feedback;
 	/** Where to keep the request: prompts/<application>/interviews/<id>/plan-attempt-<n>.request.json. */
 	requestKey: string;
 }): Promise<Asked> {
 	const request = planRequest(message, feedback);
+
+	/** Kept before it is sent, so a request Claude refuses is kept as well. */
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
+
+	/** A batched request has no answer yet: collectPlan collects it. */
 	const sent = await send({ id: interviewId, request });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: read(sent.message) };
@@ -190,8 +218,10 @@ function planRequest(message: string, feedback: Feedback): ClaudeRequest {
 
 /** The conversation so far: the sources, and when asked again, the last plan and its broken rules. */
 function conversation(message: string, feedback: Feedback): MessageParam[] {
-	// Cached up to the sources, the bulk of the input, so asking again within the cache's five
-	// minutes (development, direct) reads them at a tenth of the price.
+	/**
+	 * Cached up to the sources, the bulk of the input, so asking again within the cache's five
+	 * minutes (development, direct) reads them at a tenth of the price.
+	 */
 	const sources: MessageParam = {
 		role: "user",
 		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
@@ -211,7 +241,15 @@ function read(message: Message): PlanAnswer {
 }
 
 /** Keeps the plan in the bucket, under the key the workflow names, for the agent to read. */
-export async function storePlan({ key, plan }: { key: string; plan: StoredPlan }): Promise<void> {
+export async function storePlan({
+	key,
+	plan,
+}: {
+	/** Where the plan goes: interviews/<application>/<id>/plan.json. */
+	key: string;
+	/** The plan, with the call it makes and how it was made. */
+	plan: StoredPlan;
+}): Promise<void> {
 	await putObject({ key, bytes: encoder.encode(JSON.stringify(plan)), contentType: JSON_TYPE });
 }
 
@@ -220,10 +258,25 @@ export async function saveInterview(interview: NewInterview): Promise<void> {
 	await models.interviews.invite(interview);
 }
 
+/**
+ * Emails the candidate their invitation to the screening interview, with the link to it. Cloudflare
+ * keeps no idempotency keys, so a send retried after a timeout may arrive twice (activities/email.ts).
+ */
+export async function sendScreeningInvitation(applicationId: ApplicationId): Promise<void> {
+	await sendStageEmail({
+		applicationId,
+		email: { template: "screening-invitation" },
+		page: "cScreeningInterview",
+	});
+}
+
 /** The agent ended the interview, for this reason: completed, once. */
 export async function endInterview(ended: {
+	/** The interview. */
 	id: InterviewId;
+	/** Why the agent ended it. */
 	reason: InterviewEndReason;
+	/** When, in ms since the epoch: the workflow's clock. */
 	endedAt: number;
 }): Promise<void> {
 	await models.interviews.end(ended);
@@ -237,10 +290,14 @@ export async function endInterview(ended: {
  *   completed, out-of-time → stays completed, "out-of-time"
  */
 export async function expireInterview(expired: {
+	/** The interview. */
 	id: InterviewId;
+	/** When it ran out, in ms since the epoch: the workflow's clock. */
 	endedAt: number;
 }): Promise<InterviewEndReason | null> {
 	await models.interviews.expire(expired);
+
+	/** Read back, as expiring leaves an interview the agent ended as it was. */
 	const interview = await models.interviews.get(expired.id);
 	if (interview === null) return null;
 	return interview.endReason;

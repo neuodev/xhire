@@ -1,4 +1,5 @@
-import { type InterviewId, safeAsync } from "@xhire/common";
+import { log } from "@temporalio/workflow";
+import { type ApplicationId, type InterviewId, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { CallSection } from "@/interview/fixed";
@@ -22,6 +23,7 @@ import {
 	loadApplication,
 	readPlanSources,
 	saveInterview,
+	sendScreeningInvitation,
 	settleCharge,
 	storePlan,
 	storePlanPrompt,
@@ -34,9 +36,9 @@ import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
  * The screening interview's phases. Every candidate advanced is invited while the job's budget
  * for the stage allows: the charge is held first, and holding waits, retried without end, while
  * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
- * writes the plan, and the candidate is invited for INVITATION_DAYS. The charge is held until
- * the interview is over: settled when the agent ends it, cancelled when the invitation runs out
- * or no plan could be written.
+ * writes the plan, and the candidate is invited for INVITATION_DAYS and emailed. The charge is held
+ * until the interview is over: settled when the agent ends it, cancelled when the invitation runs
+ * out or no plan could be written.
  */
 
 /** How long the candidate may take to join the interview, in days. */
@@ -46,14 +48,18 @@ export const INVITATION_DAYS = 7;
 export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
 
 /**
- * The inviting phase: holds the stage's charge, writes the plan and invites the candidate. With
- * no plan kept after MAX_PLAN_ATTEMPTS (interview/attempts.ts), or none Claude could give
+ * The inviting phase: holds the stage's charge, writes the plan, invites the candidate and emails
+ * them. With no plan kept after MAX_PLAN_ATTEMPTS (interview/attempts.ts), or none Claude could give
  * (drafting.ts), the charge is cancelled and the candidate not invited. Any other failure cancels
  * the charge too, then fails the run as it failed.
  */
 export async function inviteToScreening(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
+
+	/** Held first, so no plan is paid for without a slot to invite into. */
 	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "screening" });
+
+	/** The plan and the invitation in D1: what it was invited to, or null with no plan to invite to. */
 	const result = await safeAsync(async () => {
 		const applicant = await loadApplication(applicationId);
 		const interviewId = newInterviewId();
@@ -73,21 +79,43 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 		});
 		return { id: interviewId, expiresAt };
 	});
+
+	/** A failure leaves nothing to pay for. */
 	if (result.errored()) {
 		await cancelCharge(charge.id);
 		throw result.error();
 	}
+
+	/** No plan: nothing to pay for, and nobody to email. */
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
 		state.record("interview-uninvited", {});
 		return;
 	}
+
+	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
 	state.record("interview-invited", { ...invited, chargeId: charge.id });
+	await emailInvitation(applicationId);
 }
 
-/** The plan kept: its key in the bucket, and the call's sections, Sonnet's then ours. */
-type Written = { key: string; sections: CallSection[] };
+/**
+ * Emails the candidate their invitation. A send that fails for good, such as to a candidate with no
+ * name or email, is logged and the run goes on: the invitation stands, and one email is not worth the
+ * application.
+ */
+async function emailInvitation(applicationId: ApplicationId): Promise<void> {
+	const sent = await safeAsync(() => sendScreeningInvitation(applicationId));
+	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
+}
+
+/** The plan kept. */
+type Written = {
+	/** Its key in the bucket. */
+	key: string;
+	/** The call's sections, Sonnet's then ours. */
+	sections: CallSection[];
+};
 
 /**
  * Writes the interview's plan, in three steps:
@@ -99,10 +127,12 @@ type Written = { key: string; sections: CallSection[] };
  * Null when no attempt kept every rule: the candidate is not invited.
  */
 async function writePlan(applicant: Applicant, interviewId: InterviewId): Promise<Written | null> {
+	/** Step 1: what Sonnet reads, kept before it is sent. */
 	const message = await readPlanSources({ applicant, now: Date.now() });
 	const prompt = promptKey(applicant.applicationId, "interviews", interviewId, "plan");
 	await storePlanPrompt({ key: prompt, text: message });
 
+	/** Step 2: the plan, or null once no attempt kept every rule. */
 	const plan = await draftPlan<Plan>(
 		{
 			applicant,
@@ -115,6 +145,8 @@ async function writePlan(applicant: Applicant, interviewId: InterviewId): Promis
 		{ attempt: 1, feedback: null },
 	);
 	if (plan === null) return null;
+
+	/** Step 3: the plan, with the call it makes. */
 	return await storeScreeningPlan({ applicant, interviewId, prompt }, plan);
 }
 
@@ -127,7 +159,14 @@ async function storeScreeningPlan(
 		applicant,
 		interviewId,
 		prompt,
-	}: { applicant: Applicant; interviewId: InterviewId; prompt: string },
+	}: {
+		/** The candidate the plan is for. */
+		applicant: Applicant;
+		/** The interview the plan is for. */
+		interviewId: InterviewId;
+		/** The key of the text Sonnet read. */
+		prompt: string;
+	},
 	plan: Plan,
 ): Promise<Written> {
 	const key = planKey(applicant.applicationId, interviewId);

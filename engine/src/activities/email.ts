@@ -17,25 +17,33 @@ export type StageEmail =
 	| { template: "assessment-invitation" }
 	| { template: "assessment-reminder"; type: ReminderType }
 	| { template: "assessment-submission" }
+	| { template: "screening-invitation" }
 	| { template: "technical-invitation" };
 
 /** The page each stage's emails link to, by the route's name. */
-export type StagePage = "cAssessment" | "cTechnicalInterview";
+export type StagePage = "cAssessment" | "cScreeningInterview" | "cTechnicalInterview";
 
 /**
  * Emails the application's candidate. An unknown application or job, or a candidate with no name or
  * email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried after a timeout
  * may arrive twice.
+ *
+ *   { template: "screening-invitation" }, page "cScreeningInterview", a candidate on English
+ *   → their English invitation, linking to https://xhire.net/c/applications/<id>/interview/screening
  */
 export async function sendStageEmail({
 	applicationId,
 	email,
 	page,
 }: {
+	/** The application the email is about, which says who it is to. */
 	applicationId: ApplicationId;
+	/** The template, with what only it says. */
 	email: StageEmail;
+	/** The page the email links to. */
 	page: StagePage;
 }): Promise<void> {
+	/** The application, without which nobody can be named. */
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
@@ -66,5 +74,7 @@ export async function sendStageEmail({
 		company: await readOrganizationName(job.orgId),
 		link: route(page, { id: applicationId }, { origin: config.app().url }),
 	});
+
+	/** Sent last, so a failure above sends nothing. */
 	await sendEmail({ to: recipient.email, ...rendered });
 }
