@@ -119,6 +119,16 @@ describe("storage", () => {
 		expect(calls.camera(APPLICATION, "TR_1")).toBe(`${folder}/camera-TR_1-{utc}`);
 	});
 
+	it("names an interview's final video and what builds it in the calls folder given", () => {
+		const video = application.interviews.video;
+		const folder = application.interviews.screening.calls.folder(APPLICATION);
+
+		expect(video.final(folder)).toBe(`${folder}/final.mp4`);
+		expect(video.timeline(folder)).toBe(`${folder}/video/timeline.json`);
+		expect(video.audio(folder)).toBe(`${folder}/video/audio.m4a`);
+		expect(video.segment({ folder, index: 7 })).toBe(`${folder}/video/segment-0007.mp4`);
+	});
+
 	it("keeps what evaluating each interview sent Clef: one request for screening, one per half for technical", () => {
 		const screening = application.interviews.screening.prompts.evaluation;
 		const technical = application.interviews.technical.prompts.evaluation;

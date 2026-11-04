@@ -1,18 +1,3 @@
-import { createWriteStream } from "node:fs";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import {
-	GetObjectCommand,
-	NoSuchKey,
-	PutObjectCommand,
-	S3Client,
-	S3ServiceException,
-} from "@aws-sdk/client-s3";
-import { once, safe } from "@xhire/common";
-
-import { failure } from "@/clients/failure";
-import { config } from "@/config";
-
 /**
  * R2, the bucket web keeps its files in, reached from outside Workers over its S3 API
  * (config.r2): R2's own endpoint in production; locally r2dev, which serves the same API over
@@ -22,7 +7,23 @@ import { config } from "@/config";
  *   await putObject({ key: "prompts/0b6f…/cv.txt", bytes, contentType: "text/plain" });
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
  *   await downloadObject({ key: "applications/0b6f…/assessment/repo.bundle", file })   // false for no such key
+ *   await listKeys("applications/0b6f…/interviews/screening/")   // every key under it
  */
+import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import {
+	GetObjectCommand,
+	ListObjectsV2Command,
+	NoSuchKey,
+	PutObjectCommand,
+	S3Client,
+	S3ServiceException,
+} from "@aws-sdk/client-s3";
+import { once, safe } from "@xhire/common";
+
+import { failure } from "@/clients/failure";
+import { config } from "@/config";
 
 /** R2 takes any region and routes by the endpoint, but the S3 client still needs one named. */
 const R2_REGION = "auto";
@@ -86,6 +87,23 @@ async function read(key: string) {
 	const { Body } = result.unwrap();
 	if (Body === undefined) throw new Error(`R2 answered no body for ${key}`);
 	return Body;
+}
+
+/** Every key under `prefix`, following S3's pages from the token `after`, in name order. */
+export async function listKeys(prefix: string, after?: string): Promise<string[]> {
+	const { bucket } = config.r2();
+	const result = await safe(() =>
+		client().send(
+			new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: after }),
+		),
+	);
+	if (result.errored()) throw rejected(result.error());
+	const page = result.unwrap();
+
+	/** S3 leaves `Contents` out of a page with no keys, and gives a next token only with more to read. */
+	const keys = page.Contents?.flatMap((object) => object.Key ?? []) ?? [];
+	if (page.NextContinuationToken === undefined) return keys;
+	return [...keys, ...(await listKeys(prefix, page.NextContinuationToken))];
 }
 
 /** Stores the object under the key, replacing any there, with its content type. */
