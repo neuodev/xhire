@@ -2,7 +2,7 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safeAsync, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import { PLAN_MODEL } from "@/interview/plan";
+import { PLAN_MODEL } from "@/interview/shared";
 import {
 	buildCallSections,
 	PLAN_VERSION,
@@ -42,36 +42,54 @@ import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
  * Any other failure cancels the charge too, then fails the run as it failed.
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
-	const { applicationId } = state;
-	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "technical" });
-	const result = await safeAsync(() => prepareInterview(applicationId));
+	/** Held first, so no plan is paid for without a slot to invite into. */
+	const charge = await holdCharge({
+		id: newTxId(),
+		applicationId: state.applicationId,
+		stage: "technical",
+	});
+	const result = await safeAsync(() => prepareInterview(state.applicationId));
+
+	/** A failure leaves nothing to pay for. */
 	if (result.errored()) {
 		await cancelCharge(charge.id);
 		throw result.error();
 	}
+
+	/** Nothing to invite to: nothing to pay for, and nobody to email. */
 	const invited = result.unwrap();
 	if (invited === null) {
 		await cancelCharge(charge.id);
 		state.record("interview-uninvited", {});
 		return;
 	}
+
+	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
 	state.record("interview-invited", { ...invited, chargeId: charge.id });
-	await emailInvitation(applicationId);
+	await emailInvitation(state.applicationId);
 }
 
 /**
  * Packs the repository's HEAD, writes the plan and saves the interview: its id and when its
  * invitation runs out, or null when there is nothing to invite to.
  */
-async function prepareInterview(
-	applicationId: ApplicationId,
-): Promise<{ id: InterviewId; expiresAt: number } | null> {
+async function prepareInterview(applicationId: ApplicationId): Promise<{
+	/** The interview invited to. */
+	id: InterviewId;
+	/** When its invitation runs out, in ms since the epoch. */
+	expiresAt: number;
+} | null> {
+	/** The repository the call reads, without which there is nothing to ask about. */
 	const archived = await archiveHead(applicationId);
 	if (!archived) return null;
+
+	/** The plan, under the id the interview is saved with. */
 	const applicant = await loadApplication(applicationId);
 	const interviewId = newInterviewId();
 	const written = await writePlan(applicant, interviewId);
 	if (written === null) return null;
+
+	/** The invitation, open for INVITATION_MS. */
 	// The workflow's clock, which replays the same.
 	const invitedAt = Date.now();
 	const expiresAt = invitedAt + INVITATION_MS;
@@ -99,12 +117,19 @@ async function prepareInterview(
 async function writePlan(
 	applicant: Applicant,
 	interviewId: InterviewId,
-): Promise<{ key: string; plan: Plan } | null> {
+): Promise<{
+	/** The plan's key in the bucket. */
+	key: string;
+	/** The plan. */
+	plan: Plan;
+} | null> {
+	/** Step 1: what Sonnet reads, kept before it is sent. */
 	const sources = await readTechnicalPlanSources(applicant);
 	if (sources === null) return null;
 	const prompt = promptKey(applicant.applicationId, "interviews", interviewId, "plan");
 	await storeTechnicalPlanPrompt({ key: prompt, text: sources.message });
 
+	/** Step 2: the plan, or null once no attempt kept every rule. */
 	const plan = await draftPlan<Plan>(
 		{
 			applicant,
@@ -118,6 +143,7 @@ async function writePlan(
 	);
 	if (plan === null) return null;
 
+	/** Step 3: the plan, and how it was made. */
 	const key = storage.plans.plan(applicant.applicationId, interviewId);
 	const stored: StoredPlan = {
 		version: PLAN_VERSION,

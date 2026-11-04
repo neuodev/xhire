@@ -10,13 +10,13 @@ import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/cl
 import { getObject, putObject } from "@/clients/r2";
 import {
 	type Feedback,
-	PLAN_MODEL,
 	type PlanAnswer,
 	PlanSchema,
 	review,
 	type StoredPlan,
-} from "@/interview/plan";
-import { instructions, revision, type Screened, sources } from "@/interview/prompt";
+} from "@/interview/screening/plan";
+import { instructions, type Screened, sources } from "@/interview/screening/prompt";
+import { PLAN_MODEL, revision } from "@/interview/shared";
 import { schemaKey } from "@/screening/prompts";
 
 /**
@@ -29,7 +29,7 @@ import { schemaKey } from "@/screening/prompts";
  *                                                   └─ batched → collectPlan (production)
  *                   → storePlan → saveInterview → sendScreeningInvitation
  *
- * An answer comes back read and reviewed (interview/plan.ts, `review`): the workflow keeps a
+ * An answer comes back read and reviewed (interview/screening/plan.ts, `review`): the workflow keeps a
  * plan that breaks no rule, and asks again otherwise.
  */
 
@@ -64,9 +64,9 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /**
- * The text Sonnet writes the plan from (interview/prompt.ts): the job, the CV's text, the texts
- * Clef read about the LinkedIn and the GitHub (their keys in the screenings' reports), and what
- * the screenings found. Reads only, so a retry reads again.
+ * The text Sonnet writes the plan from (interview/screening/prompt.ts): the job, the CV's text, the texts
+ * Clef read about the LinkedIn and the GitHub (their keys in the analysis's reports), and what
+ * analysis found. Reads only, so a retry reads again.
  */
 export async function readPlanSources({
 	applicant,
@@ -77,13 +77,11 @@ export async function readPlanSources({
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): Promise<string> {
-	const { applicationId } = applicant;
-
 	/** What each source's screening found, whichever of them ran. */
 	const [cv, linkedin, github] = await Promise.all([
-		models.screenings.get(applicationId, "cv"),
-		models.screenings.get(applicationId, "linkedin"),
-		models.screenings.get(applicationId, "github"),
+		models.screenings.get(applicant.applicationId, "cv"),
+		models.screenings.get(applicant.applicationId, "linkedin"),
+		models.screenings.get(applicant.applicationId, "github"),
 	]);
 
 	/** Each report under its own source, or null when that source has none. */
@@ -119,7 +117,7 @@ async function readCvText(key: string): Promise<string | null> {
 }
 
 /**
- * A text kept in the bucket; null for no key (a source not screened, or screened with nothing
+ * A text kept in the bucket; null for no key (a source not analyzed, or analyzed with nothing
  * to read), or a key the bucket does not hold.
  */
 async function readText(key: string | null | undefined): Promise<string | null> {
@@ -201,7 +199,7 @@ export async function collectPlan({ batchId }: { batchId: string }): Promise<Pla
 /**
  * The request for the plan: the cached instructions, this candidate, and the plan's schema. Asked
  * again, the conversation goes on from there: Sonnet's last plan, as its own answer, then the
- * rules it broke (prompt.ts, `revision`), answered in the same schema.
+ * rules it broke (interview/shared.ts, `revision`), answered in the same schema.
  *
  *   first:  user: <sources>                                       → PlanSchema
  *   again:  user: <sources>, assistant: <last plan>, user: <rules> → PlanSchema
@@ -236,8 +234,8 @@ function conversation(message: string, feedback: Feedback): MessageParam[] {
 
 /** The plan in Sonnet's answer, the rules it breaks, and the tokens it took. */
 function read(message: Message): PlanAnswer {
-	const { answer: plan, tokens } = answerOf(message, PlanSchema);
-	return { plan, failed: review(plan), tokens };
+	const answered = answerOf(message, PlanSchema);
+	return { plan: answered.answer, failed: review(answered.answer), tokens: answered.tokens };
 }
 
 /** Keeps the plan in the bucket, under the key the workflow names, for the agent to read. */

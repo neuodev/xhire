@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import type { FileText } from "@/github/repository";
 import type * as Attempts from "@/interview/attempts";
-import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/plan";
+import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
 
 /**
  * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
@@ -102,11 +102,12 @@ const QuestionSchema = z.strictObject({
 		),
 });
 
+/** See QuestionSchema. */
 export type PlanQuestion = z.infer<typeof QuestionSchema>;
 
 /**
  * A section, described by what it is for and which questions it holds: the model reads it. At least
- * one question, enforced as Sonnet writes (interview/plan.ts, `section`).
+ * one question, enforced as Sonnet writes (interview/screening/plan.ts, `section`).
  */
 function describeSection(purpose: string) {
 	return z.strictObject({ questions: z.array(QuestionSchema).min(1) }).describe(purpose);
@@ -149,7 +150,7 @@ const DRIVEN_SECTIONS = ["assessment-walkthrough", "change"] as const;
 
 /**
  * How the must minutes are shared between the sections, before any question (ARQ), as text, as in
- * the screening plan (interview/plan.ts, MustMinutesSchema): integers per section grow the grammar
+ * the screening plan (interview/screening/plan.ts, MustMinutesSchema): integers per section grow the grammar
  * Claude compiles past what it accepts.
  */
 const MustMinutesSchema = z
@@ -161,8 +162,13 @@ const MustMinutesSchema = z
 /** The sections Sonnet plans, in the order the call holds them. */
 export const PLANNED_SECTIONS = SectionsSchema.keyof().options;
 
+/** One of the sections Sonnet plans. */
 export type PlannedSection = (typeof PLANNED_SECTIONS)[number];
 
+/**
+ * The plan, whose fields Sonnet fills in this order: what was asked and built, the decisions and weak
+ * spots the code shows, the must minutes, the sections, then its own checks.
+ */
 export const PlanSchema = z.strictObject({
 	assessmentInMyOwnWords: z
 		.string()
@@ -216,6 +222,7 @@ export const PlanSchema = z.strictObject({
 	}),
 });
 
+/** See PlanSchema. */
 export type Plan = z.infer<typeof PlanSchema>;
 
 /** The version of the plan's schema and prompt, saved with each plan. */
@@ -229,17 +236,27 @@ export type PlanAnswer = Attempts.PlanAnswer<Plan>;
 
 /** A plan as it is kept in the bucket: Sonnet's whole answer, and how it was made. */
 export type StoredPlan = {
+	/** PLAN_VERSION as it was written. */
 	version: number;
+	/** The model that wrote it. */
 	model: string;
 	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
 	prompt: string;
 	/** When it was written, in ms since the epoch: the workflow's clock. */
 	createdAt: number;
+	/** Sonnet's whole answer. */
 	plan: Plan;
 };
 
 /** A file's lines a question shows, from 1, both ends included. */
-export type Anchor = { path: string; from: number; to: number };
+export type Anchor = {
+	/** The file, from the repository's root. */
+	path: string;
+	/** Its first line. */
+	from: number;
+	/** Its last line. */
+	to: number;
+};
 
 /**
  * The lines an anchor names; null when it is not path:from-to. The path is whatever comes before the
@@ -269,15 +286,19 @@ function findAnchorProblem({
 	question,
 	files,
 }: {
+	/** The question whose lines to check. */
 	question: PlanQuestion;
+	/** What Sonnet read. */
 	files: readonly FileText[];
 }): string | null {
+	/** The anchor itself: none needs no check, and one must read as lines, with what backs it. */
 	if (question.anchor === null) return null;
 	const anchor = parseAnchor(question.anchor);
 	if (anchor === null) return `${question.anchor} is not path:from-to`;
 	if (question.firstLine === null || question.truth === null)
 		return `${question.anchor} needs its firstLine and truth`;
 
+	/** The file, and whether it holds those lines. */
 	const file = files.find(({ path }) => path === anchor.path);
 	if (file === undefined) return `${anchor.path} is not in the repository`;
 	const lines = splitLines(file.text);
@@ -346,12 +367,15 @@ export function findBrokenRules(plan: Plan, files: readonly FileText[]): FailedC
 
 /** The rules our code measures, as checks, so they read as the model's do. */
 function measureRules(plan: Plan, files: readonly FileText[]): Record<string, Check> {
+	/** Every question of the plan, in order. */
 	const questions = PLANNED_SECTIONS.flatMap((name) => plan.sections[name].questions);
 
 	/** What the must questions take: 3 + 6 + 7 + 4 + 4 + 3 = 27. */
 	const mustMinutes = questions
 		.filter(({ priority }) => priority === "must")
 		.reduce((sum, { minutes }) => sum + minutes, 0);
+
+	/** The questions outside 1 to 5 minutes. */
 	const outOfRange = questions.filter(
 		({ minutes }) => minutes < 1 || minutes > MAX_QUESTION_MINUTES,
 	);
@@ -362,6 +386,8 @@ function measureRules(plan: Plan, files: readonly FileText[]): Record<string, Ch
 		if (problem === null) return [];
 		return [problem];
 	});
+
+	/** The anchors showing more lines than the editor's pane holds. */
 	const tooLong = questions.flatMap(({ anchor }) => {
 		if (anchor === null || countAnchorLines(anchor) <= MAX_ANCHOR_LINES) return [];
 		return [anchor];

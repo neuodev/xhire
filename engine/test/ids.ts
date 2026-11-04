@@ -2,7 +2,7 @@
 
 import { asInterviewQuestionId, asSectionId } from "@xhire/common";
 
-import type { CallIds } from "@/interview/plan";
+import type { CallIds } from "@/interview/shared";
 
 /** The id a counter gives at this count, of any kind: 2 → 00000000-0000-4000-8000-000000000002. */
 export function countedId(count: number): string {

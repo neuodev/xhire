@@ -4,7 +4,7 @@ import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";
-import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/fixed";
+import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/screening/fixed";
 import {
 	callPlan,
 	callSections,
@@ -14,7 +14,7 @@ import {
 	PlanSchema,
 	planKey,
 	review,
-} from "@/interview/plan";
+} from "@/interview/screening/plan";
 
 describe("PlanSchema", () => {
 	it("reads a plan, and asks its fields in ARQ's order: recap, evidence, answer, checks", () => {

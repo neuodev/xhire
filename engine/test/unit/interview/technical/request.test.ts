@@ -2,7 +2,7 @@ import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import { buildPlan, FILES } from "@test/technical";
 import { describe, expect, it } from "vitest";
 
-import { PLAN_MODEL } from "@/interview/plan";
+import { PLAN_MODEL } from "@/interview/shared";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
 
 /** Sonnet's answer, writing `answer` as the plan. */

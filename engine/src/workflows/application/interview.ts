@@ -2,16 +2,16 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safeAsync } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import type { CallSection } from "@/interview/fixed";
+import type { CallSection } from "@/interview/screening/fixed";
 import {
 	callPlan,
 	callSections,
-	PLAN_MODEL,
 	PLAN_VERSION,
 	type Plan,
 	planKey,
 	type StoredPlan,
-} from "@/interview/plan";
+} from "@/interview/screening/plan";
+import { PLAN_MODEL } from "@/interview/shared";
 import { promptKey } from "@/screening/prompts";
 import {
 	askForPlan,
@@ -54,14 +54,16 @@ export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
  * the charge too, then fails the run as it failed.
  */
 export async function inviteToScreening(state: ApplicationState): Promise<void> {
-	const { applicationId } = state;
-
 	/** Held first, so no plan is paid for without a slot to invite into. */
-	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "screening" });
+	const charge = await holdCharge({
+		id: newTxId(),
+		applicationId: state.applicationId,
+		stage: "screening",
+	});
 
 	/** The plan and the invitation in D1: what it was invited to, or null with no plan to invite to. */
 	const result = await safeAsync(async () => {
-		const applicant = await loadApplication(applicationId);
+		const applicant = await loadApplication(state.applicationId);
 		const interviewId = newInterviewId();
 		const written = await writePlan(applicant, interviewId);
 		if (written === null) return null;
@@ -70,7 +72,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 		const expiresAt = invitedAt + INVITATION_MS;
 		await saveInterview({
 			id: interviewId,
-			applicationId,
+			applicationId: state.applicationId,
 			kind: "screening",
 			plan: written.key,
 			invitedAt,
@@ -96,7 +98,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 
 	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
 	state.record("interview-invited", { ...invited, chargeId: charge.id });
-	await emailInvitation(applicationId);
+	await emailInvitation(state.applicationId);
 }
 
 /**
@@ -152,7 +154,7 @@ async function writePlan(applicant: Applicant, interviewId: InterviewId): Promis
 
 /**
  * Keeps the plan in the bucket, for the agent to hold the call by: with the call's sections
- * (interview/plan.ts, `callPlan`: Sonnet's, then ours), and how it was made.
+ * (interview/screening/plan.ts, `callPlan`: Sonnet's, then ours), and how it was made.
  */
 async function storeScreeningPlan(
 	{

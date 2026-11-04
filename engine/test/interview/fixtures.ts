@@ -1,6 +1,6 @@
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
-import type { Plan, PlanQuestion } from "@/interview/plan";
+import type { Plan, PlanQuestion } from "@/interview/screening/plan";
 
 /** What screening Sara's CV found. */
 export const cvReport: CvReport = {

@@ -31,7 +31,7 @@ export type InterviewEndReason = (typeof INTERVIEW_END_REASONS)[number];
 
 /**
  * An interview is held in sections, each a subset of its questions; which sections there are
- * is each kind's plan's to say (the screening interview's: the engine's interview/plan.ts).
+ * is each kind's plan's to say (the screening interview's: the engine's interview/screening/plan.ts).
  */
 
 /** Whether the agent always asks a question, or only while time is left. */

@@ -25,8 +25,8 @@ import {
 	storePlanPrompt,
 } from "@/activities/interview";
 import { outputFormat } from "@/clients/anthropic";
-import { callPlan, callSections, PlanSchema, StoredPlanSchema } from "@/interview/plan";
-import { revision } from "@/interview/prompt";
+import { callPlan, callSections, PlanSchema, StoredPlanSchema } from "@/interview/screening/plan";
+import { revision } from "@/interview/shared";
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -132,7 +132,7 @@ async function sara(): Promise<Applicant> {
 	return applicant;
 }
 
-/** What screening found about her, with the texts Clef read kept in the bucket. */
+/** What analysis found about her, with the texts Clef read kept in the bucket. */
 async function screen({ applicationId }: Applicant): Promise<void> {
 	const base = { applicationId, version: 1, createdAt: NOW };
 	await models.screenings.save({ ...base, source: "cv", report: cvReport });

@@ -1,22 +1,21 @@
-import { type FailedCheck, prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
+import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
-import { FIXED_TOPICS_TEXT } from "@/interview/fixed";
+import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
 import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
- * What Sonnet reads to write the interview's plan (plan.ts). Three parts:
+ * What Sonnet reads to write the screening interview's plan (plan.ts). Two parts, and asked again it
+ * also reads `revision` (interview/shared.ts):
  *
  * - `instructions`, the system prompt: the same for every candidate, so it is cached. It says
  *   who the model is, what the interview is, and how to read the sources. The questions
  *   themselves live in the plan's schema, field by field (ARQ).
  * - `sources`, the message: this candidate. The job, the CV's text, the texts Clef read about
- *   their LinkedIn and GitHub (kept in the bucket by screening), and what the analysis found,
- *   rendered from the screenings' reports. The full repository texts stay out; the agent can
+ *   their LinkedIn and GitHub (kept in the bucket by analysis), and what the analysis found,
+ *   rendered from its reports. The full repository texts stay out; the agent can
  *   read them during the call.
- * - `revision`, only when Sonnet is asked again: after its last plan, the rules that plan broke,
- *   and why, for it to fix in a plan of the same schema.
  */
 
 /** The system prompt: the same for every candidate. */
@@ -112,42 +111,19 @@ const sourcesPrompt = prompt(
 	}),
 );
 
-/** A broken rule, as a bullet: "- grounded: The AI question is generic." */
-function brokenRule({ key, rationale }: FailedCheck): string {
-	return `- ${key}: ${rationale}`;
-}
-
-/**
- * The message that asks Sonnet again, after its last plan: the rules that plan broke, and why.
- *
- *   revision.render({ failed: [{ key: "grounded", rationale: "The AI question is generic." }] })
- *   → # Your last plan broke these rules
- *     - grounded: The AI question is generic.
- *     Write the plan again. …
- */
-export const revision = prompt(
-	section({
-		title: "Your last plan broke these rules",
-		body: `
-			{failed}
-
-			Write the whole plan again. Keep what was right in the last one, and change only what
-			each rule above needs: when a rule is about time, share the must minutes out again first
-			(mustMinutes), then make the must questions fit, moving the rest to if-time.
-		`,
-		variables: { failed: render.array(brokenRule) },
-	}),
-);
-
-/** What the screenings found, by source; null for a source not screened. */
+/** What analysis found, by source; null for a source not screened. */
 export type Screened = {
+	/** What reading the CV found. */
 	cv: CvReport | null;
+	/** What reading the LinkedIn found. */
 	linkedin: LinkedinReport | null;
+	/** What reading the GitHub found. */
 	github: GithubReport | null;
 };
 
 /** Everything the message is made of. */
 export type Sources = {
+	/** The job. */
 	brief: JobBrief;
 	/** The CV's text; null when it could not be read. */
 	cv: string | null;
@@ -155,6 +131,7 @@ export type Sources = {
 	linkedin: string | null;
 	/** The text Clef picked their GitHub repositories from; null when there is none. */
 	github: string | null;
+	/** What analysis found. */
 	screened: Screened;
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
@@ -210,8 +187,11 @@ export function answerLines(answers: Record<string, Record<string, number>>): st
  *   { senior: 0.8, mid: 0.2 } → "senior (80%)"
  */
 function bestOption(probabilities: Record<string, number>): string | null {
+	/** The options, likeliest first: 0.8 before 0.2. */
 	const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
 	if (best === undefined) return null;
+
+	/** As a whole percent: 0.8 × 100 = 80%. */
 	const [option, probability] = best;
 	return `${option} (${Math.round(probability * PERCENT)}%)`;
 }
@@ -248,7 +228,7 @@ function flagLine({ flag, facts }: LinkedinReport["flags"][number]): string {
 	return `${flag}: ${detail.join(", ")}`;
 }
 
-/** What screening the CV found. */
+/** What analysing the CV found. */
 function cvFindings(report: CvReport | null): string[] {
 	if (report === null) return ["not screened"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
@@ -256,7 +236,7 @@ function cvFindings(report: CvReport | null): string[] {
 }
 
 /**
- * What screening the LinkedIn found: our code's flags, Clef's answers about the profile, then
+ * What analysing the LinkedIn found: our code's flags, Clef's answers about the profile, then
  * each recommendation with its own.
  */
 function linkedinFindings(report: LinkedinReport | null): string[] {
@@ -269,7 +249,7 @@ function linkedinFindings(report: LinkedinReport | null): string[] {
 	];
 }
 
-/** What screening the GitHub found: activity, each repository read closely, open source. */
+/** What analysing the GitHub found: activity, each repository read closely, open source. */
 function githubFindings(report: GithubReport | null): string[] {
 	if (report === null) return ["not screened"];
 	if (report.silence !== null) return [`not read: ${report.silence}`];
@@ -283,19 +263,17 @@ function githubFindings(report: GithubReport | null): string[] {
 /** Their contributions over the year and its last half. */
 function activityLines(activity: GithubReport["activity"]): string[] {
 	if (activity === null) return [];
-	const { year, halfYear } = activity;
 	return [
-		`activity over the year: ${year.level}, ${year.contributions} contributions on ${year.activeDays} days`,
-		`activity over the last half year: ${halfYear.level}, ${halfYear.contributions} contributions on ${halfYear.activeDays} days`,
+		`activity over the year: ${activity.year.level}, ${activity.year.contributions} contributions on ${activity.year.activeDays} days`,
+		`activity over the last half year: ${activity.halfYear.level}, ${activity.halfYear.contributions} contributions on ${activity.halfYear.activeDays} days`,
 	];
 }
 
 /** A repository read closely: what our code counted, then Clef's answers about it. */
 function repositoryLines(repository: GithubReport["repositories"][number]): string[] {
-	const { name, url, commits, facts, conventional } = repository;
 	return [
-		`repository ${name} (${url}): ${commits} of their commits, ${facts.sourceFiles} source files, ${facts.testFiles} test files, CI: ${listed(facts.ci)}, conventional commits: ${conventional.level}`,
-		...answerLines(repository.answers).map((line) => `repository ${name}, ${line}`),
+		`repository ${repository.name} (${repository.url}): ${repository.commits} of their commits, ${repository.facts.sourceFiles} source files, ${repository.facts.testFiles} test files, CI: ${listed(repository.facts.ci)}, conventional commits: ${repository.conventional.level}`,
+		...answerLines(repository.answers).map((line) => `repository ${repository.name}, ${line}`),
 	];
 }
 
@@ -308,10 +286,9 @@ function listed(items: readonly string[]): string {
 /** Their work on others' repositories. */
 function openSourceLines(openSource: GithubReport["openSource"]): string[] {
 	if (openSource === null) return [];
-	const { level, pullRequestCount, mergedCount, issueCount, pullRequests } = openSource;
 	return [
-		`open source: ${level}, ${mergedCount} of ${pullRequestCount} pull requests merged, ${issueCount} issues`,
-		...pullRequests.map(
+		`open source: ${openSource.level}, ${openSource.mergedCount} of ${openSource.pullRequestCount} pull requests merged, ${openSource.issueCount} issues`,
+		...openSource.pullRequests.map(
 			({ title, repository, state }) => `pull request "${title}" on ${repository}: ${state}`,
 		),
 	];
