@@ -9,7 +9,7 @@ function buildReport(rubric: string[], answers: AssessmentReport["answers"]): As
 }
 
 describe("scoreAssessment", () => {
-	it("shares the checks' 60 points equally, however many there are", () => {
+	it("shares the checks' 50 points equally, however many there are", () => {
 		const { parts } = scoreAssessment(
 			buildReport(["Has a README", "Has tests", "Runs", "Deploys"], {
 				"rubric-1": { met: 1 },
@@ -20,10 +20,10 @@ describe("scoreAssessment", () => {
 		);
 
 		expect(parts).toEqual([
-			{ id: "rubric-1", weight: 15, value: 1 },
-			{ id: "rubric-2", weight: 15, value: 0 },
-			{ id: "rubric-3", weight: 15, value: 0.5 },
-			{ id: "rubric-4", weight: 15, value: 0.5 },
+			{ id: "rubric-1", weight: 12.5, value: 1 },
+			{ id: "rubric-2", weight: 12.5, value: 0 },
+			{ id: "rubric-3", weight: 12.5, value: 0.5 },
+			{ id: "rubric-4", weight: 12.5, value: 0.5 },
 		]);
 	});
 
@@ -52,15 +52,15 @@ describe("scoreAssessment", () => {
 			buildReport(["Runs"], { "rubric-1": { met: 1 }, issues: { vague: 1 } }),
 		);
 
-		expect(score).toBeCloseTo((100 * 60) / (60 + 2));
-		expect(confidence).toBeCloseTo((60 + 2) / 100);
+		expect(score).toBeCloseTo((100 * 50) / (50 + 2));
+		expect(confidence).toBeCloseTo((50 + 2) / 100);
 	});
 
 	it("weighs an assessment with no checks on the rest alone", () => {
 		const { score, confidence } = scoreAssessment(buildReport([], { testing: { thorough: 1 } }));
 
 		expect(score).toBe(100);
-		expect(confidence).toBeCloseTo(7 / 40);
+		expect(confidence).toBeCloseTo(9 / 50);
 	});
 
 	it("has no score with nothing answered", () => {

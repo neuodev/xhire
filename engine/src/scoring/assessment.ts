@@ -21,16 +21,16 @@ import {
  * The score of a submission, from what evaluating it found (rubric.ts does the arithmetic). It leaves
  * the report alone. A submission with nothing read has no score at all, so its caller never asks for one.
  *
- * The recruiter's own checks weigh the most, as they say whether it does what was asked: 60 points,
- * shared equally, however many there are. How it is built weighs 30, and how the work was carried out
- * 10, each question asked only when there is something to judge.
+ * The recruiter's own checks, which say whether it does what was asked, weigh 50 points, shared
+ * equally, however many there are. How it is built weighs 38, and how the work was carried out 12,
+ * each question asked only when there is something to judge.
  */
 
 /** The version of these weights and values, which a saved score records. Bump it with any change. */
-export const VERSION = 1;
+export const VERSION = 2;
 
-/** What the recruiter's checks weigh together; QUALITY's weights make up the other 40. */
-const CHECKS_WEIGHT = 60;
+/** What the recruiter's checks weigh together; QUALITY's weights make up the other 50. */
+const CHECKS_WEIGHT = 50;
 
 const RUBRIC_VALUES = {
 	unclear: SAYS_NOTHING,
@@ -60,20 +60,20 @@ const ISSUES_VALUES = {
 
 /** Every question but the recruiter's checks, whose number depends on the assessment. */
 const QUALITY: readonly Question[] = [
-	{ id: "architecture", weight: 7, values: ARCHITECTURE_VALUES },
-	{ id: "testing", weight: 7, values: TESTING_VALUES },
-	{ id: "security", weight: 5, values: SECURITY_VALUES },
-	{ id: "error-handling", weight: 5, values: ERROR_HANDLING_VALUES },
-	{ id: "structure", weight: 4, values: STRUCTURE_VALUES },
-	{ id: "docs", weight: 2, values: DOCS_VALUES },
-	{ id: "commits", weight: 5, values: COMMITS_VALUES },
-	{ id: "pull-requests", weight: 3, values: PULL_REQUESTS_VALUES },
+	{ id: "architecture", weight: 9, values: ARCHITECTURE_VALUES },
+	{ id: "testing", weight: 9, values: TESTING_VALUES },
+	{ id: "security", weight: 6, values: SECURITY_VALUES },
+	{ id: "error-handling", weight: 6, values: ERROR_HANDLING_VALUES },
+	{ id: "structure", weight: 5, values: STRUCTURE_VALUES },
+	{ id: "docs", weight: 3, values: DOCS_VALUES },
+	{ id: "commits", weight: 6, values: COMMITS_VALUES },
+	{ id: "pull-requests", weight: 4, values: PULL_REQUESTS_VALUES },
 	{ id: "issues", weight: 2, values: ISSUES_VALUES },
 ];
 
 /**
  * The recruiter's checks, as Clef was asked them, sharing CHECKS_WEIGHT:
- *   4 checks → rubric-1 to rubric-4, each 60 / 4 = 15
+ *   4 checks → rubric-1 to rubric-4, each 50 / 4 = 12.5
  */
 function buildChecks(checks: readonly string[]): Question[] {
 	return checks.map((_, index) => ({
