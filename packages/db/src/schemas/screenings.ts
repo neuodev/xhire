@@ -35,6 +35,7 @@ export const LINKEDIN_FLAGS = [
 	"job-hopping",
 	"gap",
 	"silent-profile",
+	"empty-profile",
 	"no-photo",
 	"experience-mismatch",
 ] as const;

@@ -181,6 +181,7 @@ describe("Jobs.getFullState", () => {
 			technical: null,
 			submission: null,
 			evaluated: false,
+			flagged: false,
 		});
 	});
 

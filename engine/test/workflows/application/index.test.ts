@@ -29,6 +29,7 @@ import type {
 	ModelUsage,
 	NewInterview,
 	Screening,
+	StageScore,
 	Transaction,
 } from "@xhire/db/node";
 import type { ReminderType } from "@xhire/email";
@@ -54,6 +55,7 @@ import {
 	type StoredPlan,
 } from "@/interview/plan";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
+import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import type { ModelRequest } from "@/screening/screened";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
@@ -201,6 +203,7 @@ const NOTHING_DONE: ApplicationFullState = {
 	technical: null,
 	submission: null,
 	evaluated: false,
+	flagged: false,
 };
 
 /** A charge's id, for the states in D1 that name one. */
@@ -392,7 +395,11 @@ function stub(overrides: Partial<Activities> = {}) {
 		scrapeLinkedinComments: async () => [],
 		keepLinkedin: async (scraped) => {
 			kept.push(scraped);
-			return { profile: profile(), posts: [], comments: [] };
+			return {
+				profile: profile(),
+				posts: [{ text: "Shipped our payouts service", postedAt: 1 }],
+				comments: [],
+			};
 		},
 		judgeLinkedin: async ({ prompt }) => judged(answers, prompt, TOKENS.linkedin),
 		readGithubProfile: async () => githubProfile(),
@@ -406,6 +413,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		saveScreening: async (screening) => {
 			saved.push(screening);
 		},
+		saveScore: async () => {},
 		recordUsage: async (requests) => {
 			usage.push(...requests);
 			settle();
@@ -640,7 +648,7 @@ describe("the application workflow", () => {
 
 		expect(saved).toHaveLength(SOURCES);
 		expect(saved).toContainEqual(
-			expect.objectContaining({ source: "linkedin", version: 2, report: expect.anything() }),
+			expect.objectContaining({ source: "linkedin", version: 3, report: expect.anything() }),
 		);
 		expect(report(saved, "linkedin")).toMatchObject({
 			silence: null,
@@ -668,6 +676,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"saveScreening",
+			"saveScore",
 			"recordUsage",
 			"settleCharge",
 		]);
@@ -751,6 +760,7 @@ describe("the application workflow", () => {
 			"saveScreening",
 			"saveScreening",
 			"saveScreening",
+			"saveScore",
 			"recordUsage",
 			"settleCharge",
 		]);
@@ -1562,6 +1572,65 @@ describe("reporting where the application came to rest to the job", () => {
 		]);
 		expect(reports.at(0)).toMatchObject({ jobId: JOB, applicationId: expect.any(String) });
 		expect(interviews.saved).toHaveLength(1);
+	});
+
+	it("scores the reports it read, with no flag for a GitHub and a LinkedIn with work on them", async () => {
+		const scores: StageScore[] = [];
+		const { activities } = stub({
+			saveScore: async (score) => {
+				scores.push(score);
+			},
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(scores).toEqual([
+			expect.objectContaining({
+				stage: "analysis",
+				version: SCORE_VERSION,
+				score: expect.any(Number),
+				flags: [],
+			}),
+		]);
+	});
+
+	it("rests a candidate with an empty GitHub at its own phase, and an advance does not move them", async () => {
+		const scores: StageScore[] = [];
+		const { activities, reports, charges, interviews } = stub({
+			pickGithubRepositories: async ({ prompt }) =>
+				judged({ "pick-1": { skip: 1 } }, prompt, TOKENS.pick),
+			saveScore: async (score) => {
+				scores.push(score);
+			},
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			await handle.signal("advance", { from: { name: "analysis", sub: "flagged" } });
+			await handle.signal("advance", FROM_ANALYZED);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(scores).toEqual([expect.objectContaining({ score: 0, flags: ["empty-github"] })]);
+		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "analysis", sub: "flagged" }]);
+		expect(charges.held.map(({ stage }) => stage)).toEqual(["analysis"]);
+		expect(interviews.saved).toEqual([]);
+	});
+
+	it("fails before anything is read or spent for a job with no level", async () => {
+		const { activities, calls, charges } = stub({
+			loadApplication: async (applicationId) =>
+				applicant(applicationId, { brief: { ...brief, seniority: null } }),
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await expect(handle.result()).rejects.toThrow();
+		});
+
+		expect(calls).not.toContain("readCv");
+		expect(charges.cancelled).toEqual([charges.held.at(0)?.id]);
 	});
 
 	it("holds an analyzed candidate until the job advances them, charging nothing before", async () => {

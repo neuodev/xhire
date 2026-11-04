@@ -36,6 +36,8 @@ type Nothing = Record<string, never>;
 export type StepPayloads = {
 	/** The candidate's sources are read, the results saved, and candidate analysis paid for. */
 	analyzed: Nothing;
+	/** The same, and their score raised a flag, so the job has no gate for them. */
+	flagged: Nothing;
 	/** The candidate is invited to the stage's interview, its charge held. */
 	"interview-invited": { id: InterviewId; chargeId: TransactionId; expiresAt: number };
 	/** No plan could be written, and the charge was cancelled. */
@@ -194,6 +196,7 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
  *   at screening, expired;    from screening, expired    → assessment, inviting
  *   at assessment, evaluated; from assessment, evaluated → technical, inviting
  *   at analysis, reading;     from analysis, analyzed    → does not fit: not analyzed yet
+ *   at analysis, flagged;     from analysis, flagged     → does not fit: their score raised a flag
  *   at screening, inviting;   from analysis, analyzed    → does not fit: already advanced
  *   at screening, invited;    from screening, invited    → does not fit: the call is not over
  * The agent's end must name the interview invited to:
@@ -278,6 +281,13 @@ export const ON_STEP: StepTransitions = {
 		when: (stage) => stage.status === "reading",
 		change: (data) => {
 			data.stage = { name: "analysis", status: "analyzed" };
+		},
+	}),
+	flagged: leaveStage({
+		from: "analysis",
+		when: (stage) => stage.status === "reading",
+		change: (data) => {
+			data.stage = { name: "analysis", status: "flagged" };
 		},
 	}),
 	"interview-invited": buildInterviewRow({

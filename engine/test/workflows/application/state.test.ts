@@ -110,6 +110,21 @@ describe("ApplicationState", () => {
 		expect(ApplicationState.from(state.toObject()).toObject()).toEqual(state.toObject());
 	});
 
+	it("stays where it is once flagged, whatever advance it is sent", () => {
+		const state = buildStateInAnalysis();
+
+		state.record("flagged", {});
+		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
+		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "flagged" });
+
+		expect(state.apply("advance", FROM_ANALYZED)).toBe(false);
+		expect(state.apply("advance", { from: { name: "analysis", sub: "flagged" } })).toBe(false);
+		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
+
+		state.record("analyzed", {});
+		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
+	});
+
 	it("waits for the job once analyzed, and moves to inviting only when it advances them", () => {
 		const state = buildStateInAnalysis();
 

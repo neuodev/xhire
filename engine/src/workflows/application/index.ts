@@ -172,12 +172,15 @@ async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase)
 	state.recordPhaseReported(phase);
 }
 
-/** The analysis phase: screens the candidate, paid for as candidate analysis, and records it. */
+/**
+ * The analysis phase: screens the candidate, paid for as candidate analysis, and records it, flagged
+ * when their score raised a flag, which leaves them at a phase with no gate (job/selection.ts).
+ */
 async function screenAndCharge(state: ApplicationState): Promise<void> {
-	await charged({
+	const flagged = await charged({
 		applicationId: state.applicationId,
 		stage: "analysis",
 		work: () => screen(state.applicationId),
 	});
-	state.record("analyzed", {});
+	state.record(flagged ? "flagged" : "analyzed", {});
 }

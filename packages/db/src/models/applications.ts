@@ -79,6 +79,10 @@ export function selectFullStateColumns() {
 		sql<number>`exists(
 			select 1 from assessment_evaluations where application_id = applications.id
 		)`.as("evaluated"),
+		sql<number>`exists(
+			select 1 from stage_scores
+			where application_id = applications.id and stage = 'analysis' and json_array_length(flags) > 0
+		)`.as("flagged"),
 	] as const;
 }
 

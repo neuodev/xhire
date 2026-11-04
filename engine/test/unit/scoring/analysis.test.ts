@@ -1,31 +1,31 @@
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { type AnalysisEvidence, scoreAnalysis } from "@/scoring/analysis";
+import { type AnalysisReports, scoreAnalysis } from "@/scoring/analysis";
 
 /** A CV with nothing to report. */
 const NO_CV: CvReport = { silence: "empty", answers: {}, prompt: null };
 
-/** A LinkedIn with nothing to report. */
+/** A LinkedIn we could not read: nothing answered, and not known to be empty. */
 const NO_LINKEDIN: LinkedinReport = {
-	silence: "no-linkedin",
+	silence: "unreadable",
 	flags: [],
 	recommendations: [],
 	answers: {},
 	prompt: null,
 };
 
-/** A GitHub with nothing to report. */
+/** A GitHub read, with a repository whose questions went unanswered: not empty. */
 const NO_GITHUB: GithubReport = {
-	silence: "no-github",
+	silence: null,
 	activity: null,
 	pick: null,
-	repositories: [],
+	repositories: [buildRepository({})],
 	openSource: null,
 };
 
 /** Nothing read of the candidate, for a senior job. */
-const NOTHING: AnalysisEvidence = {
+const NOTHING: AnalysisReports = {
 	cv: NO_CV,
 	linkedin: NO_LINKEDIN,
 	github: NO_GITHUB,
@@ -58,30 +58,78 @@ function buildRepository(answers: GithubReport["repositories"][number]["answers"
 	};
 }
 
-/** The evidence with these CV answers, and nothing else read. */
-function buildCvEvidence(answers: CvReport["answers"]): AnalysisEvidence {
+/** The reports with these CV answers, and nothing else read. */
+function buildCvReports(answers: CvReport["answers"]): AnalysisReports {
 	return { ...NOTHING, cv: { silence: null, answers, prompt: null } };
 }
 
 describe("scoreAnalysis", () => {
 	it("has no score, and no confidence, when nothing could be read of the candidate", () => {
-		expect(scoreAnalysis(NOTHING)).toEqual({ score: null, confidence: 0, parts: [] });
+		expect(scoreAnalysis(NOTHING)).toEqual({ score: null, confidence: 0, parts: [], flags: [] });
+	});
+
+	const CV_ANSWERS = { "experience-relevance": { "same-role": 1 } };
+
+	it.each([
+		["none given", { ...NO_GITHUB, silence: "no-github" as const, repositories: [] }],
+		[
+			"a username naming no user",
+			{ ...NO_GITHUB, silence: "unreadable" as const, repositories: [] },
+		],
+		["read, with no repository worth reading", { ...NO_GITHUB, repositories: [] }],
+	])("scores 0 and flags a GitHub that is empty: %s", (_, github) => {
+		const scored = scoreAnalysis({ ...buildCvReports(CV_ANSWERS), github });
+
+		expect(scored.flags).toEqual(["empty-github"]);
+		expect(scored.score).toBe(0);
+		expect(scored.confidence).toBeCloseTo(20 / ALL_WEIGHTS);
+	});
+
+	it.each([
+		["none given", { ...NO_LINKEDIN, silence: "no-linkedin" as const }],
+		[
+			"read, with no position or school",
+			{ ...NO_LINKEDIN, silence: null, flags: [{ flag: "empty-profile" as const, facts: {} }] },
+		],
+	])("scores 0 and flags a LinkedIn that is empty: %s", (_, linkedin) => {
+		const scored = scoreAnalysis({ ...buildCvReports(CV_ANSWERS), linkedin });
+
+		expect(scored.flags).toEqual(["empty-linkedin"]);
+		expect(scored.score).toBe(0);
+	});
+
+	it("raises both flags for both empty, and none for a LinkedIn merely silent", () => {
+		const empty = { flag: "empty-profile" as const, facts: {} };
+		const both = scoreAnalysis({
+			...NOTHING,
+			linkedin: { ...NO_LINKEDIN, silence: null, flags: [empty] },
+			github: { ...NO_GITHUB, repositories: [] },
+		});
+		const silent = { flag: "silent-profile" as const, facts: {} };
+		const quiet = scoreAnalysis({
+			...buildCvReports(CV_ANSWERS),
+			linkedin: { ...NO_LINKEDIN, silence: null, flags: [silent] },
+		});
+
+		expect(both.flags).toEqual(["empty-github", "empty-linkedin"]);
+		expect(quiet.flags).toEqual([]);
+		expect(quiet.score).toBe(100);
 	});
 
 	it("is worth what the answer makes likely", () => {
 		const { score, parts } = scoreAnalysis(
-			buildCvEvidence({ "experience-relevance": { "same-role": 0.8, adjacent: 0.2 } }),
+			buildCvReports({ "experience-relevance": { "same-role": 0.8, adjacent: 0.2 } }),
 		);
 
 		expect(parts).toEqual([
-			{ id: "experience-relevance", weight: 20, value: expect.closeTo(0.94), evidence: 1 },
+			{ id: "experience-relevance", weight: 20, value: expect.closeTo(0.94) },
 		]);
 		expect(score).toBeCloseTo(94);
 	});
 
 	it("lowers the confidence, not the score, for what is missing", () => {
 		const { score, confidence } = scoreAnalysis(
-			buildCvEvidence({ "experience-relevance": { "same-role": 1 } }),
+			buildCvReports({ "experience-relevance": { "same-role": 1 } }),
 		);
 
 		expect(score).toBe(100);
@@ -90,7 +138,7 @@ describe("scoreAnalysis", () => {
 
 	it("weighs each question by its weight", () => {
 		const { score } = scoreAnalysis(
-			buildCvEvidence({
+			buildCvReports({
 				"experience-relevance": { "same-role": 1 },
 				accomplishments: { "titles-only": 1 },
 			}),
@@ -99,28 +147,35 @@ describe("scoreAnalysis", () => {
 		expect(score).toBeCloseTo((100 * 20) / (20 + 8));
 	});
 
-	it("takes an option that says nothing as no evidence, never as a low value", () => {
+	it("takes an option that says nothing as halfway, neither for them nor against them", () => {
 		const { score, parts, confidence } = scoreAnalysis(
-			buildCvEvidence({ growth: { "too-few-roles": 0.5, strong: 0.5 } }),
+			buildCvReports({ growth: { "too-few-roles": 0.5, strong: 0.3, flat: 0.2 } }),
 		);
 
-		expect(parts).toEqual([{ id: "growth", weight: 7, value: 1, evidence: 0.5 }]);
+		expect(parts).toEqual([{ id: "growth", weight: 7, value: expect.closeTo(0.63) }]);
+		expect(score).toBeCloseTo(63);
+		expect(confidence).toBeCloseTo(7 / ALL_WEIGHTS);
+	});
+
+	it("counts a question whose answer says nothing at all, at halfway", () => {
+		const { parts } = scoreAnalysis(buildCvReports({ growth: { "too-few-roles": 1 } }));
+
+		expect(parts).toEqual([{ id: "growth", weight: 7, value: 0.5 }]);
+	});
+
+	it("adds nothing for an option it does not know, as in a report from an older version", () => {
+		const { parts } = scoreAnalysis(buildCvReports({ growth: { strong: 0.5, gone: 0.5 } }));
+
+		expect(parts).toEqual([{ id: "growth", weight: 7, value: 0.5 }]);
+	});
+
+	it("never goes above 1, whatever the probabilities add up to", () => {
+		const { parts, score } = scoreAnalysis(
+			buildCvReports({ seniority: { senior: 0.7, lead: 0.7 } }),
+		);
+
+		expect(parts).toEqual([{ id: "seniority", weight: 10, value: 1 }]);
 		expect(score).toBe(100);
-		expect(confidence).toBeCloseTo((7 * 0.5) / ALL_WEIGHTS);
-	});
-
-	it("skips a question whose answer says nothing at all", () => {
-		expect(scoreAnalysis(buildCvEvidence({ growth: { "too-few-roles": 1 } }))).toEqual({
-			score: null,
-			confidence: 0,
-			parts: [],
-		});
-	});
-
-	it("ignores an option it does not know, as in a report from an older version", () => {
-		const { parts } = scoreAnalysis(buildCvEvidence({ growth: { strong: 0.5, gone: 0.5 } }));
-
-		expect(parts).toEqual([{ id: "growth", weight: 7, value: 1, evidence: 0.5 }]);
 	});
 
 	it("never reads the photo, career gaps or anything it was not given a weight for", () => {
@@ -128,7 +183,7 @@ describe("scoreAnalysis", () => {
 		const linkedin: LinkedinReport = { ...NO_LINKEDIN, silence: null, answers: { photo } };
 
 		expect(scoreAnalysis({ ...NOTHING, linkedin }).parts).toEqual([]);
-		expect(scoreAnalysis(buildCvEvidence({ gap: { "over-2-years": 1 } })).parts).toEqual([]);
+		expect(scoreAnalysis(buildCvReports({ gap: { "over-2-years": 1 } })).parts).toEqual([]);
 	});
 
 	it.each([
@@ -138,9 +193,9 @@ describe("scoreAnalysis", () => {
 		{ level: "junior", value: 0 },
 		{ level: "intern", value: 0 },
 	])("takes $level work as worth $value for a senior job", ({ level, value }) => {
-		const { parts } = scoreAnalysis(buildCvEvidence({ seniority: { [level]: 1 } }));
+		const { parts } = scoreAnalysis(buildCvReports({ seniority: { [level]: 1 } }));
 
-		expect(parts).toEqual([{ id: "seniority", weight: 10, value, evidence: 1 }]);
+		expect(parts).toEqual([{ id: "seniority", weight: 10, value }]);
 	});
 
 	it("reads LinkedIn's answers", () => {
@@ -164,7 +219,7 @@ describe("scoreAnalysis", () => {
 		};
 
 		expect(scoreAnalysis({ ...NOTHING, github }).parts).toEqual([
-			{ id: "testing", weight: 6, value: expect.closeTo(0.4), evidence: 1 },
+			{ id: "testing", weight: 6, value: expect.closeTo(0.4) },
 		]);
 	});
 
@@ -176,7 +231,7 @@ describe("scoreAnalysis", () => {
 		};
 
 		expect(scoreAnalysis({ ...NOTHING, github }).parts).toEqual([
-			{ id: "error-handling", weight: 5, value: 1, evidence: 1 },
+			{ id: "error-handling", weight: 5, value: 1 },
 		]);
 	});
 
@@ -184,7 +239,7 @@ describe("scoreAnalysis", () => {
 		const one = { "experience-relevance": { "same-role": 1 }, growth: { flat: 1 } };
 		const other = { growth: { flat: 1 }, "experience-relevance": { "same-role": 1 } };
 
-		expect(scoreAnalysis(buildCvEvidence(one))).toEqual(scoreAnalysis(buildCvEvidence(other)));
+		expect(scoreAnalysis(buildCvReports(one))).toEqual(scoreAnalysis(buildCvReports(other)));
 	});
 
 	it("scores a whole candidate, with every question answered, at full confidence", () => {

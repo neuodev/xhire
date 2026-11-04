@@ -173,6 +173,7 @@ export const {
 	loadApplication,
 	readApplicationDbState,
 	saveScreening,
+	saveScore,
 	recordUsage,
 	settleCharge,
 	cancelCharge,

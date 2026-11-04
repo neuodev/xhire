@@ -65,7 +65,7 @@ export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
  * run comes to rest in, it tells the job.
  */
 export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis"), sub: z.literal("analyzed") }),
+	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["analyzed", "flagged"]) }),
 	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
 	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
@@ -79,6 +79,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *
  *   analysis    reading     work  reading their CV, LinkedIn and GitHub
  *               analyzed    idle  read and paid for; waiting for the job to advance them
+ *               flagged     idle  read and paid for, with an empty GitHub or LinkedIn; never advanced
  *
  *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
  *   technical   uninvited   idle  no plan could be written, so the candidate was not invited

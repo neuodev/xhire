@@ -14,7 +14,8 @@ type Gate = { from: ApplicationIdlePhase; to: ApplicationPhase };
 
 /**
  * Every gate. A candidate who never held the call has no gate: `screening, expired` and
- * `screening, uninvited` stay where they are, until someone moves them on by hand.
+ * `screening, uninvited` stay where they are, until someone moves them on by hand. Nor does one whose
+ * score raised a flag: `analysis, flagged`.
  */
 const GATES: readonly Gate[] = [
 	{ from: { name: "analysis", sub: "analyzed" }, to: { name: "screening", sub: "inviting" } },
