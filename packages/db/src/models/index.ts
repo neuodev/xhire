@@ -16,6 +16,7 @@ import { Questions } from "@/models/questions";
 import { Rounds } from "@/models/rounds";
 import { Scores } from "@/models/scores";
 import { Skills } from "@/models/skills";
+import { Summaries } from "@/models/summaries";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 import { Vault } from "@/models/vault";
@@ -51,6 +52,7 @@ export {
 	Rounds,
 	Scores,
 	Skills,
+	Summaries,
 	Transactions,
 	Usage,
 	Vault,
@@ -77,6 +79,7 @@ export const models = {
 	rounds: new Rounds(),
 	scores: new Scores(),
 	skills: new Skills(),
+	summaries: new Summaries(),
 	transactions: new Transactions(),
 	usage: new Usage(),
 	vault: new Vault(),

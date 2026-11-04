@@ -35,6 +35,7 @@ import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
 import type { Question, QuestionStatus } from "@/schemas/questions";
 import type { Skill } from "@/schemas/skills";
+import type { Summary } from "@/schemas/summaries";
 import type { Transaction } from "@/schemas/transactions";
 import type { ModelUsage } from "@/schemas/usage";
 import type { VaultAction, VaultEnv, VaultKind } from "@/schemas/vault";
@@ -262,6 +263,19 @@ export type Tables = {
 		/** Clef's answers and our measures, as JSON text read through the source's report schema. */
 		report: string;
 		/** When it was analysed, in milliseconds. */
+		createdAt: number;
+	};
+	/** What each stage found, for the recruiter, one row per application and subject (0065_summaries.sql). */
+	summaries: {
+		/** The application (applications). */
+		applicationId: string;
+		/** What it summarises: "cv", "linkedin", "github", "screening" or "technical". */
+		subject: Summary["subject"];
+		/** The version of the prompt that wrote the row: 1. */
+		version: number;
+		/** The summary. */
+		text: string;
+		/** When it was written, in milliseconds. */
 		createdAt: number;
 	};
 	/** What a stage's score came to, one row per application and stage (0055_stage_scores.sql). */

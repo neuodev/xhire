@@ -32,6 +32,7 @@ const ENTRIES: readonly (readonly [pattern: RegExp, key: string])[] = [
 	[/^interview\/(screening|technical)$/u, "interview"],
 	[/^assessment\/submission$/u, "submission"],
 	[/^assessment\/evaluation$/u, "evaluation"],
+	[/^summary\/(?<subject>linkedin|cv|github|screening|technical)$/u, "summary"],
 	[/^linkedin$/u, "linkedinRequest"],
 	[/^cv$/u, "cvRequest"],
 	[/^github\/pick$/u, "pickRequest"],

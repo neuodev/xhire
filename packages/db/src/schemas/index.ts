@@ -20,6 +20,7 @@ export * from "@/schemas/posts";
 export * from "@/schemas/questions";
 export * from "@/schemas/scores";
 export * from "@/schemas/skills";
+export * from "@/schemas/summaries";
 export * from "@/schemas/transactions";
 export * from "@/schemas/usage";
 export * from "@/schemas/vault";

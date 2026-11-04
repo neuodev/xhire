@@ -928,6 +928,7 @@
 			"interview": "المقابلة بأسئلتها وملاحظاتها",
 			"submission": "التسليم",
 			"evaluation": "التقييم: النتيجة",
+			"summary": "ملخص {subject, select, linkedin {LinkedIn} cv {ال CV} github {GitHub} screening {المقابلة المبدئية} other {المقابلة التقنية}}",
 			"linkedinRequest": "تحليل LinkedIn: طلب ال model",
 			"cvRequest": "تحليل ال CV: طلب ال model",
 			"pickRequest": "تحليل GitHub: اختيار ال repositories",
