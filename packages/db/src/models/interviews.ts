@@ -1,6 +1,7 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
+	INTERVIEW_MINUTES,
 	type InterviewEndReason,
 	type InterviewId,
 	InterviewIdSchema,
@@ -10,7 +11,7 @@ import {
 	newSnapshotId,
 	type QuestionStatus,
 } from "@xhire/common";
-import { sql } from "kysely";
+import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
@@ -50,6 +51,17 @@ import {
  * the workflow, so the end outlives a terminated run. In the technical interview, the
  * candidate's page saves their code and its snapshots.
  */
+
+/** A minute, in ms. */
+const MINUTE_MS = 60_000;
+
+/**
+ * The time an interview has across its sessions, in ms, as SQL reads it from the row's kind:
+ *
+ *   screening → 15 × 60,000 = 900,000
+ *   technical → 60 × 60,000 = 3,600,000
+ */
+const TIME_LIMIT_MS = sql<number>`case kind when 'screening' then ${INTERVIEW_MINUTES.screening * MINUTE_MS} when 'technical' then ${INTERVIEW_MINUTES.technical * MINUTE_MS} end`;
 
 /**
  * The statuses a question may be finished from: done only once it was asked (InterviewQuestionSchema
@@ -248,11 +260,14 @@ export class Interviews {
 	 * The candidate connects to the call, in one conditional write, which is what settles a race with
 	 * the engine closing the interview: either this finds it closed and says so, or the engine finds
 	 * expiresAt moved. It holds the invitation open for the call (CALL_HOLD_MS), and clears leftAt, as
-	 * they are back. Whether it joined; false once it is over, or past its expiresAt:
+	 * they are back. Whether it joined; false once it is over, past its expiresAt, or its time is used up
+	 * across its sessions, which the engine ends at its next look:
 	 *
 	 *   first connect at 10:00, ends in 5 days  → joinedAt 10:00, expiresAt unchanged, true
 	 *   again at 11:00, ends at 11:30           → rejoinedAt 11:00, expiresAt 13:00, true
 	 *   completed, or past expiresAt            → unchanged, false
+	 *   screening, talked 6 minutes, then 3     → 9 of 15 used, true
+	 *   screening, talked 15 minutes in all     → unchanged, false
 	 */
 	async join({
 		id,
@@ -274,6 +289,9 @@ export class Interviews {
 			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
 			.where("expiresAt", ">", now)
+			.where(
+				sql<SqlBool>`(select coalesce(sum(seen_at - opened_at), 0) from interview_sessions where interview_id = interviews.id) < ${TIME_LIMIT_MS}`,
+			)
 			.returning("id")
 			.executeTakeFirst();
 		return joined !== undefined;

@@ -52,7 +52,7 @@ function buildEndTool() {
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		room,
-		clock: buildClock({ minutes: CALL_MINUTES, spent: 0, openedAt: Date.now() }),
+		clock: buildClock({ minutes: CALL_MINUTES, talkedMs: 0, openedAt: Date.now() }),
 	}).find(({ id }) => id === "end-interview");
 	if (tool === undefined || !("execute" in tool)) throw new Error("the plan should end interviews");
 	const addDoneCallback = vi.fn<(callback: () => void) => void>();
@@ -78,7 +78,7 @@ describe("the start-question tool", () => {
 			applicationId: seeded.applicationId,
 			interviewId: seeded.interviewId,
 			room,
-			clock: buildClock({ minutes: CALL_MINUTES, spent: 0, openedAt: Date.now() }),
+			clock: buildClock({ minutes: CALL_MINUTES, talkedMs: 0, openedAt: Date.now() }),
 		}).find(({ id }) => id === "start-question");
 		if (tool === undefined || !("execute" in tool))
 			throw new Error("the plan should ask questions");

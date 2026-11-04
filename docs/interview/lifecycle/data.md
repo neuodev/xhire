@@ -60,9 +60,9 @@ Written at the session's start, every 30 seconds (default) while it lasts, and o
 
 ## Time across sessions
 
-An interview has 15 minutes, or 60 for technical, **across all its sessions**. Today's clock only counts
-finished questions: `done 3 + 2` is 5 minutes used however long they talked, so dropping during a hard
-question gives more time on it, for free. Every clock now reads the time talked instead:
+An interview has 15 minutes, or 60 for technical, **across all its sessions**. Every clock reads the time
+talked, rather than the minutes the plan gives finished questions, so dropping during a hard question gives
+no more time on it:
 
 ```
 used = sum of (seen_at − opened_at) over every session;   left = minutes − used
@@ -73,9 +73,8 @@ Talked 15 in all    → none left: `connect` refuses, and the probe ends it `out
 
 - **2 more minutes to close.** The model is told to close at the limit, and has until 15 + 2 = 17 (60 + 2 =
   62 for technical) to say goodbye. Then the agent's own code writes `out-of-time` and ends the call,
-  without asking the model. Today it only asks the model once more, and nothing follows if it does not.
+  without asking the model (`agents/src/interview/pacing.ts`).
 - **So one charge pays for at most 17 minutes of models, unless the agent itself is stuck.** Only the agent
   ends a call, so a stuck one runs until the candidate leaves, and the probe logs an error for a person.
-- **No join limit is needed,** as rejoining no longer gains anything.
-- **`spent: 0` goes.** The technical interview's call with no review (`agents/src/tasks/technical.ts`)
-  restarts its clock at every join today.
+- **No join limit is needed,** as rejoining no longer gains anything. The join itself refuses once the time
+  is used up, in the one write that settles it (`models.interviews.join`).
