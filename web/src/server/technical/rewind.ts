@@ -28,7 +28,7 @@ const REWIND_PRE_TECHNICAL_REASON =
  *   3. the interview's rows are deleted from D1 (models.dev.rewindPreTechnicalInterview);
  *   4. its calls, its plan and the prompts it was written from, and the HEAD packed for it, are
  *      deleted from the bucket;
- *   5. `technical-assigned` is sent, which starts a fresh run, finding the assessment evaluated.
+ *   5. `advance` is sent, which starts a fresh run, finding the assessment evaluated.
  *
  * Screening, the screening interview and the assessment stay, and so do the application, the
  * candidate and their CV.
@@ -45,7 +45,9 @@ export async function rewindPreTechnicalInterview(target: DevTarget): Promise<vo
 		storage.assessment.head(applicationId),
 		...buildPlanFolders(applicationId, interview?.id),
 	]);
-	await workflows().application.signal(applicationId, "technical-assigned", {});
+	await workflows().application.signal(applicationId, "advance", {
+		from: { name: "assessment", sub: "evaluated" },
+	});
 }
 
 /** Where this interview's plan and the prompts it was written from are; none for no interview. */

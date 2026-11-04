@@ -4,8 +4,9 @@ import { z } from "zod";
 import { ApplicationIdlePhaseSchema } from "@/application";
 
 /**
- * The workflow above a job's applications: one run per job. So far it only starts each application's
- * own workflow; deciding who advances, waits or is rejected comes to it later.
+ * The workflow above a job's applications: one run per job. It starts each application's own
+ * workflow, and advances those waiting for it. So far it advances everyone; choosing who advances,
+ * waits or is rejected comes to it later.
  *
  * Like every workflow here, it is reached from outside only with signalWithStart: the first signal
  * starts the run, later ones go to the run already open. A signal can arrive twice (a retried

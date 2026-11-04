@@ -6,11 +6,12 @@ import type { ApplicationIdlePhase, ApplicationPhase } from "@xhire/workflows";
 import { workflows } from "@/clients/temporal";
 import { rebuildState } from "@/workflows/application/rebuild";
 import { ApplicationState } from "@/workflows/application/state";
+import type { Advance } from "@/workflows/job/selection";
 
 /**
  * The job workflow's activities, and what an application's workflow tells it: reading what a run
- * rebuilds its Temporal state from, starting its applications' workflows, and reporting the phase one
- * of them came to rest in.
+ * rebuilds its Temporal state from, starting its applications' workflows, moving them on, and
+ * reporting the phase one of them came to rest in.
  */
 
 /** One of the job's applications, and where it stands. */
@@ -62,6 +63,23 @@ export async function signalApplications({
 	applicationIds: readonly ApplicationId[];
 }): Promise<void> {
 	await Promise.all(applicationIds.map((id) => workflows().application.signal(id, "applied", {})));
+}
+
+/**
+ * Tells each application to move on from the phase it was seen at, side by side. Safe to run again,
+ * for all of them or the ones a failed attempt missed: an application already moved on is no longer
+ * at that phase, so nothing changes.
+ */
+export async function advanceApplications({
+	advances,
+}: {
+	advances: readonly Advance[];
+}): Promise<void> {
+	await Promise.all(
+		advances.map(({ applicationId, from }) =>
+			workflows().application.signal(applicationId, "advance", { from }),
+		),
+	);
 }
 
 /**

@@ -1,14 +1,17 @@
 /**
  * Where a job stands: a phase and a sub-phase within it, each one word, worked out by
  * `state.determinePhase()` (state.ts). Some sub-phases have work to run, and the rest wait for a
- * signal. So far it has one phase, with deciding who advances, waits or is rejected to come:
+ * signal:
  *
- *   intake  signalling  work  starting each application's workflow, a batch at a time
- *           waiting     idle  every application is started; nothing to do until a signal arrives
+ *   intake     signalling  work  starting each application's workflow, a batch at a time
+ *              waiting     idle  every application is started and none waits; nothing to do until a signal
+ *   selection  advancing   work  moving on the applications it selected, a batch at a time
  */
 
 /** The phases with work to run. */
-export type WorkPhase = { name: "intake"; sub: "signalling" };
+export type WorkPhase =
+	| { name: "intake"; sub: "signalling" }
+	| { name: "selection"; sub: "advancing" };
 
 /** The phases with nothing to do but wait for the next signal. */
 export type IdlePhase = { name: "intake"; sub: "waiting" };

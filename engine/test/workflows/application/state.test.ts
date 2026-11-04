@@ -25,20 +25,26 @@ const OTHER_INTERVIEW = InterviewIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2
 /** A week from the epoch, in ms. */
 const EXPIRES_AT = 604_800_000;
 
-/** A state at the first stage: the candidate is being screened. */
+/** The advances the job sends, each naming the phase it saw the candidate at. */
+const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } } as const;
+const FROM_COMPLETED = { from: { name: "screening", sub: "completed" } } as const;
+const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } } as const;
+
+/** A state at the first stage: the candidate is being read. */
 function buildStateInAnalysis(): ApplicationState {
 	return ApplicationState.from({
 		applicationId,
 		jobId,
-		stage: { name: "analysis" },
+		stage: { name: "analysis", status: "reading" },
 		reported: null,
 	});
 }
 
-/** A state screened and invited to the interview. */
+/** A state analyzed and invited to the interview. */
 function buildInvitedState(): ApplicationState {
 	const state = buildStateInAnalysis();
-	state.record("screened", {});
+	state.record("analyzed", {});
+	state.apply("advance", FROM_ANALYZED);
 	state.record("interview-invited", { id: interviewId, chargeId, expiresAt: EXPIRES_AT });
 	return state;
 }
@@ -51,7 +57,7 @@ describe("ApplicationRunStateSchema", () => {
 		expect(ApplicationRunStateSchema.parse(buildStateInAnalysis().toObject())).toEqual({
 			applicationId,
 			jobId,
-			stage: { name: "analysis" },
+			stage: { name: "analysis", status: "reading" },
 			reported: null,
 		});
 	});
@@ -65,7 +71,7 @@ describe("ApplicationRunStateSchema", () => {
 			ApplicationRunStateSchema.safeParse({
 				applicationId,
 				jobId,
-				stage: { name: "analysis" },
+				stage: { name: "analysis", status: "reading" },
 				reported: null,
 				applied: true,
 			}).success,
@@ -104,22 +110,32 @@ describe("ApplicationState", () => {
 		expect(ApplicationState.from(state.toObject()).toObject()).toEqual(state.toObject());
 	});
 
-	it("moves to inviting to the screening interview once screened", () => {
+	it("waits for the job once analyzed, and moves to inviting only when it advances them", () => {
 		const state = buildStateInAnalysis();
 
-		state.record("screened", {});
+		expect(state.apply("advance", FROM_ANALYZED)).toBe(false);
+		expect(state.stage).toEqual({ name: "analysis", status: "reading" });
 
+		state.record("analyzed", {});
+		expect(state.stage).toEqual({ name: "analysis", status: "analyzed" });
+
+		expect(state.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(state.stage).toEqual({ name: "analysis", status: "analyzed" });
+
+		expect(state.apply("advance", FROM_ANALYZED)).toBe(true);
 		expect(state.stage).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});
+
+		expect(state.apply("advance", FROM_ANALYZED)).toBe(false);
 	});
 
 	it("moves on from analysis only once", () => {
 		const state = buildInvitedState();
 		const before = state.toObject();
 
-		state.record("screened", {});
+		state.record("analyzed", {});
 
 		expect(state.toObject()).toEqual(before);
 	});
@@ -228,7 +244,8 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview?.status).toBe("settling");
 
 		const notInvited = buildStateInAnalysis();
-		notInvited.record("screened", {});
+		notInvited.record("analyzed", {});
+		notInvited.apply("advance", FROM_ANALYZED);
 		notInvited.record("interview-uninvited", {});
 		notInvited.record("interview-closed", {});
 		notInvited.record("deadline-passed", {});
@@ -246,7 +263,7 @@ function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
 	state.apply("interview-ended", { interviewId, reason: "covered" });
 	state.record("interview-closed", {});
-	state.apply("assessment-assigned", {});
+	state.apply("advance", FROM_COMPLETED);
 	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
 	return state;
 }
@@ -254,15 +271,20 @@ function buildAssessingState(): ApplicationState {
 describe("ApplicationState's assessment", () => {
 	it("is assigned once, and only once the interview is over", () => {
 		const open = buildInvitedState();
-		expect(open.apply("assessment-assigned", {})).toBe(false);
-		expect(buildStateInAnalysis().apply("assessment-assigned", {})).toBe(false);
+		const fromInvited = { from: { name: "screening", sub: "invited" } } as const;
+		expect(open.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(open.apply("advance", fromInvited)).toBe(false);
+		expect(buildStateInAnalysis().apply("advance", FROM_COMPLETED)).toBe(false);
 
 		const over = buildStateInAnalysis();
-		over.record("screened", {});
+		const fromUninvited = { from: { name: "screening", sub: "uninvited" } } as const;
+		over.record("analyzed", {});
+		over.apply("advance", FROM_ANALYZED);
 		over.record("interview-uninvited", {});
-		expect(over.apply("assessment-assigned", {})).toBe(true);
+		expect(over.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(over.apply("advance", fromUninvited)).toBe(true);
 		expect(over.stage).toEqual({ name: "assessment", assessment: { status: "inviting" } });
-		expect(over.apply("assessment-assigned", {})).toBe(false);
+		expect(over.apply("advance", fromUninvited)).toBe(false);
 	});
 
 	it("is invited only once, from inviting", () => {
@@ -383,7 +405,7 @@ function buildEvaluatedState(): ApplicationState {
 /** A state invited to the technical interview. */
 function buildStateInvitedToTechnical(): ApplicationState {
 	const state = buildEvaluatedState();
-	state.apply("technical-assigned", {});
+	state.apply("advance", FROM_EVALUATED);
 	state.record("interview-invited", {
 		id: TECHNICAL_ID,
 		chargeId: TECHNICAL_CHARGE,
@@ -394,20 +416,20 @@ function buildStateInvitedToTechnical(): ApplicationState {
 
 describe("ApplicationState's technical interview", () => {
 	it("is assigned once, and only once the assessment is evaluated", () => {
-		expect(buildAssessingState().apply("technical-assigned", {})).toBe(false);
+		expect(buildAssessingState().apply("advance", FROM_EVALUATED)).toBe(false);
 
 		const state = buildEvaluatedState();
-		expect(state.apply("technical-assigned", {})).toBe(true);
+		expect(state.apply("advance", FROM_EVALUATED)).toBe(true);
 		expect(state.stage).toEqual({
 			name: "technical",
 			interview: { status: "inviting" },
 		});
-		expect(state.apply("technical-assigned", {})).toBe(false);
+		expect(state.apply("advance", FROM_EVALUATED)).toBe(false);
 	});
 
 	it("is not invited when no plan could be written, and then waits on nothing", () => {
 		const state = buildEvaluatedState();
-		state.apply("technical-assigned", {});
+		state.apply("advance", FROM_EVALUATED);
 
 		state.record("interview-uninvited", {});
 

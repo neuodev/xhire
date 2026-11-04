@@ -3,6 +3,7 @@
 import { storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
+import { readScreeningPhase } from "@/server/assessments/screening";
 import { deleteAll } from "@/server/bucket";
 import { type DevTarget, devApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
@@ -33,8 +34,8 @@ const REWIND_ASSESSMENT_REASON =
  *   4. the repository's archive (applications/<application>/assessment/) and Clef's evaluation
  *      of it are deleted from the bucket, each attempt's prompt, schema and response
  *      (engine/src/activities/assessment, archiveKey and promptKey);
- *   5. `assessment-assigned` is sent, which starts a fresh run, finding the interview over: it
- *      assigns the assessment and emails the invitation again.
+ *   5. `advance` is sent, which starts a fresh run, finding the interview over: it assigns the
+ *      assessment and emails the invitation again.
  *
  * Screening and the screening interview stay, and so do the application, the candidate and their
  * CV.
@@ -49,5 +50,6 @@ export async function rewindToAssessment(target: DevTarget): Promise<void> {
 		storage.assessment.folder(checked.applicationId),
 		storage.prompts.assessment(checked.applicationId),
 	]);
-	await workflows().application.signal(checked.applicationId, "assessment-assigned", {});
+	const from = await readScreeningPhase(checked.applicationId);
+	await workflows().application.signal(checked.applicationId, "advance", { from });
 }

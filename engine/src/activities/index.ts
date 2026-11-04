@@ -53,7 +53,12 @@ export {
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/activities/interview/technical";
-export { readJobDbState, signalApplications, signalPhaseReached } from "@/activities/job";
+export {
+	advanceApplications,
+	readJobDbState,
+	signalApplications,
+	signalPhaseReached,
+} from "@/activities/job";
 export {
 	judgeLinkedin,
 	keepLinkedin,

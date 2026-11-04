@@ -65,6 +65,7 @@ export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
  * run comes to rest in, it tells the job.
  */
 export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
+	z.strictObject({ name: z.literal("analysis"), sub: z.literal("analyzed") }),
 	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
 	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
@@ -77,6 +78,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  * Some sub-phases have work to run, and the rest wait for an event or the clock:
  *
  *   analysis    reading     work  reading their CV, LinkedIn and GitHub
+ *               analyzed    idle  read and paid for; waiting for the job to advance them
  *
  *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
  *   technical   uninvited   idle  no plan could be written, so the candidate was not invited
@@ -112,34 +114,36 @@ const Nothing = z.strictObject({});
  * The name is the event: the payload never says it again.
  *
  * - applied: the candidate applied; screening starts.
+ * - advance: the candidate moves on to the next stage, from the phase named: the sender says where it
+ *   saw them, so an advance sent twice, or overtaken by anything else, finds them elsewhere and changes
+ *   nothing. Each stage's charge is still held as it was:
+ *     analysis, analyzed                       → screening, inviting
+ *     screening, completed, expired, uninvited → assessment, inviting
+ *     assessment, evaluated                    → technical, inviting
  * - interview-ended: our agent ended the interview it names, screening or technical, for this
  *   reason; its charge is settled. The agent sends it when it closes the call
  *   (agents/src/interview/tools.ts).
  * - resume: nothing happened; it only starts a run when none is open, which then picks up from D1.
  *   Sent after a run was terminated, as development's rewinds do once they have changed D1
  *   (web/src/server/inspect.ts).
- * - assessment-assigned: the candidate moves on to the job's assessment, once the screening
- *   interview is over; they are invited, and reminded to start it.
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
  *   submit it count from then.
  * - assessment-submitted: the candidate's repository was accepted; the stage's charge is held.
- * - technical-assigned: the candidate moves on to the technical interview, once their assessment is
- *   evaluated; its charge is held, its plan written, and they are invited.
  *
  *   signal "applied", payload {}
+ *   signal "advance", payload { from: { name: "screening", sub: "completed" } }
  *   signal "assessment-opened", payload { openedAt: 1761600000000 }
  */
 const SCHEMAS = {
 	applied: Nothing,
+	advance: z.strictObject({ from: ApplicationIdlePhaseSchema }),
 	"interview-ended": z.strictObject({
 		interviewId: InterviewIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
 	resume: Nothing,
-	"assessment-assigned": Nothing,
 	"assessment-opened": z.strictObject({ openedAt: z.number().int() }),
 	"assessment-submitted": Nothing,
-	"technical-assigned": Nothing,
 };
 
 /** A signal's name: "applied", "interview-ended", … */

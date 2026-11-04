@@ -29,12 +29,11 @@ describe("the application workflow", () => {
 	it("has a signal for each event, named for it, and knows no other", () => {
 		expect(APPLICATION_SIGNAL_NAMES).toEqual([
 			"applied",
+			"advance",
 			"interview-ended",
 			"resume",
-			"assessment-assigned",
 			"assessment-opened",
 			"assessment-submitted",
-			"technical-assigned",
 		]);
 		expect(isApplicationSignal("resume")).toBe(true);
 		expect(isApplicationSignal("reset")).toBe(false);
@@ -43,16 +42,20 @@ describe("the application workflow", () => {
 	});
 
 	it("carries nothing on a signal whose name says it all, and refuses anything more", () => {
-		for (const signal of [
-			"applied",
-			"resume",
-			"assessment-assigned",
-			"assessment-submitted",
-			"technical-assigned",
-		] as const) {
+		for (const signal of ["applied", "resume", "assessment-submitted"] as const) {
 			expect(APPLICATION_SIGNALS[signal].parse({})).toEqual({});
 			expect(APPLICATION_SIGNALS[signal].safeParse({ kind: signal }).success).toBe(false);
 		}
+	});
+
+	it("takes an advance with the idle phase it moves the candidate on from, and only that", () => {
+		const schema = APPLICATION_SIGNALS.advance;
+		const advance = { from: { name: "screening", sub: "completed" } };
+
+		expect(schema.parse(advance)).toEqual(advance);
+		expect(schema.safeParse({}).success).toBe(false);
+		expect(schema.safeParse({ from: { name: "screening", sub: "inviting" } }).success).toBe(false);
+		expect(schema.safeParse({ ...advance, extra: 1 }).success).toBe(false);
 	});
 
 	it("takes the end of an interview with its id and the agent's reason", () => {

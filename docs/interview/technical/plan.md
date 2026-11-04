@@ -130,8 +130,8 @@ Nothing of theirs runs on our origin: text goes in CodeMirror, and images in `<i
 
 In `engine/src/workflows/application/`, following the screening interview's shape:
 
-- Signal `technical-assigned` fits only an `evaluated` assessment. Development's palette sends it
-  until ranking exists, as with `assessment-assigned`.
+- Signal `advance`, from `assessment, evaluated`, fits only an `evaluated` assessment. The job sends
+  it, as does development's palette.
 - `ApplicationRunState` gains an optional `technical`, an `InterviewRunState`, absent in runs handed
   on by older builds. `phaseOf` reads it before the assessment.
 - Phases: `inviting-to-technical`, `technical-not-invited`, `technical-invited`, `ending-technical`,

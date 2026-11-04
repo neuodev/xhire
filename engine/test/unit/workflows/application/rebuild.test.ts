@@ -30,8 +30,8 @@ function makeCharge(stage: StoredCharge["stage"], status: StoredCharge["status"]
 	return { id: chargeId, stage, status };
 }
 
-/** Candidate analysis, paid for: the candidate is screened. */
-const ANALYSED = makeCharge("analysis", "settled");
+/** Candidate analysis, paid for: the candidate is analyzed. */
+const ANALYZED = makeCharge("analysis", "settled");
 
 /** What D1 holds of an application the candidate has only just applied with. */
 const NOTHING_DONE: ApplicationFullState = {
@@ -73,11 +73,11 @@ function rebuildStage(held: Partial<ApplicationFullState>, now = ASSIGNED_AT) {
 }
 
 describe("rebuildState", () => {
-	it("names the application, and has the candidate screened first with nothing done", () => {
+	it("names the application, and has the candidate read first with nothing done", () => {
 		expect(rebuildState({ dbState: NOTHING_DONE, now: 1 })).toEqual({
 			applicationId,
 			jobId,
-			stage: { name: "analysis" },
+			stage: { name: "analysis", status: "reading" },
 			reported: null,
 		});
 	});
@@ -87,12 +87,16 @@ describe("rebuildState", () => {
 		(status) => {
 			const charges = [makeCharge("analysis", status)];
 
-			expect(rebuildStage({ charges })).toEqual({ name: "analysis" });
+			expect(rebuildStage({ charges })).toEqual({ name: "analysis", status: "reading" });
 		},
 	);
 
-	it("invites them once candidate analysis is settled", () => {
-		expect(rebuildStage({ charges: [ANALYSED] })).toEqual({
+	it("has them wait for the job once candidate analysis is settled", () => {
+		expect(rebuildStage({ charges: [ANALYZED] })).toEqual({ name: "analysis", status: "analyzed" });
+	});
+
+	it("has them invited once the job advanced them and the interview's charge is held", () => {
+		expect(rebuildStage({ charges: [ANALYZED, makeCharge("screening", "pending")] })).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});
@@ -103,7 +107,7 @@ describe("rebuildState", () => {
 		(name) => {
 			const row = name;
 			const stage = name;
-			const pending = [ANALYSED, makeCharge(stage, "pending")];
+			const pending = [ANALYZED, makeCharge(stage, "pending")];
 			const invited = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
 			const completed = { status: "completed", id: interviewId, endReason: "covered" } as const;
 			const expired = { status: "expired", id: interviewId } as const;
@@ -117,7 +121,7 @@ describe("rebuildState", () => {
 				interview: { status: "settling", id: interviewId, chargeId, reason: "covered" },
 			});
 			expect(
-				rebuildStage({ charges: [ANALYSED, makeCharge(stage, "settled")], [row]: completed }),
+				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "settled")], [row]: completed }),
 			).toEqual({
 				name,
 				interview: { status: "completed", id: interviewId, reason: "covered" },
@@ -127,7 +131,7 @@ describe("rebuildState", () => {
 				interview: { status: "cancelling", id: interviewId, chargeId },
 			});
 			expect(
-				rebuildStage({ charges: [ANALYSED, makeCharge(stage, "cancelled")], [row]: expired }),
+				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")], [row]: expired }),
 			).toEqual({
 				name,
 				interview: { status: "expired", id: interviewId },
@@ -138,16 +142,16 @@ describe("rebuildState", () => {
 	it("leaves alone a technical invitation with no charge, which no run follows", () => {
 		const technical = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
 
-		expect(rebuildStage({ charges: [ANALYSED], technical })).toEqual({
-			name: "screening",
-			interview: { status: "inviting" },
+		expect(rebuildStage({ charges: [ANALYZED], technical })).toEqual({
+			name: "analysis",
+			status: "analyzed",
 		});
 	});
 
 	it("invites again to a screening interview whose row has no charge", () => {
 		const screening = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
 
-		expect(rebuildStage({ charges: [ANALYSED], screening })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED], screening })).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});
@@ -156,11 +160,11 @@ describe("rebuildState", () => {
 	it("reads the screening interview with no row by its charge: not invited only once cancelled", () => {
 		const stage = "screening";
 
-		expect(rebuildStage({ charges: [ANALYSED, makeCharge(stage, "pending")] })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED, makeCharge(stage, "pending")] })).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});
-		expect(rebuildStage({ charges: [ANALYSED, makeCharge(stage, "cancelled")] })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")] })).toEqual({
 			name: "screening",
 			interview: { status: "uninvited" },
 		});
@@ -169,11 +173,11 @@ describe("rebuildState", () => {
 	it("reads the technical interview with no row by its charge: begun once one is held", () => {
 		const stage = "technical";
 
-		expect(rebuildStage({ charges: [ANALYSED, makeCharge(stage, "pending")] })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED, makeCharge(stage, "pending")] })).toEqual({
 			name: "technical",
 			interview: { status: "inviting" },
 		});
-		expect(rebuildStage({ charges: [ANALYSED, makeCharge(stage, "cancelled")] })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")] })).toEqual({
 			name: "technical",
 			interview: { status: "uninvited" },
 		});
@@ -181,7 +185,7 @@ describe("rebuildState", () => {
 
 	it("takes a stage held again after a cancelled charge as held", () => {
 		const stage = "technical";
-		const charges = [ANALYSED, makeCharge(stage, "cancelled"), makeCharge(stage, "pending")];
+		const charges = [ANALYZED, makeCharge(stage, "cancelled"), makeCharge(stage, "pending")];
 
 		expect(rebuildStage({ charges })).toEqual({
 			name: "technical",
@@ -192,14 +196,14 @@ describe("rebuildState", () => {
 	it("takes the latest stage D1 has any sign of, and only that one", () => {
 		const screening = { status: "completed", id: interviewId, endReason: "covered" } as const;
 
-		expect(rebuildStage({ charges: [ANALYSED], screening, submission: SUBMITTED })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED], screening, submission: SUBMITTED })).toEqual({
 			name: "assessment",
 			assessment: { status: "holding" },
 		});
 	});
 
 	it("reminds to start from the assignment, counting the reminders already due on the clock", () => {
-		const held = { charges: [ANALYSED], submission: makeSubmission() };
+		const held = { charges: [ANALYZED], submission: makeSubmission() };
 
 		expect(rebuildStage(held)).toEqual({
 			name: "assessment",
@@ -221,7 +225,7 @@ describe("rebuildState", () => {
 	});
 
 	it("reminds to submit from the opening", () => {
-		const held = { charges: [ANALYSED], submission: makeSubmission({ openedAt: OPENED_AT }) };
+		const held = { charges: [ANALYZED], submission: makeSubmission({ openedAt: OPENED_AT }) };
 
 		expect(rebuildStage(held, OPENED_AT + REMINDER_INTERVAL_MS)).toMatchObject({
 			assessment: { type: "submit", since: OPENED_AT, reminders: 1 },
@@ -229,7 +233,7 @@ describe("rebuildState", () => {
 	});
 
 	it("reads a dormant assessment as out of reminders", () => {
-		const held = { charges: [ANALYSED], submission: makeSubmission({ dormantAt: 3_000 }) };
+		const held = { charges: [ANALYZED], submission: makeSubmission({ dormantAt: 3_000 }) };
 
 		expect(rebuildStage(held)).toMatchObject({
 			assessment: { dormant: true, reminders: MAX_REMINDERS, due: false },
@@ -238,9 +242,9 @@ describe("rebuildState", () => {
 
 	it("reads a submitted assessment by its evaluation and its charge", () => {
 		const submission = SUBMITTED;
-		const pending = [ANALYSED, makeCharge("assessment", "pending")];
+		const pending = [ANALYZED, makeCharge("assessment", "pending")];
 
-		expect(rebuildStage({ charges: [ANALYSED], submission })).toMatchObject({
+		expect(rebuildStage({ charges: [ANALYZED], submission })).toMatchObject({
 			assessment: { status: "holding" },
 		});
 		expect(rebuildStage({ charges: pending, submission })).toMatchObject({
@@ -251,7 +255,7 @@ describe("rebuildState", () => {
 		});
 		expect(
 			rebuildStage({
-				charges: [ANALYSED, makeCharge("assessment", "settled")],
+				charges: [ANALYZED, makeCharge("assessment", "settled")],
 				submission,
 				evaluated: true,
 			}),
@@ -259,7 +263,7 @@ describe("rebuildState", () => {
 		// Nothing could be read of it: evaluated, its charge cancelled.
 		expect(
 			rebuildStage({
-				charges: [ANALYSED, makeCharge("assessment", "cancelled")],
+				charges: [ANALYZED, makeCharge("assessment", "cancelled")],
 				submission,
 				evaluated: true,
 			}),
