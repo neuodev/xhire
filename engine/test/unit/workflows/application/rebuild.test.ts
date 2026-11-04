@@ -15,15 +15,27 @@ const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
-/** When the invitation runs out, in ms. */
-const EXPIRES_AT = 604_800_000;
-
 /** When the assessment was assigned, and when the candidate opened it, in ms. */
 const ASSIGNED_AT = 1_000;
 const OPENED_AT = 2_000;
 
 /** The repository the candidate submitted. */
 const REPOSITORY = "https://github.com/galal/rate-limiter";
+
+/** A day, in ms. */
+const DAY_MS = 86_400_000;
+
+/** An hour, in ms. */
+const HOUR_MS = 3_600_000;
+
+/** An interview's row as invited at ASSIGNED_AT, nobody having started. */
+const INVITED = {
+	status: "invited",
+	id: interviewId,
+	invitedAt: ASSIGNED_AT,
+	startedAt: null,
+	leftAt: null,
+} as const;
 
 /** A charge for the stage, under the test's charge id. */
 function makeCharge(stage: StoredCharge["stage"], status: StoredCharge["status"]): StoredCharge {
@@ -116,13 +128,22 @@ describe("rebuildState", () => {
 			const row = name;
 			const stage = name;
 			const pending = [ANALYZED, makeCharge(stage, "pending")];
-			const invited = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
 			const completed = { status: "completed", id: interviewId, endReason: "covered" } as const;
-			const expired = { status: "dormant", id: interviewId } as const;
+			const dormant = { status: "dormant", id: interviewId } as const;
 
-			expect(rebuildStage({ charges: pending, [row]: invited })).toEqual({
+			expect(rebuildStage({ charges: pending, [row]: INVITED })).toEqual({
 				name,
-				interview: { status: "invited", id: interviewId, chargeId, expiresAt: EXPIRES_AT },
+				interview: {
+					status: "invited",
+					id: interviewId,
+					chargeId,
+					reminders: 0,
+					followUps: 0,
+					lookAt: ASSIGNED_AT,
+					due: true,
+					again: false,
+					unknownSince: null,
+				},
 			});
 			expect(rebuildStage({ charges: pending, [row]: completed })).toEqual({
 				name,
@@ -134,32 +155,47 @@ describe("rebuildState", () => {
 				name,
 				interview: { status: "completed", id: interviewId, reason: "covered" },
 			});
-			expect(rebuildStage({ charges: pending, [row]: expired })).toEqual({
+			expect(rebuildStage({ charges: pending, [row]: dormant })).toEqual({
 				name,
 				interview: { status: "cancelling", id: interviewId, chargeId },
 			});
 			expect(
-				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")], [row]: expired }),
+				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")], [row]: dormant }),
 			).toEqual({
 				name,
-				interview: { status: "expired", id: interviewId },
+				interview: { status: "dormant", id: interviewId },
 			});
 		},
 	);
 
-	it("leaves alone a technical invitation with no charge, which no run follows", () => {
-		const technical = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
+	it("rebuilds a started interview as started, a look due straight away", () => {
+		const screening = { ...INVITED, startedAt: ASSIGNED_AT };
+		const charges = [ANALYZED, makeCharge("screening", "pending")];
 
-		expect(rebuildStage({ charges: [ANALYZED], technical })).toEqual({
+		expect(rebuildStage({ charges, screening })).toMatchObject({
+			interview: { status: "started", due: true },
+		});
+	});
+
+	it("counts the sends the clock says have gone, so a restart never repeats one", () => {
+		const charges = [ANALYZED, makeCharge("screening", "pending")];
+		const now = ASSIGNED_AT + 5 * DAY_MS;
+		const gone = { ...INVITED, startedAt: ASSIGNED_AT, leftAt: now - 2 * HOUR_MS };
+
+		expect(rebuildStage({ charges, screening: gone }, now)).toMatchObject({
+			interview: { reminders: 2, followUps: 1, lookAt: now },
+		});
+	});
+
+	it("leaves alone a technical invitation with no charge, which no run follows", () => {
+		expect(rebuildStage({ charges: [ANALYZED], technical: INVITED })).toEqual({
 			name: "analysis",
 			status: "analyzed",
 		});
 	});
 
 	it("invites again to a screening interview whose row has no charge", () => {
-		const screening = { status: "invited", id: interviewId, expiresAt: EXPIRES_AT } as const;
-
-		expect(rebuildStage({ charges: [ANALYZED], screening })).toEqual({
+		expect(rebuildStage({ charges: [ANALYZED], screening: INVITED })).toEqual({
 			name: "screening",
 			interview: { status: "inviting" },
 		});

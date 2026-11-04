@@ -138,8 +138,44 @@ export class Interviews {
 	}
 
 	/**
-	 * The interview's time to join ran out before it ended: `dormant`. Only an invited interview
-	 * goes dormant, so a completed one stays as it is.
+	 * Ends the interview only if its time to join has run out, for the engine to close one the candidate
+	 * left: a conditional write, so one who joins as it closes cannot lose their call, as joining moves
+	 * expiresAt. Whether it ended:
+	 *
+	 *   invited, past expiresAt          → completed, true
+	 *   invited, expiresAt moved past it → unchanged, false
+	 *   already completed, or dormant    → unchanged, false
+	 */
+	async endIfExpired({
+		id,
+		reason,
+		endedAt,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** Why it ended. */
+		reason: InterviewEndReason;
+		/** When, in ms since the epoch. */
+		endedAt: number;
+	}): Promise<boolean> {
+		const ended = await db
+			.updateTable("interviews")
+			.set({ status: "completed", endReason: reason, endedAt })
+			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("status", "=", "invited")
+			.where("expiresAt", "<=", endedAt)
+			.returning("id")
+			.executeTakeFirst();
+		return ended !== undefined;
+	}
+
+	/**
+	 * The interview's time to join ran out before it started: `dormant`, a conditional write as
+	 * endIfExpired is. Whether it went dormant:
+	 *
+	 *   invited, past expiresAt          → dormant, true
+	 *   invited, expiresAt moved past it → unchanged, false
+	 *   already completed, or dormant    → unchanged, false
 	 */
 	async markDormant({
 		id,
@@ -149,12 +185,40 @@ export class Interviews {
 		id: InterviewId;
 		/** When, in ms since the epoch. */
 		endedAt: number;
-	}): Promise<void> {
-		await db
+	}): Promise<boolean> {
+		const dormant = await db
 			.updateTable("interviews")
 			.set({ status: "dormant", endedAt })
 			.where("id", "=", InterviewIdSchema.parse(id))
 			.where("status", "=", "invited")
+			.where("expiresAt", "<=", endedAt)
+			.returning("id")
+			.executeTakeFirst();
+		return dormant !== undefined;
+	}
+
+	/**
+	 * The engine found the candidate gone, unless they connected since it looked: a connect clears
+	 * leftAt, and this must not write it back over a call that has just begun.
+	 *
+	 *   last connected 10:00, found gone 10:30  → leftAt 10:30
+	 *   last connected 10:31, found gone 10:30  → unchanged: they came back
+	 */
+	async markLeft({
+		id,
+		leftAt,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** When they were found gone, in ms since the epoch. */
+		leftAt: number;
+	}): Promise<void> {
+		await db
+			.updateTable("interviews")
+			.set({ leftAt })
+			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("status", "=", "invited")
+			.where(sql<boolean>`coalesce(rejoined_at, joined_at, 0) <= ${leftAt}`)
 			.execute();
 	}
 

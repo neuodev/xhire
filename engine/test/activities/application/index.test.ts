@@ -133,7 +133,7 @@ describe("readApplicationDbState", () => {
 		const screening = await inviteTo(applicationId, "screening");
 		const technical = await inviteTo(applicationId, "technical");
 		await models.interviews.end({ id: screening, reason: "covered", endedAt: 2 });
-		await models.interviews.markDormant({ id: technical, endedAt: 2 });
+		await models.interviews.markDormant({ id: technical, endedAt: EXPIRES_AT });
 		await models.assessments.submissions.assign({ applicationId, assignedAt: 3 });
 
 		expect(await readApplicationDbState(ApplicationIdSchema.parse(applicationId))).toEqual({
@@ -149,12 +149,18 @@ describe("readApplicationDbState", () => {
 		});
 	});
 
-	it("reads an invitation with when it runs out", async () => {
+	it("reads an invitation with what a look's counts come from", async () => {
 		const applicationId = await application({ linkedin: null });
 		const id = await inviteTo(applicationId, "screening");
 
 		expect(await readApplicationDbState(ApplicationIdSchema.parse(applicationId))).toMatchObject({
-			screening: { status: "invited", id, expiresAt: EXPIRES_AT },
+			screening: {
+				status: "invited",
+				id,
+				invitedAt: expect.any(Number),
+				startedAt: null,
+				leftAt: null,
+			},
 		});
 	});
 

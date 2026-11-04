@@ -39,16 +39,15 @@ describe("workflows.application.signal", () => {
 
 	it("sends each event on its own signal, its payload without the name", async () => {
 		const fetch = respond(200, { runId: "run" });
-		const ended = {
+		const changed = {
 			interviewId: InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
-			reason: "covered",
-		} as const;
+		};
 
-		await workflows.application.signal(applicationId, "interview-ended", ended);
+		await workflows.application.signal(applicationId, "interview-changed", changed);
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toMatch(/\/signal-with-start\/interview-ended$/);
-		expect(JSON.parse(String(init?.body)).signalInput).toEqual([ended]);
+		expect(String(url)).toMatch(/\/signal-with-start\/interview-changed$/);
+		expect(JSON.parse(String(init?.body)).signalInput).toEqual([changed]);
 	});
 
 	it("signals the run already open, when there is one", async () => {

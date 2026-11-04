@@ -42,7 +42,7 @@ describe("JobRunStateSchema", () => {
 
 		expect(read({ name: "analysis", sub: "reading" })).toBe(true);
 		expect(read({ name: "screening", sub: "settling" })).toBe(true);
-		expect(read({ name: "screening", sub: "expired" })).toBe(true);
+		expect(read({ name: "screening", sub: "dormant" })).toBe(true);
 		expect(read({ name: "assessment", sub: "dormant" })).toBe(true);
 		expect(read({ name: "assessment", sub: "expired" })).toBe(false);
 		expect(read({ name: "analysis", sub: "invited" })).toBe(false);
@@ -80,15 +80,15 @@ describe("JobState", () => {
 		expect(state.toObject().phases).toEqual({ [first]: phase });
 	});
 
-	it("tells a completed interview from an expired one, by application", () => {
+	it("tells a completed interview from a dormant one, by application", () => {
 		const state = buildState([]);
 		const completed = { name: "screening", sub: "completed" } as const;
-		const expired = { name: "screening", sub: "expired" } as const;
+		const dormant = { name: "screening", sub: "dormant" } as const;
 
 		state.apply("phase-reached", { applicationId: first, phase: completed });
-		state.apply("phase-reached", { applicationId: second, phase: expired });
+		state.apply("phase-reached", { applicationId: second, phase: dormant });
 
-		expect(state.toObject().phases).toEqual({ [first]: completed, [second]: expired });
+		expect(state.toObject().phases).toEqual({ [first]: completed, [second]: dormant });
 	});
 
 	it("keeps the last phase heard, so a rewind moves an application back", () => {

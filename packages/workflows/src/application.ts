@@ -1,9 +1,4 @@
-import {
-	type ApplicationId,
-	ApplicationIdSchema,
-	INTERVIEW_END_REASONS,
-	InterviewIdSchema,
-} from "@xhire/common";
+import { type ApplicationId, ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /**
@@ -31,10 +26,10 @@ export const ApplicationArgsSchema = z.strictObject({ applicationId: Application
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 
 /** What an interview's run has left to do. */
-const InterviewWorkSchema = z.enum(["inviting", "settling", "cancelling"]);
+const InterviewWorkSchema = z.enum(["inviting", "probing", "settling", "cancelling"]);
 
 /** What an interview's run waits in. */
-const InterviewIdleSchema = z.enum(["uninvited", "invited", "completed", "expired"]);
+const InterviewIdleSchema = z.enum(["uninvited", "invited", "started", "completed", "dormant"]);
 
 /** What the assessment's run has left to do. */
 const AssessmentWorkSchema = z.enum([
@@ -83,11 +78,13 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *
  *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
  *   technical   uninvited   idle  no plan could be written, so the candidate was not invited
- *               invited     idle  the candidate may join until the invitation runs out
- *               settling    work  the agent ended it; recording that, and settling the charge
- *               cancelling  work  the invitation ran out first; recording that, and cancelling the charge
+ *               invited     idle  no question yet; the candidate may join until the invitation runs out
+ *               started     idle  the first question began, and it is not over
+ *               probing     work  reading D1 and LiveKit, and deciding what comes next
+ *               settling    work  it ended; recording that, and settling the charge
+ *               cancelling  work  they never reached a question in time; cancelling the charge
  *               completed   idle  over, and paid for
- *               expired     idle  over, and not paid for
+ *               dormant     idle  over, and not paid for
  *
  *   assessment  inviting    work  assigning it, and emailing the candidate
  *               invited     idle  the candidate may open and submit it
@@ -119,11 +116,12 @@ const Nothing = z.strictObject({});
  *   saw them, so an advance sent twice, or overtaken by anything else, finds them elsewhere and changes
  *   nothing. Each stage's charge is still held as it was:
  *     analysis, analyzed                       → screening, inviting
- *     screening, completed, expired, uninvited → assessment, inviting
+ *     screening, completed, dormant, uninvited → assessment, inviting
  *     assessment, evaluated                    → technical, inviting
- * - interview-ended: our agent ended the interview it names, screening or technical, for this
- *   reason; its charge is settled. The agent sends it when it closes the call
- *   (agents/src/interview/tools.ts).
+ * - interview-changed: look at the interview it names now. It carries no facts, as D1 and LiveKit say
+ *   what happened, so losing one costs a delay and nothing else
+ *   (docs/interview/lifecycle/probe.md). Web sends it at each join, and the agent after it ends the
+ *   interview and as its session closes.
  * - resume: nothing happened; it only starts a run when none is open, which then picks up from D1.
  *   Sent after a run was terminated, as development's rewinds do once they have changed D1
  *   (web/src/server/inspect.ts).
@@ -138,16 +136,13 @@ const Nothing = z.strictObject({});
 const SCHEMAS = {
 	applied: Nothing,
 	advance: z.strictObject({ from: ApplicationIdlePhaseSchema }),
-	"interview-ended": z.strictObject({
-		interviewId: InterviewIdSchema,
-		reason: z.enum(INTERVIEW_END_REASONS),
-	}),
+	"interview-changed": z.strictObject({ interviewId: InterviewIdSchema }),
 	resume: Nothing,
 	"assessment-opened": z.strictObject({ openedAt: z.number().int() }),
 	"assessment-submitted": Nothing,
 };
 
-/** A signal's name: "applied", "interview-ended", … */
+/** A signal's name: "applied", "interview-changed", … */
 export type ApplicationSignal = keyof typeof SCHEMAS;
 
 /** What a signal carries: SignalPayload<"assessment-opened"> is { openedAt }; "applied"'s is {}. */

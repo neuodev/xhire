@@ -44,26 +44,46 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_INTERVAL_MS = 2 * DAY_MS;
 
 /**
+ * What the run keeps of an interview not over: only what sets its next look, as everything else comes
+ * from each probe (docs/interview/lifecycle/plan.md).
+ */
+const LiveInterviewFields = {
+	/** The interview. */
+	id: InterviewIdSchema,
+	/** The charge held until it is over. */
+	chargeId: TransactionIdSchema,
+	/** The invitation's reminders sent so far. */
+	reminders: z.number().int().min(0),
+	/** The follow-ups sent since they were last found gone. */
+	followUps: z.number().int().min(0),
+	/** When to look next, in ms since the epoch. */
+	lookAt: z.number().int(),
+	/** A look is due now: `lookAt` passed, or something said to look. */
+	due: z.boolean(),
+	/** Something said to look during a look, which may have missed it, so another follows. */
+	again: z.boolean(),
+	/** When the room first could not be read, in ms since the epoch; null while it can. */
+	unknownSince: z.number().int().nullable(),
+};
+
+/**
  * An interview, screening or technical, as the workflow follows it, with the charge for the stage it
  * holds until the interview is over:
  *
  *   inviting    its charge is to hold, and its plan to write
  *   uninvited   no plan could be written; the charge was cancelled
- *   invited     the candidate may join until expiresAt
- *   settling    the agent ended it (reason); the end is to record, and the charge to settle
- *   cancelling  expiresAt passed first; the expiry is to record, and the charge to cancel
+ *   invited     no question yet; looked at when `lookAt` passes, or when something says to
+ *   started     the first question began, as the last look found; looked at as `invited` is
+ *   settling    it ended (reason); the end is to record, and the charge to settle
+ *   cancelling  they never reached a question in time; the charge is to cancel
  *   completed   ended, the charge settled
- *   expired     expired, the charge cancelled
+ *   dormant     never reached a question, the charge cancelled
  */
 const InterviewRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("inviting") }),
 	z.strictObject({ status: z.literal("uninvited") }),
-	z.strictObject({
-		status: z.literal("invited"),
-		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
-		expiresAt: z.number().int(),
-	}),
+	z.strictObject({ status: z.literal("invited"), ...LiveInterviewFields }),
+	z.strictObject({ status: z.literal("started"), ...LiveInterviewFields }),
 	z.strictObject({
 		status: z.literal("settling"),
 		id: InterviewIdSchema,
@@ -80,10 +100,23 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 		id: InterviewIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
-	z.strictObject({ status: z.literal("expired"), id: InterviewIdSchema }),
+	z.strictObject({ status: z.literal("dormant"), id: InterviewIdSchema }),
 ]);
 
+/** See InterviewRunStateSchema. */
 export type InterviewRunState = z.infer<typeof InterviewRunStateSchema>;
+
+/** An interview not over, which the run looks at. */
+export type LiveInterview = Extract<InterviewRunState, { status: "invited" | "started" }>;
+
+/**
+ * Whether the interview is not over, so the run still looks at it:
+ *   invited, started  → true
+ *   anything else     → false
+ */
+export function isLiveInterview(interview: InterviewRunState): interview is LiveInterview {
+	return interview.status === "invited" || interview.status === "started";
+}
 
 /** What the candidate is reminded to do: the same values as the email's `ReminderType`. */
 const ReminderTypeSchema = z.enum(["start", "submit"]) satisfies z.ZodType<ReminderType>;
@@ -184,6 +217,18 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
 }
 
 /**
+ * The sub-phase the interview is in. Its status, except that one not over is probing while a look is
+ * due:
+ *   invited, not due  → invited
+ *   started, due      → probing
+ *   settling          → settling
+ */
+function determineInterviewSub(interview: InterviewRunState) {
+	if (isLiveInterview(interview) && interview.due) return "probing";
+	return interview.status;
+}
+
+/**
  * What the application workflow knows. It changes in one place, by the tables in transitions.ts: what
  * the outside world says happened (`apply`), or what the run has just done (`record`). The phase is
  * worked out from it (`determinePhase`), never stored.
@@ -191,9 +236,10 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
  *   const state = ApplicationState.from({ applicationId, jobId, stage, reported: null });
  *   state.record("analyzed", {});  // analysis, analyzed
  *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
- *   state.record("interview-invited", { id, chargeId, expiresAt });  // screening, invited
+ *   state.record("interview-invited", { id, chargeId, lookAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
- *   state.apply("interview-ended", { interviewId: id, reason: "covered" });  // settling
+ *   state.apply("interview-changed", { interviewId: id });  // probing
+ *   state.record("interview-ended", { reason: "covered" });  // settling
  *   state.record("interview-closed", {});  // completed
  *   state.apply("advance", { from: { name: "screening", sub: "completed" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
@@ -226,8 +272,8 @@ export class ApplicationState {
 	 * Applies what the signal says happened when its payload is the signal's and fits the state,
 	 * and logs and drops it otherwise. The payload is whatever the sender sent, so it is parsed
 	 * against the signal's schema first, never trusted:
-	 *   interview-ended { interviewId, reason }  → applied, if it fits
-	 *   interview-ended { interviewId }          → dropped: not this signal's payload
+	 *   interview-changed { interviewId }        → applied, if it fits
+	 *   interview-changed { }                    → dropped: not this signal's payload
 	 *   assessment-submitted {} a second time    → dropped: it changes nothing
 	 */
 	private listenTo<S extends ApplicationSignal>(signal: S): void {
@@ -285,20 +331,20 @@ export class ApplicationState {
 
 	/**
 	 * The phase the application is in (ApplicationPhaseSchema in @xhire/workflows), worked out from its
-	 * stage, never stored, so the two cannot disagree. A stage's name is the phase, and an interview's
-	 * status its sub-phase:
+	 * stage, never stored, so the two cannot disagree. A stage's name is the phase, and its sub-phase
+	 * comes from how it stands:
 	 *
-	 *   analysis, reading    → analysis, reading
-	 *   screening, inviting  → screening, inviting
-	 *   assessment, holding  → assessment, holding (determineAssessmentSub)
-	 *   technical, invited   → technical, invited
+	 *   analysis, reading          → analysis, reading
+	 *   screening, inviting        → screening, inviting (determineInterviewSub)
+	 *   assessment, holding        → assessment, holding (determineAssessmentSub)
+	 *   technical, invited, due    → technical, probing
 	 */
 	determinePhase(): ApplicationPhase {
 		const stage = this.data.stage;
 		if (stage.name === "analysis") return { name: "analysis", sub: stage.status };
 		if (stage.name === "assessment")
 			return { name: "assessment", sub: determineAssessmentSub(stage.assessment) };
-		return { name: stage.name, sub: stage.interview.status };
+		return { name: stage.name, sub: determineInterviewSub(stage.interview) };
 	}
 
 	/** The interview of the stage the application is at; null at a stage with none. */
@@ -346,13 +392,12 @@ export class ApplicationState {
 	}
 
 	/**
-	 * When the run next has work of its own, in ms since the epoch: an interview's invitation
-	 * running out, or the assessment's next reminder (2 sent → since + 3 × 2 days). Null when
-	 * nothing waits on the clock.
+	 * When the run next has work of its own, in ms since the epoch: an interview's next look, or the
+	 * assessment's next reminder (2 sent → since + 3 × 2 days). Null when nothing waits on the clock.
 	 */
 	get deadline(): number | null {
 		const interview = this.interview;
-		if (interview?.status === "invited") return interview.expiresAt;
+		if (interview !== null && isLiveInterview(interview)) return interview.lookAt;
 		const assessment = this.assessment;
 		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
 		return assessment.since + (assessment.reminders + 1) * REMINDER_INTERVAL_MS;

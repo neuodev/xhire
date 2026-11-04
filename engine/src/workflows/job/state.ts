@@ -23,7 +23,7 @@ export const SIGNAL_BATCH = 50;
  * instead (index.ts, `readStartingState`). `unsignalled` holds the applications whose workflow is
  * still to start, once each, and `phases` where each application stands, by application:
  *
- *   { jobId, unsignalled: ["0b6f2c9e-…"], phases: { "3e2d1c0b-…": { name: "screening", sub: "expired" } } }
+ *   { jobId, unsignalled: ["0b6f2c9e-…"], phases: { "3e2d1c0b-…": { name: "screening", sub: "dormant" } } }
  *     → as it is
  *   { jobId, unsignalled: ["0b6f2c9e-…"] }
  *     → refused
@@ -79,8 +79,8 @@ const ON_SIGNAL: SignalChanges = {
 	/**
 	 * The last phase heard is where it stands, as an application sends one at a time, each after the
 	 * last was accepted. So a rewind in development moves it back, as it should:
-	 *   screening, invited + screening, expired  → screening, expired
-	 *   screening, expired + screening, invited  → screening, invited
+	 *   screening, invited + screening, dormant  → screening, dormant
+	 *   screening, dormant + screening, invited  → screening, invited
 	 */
 	"phase-reached": (data, { applicationId, phase }) => {
 		data.phases[applicationId] = phase;

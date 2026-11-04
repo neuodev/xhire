@@ -37,7 +37,8 @@ describe("selectAdvancing", () => {
 	it.each([
 		{ name: "analysis", sub: "reading" },
 		{ name: "screening", sub: "invited" },
-		{ name: "screening", sub: "expired" },
+		{ name: "screening", sub: "started" },
+		{ name: "screening", sub: "dormant" },
 		{ name: "screening", sub: "uninvited" },
 		{ name: "assessment", sub: "invited" },
 		{ name: "assessment", sub: "dormant" },

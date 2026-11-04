@@ -476,6 +476,7 @@ export default defineAgent({
 		/** Kept in D1 as the call goes on, with the job waiting for its last write as it shuts down. */
 		trackSession({
 			session,
+			applicationId: metadata.applicationId,
 			interviewId: metadata.interviewId,
 			roomSid,
 			onClose: (closing) => ctx.addShutdownCallback(() => closing),

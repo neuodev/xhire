@@ -13,6 +13,7 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	asTransactionId,
+	type InterviewId,
 	InterviewIdSchema,
 	JobIdSchema,
 	newApplicationId,
@@ -27,6 +28,7 @@ import type {
 	Analysis,
 	ApplicationFullState,
 	AssessmentEvaluation,
+	InterviewWithProgress,
 	ModelUsage,
 	NewInterview,
 	StageScore,
@@ -47,6 +49,7 @@ import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
 import { VERSION as GITHUB_VERSION } from "@/github/criteria";
+import { LOOK_AGAIN_MS, type Room, UNKNOWN_LIMIT_MS } from "@/interview/decide";
 import {
 	callPlan,
 	callSections,
@@ -355,8 +358,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		saved: NewInterview[];
 		emailed: string[];
 		ended: Parameters<Activities["endInterview"]>[0][];
-		expired: Parameters<Activities["expireInterview"]>[0][];
-	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], expired: [] };
+		dormant: Parameters<Activities["markInterviewDormant"]>[0][];
+	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], dormant: [] };
+	/** What D1 holds of each interview, as the activities below read and write it. */
+	const rows = new Map<string, InterviewWithProgress>();
+	/** What LiveKit says of every room; null while it cannot be read. */
+	const livekit: { room: Room | null } = { room: { status: "empty" } };
 	const { promise: allSaved, resolve: settle } = signal();
 	const { promise: paid, resolve: pay } = signal();
 	const { promise: invited, resolve: invite } = signal();
@@ -437,6 +444,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		saveInterview: async (interview) => {
 			interviews.saved.push(interview);
+			rows.set(interview.id, buildInterviewRow(interview));
 			invite();
 		},
 		sendScreeningInvitation: async (applicationId) => {
@@ -444,12 +452,39 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		endInterview: async (ended) => {
 			interviews.ended.push(ended);
+			const row = rows.get(ended.id);
+			if (row?.status === "invited")
+				rows.set(ended.id, {
+					...row,
+					status: "completed",
+					endReason: ended.reason,
+					endedAt: ended.endedAt,
+				});
 			close();
 		},
-		expireInterview: async (expired) => {
-			interviews.expired.push(expired);
+		readInterview: async (id) => rows.get(id) ?? null,
+		readInterviewRoom: async () => {
+			if (livekit.room === null)
+				throw ApplicationFailure.nonRetryable("LiveKit is down", "LiveKitDown");
+			return livekit.room;
+		},
+		endExpiredInterview: async ({ id, reason, endedAt }) => {
+			const row = rows.get(id);
+			if (row?.status !== "invited" || row.expiresAt > endedAt) return false;
+			rows.set(id, { ...row, status: "completed", endReason: reason, endedAt });
+			return true;
+		},
+		markInterviewDormant: async (dormant) => {
+			const row = rows.get(dormant.id);
+			if (row?.status !== "invited" || row.expiresAt > dormant.endedAt) return false;
+			rows.set(dormant.id, { ...row, status: "dormant", endedAt: dormant.endedAt });
+			interviews.dormant.push(dormant);
 			close();
-			return null;
+			return true;
+		},
+		markInterviewLeft: async ({ id, leftAt }) => {
+			const row = rows.get(id);
+			if (row !== undefined) rows.set(id, { ...row, leftAt });
 		},
 		assignAssessment: async (assignment) => {
 			assessment.assigned.push(assignment);
@@ -503,6 +538,8 @@ function stub(overrides: Partial<Activities> = {}) {
 		usage,
 		charges,
 		interviews,
+		rows,
+		livekit,
 		assessment,
 		technical,
 		allSaved,
@@ -510,6 +547,81 @@ function stub(overrides: Partial<Activities> = {}) {
 		invited,
 		closed,
 	};
+}
+
+/** An interview's row as D1 holds it once invited: one must question left, nobody having joined. */
+function buildInterviewRow({
+	id,
+	applicationId,
+	kind,
+	plan,
+	invitedAt,
+	expiresAt,
+}: Pick<
+	NewInterview,
+	"id" | "applicationId" | "kind" | "plan" | "invitedAt" | "expiresAt"
+>): InterviewWithProgress {
+	return {
+		id,
+		applicationId,
+		kind,
+		status: "invited",
+		plan,
+		invitedAt,
+		expiresAt,
+		openedAt: null,
+		joinedAt: null,
+		rejoinedAt: null,
+		startedAt: null,
+		leftAt: null,
+		endedAt: null,
+		endReason: null,
+		mustLeft: 1,
+		talkedMs: 0,
+	};
+}
+
+/** Changes what D1 holds of an interview, as web and the agent write to it behind the run's back. */
+function changeRow(
+	stubbed: Pick<ReturnType<typeof stub>, "rows">,
+	id: InterviewId,
+	change: Partial<InterviewWithProgress>,
+): void {
+	const row = stubbed.rows.get(id);
+	if (row === undefined) throw new Error(`No interview ${id}`);
+	stubbed.rows.set(id, { ...row, ...change });
+}
+
+/** The agent ends the interview, as tools.ts does: D1 first, then it tells the run to look. */
+async function endAsAgent(
+	handle: Awaited<ReturnType<typeof start>>,
+	stubbed: Pick<ReturnType<typeof stub>, "rows">,
+	interviewId: InterviewId,
+): Promise<void> {
+	changeRow(stubbed, interviewId, { status: "completed", endReason: "covered", endedAt: 1 });
+	await handle.signal("interview-changed", { interviewId });
+}
+
+/** The interview first saved in this run; throws before there is one. */
+function findSaved(stubbed: Pick<ReturnType<typeof stub>, "interviews">): NewInterview {
+	const saved = stubbed.interviews.saved.at(0);
+	if (saved === undefined) throw new Error("the interview should be saved");
+	return saved;
+}
+
+/** How long a test that looks many times may take, in ms: each look is a few activities. */
+const SLOW_TEST_MS = 180_000;
+
+/** The test's interview as D1 holds it once invited at `invitedAt`, open for a week. */
+function buildRowInvited(invitedAt: number): InterviewWithProgress {
+	return buildInterviewRow({
+		id: INTERVIEW_ID,
+		applicationId: newApplicationId(),
+		kind: "screening",
+		plan: "plan.json",
+		invitedAt,
+		expiresAt: invitedAt + WEEK_MS,
+	});
 }
 
 /** Screening's calls: those up to the settling of candidate analysis's charge. */
@@ -1061,25 +1173,27 @@ describe("the application workflow", () => {
 	});
 
 	it("ignores an event it cannot read, and stays where D1 says it stands", async () => {
-		const { activities, calls } = stub();
+		const stubbed = stub();
+		const invitedAt = await env.currentTimeMs();
+		stubbed.rows.set(INTERVIEW_ID, buildRowInvited(invitedAt));
 		const dbState: ApplicationFullState = {
 			...ANALYZED,
 			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			screening: {
 				status: "invited",
 				id: INTERVIEW_ID,
-				expiresAt: (await env.currentTimeMs()) + WEEK_MS,
+				invitedAt,
+				startedAt: null,
+				leftAt: null,
 			},
 		};
 
-		// On `interview-ended`'s own signal, but with a field no event has: the schema refuses it.
-		const unreadable: Signalled = [
-			"interview-ended",
-			{ interviewId: INTERVIEW_ID, reason: "covered", hired: true },
-		];
-		await runFrom(dbState, activities, unreadable, async (handle) => {
+		// On `interview-changed`'s own signal, but with a field no event has: the schema refuses it.
+		const unreadable: Signalled = ["interview-changed", { interviewId: INTERVIEW_ID, hired: true }];
+		await runFrom(dbState, stubbed.activities, unreadable, async (handle) => {
 			expect(await idle(handle)).toBe(true);
-			expect(calls).toEqual([]);
+			// The one look a fresh run takes, and none for the event.
+			expect(stubbed.calls).toEqual(["readInterview", "readInterviewRoom"]);
 		});
 	});
 });
@@ -1270,79 +1384,277 @@ describe("the screening interview", () => {
 		]);
 	});
 
-	it("settles the stage when the agent ends the interview, once, and records why", async () => {
-		const { activities, charges, interviews, invited, closed } = stub();
+	it("settles the stage once told to look at an interview the agent ended, and records why", async () => {
+		const stubbed = stub();
+		const { activities, charges, interviews, invited, closed } = stubbed;
 
 		await run(activities, APPLIED, async (handle) => {
-			// Saved in D1 before the run marks the candidate invited: an end before that is rejected.
 			await invited;
 			await idle(handle);
-			const interviewId = interviews.saved.at(0)?.id;
-			const ended = { interviewId, reason: "covered" };
-			await handle.signal("interview-ended", ended);
+			const interviewId = findSaved(stubbed).id;
+			await endAsAgent(handle, stubbed, interviewId);
 			await closed;
-			await handle.signal("interview-ended", ended);
+			await handle.signal("interview-changed", { interviewId });
 			expect(await idle(handle)).toBe(true);
 		});
 
 		expect(interviews.ended).toEqual([
-			{ id: interviews.saved.at(0)?.id, reason: "covered", endedAt: expect.any(Number) },
+			{ id: findSaved(stubbed).id, reason: "covered", endedAt: expect.any(Number) },
 		]);
 		const [held] = heldFor(charges, "screening");
 		expect(charges.settled).toContain(held?.id);
 		expect(charges.settled).toHaveLength(2);
-		expect(interviews.expired).toEqual([]);
+		expect(interviews.dormant).toEqual([]);
 	});
 
-	it("ignores the end of an interview it did not invite to", async () => {
-		const { activities, interviews, invited } = stub();
+	it("ignores being told to look at an interview it did not invite to", async () => {
+		const { activities, calls, invited } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
-			await handle.signal("interview-ended", {
-				interviewId: crypto.randomUUID(),
-				reason: "covered",
-			});
+			await handle.signal("interview-changed", { interviewId: crypto.randomUUID() });
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviews.ended).toEqual([]);
+		expect(calls).not.toContain("readInterview");
 	});
 
 	it("drops a payload that is not its signal's", async () => {
-		const { activities, interviews, invited } = stub();
+		const { activities, calls, interviews, invited } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
 			const interviewId = interviews.saved.at(0)?.id;
-			// The interview's real end, but on `applied`'s signal, which carries nothing.
-			await handle.signal("applied", { interviewId, reason: "covered" });
-			// Its end with no reason, on its own signal.
-			await handle.signal("interview-ended", { interviewId });
+			// The interview's id, but on `applied`'s signal, which carries nothing.
+			await handle.signal("applied", { interviewId });
+			// No id at all, on its own signal.
+			await handle.signal("interview-changed", {});
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviews.ended).toEqual([]);
+		expect(calls).not.toContain("readInterview");
 	});
 
-	it("expires the interview a week after the invitation, cancelling the stage's charge", async () => {
+	it("marks them dormant a week after the invitation, cancelling the stage's charge", async () => {
 		const { activities, charges, interviews, invited, closed } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
-			// The week is counted from the timer the run sets once it marks the candidate invited.
 			await invited;
 			await idle(handle);
 			await env.sleep(WEEK_MS);
 			await closed;
+			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviews.expired).toEqual([
+		expect(interviews.dormant).toEqual([
 			{ id: interviews.saved.at(0)?.id, endedAt: expect.any(Number) },
 		]);
 		expect(charges.cancelled).toEqual(heldFor(charges, "screening").map(({ id }) => id));
 		expect(interviews.ended).toEqual([]);
+	});
+
+	it("finds an end it was never told of, at its next look", async () => {
+		const stubbed = stub();
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			changeRow(stubbed, findSaved(stubbed).id, {
+				status: "completed",
+				endReason: "out-of-time",
+				endedAt: 1,
+			});
+			await env.sleep(REMINDER_INTERVAL_MS);
+			await stubbed.closed;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.interviews.ended).toMatchObject([{ reason: "out-of-time" }]);
+		expect(stubbed.charges.settled).toHaveLength(2);
+	});
+
+	it("ends an interview the agent never ended, with every must question finished", async () => {
+		const stubbed = stub();
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			const interviewId = findSaved(stubbed).id;
+			changeRow(stubbed, interviewId, { startedAt: 1, mustLeft: 0 });
+			await handle.signal("interview-changed", { interviewId });
+			await stubbed.closed;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.interviews.ended).toMatchObject([{ reason: "covered" }]);
+		expect(stubbed.charges.settled).toHaveLength(2);
+	});
+
+	it("reports a started interview to the job, marks them gone, and starts nothing else", async () => {
+		const stubbed = stub();
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			const interviewId = findSaved(stubbed).id;
+			changeRow(stubbed, interviewId, { startedAt: 1 });
+			await handle.signal("interview-changed", { interviewId });
+			expect(await idle(handle)).toBe(true);
+			expect(stubbed.rows.get(interviewId)?.leftAt).toEqual(expect.any(Number));
+		});
+
+		expect(stubbed.reports.map(({ phase }) => phase)).toContainEqual({
+			name: "screening",
+			sub: "started",
+		});
+		expect(stubbed.interviews.ended).toEqual([]);
+	});
+
+	it(
+		"never closes a call going on as the invitation runs out, and ends it once they have left",
+		async () => {
+			const stubbed = stub();
+			const { activities, charges, interviews, invited, livekit } = stubbed;
+
+			await run(activities, APPLIED, async (handle) => {
+				await invited;
+				await idle(handle);
+				const interviewId = findSaved(stubbed).id;
+				changeRow(stubbed, interviewId, { startedAt: 1, leftAt: 1 });
+				livekit.room = { status: "occupied" };
+				await handle.signal("interview-changed", { interviewId });
+				await idle(handle);
+
+				await env.sleep(WEEK_MS + LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+				expect(interviews.ended).toEqual([]);
+				expect(interviews.dormant).toEqual([]);
+
+				livekit.room = { status: "empty" };
+				await env.sleep(LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.rows.get(findSaved(stubbed).id)).toMatchObject({
+				status: "completed",
+				endReason: "candidate-left",
+			});
+			expect(interviews.ended).toMatchObject([{ reason: "candidate-left" }]);
+			expect(charges.cancelled).toEqual([]);
+		},
+		SLOW_TEST_MS,
+	);
+
+	it("keeps an interview whose expiry a join moved as it was closing", async () => {
+		const stubbed = stub({ markInterviewDormant: async () => false });
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			await env.sleep(WEEK_MS);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(stubbed.charges.cancelled).toEqual([]);
+		expect(stubbed.interviews.ended).toEqual([]);
+	});
+
+	it(
+		"waits while LiveKit cannot be read, then acts as if the room were empty",
+		async () => {
+			const stubbed = stub();
+
+			await run(stubbed.activities, APPLIED, async (handle) => {
+				await stubbed.invited;
+				await idle(handle);
+				const interviewId = findSaved(stubbed).id;
+				changeRow(stubbed, interviewId, { startedAt: 1, mustLeft: 0 });
+				stubbed.livekit.room = null;
+				await handle.signal("interview-changed", { interviewId });
+				expect(await idle(handle)).toBe(true);
+				expect(stubbed.interviews.ended).toEqual([]);
+
+				await env.sleep(UNKNOWN_LIMIT_MS + LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.interviews.ended).toMatchObject([{ reason: "covered" }]);
+		},
+		SLOW_TEST_MS,
+	);
+
+	it("never reads the room once D1 says it is over, so an outage cannot hold it up", async () => {
+		const stubbed = stub();
+		stubbed.livekit.room = null;
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			await endAsAgent(handle, stubbed, findSaved(stubbed).id);
+			await stubbed.closed;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.calls).not.toContain("readInterviewRoom");
+		expect(stubbed.interviews.ended).toMatchObject([{ reason: "covered" }]);
+	});
+
+	it("survives a look that cannot read D1, and looks again in 5 minutes", async () => {
+		let failures = 1;
+		const stubbed = stub({
+			readInterview: async () => {
+				if (failures > 0) {
+					failures -= 1;
+					throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+				}
+				return null;
+			},
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			await handle.signal("interview-changed", { interviewId: findSaved(stubbed).id });
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			expect(stubbed.charges.cancelled).toEqual([]);
+
+			await env.sleep(LOOK_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		// A row gone leaves nothing to pay for.
+		expect(stubbed.charges.cancelled).toEqual(
+			heldFor(stubbed.charges, "screening").map(({ id }) => id),
+		);
+	});
+
+	it("survives a failure while settling, and tries again in 5 minutes", async () => {
+		let failures = 1;
+		const stubbed = stub({
+			endInterview: async () => {
+				if (failures > 0) {
+					failures -= 1;
+					throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+				}
+			},
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await stubbed.invited;
+			await idle(handle);
+			await endAsAgent(handle, stubbed, findSaved(stubbed).id);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			const settledBefore = stubbed.charges.settled.length;
+
+			await env.sleep(LOOK_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+			expect(stubbed.charges.settled).toHaveLength(settledBefore + 1);
+		});
 	});
 
 	it("asks Sonnet again, told its last plan and the rules it broke, and invites with the second", async () => {
@@ -1757,7 +2069,13 @@ describe("a run terminated, then started again", () => {
 			dbState = {
 				...ANALYZED,
 				charges: [...ANALYZED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
-				screening: { status: "invited", id: saved.id, expiresAt: saved.expiresAt },
+				screening: {
+					status: "invited",
+					id: saved.id,
+					invitedAt: saved.invitedAt,
+					startedAt: null,
+					leftAt: null,
+				},
 			};
 			await handle.terminate("the test restarts it");
 			const before = calls.length;
@@ -1765,9 +2083,10 @@ describe("a run terminated, then started again", () => {
 			const applicationId = handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, "");
 			await start(APPLIED, ApplicationIdSchema.parse(applicationId));
 			expect(await idle(handle)).toBe(true);
-			expect(calls).toHaveLength(before);
+			// Nothing of the invitation again: only the look a fresh run takes.
+			expect(calls.slice(before)).toEqual(["readInterview", "readInterviewRoom"]);
 
-			await handle.signal("interview-ended", { interviewId: saved.id, reason: "covered" });
+			await endAsAgent(handle, stubbed, saved.id);
 			await closed;
 			expect(await idle(handle)).toBe(true);
 			expect(charges.settled).toContain(charge.id);
@@ -1791,41 +2110,63 @@ describe("a run terminated, then started again", () => {
 		expect(charges.settled).toEqual([CHARGE_ID]);
 	});
 
-	it("expires an invitation that ran out while no run was open", async () => {
-		const { activities, calls, charges } = stub();
+	it("marks dormant an invitation that ran out while no run was open", async () => {
+		const stubbed = stub();
+		stubbed.rows.set(INTERVIEW_ID, { ...buildRowInvited(0), expiresAt: 1 });
 		const dbState: ApplicationFullState = {
 			...ANALYZED,
 			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
-			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
+			screening: {
+				status: "invited",
+				id: INTERVIEW_ID,
+				invitedAt: 0,
+				startedAt: null,
+				leftAt: null,
+			},
 		};
 
-		await runFrom(dbState, activities, RESUME, async (handle) => {
+		await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(calls).toEqual(["expireInterview", "cancelCharge"]);
-		expect(charges.cancelled).toEqual([CHARGE_ID]);
+		expect(stubbed.calls).toEqual([
+			"readInterview",
+			"readInterviewRoom",
+			"markInterviewDormant",
+			"cancelCharge",
+		]);
+		expect(stubbed.charges.cancelled).toEqual([CHARGE_ID]);
 	});
 
-	it("settles, never cancels, an interview the agent ended with a signal that never got through", async () => {
-		const { activities, calls, charges, interviews } = stub({
-			expireInterview: async () => "covered",
+	it("settles, never cancels, an interview D1 says ended since the run's read", async () => {
+		const stubbed = stub();
+		stubbed.rows.set(INTERVIEW_ID, {
+			...buildRowInvited(0),
+			status: "completed",
+			endReason: "covered",
+			endedAt: 1,
 		});
 		const dbState: ApplicationFullState = {
 			...ANALYZED,
 			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
 			// The run read this before the agent ended it: invited, and the signal never came.
-			screening: { status: "invited", id: INTERVIEW_ID, expiresAt: 1 },
+			screening: {
+				status: "invited",
+				id: INTERVIEW_ID,
+				invitedAt: 0,
+				startedAt: null,
+				leftAt: null,
+			},
 		};
 
-		await runFrom(dbState, activities, RESUME, async (handle) => {
+		await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(calls).toEqual(["expireInterview", "endInterview", "settleCharge"]);
-		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
-		expect(charges.settled).toEqual([CHARGE_ID]);
-		expect(charges.cancelled).toEqual([]);
+		expect(stubbed.calls).toEqual(["readInterview", "endInterview", "settleCharge"]);
+		expect(stubbed.interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
+		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		expect(stubbed.charges.cancelled).toEqual([]);
 	});
 
 	it("keeps the reminders on the clock: 3 days in, the next goes on day 4, and no invitation again", async () => {
@@ -1868,16 +2209,12 @@ function reminders(type: ReminderType, count: number): AssessmentEmail[] {
 /** Takes the run through the screening interview: invited, then ended by the agent. */
 async function interview(
 	handle: Awaited<ReturnType<typeof start>>,
-	{ interviews, invited, closed }: ReturnType<typeof stub>,
+	stubbed: ReturnType<typeof stub>,
 ) {
-	await invited;
+	await stubbed.invited;
 	await idle(handle);
-	const interviewId = interviews.saved.at(0)?.id;
-	await handle.signal("interview-ended", {
-		interviewId,
-		reason: "covered",
-	});
-	await closed;
+	await endAsAgent(handle, stubbed, findSaved(stubbed).id);
+	await stubbed.closed;
 	await idle(handle);
 }
 
@@ -2314,8 +2651,7 @@ describe("the technical interview", () => {
 
 		await runMovedToTechnical(activities, async (handle) => {
 			await idle(handle);
-			const interviewId = findSavedTechnical(stubbed).id;
-			await handle.signal("interview-ended", { interviewId, reason: "covered" });
+			await endAsAgent(handle, stubbed, findSavedTechnical(stubbed).id);
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -2337,7 +2673,7 @@ describe("the technical interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(interviews.expired).toEqual([
+		expect(interviews.dormant).toEqual([
 			{ id: findSavedTechnical(stubbed).id, endedAt: expect.any(Number) },
 		]);
 		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);

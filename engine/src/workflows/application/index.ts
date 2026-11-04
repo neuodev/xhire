@@ -11,11 +11,12 @@ import {
 } from "@/workflows/application/assessment";
 import { charged } from "@/workflows/application/billing";
 import {
+	cancelInterviewCharge,
 	inviteToScreening,
 	recordInterviewEnd,
-	recordInterviewExpiry,
 } from "@/workflows/application/interview";
 import { isIdle, isSamePhase } from "@/workflows/application/phase";
+import { probeInterview } from "@/workflows/application/probe";
 import { rebuildState } from "@/workflows/application/rebuild";
 import { screen } from "@/workflows/application/screening";
 import {
@@ -38,14 +39,13 @@ import { inviteToTechnical } from "@/workflows/application/technical";
  *   analysis stage, comes first; its results go to D1, and it is paid for from the
  *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
- *   allows: its plan written, its charge held until the agent ends it or the invitation runs out
- *   (interview.ts). Once it
- *   is over, an assigned assessment invites the candidate and reminds them until they submit,
+ *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts).
+ *   Once it is over, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
- *   Work passes in seconds, so resting is where a candidate stands: completed, or expired.
+ *   Work passes in seconds, so resting is where a candidate stands: completed, or dormant.
  * - Any run can be terminated: a fresh one reads where the application stands from D1 before
  *   anything else (rebuild.ts), and picks up from there. Development's rewinds lean on this: they
  *   end the run, change D1 and start a fresh one.
@@ -100,7 +100,7 @@ async function readStartingState({
 
 /**
  * Waits until an accepted event moves the run out of its idle phase, or until the state's
- * deadline: the interview's invitation running out, or the assessment's next reminder. Before that,
+ * deadline: the interview's next look, or the assessment's next reminder. Before that,
  * continues as new if Temporal suggests it or a newer build is the target: only an idle run
  * can, with no work half done.
  */
@@ -136,8 +136,9 @@ const WORK: {
 	analysis: { reading: screenAndCharge },
 	screening: {
 		inviting: inviteToScreening,
+		probing: probeInterview,
 		settling: recordInterviewEnd,
-		cancelling: recordInterviewExpiry,
+		cancelling: cancelInterviewCharge,
 	},
 	assessment: {
 		inviting: inviteToAssessment,
@@ -149,8 +150,9 @@ const WORK: {
 	},
 	technical: {
 		inviting: inviteToTechnical,
+		probing: probeInterview,
 		settling: recordInterviewEnd,
-		cancelling: recordInterviewExpiry,
+		cancelling: cancelInterviewCharge,
 	},
 };
 

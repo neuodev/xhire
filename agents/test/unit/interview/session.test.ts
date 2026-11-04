@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { log, voice } from "@livekit/agents";
 import { migratedFile, seededInvitation } from "@test/db";
 import { made } from "@test/livekit";
-import { type InterviewId, newInterviewId } from "@xhire/common";
+import { ApplicationIdSchema, type InterviewId, newInterviewId } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -19,8 +19,14 @@ const FILE = migratedFile();
 /** The heartbeat, in ms, as session.ts has it. */
 const HEARTBEAT_MS = 30_000;
 
+/** The longest the hint is retried for, in ms: 1 + 2 + 4 + 8 s (session.ts, HINT_RETRY). */
+const RETRIES_MS = 15_000;
+
 /** When the call opens, in ms since the epoch. */
 const OPENED_AT = 1_000_000;
+
+/** The application the interviews belong to, as the workflow is told it. */
+const APPLICATION_ID = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 /** A session being tracked for the interview, what fires its Close, and what its job waits for. */
 function track(interviewId: InterviewId) {
@@ -29,6 +35,7 @@ function track(interviewId: InterviewId) {
 	const closings: Promise<void>[] = [];
 	trackSession({
 		session,
+		applicationId: APPLICATION_ID,
 		interviewId,
 		roomSid: `RM_${interviewId}`,
 		onClose: (closing) => closings.push(closing),
@@ -38,6 +45,12 @@ function track(interviewId: InterviewId) {
 
 beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
+	vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
+	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => new Response(JSON.stringify({ runId: "run" }))),
+	);
 	vi.useFakeTimers({ now: OPENED_AT, toFake: ["setInterval", "clearInterval", "Date"] });
 	return () => {
 		vi.useRealTimers();
@@ -110,6 +123,42 @@ describe("trackSession", () => {
 				{ seenAt: OPENED_AT, closeReason: "participant-disconnected" },
 			]);
 		});
+	});
+
+	it("tells the workflow to look as it closes, and only then", async () => {
+		const seeded = seededInvitation(FILE);
+		const tracked = track(seeded.interviewId);
+		await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+		expect(fetch).not.toHaveBeenCalled();
+
+		tracked.events.emit(voice.AgentSessionEventTypes.Close, {
+			reason: voice.CloseReason.PARTICIPANT_DISCONNECTED,
+		});
+		await Promise.all(tracked.closings);
+
+		expect(fetch).toHaveBeenCalledTimes(1);
+		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
+		expect(String(url)).toMatch(/\/signal-with-start\/interview-changed$/);
+	});
+
+	it("logs a look it could not ask for, and the job still ends", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response("unavailable", { status: 503 })),
+		);
+		const error = vi.spyOn(log(), "error");
+		vi.useRealTimers();
+		vi.useFakeTimers({ now: OPENED_AT });
+		const seeded = seededInvitation(FILE);
+		const tracked = track(seeded.interviewId);
+
+		tracked.events.emit(voice.AgentSessionEventTypes.Close, {
+			reason: voice.CloseReason.ERROR,
+		});
+		await vi.advanceTimersByTimeAsync(RETRIES_MS);
+		await Promise.all(tracked.closings);
+
+		expect(error).toHaveBeenCalled();
 	});
 
 	it("logs a write that fails, and the call goes on", async () => {

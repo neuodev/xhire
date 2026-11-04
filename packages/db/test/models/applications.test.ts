@@ -564,7 +564,7 @@ describe("Applications.getFullState", () => {
 				{ id: pending.id, stage: "screening", status: "pending" },
 			],
 			screening: { status: "completed", id: screening, endReason: "covered" },
-			technical: { status: "invited", id: technical, expiresAt: EXPIRES_AT },
+			technical: { status: "invited", id: technical, invitedAt: 1, startedAt: null, leftAt: null },
 			submission: {
 				applicationId,
 				assignedAt: 3,
@@ -581,7 +581,7 @@ describe("Applications.getFullState", () => {
 	it("reads an interview gone dormant, with no more than a run needs", async () => {
 		const applied = await applyToFreshJob();
 		const id = await inviteTo(applied.applicationId, "screening");
-		await interviews.markDormant({ id, endedAt: 2 });
+		await interviews.markDormant({ id, endedAt: EXPIRES_AT });
 
 		expect(await applications.getFullState(applied.applicationId)).toMatchObject({
 			screening: { status: "dormant", id },

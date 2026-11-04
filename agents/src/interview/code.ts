@@ -11,7 +11,7 @@ import {
 import { type Code, CodeSchema, type InterviewCode } from "@xhire/db/node";
 
 import { models } from "@/database";
-import { tell } from "@/interview/tools";
+import { safeTell } from "@/interview/tools";
 
 /**
  * The candidate's code during the technical interview, as the agent knows it: the latest the page
@@ -144,7 +144,7 @@ export function buildHighlightCodeTool(code: LiveCode, room: Room) {
 		parameters: HighlightSchema,
 		execute: async (lines) => {
 			code.checkLines(lines);
-			void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: lines }));
+			void safeTell(room, { topic: HIGHLIGHT_TOPIC, message: lines });
 			return { shown: true };
 		},
 	});

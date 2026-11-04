@@ -18,9 +18,7 @@ import {
 	newNoteId,
 	type QuestionStatus,
 	type RepositoryHighlight,
-	type RetryPolicy,
 	safeAsync,
-	safeRetry,
 } from "@xhire/common";
 import {
 	FINISHED_STATUSES,
@@ -32,7 +30,7 @@ import { z } from "zod";
 
 import { models } from "@/database";
 import { type Clock, MINUTE_MS } from "@/interview/clock";
-import { workflows } from "@/workflows";
+import { hintInterviewChanged } from "@/interview/session";
 
 /**
  * The interviewer's tools, straight on D1 (@xhire/db) and the application's workflow: marking each
@@ -287,24 +285,17 @@ export type CallMessage =
 			message: Highlight | RepositoryHighlight;
 	  };
 
-/** Tells the candidate's call `message`, as JSON on `topic`. */
-export async function tell(room: Room, { topic, message }: CallMessage): Promise<void> {
-	await room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(message)), {
-		reliable: true,
-		topic,
-	});
-}
-
 /**
- * How telling the workflow the interview ended is tried again, Temporal being a moment away. Safe to
- * repeat, as the run drops a second `interview-ended`. 5 attempts wait at most 1 + 2 + 4 + 8 = 15 s.
+ * Tells the candidate's call `message`, as JSON on `topic`. A failure is logged and goes no further: what
+ * the call shows is never worth the interview, and whatever it missed is told again or is in D1.
  */
-const END_SIGNAL_RETRY: RetryPolicy = {
-	maximumAttempts: 5,
-	initialInterval: "1s",
-	backoffCoefficient: 2,
-	maximumInterval: "8s",
-};
+export async function safeTell(room: Room, { topic, message }: CallMessage): Promise<void> {
+	const told = await safeAsync(async () => {
+		const bytes = new TextEncoder().encode(JSON.stringify(message));
+		await room.localParticipant?.publishData(bytes, { reliable: true, topic });
+	});
+	if (told.errored()) log().warn({ err: told.error(), topic }, "could not tell the call");
+}
 
 /** How an interview ended, and everyone there is to tell. */
 type InterviewEnd = Pick<InterviewScope, "applicationId" | "interviewId" | "room"> & {
@@ -312,43 +303,25 @@ type InterviewEnd = Pick<InterviewScope, "applicationId" | "interviewId" | "room
 };
 
 /**
- * Tells the application's workflow and the candidate's call that the interview ended, at the same
- * time, so the call closes at once however long the workflow takes to hear. Neither failing stops
- * the other, or the end: D1 already holds it, so each logs its own failure and the tool goes on.
+ * Tells the application's workflow to look at the interview, and the candidate's call that it ended,
+ * at the same time, so the call closes at once however long the workflow takes to hear. Neither failing
+ * stops the other, or the end: D1 already holds it, and the workflow's own look finds it, so each logs
+ * its own failure and the tool goes on.
  */
 export async function announceInterviewEnd(end: InterviewEnd): Promise<void> {
-	await Promise.all([signalInterviewEnd(end), tellCallInterviewEnd(end)]);
-}
-
-/** Tells the application's workflow the interview ended, trying again as END_SIGNAL_RETRY says. */
-async function signalInterviewEnd(end: InterviewEnd): Promise<void> {
-	const payload = { interviewId: end.interviewId, reason: end.reason };
-	const signal = () =>
-		workflows().application.signal(end.applicationId, "interview-ended", payload);
-	const signalled = await safeRetry(signal, END_SIGNAL_RETRY);
-	if (signalled.errored())
-		log().error(
-			{ err: signalled.error(), interviewId: end.interviewId },
-			"could not tell the workflow it ended",
-		);
-}
-
-/** Tells the candidate's call the interview ended, and why. */
-async function tellCallInterviewEnd(end: InterviewEnd): Promise<void> {
 	const message: InterviewUpdate = { kind: "ended", reason: end.reason };
-	const told = await safeAsync(() => tell(end.room, { topic: INTERVIEW_TOPIC, message }));
-	if (told.errored())
-		log().error(
-			{ err: told.error(), interviewId: end.interviewId },
-			"could not tell the call it ended",
-		);
+	await Promise.all([
+		hintInterviewChanged(end),
+		safeTell(end.room, { topic: INTERVIEW_TOPIC, message }),
+	]);
 }
 
 /**
  * After marking a question: tells the candidate's call the interview's progress, and returns where
  * the question stands, for the model; an error it reads when the question did not end up
  * `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat itself after a
- * dropped call.
+ * dropped call. The mark is in D1 whether the call hears or not, and the next one tells the whole
+ * progress again.
  */
 async function confirmMarked(
 	{ interviewId, room }: InterviewScope,
@@ -357,7 +330,7 @@ async function confirmMarked(
 	const sections = await models.interviews.readSections(interviewId);
 	const question = findQuestion(sections, questionId);
 	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
-	await tell(room, {
+	await safeTell(room, {
 		topic: INTERVIEW_TOPIC,
 		message: { kind: "progress", ...interviewProgress(sections) },
 	});
@@ -366,7 +339,7 @@ async function confirmMarked(
 
 /** The interview's tools, for the model. */
 export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry[] {
-	const { applicationId, interviewId, room, clock } = scope;
+	const interviewId = scope.interviewId;
 	return [
 		llm.tool({
 			name: "start-question",
@@ -398,7 +371,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 					question,
 					status,
 					failed,
-					left: clock.readMinutesLeft(),
+					left: scope.clock.readMinutesLeft(),
 					now,
 				});
 				if (refused !== null) return { refused };
@@ -436,14 +409,19 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 			parameters: EndInput,
 			execute: async ({ reason }, { ctx }) => {
 				const sections = await models.interviews.readSections(interviewId);
-				const refused = findEndRefusal({ reason, sections, left: clock.readMinutesLeft() });
+				const refused = findEndRefusal({ reason, sections, left: scope.clock.readMinutesLeft() });
 				if (refused !== null) return { refused };
 				/**
-				 * Written before the signal, so a run terminated before it hears still finds the end
-				 * when the next one reads D1. The run ending it again changes nothing.
+				 * Written before the workflow is told to look, so the look finds it, as does any later one
+				 * if the telling fails. The run ending it again changes nothing.
 				 */
 				await models.interviews.end({ id: interviewId, reason, endedAt: Date.now() });
-				await announceInterviewEnd({ applicationId, interviewId, room, reason });
+				await announceInterviewEnd({
+					applicationId: scope.applicationId,
+					interviewId,
+					room: scope.room,
+					reason,
+				});
 				/**
 				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
 				 * turn to play out, and the turn waits for this tool, so LiveKit throws

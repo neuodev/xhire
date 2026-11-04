@@ -13,7 +13,7 @@ import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/sta
  * probe.md). A pure function, with no Temporal, LiveKit or clock in it, so each rule is a row in a
  * table test: the first row to match wins.
  *
- *   1  ended in D1, whatever the room says                → already-ended (or mark-dormant, to finish it)
+ *   1  over in D1, whatever the room says                 → already-ended, or already-dormant
  *   2  room occupied, or a connect moments ago            → wait (or flag-stuck-call, long past its time)
  *   3  room unknown, for under 6 hours                    → wait
  *   4  started, must questions finished, room empty       → end-interview, covered
@@ -50,8 +50,8 @@ const FIRST_LOOK_MINUTES = 3;
 /** The minutes past the closing a room may stay occupied before a person is asked to look. */
 const STUCK_MINUTES = 5;
 
-/** How long until the next look while a call may be going on, in ms: 5 minutes. */
-const LOOK_AGAIN_MS = 5 * MINUTE_MS;
+/** How long until the next look while a call may be going on, or after a step failed, in ms: 5 minutes. */
+export const LOOK_AGAIN_MS = 5 * MINUTE_MS;
 
 /**
  * How long a connect counts as a call going on, in ms: 2 minutes. Web hints the engine as it hands out
@@ -64,7 +64,7 @@ const JOIN_GRACE_MS = 2 * MINUTE_MS;
  * How long a room may stay unknown before it is assumed empty, in ms: 6 hours. LiveKit is the call, so
  * with it out for that long no call is going on, and a closing cannot wait for ever.
  */
-const UNKNOWN_LIMIT_MS = 6 * HOUR_MS;
+export const UNKNOWN_LIMIT_MS = 6 * HOUR_MS;
 
 /** When each follow-up goes, after the candidate was found gone, in ms: at +1 hour and +2 days. */
 const FOLLOW_UP_DELAYS_MS = [HOUR_MS, 2 * DAY_MS] as const;
@@ -96,6 +96,7 @@ export type Evidence = InterviewWithProgress & {
  */
 export type Decision =
 	| { action: "already-ended"; reason: InterviewEndReason }
+	| { action: "already-dormant" }
 	| { action: "end-interview"; reason: InterviewEndReason }
 	| { action: "mark-dormant" }
 	/** Also starts the follow-ups' count again from none. */
@@ -105,6 +106,14 @@ export type Decision =
 	/** Only logs an error for a person: the engine never touches a call. */
 	| { action: "flag-stuck-call"; lookAt: number }
 	| { action: "wait"; lookAt: number };
+
+/** What a probe found about the interview, and when. */
+type ProbeResult = {
+	/** What it found. */
+	evidence: Evidence;
+	/** When it looked, in ms since the epoch. */
+	now: number;
+};
 
 /**
  * The latest moment the candidate connected; null before their first.
@@ -124,7 +133,7 @@ function readLatestJoin(evidence: Evidence): number | null {
  *   empty, connected 1 minute ago     → true
  *   empty, connected 3 minutes ago    → false
  */
-function isCallGoing(evidence: Evidence, now: number): boolean {
+function isCallGoing({ evidence, now }: ProbeResult): boolean {
 	if (evidence.room.status === "occupied") return true;
 	const joined = readLatestJoin(evidence);
 	return joined !== null && now - joined < JOIN_GRACE_MS;
@@ -140,7 +149,7 @@ function isCallGoing(evidence: Evidence, now: number): boolean {
  *   technical, talked 23, connected 10 minutes ago   → 23 < 60 + 2 + 5 → false
  *   empty, just connected after 23 minutes talked    → false: nobody is there to be stuck
  */
-function isStuck(evidence: Evidence, now: number): boolean {
+function isStuck({ evidence, now }: ProbeResult): boolean {
 	if (evidence.room.status !== "occupied") return false;
 	const limit = (MINUTES[evidence.kind] + CLOSING_MINUTES + STUCK_MINUTES) * MINUTE_MS;
 	const joined = readLatestJoin(evidence);
@@ -155,18 +164,28 @@ function isStuck(evidence: Evidence, now: number): boolean {
  *   unknown for 6 hours  → false: assumed empty
  *   empty                → false
  */
-function isStillUnknown(room: Room, now: number): boolean {
+function isStillUnknown({ evidence, now }: ProbeResult): boolean {
+	const room = evidence.room;
 	return room.status === "unknown" && now - room.since < UNKNOWN_LIMIT_MS;
 }
 
 /**
- * How many reminders should have gone by now, from the clock, whatever was sent:
+ * How many reminders should have gone by now, from the clock, whatever was sent, as a reminder goes
+ * every REMINDER_INTERVAL_MS from `since`, at most MAX_REMINDERS:
  *
  *   5 days in   → min(3, floor(5 / 2)) = 2
  *   20 days in  → min(3, floor(20 / 2)) = 3
  */
-function countRemindersDue(invitedAt: number, now: number): number {
-	return Math.min(MAX_REMINDERS, Math.floor((now - invitedAt) / REMINDER_INTERVAL_MS));
+export function countRemindersDue({
+	since,
+	now,
+}: {
+	/** When the count starts, in ms since the epoch. */
+	since: number;
+	/** The moment asked about, in ms since the epoch. */
+	now: number;
+}): number {
+	return Math.min(MAX_REMINDERS, Math.floor((now - since) / REMINDER_INTERVAL_MS));
 }
 
 /**
@@ -176,7 +195,15 @@ function countRemindersDue(invitedAt: number, now: number): number {
  *   gone 2 hours    → 1
  *   gone 3 days     → 2
  */
-function countFollowUpsDue(leftAt: number, now: number): number {
+export function countFollowUpsDue({
+	leftAt,
+	now,
+}: {
+	/** When they were found gone, in ms since the epoch. */
+	leftAt: number;
+	/** The moment asked about, in ms since the epoch. */
+	now: number;
+}): number {
 	return FOLLOW_UP_DELAYS_MS.filter((delay) => leftAt + delay <= now).length;
 }
 
@@ -232,18 +259,18 @@ function readNextLook({
  * first match wins, and an empty room from row 4 on is one found empty, or unknown for 6 hours. The
  * rows are kept as the table has them, so the order of the `if`s is the order of its rules.
  */
-export function decideInterview(evidence: Evidence, now: number): Decision {
+export function decideInterview({ evidence, now }: ProbeResult): Decision {
 	/** Row 1: it is over in D1, so the room no longer matters. */
 	if (evidence.endReason !== null) return { action: "already-ended", reason: evidence.endReason };
-	if (evidence.status === "dormant") return { action: "mark-dormant" };
+	if (evidence.status === "dormant") return { action: "already-dormant" };
 
 	/** Row 2: never remind or close a live call. */
 	const soon = now + LOOK_AGAIN_MS;
-	if (isStuck(evidence, now)) return { action: "flag-stuck-call", lookAt: soon };
-	if (isCallGoing(evidence, now)) return { action: "wait", lookAt: soon };
+	if (isStuck({ evidence, now })) return { action: "flag-stuck-call", lookAt: soon };
+	if (isCallGoing({ evidence, now })) return { action: "wait", lookAt: soon };
 
 	/** Row 3: not knowing is not the same as gone. */
-	if (isStillUnknown(evidence.room, now)) return { action: "wait", lookAt: soon };
+	if (isStillUnknown({ evidence, now })) return { action: "wait", lookAt: soon };
 
 	const started = evidence.startedAt !== null;
 
@@ -270,7 +297,8 @@ export function decideInterview(evidence: Evidence, now: number): Decision {
 	}
 
 	/** Row 9: a follow-up is due, keeping the count the clock gives. */
-	const followUps = evidence.leftAt === null ? 0 : countFollowUpsDue(evidence.leftAt, now);
+	const followUps =
+		evidence.leftAt === null ? 0 : countFollowUpsDue({ leftAt: evidence.leftAt, now });
 	if (started && followUps > evidence.followUps) {
 		const lookAt = readNextLook({
 			evidence,
@@ -283,7 +311,7 @@ export function decideInterview(evidence: Evidence, now: number): Decision {
 	}
 
 	/** Row 10: a reminder is due, keeping the count the clock gives. */
-	const reminders = countRemindersDue(evidence.invitedAt, now);
+	const reminders = countRemindersDue({ since: evidence.invitedAt, now });
 	if (!started && reminders > evidence.reminders) {
 		const lookAt = readNextLook({
 			evidence,

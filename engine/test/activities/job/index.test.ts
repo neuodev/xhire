@@ -79,7 +79,7 @@ describe("signalPhaseReached", () => {
 			.mockImplementation(async () => Response.json({ runId: "run" }));
 		const jobId = newJobId();
 		const applicationId = newApplicationId();
-		const phase = { name: "screening", sub: "expired" } as const;
+		const phase = { name: "screening", sub: "dormant" } as const;
 
 		await signalPhaseReached({ jobId, applicationId, phase });
 

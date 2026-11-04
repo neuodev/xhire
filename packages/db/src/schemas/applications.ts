@@ -21,7 +21,13 @@ import { TransactionFieldsSchema } from "@/schemas/transactions";
  * completed one always has its reason. Non-strict: the rest of the row stays out of the run's history.
  */
 const StoredInterviewSchema = z.discriminatedUnion("status", [
-	z.object({ status: z.literal("invited"), id: InterviewIdSchema, expiresAt: z.number().int() }),
+	z.object({
+		status: z.literal("invited"),
+		id: InterviewIdSchema,
+		invitedAt: z.number().int(),
+		startedAt: z.number().int().nullable(),
+		leftAt: z.number().int().nullable(),
+	}),
 	z.object({
 		status: z.literal("completed"),
 		id: InterviewIdSchema,
