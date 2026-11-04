@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -55,7 +55,7 @@ export function ConfirmDialog({
 	async function confirm() {
 		setBusy(true);
 		setFailed(false);
-		const done = await safeAsync(onConfirm);
+		const done = await safe(onConfirm);
 		if (!done.errored() && done.unwrap()) return;
 		setBusy(false);
 		setFailed(true);

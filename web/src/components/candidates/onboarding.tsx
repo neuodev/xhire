@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync, safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -154,7 +154,7 @@ function useStepSave<Values>({
 	async function submit(values: Values) {
 		setBusy(true);
 		setFailed(false);
-		const answer = await safeAsync(() => save(values));
+		const answer = await safe(() => save(values));
 		setBusy(false);
 		if (answer.errored()) return setFailed(true);
 		const errors = answer.unwrap();
@@ -285,7 +285,7 @@ function CvStep({ job, place, onBack }: { job: string; place: number; onBack(): 
 		const data = new FormData();
 		data.set("cv", file);
 		data.set("job", job);
-		const answer = await safePromise(saveCvStep(data));
+		const answer = await safe(saveCvStep(data));
 		if (answer.errored()) {
 			setBusy(false);
 			return setFailed(true);

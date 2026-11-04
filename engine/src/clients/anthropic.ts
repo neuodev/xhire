@@ -8,7 +8,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages";
 import type { MessageBatchResult } from "@anthropic-ai/sdk/resources/messages/batches";
 import { ApplicationFailure } from "@temporalio/activity";
-import { once, safe, safeAsync, type Tokens } from "@xhire/common";
+import { once, safe, type Tokens } from "@xhire/common";
 import type { z } from "zod";
 
 import { failure } from "@/clients/failure";
@@ -155,6 +155,9 @@ function answered(batchId: string, result: MessageBatchResult): Message {
 /** What Claude answered, read with the schema, and the tokens it took. */
 export type Answered<T> = { answer: T; tokens: Tokens };
 
+/** How much of an unreadable answer, and of why, its failure quotes, in characters. */
+const UNREADABLE_PREVIEW_CHARS = 500;
+
 /**
  * Reads the answer in the message with the schema it was asked in. The failures are
  * non-retryable, as asking the same again gives the same: ClaudeRefused when a safety
@@ -175,13 +178,19 @@ export function answerOf<T>(message: Message, schema: z.ZodType<T>): Answered<T>
 	const text = message.content
 		.flatMap((block) => (block.type === "text" ? [block.text] : []))
 		.join("");
-	const answer = safe(() => schema.parse(JSON.parse(text)));
-	if (answer.errored())
-		throw ApplicationFailure.nonRetryable(
-			`Claude's answer is not in the schema (${answer.error().message.slice(0, 500)}): ${text.slice(0, 500)}`,
-			"ClaudeAnswerUnreadable",
-		);
-	return { answer: answer.unwrap(), tokens: tokensOf(message) };
+	const json = safe(() => JSON.parse(text));
+	if (json.errored()) throw unreadableAnswer(json.error(), text);
+	const answer = schema.safeParse(json.unwrap());
+	if (!answer.success) throw unreadableAnswer(answer.error, text);
+	return { answer: answer.data, tokens: tokensOf(message) };
+}
+
+/** The failure of an answer not in the schema, saying why, and how the answer began. */
+function unreadableAnswer(reason: Error, text: string): ApplicationFailure {
+	return ApplicationFailure.nonRetryable(
+		`Claude's answer is not in the schema (${reason.message.slice(0, UNREADABLE_PREVIEW_CHARS)}): ${text.slice(0, UNREADABLE_PREVIEW_CHARS)}`,
+		"ClaudeAnswerUnreadable",
+	);
 }
 
 /**
@@ -203,7 +212,7 @@ export function tokensOf({ usage }: Message): Tokens {
  * retryable Error when it passes (429, 5xx, a lost connection).
  */
 async function call<T>(request: () => Promise<T>): Promise<T> {
-	const result = await safeAsync(request);
+	const result = await safe(request);
 	if (result.succeeded()) return result.unwrap();
 	const error = result.error();
 	if (!(error instanceof Anthropic.APIError) || error.status === undefined) throw error;

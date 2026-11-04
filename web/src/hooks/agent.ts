@@ -1,6 +1,6 @@
 "use client";
 
-import { type JobId, newEventId, type SessionId, safe, safePromise } from "@xhire/common";
+import { type JobId, newEventId, type SessionId, safe } from "@xhire/common";
 import type { AgentEvent } from "@xhire/db/schemas";
 import {
 	AgentStreamBatchSchema,
@@ -72,7 +72,7 @@ export function useAgentSession({
 	// Reads what D1 has after the last event the page has.
 	const catchUp = useCallback(async () => {
 		const after = lastSeq(latest.current.events);
-		const more = await safePromise(readAgent(sessionId, after));
+		const more = await safe(readAgent(sessionId, after));
 		if (more.errored()) return;
 		const { events } = more.unwrap();
 		setRead((before) => joined(before, more.unwrap()));
@@ -108,7 +108,7 @@ export function useAgentSession({
 		const message = { id: newEventId(), text, page: { path, jobId } };
 		setFailure(null);
 		setSent((before) => [...before, { id: message.id, text }]);
-		const done = await safePromise(sendToAgent({ sessionId, message }));
+		const done = await safe(sendToAgent({ sessionId, message }));
 		if (done.errored()) {
 			setSent((before) => before.filter((other) => other.id !== message.id));
 			setFailure("send");
@@ -122,7 +122,7 @@ export function useAgentSession({
 	async function decide(callId: string, approved: boolean): Promise<void> {
 		setFailure(null);
 		setDecided((before) => ({ ...before, [callId]: approved }));
-		const done = await safePromise(decideForAgent({ sessionId, callId, approved }));
+		const done = await safe(decideForAgent({ sessionId, callId, approved }));
 		if (done.succeeded()) return;
 		setDecided(({ [callId]: _, ...others }) => others);
 		setFailure("decide");
@@ -154,7 +154,7 @@ function watch({
 	}
 
 	async function connect() {
-		const url = await safePromise(watchAgent(sessionId));
+		const url = await safe(watchAgent(sessionId));
 		if (stopped) return;
 		if (url.errored()) return later();
 		socket = new WebSocket(url.unwrap());

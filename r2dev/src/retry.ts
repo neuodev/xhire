@@ -46,8 +46,18 @@ export async function retryingIo<T>(call: () => T): Promise<T> {
 	return attemptIo({ call, attempt: 1 });
 }
 
-async function attemptIo<T>({ call, attempt }: { call: () => T; attempt: number }): Promise<T> {
-	const result = safe(call);
+/** One attempt of retryingIo, and the ones after it while a disk I/O error lasts. */
+async function attemptIo<T>({
+	call,
+	attempt,
+}: {
+	/** What to run. */
+	call: () => T;
+	/** Which attempt this is, from 1. */
+	attempt: number;
+}): Promise<T> {
+	/** Wrapped in `async`, as `safe` cannot tell from a bare `T` whether a promise comes back. */
+	const result = await safe(async () => call());
 	if (!result.errored()) return result.unwrap();
 	const error = result.error();
 	if (!isIoError(error) || attempt >= IO_ATTEMPTS) throw error;

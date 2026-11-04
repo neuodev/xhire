@@ -3,7 +3,7 @@ import type {
 	MessageParam,
 	StopReason,
 } from "@anthropic-ai/sdk/resources/messages";
-import { type SessionId, safeAsync, type Tokens } from "@xhire/common";
+import { type SessionId, safe, type Tokens } from "@xhire/common";
 import { CursorError, models } from "@xhire/db/node";
 import type { AgentBlock, AgentEvent, ViewedPage } from "@xhire/db/schemas";
 import type { AgentArgs, AgentPage } from "@xhire/workflows";
@@ -202,7 +202,7 @@ export async function runAgentTool({
 	if (found === undefined) return { output: `There is no tool named ${name}.`, failed: true };
 	const parsed = found.input.safeParse(input);
 	if (!parsed.success) return { output: z.prettifyError(parsed.error), failed: true };
-	const result = await safeAsync(() => found.run({ session, id }, parsed.data));
+	const result = await safe(() => found.run({ session, id }, parsed.data));
 	if (result.succeeded()) return outcomeOf(result.unwrap());
 	const error = result.error();
 	if (error instanceof ToolError) return { output: error.message, failed: true };

@@ -6,7 +6,7 @@
  */
 
 import { auth } from "@clerk/nextjs/server";
-import { isUserId, safePromise } from "@xhire/common";
+import { isUserId, safe } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 
@@ -31,6 +31,6 @@ export async function setLocale(locale: string): Promise<void> {
 	const { userId } = await auth();
 	if (userId === null || !isUserId(userId)) return;
 	/** Saved for the emails we write them; the switch above stands even when this fails. */
-	const saved = await safePromise(models.candidates.setLocale(userId, locale));
+	const saved = await safe(models.candidates.setLocale(userId, locale));
 	if (saved.errored()) console.error("could not save the candidate's language", saved.error());
 }

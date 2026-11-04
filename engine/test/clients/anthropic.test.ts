@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { streamedAnswer } from "@test/claude";
-import { check, safe, safePromise } from "@xhire/common";
+import { check, safe } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -87,7 +87,7 @@ function results(...lines: object[]): Response {
 
 /** Runs the promise and returns the Temporal failure it rejects with. */
 async function failureOf(promise: Promise<unknown>): Promise<ApplicationFailure> {
-	const error = (await safePromise(promise)).error();
+	const error = (await safe(promise)).error();
 	if (!(error instanceof ApplicationFailure)) throw new Error(`Expected a failure, got ${error}`);
 	return error;
 }
@@ -151,7 +151,7 @@ describe("ask", () => {
 				response: () => Response.json({ error: { message: "slow down" } }, { status: 429 }),
 			},
 		]);
-		const limited = (await safePromise(ask(request))).error();
+		const limited = (await safe(ask(request))).error();
 		expect(limited).toBeInstanceOf(Error);
 		expect(limited).not.toBeInstanceOf(ApplicationFailure);
 	});

@@ -2,12 +2,7 @@
 
 import { EditorView } from "@codemirror/view";
 import { useSessionContext } from "@livekit/components-react";
-import {
-	EDITOR_TOPIC,
-	type RepositoryFile,
-	type RepositoryHighlight,
-	safeAsync,
-} from "@xhire/common";
+import { EDITOR_TOPIC, type RepositoryFile, type RepositoryHighlight, safe } from "@xhire/common";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -121,7 +116,7 @@ function TextFile({
 			clearTimeout(waiting);
 			waiting = setTimeout(() => {
 				const seen = readRepositoryView({ path, state: editor.state, viewport: editor.viewport });
-				void safeAsync(() =>
+				void safe(() =>
 					room.localParticipant.sendText(JSON.stringify(seen), { topic: EDITOR_TOPIC }),
 				);
 			}, REPORT_PAUSE_MS);

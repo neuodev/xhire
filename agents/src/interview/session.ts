@@ -1,11 +1,5 @@
 import { log, voice } from "@livekit/agents";
-import {
-	type ApplicationId,
-	type InterviewId,
-	type RetryPolicy,
-	safePromise,
-	safeRetry,
-} from "@xhire/common";
+import { type ApplicationId, type InterviewId, type RetryPolicy, safe } from "@xhire/common";
 import type { SessionCloseReason } from "@xhire/db/schemas";
 
 import { models } from "@/database";
@@ -70,7 +64,7 @@ export async function hintInterviewChanged({
 }): Promise<void> {
 	const signal = () =>
 		workflows().application.signal(applicationId, "interview-changed", { interviewId });
-	const signalled = await safeRetry(signal, HINT_RETRY);
+	const signalled = await safe(signal, HINT_RETRY);
 	if (signalled.errored())
 		log().error({ err: signalled.error(), interviewId }, "could not tell the workflow to look");
 }
@@ -104,7 +98,7 @@ export function trackSession({
 
 	/** One write of the session, which never fails the call. */
 	const writeSession = async (closeReason: SessionCloseReason | null) => {
-		const saved = await safePromise(
+		const saved = await safe(
 			models.interviews.saveSession({
 				roomSid,
 				interviewId,
@@ -118,8 +112,8 @@ export function trackSession({
 
 	/** The last write, then the look, which should find it: neither failing stops the other. */
 	const closeSession = async (reason: string) => {
-		await safePromise(writeSession(readCloseReason(reason)));
-		await safePromise(hintInterviewChanged({ applicationId, interviewId }));
+		await safe(writeSession(readCloseReason(reason)));
+		await safe(hintInterviewChanged({ applicationId, interviewId }));
 	};
 
 	/** The heartbeat, from the first write to the close. */

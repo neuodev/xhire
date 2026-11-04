@@ -7,7 +7,7 @@
  *   curl -H "Authorization: Bearer xb_…" -F file=@team.png https://xhire.net/micropub/media
  *   → 201, Location: https://assets.xhire.net/blog/media/8c2e4d6f-….png
  */
-import { safePromise, storage } from "@xhire/common";
+import { safe, storage } from "@xhire/common";
 import { z } from "zod";
 
 import { IMAGE_TYPES, type ImageProblem, imageProblem, MAX_IMAGE_BYTES } from "@/blog/images";
@@ -37,7 +37,7 @@ export async function readUpload(request: Request): Promise<Read<File> | Refusal
 	const type = request.headers.get("content-type");
 	if (type === null || !type.startsWith("multipart/form-data"))
 		return refused("invalid_request", "Upload the file as multipart/form-data, named file.");
-	const form = await safePromise(request.formData());
+	const form = await safe(request.formData());
 	if (form.errored()) return refused("invalid_request", "Send a well-formed form.");
 
 	/** Its token, from the header or the form, not both. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
@@ -78,7 +78,7 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 			latest.current += 1;
 			const run = latest.current;
 			setSaving(true);
-			const result = await safeAsync(() => saveLatest.current(next));
+			const result = await safe(() => saveLatest.current(next));
 			if (run !== latest.current) return;
 			setSaving(false);
 			const problem = answer(result.errored(), result.errored() ? null : result.unwrap(), failed);
@@ -207,7 +207,7 @@ export function useFormAutosave({
 			latest.current += 1;
 			const run = latest.current;
 			setStatus("saving");
-			const result = await safeAsync(submit);
+			const result = await safe(submit);
 			if (run !== latest.current) return;
 			setStatus(saveStatus(result.errored(), result.errored() ? false : result.unwrap()));
 		}, AUTOSAVE_DELAY_MS);

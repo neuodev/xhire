@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 /** The speaker test: E5 then A5, a quarter second each. */
 const CHIME = "/call/chime.wav";
@@ -10,6 +10,6 @@ const CHIME = "/call/chime.wav";
 export async function chime(speaker: string | undefined): Promise<void> {
 	const audio = new Audio(CHIME);
 	// A speaker the browser cannot pick leaves the default one.
-	if (speaker !== undefined) await safePromise(audio.setSinkId(speaker));
-	await safePromise(audio.play());
+	if (speaker !== undefined) await safe(audio.setSinkId(speaker));
+	await safe(audio.play());
 }

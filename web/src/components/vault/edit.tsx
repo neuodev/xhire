@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import type { VaultEntry, VaultWorkspace } from "@xhire/db/schemas";
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -108,7 +108,7 @@ function EditForm({
 		onSubmit: async (values) => {
 			setBusy(true);
 			const change = { ...values, value: sentValue(entry, values.value) };
-			const changed = await safePromise(changeEntry({ id: entry.id, form: change }));
+			const changed = await safe(changeEntry({ id: entry.id, form: change }));
 			setBusy(false);
 			if (changed.errored()) return setFailure(t("errors.failed"));
 			const outcome = changed.unwrap();

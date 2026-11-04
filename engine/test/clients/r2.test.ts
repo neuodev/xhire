@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ApplicationFailure } from "@temporalio/activity";
 import { localBucket } from "@test/bucket";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { downloadObject, getObject, putObject } from "@/clients/r2";
@@ -35,7 +35,7 @@ describe("getObject", () => {
 	it("fails without retry when R2 refuses the request", async () => {
 		fail(403);
 
-		const error = (await safePromise(getObject("cvs/user_2Z/cv.pdf"))).error();
+		const error = (await safe(getObject("cvs/user_2Z/cv.pdf"))).error();
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "R2RequestRejected" });
@@ -84,7 +84,7 @@ describe("putObject", () => {
 		fail(403);
 
 		const error = (
-			await safePromise(
+			await safe(
 				putObject({
 					key: "prompts/0b6f/cv.txt",
 					bytes: new Uint8Array(1),

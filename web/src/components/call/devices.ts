@@ -5,7 +5,7 @@
  * call at Join, so the devices open only once.
  */
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import {
 	type AudioCaptureOptions,
 	createLocalTracks,
@@ -123,7 +123,7 @@ async function open(): Promise<Preview> {
 	if (problem !== null) return failed(problem);
 	if (!("mediaDevices" in navigator)) return failed({ reason: "unsupported", device: "both" });
 	const asked = performance.now();
-	const tracks = await safePromise(createLocalTracks({ audio: MICROPHONE, video: true }));
+	const tracks = await safe(createLocalTracks({ audio: MICROPHONE, video: true }));
 	if (tracks.errored()) {
 		const elapsed = performance.now() - asked;
 		return failed(await diagnose({ error: tracks.error(), elapsed }));

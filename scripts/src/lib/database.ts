@@ -4,7 +4,7 @@
  */
 
 import path from "node:path";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { type Database, remote, setDb } from "@xhire/db/node";
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
@@ -75,7 +75,7 @@ export async function writeInBatches<T>({
 	production: boolean;
 }): Promise<void> {
 	const close = await connect(production);
-	const written = await safeAsync(async () => {
+	const written = await safe(async () => {
 		for (const batch of batches(rows)) await write(batch);
 	});
 	await close();

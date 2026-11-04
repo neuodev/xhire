@@ -3,7 +3,7 @@
  * us an error. From it, the permission states and the devices listed, we work out what to say.
  */
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import type { Platform } from "@/components/call/browser";
 
@@ -99,7 +99,7 @@ export function watch(problem: Problem, retry: () => void): () => void {
 		navigator.mediaDevices.addEventListener("devicechange", retry, { signal });
 	if (problem.reason === "blocked" || problem.reason === "dismissed")
 		for (const name of PERMISSIONS)
-			void safePromise(navigator.permissions.query({ name })).then((status) => {
+			void safe(navigator.permissions.query({ name })).then((status) => {
 				if (status.succeeded()) status.unwrap().addEventListener("change", retry, { signal });
 			});
 	return () => controller.abort();
@@ -130,7 +130,7 @@ async function refusal(elapsed: number): Promise<Problem> {
 
 /** The permission's state, or null when the browser does not report it. */
 async function state(name: PermissionName): Promise<PermissionState | null> {
-	const status = await safePromise(navigator.permissions.query({ name }));
+	const status = await safe(navigator.permissions.query({ name }));
 	if (status.errored()) return null;
 	return status.unwrap().state;
 }
@@ -144,7 +144,7 @@ async function absent(): Promise<Device> {
 
 /** The kinds of device connected, or null when the browser does not list them. Never prompts. */
 async function kinds(): Promise<Set<MediaDeviceKind> | null> {
-	const devices = await safePromise(navigator.mediaDevices.enumerateDevices());
+	const devices = await safe(navigator.mediaDevices.enumerateDevices());
 	if (devices.errored()) return null;
 	return new Set(devices.unwrap().map((device) => device.kind));
 }
@@ -160,7 +160,7 @@ async function failing(): Promise<Device> {
 
 /** Whether asking for `constraints` alone fails; the device is closed again either way. */
 async function fails(constraints: MediaStreamConstraints): Promise<boolean> {
-	const stream = await safePromise(navigator.mediaDevices.getUserMedia(constraints));
+	const stream = await safe(navigator.mediaDevices.getUserMedia(constraints));
 	if (stream.errored()) return true;
 	for (const track of stream.unwrap().getTracks()) track.stop();
 	return false;

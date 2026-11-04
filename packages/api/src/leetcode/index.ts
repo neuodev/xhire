@@ -88,7 +88,7 @@ async function request<Q extends AnyQuery, S extends z.ZodType>(
 		},
 	});
 
-	return safe(() => schema.parse(AnswerSchema.parse(JSON.parse(body)).data)).unwrap(
+	return safe(async () => schema.parse(AnswerSchema.parse(JSON.parse(body)).data)).unwrap(
 		`LeetCode answered HTTP ${status} in a shape we do not know: ${body}`,
 	);
 }

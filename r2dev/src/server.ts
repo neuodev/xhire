@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
 
 import { decodeChunked, isChunked } from "@/chunked";
@@ -125,7 +125,7 @@ export function s3(
 	context: Context,
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
 	return async (request, response) => {
-		const sent = await safeAsync(async () => send(response, await answer(request, context)));
+		const sent = await safe(async () => send(response, await answer(request, context)));
 		if (sent.errored()) fail(response, sent.error());
 	};
 }

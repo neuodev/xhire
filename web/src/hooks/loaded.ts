@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useEffect, useState } from "react";
 
 import { useLatest } from "@/hooks/latest";
@@ -36,7 +36,7 @@ export function useLoaded<T>(
 	useEffect(() => {
 		if (key === null || state !== undefined) return;
 		setLoaded((current) => ({ ...current, [key]: { status: "loading" } }));
-		safeAsync(() => latest.current()).then((result) => {
+		safe(() => latest.current()).then((result) => {
 			const next: Loading<T> = result.errored()
 				? { status: "failed" }
 				: { status: "ready", value: result.unwrap() };

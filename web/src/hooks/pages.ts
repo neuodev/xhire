@@ -1,6 +1,6 @@
 "use client";
 
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import type { Page } from "@xhire/db/schemas";
 import { useRef, useState } from "react";
 
@@ -68,7 +68,7 @@ export function usePages<T>({
 		const mine = reading.current;
 		busy.current = true;
 		setState((current) => ({ ...current, status: "loading" }));
-		const result = await safePromise(latestLoad.current(after));
+		const result = await safe(latestLoad.current(after));
 		if (mine !== reading.current) return;
 		busy.current = false;
 		if (!result.succeeded()) {

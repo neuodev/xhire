@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { STAGES, safeAsync } from "@xhire/common";
+import { STAGES, safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Check, ChevronDown, Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -925,7 +925,7 @@ export function useLoaded<T>(key: string, load: (key: string) => Promise<T>): Lo
 	useEffect(() => {
 		let wanted = true;
 		setLoaded({ state: "loading" });
-		void safeAsync(() => latest.current(key)).then((result) => {
+		void safe(() => latest.current(key)).then((result) => {
 			if (!wanted) return;
 			if (result.errored()) return setLoaded({ state: "failed", message: result.error().message });
 			setLoaded({ state: "ready", value: result.unwrap() });

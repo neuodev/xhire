@@ -1,6 +1,6 @@
 "use client";
 
-import { type JobId, route, safePromise, searchable } from "@xhire/common";
+import { type JobId, route, safe, searchable } from "@xhire/common";
 import { type Assessment, type Missing, skillLabel } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -212,7 +212,7 @@ function useDraftJob({ jobId, initial }: { jobId: JobId | null; initial: Values 
 	async function create(values: Values): Promise<JobId> {
 		const creating = createDraft(values);
 		job.current = creating;
-		const created = await safePromise(creating);
+		const created = await safe(creating);
 		if (created.errored()) {
 			// No job was made, so the next save tries again; this one fails as autosave shows.
 			job.current = null;

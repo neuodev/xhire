@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
-import { type InterviewId, type RequestMode, safeAsync, safePromise } from "@xhire/common";
+import { type InterviewId, type RequestMode, safe } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { Spent } from "@/analysis/analyzed";
@@ -91,7 +91,7 @@ export async function draftPlan<P>(
 	},
 ): Promise<P | null> {
 	/** Claude giving no plan ends it here; any other failure is the run's. */
-	const asked = await safePromise(askSonnet(drafting, { attempt, feedback }));
+	const asked = await safe(askSonnet(drafting, { attempt, feedback }));
 	if (asked.errored()) {
 		const error = asked.error();
 		if (!isNoPlan(error)) throw error;
@@ -143,7 +143,7 @@ async function askSonnet<P>(
 	if (asked.kind === "answered") return { answer: asked.answer, mode: "direct" };
 
 	/** Batched in production: an unanswered batch is worth asking again, unlike other failures. */
-	const collected = await safeAsync(() => collectPlan(asked.batchId));
+	const collected = await safe(() => collectPlan(asked.batchId));
 	if (!collected.errored()) return { answer: collected.unwrap(), mode: "batch" };
 	const error = collected.error();
 	if (isUnanswered(error)) return null;

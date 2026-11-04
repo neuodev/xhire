@@ -1,6 +1,6 @@
 import "server-only";
 
-import { newCvId, safeAsync, storage, type UserId } from "@xhire/common";
+import { newCvId, safe, storage, type UserId } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { getDocumentProxy } from "unpdf";
 
@@ -40,7 +40,7 @@ export async function checkCv(cv: File): Promise<ProfileError | null> {
  * (through unpdf), then closed. Any other error is thrown: it is ours, not the file's.
  */
 async function openProblem(cv: File): Promise<ProfileError | null> {
-	const opened = await safeAsync(async () => {
+	const opened = await safe(async () => {
 		const pdf = await getDocumentProxy(new Uint8Array(await cv.arrayBuffer()));
 		await pdf.loadingTask.destroy();
 	});
@@ -71,7 +71,7 @@ export async function storeCv(
 	const key = storage.cvs.file(userId, newCvId());
 	await bucket().put(key, bytes, { httpMetadata: { contentType: "application/pdf" } });
 
-	const saved = await safeAsync(async () =>
+	const saved = await safe(async () =>
 		save({ key, name: cv.name, size: cv.size, sha256: await sha256(bytes) }),
 	);
 	if (saved.errored()) {

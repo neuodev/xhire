@@ -1,6 +1,6 @@
 "use client";
 
-import { type AssessmentId, safeAsync } from "@xhire/common";
+import { type AssessmentId, safe } from "@xhire/common";
 import type { AssessmentSummary } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
@@ -112,7 +112,7 @@ function Suggestion({
 	async function use() {
 		setBusy(true);
 		setFailed(false);
-		const result = await safeAsync(() => onUse(entry.id));
+		const result = await safe(() => onUse(entry.id));
 		setBusy(false);
 		setFailed(result.errored());
 	}

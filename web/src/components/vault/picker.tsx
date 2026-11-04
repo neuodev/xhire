@@ -1,7 +1,7 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
-import { safePromise, searchable } from "@xhire/common";
+import { safe, searchable } from "@xhire/common";
 import type { VaultWorkspace } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { Plus } from "lucide-react";
@@ -75,7 +75,7 @@ export function WorkspacesProperty({
 			setError(problemOf({ issue: parsed.error.issues.at(0)?.message, message, t }));
 			return false;
 		}
-		const made = await safePromise(addWorkspace({ form: parsed.data }));
+		const made = await safe(addWorkspace({ form: parsed.data }));
 		if (made.errored()) {
 			setError(t("errors.failed"));
 			return false;

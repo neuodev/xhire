@@ -1,6 +1,6 @@
 "use client";
 
-import { route, safePromise } from "@xhire/common";
+import { route, safe } from "@xhire/common";
 import {
 	CATEGORIES,
 	CURATED_REQUIREMENTS,
@@ -141,7 +141,7 @@ export function useCurated(initial: CuratedAssessment | null) {
 		if (pending !== null) return updateCurated({ id: (await pending).id, patch });
 		const creating = createCurated(patch);
 		created.current = creating;
-		const made = await safePromise(creating);
+		const made = await safe(creating);
 		if (made.errored()) {
 			created.current = null;
 			throw made.error();

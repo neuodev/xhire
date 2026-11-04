@@ -1,4 +1,4 @@
-import { once, type SessionId, safePromise } from "@xhire/common";
+import { once, type SessionId, safe } from "@xhire/common";
 import type { AgentStreamMessage } from "@xhire/workflows";
 import { AgentStream } from "@xhire/workflows/client";
 
@@ -13,7 +13,7 @@ const stream = once(() => new AgentStream(config.stream()));
  * dropped: failing the activity for it would ask Claude again, or save again, for nothing.
  */
 export async function publish(sessionId: SessionId, messages: AgentStreamMessage[]): Promise<void> {
-	const published = await safePromise(stream().publish(sessionId, messages));
+	const published = await safe(stream().publish(sessionId, messages));
 	if (published.errored())
 		console.warn(
 			JSON.stringify({

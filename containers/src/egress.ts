@@ -1,5 +1,5 @@
 import { Container } from "@cloudflare/containers";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
 
 import type { Env } from "@/types";
@@ -118,7 +118,7 @@ export class EgressContainer extends Container<Env> {
 	 * Stopping sends SIGTERM, on which Egress finishes and uploads what it has.
 	 */
 	override async onActivityExpired(): Promise<void> {
-		const active = await safeAsync(async () => {
+		const active = await safe(async () => {
 			const response = await this.containerFetch(`http://egress:${HEALTH_PORT}/`);
 			return activeRecordings(await response.json());
 		});

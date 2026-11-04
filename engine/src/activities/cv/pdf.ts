@@ -1,4 +1,4 @@
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { extractText, getDocumentProxy, getMeta } from "unpdf";
 import type { PDFDocumentProxy } from "unpdf/pdfjs";
 import { z } from "zod";
@@ -89,7 +89,7 @@ async function read(bytes: Uint8Array): Promise<CvDocument> {
  *   readPdf(scanned)      // { text: "", pages: 1, … }: pages that are pictures have no text
  */
 export async function readPdf(bytes: Uint8Array): Promise<CvDocument | null> {
-	const result = await safePromise(read(bytes));
+	const result = await safe(read(bytes));
 	if (result.errored() && UNREADABLE.has(result.error().name)) return null;
 	return result.unwrap();
 }

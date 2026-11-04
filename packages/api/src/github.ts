@@ -1,5 +1,5 @@
 import { Octokit } from "@octokit/rest";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
 
 import { send } from "@/http";
@@ -137,7 +137,7 @@ export async function repository({
 	repo,
 	token,
 }: Repository & { token: string }): Promise<RepositoryAnswer> {
-	const read = await safeAsync(() => new Octokit({ auth: token }).rest.repos.get({ owner, repo }));
+	const read = await safe(() => new Octokit({ auth: token }).rest.repos.get({ owner, repo }));
 	if (!read.errored()) {
 		const found = read.unwrap().data;
 		return { kind: "found", private: found.private, size: found.size };

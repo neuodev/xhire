@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 
 import { FETCHED, IMAGE_TYPES } from "@/leetcode/copy";
 import { retrying } from "@/lib/retry";
@@ -49,7 +49,7 @@ async function fetchImage(url: URL): Promise<Image | null> {
  */
 async function download({ slug, url }: { slug: string; url: URL | null }): Promise<string | null> {
 	if (url === null) return null;
-	const result = await safePromise(retrying(() => fetchImage(url)));
+	const result = await safe(retrying(() => fetchImage(url)));
 	const image = result.succeeded() ? result.unwrap() : null;
 	if (image === null) return null;
 	await writeFile(path.join(FETCHED, slug, image.name), image.bytes);

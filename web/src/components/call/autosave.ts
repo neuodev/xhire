@@ -1,4 +1,4 @@
-import { type CodeLanguage, safe, safeAsync } from "@xhire/common";
+import { type CodeLanguage, safe } from "@xhire/common";
 import { type Code, CodeSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -144,7 +144,7 @@ export class Autosave {
 	private send(send: Send, code: Code): void {
 		this.queue = this.queue.then(async () => {
 			if (this.closed) return this.forget(code);
-			const sent = await safeAsync(() => send(code));
+			const sent = await safe(() => send(code));
 			if (sent.errored()) return;
 			this.closed = sent.unwrap() === "closed";
 			this.forget(code);

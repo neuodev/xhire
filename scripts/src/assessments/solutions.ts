@@ -16,7 +16,7 @@ import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { parseArgs, promisify } from "node:util";
-import { safePromise } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { z } from "zod";
 
 import { ROOT } from "@/lib/root";
@@ -213,11 +213,9 @@ function planned(steps: Step[], repository: Repository, files: string[]): Step[]
 
 /** The hash of the files on the repository's main branch; null when there is no repository. */
 async function liveHash(slug: string): Promise<string | null> {
-	const found = await safePromise(gh("repo", "view", slug));
+	const found = await safe(gh("repo", "view", slug));
 	if (found.errored()) return null;
-	const main = await safePromise(
-		gh("api", `repos/${slug}/commits/main`, "--jq", ".commit.tree.sha"),
-	);
+	const main = await safe(gh("api", `repos/${slug}/commits/main`, "--jq", ".commit.tree.sha"));
 	return main.succeeded() ? main.unwrap() : EMPTY_HASH;
 }
 
@@ -411,6 +409,6 @@ if (assessment === undefined)
 /** Read before anything is deleted, so a machine with no git identity stops here. */
 const env = await identity();
 const root = await mkdtemp(path.join(tmpdir(), "solutions-"));
-const finished = await safePromise(main(assessment, names, root));
+const finished = await safe(main(assessment, names, root));
 await rm(root, { recursive: true, force: true });
 finished.unwrap();

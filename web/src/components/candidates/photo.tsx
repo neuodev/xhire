@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { Pencil } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
@@ -58,7 +58,7 @@ export function Photo() {
 	 */
 	async function save(file: File | null) {
 		setBusy(true);
-		const saved = await safeAsync(async () => {
+		const saved = await safe(async () => {
 			await account.setProfileImage({ file });
 			await account.reload();
 		});

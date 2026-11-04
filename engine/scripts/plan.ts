@@ -13,7 +13,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { safeAsync } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { SENIORITIES } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -119,7 +119,7 @@ async function withClone<T>(
 	const clone = join(folder, "repo.git");
 
 	/** Used before the folder goes, a failure rethrown after it has. */
-	const result = await safeAsync(async () => {
+	const result = await safe(async () => {
 		await git(["clone", "--bare", "--quiet", source, clone]);
 		return use(openClone({ clone, folder }));
 	});
