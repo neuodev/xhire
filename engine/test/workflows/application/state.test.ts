@@ -4,7 +4,6 @@ import {
 	InterviewIdSchema,
 	JobIdSchema,
 } from "@xhire/common";
-import type { SignalPayload } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -22,8 +21,8 @@ const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 /** An interview no run here was invited to. */
 const OTHER_INTERVIEW = InterviewIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
-/** A week from the epoch, in ms. */
-const EXPIRES_AT = 604_800_000;
+/** When an invited interview is first looked at: two days from the epoch, in ms. */
+const LOOK_AT = 172_800_000;
 
 /** The advances the job sends, each naming the phase it saw the candidate at. */
 const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } } as const;
@@ -45,9 +44,18 @@ function buildInvitedState(): ApplicationState {
 	const state = buildStateInAnalysis();
 	state.record("analyzed", {});
 	state.apply("advance", FROM_ANALYZED);
-	state.record("interview-invited", { id: interviewId, chargeId, expiresAt: EXPIRES_AT });
+	state.record("interview-invited", { id: interviewId, chargeId, lookAt: LOOK_AT });
 	return state;
 }
+
+/** A look that found the interview not over, as `interview-looked` records it. */
+const LOOKED = {
+	started: false,
+	reminders: 0,
+	followUps: 0,
+	lookAt: LOOK_AT,
+	unknownSince: null,
+};
 
 describe("ApplicationRunStateSchema", () => {
 	it("reads what a run hands on, at every stage", () => {
@@ -179,23 +187,88 @@ describe("ApplicationState", () => {
 });
 
 describe("ApplicationState's interview", () => {
-	it("is invited until the invitation runs out", () => {
+	it("is invited, waiting for its first look", () => {
 		const state = buildInvitedState();
 
 		expect(state.interview).toEqual({
 			status: "invited",
 			id: interviewId,
 			chargeId,
-			expiresAt: EXPIRES_AT,
+			reminders: 0,
+			followUps: 0,
+			lookAt: LOOK_AT,
+			due: false,
+			again: false,
+			unknownSince: null,
 		});
-		expect(state.deadline).toBe(EXPIRES_AT);
+		expect(state.deadline).toBe(LOOK_AT);
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "invited" });
 	});
 
-	it("ends when the agent ends it, once, and closes completed", () => {
+	it("probes once told to look at this interview, and comes back to wait", () => {
 		const state = buildInvitedState();
-		const ended: SignalPayload<"interview-ended"> = { interviewId, reason: "covered" };
 
-		expect(state.apply("interview-ended", ended)).toBe(true);
+		expect(state.apply("interview-changed", { interviewId })).toBe(true);
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "probing" });
+
+		state.record("interview-look-began", {});
+		state.record("interview-looked", { ...LOOKED, lookAt: LOOK_AT + 1 });
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "invited" });
+		expect(state.deadline).toBe(LOOK_AT + 1);
+	});
+
+	it("probes once its look comes due", () => {
+		const state = buildInvitedState();
+
+		state.record("deadline-passed", {});
+
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "probing" });
+	});
+
+	it("looks once more when told to during a look, which may have missed it", () => {
+		const state = buildInvitedState();
+		state.apply("interview-changed", { interviewId });
+		state.record("interview-look-began", {});
+
+		state.apply("interview-changed", { interviewId });
+		state.record("interview-looked", LOOKED);
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "probing" });
+
+		state.record("interview-look-began", {});
+		state.record("interview-looked", LOOKED);
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "invited" });
+	});
+
+	it("becomes started once a look finds its first question began, keeping what the look says", () => {
+		const state = buildInvitedState();
+		state.record("deadline-passed", {});
+
+		state.record("interview-looked", {
+			started: true,
+			reminders: 2,
+			followUps: 1,
+			lookAt: LOOK_AT + 1,
+			unknownSince: 7,
+		});
+
+		expect(state.interview).toEqual({
+			status: "started",
+			id: interviewId,
+			chargeId,
+			reminders: 2,
+			followUps: 1,
+			lookAt: LOOK_AT + 1,
+			due: false,
+			again: false,
+			unknownSince: 7,
+		});
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "started" });
+	});
+
+	it("settles when a look finds it ended, and closes completed", () => {
+		const state = buildInvitedState();
+
+		state.record("interview-ended", { reason: "covered" });
 		expect(state.interview).toEqual({
 			status: "settling",
 			id: interviewId,
@@ -203,59 +276,41 @@ describe("ApplicationState's interview", () => {
 			reason: "covered",
 		});
 		expect(state.deadline).toBeNull();
-		expect(state.apply("interview-ended", ended)).toBe(false);
 
 		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "completed", id: interviewId, reason: "covered" });
-		expect(state.apply("interview-ended", ended)).toBe(false);
 	});
 
-	it("rejects the end of an interview it did not invite to", () => {
+	it("cancels when a look finds they never reached a question, and closes dormant", () => {
+		const state = buildInvitedState();
+
+		state.record("interview-lapsed", {});
+		expect(state.interview).toEqual({ status: "cancelling", id: interviewId, chargeId });
+
+		state.record("interview-closed", {});
+		expect(state.interview).toEqual({ status: "dormant", id: interviewId });
+		expect(state.apply("interview-changed", { interviewId })).toBe(false);
+	});
+
+	it("rejects being told to look at an interview it does not follow", () => {
 		const state = buildInvitedState();
 		const before = state.toObject();
 
-		expect(
-			state.apply("interview-ended", { interviewId: OTHER_INTERVIEW, reason: "covered" }),
-		).toBe(false);
+		expect(state.apply("interview-changed", { interviewId: OTHER_INTERVIEW })).toBe(false);
 		expect(state.toObject()).toEqual(before);
 
 		const uninvited = buildStateInAnalysis();
-		expect(uninvited.apply("interview-ended", { interviewId, reason: "covered" })).toBe(false);
+		expect(uninvited.apply("interview-changed", { interviewId })).toBe(false);
 	});
 
-	it("expires when the invitation runs out, and rejects an end that comes after", () => {
+	it("looks only at an interview not over, and closes only one settling or cancelling", () => {
 		const state = buildInvitedState();
+		state.record("interview-ended", { reason: "out-of-time" });
 
 		state.record("deadline-passed", {});
-		expect(state.interview).toEqual({ status: "cancelling", id: interviewId, chargeId });
-		expect(state.apply("interview-ended", { interviewId, reason: "covered" })).toBe(false);
-
-		state.record("interview-closed", {});
-		expect(state.interview).toEqual({ status: "expired", id: interviewId });
-	});
-
-	it("settles instead when D1 says the agent ended it, only once it is cancelling", () => {
-		const state = buildInvitedState();
-		const before = state.toObject();
-
-		state.record("interview-unheard", { reason: "covered" });
-		expect(state.toObject()).toEqual(before);
-
-		state.record("deadline-passed", {});
-		state.record("interview-unheard", { reason: "covered" });
-		expect(state.interview).toEqual({
-			status: "settling",
-			id: interviewId,
-			chargeId,
-			reason: "covered",
-		});
-	});
-
-	it("expires only an invited interview, and closes only one settling or cancelling", () => {
-		const state = buildInvitedState();
-		state.apply("interview-ended", { interviewId, reason: "out-of-time" });
-
-		state.record("deadline-passed", {});
+		state.record("interview-look-began", {});
+		state.record("interview-looked", LOOKED);
+		state.record("interview-lapsed", {});
 		expect(state.interview?.status).toBe("settling");
 
 		const notInvited = buildStateInAnalysis();
@@ -276,7 +331,7 @@ const OPENED_AT = 5_000;
 /** A state whose interview is over, its assessment assigned at ASSIGNED_AT. */
 function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
-	state.apply("interview-ended", { interviewId, reason: "covered" });
+	state.record("interview-ended", { reason: "covered" });
 	state.record("interview-closed", {});
 	state.apply("advance", FROM_COMPLETED);
 	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
@@ -402,10 +457,10 @@ describe("ApplicationState's assessment", () => {
 	});
 });
 
-/** The technical interview's id, its charge's, and when its invitation runs out, in ms. */
+/** The technical interview's id, its charge's, and when it is first looked at, in ms. */
 const TECHNICAL_ID = InterviewIdSchema.parse("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a");
 const TECHNICAL_CHARGE = asTransactionId("9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d");
-const TECHNICAL_EXPIRES_AT = 1_209_600_000;
+const TECHNICAL_LOOK_AT = 1_209_600_000;
 
 /** A state whose assessment is evaluated, the screening interview over. */
 function buildEvaluatedState(): ApplicationState {
@@ -424,7 +479,7 @@ function buildStateInvitedToTechnical(): ApplicationState {
 	state.record("interview-invited", {
 		id: TECHNICAL_ID,
 		chargeId: TECHNICAL_CHARGE,
-		expiresAt: TECHNICAL_EXPIRES_AT,
+		lookAt: TECHNICAL_LOOK_AT,
 	});
 	return state;
 }
@@ -455,33 +510,31 @@ describe("ApplicationState's technical interview", () => {
 		expect(state.deadline).toBeNull();
 	});
 
-	it("is invited until the invitation runs out", () => {
+	it("is invited, waiting for its first look", () => {
 		const state = buildStateInvitedToTechnical();
 
-		expect(state.interview).toEqual({
+		expect(state.interview).toMatchObject({
 			status: "invited",
 			id: TECHNICAL_ID,
 			chargeId: TECHNICAL_CHARGE,
-			expiresAt: TECHNICAL_EXPIRES_AT,
+			lookAt: TECHNICAL_LOOK_AT,
 		});
-		expect(state.deadline).toBe(TECHNICAL_EXPIRES_AT);
+		expect(state.deadline).toBe(TECHNICAL_LOOK_AT);
 	});
 
-	it("ends when the agent ends it by its id, once, and closes completed", () => {
+	it("probes when told to, then settles and closes completed", () => {
 		const state = buildStateInvitedToTechnical();
-		const ended: SignalPayload<"interview-ended"> = {
-			interviewId: TECHNICAL_ID,
-			reason: "covered",
-		};
 
-		expect(state.apply("interview-ended", ended)).toBe(true);
+		expect(state.apply("interview-changed", { interviewId: TECHNICAL_ID })).toBe(true);
+		expect(state.determinePhase()).toEqual({ name: "technical", sub: "probing" });
+
+		state.record("interview-ended", { reason: "covered" });
 		expect(state.interview).toEqual({
 			status: "settling",
 			id: TECHNICAL_ID,
 			chargeId: TECHNICAL_CHARGE,
 			reason: "covered",
 		});
-		expect(state.apply("interview-ended", ended)).toBe(false);
 
 		state.record("interview-closed", {});
 		expect(state.stage).toEqual({
@@ -490,40 +543,26 @@ describe("ApplicationState's technical interview", () => {
 		});
 	});
 
-	it("rejects the end of an interview that is not this one", () => {
+	it("rejects being told to look at another interview, or the screening one again", () => {
 		const state = buildStateInvitedToTechnical();
 		const before = state.toObject();
 
-		const ended = state.apply("interview-ended", {
-			interviewId: OTHER_INTERVIEW,
-			reason: "covered",
-		});
-
-		expect(ended).toBe(false);
+		expect(state.apply("interview-changed", { interviewId: OTHER_INTERVIEW })).toBe(false);
+		expect(state.apply("interview-changed", { interviewId })).toBe(false);
 		expect(state.toObject()).toEqual(before);
 	});
 
-	it("rejects the screening interview's old id when it comes again", () => {
-		const state = buildStateInvitedToTechnical();
-		const before = state.toObject();
-
-		expect(state.apply("interview-ended", { interviewId, reason: "covered" })).toBe(false);
-		expect(state.toObject()).toEqual(before);
-	});
-
-	it("expires when the invitation runs out, and rejects an end that comes after", () => {
+	it("cancels when a look finds they never reached a question, and closes dormant", () => {
 		const state = buildStateInvitedToTechnical();
 
-		state.record("deadline-passed", {});
+		state.record("interview-lapsed", {});
 		expect(state.interview).toEqual({
 			status: "cancelling",
 			id: TECHNICAL_ID,
 			chargeId: TECHNICAL_CHARGE,
 		});
-		const late = state.apply("interview-ended", { interviewId: TECHNICAL_ID, reason: "covered" });
-		expect(late).toBe(false);
 
 		state.record("interview-closed", {});
-		expect(state.interview).toEqual({ status: "expired", id: TECHNICAL_ID });
+		expect(state.interview).toEqual({ status: "dormant", id: TECHNICAL_ID });
 	});
 });

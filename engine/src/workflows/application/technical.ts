@@ -1,5 +1,5 @@
 import { log } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safeAsync, storage } from "@xhire/common";
+import { type ApplicationId, type InterviewId, safePromise, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import { PLAN_MODEL } from "@/interview/shared";
@@ -25,15 +25,15 @@ import {
 } from "@/workflows/application/activities";
 import { draftPlan } from "@/workflows/application/drafting";
 import { INVITATION_MS } from "@/workflows/application/interview";
-import type { ApplicationState } from "@/workflows/application/state";
+import { type ApplicationState, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
  * The technical interview's phases. Once the assessment is evaluated and the candidate moves on,
  * the stage's charge is held, waiting for the credit as any stage's does. Its HEAD is then packed for
  * the call, Sonnet writes the plan, and the candidate is invited and emailed. The charge is held until
- * the interview is over: settled when the agent ends it, cancelled when the invitation runs out or no
- * plan could be written.
+ * the interview is over, which the probe finds out (probe.ts): settled when it ended, cancelled when
+ * they never reached a question or no plan could be written.
  */
 
 /**
@@ -48,7 +48,7 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 		applicationId: state.applicationId,
 		stage: "technical",
 	});
-	const result = await safeAsync(() => prepareInterview(state.applicationId));
+	const result = await safePromise(prepareInterview(state.applicationId));
 
 	/** A failure leaves nothing to pay for. */
 	if (result.errored()) {
@@ -76,8 +76,8 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 async function prepareInterview(applicationId: ApplicationId): Promise<{
 	/** The interview invited to. */
 	id: InterviewId;
-	/** When its invitation runs out, in ms since the epoch. */
-	expiresAt: number;
+	/** When to look at it first, in ms since the epoch. */
+	lookAt: number;
 } | null> {
 	/** The repository the call reads, without which there is nothing to ask about. */
 	const archived = await archiveHead(applicationId);
@@ -92,17 +92,18 @@ async function prepareInterview(applicationId: ApplicationId): Promise<{
 	/** The invitation, open for INVITATION_MS. */
 	// The workflow's clock, which replays the same.
 	const invitedAt = Date.now();
-	const expiresAt = invitedAt + INVITATION_MS;
 	await saveInterview({
 		id: interviewId,
 		applicationId,
 		kind: "technical",
 		plan: written.key,
 		invitedAt,
-		expiresAt,
+		expiresAt: invitedAt + INVITATION_MS,
 		sections: buildCallSections(written.plan, CALL_IDS),
 	});
-	return { id: interviewId, expiresAt };
+
+	/** Nothing can be due before the first reminder, unless something says to look. */
+	return { id: interviewId, lookAt: invitedAt + REMINDER_INTERVAL_MS };
 }
 
 /**
@@ -162,6 +163,6 @@ async function writePlan(
  * the invitation stands, and one email is not worth the application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safeAsync(() => sendTechnicalInvitation(applicationId));
+	const sent = await safePromise(sendTechnicalInvitation(applicationId));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }

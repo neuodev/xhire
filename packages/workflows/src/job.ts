@@ -38,7 +38,7 @@ export type JobArgs = z.infer<typeof JobArgsSchema>;
  *   signal "applied", payload { applicationId: "0b6f2c9e-…" }
  *   signal "phase-reached", payload {
  *     applicationId: "0b6f2c9e-…",
- *     phase: { name: "screening", sub: "expired" },
+ *     phase: { name: "screening", sub: "dormant" },
  *   }
  */
 const SCHEMAS = {

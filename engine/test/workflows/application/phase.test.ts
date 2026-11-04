@@ -24,15 +24,28 @@ function determinePhaseAt(stage: ApplicationStageState) {
 	return ApplicationState.from({ applicationId, jobId, stage, reported: null }).determinePhase();
 }
 
+/** What an interview not over keeps, with no look due. */
+const LIVE = {
+	id,
+	chargeId,
+	reminders: 0,
+	followUps: 0,
+	lookAt: 1,
+	due: false,
+	again: false,
+	unknownSince: null,
+};
+
 /** Every status an interview can be in, its sub-phase the same word, and whether it waits. */
 const INTERVIEW_STATUSES: [InterviewRunState, boolean][] = [
 	[{ status: "inviting" }, false],
 	[{ status: "uninvited" }, true],
-	[{ status: "invited", id, chargeId, expiresAt: 1 }, true],
+	[{ status: "invited", ...LIVE }, true],
+	[{ status: "started", ...LIVE }, true],
 	[{ status: "settling", id, chargeId, reason: "covered" }, false],
 	[{ status: "cancelling", id, chargeId }, false],
 	[{ status: "completed", id, reason: "covered" }, true],
-	[{ status: "expired", id }, true],
+	[{ status: "dormant", id }, true],
 ];
 
 describe("ApplicationState.determinePhase", () => {
@@ -67,6 +80,17 @@ describe("ApplicationState.determinePhase", () => {
 
 			expect(phase).toEqual({ name: "technical", sub: interview.status });
 			expect(isIdle(phase)).toBe(idle);
+		},
+	);
+
+	it.each(["invited", "started"] as const)(
+		"reads a %s interview with a look due as probing, with work to do",
+		(status) => {
+			const interview: InterviewRunState = { status, ...LIVE, due: true };
+			const phase = determinePhaseAt({ name: "technical", interview });
+
+			expect(phase).toEqual({ name: "technical", sub: "probing" });
+			expect(isIdle(phase)).toBe(false);
 		},
 	);
 
@@ -126,7 +150,7 @@ describe("isSamePhase", () => {
 
 		expect(isSamePhase(invited, { name: "screening", sub: "invited" })).toBe(true);
 		expect(isSamePhase(invited, { name: "technical", sub: "invited" })).toBe(false);
-		expect(isSamePhase(invited, { name: "screening", sub: "expired" })).toBe(false);
+		expect(isSamePhase(invited, { name: "screening", sub: "dormant" })).toBe(false);
 	});
 });
 

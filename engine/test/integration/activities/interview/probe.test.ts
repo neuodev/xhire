@@ -4,7 +4,13 @@ import { newInterviewId, newInterviewQuestionId, newSectionId } from "@xhire/com
 import { models } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readInterview, readInterviewRoom } from "@/activities/interview/probe";
+import {
+	endExpiredInterview,
+	markInterviewDormant,
+	markInterviewLeft,
+	readInterview,
+	readInterviewRoom,
+} from "@/activities/interview/probe";
 
 /**
  * The probe's two reads, over a real database and our own client; only LiveKit's SDK is faked, its
@@ -16,7 +22,7 @@ const livekit = vi.hoisted(() => ({ listRooms: vi.fn(), listParticipants: vi.fn(
 
 vi.mock("livekit-server-sdk", async (original) => ({
 	...(await original<typeof import("livekit-server-sdk")>()),
-	/** The server API, with the two reads each test answers: a function, as the SDK's is called with new. */
+	// The server API, with the two reads each test answers: a function, as the SDK's is called with new.
 	RoomServiceClient: function RoomServiceClient() {
 		return livekit;
 	},
@@ -100,6 +106,37 @@ describe("readInterview", () => {
 
 	it("gives null for an interview that is gone", async () => {
 		expect(await readInterview(newInterviewId())).toBeNull();
+	});
+});
+
+describe("closing an interview", () => {
+	it("makes one run out dormant, and says when it changed nothing", async () => {
+		const id = await invite(["must"]);
+
+		expect(await markInterviewDormant({ id, endedAt: EXPIRES_AT - 1 })).toBe(false);
+		expect(await markInterviewDormant({ id, endedAt: EXPIRES_AT })).toBe(true);
+		expect(await models.interviews.get(id)).toMatchObject({ status: "dormant" });
+		expect(await markInterviewDormant({ id, endedAt: EXPIRES_AT })).toBe(false);
+	});
+
+	it("ends one run out, and says when it changed nothing", async () => {
+		const id = await invite(["must"]);
+		const reason = "candidate-left";
+
+		expect(await endExpiredInterview({ id, reason, endedAt: EXPIRES_AT - 1 })).toBe(false);
+		expect(await endExpiredInterview({ id, reason, endedAt: EXPIRES_AT })).toBe(true);
+		expect(await models.interviews.get(id)).toMatchObject({
+			status: "completed",
+			endReason: reason,
+		});
+	});
+
+	it("marks them gone", async () => {
+		const id = await invite(["must"]);
+
+		await markInterviewLeft({ id, leftAt: INVITED_AT + 1 });
+
+		expect(await models.interviews.get(id)).toMatchObject({ leftAt: INVITED_AT + 1 });
 	});
 });
 

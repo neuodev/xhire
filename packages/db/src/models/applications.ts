@@ -48,7 +48,10 @@ import { CursorSchema, type Page } from "@/schemas/page";
 /** The application's interview of this kind, as JSON, for getFullState; null before an invitation. */
 function selectStoredInterview(kind: InterviewKind) {
 	return sql<string | null>`(
-		select json_object('id', id, 'status', status, 'expiresAt', expires_at, 'endReason', end_reason)
+		select json_object(
+			'id', id, 'status', status, 'invitedAt', invited_at, 'startedAt', started_at,
+			'leftAt', left_at, 'endReason', end_reason
+		)
 		from interviews where application_id = applications.id and kind = ${kind}
 	)`;
 }

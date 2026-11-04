@@ -39,13 +39,19 @@ export {
 	askForPlan,
 	collectPlan,
 	endInterview,
-	expireInterview,
 	readPlanSources,
 	saveInterview,
 	sendScreeningInvitation,
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
+export {
+	endExpiredInterview,
+	markInterviewDormant,
+	markInterviewLeft,
+	readInterview,
+	readInterviewRoom,
+} from "@/activities/interview/probe";
 export {
 	askForTechnicalPlan,
 	collectTechnicalPlan,

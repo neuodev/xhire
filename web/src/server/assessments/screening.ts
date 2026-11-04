@@ -7,7 +7,7 @@ import type { ApplicationIdlePhase } from "@xhire/workflows";
  * say where they are moving them from. No row means no plan could be written:
  *   no row     → screening, uninvited
  *   completed  → screening, completed
- *   dormant    → screening, expired: the workflow's own name for it, until the probe replaces it
+ *   dormant    → screening, dormant
  *   invited    → screening, invited, which the workflow does not move on from
  */
 export async function readScreeningPhase(
@@ -15,6 +15,5 @@ export async function readScreeningPhase(
 ): Promise<ApplicationIdlePhase> {
 	const interview = await models.interviews.readByKind({ applicationId, kind: "screening" });
 	if (interview === null) return { name: "screening", sub: "uninvited" };
-	if (interview.status === "dormant") return { name: "screening", sub: "expired" };
 	return { name: "screening", sub: interview.status };
 }

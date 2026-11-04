@@ -32,7 +32,7 @@ describe("the job workflow's contract", () => {
 
 	it("takes an idle phase with its application, and only a phase that can be rested in", () => {
 		const schema = JOB_SIGNALS["phase-reached"];
-		const phase = { name: "screening", sub: "expired" };
+		const phase = { name: "screening", sub: "dormant" };
 
 		expect(schema.parse({ applicationId, phase })).toEqual({ applicationId, phase });
 		expect(schema.safeParse({ phase }).success).toBe(false);

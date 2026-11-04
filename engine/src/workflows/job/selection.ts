@@ -13,7 +13,7 @@ import { isSamePhase } from "@/workflows/application/phase";
 type Gate = { from: ApplicationIdlePhase; to: ApplicationPhase };
 
 /**
- * Every gate. A candidate who never held the call has no gate: `screening, expired` and
+ * Every gate. A candidate who never held the call has no gate: `screening, dormant` and
  * `screening, uninvited` stay where they are, until someone moves them on by hand. Nor does one whose
  * score raised a flag: `analysis, flagged`.
  */

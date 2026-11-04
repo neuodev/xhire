@@ -12,11 +12,13 @@ import {
 } from "@xhire/common";
 import type { Interview } from "@xhire/db/schemas";
 import { interviewStanding, models } from "@xhire/db/worker";
+import { after } from "next/server";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
 import { isDev } from "@/env";
 import { agentConnection, type Connection } from "@/server/livekit";
+import { workflows } from "@/server/workflows";
 
 /**
  * Voice calls with our agent about one of the candidate's applications. Public endpoints, so
@@ -95,7 +97,9 @@ export async function connectTechnical(
 
 /**
  * The application's interview of this kind, joined; throws unless open. The join's own answer is what
- * counts, as the engine may close the interview between the read and the write.
+ * counts, as the engine may close the interview between the read and the write. The workflow is told to
+ * look once the candidate has their token: a call must not depend on Temporal, so a failure only delays
+ * that look.
  */
 async function joinInterview(
 	applicationId: ApplicationId,
@@ -107,5 +111,10 @@ async function joinInterview(
 		throw new Error(`The ${kind} interview is not open`);
 	const joined = await models.interviews.join({ id: interview.id, now });
 	if (!joined) throw new Error(`The ${kind} interview is not open`);
+	after(() =>
+		workflows().application.signal(applicationId, "interview-changed", {
+			interviewId: interview.id,
+		}),
+	);
 	return interview;
 }

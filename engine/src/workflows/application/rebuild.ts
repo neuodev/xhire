@@ -6,13 +6,13 @@ import type {
 	StoredInterview,
 } from "@xhire/db/node";
 
+import { countFollowUpsDue, countRemindersDue } from "@/interview/decide";
 import {
 	type ApplicationRunState,
 	type ApplicationStageState,
 	type AssessmentRunState,
 	type InterviewRunState,
 	MAX_REMINDERS,
-	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
 
 /**
@@ -24,7 +24,7 @@ import {
  * interrupted is run again, and each is safe to:
  *
  *   holding a charge again       gives the one already held (Transactions.hold)
- *   ending or expiring again     changes nothing (Interviews.end, Interviews.expire)
+ *   ending or going dormant again changes nothing (Interviews.end, Interviews.markDormant)
  *   archiving again              overwrites the same keys
  *
  * What D1 cannot say costs little, and is accepted. An invitation email the terminated run had not
@@ -59,32 +59,46 @@ function hasOnlyCancelledCharges(charges: readonly StoredCharge[], stage: Stage)
 /**
  * The interview from its row and its stage's charge still pending. The row is written before the
  * charge is resolved, so a row that is over with the charge still pending is one interrupted on its
- * way out:
+ * way out. A row not over is looked at straight away, and the look works out the rest:
  *
- *   invited,   pending  → invited, until expiresAt
+ *   invited,   pending  → invited or started, a look due, the sends the clock says have gone
  *   completed, pending  → settling: its charge is still to settle
  *   completed, none     → completed
  *   dormant,   pending  → cancelling: its charge is still to cancel
- *   dormant,   none     → expired: the run's own name for it, until the probe replaces this
+ *   dormant,   none     → dormant
  *
  * An invited row with no charge is one no run follows, as development's
  * rewindPostTechnicalInterviewInvitation writes: null, so the run leaves it alone.
  */
-function rebuildInterviewFromRow(
-	interview: StoredInterview,
-	pending: StoredCharge | null,
-): InterviewRunState | null {
+function rebuildInterviewFromRow({
+	interview,
+	pending,
+	now,
+}: {
+	/** The row. */
+	interview: StoredInterview;
+	/** The stage's charge still pending; null when none is. */
+	pending: StoredCharge | null;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): InterviewRunState | null {
 	if (interview.status === "invited") {
 		if (pending === null) return null;
 		return {
-			status: "invited",
+			status: interview.startedAt === null ? "invited" : "started",
 			id: interview.id,
 			chargeId: pending.id,
-			expiresAt: interview.expiresAt,
+			reminders: countRemindersDue({ since: interview.invitedAt, now }),
+			followUps:
+				interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
+			lookAt: now,
+			due: true,
+			again: false,
+			unknownSince: null,
 		};
 	}
 	if (interview.status === "dormant") {
-		if (pending === null) return { status: "expired", id: interview.id };
+		if (pending === null) return { status: "dormant", id: interview.id };
 		return { status: "cancelling", id: interview.id, chargeId: pending.id };
 	}
 	if (pending === null)
@@ -116,11 +130,19 @@ function hasScreeningBegun(dbState: ApplicationFullState): boolean {
  *   no row, pending        → inviting, with the charge already held
  *   no row, all cancelled  → uninvited
  */
-function rebuildScreeningInterview(dbState: ApplicationFullState): InterviewRunState {
+function rebuildScreeningInterview({
+	dbState,
+	now,
+}: {
+	/** What D1 holds. */
+	dbState: ApplicationFullState;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): InterviewRunState {
 	const stage = "screening";
 	if (dbState.screening !== null) {
 		const pending = findPendingCharge(dbState.charges, stage);
-		const interview = rebuildInterviewFromRow(dbState.screening, pending);
+		const interview = rebuildInterviewFromRow({ interview: dbState.screening, pending, now });
 		if (interview !== null) return interview;
 	}
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
@@ -135,23 +157,25 @@ function rebuildScreeningInterview(dbState: ApplicationFullState): InterviewRunS
  *   no row, pending        → inviting
  *   no row, all cancelled  → uninvited
  */
-function rebuildTechnicalInterview(dbState: ApplicationFullState): InterviewRunState | null {
+function rebuildTechnicalInterview({
+	dbState,
+	now,
+}: {
+	/** What D1 holds. */
+	dbState: ApplicationFullState;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): InterviewRunState | null {
 	const stage = "technical";
 	if (dbState.technical !== null)
-		return rebuildInterviewFromRow(dbState.technical, findPendingCharge(dbState.charges, stage));
+		return rebuildInterviewFromRow({
+			interview: dbState.technical,
+			pending: findPendingCharge(dbState.charges, stage),
+			now,
+		});
 	if (findLiveCharge(dbState.charges, stage) !== null) return { status: "inviting" };
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
 	return null;
-}
-
-/**
- * The reminders of one type already due, from the clock, as a reminder is sent every
- * REMINDER_INTERVAL_MS from `since`, at most MAX_REMINDERS. So a restart never sends one twice, nor a
- * burst of those it slept through:
- *   5 days in, every 2 days → floor(5 / 2) = 2;  20 days in → at most 3
- */
-function countRemindersDue({ since, now }: { since: number; now: number }): number {
-	return Math.min(MAX_REMINDERS, Math.floor((now - since) / REMINDER_INTERVAL_MS));
 }
 
 /**
@@ -213,14 +237,14 @@ function rebuildStage({
 }): ApplicationStageState {
 	const analysis = findLiveCharge(dbState.charges, "analysis");
 	if (analysis?.status !== "settled") return { name: "analysis", status: "reading" };
-	const technical = rebuildTechnicalInterview(dbState);
+	const technical = rebuildTechnicalInterview({ dbState, now });
 	if (technical !== null) return { name: "technical", interview: technical };
 	const submission = dbState.submission;
 	if (submission !== null)
 		return { name: "assessment", assessment: rebuildAssessment({ dbState, submission, now }) };
 	if (!hasScreeningBegun(dbState))
 		return { name: "analysis", status: dbState.flagged ? "flagged" : "analyzed" };
-	return { name: "screening", interview: rebuildScreeningInterview(dbState) };
+	return { name: "screening", interview: rebuildScreeningInterview({ dbState, now }) };
 }
 
 /** The state a fresh run picks up from. */

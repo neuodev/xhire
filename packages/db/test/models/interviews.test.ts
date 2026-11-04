@@ -337,16 +337,17 @@ describe("Interviews", () => {
 		});
 	});
 
-	it("marks an invited interview dormant, but never one already completed", async () => {
+	it("marks an invited interview dormant once it has run out, but never one already completed", async () => {
 		const applied = await application();
 		const lapsing = invitation(applied.applicationId);
 		await interviews.invite(lapsing);
 
-		await interviews.markDormant({ id: lapsing.id, endedAt: WEEK_MS });
+		const dormant = await interviews.markDormant({ id: lapsing.id, endedAt: lapsing.expiresAt });
 
+		expect(dormant).toBe(true);
 		expect(await interviews.get(lapsing.id)).toMatchObject({
 			status: "dormant",
-			endedAt: WEEK_MS,
+			endedAt: lapsing.expiresAt,
 			endReason: null,
 		});
 
@@ -354,11 +355,80 @@ describe("Interviews", () => {
 		const completed = invitation(other.applicationId);
 		await interviews.invite(completed);
 		await interviews.end({ id: completed.id, reason: "covered", endedAt: HOUR_MS });
-		await interviews.markDormant({ id: completed.id, endedAt: WEEK_MS });
+		const again = await interviews.markDormant({ id: completed.id, endedAt: completed.expiresAt });
 		await interviews.end({ id: lapsing.id, reason: "covered", endedAt: WEEK_MS });
 
+		expect(again).toBe(false);
 		expect(await interviews.get(completed.id)).toMatchObject({ status: "completed" });
 		expect(await interviews.get(lapsing.id)).toMatchObject({ status: "dormant" });
+	});
+
+	it("marks no interview dormant while it has time left, as a join may have moved its expiry", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const lateJoin = interview.expiresAt - HOUR_MS;
+		await interviews.join({ id: interview.id, now: lateJoin });
+
+		const dormant = await interviews.markDormant({
+			id: interview.id,
+			endedAt: interview.expiresAt,
+		});
+
+		expect(dormant).toBe(false);
+		expect(await interviews.get(interview.id)).toMatchObject({ status: "invited" });
+	});
+
+	it("ends an interview only if its time has run out, as a join may have moved it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const closing = {
+			id: interview.id,
+			reason: "candidate-left",
+			endedAt: interview.expiresAt,
+		} as const;
+
+		await interviews.join({ id: interview.id, now: interview.expiresAt - HOUR_MS });
+		expect(await interviews.endIfExpired(closing)).toBe(false);
+		expect(await interviews.get(interview.id)).toMatchObject({ status: "invited" });
+
+		const later = { ...closing, endedAt: interview.expiresAt + 2 * HOUR_MS };
+		expect(await interviews.endIfExpired(later)).toBe(true);
+		expect(await interviews.get(interview.id)).toMatchObject({
+			status: "completed",
+			endReason: "candidate-left",
+			endedAt: later.endedAt,
+		});
+
+		expect(await interviews.endIfExpired(later)).toBe(false);
+	});
+
+	it("marks them gone, unless they connected since it looked", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		await interviews.join({ id: interview.id, now: HOUR_MS });
+		await interviews.markLeft({ id: interview.id, leftAt: 2 * HOUR_MS });
+		expect(await interviews.get(interview.id)).toMatchObject({ leftAt: 2 * HOUR_MS });
+
+		await interviews.join({ id: interview.id, now: 3 * HOUR_MS });
+		await interviews.markLeft({ id: interview.id, leftAt: 2 * HOUR_MS + 1 });
+		expect(await interviews.get(interview.id)).toMatchObject({ leftAt: null });
+	});
+
+	it("marks no one gone from an interview over, and one never connected is gone as any other", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+
+		await interviews.markLeft({ id: interview.id, leftAt: HOUR_MS });
+		expect(await interviews.get(interview.id)).toMatchObject({ leftAt: HOUR_MS });
+
+		await interviews.end({ id: interview.id, reason: "covered", endedAt: 2 * HOUR_MS });
+		await interviews.markLeft({ id: interview.id, leftAt: 3 * HOUR_MS });
+		expect(await interviews.get(interview.id)).toMatchObject({ leftAt: HOUR_MS });
 	});
 
 	it("keeps the first time the page was opened, of an invited interview only", async () => {
@@ -374,8 +444,8 @@ describe("Interviews", () => {
 		const other = await application();
 		const dormant = invitation(other.applicationId);
 		await interviews.invite(dormant);
-		await interviews.markDormant({ id: dormant.id, endedAt: WEEK_MS });
-		await interviews.markOpened({ id: dormant.id, openedAt: WEEK_MS });
+		await interviews.markDormant({ id: dormant.id, endedAt: dormant.expiresAt });
+		await interviews.markOpened({ id: dormant.id, openedAt: dormant.expiresAt });
 
 		expect(await interviews.get(dormant.id)).toMatchObject({ openedAt: null });
 	});

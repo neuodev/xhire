@@ -23,7 +23,7 @@ import { schemaKey } from "@/screening/prompts";
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
  * strings together, and each safe to retry: reading what the plan is written from, storing the
  * text Sonnet reads, asking Sonnet, collecting a batched answer, storing the plan; then inviting
- * the candidate, in D1 and by email, and ending or expiring the interview, in D1.
+ * the candidate, in D1 and by email, and ending the interview, in D1. What a probe does is in probe.ts.
  *
  *   readPlanSources → storePlanPrompt → askForPlan ─┬─ answered (development)
  *                                                   └─ batched → collectPlan (production)
@@ -267,35 +267,14 @@ export async function sendScreeningInvitation(applicationId: ApplicationId): Pro
 	});
 }
 
-/** The agent ended the interview, for this reason: completed, once. */
+/** The interview ended, for this reason: completed, once. */
 export async function endInterview(ended: {
 	/** The interview. */
 	id: InterviewId;
-	/** Why the agent ended it. */
+	/** Why it ended. */
 	reason: InterviewEndReason;
 	/** When, in ms since the epoch: the workflow's clock. */
 	endedAt: number;
 }): Promise<void> {
 	await models.interviews.end(ended);
-}
-
-/**
- * The interview's time to join ran out: dormant, unless the agent ended it first, which the run may
- * never have heard, as its signal can fail for good. Gives why the agent ended it; null when it
- * went dormant, or is gone:
- *   invited                → dormant, null
- *   completed, out-of-time → stays completed, "out-of-time"
- */
-export async function expireInterview(expired: {
-	/** The interview. */
-	id: InterviewId;
-	/** When it ran out, in ms since the epoch: the workflow's clock. */
-	endedAt: number;
-}): Promise<InterviewEndReason | null> {
-	await models.interviews.markDormant(expired);
-
-	/** Read back, as going dormant leaves an interview the agent ended as it was. */
-	const interview = await models.interviews.get(expired.id);
-	if (interview === null) return null;
-	return interview.endReason;
 }

@@ -167,8 +167,25 @@ const SIGNALLING: ActivityOptions = {
 	},
 };
 
+/**
+ * Reading an interview's room from LiveKit: seconds, and a failure is retried like any other. Once 5
+ * attempts have waited 1 + 2 + 4 + 8 = 15 s, the room is unknown, and the next look tries again.
+ */
+const LIVEKIT: ActivityOptions = {
+	startToCloseTimeout: "30 seconds",
+	retry: {
+		maximumAttempts: 5,
+		initialInterval: "1 second",
+		backoffCoefficient: 2,
+		maximumInterval: "8 seconds",
+	},
+};
+
 /** Telling the job where the application came to rest. */
 export const { signalPhaseReached } = proxyActivities<typeof activities>(SIGNALLING);
+
+/** Reading an interview's room. */
+export const { readInterviewRoom } = proxyActivities<typeof activities>(LIVEKIT);
 
 /** Reads and writes of D1 or the bucket, each a passing failure at worst. */
 export const {
@@ -181,7 +198,10 @@ export const {
 	cancelCharge,
 	saveInterview,
 	endInterview,
-	expireInterview,
+	readInterview,
+	endExpiredInterview,
+	markInterviewDormant,
+	markInterviewLeft,
 	storePlanPrompt,
 	storePlan,
 	storeTechnicalPlanPrompt,

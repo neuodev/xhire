@@ -1,7 +1,8 @@
-import { log } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safeAsync } from "@xhire/common";
+import { log, sleep } from "@temporalio/workflow";
+import { type ApplicationId, type InterviewId, safeAsync, safePromise } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
+import { LOOK_AGAIN_MS } from "@/interview/decide";
 import type { CallSection } from "@/interview/screening/fixed";
 import {
 	callPlan,
@@ -18,7 +19,6 @@ import {
 	cancelCharge,
 	collectPlan,
 	endInterview,
-	expireInterview,
 	holdCharge,
 	loadApplication,
 	readPlanSources,
@@ -29,7 +29,7 @@ import {
 	storePlanPrompt,
 } from "@/workflows/application/activities";
 import { draftPlan } from "@/workflows/application/drafting";
-import { type ApplicationState, DAY_MS } from "@/workflows/application/state";
+import { type ApplicationState, DAY_MS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
@@ -37,8 +37,8 @@ import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
  * for the stage allows: the charge is held first, and holding waits, retried without end, while
  * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
  * writes the plan, and the candidate is invited for INVITATION_DAYS and emailed. The charge is held
- * until the interview is over: settled when the agent ends it, cancelled when the invitation runs
- * out or no plan could be written.
+ * until the interview is over, which the probe finds out (probe.ts): settled when it ended, cancelled
+ * when they never reached a question or no plan could be written.
  */
 
 /** How long the candidate may take to join the interview, in days. */
@@ -79,7 +79,9 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
 			expiresAt,
 			sections: callSections(written.sections, CALL_IDS),
 		});
-		return { id: interviewId, expiresAt };
+
+		/** Nothing can be due before the first reminder, unless something says to look. */
+		return { id: interviewId, lookAt: invitedAt + REMINDER_INTERVAL_MS };
 	});
 
 	/** A failure leaves nothing to pay for. */
@@ -107,7 +109,7 @@ export async function inviteToScreening(state: ApplicationState): Promise<void> 
  * application.
  */
 async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safeAsync(() => sendScreeningInvitation(applicationId));
+	const sent = await safePromise(sendScreeningInvitation(applicationId));
 	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }
 
@@ -186,28 +188,37 @@ async function storeScreeningPlan(
 	return { key, sections };
 }
 
-/** The settling sub-phase, of either interview: records the agent's end, and settles its charge. */
-export async function recordInterviewEnd(state: ApplicationState): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "settling") throw new Error("No interview is settling");
-	await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
-	await settleCharge(interview.chargeId);
+/**
+ * Runs a closing step of the interview, then closes it. A step that fails never fails the run, as a
+ * failed run has no timer left and would strand the candidate: it logs, waits, and the run comes back
+ * to the same phase to try again. Each step is safe to run again.
+ */
+async function closeInterview(state: ApplicationState, step: () => Promise<void>): Promise<void> {
+	const done = await safeAsync(step);
+	if (done.errored()) {
+		log.warn("Could not close the interview", { error: done.error() });
+		await sleep(LOOK_AGAIN_MS);
+		return;
+	}
 	state.record("interview-closed", {});
 }
 
+/** The settling sub-phase, of either interview: records the end, and settles its charge. */
+export async function recordInterviewEnd(state: ApplicationState): Promise<void> {
+	const interview = state.interview;
+	if (interview?.status !== "settling") throw new Error("No interview is settling");
+	await closeInterview(state, async () => {
+		await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
+		await settleCharge(interview.chargeId);
+	});
+}
+
 /**
- * The cancelling sub-phase, of either interview: records that it ran out, and cancels the charge.
- * Unless D1 says the agent ended it after all, with a signal that never got through: the call
- * happened, so the charge is to settle instead, never to cancel.
+ * The cancelling sub-phase, of either interview: they never reached a question in time, which D1
+ * already says, so all that is left is to cancel the charge.
  */
-export async function recordInterviewExpiry(state: ApplicationState): Promise<void> {
+export async function cancelInterviewCharge(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
 	if (interview?.status !== "cancelling") throw new Error("No interview is cancelling");
-	const endReason = await expireInterview({ id: interview.id, endedAt: Date.now() });
-	if (endReason !== null) {
-		state.record("interview-unheard", { reason: endReason });
-		return;
-	}
-	await cancelCharge(interview.chargeId);
-	state.record("interview-closed", {});
+	await closeInterview(state, () => cancelCharge(interview.chargeId));
 }

@@ -1,9 +1,9 @@
 import type { AgentSession, JobContext } from "@livekit/agents";
-import { INTERVIEW_TOPIC, safeAsync } from "@xhire/common";
+import { INTERVIEW_TOPIC } from "@xhire/common";
 import type { InterviewSection } from "@xhire/db/node";
 
 import { type Clock, MINUTE_MS } from "@/interview/clock";
-import { listQuestions, tell } from "@/interview/tools";
+import { listQuestions, safeTell } from "@/interview/tools";
 
 /** What keeps an interview's call to its time, whichever interview it holds. */
 
@@ -50,12 +50,10 @@ export const CLOCK_SYNC_MS = 5_000;
  */
 export function syncClock(ctx: JobContext, clock: Clock): void {
 	const send = () =>
-		safeAsync(() =>
-			tell(ctx.room, {
-				topic: INTERVIEW_TOPIC,
-				message: { kind: "clock", remaining: clock.readMsLeft() },
-			}),
-		);
+		safeTell(ctx.room, {
+			topic: INTERVIEW_TOPIC,
+			message: { kind: "clock", remaining: clock.readMsLeft() },
+		});
 	void send();
 	const sync = setInterval(send, CLOCK_SYNC_MS);
 	ctx.addShutdownCallback(async () => clearInterval(sync));

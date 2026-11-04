@@ -1,18 +1,37 @@
 import { log, voice } from "@livekit/agents";
-import { type InterviewId, safeAsync } from "@xhire/common";
+import {
+	type ApplicationId,
+	type InterviewId,
+	type RetryPolicy,
+	safePromise,
+	safeRetry,
+} from "@xhire/common";
 import type { SessionCloseReason } from "@xhire/db/schemas";
 
 import { models } from "@/database";
+import { workflows } from "@/workflows";
 
 /**
  * One instance of the interview's room, kept in D1 for as long as its call lasts: what the time talked
  * is counted from (seenAt − openedAt), what puts the call's transcripts in order, and why it ended. A
  * write that fails is logged and the call goes on, as the interview matters more than its record, and
- * the next write makes it up: only the last heartbeat's time can be lost.
+ * the next write makes it up: only the last heartbeat's time can be lost. As the session closes, the
+ * application's workflow is told to look at the interview.
  */
 
 /** How often a call says it is still going, in ms: a crash loses at most this much of its time. */
 const HEARTBEAT_MS = 30_000;
+
+/**
+ * How telling the workflow to look is tried again, Temporal being a moment away. Safe to repeat, as a
+ * second look changes nothing. 5 attempts wait at most 1 + 2 + 4 + 8 = 15 s.
+ */
+const HINT_RETRY: RetryPolicy = {
+	maximumAttempts: 5,
+	initialInterval: "1s",
+	backoffCoefficient: 2,
+	maximumInterval: "8s",
+};
 
 /** Each of LiveKit's reasons in our spelling; one it adds fails the typecheck until it is here. */
 const CLOSE_REASONS: Record<voice.CloseReason, SessionCloseReason> = {
@@ -37,20 +56,43 @@ function readCloseReason(reason: string): SessionCloseReason {
 }
 
 /**
- * Keeps the call's session in D1: at its start, at every heartbeat, and as it closes. `onClose` gives
- * what the job must wait for before it ends, so its last write is not cut off.
+ * Tells the application's workflow to look at the interview now. It carries no facts, as D1 and LiveKit
+ * say what happened, so one that never gets through only delays the look, and is just logged.
+ */
+export async function hintInterviewChanged({
+	applicationId,
+	interviewId,
+}: {
+	/** The application the interview belongs to. */
+	applicationId: ApplicationId;
+	/** The interview to look at. */
+	interviewId: InterviewId;
+}): Promise<void> {
+	const signal = () =>
+		workflows().application.signal(applicationId, "interview-changed", { interviewId });
+	const signalled = await safeRetry(signal, HINT_RETRY);
+	if (signalled.errored())
+		log().error({ err: signalled.error(), interviewId }, "could not tell the workflow to look");
+}
+
+/**
+ * Keeps the call's session in D1: at its start, at every heartbeat, and as it closes, when it also tells
+ * the workflow to look. `onClose` gives what the job must wait for before it ends, so neither is cut off.
  *
  *   opened at 10:00, closed at 10:06 as the candidate left
- *   → { openedAt: 10:00, seenAt: 10:06, closeReason: "participant-disconnected" }
+ *   → { openedAt: 10:00, seenAt: 10:06, closeReason: "participant-disconnected" }, and a look
  */
 export function trackSession({
 	session,
+	applicationId,
 	interviewId,
 	roomSid,
 	onClose,
 }: {
 	/** The call's session. */
 	session: voice.AgentSession;
+	/** The application the interview belongs to. */
+	applicationId: ApplicationId;
 	/** The interview it is a call of. */
 	interviewId: InterviewId;
 	/** This instance of the interview's room. */
@@ -62,7 +104,7 @@ export function trackSession({
 
 	/** One write of the session, which never fails the call. */
 	const writeSession = async (closeReason: SessionCloseReason | null) => {
-		const saved = await safeAsync(() =>
+		const saved = await safePromise(
 			models.interviews.saveSession({
 				roomSid,
 				interviewId,
@@ -74,6 +116,12 @@ export function trackSession({
 		if (saved.errored()) log().warn({ error: saved.error() }, "could not keep the call's session");
 	};
 
+	/** The last write, then the look, which should find it: neither failing stops the other. */
+	const closeSession = async (reason: string) => {
+		await safePromise(writeSession(readCloseReason(reason)));
+		await safePromise(hintInterviewChanged({ applicationId, interviewId }));
+	};
+
 	/** The heartbeat, from the first write to the close. */
 	const heartbeat = setInterval(() => writeSession(null), HEARTBEAT_MS);
 	writeSession(null);
@@ -81,6 +129,6 @@ export function trackSession({
 	/** The close stops the heartbeat, then writes why. */
 	session.on(voice.AgentSessionEventTypes.Close, ({ reason }) => {
 		clearInterval(heartbeat);
-		onClose(writeSession(readCloseReason(reason)));
+		onClose(closeSession(reason));
 	});
 }

@@ -5,7 +5,6 @@ import {
 	INTERVIEW_TOPIC,
 	prompt,
 	render,
-	safeAsync,
 	section,
 	type TaskMetadata,
 	TECHNICAL_MINUTES,
@@ -37,7 +36,7 @@ import {
 	type ReviewState,
 	watchEditor,
 } from "@/interview/repository";
-import { buildInterviewTools, listQuestions, tell } from "@/interview/tools";
+import { buildInterviewTools, listQuestions, safeTell } from "@/interview/tools";
 import type { Plan } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 import { CODE_UNCHANGED, codingQuestion, codingRules } from "@/tasks/coding";
@@ -287,9 +286,10 @@ function buildOpening({
 function repeatReviewEnd(ctx: JobContext, review: ReviewState): void {
 	const send = () => {
 		if (!review.over) return;
-		void safeAsync(() =>
-			tell(ctx.room, { topic: INTERVIEW_TOPIC, message: { kind: "assessment-review-ended" } }),
-		);
+		void safeTell(ctx.room, {
+			topic: INTERVIEW_TOPIC,
+			message: { kind: "assessment-review-ended" },
+		});
 	};
 	send();
 	const repeat = setInterval(send, CLOCK_SYNC_MS);
@@ -340,7 +340,7 @@ export async function prepareBothHalves({
 	async function highlightQuestion({ code: lines }: InterviewQuestion): Promise<void> {
 		if (lines === null) return;
 		const message = { path: lines.path, start: lines.from, end: lines.to };
-		await safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message }));
+		await safeTell(room, { topic: HIGHLIGHT_TOPIC, message });
 	}
 
 	/** How many of the plan's questions still need finishing, as D1 has them now. */

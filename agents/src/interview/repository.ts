@@ -23,7 +23,7 @@ import { z } from "zod";
 
 import { getObject } from "@/bucket";
 import type { LiveCode } from "@/interview/code";
-import { tell } from "@/interview/tools";
+import { safeTell } from "@/interview/tools";
 
 /**
  * The candidate's repository as the agent reads it in the assessment review: downloaded once, before
@@ -235,13 +235,13 @@ export function buildHighlightInEitherHalfTool({
 				throw new llm.ToolError(`Highlight at most ${MAX_HIGHLIGHT_LINES} lines at once.`);
 			if (review.over) {
 				code.checkLines({ start, end });
-				void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: { start, end } }));
+				void safeTell(room, { topic: HIGHLIGHT_TOPIC, message: { start, end } });
 				return { shown: true };
 			}
 			if (path === null)
 				throw new llm.ToolError("The assessment review is on: name the file to highlight.");
 			repository.checkLines({ path, start, end });
-			void safeAsync(() => tell(room, { topic: HIGHLIGHT_TOPIC, message: { path, start, end } }));
+			void safeTell(room, { topic: HIGHLIGHT_TOPIC, message: { path, start, end } });
 			return { shown: true };
 		},
 	});
@@ -271,7 +271,10 @@ export function buildEndReviewTool({
 					refused: `${unfinished} questions are not done or skipped: finish or skip each, then end the review.`,
 				};
 			review.over = true;
-			await tell(room, { topic: INTERVIEW_TOPIC, message: { kind: "assessment-review-ended" } });
+			await safeTell(room, {
+				topic: INTERVIEW_TOPIC,
+				message: { kind: "assessment-review-ended" },
+			});
 			return { ended: true };
 		},
 	});

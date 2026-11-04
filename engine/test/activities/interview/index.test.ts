@@ -18,7 +18,6 @@ import {
 	askForPlan,
 	collectPlan,
 	endInterview,
-	expireInterview,
 	readPlanSources,
 	saveInterview,
 	storePlan,
@@ -350,40 +349,5 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			status: "completed",
 			endReason: "covered",
 		});
-
-		const other = await loadApplication(await application({ linkedin: "omar" }));
-		const expired = newInterviewId();
-		await saveInterview({
-			...invitation,
-			applicationId: other.applicationId,
-			id: expired,
-			sections: [],
-		});
-		expect(await expireInterview({ id: expired, endedAt: NOW + 1 })).toBeNull();
-		expect(await models.interviews.get(expired)).toMatchObject({ status: "dormant" });
-	});
-
-	it("leaves an interview the agent ended completed, and gives why it ended", async () => {
-		const { applicationId } = await sara();
-		const id = newInterviewId();
-		await saveInterview({
-			id,
-			applicationId,
-			kind: "screening",
-			plan: "interviews/0b6f/plan.json",
-			invitedAt: NOW,
-			expiresAt: NOW + 1,
-			sections: [],
-		});
-		await models.interviews.end({ id, reason: "out-of-time", endedAt: NOW });
-
-		expect(await expireInterview({ id, endedAt: NOW + 1 })).toBe("out-of-time");
-		expect(await models.interviews.get(id)).toMatchObject({ status: "completed" });
-	});
-
-	it("gives null for an interview that is gone", async () => {
-		const id = newInterviewId();
-
-		expect(await expireInterview({ id, endedAt: NOW })).toBeNull();
 	});
 });

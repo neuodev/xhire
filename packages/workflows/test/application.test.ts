@@ -30,7 +30,7 @@ describe("the application workflow", () => {
 		expect(APPLICATION_SIGNAL_NAMES).toEqual([
 			"applied",
 			"advance",
-			"interview-ended",
+			"interview-changed",
 			"resume",
 			"assessment-opened",
 			"assessment-submitted",
@@ -58,14 +58,14 @@ describe("the application workflow", () => {
 		expect(schema.safeParse({ ...advance, extra: 1 }).success).toBe(false);
 	});
 
-	it("takes the end of an interview with its id and the agent's reason", () => {
-		const ended = { interviewId, reason: "covered" };
+	it("takes a hint to look at an interview with its id, and no facts", () => {
+		const changed = { interviewId };
 
-		expect(APPLICATION_SIGNALS["interview-ended"].parse(ended)).toEqual(ended);
-		const schema = APPLICATION_SIGNALS["interview-ended"];
-		expect(schema.safeParse({ ...ended, reason: "bored" }).success).toBe(false);
-		expect(schema.safeParse({ ...ended, interviewId: "1" }).success).toBe(false);
-		expect(schema.safeParse({ ...ended, kind: "interview-ended" }).success).toBe(false);
+		expect(APPLICATION_SIGNALS["interview-changed"].parse(changed)).toEqual(changed);
+		const schema = APPLICATION_SIGNALS["interview-changed"];
+		expect(schema.safeParse({ ...changed, reason: "covered" }).success).toBe(false);
+		expect(schema.safeParse({ interviewId: "1" }).success).toBe(false);
+		expect(schema.safeParse({}).success).toBe(false);
 	});
 
 	it("takes the assessment opened with when it was", () => {

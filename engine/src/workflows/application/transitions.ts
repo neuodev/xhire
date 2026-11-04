@@ -3,11 +3,13 @@ import type { ReminderType } from "@xhire/email";
 import type { ApplicationSignal, SignalPayload } from "@xhire/workflows";
 
 import { isSamePhase } from "@/workflows/application/phase";
-import type {
-	ApplicationRunState,
-	ApplicationStageState,
-	AssessmentRunState,
-	InterviewRunState,
+import {
+	type ApplicationRunState,
+	type ApplicationStageState,
+	type AssessmentRunState,
+	type InterviewRunState,
+	isLiveInterview,
+	type LiveInterview,
 } from "@/workflows/application/state";
 
 /**
@@ -39,14 +41,31 @@ export type StepPayloads = {
 	/** The same, and their score raised a flag, so the job has no gate for them. */
 	flagged: Nothing;
 	/** The candidate is invited to the stage's interview, its charge held. */
-	"interview-invited": { id: InterviewId; chargeId: TransactionId; expiresAt: number };
+	"interview-invited": { id: InterviewId; chargeId: TransactionId; lookAt: number };
 	/** No plan could be written, and the charge was cancelled. */
 	"interview-uninvited": Nothing;
-	/** The invitation ran out, but D1 says the agent had ended it, with a signal that never came. */
-	"interview-unheard": { reason: InterviewEndReason };
-	/** The interview's end or expiry is recorded, and its charge settled or cancelled. */
+	/** A look at the interview begins: anything saying to look from now on is one it may miss. */
+	"interview-look-began": Nothing;
+	/** A look at the interview found it not over, and says when to look next. */
+	"interview-looked": {
+		/** Whether its first question has begun. */
+		started: boolean;
+		/** The invitation's reminders sent, with any this look sent. */
+		reminders: number;
+		/** The follow-ups sent, with any this look sent. */
+		followUps: number;
+		/** When to look next, in ms since the epoch. */
+		lookAt: number;
+		/** When the room first could not be read; null if it could. */
+		unknownSince: number | null;
+	};
+	/** A look found it over: the end is to record, and its charge to settle. */
+	"interview-ended": { reason: InterviewEndReason };
+	/** A look found they never reached a question in time: its charge is to cancel. */
+	"interview-lapsed": Nothing;
+	/** The interview's end is recorded and its charge settled, or its charge cancelled. */
 	"interview-closed": Nothing;
-	/** The state's deadline passed: an invitation ran out, or a reminder is due. */
+	/** The state's deadline passed: a look at the interview, or a reminder, is due. */
 	"deadline-passed": Nothing;
 	/** The assessment is assigned: the candidate is reminded to start it from then. */
 	"assessment-invited": { assignedAt: number };
@@ -137,6 +156,34 @@ function buildInterviewRow<S extends InterviewRunState["status"], P>({
 	};
 }
 
+/** A row on the interview of the stage the application is at, while it is not over. */
+function buildLiveInterviewRow<P>({
+	when = () => true,
+	change,
+}: Omit<
+	Row<
+		never,
+		LiveInterview,
+		P,
+		(row: {
+			stage: StageNamed<"screening" | "technical">;
+			interview: LiveInterview;
+			payload: P;
+		}) => void
+	>,
+	"from"
+>): Transition<P> {
+	return (data, payload) => {
+		const stage = data.stage;
+		if (stage.name !== "screening" && stage.name !== "technical") return false;
+		const interview = stage.interview;
+		if (!isLiveInterview(interview)) return false;
+		if (!when(interview, payload)) return false;
+		change({ stage, interview, payload });
+		return true;
+	};
+}
+
 /** A row on the assessment, at its stage. */
 function buildAssessmentRow<S extends AssessmentRunState["status"], P>({
 	from,
@@ -186,23 +233,23 @@ const acceptSignal: Transition<unknown> = () => true;
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 	"uninvited",
 	"completed",
-	"expired",
+	"dormant",
 ]);
 
 /**
  * What each signal does. `applied` and `resume` only start a run, which reads where the application
  * stands from D1. `advance` moves on only a candidate waiting at the phase it names:
  *   at analysis, analyzed;    from analysis, analyzed    → screening, inviting
- *   at screening, expired;    from screening, expired    → assessment, inviting
+ *   at screening, dormant;    from screening, dormant    → assessment, inviting
  *   at assessment, evaluated; from assessment, evaluated → technical, inviting
  *   at analysis, reading;     from analysis, analyzed    → does not fit: not analyzed yet
  *   at analysis, flagged;     from analysis, flagged     → does not fit: their score raised a flag
  *   at screening, inviting;   from analysis, analyzed    → does not fit: already advanced
  *   at screening, invited;    from screening, invited    → does not fit: the call is not over
- * The agent's end must name the interview invited to:
- *   invited, its id, covered → settling, covered
- *   invited, another id      → does not fit
- *   expired, its id          → does not fit
+ * Being told to look at the interview must name the one being followed:
+ *   invited or started, its id → a look is due, and another after any under way
+ *   invited, another id        → does not fit
+ *   dormant, its id            → does not fit
  * Opening counts only the first time, and leaves a dormant candidate dormant, with no more reminders.
  */
 export const ON_SIGNAL: SignalTransitions = {
@@ -236,16 +283,11 @@ export const ON_SIGNAL: SignalTransitions = {
 			},
 		}),
 	),
-	"interview-ended": buildInterviewRow({
-		from: "invited",
+	"interview-changed": buildLiveInterviewRow({
 		when: (interview, { interviewId }) => interview.id === interviewId,
-		change: ({ stage, interview, payload }) => {
-			stage.interview = {
-				status: "settling",
-				id: interview.id,
-				chargeId: interview.chargeId,
-				reason: payload.reason,
-			};
+		change: ({ interview }) => {
+			interview.due = true;
+			interview.again = true;
 		},
 	}),
 	"assessment-opened": buildAssessmentRow({
@@ -273,7 +315,11 @@ export const ON_SIGNAL: SignalTransitions = {
  *   not due, submit, "start"      → does not fit
  * Closing an interview goes by how it was going:
  *   settling, covered → completed, covered
- *   cancelling        → expired
+ *   cancelling        → dormant
+ * A look found the interview not over, so the next is set; the one after, at once, if something said to
+ * look while this one was under way:
+ *   invited, not started, lookAt day 2  → invited, not due
+ *   invited, started, told during it    → started, due
  */
 export const ON_STEP: StepTransitions = {
 	analyzed: leaveStage({
@@ -297,7 +343,12 @@ export const ON_STEP: StepTransitions = {
 				status: "invited",
 				id: payload.id,
 				chargeId: payload.chargeId,
-				expiresAt: payload.expiresAt,
+				reminders: 0,
+				followUps: 0,
+				lookAt: payload.lookAt,
+				due: false,
+				again: false,
+				unknownSince: null,
 			};
 		},
 	}),
@@ -307,14 +358,42 @@ export const ON_STEP: StepTransitions = {
 			stage.interview = { status: "uninvited" };
 		},
 	}),
-	"interview-unheard": buildInterviewRow({
-		from: "cancelling",
+	"interview-look-began": buildLiveInterviewRow({
+		change: ({ interview }) => {
+			interview.again = false;
+		},
+	}),
+	"interview-looked": buildLiveInterviewRow({
+		change: ({ stage, interview, payload }) => {
+			stage.interview = {
+				status: payload.started ? "started" : "invited",
+				id: interview.id,
+				chargeId: interview.chargeId,
+				reminders: payload.reminders,
+				followUps: payload.followUps,
+				lookAt: payload.lookAt,
+				due: interview.again,
+				again: false,
+				unknownSince: payload.unknownSince,
+			};
+		},
+	}),
+	"interview-ended": buildLiveInterviewRow({
 		change: ({ stage, interview, payload }) => {
 			stage.interview = {
 				status: "settling",
 				id: interview.id,
 				chargeId: interview.chargeId,
 				reason: payload.reason,
+			};
+		},
+	}),
+	"interview-lapsed": buildLiveInterviewRow({
+		change: ({ stage, interview }) => {
+			stage.interview = {
+				status: "cancelling",
+				id: interview.id,
+				chargeId: interview.chargeId,
 			};
 		},
 	}),
@@ -328,19 +407,14 @@ export const ON_STEP: StepTransitions = {
 		buildInterviewRow({
 			from: "cancelling",
 			change: ({ stage, interview }) => {
-				stage.interview = { status: "expired", id: interview.id };
+				stage.interview = { status: "dormant", id: interview.id };
 			},
 		}),
 	),
 	"deadline-passed": applyFirstFit(
-		buildInterviewRow({
-			from: "invited",
-			change: ({ stage, interview }) => {
-				stage.interview = {
-					status: "cancelling",
-					id: interview.id,
-					chargeId: interview.chargeId,
-				};
+		buildLiveInterviewRow({
+			change: ({ interview }) => {
+				interview.due = true;
 			},
 		}),
 		buildAssessmentRow({

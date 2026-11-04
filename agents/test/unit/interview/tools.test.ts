@@ -2,7 +2,7 @@ import { log, voice } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
 import { migratedFile, seededInvitation, seedPlan } from "@test/db";
 import { made, toolOptions } from "@test/livekit";
-import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
+import { ApplicationIdSchema, INTERVIEW_TOPIC, InterviewIdSchema } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
@@ -18,7 +18,7 @@ const CALL_MINUTES = 15;
 const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
-/** The longest the signal is retried for, in ms: 1 + 2 + 4 + 8 s (tools.ts, END_SIGNAL_RETRY). */
+/** The longest the signal is retried for, in ms: 1 + 2 + 4 + 8 s (session.ts, HINT_RETRY). */
 const RETRIES_MS = 15_000;
 
 /** What Temporal answers a signal it accepted. */
@@ -64,6 +64,39 @@ function buildEndTool() {
 	const end = (reason: string) => tool.execute({ reason }, { ...toolOptions(), ctx });
 	return { end, interviewId: seeded.interviewId, publishData, addDoneCallback, shutdown };
 }
+
+describe("the start-question tool", () => {
+	it("keeps the mark, and logs why, when the call cannot be told its progress", async () => {
+		const warn = vi.spyOn(log(), "warn");
+		const seeded = seededInvitation(FILE);
+		seedPlan(FILE, seeded.interviewId);
+		const publishData = vi.fn(async () => {
+			throw new Error("the room is gone");
+		});
+		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const tool = buildInterviewTools({
+			applicationId: seeded.applicationId,
+			interviewId: seeded.interviewId,
+			room,
+			clock: buildClock({ minutes: CALL_MINUTES, spent: 0, openedAt: Date.now() }),
+		}).find(({ id }) => id === "start-question");
+		if (tool === undefined || !("execute" in tool))
+			throw new Error("the plan should ask questions");
+		const sections = await models.interviews.readSections(seeded.interviewId);
+		const questionId = sections.at(0)?.questions.at(0)?.id;
+
+		const answer = await tool.execute({ questionId }, toolOptions());
+
+		expect(answer).toEqual({ status: "in-progress" });
+		expect(warn).toHaveBeenCalledWith(
+			{ err: expect.any(Error), topic: INTERVIEW_TOPIC },
+			"could not tell the call",
+		);
+		expect(await models.interviews.get(seeded.interviewId)).toMatchObject({
+			startedAt: expect.any(Number),
+		});
+	});
+});
 
 describe("the end-interview tool", () => {
 	it("writes the end to D1, tells the workflow and the call, and closes once its turn is over", async () => {
@@ -154,12 +187,12 @@ describe("announceInterviewEnd", () => {
 		expect(publishData).toHaveBeenCalledTimes(1);
 		expect(error).toHaveBeenCalledWith(
 			{ err: expect.any(Error), interviewId },
-			"could not tell the workflow it ended",
+			"could not tell the workflow to look",
 		);
 	});
 
 	it("still sends the signal, and logs why, when the call cannot be told", async () => {
-		const error = vi.spyOn(log(), "error");
+		const warn = vi.spyOn(log(), "warn");
 		const fetch = vi.fn(async () => accepted());
 		vi.stubGlobal("fetch", fetch);
 
@@ -168,9 +201,9 @@ describe("announceInterviewEnd", () => {
 		});
 
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(error).toHaveBeenCalledWith(
-			{ err: new Error("the room is closed"), interviewId },
-			"could not tell the call it ended",
+		expect(warn).toHaveBeenCalledWith(
+			{ err: new Error("the room is closed"), topic: INTERVIEW_TOPIC },
+			"could not tell the call",
 		);
 	});
 });
