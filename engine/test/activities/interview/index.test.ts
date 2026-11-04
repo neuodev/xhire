@@ -132,7 +132,7 @@ async function sara(): Promise<Applicant> {
 }
 
 /** What analysis found about her, with the texts Clef read kept in the bucket. */
-async function screen({ applicationId }: Applicant): Promise<void> {
+async function analyze({ applicationId }: Applicant): Promise<void> {
 	const base = { applicationId, version: 1, createdAt: NOW };
 	await models.analyses.save({ ...base, source: "cv", report: cvReport });
 	await models.analyses.save({ ...base, source: "linkedin", report: linkedinReport });
@@ -160,9 +160,9 @@ afterAll(() => {
 });
 
 describe("readPlanSources", () => {
-	it("gives the job, her CV, the texts Clef read, and what screening found", async () => {
+	it("gives the job, her CV, the texts Clef read, and what analysis found", async () => {
 		const applicant = await sara();
-		await screen(applicant);
+		await analyze(applicant);
 
 		const message = await readPlanSources({ applicant, now: NOW });
 

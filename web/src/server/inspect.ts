@@ -21,7 +21,7 @@ import { workflows } from "@/server/workflows";
  * applicant page and the candidate's pages of it (components/dev/inspector.tsx), opened from the
  * command palette. D1's rows as they are read, and every file kept in the bucket for it: each
  * model request's text, schema and whole request, attempt by attempt, failed ones too
- * (engine/src/screening/prompts.ts), each interview's plan, the assessment's archive, and each
+ * (engine/src/analysis/prompts.ts), each interview's plan, the assessment's archive, and each
  * call the agent held, with its last request to Claude, its transcript and its recordings
  * (agents/src/archive.ts), played from app/dev/files. And rewinding it, to run its workflow again
  * from the start (rewindToCandidateAnalysis), or from its screening interview
@@ -42,7 +42,7 @@ const REWIND_CANDIDATE_ANALYSIS_REASON =
  * shows it.
  */
 const REWIND_PRE_SCREENING_INTERVIEW_REASON =
-	"Rewound to the screening interview in development: everything after screening is deleted, to invite again";
+	"Rewound to the screening interview in development: everything after analysis is deleted, to invite again";
 
 /**
  * Why an application whose screening interview was reopened had its run ended, as Temporal's
@@ -161,7 +161,7 @@ export async function inspectApplication(target: DevTarget): Promise<Inspection>
  *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
  *   3. every file kept in the bucket for it is deleted: the prompts, the interviews' plans, the
  *      assessment's archive and the calls;
- *   4. a `resume` is sent, which starts a fresh run, finding nothing done: screening, then the
+ *   4. a `resume` is sent, which starts a fresh run, finding nothing done: analysis, then the
  *      invitation.
  *
  * The application, the candidate and their CV stay.
@@ -175,31 +175,31 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 }
 
 /**
- * Takes the application back to the moment it was screened, before its screening interview, and
+ * Takes the application back to the moment it was analyzed, before its screening interview, and
  * runs its workflow again from there, inviting the candidate afresh, for a week from now:
  *
- *   1. one not screened yet is refused, before anything changes (models.dev.isScreeningDone);
+ *   1. one not analyzed yet is refused, before anything changes (models.dev.isAnalysisDone);
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. every row from the screening interview on is deleted from D1, the assessment's and the
  *      technical interview's too (models.dev.rewindPreScreeningInterview);
  *   4. every file from the screening interview on is deleted from the bucket: the interviews'
  *      plans' prompts and plans, their calls, and the assessment's archive;
- *   5. a `resume` is sent, which starts a fresh run, finding the candidate screened: it invites at
+ *   5. a `resume` is sent, which starts a fresh run, finding the candidate analyzed: it invites at
  *      once.
  *
- * What screening wrote stays, and so do the application, the candidate and their CV.
+ * What analysis wrote stays, and so do the application, the candidate and their CV.
  */
 export async function rewindPreScreeningInterview(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	const screened = await models.dev.isScreeningDone(checked.applicationId);
-	if (!screened)
-		throw new Error("Not screened yet: rewind the application to candidate analysis instead");
+	const analyzed = await models.dev.isAnalysisDone(checked.applicationId);
+	if (!analyzed)
+		throw new Error("Not analyzed yet: rewind the application to candidate analysis instead");
 	await workflows().application.terminate(
 		checked.applicationId,
 		REWIND_PRE_SCREENING_INTERVIEW_REASON,
 	);
 	await models.dev.rewindPreScreeningInterview(checked.applicationId);
-	await deleteAll(screenedFolders(checked.applicationId));
+	await deleteAll(analyzedFolders(checked.applicationId));
 	await workflows().application.signal(checked.applicationId, "resume", {});
 }
 
@@ -219,7 +219,7 @@ export async function rewindPreScreeningInterview(target: DevTarget): Promise<vo
  *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
  *
- * What screening wrote stays, and so do the application, the candidate and their CV.
+ * What analysis wrote stays, and so do the application, the candidate and their CV.
  */
 export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
@@ -312,7 +312,7 @@ function folders(applicationId: ApplicationId): string[] {
  *   applications/<application>/assessment/
  *   prompts/<application>/assessment.txt
  */
-function screenedFolders(applicationId: ApplicationId): string[] {
+function analyzedFolders(applicationId: ApplicationId): string[] {
 	return [
 		storage.prompts.interviews(applicationId),
 		storage.plans.root(applicationId),
@@ -372,7 +372,7 @@ async function readRecords(
 			.filter((scraped) => scraped !== null)
 			.map((scraped) => ({ id: "scraped/linkedin", section: ANALYSIS, value: scraped })),
 		...analyses.map((analysis) => ({
-			id: `screening/${analysis.source}`,
+			id: `analysis/${analysis.source}`,
 			section: ANALYSIS,
 			value: analysis,
 		})),
@@ -399,7 +399,7 @@ async function readRecords(
 	];
 }
 
-/** The stage what screening scraped and judged belongs to. */
+/** The stage what analysis scraped and judged belongs to. */
 const ANALYSIS: Section = "analysis";
 
 /** The stage the assessment's submission, evaluation and files belong to. */

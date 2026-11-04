@@ -1,5 +1,5 @@
 import { prompt, render, section } from "@xhire/common";
-
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import type { CvDocument } from "@/cv/document";
 import {
@@ -12,7 +12,6 @@ import {
 	type Recommendation,
 	type School,
 } from "@/linkedin/profile";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's

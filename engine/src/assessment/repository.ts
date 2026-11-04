@@ -1,13 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-
+import { cut } from "@/analysis/job";
 import { TITLE_CHARACTERS } from "@/assessment/criteria";
 import { git, gitBytes } from "@/assessment/git";
 import { cutCommitBody, parseCommitMessage } from "@/github/commit";
 import { MAX_COMMITS } from "@/github/criteria";
 import type { Commit, FileText } from "@/github/repository";
 import type { TreeFile } from "@/github/tree";
-import { cut } from "@/screening/job";
 
 /**
  * Reading a repository from a bare clone, only as far as asked, no file checked out: its tree is

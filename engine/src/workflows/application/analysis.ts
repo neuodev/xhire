@@ -12,20 +12,20 @@ import {
 	saveAnalysis,
 	saveScore,
 } from "@/workflows/application/activities";
-import { screenCv } from "@/workflows/application/cv";
-import { screenGithub } from "@/workflows/application/github";
-import { screenLinkedin } from "@/workflows/application/linkedin";
+import { analyzeCv } from "@/workflows/application/cv";
+import { analyzeGithub } from "@/workflows/application/github";
+import { analyzeLinkedin } from "@/workflows/application/linkedin";
 import { usageRows } from "@/workflows/application/usage";
 
 /**
- * The screening phase: read the application and its CV, screen each source, save each report, score
+ * The analysis phase: read the application and its CV, analyze each source, save each report, score
  * them, then record what each request to a model cost. Says whether the score raised a flag. The CV is
  * read first, in a second or two: Clef reads it on its own, and next to LinkedIn to compare the two.
- * GitHub is screened side by side with both, needing neither. A job with no level fails before
+ * GitHub is analyzed side by side with both, needing neither. A job with no level fails before
  * anything is read, and its charge is cancelled: one cannot be published without it, and the score
  * needs it.
  */
-export async function screen(applicationId: ApplicationId): Promise<boolean> {
+export async function analyze(applicationId: ApplicationId): Promise<boolean> {
 	const applicant = await loadApplication(applicationId);
 	const seniority = applicant.brief.seniority;
 	if (seniority === null)
@@ -35,9 +35,9 @@ export async function screen(applicationId: ApplicationId): Promise<boolean> {
 		);
 	const cv = await readCv(applicant.cv);
 	const [linkedin, read, github] = await Promise.all([
-		screenLinkedin(applicant, cv),
-		screenCv(applicant, cv),
-		screenGithub(applicant),
+		analyzeLinkedin(applicant, cv),
+		analyzeCv(applicant, cv),
+		analyzeGithub(applicant),
 	]);
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
@@ -79,6 +79,6 @@ export async function screen(applicationId: ApplicationId): Promise<boolean> {
 		createdAt,
 	});
 	const spent = [...linkedin.spent, ...read.spent, ...github.spent];
-	await recordUsage(usageRows({ applicant, phase: "screening", spent, now }));
+	await recordUsage(usageRows({ applicant, phase: "analysis", spent, now }));
 	return score.flags.length > 0;
 }

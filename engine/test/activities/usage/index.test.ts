@@ -22,7 +22,7 @@ describe("recordUsage", () => {
 			jobId,
 			applicationId,
 			sessionId: null,
-			phase: "screening",
+			phase: "analysis",
 			task: "cv",
 			provider: "cloudflare",
 			model: "clef",

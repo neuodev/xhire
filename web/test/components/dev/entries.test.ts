@@ -11,7 +11,7 @@ const CASES: [name: string, key: string, values: EntryLabel["values"]][] = [
 	["model-usage", "modelUsage", {}],
 	["transactions", "transactions", {}],
 	["scraped/linkedin", "scrapedLinkedin", {}],
-	["screening/cv", "screening", { source: "cv" }],
+	["analysis/cv", "analysis", { source: "cv" }],
 	["interview/screening", "interview", {}],
 	["assessment/submission", "submission", {}],
 	["assessment/evaluation", "evaluation", {}],

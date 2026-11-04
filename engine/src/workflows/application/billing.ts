@@ -12,7 +12,7 @@ import { newTxId } from "@/workflows/ids";
  *   3. settle the charge once the work is done, or cancel it, freeing the credit, when the work
  *      fails, then fail as the work did.
  *
- *   await charged({ applicationId, stage: "analysis", work: () => screen(id) });
+ *   await charged({ applicationId, stage: "analysis", work: () => analyze(id) });
  *
  * The charge's id comes from the workflow's own uuid4, which replays the same, so a retried
  * hold finds the charge it made.

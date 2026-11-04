@@ -2,11 +2,11 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, safeAsync, type TransactionId } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
 import type { AssessmentEmail } from "@/activities/assessment";
+import { type Analyzed, spentOn } from "@/analysis/analyzed";
 import { VERSION } from "@/assessment/criteria";
 import type { Submission } from "@/assessment/submission";
 import { conventionalCommits } from "@/github/facts";
 import { VERSION as SCORE_VERSION, scoreAssessment } from "@/scoring/assessment";
-import { type Screened, spentOn } from "@/screening/screened";
 import {
 	archiveIssues,
 	archiveRepository,
@@ -109,7 +109,7 @@ export async function evaluateAssessment(state: ApplicationState): Promise<void>
 }
 
 /** A submission whose archive holds no repository: nothing read, nothing asked. */
-const UNREADABLE: Screened<AssessmentReport> = {
+const UNREADABLE: Analyzed<AssessmentReport> = {
 	report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
 	spent: [],
 };
@@ -166,7 +166,7 @@ async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport>
 async function judge(
 	applicationId: ApplicationId,
 	submission: Submission,
-): Promise<Screened<AssessmentReport>> {
+): Promise<Analyzed<AssessmentReport>> {
 	const judgement = await judgeSubmission({ applicationId, submission });
 	const { files, commits, pullRequests, issues } = submission;
 	const report: AssessmentReport = {

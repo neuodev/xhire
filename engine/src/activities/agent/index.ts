@@ -16,10 +16,10 @@ import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
 import { STALE } from "@/agent/tools/pages";
 import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
+import { promptKey, requestKey } from "@/analysis/prompts";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
-import { promptKey, requestKey } from "@/screening/prompts";
 
 /**
  * The agent workflow's activities, each one retry-safe step: opening the session in D1, asking

@@ -1,5 +1,5 @@
 import { batch } from "@xhire/common";
-
+import { type Judgement, judge } from "@/activities/analysis/judge";
 import { OPEN_SOURCE, PROFILE, README_BATCH, READMES, searches } from "@/activities/github/queries";
 import {
 	type Listed,
@@ -7,14 +7,13 @@ import {
 	ProfileDataSchema,
 	ReadmesDataSchema,
 } from "@/activities/github/schema";
-import { type Judgement, judge } from "@/activities/screening/judge";
+import { cut, type JobBrief } from "@/analysis/job";
 import { graphql } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
 import type { GithubProfile, PullRequest, Repository } from "@/github/profile";
 import { pickQuestions, pullRequestQuestions, repositoryQuestions } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
 import { pickState, pullRequestsState, repositoryState } from "@/github/state";
-import { cut, type JobBrief } from "@/screening/job";
 
 /**
  * The GitHub activities: reading a candidate's public GitHub through GitHub's GraphQL API, and
@@ -26,7 +25,7 @@ export { readGithubRepository } from "@/activities/github/repository";
 /**
  * Their GitHub: the contribution calendar, the repositories they own with the opening of each
  * README, and what they gave to others' repositories. Null for a username that names no user,
- * such as an organisation's: screening then reports the GitHub as unreadable. The searches and
+ * such as an organisation's: analysis then reports the GitHub as unreadable. The searches and
  * the READMEs are read together once the user is known, as GitHub refuses to search the work
  * of a user that does not exist.
  */
@@ -81,7 +80,7 @@ export async function pickGithubRepositories({
 }: {
 	brief: JobBrief;
 	repositories: Repository[];
-	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({
@@ -104,7 +103,7 @@ export async function judgeGithubRepository({
 }: {
 	repository: Repository;
 	code: RepositoryCode;
-	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({
@@ -125,7 +124,7 @@ export async function judgeGithubPullRequests({
 	prompt,
 }: {
 	pullRequests: PullRequest[];
-	/** The key to keep the text Clef reads under (screening/prompts.ts). */
+	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({

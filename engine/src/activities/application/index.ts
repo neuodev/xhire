@@ -3,12 +3,12 @@ import type { ApplicationId, JobId, OrgId } from "@xhire/common";
 import type { ApplicationFullState } from "@xhire/db/node";
 import { models, skillLabel } from "@xhire/db/node";
 
-import type { JobBrief } from "@/screening/job";
+import type { JobBrief } from "@/analysis/job";
 
-/** What screening reads of an application: the job it is to, and what the candidate gave us. */
+/** What analysis reads of an application: the job it is to, and what the candidate gave us. */
 export type Applicant = {
 	applicationId: ApplicationId;
-	/** The organisation hiring, which what screening spends is charged to, and its job. */
+	/** The organisation hiring, which what analysis spends is charged to, and its job. */
 	orgId: OrgId;
 	jobId: JobId;
 	brief: JobBrief;

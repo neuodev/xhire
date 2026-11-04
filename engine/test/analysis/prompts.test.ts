@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerKey, promptKey, requestKey, schemaKey } from "@/screening/prompts";
+import { answerKey, promptKey, requestKey, schemaKey } from "@/analysis/prompts";
 
 const APPLICATION = "0b6f6b2e-5d1c-4a1f-9a3e-2f7c1d9e8b40";
 

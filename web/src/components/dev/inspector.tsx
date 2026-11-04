@@ -44,7 +44,7 @@ import type { DevTarget } from "@/server/scope";
  * in English, left to right, whatever the page's language; the palette's commands follow the page.
  * Down its side, one section per stage, in the order the work happens (server/inspect.ts): the
  * application (its row, the applicant, model usage, transactions); candidate analysis (what
- * screening scraped, each screening's report, and each model request's prompt, schema and whole
+ * analysis scraped, each analysis's report, and each model request's prompt, schema and whole
  * request, attempt by attempt, failed ones too); each interview (its row with its sections and
  * notes, its plan beside its prompt, and each call's transcript, last request to Claude, audio
  * and camera); and the assessment (its submission, its evaluation, the archive of the repository
@@ -54,7 +54,7 @@ import type { DevTarget } from "@/server/scope";
  * is shown. The palette's three rewinds are named for the
  * moment they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
- * "Rewind the application to before the screening interview" keeps its screening, deletes
+ * "Rewind the application to before the screening interview" keeps its analysis, deletes
  * everything after it (both interviews and the assessment), and invites the candidate to the
  * screening interview afresh, a new plan written, for a week from now
  * (rewindPreScreeningInterview); "Rewind the application to after the invitation to the
@@ -415,8 +415,8 @@ function SideItem({
 /**
  * An entry's label in words (dev/entries.ts), its attempt after it when retried; its id or path
  * as it is when it has none:
- *   github/repositories/ecart  → "GitHub screening: reading ecart"
- *   cv-attempt-2               → "CV screening: model request, attempt 2"
+ *   github/repositories/ecart  → "GitHub analysis: reading ecart"
+ *   cv-attempt-2               → "CV analysis: model request, attempt 2"
  */
 function EntryName({ name }: { name: string }) {
 	const t = useTranslations("inspect.entries");
@@ -450,7 +450,7 @@ function Shown({
 /**
  * One of D1's records as a tree, its actions (fold, copy, download) at the end of the tree's first
  * row. It saves as the application's id and the record's, slashes as dashes:
- * 7d3d…-screening-github.json.
+ * 7d3d…-analysis-github.json.
  */
 function RecordView({ target, record }: { target: Target; record: InspectedRecord }) {
 	const fold = useFold(TREE_OPEN);

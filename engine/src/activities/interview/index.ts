@@ -6,6 +6,7 @@ import type { NewInterview } from "@xhire/db/schemas";
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { sendStageEmail } from "@/activities/email";
+import { schemaKey } from "@/analysis/prompts";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
 import {
@@ -17,7 +18,6 @@ import {
 } from "@/interview/screening/plan";
 import { type Analyzed, instructions, sources } from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
-import { schemaKey } from "@/screening/prompts";
 
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
@@ -128,7 +128,7 @@ async function readText(key: string | null | undefined): Promise<string | null> 
 
 /**
  * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON
- * schema it answers in next to it (screening/prompts.ts, `schemaKey`).
+ * schema it answers in next to it (analysis/prompts.ts, `schemaKey`).
  */
 export async function storePlanPrompt({
 	key,
@@ -157,7 +157,7 @@ export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"
  * (`planRequest`).
  *
  * The whole request, as sent (the instructions, the conversation and the schema), is kept under
- * `requestKey` first (screening/prompts.ts), one per attempt, so a request Claude refuses is kept
+ * `requestKey` first (analysis/prompts.ts), one per attempt, so a request Claude refuses is kept
  * for debugging too.
  */
 export async function askForPlan({

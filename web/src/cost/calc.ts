@@ -301,8 +301,8 @@ export function stagePriceEgp({ stage, grossMargin }: { stage: Stage; grossMargi
 
 /**
  * The stages a job's applicants go through, each with the share of applicants who reach
- * it (every applicant is screened: 1, the shortlist is assessed: 0.2) and the word for
- * those candidates in the simulator ("Screened", "Assessed").
+ * it (every applicant is analyzed: 1, the shortlist is assessed: 0.2) and the word for
+ * those candidates in the simulator ("Analyzed", "Assessed").
  */
 export type Funnel = { stage: Stage; share: number; reached: string }[];
 

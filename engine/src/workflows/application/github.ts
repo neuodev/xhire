@@ -3,13 +3,13 @@ import { type ApplicationId, safeAsync } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
+import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { promptKey } from "@/analysis/prompts";
 import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
 import { GITHUB_RATE_LIMITED } from "@/github/limits";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
-import { promptKey } from "@/screening/prompts";
-import { type Screened, spentOn } from "@/screening/screened";
 import {
 	judgeGithubPullRequests,
 	judgeGithubRepository,
@@ -19,7 +19,7 @@ import {
 } from "@/workflows/application/activities";
 
 /**
- * Screening the candidate's GitHub: the activities read it and ask Clef about it; the workflow
+ * Analyzing the candidate's GitHub: the activities read it and ask Clef about it; the workflow
  * measures the levels itself, as they are pure, and picks from Clef's answers. Nothing is
  * scored: the report holds Clef's answers and the levels, and the requests Clef took go beside
  * it, to record what they cost: the pick, the pull requests, and one a picked repository.
@@ -33,11 +33,11 @@ import {
  * Whenever GitHub's rate limit stops a read, the run sleeps until GitHub says it may ask again,
  * then reads on (`withinLimits`, github/limits.ts).
  */
-export async function screenGithub({
+export async function analyzeGithub({
 	applicationId,
 	brief,
 	github,
-}: Applicant): Promise<Screened<GithubReport>> {
+}: Applicant): Promise<Analyzed<GithubReport>> {
 	if (github === null) return silenced("no-github");
 	const profile = await withinLimits(() => readGithubProfile(github));
 	if (profile === null) return silenced("unreadable");
@@ -158,7 +158,7 @@ async function closely({
 	applicationId: ApplicationId;
 	profile: GithubProfile;
 	repository: Repository;
-}): Promise<Screened<RepositoryReport>[]> {
+}): Promise<Analyzed<RepositoryReport>[]> {
 	const code = await readCode(profile, repository);
 	return judge({ applicationId, repository, code });
 }
@@ -170,7 +170,7 @@ async function judge({
 	code,
 }: {
 	applicationId: ApplicationId;
-} & Read): Promise<Screened<RepositoryReport>[]> {
+} & Read): Promise<Analyzed<RepositoryReport>[]> {
 	if (code === null) return [];
 	const judgement = await judgeGithubRepository({
 		repository,
@@ -190,7 +190,7 @@ async function judge({
 }
 
 /** A GitHub with nothing to report, and nothing spent: none given, or none we could read. */
-function silenced(silence: NonNullable<GithubReport["silence"]>): Screened<GithubReport> {
+function silenced(silence: NonNullable<GithubReport["silence"]>): Analyzed<GithubReport> {
 	return {
 		report: { silence, activity: null, pick: null, repositories: [], openSource: null },
 		spent: [],

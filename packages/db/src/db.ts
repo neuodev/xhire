@@ -267,7 +267,7 @@ export type Tables = {
 		/** When it was scored, in milliseconds. */
 		createdAt: number;
 	};
-	/** A candidate's LinkedIn profile, as screening read it for an application (0030_linkedin.sql). */
+	/** A candidate's LinkedIn profile, as analysis read it for an application (0030_linkedin.sql). */
 	linkedinProfiles: {
 		/** The application (applications); deleting the row takes every other linkedin_* row. */
 		applicationId: string;
@@ -393,10 +393,10 @@ export type Tables = {
 		applicationId: string | null;
 		/** The agent session it was spent in; null for the other phases, or once it is gone. */
 		sessionId: string | null;
-		/** The phase it was spent in: "screening", "interview", "assessment" or "agent". */
+		/** The phase it was spent in: "analysis", "interview", "assessment" or "agent". */
 		phase: ModelUsage["phase"];
 		/**
-		 * The task within the phase: screening's "github-repository", the interview's
+		 * The task within the phase: analysis's "github-repository", the interview's
 		 * "screening-interview", the agent's "agent-turn".
 		 */
 		task: string;

@@ -1,9 +1,8 @@
 import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
-
+import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/screening/job";
 
 /**
  * What Sonnet reads to write the screening interview's plan (plan.ts). Two parts, and asked again it
