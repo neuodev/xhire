@@ -2,19 +2,28 @@ import type { ApplicationView } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
-import { requireCandidate } from "@/auth/candidate";
+import { readCandidate } from "@/auth/candidate";
 import { ApplicationList, NoApplications } from "@/components/applications/list";
+import { SignUpPrompt } from "@/components/candidates/signup";
 import { Navbar } from "@/components/navbar";
 
 /**
  * The jobs the candidate applied to, latest first, as a Linear list under the navbar, each
  * leading to where its application stands. With none yet, the page introduces them instead, in
- * the middle of the space under the navbar, and leads to the jobs open to them.
+ * the middle of the space under the navbar, and leads to the jobs open to them. A signed-out
+ * visitor is asked to create an account instead.
  */
 export default async function ApplicationsPage() {
-	const { userId } = await requireCandidate();
+	const candidate = await readCandidate();
 	const t = await getTranslations("applications");
-	const applications = await models.applications.list(userId);
+	if (candidate === null)
+		return (
+			<div className="flex min-h-full flex-col">
+				<Navbar crumbs={[{ label: t("title") }]} />
+				<SignUpPrompt title={t("title")} intro={t("signUp")} page="cApplications" />
+			</div>
+		);
+	const applications = await models.applications.list(candidate.userId);
 
 	return (
 		<div className="flex min-h-full flex-col">

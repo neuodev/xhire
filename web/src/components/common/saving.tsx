@@ -63,12 +63,14 @@ export function SaveMark({ saving, saved }: { saving: boolean; saved: boolean })
  * Which way an input's text runs, for its spinner to sit at the text's end: the input's own
  * direction when it sets one (a phone is always "ltr"), else that of the text's first letter, as
  * the browser reads dir="auto". "احمد غيط" runs right to left even on the English page, so its
- * spinner goes on the left; an empty input follows the page (undefined).
+ * spinner goes on the left. Text with no letter runs left to right, as dir="auto" takes it, even on
+ * the Arabic page: "3" sits on the left, so its spinner goes on the right. An empty input follows
+ * the page (undefined).
  */
 export function textSide(dir: string | undefined, text: unknown): "ltr" | "rtl" | undefined {
 	if (dir === "ltr" || dir === "rtl") return dir;
-	if (typeof text !== "string") return undefined;
+	if (typeof text !== "string" || text.trim() === "") return undefined;
 	const letter = text.match(/\p{L}/u)?.at(0);
-	if (letter === undefined) return undefined;
+	if (letter === undefined) return "ltr";
 	return /\p{Script=Arabic}/u.test(letter) ? "rtl" : "ltr";
 }

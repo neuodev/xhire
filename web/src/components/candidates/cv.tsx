@@ -14,7 +14,7 @@ import { type ChangeEvent, type DragEvent, useEffect, useState } from "react";
 
 import { CvOpener } from "@/components/applicants/cv";
 import { useErrorMessage } from "@/components/candidates/profile";
-import { cvError, type ProfileError } from "@/components/candidates/schema";
+import { findCvError, type ProfileError } from "@/components/candidates/schema";
 import { Field } from "@/components/common/field";
 
 /**
@@ -95,7 +95,7 @@ export function CvDrop({
 /** What is wrong with a file just picked, if anything. */
 export function pickedProblem(file: File | null): ProfileError | undefined {
 	if (file === null) return "required";
-	const problem = cvError(file);
+	const problem = findCvError(file);
 	if (problem === null) return undefined;
 	return problem;
 }

@@ -1,26 +1,26 @@
-import { cva } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
 import { SaveMark, textSide } from "@/components/common/saving";
 
 /**
- * DESIGN.md's text-input: elevated surface, hairline border, 6px radius. Shared by every
- * control drawn as one (inputs, the select's trigger). Its look:
- *   field: the input, edged, as a form shows it;
+ * DESIGN.md's text-input, shared by every control drawn as one. Its look:
+ *   field: the input as a form shows it (DESIGN.md §7, Text input): on the raised surface a card
+ *     has, so it reads by its 0.5px edge rather than a fill, 8px radius and 13px text;
  *   property: a value in a list of properties, as Linear shows an issue's: no edge or fill until
  *     hovered, so the list reads as text that happens to be editable;
  *   pill: the field fully rounded, for a form beside the large pill buttons (/join's); its 16px
  *     text also keeps iOS from zooming in on focus.
  */
 export const control = cva(
-	"w-full border text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
+	"w-full text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
 	{
 		variants: {
 			look: {
-				field: "rounded-sm border-hairline bg-canvas-elevated px-3 text-body-md",
+				field: "rounded-[8px] border-[0.5px] border-input-edge bg-raised px-3 text-menu",
 				property:
-					"rounded-sm border-transparent bg-transparent px-2 text-body-md hover:bg-ghost-hover",
-				pill: "rounded-pill border-hairline bg-canvas-elevated px-4 text-body-lg",
+					"rounded-sm border border-transparent bg-transparent px-2 text-body-md hover:bg-ghost-hover",
+				pill: "rounded-pill border border-hairline bg-canvas-elevated px-4 text-body-lg",
 			},
 		},
 		defaultVariants: { look: "field" },
@@ -30,8 +30,11 @@ export const control = cva(
 /** How a control draws itself (see control). */
 export type ControlLook = "field" | "property" | "pill";
 
-/** An input's height in each look: a pill is as tall as the large button (44px), the rest 36px. */
-const HEIGHT: Record<ControlLook, string> = { field: "h-9", property: "h-9", pill: "h-11" };
+/**
+ * An input's height in each look: a field is DESIGN.md's 32px, a property 36px, and a pill as tall as
+ * the large button (44px).
+ */
+const HEIGHT: Record<ControlLook, string> = { field: "h-8", property: "h-9", pill: "h-11" };
 
 /**
  * Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both
@@ -74,6 +77,43 @@ export function Input({ className, look = "field", saving, saved, ...props }: In
 			{input}
 			<SaveMark saving={saving} saved={saved === true} />
 		</span>
+	);
+}
+
+/**
+ * A field's text after a part that never changes, inside the one control, always left to right, as
+ * a web address is: [github.com/ ahmed-ali]. A label, so a click on the fixed part writes in the
+ * field too. Its save's mark, as Input's, at its end.
+ */
+export function PrefixedInput({
+	prefix,
+	saving,
+	saved,
+	...props
+}: Omit<ComponentProps<"input">, "className" | "dir"> & {
+	prefix: string;
+	saving?: boolean;
+	saved?: boolean;
+}) {
+	return (
+		<label
+			dir="ltr"
+			className={control({
+				className:
+					"relative flex h-8 cursor-text items-center gap-0.5 focus-within:outline-2 focus-within:outline-link has-aria-invalid:border-error",
+			})}
+		>
+			<span className="shrink-0 select-none text-mute">{prefix}</span>
+			<input
+				dir="ltr"
+				className={cx(
+					"h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-faint",
+					roomForSpinner(saving),
+				)}
+				{...props}
+			/>
+			<SaveMark saving={saving === true} saved={saved === true} />
+		</label>
 	);
 }
 

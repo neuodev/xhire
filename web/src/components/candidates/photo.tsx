@@ -2,12 +2,15 @@
 
 import { useUser } from "@clerk/nextjs";
 import { safeAsync } from "@xhire/common";
+import { Pencil } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { type ChangeEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Skeleton } from "@/components/common/skeleton";
+import { Spinner } from "@/components/common/spinner";
+import { Tooltip } from "@/components/common/tooltip";
 
 /** The image types Clerk takes for a profile photo, and its size limit. */
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -15,47 +18,39 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
 /** What can go wrong with a photo, as the key of its message (profile.photo.errors.*). */
-type PhotoError = "type" | "size" | "failed";
+type PhotoProblem = "type" | "size" | "failed";
 
 /**
  * What is wrong with a picked file, or null when Clerk can take it: a JPG, PNG or WebP of up to
  * 10 MB. A 12 MB JPG is "size", a PDF of any size is "type".
  */
-function photoError(file: File): PhotoError | null {
+function findPhotoProblem(file: File): PhotoProblem | null {
 	if (!PHOTO_TYPES.includes(file.type)) return "type";
 	if (file.size > PHOTO_MAX_BYTES) return "size";
 	return null;
 }
 
-/**
- * How the photo lays itself out:
- *   form → onboarding's: a 64px photo beside its buttons, what it takes under them;
- *   row  → at a settings row's end on the profile page: a 32px photo beside its buttons, the row
- *          saying what it takes, so only an error shows under them.
- */
-type PhotoLook = "form" | "row";
-
-/** The photo's size in each look, in pixels, and its classes (64 → size-16, 32 → size-8). */
-const PHOTO_SIZES: Record<PhotoLook, { px: number; className: string }> = {
-	form: { px: 64, className: "size-16" },
-	row: { px: 32, className: "size-8" },
-};
+/** The photo's size, in pixels: DESIGN.md's 32px user avatar (size-8). */
+const PHOTO_PX = 32;
 
 /**
- * The candidate's photo from their Clerk account, which they change or remove here. It saves at
- * once, straight to Clerk from the browser, apart from the profile form's save, so the user menu
- * shows it too. An account without a photo shows Clerk's default avatar, and no "Remove".
+ * The candidate's photo from their Clerk account, at a settings row's end, as Linear's: the photo is
+ * the way to change it, darkening under a pencil while hovered, with what it does in a tooltip. It
+ * saves at once, straight to Clerk from the browser, apart from the profile form's save, so the user
+ * menu shows it too. An account without a photo shows Clerk's default avatar, and no "Remove". The
+ * row says what it takes, so only an error shows under it.
+ *
+ *   (Remove photo) (◉)   hovered: ◉ darkened, ✎ over it, "Change photo" above it
  */
-export function Photo({ look }: { look: PhotoLook }) {
+export function Photo() {
 	const t = useTranslations("profile.photo");
 	const { isLoaded, user } = useUser();
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
-	const [problem, setProblem] = useState<PhotoError | null>(null);
+	const [problem, setProblem] = useState<PhotoProblem | null>(null);
 
-	if (!isLoaded || user === null || user === undefined) return <PhotoSkeleton look={look} />;
+	if (!isLoaded || user === null || user === undefined) return <PhotoSkeleton />;
 	const account = user;
-	const size = PHOTO_SIZES[look];
 
 	/**
 	 * Sets the photo to `file`, or removes it for null, then reads the account again for the new
@@ -76,44 +71,64 @@ export function Photo({ look }: { look: PhotoLook }) {
 		const file = event.target.files?.item(0);
 		event.target.value = "";
 		if (file === null || file === undefined) return;
-		const found = photoError(file);
+		const found = findPhotoProblem(file);
 		setProblem(found);
 		if (found === null) void save(file);
 	}
 
 	return (
-		<div className="flex flex-col gap-2">
-			<div className="flex items-center gap-3">
-				<Image
-					src={account.imageUrl}
-					alt={t("alt")}
-					width={size.px}
-					height={size.px}
-					unoptimized
-					className={`${size.className} shrink-0 rounded-full border border-hairline object-cover`}
+		<div className="flex flex-col items-end gap-2">
+			<div className="flex items-center gap-2">
+				<Remove show={account.hasImage} disabled={busy} onRemove={() => void save(null)} />
+				<input
+					ref={input}
+					type="file"
+					accept={PHOTO_TYPES.join(",")}
+					onChange={pick}
+					className="hidden"
+					aria-label={t("change")}
 				/>
-				<div className="flex flex-wrap items-center gap-2">
-					<input
-						ref={input}
-						type="file"
-						accept={PHOTO_TYPES.join(",")}
-						onChange={pick}
-						className="hidden"
+				<Tooltip content={t("change")}>
+					<button
+						type="button"
 						aria-label={t("change")}
-					/>
-					<Button
-						variant="secondary"
-						track="change-photo"
+						data-track="change-photo"
 						disabled={busy}
 						onClick={() => input.current?.click()}
+						className="group relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-default"
 					>
-						{t("change")}
-					</Button>
-					<Remove show={account.hasImage} disabled={busy} onRemove={() => void save(null)} />
-				</div>
+						<Image
+							src={account.imageUrl}
+							alt={t("alt")}
+							width={PHOTO_PX}
+							height={PHOTO_PX}
+							unoptimized
+							className="size-8 object-cover"
+						/>
+						<PhotoOverlay busy={busy} />
+					</button>
+				</Tooltip>
 			</div>
-			<PhotoMessage problem={problem} look={look} />
+			<PhotoError problem={problem} />
 		</div>
+	);
+}
+
+/**
+ * Over the photo: a pencil on a darker photo while hovered or focused, and a spinner while it saves.
+ * White on black whatever the theme, as it sits on a picture, not on one of our surfaces.
+ */
+function PhotoOverlay({ busy }: { busy: boolean }) {
+	if (busy)
+		return (
+			<span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+				<Spinner className="size-4" />
+			</span>
+		);
+	return (
+		<span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+			<Pencil className="size-3.5" aria-hidden />
+		</span>
 	);
 }
 
@@ -136,14 +151,10 @@ function Remove({
 	);
 }
 
-/**
- * What went wrong with the last photo; until then, what the photo takes in the form, and nothing
- * in a row, whose hint says it.
- */
-function PhotoMessage({ problem, look }: { problem: PhotoError | null; look: PhotoLook }) {
+/** What went wrong with the last photo; nothing until then, as the row's hint says what it takes. */
+function PhotoError({ problem }: { problem: PhotoProblem | null }) {
 	const t = useTranslations("profile.photo");
-	if (problem === null && look === "row") return null;
-	if (problem === null) return <p className="text-body-sm text-mute">{t("hint")}</p>;
+	if (problem === null) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">
 			{t(`errors.${problem}`)}
@@ -151,17 +162,13 @@ function PhotoMessage({ problem, look }: { problem: PhotoError | null; look: Pho
 	);
 }
 
-/**
- * The photo's shape while Clerk loads the account: a round photo and a pill button. Their radii
- * override the skeleton's own with `!`, since its classes are joined, not merged.
- */
-function PhotoSkeleton({ look }: { look: PhotoLook }) {
+/** The photo's shape while Clerk loads the account: a round photo. */
+function PhotoSkeleton() {
 	const t = useTranslations("profile.photo");
 	return (
-		<div role="status" className="flex items-center gap-3">
+		<div role="status">
 			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className={`${PHOTO_SIZES[look].className} rounded-full`} />
-			<Skeleton className="h-7 w-28 rounded-pill" />
+			<Skeleton className="size-8 rounded-full" />
 		</div>
 	);
 }

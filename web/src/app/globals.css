@@ -56,6 +56,10 @@
 	--select: light-dark(#ffffff, lch(13.861% 1.139 272));
 	--select-ring: light-dark(lch(0% 0 0 / 0.09), lch(100% 0 0 / 0.137));
 	--select-ring-hover: light-dark(lch(0% 0 0 / 0.15), lch(100% 0 0 / 0.229));
+	/* A text input's edge, as Linear's (DESIGN.md §2 "input"; §7, Text input): lch(86.5 0 282) in
+	   light, lch(30.833 1.93 272) in dark, drawn 0.5px around the raised surface it shares with a
+	   card, so the input reads by its line, not by a fill. */
+	--input-edge: light-dark(lch(86.5% 0 282), lch(30.833% 1.93 272));
 	/* A secondary button's fill, as Linear's (DESIGN.md §2, Surfaces "control"; §7, Buttons):
 	   near-white in light, lch(10.149 0.689 272) in dark, a step above a card's 9.232; edged by
 	   the select's 0.5px ring, never a solid border. */
@@ -171,6 +175,7 @@
 	--color-select: var(--select);
 	--color-control: var(--control);
 	--color-raised: var(--raised);
+	--color-input-edge: var(--input-edge);
 	--color-modal-edge: var(--modal-edge);
 	--color-scrim: var(--scrim);
 	--color-chip: var(--chip);

@@ -7,7 +7,7 @@ const NAMES = Object.keys(ROUTES).filter((name): name is RouteName => name in RO
  *   /                 → /
  *   /r/jobs/8f3k2     → /r/jobs/:id
  *   /sign-in/factor-one (no route of ours) → itself
- * Static routes come before /:code in ROUTES, so /onboarding is never taken for a job's code.
+ * Static routes come before /:code in ROUTES, so /blog is never taken for a job's code.
  */
 export function pageOf(path: string): string {
 	const name = NAMES.find((route) => matchRoute(route, path));

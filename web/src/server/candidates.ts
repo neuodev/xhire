@@ -6,7 +6,6 @@ import {
 	orNull,
 	route,
 	type SkillId,
-	safe,
 	type UserId,
 } from "@xhire/common";
 import {
@@ -19,31 +18,38 @@ import {
 	models,
 } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
-import { requireCandidate, requireCandidateAccount } from "@/auth/candidate";
+import { readCandidateAccount, requireCandidate, requireCandidateAccount } from "@/auth/candidate";
 import { saveName } from "@/auth/identity";
 import {
+	AboutStepSchema,
+	type AboutStepValues,
+	ExperienceStepSchema,
+	type ExperienceStepValues,
 	FIELD_SCHEMAS,
+	LinksStepSchema,
+	type LinksStepValues,
 	type ProfileError,
 	type ProfileErrors,
 	ProfileSchema,
 	type ProfileValues,
-	toYears,
+	readYears,
 } from "@/components/candidates/schema";
 import { toLocale } from "@/i18n/config";
 import { checkCv, storeCv } from "@/server/uploads";
 
 /**
  * The candidate's server actions. Every export of a "use server" file is a public endpoint the
- * browser can call, so each re-checks the candidate, and nothing else is exported from here.
+ * browser can call, so each re-checks the candidate, and nothing else is exported from here. The two
+ * searches behind the jobs' filters are open to signed-out visitors too, as the jobs are: they read
+ * only our own lists of places and skills.
  */
 
 /** The places matching what the candidate typed, best first: our list of Egypt's places. */
 export async function searchPlaces(query: string): Promise<ChosenLocation[]> {
-	await requireCandidateAccount();
+	await readCandidateAccount();
 	const places = await models.locations.search(null, z.string().max(200).parse(query));
 	return places.map(chosenLocation);
 }
@@ -53,47 +59,66 @@ export async function searchPlaces(query: string): Promise<ChosenLocation[]> {
  * typed, the skills open jobs ask for most.
  */
 export async function searchCandidateSkills(query: string): Promise<ChosenSkill[]> {
-	await requireCandidateAccount();
+	await readCandidateAccount();
 	const skills = await models.skills.search(null, z.string().max(200).parse(query));
 	return skills.map(chosenSkill);
 }
 
-/** What the onboarding form sends: its values as JSON, the CV, and the job to return to. */
-const OnboardingSchema = z.strictObject({
-	values: z.string(),
-	cv: z.instanceof(File),
-	job: z.string(),
-});
-
 /**
- * Saves a new candidate's profile, the language they use and their first CV, then takes them back
- * to the job they came from (or to the jobs to browse). Returns what is wrong when the form does
- * not check out.
+ * Onboarding's first step: their name to their Clerk account, then their phone, where they live and
+ * the language they use to ours, which makes their row. Sent again after going back, it changes only
+ * those. Returns what is wrong; nothing once it is saved.
  */
-export async function onboard(data: FormData): Promise<ProfileErrors> {
+export async function saveAboutStep(form: AboutStepValues): Promise<ProfileErrors> {
 	const { userId } = await requireCandidateAccount();
-	const submission = OnboardingSchema.parse(Object.fromEntries(data));
-	const json = safe(() => JSON.parse(submission.values));
-	if (json.errored()) throw new Error("The onboarding form sent values that are not JSON");
-	const values = parseProfile(json.unwrap());
-
+	const values = AboutStepSchema.parse(form);
 	const locationId = await resolvePlace(values.location);
 	if (locationId === null) return { location: "place" };
+	await saveName(userId, { firstName: values.firstName, lastName: values.lastName });
+	await models.candidates.patch(userId, { phone: values.phone, locationId });
+	await models.candidates.setLocale(userId, toLocale(await getLocale()));
+	return {};
+}
+
+/** Onboarding's second step: their years of experience and their skills. */
+export async function saveExperienceStep(form: ExperienceStepValues): Promise<ProfileErrors> {
+	const { userId } = await requireCandidateAccount();
+	const values = ExperienceStepSchema.parse(form);
 	const skillIds = await resolveSkills(values.skills);
 	if (skillIds === null) return { skills: "skill" };
-	const problem = await checkCv(submission.cv);
-	if (problem !== null) return { cv: problem };
-	// Only once every check passed: a failed onboarding leaves the Clerk account as it was.
-	await saveName(userId, { firstName: values.firstName, lastName: values.lastName });
+	await models.candidates.patch(userId, { experienceYears: readYears(values.experience) });
+	await models.candidates.setSkills(userId, skillIds);
+	return {};
+}
 
-	// Onboarding again with a CV they already have adds no copy, and is no error.
-	const profile = toProfile(values, locationId);
-	const locale = toLocale(await getLocale());
-	await storeCv(userId, submission.cv, async (cv) => {
-		const saved = await models.candidates.onboard({ userId, profile, locale, skillIds, cv });
-		return saved.cv;
+/** Onboarding's third step: their work online. */
+export async function saveLinksStep(form: LinksStepValues): Promise<ProfileErrors> {
+	const { userId } = await requireCandidateAccount();
+	const values = LinksStepSchema.parse(form);
+	await models.candidates.patch(userId, {
+		github: values.github,
+		linkedin: values.linkedin,
+		portfolio: orNull(values.portfolio),
 	});
-	redirect(await nextPage(submission.job));
+	return {};
+}
+
+/** What onboarding's last step sends: the CV, and the job to return to. */
+const CvStepSchema = z.strictObject({ cv: z.instanceof(File), job: z.string() });
+
+/**
+ * Onboarding's last step: their first CV, which finishes it. Returns what is wrong with the file, or
+ * where they go next: the job they came from, or the jobs to browse.
+ */
+export async function saveCvStep(
+	data: FormData,
+): Promise<{ problem: ProfileError } | { destination: string }> {
+	const { userId } = await requireCandidateAccount();
+	const submission = CvStepSchema.parse(Object.fromEntries(data));
+	const problem = await checkCv(submission.cv);
+	if (problem !== null) return { problem };
+	await storeCv(userId, submission.cv, ({ key, ...file }) => models.cvs.add({ userId, key, file }));
+	return { destination: await findNextPage(submission.job) };
 }
 
 /**
@@ -109,6 +134,7 @@ export async function saveProfileField(
 	return saveField(userId, ProfileSchema.keyof().parse(field), value);
 }
 
+/** Checks one field's value by its part of ProfileSchema, and saves it where SAVERS says. */
 function saveField<K extends ProfileField>(userId: UserId, field: K, value: unknown) {
 	const parsed = FIELD_SCHEMAS[field].safeParse(value);
 	if (!parsed.success) throw new Error(`The profile page sent a ${field} it should have rejected`);
@@ -126,16 +152,17 @@ const SAVERS: {
 } = {
 	firstName: (userId, firstName) => saveName(userId, { firstName }),
 	lastName: (userId, lastName) => saveName(userId, { lastName }),
-	phone: (userId, phone) => patch(userId, { phone }),
+	phone: (userId, phone) => patchProfile(userId, { phone }),
 	location: async (userId, location) => {
 		const locationId = await resolvePlace(location);
 		if (locationId === null) return "place";
-		return patch(userId, { locationId });
+		return patchProfile(userId, { locationId });
 	},
-	github: (userId, github) => patch(userId, { github: orNull(github) }),
-	linkedin: (userId, linkedin) => patch(userId, { linkedin: orNull(linkedin) }),
-	portfolio: (userId, portfolio) => patch(userId, { portfolio: orNull(portfolio) }),
-	experience: (userId, experience) => patch(userId, { experienceYears: toYears(experience) }),
+	github: (userId, github) => patchProfile(userId, { github }),
+	linkedin: (userId, linkedin) => patchProfile(userId, { linkedin }),
+	portfolio: (userId, portfolio) => patchProfile(userId, { portfolio: orNull(portfolio) }),
+	experience: (userId, experience) =>
+		patchProfile(userId, { experienceYears: readYears(experience) }),
 	skills: async (userId, entries) => {
 		const skillIds = await resolveSkills(entries);
 		if (skillIds === null) return "skill";
@@ -145,7 +172,7 @@ const SAVERS: {
 };
 
 /** Saves part of the profile to our database. */
-async function patch(userId: UserId, profile: Partial<CandidateProfile>): Promise<null> {
+async function patchProfile(userId: UserId, profile: Partial<CandidateProfile>): Promise<null> {
 	await models.candidates.patch(userId, profile);
 	return null;
 }
@@ -179,25 +206,6 @@ export async function removeCv(id: string): Promise<void> {
 	revalidatePath(route("cProfile"));
 }
 
-/** The profile's values as the form sent them, which the form checks before sending. */
-function parseProfile(form: unknown): ProfileValues {
-	const parsed = ProfileSchema.safeParse(form);
-	if (!parsed.success) throw new Error("The profile form sent values it should have rejected");
-	return parsed.data;
-}
-
-/** What of the profile goes to our database: all but the name, which goes to Clerk. */
-function toProfile(values: ProfileValues, locationId: LocationId): CandidateProfile {
-	return {
-		phone: values.phone,
-		locationId,
-		github: orNull(values.github),
-		linkedin: orNull(values.linkedin),
-		portfolio: orNull(values.portfolio),
-		experienceYears: toYears(values.experience),
-	};
-}
-
 /**
  * The listed place the address field names: the one picked from its suggestions, else the one
  * with exactly the typed name. Null when neither is one of ours: a candidate cannot add places.
@@ -208,6 +216,7 @@ async function resolvePlace(location: ProfileValues["location"]): Promise<Locati
 	return place.id;
 }
 
+/** The place the field names: picked by its id, or typed by its exact name. */
 function findPlace(location: ProfileValues["location"]) {
 	if (location.picked !== null) return models.locations.get(null, location.picked.id);
 	return models.locations.find(null, location.text);
@@ -225,6 +234,7 @@ async function resolveSkills(entries: ProfileValues["skills"]): Promise<SkillId[
 	return ids.filter((id) => id !== null);
 }
 
+/** One entry's skill id: a picked one's own, or the skill typed text names; null for none. */
 async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<SkillId | null> {
 	if (!("typed" in entry)) return entry.id;
 	const skill = await models.skills.find(null, entry.typed);
@@ -236,7 +246,7 @@ async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<Ski
  * The job the candidate was applying to when they signed up, if it is still published; else
  * the jobs to browse.
  */
-async function nextPage(code: string): Promise<string> {
+async function findNextPage(code: string): Promise<string> {
 	if (!JOB_CODE.test(code)) return route("cJobs");
 	const job = await models.jobs.getPublished(code);
 	if (job === null) return route("cJobs");

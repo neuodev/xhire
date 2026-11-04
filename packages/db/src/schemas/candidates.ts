@@ -14,7 +14,7 @@ export const LINKEDIN_USERNAME = /^[\p{L}\p{N}-]{3,100}$/u;
  * A phone number as people type it, in E.164: spaces, dashes, dots and brackets go, a leading
  * 00 becomes +, and an Egyptian mobile written locally (01001234567) gets Egypt's +20.
  */
-export function toPhone(typed: string): string {
+export function normalizePhone(typed: string): string {
 	const compact = typed.replace(/[\s\-.()]/g, "");
 	if (compact.startsWith("00")) return `+${compact.slice(2)}`;
 	if (/^01\d{9}$/.test(compact)) return `+20${compact.slice(1)}`;
@@ -30,19 +30,19 @@ export const DOMAIN = /^([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,}$/i;
  * (even a mistyped one, "htttps://") stays as typed, for the URL check to judge: prefixing it
  * would turn the typo into a host.
  */
-export function toUrl(typed: string): string {
+export function normalizeUrl(typed: string): string {
 	const trimmed = typed.trim();
 	if (trimmed === "" || /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) return trimmed;
 	return `https://${trimmed}`;
 }
 
 /** An https URL on a real domain, as a portfolio link. */
-export function httpsUrl(params?: { message: string }) {
+export function buildHttpsUrlSchema(params?: { message: string }) {
 	return z.url({ protocol: /^https$/, hostname: DOMAIN, ...params }).max(500);
 }
 
 /** A GitHub username as people give it: the name, @name, or their profile's URL. */
-export function toGithubUsername(typed: string): string {
+export function normalizeGithubUsername(typed: string): string {
 	return typed
 		.trim()
 		.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "")
@@ -54,7 +54,7 @@ export function toGithubUsername(typed: string): string {
  * A LinkedIn username as people give it: the name, or their profile's URL on any of LinkedIn's
  * country subdomains (eg.linkedin.com/in/sara-ali/?originalSubdomain=eg gives sara-ali).
  */
-export function toLinkedinUsername(typed: string): string {
+export function normalizeLinkedinUsername(typed: string): string {
 	const name = typed
 		.trim()
 		.replace(/^(https?:\/\/)?([a-z]{2,3}\.)?linkedin\.com\/in\//i, "")
@@ -82,9 +82,10 @@ export const CandidateProfileSchema = z.strictObject({
 	 */
 	phone: z.string().regex(PHONE).nullable(),
 	locationId: LocationIdSchema,
+	/** Their GitHub username. Required to finish onboarding (OnboardedCandidateSchema). */
 	github: z.string().regex(GITHUB_USERNAME).nullable(),
 	linkedin: z.string().regex(LINKEDIN_USERNAME).nullable(),
-	portfolio: httpsUrl().nullable(),
+	portfolio: buildHttpsUrlSchema().nullable(),
 	/**
 	 * Whole years, 0 for someone starting out. Null only for a candidate who onboarded before we
 	 * asked, until they next save their profile.
@@ -104,3 +105,19 @@ export const CandidateSchema = z.strictObject({
 });
 
 export type Candidate = z.infer<typeof CandidateSchema>;
+
+/**
+ * A candidate who finished onboarding: what its steps require is there, so nothing reading one has to
+ * handle it missing. The row's own columns stay nullable, as the steps fill them one at a time and
+ * candidates from before they were required may lack them:
+ *   { phone: "+20…", github: "ahmed", linkedin: "ahmed", experienceYears: 4 }  → onboarded
+ *   { phone: "+20…", github: "ahmed", linkedin: null, experienceYears: 4 }     → not yet
+ */
+export const OnboardedCandidateSchema = CandidateSchema.extend({
+	phone: CandidateProfileSchema.shape.phone.unwrap(),
+	github: CandidateProfileSchema.shape.github.unwrap(),
+	linkedin: CandidateProfileSchema.shape.linkedin.unwrap(),
+	experienceYears: CandidateProfileSchema.shape.experienceYears.unwrap(),
+});
+
+export type OnboardedCandidate = z.infer<typeof OnboardedCandidateSchema>;

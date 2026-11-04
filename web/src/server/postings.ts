@@ -33,8 +33,8 @@ export async function findPosting(code: string): Promise<Posting> {
 /**
  * Where a visitor is on the way to an application:
  *   - "signUp": signed out; they create a candidate account, and come back to the job after;
- *   - "onboard": a candidate without a profile yet; they make it, and come back after;
- *   - "apply": a candidate with a profile; they pick the CV to send, from their list;
+ *   - "onboard": a candidate who has not finished onboarding; they do, and come back after;
+ *   - "apply": a candidate who has; they pick the CV to send, from their list;
  *   - "applied": they applied; when, and the link to where their application stands.
  */
 export type Step =
@@ -47,25 +47,30 @@ export type Step =
  * shows on it: a candidate who applied still follows their application there. Null for a closed
  * job they did not apply to.
  */
-export async function candidateStep(userId: UserId, posting: Posting): Promise<Step | null> {
-	if ((await models.candidates.get(userId)) === null) {
+export async function determineCandidateStep(
+	userId: UserId,
+	posting: Posting,
+): Promise<Step | null> {
+	const profile = await models.candidates.getOnboarded(userId);
+	if (profile === null) {
 		const href = route("cOnboarding", {}, { query: { job: posting.code } });
-		return whileOpen(posting, { name: "onboard", href });
+		return offerWhileOpen(posting, { name: "onboard", href });
 	}
 	const application = await models.applications.get(userId, posting.id);
 	if (application !== null) {
 		return { name: "applied", id: application.id, appliedAt: application.createdAt };
 	}
-	return whileOpen(posting, { name: "apply", cvs: await models.cvs.list(userId) });
+	return offerWhileOpen(posting, { name: "apply", cvs: await models.cvs.list(userId) });
 }
 
 /** A signed-out visitor's step: their account to create, while the job takes applications. */
-export function signUpStep(posting: Posting): Step | null {
-	return whileOpen(posting, { name: "signUp", href: route("join", { code: posting.code }) });
+export function determineSignUpStep(posting: Posting): Step | null {
+	const href = route("cSignUp", {}, { query: { job: posting.code } });
+	return offerWhileOpen(posting, { name: "signUp", href });
 }
 
 /** The step, while the job takes applications; none once it is closed. */
-function whileOpen(posting: Posting, step: Step): Step | null {
+function offerWhileOpen(posting: Posting, step: Step): Step | null {
 	if (!posting.open) return null;
 	return step;
 }

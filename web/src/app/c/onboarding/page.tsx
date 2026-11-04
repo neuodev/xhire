@@ -1,20 +1,27 @@
-import { route } from "@xhire/common";
+import { route, type UserId } from "@xhire/common";
 import { JOB_CODE } from "@xhire/db/schemas";
-import { models } from "@xhire/db/worker";
+import { chosenLocation, models } from "@xhire/db/worker";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
 import { requireCandidateAccount } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
 import { OnboardingForm } from "@/components/candidates/onboarding";
-import { toNewProfileForm } from "@/components/candidates/schema";
+import {
+	buildNewProfileForm,
+	buildProfileForm,
+	findOnboardingStep,
+	type ProfileForm,
+} from "@/components/candidates/schema";
 import { Logo } from "@/components/logo";
+import { toLocale } from "@/i18n/config";
 
 /**
  * Where a new candidate lands right after signing up: their profile and first CV, before any
- * application. ?job=<code> is the job they signed up from, which they return to once it is
- * saved. A candidate who already has a profile goes straight on.
+ * application, a step at a time, each saved as it is sent. They carry on from the first step not
+ * saved yet, so a refresh or a return loses nothing. ?job=<code> is the job they signed up from,
+ * which they return to at the end. A candidate who already finished goes straight on.
  */
 export default async function CandidateOnboardingPage({
 	searchParams,
@@ -22,32 +29,55 @@ export default async function CandidateOnboardingPage({
 	searchParams: Promise<{ job?: string | string[] }>;
 }) {
 	const { userId } = await requireCandidateAccount();
-	const job = jobCode((await searchParams).job);
-	if ((await models.candidates.get(userId)) !== null) redirect(returnTo(job));
-	const t = await getTranslations("candidateOnboarding");
-	const defaults = toNewProfileForm(await readIdentity(userId));
+	const job = readJobCode((await searchParams).job);
+	const onboarded = await models.candidates.getOnboarded(userId);
+	if (onboarded !== null) redirect(findDestination(job));
+	const [candidate, skills] = await Promise.all([
+		models.candidates.get(userId),
+		models.candidates.skills(userId),
+	]);
 
 	return (
-		<main className="flex min-h-dvh flex-col items-center gap-8 px-6 py-12">
+		<main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-panel py-12">
 			<Link href={route("home")} data-track="home">
-				<Logo className="text-2xl" />
+				<Logo className="text-lg" />
 			</Link>
-			<header className="flex max-w-2xl flex-col gap-2 text-center">
-				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-				<p className="text-body-md text-body">{t("description")}</p>
-			</header>
-			<OnboardingForm job={job} defaults={defaults} />
+			<OnboardingForm
+				job={job}
+				defaults={await readDefaults(userId)}
+				start={findOnboardingStep({ candidate, skills })}
+			/>
 		</main>
 	);
 }
 
+/** What the steps start from: what is saved so far, or what their Clerk account holds. */
+async function readDefaults(userId: UserId): Promise<ProfileForm> {
+	const [identity, candidate, skills] = await Promise.all([
+		readIdentity(userId),
+		models.candidates.get(userId),
+		models.candidates.skills(userId),
+	]);
+	if (candidate === null) return buildNewProfileForm(identity);
+	const place = await models.locations.get(null, candidate.locationId);
+	if (place === null) throw new Error(`The place of ${userId} is not on our list`);
+	return buildProfileForm({
+		identity,
+		candidate,
+		place: chosenLocation(place),
+		skills,
+		locale: toLocale(await getLocale()),
+	});
+}
+
 /** The job code in the query, when it is one; empty otherwise. */
-function jobCode(value: string | string[] | undefined): string {
+function readJobCode(value: string | string[] | undefined): string {
 	if (typeof value !== "string" || !JOB_CODE.test(value)) return "";
 	return value;
 }
 
-function returnTo(job: string): string {
+/** Where a candidate who finished goes: the job they came from, or the jobs. */
+function findDestination(job: string): string {
 	if (job === "") return route("cJobs");
 	return route("cJob", { code: job });
 }

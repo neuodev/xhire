@@ -31,13 +31,13 @@ export default async function OnboardingPage() {
 	const t = await getTranslations("onboarding");
 
 	return (
-		<main className="flex min-h-dvh flex-col items-center gap-8 px-6 py-12">
+		<main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-panel px-6 py-12">
 			<Link href={route("home")} data-track="home">
-				<Logo className="text-2xl" />
+				<Logo className="text-lg" />
 			</Link>
-			<header className="flex max-w-md flex-col gap-2 text-center">
-				<h1 className="text-heading-lg text-ink">{t("title")}</h1>
-				<p className="text-body-md text-body">{t("description")}</p>
+			<header className="flex max-w-md flex-col gap-1 text-center">
+				<h1 className="text-title text-ink">{t("title")}</h1>
+				<p className="text-menu text-body">{t("description")}</p>
 			</header>
 			<Company userId={user} />
 		</main>

@@ -3,9 +3,9 @@ import { JobSkeleton } from "@/components/jobs/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
 /**
- * A job's public page while it loads: its navbar (the job's title, not known yet, and the button
- * a signed-out visitor creates their account with, as most who open the link are), then the
- * published job's document.
+ * A job's short link while it loads, on its way to the candidate's side for nearly everyone who
+ * opens it: its navbar (the job's title, not known yet, and its step's button), then the published
+ * job's document.
  */
 export default function Loading() {
 	return (

@@ -2,7 +2,7 @@ import type { Locale, LocationId, SkillId } from "@xhire/common";
 import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { requireCandidate } from "@/auth/candidate";
+import { readCandidate } from "@/auth/candidate";
 import type { Option } from "@/components/common/select";
 import { Navbar } from "@/components/navbar";
 import { Openings } from "@/components/openings/list";
@@ -18,14 +18,15 @@ import { listOpenings } from "@/server/openings";
 /**
  * Every job open to candidates, from every company, latest published first, a page at a time,
  * narrowed by the filters in the URL (see openings/query.ts), as a Linear list under the navbar
- * (Openings). Each leads to its public page, where the candidate applies.
+ * (Openings). Each leads to its page, where the candidate applies. Open to anyone: nothing here is
+ * personal, and a signed-out visitor browses it beside the same sidebar.
  */
 export default async function OpeningsPage({
 	searchParams,
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
-	await requireCandidate();
+	await readCandidate();
 	const t = await getTranslations("openings");
 	const chosen = await nameChosen({
 		params: await searchParams,

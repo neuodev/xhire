@@ -208,6 +208,8 @@
 		"open": "احجز على Cal.com"
 	},
 	"sidebar": {
+		"signUp": "إنشاء حساب",
+		"signIn": "تسجيل الدخول",
 		"navigation": "القائمة الرئيسية",
 		"agent": "ال Agent",
 		"jobs": "الوظائف",
@@ -245,7 +247,8 @@
 	},
 	"applications": {
 		"title": "الطلبات",
-		"empty": "لا توجد طلبات بعد.",
+		"empty": "لا توجد طلبات بعد. عند التقديم على وظيفة، يظهر الطلب هنا لمتابعة المرحلة التي وصل إليها.",
+		"signUp": "أنشئ حسابًا لتقدّم على الوظائف وتتابع طلباتك هنا.",
 		"browse": "تصفّح الوظائف",
 		"loading": "جارٍ تحميل طلباتك"
 	},
@@ -265,7 +268,7 @@
 		},
 		"search": {
 			"label": "ابحث بالاسم",
-			"placeholder": "سارة أحمد"
+			"placeholder": "أحمد علي"
 		},
 		"count": "{count, plural, one {متقدم واحد} two {متقدمان} few {{shown} متقدمين} other {{shown} متقدم}}",
 		"order": {
@@ -283,7 +286,7 @@
 			"applied": "تاريخ التقديم",
 			"email": "البريد",
 			"phone": "الهاتف",
-			"portfolio": "معرض الأعمال",
+			"portfolio": "ال Portfolio",
 			"skills": "المهارات"
 		},
 		"noMatch": "لا أحد من المتقدمين يطابق \"{query}\".",
@@ -481,7 +484,7 @@
 				"cancel": "إلغاء",
 				"address": "الرابط",
 				"authors": "الكتّاب",
-				"authorsPlaceholder": "سارة عادل",
+				"authorsPlaceholder": "عمر عادل",
 				"addAuthors": "إضافة كتّاب",
 				"searchAuthors": "البحث في الفريق",
 				"noAuthors": "لا يوجد أحد في الفريق بهذا الاسم.",
@@ -1308,7 +1311,6 @@
 		}
 	},
 	"skills": {
-		"remove": "حذف {skill}",
 		"add": "إضافة مهارات",
 		"search": "البحث في المهارات",
 		"create": "إضافة \"{skill}\""
@@ -1450,12 +1452,34 @@
 		}
 	},
 	"candidateOnboarding": {
-		"title": "إنشاء ملفي",
-		"description": "التعريف مرة واحدة، ونرفق الملف مع كل تقديم على وظيفة.",
+		"steps": {
+			"about": {
+				"title": "عنّي",
+				"description": "تظهر هذه البيانات للشركة مع كل تقديم."
+			},
+			"experience": {
+				"title": "خبرتي",
+				"description": "على أساسها نرشّح لك الوظائف المناسبة."
+			},
+			"links": {
+				"title": "أعمالي",
+				"description": "نراجع حساباتك عند التقديم."
+			},
+			"cv": {
+				"title": "السيرة الذاتية",
+				"description": "ترفق مع طلباتك، ويمكن تغييرها لاحقًا."
+			}
+		},
+		"progress": "الخطوة {current} من {total}",
+		"failed": "لم نتمكن من الحفظ. تأكد من الاتصال وجرّب مرة ثانية.",
+		"next": "متابعة",
+		"back": "رجوع",
 		"submit": "حفظ ومتابعة"
 	},
 	"profile": {
 		"title": "الملف الشخصي",
+		"optional": "اختياري",
+		"signUp": "أنشئ حسابًا لتجهّز ملفك وتضيف سيرتك الذاتية.",
 		"loading": "جارٍ تحميل ملفك الشخصي",
 		"about": "عنّي",
 		"experience": "خبرتي",
@@ -1486,27 +1510,25 @@
 			"location": "المدينة",
 			"github": "GitHub",
 			"linkedin": "LinkedIn",
-			"portfolio": "معرض الأعمال",
+			"portfolio": "ال Portfolio",
 			"experience": "سنوات الخبرة",
 			"skills": "المهارات",
 			"cv": "السيرة الذاتية"
 		},
 		"placeholders": {
-			"firstName": "سارة",
+			"firstName": "أحمد",
 			"lastName": "علي",
 			"phone": "010 0123 4567",
 			"location": "مدينة نصر، القاهرة",
-			"github": "sara-ali",
-			"linkedin": "sara-ali",
-			"portfolio": "https://behance.net/sara-ali",
+			"github": "ahmed-ali",
+			"linkedin": "ahmed-ali",
+			"portfolio": "https://ahmedali.com",
 			"experience": "4",
 			"skills": "React"
 		},
 		"hints": {
-			"github": "اسم المستخدم أو رابط الملف.",
-			"linkedin": "اسم المستخدم أو رابط الملف.",
 			"experience": "عدد السنوات الكاملة في المجال، و0 في بداية الطريق.",
-			"skills": "اختر من الاقتراحات، الأقوى أولًا. على أساسها نرشّح الوظائف المناسبة.",
+			"skills": "الأقوى أولًا.",
 			"cv": "ملف PDF حتى 5 ميجابايت."
 		},
 		"errors": {

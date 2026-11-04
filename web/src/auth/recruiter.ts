@@ -47,5 +47,5 @@ export async function firstOrganization(userId: UserId): Promise<OrgId | null> {
 /** Where a signed-in user without an active organization belongs. */
 async function withoutOrganization(): Promise<string> {
 	if (await isCandidate()) return route("cJobs");
-	return route("onboarding");
+	return route("rOnboarding");
 }
