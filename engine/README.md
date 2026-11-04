@@ -1,9 +1,11 @@
 # engine
 
-Xhire's backend: every workflow and activity, run by a Temporal worker in TypeScript.
+Xhire's backend: every workflow and activity, run by two Temporal workers in TypeScript.
 
 ```
-src/worker.ts          connects to Temporal and runs the worker (Worker Versioning, PINNED)
+src/worker.ts          the engine worker: every workflow, and every activity but the media ones
+src/media.ts           the media worker: the activities that render video, on a larger container
+src/runner.ts          connects to Temporal and runs a worker (Worker Versioning, PINNED)
 src/config.ts          the few environment settings: address, API key, TLS
 src/version.ts         the build ID, from build.json
 src/workflows/         deterministic orchestration (no I/O), bundled by webpack
@@ -15,8 +17,9 @@ build.json             the build ID (`latest`) and the history of releases
 Dockerfile             node:24-slim image for Cloudflare Containers, built from the repo root
 ```
 
-The namespace (`default`) and task queue (`main`) are fixed in `@xhire/common`, shared with
-web, which starts workflows; the deployment name (`engine`) is fixed in `src/version.ts`.
+The namespace (`default`) and task queues (`main`, `media`) are fixed in `@xhire/workflows`, shared
+with web, which starts workflows; the deployment names (`engine`, `media`) are fixed in
+`src/version.ts`.
 
 ## Run locally
 
@@ -24,13 +27,13 @@ web, which starts workflows; the deployment name (`engine`) is fixed in `src/ver
 stack and fill `.env` ([SETUP.md](../SETUP.md); `./start.sh` does both), then:
 
 ```sh
-pnpm engine dev            # tsx watch, restarts on change
+pnpm engine dev            # both workers on tsx watch, restarting on change
 pnpm engine dev:promote    # once per new build ID
 ```
 
-The engine uses Worker Versioning, so Temporal dispatches to it only once its build is the
+The engine uses Worker Versioning, so Temporal dispatches to a worker only once its build is its
 deployment's current version, and the version exists only after the worker has polled.
-`dev:promote` waits for that and promotes it; in production the Worker Controller does.
+`dev:promote` waits for both and promotes them; in production the Worker Controller does.
 
 Smoke test:
 

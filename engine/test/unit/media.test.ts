@@ -1,0 +1,31 @@
+import { stubWorkerEnv, Worker } from "@test/worker";
+import { describe, expect, it, vi } from "vitest";
+
+import { BUILD_ID } from "@/version";
+
+vi.mock("@temporalio/worker", () => import("@test/worker"));
+vi.mock("ioredis", () => import("@test/worker"));
+
+describe("the media worker", () => {
+	it("polls the media queue for the video activities, one at a time", async () => {
+		stubWorkerEnv();
+
+		await import("@/media");
+
+		expect(Worker.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				taskQueue: "media",
+				maxConcurrentActivityTaskExecutions: 1,
+				activities: expect.objectContaining({
+					planVideo: expect.any(Function),
+					renderSegment: expect.any(Function),
+					renderAudio: expect.any(Function),
+					composeVideo: expect.any(Function),
+				}),
+				workerDeploymentOptions: expect.objectContaining({
+					version: { deploymentName: "media", buildId: BUILD_ID },
+				}),
+			}),
+		);
+	});
+});

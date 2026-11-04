@@ -6,6 +6,7 @@
 		"build": "tsc && tsc-alias && tsx scripts/bundle.ts",
 		"clean": "rm -rf dist coverage .turbo",
 		"dev": "tsx watch src/worker.ts",
+		"dev:media": "tsx watch src/media.ts",
 		"dev:promote": "tsx scripts/promote.ts",
 		"evaluate": "tsx scripts/evaluate.ts",
 		"dev:plan": "tsx scripts/plan.ts",

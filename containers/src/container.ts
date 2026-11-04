@@ -2,6 +2,7 @@ import { Container } from "@cloudflare/containers";
 
 import type { Env } from "@/types";
 
+/** A container of the engine's image, running one of its Temporal workers. */
 export class EngineContainer extends Container<Env> {
 	/**
 	 * The engine long-polls Temporal instead of serving HTTP, so nothing ever sends it a
@@ -20,6 +21,7 @@ export class EngineContainer extends Container<Env> {
 	 * build ID is baked into its image (engine/build.json), which this class pins.
 	 */
 	async startEngine(): Promise<void> {
+		/** A container already up has nothing to start. */
 		const { status } = await this.getState();
 		if (status === "running" || status === "healthy") {
 			return;
@@ -54,6 +56,7 @@ export class EngineContainer extends Container<Env> {
 		});
 	}
 
+	/** Logs a container that would not start, and passes the error on. */
 	override onError(error: unknown): unknown {
 		console.error("container failed to start", error);
 		return error;
@@ -79,3 +82,9 @@ export function redisUrl({
  * wrangler.jsonc. Retire a class only once its Pinned workflows have drained.
  */
 export class EngineV1 extends EngineContainer {}
+
+/** The same image as EngineV1, running the media worker instead of the image's own command. */
+export class MediaV1 extends EngineContainer {
+	/** The command the container runs, from the image's working directory, engine/. */
+	entrypoint = ["node", "dist/media.js"];
+}
