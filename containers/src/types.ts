@@ -1,47 +1,43 @@
+/** What this Worker is given, and the bodies its routes take. */
 import { z } from "zod";
 
 import type { EngineContainer } from "@/container";
 import type { EgressContainer } from "@/egress";
 
+/** This Worker's settings, its secrets (set with `wrangler secret put`) and its containers' bindings. */
 export interface Env {
-	/**
-	 * Shared secret Temporal's Worker Controller (its cloudflare-container compute provider)
-	 * presents. Set with `wrangler secret put`.
-	 */
+	/** What Temporal's Worker Controller (its cloudflare-container compute provider) presents. */
 	WORKER_CONTROLLER_TOKEN: string;
 
+	/** Temporal's gRPC API, which the engine's workers poll. */
 	TEMPORAL_ADDRESS: string;
 	/** Temporal's HTTP API, for the job workflow starting its applications'. */
 	TEMPORAL_HTTP_URL: string;
-	/**
-	 * JWT the engine presents to Temporal (scripts/src/temporal-token.ts). Set with
-	 * `wrangler secret put`.
-	 */
+	/** The JWT the engine presents to Temporal (scripts/src/temporal-token.ts). */
 	TEMPORAL_API_KEY: string;
 
-	/**
-	 * What the engine's activities reach (engine/src/config.ts), passed on as they are: D1, R2
-	 * and Workers AI on this account, Apify, GitHub, and Claude (through the Batch API, as
-	 * ANTHROPIC_MODE is left unset). The tokens are set with `wrangler secret put`. Its payload
-	 * codec shares Egress's R2 S3 credentials and Redis, below.
-	 */
+	/** The account of D1, R2 and Workers AI, passed on to the engine (engine/src/config.ts). */
 	CLOUDFLARE_ACCOUNT_ID: string;
+	/** The D1 database the engine queries. */
 	D1_DATABASE_ID: string;
+	/** The bucket the engine reads and writes, its payload codec's included. */
 	R2_BUCKET: string;
+	/** The engine's token for Cloudflare's REST API. */
 	CLOUDFLARE_API_TOKEN: string;
+	/** The engine's token for Apify. */
 	APIFY_TOKEN: string;
+	/** The engine's token for GitHub. */
 	GITHUB_TOKEN: string;
+	/** The engine's key for Claude, reached through the Batch API, as ANTHROPIC_MODE is left unset. */
 	ANTHROPIC_API_KEY: string;
 
-	/**
-	 * What the agent reaches (engine/src/config.ts): the web app's origin, for its jobs' links;
-	 * Clerk, for applicants' names (the secret key, web's); and web's live stream of the agent's
-	 * sessions, with the secret web shares with the engine. The secrets are set with
-	 * `wrangler secret put`.
-	 */
+	/** The web app's origin, which the agent links its jobs on. */
 	APP_URL: string;
+	/** Clerk's secret key, web's, for applicants' names. */
 	CLERK_SECRET_KEY: string;
+	/** Web's live stream of the agent's sessions. */
 	STREAM_URL: string;
+	/** The secret web shares with the engine, to publish to that stream. */
 	STREAM_SECRET: string;
 
 	/**
@@ -50,28 +46,29 @@ export interface Env {
 	 * and in the containerBindings map.
 	 */
 	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
+	/** The media worker's version of the same build. */
+	MEDIA_V1: DurableObjectNamespace<EngineContainer>;
 
-	/**
-	 * Shared secret our LiveKit agent presents to POST /egress, apart from WORKER_CONTROLLER_TOKEN
-	 * so neither caller can act as the other. Set with `wrangler secret put`.
-	 */
+	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;
 
-	/**
-	 * What Egress reaches (src/egress.ts): LiveKit's server and its key pair; the Redis LiveKit
-	 * hands recordings over (host:port), behind TLS when REDIS_TLS is "true", as on the VPS; and
-	 * the S3 API of the bucket, R2's in production and r2dev's locally, with a key pair (an R2 API
-	 * token with Object Read & Write on R2_BUCKET). On production the keys, the secret and the
-	 * password are set with `wrangler secret put`; locally they come from .dev.vars.
-	 */
+	/** LiveKit's server, which Egress records (src/egress.ts). */
 	LIVEKIT_URL: string;
+	/** LiveKit's key. */
 	LIVEKIT_API_KEY: string;
+	/** LiveKit's secret. */
 	LIVEKIT_API_SECRET: string;
+	/** The Redis LiveKit hands recordings over, host:port. */
 	REDIS_ADDRESS: string;
+	/** That Redis's password. */
 	REDIS_PASSWORD: string;
+	/** "true" when that Redis is behind TLS, as on the VPS. */
 	REDIS_TLS: string;
+	/** The bucket's S3 API: R2's in production, r2dev's locally. */
 	R2_S3_ENDPOINT: string;
+	/** An R2 API token's key, with Object Read & Write on R2_BUCKET. */
 	R2_ACCESS_KEY_ID: string;
+	/** That token's secret. */
 	R2_SECRET_ACCESS_KEY: string;
 
 	/** One Egress container per interview, named by its LiveKit room. */
@@ -93,14 +90,18 @@ export const wakeEgressSchema = z.strictObject({ room: z.string().min(1) });
  */
 export const invokeRequestSchema = z
 	.object({
+		/** The Temporal namespace. */
 		namespace: z.string().min(1),
+		/** The Worker Deployment: engine or media. */
 		deployment: z.string().min(1),
+		/** The build: v1. */
 		build_id: z.string().min(1),
 		/**
 		 * Durable Objects are singletons per ID, so the pool is the only source of
 		 * horizontal scale. The provider clamps this too, but never trust the wire.
 		 */
 		pool_size: z.int().min(1).max(64).default(1),
+		/** Whether to only check that the class exists, starting nothing. */
 		validate: z.boolean().default(false),
 	})
 	.transform(({ build_id, pool_size, ...rest }) => ({
@@ -109,4 +110,5 @@ export const invokeRequestSchema = z
 		poolSize: pool_size,
 	}));
 
+/** See invokeRequestSchema. */
 export type InvokeRequest = z.infer<typeof invokeRequestSchema>;

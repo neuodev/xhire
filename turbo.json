@@ -29,6 +29,16 @@
 			"cache": false,
 			"persistent": true
 		},
+		"@xhire/engine#dev": {
+			"dependsOn": ["^build"],
+			"cache": false,
+			"persistent": true,
+			"with": ["@xhire/engine#dev:media"]
+		},
+		"dev:media": {
+			"cache": false,
+			"persistent": true
+		},
 		"preview": {
 			"dependsOn": ["^build"],
 			"cache": false,

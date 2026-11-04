@@ -48,10 +48,10 @@
 	// this Worker. Retire an entry once its pinned workflows have drained.
 	//
 	// Names are derived by this Worker from the invoke request, so they must match. The
-	// WCI's Worker Deployment name is therefore "engine":
-	//   application -> <deployment>-<build>       e.g. engine-v1
-	//   class       -> PascalCase of the same     e.g. EngineV1
-	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1
+	// WCI's Worker Deployment names are therefore "engine" and "media":
+	//   application -> <deployment>-<build>       e.g. engine-v1, media-v1
+	//   class       -> PascalCase of the same     e.g. EngineV1, MediaV1
+	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1, MEDIA_V1
 	//
 	// Images are immutable registry references, never Dockerfile paths: wrangler
 	// rebuilds a Dockerfile from the working tree on every deploy, which would make
@@ -61,10 +61,10 @@
 	// Releasing a new version:
 	//   1. add the build to engine/build.json (`latest`: v2), then
 	//      pnpm engine image:build && pnpm engine image:push
-	//   2. add its container + binding + a NEW migration tag below, and a row in
-	//      containerBindings (src/index.ts) and Env (src/types.ts)
+	//   2. add its containers + bindings + a NEW migration tag below, for both deployments, and
+	//      rows in containerBindings (src/index.ts) and Env (src/types.ts)
 	//   3. wrangler deploy          (rebuilds nothing)
-	//   4. register the Temporal Worker Deployment Version with build ID v2
+	//   4. register both Temporal Worker Deployment Versions with build ID v2
 	//   5. once v1's pinned workflows drain, drop its entries here
 	//
 	// Do not run `wrangler containers images delete` for a build that still has pinned
@@ -78,6 +78,16 @@
 			// reliably in "lite" (256 MiB). Raise it only when an activity measurably needs
 			// more.
 			"instance_type": "basic",
+			"max_instances": 10
+		},
+		// The media worker, from the engine's image: it renders interviews' final videos with
+		// ffmpeg, one activity at a time. "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files
+		// an hour's call downloads. max_instances caps the renders running at once.
+		{
+			"name": "media-v1",
+			"class_name": "MediaV1",
+			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine:v1",
+			"instance_type": "standard-1",
 			"max_instances": 10
 		},
 		// LiveKit Egress, one per interview while it records (src/egress.ts). Its public image
@@ -101,6 +111,10 @@
 				"class_name": "EngineV1"
 			},
 			{
+				"name": "MEDIA_V1",
+				"class_name": "MediaV1"
+			},
+			{
 				"name": "EGRESS",
 				"class_name": "EgressContainer"
 			}
@@ -115,6 +129,10 @@
 		{
 			"tag": "v2",
 			"new_sqlite_classes": ["EgressContainer"]
+		},
+		{
+			"tag": "v3",
+			"new_sqlite_classes": ["MediaV1"]
 		}
 	],
 
@@ -122,7 +140,7 @@
 		// The local stack (`pnpm containers dev`, which `pnpm dev` runs): Egress in local Docker
 		// containers, as production runs it. The engine runs on this machine without this Worker,
 		// and its image sits in Cloudflare's registry, which wrangler would pull on start, so its
-		// class is bound with no container: nothing local invokes it. Containers and Durable Objects
+		// classes are bound with no container: nothing local invokes them. Containers and Durable Objects
 		// are not inherited, so they are restated. Vars are not inherited either: every local value,
 		// plain or secret, comes from .dev.vars (.dev.vars.example, which ./start.sh copies and
 		// keeps filled in), so `vars` is empty to say none comes from here.
@@ -139,6 +157,7 @@
 			"durable_objects": {
 				"bindings": [
 					{ "name": "ENGINE_V1", "class_name": "EngineV1" },
+					{ "name": "MEDIA_V1", "class_name": "MediaV1" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" }
 				]
 			},

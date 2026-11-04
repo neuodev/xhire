@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { EngineContainer } from "@/container";
 import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
-export { EngineContainer, EngineV1 } from "@/container";
+export { EngineContainer, EngineV1, MediaV1 } from "@/container";
 export { EgressContainer } from "@/egress";
 
 /** Our agent's route, to wake an interview's Egress; every other POST is the compute provider's. */
@@ -17,6 +17,7 @@ const EGRESS_PATH = "/egress";
  */
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
 	["ENGINE_V1", (env) => env.ENGINE_V1],
+	["MEDIA_V1", (env) => env.MEDIA_V1],
 ]);
 
 /**
@@ -25,6 +26,7 @@ const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<E
  * other 4xx -> Rejected. Only Throttled and Unavailable are worth the WCI retrying.
  */
 export default {
+	/** Answers the agent's POST /egress, and the compute provider's request for a worker. */
 	async fetch(request: Request, env: Env): Promise<Response> {
 		if (request.method !== "POST") {
 			return new Response("method not allowed", { status: 405 });
@@ -34,9 +36,11 @@ export default {
 			return new Response("forbidden", { status: 403 });
 		}
 
-		// A malformed body becomes null and fails the schema, so both bad JSON and a
-		// bad shape surface through one 400 path. The provider maps every 4xx other
-		// than 401/403/404/429 to FailureRejected, so it never branches on which.
+		/**
+		 * A malformed body becomes null and fails the schema, so both bad JSON and a
+		 * bad shape surface through one 400 path. The provider maps every 4xx other
+		 * than 401/403/404/429 to FailureRejected, so it never branches on which.
+		 */
 		const parsed = invokeRequestSchema.safeParse(await request.json().catch(() => null));
 		if (!parsed.success) {
 			return new Response(describeIssues(parsed.error), { status: 400 });
@@ -44,19 +48,24 @@ export default {
 
 		const { deployment, buildId, poolSize, validate } = parsed.data;
 
-		// A build ID with no container class is a configuration error, not a transient
-		// one: 404 maps to FailureNotFound so the WCI stops retrying it.
+		/**
+		 * A build ID with no container class is a configuration error, not a transient
+		 * one: 404 maps to FailureNotFound so the WCI stops retrying it.
+		 */
 		const binding = resolveBinding(env, deployment, buildId);
 		if (!binding) {
 			return new Response(`no container class for ${deployment}:${buildId}`, { status: 404 });
 		}
 
-		// Validation must not start anything; the provider calls this on every spec
-		// check, including the periodic revalidation.
+		/**
+		 * Validation must not start anything; the provider calls this on every spec
+		 * check, including the periodic revalidation.
+		 */
 		if (validate) {
 			return new Response(null, { status: 204 });
 		}
 
+		/** Starts a container from the pool, the only source of horizontal scale. */
 		const stub = await getRandom(binding, poolSize);
 		await stub.startEngine();
 
