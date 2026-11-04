@@ -27,9 +27,19 @@ import { createOrganization } from "@/server/organizations";
 type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
 
 /**
- * A recruiter's company, at onboarding: its name, website and size. Submitting creates its
- * workspace (a Clerk organization) on their behalf, makes it their active one, and takes them
- * to their jobs, which until launch send everyone without early access on to the waitlist.
+ * A recruiter's company, at onboarding, as a card of Linear's (DESIGN.md §7): its name, website and
+ * size, then its action at the end. The card sets the width, as a form alone shrinks to its fields
+ * inside the page's centred column. Submitting creates its workspace (a Clerk organization) on their
+ * behalf, makes it their active one, and takes them to their jobs, which until launch send everyone
+ * without early access on to the waitlist.
+ *
+ *            Set up your company
+ *   ╭─────────────────────────────────╮
+ *   │ Company name   [Nile Labs     ] │
+ *   │ Website        [https://…     ] │
+ *   │ Company size   [11-50       ⌄ ] │
+ *   │                       (Continue)│
+ *   ╰─────────────────────────────────╯
  */
 export function OrganizationForm() {
 	const t = useTranslations("onboarding");
@@ -59,20 +69,17 @@ export function OrganizationForm() {
 	});
 
 	return (
-		<Form
-			onSubmit={form.handleSubmit}
-			noValidate
-			busy={busy}
-			className="flex w-full max-w-md flex-col gap-4"
-		>
-			<NameField form={form} />
-			<WebsiteField form={form} />
-			<SizeField form={form} />
-			<Failed show={failed} />
-			<Button type="submit" size="lg" track="create-company" busy={busy} className="mt-2">
-				{t("submit")}
-			</Button>
-		</Form>
+		<div className="w-full max-w-[400px] rounded-[10px] bg-card p-4 shadow-card">
+			<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
+				<NameField form={form} />
+				<WebsiteField form={form} />
+				<SizeField form={form} />
+				<Failed show={failed} />
+				<Button type="submit" track="create-company" busy={busy} className="mt-2 self-end">
+					{t("submit")}
+				</Button>
+			</Form>
+		</div>
 	);
 }
 

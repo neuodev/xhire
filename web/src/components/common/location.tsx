@@ -55,7 +55,7 @@ type Props = {
  * field-sizing (Firefox), its content's width is the input's default of 20 characters.
  */
 const SIZES: Record<ControlLook, { wrapper: string; input: string }> = {
-	field: { wrapper: "block", input: "h-9" },
+	field: { wrapper: "block", input: "h-8" },
 	pill: { wrapper: "block", input: "h-9" },
 	property: { wrapper: "block w-fit max-w-full", input: "h-7 max-w-fit field-sizing-content" },
 };

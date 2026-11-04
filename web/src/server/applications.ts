@@ -52,7 +52,7 @@ export async function apply(input: {
 	if (job === null || job.status !== "open") return "closed";
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
-	if (application === null) return refusal(job.id);
+	if (application === null) return determineRefusal(job.id);
 	await workflows().job.signal(job.id, "applied", { applicationId: application.id });
 	revalidatePath(route("cJob", { code }));
 	revalidatePath(route("cApplications"));
@@ -63,7 +63,7 @@ export async function apply(input: {
  * Why the application was refused: the job filled up its budget's applications, just now or
  * before ("closed"), or else the CV went ("cvGone").
  */
-async function refusal(jobId: JobId): Promise<ApplyProblem> {
+async function determineRefusal(jobId: JobId): Promise<ApplyProblem> {
 	const full = await models.budgets.isFull(jobId);
 	if (full) return "closed";
 	return "cvGone";
@@ -80,7 +80,7 @@ export async function uploadCv(data: FormData): Promise<{ cv: Cv } | { problem: 
 	const problem = await checkCv(file);
 	if (problem !== null) return { problem };
 
-	const cv = await storeCv(userId, file, (stored) => addOrFind(userId, stored));
+	const cv = await storeCv(userId, file, (stored) => addOrFindCv(userId, stored));
 	if (cv === null) throw new Error(`${userId} should have the CV they just uploaded`);
 	revalidatePath(route("cProfile"));
 	return { cv };
@@ -90,7 +90,7 @@ export async function uploadCv(data: FormData): Promise<{ cv: Cv } | { problem: 
  * The CV stored, added to the candidate's list; or, when they already have that file under that
  * name, the one on their list.
  */
-async function addOrFind(userId: Cv["userId"], { key, ...file }: StoredCv): Promise<Cv | null> {
+async function addOrFindCv(userId: Cv["userId"], { key, ...file }: StoredCv): Promise<Cv | null> {
 	const added = await models.cvs.add({ userId, key, file });
 	if (added !== null) return added;
 	const cvs = await models.cvs.list(userId);

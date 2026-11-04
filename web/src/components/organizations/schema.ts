@@ -1,4 +1,4 @@
-import { httpsUrl, toUrl } from "@xhire/db/schemas";
+import { buildHttpsUrlSchema, normalizeUrl } from "@xhire/db/schemas";
 import { z } from "zod";
 
 /**
@@ -33,8 +33,8 @@ export const OrganizationSchema = z.strictObject({
 	name: z.string().trim().min(1, error("required")).max(100, error("tooLong")),
 	website: z
 		.string()
-		.transform(toUrl)
-		.pipe(z.union([z.literal(""), httpsUrl(error("url"))])),
+		.transform(normalizeUrl)
+		.pipe(z.union([z.literal(""), buildHttpsUrlSchema(error("url"))])),
 	/**
 	 * Typed nullable even once valid, since useForm keeps the form's state as the schema's output
 	 * and nothing is picked at first (see isPicked).

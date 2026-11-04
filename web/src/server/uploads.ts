@@ -4,7 +4,7 @@ import { newCvId, safeAsync, storage, type UserId } from "@xhire/common";
 import type { Cv } from "@xhire/db/schemas";
 import { getDocumentProxy } from "unpdf";
 
-import { cvError, type ProfileError } from "@/components/candidates/schema";
+import { findCvError, type ProfileError } from "@/components/candidates/schema";
 import { bucket } from "@/server/bucket";
 
 /**
@@ -28,7 +28,7 @@ const OPEN_PROBLEMS = new Map<string, ProfileError>([
  * opens, and passes.
  */
 export async function checkCv(cv: File): Promise<ProfileError | null> {
-	const problem = cvError(cv);
+	const problem = findCvError(cv);
 	if (problem !== null) return problem;
 	const head = new TextDecoder().decode(await cv.slice(0, 5).arrayBuffer());
 	if (head !== "%PDF-") return "cvType";

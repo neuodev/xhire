@@ -1,6 +1,6 @@
 "use client";
 
-import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
+import { OrganizationSwitcher, UserButton, useAuth } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import {
 	Boxes,
@@ -26,6 +26,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { AgentCursor } from "@/components/agent/cursor";
+import { ButtonLink } from "@/components/common/button";
 import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
 
@@ -180,9 +181,33 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 				{children}
 			</nav>
 			<div className="p-3">
-				<UserButton showName appearance={userButtonAppearance} />
+				<Account />
 			</div>
 		</aside>
+	);
+}
+
+/**
+ * The sidebar's foot: the user's menu, or for a signed-out visitor to the candidate's side, the ways
+ * to create an account or sign in. A candidate's account, as only that side is open to visitors.
+ */
+function Account() {
+	const t = useTranslations("sidebar");
+	const { isSignedIn } = useAuth();
+	if (isSignedIn !== false) return <UserButton showName appearance={userButtonAppearance} />;
+	return (
+		<div className="flex flex-col gap-1">
+			<ButtonLink href={route("cSignUp")} track="sidebar-sign-up">
+				{t("signUp")}
+			</ButtonLink>
+			<ButtonLink
+				href={route("signIn", {}, { query: { redirect_url: route("cJobs") } })}
+				variant="ghost"
+				track="sidebar-sign-in"
+			>
+				{t("signIn")}
+			</ButtonLink>
+		</div>
 	);
 }
 

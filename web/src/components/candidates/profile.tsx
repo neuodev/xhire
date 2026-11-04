@@ -1,18 +1,18 @@
 "use client";
 
 import type { ChosenLocation } from "@xhire/db/schemas";
+import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import { Photo } from "@/components/candidates/photo";
 import { PROFILE_ERRORS, type ProfileForm } from "@/components/candidates/schema";
-import { Field, FieldError } from "@/components/common/field";
-import { Input } from "@/components/common/input";
+import { FieldError } from "@/components/common/field";
+import { Input, PrefixedInput } from "@/components/common/input";
 import { LocationInput } from "@/components/common/location";
 import { PhoneInput } from "@/components/common/phone";
-import { Section } from "@/components/common/section";
-import { SkillsInput } from "@/components/common/skills";
-import { SettingRow, SettingsSection } from "@/components/settings";
+import { SkillsProperty } from "@/components/common/skills";
+import { SettingRow, SettingsRows, SettingsSection } from "@/components/settings";
 import type { FieldState } from "@/hooks/autosave";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
@@ -26,14 +26,14 @@ export type ProfileFieldStates = { [K in keyof ProfileForm]: FieldState<ProfileF
 type TextName = "firstName" | "lastName" | "github" | "linkedin" | "portfolio";
 
 /**
- * How the fields lay themselves out:
- *   form     → onboarding's form: each section a titled card, each field its label over its
- *              control, the names and the phone and place two by two;
- *   settings → the profile page, as Linear's account profile (components/settings.tsx): each
- *              section a heading over a card of rows, a field per row, its name and hint at the
- *              start and its control at the end.
+ * Every field is the same row on onboarding and the profile page, as Linear's account profile
+ * (components/settings.tsx): its name and hint at the start, its control at the end. Only what is
+ * around the rows differs:
+ *   step     → a step of onboarding: a card of rows with no heading, as the step's title says what
+ *              they are;
+ *   settings → the profile page: each part a heading over its card of rows.
  */
-export type FieldsLayout = "form" | "settings";
+export type FieldsLayout = "step" | "settings";
 
 /**
  * A candidate's profile, as fields: their photo, who they are and where they live, their
@@ -42,49 +42,73 @@ export type FieldsLayout = "form" | "settings";
  */
 export function ProfileFields({
 	fields,
-	layout = "form",
+	layout = "step",
 }: {
 	fields: ProfileFieldStates;
 	layout?: FieldsLayout;
 }) {
-	const t = useTranslations("profile");
 	return (
 		<>
-			<Group layout={layout} title={t("about")}>
-				<PhotoField layout={layout} />
-				<Pair layout={layout}>
-					<TextField
-						layout={layout}
-						name="firstName"
-						state={fields.firstName}
-						autoComplete="given-name"
-					/>
-					<TextField
-						layout={layout}
-						name="lastName"
-						state={fields.lastName}
-						autoComplete="family-name"
-					/>
-				</Pair>
-				<Pair layout={layout}>
-					<PhoneField layout={layout} state={fields.phone} />
-					<PlaceField layout={layout} state={fields.location} />
-				</Pair>
-			</Group>
-			<Group layout={layout} title={t("experience")}>
-				<ExperienceField layout={layout} state={fields.experience} />
-				<SkillsField layout={layout} state={fields.skills} />
-			</Group>
-			<Group layout={layout} title={t("links")}>
-				<TextField layout={layout} name="github" state={fields.github} ltr />
-				<TextField layout={layout} name="linkedin" state={fields.linkedin} ltr />
-				<TextField layout={layout} name="portfolio" state={fields.portfolio} type="url" ltr />
-			</Group>
+			<AboutFields fields={fields} layout={layout} />
+			<ExperienceFields fields={fields} layout={layout} />
+			<LinksFields fields={fields} layout={layout} />
 		</>
 	);
 }
 
-/** A section of the fields: a titled card in the form, a settings section on the profile page. */
+/** What a part of the profile is given: its own fields' states, and how they lay themselves out. */
+type PartProps<Field extends keyof ProfileForm> = {
+	fields: Pick<ProfileFieldStates, Field>;
+	layout?: FieldsLayout;
+};
+
+/** Their photo, who they are and where they live. */
+export function AboutFields({
+	fields,
+	layout = "step",
+}: PartProps<"firstName" | "lastName" | "phone" | "location">) {
+	const t = useTranslations("profile");
+	return (
+		<Group layout={layout} title={t("about")}>
+			<PhotoField />
+			<TextField name="firstName" state={fields.firstName} autoComplete="given-name" />
+			<TextField name="lastName" state={fields.lastName} autoComplete="family-name" />
+			<PhoneField state={fields.phone} />
+			<PlaceField state={fields.location} />
+		</Group>
+	);
+}
+
+/** Their years of experience and their skills. */
+export function ExperienceFields({ fields, layout = "step" }: PartProps<"experience" | "skills">) {
+	const t = useTranslations("profile");
+	return (
+		<Group layout={layout} title={t("experience")}>
+			<ExperienceField state={fields.experience} />
+			<SkillsField state={fields.skills} />
+		</Group>
+	);
+}
+
+/** Their work online. */
+export function LinksFields({
+	fields,
+	layout = "step",
+}: PartProps<"github" | "linkedin" | "portfolio">) {
+	const t = useTranslations("profile");
+	return (
+		<Group layout={layout} title={t("links")}>
+			<TextField name="github" state={fields.github} />
+			<TextField name="linkedin" state={fields.linkedin} />
+			<TextField name="portfolio" state={fields.portfolio} type="url" ltr optional />
+		</Group>
+	);
+}
+
+/**
+ * A part of the fields: a settings section on the profile page; in a step of onboarding a card of
+ * rows alone, as the step's own title says what they are.
+ */
 function Group({
 	layout,
 	title,
@@ -95,74 +119,54 @@ function Group({
 	children: ReactNode;
 }) {
 	if (layout === "settings") return <SettingsSection title={title}>{children}</SettingsSection>;
-	return <Section title={title}>{children}</Section>;
+	return <SettingsRows>{children}</SettingsRows>;
 }
 
-/** Two fields side by side from md up in the form; on the profile page, two rows of their own. */
-function Pair({ layout, children }: { layout: FieldsLayout; children: ReactNode }) {
-	if (layout === "settings") return children;
-	return <div className="grid gap-4 md:grid-cols-2">{children}</div>;
-}
-
-/** The width of a control at a settings row's end: 256px from sm up, the row's width below. */
-const ROW_CONTROL = "flex w-full flex-col gap-1 sm:w-64";
+/** A control at a settings row's end: the row's width below sm, its own width (ROW_WIDTHS) from sm up. */
+const ROW_CONTROL = "flex w-full flex-col gap-1";
 
 /**
- * A field in its layout: in the form, its label over its control, then its hint and its error;
- * on the profile page, a settings row, its label and hint at the start, its control and its
- * error at the end.
+ * How wide a row's control is, from sm up:
+ *   text → 180px (w-45), as Linear's account profile: a name, a phone, a place;
+ *   link → 256px (w-64), so a username still shows after github.com/ or linkedin.com/in/;
+ *   list → 384px (w-96), so three or four skills fit a line, beside their short name in the 544px row.
  */
+const ROW_WIDTHS = { text: "sm:w-45", link: "sm:w-64", list: "sm:w-96" };
+
+/** A field's row: its label and hint at the start, its control and its error at the end. */
 function FieldFrame({
-	layout,
 	id,
 	label,
 	hint,
+	width = "text",
 	error,
 	children,
 }: {
-	layout: FieldsLayout;
 	id: string;
 	label: string;
 	hint?: string;
+	width?: keyof typeof ROW_WIDTHS;
 	error: string | undefined;
 	children: ReactNode;
 }) {
-	if (layout === "settings")
-		return (
-			<SettingRow id={id} label={label} hint={hint}>
-				<div className={ROW_CONTROL}>
-					{children}
-					<FieldError message={error} />
-				</div>
-			</SettingRow>
-		);
 	return (
-		<Field id={id} label={label} error={error}>
-			{children}
-			<FormHint hint={hint} />
-		</Field>
+		<SettingRow id={id} label={label} hint={hint}>
+			<div className={cx(ROW_CONTROL, ROW_WIDTHS[width])}>
+				{children}
+				<FieldError message={error} />
+			</div>
+		</SettingRow>
 	);
 }
 
-/** A field's hint under its control in the form; nothing for a field without one. */
-function FormHint({ hint }: { hint: string | undefined }) {
-	if (hint === undefined) return null;
-	return <p className="text-body-sm text-mute">{hint}</p>;
-}
-
-/**
- * The candidate's photo: over the form's fields; a row of its own on the profile page, its hint
- * under its name and the photo with its buttons at the end.
- */
-function PhotoField({ layout }: { layout: FieldsLayout }) {
+/** The candidate's photo, a row of its own: its hint under its name, the photo and buttons at the end. */
+function PhotoField() {
 	const t = useTranslations("profile.photo");
-	if (layout === "settings")
-		return (
-			<SettingRow label={t("label")} hint={t("hint")}>
-				<Photo look="row" />
-			</SettingRow>
-		);
-	return <Photo look="form" />;
+	return (
+		<SettingRow label={t("label")} hint={t("hint")}>
+			<Photo />
+		</SettingRow>
+	);
 }
 
 /** A field's error, as its message in the page's language. */
@@ -175,47 +179,65 @@ export function useErrorMessage() {
 	};
 }
 
-/** A text field. Usernames and URLs read left to right in Arabic too. */
+/**
+ * A text field, the same on onboarding and the profile page. A username's shows its fixed part, which
+ * says what to type, so it needs no hint. Usernames and URLs read left to right in Arabic too.
+ */
 function TextField({
-	layout,
 	name,
 	state,
 	type = "text",
 	autoComplete,
 	ltr,
+	optional = false,
 }: {
-	layout: FieldsLayout;
 	name: TextName;
 	state: FieldState<string>;
 	type?: "text" | "url";
 	autoComplete?: string;
 	ltr?: boolean;
+	optional?: boolean;
 }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
+	const prefix = PREFIXES[name];
+	const label = t(`fields.${name}`);
+	const hint = optional ? t("optional") : undefined;
+	const shared = {
+		id: name,
+		type,
+		autoComplete,
+		value: state.value,
+		onChange: (event: ChangeEvent<HTMLInputElement>) => state.onChange(event.target.value),
+		placeholder: t(`placeholders.${name}`),
+		"aria-invalid": state.error !== undefined,
+		saving: state.saving,
+		saved: state.saved,
+	};
+	if (prefix !== undefined)
+		return (
+			<FieldFrame id={name} label={label} hint={hint} width="link" error={message(state.error)}>
+				<PrefixedInput prefix={prefix} {...shared} />
+			</FieldFrame>
+		);
 	return (
 		<FieldFrame
-			layout={layout}
 			id={name}
-			label={t(`fields.${name}`)}
-			hint={useHint(name)}
+			label={label}
+			hint={hint}
+			width={type === "url" ? "link" : "text"}
 			error={message(state.error)}
 		>
-			<Input
-				id={name}
-				type={type}
-				dir={direction(ltr)}
-				autoComplete={autoComplete}
-				value={state.value}
-				onChange={(event) => state.onChange(event.target.value)}
-				placeholder={t(`placeholders.${name}`)}
-				aria-invalid={state.error !== undefined}
-				saving={state.saving}
-				saved={state.saved}
-			/>
+			<Input {...shared} dir={direction(ltr)} />
 		</FieldFrame>
 	);
 }
+
+/** The part of a username's field that never changes: github.com/ahmed-ali. */
+const PREFIXES: Partial<Record<TextName, string>> = {
+	github: "github.com/",
+	linkedin: "linkedin.com/in/",
+};
 
 /** "ltr" for a field read left to right whatever the page's language; the page's otherwise. */
 function direction(ltr: boolean | undefined): "ltr" | undefined {
@@ -223,19 +245,12 @@ function direction(ltr: boolean | undefined): "ltr" | undefined {
 	return undefined;
 }
 
-/** What a link field takes, for the ones that can be given more than one way; none otherwise. */
-function useHint(name: TextName): string | undefined {
-	const t = useTranslations("profile.hints");
-	if (name !== "github" && name !== "linkedin") return undefined;
-	return t(name);
-}
-
 /** Their phone number, grouped as it is typed. */
-function PhoneField({ layout, state }: { layout: FieldsLayout; state: FieldState<string> }) {
+function PhoneField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame layout={layout} id="phone" label={t("fields.phone")} error={message(state.error)}>
+		<FieldFrame id="phone" label={t("fields.phone")} error={message(state.error)}>
 			<PhoneInput
 				id="phone"
 				autoComplete="tel-national"
@@ -255,29 +270,26 @@ function PhoneField({ layout, state }: { layout: FieldsLayout; state: FieldState
  * keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
  * and the field never steps on a scroll. Narrow: it holds two digits.
  */
-function ExperienceField({ layout, state }: { layout: FieldsLayout; state: FieldState<string> }) {
+function ExperienceField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
 		<FieldFrame
-			layout={layout}
 			id="experience"
 			label={t("fields.experience")}
 			hint={t("hints.experience")}
 			error={message(state.error)}
 		>
-			<div className="max-w-32">
-				<Input
-					id="experience"
-					inputMode="numeric"
-					value={state.value}
-					onChange={(event) => state.onChange(event.target.value)}
-					placeholder={t("placeholders.experience")}
-					aria-invalid={state.error !== undefined}
-					saving={state.saving}
-					saved={state.saved}
-				/>
-			</div>
+			<Input
+				id="experience"
+				inputMode="numeric"
+				value={state.value}
+				onChange={(event) => state.onChange(event.target.value)}
+				placeholder={t("placeholders.experience")}
+				aria-invalid={state.error !== undefined}
+				saving={state.saving}
+				saved={state.saved}
+			/>
 		</FieldFrame>
 	);
 }
@@ -286,32 +298,25 @@ function ExperienceField({ layout, state }: { layout: FieldsLayout; state: Field
  * What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
  * skills jobs ask for, so the two can be matched.
  */
-function SkillsField({
-	layout,
-	state,
-}: {
-	layout: FieldsLayout;
-	state: FieldState<ProfileForm["skills"]>;
-}) {
+function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
 		<FieldFrame
-			layout={layout}
 			id="skills"
 			label={t("fields.skills")}
 			hint={t("hints.skills")}
 			error={message(state.error)}
+			width="list"
 		>
-			<SkillsInput
+			<SkillsProperty
 				id="skills"
 				value={state.value}
 				onChange={state.onChange}
 				search={searchCandidateSkills}
 				placeholder={t("placeholders.skills")}
 				invalid={state.error !== undefined}
-				saving={state.saving}
-				saved={state.saved}
+				end
 			/>
 		</FieldFrame>
 	);
@@ -319,21 +324,14 @@ function SkillsField({
 
 /** Where they live, from our list of Egypt's places, as on a job's address. */
 function PlaceField({
-	layout,
 	state,
 }: {
-	layout: FieldsLayout;
 	state: FieldState<{ text: string; picked: ChosenLocation | null }>;
 }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame
-			layout={layout}
-			id="location"
-			label={t("fields.location")}
-			error={message(state.error)}
-		>
+		<FieldFrame id="location" label={t("fields.location")} error={message(state.error)}>
 			<LocationInput
 				id="location"
 				value={state.value}

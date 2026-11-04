@@ -12,11 +12,21 @@ import { useLatest } from "@/hooks/latest";
  * them, and a field the user changed keeps their value and records a conflict to resolve.
  */
 
-/** A form's schema, the values it starts from, and how it saves them. */
+/**
+ * A form's schema, the values it starts from, and how it saves them. A form whose values may start
+ * as something other than what is saved (typed, then left) says what is, and a form that need not
+ * save what is saved already says what to do instead:
+ *   saved { github: "sara" }, submitted { github: "sara" }  → onUnchanged, once valid
+ *   saved { github: "sara" }, submitted { github: "omar" }  → onSubmit
+ *   no onUnchanged                                          → onSubmit, always
+ */
 type Config<Schema extends z.ZodObject> = {
 	schema: Schema;
 	defaults: z.infer<Schema>;
+	/** What is saved now, when it is not `defaults`. */
+	saved?: z.infer<Schema>;
 	onSubmit: (values: z.infer<Schema>) => void | Promise<void>;
+	onUnchanged?: (values: z.infer<Schema>) => void;
 };
 
 /** Each field's error, by field; a field without one is fine. */
@@ -44,14 +54,16 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 	const [dirty, setDirty] = useState<ReadonlySet<Field>>(new Set());
 	const [conflicts, setConflicts] = useState<Partial<Values>>({});
 	/** The values last known to be saved, which merge() compares the server's against. */
-	const base = useRef<Values>(config.defaults);
+	const base = useRef<Values>(config.saved ?? config.defaults);
 	/** The values as last rendered, which a save that just answered compares its own against. */
 	const latest = useLatest(state);
 	/**
 	 * The latest onSubmit, which a caller may pass anew on every render: submit stays the same
 	 * function until the values change, so an autosave timer waits for the values alone.
 	 */
-	const onSubmitLatest = useLatest(onSubmit);
+	const useSubmit = useLatest(onSubmit);
+	/** The latest onUnchanged, for the same reason. */
+	const useUnchanged = useLatest(config.onUnchanged);
 
 	const validate = useCallback(
 		(values: Values): FieldErrors<Values> => {
@@ -132,7 +144,12 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		const found = validate(state);
 		setErrors(found);
 		if (Object.keys(found).length > 0) return false;
-		await onSubmitLatest.current(state);
+		const onUnchanged = useUnchanged.current;
+		if (onUnchanged !== undefined && isEqual(state, base.current)) {
+			onUnchanged(state);
+			return true;
+		}
+		await useSubmit.current(state);
 		base.current = state;
 		setDirty(
 			(current) =>

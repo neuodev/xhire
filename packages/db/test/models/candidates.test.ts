@@ -65,6 +65,33 @@ async function skillIds(userId: ReturnType<typeof newUserId>): Promise<string[]>
 	return (await candidates.skills(userId)).map((skill) => skill.id);
 }
 
+describe("Candidates.patch, on onboarding's first step", () => {
+	it("makes the row from where they live, with nothing of the later steps yet", async () => {
+		const userId = newUserId();
+		const { phone, locationId } = await profile();
+
+		const saved = await candidates.patch(userId, { phone, locationId });
+
+		expect(saved).toMatchObject({ userId, phone, locationId, github: null, experienceYears: null });
+		expect(await candidates.get(userId)).toEqual(saved);
+	});
+
+	it("keeps what the later steps saved when the first is sent again", async () => {
+		const userId = newUserId();
+		const { phone, locationId } = await profile();
+		await candidates.patch(userId, { phone, locationId });
+		await candidates.patch(userId, { github: "sara-ali", experienceYears: 4 });
+
+		const again = await candidates.patch(userId, { phone: "+201112223334", locationId });
+
+		expect(again).toMatchObject({
+			phone: "+201112223334",
+			github: "sara-ali",
+			experienceYears: 4,
+		});
+	});
+});
+
 describe("Candidates.onboard", () => {
 	it("saves the profile, the language, the skills and the first CV together", async () => {
 		const userId = newUserId();
@@ -224,8 +251,11 @@ describe("Candidates.patch", () => {
 		await expect(candidates.patch(userId, { experienceYears: -1 })).rejects.toThrow();
 	});
 
-	it("returns null before onboarding", async () => {
-		expect(await candidates.patch(newUserId(), { github: "sara-ali" })).toBeNull();
+	it("fails, saving nothing, for a candidate with no row and no place to make one", async () => {
+		const userId = newUserId();
+
+		await expect(candidates.patch(userId, { github: "sara-ali" })).rejects.toThrow();
+		expect(await candidates.get(userId)).toBeNull();
 	});
 });
 
@@ -284,6 +314,42 @@ describe("Candidates.setLocale", () => {
 		await candidates.setLocale(userId, "en");
 
 		expect(await candidates.get(userId)).toBeNull();
+	});
+});
+
+describe("Candidates.getOnboarded", () => {
+	it("gives a candidate with every required field and a CV", async () => {
+		const userId = newUserId();
+		await onboarded(userId);
+
+		expect(await candidates.getOnboarded(userId)).toMatchObject({
+			userId,
+			github: "sara-ali",
+			linkedin: "sara-ali",
+			experienceYears: 4,
+		});
+	});
+
+	it("gives nothing for a candidate with every required field and no CV yet", async () => {
+		const userId = newUserId();
+		await candidates.patch(userId, await profile());
+
+		expect(await candidates.getOnboarded(userId)).toBeNull();
+	});
+
+	it.each(["phone", "github", "linkedin", "experienceYears"] as const)(
+		"gives nothing for a candidate with a CV and no %s",
+		async (field) => {
+			const userId = newUserId();
+			await onboarded(userId);
+			await candidates.patch(userId, { [field]: null });
+
+			expect(await candidates.getOnboarded(userId)).toBeNull();
+		},
+	);
+
+	it("gives nothing for someone with no row", async () => {
+		expect(await candidates.getOnboarded(newUserId())).toBeNull();
 	});
 });
 

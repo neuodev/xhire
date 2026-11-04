@@ -208,6 +208,8 @@
 		"open": "Book on Cal.com"
 	},
 	"sidebar": {
+		"signUp": "Create an account",
+		"signIn": "Sign in",
 		"navigation": "Main",
 		"agent": "Agent",
 		"jobs": "Jobs",
@@ -245,7 +247,8 @@
 	},
 	"applications": {
 		"title": "Applications",
-		"empty": "You haven't applied to any jobs yet.",
+		"empty": "You haven't applied to any jobs yet. Once you apply, your application shows up here, so you can follow the stage it has reached.",
+		"signUp": "Create an account to apply to jobs and follow your applications here.",
 		"browse": "Browse jobs",
 		"loading": "Loading your applications"
 	},
@@ -265,7 +268,7 @@
 		},
 		"search": {
 			"label": "Search by name",
-			"placeholder": "Sara Ahmed"
+			"placeholder": "Ahmed Ali"
 		},
 		"count": "{count, plural, one {{shown} applicant} other {{shown} applicants}}",
 		"order": {
@@ -481,7 +484,7 @@
 				"cancel": "Cancel",
 				"address": "Address",
 				"authors": "Authors",
-				"authorsPlaceholder": "Sara Adel",
+				"authorsPlaceholder": "Omar Adel",
 				"addAuthors": "Add authors",
 				"searchAuthors": "Search the team",
 				"noAuthors": "No one on the team by that name.",
@@ -1308,7 +1311,6 @@
 		}
 	},
 	"skills": {
-		"remove": "Remove {skill}",
 		"add": "Add skills",
 		"search": "Search skills",
 		"create": "Add “{skill}”"
@@ -1450,12 +1452,34 @@
 		}
 	},
 	"candidateOnboarding": {
-		"title": "Set up your profile",
-		"description": "Tell us who you are once. Every job you apply to uses this profile.",
+		"steps": {
+			"about": {
+				"title": "About you",
+				"description": "Companies see this with every application."
+			},
+			"experience": {
+				"title": "Your experience",
+				"description": "We match you to jobs on these."
+			},
+			"links": {
+				"title": "Your work",
+				"description": "We review your accounts when you apply."
+			},
+			"cv": {
+				"title": "Your CV",
+				"description": "It goes with your applications. You can change it later."
+			}
+		},
+		"progress": "Step {current} of {total}",
+		"failed": "We couldn't save this. Check your connection and try again.",
+		"next": "Continue",
+		"back": "Back",
 		"submit": "Save and continue"
 	},
 	"profile": {
 		"title": "Profile",
+		"optional": "Optional",
+		"signUp": "Create an account to set up your profile and add your CV.",
 		"loading": "Loading your profile",
 		"about": "About you",
 		"experience": "Your experience",
@@ -1492,21 +1516,19 @@
 			"cv": "CV"
 		},
 		"placeholders": {
-			"firstName": "Sara",
+			"firstName": "Ahmed",
 			"lastName": "Ali",
 			"phone": "010 0123 4567",
 			"location": "Nasr City, Cairo",
-			"github": "sara-ali",
-			"linkedin": "sara-ali",
-			"portfolio": "https://behance.net/sara-ali",
+			"github": "ahmed-ali",
+			"linkedin": "ahmed-ali",
+			"portfolio": "https://ahmedali.com",
 			"experience": "4",
 			"skills": "React"
 		},
 		"hints": {
-			"github": "Your username or your profile's link.",
-			"linkedin": "Your username or your profile's link.",
 			"experience": "Whole years in your field. Enter 0 if you're just starting out.",
-			"skills": "Pick from the suggestions, strongest first. We match you to jobs on these.",
+			"skills": "Your strongest first.",
 			"cv": "A PDF, up to 5 MB."
 		},
 		"errors": {

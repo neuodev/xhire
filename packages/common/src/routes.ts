@@ -6,13 +6,13 @@
 export const ROUTES = {
 	/** The landing page. */
 	home: "/",
-	/** Signing in, and creating an account. */
+	/** Signing in, for everyone, and creating a recruiter's account; a candidate's is cSignUp. */
 	signIn: "/sign-in",
-	signUp: "/sign-up",
+	rSignUp: "/r/sign-up",
 	/** Where companies join the waitlist: we are invite only until launch. */
 	waitlist: "/join",
 	/** A new account's first steps: which side they are on, and their organization. */
-	onboarding: "/onboarding",
+	rOnboarding: "/r/onboarding",
 	/** Our blog: every published post, one post, and both as an RSS feed. */
 	blog: "/blog",
 	blogPost: "/blog/:slug",
@@ -49,8 +49,10 @@ export const ROUTES = {
 	 * profile (who they are, their experience and skills, their CVs), and settings.
 	 */
 	cJobs: "/c/jobs",
-	/** A published job as a signed-in candidate reads it, on their side: where they apply. */
+	/** A published job on the candidate's side, signed in or not: where they apply. */
 	cJob: "/c/jobs/:code",
+	/** Creating a candidate's account; ?job=<code> brings them back to that job after. */
+	cSignUp: "/c/sign-up",
 	cApplications: "/c/applications",
 	/** One of the candidate's applications: where it stands. */
 	cApplication: "/c/applications/:id",
@@ -114,8 +116,6 @@ export const ROUTES = {
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
 	/** A published job's public page, at its short code: the link recruiters share. */
 	posting: "/:code",
-	/** Where a candidate creates their account to apply, coming back to the job after. */
-	join: "/:code/join",
 } as const;
 
 /** A route's name: "rJob". */

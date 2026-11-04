@@ -166,10 +166,11 @@ const selectLook = cva("", {
 
 /**
  * The trigger's height by its look and size: a field is Linear's 30px select (h-7.5) when
- * compact, a property its 28px chip (h-7); both 36px (h-9) as a field among text inputs.
+ * compact, a property its 28px chip (h-7). Among text inputs, a field is as tall as they are, 32px
+ * (h-8), and a property 36px (h-9).
  */
 const HEIGHTS: Record<SelectLook, Record<NonNullable<Props["size"]>, string>> = {
-	field: { sm: "h-7.5", md: "h-9" },
+	field: { sm: "h-7.5", md: "h-8" },
 	property: { sm: "h-7", md: "h-9" },
 };
 

@@ -10,6 +10,8 @@ import {
 	CandidateProfileSchema,
 	CandidateSchema,
 	MAX_CANDIDATE_SKILLS,
+	type OnboardedCandidate,
+	OnboardedCandidateSchema,
 } from "@/schemas/candidates";
 import { type Cv, type CvFile, CvFileSchema, CvSchema } from "@/schemas/cvs";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
@@ -64,7 +66,7 @@ export async function listedSkills(userId: UserId): Promise<ChosenSkill[]> {
 }
 
 export class Candidates {
-	/** The candidate's profile; null until they finish onboarding. */
+	/** The candidate's profile as far as they have filled it in; null before onboarding's first step. */
 	async get(userId: UserId): Promise<Candidate | null> {
 		const row = await db
 			.selectFrom("candidates")
@@ -72,6 +74,33 @@ export class Candidates {
 			.where("userId", "=", userId)
 			.executeTakeFirst();
 		return row === undefined ? null : CandidateSchema.parse(row);
+	}
+
+	/**
+	 * The candidate, once they finished onboarding: their required fields are there, and they have a
+	 * CV, its last step. Null until then:
+	 *   every field, a CV       → the candidate
+	 *   every field, no CV      → null
+	 *   a CV, no LinkedIn       → null
+	 */
+	async getOnboarded(userId: UserId): Promise<OnboardedCandidate | null> {
+		const row = await db
+			.selectFrom("candidates")
+			.selectAll()
+			.where("userId", "=", userId)
+			.where((eb) =>
+				eb.exists(
+					eb
+						.selectFrom("cvs")
+						.select("cvs.id")
+						.whereRef("cvs.userId", "=", "candidates.userId")
+						.where("cvs.removedAt", "is", null),
+				),
+			)
+			.executeTakeFirst();
+		const parsed = OnboardedCandidateSchema.safeParse(row);
+		if (!parsed.success) return null;
+		return parsed.data;
 	}
 
 	/** The candidate's skills, in the order they listed them; none before onboarding. */
@@ -129,19 +158,37 @@ export class Candidates {
 	}
 
 	/**
-	 * Changes some of an onboarded candidate's profile, as their profile page saves it field by
-	 * field; what the patch leaves out is kept: { github: null } clears their GitHub and nothing
-	 * else. Null (and nothing saved) before onboarding.
+	 * Changes some of a candidate's profile, as their profile page saves it field by field and
+	 * onboarding step by step; what the patch leaves out is kept: { github: null } clears their
+	 * GitHub and nothing else. One upsert, so the first patch, onboarding's first step, makes the row.
+	 *
+	 * The database checks a row's NOT NULL columns before it looks for a conflict, so the insert must
+	 * have a place even when it will only update. A patch that names none takes the row's own; with no
+	 * row there is none, and it fails, as saving to a candidate who has not started is a bug:
+	 *   no row, { phone, locationId }  → the row, with the rest empty
+	 *   a row,  { github }             → the row, its GitHub changed
+	 *   no row, { github }             → throws
 	 */
-	async patch(userId: UserId, patch: Partial<CandidateProfile>): Promise<Candidate | null> {
+	async patch(userId: UserId, patch: Partial<CandidateProfile>): Promise<Candidate> {
 		const values = CandidateProfileSchema.partial().parse(patch);
+		const now = Date.now();
 		const row = await db
-			.updateTable("candidates")
-			.set({ ...values, updatedAt: Date.now() })
-			.where("userId", "=", userId)
+			.insertInto("candidates")
+			.values((eb) => ({
+				userId,
+				...values,
+				locationId:
+					values.locationId ??
+					eb.selectFrom("candidates").select("locationId").where("userId", "=", userId),
+				createdAt: now,
+				updatedAt: now,
+			}))
+			.onConflict((conflict) =>
+				conflict.column("userId").doUpdateSet({ ...values, updatedAt: now }),
+			)
 			.returningAll()
-			.executeTakeFirst();
-		return row === undefined ? null : CandidateSchema.parse(row);
+			.executeTakeFirstOrThrow();
+		return CandidateSchema.parse(row);
 	}
 
 	/** Saves the language the candidate uses Xhire in; nothing is saved before onboarding. */

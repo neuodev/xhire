@@ -1,0 +1,45 @@
+import { route, type StaticRouteName } from "@xhire/common";
+import { useTranslations } from "next-intl";
+
+import account from "@/components/candidates/drawings/account.svg";
+import { ButtonLink } from "@/components/common/button";
+import { Empty } from "@/components/common/empty";
+import { Picture } from "@/components/common/picture";
+
+/**
+ * What a signed-out visitor sees on a page holding someone's own information, under its navbar and
+ * beside the same sidebar a candidate has: why it needs an account, the way to create one, and the
+ * way to sign in, which comes back to this page (`page`).
+ */
+export function SignUpPrompt({
+	title,
+	intro,
+	page,
+}: {
+	title: string;
+	intro: string;
+	page: StaticRouteName;
+}) {
+	const t = useTranslations("sidebar");
+	return (
+		<Empty
+			picture={<Picture src={account} />}
+			title={title}
+			intro={intro}
+			action={
+				<div className="flex items-center gap-2">
+					<ButtonLink href={route("cSignUp")} track="sign-up-prompt">
+						{t("signUp")}
+					</ButtonLink>
+					<ButtonLink
+						href={route("signIn", {}, { query: { redirect_url: route(page) } })}
+						variant="secondary"
+						track="sign-in-prompt"
+					>
+						{t("signIn")}
+					</ButtonLink>
+				</div>
+			}
+		/>
+	);
+}

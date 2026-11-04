@@ -1,10 +1,12 @@
 import { chosenLocation, models } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { requireCandidate } from "@/auth/candidate";
+import { readCandidate } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
 import { CvList, ProfileEditor } from "@/components/candidates/editor";
-import { toProfileForm } from "@/components/candidates/schema";
+import { buildProfileForm } from "@/components/candidates/schema";
+import { SignUpPrompt } from "@/components/candidates/signup";
+import { Navbar } from "@/components/navbar";
 import { Settings } from "@/components/settings";
 import { toLocale } from "@/i18n/config";
 
@@ -13,25 +15,30 @@ import { toLocale } from "@/i18n/config";
  * profile (components/settings.tsx): who they are, their experience and skills, their links,
  * then their CVs, each a section of rows. Made at onboarding, kept up to date here. The
  * platform's language and theme are in settings; their account (email, password) is in the
- * user menu.
+ * user menu. A signed-out visitor is asked to create an account instead.
  */
 export default async function ProfilePage() {
-	const { userId } = await requireCandidate();
+	const reader = await readCandidate();
 	const t = await getTranslations("profile");
-	const [identity, candidate, skills, cvs] = await Promise.all([
+	if (reader === null)
+		return (
+			<div className="flex min-h-full flex-col">
+				<Navbar crumbs={[{ label: t("title") }]} />
+				<SignUpPrompt title={t("title")} intro={t("signUp")} page="cProfile" />
+			</div>
+		);
+	const userId = reader.userId;
+	const [identity, skills, cvs] = await Promise.all([
 		readIdentity(userId),
-		models.candidates.get(userId),
 		models.candidates.skills(userId),
 		models.cvs.list(userId),
 	]);
-	// requireCandidate() sends anyone without a profile to onboarding first.
-	if (candidate === null) throw new Error(`${userId} has no profile`);
-	const place = await models.locations.get(null, candidate.locationId);
+	const place = await models.locations.get(null, reader.profile.locationId);
 	if (place === null) throw new Error(`The place of ${userId} is not on our list`);
 
-	const defaults = toProfileForm({
+	const defaults = buildProfileForm({
 		identity,
-		candidate,
+		candidate: reader.profile,
 		place: chosenLocation(place),
 		skills,
 		locale: toLocale(await getLocale()),

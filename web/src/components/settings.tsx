@@ -31,12 +31,16 @@ export function Settings({ title, children }: { title: string; children: ReactNo
 	);
 }
 
-/** The page's column: 640px (max-w-160), centred, 64px (pt-16) under the navbar, as Linear's. */
+/**
+ * The width of the settings' column, and of onboarding's, whose rows are the same: 640px (max-w-160),
+ * centred, its content inset 32px, so 576px wide.
+ */
+export const COLUMN_WIDTH = "mx-auto w-full max-w-160 px-8";
+
+/** The page's column, 64px (pt-16) under the navbar, as Linear's. */
 function Column({ children }: { children: ReactNode }) {
 	return (
-		<section className="mx-auto flex w-full max-w-160 flex-col gap-8 px-8 pt-16 pb-12">
-			{children}
-		</section>
+		<section className={`flex flex-col gap-8 pt-16 pb-12 ${COLUMN_WIDTH}`}>{children}</section>
 	);
 }
 
@@ -49,6 +53,11 @@ const SURFACE = "rounded-[10px] bg-card shadow-card";
 
 /** A card of rows (SURFACE), the rows apart by 0.5px lines. */
 const CARD = `flex flex-col divide-y-[0.5px] divide-card-ring ${SURFACE}`;
+
+/** A card of rows with no heading over it, for a page whose own title says what it holds. */
+export function SettingsRows({ children }: { children: ReactNode }) {
+	return <ul className={CARD}>{children}</ul>;
+}
 
 /** A section's heading, over its card. */
 function SectionTitle({ title }: { title: string }) {

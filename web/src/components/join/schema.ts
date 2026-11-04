@@ -1,4 +1,4 @@
-import { EMAIL_MAX_LENGTH, LINKEDIN_USERNAME, toLinkedinUsername } from "@xhire/db/schemas";
+import { EMAIL_MAX_LENGTH, LINKEDIN_USERNAME, normalizeLinkedinUsername } from "@xhire/db/schemas";
 import { z } from "zod";
 
 /** What can be wrong with a field, as the key of its message (join.errors.<field>.*). */
@@ -24,7 +24,7 @@ export const JoinSchema = z.strictObject({
 		.pipe(z.email(error("invalid")).max(EMAIL_MAX_LENGTH, error("invalid"))),
 	linkedin: z
 		.string()
-		.transform(toLinkedinUsername)
+		.transform(normalizeLinkedinUsername)
 		.pipe(z.string().min(1, error("required")).regex(LINKEDIN_USERNAME, error("invalid"))),
 });
 

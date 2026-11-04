@@ -3,11 +3,11 @@
 import { JobIdSchema } from "@xhire/common";
 import { type JobPage, models, type OpeningFilters, OpeningFiltersSchema } from "@xhire/db/worker";
 
-import { requireCandidate } from "@/auth/candidate";
+import { readCandidate } from "@/auth/candidate";
 
 /**
- * The candidate's server actions. Every export of a "use server" file is a public endpoint the
- * browser can call, so each re-checks the candidate.
+ * The server actions of the jobs open to anyone, a signed-out visitor too. Every export of a "use
+ * server" file is a public endpoint the browser can call, so each re-checks whoever is signed in.
  */
 
 /**
@@ -22,7 +22,7 @@ export async function listOpenings({
 	from: string | null;
 	filters: OpeningFilters;
 }): Promise<JobPage> {
-	await requireCandidate();
+	await readCandidate();
 	return models.jobs.listOpen({
 		from: JobIdSchema.nullable().parse(from),
 		limit: 20,
