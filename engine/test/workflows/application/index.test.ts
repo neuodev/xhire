@@ -60,9 +60,13 @@ import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import type { ModelRequest } from "@/screening/screened";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
+/** Where the workflows are, for the bundle every test runs. */
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
+
+/** The queue the test's worker and its runs share. */
 const TASK_QUEUE = "test";
 
+/** Every activity the engine has, by name: what `stub` stands in for. */
 type Activities = typeof real;
 
 /**
@@ -81,8 +85,10 @@ afterAll(async () => {
 	await env.teardown();
 });
 
-/** The organisation hiring, which what screening spends is charged to, and its job. */
+/** The organisation hiring, which what screening spends is charged to. */
 const ORG = OrgIdSchema.parse("org_2ZhireAcme");
+
+/** The organisation's job the application is for. */
 const JOB = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 
 /**
@@ -347,9 +353,10 @@ function stub(overrides: Partial<Activities> = {}) {
 		prompts: { key: string; text: string }[];
 		plans: { key: string; plan: StoredPlan }[];
 		saved: NewInterview[];
+		emailed: string[];
 		ended: Parameters<Activities["endInterview"]>[0][];
 		expired: Parameters<Activities["expireInterview"]>[0][];
-	} = { prompts: [], plans: [], saved: [], ended: [], expired: [] };
+	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], expired: [] };
 	const { promise: allSaved, resolve: settle } = signal();
 	const { promise: paid, resolve: pay } = signal();
 	const { promise: invited, resolve: invite } = signal();
@@ -431,6 +438,9 @@ function stub(overrides: Partial<Activities> = {}) {
 		saveInterview: async (interview) => {
 			interviews.saved.push(interview);
 			invite();
+		},
+		sendScreeningInvitation: async (applicationId) => {
+			interviews.emailed.push(applicationId);
 		},
 		endInterview: async (ended) => {
 			interviews.ended.push(ended);
@@ -553,9 +563,13 @@ const APPLIED: Signalled = ["applied", {}];
 /** Nothing happened: the event that starts a run after one was terminated. */
 const RESUME: Signalled = ["resume", {}];
 
-/** The advances the job sends, each naming the phase it saw the candidate at. */
+/** The advance the job sends for a candidate it saw analyzed. */
 const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } };
+
+/** The advance the job sends for a candidate it saw finish the screening interview. */
 const FROM_COMPLETED = { from: { name: "screening", sub: "completed" } };
+
+/** The advance the job sends for a candidate it saw evaluated on the assessment. */
 const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } };
 
 /** signalWithStart, as @xhire/workflows/client sends it over the HTTP API. */
@@ -569,8 +583,10 @@ function start([signal, payload]: Signalled, applicationId: ApplicationId = newA
 	});
 }
 
-/** How far, and how many times at most, `skipUntil` moves the test server's clock on. */
+/** How far `skipUntil` moves the test server's clock on each time. */
 const SKIP = "1 hour";
+
+/** How many times at most `skipUntil` moves it. */
 const SKIPS = 20;
 
 /**
@@ -596,11 +612,16 @@ const SECOND_MS = 1000;
 /** How much shorter than the limit the workflow's timer may be, in seconds: the read's own time. */
 const CLOCK_SLACK_S = 60;
 
-/** How often, and how many times, `idle` reads the run's history. */
+/** How often `idle` reads the run's history, in ms. */
 const POLL_MS = 50;
+
+/** How many times at most `idle` reads it. */
 const POLLS = 100;
 
+/** A run's history, as Temporal's client gives it. */
 type History = Awaited<ReturnType<Awaited<ReturnType<typeof start>>["fetchHistory"]>>;
+
+/** One event of a run's history. */
 type HistoryEvent = NonNullable<History["events"]>[number];
 
 /** The ids of the history's events of one kind, in order. */
@@ -1142,6 +1163,38 @@ function interviewCalls(calls: readonly string[]): string[] {
 }
 
 describe("the screening interview", () => {
+	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
+		const { activities, charges, interviews, invited } = stub({
+			sendScreeningInvitation: async () => {
+				throw ApplicationFailure.nonRetryable("No name", "CandidateUnreachable");
+			},
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await invited;
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(interviews.saved).toHaveLength(1);
+		expect(charges.cancelled).toEqual([]);
+	});
+
+	it("emails nobody when no plan could be written", async () => {
+		const { activities, interviews } = stub({
+			askForPlan: async () => {
+				throw ApplicationFailure.nonRetryable("Refused", "PlanRefused");
+			},
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await idle(handle);
+		});
+
+		expect(interviews.saved).toEqual([]);
+		expect(interviews.emailed).toEqual([]);
+	});
+
 	it("invites every analyzed candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {
 		const { activities, calls, charges, interviews, usage, invited } = stub();
 
@@ -1159,11 +1212,13 @@ describe("the screening interview", () => {
 			"recordUsage",
 			"storePlan",
 			"saveInterview",
+			"sendScreeningInvitation",
 		]);
 		const [held] = heldFor(charges, "screening");
 		expect(held).toMatchObject({ amount: -STAGE_PRICES.screening, status: "pending" });
 		expect(charges.settled).not.toContain(held?.id);
 		expect(charges.cancelled).toEqual([]);
+		expect(interviews.emailed).toEqual([held?.applicationId]);
 
 		const [interview] = interviews.saved;
 		if (interview === undefined) throw new Error("the candidate should be invited");
@@ -1465,6 +1520,7 @@ describe("a fresh run", () => {
 			"recordUsage",
 			"storePlan",
 			"saveInterview",
+			"sendScreeningInvitation",
 		]);
 		expect(saved).toEqual([]);
 		const [interview] = interviews.saved;

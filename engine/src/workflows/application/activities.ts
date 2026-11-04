@@ -167,8 +167,10 @@ const SIGNALLING: ActivityOptions = {
 	},
 };
 
+/** Telling the job where the application came to rest. */
 export const { signalPhaseReached } = proxyActivities<typeof activities>(SIGNALLING);
 
+/** Reads and writes of D1 or the bucket, each a passing failure at worst. */
 export const {
 	loadApplication,
 	readApplicationDbState,
@@ -190,26 +192,35 @@ export const {
 	saveEvaluation,
 } = proxyActivities<typeof activities>(DATABASE);
 
-export const { sendAssessmentEmail, sendTechnicalInvitation } =
+/** Emailing the candidate about a stage. */
+export const { sendAssessmentEmail, sendScreeningInvitation, sendTechnicalInvitation } =
 	proxyActivities<typeof activities>(EMAIL);
 
+/** Moving a repository in and out of the bucket. */
 export const { archiveRepository, readSubmission, archiveHead, readTechnicalPlanSources } =
 	proxyActivities<typeof activities>(ARCHIVING);
 
+/** Asking Sonnet for an interview's plan. */
 export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activities>(PLANNING);
 
+/** Collecting a batched plan: the retries are the poll. */
 export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
 
+/** Holding a stage's price, waiting for as long as the credit or the budget falls short. */
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 
+/** Reading GitHub. */
 export const { readGithubProfile, readGithubRepository, archiveIssues } =
 	proxyActivities<typeof activities>(GITHUB);
 
+/** Reading the CV and what a plan is written from. */
 export const { readCv, readPlanSources } = proxyActivities<typeof activities>(READING);
 
+/** Running a scraper on Apify. */
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
 	proxyActivities<typeof activities>(SCRAPING);
 
+/** Asking Clef about a candidate or their work. */
 export const {
 	judgeLinkedin,
 	judgeCv,
