@@ -1,4 +1,4 @@
-import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
+import type { Message } from "@anthropic-ai/sdk/resources/messages";
 
 import { answerOf, type ClaudeRequest, outputFormat } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
@@ -6,10 +6,11 @@ import { PLAN_MODEL, revision } from "@/interview/shared";
 import {
 	type Feedback,
 	findBrokenRules,
-	type PlanAnswer,
 	PlanSchema,
+	type ReviewedPlan,
 } from "@/interview/technical/plan";
 import { instructions } from "@/interview/technical/prompt";
+import { buildConversation } from "@/shared/attempts";
 
 /**
  * Asking Sonnet for the assessment review's plan, and reading its answer. A request of its own, not
@@ -33,43 +34,21 @@ const PLAN_EFFORT = "medium";
 export const PLAN_FORMAT = outputFormat(PlanSchema);
 
 /**
- * The conversation so far: the sources, cached as the bulk of the input, and when asked again, the
- * last plan and its broken rules.
- *
- *   first:  user: <sources>
- *   again:  user: <sources>, assistant: <last plan>, user: <rules>
+ * The request for the plan: the cached instructions, the conversation (shared/attempts.ts), and the
+ * plan's schema.
  */
-function buildConversation(message: string, feedback: Feedback): MessageParam[] {
-	/** Cached up to here, the bulk of the input. */
-	const sources: MessageParam = {
-		role: "user",
-		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
-	};
-	if (feedback === null) return [sources];
-	return [
-		sources,
-		{ role: "assistant", content: JSON.stringify(feedback.plan) },
-		{ role: "user", content: revision.render({ failed: feedback.failed }) },
-	];
-}
-
-/** The request for the plan: the cached instructions, the conversation, and the plan's schema. */
 export function buildPlanRequest(message: string, feedback: Feedback): ClaudeRequest {
 	return {
 		model: PLAN_MODEL,
 		max_tokens: PLAN_MAX_TOKENS,
 		system: [{ type: "text", text: instructions.render(), cache_control: { type: "ephemeral" } }],
-		messages: buildConversation(message, feedback),
+		messages: buildConversation({ message, feedback, revision }),
 		output_config: { effort: PLAN_EFFORT, format: PLAN_FORMAT },
 	};
 }
 
 /** The plan in Sonnet's answer, the rules it breaks against the files it read, and its tokens. */
-export function readPlanAnswer(message: Message, files: readonly FileText[]): PlanAnswer {
+export function readPlanAnswer(message: Message, files: readonly FileText[]): ReviewedPlan {
 	const answered = answerOf(message, PlanSchema);
-	return {
-		plan: answered.answer,
-		failed: findBrokenRules(answered.answer, files),
-		tokens: answered.tokens,
-	};
+	return { ...answered, failed: findBrokenRules(answered.answer, files) };
 }

@@ -72,12 +72,12 @@ import {
 	callPlan,
 	callSections,
 	PLAN_VERSION,
-	type PlanAnswer,
+	type ReviewedPlan,
 	type StoredPlan,
 } from "@/interview/screening/plan";
 import type { ScreeningEvidence } from "@/interview/screening/state";
 import { VERSION as TECHNICAL_EVALUATION_VERSION } from "@/interview/technical/criteria";
-import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
+import type * as Technical from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
@@ -429,21 +429,25 @@ const PLAN_TOKENS = {
 };
 
 /** Sonnet's answer, a plan that breaks no rule, as askForPlan or collectPlan reads it. */
-const KEPT: PlanAnswer = { plan: plan(), failed: [], tokens: PLAN_TOKENS };
+const KEPT: ReviewedPlan = { answer: plan(), failed: [], tokens: PLAN_TOKENS };
 
 /** Sonnet's answer, a plan rejected for being generic. */
-const REJECTED: PlanAnswer = {
-	plan: plan(),
+const REJECTED: ReviewedPlan = {
+	answer: plan(),
 	failed: [{ key: "grounded", rationale: "The AI question is generic." }],
 	tokens: PLAN_TOKENS,
 };
 
 /** Sonnet's answer about the repository, a plan that breaks no rule. */
-const TECHNICAL_KEPT: TechnicalAnswer = { plan: buildPlan(), failed: [], tokens: PLAN_TOKENS };
+const TECHNICAL_KEPT: Technical.ReviewedPlan = {
+	answer: buildPlan(),
+	failed: [],
+	tokens: PLAN_TOKENS,
+};
 
 /** Sonnet's answer about the repository, a plan that shows lines it did not read. */
-const TECHNICAL_REJECTED: TechnicalAnswer = {
-	plan: buildPlan(),
+const TECHNICAL_REJECTED: Technical.ReviewedPlan = {
+	answer: buildPlan(),
 	failed: [{ key: "anchors", rationale: "src/gone.ts is not in the repository." }],
 	tokens: PLAN_TOKENS,
 };
@@ -639,7 +643,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		storePlanPrompt: async (prompt) => {
 			interviews.prompts.push(prompt);
 		},
-		askForPlan: async () => ({ kind: "answered", answer: KEPT }),
+		askForPlan: async () => ({ kind: "answered", reviewed: KEPT }),
 		collectPlan: async () => KEPT,
 		storePlan: async (stored) => {
 			interviews.plans.push(stored);
@@ -746,7 +750,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		storeTechnicalPlanPrompt: async (prompt) => {
 			technical.prompts.push(prompt);
 		},
-		askForTechnicalPlan: async () => ({ kind: "answered", answer: TECHNICAL_KEPT }),
+		askForTechnicalPlan: async () => ({ kind: "answered", reviewed: TECHNICAL_KEPT }),
 		collectTechnicalPlan: async () => TECHNICAL_KEPT,
 		storeTechnicalPlan: async (stored) => {
 			technical.plans.push(stored);
@@ -2053,8 +2057,8 @@ describe("the screening interview", () => {
 		const { activities, calls, interviews, usage, invited } = stub({
 			askForPlan: async (input) => {
 				asked.push(input);
-				if (asked.length === 1) return { kind: "answered", answer: REJECTED };
-				return { kind: "answered", answer: KEPT };
+				if (asked.length === 1) return { kind: "answered", reviewed: REJECTED };
+				return { kind: "answered", reviewed: KEPT };
 			},
 		});
 
@@ -2062,7 +2066,7 @@ describe("the screening interview", () => {
 
 		expect(asked.map(({ feedback }) => feedback)).toEqual([
 			null,
-			{ plan: REJECTED.plan, failed: REJECTED.failed },
+			{ answer: REJECTED.answer, failed: REJECTED.failed },
 		]);
 		// The sources are read, and the prompt stored, once for both.
 		expect(interviewCalls(calls).filter((name) => name === "storePlanPrompt")).toHaveLength(1);
@@ -2073,7 +2077,7 @@ describe("the screening interview", () => {
 
 	it("does not invite when no plan keeps the rules, and charges nothing", async () => {
 		const { activities, calls, charges, interviews, usage, allSaved } = stub({
-			askForPlan: async () => ({ kind: "answered", answer: REJECTED }),
+			askForPlan: async () => ({ kind: "answered", reviewed: REJECTED }),
 		});
 
 		await run(activities, APPLIED, async (handle) => {
@@ -2093,7 +2097,7 @@ describe("the screening interview", () => {
 		const { activities, charges, interviews, usage, allSaved } = stub({
 			askForPlan: async () => {
 				asked += 1;
-				if (asked === 1) return { kind: "answered", answer: REJECTED };
+				if (asked === 1) return { kind: "answered", reviewed: REJECTED };
 				throw ApplicationFailure.nonRetryable(
 					"Claude answered HTTP 400: The compiled grammar is too large",
 					"ClaudeRequestRejected",
@@ -3027,8 +3031,8 @@ describe("the technical interview", () => {
 		const stubbed = stub({
 			askForTechnicalPlan: async (args) => {
 				asked.push(args);
-				const answer = asked.length === 1 ? TECHNICAL_REJECTED : TECHNICAL_KEPT;
-				return { kind: "answered", answer };
+				const reviewed = asked.length === 1 ? TECHNICAL_REJECTED : TECHNICAL_KEPT;
+				return { kind: "answered", reviewed };
 			},
 		});
 
@@ -3038,7 +3042,7 @@ describe("the technical interview", () => {
 
 		expect(asked.map(({ feedback }) => feedback)).toEqual([
 			null,
-			{ plan: buildPlan(), failed: TECHNICAL_REJECTED.failed },
+			{ answer: buildPlan(), failed: TECHNICAL_REJECTED.failed },
 		]);
 		expect(asked.at(0)?.files).toEqual(FILES);
 		expect(findSavedTechnical(stubbed).kind).toBe("technical");
@@ -3064,7 +3068,7 @@ describe("the technical interview", () => {
 
 	it("gives up on a plan that keeps breaking a rule: not invited, nothing charged", async () => {
 		const stubbed = stub({
-			askForTechnicalPlan: async () => ({ kind: "answered", answer: TECHNICAL_REJECTED }),
+			askForTechnicalPlan: async () => ({ kind: "answered", reviewed: TECHNICAL_REJECTED }),
 		});
 		const { activities, calls, charges, interviews, technical } = stubbed;
 

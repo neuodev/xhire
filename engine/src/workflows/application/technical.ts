@@ -5,7 +5,7 @@ import type { InterviewRest, TechnicalReport, TechnicalSkipReason } from "@xhire
 import type { Applicant } from "@/activities/application";
 import type { ReadTechnical, TechnicalJudgement } from "@/activities/interview/technical";
 import { spentOn } from "@/analysis/analyzed";
-import { PLAN_MODEL } from "@/interview/shared";
+import { PLAN_MODEL, PLAN_USAGE } from "@/interview/shared";
 import { VERSION as EVALUATION_VERSION } from "@/interview/technical/criteria";
 import {
 	buildCallSections,
@@ -29,7 +29,7 @@ import {
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
 } from "@/workflows/application/activities";
-import { draftPlan } from "@/workflows/application/drafting";
+import { draft } from "@/workflows/application/drafting";
 import {
 	type EvaluatingInterview,
 	evaluateInterview,
@@ -52,8 +52,8 @@ import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
 /**
  * The inviting-to-technical phase. With no repository in the archive, no plan kept after
- * MAX_PLAN_ATTEMPTS, or none Claude could give, the candidate is not invited. Any other failure fails
- * the run as it failed.
+ * MAX_ATTEMPTS, or none Claude could give, the candidate is not invited. Any other failure fails the
+ * run as it failed.
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
 	const invited = await prepareInterview(state.applicationId);
@@ -136,15 +136,20 @@ async function writePlan(
 	});
 
 	/** Step 2: the plan, or null once no attempt kept every rule. */
-	const plan = await draftPlan<Plan>(
+	const plan = await draft<Plan>(
 		{
 			applicant,
-			interviewId,
-			kind: "technical",
-			message: sources.message,
 			prompt,
-			askForPlan: (args) => askForTechnicalPlan({ ...args, files: sources.files }),
-			collectPlan: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
+			request: (attempt) => request.attempt(applicant.applicationId, attempt),
+			usage: PLAN_USAGE,
+			ask: (args) =>
+				askForTechnicalPlan({
+					...args,
+					interviewId,
+					message: sources.message,
+					files: sources.files,
+				}),
+			collect: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
 		},
 		{ attempt: 1, feedback: null },
 	);

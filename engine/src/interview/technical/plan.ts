@@ -12,8 +12,8 @@ import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { FileText } from "@/github/repository";
-import type * as Attempts from "@/interview/attempts";
 import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
+import type * as Attempts from "@/shared/attempts";
 
 /**
  * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
@@ -225,11 +225,11 @@ export type Plan = z.infer<typeof PlanSchema>;
 /** The version of the plan's schema and prompt, saved with each plan. */
 export const PLAN_VERSION = 1;
 
-/** What Sonnet is asked again with, when this plan broke a rule (interview/attempts.ts). */
+/** What Sonnet is asked again with, when this plan broke a rule (shared/attempts.ts). */
 export type Feedback = Attempts.Feedback<Plan>;
 
 /** Sonnet's answer, read: this plan, the rules it breaks, and the tokens it took. */
-export type PlanAnswer = Attempts.PlanAnswer<Plan>;
+export type ReviewedPlan = Attempts.Reviewed<Plan>;
 
 /** A plan as it is kept in the bucket: Sonnet's whole answer, and how it was made. */
 export type StoredPlan = {

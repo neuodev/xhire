@@ -8,8 +8,7 @@ import { readArchivedPlanFiles } from "@/activities/assessment";
 import { received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
 import type { FileText } from "@/github/repository";
-import type { Asked } from "@/interview/attempts";
-import type { Feedback, Plan, PlanAnswer, StoredPlan } from "@/interview/technical/plan";
+import type { Feedback, Plan, ReviewedPlan, StoredPlan } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
 import { renderCodingQuestions, renderReviewQuestions } from "@/interview/technical/questions";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
@@ -21,6 +20,7 @@ import {
 	type TechnicalEvidence,
 } from "@/interview/technical/state";
 import { type Halves, splitAtHandover, splitCalls } from "@/interview/transcript";
+import type { Asked } from "@/shared/attempts";
 import { type Judgement, judge } from "@/shared/judge";
 
 /**
@@ -145,12 +145,14 @@ export async function askForTechnicalPlan({
 	files: readonly FileText[];
 }): Promise<Asked<Plan>> {
 	const request = buildPlanRequest(message, feedback);
+
+	/** Kept before it is sent, so a request Claude refuses is kept as well. */
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
 	/** Each event Sonnet streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
 	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
-	return { kind: "answered", answer: readPlanAnswer(sent.message, files) };
+	return { kind: "answered", reviewed: readPlanAnswer(sent.message, files) };
 }
 
 /**
@@ -165,7 +167,7 @@ export async function collectTechnicalPlan({
 	batchId: string;
 	/** The files Sonnet read, which the answer's anchors are checked against. */
 	files: readonly FileText[];
-}): Promise<PlanAnswer> {
+}): Promise<ReviewedPlan> {
 	return readPlanAnswer(await received(batchId), files);
 }
 

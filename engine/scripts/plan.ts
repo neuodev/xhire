@@ -21,7 +21,7 @@ import { git } from "@/assessment/git";
 import { type CloneReader, openClone } from "@/assessment/repository";
 import { ask, type ClaudeRequest } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
-import type { Feedback, PlanAnswer } from "@/interview/technical/plan";
+import type { Feedback, ReviewedPlan } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
 import { buildPlanReport } from "@/interview/technical/report";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
@@ -61,7 +61,7 @@ async function askSonnet({
 }: {
 	request: ClaudeRequest;
 	files: readonly FileText[];
-}): Promise<PlanAnswer> {
+}): Promise<ReviewedPlan> {
 	return readPlanAnswer(await ask(request), files);
 }
 
@@ -81,13 +81,13 @@ async function runPlanAttempt({
 	message: string;
 	feedback: Feedback;
 	files: readonly FileText[];
-}): Promise<PlanAnswer> {
+}): Promise<ReviewedPlan> {
 	const request = buildPlanRequest(message, feedback);
 	await writeJson({ folder, name: `attempt-${attempt}.request.json`, value: request });
-	const answer = await askSonnet({ request, files });
-	await writeJson({ folder, name: `attempt-${attempt}.json`, value: answer });
-	console.log(`Attempt ${attempt}:`, answer.tokens, "broke:", answer.failed);
-	return answer;
+	const reviewed = await askSonnet({ request, files });
+	await writeJson({ folder, name: `attempt-${attempt}.json`, value: reviewed });
+	console.log(`Attempt ${attempt}:`, reviewed.tokens, "broke:", reviewed.failed);
+	return reviewed;
 }
 
 /** One attempt, and one more with feedback when its plan broke a rule; the last plan either way. */
@@ -99,10 +99,10 @@ async function draftPlan({
 	folder: string;
 	message: string;
 	files: readonly FileText[];
-}): Promise<PlanAnswer> {
+}): Promise<ReviewedPlan> {
 	const first = await runPlanAttempt({ folder, attempt: 1, message, feedback: null, files });
 	if (first.failed.length === 0) return first;
-	const feedback = { plan: first.plan, failed: first.failed };
+	const feedback = { answer: first.answer, failed: first.failed };
 	return runPlanAttempt({ folder, attempt: 2, message, feedback, files });
 }
 
@@ -148,7 +148,7 @@ await writeFile(join(folder, "plan.txt"), message);
 await writeJson({ folder, name: "plan.schema.json", value: PLAN_FORMAT.schema });
 
 /** The plan, and the document an engineer checks it by. */
-const answer = await draftPlan({ folder, message, files });
-await writeFile(join(folder, "review.md"), buildPlanReport(answer.plan, files).print());
-console.log(answer.failed.length === 0 ? "Kept every rule." : "Broke rules after every attempt.");
+const reviewed = await draftPlan({ folder, message, files });
+await writeFile(join(folder, "review.md"), buildPlanReport(reviewed.answer, files).print());
+console.log(reviewed.failed.length === 0 ? "Kept every rule." : "Broke rules after every attempt.");
 console.log(`Read ${join(folder, "review.md")}`);

@@ -203,7 +203,7 @@ describe("askForTechnicalPlan", () => {
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: buildPlan(), failed: [], tokens: TOKENS },
+			reviewed: { answer: buildPlan(), failed: [], tokens: TOKENS },
 		});
 		const kept = text(REQUEST);
 		if (kept === null) throw new Error("The request was not kept");
@@ -231,8 +231,8 @@ describe("askForTechnicalPlan", () => {
 
 		expect(asked.kind).toBe("answered");
 		if (asked.kind !== "answered") throw new Error("Sonnet should have answered");
-		const reasons = asked.answer?.failed.map(({ rationale }) => rationale);
-		expect(reasons?.join()).toContain("src/gone.ts");
+		const reasons = asked.reviewed.failed.map(({ rationale }) => rationale);
+		expect(reasons.join()).toContain("src/gone.ts");
 	});
 });
 
@@ -242,7 +242,7 @@ describe("collectTechnicalPlan", () => {
 
 		const answer = await collectTechnicalPlan({ batchId: "msgbatch_1", files: FILES });
 
-		expect(answer).toEqual({ plan: buildPlan(), failed: [], tokens: TOKENS });
+		expect(answer).toEqual({ answer: buildPlan(), failed: [], tokens: TOKENS });
 	});
 });
 
