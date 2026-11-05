@@ -4,7 +4,7 @@
  * A job's applicants, as a Linear list across the panel (common/list.tsx): the job's tabs, the name
  * search at their end once ⌘F asks for it (common/search.tsx) beside their order (order.tsx), then
  * a group per stage that holds anyone, the latest first, with one dense 36px line per applicant,
- * each opening their application.
+ * each opening their application. Each stage is read a page at a time (server/applicants.ts).
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Ahmed     ]  Newest ⌄
  *   ──────────────────────────────────────────────────────────────────────────────────────
@@ -15,13 +15,13 @@
  */
 
 import { Collapsible } from "@base-ui/react/collapsible";
-import { type JobId, route, STAGES, type Stage, searchable } from "@xhire/common";
+import { type JobId, route, STAGES, type Stage } from "@xhire/common";
 import {
 	type ApplicantSort,
 	type ApplicantState,
 	type ListedApplicant,
 	locationLabel,
-	sortApplicants,
+	type Page,
 } from "@xhire/db/schemas";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
@@ -41,14 +41,21 @@ import {
 	ListNone,
 	ListRows,
 	RowDate,
+	RowsSkeleton,
 	RowText,
 	rowVariants,
 } from "@/components/common/list";
+import { MoreRows } from "@/components/common/more";
 import { FindField } from "@/components/common/search";
 import { ProgressIcon, type Status, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 import { CopyLinkButton } from "@/components/jobs/share";
+import { useDebounced } from "@/hooks/debounce";
+import { type Loading, useLoaded } from "@/hooks/loaded";
+import { usePages } from "@/hooks/pages";
+import { SEARCH_DELAY_MS } from "@/hooks/search";
 import { toLocale } from "@/i18n/config";
+import { type ApplicantsView, pageApplicants, viewApplicants } from "@/server/applicants";
 
 /** An applicant as the list shows them: their application, and who they are (null if unknown). */
 export type ApplicantRow = ListedApplicant & { person: Person | null };
@@ -88,20 +95,24 @@ const STATE_STATUS: Record<ApplicantState, Status> = {
 	dormant: "stopped",
 };
 
+/** The list as the recruiter narrows it: its job, its order, and the name searched ("" for none). */
+type Scope = { jobId: JobId; sort: ApplicantSort; query: string };
+
 /**
- * A job's applicants under its tabs, or the page saying there are none yet. Their order and the
- * name search are done here, as the list holds them all and names live in Clerk.
+ * A job's applicants under its tabs, or the page saying there are none yet. `initial` is the
+ * page's reading of each stage's first page, in `sort` with nothing searched; another order, or a
+ * name searched once the typing pauses, reads them again on the server, where the search runs as
+ * the names live in Clerk.
  */
 export function ApplicantList({
 	jobId,
-	rows,
+	initial,
 	sort,
 	link,
 }: {
 	/** The job they applied to. */
 	jobId: JobId;
-	/** Its applicants, in any order. */
-	rows: ApplicantRow[];
+	initial: ApplicantsView;
 	/** The order they open in, from the address (?sort=). */
 	sort: ApplicantSort;
 	/** The job's public link while it is open; null once closed. */
@@ -111,16 +122,28 @@ export function ApplicantList({
 	const [query, setQuery] = useState("");
 	const order = useOrder(jobId, sort);
 
-	if (rows.length === 0)
+	/** What the list reads: the order picked, and the name typed once the typing pauses. */
+	const scope = { jobId, sort: order.sort, query: useDebounced(query.trim(), SEARCH_DELAY_MS) };
+
+	/** How many applied, for the tab: each stage's count summed, 3 + 1 + 0 + 2 → 6. */
+	const total = STAGES.reduce((sum, stage) => sum + initial.counts[stage], 0);
+
+	/** Each reading of the list, kept for when its order and search come back. */
+	const reading = JSON.stringify([scope.sort, scope.query]);
+	const view = useLoaded(reading, () => viewApplicants(scope), {
+		[JSON.stringify([sort, ""])]: initial,
+	});
+
+	if (total === 0)
 		return (
 			<>
-				<JobTabs jobId={jobId} count={rows.length} current="applicants" />
+				<JobTabs jobId={jobId} count={total} current="applicants" />
 				<NoApplicants link={link} />
 			</>
 		);
 	return (
 		<>
-			<JobTabs jobId={jobId} count={rows.length} current="applicants">
+			<JobTabs jobId={jobId} count={total} current="applicants">
 				<FindField
 					label={t("search.label")}
 					placeholder={t("search.placeholder")}
@@ -129,31 +152,25 @@ export function ApplicantList({
 				/>
 				<OrderMenu sort={order.sort} onOrder={order.order} />
 			</JobTabs>
-			<Stages
-				jobId={jobId}
-				rows={sortApplicants(rows, order.sort).filter((row) => matches(row.person, query))}
-				query={query}
-			/>
+			<Stages scope={scope} view={view} reading={reading} />
 		</>
 	);
 }
 
 /**
- * Whether the name matches what was typed, ignoring case and Arabic letter forms (searchable).
- * Nothing typed matches everyone; a person without a name, no one.
+ * The applicants by stage, as the list's reading (`view`) found them: its skeleton while it
+ * loads, and a line once it failed or no one matches the search. Which stages are folded is kept
+ * here, so a stage keeps its fold as the order or the search changes.
  */
-function matches(person: Person | null, query: string): boolean {
-	const text = searchable(query);
-	if (text === "") return true;
-	if (person === null || person.name === null) return false;
-	return searchable(person.name).includes(text);
-}
-
-/**
- * The applicants the search leaves, by stage; a line saying none match it. Which stages are folded
- * is kept here, so a stage the search empties opens as it was once it shows again.
- */
-function Stages({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; query: string }) {
+function Stages({
+	scope,
+	view,
+	reading,
+}: {
+	scope: Scope;
+	view: Loading<ApplicantsView>;
+	reading: string;
+}) {
 	const t = useTranslations("applicants");
 	const [folded, setFolded] = useState<ReadonlySet<Stage>>(new Set());
 
@@ -165,13 +182,18 @@ function Stages({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; qu
 		setFolded(next);
 	}
 
-	if (rows.length === 0) return <ListNone text={t("noMatch", { query })} />;
+	if (view.status === "loading") return <StagesSkeleton />;
+	if (view.status === "failed") return <ListNone text={t("failed")} />;
+	const counts = view.value.counts;
+	if (STAGES.every((stage) => counts[stage] === 0))
+		return <ListNone text={t("noMatch", { query: scope.query })} />;
 	return LATEST_FIRST.map((stage) => (
 		<StageGroup
-			key={stage}
-			jobId={jobId}
+			key={`${stage} ${reading}`}
+			scope={scope}
 			stage={stage}
-			rows={rows.filter((row) => row.progress.stage === stage)}
+			count={counts[stage]}
+			first={view.value.stages[stage]}
 			open={!folded.has(stage)}
 			onOpen={(open) => fold(stage, open)}
 		/>
@@ -203,23 +225,32 @@ export function StagesSkeleton() {
 	);
 }
 
-/** A stage that folds, with its applicants; nothing while no one is at it. */
+/** Placeholder lines for a stage's next page, as it scrolls into view. */
+const MORE_ROWS = ["one", "two"];
+
+/**
+ * A stage that folds, with how many are at it and its applicants, its `first` page then each next
+ * one as its end scrolls into view; nothing while no one is at it.
+ */
 function StageGroup({
-	jobId,
+	scope,
 	stage,
-	rows,
+	count,
+	first,
 	open,
 	onOpen,
 }: {
-	jobId: JobId;
+	scope: Scope;
 	stage: Stage;
-	rows: ApplicantRow[];
+	count: number;
+	first: Page<ApplicantRow>;
 	open: boolean;
 	onOpen(open: boolean): void;
 }) {
 	const t = useTranslations("billing.stages");
 	const amount = useAmount();
-	if (rows.length === 0) return null;
+	const pages = usePages({ load: (after) => pageApplicants({ ...scope, stage, after }), first });
+	if (count === 0) return null;
 	return (
 		<Collapsible.Root open={open} onOpenChange={onOpen} render={<section />}>
 			<Collapsible.Trigger
@@ -230,16 +261,19 @@ function StageGroup({
 					<ListHeader
 						icon={<ProgressIcon part={STAGE_PARTS[stage]} />}
 						label={t(stage)}
-						detail={<StageCount count={amount(rows.length)} />}
+						detail={<StageCount count={amount(count)} />}
 					/>
 				}
 			/>
 			<Collapsible.Panel>
 				<ListRows>
-					{rows.map((row) => (
-						<ApplicantItem key={row.id} jobId={jobId} row={row} />
+					{pages.items.map((row) => (
+						<ApplicantItem key={row.id} jobId={scope.jobId} row={row} />
 					))}
 				</ListRows>
+				<MoreRows pages={pages}>
+					<RowsSkeleton row={SKELETON_ROW} rows={MORE_ROWS} />
+				</MoreRows>
 			</Collapsible.Panel>
 		</Collapsible.Root>
 	);

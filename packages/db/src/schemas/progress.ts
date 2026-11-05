@@ -1,6 +1,8 @@
 /**
- * How far an applicant got, worked out from D1 by the rules of the workflow's rebuildStage
- * (engine/src/workflows/application/rebuild.ts).
+ * How far an applicant got, from D1, by the rules of the workflow's rebuildStage
+ * (engine/src/workflows/application/rebuild.ts): their stage is worked out in SQL, so a job's
+ * applicants can be paged and counted by it (stageOf, models/applications.ts), and where they
+ * stand in it here.
  */
 
 import type { Stage } from "@xhire/common";
@@ -46,24 +48,31 @@ const ProgressInterviewSchema = z.object(
 	InterviewWithProgressSchema.pick({ status: true, expiresAt: true, startedAt: true }).shape,
 );
 
-/** The columns progress is read from (selectFullStateColumns); the rest of the row is dropped. */
-export const ProgressColumnsSchema = z.object({
-	...ApplicationFullStateSchema.pick({
-		charges: true,
-		submission: true,
-		assessmentEvaluated: true,
-		flagged: true,
-	}).shape,
+/** The columns every stage's state is read from; the rest of the row is dropped. */
+const ProgressBaseSchema = z.object({
+	...ApplicationFullStateSchema.pick({ charges: true, assessmentEvaluated: true, flagged: true })
+		.shape,
 	screening: jsonColumn(ProgressInterviewSchema).nullable(),
 	technical: jsonColumn(ProgressInterviewSchema).nullable(),
 });
+
+/**
+ * The columns progress is read from (selectFullStateColumns, and stageOf's `stage`): at the
+ * assessment, its submission is there, as it is what put them at it.
+ */
+export const ProgressColumnsSchema = z.discriminatedUnion("stage", [
+	ProgressBaseSchema.extend({ stage: z.enum(["analysis", "screening", "technical"]) }),
+	ProgressBaseSchema.extend({
+		stage: z.literal("assessment"),
+		submission: ApplicationFullStateSchema.shape.submission.unwrap(),
+	}),
+]);
 
 /** See ProgressColumnsSchema. */
 export type ProgressColumns = z.infer<typeof ProgressColumnsSchema>;
 
 /**
- * An interview's state; null before it began. Before its row, its charges tell:
- *   no row, no charge        → null
+ * An interview's state, at its stage. Before its row, its charges tell:
  *   no row, all cancelled    → uninvited: no plan could be written
  *   no row, a live charge    → inviting
  *   dormant, or past expiry  → expired
@@ -78,10 +87,9 @@ function interviewState({
 	interview: ProgressColumns["screening"];
 	charges: readonly StoredCharge[];
 	now: number;
-}): ApplicantState | null {
+}): ApplicantState {
 	if (interview === null) {
 		const held = charges.filter((charge) => charge.stage === stage);
-		if (held.length === 0) return null;
 		return held.every((charge) => charge.status === "cancelled") ? "uninvited" : "inviting";
 	}
 	const standing = interviewStanding(interview, now);
@@ -100,41 +108,36 @@ function assessmentState(submission: AssessmentSubmission, evaluated: boolean): 
 }
 
 /**
- * The latest stage D1 has a sign of, at `now` in ms:
- *   analysis's charge not settled  → analysis, reading
- *   a technical interview begun    → technical
- *   an assessment assigned         → assessment
- *   a screening interview begun    → screening
- *   otherwise                      → analysis, analyzed or flagged
+ * Where the applicant stands in their stage, which D1 worked out (stageOf), at `now` in ms:
+ *   analysis    reading until its charge is settled, then analyzed, or flagged by its score
+ *   screening   the screening interview's state (interviewState)
+ *   assessment  the submission's furthest step (assessmentState)
+ *   technical   the technical interview's state
  */
 export function applicantProgress(columns: ProgressColumns, now: number): ApplicantProgress {
+	return { stage: columns.stage, state: stateIn(columns, now) };
+}
+
+/** See applicantProgress. */
+function stateIn(columns: ProgressColumns, now: number): ApplicantState {
 	const charges = columns.charges;
-	const analyzed = charges.some(
-		(charge) => charge.stage === "analysis" && charge.status === "settled",
-	);
-	if (!analyzed) return { stage: "analysis", state: "reading" };
-
-	const technical = interviewState({
-		stage: "technical",
-		interview: columns.technical,
-		charges,
-		now,
-	});
-	if (technical !== null) return { stage: "technical", state: technical };
-
-	if (columns.submission !== null)
-		return {
-			stage: "assessment",
-			state: assessmentState(columns.submission, columns.assessmentEvaluated),
-		};
-
-	const screening = interviewState({
-		stage: "screening",
-		interview: columns.screening,
-		charges,
-		now,
-	});
-	if (screening !== null) return { stage: "screening", state: screening };
-
-	return { stage: "analysis", state: columns.flagged ? "flagged" : "analyzed" };
+	switch (columns.stage) {
+		case "analysis": {
+			const settled = charges.some(
+				(charge) => charge.stage === "analysis" && charge.status === "settled",
+			);
+			if (!settled) return "reading";
+			return columns.flagged ? "flagged" : "analyzed";
+		}
+		case "assessment":
+			return assessmentState(columns.submission, columns.assessmentEvaluated);
+		case "screening":
+		case "technical":
+			return interviewState({
+				stage: columns.stage,
+				interview: columns[columns.stage],
+				charges,
+				now,
+			});
+	}
 }

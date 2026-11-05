@@ -9,15 +9,15 @@ import { requireRecruiter } from "@/auth/recruiter";
 import { ApplicantList } from "@/components/applicants/list";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
+import { viewApplicants } from "@/server/applicants";
 import { jobLink } from "@/server/links";
-import { readPeople } from "@/server/people";
 
 /** ?sort= as one of APPLICANT_SORTS; anything else is the default, newest first. */
 const SortSchema = z.enum(APPLICANT_SORTS).catch("newest");
 
 /**
- * The people who applied to a published job, by stage, under the job's tabs (ApplicantList). A
- * draft has none, so it is not found.
+ * The people who applied to a published job, by stage, under the job's tabs (ApplicantList):
+ * each stage's first page, the rest read as the list scrolls. A draft has none, so it is not found.
  */
 export default async function ApplicantsPage({
 	params,
@@ -30,18 +30,11 @@ export default async function ApplicantsPage({
 	const id = JobIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const sort = SortSchema.parse((await searchParams).sort);
-	const [job, applicants] = await Promise.all([
+	const [job, view] = await Promise.all([
 		models.jobs.readOrgJob(orgId, id.data),
-		models.applications.listForJob(orgId, id.data),
+		viewApplicants({ jobId: id.data, sort, query: "" }),
 	]);
 	if (job === null || job.status === "draft") notFound();
-
-	/** Each applicant beside who they are, from Clerk; null for a deleted account. */
-	const people = await readPeople(applicants.map(({ userId }) => userId));
-	const rows = applicants.map((applicant) => ({
-		...applicant,
-		person: people.get(applicant.userId) ?? null,
-	}));
 	const t = await getTranslations();
 	const link = job.status === "open" ? jobLink(job.code) : null;
 
@@ -56,7 +49,7 @@ export default async function ApplicantsPage({
 					},
 				]}
 			/>
-			<ApplicantList jobId={job.id} rows={rows} sort={sort} link={link} />
+			<ApplicantList jobId={job.id} initial={view} sort={sort} link={link} />
 		</div>
 	);
 }

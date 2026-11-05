@@ -387,11 +387,7 @@ export function ListSkeleton({
 			<span className="sr-only">{label}</span>
 			<ChipsSkeleton chips={chips} filters={filters} />
 			<HeaderSkeleton show={header} />
-			<ListRows>
-				{rows.map((key, index) => (
-					<RowSkeleton key={key} parts={row} index={index} />
-				))}
-			</ListRows>
+			<RowsSkeleton row={row} rows={rows} />
 			<PagingSkeleton show={paging} />
 		</section>
 	);
@@ -412,12 +408,23 @@ export function ListGroupSkeleton({
 				<Skeleton className="h-3.5 w-32" />
 				<Skeleton className="h-3 w-4" />
 			</div>
-			<ListRows>
-				{rows.map((key, index) => (
-					<RowSkeleton key={key} parts={row} index={index} />
-				))}
-			</ListRows>
+			<RowsSkeleton row={row} rows={rows} />
 		</section>
+	);
+}
+
+/**
+ * A list's rows while they load, each of the parts `row` names; `rows` are their keys, as they
+ * have no ids of their own.
+ *   <RowsSkeleton row={["status", "name", "date"]} rows={["one", "two"]} />
+ */
+export function RowsSkeleton({ row, rows }: { row: readonly RowPart[]; rows: readonly string[] }) {
+	return (
+		<ListRows>
+			{rows.map((key, index) => (
+				<RowSkeleton key={key} parts={row} index={index} />
+			))}
+		</ListRows>
 	);
 }
 

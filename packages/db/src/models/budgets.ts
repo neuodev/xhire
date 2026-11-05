@@ -58,7 +58,7 @@ export function toBudget(id: JobId, budget: BudgetRow): JobBudget {
 		jobId: id,
 		capByStage: byStage((stage) => findCap(budget.caps, stage)),
 		applications: budget.applications,
-		chargedCountByStage: byStage((stage) => findChargedCount(budget.charged, stage)),
+		chargedCountByStage: byStage((stage) => countOf(budget.charged, stage)),
 	});
 }
 
@@ -178,8 +178,11 @@ function findCap(
 	return row.maxCandidates;
 }
 
-/** The candidates charged for the stage; a stage with no charges has no row, and 0 of them. */
-function findChargedCount(
+/**
+ * A stage's count, from rows grouped by stage: the candidates charged for it, or the applicants at
+ * it. A stage with none has no row, and 0.
+ */
+export function countOf(
 	rows: readonly { stage: Stage | null; count: number }[],
 	stage: Stage,
 ): number {
