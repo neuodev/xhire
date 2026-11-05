@@ -140,11 +140,13 @@
 	--error: light-dark(#ee0000, #ff6166);
 	--warning: #f5a623;
 	/* Status icons' colours (components/common/status.tsx), Linear's issue statuses copied from
-	   DESIGN.md §2 for both themes: backlog and todo grey, in progress amber, done indigo. */
+	   DESIGN.md §2 for both themes: backlog and todo grey, in progress amber, done indigo, stopped
+	   blue-grey. */
 	--status-backlog: light-dark(lch(67.969% 3.577 260.65), #bec2c8);
 	--status-todo: light-dark(lch(67.969% 0 139.088), #e2e2e2);
 	--status-in-progress: lch(80% 90 85);
 	--status-done: lch(48% 59.31 288.43);
+	--status-stopped: #95a2b3;
 	/* The interviewer's cursor in the code editor (editor/presence.ts): an indigo that white text
 	   reads on in both themes, and that stands apart from the candidate's own cursor. */
 	--interviewer: light-dark(#4f46e5, #5f61f0);
@@ -284,6 +286,7 @@
 	--color-status-todo: var(--status-todo);
 	--color-status-in-progress: var(--status-in-progress);
 	--color-status-done: var(--status-done);
+	--color-status-stopped: var(--status-stopped);
 	--color-develop: var(--develop);
 	--color-cyan: var(--cyan);
 	--color-violet: var(--violet);

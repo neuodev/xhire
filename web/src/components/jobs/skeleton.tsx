@@ -1,7 +1,10 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { RubricSkeleton } from "@/components/assessments/rubric";
 import { DocumentSkeleton, type LoadingProperty } from "@/components/common/document";
+import { LinkedHeader } from "@/components/jobs/linked";
+import { QuestionSolutionSkeleton } from "@/components/questions/solution";
 
 /**
  * The "Properties" card's labels beside a job's text, by their names in job.form, as each kind's
@@ -33,6 +36,30 @@ export function JobSkeleton({
 			header={header}
 			properties={PROPERTIES[kind].map((name) => t(name))}
 			cards={cards}
+		/>
+	);
+}
+
+/** A published job's assessment while it loads, in its document's shape. */
+export function JobAssessmentSkeleton() {
+	const t = useTranslations("assessment");
+	return (
+		<DocumentSkeleton
+			header={<LinkedHeader kind="assessment" editing={undefined} />}
+			properties={[t("level"), t("time"), t("category")]}
+			sections={<RubricSkeleton />}
+		/>
+	);
+}
+
+/** A published job's question while it loads, in its document's shape. */
+export function JobQuestionSkeleton() {
+	const t = useTranslations("question");
+	return (
+		<DocumentSkeleton
+			header={<LinkedHeader kind="question" editing={undefined} />}
+			properties={[t("difficulty"), { label: t("topics"), value: "text" }]}
+			sections={<QuestionSolutionSkeleton />}
 		/>
 	);
 }

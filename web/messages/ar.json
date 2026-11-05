@@ -287,12 +287,7 @@
 			"label": "ابحث بالاسم",
 			"placeholder": "أحمد علي"
 		},
-		"count": "{count, plural, one {متقدم واحد} two {متقدمان} few {{shown} متقدمين} other {{shown} متقدم}}",
-		"order": {
-			"newest": "الأحدث أولًا.",
-			"experience": "الأكثر خبرة أولًا.",
-			"salary": "الأقل راتبًا أولًا."
-		},
+		"details": "{place}، {years}",
 		"salary": "{amount} ج.م شهريًا",
 		"years": "{count, plural, one {سنة} two {سنتان} few {{years} سنوات} other {{years} سنة}}",
 		"fields": {
@@ -313,9 +308,27 @@
 			"closed": "لم يتقدم أحد قبل إغلاق الوظيفة."
 		},
 		"unnamed": "بدون اسم",
-		"dormant": {
-			"label": "غير نشط",
-			"why": "لم يرد على تذكيرات الاختبار العملي."
+		"states": {
+			"reading": "جاري التحليل",
+			"analyzed": "تم التحليل",
+			"flagged": "حساب فارغ",
+			"inviting": "جاري الدعوة",
+			"uninvited": "لم تتم الدعوة",
+			"invited": "تمت الدعوة",
+			"started": "بدأت",
+			"completed": "اكتملت",
+			"expired": "انتهت الدعوة",
+			"assigned": "تم الإرسال",
+			"opened": "تم الفتح",
+			"submitted": "تم التسليم",
+			"evaluated": "تم التقييم",
+			"dormant": "غير نشط"
+		},
+		"why": {
+			"flagged": "GitHub أو LinkedIn فارغ.",
+			"uninvited": "تعذرت كتابة خطة المقابلة.",
+			"expired": "انتهت الدعوة.",
+			"dormant": "لم يرد على تذكيرات الاختبار العملي."
 		},
 		"loading": "جارٍ تحميل المتقدمين",
 		"loadingOne": "جارٍ تحميل بيانات المتقدم",

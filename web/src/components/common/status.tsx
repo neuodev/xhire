@@ -8,6 +8,7 @@
  *   ◑ in-progress  an amber ring half filled: under way (a job open, a post scheduled)
  *   ◕ in-review    an amber ring three quarters filled: done on our side, awaiting a review
  *   ● done        a filled indigo circle with a check cut out: finished (a post published)
+ *   ⊗ stopped     a filled grey circle with a cross cut out: it went no further (an invitation expired)
  *
  * Each record maps its own statuses onto these (e.g. PUBLICATION below), so the same state looks
  * the same everywhere.
@@ -17,7 +18,7 @@ import { cx } from "class-variance-authority";
 import { useId } from "react";
 
 /** The statuses an icon can show, from not started to finished. */
-export type Status = "backlog" | "todo" | "in-progress" | "in-review" | "done";
+export type Status = "backlog" | "todo" | "in-progress" | "in-review" | "done" | "stopped";
 
 /** Each status's colour, DESIGN.md §2's issue-status colours (globals.css' --status-*). */
 const COLORS: Record<Status, string> = {
@@ -26,6 +27,7 @@ const COLORS: Record<Status, string> = {
 	"in-progress": "text-status-in-progress",
 	"in-review": "text-status-in-progress",
 	done: "text-status-done",
+	stopped: "text-status-stopped",
 };
 
 /** The icon's size: 14px as Linear draws status in rows, menus and properties; 16px on a timeline. */
@@ -79,22 +81,45 @@ const RING = { cx: 7, cy: 7, r: 6, fill: "none", stroke: "currentColor", strokeW
  */
 const BACKLOG_DASHES = "1.4 1.74";
 
+/** How much of a disc of radius 3.5 fills the ring, clockwise from its top (7, 3.5). */
+const PIES = {
+	quarter: "M7 7 V3.5 A3.5 3.5 0 0 1 10.5 7 Z",
+	half: "M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z",
+	most: "M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z",
+	whole: "M7 3.5 A3.5 3.5 0 0 1 7 10.5 A3.5 3.5 0 0 1 7 3.5 Z",
+};
+
+/** The check cut out of the done disc. */
+const CHECK = "M4.2 7.2 L6.2 9.1 L9.8 5.2";
+
+/** The cross cut out of the stopped disc. */
+const CROSS = "M5 5 L9 9 M9 5 L5 9";
+
 /**
  * The status's shape inside the icon:
  *   backlog     → the ring, dashed
  *   todo        → the ring
- *   in-progress → the ring, and inside it the right half of a disc of radius 3.5, from the top
- *                 (7, 3.5) round to the bottom (7, 10.5)
- *   in-review   → the ring, and inside it three quarters of that disc, from the top round to
- *                 the left (3.5, 7)
- *   done        → a disc filling the grid, a check cut out of it (Done)
+ *   in-progress → the ring, and half a disc inside it
+ *   in-review   → the ring, and three quarters of a disc inside it
+ *   done        → a disc filling the grid, a check cut out of it
+ *   stopped     → a disc filling the grid, a cross cut out of it
  */
 function Shape({ status }: { status: Status }) {
 	if (status === "backlog") return <circle {...RING} strokeDasharray={BACKLOG_DASHES} />;
 	if (status === "todo") return <circle {...RING} />;
-	if (status === "in-progress") return <Pie d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z" />;
-	if (status === "in-review") return <Pie d="M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z" />;
-	return <Done />;
+	if (status === "in-progress") return <Pie d={PIES.half} />;
+	if (status === "in-review") return <Pie d={PIES.most} />;
+	if (status === "stopped") return <CutDisc d={CROSS} />;
+	return <CutDisc d={CHECK} />;
+}
+
+/** How far along something is, in grey, beside the name that says it: a stage of hiring. */
+export function ProgressIcon({ part }: { part: keyof typeof PIES }) {
+	return (
+		<svg viewBox="0 0 14 14" aria-hidden="true" className="size-3.5 shrink-0 text-mute">
+			<Pie d={PIES[part]} />
+		</svg>
+	);
 }
 
 /** The ring with part of a disc inside it, drawn by `d`. */
@@ -108,19 +133,18 @@ function Pie({ d }: { d: string }) {
 }
 
 /**
- * The done disc with its check cut out, so whatever is behind the icon (a row lit on hover)
- * shows through the check. The mask keeps the disc (white) but the check's stroke (black); its
- * id is the icon's own, as several icons share a page.
- *   check: from (4.2, 7.2) down to (6.2, 9.1), then up to (9.8, 5.2), 1.5 wide with round ends
+ * A disc with `d` cut out, so whatever is behind the icon (a row lit on hover) shows through it.
+ * The mask keeps the disc (white) but the stroke of `d` (black), 1.5 wide with round ends; its id
+ * is the icon's own, as several icons share a page.
  */
-function Done() {
+function CutDisc({ d }: { d: string }) {
 	const mask = useId();
 	return (
 		<>
 			<mask id={mask}>
 				<circle cx={7} cy={7} r={7} fill="white" />
 				<path
-					d="M4.2 7.2 L6.2 9.1 L9.8 5.2"
+					d={d}
 					fill="none"
 					stroke="black"
 					strokeWidth={1.5}

@@ -15,6 +15,17 @@ import { getSolution } from "@/server/questions";
 /** How long the language picked is kept: a year, in milliseconds. */
 const KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
+/** The solution while its page loads: its heading, then its lines. */
+export function QuestionSolutionSkeleton() {
+	const t = useTranslations("question");
+	return (
+		<section className="flex flex-col gap-4 border-t border-hairline pt-8">
+			<h2 className="text-heading-md text-ink">{t("solution")}</h2>
+			<TextSkeleton />
+		</section>
+	);
+}
+
 /**
  * The question's solution, under its statement, in one language at a time: picked in its header,
  * and kept (LANGUAGE_COOKIE) so every solution opens in it. Each language's comes from the server

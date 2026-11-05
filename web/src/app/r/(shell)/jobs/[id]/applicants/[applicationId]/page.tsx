@@ -27,7 +27,7 @@ const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: Applicatio
  * One applicant to one of the organization's jobs, laid out as Linear lays out an issue: their
  * photo and name as the document, nothing under it yet, and beside it a rail of what they told us,
  * the CV they sent among their links (under the document on a narrow screen). The breadcrumb leads
- * back to the job's applicants. An application to another job is not found. In development, the
+ * back to each level above. An application to another job is not found. In development, the
  * command palette (⌘K) inspects the application, moves it on to the assessment and rewinds it
  * there (dev/assessment.tsx), and switches to the candidate's account on it.
  */
@@ -59,8 +59,9 @@ export default async function ApplicantPage({
 					{ label: t("sidebar.jobs"), href: route("rJobs") },
 					{
 						label: jobTitle(job.role, t("dashboard.untitled")),
-						href: route("rApplicants", { id: job.id }),
+						href: route("rJob", { id: job.id }),
 					},
+					{ label: t("applicants.tabs.applicants"), href: route("rApplicants", { id: job.id }) },
 					{ label: name },
 				]}
 			/>

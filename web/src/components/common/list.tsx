@@ -2,7 +2,7 @@ import { cva, cx } from "class-variance-authority";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import type { MouseEvent, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/common/button";
 import { Skeleton, varied } from "@/components/common/skeleton";
@@ -82,17 +82,28 @@ function ChipCount({ count }: { count: string | undefined }) {
 }
 
 /**
- * The list's group row, which stays under the navbar as the list scrolls: how many it holds, then
- * what they are or in what order, in grey; the order can be a menu changing it (the applicants').
- * Drawn as Linear's group header (DESIGN.md §2, §7): 36px, filled with "group", a shade lighter at
- * its start fading in (GROUP), its count 13px in weight 500.
- *   <ListHeader count="12 posts" detail="The last changed first." />
- *   <ListHeader count="12 applicants" detail={<OrderMenu jobId={id} sort="newest" />} />
+ * The list's group row, which stays under the navbar as the list scrolls: what it holds (how many,
+ * or the group's name), then more on them, in grey. Drawn as Linear's group header (DESIGN.md §2,
+ * §7): 36px, filled with "group", a shade lighter at its start fading in (GROUP), its label 13px in
+ * weight 500.
+ *   <ListHeader label="12 posts" detail="The last changed first." />
+ *   <ListHeader icon={<ProgressIcon part="half" />} label="Screening" detail="3" />
+ * `icon` marks it, and the rest goes on the row, to make it a trigger (applicants/list.tsx).
  */
-export function ListHeader({ count, detail }: { count: string; detail: ReactNode }) {
+export function ListHeader({
+	icon,
+	label,
+	detail,
+	className,
+	...props
+}: { icon?: ReactNode; label: string; detail: ReactNode } & ComponentProps<"div">) {
 	return (
-		<div className={cx("sticky top-11 z-5 flex h-9 items-center gap-3 px-6", GROUP)}>
-			<span className="shrink-0 text-ui-label text-ink">{count}</span>
+		<div
+			{...props}
+			className={cx("sticky top-11 z-5 flex h-9 items-center gap-3 px-6", GROUP, className)}
+		>
+			{icon}
+			<span className="shrink-0 text-ui-label text-ink">{label}</span>
 			<span className="truncate text-body-sm text-mute">{detail}</span>
 		</div>
 	);
@@ -255,11 +266,14 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
 
 /**
  * The parts a list's row is made of, each drawn as its row draws it, in the row's order:
- *   icon        a status's 16px icon, or a dot
+ *   icon        a 16px icon, or a dot
+ *   status      a status's 14px mark
  *   avatar      a person's 18px photo
  *   number      a question's number, in its 40px column
  *   name        the row's title
  *   details     its line of grey, taking the room left
+ *   place       a short line of grey, the room left empty after it
+ *   state       where it stands, in its 96px column
  *   skills      three skills' labels, from md up
  *   salary      the salary asked for, from sm up
  *   amount      an amount of money
@@ -270,10 +284,13 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
  */
 type RowPart =
 	| "icon"
+	| "status"
 	| "avatar"
 	| "number"
 	| "name"
 	| "details"
+	| "place"
+	| "state"
 	| "skills"
 	| "salary"
 	| "amount"
@@ -290,6 +307,7 @@ type RowPart =
  */
 const ROW_PARTS: Record<RowPart, (props: { index: number }) => ReactNode> = {
 	icon: () => <Skeleton className="size-4 shrink-0 rounded-full" />,
+	status: () => <Skeleton className="size-3.5 shrink-0 rounded-full" />,
 	avatar: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,
 	number: () => (
 		<span className="w-10 shrink-0">
@@ -302,6 +320,16 @@ const ROW_PARTS: Record<RowPart, (props: { index: number }) => ReactNode> = {
 	details: ({ index }) => (
 		<span className="me-auto flex min-w-0 flex-1">
 			<Skeleton className="h-3" width={varied(index + 2, { min: 35, max: 85, unit: "%" })} />
+		</span>
+	),
+	place: ({ index }) => (
+		<span className="me-auto flex min-w-0 flex-1">
+			<Skeleton className="h-3" width={varied(index + 2, { min: 7, max: 11, unit: "rem" })} />
+		</span>
+	),
+	state: ({ index }) => (
+		<span className="w-24 shrink-0">
+			<Skeleton className="h-3" width={varied(index, { min: 3, max: 5, unit: "rem" })} />
 		</span>
 	),
 	skills: ({ index }) => (
@@ -365,6 +393,30 @@ export function ListSkeleton({
 				))}
 			</ListRows>
 			<PagingSkeleton show={paging} />
+		</section>
+	);
+}
+
+/** A group of a list while it loads: its mark, its name and how many it holds, then its rows. */
+export function ListGroupSkeleton({
+	row,
+	rows,
+}: {
+	row: readonly RowPart[];
+	rows: readonly string[];
+}) {
+	return (
+		<section className="flex flex-col">
+			<div className={cx("flex h-9 items-center gap-3 px-6", GROUP)}>
+				<Skeleton className="size-3.5 shrink-0 rounded-full" />
+				<Skeleton className="h-3.5 w-32" />
+				<Skeleton className="h-3 w-4" />
+			</div>
+			<ListRows>
+				{rows.map((key, index) => (
+					<RowSkeleton key={key} parts={row} index={index} />
+				))}
+			</ListRows>
 		</section>
 	);
 }

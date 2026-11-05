@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * A published job's toolbar of tabs, shared by its overview and its applicants, and the tab's
  * look, shared with a draft's steps (jobs/steps.tsx).
@@ -6,36 +8,36 @@
 import { type JobId, route } from "@xhire/common";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { useAmount } from "@/components/applications/salary";
+import { opensElsewhere } from "@/components/common/links";
 import { Skeleton } from "@/components/common/skeleton";
+import { PUBLISHED_TABS, type PublishedTab } from "@/components/jobs/schema";
 
 /** A published job's tab. */
-export type JobTab = "overview" | "assessment" | "question" | "applicants";
+export type JobTab = PublishedTab | "applicants";
 
 /**
  * A published job's tabs, as Linear's view tabs in the toolbar under the navbar (DESIGN.md §6):
- * its overview, its assessment and technical question when it has them (`assessment`,
- * `question`), and its applicants with their count; then, at the bar's end, the page's own
- * controls (`children`: the applicants' search and order).
+ * its overview, its assessment, its technical question, and its applicants with their count; then,
+ * at the bar's end, the page's own controls (`children`: the applicants' search and order). On the
+ * job's own page, which holds every tab but the applicants' (`inPlace`), those show in place (Tab).
  *
- *   (Overview) (Assessment) (Applicants 12)                        [⌕ Galal   ] [Newest ⌄]
+ *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Sara    ]  Newest ⌄
  *   ──────────────────────────────────────────────────────────────────────────────────────
  */
 export function JobTabs({
 	jobId,
 	count,
 	current,
-	assessment,
-	question,
+	inPlace,
 	children,
 }: {
 	jobId: JobId;
 	count: number;
 	current: JobTab;
-	assessment: boolean;
-	question: boolean;
+	inPlace?: boolean;
 	children?: ReactNode;
 }) {
 	const t = useTranslations("applicants.tabs");
@@ -43,11 +45,11 @@ export function JobTabs({
 	return (
 		<div className={BAR}>
 			<nav aria-label={t("label")} className={TABS}>
-				<Tab href={route("rJob", { id: jobId })} current={current === "overview"}>
-					{t("overview")}
-				</Tab>
-				<LinkedTab jobId={jobId} tab="assessment" show={assessment} current={current} />
-				<LinkedTab jobId={jobId} tab="question" show={question} current={current} />
+				{PUBLISHED_TABS.map((tab) => (
+					<Tab key={tab} href={tabHref(jobId, tab)} current={current === tab} inPlace={inPlace}>
+						{t(tab)}
+					</Tab>
+				))}
 				<Tab href={route("rApplicants", { id: jobId })} current={current === "applicants"}>
 					{t("applicants")}
 					<Count count={count} />
@@ -70,39 +72,34 @@ function End({ children }: { children: ReactNode }) {
 	return <div className="ms-auto flex items-center gap-2">{children}</div>;
 }
 
+/** Every tab of a published job. */
+const JOB_TABS: readonly JobTab[] = [...PUBLISHED_TABS, "applicants"];
+
 /**
- * The tabs while their page loads, drawn as they are: their labels as they will show, the
- * applicants' count, not known yet, as a skeleton; on the applicants' tab, the search field at
- * the bar's end (`search`), as wide as FindField (224px).
+ * The tabs while their page loads, drawn as they are: their labels, the applicants' count, not
+ * known yet, as a skeleton, and `children` at the bar's end.
  */
-export function JobTabsSkeleton({
-	current,
-	search = false,
-}: {
-	current: "overview" | "applicants";
-	search?: boolean;
-}) {
+export function JobTabsSkeleton({ current, children }: { current: JobTab; children?: ReactNode }) {
 	const t = useTranslations("applicants.tabs");
 	return (
 		<div aria-hidden className={BAR}>
 			<span className={TABS}>
-				<span aria-current={current === "overview"} className={TAB}>
-					{t("overview")}
-				</span>
-				<span aria-current={current === "applicants"} className={TAB}>
-					{t("applicants")}
-					<Skeleton className="h-3 w-4" />
-				</span>
+				{JOB_TABS.map((tab) => (
+					<span key={tab} aria-current={current === tab} className={TAB}>
+						{t(tab)}
+						<CountSkeleton tab={tab} />
+					</span>
+				))}
 			</span>
-			<SearchSkeleton show={search} />
+			<End>{children}</End>
 		</div>
 	);
 }
 
-/** The search field at the bar's end while the page loads; none without one. */
-function SearchSkeleton({ show }: { show: boolean }) {
-	if (!show) return null;
-	return <Skeleton className="ms-auto h-7 w-56 rounded-[8px]" />;
+/** The applicants' count while it loads; the other tabs have none. */
+function CountSkeleton({ tab }: { tab: JobTab }) {
+	if (tab !== "applicants") return null;
+	return <Skeleton className="h-3 w-4" />;
 }
 
 /**
@@ -123,34 +120,41 @@ const TABS = "flex items-center gap-1";
 export const TAB =
 	"flex h-7 items-center gap-2 rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink aria-[current=true]:bg-tab-active aria-[current=true]:text-ink aria-selected:bg-tab-active aria-selected:text-ink";
 
-/** The tab of what the job links, its assessment or its question, for a job that has it. */
-function LinkedTab({
-	jobId,
-	tab,
-	show,
-	current,
-}: {
-	jobId: JobId;
-	tab: "assessment" | "question";
-	show: boolean;
-	current: JobTab;
-}) {
-	const t = useTranslations("applicants.tabs");
-	if (!show) return null;
-	return (
-		<Tab href={route("rJob", { id: jobId }, { query: { tab } })} current={current === tab}>
-			{t(tab)}
-		</Tab>
-	);
+/** A tab's page: the job's, with the tab in ?tab= for any but the overview. */
+function tabHref(jobId: JobId, tab: PublishedTab): string {
+	if (tab === "overview") return route("rJob", { id: jobId });
+	return route("rJob", { id: jobId }, { query: { tab } });
 }
 
-/** A tab linking to its page, marked while it is the one shown. */
-function Tab({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
+/**
+ * A tab linking to its page, marked while it is the one shown. One already on the page (`inPlace`)
+ * shows in place: its address replaces this one, which the page reads its tab from, so nothing is
+ * fetched and a reload opens it. A click opening a new tab is left to the browser.
+ */
+function Tab({
+	href,
+	current,
+	inPlace = false,
+	children,
+}: {
+	href: string;
+	current: boolean;
+	inPlace?: boolean;
+	children: ReactNode;
+}) {
+	/** Shows the tab in place, when it is on the page and the click is not for a new tab. */
+	function show(event: MouseEvent<HTMLAnchorElement>) {
+		if (!inPlace || opensElsewhere(event)) return;
+		event.preventDefault();
+		window.history.replaceState(null, "", href);
+	}
+
 	return (
 		<Link
 			href={href}
 			aria-current={current ? "page" : undefined}
 			data-track="job-tab"
+			onClick={show}
 			className={TAB}
 		>
 			{children}

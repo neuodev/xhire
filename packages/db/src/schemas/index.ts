@@ -18,6 +18,7 @@ export * from "@/schemas/locations";
 export * from "@/schemas/page";
 export * from "@/schemas/playground";
 export * from "@/schemas/posts";
+export * from "@/schemas/progress";
 export * from "@/schemas/questions";
 export * from "@/schemas/scores";
 export * from "@/schemas/skills";

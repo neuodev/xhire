@@ -40,13 +40,17 @@ import {
 import { type Cv, CvSchema } from "@/schemas/cvs";
 import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
+import { applicantProgress, type ListedApplicant, ProgressColumnsSchema } from "@/schemas/progress";
 
-/** The application's interview of this kind, as JSON, for getFullState; null before an invitation. */
+/**
+ * The application's interview of this kind, as JSON, for getFullState and an applicant's progress;
+ * null before an invitation. StoredInterviewSchema drops `expiresAt`, keeping it out of the run.
+ */
 function selectStoredInterview(kind: InterviewKind) {
 	return sql<string | null>`(
 		select json_object(
-			'id', id, 'status', status, 'invitedAt', invited_at, 'startedAt', started_at,
-			'leftAt', left_at, 'endReason', end_reason, 'video', video
+			'id', id, 'status', status, 'invitedAt', invited_at, 'expiresAt', expires_at,
+			'startedAt', started_at, 'leftAt', left_at, 'endReason', end_reason, 'video', video
 		)
 		from interviews where application_id = applications.id and kind = ${kind}
 	)`;
@@ -155,6 +159,7 @@ function selectViews() {
 		]);
 }
 
+/** A row of selectViews(), as the database gives it. */
 type ViewRow = Awaited<ReturnType<ReturnType<typeof selectViews>["executeTakeFirstOrThrow"]>>;
 
 /** A row of selectViews() as an ApplicationView: the job's columns gathered into `job`. */
@@ -176,9 +181,9 @@ function toView(row: ViewRow): ApplicationView {
 }
 
 /**
- * Applications to the organization's jobs, with their candidate's profile and place, and whether
- * the assessment's reminders gave up on them. Every recruiter read starts here: matching the job's
- * organization keeps other organizations out, whatever id is asked for.
+ * Applications to the organization's jobs, with their candidate's profile and place. Every
+ * recruiter read starts here: matching the job's organization keeps other organizations out,
+ * whatever id is asked for.
  */
 function selectApplicants(orgId: OrgId) {
 	return db
@@ -187,7 +192,6 @@ function selectApplicants(orgId: OrgId) {
 		.innerJoin("candidates", "candidates.userId", "applications.userId")
 		.innerJoin("locations", "locations.id", "candidates.locationId")
 		.leftJoin("locations as parent", "parent.id", "locations.parentId")
-		.leftJoin("assessmentSubmissions", "assessmentSubmissions.applicationId", "applications.id")
 		.where("jobs.orgId", "=", orgId)
 		.select([
 			"applications.id",
@@ -197,14 +201,11 @@ function selectApplicants(orgId: OrgId) {
 			"applications.salaryMax",
 			"applications.createdAt",
 			"candidates.experienceYears",
-			"assessmentSubmissions.dormantAt",
 			"locations.id as locationId",
 			"locations.name as locationName",
 			"parent.name as parentName",
 		]);
 }
-
-type ApplicantQuery = ReturnType<typeof selectApplicants>;
 
 /** An application as a recruiter's URL names it: within an organization's job. */
 type ApplicationRef = { orgId: OrgId; jobId: JobId; id: ApplicationId };
@@ -228,22 +229,8 @@ function withLocation<Row extends z.input<typeof PlaceSchema>>(row: Row) {
 	return { ...rest, location: PlaceSchema.parse({ locationId, locationName, parentName }) };
 }
 
-/**
- * The recruiter's chosen order; ties fall to the latest application (see listForJob).
- * With A (5 years, asks 20,000), B (2 years, 12,000) and C (no years, 30,000):
- *   experience: A, B, C (no years last)
- *   salary: B, A, C (lowest minimum, then lowest maximum)
- */
-function sortedBy(query: ApplicantQuery, sort: ApplicantSort): ApplicantQuery {
-	switch (sort) {
-		case "newest":
-			return query;
-		case "experience":
-			return query.orderBy("candidates.experienceYears", (order) => order.desc().nullsLast());
-		case "salary":
-			return query.orderBy("applications.salaryMin").orderBy("applications.salaryMax");
-	}
-}
+/** An applicant from a row that also holds their progress columns, which it drops. */
+const ListedRowSchema = z.object(ApplicantSchema.shape);
 
 /**
  * Where a page of a job's applicants ends, as its cursor keeps it: the sort it was read in, and
@@ -338,6 +325,7 @@ function cursorFor(sort: ApplicantSort, after: string): ApplicantCursor {
 	return cursor;
 }
 
+/** Reads and writes applications, for recruiters and candidates. */
 export class Applications {
 	/**
 	 * A page of the applicants to one of the organization's jobs, in the sort asked for, up to
@@ -378,24 +366,22 @@ export class Applications {
 	}
 
 	/**
-	 * The applicants to one of the organization's jobs, in the order asked for. None for another
+	 * The applicants to one of the organization's jobs, the latest first, each with how far they
+	 * got; the list sorts them again as the recruiter picks (sortApplicants). None for another
 	 * organization's job.
 	 */
-	async listForJob({
-		orgId,
-		jobId,
-		sort,
-	}: {
-		orgId: OrgId;
-		jobId: JobId;
-		sort: ApplicantSort;
-	}): Promise<Applicant[]> {
-		const query = selectApplicants(orgId).where("applications.jobId", "=", jobId);
-		const rows = await sortedBy(query, sort)
+	async listForJob(orgId: OrgId, jobId: JobId): Promise<ListedApplicant[]> {
+		const rows = await selectApplicants(orgId)
+			.where("applications.jobId", "=", jobId)
 			.orderBy("applications.createdAt", "desc")
 			.orderBy("applications.id")
+			.select([...selectFullStateColumns()])
 			.execute();
-		return rows.map((row) => ApplicantSchema.parse(withLocation(row)));
+		const now = Date.now();
+		return rows.map((row) => ({
+			...ListedRowSchema.parse(withLocation(row)),
+			progress: applicantProgress(ProgressColumnsSchema.parse(row), now),
+		}));
 	}
 
 	/**
