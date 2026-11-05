@@ -10,7 +10,7 @@ import type { Applicant } from "@/activities/application";
 import type { ReadScreening } from "@/activities/interview/screening";
 import { spentOn } from "@/analysis/analyzed";
 import { LOOK_AGAIN_MS } from "@/interview/decide";
-import { VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
+import { EVALUATE_AGAIN_MS, VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import type { CallSection } from "@/interview/screening/fixed";
 import {
 	callPlan,
@@ -270,7 +270,6 @@ async function saveScreeningEvaluation({
 	const judgement = judged.judgement;
 	await saveInterviewEvaluation({
 		interviewId: interview.id,
-		applicationId,
 		version: EVALUATION_VERSION,
 		report: {
 			skipped: judged.skipped,
@@ -313,8 +312,8 @@ async function saveScreeningEvaluation({
  * failure fails the run or cancels the charge:
  *
  *   the end or the save fails  → logged, and this phase tried again in 5 minutes
- *   reading or Clef fails      → logged as an error, the charge left pending, resting at completed; a
- *                                fresh run finds that charge, and asks again (rebuild.ts)
+ *   reading or Clef fails      → logged as an error, the charge left pending, and this phase tried again
+ *                                in an hour, so it recovers by itself once Clef or a fix is back
  */
 export async function evaluateScreening(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
@@ -330,7 +329,7 @@ export async function evaluateScreening(state: ApplicationState): Promise<void> 
 	const judged = await safe(judgeEndedScreening(applicationId));
 	if (judged.errored()) {
 		log.error("Could not evaluate the interview", { id: interview.id, error: judged.error() });
-		state.record("interview-evaluated", { rest: "completed" });
+		await sleep(EVALUATE_AGAIN_MS);
 		return;
 	}
 

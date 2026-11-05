@@ -5,6 +5,12 @@
 export const VERSION = 1;
 
 /**
+ * How long a run waits before reading a screening interview and asking Clef again, after either failed
+ * for good, in ms: an hour. A call cannot be held again, so it keeps trying until a fix or Clef's return.
+ */
+export const EVALUATE_AGAIN_MS = 3_600_000;
+
+/**
  * The questions Clef answers about a screening interview (interview/screening/questions.ts), each option
  * described for Clef, least signal first, then worst to best. None turns on how the candidate speaks, or
  * on anything but what they said about the work (docs/interview/screening/evaluation.md).

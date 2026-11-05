@@ -62,7 +62,7 @@ import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
 import { VERSION as GITHUB_VERSION } from "@/github/criteria";
 import { LOOK_AGAIN_MS, type Room, UNKNOWN_LIMIT_MS } from "@/interview/decide";
-import { VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
+import { EVALUATE_AGAIN_MS, VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import {
 	callPlan,
 	callSections,
@@ -3217,7 +3217,6 @@ describe("the screening interview's evaluation", () => {
 			expect(stubbed.interviews.evaluations).toEqual([
 				{
 					interviewId: saved.id,
-					applicationId: saved.applicationId,
 					version: EVALUATION_VERSION,
 					report: {
 						skipped: null,
@@ -3330,46 +3329,50 @@ describe("the screening interview's evaluation", () => {
 		},
 	);
 
-	it.each<[string, Partial<Activities>]>([
-		["reading what it left", { readScreeningEvidence: async () => failForGood() }],
-		["Clef", { judgeScreening: async () => failForGood() }],
-	])(
-		"logs when %s fails for good, keeps no report, leaves the charge pending, and rests at completed",
-		async (_, overrides) => {
-			const rested: ApplicationIdlePhase[] = [];
-			const stubbed = stub({ signalPhaseReached: askTheJob(rested), ...overrides });
+	it.each(["readScreeningEvidence", "judgeScreening"])(
+		"stays evaluating when %s fails, keeping no report, the charge pending, and tries again an hour later",
+		async (name) => {
+			const stubbed = stub();
+			const failing = failOnce(stubbed.activities, name);
 
-			await run(stubbed.activities, APPLIED, async (handle) => {
-				await endCall({ handle, stubbed, reason: "covered" });
+			await runFrom(buildEndedPending("covered"), failing, RESUME, async (handle) => {
+				expect(await idle(handle)).toBe(true);
 				expect((await handle.describe()).status.name).toBe("RUNNING");
+				expect(logged).toContainEqual(
+					expect.objectContaining({
+						level: "ERROR",
+						message: "Could not evaluate the interview",
+						meta: expect.objectContaining({ id: INTERVIEW_ID }),
+					}),
+				);
+				expect(stubbed.interviews.evaluations).toEqual([]);
+				expect(screeningScores(stubbed)).toEqual([]);
+				expect(evaluationUsage(stubbed)).toEqual([]);
+				expect(stubbed.charges.settled).toEqual([]);
+				expect(stubbed.charges.cancelled).toEqual([]);
+				expect(stubbed.reports).toEqual([]);
+
+				await env.sleep(LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+				expect(stubbed.interviews.evaluations).toEqual([]);
+
+				await env.sleep(EVALUATE_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
 			});
 
-			expect(logged).toContainEqual(
-				expect.objectContaining({
-					level: "ERROR",
-					message: "Could not evaluate the interview",
-					meta: expect.objectContaining({ id: findSaved(stubbed).id }),
-				}),
-			);
-			expect(stubbed.interviews.evaluations).toEqual([]);
-			expect(screeningScores(stubbed)).toEqual([]);
-			expect(evaluationUsage(stubbed)).toEqual([]);
-			expect(stubbed.charges.settled).not.toContain(
-				heldFor(stubbed.charges, "screening").at(0)?.id,
-			);
-			expect(stubbed.charges.cancelled).toEqual([]);
-			expect(rested.at(-1)).toEqual({ name: "screening", sub: "completed" });
-			expect(stubbed.assessment.assigned).toEqual([]);
+			expect(stubbed.interviews.evaluations).toHaveLength(1);
+			expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+			expect(stubbed.reports.map((report) => report.phase)).toEqual([
+				{ name: "screening", sub: "evaluated" },
+			]);
 		},
 	);
 
-	it("asks Clef again once a fresh run finds the charge pending, then settles it and moves them on", async () => {
+	it("moves them on by itself once Clef answers again, after failing however many times", async () => {
 		let down = true;
-		let dbState = NOTHING_DONE;
 		const rested: ApplicationIdlePhase[] = [];
 		const stubbed = stub({
 			signalPhaseReached: askTheJob(rested),
-			readApplicationDbState: async (applicationId) => ({ ...dbState, applicationId }),
 			judgeScreening: async (call) => {
 				if (down) failForGood();
 				return answerAboutCall(call);
@@ -3378,46 +3381,23 @@ describe("the screening interview's evaluation", () => {
 
 		await run(stubbed.activities, APPLIED, async (handle) => {
 			await endCall({ handle, stubbed, reason: "covered" });
-			expect(rested.at(-1)).toEqual({ name: "screening", sub: "completed" });
-			const charge = heldFor(stubbed.charges, "screening").at(0);
-			if (charge === undefined) throw new Error("the interview should be charged");
-			dbState = {
-				...ANALYZED,
-				charges: [...ANALYZED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
-				screening: { status: "completed", id: findSaved(stubbed).id, endReason: "covered" },
-			};
-
-			await handle.terminate("the test restarts it");
-			down = false;
-			const applicationId = handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, "");
-			await start(RESUME, ApplicationIdSchema.parse(applicationId));
+			await env.sleep(EVALUATE_AGAIN_MS);
 			expect(await idle(handle)).toBe(true);
+			expect(stubbed.interviews.evaluations).toEqual([]);
+			expect(rested.at(-1)).toEqual({ name: "screening", sub: "invited" });
 
-			expect(stubbed.charges.settled).toContain(charge.id);
+			down = false;
+			await env.sleep(EVALUATE_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
 		});
 
 		expect(stubbed.interviews.evaluations).toHaveLength(1);
-		expect(stubbed.interviews.ended).toHaveLength(2);
+		expect(stubbed.charges.settled).toContain(heldFor(stubbed.charges, "screening").at(0)?.id);
 		expect(rested.slice(-2)).toEqual([
 			{ name: "screening", sub: "evaluated" },
 			{ name: "assessment", sub: "invited" },
 		]);
 		expect(stubbed.assessment.assigned).toHaveLength(1);
-	});
-
-	it("rests at completed again when a fresh run's Clef still fails, the charge still pending", async () => {
-		const stubbed = stub({ judgeScreening: async () => failForGood() });
-
-		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
-			expect(await idle(handle)).toBe(true);
-		});
-
-		expect(stubbed.calls).toEqual(["endInterview", "readScreeningEvidence", "judgeScreening"]);
-		expect(stubbed.charges.settled).toEqual([]);
-		expect(stubbed.charges.cancelled).toEqual([]);
-		expect(stubbed.reports.map((report) => report.phase)).toEqual([
-			{ name: "screening", sub: "completed" },
-		]);
 	});
 
 	it.each([

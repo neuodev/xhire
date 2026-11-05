@@ -561,10 +561,8 @@ export type Tables = {
 	};
 	/** What evaluating a screening interview found, one per interview (0059_interview_evaluations.sql). */
 	interviewEvaluations: {
-		/** The interview (interviews). */
+		/** The interview (interviews), which says the application. */
 		interviewId: string;
-		/** The application it belongs to (applications). */
-		applicationId: string;
 		/** The version of the evaluation that wrote the row: 1. */
 		version: number;
 		/** Clef's answers and how the interview went, as JSON text read through InterviewReportSchema. */
