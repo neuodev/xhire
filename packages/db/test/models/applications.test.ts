@@ -8,6 +8,9 @@ import {
 	newInterviewId,
 	newTransactionId,
 	type OrgId,
+	STAGES,
+	type Stage,
+	type UserId,
 } from "@xhire/common";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -21,19 +24,19 @@ import { Jobs } from "@/models/jobs";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
 import {
-	APPLICANT_SORTS,
 	type Applicant,
 	type ApplicantSort,
 	MAX_MONTHLY_SALARY,
 	type Salary,
-	sortApplicants,
 } from "@/schemas/applications";
+import { byStage } from "@/schemas/budgets";
 import type {
 	InterviewEvaluation,
 	InterviewReport,
 	InterviewSkipReason,
 } from "@/schemas/interviews";
 import type { Page } from "@/schemas/page";
+import type { ApplicantProgress } from "@/schemas/progress";
 
 /** An application no row holds. */
 const UNKNOWN_APPLICATION = newApplicationId();
@@ -266,15 +269,35 @@ async function applicant(
 	return { ...applied, cv };
 }
 
-describe("Applications.listForJob and countForJob", () => {
-	it("lists the job's applicants, latest first, with where they live and their experience", async () => {
+/** The first page of a job's applicants, newest first, at `stage` and of `people` when given. */
+function firstPage(scope: { orgId: OrgId; jobId: JobId; stage?: Stage; people?: UserId[] }) {
+	return applications.pageForJob({ ...scope, sort: "newest", limit: 10, after: null });
+}
+
+/** Holds the application's charge for the stage, and settles it when `settled`. */
+async function charge({
+	applicationId,
+	stage,
+	settled,
+}: {
+	applicationId: ApplicationId;
+	stage: Stage;
+	settled: boolean;
+}) {
+	const held = await transactions.hold({ id: newTransactionId(), applicationId, stage });
+	if (held === null) throw new Error("the stage should be held");
+	if (settled) await transactions.settle(held.id);
+}
+
+describe("Applications.pageForJob, countByStage and countForJob", () => {
+	it("reads the job's applicants, latest first, with where they live and their experience", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const first = await applicant(open.id, { experienceYears: 5 });
 		const second = await applicant(open.id, { experienceYears: 2, place: "Red Sea" });
 		await applicant((await job(newOrgId())).id);
 
-		const list = await applications.listForJob(orgId, open.id);
+		const list = (await firstPage({ orgId, jobId: open.id })).items;
 
 		expect(list.map(({ id }) => id)).toEqual([second.id, first.id]);
 		expect(list.at(0)?.location).toMatchObject({ name: { en: "Red Sea" }, parent: null });
@@ -295,31 +318,89 @@ describe("Applications.listForJob and countForJob", () => {
 		expect(await applications.countForJob(orgId, open.id)).toBe(2);
 	});
 
-	it("says how far each applicant got, from the rows their stages left", async () => {
+	/** What happened to an application, in order, from the analysis's charge on. */
+	type Step = (applicationId: ApplicationId) => Promise<unknown>;
+
+	/** The analysis's charge settled. */
+	const analyzed: Step = (applicationId) =>
+		charge({ applicationId, stage: "analysis", settled: true });
+
+	it.each<[string, Step[], ApplicantProgress]>([
+		["analysis's charge still pending", [], { stage: "analysis", state: "reading" }],
+		["the analysis settled", [analyzed], { stage: "analysis", state: "analyzed" }],
+		[
+			"held for screening",
+			[analyzed, (id) => charge({ applicationId: id, stage: "screening", settled: false })],
+			{ stage: "screening", state: "inviting" },
+		],
+		[
+			"screened",
+			[
+				analyzed,
+				async (id) =>
+					interviews.end({ id: await inviteTo(id, "screening"), reason: "covered", endedAt: 2 }),
+			],
+			{ stage: "screening", state: "completed" },
+		],
+		[
+			"assigned the assessment over an invited screening",
+			[
+				analyzed,
+				(id) => inviteTo(id, "screening"),
+				(id) => submissions.assign({ applicationId: id, assignedAt: 1 }),
+			],
+			{ stage: "assessment", state: "assigned" },
+		],
+		[
+			"held for technical over an assessment",
+			[
+				analyzed,
+				(id) => submissions.assign({ applicationId: id, assignedAt: 1 }),
+				(id) => charge({ applicationId: id, stage: "technical", settled: false }),
+			],
+			{ stage: "technical", state: "inviting" },
+		],
+	])("finds one %s at that stage, counted there", async (_, steps, progress) => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
 		await transactions.grant({ orgId, actorId: applied.userId, amount: CREDIT, note: "Pilot" });
-		const analysis = await transactions.hold({
-			id: newTransactionId(),
-			applicationId: applied.id,
-			stage: "analysis",
-		});
-		if (analysis === null) throw new Error("the stage should be held");
-		await transactions.settle(analysis.id);
-		const interview = await inviteTo(applied.id, "screening");
-		await interviews.end({ id: interview, reason: "covered", endedAt: 2 });
+		await charge({ applicationId: applied.id, stage: "analysis", settled: false });
+		for (const step of steps) await step(applied.id);
 
-		expect(await applications.listForJob(orgId, open.id)).toMatchObject([
-			{ progress: { stage: "screening", state: "completed" } },
-		]);
+		const others = STAGES.filter((stage) => stage !== progress.stage);
+		expect((await firstPage({ orgId, jobId: open.id, stage: progress.stage })).items).toMatchObject(
+			[{ id: applied.id, progress }],
+		);
+		for (const stage of others)
+			expect((await firstPage({ orgId, jobId: open.id, stage })).items).toEqual([]);
+		expect(await applications.countByStage({ orgId, jobId: open.id })).toEqual(
+			byStage((stage) => (stage === progress.stage ? 1 : 0)),
+		);
+	});
+
+	it("narrows to the people a search found", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const found = await applicant(open.id);
+		await applicant(open.id);
+
+		expect(
+			(await firstPage({ orgId, jobId: open.id, people: [found.userId] })).items,
+		).toMatchObject([{ id: found.id }]);
+		expect(
+			await applications.countByStage({ orgId, jobId: open.id, people: [found.userId] }),
+		).toMatchObject({ analysis: 1 });
+		expect(await applications.countByStage({ orgId, jobId: open.id, people: [] })).toMatchObject({
+			analysis: 0,
+		});
 	});
 
 	it("gives nothing for a job with no applicants yet", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 
-		expect(await applications.listForJob(orgId, open.id)).toEqual([]);
+		expect(await firstPage({ orgId, jobId: open.id })).toEqual({ items: [], next: null });
 		expect(await applications.countForJob(orgId, open.id)).toBe(0);
 	});
 
@@ -328,7 +409,10 @@ describe("Applications.listForJob and countForJob", () => {
 		await applicant(open.id);
 		const other = newOrgId();
 
-		expect(await applications.listForJob(other, open.id)).toEqual([]);
+		expect((await firstPage({ orgId: other, jobId: open.id })).items).toEqual([]);
+		expect(await applications.countByStage({ orgId: other, jobId: open.id })).toEqual(
+			byStage(() => 0),
+		);
 		expect(await applications.countForJob(other, open.id)).toBe(0);
 	});
 });
@@ -352,35 +436,45 @@ async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: num
 }
 
 describe("Applications.pageForJob", () => {
-	it("pages each sort in sortApplicants' order, each applicant once", async () => {
+	it("pages each sort in its order, ties to the latest, each applicant once", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
-		await applicant(open.id, {
+		const none = await applicant(open.id, {
 			experienceYears: null,
 			range: { salaryMin: 30000, salaryMax: 40000 },
 		});
-		await applicant(open.id, { experienceYears: 2, range: { salaryMin: 12000, salaryMax: 20000 } });
-		await applicant(open.id, { experienceYears: 5, range: { salaryMin: 12000, salaryMax: 15000 } });
-		await applicant(open.id, { experienceYears: 2, range: { salaryMin: 12000, salaryMax: 15000 } });
+		const wide = await applicant(open.id, {
+			experienceYears: 2,
+			range: { salaryMin: 12000, salaryMax: 20000 },
+		});
+		const senior = await applicant(open.id, {
+			experienceYears: 5,
+			range: { salaryMin: 12000, salaryMax: 15000 },
+		});
+		const latest = await applicant(open.id, {
+			experienceYears: 2,
+			range: { salaryMin: 12000, salaryMax: 15000 },
+		});
 
-		const listed = await applications.listForJob(orgId, open.id);
-		for (const sort of APPLICANT_SORTS)
-			expect(await paged(orgId, open.id, sort, 1)).toEqual(
-				sortApplicants(listed, sort).map(({ id }) => id),
-			);
+		expect(await paged(orgId, open.id, "newest", 1)).toEqual(
+			[latest, senior, wide, none].map(({ id }) => id),
+		);
+		expect(await paged(orgId, open.id, "experience", 1)).toEqual(
+			[senior, latest, wide, none].map(({ id }) => id),
+		);
+		expect(await paged(orgId, open.id, "salary", 1)).toEqual(
+			[latest, senior, wide, none].map(({ id }) => id),
+		);
 		expect(await paged(newOrgId(), open.id, "newest", 2)).toEqual([]);
 	});
 
 	it("pages on past a candidate who gave no experience", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
-		await applicant(open.id, { experienceYears: null });
-		await applicant(open.id, { experienceYears: null });
+		const first = await applicant(open.id, { experienceYears: null });
+		const second = await applicant(open.id, { experienceYears: null });
 
-		const listed = sortApplicants(await applications.listForJob(orgId, open.id), "experience");
-
-		expect(listed).toHaveLength(2);
-		expect(await paged(orgId, open.id, "experience", 1)).toEqual(listed.map(({ id }) => id));
+		expect(await paged(orgId, open.id, "experience", 1)).toEqual([second.id, first.id]);
 	});
 
 	it("refuses a cursor read in another sort", async () => {

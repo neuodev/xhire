@@ -329,6 +329,7 @@
 			"dormant": "No reply to the assessment's reminders."
 		},
 		"loading": "Loading applicants",
+		"failed": "We couldn't load the applicants.",
 		"loadingOne": "Loading the applicant",
 		"cv": "CV",
 		"loadingCv": "Loading the CV",

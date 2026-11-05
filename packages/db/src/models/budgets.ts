@@ -189,8 +189,14 @@ function capOf(
 	return row.maxCandidates;
 }
 
-/** The candidates charged for the stage; a stage with no charges has no row, and 0 of them. */
-function countOf(rows: readonly { stage: Stage | null; count: number }[], stage: Stage): number {
+/**
+ * A stage's count, from rows grouped by stage: the candidates charged for it, or the applicants at
+ * it. A stage with none has no row, and 0.
+ */
+export function countOf(
+	rows: readonly { stage: Stage | null; count: number }[],
+	stage: Stage,
+): number {
 	const row = rows.find((each) => each.stage === stage);
 	if (row === undefined) return 0;
 	return row.count;
