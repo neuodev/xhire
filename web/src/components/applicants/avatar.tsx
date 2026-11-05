@@ -4,25 +4,39 @@
  */
 
 import { cx } from "class-variance-authority";
+import { UserRound } from "lucide-react";
 import Image from "next/image";
 
 import type { Person } from "@/components/applicants/person";
 
-/** The avatar's shape and ring, a photo and a blank one alike. */
+/** The avatar's shape and ring, a photo and a missing one alike. */
 const avatar = "shrink-0 rounded-full object-cover shadow-card";
 
+/** How much of a missing photo's circle its person icon fills: 18px → 12px, 32px → 21px. */
+const ICON_SHARE = 2 / 3;
+
 /**
- * A candidate's Clerk photo, `size` px across, or a blank circle for a deleted account.
+ * A candidate's Clerk photo, `size` px across, or a person icon for a deleted account.
  * Decorative: their name sits beside it.
  */
 export function Avatar({ person, size }: { person: Person | null; size: number }) {
-	if (person === null) return <Blank size={size} />;
+	if (person === null) return <NoPhoto size={size} />;
 	return (
 		<Image src={person.imageUrl} alt="" width={size} height={size} unoptimized className={avatar} />
 	);
 }
 
-/** The blank circle in a deleted account's photo's place, as large as a photo would be. */
-function Blank({ size }: { size: number }) {
-	return <span style={{ width: size, height: size }} className={cx(avatar, "bg-hairline-soft")} />;
+/**
+ * A grey person icon in a deleted account's photo's place, as large as a photo would be, as the
+ * call's camera tile shows a missing face.
+ */
+function NoPhoto({ size }: { size: number }) {
+	return (
+		<span
+			style={{ width: size, height: size }}
+			className={cx(avatar, "flex items-center justify-center bg-hairline-soft text-mute")}
+		>
+			<UserRound size={Math.round(size * ICON_SHARE)} aria-hidden />
+		</span>
+	);
 }
