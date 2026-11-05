@@ -262,6 +262,7 @@ function StageGroup({
 						icon={<ProgressIcon part={STAGE_PARTS[stage]} />}
 						label={t(stage)}
 						detail={<StageCount count={amount(count)} />}
+						below="toolbar"
 					/>
 				}
 			/>

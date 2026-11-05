@@ -53,7 +53,7 @@ export default async function VaultPage({
 	if (vault === null) return <NoKey />;
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
 				<ImportEntries env={env} entries={vault.entries} workspaces={vault.workspaces} />
 				<AddEntry env={env} workspaces={vault.workspaces} />
@@ -72,7 +72,7 @@ export default async function VaultPage({
 function NoKey() {
 	const t = useTranslations("admin.vault");
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
 			<ListNone text={t("noKey")} />
 		</div>

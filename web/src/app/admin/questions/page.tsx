@@ -30,7 +30,7 @@ export default async function AdminQuestionsPage({
 	]);
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
 				<ListSearch
 					to="adminQuestions"
