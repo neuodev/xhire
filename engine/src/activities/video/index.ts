@@ -10,11 +10,19 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { ApplicationFailure, Context, log } from "@temporalio/activity";
-import { type InterviewId, safe, storage } from "@xhire/common";
+import { type ApplicationId, safe, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
+import { readProfile } from "@/clients/clerk";
 import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
-import { encodeAudio, encodeSegment, joinVideo, readPacketTimes } from "@/video/ffmpeg";
+import {
+	encodeAudio,
+	encodeSegment,
+	joinVideo,
+	readPacketTimes,
+	readSilences,
+} from "@/video/ffmpeg";
+import { buildSlate } from "@/video/marks";
 import {
 	buildTimeline,
 	FPS,
@@ -37,16 +45,17 @@ const VIDEO_TYPE = "video/mp4";
 /** The content type of the joined audio. */
 const AUDIO_TYPE = "audio/mp4";
 
+/** How long Clerk's image server may take to answer, in ms. */
+const PHOTO_TIMEOUT_MS = 30_000;
+
+/** The format asked of Clerk's image server, which SVG can hold. */
+const PNG_TYPE = "image/png";
+
+/** The slate's content type. */
+const SVG_TYPE = "image/svg+xml";
+
 /** Turns the timeline into the bytes stored. */
 const encoder = new TextEncoder();
-
-/** What the next activities work from. */
-export type VideoPlan = {
-	/** The interview's folder. */
-	folder: string;
-	/** How many segments to render. */
-	segments: number;
-};
 
 /** What the activities' work runs in. */
 type Workspace = {
@@ -78,11 +87,16 @@ function buildLocalPath(key: string, folder: string): string {
 	return join(folder, basename(key));
 }
 
+/** The failure for a file a step needs that is not in the bucket, which no retry mends. */
+function buildMissingFailure(key: string): ApplicationFailure {
+	return ApplicationFailure.nonRetryable(`Nothing is kept under ${key}`, "VideoFileMissing");
+}
+
 /** Downloads the object into the workspace, and gives its file. */
 async function downloadToWorkspace(key: string, { folder, signal }: Workspace): Promise<string> {
 	const file = buildLocalPath(key, folder);
 	const found = await downloadObject({ key, file, signal });
-	if (!found) throw new Error(`Nothing is kept under ${key}`);
+	if (!found) throw buildMissingFailure(key);
 	return file;
 }
 
@@ -103,21 +117,21 @@ async function uploadFile({
 async function readTimeline(folder: string): Promise<Timeline> {
 	const key = storage.applications.interviews.video.timeline(folder);
 	const bytes = await getObject(key);
-	if (bytes === null) throw new Error(`Nothing is kept under ${key}`);
+	if (bytes === null) throw buildMissingFailure(key);
 	return TimelineSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
 /**
  * The recording's packet times, its file on disk only while they are read, as an hour of camera
- * takes 760 MB. A file ffprobe cannot read, as of an Egress that died, counts as empty.
+ * takes 760 MB. One with no packets adds nothing to the timeline.
  */
 async function probeRecording(recording: Recording, workspace: Workspace): Promise<Probed> {
 	const file = await downloadToWorkspace(recording.key, workspace);
-	const read = await safe(() => readPacketTimes(file, workspace.signal));
+	const packets = await readPacketTimes(file, workspace.signal);
+	const silences = recording.track === "audio" ? await readSilences(file, workspace.signal) : [];
 	await rm(file);
-	if (!read.errored()) return { ...recording, packets: read.unwrap() };
-	log.warn("Could not read a recording", { key: recording.key, error: read.error() });
-	return { ...recording, packets: [] };
+	if (packets.length === 0) log.warn("A recording has no packets", { key: recording.key });
+	return { ...recording, packets, silences };
 }
 
 /** Every recording in the interview's folder, probed one at a time so only one is on disk. */
@@ -131,21 +145,49 @@ async function probeRecordings(folder: string): Promise<Probed[]> {
 	});
 }
 
-/** Works out the interview's timeline from its recordings, and stores it. */
-export async function planVideo(interviewId: InterviewId): Promise<VideoPlan> {
-	/** The interview's folder, from its application and kind. */
-	const interview = await models.interviews.get(interviewId);
-	if (interview === null)
-		throw ApplicationFailure.nonRetryable(`No interview ${interviewId}`, "InterviewNotFound");
-	const folder = storage.applications.interviews[interview.kind].calls.folder(interview.applicationId);
+/** The photo at this URL as a data URL, for the slate to hold whole. */
+async function readPhoto(url: string): Promise<string> {
+	const response = await fetch(url, {
+		headers: { accept: PNG_TYPE },
+		signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+	});
+	if (!response.ok) throw new Error(`Could not fetch the photo: ${response.status}`);
+	const bytes = Buffer.from(await response.arrayBuffer());
+	return `data:${PNG_TYPE};base64,${bytes.toString("base64")}`;
+}
 
+/**
+ * Keeps the picture for where the candidate's camera is off, from their Clerk profile. A deleted
+ * account's shows a plain circle and no name.
+ */
+export async function storeSlate({
+	applicationId,
+	folder,
+}: {
+	applicationId: ApplicationId;
+	folder: string;
+}): Promise<void> {
+	const application = await models.applications.byId(applicationId);
+	if (application === null)
+		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+	const profile = await readProfile(application.userId);
+	const photo = profile.imageUrl === null ? null : await readPhoto(profile.imageUrl);
+	await putObject({
+		key: storage.applications.interviews.video.slate(folder),
+		bytes: encoder.encode(buildSlate({ name: profile.name, photo })),
+		contentType: SVG_TYPE,
+	});
+}
+
+/** Works out the timeline from the recordings in the folder, stores it, and gives its length. */
+export async function planVideo(folder: string): Promise<number> {
 	const timeline = buildTimeline(await probeRecordings(folder));
 	await putObject({
 		key: storage.applications.interviews.video.timeline(folder),
 		bytes: encoder.encode(JSON.stringify(timeline)),
 		contentType: JSON_TYPE,
 	});
-	return { folder, segments: timeline.length };
+	return timeline.length;
 }
 
 /** Renders one segment of the timeline, and stores it. */
@@ -158,12 +200,23 @@ export async function renderSegment({
 }): Promise<void> {
 	const timeline = await readTimeline(folder);
 	const segment = timeline.at(index);
-	if (segment === undefined) throw new Error(`The timeline has no segment ${index}`);
+	if (segment === undefined)
+		throw ApplicationFailure.nonRetryable(
+			`The timeline has no segment ${index}`,
+			"VideoSegmentMissing",
+		);
 	await withWorkspace(async (workspace) => {
 		const output = join(workspace.folder, "segment.mp4");
 		await encodeSegment({
-			input: await downloadToWorkspace(segment.camera.key, workspace),
-			from: segment.camera.from,
+			picture: {
+				file: await downloadToWorkspace(
+					segment.camera?.key ?? storage.applications.interviews.video.slate(folder),
+					workspace,
+				),
+				from: segment.camera?.from ?? null,
+			},
+			muted: segment.muted,
+			folder: workspace.folder,
 			frames: segment.frames,
 			output,
 			signal: workspace.signal,

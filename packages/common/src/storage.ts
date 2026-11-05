@@ -313,6 +313,8 @@ export const storage = {
 				timeline: (folder: string): string => join(folder, "video", "timeline.json"),
 				/** <calls>/video/audio.m4a */
 				audio: (folder: string): string => join(folder, "video", "audio.m4a"),
+				/** What shows while the camera is off: <calls>/video/slate.svg */
+				slate: (folder: string): string => join(folder, "video", "slate.svg"),
 				/** { folder, index: 7 } → <calls>/video/segment-0007.mp4 */
 				segment: ({ folder, index }: { folder: string; index: number }): string =>
 					join(folder, "video", `segment-${String(index).padStart(SEGMENT_DIGITS, "0")}.mp4`),

@@ -29,6 +29,7 @@ const UserSchema = z.object({
 	last_name: z.string().nullable(),
 	primary_email_address_id: z.string().nullable(),
 	email_addresses: z.array(z.object({ id: z.string(), email_address: z.string() })),
+	image_url: z.string().nullable().default(null),
 });
 
 type User = z.infer<typeof UserSchema>;
@@ -88,6 +89,15 @@ export async function readContact(userId: UserId): Promise<Contact | null> {
 	if (user === undefined) return null;
 	const firstName = user.first_name === null ? null : orNull(user.first_name);
 	return { firstName, email: primaryEmail(user) };
+}
+
+/** The person's name and photo, as the call's tile shows them; null for none, or a deleted account. */
+export async function readProfile(
+	userId: UserId,
+): Promise<{ name: string | null; imageUrl: string | null }> {
+	const [user] = await listUsers([userId]);
+	if (user === undefined) return { name: null, imageUrl: null };
+	return { name: personOf(user).name, imageUrl: user.image_url };
 }
 
 /** A user's name, their first and last joined, and their primary email. */
