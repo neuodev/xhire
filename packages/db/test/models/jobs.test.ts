@@ -180,7 +180,8 @@ describe("Jobs.getFullState", () => {
 			screening: null,
 			technical: null,
 			submission: null,
-			evaluated: false,
+			assessmentEvaluated: false,
+			screeningEvaluated: false,
 			flagged: false,
 		});
 	});

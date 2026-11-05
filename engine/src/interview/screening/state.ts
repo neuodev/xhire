@@ -1,5 +1,10 @@
-import { prompt, render, section } from "@xhire/common";
-import type { InterviewQuestion, InterviewSection } from "@xhire/db/schemas";
+import { type InterviewEndReason, prompt, render, section } from "@xhire/common";
+import type {
+	InterviewQuestion,
+	InterviewSection,
+	InterviewSkipReason,
+	InterviewSummary,
+} from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { type Analyzed, analysisSection, buildFindings } from "@/interview/screening/prompt";
@@ -30,22 +35,43 @@ export type ScreeningEvidence = {
 	calls: readonly (readonly string[])[];
 	/** How many calls left no transcript to read. */
 	lost: number;
+	/** The time talked across its sessions, in ms. */
+	talkedMs: number;
 };
 
-/** Why an interview has nothing to evaluate, so Clef is asked nothing. */
-export type ScreeningSilence = "no-question-done" | "no-transcript";
+/**
+ * How the interview went, as our code measured it, kept beside what Clef answered:
+ *
+ *   3 must questions, 2 done, one call read, one lost, talked 9 minutes, covered
+ *   → { reason: "covered", must: { done: 2, total: 3 }, talkedMs: 540,000,
+ *       transcripts: { read: 1, lost: 1 } }
+ */
+export function buildSummary(
+	evidence: ScreeningEvidence,
+	reason: InterviewEndReason,
+): InterviewSummary {
+	const must = evidence.sections
+		.flatMap((section) => section.questions)
+		.filter((question) => question.priority === "must");
+	return {
+		reason,
+		must: { done: must.filter(isDone).length, total: must.length },
+		talkedMs: evidence.talkedMs,
+		transcripts: { read: evidence.calls.length, lost: evidence.lost },
+	};
+}
 
 /**
- * Why Clef cannot be asked about this interview; null when it can:
+ * Why this interview's evaluation is skipped, so Clef is not asked; null when it can be asked:
  *
  *   no question done                → no-question-done
  *   questions done, no line of text → no-transcript
  *   questions done, some text       → null
  */
-export function findSilence({
+export function findSkipReason({
 	sections,
 	calls,
-}: Pick<ScreeningEvidence, "sections" | "calls">): ScreeningSilence | null {
+}: Pick<ScreeningEvidence, "sections" | "calls">): InterviewSkipReason | null {
 	const done = sections.some(({ questions }) => questions.some(isDone));
 	if (!done) return "no-question-done";
 	const said = calls.some((lines) => lines.length > 0);

@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import {
-	findSilence,
+	buildSummary,
+	findSkipReason,
 	renderScreeningState,
 	type ScreeningEvidence,
 } from "@/interview/screening/state";
@@ -37,6 +38,9 @@ function section(name: string, questions: InterviewQuestion[]): InterviewSection
 	return { id: newSectionId(), interviewId: newInterviewId(), name, position: 0, questions };
 }
 
+/** How long the finished call below talked, in ms: 9 × 60,000 = 540,000. */
+const NINE_MINUTES_MS = 540_000;
+
 /** What a finished call leaves: one section done, one call and a note. */
 function evidence(fields: Partial<ScreeningEvidence> = {}): ScreeningEvidence {
 	return {
@@ -52,6 +56,7 @@ function evidence(fields: Partial<ScreeningEvidence> = {}): ScreeningEvidence {
 		notes: ["Went quiet on the outage."],
 		calls: [["Interviewer: Why Kafka?", "Candidate: It kept up."]],
 		lost: 0,
+		talkedMs: NINE_MINUTES_MS,
 		...fields,
 	};
 }
@@ -137,23 +142,70 @@ describe("renderScreeningState", () => {
 	});
 });
 
-describe("findSilence", () => {
+describe("buildSummary", () => {
+	it("counts the must questions done across sections, the time talked, and the transcripts", () => {
+		const done = { status: "done", startedAt: 1, endedAt: 2 } as const;
+		const sections = [
+			section("resume-walkthrough", [question(done), question()]),
+			section("technical-skills", [question(done), question({ priority: "if-time", ...done })]),
+		];
+
+		const summary = buildSummary(
+			evidence({ sections, calls: [["Candidate: Hello."]], lost: 1 }),
+			"covered",
+		);
+
+		expect(summary).toEqual({
+			reason: "covered",
+			must: { done: 2, total: 3 },
+			talkedMs: NINE_MINUTES_MS,
+			transcripts: { read: 1, lost: 1 },
+		});
+	});
+
+	it("keeps why it ended, and counts a skipped must question as not done", () => {
+		const skipped = question({ status: "skipped", endedAt: 2 });
+
+		const summary = buildSummary(
+			evidence({ sections: [section("culture-fit", [skipped])] }),
+			"candidate-left",
+		);
+
+		expect(summary).toMatchObject({ reason: "candidate-left", must: { done: 0, total: 1 } });
+	});
+
+	it("measures an interview that left nothing as nothing", () => {
+		const summary = buildSummary(
+			evidence({ sections: [], calls: [], lost: 0, talkedMs: 0 }),
+			"out-of-time",
+		);
+
+		expect(summary).toEqual({
+			reason: "out-of-time",
+			must: { done: 0, total: 0 },
+			talkedMs: 0,
+			transcripts: { read: 0, lost: 0 },
+		});
+	});
+});
+
+describe("findSkipReason", () => {
 	it("has no question done", () => {
 		const sections = [section("technical-skills", [question()])];
 
-		expect(findSilence({ sections, calls: [["Candidate: Hello."]] })).toBe("no-question-done");
+		expect(findSkipReason({ sections, calls: [["Candidate: Hello."]] })).toBe("no-question-done");
 	});
 
 	it("has questions done, but nothing said to read", () => {
 		const sections = [section("technical-skills", [question({ status: "done", startedAt: 1 })])];
 
-		expect(findSilence({ sections, calls: [] })).toBe("no-transcript");
-		expect(findSilence({ sections, calls: [[]] })).toBe("no-transcript");
+		expect(findSkipReason({ sections, calls: [] })).toBe("no-transcript");
+		expect(findSkipReason({ sections, calls: [[]] })).toBe("no-transcript");
 	});
 
 	it("has something to read", () => {
 		const sections = [section("technical-skills", [question({ status: "done", startedAt: 1 })])];
 
-		expect(findSilence({ sections, calls: [[], ["Candidate: Hello."]] })).toBeNull();
+		expect(findSkipReason({ sections, calls: [[], ["Candidate: Hello."]] })).toBeNull();
 	});
 });

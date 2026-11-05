@@ -153,9 +153,9 @@ const issues = section({
 export const submissionPrompt = prompt(assessment, tree, read, commits, pullRequests, issues);
 
 /**
- * The submission's text: its own fields, then the tree's facts spread, so `files` is their count,
+ * The submission's text: its own fields, then the tree's summary spread, so `files` is their count,
  * then the files read and left out spread as `read` and `unread`.
  */
 export function submissionState(submission: Submission): string {
-	return submissionPrompt.render({ ...submission, ...submission.facts, ...submission.files });
+	return submissionPrompt.render({ ...submission, ...submission.summary, ...submission.files });
 }

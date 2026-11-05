@@ -78,9 +78,9 @@ describe("sources", () => {
 		const text = sources({
 			...full,
 			analyzed: {
-				cv: { ...cvReport, silence: "empty" },
-				linkedin: { ...linkedinReport, silence: "no-linkedin" },
-				github: { ...githubReport, silence: "no-github", activity: null, openSource: null },
+				cv: { ...cvReport, skipped: "empty" },
+				linkedin: { ...linkedinReport, skipped: "no-linkedin" },
+				github: { ...githubReport, skipped: "no-github", activity: null, openSource: null },
 			},
 		});
 
@@ -92,7 +92,7 @@ describe("sources", () => {
 	it("lists a repository with no CI as none", () => {
 		const [ledger] = githubReport.repositories;
 		if (ledger === undefined) throw new Error("the fixture has a repository");
-		const repositories = [{ ...ledger, facts: { ...ledger.facts, ci: [] } }];
+		const repositories = [{ ...ledger, summary: { ...ledger.summary, ci: [] } }];
 
 		const text = sources({
 			...full,

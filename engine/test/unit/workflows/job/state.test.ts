@@ -41,9 +41,15 @@ describe("JobRunStateSchema", () => {
 			JobRunStateSchema.safeParse({ jobId, unsignalled: [], phases: { [first]: phase } }).success;
 
 		expect(read({ name: "analysis", sub: "reading" })).toBe(true);
-		expect(read({ name: "screening", sub: "settling" })).toBe(true);
+		expect(read({ name: "screening", sub: "evaluating" })).toBe(true);
+		expect(read({ name: "screening", sub: "evaluated" })).toBe(true);
+		expect(read({ name: "screening", sub: "abandoned" })).toBe(true);
 		expect(read({ name: "screening", sub: "dormant" })).toBe(true);
+		expect(read({ name: "technical", sub: "settling" })).toBe(true);
 		expect(read({ name: "assessment", sub: "dormant" })).toBe(true);
+		expect(read({ name: "screening", sub: "settling" })).toBe(false);
+		expect(read({ name: "technical", sub: "evaluating" })).toBe(false);
+		expect(read({ name: "technical", sub: "abandoned" })).toBe(false);
 		expect(read({ name: "assessment", sub: "expired" })).toBe(false);
 		expect(read({ name: "analysis", sub: "invited" })).toBe(false);
 		expect(read("screening")).toBe(false);
@@ -166,9 +172,9 @@ describe("JobState", () => {
 		);
 	});
 
-	it("has one that finished the screening call moving on to the assessment", () => {
+	it("has one evaluated on the screening call moving on to the assessment", () => {
 		const state = buildState([]);
-		const phase = { name: "screening", sub: "completed" } as const;
+		const phase = { name: "screening", sub: "evaluated" } as const;
 
 		state.apply("phase-reached", { applicationId: first, phase });
 		state.record("applications-advanced", { advances: state.readAdvances() });
@@ -176,4 +182,18 @@ describe("JobState", () => {
 		expect(state.toObject().phases[first]).toEqual({ name: "assessment", sub: "inviting" });
 		expect(state.determinePhase()).toEqual({ name: "intake", sub: "waiting" });
 	});
+
+	it.each(["abandoned", "completed"] as const)(
+		"leaves one whose screening call rests at %s where they are",
+		(sub) => {
+			const state = buildState([]);
+			const phase = { name: "screening", sub } as const;
+
+			state.apply("phase-reached", { applicationId: first, phase });
+
+			expect(state.readAdvances()).toEqual([]);
+			expect(state.determinePhase()).toEqual({ name: "intake", sub: "waiting" });
+			expect(state.toObject().phases[first]).toEqual(phase);
+		},
+	);
 });

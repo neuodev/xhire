@@ -18,9 +18,9 @@ report behind it, as the assessment does.
 | --- | --- | --- | --- |
 | `covered`, `out-of-time` | Yes | Settled | `evaluated`: the job's gate |
 | `candidate-left`, `candidate-asked` | Yes | Settled | `abandoned`: no gate |
-| Any, with no question `done` | `silence`, no score | Cancelled | `completed`: no gate |
-| Any, with no transcript | `silence`, no score | Cancelled | `completed`: no gate |
-| Any, Clef failing for good | None yet | Stays pending | `completed`: tried again by `resume` |
+| Any, with no question `done` | `skipped`, no score | Cancelled | `completed`: no gate |
+| Any, with no transcript | `skipped`, no score | Cancelled | `completed`: no gate |
+| Any, Clef failing for good | None yet | Stays pending | `completed`: asked again only by a fresh run, as an open run ignores `resume` |
 
 **Unlike the assessment, a failure never fails the run or cancels the charge.** A call cannot be held
 again, so the transcript waits for a fix. Each failure is logged as an error.
@@ -106,8 +106,9 @@ Left after technical-skills: 0.8, 0.7, 0.6, and 0.75 for the CV, the rest not as
 
 - **`interview_evaluations`:** `interview_id` (primary key), `application_id`, `version`, `report` (JSON),
   `created_at`. Saving again replaces it, as for the assessment.
-- **The report:** `{ silence, facts, answers, prompt }`. `facts` is what our code measured, never the model:
-  must questions done of how many, the end reason, joins, minutes talked, and transcripts read and lost.
+- **The report:** `{ skipped, summary, answers, prompt }`. `summary` is how the interview went, as our code
+  measured it, never the model: the end reason, must questions done of how many, time talked, and transcripts
+  read and lost.
 - **`stage_scores`:** stage `screening`, with its own `VERSION` (`engine/src/scoring/screening.ts`).
 - **What Clef was sent,** as every model request is, kept before it is sent: the text, schema and answer under
   `prompts/<application>/interviews/<id>/evaluation`.
@@ -118,8 +119,8 @@ Left after technical-skills: 0.8, 0.7, 0.6, and 0.75 for the CV, the rest not as
 Mirrors the assessment's: `engine/src/interview/screening/criteria.ts` (`VERSION`, the options), `questions.ts`,
 `state.ts` and `transcript.ts` beside it; `engine/src/scoring/screening.ts`; the reading and the request in
 `engine/src/activities/interview/screening.ts`. `pnpm engine dev:screening -- <application id>` runs them over
-real transcripts, and writes `report.md` to read them by. Still to come, once a person has read those:
-`interview_evaluations`, and `evaluateInterview` in `engine/src/workflows/application/interview.ts`.
+real transcripts, and writes `report.md` to read them by. The workflow's `evaluateScreening` runs the same
+steps in `engine/src/workflows/application/interview.ts`, and keeps the report in `interview_evaluations`.
 
 ## Open questions
 

@@ -230,7 +230,7 @@ function readAnswerSets(source: Source, reports: AnalysisReports): readonly Answ
 
 /**
  * Whether the GitHub has no repository worth reading closely. So too for none given, and a username
- * naming no user (silence: unreadable), as neither report holds a repository.
+ * naming no user (skipped: unreadable), as neither report holds a repository.
  */
 function isGithubEmpty(github: GithubReport): boolean {
 	return github.repositories.length === 0;
@@ -238,10 +238,10 @@ function isGithubEmpty(github: GithubReport): boolean {
 
 /**
  * Whether the LinkedIn has nothing on it: none given, or one read with no post, or with neither a
- * position nor a school. One we could not read (silence: unreadable) is not known to be empty.
+ * position nor a school. One we could not read (skipped: unreadable) is not known to be empty.
  */
 function isLinkedinEmpty(linkedin: LinkedinReport): boolean {
-	if (linkedin.silence !== null) return linkedin.silence === "no-linkedin";
+	if (linkedin.skipped !== null) return linkedin.skipped === "no-linkedin";
 	return linkedin.flags.some(({ flag }) => flag === "empty-profile");
 }
 

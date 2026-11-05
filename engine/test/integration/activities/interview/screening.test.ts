@@ -17,7 +17,11 @@ import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadApplication } from "@/activities/application";
-import { judgeScreening, readScreeningEvidence } from "@/activities/interview/screening";
+import {
+	judgeScreening,
+	readScreeningEvidence,
+	saveInterviewEvaluation,
+} from "@/activities/interview/screening";
 
 /**
  * Reading what a screening interview left, and asking Clef about it: a real database and bucket and our own
@@ -152,6 +156,19 @@ describe("readScreeningEvidence", () => {
 		expect(read.evidence.lost).toBe(1);
 	});
 
+	it("adds up the time talked across its sessions, and none before any", async () => {
+		const seeded = await invite();
+		const before = await readScreeningEvidence(seeded.applicationId);
+		expect(before.evidence.talkedMs).toBe(0);
+
+		await holdCall({ ...seeded, room: "RM_first", openedAt: 100, lines: null });
+		await holdCall({ ...seeded, room: "RM_second", openedAt: 200, lines: null });
+
+		/** Each session is seen a millisecond after it opens: (101 − 100) + (201 − 200) = 2 ms. */
+		const read = await readScreeningEvidence(seeded.applicationId);
+		expect(read.evidence.talkedMs).toBe(2);
+	});
+
 	it("reads the plan and the notes from D1", async () => {
 		const seeded = await invite();
 		await models.interviews.addNote({
@@ -209,6 +226,43 @@ describe("readScreeningEvidence", () => {
 			type: "ApplicationNotFound",
 			nonRetryable: true,
 		});
+	});
+});
+
+/** How a call went, for an evaluation to keep. */
+const SUMMARY = {
+	reason: "covered",
+	must: { done: 1, total: 1 },
+	talkedMs: 2,
+	transcripts: { read: 1, lost: 0 },
+} as const;
+
+describe("saveInterviewEvaluation", () => {
+	it("keeps what the evaluation found, and replaces it when saved again", async () => {
+		const seeded = await invite();
+		const answered = {
+			interviewId: seeded.interviewId,
+			applicationId: seeded.applicationId,
+			version: 1,
+			report: {
+				skipped: null,
+				summary: SUMMARY,
+				answers: { "technical-depth": { deep: 1 } },
+				prompt: "prompts/evaluation.txt",
+			},
+			createdAt: 1,
+		};
+		const skipped = {
+			...answered,
+			report: { skipped: "no-transcript", summary: SUMMARY, answers: {}, prompt: null },
+			createdAt: 2,
+		} as const;
+
+		await saveInterviewEvaluation(answered);
+		expect(await models.interviews.readEvaluation(seeded.interviewId)).toEqual(answered);
+
+		await saveInterviewEvaluation(skipped);
+		expect(await models.interviews.readEvaluation(seeded.interviewId)).toEqual(skipped);
 	});
 });
 

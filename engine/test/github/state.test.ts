@@ -1,4 +1,4 @@
-import { code, facts, pullRequest, repository } from "@test/github/fixtures";
+import { code, pullRequest, repository, treeSummary } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
@@ -100,7 +100,7 @@ describe("repositoryState", () => {
 		const text = repositoryState({
 			repository: repository(),
 			code: code({
-				facts: facts({
+				summary: treeSummary({
 					files: 0,
 					sourceFiles: 0,
 					testFiles: 0,

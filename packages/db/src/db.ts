@@ -559,6 +559,19 @@ export type Tables = {
 		/** When it happened, in milliseconds. */
 		createdAt: number;
 	};
+	/** What evaluating a screening interview found, one per interview (0059_interview_evaluations.sql). */
+	interviewEvaluations: {
+		/** The interview (interviews). */
+		interviewId: string;
+		/** The application it belongs to (applications). */
+		applicationId: string;
+		/** The version of the evaluation that wrote the row: 1. */
+		version: number;
+		/** Clef's answers and how the interview went, as JSON text read through InterviewReportSchema. */
+		report: string;
+		/** When it was evaluated, in milliseconds. */
+		createdAt: number;
+	};
 	/** The agent's notes on an interview, never shown to the candidate (0022_interview_notes.sql). */
 	interviewNotes: {
 		/** A UUID. */
@@ -599,7 +612,7 @@ export type Tables = {
 		applicationId: string;
 		/** The version of the evaluation that wrote the row: 1. */
 		version: number;
-		/** Clef's answers and our facts, as JSON text read through AssessmentReportSchema. */
+		/** Clef's answers and how the submission is kept, as JSON text read through AssessmentReportSchema. */
 		report: string;
 		/** When it was evaluated, in milliseconds. */
 		createdAt: number;

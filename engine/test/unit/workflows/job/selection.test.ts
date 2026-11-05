@@ -6,13 +6,13 @@ import { selectAdvancing } from "@/workflows/job/selection";
 describe("selectAdvancing", () => {
 	it("moves on everyone at a gate, from the phase they are at, in the order they arrived", () => {
 		const analyzed = newApplicationId();
-		const completed = newApplicationId();
+		const screened = newApplicationId();
 		const evaluated = newApplicationId();
 
 		expect(
 			selectAdvancing({
 				[analyzed]: { name: "analysis", sub: "analyzed" },
-				[completed]: { name: "screening", sub: "completed" },
+				[screened]: { name: "screening", sub: "evaluated" },
 				[evaluated]: { name: "assessment", sub: "evaluated" },
 			}),
 		).toEqual([
@@ -22,8 +22,8 @@ describe("selectAdvancing", () => {
 				to: { name: "screening", sub: "inviting" },
 			},
 			{
-				applicationId: completed,
-				from: { name: "screening", sub: "completed" },
+				applicationId: screened,
+				from: { name: "screening", sub: "evaluated" },
 				to: { name: "assessment", sub: "inviting" },
 			},
 			{
@@ -38,6 +38,9 @@ describe("selectAdvancing", () => {
 		{ name: "analysis", sub: "reading" },
 		{ name: "screening", sub: "invited" },
 		{ name: "screening", sub: "started" },
+		{ name: "screening", sub: "evaluating" },
+		{ name: "screening", sub: "abandoned" },
+		{ name: "screening", sub: "completed" },
 		{ name: "screening", sub: "dormant" },
 		{ name: "screening", sub: "uninvited" },
 		{ name: "assessment", sub: "invited" },

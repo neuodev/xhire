@@ -230,17 +230,17 @@ function answered(answer: Record<string, number> | null): string {
 	return best;
 }
 
-/** A flag and the facts behind it: "gap: from 2021-04, to 2022-01, months 9". */
-function flagLine({ flag, facts }: LinkedinReport["flags"][number]): string {
-	const detail = Object.entries(facts).map(([name, value]) => `${name} ${value}`);
-	if (detail.length === 0) return flag;
-	return `${flag}: ${detail.join(", ")}`;
+/** A flag and the details behind it: "gap: from 2021-04, to 2022-01, months 9". */
+function flagLine({ flag, details }: LinkedinReport["flags"][number]): string {
+	const lines = Object.entries(details).map(([name, value]) => `${name} ${value}`);
+	if (lines.length === 0) return flag;
+	return `${flag}: ${lines.join(", ")}`;
 }
 
 /** What analysing the CV found. */
 function cvFindings(report: CvReport | null): string[] {
 	if (report === null) return ["not analyzed"];
-	if (report.silence !== null) return [`not read: ${report.silence}`];
+	if (report.skipped !== null) return [`not read: ${report.skipped}`];
 	return answerLines(report.answers);
 }
 
@@ -250,7 +250,7 @@ function cvFindings(report: CvReport | null): string[] {
  */
 function linkedinFindings(report: LinkedinReport | null): string[] {
 	if (report === null) return ["not analyzed"];
-	if (report.silence !== null) return [`not read: ${report.silence}`];
+	if (report.skipped !== null) return [`not read: ${report.skipped}`];
 	return [
 		...report.flags.map((flag) => `flag ${flagLine(flag)}`),
 		...answerLines(report.answers),
@@ -261,7 +261,7 @@ function linkedinFindings(report: LinkedinReport | null): string[] {
 /** What analysing the GitHub found: activity, each repository read closely, open source. */
 function githubFindings(report: GithubReport | null): string[] {
 	if (report === null) return ["not analyzed"];
-	if (report.silence !== null) return [`not read: ${report.silence}`];
+	if (report.skipped !== null) return [`not read: ${report.skipped}`];
 	return [
 		...activityLines(report.activity),
 		...report.repositories.flatMap(repositoryLines),
@@ -281,7 +281,7 @@ function activityLines(activity: GithubReport["activity"]): string[] {
 /** A repository read closely: what our code counted, then Clef's answers about it. */
 function repositoryLines(repository: GithubReport["repositories"][number]): string[] {
 	return [
-		`repository ${repository.name} (${repository.url}): ${repository.commits} of their commits, ${repository.facts.sourceFiles} source files, ${repository.facts.testFiles} test files, CI: ${listed(repository.facts.ci)}, conventional commits: ${repository.conventional.level}`,
+		`repository ${repository.name} (${repository.url}): ${repository.commits} of their commits, ${repository.summary.sourceFiles} source files, ${repository.summary.testFiles} test files, CI: ${listed(repository.summary.ci)}, conventional commits: ${repository.conventional.level}`,
 		...answerLines(repository.answers).map((line) => `repository ${repository.name}, ${line}`),
 	];
 }

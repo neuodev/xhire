@@ -17,8 +17,8 @@ import {
 	isSource,
 	isTest,
 	listing,
+	summarizeTree,
 	type TreeFile,
-	treeFacts,
 } from "@/github/tree";
 
 /** Files of these paths, each of `bytes`. */
@@ -87,7 +87,7 @@ describe("the other kinds of file", () => {
 	});
 });
 
-describe("treeFacts", () => {
+describe("summarizeTree", () => {
 	it("counts their own files: source, tests, docs, and the CI's paths", () => {
 		const files = tree([
 			"README.md",
@@ -101,7 +101,7 @@ describe("treeFacts", () => {
 			".github/workflows/test.yml",
 		]);
 
-		expect(treeFacts(files, false)).toEqual({
+		expect(summarizeTree(files, false)).toEqual({
 			files: 7,
 			sourceFiles: 2,
 			testFiles: 1,
@@ -115,7 +115,7 @@ describe("treeFacts", () => {
 	});
 
 	it("finds what bears on its security: secrets committed, a dependency bot, a policy", () => {
-		const read = treeFacts(
+		const read = summarizeTree(
 			tree([".env", ".env.example", "certs/server.pem", ".github/dependabot.yml", "SECURITY.md"]),
 			false,
 		);
@@ -125,8 +125,8 @@ describe("treeFacts", () => {
 			dependencyUpdates: true,
 			securityPolicy: true,
 		});
-		expect(treeFacts(tree(["renovate.json"]), false).dependencyUpdates).toBe(true);
-		expect(treeFacts(tree([".github/SECURITY.md"]), false).securityPolicy).toBe(true);
+		expect(summarizeTree(tree(["renovate.json"]), false).dependencyUpdates).toBe(true);
+		expect(summarizeTree(tree([".github/SECURITY.md"]), false).securityPolicy).toBe(true);
 	});
 });
 

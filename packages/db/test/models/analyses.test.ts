@@ -21,8 +21,8 @@ const applications = new Applications();
 
 /** A LinkedIn read, with one recommendation, a gap our code measured, and Clef's answers. */
 const linkedin: LinkedinReport = {
-	silence: null,
-	flags: [{ flag: "gap", facts: { from: "2021-04", to: "2022-01", months: 9 } }],
+	skipped: null,
+	flags: [{ flag: "gap", details: { from: "2021-04", to: "2022-01", months: 9 } }],
 	recommendations: [
 		{
 			writer: "Mona Adel",
@@ -38,14 +38,14 @@ const linkedin: LinkedinReport = {
 
 /** A CV read, with Clef's answers. */
 const cv: CvReport = {
-	silence: null,
+	skipped: null,
 	answers: { seniority: { senior: 0.8, mid: 0.2 } },
 	prompt: "prompts/0b6f/cv.txt",
 };
 
 /** A GitHub read: weekly activity, one repository read closely, and one merged fix. */
 const github: GithubReport = {
-	silence: null,
+	skipped: null,
 	activity: {
 		year: { level: "weekly", activeDays: 53, contributions: 61 },
 		halfYear: { level: "monthly", activeDays: 9, contributions: 12 },
@@ -62,7 +62,7 @@ const github: GithubReport = {
 		{
 			name: "ledger",
 			url: "https://github.com/sara/ledger",
-			facts: {
+			summary: {
 				files: 42,
 				sourceFiles: 20,
 				testFiles: 8,
@@ -150,18 +150,18 @@ describe("Analyses", () => {
 		await analyses.save(read);
 		expect(await analyses.ofApplication(applicationId)).toEqual([read]);
 
-		const silent: Analysis = {
+		const skipped: Analysis = {
 			...read,
 			report: {
-				silence: "no-github",
+				skipped: "no-github",
 				activity: null,
 				pick: null,
 				repositories: [],
 				openSource: null,
 			},
 		};
-		await analyses.save(silent);
-		expect(await analyses.ofApplication(applicationId)).toEqual([silent]);
+		await analyses.save(skipped);
+		expect(await analyses.ofApplication(applicationId)).toEqual([skipped]);
 	});
 
 	it("replaces an earlier analysis of the same source", async () => {
@@ -172,7 +172,7 @@ describe("Analyses", () => {
 			applicationId,
 			source: "linkedin",
 			version: 3,
-			report: { ...linkedin, silence: "unreadable", answers: {}, prompt: null },
+			report: { ...linkedin, skipped: "unreadable", answers: {}, prompt: null },
 			createdAt: 2,
 		};
 		await analyses.save(again);

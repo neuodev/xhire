@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { type AnalysisReports, scoreAnalysis } from "@/scoring/analysis";
 
 /** A CV with nothing to report. */
-const NO_CV: CvReport = { silence: "empty", answers: {}, prompt: null };
+const NO_CV: CvReport = { skipped: "empty", answers: {}, prompt: null };
 
 /** A LinkedIn we could not read: nothing answered, and not known to be empty. */
 const NO_LINKEDIN: LinkedinReport = {
-	silence: "unreadable",
+	skipped: "unreadable",
 	flags: [],
 	recommendations: [],
 	answers: {},
@@ -17,7 +17,7 @@ const NO_LINKEDIN: LinkedinReport = {
 
 /** A GitHub read, with a repository whose questions went unanswered: not empty. */
 const NO_GITHUB: GithubReport = {
-	silence: null,
+	skipped: null,
 	activity: null,
 	pick: null,
 	repositories: [buildRepository({})],
@@ -40,7 +40,7 @@ function buildRepository(answers: GithubReport["repositories"][number]["answers"
 	return {
 		name: "api",
 		url: "https://github.com/a/api",
-		facts: {
+		summary: {
 			files: 1,
 			sourceFiles: 1,
 			testFiles: 0,
@@ -60,7 +60,7 @@ function buildRepository(answers: GithubReport["repositories"][number]["answers"
 
 /** The reports with these CV answers, and nothing else read. */
 function buildCvReports(answers: CvReport["answers"]): AnalysisReports {
-	return { ...NOTHING, cv: { silence: null, answers, prompt: null } };
+	return { ...NOTHING, cv: { skipped: null, answers, prompt: null } };
 }
 
 describe("scoreAnalysis", () => {
@@ -71,10 +71,10 @@ describe("scoreAnalysis", () => {
 	const CV_ANSWERS = { "experience-relevance": { "same-role": 1 } };
 
 	it.each([
-		["none given", { ...NO_GITHUB, silence: "no-github" as const, repositories: [] }],
+		["none given", { ...NO_GITHUB, skipped: "no-github" as const, repositories: [] }],
 		[
 			"a username naming no user",
-			{ ...NO_GITHUB, silence: "unreadable" as const, repositories: [] },
+			{ ...NO_GITHUB, skipped: "unreadable" as const, repositories: [] },
 		],
 		["read, with no repository worth reading", { ...NO_GITHUB, repositories: [] }],
 	])("scores 0 and flags a GitHub that is empty: %s", (_, github) => {
@@ -86,10 +86,10 @@ describe("scoreAnalysis", () => {
 	});
 
 	it.each([
-		["none given", { ...NO_LINKEDIN, silence: "no-linkedin" as const }],
+		["none given", { ...NO_LINKEDIN, skipped: "no-linkedin" as const }],
 		[
 			"read, with no position or school",
-			{ ...NO_LINKEDIN, silence: null, flags: [{ flag: "empty-profile" as const, facts: {} }] },
+			{ ...NO_LINKEDIN, skipped: null, flags: [{ flag: "empty-profile" as const, details: {} }] },
 		],
 	])("scores 0 and flags a LinkedIn that is empty: %s", (_, linkedin) => {
 		const scored = scoreAnalysis({ ...buildCvReports(CV_ANSWERS), linkedin });
@@ -99,16 +99,16 @@ describe("scoreAnalysis", () => {
 	});
 
 	it("raises both flags for both empty, and none for a LinkedIn merely silent", () => {
-		const empty = { flag: "empty-profile" as const, facts: {} };
+		const empty = { flag: "empty-profile" as const, details: {} };
 		const both = scoreAnalysis({
 			...NOTHING,
-			linkedin: { ...NO_LINKEDIN, silence: null, flags: [empty] },
+			linkedin: { ...NO_LINKEDIN, skipped: null, flags: [empty] },
 			github: { ...NO_GITHUB, repositories: [] },
 		});
-		const silent = { flag: "silent-profile" as const, facts: {} };
+		const silent = { flag: "silent-profile" as const, details: {} };
 		const quiet = scoreAnalysis({
 			...buildCvReports(CV_ANSWERS),
-			linkedin: { ...NO_LINKEDIN, silence: null, flags: [silent] },
+			linkedin: { ...NO_LINKEDIN, skipped: null, flags: [silent] },
 		});
 
 		expect(both.flags).toEqual(["empty-github", "empty-linkedin"]);
@@ -180,7 +180,7 @@ describe("scoreAnalysis", () => {
 
 	it("never reads the photo, career gaps or anything it was not given a weight for", () => {
 		const photo = { professional: 1 };
-		const linkedin: LinkedinReport = { ...NO_LINKEDIN, silence: null, answers: { photo } };
+		const linkedin: LinkedinReport = { ...NO_LINKEDIN, skipped: null, answers: { photo } };
 
 		expect(scoreAnalysis({ ...NOTHING, linkedin }).parts).toEqual([]);
 		expect(scoreAnalysis(buildCvReports({ gap: { "over-2-years": 1 } })).parts).toEqual([]);
@@ -201,7 +201,7 @@ describe("scoreAnalysis", () => {
 	it("reads LinkedIn's answers", () => {
 		const linkedin: LinkedinReport = {
 			...NO_LINKEDIN,
-			silence: null,
+			skipped: null,
 			answers: { "timeline-match": { "minor-differences": 1 } },
 		};
 
@@ -211,7 +211,7 @@ describe("scoreAnalysis", () => {
 	it("pools a question across every repository read closely", () => {
 		const github: GithubReport = {
 			...NO_GITHUB,
-			silence: null,
+			skipped: null,
 			repositories: [
 				buildRepository({ testing: { none: 1 } }),
 				buildRepository({ testing: { thorough: 0.5, partial: 0.5 } }),
@@ -226,7 +226,7 @@ describe("scoreAnalysis", () => {
 	it("does not count a repository that was not asked the question", () => {
 		const github: GithubReport = {
 			...NO_GITHUB,
-			silence: null,
+			skipped: null,
 			repositories: [buildRepository({ "error-handling": { deliberate: 1 } }), buildRepository({})],
 		};
 
@@ -246,7 +246,7 @@ describe("scoreAnalysis", () => {
 		const full = { deliberate: 1 };
 		const github: GithubReport = {
 			...NO_GITHUB,
-			silence: null,
+			skipped: null,
 			repositories: [
 				buildRepository({
 					complexity: { infrastructure: 1 },
@@ -261,7 +261,7 @@ describe("scoreAnalysis", () => {
 		};
 		const linkedin: LinkedinReport = {
 			...NO_LINKEDIN,
-			silence: null,
+			skipped: null,
 			answers: {
 				"timeline-match": { consistent: 1 },
 				"titles-match": { consistent: 1 },
@@ -269,7 +269,7 @@ describe("scoreAnalysis", () => {
 			},
 		};
 		const cv: CvReport = {
-			silence: null,
+			skipped: null,
 			prompt: null,
 			answers: {
 				"experience-relevance": { "same-role": 1 },

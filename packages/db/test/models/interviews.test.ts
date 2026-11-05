@@ -14,6 +14,7 @@ import { db } from "@/db";
 import { Interviews } from "@/models/interviews";
 import {
 	CALL_HOLD_MS,
+	type InterviewEvaluation,
 	MAX_CODE_LENGTH,
 	type NewInterview,
 	START_GRACE_MS,
@@ -932,5 +933,104 @@ describe("Interviews", () => {
 			.where("sectionId", "in", sectionIds)
 			.execute();
 		expect(questions).toEqual([]);
+	});
+});
+
+/** How a call went: all it set out to ask, in 9 minutes, one transcript read. */
+const SUMMARY = {
+	reason: "covered",
+	must: { done: 2, total: 2 },
+	talkedMs: 540_000,
+	transcripts: { read: 1, lost: 0 },
+} as const;
+
+/** An evaluation of the interview by the first version, Clef having answered. */
+function evaluationOf(interview: NewInterview): InterviewEvaluation {
+	return {
+		interviewId: interview.id,
+		applicationId: interview.applicationId,
+		version: 1,
+		report: {
+			skipped: null,
+			summary: SUMMARY,
+			answers: { experience: { concrete: 0.75, general: 0.25 } },
+			prompt: `prompts/${interview.applicationId}/interviews/${interview.id}/evaluation.txt`,
+		},
+		createdAt: HOUR_MS,
+	};
+}
+
+describe("Interviews' evaluation", () => {
+	it("is null until the evaluation ran, then reads back as it was saved", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		expect(await interviews.readEvaluation(interview.id)).toBeNull();
+
+		await interviews.saveEvaluation(evaluationOf(interview));
+
+		expect(await interviews.readEvaluation(interview.id)).toEqual(evaluationOf(interview));
+	});
+
+	it("replaces an earlier evaluation of the interview, so evaluating again never duplicates", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const again: InterviewEvaluation = {
+			...evaluationOf(interview),
+			version: 2,
+			report: { skipped: "no-transcript", summary: SUMMARY, answers: {}, prompt: null },
+			createdAt: 2 * HOUR_MS,
+		};
+
+		await interviews.saveEvaluation(evaluationOf(interview));
+		await interviews.saveEvaluation(again);
+
+		expect(await interviews.readEvaluation(interview.id)).toEqual(again);
+		const rows = await db
+			.selectFrom("interviewEvaluations")
+			.selectAll()
+			.where("interviewId", "=", interview.id)
+			.execute();
+		expect(rows).toHaveLength(1);
+	});
+
+	it("keeps each interview's evaluation apart", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		const other: NewInterview = { ...invitation(applied.applicationId), kind: "technical" };
+		await interviews.invite(interview);
+		await interviews.invite(other);
+
+		await interviews.saveEvaluation(evaluationOf(interview));
+
+		expect(await interviews.readEvaluation(other.id)).toBeNull();
+	});
+
+	it("refuses a report outside its schema, saving nothing", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const saved = evaluationOf(interview);
+
+		await expect(
+			interviews.saveEvaluation({
+				...saved,
+				report: { ...saved.report, summary: { ...SUMMARY, talkedMs: -1 } },
+			}),
+		).rejects.toThrow();
+
+		expect(await interviews.readEvaluation(interview.id)).toBeNull();
+	});
+
+	it("goes with its interview", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		await interviews.saveEvaluation(evaluationOf(interview));
+
+		await db.deleteFrom("interviews").where("id", "=", interview.id).execute();
+
+		expect(await interviews.readEvaluation(interview.id)).toBeNull();
 	});
 });

@@ -1,6 +1,7 @@
 import {
 	ApplicationIdSchema,
 	asTransactionId,
+	INTERVIEW_END_REASONS,
 	InterviewIdSchema,
 	JobIdSchema,
 } from "@xhire/common";
@@ -53,7 +54,8 @@ const NOTHING_DONE: ApplicationFullState = {
 	screening: null,
 	technical: null,
 	submission: null,
-	evaluated: false,
+	assessmentEvaluated: false,
+	screeningEvaluated: false,
 	flagged: false,
 };
 
@@ -123,12 +125,11 @@ describe("rebuildState", () => {
 	});
 
 	it.each(["screening", "technical"] as const)(
-		"rebuilds the %s interview from its row and its charge",
+		"rebuilds the %s interview from a row not ended and its charge",
 		(name) => {
 			const row = name;
 			const stage = name;
 			const pending = [ANALYZED, makeCharge(stage, "pending")];
-			const completed = { status: "completed", id: interviewId, endReason: "covered" } as const;
 			const dormant = { status: "dormant", id: interviewId } as const;
 
 			expect(rebuildStage({ charges: pending, [row]: INVITED })).toEqual({
@@ -145,16 +146,6 @@ describe("rebuildState", () => {
 					unknownSince: null,
 				},
 			});
-			expect(rebuildStage({ charges: pending, [row]: completed })).toEqual({
-				name,
-				interview: { status: "settling", id: interviewId, chargeId, reason: "covered" },
-			});
-			expect(
-				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "settled")], [row]: completed }),
-			).toEqual({
-				name,
-				interview: { status: "completed", id: interviewId, reason: "covered" },
-			});
 			expect(rebuildStage({ charges: pending, [row]: dormant })).toEqual({
 				name,
 				interview: { status: "cancelling", id: interviewId, chargeId },
@@ -167,6 +158,68 @@ describe("rebuildState", () => {
 			});
 		},
 	);
+
+	it.each(INTERVIEW_END_REASONS)(
+		"evaluates a screening interview ended %s with its charge pending, whatever is on file",
+		(endReason) => {
+			const charges = [ANALYZED, makeCharge("screening", "pending")];
+			const screening = { status: "completed", id: interviewId, endReason } as const;
+			const interview = { status: "evaluating", id: interviewId, chargeId, reason: endReason };
+
+			expect(rebuildStage({ charges, screening })).toEqual({ name: "screening", interview });
+			expect(rebuildStage({ charges, screening, screeningEvaluated: true })).toEqual({
+				name: "screening",
+				interview,
+			});
+		},
+	);
+
+	it.each([
+		[true, "covered", "settled", "evaluated"],
+		[true, "out-of-time", "settled", "evaluated"],
+		[true, "candidate-left", "settled", "abandoned"],
+		[true, "candidate-asked", "settled", "abandoned"],
+		[false, "covered", "cancelled", "completed"],
+		[false, "out-of-time", "cancelled", "completed"],
+		[false, "candidate-left", "cancelled", "completed"],
+		[false, "candidate-asked", "cancelled", "completed"],
+	] as const)(
+		"rests a screening interview with Clef's answer %s, ended %s, its charge %s, at %s",
+		(screeningEvaluated, endReason, charge, status) => {
+			const charges = [ANALYZED, makeCharge("screening", charge)];
+			const screening = { status: "completed", id: interviewId, endReason } as const;
+
+			expect(rebuildStage({ charges, screening, screeningEvaluated })).toEqual({
+				name: "screening",
+				interview: { status, id: interviewId, reason: endReason },
+			});
+		},
+	);
+
+	it("rebuilds a technical interview that ended by its charge alone: it has no evaluation", () => {
+		const technical = {
+			status: "completed",
+			id: interviewId,
+			endReason: "candidate-left",
+		} as const;
+		const reason = "candidate-left";
+		const pending = [ANALYZED, makeCharge("technical", "pending")];
+		const settled = [ANALYZED, makeCharge("technical", "settled")];
+
+		expect(rebuildStage({ charges: pending, technical })).toEqual({
+			name: "technical",
+			interview: { status: "settling", id: interviewId, chargeId, reason },
+		});
+		expect(rebuildStage({ charges: settled, technical })).toEqual({
+			name: "technical",
+			interview: { status: "completed", id: interviewId, reason },
+		});
+		// The screening interview's answer says nothing of this one.
+		expect(rebuildStage({ charges: settled, technical, screeningEvaluated: true })).toEqual({
+			name: "technical",
+			interview: { status: "completed", id: interviewId, reason },
+		});
+	});
 
 	it("rebuilds a started interview as started, a look due straight away", () => {
 		const screening = { ...INVITED, startedAt: ASSIGNED_AT };
@@ -294,14 +347,16 @@ describe("rebuildState", () => {
 		expect(rebuildStage({ charges: pending, submission })).toMatchObject({
 			assessment: { status: "archiving", chargeId },
 		});
-		expect(rebuildStage({ charges: pending, submission, evaluated: true })).toMatchObject({
-			assessment: { status: "evaluating", chargeId },
-		});
+		expect(rebuildStage({ charges: pending, submission, assessmentEvaluated: true })).toMatchObject(
+			{
+				assessment: { status: "evaluating", chargeId },
+			},
+		);
 		expect(
 			rebuildStage({
 				charges: [ANALYZED, makeCharge("assessment", "settled")],
 				submission,
-				evaluated: true,
+				assessmentEvaluated: true,
 			}),
 		).toMatchObject({ assessment: { status: "evaluated" } });
 		// Nothing could be read of it: evaluated, its charge cancelled.
@@ -309,7 +364,7 @@ describe("rebuildState", () => {
 			rebuildStage({
 				charges: [ANALYZED, makeCharge("assessment", "cancelled")],
 				submission,
-				evaluated: true,
+				assessmentEvaluated: true,
 			}),
 		).toMatchObject({ assessment: { status: "evaluated" } });
 	});

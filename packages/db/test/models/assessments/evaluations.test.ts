@@ -10,9 +10,9 @@ const evaluations = new Evaluations();
 /** A rate limiter that meets its one check, with a README, one test and two commits. */
 function evaluated(applicationId: ApplicationId): AssessmentEvaluation {
 	const report: AssessmentReport = {
-		silence: null,
+		skipped: null,
 		rubric: ["Returns 429 past the limit"],
-		facts: {
+		summary: {
 			tree: {
 				files: 3,
 				sourceFiles: 1,
@@ -48,15 +48,15 @@ describe("Evaluations", () => {
 		const { applicationId } = await application();
 		await evaluations.save(evaluated(applicationId));
 
-		const silent: AssessmentEvaluation = {
+		const skipped: AssessmentEvaluation = {
 			applicationId,
 			version: 2,
-			report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+			report: { skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
 			createdAt: 2,
 		};
-		await evaluations.save(silent);
+		await evaluations.save(skipped);
 
-		expect(await evaluations.get(applicationId)).toEqual(silent);
+		expect(await evaluations.get(applicationId)).toEqual(skipped);
 	});
 
 	it("gives null before the submission is evaluated", async () => {

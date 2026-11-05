@@ -78,7 +78,7 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		source: "cv",
 		version: 1,
 		createdAt: 1,
-		report: { silence: null, answers: {}, prompt: null },
+		report: { skipped: null, answers: {}, prompt: null },
 	});
 	const analysis = await transactions.hold({
 		id: newTransactionId(),
@@ -158,7 +158,7 @@ async function assessed({ orgId, jobId, applicationId }: Applied): Promise<void>
 		applicationId,
 		version: 1,
 		createdAt: 1,
-		report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+		report: { skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
 	});
 	await usage.record([
 		{

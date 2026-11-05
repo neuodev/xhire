@@ -202,6 +202,7 @@ export const {
 	endExpiredInterview,
 	markInterviewDormant,
 	markInterviewLeft,
+	saveInterviewEvaluation,
 	storePlanPrompt,
 	storePlan,
 	storeTechnicalPlanPrompt,
@@ -233,8 +234,9 @@ export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 export const { readGithubProfile, readGithubRepository, archiveIssues } =
 	proxyActivities<typeof activities>(GITHUB);
 
-/** Reading the CV and what a plan is written from. */
-export const { readCv, readPlanSources } = proxyActivities<typeof activities>(READING);
+/** Reading the CV, what a plan is written from, and what an interview left to evaluate. */
+export const { readCv, readPlanSources, readScreeningEvidence } =
+	proxyActivities<typeof activities>(READING);
 
 /** Running a scraper on Apify. */
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =
@@ -247,5 +249,6 @@ export const {
 	pickGithubRepositories,
 	judgeGithubRepository,
 	judgeGithubPullRequests,
+	judgeScreening,
 	judgeSubmission,
 } = proxyActivities<typeof activities>(JUDGING);

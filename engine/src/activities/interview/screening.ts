@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { type ApplicationId, type InterviewId, storage } from "@xhire/common";
-import { models } from "@xhire/db/node";
+import { type InterviewEvaluation, type InterviewSession, models } from "@xhire/db/node";
 import { loadApplication } from "@/activities/application";
 import { readAnalyzed, readCvText } from "@/activities/interview";
 import { getObject } from "@/clients/r2";
@@ -11,23 +11,23 @@ import { type Judgement, judge } from "@/shared/judge";
 import { promptKey } from "@/shared/prompts";
 
 /**
- * Evaluating a screening interview: reading what it left, and asking Clef about it. Only
- * engine/scripts/screening.ts runs these yet, over real transcripts, to read before anything is wired
- * (docs/interview/screening/evaluation.md). They read and keep only, so a retry reads and asks again.
+ * Evaluating a screening interview: reading what it left, asking Clef about it, and keeping what that found
+ * (workflows/application/interview.ts, docs/interview/screening/evaluation.md). Each is safe to retry: reading
+ * and asking again changes nothing, and saving again replaces. engine/scripts/screening.ts runs the first two
+ * alone, to read over real transcripts.
  */
 
 /** An interview's evidence, and the interview it is of. */
 export type ReadScreening = { interviewId: InterviewId; evidence: ScreeningEvidence };
 
 /**
- * The transcript of each of the interview's sessions, in the order they opened. A session with no file, as
- * a call that crashed before it wrote one has, is null.
+ * The transcript of each session, in the order given. A session with no file, as a call that crashed before
+ * it wrote one has, is null.
  */
 async function readCalls(
 	applicationId: ApplicationId,
-	interviewId: InterviewId,
+	sessions: readonly InterviewSession[],
 ): Promise<(string[] | null)[]> {
-	const sessions = await models.interviews.readSessions(interviewId);
 	const folder = storage.calls.folder(applicationId, "screening");
 	return Promise.all(
 		sessions.map(async (session) => {
@@ -56,10 +56,11 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 			"InterviewNotFound",
 		);
 
+	const sessions = await models.interviews.readSessions(interview.id);
 	const [sections, notes, calls, cv, analyzed] = await Promise.all([
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
-		readCalls(applicationId, interview.id),
+		readCalls(applicationId, sessions),
 		readCvText(applicant.cv),
 		readAnalyzed(applicationId),
 	]);
@@ -74,8 +75,15 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 			notes: notes.map((note) => note.text),
 			calls: kept,
 			lost: calls.length - kept.length,
+			/** Talked 6 minutes, then 3: 360,000 + 180,000 = 540,000. */
+			talkedMs: sessions.reduce((sum, session) => sum + session.seenAt - session.openedAt, 0),
 		},
 	};
+}
+
+/** Saves what evaluating the interview found, replacing an earlier evaluation. */
+export async function saveInterviewEvaluation(evaluation: InterviewEvaluation): Promise<void> {
+	await models.interviews.saveEvaluation(evaluation);
 }
 
 /**

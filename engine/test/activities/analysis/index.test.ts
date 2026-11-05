@@ -17,7 +17,7 @@ describe("saveAnalysis", () => {
 			version: 1,
 			createdAt: 1,
 			report: {
-				silence: null,
+				skipped: null,
 				answers: { seniority: { senior: 1 } },
 				prompt: `prompts/${applicationId}/cv.txt`,
 			},

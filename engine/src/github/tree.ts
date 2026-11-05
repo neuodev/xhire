@@ -7,7 +7,7 @@ import {
 	MAX_TEST_SAMPLES,
 	MAX_TREE_PATHS,
 } from "@/github/criteria";
-import type { TreeFacts } from "@/github/repository";
+import type { TreeSummary } from "@/github/repository";
 
 /**
  * Reading a repository's file tree: which files are the candidate's own code, which are tests,
@@ -310,7 +310,7 @@ export function own(files: readonly TreeFile[]): TreeFile[] {
 }
 
 /** What the tree says of how the repository is kept: the counts, over its own files. */
-export function treeFacts(files: readonly TreeFile[], truncated: boolean): TreeFacts {
+export function summarizeTree(files: readonly TreeFile[], truncated: boolean): TreeSummary {
 	const paths = own(files).map(({ path }) => path);
 	return {
 		files: paths.length,

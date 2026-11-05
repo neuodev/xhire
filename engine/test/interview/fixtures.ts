@@ -4,7 +4,7 @@ import type { Plan, PlanQuestion } from "@/interview/screening/plan";
 
 /** What screening Sara's CV found. */
 export const cvReport: CvReport = {
-	silence: null,
+	skipped: null,
 	answers: { seniority: { senior: 0.8, mid: 0.2 } },
 	prompt: "prompts/0b6f/cv.txt",
 };
@@ -14,8 +14,8 @@ export const cvReport: CvReport = {
  * recommendations, the second unnamed and without a quality answer.
  */
 export const linkedinReport: LinkedinReport = {
-	silence: null,
-	flags: [{ flag: "gap", facts: { from: "2020-06", to: "2021-04", months: 10 } }],
+	skipped: null,
+	flags: [{ flag: "gap", details: { from: "2020-06", to: "2021-04", months: 10 } }],
 	recommendations: [
 		{
 			writer: "Mona Adel",
@@ -38,7 +38,7 @@ export const linkedinReport: LinkedinReport = {
 
 /** What screening her GitHub found: weekly work on one repository, a pull request merged. */
 export const githubReport: GithubReport = {
-	silence: null,
+	skipped: null,
 	activity: {
 		year: { level: "weekly", activeDays: 120, contributions: 480 },
 		halfYear: { level: "weekly", activeDays: 70, contributions: 260 },
@@ -48,7 +48,7 @@ export const githubReport: GithubReport = {
 		{
 			name: "ledger",
 			url: "https://github.com/sara/ledger",
-			facts: {
+			summary: {
 				files: 140,
 				sourceFiles: 90,
 				testFiles: 30,

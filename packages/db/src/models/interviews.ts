@@ -1,10 +1,10 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
+	asInterviewId,
 	INTERVIEW_MINUTES,
 	type InterviewEndReason,
 	type InterviewId,
-	InterviewIdSchema,
 	type InterviewKind,
 	type InterviewQuestionId,
 	InterviewQuestionIdSchema,
@@ -25,9 +25,12 @@ import {
 	type Interview,
 	type InterviewCode,
 	InterviewCodeSchema,
+	type InterviewEvaluation,
+	InterviewEvaluationSchema,
 	type InterviewNote,
 	InterviewNoteSchema,
 	InterviewQuestionFieldsSchema,
+	InterviewReportSchema,
 	InterviewSchema,
 	type InterviewSection,
 	InterviewSectionSchema,
@@ -144,7 +147,7 @@ export class Interviews {
 		await db
 			.updateTable("interviews")
 			.set({ status: "completed", endReason: reason, endedAt })
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.execute();
 	}
@@ -173,7 +176,7 @@ export class Interviews {
 		const ended = await db
 			.updateTable("interviews")
 			.set({ status: "completed", endReason: reason, endedAt })
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where("expiresAt", "<=", endedAt)
 			.returning("id")
@@ -201,7 +204,7 @@ export class Interviews {
 		const dormant = await db
 			.updateTable("interviews")
 			.set({ status: "dormant", endedAt })
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where("expiresAt", "<=", endedAt)
 			.returning("id")
@@ -228,7 +231,7 @@ export class Interviews {
 		await db
 			.updateTable("interviews")
 			.set({ leftAt })
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where(sql<boolean>`coalesce(rejoined_at, joined_at, 0) <= ${leftAt}`)
 			.execute();
@@ -250,7 +253,7 @@ export class Interviews {
 		await db
 			.updateTable("interviews")
 			.set({ openedAt })
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where("openedAt", "is", null)
 			.execute();
@@ -286,7 +289,7 @@ export class Interviews {
 				leftAt: null,
 				expiresAt: sql<number>`max(expires_at, ${now + CALL_HOLD_MS})`,
 			})
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where("expiresAt", ">", now)
 			.where(
@@ -322,7 +325,7 @@ export class Interviews {
 		const row = await db
 			.selectFrom("interviews")
 			.selectAll()
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return InterviewSchema.parse(row);
@@ -330,7 +333,7 @@ export class Interviews {
 
 	/** The interview's sections in order, each with its questions in order; none for no plan. */
 	async readSections(interviewId: InterviewId): Promise<InterviewSection[]> {
-		const id = InterviewIdSchema.parse(interviewId);
+		const id = asInterviewId(interviewId);
 
 		/** Both in order: sections by their place, questions by theirs within a section. */
 		const [sections, questions] = await Promise.all([
@@ -386,7 +389,7 @@ export class Interviews {
 					.whereRef("interviewSessions.interviewId", "=", "interviews.id")
 					.as("talkedMs"),
 			])
-			.where("id", "=", InterviewIdSchema.parse(id))
+			.where("id", "=", asInterviewId(id))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return InterviewWithProgressSchema.parse(row);
@@ -432,7 +435,7 @@ export class Interviews {
 					startedAt,
 					expiresAt: sql<number>`max(expires_at, ${startedAt + START_GRACE_MS})`,
 				})
-				.where("id", "=", InterviewIdSchema.parse(interviewId))
+				.where("id", "=", asInterviewId(interviewId))
 				.where("status", "=", "invited")
 				.where("startedAt", "is", null)
 				.where((eb) =>
@@ -478,7 +481,7 @@ export class Interviews {
 		const rows = await db
 			.selectFrom("interviewSessions")
 			.selectAll()
-			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
+			.where("interviewId", "=", asInterviewId(interviewId))
 			.orderBy("openedAt")
 			.execute();
 		return rows.map((row) => InterviewSessionSchema.parse(row));
@@ -542,10 +545,40 @@ export class Interviews {
 		const rows = await db
 			.selectFrom("interviewNotes")
 			.selectAll()
-			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
+			.where("interviewId", "=", asInterviewId(interviewId))
 			.orderBy("createdAt")
 			.execute();
 		return rows.map((row) => InterviewNoteSchema.parse(row));
+	}
+
+	/**
+	 * Saves what evaluating the interview found, replacing an earlier evaluation: evaluating again, as a
+	 * retry or a new version does, overwrites, never duplicates.
+	 */
+	async saveEvaluation(evaluation: InterviewEvaluation): Promise<void> {
+		const row = EvaluationRowSchema.encode(evaluation);
+		await db
+			.insertInto("interviewEvaluations")
+			.values(row)
+			.onConflict((conflict) =>
+				conflict.column("interviewId").doUpdateSet({
+					version: row.version,
+					report: row.report,
+					createdAt: row.createdAt,
+				}),
+			)
+			.execute();
+	}
+
+	/** What evaluating the interview found; null before it ran. */
+	async readEvaluation(interviewId: InterviewId): Promise<InterviewEvaluation | null> {
+		const row = await db
+			.selectFrom("interviewEvaluations")
+			.selectAll()
+			.where("interviewId", "=", asInterviewId(interviewId))
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return EvaluationRowSchema.decode(row);
 	}
 
 	/**
@@ -567,7 +600,7 @@ export class Interviews {
 		const rows = await db
 			.selectFrom("interviewCode")
 			.selectAll()
-			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
+			.where("interviewId", "=", asInterviewId(interviewId))
 			.orderBy("savedAt", "desc")
 			.execute();
 		return rows.map((row) => InterviewCodeSchema.parse(row));
@@ -595,7 +628,7 @@ export class Interviews {
 		const rows = await db
 			.selectFrom("interviewSnapshots")
 			.selectAll()
-			.where("interviewId", "=", InterviewIdSchema.parse(interviewId))
+			.where("interviewId", "=", asInterviewId(interviewId))
 			.orderBy("takenAt")
 			.orderBy(rowid)
 			.execute();
@@ -616,6 +649,11 @@ export class Interviews {
 		return row !== undefined;
 	}
 }
+
+/** An evaluation as its row keeps it: its report as JSON. */
+const EvaluationRowSchema = InterviewEvaluationSchema.extend({
+	report: jsonColumn(InterviewReportSchema),
+});
 
 /** A list of strings, as followUps and listenFor keep theirs. */
 const StringListColumn = jsonColumn(z.array(z.string()));
@@ -664,7 +702,7 @@ function selectSectionIds(interviewId: InterviewId) {
 	return db
 		.selectFrom("interviewSections")
 		.select("id")
-		.where("interviewId", "=", InterviewIdSchema.parse(interviewId));
+		.where("interviewId", "=", asInterviewId(interviewId));
 }
 
 /**

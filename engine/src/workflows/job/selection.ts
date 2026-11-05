@@ -13,13 +13,14 @@ import { isSamePhase } from "@/workflows/application/phase";
 type Gate = { from: ApplicationIdlePhase; to: ApplicationPhase };
 
 /**
- * Every gate. A candidate who never held the call has no gate: `screening, dormant` and
- * `screening, uninvited` stay where they are, until someone moves them on by hand. Nor does one whose
- * score raised a flag: `analysis, flagged`.
+ * Every gate. A candidate with no report to be moved on by has no gate: `screening, dormant`,
+ * `screening, uninvited`, and `screening, completed`, its call unreadable or Clef failing on it. Nor does
+ * one who cut the call short, `screening, abandoned`, or one whose score raised a flag, `analysis,
+ * flagged`. They stay where they are, until someone moves them on by hand.
  */
 const GATES: readonly Gate[] = [
 	{ from: { name: "analysis", sub: "analyzed" }, to: { name: "screening", sub: "inviting" } },
-	{ from: { name: "screening", sub: "completed" }, to: { name: "assessment", sub: "inviting" } },
+	{ from: { name: "screening", sub: "evaluated" }, to: { name: "assessment", sub: "inviting" } },
 	{ from: { name: "assessment", sub: "evaluated" }, to: { name: "technical", sub: "inviting" } },
 ];
 
@@ -28,9 +29,9 @@ export type Advance = Gate & { applicationId: ApplicationId };
 
 /**
  * The applications to advance, the oldest first:
- *   { a: analysis, analyzed;  b: analysis, reading;  c: screening, completed }
+ *   { a: analysis, analyzed;  b: analysis, reading;  c: screening, evaluated }
  *     → [{ a, from analysis, analyzed, to screening, inviting },
- *        { c, from screening, completed, to assessment, inviting }]
+ *        { c, from screening, evaluated, to assessment, inviting }]
  */
 export function selectAdvancing(
 	phases: Readonly<Record<ApplicationId, ApplicationPhase>>,

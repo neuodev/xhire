@@ -1,10 +1,16 @@
 import { fileURLToPath } from "node:url";
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { bundleWorkflowCode, Worker } from "@temporalio/worker";
+import {
+	bundleWorkflowCode,
+	DefaultLogger,
+	type LogEntry,
+	Runtime,
+	Worker,
+} from "@temporalio/worker";
 import { submission } from "@test/assessment/fixtures";
 import { document } from "@test/cv/fixtures";
-import { code, facts, githubProfile, pullRequest, repository } from "@test/github/fixtures";
+import { code, githubProfile, pullRequest, repository, treeSummary } from "@test/github/fixtures";
 import { buildCallIds } from "@test/ids";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
@@ -13,10 +19,13 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	asTransactionId,
+	type InterviewEndReason,
 	type InterviewId,
 	InterviewIdSchema,
 	JobIdSchema,
 	newApplicationId,
+	newInterviewQuestionId,
+	newSectionId,
 	newTransactionId,
 	OrgIdSchema,
 	pricesFor,
@@ -28,19 +37,23 @@ import type {
 	Analysis,
 	ApplicationFullState,
 	AssessmentEvaluation,
+	InterviewEvaluation,
 	InterviewWithProgress,
 	ModelUsage,
 	NewInterview,
 	StageScore,
+	StoredCharge,
 	Transaction,
 } from "@xhire/db/node";
+import type { InterviewQuestion, InterviewSection, InterviewSkipReason } from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_WORKFLOW,
+	type ApplicationIdlePhase,
 	type ApplicationSignal,
 	applicationWorkflowId,
 } from "@xhire/workflows";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
@@ -49,6 +62,7 @@ import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
 import { VERSION as GITHUB_VERSION } from "@/github/criteria";
 import { LOOK_AGAIN_MS, type Room, UNKNOWN_LIMIT_MS } from "@/interview/decide";
+import { VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import {
 	callPlan,
 	callSections,
@@ -56,11 +70,14 @@ import {
 	type PlanAnswer,
 	type StoredPlan,
 } from "@/interview/screening/plan";
+import type { ScreeningEvidence } from "@/interview/screening/state";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
+import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import type { Judgement, ModelRequest } from "@/shared/judge";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
+import { selectAdvancing } from "@/workflows/job/selection";
 
 /** Where the workflows are, for the bundle every test runs. */
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
@@ -78,7 +95,16 @@ type Activities = typeof real;
 let env: TestWorkflowEnvironment;
 let bundle: string;
 
+/** What the workflows and the worker logged as a warning or worse, for a test to read. */
+const logged: LogEntry[] = [];
+
 beforeAll(async () => {
+	// Installed before anything else reaches Temporal's runtime, which is set only once.
+	Runtime.install({
+		logger: new DefaultLogger("WARN", (entry) => {
+			logged.push(entry);
+		}),
+	});
 	env = await TestWorkflowEnvironment.createTimeSkipping();
 	({ code: bundle } = await bundleWorkflowCode({ workflowsPath: WORKFLOWS, ...bundlerOptions }));
 });
@@ -148,6 +174,80 @@ const assessmentAnswers = {
 	architecture: { layered: 1 },
 };
 
+/**
+ * Clef's answers about the call: deep, and three quarters behind the CV, the rest not reached:
+ *
+ *   stands-behind-cv  0.5 × 1 + 0.5 × 0.5 = 0.75
+ *   score             100 × (20 × 1 + 20 × 0.75) / (20 + 20) = 87.5
+ *   confidence        (20 + 20) / 100 = 0.4
+ */
+const screeningAnswers = {
+	"technical-depth": { deep: 1 },
+	"stands-behind-cv": { "stands-behind": 0.5, wavered: 0.5 },
+	"question-1": { answered: 1 },
+};
+
+/** The score screeningAnswers come to, out of 100; see them. */
+const SCREENING_SCORE = 87.5;
+
+/** The confidence screeningAnswers come to, from 0 to 1; see them. */
+const SCREENING_CONFIDENCE = 0.4;
+
+/** How long the stubbed call talked, in ms: 9 × 60,000 = 540,000. */
+const TALKED_MS = 540_000;
+
+/** A must question of the plan, pending unless said otherwise. */
+function buildQuestion(fields: Partial<InterviewQuestion> = {}): InterviewQuestion {
+	return {
+		id: newInterviewQuestionId(),
+		sectionId: newSectionId(),
+		position: 0,
+		question: "Why Kafka?",
+		code: null,
+		truth: null,
+		priority: "must",
+		minutes: 3,
+		followUps: [],
+		listenFor: [],
+		status: "pending",
+		startedAt: null,
+		endedAt: null,
+		recap: null,
+		heard: null,
+		...fields,
+	};
+}
+
+/** A section of the plan with these questions. */
+function buildSection(questions: InterviewQuestion[]): InterviewSection {
+	return {
+		id: newSectionId(),
+		interviewId: INTERVIEW_ID,
+		name: "technical-skills",
+		position: 0,
+		questions,
+	};
+}
+
+/**
+ * What a call the agent ended leaves, as the stubbed readScreeningEvidence reads it: one of its two must
+ * questions done, one transcript read and one lost.
+ */
+function buildEvidence(fields: Partial<ScreeningEvidence> = {}): ScreeningEvidence {
+	const done = buildQuestion({ status: "done", startedAt: 1, endedAt: 2 });
+	return {
+		brief,
+		cv: "Led the payments team at Paymob.",
+		analyzed: { cv: null, linkedin: null, github: null },
+		sections: [buildSection([done, buildQuestion()])],
+		notes: [],
+		calls: [["Candidate: It kept up."]],
+		lost: 1,
+		talkedMs: TALKED_MS,
+		...fields,
+	};
+}
+
 /** The activities that analyze the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
 
@@ -184,7 +284,11 @@ const TOKENS = {
 	pullRequests: 7_057,
 	repository: 12_208,
 	assessment: 41_300,
+	screening: 5_900,
 };
+
+/** What Clef's reading of the call costs, in USD: 5,900 × 0.24 / 1,000,000 = 0.001416. */
+const EVALUATION_COST_USD = 0.001416;
 
 /**
  * A judgement as a judge returns it: Clef's answers, the key it was told to keep the text under,
@@ -211,7 +315,8 @@ const NOTHING_DONE: ApplicationFullState = {
 	screening: null,
 	technical: null,
 	submission: null,
-	evaluated: false,
+	assessmentEvaluated: false,
+	screeningEvaluated: false,
 	flagged: false,
 };
 
@@ -227,12 +332,25 @@ const ANALYZED: ApplicationFullState = {
 	charges: [{ id: newTransactionId(), stage: "analysis", status: "settled" }],
 };
 
-/** What D1 holds once the screening interview is over, its charge settled. */
+/** What D1 holds once the screening interview is over and Clef answered, its charge settled. */
 const INTERVIEWED: ApplicationFullState = {
 	...ANALYZED,
 	charges: [...ANALYZED.charges, { id: newTransactionId(), stage: "screening", status: "settled" }],
 	screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+	screeningEvaluated: true,
 };
+
+/**
+ * What D1 holds of a screening interview over with its charge still pending, under CHARGE_ID: one the agent
+ * ended before the run heard, one interrupted on its way out, or one Clef failed for good on.
+ */
+function buildEndedPending(endReason: InterviewEndReason): ApplicationFullState {
+	return {
+		...ANALYZED,
+		charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
+		screening: { status: "completed", id: INTERVIEW_ID, endReason },
+	};
+}
 
 /** What D1 holds of an assessment assigned at this moment, not yet opened. */
 function makeSubmissionAssigned(assignedAt: number): ApplicationFullState["submission"] {
@@ -261,7 +379,7 @@ const EVALUATED: ApplicationFullState = {
 		repositoryUrl: "https://github.com/galal/rate-limiter",
 		dormantAt: null,
 	},
-	evaluated: true,
+	assessmentEvaluated: true,
 };
 
 /** A charge as the ledger holds it: the stage's price set aside, pending. */
@@ -331,14 +449,33 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
 	return { promise, resolve };
 }
 
+/** The key of what Clef read about a call. */
+function evaluationPrompt({
+	applicationId,
+	interviewId,
+}: {
+	/** The application the call belongs to. */
+	applicationId: ApplicationId;
+	/** The interview it was of. */
+	interviewId: InterviewId;
+}): string {
+	return `prompts/${applicationId}/interviews/${interviewId}/evaluation.txt`;
+}
+
+/** Clef's answer about a call, as the stubbed judgeScreening gives it. */
+async function answerAboutCall(call: Parameters<typeof evaluationPrompt>[0]): Promise<Judgement> {
+	return judged(screeningAnswers, evaluationPrompt(call), TOKENS.screening);
+}
+
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
  * calls each got, the analyses saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
- * expired, and the assessment's assignments, emails, dormant marks and evaluations are kept. `allSaved`
- * settles once analysis is done, every report saved and what it cost recorded, which is when a
- * test may look; `paid` once the first charge is settled or cancelled; `invited` once the interview is
- * saved; `closed` once it is ended or expired.
+ * expired and their evaluations, and the scores saved, and the assessment's assignments, emails, dormant
+ * marks and evaluations are kept. `allSaved` settles once analysis is done, every report saved and what it
+ * cost recorded, which is when a test may look; `paid` once the first charge is settled or cancelled;
+ * `invited` once the interview is saved; `closed` once it is ended or expired. Clef answers about a
+ * screening interview unless overridden, so a typical interview comes to rest at `evaluated`.
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
@@ -346,6 +483,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	const kept: Parameters<Activities["keepLinkedin"]>[0][] = [];
 	const saved: Analysis[] = [];
 	const usage: ModelUsage[] = [];
+	const scores: StageScore[] = [];
 	const charges: { held: Transaction[]; settled: string[]; cancelled: string[] } = {
 		held: [],
 		settled: [],
@@ -359,7 +497,17 @@ function stub(overrides: Partial<Activities> = {}) {
 		ended: Parameters<Activities["endInterview"]>[0][];
 		dormant: Parameters<Activities["markInterviewDormant"]>[0][];
 		reminded: Parameters<Activities["sendInterviewReminder"]>[0][];
-	} = { prompts: [], plans: [], saved: [], emailed: [], ended: [], dormant: [], reminded: [] };
+		evaluations: InterviewEvaluation[];
+	} = {
+		prompts: [],
+		plans: [],
+		saved: [],
+		emailed: [],
+		ended: [],
+		dormant: [],
+		reminded: [],
+		evaluations: [],
+	};
 	/** What D1 holds of each interview, as the activities below read and write it. */
 	const rows = new Map<string, InterviewWithProgress>();
 	/** What LiveKit says of every room; null while it cannot be read. */
@@ -428,7 +576,9 @@ function stub(overrides: Partial<Activities> = {}) {
 		saveAnalysis: async (analysis) => {
 			saved.push(analysis);
 		},
-		saveScore: async () => {},
+		saveScore: async (score) => {
+			scores.push(score);
+		},
 		recordUsage: async (requests) => {
 			usage.push(...requests);
 			settle();
@@ -490,6 +640,15 @@ function stub(overrides: Partial<Activities> = {}) {
 			const row = rows.get(id);
 			if (row !== undefined) rows.set(id, { ...row, leftAt });
 		},
+		readScreeningEvidence: async () => {
+			const invitation = interviews.saved.find(({ kind }) => kind === "screening");
+			const interviewId = invitation === undefined ? INTERVIEW_ID : invitation.id;
+			return { interviewId, evidence: buildEvidence() };
+		},
+		judgeScreening: answerAboutCall,
+		saveInterviewEvaluation: async (evaluation) => {
+			interviews.evaluations.push(evaluation);
+		},
 		assignAssessment: async (assignment) => {
 			assessment.assigned.push(assignment);
 			return assignment.assignedAt;
@@ -537,6 +696,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		kept,
 		saved,
 		usage,
+		scores,
 		charges,
 		interviews,
 		rows,
@@ -682,8 +842,8 @@ const RESUME: Signalled = ["resume", {}];
 /** The advance the job sends for a candidate it saw analyzed. */
 const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } };
 
-/** The advance the job sends for a candidate it saw finish the screening interview. */
-const FROM_COMPLETED = { from: { name: "screening", sub: "completed" } };
+/** The advance the job sends for a candidate it saw evaluated on the screening interview. */
+const FROM_SCREENED = { from: { name: "screening", sub: "evaluated" } };
 
 /** The advance the job sends for a candidate it saw evaluated on the assessment. */
 const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } };
@@ -789,16 +949,16 @@ describe("the application workflow", () => {
 			expect.objectContaining({ source: "linkedin", version: 3, report: expect.anything() }),
 		);
 		expect(report(saved, "linkedin")).toMatchObject({
-			silence: null,
+			skipped: null,
 			answers,
 			prompt: promptAt("linkedin"),
 		});
 		expect(report(saved, "cv")).toEqual({
-			silence: null,
+			skipped: null,
 			answers: cvAnswers,
 			prompt: promptAt("cv"),
 		});
-		expect(report(saved, "github")).toMatchObject({ silence: null });
+		expect(report(saved, "github")).toMatchObject({ skipped: null });
 		// Candidate analysis is held first, then the application and the CV are read. The CV and
 		// GitHub are then analyzed side by side with LinkedIn, and posts and comments are read side
 		// by side, so each in either order. The charge is settled last.
@@ -848,7 +1008,7 @@ describe("the application workflow", () => {
 
 		await run(activities, APPLIED, () => allSaved);
 
-		expect(report(saved, "cv")).toEqual({ silence: "unreadable", answers: {}, prompt: null });
+		expect(report(saved, "cv")).toEqual({ skipped: "unreadable", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
 		expect(compared).toEqual([null]);
 	});
@@ -858,7 +1018,7 @@ describe("the application workflow", () => {
 
 		await run(activities, APPLIED, () => allSaved);
 
-		expect(report(saved, "cv")).toEqual({ silence: "empty", answers: {}, prompt: null });
+		expect(report(saved, "cv")).toEqual({ skipped: "empty", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
 	});
 
@@ -884,7 +1044,7 @@ describe("the application workflow", () => {
 		await run(activities, APPLIED, () => paid);
 
 		expect(report(saved, "linkedin")).toEqual({
-			silence: "no-linkedin",
+			skipped: "no-linkedin",
 			flags: [],
 			recommendations: [],
 			answers: {},
@@ -911,7 +1071,7 @@ describe("the application workflow", () => {
 
 		await run(activities, APPLIED, () => allSaved);
 
-		expect(report(saved, "linkedin")).toMatchObject({ silence: "unreadable" });
+		expect(report(saved, "linkedin")).toMatchObject({ skipped: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
 		expect(calls).not.toContain("keepLinkedin");
 	});
@@ -955,7 +1115,7 @@ describe("the application workflow", () => {
 
 		const { body: _, ...merged } = pullRequest();
 		expect(report(saved, "github")).toEqual({
-			silence: null,
+			skipped: null,
 			activity: {
 				year: { level: "weekly", activeDays: 53, contributions: 53 },
 				halfYear: { level: "weekly", activeDays: 26, contributions: 26 },
@@ -969,7 +1129,7 @@ describe("the application workflow", () => {
 				{
 					name: "ledger",
 					url: "https://github.com/sara/ledger",
-					facts: facts(),
+					summary: treeSummary(),
 					conventional: { level: "too-few", commits: 2, conventional: 2 },
 					commits: 12,
 					answers: repositoryAnswers,
@@ -1103,14 +1263,14 @@ describe("the application workflow", () => {
 		});
 		await run(none.activities, APPLIED, () => none.allSaved);
 
-		const silenced = { activity: null, pick: null, repositories: [], openSource: null };
-		expect(report(none.saved, "github")).toEqual({ silence: "no-github", ...silenced });
+		const empty = { activity: null, pick: null, repositories: [], openSource: null };
+		expect(report(none.saved, "github")).toEqual({ skipped: "no-github", ...empty });
 		expect(none.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([]);
 
 		const unknown = stub({ readGithubProfile: async () => null });
 		await run(unknown.activities, APPLIED, () => unknown.allSaved);
 
-		expect(report(unknown.saved, "github")).toEqual({ silence: "unreadable", ...silenced });
+		expect(report(unknown.saved, "github")).toEqual({ skipped: "unreadable", ...empty });
 		expect(unknown.calls.filter((name) => GITHUB_ACTIVITIES.has(name))).toEqual([
 			"readGithubProfile",
 		]);
@@ -1735,7 +1895,7 @@ describe("the screening interview", () => {
 		);
 	});
 
-	it("survives a failure while settling, and tries again in 5 minutes", async () => {
+	it("survives a failure recording the end, and tries again in 5 minutes", async () => {
 		let failures = 1;
 		const stubbed = stub({
 			endInterview: async () => {
@@ -2007,6 +2167,62 @@ describe("a run handed a state at continue-as-new", () => {
 		});
 	});
 
+	it("carries on evaluating a screening interview handed on mid-evaluation, reading nothing from D1", async () => {
+		let reads = 0;
+		const stubbed = stub({
+			readApplicationDbState: async () => {
+				reads += 1;
+				return NOTHING_DONE;
+			},
+		});
+		const interview = {
+			status: "evaluating",
+			id: INTERVIEW_ID,
+			chargeId: CHARGE_ID,
+			reason: "covered",
+		};
+		const handed = {
+			applicationId: crypto.randomUUID(),
+			jobId: JOB,
+			stage: { name: "screening", interview },
+			reported: null,
+		};
+
+		await runHanded(handed, stubbed.activities, async () => {
+			expect(reads).toBe(0);
+			expect(stubbed.interviews.evaluations).toHaveLength(1);
+			expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		});
+	});
+
+	it("rebuilds from D1 when handed a screening interview still settling, as the last build hands one on", async () => {
+		let reads = 0;
+		const stubbed = stub({
+			readApplicationDbState: async (applicationId) => {
+				reads += 1;
+				return { ...buildEndedPending("covered"), applicationId };
+			},
+		});
+		const interview = {
+			status: "settling",
+			id: INTERVIEW_ID,
+			chargeId: CHARGE_ID,
+			reason: "covered",
+		};
+		const handed = {
+			applicationId: crypto.randomUUID(),
+			jobId: JOB,
+			stage: { name: "screening", interview },
+			reported: null,
+		};
+
+		await runHanded(handed, stubbed.activities, async () => {
+			expect(reads).toBe(1);
+			expect(stubbed.interviews.evaluations).toHaveLength(1);
+			expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		});
+	});
+
 	it("rebuilds from D1 when an older build handed on another shape", async () => {
 		let reads = 0;
 		const { activities, calls } = stub({
@@ -2149,7 +2365,7 @@ describe("reporting where the application came to rest to the job", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "screening", sub: "completed" }]);
+		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "screening", sub: "evaluated" }]);
 		expect(calls).toEqual([]);
 	});
 });
@@ -2196,19 +2412,14 @@ describe("a run terminated, then started again", () => {
 		});
 	});
 
-	it("settles the charge of an interview the agent ended before the run heard", async () => {
+	it("evaluates an interview the agent ended before the run heard, and settles its charge", async () => {
 		const { activities, calls, charges, interviews } = stub();
-		const dbState: ApplicationFullState = {
-			...ANALYZED,
-			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
-			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time" },
-		};
 
-		await runFrom(dbState, activities, RESUME, async (handle) => {
+		await runFrom(buildEndedPending("out-of-time"), activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(calls).toEqual(["endInterview", "settleCharge"]);
+		expect(sortSideBySide(calls)).toEqual(EVALUATION_CALLS);
 		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "out-of-time" }]);
 		expect(charges.settled).toEqual([CHARGE_ID]);
 	});
@@ -2266,7 +2477,8 @@ describe("a run terminated, then started again", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(stubbed.calls).toEqual(["readInterview", "endInterview", "settleCharge"]);
+		expect(stubbed.calls.at(0)).toBe("readInterview");
+		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual(EVALUATION_CALLS);
 		expect(stubbed.interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.charges.cancelled).toEqual([]);
@@ -2293,7 +2505,7 @@ describe("a run terminated, then started again", () => {
 	it("assigns the assessment when a fresh run is advanced from the finished call, as development's rewind does", async () => {
 		const { activities, assessment, saved, interviews } = stub();
 
-		await runFrom(INTERVIEWED, activities, ["advance", FROM_COMPLETED], async (handle) => {
+		await runFrom(INTERVIEWED, activities, ["advance", FROM_SCREENED], async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -2307,6 +2519,40 @@ describe("a run terminated, then started again", () => {
 /** The reminder emails of one type, as many as the run sent. */
 function reminders(type: ReminderType, count: number): AssessmentEmail[] {
 	return Array.from({ length: count }, () => ({ template: "assessment-reminder", type }));
+}
+
+/** How many steps come before the score and the usage, which run side by side. */
+const STEPS_BEFORE_SIDE_BY_SIDE = 5;
+
+/** How many steps run side by side: the score and the usage. */
+const SIDE_BY_SIDE_STEPS = 2;
+
+/**
+ * Every step of evaluating an ended call Clef answers about, in order, the side-by-side pair sorted, as
+ * `sortSideBySide` leaves them. The charge comes last, so a charge settled always has a report behind it.
+ */
+const EVALUATION_CALLS = [
+	"endInterview",
+	"readScreeningEvidence",
+	"judgeScreening",
+	"saveInterviewEvaluation",
+	"loadApplication",
+	"recordUsage",
+	"saveScore",
+	"settleCharge",
+];
+
+/**
+ * The calls of an evaluation with the steps that run side by side sorted, as either may start first:
+ * [end, read, judge, save, load, saveScore, recordUsage, settle] → […, load, recordUsage, saveScore, settle].
+ */
+function sortSideBySide(calls: readonly string[]): string[] {
+	const after = STEPS_BEFORE_SIDE_BY_SIDE + SIDE_BY_SIDE_STEPS;
+	return [
+		...calls.slice(0, STEPS_BEFORE_SIDE_BY_SIDE),
+		...calls.slice(STEPS_BEFORE_SIDE_BY_SIDE, after).toSorted(),
+		...calls.slice(after),
+	];
 }
 
 /** Takes the run through the screening interview: invited, then ended by the agent. */
@@ -2324,7 +2570,7 @@ async function interview(
 /** Takes the run past the interview to an accepted submission, and lets it act on it. */
 async function submit(handle: Awaited<ReturnType<typeof start>>, stubbed: ReturnType<typeof stub>) {
 	await interview(handle, stubbed);
-	await handle.signal("advance", FROM_COMPLETED);
+	await handle.signal("advance", FROM_SCREENED);
 	await idle(handle);
 	await handle.signal("assessment-submitted", {});
 	await idle(handle);
@@ -2343,7 +2589,7 @@ describe("the assessment", () => {
 
 		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("advance", FROM_COMPLETED);
+			await handle.signal("advance", FROM_SCREENED);
 			await idle(handle);
 			expect(assessment.emails).toEqual([{ template: "assessment-invitation" }]);
 			for (let sent = 1; sent <= MAX_REMINDERS; sent++) {
@@ -2369,7 +2615,7 @@ describe("the assessment", () => {
 
 		await run(activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("advance", FROM_COMPLETED);
+			await handle.signal("advance", FROM_SCREENED);
 			await idle(handle);
 			// Opened halfway to the first reminder to start: the reminders to submit count from then.
 			await env.sleep(REMINDER_INTERVAL_MS / 2);
@@ -2418,7 +2664,7 @@ describe("the assessment", () => {
 
 		await run(stubbed.activities, APPLIED, async (handle) => {
 			await interview(handle, stubbed);
-			await handle.signal("advance", FROM_COMPLETED);
+			await handle.signal("advance", FROM_SCREENED);
 			await idle(handle);
 			for (let sent = 0; sent <= MAX_REMINDERS; sent++) await nextReminder(handle);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
@@ -2446,10 +2692,10 @@ describe("the assessment", () => {
 				applicationId: expect.any(String),
 				version: ASSESSMENT_VERSION,
 				report: {
-					silence: null,
+					skipped: null,
 					rubric: submission().rubric,
-					facts: {
-						tree: submission().facts,
+					summary: {
+						tree: submission().summary,
 						files: { read: 2, unread: 0 },
 						commits: {
 							total: 2,
@@ -2511,7 +2757,7 @@ describe("the assessment", () => {
 
 		expect(calls).not.toContain("judgeSubmission");
 		expect(assessment.evaluations.map(({ report }) => report)).toEqual([
-			{ silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+			{ skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
 		]);
 		expect(usage.filter(({ phase }) => phase === "assessment")).toEqual([]);
 		expect(charges.cancelled).toContain(heldFor(charges, "assessment").at(0)?.id);
@@ -2541,7 +2787,7 @@ describe("the assessment", () => {
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
 			await idle(handle);
-			await handle.signal("advance", FROM_COMPLETED);
+			await handle.signal("advance", FROM_SCREENED);
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -2618,7 +2864,7 @@ describe("the technical interview", () => {
 			await handle.signal("advance", FROM_EVALUATED);
 			expect(await idle(handle)).toBe(true);
 			expect(calls).not.toContain("archiveHead");
-			await handle.signal("advance", FROM_COMPLETED);
+			await handle.signal("advance", FROM_SCREENED);
 			await idle(handle);
 			await handle.signal("assessment-submitted", {});
 			await idle(handle);
@@ -2763,6 +3009,56 @@ describe("the technical interview", () => {
 		]);
 		expect(charges.settled).toEqual([findTechnicalCharge(stubbed).id]);
 		expect(charges.cancelled).toEqual([]);
+		expect(interviews.evaluations).toEqual([]);
+		expect(stubbed.calls).not.toContain("readScreeningEvidence");
+		expect(stubbed.calls).not.toContain("judgeScreening");
+		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "completed" });
+	});
+
+	it("survives a failure while settling, and tries again in 5 minutes", async () => {
+		let failures = 1;
+		const stubbed = stub({
+			settleCharge: async () => {
+				if (failures > 0) {
+					failures -= 1;
+					throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+				}
+			},
+		});
+
+		await runMovedToTechnical(stubbed.activities, async (handle) => {
+			await idle(handle);
+			await endAsAgent(handle, stubbed, findSavedTechnical(stubbed).id);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "invited" });
+
+			await env.sleep(LOOK_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(failures).toBe(0);
+		expect(stubbed.interviews.ended).toHaveLength(2);
+		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "completed" });
+	});
+
+	it("settles and rests a fresh run's ended interview by its charge, asking Clef nothing", async () => {
+		const stubbed = stub();
+		const dbState: ApplicationFullState = {
+			...EVALUATED,
+			charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
+			technical: { status: "completed", id: INTERVIEW_ID, endReason: "candidate-left" },
+		};
+
+		await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.calls).toEqual(["endInterview", "settleCharge"]);
+		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
+			{ name: "technical", sub: "completed" },
+		]);
 	});
 
 	it("cancels the charge when the invitation runs out first", async () => {
@@ -2782,4 +3078,470 @@ describe("the technical interview", () => {
 		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
 		expect(charges.settled).toEqual([]);
 	});
+});
+
+/**
+ * The job, as far as a run can tell: it moves on everyone at a gate (job/selection.ts), and nobody else.
+ * `rested` keeps each phase it is told of.
+ */
+function askTheJob(rested: ApplicationIdlePhase[]): Activities["signalPhaseReached"] {
+	return async (report) => {
+		rested.push(report.phase);
+		const advances = selectAdvancing({ [report.applicationId]: report.phase });
+		const workflow = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
+		await Promise.all(
+			advances.map((advance) => workflow.signal("advance", { from: advance.from })),
+		);
+	};
+}
+
+/** Waits for the invitation, has the agent end the call for this reason, and lets the run act on it. */
+async function endCall({
+	handle,
+	stubbed,
+	reason,
+}: {
+	/** The run. */
+	handle: Awaited<ReturnType<typeof start>>;
+	/** What it runs on. */
+	stubbed: ReturnType<typeof stub>;
+	/** Why the call ended. */
+	reason: InterviewEndReason;
+}): Promise<void> {
+	await stubbed.invited;
+	await idle(handle);
+	const interviewId = findSaved(stubbed).id;
+	changeRow(stubbed, interviewId, { status: "completed", endReason: reason, endedAt: 1 });
+	await handle.signal("interview-changed", { interviewId });
+	await stubbed.closed;
+	expect(await idle(handle)).toBe(true);
+}
+
+/** What a failed activity throws, when no retry would help. */
+function failForGood(): never {
+	throw ApplicationFailure.nonRetryable("Refused", "ClefRefused");
+}
+
+/** These activities, with the one named failing the first time it runs, and only then. */
+function failOnce(activities: ReturnType<typeof stub>["activities"], name: string) {
+	let failures = 1;
+	return Object.fromEntries(
+		Object.entries(activities).map(([key, activity]) => [
+			key,
+			async (...args: unknown[]) => {
+				if (key === name && failures > 0) {
+					failures -= 1;
+					throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+				}
+				return activity(...args);
+			},
+		]),
+	);
+}
+
+/** The screening stage's scores saved: analysis saves its own. */
+function screeningScores({ scores }: Pick<ReturnType<typeof stub>, "scores">): StageScore[] {
+	return scores.filter((score) => score.stage === "screening");
+}
+
+/** What evaluating the call cost: the plan and the analysis record their own. */
+function evaluationUsage({ usage }: Pick<ReturnType<typeof stub>, "usage">): ModelUsage[] {
+	return usage.filter((request) => request.task === "screening-evaluation");
+}
+
+/** What D1 holds of a screening interview at rest, with its charge resolved under CHARGE_ID. */
+function buildRested(
+	status: StoredCharge["status"],
+	held: Pick<ApplicationFullState, "screening" | "screeningEvaluated">,
+): ApplicationFullState {
+	return {
+		...ANALYZED,
+		charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status }],
+		...held,
+	};
+}
+
+/** Each rest of the screening interview, and what D1 holds of one there. */
+const SCREENING_RESTS: [ApplicationIdlePhase["sub"], ApplicationFullState][] = [
+	[
+		"evaluated",
+		buildRested("settled", {
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time" },
+			screeningEvaluated: true,
+		}),
+	],
+	[
+		"abandoned",
+		buildRested("settled", {
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "candidate-asked" },
+			screeningEvaluated: true,
+		}),
+	],
+	[
+		"completed",
+		buildRested("cancelled", {
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+			screeningEvaluated: false,
+		}),
+	],
+	[
+		"dormant",
+		buildRested("cancelled", {
+			screening: { status: "dormant", id: INTERVIEW_ID },
+			screeningEvaluated: false,
+		}),
+	],
+	["uninvited", buildRested("cancelled", { screening: null, screeningEvaluated: false })],
+];
+
+describe("the screening interview's evaluation", () => {
+	beforeEach(() => {
+		logged.length = 0;
+	});
+
+	it.each(["covered", "out-of-time"] as const)(
+		"keeps the report, the score and the cost of a call ended %s, settles, and the job moves them on",
+		async (reason) => {
+			const rested: ApplicationIdlePhase[] = [];
+			const stubbed = stub({ signalPhaseReached: askTheJob(rested) });
+
+			await run(stubbed.activities, APPLIED, async (handle) => {
+				await endCall({ handle, stubbed, reason });
+			});
+
+			const saved = findSaved(stubbed);
+			const prompt = evaluationPrompt({
+				applicationId: saved.applicationId,
+				interviewId: saved.id,
+			});
+			expect(stubbed.interviews.evaluations).toEqual([
+				{
+					interviewId: saved.id,
+					applicationId: saved.applicationId,
+					version: EVALUATION_VERSION,
+					report: {
+						skipped: null,
+						summary: {
+							reason,
+							must: { done: 1, total: 2 },
+							talkedMs: TALKED_MS,
+							transcripts: { read: 1, lost: 1 },
+						},
+						answers: screeningAnswers,
+						prompt,
+					},
+					createdAt: expect.any(Number),
+				},
+			]);
+			expect(screeningScores(stubbed)).toEqual([
+				expect.objectContaining({
+					applicationId: saved.applicationId,
+					version: SCREENING_SCORE_VERSION,
+					score: SCREENING_SCORE,
+					confidence: SCREENING_CONFIDENCE,
+					flags: [],
+				}),
+			]);
+			expect(evaluationUsage(stubbed)).toEqual([
+				expect.objectContaining({
+					phase: "interview",
+					provider: "cloudflare",
+					model: "clef",
+					inputTokens: TOKENS.screening,
+					prompt,
+					costUsd: expect.closeTo(EVALUATION_COST_USD, 9),
+				}),
+			]);
+			expect(stubbed.charges.settled).toContain(heldFor(stubbed.charges, "screening").at(0)?.id);
+			expect(stubbed.charges.cancelled).toEqual([]);
+			expect(rested).toEqual([
+				{ name: "analysis", sub: "analyzed" },
+				{ name: "screening", sub: "invited" },
+				{ name: "screening", sub: "evaluated" },
+				{ name: "assessment", sub: "invited" },
+			]);
+			expect(stubbed.assessment.assigned).toHaveLength(1);
+		},
+	);
+
+	it.each(["candidate-left", "candidate-asked"] as const)(
+		"keeps the same of a call ended %s and settles, but rests at abandoned, where the job leaves them",
+		async (reason) => {
+			const rested: ApplicationIdlePhase[] = [];
+			const stubbed = stub({ signalPhaseReached: askTheJob(rested) });
+
+			await run(stubbed.activities, APPLIED, async (handle) => {
+				await endCall({ handle, stubbed, reason });
+			});
+
+			expect(stubbed.interviews.evaluations.at(0)?.report).toMatchObject({
+				skipped: null,
+				summary: { reason },
+				answers: screeningAnswers,
+			});
+			expect(screeningScores(stubbed)).toHaveLength(1);
+			expect(evaluationUsage(stubbed)).toHaveLength(1);
+			expect(stubbed.charges.settled).toContain(heldFor(stubbed.charges, "screening").at(0)?.id);
+			expect(stubbed.charges.cancelled).toEqual([]);
+			expect(rested.at(-1)).toEqual({ name: "screening", sub: "abandoned" });
+			expect(stubbed.assessment.assigned).toEqual([]);
+		},
+	);
+
+	it.each<[string, () => Partial<ScreeningEvidence>, InterviewEndReason, InterviewSkipReason]>([
+		[
+			"no question done",
+			() => ({ sections: [buildSection([buildQuestion()])] }),
+			"covered",
+			"no-question-done",
+		],
+		["no transcript", () => ({ calls: [] }), "out-of-time", "no-transcript"],
+		["a transcript with no line in it", () => ({ calls: [[]] }), "candidate-left", "no-transcript"],
+	])(
+		"asks nothing with %s: a skipped report, no score, no cost, the charge cancelled, no gate",
+		async (_, fields, reason, skipped) => {
+			const rested: ApplicationIdlePhase[] = [];
+			const stubbed = stub({
+				signalPhaseReached: askTheJob(rested),
+				readScreeningEvidence: async () => ({
+					interviewId: findSaved(stubbed).id,
+					evidence: buildEvidence(fields()),
+				}),
+			});
+
+			await run(stubbed.activities, APPLIED, async (handle) => {
+				await endCall({ handle, stubbed, reason });
+			});
+
+			expect(stubbed.interviews.evaluations.at(0)?.report).toEqual({
+				skipped,
+				summary: expect.objectContaining({ reason }),
+				answers: {},
+				prompt: null,
+			});
+			expect(stubbed.calls).not.toContain("judgeScreening");
+			expect(screeningScores(stubbed)).toEqual([]);
+			expect(evaluationUsage(stubbed)).toEqual([]);
+			const charge = heldFor(stubbed.charges, "screening").at(0)?.id;
+			expect(stubbed.charges.cancelled).toEqual([charge]);
+			expect(stubbed.charges.settled).not.toContain(charge);
+			expect(rested.at(-1)).toEqual({ name: "screening", sub: "completed" });
+			expect(stubbed.assessment.assigned).toEqual([]);
+		},
+	);
+
+	it.each<[string, Partial<Activities>]>([
+		["reading what it left", { readScreeningEvidence: async () => failForGood() }],
+		["Clef", { judgeScreening: async () => failForGood() }],
+	])(
+		"logs when %s fails for good, keeps no report, leaves the charge pending, and rests at completed",
+		async (_, overrides) => {
+			const rested: ApplicationIdlePhase[] = [];
+			const stubbed = stub({ signalPhaseReached: askTheJob(rested), ...overrides });
+
+			await run(stubbed.activities, APPLIED, async (handle) => {
+				await endCall({ handle, stubbed, reason: "covered" });
+				expect((await handle.describe()).status.name).toBe("RUNNING");
+			});
+
+			expect(logged).toContainEqual(
+				expect.objectContaining({
+					level: "ERROR",
+					message: "Could not evaluate the interview",
+					meta: expect.objectContaining({ id: findSaved(stubbed).id }),
+				}),
+			);
+			expect(stubbed.interviews.evaluations).toEqual([]);
+			expect(screeningScores(stubbed)).toEqual([]);
+			expect(evaluationUsage(stubbed)).toEqual([]);
+			expect(stubbed.charges.settled).not.toContain(
+				heldFor(stubbed.charges, "screening").at(0)?.id,
+			);
+			expect(stubbed.charges.cancelled).toEqual([]);
+			expect(rested.at(-1)).toEqual({ name: "screening", sub: "completed" });
+			expect(stubbed.assessment.assigned).toEqual([]);
+		},
+	);
+
+	it("asks Clef again once a fresh run finds the charge pending, then settles it and moves them on", async () => {
+		let down = true;
+		let dbState = NOTHING_DONE;
+		const rested: ApplicationIdlePhase[] = [];
+		const stubbed = stub({
+			signalPhaseReached: askTheJob(rested),
+			readApplicationDbState: async (applicationId) => ({ ...dbState, applicationId }),
+			judgeScreening: async (call) => {
+				if (down) failForGood();
+				return answerAboutCall(call);
+			},
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await endCall({ handle, stubbed, reason: "covered" });
+			expect(rested.at(-1)).toEqual({ name: "screening", sub: "completed" });
+			const charge = heldFor(stubbed.charges, "screening").at(0);
+			if (charge === undefined) throw new Error("the interview should be charged");
+			dbState = {
+				...ANALYZED,
+				charges: [...ANALYZED.charges, { id: charge.id, stage: charge.stage, status: "pending" }],
+				screening: { status: "completed", id: findSaved(stubbed).id, endReason: "covered" },
+			};
+
+			await handle.terminate("the test restarts it");
+			down = false;
+			const applicationId = handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, "");
+			await start(RESUME, ApplicationIdSchema.parse(applicationId));
+			expect(await idle(handle)).toBe(true);
+
+			expect(stubbed.charges.settled).toContain(charge.id);
+		});
+
+		expect(stubbed.interviews.evaluations).toHaveLength(1);
+		expect(stubbed.interviews.ended).toHaveLength(2);
+		expect(rested.slice(-2)).toEqual([
+			{ name: "screening", sub: "evaluated" },
+			{ name: "assessment", sub: "invited" },
+		]);
+		expect(stubbed.assessment.assigned).toHaveLength(1);
+	});
+
+	it("rests at completed again when a fresh run's Clef still fails, the charge still pending", async () => {
+		const stubbed = stub({ judgeScreening: async () => failForGood() });
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.calls).toEqual(["endInterview", "readScreeningEvidence", "judgeScreening"]);
+		expect(stubbed.charges.settled).toEqual([]);
+		expect(stubbed.charges.cancelled).toEqual([]);
+		expect(stubbed.reports.map((report) => report.phase)).toEqual([
+			{ name: "screening", sub: "completed" },
+		]);
+	});
+
+	it.each([
+		"endInterview",
+		"saveInterviewEvaluation",
+		"loadApplication",
+		"saveScore",
+		"recordUsage",
+		"settleCharge",
+	])(
+		"stays evaluating when %s fails, never failing the run, and tries again 5 minutes later",
+		async (name) => {
+			const stubbed = stub();
+			const failing = failOnce(stubbed.activities, name);
+
+			await runFrom(buildEndedPending("covered"), failing, RESUME, async (handle) => {
+				expect(await idle(handle)).toBe(true);
+				expect((await handle.describe()).status.name).toBe("RUNNING");
+				expect(logged).toContainEqual(
+					expect.objectContaining({ level: "WARN", message: "Could not close the interview" }),
+				);
+				expect(stubbed.reports).toEqual([]);
+				expect(stubbed.charges.settled).toEqual([]);
+
+				await env.sleep(LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.interviews.evaluations.at(-1)?.report).toMatchObject({ skipped: null });
+			expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+			expect(stubbed.charges.cancelled).toEqual([]);
+			expect(stubbed.reports.map((report) => report.phase)).toEqual([
+				{ name: "screening", sub: "evaluated" },
+			]);
+		},
+	);
+
+	it.each(["saveInterviewEvaluation", "cancelCharge"])(
+		"stays evaluating when %s fails on a skipped call, and tries again 5 minutes later",
+		async (name) => {
+			const stubbed = stub({
+				readScreeningEvidence: async () => ({
+					interviewId: INTERVIEW_ID,
+					evidence: buildEvidence({ calls: [] }),
+				}),
+			});
+			const failing = failOnce(stubbed.activities, name);
+
+			await runFrom(buildEndedPending("covered"), failing, RESUME, async (handle) => {
+				expect(await idle(handle)).toBe(true);
+				expect((await handle.describe()).status.name).toBe("RUNNING");
+				expect(stubbed.reports).toEqual([]);
+				expect(stubbed.charges.cancelled).toEqual([]);
+
+				await env.sleep(LOOK_AGAIN_MS);
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.interviews.evaluations.at(-1)?.report).toMatchObject({
+				skipped: "no-transcript",
+			});
+			expect(stubbed.charges.cancelled).toEqual([CHARGE_ID]);
+			expect(stubbed.reports.map((report) => report.phase)).toEqual([
+				{ name: "screening", sub: "completed" },
+			]);
+		},
+	);
+
+	it("settles last, after the report, the score and the cost", async () => {
+		const stubbed = stub();
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(sortSideBySide(stubbed.calls)).toEqual(EVALUATION_CALLS);
+	});
+
+	it("cancels last, after the report", async () => {
+		const stubbed = stub({
+			readScreeningEvidence: async () => ({
+				interviewId: INTERVIEW_ID,
+				evidence: buildEvidence({ sections: [] }),
+			}),
+		});
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.calls).toEqual([
+			"endInterview",
+			"readScreeningEvidence",
+			"saveInterviewEvaluation",
+			"cancelCharge",
+		]);
+	});
+
+	it.each(SCREENING_RESTS)(
+		"has a fresh run rest at %s, doing nothing, and tell the job",
+		async (sub, dbState) => {
+			const stubbed = stub();
+
+			await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.calls).toEqual([]);
+			expect(stubbed.reports.map((report) => report.phase)).toEqual([{ name: "screening", sub }]);
+		},
+	);
+
+	it.each(SCREENING_RESTS)(
+		"moves a candidate at %s on to the assessment when someone advances them by hand",
+		async (sub, dbState) => {
+			const stubbed = stub();
+			const advance: Signalled = ["advance", { from: { name: "screening", sub } }];
+
+			await runFrom(dbState, stubbed.activities, advance, async (handle) => {
+				expect(await idle(handle)).toBe(true);
+			});
+
+			expect(stubbed.assessment.assigned).toHaveLength(1);
+			expect(stubbed.assessment.emails).toEqual([{ template: "assessment-invitation" }]);
+		},
+	);
 });

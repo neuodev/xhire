@@ -13,6 +13,7 @@ import {
 import { charged } from "@/workflows/application/billing";
 import {
 	cancelInterviewCharge,
+	evaluateScreening,
 	inviteToScreening,
 	recordInterviewEnd,
 } from "@/workflows/application/interview";
@@ -39,13 +40,13 @@ import { inviteToTechnical } from "@/workflows/application/technical";
  *   analysis comes first; its results go to D1, and it is paid for from the
  *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
- *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts).
- *   Once it is over, an assigned assessment invites the candidate and reminds them until they submit,
+ *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
+ *   when it is evaluated and the charge resolved. Moved on, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
- *   Work passes in seconds, so resting is where a candidate stands: completed, or dormant.
+ *   Work passes in seconds, so resting is where a candidate stands: evaluated, abandoned, or dormant.
  * - Any run can be terminated: a fresh one reads where the application stands from D1 before
  *   anything else (rebuild.ts), and picks up from there. Development's rewinds lean on this: they
  *   end the run, change D1 and start a fresh one.
@@ -137,7 +138,7 @@ const WORK: {
 	screening: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
-		settling: recordInterviewEnd,
+		evaluating: evaluateScreening,
 		cancelling: cancelInterviewCharge,
 	},
 	assessment: {

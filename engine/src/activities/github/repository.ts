@@ -10,7 +10,7 @@ import {
 	TEST_CHARACTERS,
 } from "@/github/criteria";
 import type { FileText, RepositoryCode } from "@/github/repository";
-import { choose, listing, type TreeFile, treeFacts } from "@/github/tree";
+import { choose, listing, summarizeTree, type TreeFile } from "@/github/tree";
 import { truncateText } from "@/shared/text";
 
 /**
@@ -82,7 +82,7 @@ export async function readGithubRepository({
 	return {
 		name,
 		paths: listing(tree.files),
-		facts: treeFacts(tree.files, tree.truncated),
+		summary: summarizeTree(tree.files, tree.truncated),
 		readme: chosen.readme === null ? null : text(chosen.readme, README_CHARACTERS),
 		manifests: all(chosen.manifests, MANIFEST_CHARACTERS),
 		sources: all(chosen.sources, SOURCE_CHARACTERS),

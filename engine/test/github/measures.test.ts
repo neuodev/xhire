@@ -1,7 +1,7 @@
 import { calendar, commit, openSource } from "@test/github/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
+import { activities, conventionalCommits, openSourceLevel } from "@/github/measures";
 
 /** `conventional` commits in the format, then `others` that are not. */
 function commits(conventional: number, others: number) {

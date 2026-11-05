@@ -45,16 +45,16 @@ export const LINKEDIN_FLAGS = [
 	"experience-mismatch",
 ] as const;
 
-/** Why a LinkedIn has nothing to report: the candidate gave none, or we could not read it. */
-export const LINKEDIN_SILENCES = ["no-linkedin", "unreadable"] as const;
+/** Why a LinkedIn's analysis was skipped: the candidate gave none, or we could not read it. */
+export const LINKEDIN_SKIP_REASONS = ["no-linkedin", "unreadable"] as const;
 
 /**
- * A finding, with the facts behind it: { from: "2021-04", to: "2022-01", months: 9 } for a
+ * A finding, with the details behind it: { from: "2021-04", to: "2022-01", months: 9 } for a
  * gap.
  */
 const FlagSchema = z.strictObject({
 	flag: z.enum(LINKEDIN_FLAGS),
-	facts: z.record(z.string(), z.union([z.string(), z.number()])),
+	details: z.record(z.string(), z.union([z.string(), z.number()])),
 });
 
 /**
@@ -80,8 +80,8 @@ const RecommendationSchema = z.strictObject({
 
 /** What analysing a LinkedIn found. */
 export const LinkedinReportSchema = z.strictObject({
-	/** Why there is nothing to report; null when the LinkedIn was read. */
-	silence: z.enum(LINKEDIN_SILENCES).nullable(),
+	/** Why it was skipped; null when the LinkedIn was read. */
+	skipped: z.enum(LINKEDIN_SKIP_REASONS).nullable(),
 	flags: z.array(FlagSchema),
 	recommendations: z.array(RecommendationSchema),
 	/** Clef's answers about the profile as a whole: the timeline, titles, activity and photo. */
@@ -94,15 +94,15 @@ export const LinkedinReportSchema = z.strictObject({
 export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
 
 /**
- * Why a CV has nothing to report: its PDF does not open (broken, or locked with a password,
+ * Why a CV's analysis was skipped: its PDF does not open (broken, or locked with a password,
  * from before uploads refused them), or it is empty of text, as a scan is.
  */
-export const CV_SILENCES = ["unreadable", "empty"] as const;
+export const CV_SKIP_REASONS = ["unreadable", "empty"] as const;
 
 /** What analysing a CV found. */
 export const CvReportSchema = z.strictObject({
-	/** Why there is nothing to report; null when the CV was read. */
-	silence: z.enum(CV_SILENCES).nullable(),
+	/** Why it was skipped; null when the CV was read. */
+	skipped: z.enum(CV_SKIP_REASONS).nullable(),
 	answers: AnswersSchema,
 	/** The text Clef read: the job and the CV's text. */
 	prompt: PromptSchema,
@@ -155,8 +155,8 @@ export const ConventionalCommitsSchema = z.strictObject({
 /** See ConventionalCommitsSchema. */
 export type ConventionalCommits = z.infer<typeof ConventionalCommitsSchema>;
 
-/** Why a GitHub has nothing to report: the candidate gave none, or it names no user. */
-export const GITHUB_SILENCES = ["no-github", "unreadable"] as const;
+/** Why a GitHub's analysis was skipped: the candidate gave none, or it names no user. */
+export const GITHUB_SKIP_REASONS = ["no-github", "unreadable"] as const;
 
 /** GitHub's states of a pull request, as our values. */
 export const PULL_REQUEST_STATES = ["open", "closed", "merged"] as const;
@@ -169,7 +169,7 @@ export const judgement = { answers: AnswersSchema, prompt: PromptSchema };
  * output left out), how many are source, tests or docs, its CI configuration, and what bears
  * on its security. Secrets are paths only: what the files hold is never read.
  */
-export const TreeFactsSchema = z.strictObject({
+export const TreeSummarySchema = z.strictObject({
 	files: z.number().int().nonnegative(),
 	sourceFiles: z.number().int().nonnegative(),
 	testFiles: z.number().int().nonnegative(),
@@ -186,7 +186,7 @@ export const TreeFactsSchema = z.strictObject({
 const GithubRepositorySchema = z.strictObject({
 	name: z.string(),
 	url: z.url(),
-	facts: TreeFactsSchema,
+	summary: TreeSummarySchema,
 	conventional: ConventionalCommitsSchema,
 	/** Their commits there, in the two years before its last push. */
 	commits: z.number().int().nonnegative(),
@@ -217,7 +217,7 @@ const GithubIssueSchema = z.strictObject({
 
 /**
  * Everything analysing a GitHub found. Each part is null, or empty, when the GitHub was not
- * read (silence):
+ * read (skipped):
  *
  *   activity     how regularly they contribute, over the year and its last half (our code)
  *   pick         Clef's pick-n answers, one per repository in `repositories`, in that order
@@ -226,7 +226,7 @@ const GithubIssueSchema = z.strictObject({
  *                Clef's kind-n answers, one per pull request in `pullRequests`, in that order
  */
 export const GithubReportSchema = z.strictObject({
-	silence: z.enum(GITHUB_SILENCES).nullable(),
+	skipped: z.enum(GITHUB_SKIP_REASONS).nullable(),
 	activity: z
 		.strictObject({ year: GithubActivitySchema, halfYear: GithubActivitySchema })
 		.nullable(),

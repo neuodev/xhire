@@ -2,8 +2,12 @@ import { ApplicationIdSchema, InterviewIdSchema, SectionIdSchema } from "@xhire/
 import { describe, expect, it } from "vitest";
 
 import {
+	determineScreeningRest,
 	type Interview,
+	InterviewEvaluationSchema,
 	InterviewQuestionSchema,
+	type InterviewReport,
+	InterviewReportSchema,
 	InterviewSchema,
 	interviewStanding,
 } from "@/schemas/interviews";
@@ -116,5 +120,85 @@ describe("interviewStanding", () => {
 		],
 	])("%s", (_, given, now, standing) => {
 		expect(interviewStanding(given, now)).toBe(standing);
+	});
+});
+
+describe("determineScreeningRest", () => {
+	it.each([
+		[true, "covered", "evaluated"],
+		[true, "out-of-time", "evaluated"],
+		[true, "candidate-left", "abandoned"],
+		[true, "candidate-asked", "abandoned"],
+		[false, "covered", "completed"],
+		[false, "out-of-time", "completed"],
+		[false, "candidate-left", "completed"],
+		[false, "candidate-asked", "completed"],
+	] as const)("evaluated %s, ended %s: rests at %s", (evaluated, reason, rest) => {
+		expect(determineScreeningRest({ evaluated, reason })).toBe(rest);
+	});
+});
+
+/** A report Clef answered: one question, two must questions done of three, one call read. */
+const REPORT: InterviewReport = {
+	skipped: null,
+	summary: {
+		reason: "covered",
+		must: { done: 2, total: 3 },
+		talkedMs: 540_000,
+		transcripts: { read: 1, lost: 0 },
+	},
+	answers: { "technical-depth": { deep: 0.8, working: 0.2 } },
+	prompt: "prompts/0b6f/interviews/7c1e/evaluation.txt",
+};
+
+describe("InterviewReportSchema", () => {
+	it("takes one Clef answered, and one with nothing to judge", () => {
+		const skipped: InterviewReport = {
+			...REPORT,
+			skipped: "no-transcript",
+			answers: {},
+			prompt: null,
+		};
+
+		expect(InterviewReportSchema.parse(REPORT)).toEqual(REPORT);
+		expect(InterviewReportSchema.parse(skipped)).toEqual(skipped);
+	});
+
+	it.each<[string, object]>([
+		["another reason to skip", { skipped: "unreadable" }],
+		["a reason it cannot have ended for", { summary: { ...REPORT.summary, reason: "lost" } }],
+		["a negative time talked", { summary: { ...REPORT.summary, talkedMs: -1 } }],
+		[
+			"a part of a must question",
+			{ summary: { ...REPORT.summary, must: { done: 0.5, total: 3 } } },
+		],
+		["an answer that is no probability", { answers: { experience: { vague: "most" } } }],
+		["anything extra", { verdict: "A strong call." }],
+	])("refuses %s", (_, overrides) => {
+		expect(InterviewReportSchema.safeParse({ ...REPORT, ...overrides }).success).toBe(false);
+	});
+});
+
+describe("InterviewEvaluationSchema", () => {
+	/** An evaluation of the interview above, as `overrides` change it. */
+	const evaluation = (overrides: object) => ({
+		interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
+		applicationId: "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90",
+		version: 1,
+		report: REPORT,
+		createdAt: OCT_25,
+		...overrides,
+	});
+
+	it("takes one that names its interview and its application", () => {
+		expect(InterviewEvaluationSchema.safeParse(evaluation({})).success).toBe(true);
+	});
+
+	it.each<[string, object]>([
+		["an interview id no uuid", { interviewId: "nope" }],
+		["a version below 1", { version: 0 }],
+		["no report", { report: null }],
+	])("refuses %s", (_, overrides) => {
+		expect(InterviewEvaluationSchema.safeParse(evaluation(overrides)).success).toBe(false);
 	});
 });

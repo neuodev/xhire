@@ -5,7 +5,7 @@ import type { AssessmentEmail } from "@/activities/assessment";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
 import { VERSION } from "@/assessment/criteria";
 import type { Submission } from "@/assessment/submission";
-import { conventionalCommits } from "@/github/facts";
+import { conventionalCommits } from "@/github/measures";
 import { VERSION as SCORE_VERSION, scoreAssessment } from "@/scoring/assessment";
 import {
 	archiveIssues,
@@ -103,14 +103,14 @@ export async function evaluateAssessment(state: ApplicationState): Promise<void>
 		await cancelCharge(chargeId);
 		throw evaluated.error();
 	}
-	if (evaluated.unwrap().silence === null) await settleCharge(chargeId);
+	if (evaluated.unwrap().skipped === null) await settleCharge(chargeId);
 	else await cancelCharge(chargeId);
 	state.record("assessment-evaluated", {});
 }
 
 /** A submission whose archive holds no repository: nothing read, nothing asked. */
 const UNREADABLE: Analyzed<AssessmentReport> = {
-	report: { silence: "unreadable", rubric: [], facts: null, answers: {}, prompt: null },
+	report: { skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
 	spent: [],
 };
 
@@ -127,7 +127,7 @@ async function saveSubmissionScore({
 	report: AssessmentReport;
 	createdAt: number;
 }): Promise<void> {
-	if (report.silence !== null) return;
+	if (report.skipped !== null) return;
 	await saveScore({
 		applicationId,
 		stage: "assessment",
@@ -170,10 +170,10 @@ async function judge(
 	const judgement = await judgeSubmission({ applicationId, submission });
 	const { files, commits, pullRequests, issues } = submission;
 	const report: AssessmentReport = {
-		silence: null,
+		skipped: null,
 		rubric: submission.rubric,
-		facts: {
-			tree: submission.facts,
+		summary: {
+			tree: submission.summary,
 			files: { read: files.read.length, unread: files.unread },
 			commits: { total: commits.total, conventional: conventionalCommits(commits.latest) },
 			pullRequests: { total: pullRequests.total, merged: pullRequests.merged },

@@ -81,7 +81,14 @@ export function selectFullStateColumns() {
 		)`.as("submission"),
 		sql<number>`exists(
 			select 1 from assessment_evaluations where application_id = applications.id
-		)`.as("evaluated"),
+		)`.as("assessmentEvaluated"),
+		sql<number>`exists(
+			select 1 from interview_evaluations
+			join interviews on interviews.id = interview_evaluations.interview_id
+			where interview_evaluations.application_id = applications.id
+				and interviews.kind = 'screening'
+				and json_extract(interview_evaluations.report, '$.skipped') is null
+		)`.as("screeningEvaluated"),
 		sql<number>`exists(
 			select 1 from stage_scores
 			where application_id = applications.id and stage = 'analysis' and json_array_length(flags) > 0

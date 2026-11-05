@@ -22,7 +22,7 @@ this was reproduced) shows what follows:
 
 ## The rules
 
-1. **D1 and LiveKit say what happened. A signal only says "look now".** It carries no facts, so losing
+1. **D1 and LiveKit say what happened. A signal only says "look now".** It carries no state, so losing
    one costs a delay and nothing else.
 2. **Look before every action.** No reminder, follow-up or closing without a fresh probe, so nobody
    is reminded during their call and no live call is closed.
