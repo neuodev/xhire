@@ -1,4 +1,3 @@
-import { cut } from "@/analysis/job";
 import { FILE_CHARACTERS, FILE_OVERHEAD_CHARACTERS } from "@/assessment/criteria";
 import { MAX_SAMPLE_BYTES } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
@@ -12,6 +11,7 @@ import {
 	shallowFirst,
 	type TreeFile,
 } from "@/github/tree";
+import { truncateText } from "@/shared/text";
 
 /**
  * Fitting a submission's files into what a model reads, from the tree alone, so only the files
@@ -96,5 +96,5 @@ export function pack<T extends TreeFile>(files: readonly T[], characters: number
 
 /** A file read, its text cut at FILE_CHARACTERS, as pack counted it. */
 export function cutFile(file: FileText): FileText {
-	return { ...file, text: cut(file.text, FILE_CHARACTERS) };
+	return { ...file, text: truncateText({ text: file.text, max: FILE_CHARACTERS }) };
 }

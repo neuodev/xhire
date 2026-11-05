@@ -42,10 +42,8 @@ import {
 } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as real from "@/activities";
-import type { Judgement } from "@/activities/analysis/judge";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
-import type { ModelRequest } from "@/analysis/analyzed";
 import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
@@ -61,6 +59,7 @@ import {
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
+import type { Judgement, ModelRequest } from "@/shared/judge";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 
 /** Where the workflows are, for the bundle every test runs. */

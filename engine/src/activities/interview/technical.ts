@@ -4,7 +4,6 @@ import { models } from "@xhire/db/node";
 
 import type { Applicant } from "@/activities/application";
 import { readArchivedPlanFiles } from "@/activities/assessment";
-import { schemaKey } from "@/analysis/prompts";
 import { received, send } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import type { FileText } from "@/github/repository";
@@ -12,6 +11,7 @@ import type { Asked } from "@/interview/attempts";
 import type { Feedback, Plan, PlanAnswer, StoredPlan } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
+import { schemaKey } from "@/shared/prompts";
 
 /**
  * The technical interview's activities, each one step of inviting the candidate, and each safe to
@@ -69,7 +69,7 @@ export async function readTechnicalPlanSources(
 
 /**
  * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON schema
- * it answers in next to it (analysis/prompts.ts, `schemaKey`).
+ * it answers in next to it (shared/prompts.ts, `schemaKey`).
  */
 export async function storeTechnicalPlanPrompt({
 	key,

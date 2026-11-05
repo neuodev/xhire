@@ -1,8 +1,9 @@
 import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
+import { truncateText } from "@/shared/text";
 
 /**
  * What Sonnet reads to write the screening interview's plan (plan.ts). Two parts, and asked again it
@@ -78,6 +79,14 @@ const findings = section({
 	variables: { source: render.string(), lines: render.array(bullet, "(nothing found)") },
 });
 
+/** What the analysis found about each source, which the plan and the evaluation both read. */
+export const analysisSection = section({
+	id: "analysis",
+	title: "What the analysis found",
+	body: "{findings}",
+	variables: { findings: render.array(findings, "(nothing)", "\n\n") },
+});
+
 /** The message: this candidate's sources, and what the analysis found. */
 const sourcesPrompt = prompt(
 	jobSection,
@@ -103,11 +112,7 @@ const sourcesPrompt = prompt(
 		body: "{github}",
 		variables: { github: render.optionalString("(no GitHub)") },
 	}),
-	section({
-		title: "What the analysis found",
-		body: "{findings}",
-		variables: { findings: render.array(findings, "(nothing)", "\n\n") },
-	}),
+	analysisSection,
 );
 
 /** What analysis found, by source; null for a source not analyzed. */
@@ -154,15 +159,20 @@ export function sources({ brief, cv, linkedin, github, analyzed, now }: Sources)
 	return sourcesPrompt.render({
 		...buildJobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
-		cv: cv === null ? null : cut(cv, MAX_CV_CHARACTERS),
+		cv: cv === null ? null : truncateText({ text: cv, max: MAX_CV_CHARACTERS }),
 		linkedin,
 		github,
-		findings: [
-			{ source: "CV", lines: cvFindings(analyzed.cv) },
-			{ source: "LinkedIn", lines: linkedinFindings(analyzed.linkedin) },
-			{ source: "GitHub", lines: githubFindings(analyzed.github) },
-		],
+		findings: buildFindings(analyzed),
 	});
+}
+
+/** The values analysisSection renders: each source, under its name, with what was found about it. */
+export function buildFindings(analyzed: Analyzed) {
+	return [
+		{ source: "CV", lines: cvFindings(analyzed.cv) },
+		{ source: "LinkedIn", lines: linkedinFindings(analyzed.linkedin) },
+		{ source: "GitHub", lines: githubFindings(analyzed.github) },
+	];
 }
 
 /** Probabilities are shown as whole percents. */

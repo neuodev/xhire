@@ -1,15 +1,26 @@
-import type { ClefQuestions } from "@xhire/common";
-import type { ModelRequest } from "@/analysis/analyzed";
-import { answerKey, schemaKey } from "@/analysis/prompts";
+import type { ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
 import { type Answers, ask, CLEF } from "@/clients/clef";
 import { putObject } from "@/clients/r2";
+import { answerKey, schemaKey } from "@/shared/prompts";
 
 /**
  * Asking Clef for an analysis, as every judging activity does: the questions over the text,
- * and the text kept in the bucket, under the key the workflow names (analysis/prompts.ts),
+ * and the text kept in the bucket, under the key the workflow names (shared/prompts.ts),
  * so a report holds the key, not the text. The questions, Clef's schema, are kept next to it
  * (`schemaKey`), and so is Clef's response once it answers (`answerKey`).
  */
+
+/**
+ * A request to a model, as an activity made it: the model, how it was sent, its tokens, the
+ * text it read.
+ */
+export type ModelRequest = Tokens & {
+	model: Model;
+	/** `batch` through Anthropic's Batch API, at half the cost; Clef is always `direct`. */
+	mode: RequestMode;
+	/** The key, in the bucket, of the text the model read. */
+	prompt: string;
+};
 
 /**
  * What Clef answered, the key of the text it read, and the request it took (its model and

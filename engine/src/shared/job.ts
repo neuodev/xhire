@@ -1,6 +1,8 @@
 import { render, section } from "@xhire/common";
 import type { Job } from "@xhire/db/schemas";
 
+import { truncateNullable } from "@/shared/text";
+
 /**
  * The job every source of an application is analyzed against, and the section that opens the
  * text Clef reads about any of them: LinkedIn's (linkedin/state.ts) and the CV's (cv/state.ts).
@@ -22,12 +24,6 @@ export type JobBrief = {
 
 /** The most of the job's description Clef reads, in characters. */
 const MAX_DESCRIPTION_CHARACTERS = 4_000;
-
-/** The text, cut to `max` characters with an ellipsis: cut("abcdef", 4) is "abc…". */
-export function cut(text: string, max: number): string {
-	if (text.length <= max) return text;
-	return `${text.slice(0, max - 1)}…`;
-}
 
 /** The job's section of the text Clef reads, headed "# Job": questions refer to it as @job. */
 export const jobSection = section({
@@ -56,6 +52,6 @@ export function buildJobValues({ role, seniority, skills, description }: JobBrie
 		role,
 		seniority,
 		skills,
-		description: description === null ? null : cut(description, MAX_DESCRIPTION_CHARACTERS),
+		description: truncateNullable({ text: description, max: MAX_DESCRIPTION_CHARACTERS }),
 	};
 }

@@ -1,7 +1,7 @@
 import { ASSESSMENT_REVIEW_MINUTES, numberLines, prompt, render, section } from "@xhire/common";
-import { buildJobValues, type JobBrief, jobSection } from "@/analysis/job";
 import type { FileText } from "@/github/repository";
 import { files } from "@/github/state";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 
 /**
  * What Sonnet reads to write the assessment review's plan (plan.ts). Asked again after a plan that

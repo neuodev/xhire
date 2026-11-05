@@ -21,7 +21,7 @@ import { workflows } from "@/server/workflows";
  * applicant page and the candidate's pages of it (components/dev/inspector.tsx), opened from the
  * command palette. D1's rows as they are read, and every file kept in the bucket for it: each
  * model request's text, schema and whole request, attempt by attempt, failed ones too
- * (engine/src/analysis/prompts.ts), each interview's plan, the assessment's archive, and each
+ * (engine/src/shared/prompts.ts), each interview's plan, the assessment's archive, and each
  * call the agent held, with its last request to Claude, its transcript and its recordings
  * (agents/src/archive.ts), played from app/dev/files. And rewinding it, to run its workflow again
  * from the start (rewindToCandidateAnalysis), or from its screening interview

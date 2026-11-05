@@ -2,8 +2,8 @@ import type { CvReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
-import { promptKey } from "@/analysis/prompts";
 import type { CvDocument } from "@/cv/document";
+import { promptKey } from "@/shared/prompts";
 import { judgeCv } from "@/workflows/application/activities";
 
 /**

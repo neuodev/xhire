@@ -1,23 +1,11 @@
-import type { Model, RequestMode, Tokens } from "@xhire/common";
 import type { USAGE_TASKS } from "@xhire/db/schemas";
+import type { ModelRequest } from "@/shared/judge";
 
 /**
  * What analyzing a source spends on models, as the workflow gathers it to record (the
  * model_usage table): each request a judging activity made, and what it was for. Plain, for
  * the workflow.
  */
-
-/**
- * A request to a model, as an activity made it: the model, how it was sent, its tokens, the
- * text it read.
- */
-export type ModelRequest = Tokens & {
-	model: Model;
-	/** `batch` through Anthropic's Batch API, at half the cost; Clef is always `direct`. */
-	mode: RequestMode;
-	/** The key, in the bucket, of the text the model read. */
-	prompt: string;
-};
 
 /** What a request was for, within analysis: cv, github-pick, … */
 export type Task = (typeof USAGE_TASKS)[number];

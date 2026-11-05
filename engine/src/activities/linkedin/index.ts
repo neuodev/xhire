@@ -1,7 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
-import { type Judgement, judge } from "@/activities/analysis/judge";
 import { dataUrl } from "@/activities/linkedin/image";
 import { type Scraped, scrapeRows } from "@/activities/linkedin/rows";
 import {
@@ -11,13 +10,14 @@ import {
 	PostSchema,
 	ProfileSchema,
 } from "@/activities/linkedin/schema";
-import type { JobBrief } from "@/analysis/job";
 import { runActor } from "@/clients/apify";
 import type { CvDocument } from "@/cv/document";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
 import { linkedinQuestions, readRecommendations } from "@/linkedin/questions";
 import { state } from "@/linkedin/state";
+import type { JobBrief } from "@/shared/job";
+import { type Judgement, judge } from "@/shared/judge";
 
 /**
  * The LinkedIn activities: reading a profile, its posts and its comments through HarvestAPI's
@@ -152,7 +152,7 @@ export async function judgeLinkedin({
 	comments: Comment[];
 	/** The CV they applied with, which the timeline and titles are compared with. */
 	cv: CvDocument | null;
-	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
+	/** The key to keep the text Clef reads under (shared/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	const recommendations = readRecommendations(profile);

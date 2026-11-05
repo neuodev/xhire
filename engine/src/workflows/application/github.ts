@@ -4,12 +4,12 @@ import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
-import { promptKey } from "@/analysis/prompts";
 import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
 import { GITHUB_RATE_LIMITED } from "@/github/limits";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
+import { promptKey } from "@/shared/prompts";
 import {
 	judgeGithubPullRequests,
 	judgeGithubRepository,

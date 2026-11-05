@@ -137,6 +137,10 @@
 		"dev:plan": {
 			"dependsOn": ["^build"],
 			"cache": false
+		},
+		"dev:screening": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }
