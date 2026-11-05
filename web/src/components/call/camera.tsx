@@ -1,5 +1,6 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
 import {
 	useIsSpeaking,
 	useLocalParticipant,
@@ -8,11 +9,11 @@ import {
 } from "@livekit/components-react";
 import { cx } from "class-variance-authority";
 import type { LocalVideoTrack } from "livekit-client";
-import { UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useState } from "react";
 
 import { track } from "@/analytics/client";
+import { Avatar } from "@/components/applicants/avatar";
 import { Voice } from "@/components/call/voice";
 import { useDrag } from "@/hooks/drag";
 
@@ -71,17 +72,23 @@ export function CameraTile({ className, ...props }: ComponentProps<"section">) {
  */
 const MIRRORED = "absolute inset-0 size-full -scale-x-100 rounded-[inherit] object-cover";
 
-/** The user's mirrored video, or an avatar while it is off. */
+/** How wide the user's photo is while their camera is off, in px. */
+const PHOTO_PX = 56;
+
+/** The user's mirrored video, or their profile photo while it is off. */
 function Feed() {
 	const { isCameraEnabled } = useLocalParticipant();
 	const { cameraTrack } = useSessionContext().local;
-	if (!isCameraEnabled || cameraTrack === undefined)
-		return (
-			<span className="grid size-10 place-items-center rounded-full bg-hairline-soft md:size-14">
-				<UserRound className="size-5 text-mute md:size-6" aria-hidden />
-			</span>
-		);
+	if (!isCameraEnabled || cameraTrack === undefined) return <Photo />;
 	return <VideoTrack trackRef={cameraTrack} className={MIRRORED} />;
+}
+
+/** The user's Clerk photo, or a blank circle until Clerk has loaded. */
+function Photo() {
+	const { user } = useUser();
+	if (user === null || user === undefined) return <Avatar person={null} size={PHOTO_PX} />;
+	const person = { name: user.fullName, email: null, imageUrl: user.imageUrl };
+	return <Avatar person={person} size={PHOTO_PX} />;
 }
 
 /**
