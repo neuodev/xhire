@@ -1,17 +1,16 @@
 import { prompt, render, section } from "@xhire/common";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import type { CvDocument } from "@/cv/document";
 import {
 	type Comment,
 	type Month,
 	monthLabel,
-	type Position,
 	type Post,
 	type Profile,
 	type Recommendation,
-	type School,
 } from "@/linkedin/profile";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
+import { truncateNullable, truncateText } from "@/shared/text";
 
 /**
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's
@@ -21,6 +20,7 @@ import {
  * and a CV cut at MAX_CV_CHARACTERS to at most some 20K.
  */
 
+/** The most Clef reads of each text, in characters. */
 const LIMIT = {
 	about: 2_600,
 	position: 1_500,
@@ -31,50 +31,100 @@ const LIMIT = {
 	answered: 300,
 } as const;
 
-function month(value: Month | null): string {
-	if (value === null) return "?";
-	return monthLabel(value);
-}
-
 /** The date part of an ISO timestamp: "2024-03-04" of "2024-03-04T09:30:00.000Z". */
 const ISO_DATE_LENGTH = "2024-03-04".length;
 
-/** "2024-03-04", the day a post or comment was written. */
-function day(at: number): string {
-	return new Date(at).toISOString().slice(0, ISO_DATE_LENGTH);
+/** A month: "2022-01", or "?" when it is not known. */
+const month = render.custom((value: Month | null) => (value === null ? "?" : monthLabel(value)));
+
+/** The month something ended: "2022-01", or "present" when it has not. */
+const until = render.custom((value: Month | null) =>
+	value === null ? "present" : monthLabel(value),
+);
+
+/** The day a post or comment was written: "2024-03-04". */
+const day = render.custom((at: number) => new Date(at).toISOString().slice(0, ISO_DATE_LENGTH));
+
+/** A text, truncated to `max` characters: 600 → "abc…" for a longer one. */
+function truncated(max: number) {
+	return render.custom((text: string) => truncateText({ text, max }));
+}
+
+/** Text that follows another only when it is there: ", BSc", or nothing. */
+function following(format: (value: string) => string) {
+	return render.custom((value: string | null) => (value === null ? "" : format(value)));
 }
 
 /**
  * - Senior Engineer at Acme (full-time), 2022-01 to present
  *   Led the payments team…
  */
-function position({ title, company, type, description, start, end }: Position): string {
-	const kind = type === null ? "" : ` (${type})`;
-	const until = end === null ? "present" : month(end);
-	const head = `- ${title ?? "(untitled role)"} at ${company ?? "(unnamed company)"}${kind}, ${month(start)} to ${until}`;
-	if (description === null) return head;
-	return `${head}\n  ${cut(description, LIMIT.position).replaceAll("\n", "\n  ")}`;
-}
+const position = section({
+	body: "- {title} at {company}{type}, {start} to {end}{description}",
+	variables: {
+		title: render.optionalString("(untitled role)"),
+		company: render.optionalString("(unnamed company)"),
+		type: following((type) => ` (${type})`),
+		start: month,
+		end: until,
+		description: following((description) => {
+			const text = truncateText({ text: description, max: LIMIT.position });
+			return `\n  ${text.replaceAll("\n", "\n  ")}`;
+		}),
+	},
+});
 
-function school({ name, degree, start, end }: School): string {
-	const what = degree === null ? "" : `, ${degree}`;
-	return `- ${name ?? "(unnamed school)"}${what}, ${month(start)} to ${month(end)}`;
-}
+/** - Cairo University, BSc, 2014-09 to 2018-06 */
+const school = section({
+	body: "- {name}{degree}, {start} to {end}",
+	variables: {
+		name: render.optionalString("(unnamed school)"),
+		degree: following((degree) => `, ${degree}`),
+		start: month,
+		end: month,
+	},
+});
 
-function recommendation({ writer, headline, text }: Recommendation, i: number): string {
-	const from = [writer ?? "(unnamed writer)", headline].filter(Boolean).join(", ");
-	return `## Recommendation ${i + 1}\n\nFrom: ${from}\n\n${cut(text, LIMIT.recommendation)}`;
-}
+/**
+ * ## Recommendation 1
+ *
+ * From: Mona, Engineering Manager
+ *
+ * She rebuilt our payouts service.
+ */
+const recommendation = section({
+	level: 2,
+	title: "Recommendation {n}",
+	body: `
+		From: {writer}{headline}
 
-function post({ text, postedAt }: Post): string {
-	return `- ${day(postedAt)}: ${cut(text, LIMIT.post)}`;
-}
+		{text}
+	`,
+	variables: {
+		n: render.number(),
+		writer: render.optionalString("(unnamed writer)"),
+		headline: following((headline) => `, ${headline}`),
+		text: truncated(LIMIT.recommendation),
+	},
+});
 
-function comment({ text, postedAt, post: answered }: Comment): string {
-	const on = answered === null ? "" : ` on "${cut(answered, LIMIT.answered)}"`;
-	return `- ${day(postedAt)}${on}: ${cut(text, LIMIT.comment)}`;
-}
+/** - 2026-10-15: How we shard Postgres */
+const post = section({
+	body: "- {postedAt}: {text}",
+	variables: { postedAt: day, text: truncated(LIMIT.post) },
+});
 
+/** - 2026-10-15 on "Payments at scale": Agreed, idempotency keys help. */
+const comment = section({
+	body: "- {postedAt}{post}: {text}",
+	variables: {
+		postedAt: day,
+		post: following((answered) => ` on "${truncateText({ text: answered, max: LIMIT.answered })}"`),
+		text: truncated(LIMIT.comment),
+	},
+});
+
+/** What they say about themselves on their profile. */
 const profile = section({
 	title: "Candidate's LinkedIn",
 	body: `
@@ -100,12 +150,14 @@ const profile = section({
 	},
 });
 
+/** The recommendations Clef is asked about, each numbered to match its question. */
 const recommendations = section({
 	title: "Recommendations",
 	body: "{recommendations}",
 	variables: { recommendations: render.array(recommendation, "(none)", "\n\n") },
 });
 
+/** What they have posted and commented lately. */
 const activity = section({
 	title: "Activity in the last 12 months",
 	body: `
@@ -137,6 +189,7 @@ const cv = section({
 /** The text, which linkedin/questions.ts's questions are about. */
 export const linkedinPrompt = prompt(jobSection, profile, cv, recommendations, activity);
 
+/** The text Clef reads about this candidate's LinkedIn, each recommendation numbered from 1. */
 export function state({
 	brief,
 	linkedin,
@@ -145,24 +198,28 @@ export function state({
 	posts,
 	comments,
 }: {
+	/** The job it is read against. */
 	brief: JobBrief;
+	/** Their profile. */
 	linkedin: Profile;
 	/** The CV they applied with; null when it cannot be read. */
 	cv: CvDocument | null;
 	/** The recommendations Clef is asked about, in their order (questions.ts). */
 	recommended: readonly Recommendation[];
+	/** Their latest posts. */
 	posts: readonly Post[];
+	/** Their latest comments. */
 	comments: readonly Comment[];
 }): string {
 	return linkedinPrompt.render({
 		...buildJobValues(brief),
-		cvText: cv === null ? null : cut(cv.text, MAX_CV_CHARACTERS),
+		cvText: cv === null ? null : truncateText({ text: cv.text, max: MAX_CV_CHARACTERS }),
 		headline: linkedin.headline,
-		about: linkedin.about === null ? null : cut(linkedin.about, LIMIT.about),
+		about: truncateNullable({ text: linkedin.about, max: LIMIT.about }),
 		positions: linkedin.positions,
 		schools: linkedin.schools,
 		candidateSkills: linkedin.skills,
-		recommendations: recommended,
+		recommendations: recommended.map((item, index) => ({ ...item, n: index + 1 })),
 		posts,
 		comments,
 	});

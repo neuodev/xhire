@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type ModelRequest, spentOn } from "@/analysis/analyzed";
+import { spentOn } from "@/analysis/analyzed";
+import type { ModelRequest } from "@/shared/judge";
 
 const request: ModelRequest = {
 	model: "clef",

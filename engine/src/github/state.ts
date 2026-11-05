@@ -1,5 +1,4 @@
 import { prompt, render, section } from "@xhire/common";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import {
 	COMMIT_WINDOW_YEARS,
 	MAX_TREE_PATHS,
@@ -9,6 +8,8 @@ import {
 } from "@/github/criteria";
 import type { PullRequest, Repository } from "@/github/profile";
 import type { Commit, FileText, RepositoryCode } from "@/github/repository";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
+import { truncateNullable } from "@/shared/text";
 
 /**
  * The texts Clef reads about a GitHub (its "state"), with the questions in questions.ts:
@@ -348,7 +349,7 @@ export function pullRequestsState({
 		pullRequests: all.map((item, index) => ({
 			...item,
 			n: index + 1,
-			body: item.body === null ? null : cut(item.body, PULL_REQUEST_BODY_CHARACTERS),
+			body: truncateNullable({ text: item.body, max: PULL_REQUEST_BODY_CHARACTERS }),
 		})),
 	});
 }

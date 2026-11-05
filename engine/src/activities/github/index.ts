@@ -1,5 +1,4 @@
 import { batch } from "@xhire/common";
-import { type Judgement, judge } from "@/activities/analysis/judge";
 import { OPEN_SOURCE, PROFILE, README_BATCH, READMES, searches } from "@/activities/github/queries";
 import {
 	type Listed,
@@ -7,13 +6,15 @@ import {
 	ProfileDataSchema,
 	ReadmesDataSchema,
 } from "@/activities/github/schema";
-import { cut, type JobBrief } from "@/analysis/job";
 import { graphql } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
 import type { GithubProfile, PullRequest, Repository } from "@/github/profile";
 import { pickQuestions, pullRequestQuestions, repositoryQuestions } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
 import { pickState, pullRequestsState, repositoryState } from "@/github/state";
+import type { JobBrief } from "@/shared/job";
+import { type Judgement, judge } from "@/shared/judge";
+import { truncateText } from "@/shared/text";
 
 /**
  * The GitHub activities: reading a candidate's public GitHub through GitHub's GraphQL API, and
@@ -65,7 +66,7 @@ function opening(found: { upper: string | null; lower: string | null } | undefin
 		(readme): readme is string => readme !== null && readme.trim().length > 0,
 	);
 	if (text === undefined) return null;
-	return cut(text.trim(), README_OPENING_CHARACTERS);
+	return truncateText({ text: text.trim(), max: README_OPENING_CHARACTERS });
 }
 
 /**
@@ -80,7 +81,7 @@ export async function pickGithubRepositories({
 }: {
 	brief: JobBrief;
 	repositories: Repository[];
-	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
+	/** The key to keep the text Clef reads under (shared/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({
@@ -103,7 +104,7 @@ export async function judgeGithubRepository({
 }: {
 	repository: Repository;
 	code: RepositoryCode;
-	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
+	/** The key to keep the text Clef reads under (shared/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({
@@ -124,7 +125,7 @@ export async function judgeGithubPullRequests({
 	prompt,
 }: {
 	pullRequests: PullRequest[];
-	/** The key to keep the text Clef reads under (analysis/prompts.ts). */
+	/** The key to keep the text Clef reads under (shared/prompts.ts). */
 	prompt: string;
 }): Promise<Judgement> {
 	return judge({

@@ -1,7 +1,8 @@
 import { prompt, render, section } from "@xhire/common";
-import { buildJobValues, cut, type JobBrief, jobSection } from "@/analysis/job";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import type { CvDocument } from "@/cv/document";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
+import { truncateText } from "@/shared/text";
 
 /**
  * The text Clef reads about a CV (its "state"): the job, then the CV's text as extracted from
@@ -49,6 +50,6 @@ export function state({
 	return cvPrompt.render({
 		...buildJobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
-		text: cut(document.text, MAX_CV_CHARACTERS),
+		text: truncateText({ text: document.text, max: MAX_CV_CHARACTERS }),
 	});
 }

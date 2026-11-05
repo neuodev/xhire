@@ -1,12 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { cut } from "@/analysis/job";
 import { TITLE_CHARACTERS } from "@/assessment/criteria";
 import { git, gitBytes } from "@/assessment/git";
 import { cutCommitBody, parseCommitMessage } from "@/github/commit";
 import { MAX_COMMITS } from "@/github/criteria";
 import type { Commit, FileText } from "@/github/repository";
 import type { TreeFile } from "@/github/tree";
+import { truncateText } from "@/shared/text";
 
 /**
  * Reading a repository from a bare clone, only as far as asked, no file checked out: its tree is
@@ -177,7 +177,7 @@ function parseCommits(log: string): Commit[] {
 			const stats = SHORTSTAT.exec(stat);
 			const { headline, body } = parseCommitMessage(text);
 			return cutCommitBody({
-				headline: cut(headline, TITLE_CHARACTERS),
+				headline: truncateText({ text: headline, max: TITLE_CHARACTERS }),
 				body,
 				committedAt: Number(time) * MS_PER_SECOND,
 				additions: parseCount(stats?.at(2)),

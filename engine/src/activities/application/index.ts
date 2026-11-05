@@ -3,7 +3,7 @@ import type { ApplicationId, JobId, OrgId } from "@xhire/common";
 import type { ApplicationFullState } from "@xhire/db/node";
 import { models, skillLabel } from "@xhire/db/node";
 
-import type { JobBrief } from "@/analysis/job";
+import type { JobBrief } from "@/shared/job";
 
 /** What analysis reads of an application: the job it is to, and what the candidate gave us. */
 export type Applicant = {

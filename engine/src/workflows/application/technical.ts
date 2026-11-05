@@ -2,7 +2,6 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import { promptKey } from "@/analysis/prompts";
 import { PLAN_MODEL } from "@/interview/shared";
 import {
 	buildCallSections,
@@ -10,6 +9,7 @@ import {
 	type Plan,
 	type StoredPlan,
 } from "@/interview/technical/plan";
+import { promptKey } from "@/shared/prompts";
 import {
 	archiveHead,
 	askForTechnicalPlan,

@@ -1,6 +1,6 @@
-import { cut } from "@/analysis/job";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 import type { Commit } from "@/github/repository";
+import { truncateText } from "@/shared/text";
 
 /**
  * Reading a commit, wherever it came from: GitHub's API (activities/github) or a clone
@@ -23,5 +23,5 @@ export function parseCommitMessage(text: string): { headline: string; body: stri
 /** The commit, its body cut at COMMIT_BODY_CHARACTERS; one with no body as it is. */
 export function cutCommitBody(commit: Commit): Commit {
 	if (commit.body === null) return commit;
-	return { ...commit, body: cut(commit.body, COMMIT_BODY_CHARACTERS) };
+	return { ...commit, body: truncateText({ text: commit.body, max: COMMIT_BODY_CHARACTERS }) };
 }

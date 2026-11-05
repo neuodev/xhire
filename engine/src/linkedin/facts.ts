@@ -1,5 +1,4 @@
 import type { LinkedinReport } from "@xhire/db/schemas";
-import type { Seniority } from "@/analysis/job";
 import {
 	JOB_HOPPING_STINTS,
 	JOB_HOPPING_WINDOW_MONTHS,
@@ -18,6 +17,7 @@ import {
 	type Post,
 	type Profile,
 } from "@/linkedin/profile";
+import type { Seniority } from "@/shared/job";
 
 /**
  * What our own code measures on a profile: no model, so the same profile always gives the

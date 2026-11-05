@@ -3,12 +3,9 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { type AssessmentEvaluation, GITHUB_REPOSITORY, type Grading, models } from "@xhire/db/node";
 import type { ReminderType } from "@xhire/email";
 import { z } from "zod";
-import { type Judgement, judge } from "@/activities/analysis/judge";
 import { withBundle } from "@/activities/assessment/repository";
 import { sendStageEmail } from "@/activities/email";
 import { TimeSchema } from "@/activities/github/schema";
-import { cut } from "@/analysis/job";
-import { promptKey } from "@/analysis/prompts";
 import { budget, type Fileless } from "@/assessment/budget";
 import { bundle } from "@/assessment/bundle";
 import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
@@ -23,6 +20,9 @@ import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
 import { listing, treeFacts } from "@/github/tree";
 import { readPlanFiles } from "@/interview/technical/source";
+import { type Judgement, judge } from "@/shared/judge";
+import { promptKey } from "@/shared/prompts";
+import { truncateText } from "@/shared/text";
 
 /**
  * The assessment activities, each one step of the application workflow: assigning the assessment
@@ -222,8 +222,8 @@ const IssueFieldsSchema = z.object({
 function issue({ title, body, created_at, ...fields }: z.infer<typeof IssueFieldsSchema>): Issue {
 	return {
 		...fields,
-		title: cut(title, TITLE_CHARACTERS),
-		body: body === null ? null : cut(body, DESCRIPTION_CHARACTERS),
+		title: truncateText({ text: title, max: TITLE_CHARACTERS }),
+		body: body === null ? null : truncateText({ text: body, max: DESCRIPTION_CHARACTERS }),
 		createdAt: created_at,
 	};
 }

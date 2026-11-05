@@ -7,7 +7,6 @@ import type { InterviewReminderType } from "@xhire/email";
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
-import { schemaKey } from "@/analysis/prompts";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
 import {
@@ -19,6 +18,7 @@ import {
 } from "@/interview/screening/plan";
 import { type Analyzed, instructions, sources } from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
+import { schemaKey } from "@/shared/prompts";
 
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
@@ -78,18 +78,7 @@ export async function readPlanSources({
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): Promise<string> {
-	/** What analysis found, in one query, each report then found under its own source. */
-	const analyses = await models.analyses.ofApplication(applicant.applicationId);
-	const cv = analyses.find(({ source }) => source === "cv");
-	const linkedin = analyses.find(({ source }) => source === "linkedin");
-	const github = analyses.find(({ source }) => source === "github");
-
-	/** Each report under its own source, or null when that source has none. */
-	const analyzed: Analyzed = {
-		cv: cv?.source === "cv" ? cv.report : null,
-		linkedin: linkedin?.source === "linkedin" ? linkedin.report : null,
-		github: github?.source === "github" ? github.report : null,
-	};
+	const analyzed = await readAnalyzed(applicant.applicationId);
 
 	/** The texts themselves, from the bucket: the CV's by its key, the others by their reports'. */
 	const [cvText, linkedinText, githubText] = await Promise.all([
@@ -107,8 +96,26 @@ export async function readPlanSources({
 	});
 }
 
+/**
+ * What analysis found about the application, in one query, each report under its own source, or null when
+ * that source has none:
+ *
+ *   a CV and a GitHub analysed → { cv: report, linkedin: null, github: report }
+ */
+export async function readAnalyzed(applicationId: ApplicationId): Promise<Analyzed> {
+	const analyses = await models.analyses.ofApplication(applicationId);
+	const cv = analyses.find(({ source }) => source === "cv");
+	const linkedin = analyses.find(({ source }) => source === "linkedin");
+	const github = analyses.find(({ source }) => source === "github");
+	return {
+		cv: cv?.source === "cv" ? cv.report : null,
+		linkedin: linkedin?.source === "linkedin" ? linkedin.report : null,
+		github: github?.source === "github" ? github.report : null,
+	};
+}
+
 /** The CV's text; null when the bucket has no such CV, or its PDF cannot be read. */
-async function readCvText(key: string): Promise<string | null> {
+export async function readCvText(key: string): Promise<string | null> {
 	const bytes = await getObject(key);
 	if (bytes === null) return null;
 	const document = await readPdf(bytes);
@@ -129,7 +136,7 @@ async function readText(key: string | null | undefined): Promise<string | null> 
 
 /**
  * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON
- * schema it answers in next to it (analysis/prompts.ts, `schemaKey`).
+ * schema it answers in next to it (shared/prompts.ts, `schemaKey`).
  */
 export async function storePlanPrompt({
 	key,
@@ -158,7 +165,7 @@ export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"
  * (`planRequest`).
  *
  * The whole request, as sent (the instructions, the conversation and the schema), is kept under
- * `requestKey` first (analysis/prompts.ts), one per attempt, so a request Claude refuses is kept
+ * `requestKey` first (shared/prompts.ts), one per attempt, so a request Claude refuses is kept
  * for debugging too.
  */
 export async function askForPlan({

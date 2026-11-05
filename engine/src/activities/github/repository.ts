@@ -1,6 +1,5 @@
 import { COMMITS, fileAlias, files } from "@/activities/github/queries";
 import { CommitsDataSchema, FilesDataSchema, TreeDataSchema } from "@/activities/github/schema";
-import { cut } from "@/analysis/job";
 import { graphql, rest } from "@/clients/github";
 import { cutCommitBody } from "@/github/commit";
 import {
@@ -12,6 +11,7 @@ import {
 } from "@/github/criteria";
 import type { FileText, RepositoryCode } from "@/github/repository";
 import { choose, listing, type TreeFile, treeFacts } from "@/github/tree";
+import { truncateText } from "@/shared/text";
 
 /**
  * Reading a repository Clef picked, closely: its whole tree, through the REST API in one
@@ -71,7 +71,7 @@ export async function readGithubRepository({
 	const text = (file: TreeFile, limit: number): FileText | null => {
 		const found = texts[fileAlias(wanted.indexOf(file.path))];
 		if (found === undefined || found === null) return null;
-		return { path: file.path, text: cut(found, limit), bytes: file.bytes };
+		return { path: file.path, text: truncateText({ text: found, max: limit }), bytes: file.bytes };
 	};
 	const all = (chosenFiles: readonly TreeFile[], limit: number): FileText[] =>
 		chosenFiles.flatMap((file) => {
