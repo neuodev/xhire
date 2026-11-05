@@ -23,7 +23,7 @@ export function BlogTokens({ tokens, team }: { tokens: BlogToken[]; team: TeamMe
 	if (tokens.length === 0) return <NoTokens />;
 	return (
 		<section className="flex flex-col">
-			<ListHeader count={t("count", { count: tokens.length })} detail={t("description")} />
+			<ListHeader label={t("count", { count: tokens.length })} detail={t("description")} />
 			<ListRows>
 				{tokens.map((token) => (
 					<TokenRow key={token.id} token={token} team={team} />

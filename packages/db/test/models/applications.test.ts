@@ -26,6 +26,7 @@ import {
 	type ApplicantSort,
 	MAX_MONTHLY_SALARY,
 	type Salary,
+	sortApplicants,
 } from "@/schemas/applications";
 import type {
 	InterviewEvaluation,
@@ -273,7 +274,7 @@ describe("Applications.listForJob and countForJob", () => {
 		const second = await applicant(open.id, { experienceYears: 2, place: "Red Sea" });
 		await applicant((await job(newOrgId())).id);
 
-		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "newest" });
+		const list = await applications.listForJob(orgId, open.id);
 
 		expect(list.map(({ id }) => id)).toEqual([second.id, first.id]);
 		expect(list.at(0)?.location).toMatchObject({ name: { en: "Red Sea" }, parent: null });
@@ -284,50 +285,33 @@ describe("Applications.listForJob and countForJob", () => {
 			...salary,
 			createdAt: first.createdAt,
 			experienceYears: 5,
-			dormantAt: null,
 			location: {
 				id: expect.any(String),
 				name: { ar: expect.any(String), en: "Maadi" },
 				parent: { name: { ar: expect.any(String), en: "Cairo" } },
 			},
+			progress: { stage: "analysis", state: "reading" },
 		});
 		expect(await applications.countForJob(orgId, open.id)).toBe(2);
 	});
 
-	it("sorts by experience, the most first and a candidate who gave none last", async () => {
-		const orgId = newOrgId();
-		const open = await job(orgId);
-		const none = await applicant(open.id, { experienceYears: null });
-		const junior = await applicant(open.id, { experienceYears: 2 });
-		const senior = await applicant(open.id, { experienceYears: 5 });
-
-		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "experience" });
-
-		expect(list.map(({ id }) => id)).toEqual([senior.id, junior.id, none.id]);
-	});
-
-	it("sorts by salary, the lowest minimum first, then the lowest maximum, then the latest", async () => {
-		const orgId = newOrgId();
-		const open = await job(orgId);
-		const high = await applicant(open.id, { range: { salaryMin: 30000, salaryMax: 40000 } });
-		const wide = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 20000 } });
-		const narrow = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 15000 } });
-		const same = await applicant(open.id, { range: { salaryMin: 12000, salaryMax: 15000 } });
-
-		const list = await applications.listForJob({ orgId, jobId: open.id, sort: "salary" });
-
-		expect(list.map(({ id }) => id)).toEqual([same.id, narrow.id, wide.id, high.id]);
-	});
-
-	it("shows when the assessment's reminders gave up on an applicant", async () => {
+	it("says how far each applicant got, from the rows their stages left", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
-		await submissions.assign({ applicationId: applied.id, assignedAt: 1 });
-		await submissions.markDormant({ applicationId: applied.id, dormantAt: 9, type: "start" });
+		await transactions.grant({ orgId, actorId: applied.userId, amount: CREDIT, note: "Pilot" });
+		const analysis = await transactions.hold({
+			id: newTransactionId(),
+			applicationId: applied.id,
+			stage: "analysis",
+		});
+		if (analysis === null) throw new Error("the stage should be held");
+		await transactions.settle(analysis.id);
+		const interview = await inviteTo(applied.id, "screening");
+		await interviews.end({ id: interview, reason: "covered", endedAt: 2 });
 
-		expect(await applications.listForJob({ orgId, jobId: open.id, sort: "newest" })).toMatchObject([
-			{ id: applied.id, dormantAt: 9 },
+		expect(await applications.listForJob(orgId, open.id)).toMatchObject([
+			{ progress: { stage: "screening", state: "completed" } },
 		]);
 	});
 
@@ -335,7 +319,7 @@ describe("Applications.listForJob and countForJob", () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 
-		expect(await applications.listForJob({ orgId, jobId: open.id, sort: "newest" })).toEqual([]);
+		expect(await applications.listForJob(orgId, open.id)).toEqual([]);
 		expect(await applications.countForJob(orgId, open.id)).toBe(0);
 	});
 
@@ -344,9 +328,7 @@ describe("Applications.listForJob and countForJob", () => {
 		await applicant(open.id);
 		const other = newOrgId();
 
-		expect(await applications.listForJob({ orgId: other, jobId: open.id, sort: "newest" })).toEqual(
-			[],
-		);
+		expect(await applications.listForJob(other, open.id)).toEqual([]);
 		expect(await applications.countForJob(other, open.id)).toBe(0);
 	});
 });
@@ -370,7 +352,7 @@ async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: num
 }
 
 describe("Applications.pageForJob", () => {
-	it("pages each sort in listForJob's order, each applicant once", async () => {
+	it("pages each sort in sortApplicants' order, each applicant once", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		await applicant(open.id, {
@@ -381,10 +363,11 @@ describe("Applications.pageForJob", () => {
 		await applicant(open.id, { experienceYears: 5, range: { salaryMin: 12000, salaryMax: 15000 } });
 		await applicant(open.id, { experienceYears: 2, range: { salaryMin: 12000, salaryMax: 15000 } });
 
-		for (const sort of APPLICANT_SORTS) {
-			const listed = await applications.listForJob({ orgId, jobId: open.id, sort });
-			expect(await paged(orgId, open.id, sort, 1)).toEqual(listed.map(({ id }) => id));
-		}
+		const listed = await applications.listForJob(orgId, open.id);
+		for (const sort of APPLICANT_SORTS)
+			expect(await paged(orgId, open.id, sort, 1)).toEqual(
+				sortApplicants(listed, sort).map(({ id }) => id),
+			);
 		expect(await paged(newOrgId(), open.id, "newest", 2)).toEqual([]);
 	});
 
@@ -394,7 +377,7 @@ describe("Applications.pageForJob", () => {
 		await applicant(open.id, { experienceYears: null });
 		await applicant(open.id, { experienceYears: null });
 
-		const listed = await applications.listForJob({ orgId, jobId: open.id, sort: "experience" });
+		const listed = sortApplicants(await applications.listForJob(orgId, open.id), "experience");
 
 		expect(listed).toHaveLength(2);
 		expect(await paged(orgId, open.id, "experience", 1)).toEqual(listed.map(({ id }) => id));

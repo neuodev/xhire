@@ -141,7 +141,10 @@ export type InterviewStanding = "not-invited" | "open" | "dormant" | "completed"
  *   dormant                                       → dormant
  *   completed                                     → completed
  */
-export function interviewStanding(interview: Interview | null, now: number): InterviewStanding {
+export function interviewStanding(
+	interview: Pick<Interview, "status" | "expiresAt"> | null,
+	now: number,
+): InterviewStanding {
 	if (interview === null) return "not-invited";
 	if (interview.status === "completed") return "completed";
 	if (interview.status === "dormant" || now >= interview.expiresAt) return "dormant";

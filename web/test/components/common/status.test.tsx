@@ -1,7 +1,21 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { StatusIcon } from "@/components/common/status";
+import { ProgressIcon, StatusIcon } from "@/components/common/status";
+
+describe("ProgressIcon", () => {
+	it.each([
+		["quarter", "M7 7 V3.5 A3.5 3.5 0 0 1 10.5 7 Z"],
+		["half", "M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z"],
+		["most", "M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z"],
+		["whole", "M7 3.5 A3.5 3.5 0 0 1 7 10.5 A3.5 3.5 0 0 1 7 3.5 Z"],
+	] as const)("fills %s of its ring, as decoration", (part, d) => {
+		const html = renderToStaticMarkup(<ProgressIcon part={part} />);
+
+		expect(html).toContain(`d="${d}"`);
+		expect(html).toContain('aria-hidden="true"');
+	});
+});
 
 describe("StatusIcon", () => {
 	it("draws each status in its own colour and shape", () => {
@@ -24,6 +38,12 @@ describe("StatusIcon", () => {
 		const done = renderToStaticMarkup(<StatusIcon status="done" />);
 		expect(done).toContain("text-status-done");
 		expect(done).toContain("<mask");
+		expect(done).toContain('d="M4.2 7.2 L6.2 9.1 L9.8 5.2"');
+
+		const stopped = renderToStaticMarkup(<StatusIcon status="stopped" />);
+		expect(stopped).toContain("text-status-stopped");
+		expect(stopped).toContain("<mask");
+		expect(stopped).toContain('d="M5 5 L9 9 M9 5 L5 9"');
 	});
 
 	it("is named for screen readers with a label, decoration without", () => {

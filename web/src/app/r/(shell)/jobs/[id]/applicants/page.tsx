@@ -16,8 +16,8 @@ import { readPeople } from "@/server/people";
 const SortSchema = z.enum(APPLICANT_SORTS).catch("newest");
 
 /**
- * The people who applied to a published job, as a Linear list across the panel under the job's
- * tabs (ApplicantList). A draft has none, so it is not found.
+ * The people who applied to a published job, by stage, under the job's tabs (ApplicantList). A
+ * draft has none, so it is not found.
  */
 export default async function ApplicantsPage({
 	params,
@@ -32,7 +32,7 @@ export default async function ApplicantsPage({
 	const sort = SortSchema.parse((await searchParams).sort);
 	const [job, applicants] = await Promise.all([
 		models.jobs.get(orgId, id.data),
-		models.applications.listForJob({ orgId, jobId: id.data, sort }),
+		models.applications.listForJob(orgId, id.data),
 	]);
 	if (job === null || job.status === "draft") notFound();
 
@@ -50,19 +50,13 @@ export default async function ApplicantsPage({
 			<Navbar
 				crumbs={[
 					{ label: t("sidebar.jobs"), href: route("rJobs") },
-					{ label: jobTitle(job.role, t("dashboard.untitled")) },
+					{
+						label: jobTitle(job.role, t("dashboard.untitled")),
+						href: route("rJob", { id: job.id }),
+					},
 				]}
 			/>
-			<ApplicantList
-				job={{
-					id: job.id,
-					assessment: job.assessmentId !== null,
-					question: job.questionId !== null,
-				}}
-				rows={rows}
-				sort={sort}
-				link={link}
-			/>
+			<ApplicantList jobId={job.id} rows={rows} sort={sort} link={link} />
 		</div>
 	);
 }

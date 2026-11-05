@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { type MouseEvent, type ReactNode, useState, useTransition } from "react";
 
+import { opensElsewhere } from "@/components/common/links";
 import {
 	ChipLink,
 	ListBar,
@@ -104,7 +105,7 @@ export function EntryList({
 			</ListBar>
 			<Body loading={loading}>
 				<ListHeader
-					count={t("count", { count: shown.length })}
+					label={t("count", { count: shown.length })}
 					detail={t("order", { env: t(`envs.${env}`) })}
 				/>
 				<Rows entries={entries} shown={shown} workspaces={workspaces} people={people} />
@@ -126,11 +127,6 @@ function Body({ loading, children }: { loading: boolean; children: ReactNode }) 
 /** The vault's page for the environment: /admin/vault?env=staging. */
 function addressOf(env: VaultEnv): string {
 	return route("adminVault", {}, { query: { env } });
-}
-
-/** Whether a click opens its link elsewhere (a new tab or window), which the browser does itself. */
-function opensElsewhere(event: MouseEvent<HTMLAnchorElement>): boolean {
-	return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
 }
 
 /**

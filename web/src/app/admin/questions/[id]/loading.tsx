@@ -1,8 +1,9 @@
 import { useTranslations } from "next-intl";
 
 import { DocumentSkeleton, type LoadingProperty } from "@/components/common/document";
-import { Skeleton, TextSkeleton } from "@/components/common/skeleton";
+import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
+import { QuestionSolutionSkeleton } from "@/components/questions/solution";
 
 /**
  * A question's editor while it loads, in its shape (questions/curated/editor.tsx): the navbar with
@@ -21,18 +22,7 @@ export default function Loading() {
 			<NavbarSkeleton crumbs={[{ label: t("admin.questions.title") }, null]}>
 				<Skeleton className="h-7 w-20 rounded-pill" />
 			</NavbarSkeleton>
-			<DocumentSkeleton properties={properties} sections={<SolutionSkeleton />} />
+			<DocumentSkeleton properties={properties} sections={<QuestionSolutionSkeleton />} />
 		</>
-	);
-}
-
-/** The solution under the statement, as the editor draws it: its heading, then its lines. */
-function SolutionSkeleton() {
-	const t = useTranslations("question");
-	return (
-		<section className="flex flex-col gap-4 border-t border-hairline pt-8">
-			<h2 className="text-heading-md text-ink">{t("solution")}</h2>
-			<TextSkeleton />
-		</section>
 	);
 }

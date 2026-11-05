@@ -2,31 +2,41 @@
 
 /**
  * A job's applicants, as a Linear list across the panel (common/list.tsx): the job's tabs, the name
- * search at their end once ⌘F asks for it (common/search.tsx), a group row saying how many applied
- * and in what order, the order a menu changing it (order.tsx), then one dense 36px line per
- * applicant, each opening their application.
+ * search at their end once ⌘F asks for it (common/search.tsx) beside their order (order.tsx), then
+ * a group per stage that holds anyone, the latest first, with one dense 36px line per applicant,
+ * each opening their application.
  *
- *   (Overview) (Applicants 12)                       ⌘F →            [⌕ Sara      ]
- *   ─────────────────────────────────────────────────────────────────────────────────
- *   12 applicants   The newest first. ⌄
- *   ◉  Sara Ahmed     Nasr City, Cairo · 6 yrs                 20K–30K EGP/month   24 Oct
- *   ◉  Omar Khaled    Maadi, Cairo · 2 yrs                     12K EGP/month       21 Oct
+ *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Ahmed     ]  Newest ⌄
+ *   ──────────────────────────────────────────────────────────────────────────────────────
+ *   ◕ Assessment  1
+ *   ●  ◉  Ahmed Ali     Nasr City, Cairo, 6 yrs    Evaluated   20K–30K EGP/month   14 Oct
+ *   ◑ Screening interview  1
+ *   ○  ◉  Omar Khaled   Maadi, Cairo, 2 yrs        Invited     12K EGP/month       26 Oct
  */
 
-import { type JobId, route, searchable } from "@xhire/common";
-import { type Applicant, type ApplicantSort, locationLabel } from "@xhire/db/schemas";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { type JobId, route, STAGES, type Stage, searchable } from "@xhire/common";
+import {
+	type ApplicantSort,
+	type ApplicantState,
+	type ListedApplicant,
+	locationLabel,
+	sortApplicants,
+} from "@xhire/db/schemas";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { EmptyApplicants } from "@/components/applicants/empty";
-import { OrderMenu } from "@/components/applicants/order";
+import { OrderMenu, useOrder } from "@/components/applicants/order";
 import { displayName, type Person } from "@/components/applicants/person";
 import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Empty } from "@/components/common/empty";
 import {
+	ListGroupSkeleton,
 	ListHeader,
 	ListNone,
 	ListRows,
@@ -35,21 +45,13 @@ import {
 	rowVariants,
 } from "@/components/common/list";
 import { FindField } from "@/components/common/search";
+import { ProgressIcon, type Status, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { toLocale } from "@/i18n/config";
 
 /** An applicant as the list shows them: their application, and who they are (null if unknown). */
-export type ApplicantRow = Applicant & { person: Person | null };
-
-/** The job the applicants applied to, as its tabs need it. */
-type Job = {
-	id: JobId;
-	/** Whether it has an assessment, which gets a tab of its own. */
-	assessment: boolean;
-	/** Whether it has a technical question, which gets a tab of its own. */
-	question: boolean;
-};
+export type ApplicantRow = ListedApplicant & { person: Person | null };
 
 /**
  * The size of an applicant's photo in their line, in px: Linear's assignee avatar in an issue row
@@ -57,79 +59,88 @@ type Job = {
  */
 const AVATAR_SIZE = 18;
 
+/** The stages as the list runs them, the latest first. */
+const LATEST_FIRST = [...STAGES].reverse();
+
+/** How much of its ring each stage's mark fills. */
+const STAGE_PARTS: Record<Stage, ComponentProps<typeof ProgressIcon>["part"]> = {
+	analysis: "quarter",
+	screening: "half",
+	assessment: "most",
+	technical: "whole",
+};
+
+/** How each state is marked: waiting on the candidate, under way, done, or stopped. */
+const STATE_STATUS: Record<ApplicantState, Status> = {
+	reading: "in-progress",
+	analyzed: "done",
+	flagged: "stopped",
+	inviting: "in-progress",
+	uninvited: "stopped",
+	invited: "todo",
+	started: "in-progress",
+	completed: "done",
+	expired: "stopped",
+	assigned: "todo",
+	opened: "in-progress",
+	submitted: "in-review",
+	evaluated: "done",
+	dormant: "stopped",
+};
+
 /**
- * A job's applicants under its tabs, or the page saying there are none yet. The sort is in the URL
- * and done by the database; the name search is done here, since names live in Clerk.
+ * A job's applicants under its tabs, or the page saying there are none yet. Their order and the
+ * name search are done here, as the list holds them all and names live in Clerk.
  */
 export function ApplicantList({
-	job,
+	jobId,
 	rows,
 	sort,
 	link,
 }: {
 	/** The job they applied to. */
-	job: Job;
-	/** Its applicants, in the sort's order. */
+	jobId: JobId;
+	/** Its applicants, in any order. */
 	rows: ApplicantRow[];
-	/** The order the database listed them in. */
+	/** The order they open in, from the address (?sort=). */
 	sort: ApplicantSort;
 	/** The job's public link while it is open; null once closed. */
 	link: string | null;
 }) {
 	const t = useTranslations("applicants");
-	const amount = useAmount();
 	const [query, setQuery] = useState("");
+	const order = useOrder(jobId, sort);
 
 	if (rows.length === 0)
 		return (
 			<>
-				<Tabs job={job} count={rows.length} />
+				<JobTabs jobId={jobId} count={rows.length} current="applicants" />
 				<NoApplicants link={link} />
 			</>
 		);
 	return (
 		<>
-			<Tabs job={job} count={rows.length}>
+			<JobTabs jobId={jobId} count={rows.length} current="applicants">
 				<FindField
 					label={t("search.label")}
 					placeholder={t("search.placeholder")}
 					value={query}
 					onValue={setQuery}
 				/>
-			</Tabs>
-			<section className="flex flex-col">
-				<ListHeader
-					count={t("count", { count: rows.length, shown: amount(rows.length) })}
-					detail={<OrderMenu jobId={job.id} sort={sort} />}
-				/>
-				<Rows
-					jobId={job.id}
-					rows={rows.filter((row) => matches(row.person, query))}
-					query={query}
-				/>
-			</section>
+				<OrderMenu sort={order.sort} onOrder={order.order} />
+			</JobTabs>
+			<Stages
+				jobId={jobId}
+				rows={sortApplicants(rows, order.sort).filter((row) => matches(row.person, query))}
+				query={query}
+			/>
 		</>
 	);
 }
 
-/** The job's tabs, the applicants' marked with their `count`, and `children` at their end. */
-function Tabs({ job, count, children }: { job: Job; count: number; children?: ReactNode }) {
-	return (
-		<JobTabs
-			jobId={job.id}
-			count={count}
-			current="applicants"
-			assessment={job.assessment}
-			question={job.question}
-		>
-			{children}
-		</JobTabs>
-	);
-}
-
 /**
- * Whether the name matches what was typed, ignoring case and Arabic letter forms: "ساره"
- * matches "سارة أحمد". Nothing typed matches everyone; a person without a name, no one.
+ * Whether the name matches what was typed, ignoring case and Arabic letter forms (searchable).
+ * Nothing typed matches everyone; a person without a name, no one.
  */
 function matches(person: Person | null, query: string): boolean {
 	const text = searchable(query);
@@ -138,25 +149,116 @@ function matches(person: Person | null, query: string): boolean {
 	return searchable(person.name).includes(text);
 }
 
-/** The applicants the search leaves; a line saying none match it. */
-function Rows({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; query: string }) {
+/**
+ * The applicants the search leaves, by stage; a line saying none match it. Which stages are folded
+ * is kept here, so a stage the search empties opens as it was once it shows again.
+ */
+function Stages({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; query: string }) {
 	const t = useTranslations("applicants");
+	const [folded, setFolded] = useState<ReadonlySet<Stage>>(new Set());
+
+	/** Folds the stage, or opens it. */
+	function fold(stage: Stage, open: boolean) {
+		const next = new Set(folded);
+		if (open) next.delete(stage);
+		else next.add(stage);
+		setFolded(next);
+	}
+
 	if (rows.length === 0) return <ListNone text={t("noMatch", { query })} />;
+	return LATEST_FIRST.map((stage) => (
+		<StageGroup
+			key={stage}
+			jobId={jobId}
+			stage={stage}
+			rows={rows.filter((row) => row.progress.stage === stage)}
+			open={!folded.has(stage)}
+			onOpen={(open) => fold(stage, open)}
+		/>
+	));
+}
+
+/** Placeholder stages, each with keys for its rows, which have no ids of their own. */
+const SKELETON_GROUPS = [
+	{ id: "later", rows: ["one", "two"] },
+	{ id: "earlier", rows: ["one", "two", "three"] },
+];
+
+/** An applicant's line as its skeleton draws it, part for part (ApplicantItem). */
+const SKELETON_ROW = ["status", "avatar", "name", "place", "state", "salary", "date"] as const;
+
+/**
+ * The stages while they load, as the list draws them: a group row over its applicants' lines.
+ * Screen readers hear that they are loading.
+ */
+export function StagesSkeleton() {
+	const t = useTranslations("applicants");
 	return (
-		<ListRows>
-			{rows.map((row) => (
-				<ApplicantItem key={row.id} jobId={jobId} row={row} />
+		<div role="status">
+			<span className="sr-only">{t("loading")}</span>
+			{SKELETON_GROUPS.map((group) => (
+				<ListGroupSkeleton key={group.id} row={SKELETON_ROW} rows={group.rows} />
 			))}
-		</ListRows>
+		</div>
 	);
 }
 
-/**
- * An applicant's line, opening their application: their photo, their name, where they live and
- * their years of experience in grey, a mark when they went dormant, the salary they ask for (from
- * sm up), and the day they applied.
- *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   [Inactive]   20K–30K EGP/month   24 Oct
- */
+/** A stage that folds, with its applicants; nothing while no one is at it. */
+function StageGroup({
+	jobId,
+	stage,
+	rows,
+	open,
+	onOpen,
+}: {
+	jobId: JobId;
+	stage: Stage;
+	rows: ApplicantRow[];
+	open: boolean;
+	onOpen(open: boolean): void;
+}) {
+	const t = useTranslations("billing.stages");
+	const amount = useAmount();
+	if (rows.length === 0) return null;
+	return (
+		<Collapsible.Root open={open} onOpenChange={onOpen} render={<section />}>
+			<Collapsible.Trigger
+				nativeButton={false}
+				data-track="fold-applicant-stage"
+				className="group cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+				render={
+					<ListHeader
+						icon={<ProgressIcon part={STAGE_PARTS[stage]} />}
+						label={t(stage)}
+						detail={<StageCount count={amount(rows.length)} />}
+					/>
+				}
+			/>
+			<Collapsible.Panel>
+				<ListRows>
+					{rows.map((row) => (
+						<ApplicantItem key={row.id} jobId={jobId} row={row} />
+					))}
+				</ListRows>
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
+/** How many a stage holds, and its caret, turned once folded. */
+function StageCount({ count }: { count: string }) {
+	return (
+		<span className="flex items-center gap-1.5 tabular-nums">
+			{count}
+			<ChevronDown
+				aria-hidden
+				className="size-3 transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
+			/>
+		</span>
+	);
+}
+
+/** An applicant's line, opening their application. */
 function ApplicantItem({ jobId, row }: { jobId: JobId; row: ApplicantRow }) {
 	return (
 		<li>
@@ -165,11 +267,12 @@ function ApplicantItem({ jobId, row }: { jobId: JobId; row: ApplicantRow }) {
 				data-track="open-applicant"
 				className={rowVariants()}
 			>
+				<StateMark state={row.progress.state} />
 				<Avatar person={row.person} size={AVATAR_SIZE} />
 				<RowText name={<Name person={row.person} />}>
 					<Details row={row} />
 				</RowText>
-				<Dormant dormantAt={row.dormantAt} />
+				<StateWord state={row.progress.state} />
 				<Salary row={row} />
 				<RowDate at={row.createdAt} />
 			</Link>
@@ -196,12 +299,14 @@ function Name({ person }: { person: Person | null }) {
 
 /**
  * Where the applicant lives, then their years of experience when they gave them:
- *   Nasr City, Cairo, 6 years → "Nasr City, Cairo · 6 yrs";  no years → "Nasr City, Cairo"
+ *   Nasr City, Cairo, 6 years → "Nasr City, Cairo, 6 yrs";  no years → "Nasr City, Cairo"
  */
 function Details({ row }: { row: ApplicantRow }) {
-	const locale = toLocale(useLocale());
+	const t = useTranslations("applicants");
+	const place = locationLabel(row.location, toLocale(useLocale()));
 	const years = useYears(row.experienceYears);
-	return [locationLabel(row.location, locale), years].filter((part) => part !== null).join(" · ");
+	if (years === null) return place;
+	return t("details", { place, years });
 }
 
 /** Years of experience as the line says them: 6 → "6 yrs"; null when they never gave them. */
@@ -212,17 +317,27 @@ function useYears(years: number | null): string | null {
 	return t("years", { count: years, years: amount(years) });
 }
 
-/** That the assessment's reminders went unanswered, as a badge saying why on hover; else none. */
-function Dormant({ dormantAt }: { dormantAt: number | null }) {
-	const t = useTranslations("applicants.dormant");
-	if (dormantAt === null) return null;
+/**
+ * Where the applicant stands, as a mark. One who stopped says why: on hover, and to screen readers
+ * as part of their line, which keyboard focus reaches.
+ */
+function StateMark({ state }: { state: ApplicantState }) {
+	const t = useTranslations("applicants.why");
+	const status = STATE_STATUS[state];
+	if (status !== "stopped") return <StatusIcon status={status} />;
 	return (
-		<Tooltip content={t("why")}>
-			<span className="shrink-0 rounded-sm border border-hairline px-1.5 text-body-sm text-mute">
-				{t("label")}
+		<Tooltip content={t(state)}>
+			<span className="flex shrink-0">
+				<StatusIcon status={status} label={t(state)} />
 			</span>
 		</Tooltip>
 	);
+}
+
+/** Where the applicant stands, in a column of its own so the words line up. */
+function StateWord({ state }: { state: ApplicantState }) {
+	const t = useTranslations("applicants.states");
+	return <span className="w-24 shrink-0 truncate text-body-sm text-body">{t(state)}</span>;
 }
 
 /** The salary asked for, short, in its currency, a month: "20K–30K EGP/month"; from sm up only. */

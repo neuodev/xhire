@@ -1,7 +1,19 @@
 import { renderInEnglish } from "@test/intl";
 import { describe, expect, it } from "vitest";
 
-import { ChipLink, ListPaging } from "@/components/common/list";
+import { ChipLink, ListGroupSkeleton, ListPaging } from "@/components/common/list";
+
+describe("ListGroupSkeleton", () => {
+	it("draws a line per row, each of the parts asked for", () => {
+		const html = renderInEnglish(
+			<ListGroupSkeleton row={["status", "place", "state"]} rows={["one", "two"]} />,
+		);
+
+		expect(html.match(/<li/g)).toHaveLength(2);
+		expect(html).toContain("size-3.5");
+		expect(html).toContain("w-24");
+	});
+});
 
 describe("ChipLink", () => {
 	it("shows only its label, what it holds left to its tooltip and screen readers", () => {

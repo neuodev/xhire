@@ -1,45 +1,75 @@
 "use client";
 
 /**
- * The order a job's applicants are listed in, as the detail of their group row: the order in
- * words, in grey, opening a menu of the orders under "Ordering", the one shown checked. Picking one
- * lists them again in it, kept in the URL (?sort=).
+ * The order a job's applicants are listed in, at the end of the job's tabs: its name, in grey,
+ * opening a menu of the orders under "Ordering", the one shown checked. Picking one lists them
+ * in it at once (useOrder), kept in the URL (?sort=).
  *
- *   12 applicants   The newest first. ⌄
- *                   ┌ Ordering ──────────┐
- *                   │ Newest           ✓ │
- *                   │ Most experienced   │
- *                   │ Lowest salary      │
- *                   └────────────────────┘
+ *   Newest ⌄
+ *   ┌ Ordering ──────────┐
+ *   │ Newest           ✓ │
+ *   │ Most experienced   │
+ *   │ Lowest salary      │
+ *   └────────────────────┘
  */
 
 import { Menu } from "@base-ui/react/menu";
 import { type JobId, route } from "@xhire/common";
 import { APPLICANT_SORTS, type ApplicantSort } from "@xhire/db/schemas";
 import { Check, ChevronDown } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { z } from "zod";
 
 import { menuItem, menuList, menuPopup } from "@/components/common/select";
 
-/** The order's menu, for the applicants of `jobId` listed in `sort`. */
-export function OrderMenu({ jobId, sort }: { jobId: JobId; sort: ApplicantSort }) {
-	const t = useTranslations("applicants");
-	const router = useRouter();
+/** A value the menu picked, as one of APPLICANT_SORTS. */
+const SortSchema = z.enum(APPLICANT_SORTS);
 
-	/** Lists them again in the order picked, in place of this page in the history. */
+/**
+ * The order the applicants of `jobId` show in, from the page's `initial`, and `order` picking
+ * another. The list holds them all, so it sorts them itself: the address only records the order
+ * (replacing this page in the history), so a reload opens it, and nothing is fetched.
+ */
+export function useOrder(jobId: JobId, initial: ApplicantSort) {
+	const [sort, setSort] = useState(initial);
+
+	/** Lists them in `next`, and records it in the address. */
+	function order(next: ApplicantSort) {
+		setSort(next);
+		window.history.replaceState(
+			null,
+			"",
+			route("rApplicants", { id: jobId }, { query: { sort: next } }),
+		);
+	}
+
+	return { sort, order };
+}
+
+/** The order's menu, `sort` checked; `onOrder` is told the one picked. */
+export function OrderMenu({
+	sort,
+	onOrder,
+}: {
+	sort: ApplicantSort;
+	onOrder(sort: ApplicantSort): void;
+}) {
+	const t = useTranslations("applicants.ordering");
+
+	/** Passes on the order picked; the menu's values are all orders. */
 	function order(value: unknown) {
-		if (typeof value !== "string" || value === sort) return;
-		router.replace(route("rApplicants", { id: jobId }, { query: { sort: value } }));
+		const picked = SortSchema.safeParse(value);
+		if (picked.success) onOrder(picked.data);
 	}
 
 	return (
 		<Menu.Root>
 			<Menu.Trigger
 				data-track="sort-applicants"
-				className="-ms-1.5 flex h-6 max-w-full cursor-pointer items-center gap-1 rounded-pill px-1.5 text-body-sm text-mute transition-colors hover:bg-ghost-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-ghost-hover data-popup-open:text-ink"
+				className="flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-pill px-1.5 text-body-sm text-mute transition-colors hover:bg-ghost-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-ghost-hover data-popup-open:text-ink"
 			>
-				<span className="truncate">{t(`order.${sort}`)}</span>
+				{t(sort)}
 				<ChevronDown className="size-3 shrink-0" aria-hidden />
 			</Menu.Trigger>
 			<Menu.Portal>
@@ -47,7 +77,7 @@ export function OrderMenu({ jobId, sort }: { jobId: JobId; sort: ApplicantSort }
 					<Menu.Popup className={menuPopup}>
 						<Menu.RadioGroup value={sort} onValueChange={order} className={menuList}>
 							<Menu.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
-								{t("ordering.label")}
+								{t("label")}
 							</Menu.GroupLabel>
 							{APPLICANT_SORTS.map((each) => (
 								<Order key={each} sort={each} />

@@ -69,7 +69,7 @@ export function PostList({
 				))}
 			</ListBar>
 			<ListHeader
-				count={t("count", { count: shown.length, shown: amount(shown.length) })}
+				label={t("count", { count: shown.length, shown: amount(shown.length) })}
 				detail={t("order")}
 			/>
 			<Rows posts={shown} now={now} />

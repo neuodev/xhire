@@ -49,7 +49,7 @@ export function AssessmentList({ list, filters }: { list: CuratedList; filters: 
 				/>
 				<AssessmentNarrowing filters={filters} />
 			</ListBar>
-			<ListHeader count={counted(assessments.length)} detail={t("order")} />
+			<ListHeader label={counted(assessments.length)} detail={t("order")} />
 			<Rows assessments={assessments} />
 		</section>
 	);

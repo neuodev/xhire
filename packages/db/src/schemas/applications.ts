@@ -156,11 +156,47 @@ export const ApplicantSchema = z.strictObject({
 	...ApplicationSchema.omit({ cvId: true }).shape,
 	location: ChosenLocationSchema,
 	experienceYears: CandidateProfileSchema.shape.experienceYears,
-	/** When the assessment's reminders gave up on them; null while they are not dormant. */
-	dormantAt: AssessmentSubmissionSchema.shape.dormantAt,
 });
 
 export type Applicant = z.infer<typeof ApplicantSchema>;
+
+/** Orders two applicants: negative when `a` comes first. */
+type ApplicantOrder = (a: Applicant, b: Applicant) => number;
+
+/** The latest application first, then by id: where every order ends. */
+function latestFirst(a: Applicant, b: Applicant): number {
+	if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+	if (a.id === b.id) return 0;
+	return a.id < b.id ? -1 : 1;
+}
+
+/** The most experienced first, those who gave no years last: 5 yrs, 2 yrs, none. */
+function mostExperienced(a: Applicant, b: Applicant): number {
+	if (a.experienceYears === b.experienceYears) return 0;
+	if (a.experienceYears === null) return 1;
+	if (b.experienceYears === null) return -1;
+	return b.experienceYears - a.experienceYears;
+}
+
+/** Each sort's order, as pageForJob's APPLICANT_KEYS reads it in SQL (models/applications.ts). */
+const APPLICANT_ORDERS: Record<ApplicantSort, ApplicantOrder> = {
+	newest: latestFirst,
+	experience: (a, b) => mostExperienced(a, b) || latestFirst(a, b),
+	salary: (a, b) => a.salaryMin - b.salaryMin || a.salaryMax - b.salaryMax || latestFirst(a, b),
+};
+
+/**
+ * The applicants in a sort, ties to the latest application. With A (5 years, asks 20,000), B
+ * (2 years, 12,000) and C (no years, 30,000):
+ *   experience  A, B, C (no years last)
+ *   salary      B, A, C (lowest minimum, then lowest maximum)
+ */
+export function sortApplicants<T extends Applicant>(
+	applicants: readonly T[],
+	sort: ApplicantSort,
+): T[] {
+	return [...applicants].sort(APPLICANT_ORDERS[sort]);
+}
 
 /** An applicant's page: the row, contacts, links, skills (strongest first) and the CV sent. */
 export const ApplicantDetailsSchema = z.strictObject({

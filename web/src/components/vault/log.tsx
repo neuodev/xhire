@@ -66,7 +66,7 @@ export function AccessLog({
 				))}
 				<ActionFilter filter={filter} />
 			</ListBar>
-			<ListHeader count={t("log.page", { page })} detail={retention} />
+			<ListHeader label={t("log.page", { page })} detail={retention} />
 			<Accesses log={log} />
 			<Paging filter={filter} page={page} more={log.more} />
 		</section>
