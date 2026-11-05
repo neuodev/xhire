@@ -35,7 +35,7 @@ export default async function OpeningsPage({
 	const first = await listOpenings({ from: null, filters: toFilters(chosen) });
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
 			<Openings initial={first} chosen={chosen} />
 		</div>

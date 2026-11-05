@@ -23,7 +23,7 @@ export default async function BlogTokensPage() {
 	const team = await readTeam(makersOf(tokens));
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
 			>

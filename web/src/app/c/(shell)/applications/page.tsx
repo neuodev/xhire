@@ -22,7 +22,7 @@ export default async function ApplicationsPage() {
 	const t = await getTranslations("applications");
 	if (candidate === null)
 		return (
-			<div className="flex min-h-full flex-col">
+			<div className="flex min-h-full shrink-0 flex-col">
 				<Navbar crumbs={[{ label: t("title") }]} />
 				<SignUpPrompt title={t("title")} intro={t("signUp")} page="cApplications" />
 			</div>

@@ -39,7 +39,7 @@ export default async function ApplicantsPage({
 	const link = job.status === "open" ? jobLink(job.code) : null;
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar
 				crumbs={[
 					{ label: t("sidebar.jobs"), href: route("rJobs") },
