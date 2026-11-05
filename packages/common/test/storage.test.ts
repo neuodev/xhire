@@ -126,6 +126,7 @@ describe("storage", () => {
 		expect(video.final(folder)).toBe(`${folder}/final.mp4`);
 		expect(video.timeline(folder)).toBe(`${folder}/video/timeline.json`);
 		expect(video.audio(folder)).toBe(`${folder}/video/audio.m4a`);
+		expect(video.slate(folder)).toBe(`${folder}/video/slate.svg`);
 		expect(video.segment({ folder, index: 7 })).toBe(`${folder}/video/segment-0007.mp4`);
 	});
 

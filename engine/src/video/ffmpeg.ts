@@ -5,9 +5,13 @@
  */
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
+import { safe } from "@xhire/common";
+import { z } from "zod";
 
-import { FPS } from "@/video/timeline";
+import { HEIGHT, LOGO, LOGO_WIDTH, MUTED_ICON, WIDTH } from "@/video/marks";
+import { FPS, type Span } from "@/video/timeline";
 
 /** Runs a program, resolving with what it printed once it exits. */
 const execFileAsync = promisify(execFile);
@@ -18,11 +22,23 @@ const execFileAsync = promisify(execFile);
  */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
-/** The final video's width, in pixels. */
-const WIDTH = 1280;
+/** ffprobe refusing a file exits with a number; ENOENT and an abort have a string code. */
+const RefusalSchema = z.object({ code: z.number() });
 
-/** The final video's height, in pixels. */
-const HEIGHT = 720;
+/** How quiet counts as silence, in dB. Mixed with the interviewer's voice, so both must be quiet. */
+const SILENCE_DB = -40;
+
+/** How long a silence must last to show the muted mic, in seconds: past a pause in speech. */
+const MIN_SILENCE_SECONDS = 5;
+
+/** A silence as ffmpeg prints it. */
+const SILENCE = /silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/gu;
+
+/** How far the logo sits from the picture's top left corner, in pixels. */
+const MARGIN = 20;
+
+/** The gap between the logo and the muted mic, in pixels. */
+const MARK_GAP = 12;
 
 /** How much the picture may lose: x264's constant rate factor, where 0 is lossless and 51 the worst. */
 const QUALITY = 26;
@@ -93,17 +109,24 @@ async function ffmpeg(args: string[], signal: AbortSignal): Promise<void> {
 	await execFileAsync("nice", ["ffmpeg", "-v", "error", "-y", ...args], { signal });
 }
 
-/** When each packet of a one-track file was written, in seconds into it, in order. */
+/**
+ * When each packet of a one-track file was written, in seconds into it, in order; none for a file
+ * ffprobe refuses. Any other failure is thrown.
+ */
 export async function readPacketTimes(file: string, signal: AbortSignal): Promise<number[]> {
-	const probed = await execFileAsync(
-		"ffprobe",
-		["-v", "error", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file],
-		{ signal, maxBuffer: MAX_OUTPUT_BYTES },
+	const probed = await safe(
+		execFileAsync(
+			"ffprobe",
+			["-v", "error", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file],
+			{ signal, maxBuffer: MAX_OUTPUT_BYTES },
+		),
 	);
+	if (probed.errored() && RefusalSchema.safeParse(probed.error()).success) return [];
 
 	/** One time a line; a packet ffprobe gives no time for prints N/A, and is left out. */
-	return probed.stdout
-		.split("\n")
+	return probed
+		.unwrap()
+		.stdout.split("\n")
 		.filter((line) => line !== "")
 		.map(Number)
 		.filter(Number.isFinite)
@@ -111,33 +134,81 @@ export async function readPacketTimes(file: string, signal: AbortSignal): Promis
 }
 
 /**
- * Encodes exactly `frames` frames of the camera, `from` seconds into it:
- *   168 frames ÷ 24 = 7 s read from the camera
+ * Where a file is silent, in seconds into it; none for a file ffmpeg refuses. A silence running to the
+ * file's end has no end printed, and is left out:
+ *   silence_start: 19.1 … silence_end: 28.6 → { from: 19.1, to: 28.6 }
+ */
+export async function readSilences(file: string, signal: AbortSignal): Promise<Span[]> {
+	const probed = await safe(
+		execFileAsync(
+			"ffmpeg",
+			[
+				"-i",
+				file,
+				"-af",
+				`silencedetect=n=${SILENCE_DB}dB:d=${MIN_SILENCE_SECONDS}`,
+				"-f",
+				"null",
+				"-",
+			],
+			{ signal, maxBuffer: MAX_OUTPUT_BYTES },
+		),
+	);
+	if (probed.errored() && RefusalSchema.safeParse(probed.error()).success) return [];
+	return [...probed.unwrap().stderr.matchAll(SILENCE)].map(([, from, to]) => ({
+		from: Number(from),
+		to: Number(to),
+	}));
+}
+
+/**
+ * Encodes exactly `frames` frames of the picture, the logo in its top left corner and the muted mic
+ * beside it wherever it is muted. The marks load inside the filters, not as inputs of their own, so
+ * every frame has them: a camera changing size rebuilds the filters, and an input would lag behind:
+ *   { file: "camera.webm", from: 22 }, 168 frames → 168 ÷ 24 = 7 s of the camera from 22 s
+ *   { file: "slate.svg", from: null }             → the still, for as many frames
  */
 export async function encodeSegment({
-	input,
-	from,
+	picture,
+	muted,
+	folder,
 	frames,
 	output,
 	signal,
 }: {
-	input: string;
-	from: number;
+	picture: { file: string; from: number | null };
+	muted: readonly Span[];
+	/** Where the marks' images are written. */
+	folder: string;
 	frames: number;
 	output: string;
 	signal: AbortSignal;
 }): Promise<void> {
-	const seconds = frames / FPS;
+	const input =
+		picture.from === null
+			? ["-loop", "1", "-i", picture.file]
+			: ["-ss", String(picture.from), "-t", String(frames / FPS), "-i", picture.file];
+	const logo = join(folder, "logo.svg");
+	const icon = join(folder, "muted.svg");
+	await Promise.all([writeFile(logo, LOGO), writeFile(icon, MUTED_ICON)]);
+
+	/** Picture, then logo, then the muted mic, shown only where it is muted. */
+	const enable = [0, ...muted.map((span) => `between(t,${span.from},${span.to})`)].join("+");
+	const filter = [
+		`movie=${logo}[logo]`,
+		`movie=${icon}[icon]`,
+		`[0:v]${FIT}[base]`,
+		`[base][logo]overlay=${MARGIN}:${MARGIN}[branded]`,
+		`[branded][icon]overlay=${MARGIN + LOGO_WIDTH + MARK_GAP}:${MARGIN}:enable='${enable}'[out]`,
+	].join(";");
+
 	await ffmpeg(
 		[
-			"-ss",
-			String(from),
-			"-t",
-			String(seconds),
-			"-i",
-			input,
-			"-vf",
-			FIT,
+			...input,
+			"-filter_complex",
+			filter,
+			"-map",
+			"[out]",
 			"-frames:v",
 			String(frames),
 			...ENCODER,

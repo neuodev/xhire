@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildTimeline, FPS, type Probed, parseRecording } from "@/video/timeline";
+import { buildTimeline, FPS, type Probed, parseRecording, type Span } from "@/video/timeline";
 
 /** 2026-10-17 15:30:12.345 UTC, as Egress names a file started then. */
 const START = Date.UTC(2026, 9, 17, 15, 30, 12, 345);
@@ -28,9 +28,19 @@ function buildPackets({ from, to }: { from: number; to: number }): number[] {
 /** A recording of `track` under `key`, `start` ms after START. */
 function buildRecording(
 	track: Probed["track"],
-	{ key, start = 0, times }: { key: string; start?: number; times: number[] },
+	{
+		key,
+		start = 0,
+		times,
+		silences = [],
+	}: { key: string; start?: number; times: number[]; silences?: Span[] },
 ): Probed {
-	return { key, track, start: START + start, packets: times };
+	return { key, track, start: START + start, packets: times, silences };
+}
+
+/** The timeline's cuts, leaving out where the mic is muted, which has its own test. */
+function buildCuts(recordings: readonly Probed[]) {
+	return buildTimeline(recordings).map(({ muted: _, ...cut }) => cut);
 }
 
 describe("parseRecording", () => {
@@ -59,7 +69,7 @@ describe("parseRecording", () => {
 
 describe("buildTimeline", () => {
 	it("cuts both files at the same moment, for a call whose camera starts 16 ms later", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 60 }) }),
 			buildRecording("camera", {
 				key: CAMERA,
@@ -75,7 +85,7 @@ describe("buildTimeline", () => {
 	});
 
 	it("counts a file from its first packet, as ffmpeg does", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 10 }) }),
 			buildRecording("camera", { key: CAMERA, times: buildPackets({ from: 0.5, to: 10 }) }),
 		]);
@@ -86,8 +96,8 @@ describe("buildTimeline", () => {
 		]);
 	});
 
-	it("places the parts around a camera-off pause side by side", () => {
-		const timeline = buildTimeline([
+	it("shows the photo through a camera-off pause", () => {
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 60 }) }),
 			buildRecording("camera", {
 				key: CAMERA,
@@ -97,12 +107,13 @@ describe("buildTimeline", () => {
 
 		expect(timeline).toEqual([
 			{ camera: { key: CAMERA, from: 0 }, audio: { key: AUDIO, from: 0 }, frames: 480 },
+			{ camera: null, audio: { key: AUDIO, from: 20 }, frames: 48 },
 			{ camera: { key: CAMERA, from: 22 }, audio: { key: AUDIO, from: 22 }, frames: 912 },
 		]);
 	});
 
 	it("keeps a part through a stall of up to a second", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 10 }) }),
 			buildRecording("camera", {
 				key: CAMERA,
@@ -114,7 +125,7 @@ describe("buildTimeline", () => {
 	});
 
 	it("places two calls side by side, however long the candidate was away", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", {
 				key: LATER_AUDIO,
 				start: THREE_DAYS_MS,
@@ -136,7 +147,7 @@ describe("buildTimeline", () => {
 	});
 
 	it("lets the later file take over where two overlap, on either track", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 60 }) }),
 			buildRecording("audio", {
 				key: LATER_AUDIO,
@@ -162,8 +173,8 @@ describe("buildTimeline", () => {
 		]);
 	});
 
-	it("leaves out what has no sound, and what has no picture", () => {
-		const timeline = buildTimeline([
+	it("leaves out what has no sound, and shows the photo for what has no picture", () => {
+		const timeline = buildCuts([
 			buildRecording("audio", {
 				key: AUDIO,
 				start: 10_000,
@@ -184,11 +195,33 @@ describe("buildTimeline", () => {
 
 		expect(timeline).toEqual([
 			{ camera: { key: CAMERA, from: 10 }, audio: { key: AUDIO, from: 0 }, frames: 120 },
+			{ camera: null, audio: { key: AUDIO, from: 5 }, frames: 120 },
+			{ camera: null, audio: { key: LATER_AUDIO, from: 0 }, frames: 360 },
+		]);
+	});
+
+	it("marks the silences within each segment, in seconds into it", () => {
+		const timeline = buildTimeline([
+			buildRecording("audio", {
+				key: AUDIO,
+				times: buildPackets({ from: 0, to: 60 }),
+				silences: [{ from: 10, to: 15 }],
+			}),
+			buildRecording("camera", {
+				key: CAMERA,
+				times: [...buildPackets({ from: 0, to: 12 }), ...buildPackets({ from: 14, to: 60 })],
+			}),
+		]);
+
+		expect(timeline.map((segment) => segment.muted)).toEqual([
+			[{ from: 10, to: 12 }],
+			[{ from: 0, to: 2 }],
+			[{ from: 0, to: 1 }],
 		]);
 	});
 
 	it("splits a long part into segments that add up to it", () => {
-		const timeline = buildTimeline([
+		const timeline = buildCuts([
 			buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 650 }) }),
 			buildRecording("camera", { key: CAMERA, times: buildPackets({ from: 0, to: 650 }) }),
 		]);
@@ -204,10 +237,6 @@ describe("buildTimeline", () => {
 	it.each([
 		["no recordings", []],
 		["a recording with no packets", [buildRecording("audio", { key: AUDIO, times: [] })]],
-		[
-			"audio with no camera",
-			[buildRecording("audio", { key: AUDIO, times: buildPackets({ from: 0, to: 10 }) })],
-		],
 		[
 			"a camera with no audio",
 			[buildRecording("camera", { key: CAMERA, times: buildPackets({ from: 0, to: 10 }) })],

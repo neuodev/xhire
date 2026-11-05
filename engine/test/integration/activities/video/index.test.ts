@@ -6,19 +6,11 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
-import { application, memoryDb } from "@test/db";
-import {
-	type ApplicationId,
-	type InterviewId,
-	InterviewIdSchema,
-	type InterviewKind,
-	safe,
-	storage,
-} from "@xhire/common";
-import { models } from "@xhire/db/node";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApplicationIdSchema, safe, storage } from "@xhire/common";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { composeVideo, planVideo, renderAudio, renderSegment } from "@/activities/video";
+import { buildSlate } from "@/video/marks";
 import { FPS, TimelineSchema } from "@/video/timeline";
 
 const execFileAsync = promisify(execFile);
@@ -26,17 +18,19 @@ const execFileAsync = promisify(execFile);
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, bytes, text, stubEnv } = await localBucket("xhire");
 
-/** The interview the clips are of. */
-const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+/** The folder of the interview the clips are of. */
+const folder = storage.applications.interviews.screening.calls.folder(
+	ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90"),
+);
 
-/** An interview with no recordings. */
-const SILENT_INTERVIEW = InterviewIdSchema.parse("9f9f5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
-
-/** An interview we do not hold. */
-const MISSING_INTERVIEW = InterviewIdSchema.parse("00000000-0000-4000-8000-000000000000");
+/** A folder with no recordings. */
+const SILENT_FOLDER = "f/silent";
 
 /** A folder no timeline was stored in. */
 const EMPTY_FOLDER = "f/none";
+
+/** A folder whose timeline names files it does not hold. */
+const MISSING_FOLDER = "f/missing";
 
 /** How long the clips run, in seconds. */
 const CLIP_SECONDS = 10;
@@ -46,24 +40,6 @@ const PAUSE = { from: 4, to: 6 };
 
 /** A folder for the clips, and what the test reads back. */
 let scratch: string;
-
-/** The folder of the interview the clips are of. */
-let folder: string;
-
-/** Invites the application's candidate to an interview of this kind, and gives the application. */
-async function inviteInterview(id: InterviewId, kind: InterviewKind): Promise<ApplicationId> {
-	const applicationId = await application({ linkedin: null });
-	await models.interviews.invite({
-		id,
-		applicationId,
-		kind,
-		plan: storage.plans.plan(applicationId, id),
-		invitedAt: 0,
-		expiresAt: 1,
-		sections: [],
-	});
-	return applicationId;
-}
 
 /** Makes a clip with ffmpeg, and stores it under `key`. */
 async function storeClip(key: string, args: string[]): Promise<void> {
@@ -99,11 +75,7 @@ function runActivity<A extends unknown[], R>(
 
 beforeAll(async () => {
 	stubEnv();
-	memoryDb();
 	scratch = await mkdtemp(join(tmpdir(), "video-test-"));
-	folder = storage.applications.interviews.screening.calls.folder(
-		await inviteInterview(INTERVIEW, "screening"),
-	);
 
 	/** 10 s of voices, and 10 s of camera that is off from 4 s to 6 s, starting 16 ms later. */
 	await storeClip(`${folder}/audio-20261017153012345.ogg`, [
@@ -131,9 +103,21 @@ beforeAll(async () => {
 		"8",
 	]);
 
+	put(
+		storage.applications.interviews.video.slate(folder),
+		new TextEncoder().encode(buildSlate({ name: "Galal", photo: null })),
+	);
+
 	/** What the folder also holds: a recording of a died Egress, and the agent's files. */
 	put(`${folder}/camera-TR_VCdied-20261017153100000.webm`, new TextEncoder().encode("not a video"));
+	put(`${folder}/audio-20261017153100000.ogg`, new TextEncoder().encode("not a video"));
 	put(`${folder}/transcript-RM_9kFi.json`, new TextEncoder().encode("{}"));
+});
+
+/** Puts back what a test took away, as PATH, leaving the bucket's settings. */
+afterEach(() => {
+	vi.unstubAllEnvs();
+	stubEnv();
 });
 
 afterAll(async () => {
@@ -142,12 +126,12 @@ afterAll(async () => {
 });
 
 describe("the final video", () => {
-	it("keeps the two parts around the camera-off pause, side by side and in sync", async () => {
-		const plan = await runActivity(planVideo, INTERVIEW);
+	it("shows the photo through the camera-off pause, all of it in sync", async () => {
+		const segments = await runActivity(planVideo, folder);
 
-		expect(plan).toEqual({ folder, segments: 2 });
+		expect(segments).toBe(3);
 
-		for (let index = 0; index < plan.segments; index++)
+		for (let index = 0; index < segments; index++)
 			await runActivity(renderSegment, { folder, index });
 		await runActivity(renderAudio, folder);
 		await runActivity(composeVideo, folder);
@@ -158,8 +142,8 @@ describe("the final video", () => {
 		const timeline = TimelineSchema.parse(JSON.parse(stored));
 		const frames = timeline.reduce((sum, segment) => sum + segment.frames, 0);
 
-		/** The camera's 8 s, 4 s on each side of the pause, on a frame or two either way. */
-		expect(frames / FPS).toBeCloseTo(CLIP_SECONDS - (PAUSE.to - PAUSE.from), 0);
+		/** All 10 s of the audio, the pause included, on a frame or two either way. */
+		expect(frames / FPS).toBeCloseTo(CLIP_SECONDS, 0);
 
 		const video = await probeObject(final, [
 			"-select_streams",
@@ -180,45 +164,61 @@ describe("the final video", () => {
 	});
 
 	it("gives the same keys again when retried, overwriting them", async () => {
-		const plan = await runActivity(planVideo, INTERVIEW);
+		const segments = await runActivity(planVideo, folder);
 
 		await runActivity(renderSegment, { folder, index: 0 });
 
-		expect(plan.segments).toBe(2);
+		expect(segments).toBe(3);
 		expect(
 			bytes(storage.applications.interviews.video.segment({ folder, index: 0 })),
 		).not.toBeNull();
 	});
 
-	it("plans no segments for an interview with no recordings", async () => {
-		const applicationId = await inviteInterview(SILENT_INTERVIEW, "technical");
-
-		expect(await runActivity(planVideo, SILENT_INTERVIEW)).toEqual({
-			folder: storage.applications.interviews.technical.calls.folder(applicationId),
-			segments: 0,
-		});
+	it("plans no segments for a folder with no recordings", async () => {
+		expect(await runActivity(planVideo, SILENT_FOLDER)).toBe(0);
 	});
 
-	it("fails without retry for an interview we do not hold", async () => {
-		const planned = await safe(runActivity(planVideo, MISSING_INTERVIEW));
+	it("fails so it is tried again when ffprobe fails for another reason than the file", async () => {
+		vi.stubEnv("PATH", "");
 
-		expect(planned.errored()).toBe(true);
-		expect(planned.error()).toMatchObject({ type: "InterviewNotFound", nonRetryable: true });
+		const planned = await safe(runActivity(planVideo, folder));
+
+		expect(planned.error()?.message).toContain("ENOENT");
 	});
 
 	it.each([
 		["a segment", () => runActivity(renderSegment, { folder: EMPTY_FOLDER, index: 0 })],
 		["the audio", () => runActivity(renderAudio, EMPTY_FOLDER)],
 		["the final video", () => runActivity(composeVideo, EMPTY_FOLDER)],
-	])("fails for %s with no timeline", async (_, render) => {
+	])("fails without retry for %s with no timeline", async (_, render) => {
 		const rendered = await safe(render());
 
-		expect(rendered.errored()).toBe(true);
+		expect(rendered.error()).toMatchObject({ type: "VideoFileMissing", nonRetryable: true });
+	});
+
+	it("fails without retry for a file the timeline names and the bucket does not hold", async () => {
+		put(
+			storage.applications.interviews.video.timeline(MISSING_FOLDER),
+			new TextEncoder().encode(
+				JSON.stringify([
+					{
+						camera: { key: `${MISSING_FOLDER}/camera.webm`, from: 0 },
+						audio: { key: `${MISSING_FOLDER}/audio.ogg`, from: 0 },
+						muted: [],
+						frames: 1,
+					},
+				]),
+			),
+		);
+
+		const rendered = await safe(runActivity(renderSegment, { folder: MISSING_FOLDER, index: 0 }));
+
+		expect(rendered.error()).toMatchObject({ type: "VideoFileMissing", nonRetryable: true });
 	});
 
 	it("fails for a segment the timeline does not have", async () => {
 		const rendered = await safe(runActivity(renderSegment, { folder, index: 99 }));
 
-		expect(rendered.errored()).toBe(true);
+		expect(rendered.error()).toMatchObject({ type: "VideoSegmentMissing", nonRetryable: true });
 	});
 });
