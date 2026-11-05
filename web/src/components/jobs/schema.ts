@@ -20,6 +20,15 @@ export const DRAFT_TABS = ["job", "assessment", "question"] as const;
 /** One of a draft's tabs. */
 export type DraftTab = (typeof DRAFT_TABS)[number];
 
+/** A published job's tabs on its own page: the job, its assessment, and its technical question. */
+export const PUBLISHED_TABS = ["overview", "assessment", "question"] as const;
+
+/** ?tab= as one of a published job's tabs; anything else opens the first. */
+export const PublishedTabSchema = z.enum(PUBLISHED_TABS).catch("overview");
+
+/** A published job's tab on its own page; its applicants have a page of their own. */
+export type PublishedTab = z.infer<typeof PublishedTabSchema>;
+
 /**
  * The job form's values: what the recruiter edits and what Save sends. Text fields are
  * strings, empty while undecided; the server stores empty as null.

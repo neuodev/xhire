@@ -9,7 +9,8 @@ const PROPERTIES = ["location", "experience", "salary", "applied"] as const;
 
 /**
  * An applicant's page while it loads, drawn as the page is (page.tsx): the navbar with its crumbs
- * (Jobs, then the job and the applicant, not known yet), the photo and name, and the rail's cards
+ * (Jobs, the job, Applicants, then the applicant; the job and the applicant not known yet), the
+ * photo and name, and the rail's cards
  * as applicants/profile.tsx lays them out: "Properties"; how to reach them; their CV (their GitHub,
  * LinkedIn and portfolio, each shown only when they gave it, are left out); their skills, as
  * chips. Screen readers hear that it is loading.
@@ -23,7 +24,14 @@ export default function Loading() {
 	];
 	return (
 		<>
-			<NavbarSkeleton crumbs={[{ label: t("sidebar.jobs") }, null, null]} />
+			<NavbarSkeleton
+				crumbs={[
+					{ label: t("sidebar.jobs") },
+					null,
+					{ label: t("applicants.tabs.applicants") },
+					null,
+				]}
+			/>
 			<Document
 				properties={
 					<PropertiesSkeleton

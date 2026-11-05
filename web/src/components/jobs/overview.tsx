@@ -9,7 +9,6 @@ import {
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { DockedJob } from "@/components/agent/dock";
-import { type JobTab, JobTabs } from "@/components/applicants/tabs";
 import { AssessmentDocument } from "@/components/assessments/document";
 import {
 	Document,
@@ -21,32 +20,34 @@ import {
 } from "@/components/common/document";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
+import { PublishedTabs } from "@/components/jobs/tabs";
 import { Navbar } from "@/components/navbar";
 import { QuestionDocument } from "@/components/questions/document";
 import type { Solution } from "@/components/questions/languages";
 import { toLocale } from "@/i18n/config";
 import type { QuestionView } from "@/server/questions/view";
 
-/** A published job's technical question, and its solution in the language last picked. */
-type Asked = { question: QuestionView | null; language: string; solution?: Solution | null };
-
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it, and so are its assessment and technical question, on tabs of their own.
- * Its tabs lead to its applicants, and an open one can be closed, by hand or by the agent, which
- * it names the job to.
+ * candidates can see it, and so are its assessment and technical question, on tabs of their own,
+ * all on the page so they switch in place. The question's solution shows in `language`, the one
+ * last picked. Its tabs lead to its applicants, and an open one can be closed, by hand or by the
+ * agent, which it names the job to.
  */
 export async function Overview({
 	job,
 	applicants,
 	assessment,
-	tab,
-	...asked
-}: Asked & {
+	question,
+	language,
+	solution,
+}: {
 	job: JobDetails;
 	applicants: number;
-	assessment: Assessment | null;
-	tab: Exclude<JobTab, "applicants">;
+	assessment: Assessment;
+	question: QuestionView;
+	language: string;
+	solution: Solution | null;
 }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
@@ -56,36 +57,20 @@ export async function Overview({
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
 				<Close job={job} />
 			</Navbar>
-			<JobTabs
+			<PublishedTabs
 				jobId={job.id}
 				count={applicants}
-				current={tab}
-				assessment={assessment !== null}
-				question={asked.question !== null}
+				panels={{
+					overview: <JobView job={job} />,
+					assessment: <AssessmentDocument assessment={assessment} />,
+					question: (
+						<QuestionDocument question={question} language={language} solution={solution} />
+					),
+				}}
 			/>
-			<TabPanel job={job} assessment={assessment} asked={asked} tab={tab} />
 			<DockedJob jobId={job.id} />
 		</>
 	);
-}
-
-/** The tab shown: the assessment or the question, when the job has it, or the job. */
-function TabPanel({
-	job,
-	assessment,
-	asked: { question, language, solution },
-	tab,
-}: {
-	job: JobDetails;
-	assessment: Assessment | null;
-	asked: Asked;
-	tab: JobTab;
-}) {
-	if (tab === "assessment" && assessment !== null)
-		return <AssessmentDocument assessment={assessment} />;
-	if (tab === "question" && question !== null)
-		return <QuestionDocument question={question} language={language} solution={solution} />;
-	return <JobView job={job} />;
 }
 
 /** The button that closes the job, shown only while it is open. */

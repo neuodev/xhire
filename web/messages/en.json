@@ -287,12 +287,6 @@
 			"label": "Search by name",
 			"placeholder": "Ahmed Ali"
 		},
-		"count": "{count, plural, one {{shown} applicant} other {{shown} applicants}}",
-		"order": {
-			"newest": "The newest first.",
-			"experience": "The most experienced first.",
-			"salary": "The lowest salary first."
-		},
 		"salary": "{amount} EGP/month",
 		"years": "{count, plural, one {{years} yr} other {{years} yrs}}",
 		"fields": {
@@ -313,9 +307,28 @@
 			"closed": "No one applied before the job closed."
 		},
 		"unnamed": "No name",
-		"dormant": {
-			"label": "Inactive",
-			"why": "No reply to the assessment's reminders."
+		"details": "{place}, {years}",
+		"states": {
+			"reading": "Analysing",
+			"analyzed": "Analysed",
+			"flagged": "Empty account",
+			"inviting": "Inviting",
+			"uninvited": "Not invited",
+			"invited": "Invited",
+			"started": "Started",
+			"completed": "Completed",
+			"expired": "Expired",
+			"assigned": "Assigned",
+			"opened": "Opened",
+			"submitted": "Submitted",
+			"evaluated": "Evaluated",
+			"dormant": "Inactive"
+		},
+		"why": {
+			"flagged": "Their GitHub or LinkedIn is empty.",
+			"uninvited": "No interview plan could be written.",
+			"expired": "The invitation ran out.",
+			"dormant": "No reply to the assessment's reminders."
 		},
 		"loading": "Loading applicants",
 		"loadingOne": "Loading the applicant",
