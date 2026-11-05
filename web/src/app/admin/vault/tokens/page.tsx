@@ -41,7 +41,7 @@ export default async function VaultTokensPage({
 	const { tokens, people } = await readTokens();
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("tokens.title") }]}
 			>

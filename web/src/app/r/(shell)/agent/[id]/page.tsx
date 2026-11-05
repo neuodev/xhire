@@ -24,7 +24,7 @@ export default async function AgentSessionPage({ params }: { params: Promise<{ i
 	const initial = await readAgent(session.id, 0);
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar
 				crumbs={[
 					{ label: t("title"), href: route("rAgent") },

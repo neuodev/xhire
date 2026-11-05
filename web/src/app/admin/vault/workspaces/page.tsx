@@ -18,7 +18,7 @@ export default async function VaultWorkspacesPage() {
 	const { workspaces, people } = await readWorkspaces();
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar
 				crumbs={[
 					{ label: t("title"), href: route("adminVault") },

@@ -35,7 +35,7 @@ export default async function AdminPage({
 	const list = await listCompanies({ query: search.query, from: FIRST_COMPANY });
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
 				<ListSummary count={t("count", { count: list.total })} detail={t("order")} />
 				<ListSearch

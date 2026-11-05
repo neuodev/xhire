@@ -82,25 +82,37 @@ function ChipCount({ count }: { count: string | undefined }) {
 }
 
 /**
- * The list's group row, which stays under the navbar as the list scrolls: what it holds (how many,
- * or the group's name), then more on them, in grey. Drawn as Linear's group header (DESIGN.md §2,
- * §7): 36px, filled with "group", a shade lighter at its start fading in (GROUP), its label 13px in
- * weight 500.
+ * Where a group row sticks as the list scrolls: under the 44px navbar (top-11), or under it and a
+ * 48px toolbar pinned beneath it, as a job's tabs are: 44 + 48 = 92px (top-23).
+ */
+const STICKS = { navbar: "top-11", toolbar: "top-23" };
+
+/**
+ * The list's group row, which stays under the navbar (or the toolbar under it, `below`) as the
+ * list scrolls: what it holds (how many, or the group's name), then more on them, in grey. Drawn
+ * as Linear's group header (DESIGN.md §2, §7): 36px, filled with "group", a shade lighter at its
+ * start fading in (GROUP), its label 13px in weight 500.
  *   <ListHeader label="12 posts" detail="The last changed first." />
- *   <ListHeader icon={<ProgressIcon part="half" />} label="Screening" detail="3" />
+ *   <ListHeader icon={<ProgressIcon part="half" />} label="Screening" detail="3" below="toolbar" />
  * `icon` marks it, and the rest goes on the row, to make it a trigger (applicants/list.tsx).
  */
 export function ListHeader({
 	icon,
 	label,
 	detail,
+	below = "navbar",
 	className,
 	...props
-}: { icon?: ReactNode; label: string; detail: ReactNode } & ComponentProps<"div">) {
+}: {
+	icon?: ReactNode;
+	label: string;
+	detail: ReactNode;
+	below?: keyof typeof STICKS;
+} & ComponentProps<"div">) {
 	return (
 		<div
 			{...props}
-			className={cx("sticky top-11 z-5 flex h-9 items-center gap-3 px-6", GROUP, className)}
+			className={cx("sticky z-5 flex h-9 items-center gap-3 px-6", STICKS[below], GROUP, className)}
 		>
 			{icon}
 			<span className="shrink-0 text-ui-label text-ink">{label}</span>

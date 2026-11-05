@@ -29,7 +29,7 @@ export default async function AdminBlogPage({
 	const status = statusOf((await searchParams).status);
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
 				<NewPost />
 			</Navbar>

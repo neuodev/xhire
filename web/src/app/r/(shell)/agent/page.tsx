@@ -17,7 +17,7 @@ export default async function AgentPage() {
 	const first = await agentSessions(null);
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]} />
 			<NewSession sessionId={newSessionId()} welcome={<Welcome first={first} />} />
 		</div>
