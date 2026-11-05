@@ -85,7 +85,7 @@ export function selectFullStateColumns() {
 		sql<number>`exists(
 			select 1 from interview_evaluations
 			join interviews on interviews.id = interview_evaluations.interview_id
-			where interview_evaluations.application_id = applications.id
+			where interviews.application_id = applications.id
 				and interviews.kind = 'screening'
 				and json_extract(interview_evaluations.report, '$.skipped') is null
 		)`.as("screeningEvaluated"),

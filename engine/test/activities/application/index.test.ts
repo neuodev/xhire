@@ -104,7 +104,7 @@ describe("readApplicationDbState", () => {
 			talkedMs: 1,
 			transcripts: { read: 1, lost: 0 },
 		} as const;
-		const evaluation = { interviewId, applicationId, version: 1, createdAt: 2 };
+		const evaluation = { interviewId, version: 1, createdAt: 2 };
 
 		await models.interviews.saveEvaluation({
 			...evaluation,

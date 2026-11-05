@@ -948,7 +948,6 @@ const SUMMARY = {
 function evaluationOf(interview: NewInterview): InterviewEvaluation {
 	return {
 		interviewId: interview.id,
-		applicationId: interview.applicationId,
 		version: 1,
 		report: {
 			skipped: null,

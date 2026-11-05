@@ -368,10 +368,8 @@ export type InterviewReport = z.infer<typeof InterviewReportSchema>;
 
 /** What evaluating an interview found (the interview_evaluations table). */
 export const InterviewEvaluationSchema = z.strictObject({
-	/** The interview. */
+	/** The interview, which says the application. */
 	interviewId: InterviewIdSchema,
-	/** The application it belongs to. */
-	applicationId: ApplicationIdSchema,
 	/** The version of the evaluation that wrote the report. */
 	version: z.int().positive(),
 	/** What it found. */

@@ -612,18 +612,15 @@ describe("Applications.getFullState", () => {
 
 	/** An evaluation of the interview, as the engine saves it. */
 	function buildEvaluation({
-		applicationId,
 		interviewId,
 		skipped,
 	}: {
-		/** The application it belongs to. */
-		applicationId: ApplicationId;
 		/** The interview it is of. */
 		interviewId: InterviewId;
 		/** Why it was skipped; null when Clef answered. */
 		skipped: InterviewSkipReason | null;
 	}): InterviewEvaluation {
-		return { interviewId, applicationId, version: 1, report: buildReport(skipped), createdAt: 2 };
+		return { interviewId, version: 1, report: buildReport(skipped), createdAt: 2 };
 	}
 
 	it("says the screening interview was evaluated only once a report that was not skipped is saved", async () => {
@@ -634,14 +631,12 @@ describe("Applications.getFullState", () => {
 			screeningEvaluated: false,
 		});
 
-		await interviews.saveEvaluation(
-			buildEvaluation({ applicationId, interviewId, skipped: "no-transcript" }),
-		);
+		await interviews.saveEvaluation(buildEvaluation({ interviewId, skipped: "no-transcript" }));
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			screeningEvaluated: false,
 		});
 
-		await interviews.saveEvaluation(buildEvaluation({ applicationId, interviewId, skipped: null }));
+		await interviews.saveEvaluation(buildEvaluation({ interviewId, skipped: null }));
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			screeningEvaluated: true,
 		});
@@ -655,16 +650,8 @@ describe("Applications.getFullState", () => {
 		const other = await applyToFreshJob();
 		const screenedOther = await inviteTo(other.applicationId, "screening");
 
-		await interviews.saveEvaluation(
-			buildEvaluation({ applicationId, interviewId: technical, skipped: null }),
-		);
-		await interviews.saveEvaluation(
-			buildEvaluation({
-				applicationId: other.applicationId,
-				interviewId: screenedOther,
-				skipped: null,
-			}),
-		);
+		await interviews.saveEvaluation(buildEvaluation({ interviewId: technical, skipped: null }));
+		await interviews.saveEvaluation(buildEvaluation({ interviewId: screenedOther, skipped: null }));
 
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			screeningEvaluated: false,

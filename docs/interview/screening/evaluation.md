@@ -20,10 +20,11 @@ report behind it, as the assessment does.
 | `candidate-left`, `candidate-asked` | Yes | Settled | `abandoned`: no gate |
 | Any, with no question `done` | `skipped`, no score | Cancelled | `completed`: no gate |
 | Any, with no transcript | `skipped`, no score | Cancelled | `completed`: no gate |
-| Any, Clef failing for good | None yet | Stays pending | `completed`: asked again only by a fresh run, as an open run ignores `resume` |
+| Any, reading or Clef failing for good | None yet | Stays pending | Stays `evaluating`, and tries again every hour |
 
 **Unlike the assessment, a failure never fails the run or cancels the charge.** A call cannot be held
-again, so the transcript waits for a fix. Each failure is logged as an error.
+again, so the transcript waits for a fix. Each failure is logged as an error. While it tries, nothing moves
+the candidate on, and the run stays on its build, so a deployed fix reaches it only through a fresh run.
 
 ## What it reads
 
@@ -104,8 +105,8 @@ Left after technical-skills: 0.8, 0.7, 0.6, and 0.75 for the CV, the rest not as
 
 ## What is kept
 
-- **`interview_evaluations`:** `interview_id` (primary key), `application_id`, `version`, `report` (JSON),
-  `created_at`. Saving again replaces it, as for the assessment.
+- **`interview_evaluations`:** `interview_id` (primary key), `version`, `report` (JSON), `created_at`. Saving
+  again replaces it, as for the assessment.
 - **The report:** `{ skipped, summary, answers, prompt }`. `summary` is how the interview went, as our code
   measured it, never the model: the end reason, must questions done of how many, time talked, and transcripts
   read and lost.

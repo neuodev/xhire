@@ -242,7 +242,6 @@ describe("saveInterviewEvaluation", () => {
 		const seeded = await invite();
 		const answered = {
 			interviewId: seeded.interviewId,
-			applicationId: seeded.applicationId,
 			version: 1,
 			report: {
 				skipped: null,
