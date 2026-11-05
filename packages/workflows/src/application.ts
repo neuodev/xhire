@@ -25,11 +25,25 @@ export const ApplicationArgsSchema = z.strictObject({ applicationId: Application
 
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 
-/** What an interview's run has left to do. */
-const InterviewWorkSchema = z.enum(["inviting", "probing", "settling", "cancelling"]);
+/** What the screening interview's run has left to do. */
+const ScreeningWorkSchema = z.enum(["inviting", "probing", "evaluating", "cancelling"]);
 
-/** What an interview's run waits in. */
-const InterviewIdleSchema = z.enum(["uninvited", "invited", "started", "completed", "dormant"]);
+/** What the technical interview's run has left to do. */
+const TechnicalWorkSchema = z.enum(["inviting", "probing", "settling", "cancelling"]);
+
+/** What the screening interview's run waits in. */
+const ScreeningIdleSchema = z.enum([
+	"uninvited",
+	"invited",
+	"started",
+	"evaluated",
+	"abandoned",
+	"completed",
+	"dormant",
+]);
+
+/** What the technical interview's run waits in: it has no evaluation yet. */
+const TechnicalIdleSchema = z.enum(["uninvited", "invited", "started", "completed", "dormant"]);
 
 /** What the assessment's run has left to do. */
 const AssessmentWorkSchema = z.enum([
@@ -47,9 +61,9 @@ const AssessmentIdleSchema = z.enum(["invited", "dormant", "evaluated"]);
 /** The phases with work to run. */
 const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("analysis"), sub: z.literal("reading") }),
-	z.strictObject({ name: z.literal("screening"), sub: InterviewWorkSchema }),
+	z.strictObject({ name: z.literal("screening"), sub: ScreeningWorkSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentWorkSchema }),
-	z.strictObject({ name: z.literal("technical"), sub: InterviewWorkSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: TechnicalWorkSchema }),
 ]);
 
 export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
@@ -61,9 +75,9 @@ export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
  */
 export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["analyzed", "flagged"]) }),
-	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
+	z.strictObject({ name: z.literal("screening"), sub: ScreeningIdleSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
-	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: TechnicalIdleSchema }),
 ]);
 
 export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
@@ -81,9 +95,12 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               invited     idle  no question yet; the candidate may join until the invitation runs out
  *               started     idle  the first question began, and it is not over
  *               probing     work  reading D1 and LiveKit, and deciding what comes next
- *               settling    work  it ended; recording that, and settling the charge
+ *               settling    work  technical: it ended; recording that, and settling the charge
+ *               evaluating  work  screening: it ended; asking Clef, saving the report, and settling the charge
  *               cancelling  work  they never reached a question in time; cancelling the charge
- *               completed   idle  over, and paid for
+ *               evaluated   idle  screening: over, with a report; the job moves them on
+ *               abandoned   idle  screening: cut short, with a report; only a person moves them on
+ *               completed   idle  over: technical, paid for; screening, with no report to judge them by
  *               dormant     idle  over, and not paid for
  *
  *   assessment  inviting    work  assigning it, and emailing the candidate
@@ -115,10 +132,10 @@ const Nothing = z.strictObject({});
  * - advance: the candidate moves on to the next stage, from the phase named: the sender says where it
  *   saw them, so an advance sent twice, or overtaken by anything else, finds them elsewhere and changes
  *   nothing. Each stage's charge is still held as it was:
- *     analysis, analyzed                       → screening, inviting
- *     screening, completed, dormant, uninvited → assessment, inviting
- *     assessment, evaluated                    → technical, inviting
- * - interview-changed: look at the interview it names now. It carries no facts, as D1 and LiveKit say
+ *     analysis, analyzed                                            → screening, inviting
+ *     screening, evaluated, abandoned, completed, dormant, uninvited → assessment, inviting
+ *     assessment, evaluated                                         → technical, inviting
+ * - interview-changed: look at the interview it names now. It carries no state, as D1 and LiveKit say
  *   what happened, so losing one costs a delay and nothing else
  *   (docs/interview/lifecycle/probe.md). Web sends it at each join, and the agent after it ends the
  *   interview and as its session closes.
@@ -130,7 +147,7 @@ const Nothing = z.strictObject({});
  * - assessment-submitted: the candidate's repository was accepted; the stage's charge is held.
  *
  *   signal "applied", payload {}
- *   signal "advance", payload { from: { name: "screening", sub: "completed" } }
+ *   signal "advance", payload { from: { name: "screening", sub: "evaluated" } }
  *   signal "assessment-opened", payload { openedAt: 1761600000000 }
  */
 const SCHEMAS = {

@@ -89,9 +89,41 @@ describe("readApplicationDbState", () => {
 			screening: null,
 			technical: null,
 			submission: null,
-			evaluated: false,
+			assessmentEvaluated: false,
+			screeningEvaluated: false,
 			flagged: false,
 		});
+	});
+
+	it("says the screening interview was evaluated once a report that was not skipped is kept", async () => {
+		const applicationId = await application({ linkedin: null });
+		const interviewId = await inviteTo(applicationId, "screening");
+		const summary = {
+			reason: "covered",
+			must: { done: 1, total: 1 },
+			talkedMs: 1,
+			transcripts: { read: 1, lost: 0 },
+		} as const;
+		const evaluation = { interviewId, applicationId, version: 1, createdAt: 2 };
+
+		await models.interviews.saveEvaluation({
+			...evaluation,
+			report: { skipped: "no-question-done", summary, answers: {}, prompt: null },
+		});
+		expect(await readApplicationDbState(applicationId)).toMatchObject({
+			screeningEvaluated: false,
+		});
+
+		await models.interviews.saveEvaluation({
+			...evaluation,
+			report: {
+				skipped: null,
+				summary,
+				answers: { experience: { concrete: 1 } },
+				prompt: "prompts/evaluation.txt",
+			},
+		});
+		expect(await readApplicationDbState(applicationId)).toMatchObject({ screeningEvaluated: true });
 	});
 
 	it("says it is flagged once candidate analysis's score raised a flag, and no other score does", async () => {
@@ -144,7 +176,8 @@ describe("readApplicationDbState", () => {
 			screening: { status: "completed", id: screening, endReason: "covered" },
 			technical: { status: "dormant", id: technical },
 			submission: expect.objectContaining({ assignedAt: 3, openedAt: null }),
-			evaluated: false,
+			assessmentEvaluated: false,
+			screeningEvaluated: false,
 			flagged: false,
 		});
 	});

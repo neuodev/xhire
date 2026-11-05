@@ -113,7 +113,7 @@ function covered(ranges: readonly { start: Month | null; end: Month | null }[], 
 }
 
 /**
- * Every finding our code measures on the profile, each with the facts behind it. Clef's answer
+ * Every finding our code measures on the profile, each with the details behind it. Clef's answer
  * about the photo is reported as it is; only a missing photo is a finding.
  */
 export function flags({
@@ -154,13 +154,13 @@ export function flags({
 function emptyProfile(profile: Profile, posts: readonly Post[]): Flag[] {
 	const hasBackground = profile.positions.length > 0 || profile.schools.length > 0;
 	if (hasBackground && posts.length > 0) return [];
-	return [{ flag: "empty-profile", facts: {} }];
+	return [{ flag: "empty-profile", details: {} }];
 }
 
 /** No profile photo at all. */
 function noPhoto(profile: Profile): Flag[] {
 	if (profile.photo !== null) return [];
-	return [{ flag: "no-photo", facts: {} }];
+	return [{ flag: "no-photo", details: {} }];
 }
 
 /** An account younger than NEW_PROFILE_MONTHS, for a job at mid-level or above. */
@@ -169,7 +169,7 @@ function newProfile(profile: Profile, seniority: Seniority | null, now: number):
 	if (seniority === "intern" || seniority === "junior") return [];
 	const months = Math.floor((now - profile.registeredAt) / MS_PER_MONTH);
 	if (months >= NEW_PROFILE_MONTHS) return [];
-	return [{ flag: "new-profile", facts: { months } }];
+	return [{ flag: "new-profile", details: { months } }];
 }
 
 /**
@@ -184,7 +184,7 @@ function jobHopping(all: readonly Stint[], now: Month): Flag[] {
 			stint.end >= now - JOB_HOPPING_WINDOW_MONTHS,
 	);
 	if (short.length < JOB_HOPPING_STINTS) return [];
-	return [{ flag: "job-hopping", facts: { stints: short.length } }];
+	return [{ flag: "job-hopping", details: { stints: short.length } }];
 }
 
 /**
@@ -203,15 +203,15 @@ function gaps(all: readonly Stint[], profile: Profile, now: Month): Flag[] {
 		const from = idle.at(0);
 		const to = idle.at(-1);
 		if (idle.length <= MAX_GAP_MONTHS || from === undefined || to === undefined) return [];
-		const facts = { from: monthLabel(from), to: monthLabel(to), months: idle.length };
-		return [{ flag: "gap", facts }];
+		const details = { from: monthLabel(from), to: monthLabel(to), months: idle.length };
+		return [{ flag: "gap", details }];
 	});
 }
 
 /** No posts, no comments in the last year, and no recommendations. */
 function silent(profile: Profile, posts: readonly Post[], comments: readonly Comment[]): Flag[] {
 	if (posts.length > 0 || comments.length > 0 || profile.recommendations.length > 0) return [];
-	return [{ flag: "silent-profile", facts: {} }];
+	return [{ flag: "silent-profile", details: {} }];
 }
 
 /**
@@ -224,5 +224,7 @@ function experienceMismatch(profile: Profile, stated: number | null, now: Month)
 	const months = covered(profile.positions, now).size;
 	if (months === 0) return [];
 	if (Math.abs(months - stated * MONTHS_PER_YEAR) <= MAX_EXPERIENCE_DIFFERENCE_MONTHS) return [];
-	return [{ flag: "experience-mismatch", facts: { linkedinMonths: months, statedYears: stated } }];
+	return [
+		{ flag: "experience-mismatch", details: { linkedinMonths: months, statedYears: stated } },
+	];
 }

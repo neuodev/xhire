@@ -272,7 +272,7 @@ describe("readSubmission", () => {
 			instructions: "## Context\n\nLimit each client to 10 requests a second.",
 			rubric: ["Returns 429 once a client goes over its limit."],
 			paths: ["README.md"],
-			facts: expect.objectContaining({ files: 1, sourceFiles: 0 }),
+			summary: expect.objectContaining({ files: 1, sourceFiles: 0 }),
 			files: { read: [{ path: "README.md", text: "# Limiter", bytes: 9 }], unread: 0 },
 			commits: {
 				latest: [expect.objectContaining({ headline: "feat: limit requests" })],

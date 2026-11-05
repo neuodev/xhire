@@ -51,6 +51,7 @@ function evidence(
 		notes: [],
 		calls: [["Candidate: Hello."]],
 		lost: 0,
+		talkedMs: 0,
 	};
 }
 

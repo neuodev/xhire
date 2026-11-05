@@ -1,4 +1,4 @@
-import { commit, facts } from "@test/github/fixtures";
+import { commit, treeSummary } from "@test/github/fixtures";
 
 import type { Issue, PullRequest, Submission } from "@/assessment/submission";
 
@@ -36,7 +36,7 @@ export function submission(overrides: Partial<Submission> = {}): Submission {
 		instructions: "## Context\n\nLimit each client to 10 requests a second.",
 		rubric: ["Returns 429 once a client goes over its limit.", "Refills at 1 token a second."],
 		paths: ["README.md", "src/limiter.ts"],
-		facts: facts({ files: 2, testFiles: 0 }),
+		summary: treeSummary({ files: 2, testFiles: 0 }),
 		files: {
 			read: [
 				{ path: "README.md", text: "# Rate limiter", bytes: 14 },

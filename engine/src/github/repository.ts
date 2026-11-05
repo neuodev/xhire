@@ -32,7 +32,7 @@ export type Commit = {
  * (dependencies and build output left out), how many are source, tests or docs, its CI
  * configuration's paths, and what bears on its security.
  */
-export type TreeFacts = {
+export type TreeSummary = {
 	files: number;
 	sourceFiles: number;
 	testFiles: number;
@@ -52,7 +52,7 @@ export type RepositoryCode = {
 	name: string;
 	/** Its files' paths, the shallowest first, at most MAX_TREE_PATHS. */
 	paths: string[];
-	facts: TreeFacts;
+	summary: TreeSummary;
 	/** Its README at the root, whatever its case or extension; null without one. */
 	readme: FileText | null;
 	/** What it is built with, at its root: package.json, go.mod, Cargo.toml, … */

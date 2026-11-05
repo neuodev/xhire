@@ -132,6 +132,20 @@ describe("Usage", () => {
 		expect(await usage.ofApplication(ids.applicationId)).toEqual([evaluation]);
 	});
 
+	it("records a request evaluating the screening interview in the interview's phase", async () => {
+		const ids = await application();
+		const evaluation: ModelUsage = {
+			...pick(ids),
+			phase: "interview",
+			task: "screening-evaluation",
+			prompt: `prompts/${ids.applicationId}/interviews/evaluation.txt`,
+		};
+
+		await usage.record([evaluation]);
+
+		expect(await usage.ofApplication(ids.applicationId)).toEqual([evaluation]);
+	});
+
 	it("records the interview's plan, batched, in its own phase", async () => {
 		const ids = await application();
 		const plan: ModelUsage = {

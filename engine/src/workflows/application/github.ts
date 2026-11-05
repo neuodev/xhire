@@ -4,8 +4,8 @@ import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
-import { activities, conventionalCommits, openSourceLevel } from "@/github/facts";
 import { GITHUB_RATE_LIMITED } from "@/github/limits";
+import { activities, conventionalCommits, openSourceLevel } from "@/github/measures";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
@@ -24,8 +24,8 @@ import {
  * scored: the report holds Clef's answers and the levels, and the requests Clef took go beside
  * it, to record what they cost: the pick, the pull requests, and one a picked repository.
  *
- *   no GitHub given            → silence: no-github
- *   a username naming no user  → silence: unreadable
+ *   no GitHub given            → skipped: no-github
+ *   a username naming no user  → skipped: unreadable
  *   otherwise                  → Clef picks the repositories and labels the pull requests,
  *                                side by side; then each picked repository is read closely
  *                                and judged, all at once
@@ -38,9 +38,9 @@ export async function analyzeGithub({
 	brief,
 	github,
 }: Applicant): Promise<Analyzed<GithubReport>> {
-	if (github === null) return silenced("no-github");
+	if (github === null) return buildSkipped("no-github");
 	const profile = await withinLimits(() => readGithubProfile(github));
-	if (profile === null) return silenced("unreadable");
+	if (profile === null) return buildSkipped("unreadable");
 
 	const { pullRequests } = profile.openSource;
 	const [pick, kinds] = await Promise.all([
@@ -62,7 +62,7 @@ export async function analyzeGithub({
 	const repositories = read.flat();
 
 	const report: GithubReport = {
-		silence: null,
+		skipped: null,
 		activity: activities(profile.calendar),
 		pick: {
 			repositories: profile.repositories.map(({ name }) => name),
@@ -180,7 +180,7 @@ async function judge({
 	const report: RepositoryReport = {
 		name: repository.name,
 		url: repository.url,
-		facts: code.facts,
+		summary: code.summary,
 		conventional: conventionalCommits(code.commits),
 		commits: code.commitCount,
 		answers: judgement.answers,
@@ -190,9 +190,9 @@ async function judge({
 }
 
 /** A GitHub with nothing to report, and nothing spent: none given, or none we could read. */
-function silenced(silence: NonNullable<GithubReport["silence"]>): Analyzed<GithubReport> {
+function buildSkipped(skipped: NonNullable<GithubReport["skipped"]>): Analyzed<GithubReport> {
 	return {
-		report: { silence, activity: null, pick: null, repositories: [], openSource: null },
+		report: { skipped, activity: null, pick: null, repositories: [], openSource: null },
 		spent: [],
 	};
 }

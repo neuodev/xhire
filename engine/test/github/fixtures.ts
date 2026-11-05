@@ -5,7 +5,7 @@ import type {
 	PullRequest,
 	Repository,
 } from "@/github/profile";
-import type { Commit, RepositoryCode, TreeFacts } from "@/github/repository";
+import type { Commit, RepositoryCode, TreeSummary } from "@/github/repository";
 
 /**
  * Builders for the GitHub tests: a contribution calendar drawn day by day, a repository, and
@@ -70,7 +70,7 @@ export function commit(headline: string, overrides: Partial<Commit> = {}): Commi
 }
 
 /** What ledger's tree says: 4 files, one source, one test, no CI, nothing on its security. */
-export function facts(overrides: Partial<TreeFacts> = {}): TreeFacts {
+export function treeSummary(overrides: Partial<TreeSummary> = {}): TreeSummary {
 	return {
 		files: 4,
 		sourceFiles: 1,
@@ -90,7 +90,7 @@ export function code(overrides: Partial<RepositoryCode> = {}): RepositoryCode {
 	return {
 		name: "ledger",
 		paths: ["README.md", "package.json", "src/refunds.ts", "test/refunds.test.ts"],
-		facts: facts(),
+		summary: treeSummary(),
 		readme: { path: "README.md", text: "# Ledger\n\nBookkeeping.", bytes: 22 },
 		manifests: [{ path: "package.json", text: '{ "name": "ledger" }', bytes: 20 }],
 		sources: [{ path: "src/refunds.ts", text: "export function refund() {}", bytes: 27 }],

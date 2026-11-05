@@ -5,7 +5,7 @@ import { scoreAssessment } from "@/scoring/assessment";
 
 /** A submission read, with these checks and answers. */
 function buildReport(rubric: string[], answers: AssessmentReport["answers"]): AssessmentReport {
-	return { silence: null, rubric, facts: null, answers, prompt: null };
+	return { skipped: null, rubric, summary: null, answers, prompt: null };
 }
 
 describe("scoreAssessment", () => {

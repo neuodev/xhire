@@ -1,8 +1,16 @@
 import { log, sleep } from "@temporalio/workflow";
 import { type ApplicationId, type InterviewId, safe } from "@xhire/common";
+import {
+	determineScreeningRest,
+	type InterviewSkipReason,
+	type ScreeningRest,
+} from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
+import type { ReadScreening } from "@/activities/interview/screening";
+import { spentOn } from "@/analysis/analyzed";
 import { LOOK_AGAIN_MS } from "@/interview/decide";
+import { VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import type { CallSection } from "@/interview/screening/fixed";
 import {
 	callPlan,
@@ -12,7 +20,10 @@ import {
 	planKey,
 	type StoredPlan,
 } from "@/interview/screening/plan";
+import { buildSummary, findSkipReason } from "@/interview/screening/state";
 import { PLAN_MODEL } from "@/interview/shared";
+import { VERSION as SCORE_VERSION, scoreScreening } from "@/scoring/screening";
+import type { Judgement } from "@/shared/judge";
 import { promptKey } from "@/shared/prompts";
 import {
 	askForPlan,
@@ -20,16 +31,27 @@ import {
 	collectPlan,
 	endInterview,
 	holdCharge,
+	judgeScreening,
 	loadApplication,
 	readPlanSources,
+	readScreeningEvidence,
+	recordUsage,
 	saveInterview,
+	saveInterviewEvaluation,
+	saveScore,
 	sendInterviewInvitation,
 	settleCharge,
 	storePlan,
 	storePlanPrompt,
 } from "@/workflows/application/activities";
 import { draftPlan } from "@/workflows/application/drafting";
-import { type ApplicationState, DAY_MS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
+import {
+	type ApplicationState,
+	DAY_MS,
+	type InterviewRunState,
+	REMINDER_INTERVAL_MS,
+} from "@/workflows/application/state";
+import { usageRows } from "@/workflows/application/usage";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
@@ -37,8 +59,9 @@ import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
  * for the stage allows: the charge is held first, and holding waits, retried without end, while
  * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
  * writes the plan, and the candidate is invited for INVITATION_DAYS and emailed. The charge is held
- * until the interview is over, which the probe finds out (probe.ts): settled when it ended, cancelled
- * when they never reached a question or no plan could be written.
+ * until the interview is over, which the probe finds out (probe.ts): once it ended it is evaluated, and
+ * the charge settled, or cancelled with nothing to evaluate, as when they never reached a question or no
+ * plan could be written.
  */
 
 /** How long the candidate may take to join the interview, in days. */
@@ -195,15 +218,136 @@ async function storeScreeningPlan(
  */
 async function closeInterview(state: ApplicationState, step: () => Promise<void>): Promise<void> {
 	const done = await safe(step);
-	if (done.errored()) {
-		log.warn("Could not close the interview", { error: done.error() });
-		await sleep(LOOK_AGAIN_MS);
-		return;
-	}
+	if (done.errored()) return await waitToTryAgain(done.error());
 	state.record("interview-closed", {});
 }
 
-/** The settling sub-phase, of either interview: records the end, and settles its charge. */
+/** What a finished evaluation has to save: the evidence, and what Clef answered about it. */
+type Judged = {
+	/** The interview, the application's evidence of it. */
+	read: ReadScreening;
+	/** Why its evaluation was skipped; null when it was not. */
+	skipped: InterviewSkipReason | null;
+	/** What Clef answered; null when it was not asked. */
+	judgement: Judgement | null;
+};
+
+/** Reads what the interview left and asks Clef about it, or says why there is nothing to ask. */
+async function judgeEndedScreening(applicationId: ApplicationId): Promise<Judged> {
+	const read = await readScreeningEvidence(applicationId);
+	const skipped = findSkipReason(read.evidence);
+	if (skipped !== null) return { read, skipped, judgement: null };
+	const judgement = await judgeScreening({
+		applicationId,
+		interviewId: read.interviewId,
+		evidence: read.evidence,
+	});
+	return { read, skipped, judgement };
+}
+
+/**
+ * Saves the report, then its score and what it cost when Clef answered, and resolves the charge last, so a
+ * charge settled always has a report behind it. Says where the interview rests:
+ *
+ *   Clef answered, covered          → settled, evaluated
+ *   Clef answered, candidate-left   → settled, abandoned
+ *   no question done, or no transcript → cancelled, completed
+ */
+async function saveScreeningEvaluation({
+	applicationId,
+	interview,
+	judged,
+}: {
+	/** The application. */
+	applicationId: ApplicationId;
+	/** The interview, as the run follows it. */
+	interview: Extract<InterviewRunState, { status: "evaluating" }>;
+	/** What judging it found. */
+	judged: Judged;
+}): Promise<ScreeningRest> {
+	// The workflow's clock, which replays the same.
+	const now = Date.now();
+	const judgement = judged.judgement;
+	await saveInterviewEvaluation({
+		interviewId: interview.id,
+		applicationId,
+		version: EVALUATION_VERSION,
+		report: {
+			skipped: judged.skipped,
+			summary: buildSummary(judged.read.evidence, interview.reason),
+			answers: judgement === null ? {} : judgement.answers,
+			prompt: judgement === null ? null : judgement.prompt,
+		},
+		createdAt: now,
+	});
+	if (judgement === null) {
+		await cancelCharge(interview.chargeId);
+		return "completed";
+	}
+	const applicant = await loadApplication(applicationId);
+	await Promise.all([
+		saveScore({
+			applicationId,
+			stage: "screening",
+			version: SCORE_VERSION,
+			...scoreScreening(judgement.answers),
+			flags: [],
+			createdAt: now,
+		}),
+		recordUsage(
+			usageRows({
+				applicant,
+				phase: "interview",
+				spent: spentOn("screening-evaluation", judgement),
+				now,
+			}),
+		),
+	]);
+	await settleCharge(interview.chargeId);
+	return determineScreeningRest({ evaluated: true, reason: interview.reason });
+}
+
+/**
+ * The evaluating sub-phase, of the screening interview: records its end, judges it, saves what that found,
+ * and resolves its charge (docs/interview/screening/evaluation.md). A call cannot be held again, so no
+ * failure fails the run or cancels the charge:
+ *
+ *   the end or the save fails  → logged, and this phase tried again in 5 minutes
+ *   reading or Clef fails      → logged as an error, the charge left pending, resting at completed; a
+ *                                fresh run finds that charge, and asks again (rebuild.ts)
+ */
+export async function evaluateScreening(state: ApplicationState): Promise<void> {
+	const interview = state.interview;
+	if (interview?.status !== "evaluating") throw new Error("No interview is evaluating");
+	const applicationId = state.applicationId;
+
+	/** Written first, so the row says it is over whatever happens next. */
+	const ended = await safe(
+		endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() }),
+	);
+	if (ended.errored()) return await waitToTryAgain(ended.error());
+
+	const judged = await safe(judgeEndedScreening(applicationId));
+	if (judged.errored()) {
+		log.error("Could not evaluate the interview", { id: interview.id, error: judged.error() });
+		state.record("interview-evaluated", { rest: "completed" });
+		return;
+	}
+
+	const saved = await safe(
+		saveScreeningEvaluation({ applicationId, interview, judged: judged.unwrap() }),
+	);
+	if (saved.errored()) return await waitToTryAgain(saved.error());
+	state.record("interview-evaluated", { rest: saved.unwrap() });
+}
+
+/** Logs what failed and waits, so the run comes back to the same phase to try again. */
+async function waitToTryAgain(error: Error): Promise<void> {
+	log.warn("Could not close the interview", { error });
+	await sleep(LOOK_AGAIN_MS);
+}
+
+/** The settling sub-phase, of the technical interview: records the end, and settles its charge. */
 export async function recordInterviewEnd(state: ApplicationState): Promise<void> {
 	const interview = state.interview;
 	if (interview?.status !== "settling") throw new Error("No interview is settling");

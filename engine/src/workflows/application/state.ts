@@ -68,28 +68,21 @@ const LiveInterviewFields = {
 
 /**
  * An interview, screening or technical, as the workflow follows it, with the charge for the stage it
- * holds until the interview is over:
+ * holds until the interview is over, up to where the two part:
  *
  *   inviting    its charge is to hold, and its plan to write
  *   uninvited   no plan could be written; the charge was cancelled
  *   invited     no question yet; looked at when `lookAt` passes, or when something says to
  *   started     the first question began, as the last look found; looked at as `invited` is
- *   settling    it ended (reason); the end is to record, and the charge to settle
  *   cancelling  they never reached a question in time; the charge is to cancel
- *   completed   ended, the charge settled
+ *   completed   ended: for screening, with nothing to judge them by
  *   dormant     never reached a question, the charge cancelled
  */
-const InterviewRunStateSchema = z.discriminatedUnion("status", [
+const SHARED_INTERVIEW_STATES = [
 	z.strictObject({ status: z.literal("inviting") }),
 	z.strictObject({ status: z.literal("uninvited") }),
 	z.strictObject({ status: z.literal("invited"), ...LiveInterviewFields }),
 	z.strictObject({ status: z.literal("started"), ...LiveInterviewFields }),
-	z.strictObject({
-		status: z.literal("settling"),
-		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
-		reason: z.enum(INTERVIEW_END_REASONS),
-	}),
 	z.strictObject({
 		status: z.literal("cancelling"),
 		id: InterviewIdSchema,
@@ -101,10 +94,58 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
 	z.strictObject({ status: z.literal("dormant"), id: InterviewIdSchema }),
+] as const;
+
+/**
+ * The screening interview, which is evaluated once it ends:
+ *
+ *   evaluating  it ended (reason); the end is to record, it is to evaluate, and the charge to resolve
+ *   evaluated   a report, and it ended as it should: the job moves them on
+ *   abandoned   a report, and it was cut short: only a person moves them on
+ */
+const ScreeningRunStateSchema = z.discriminatedUnion("status", [
+	...SHARED_INTERVIEW_STATES,
+	z.strictObject({
+		status: z.literal("evaluating"),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.strictObject({
+		status: z.literal("evaluated"),
+		id: InterviewIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.strictObject({
+		status: z.literal("abandoned"),
+		id: InterviewIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
 ]);
 
-/** See InterviewRunStateSchema. */
-export type InterviewRunState = z.infer<typeof InterviewRunStateSchema>;
+/**
+ * The technical interview, which has no evaluation yet (docs/interview/lifecycle/plan.md):
+ *
+ *   settling    it ended (reason); the end is to record, and the charge to settle
+ */
+const TechnicalRunStateSchema = z.discriminatedUnion("status", [
+	...SHARED_INTERVIEW_STATES,
+	z.strictObject({
+		status: z.literal("settling"),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+]);
+
+/** See ScreeningRunStateSchema. */
+export type ScreeningRunState = z.infer<typeof ScreeningRunStateSchema>;
+
+/** See TechnicalRunStateSchema. */
+export type TechnicalRunState = z.infer<typeof TechnicalRunStateSchema>;
+
+/** An interview of either kind. */
+export type InterviewRunState = ScreeningRunState | TechnicalRunState;
 
 /** An interview not over, which the run looks at. */
 export type LiveInterview = Extract<InterviewRunState, { status: "invited" | "started" }>;
@@ -170,9 +211,9 @@ const ApplicationStageStateSchema = z.discriminatedUnion("name", [
 		name: z.literal("analysis"),
 		status: z.enum(["reading", "analyzed", "flagged"]),
 	}),
-	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
+	z.strictObject({ name: z.literal("screening"), interview: ScreeningRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
-	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
+	z.strictObject({ name: z.literal("technical"), interview: TechnicalRunStateSchema }),
 ]);
 
 export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;
@@ -221,9 +262,9 @@ function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
  * due:
  *   invited, not due  → invited
  *   started, due      → probing
- *   settling          → settling
+ *   evaluating        → evaluating
  */
-function determineInterviewSub(interview: InterviewRunState) {
+function determineInterviewSub<I extends InterviewRunState>(interview: I): "probing" | I["status"] {
 	if (isLiveInterview(interview) && interview.due) return "probing";
 	return interview.status;
 }
@@ -239,9 +280,9 @@ function determineInterviewSub(interview: InterviewRunState) {
  *   state.record("interview-invited", { id, chargeId, lookAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-changed", { interviewId: id });  // probing
- *   state.record("interview-ended", { reason: "covered" });  // settling
- *   state.record("interview-closed", {});  // completed
- *   state.apply("advance", { from: { name: "screening", sub: "completed" } });  // assessment, inviting
+ *   state.record("interview-ended", { reason: "covered" });  // evaluating
+ *   state.record("interview-evaluated", { rest: "evaluated" });  // evaluated
+ *   state.apply("advance", { from: { name: "screening", sub: "evaluated" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  */
 export class ApplicationState {
@@ -314,7 +355,7 @@ export class ApplicationState {
 	 * Whether the job was last told of this phase. A reminder sent comes back to the phase it left, so
 	 * the job, which knows it, is not told again:
 	 *   reported assessment, invited; assessment, invited  → true
-	 *   reported screening, invited;  screening, completed → false
+	 *   reported screening, invited;  screening, evaluated → false
 	 *   reported nothing;             screening, invited   → false
 	 */
 	hasReported(phase: ApplicationIdlePhase): boolean {
@@ -344,7 +385,9 @@ export class ApplicationState {
 		if (stage.name === "analysis") return { name: "analysis", sub: stage.status };
 		if (stage.name === "assessment")
 			return { name: "assessment", sub: determineAssessmentSub(stage.assessment) };
-		return { name: stage.name, sub: determineInterviewSub(stage.interview) };
+		if (stage.name === "screening")
+			return { name: "screening", sub: determineInterviewSub(stage.interview) };
+		return { name: "technical", sub: determineInterviewSub(stage.interview) };
 	}
 
 	/** The interview of the stage the application is at; null at a stage with none. */

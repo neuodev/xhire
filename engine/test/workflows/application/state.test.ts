@@ -4,6 +4,7 @@ import {
 	InterviewIdSchema,
 	JobIdSchema,
 } from "@xhire/common";
+import { APPLICATION_SIGNALS } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -26,7 +27,7 @@ const LOOK_AT = 172_800_000;
 
 /** The advances the job sends, each naming the phase it saw the candidate at. */
 const FROM_ANALYZED = { from: { name: "analysis", sub: "analyzed" } } as const;
-const FROM_COMPLETED = { from: { name: "screening", sub: "completed" } } as const;
+const FROM_SCREENED = { from: { name: "screening", sub: "evaluated" } } as const;
 const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } } as const;
 
 /** A state at the first stage: the candidate is being read. */
@@ -109,6 +110,32 @@ describe("ApplicationRunStateSchema", () => {
 
 		expect(ApplicationRunStateSchema.safeParse(handed).success).toBe(false);
 	});
+
+	/** Whether a run may hand on this interview at this stage. */
+	function readsInterview(name: "screening" | "technical", interview: object): boolean {
+		const stage = { name, interview };
+		return ApplicationRunStateSchema.safeParse({ applicationId, jobId, stage, reported: null })
+			.success;
+	}
+
+	it("takes what is the screening interview's alone only there", () => {
+		const ending = { id: interviewId, chargeId, reason: "covered" };
+		const ended = { id: interviewId, reason: "covered" };
+
+		expect(readsInterview("screening", { status: "evaluating", ...ending })).toBe(true);
+		expect(readsInterview("screening", { status: "evaluated", ...ended })).toBe(true);
+		expect(readsInterview("screening", { status: "abandoned", ...ended })).toBe(true);
+		expect(readsInterview("technical", { status: "evaluating", ...ending })).toBe(false);
+		expect(readsInterview("technical", { status: "evaluated", ...ended })).toBe(false);
+		expect(readsInterview("technical", { status: "abandoned", ...ended })).toBe(false);
+	});
+
+	it("takes settling only for the technical interview, as an older build's screening fails to read", () => {
+		const ending = { id: interviewId, chargeId, reason: "covered" };
+
+		expect(readsInterview("technical", { status: "settling", ...ending })).toBe(true);
+		expect(readsInterview("screening", { status: "settling", ...ending })).toBe(false);
+	});
 });
 
 describe("ApplicationState", () => {
@@ -142,7 +169,7 @@ describe("ApplicationState", () => {
 		state.record("analyzed", {});
 		expect(state.stage).toEqual({ name: "analysis", status: "analyzed" });
 
-		expect(state.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
 		expect(state.stage).toEqual({ name: "analysis", status: "analyzed" });
 
 		expect(state.apply("advance", FROM_ANALYZED)).toBe(true);
@@ -265,20 +292,60 @@ describe("ApplicationState's interview", () => {
 		expect(state.determinePhase()).toEqual({ name: "screening", sub: "started" });
 	});
 
-	it("settles when a look finds it ended, and closes completed", () => {
+	it("evaluates when a look finds it ended", () => {
 		const state = buildInvitedState();
 
 		state.record("interview-ended", { reason: "covered" });
+
 		expect(state.interview).toEqual({
-			status: "settling",
+			status: "evaluating",
 			id: interviewId,
 			chargeId,
 			reason: "covered",
 		});
 		expect(state.deadline).toBeNull();
+		expect(state.determinePhase()).toEqual({ name: "screening", sub: "evaluating" });
+	});
+
+	it.each(["evaluated", "abandoned", "completed"] as const)(
+		"rests at %s once the evaluation says so, keeping why it ended and no charge",
+		(rest) => {
+			const state = buildInvitedState();
+			state.record("interview-ended", { reason: "out-of-time" });
+
+			state.record("interview-evaluated", { rest });
+
+			expect(state.interview).toEqual({ status: rest, id: interviewId, reason: "out-of-time" });
+			expect(state.deadline).toBeNull();
+			expect(state.determinePhase()).toEqual({ name: "screening", sub: rest });
+			expect(state.apply("interview-changed", { interviewId })).toBe(false);
+		},
+	);
+
+	it("takes an evaluation only while evaluating, and only for the screening interview", () => {
+		const invited = buildInvitedState();
+		const before = invited.toObject();
+		invited.record("interview-evaluated", { rest: "evaluated" });
+		expect(invited.toObject()).toEqual(before);
+
+		const analysis = buildStateInAnalysis();
+		analysis.record("interview-evaluated", { rest: "evaluated" });
+		expect(analysis.interview).toBeNull();
+
+		const rested = buildInvitedState();
+		rested.record("interview-ended", { reason: "covered" });
+		rested.record("interview-evaluated", { rest: "abandoned" });
+		rested.record("interview-evaluated", { rest: "evaluated" });
+		expect(rested.interview?.status).toBe("abandoned");
+	});
+
+	it("is not closed while evaluating: only the evaluation ends that", () => {
+		const state = buildInvitedState();
+		state.record("interview-ended", { reason: "covered" });
 
 		state.record("interview-closed", {});
-		expect(state.interview).toEqual({ status: "completed", id: interviewId, reason: "covered" });
+
+		expect(state.interview?.status).toBe("evaluating");
 	});
 
 	it("cancels when a look finds they never reached a question, and closes dormant", () => {
@@ -311,7 +378,7 @@ describe("ApplicationState's interview", () => {
 		state.record("interview-look-began", {});
 		state.record("interview-looked", LOOKED);
 		state.record("interview-lapsed", {});
-		expect(state.interview?.status).toBe("settling");
+		expect(state.interview?.status).toBe("evaluating");
 
 		const notInvited = buildStateInAnalysis();
 		notInvited.record("analyzed", {});
@@ -332,8 +399,8 @@ const OPENED_AT = 5_000;
 function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
 	state.record("interview-ended", { reason: "covered" });
-	state.record("interview-closed", {});
-	state.apply("advance", FROM_COMPLETED);
+	state.record("interview-evaluated", { rest: "evaluated" });
+	state.apply("advance", FROM_SCREENED);
 	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
 	return state;
 }
@@ -342,19 +409,57 @@ describe("ApplicationState's assessment", () => {
 	it("is assigned once, and only once the interview is over", () => {
 		const open = buildInvitedState();
 		const fromInvited = { from: { name: "screening", sub: "invited" } } as const;
-		expect(open.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(open.apply("advance", FROM_SCREENED)).toBe(false);
 		expect(open.apply("advance", fromInvited)).toBe(false);
-		expect(buildStateInAnalysis().apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(buildStateInAnalysis().apply("advance", FROM_SCREENED)).toBe(false);
 
 		const over = buildStateInAnalysis();
 		const fromUninvited = { from: { name: "screening", sub: "uninvited" } } as const;
 		over.record("analyzed", {});
 		over.apply("advance", FROM_ANALYZED);
 		over.record("interview-uninvited", {});
-		expect(over.apply("advance", FROM_COMPLETED)).toBe(false);
+		expect(over.apply("advance", FROM_SCREENED)).toBe(false);
 		expect(over.apply("advance", fromUninvited)).toBe(true);
 		expect(over.stage).toEqual({ name: "assessment", assessment: { status: "inviting" } });
 		expect(over.apply("advance", fromUninvited)).toBe(false);
+	});
+
+	it.each(["evaluated", "abandoned", "completed"] as const)(
+		"moves on from an interview resting at %s, named by the advance",
+		(rest) => {
+			const state = buildInvitedState();
+			state.record("interview-ended", { reason: "covered" });
+			state.record("interview-evaluated", { rest });
+
+			expect(state.apply("advance", { from: { name: "screening", sub: rest } })).toBe(true);
+
+			expect(state.stage).toEqual({ name: "assessment", assessment: { status: "inviting" } });
+		},
+	);
+
+	it("moves on from an interview gone dormant", () => {
+		const state = buildInvitedState();
+		state.record("interview-lapsed", {});
+		state.record("interview-closed", {});
+
+		expect(state.apply("advance", { from: { name: "screening", sub: "dormant" } })).toBe(true);
+
+		expect(state.stage).toEqual({ name: "assessment", assessment: { status: "inviting" } });
+	});
+
+	it("does not move on from an interview still evaluating, or by naming another rest", () => {
+		const state = buildInvitedState();
+		const fromEvaluating = { from: { name: "screening", sub: "evaluating" } };
+		const parsed = APPLICATION_SIGNALS.advance.safeParse(fromEvaluating);
+		state.record("interview-ended", { reason: "covered" });
+
+		expect(parsed.success).toBe(false);
+		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
+		expect(state.interview?.status).toBe("evaluating");
+
+		state.record("interview-evaluated", { rest: "abandoned" });
+		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
+		expect(state.interview?.status).toBe("abandoned");
 	});
 
 	it("is invited only once, from inviting", () => {
@@ -520,6 +625,16 @@ describe("ApplicationState's technical interview", () => {
 			lookAt: TECHNICAL_LOOK_AT,
 		});
 		expect(state.deadline).toBe(TECHNICAL_LOOK_AT);
+	});
+
+	it("takes no evaluation: it settles, and an evaluation changes nothing", () => {
+		const state = buildStateInvitedToTechnical();
+		state.record("interview-ended", { reason: "candidate-left" });
+		const before = state.toObject();
+
+		state.record("interview-evaluated", { rest: "abandoned" });
+
+		expect(state.toObject()).toEqual(before);
 	});
 
 	it("probes when told to, then settles and closes completed", () => {

@@ -276,7 +276,7 @@ export function repositoryState({
 	return repositoryPrompt.render({
 		name: repository.name,
 		details: repository,
-		...code.facts,
+		...code.summary,
 		paths: code.paths,
 		readmeText: code.readme === null ? null : code.readme.text,
 		manifests: code.manifests,

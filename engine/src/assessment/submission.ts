@@ -1,4 +1,4 @@
-import type { Commit, FileText, TreeFacts } from "@/github/repository";
+import type { Commit, FileText, TreeSummary } from "@/github/repository";
 
 /**
  * What we read of a submission, from its archive (applications/<application>/assessment/) and
@@ -27,7 +27,7 @@ export type Submission = {
 	/** Its own files' paths, the shallowest first, at most MAX_TREE_PATHS. */
 	paths: string[];
 	/** What its whole tree says of how it is kept (github/tree.ts). */
-	facts: TreeFacts;
+	summary: TreeSummary;
 	/** Its files: those Clef reads, and how many it left out. */
 	files: {
 		/** The files Clef reads, the most important first, each whole. */

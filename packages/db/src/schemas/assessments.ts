@@ -8,7 +8,7 @@
 
 import { ApplicationIdSchema, AssessmentIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
-import { ConventionalCommitsSchema, judgement, TreeFactsSchema } from "@/schemas/analyses";
+import { ConventionalCommitsSchema, judgement, TreeSummarySchema } from "@/schemas/analyses";
 import { json } from "@/schemas/names";
 
 /** The work an assessment mainly tests; everything else it touches goes in its tags. */
@@ -489,8 +489,8 @@ export const GradingSchema = z.strictObject({
 
 export type Grading = z.infer<typeof GradingSchema>;
 
-/** Why a submission has nothing to report: its archive holds no repository. */
-export const ASSESSMENT_SILENCES = ["unreadable"] as const;
+/** Why a submission's evaluation was skipped: its archive holds no repository. */
+export const ASSESSMENT_SKIP_REASONS = ["unreadable"] as const;
 
 /** A count of what our code measured. */
 const CountSchema = z.int().nonnegative();
@@ -499,9 +499,9 @@ const CountSchema = z.int().nonnegative();
  * What our code measured on a submission, never Clef: its whole tree, how many of its files Clef
  * read, its latest commits' format, and its history's counts.
  */
-const SubmissionFactsSchema = z.strictObject({
+const SubmissionSummarySchema = z.strictObject({
 	/** What its whole tree says of how it is kept. */
-	tree: TreeFactsSchema,
+	tree: TreeSummarySchema,
 	files: z.strictObject({
 		/** Files Clef read whole. */
 		read: CountSchema,
@@ -521,17 +521,17 @@ const SubmissionFactsSchema = z.strictObject({
 });
 
 /**
- * Everything evaluating a submission found, with no score. Empty, with facts and prompt null,
- * when it was not read (silence).
+ * Everything evaluating a submission found, with no score. Empty, with summary and prompt null,
+ * when it was not read (skipped).
  *
  *   rubric   the checks as Clef was asked them, in order: rubric-1 is the first
  *   answers  Clef's answers by question id: rubric-n, security, …, issues
  *   prompt   the key of the text Clef read
  */
 export const AssessmentReportSchema = z.strictObject({
-	silence: z.enum(ASSESSMENT_SILENCES).nullable(),
+	skipped: z.enum(ASSESSMENT_SKIP_REASONS).nullable(),
 	rubric: z.array(z.string()),
-	facts: SubmissionFactsSchema.nullable(),
+	summary: SubmissionSummarySchema.nullable(),
 	...judgement,
 });
 

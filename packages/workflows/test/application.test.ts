@@ -6,6 +6,8 @@ import {
 	APPLICATION_SIGNALS,
 	APPLICATION_WORKFLOW,
 	ApplicationArgsSchema,
+	ApplicationIdlePhaseSchema,
+	ApplicationPhaseSchema,
 	applicationWorkflowId,
 	isApplicationSignal,
 } from "@/application";
@@ -58,6 +60,15 @@ describe("the application workflow", () => {
 		expect(schema.safeParse({ ...advance, extra: 1 }).success).toBe(false);
 	});
 
+	it.each(["evaluated", "abandoned", "completed", "dormant", "uninvited"])(
+		"takes an advance from the screening interview's rest at %s",
+		(sub) => {
+			const advance = { from: { name: "screening", sub } };
+
+			expect(APPLICATION_SIGNALS.advance.parse(advance)).toEqual(advance);
+		},
+	);
+
 	it("takes a hint to look at an interview with its id, and no facts", () => {
 		const changed = { interviewId };
 
@@ -75,5 +86,33 @@ describe("the application workflow", () => {
 		expect(schema.parse(opened)).toEqual(opened);
 		expect(schema.safeParse({}).success).toBe(false);
 		expect(schema.safeParse({ openedAt: 1.5 }).success).toBe(false);
+	});
+});
+
+describe("the application's phases", () => {
+	it.each([
+		["screening", "evaluating", true],
+		["screening", "settling", false],
+		["technical", "settling", true],
+		["technical", "evaluating", false],
+	])("has %s, %s as work to run: %s", (name, sub, known) => {
+		const phase = { name, sub };
+
+		expect(ApplicationPhaseSchema.safeParse(phase).success).toBe(known);
+		expect(ApplicationIdlePhaseSchema.safeParse(phase).success).toBe(false);
+	});
+
+	it.each([
+		["screening", "evaluated", true],
+		["screening", "abandoned", true],
+		["screening", "completed", true],
+		["technical", "completed", true],
+		["technical", "evaluated", false],
+		["technical", "abandoned", false],
+	])("has %s, %s as a rest: %s", (name, sub, known) => {
+		const phase = { name, sub };
+
+		expect(ApplicationIdlePhaseSchema.safeParse(phase).success).toBe(known);
+		expect(ApplicationPhaseSchema.safeParse(phase).success).toBe(known);
 	});
 });

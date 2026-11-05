@@ -27,6 +27,11 @@ import {
 	MAX_MONTHLY_SALARY,
 	type Salary,
 } from "@/schemas/applications";
+import type {
+	InterviewEvaluation,
+	InterviewReport,
+	InterviewSkipReason,
+} from "@/schemas/interviews";
 import type { Page } from "@/schemas/page";
 
 /** An application no row holds. */
@@ -526,7 +531,8 @@ describe("Applications.getFullState", () => {
 			screening: null,
 			technical: null,
 			submission: null,
-			evaluated: false,
+			assessmentEvaluated: false,
+			screeningEvaluated: false,
 			flagged: false,
 		});
 	});
@@ -573,7 +579,8 @@ describe("Applications.getFullState", () => {
 				repositoryUrl: null,
 				dormantAt: null,
 			},
-			evaluated: true,
+			assessmentEvaluated: true,
+			screeningEvaluated: false,
 			flagged: false,
 		});
 	});
@@ -585,6 +592,85 @@ describe("Applications.getFullState", () => {
 
 		expect(await applications.getFullState(applied.applicationId)).toMatchObject({
 			screening: { status: "dormant", id },
+		});
+	});
+
+	/** The report of an evaluation, with nothing to judge when `skipped` says why. */
+	function buildReport(skipped: InterviewSkipReason | null): InterviewReport {
+		return {
+			skipped,
+			summary: {
+				reason: "covered",
+				must: { done: 1, total: 1 },
+				talkedMs: 60_000,
+				transcripts: { read: 1, lost: 0 },
+			},
+			answers: skipped === null ? { experience: { concrete: 1 } } : {},
+			prompt: skipped === null ? "prompts/evaluation.txt" : null,
+		};
+	}
+
+	/** An evaluation of the interview, as the engine saves it. */
+	function buildEvaluation({
+		applicationId,
+		interviewId,
+		skipped,
+	}: {
+		/** The application it belongs to. */
+		applicationId: ApplicationId;
+		/** The interview it is of. */
+		interviewId: InterviewId;
+		/** Why it was skipped; null when Clef answered. */
+		skipped: InterviewSkipReason | null;
+	}): InterviewEvaluation {
+		return { interviewId, applicationId, version: 1, report: buildReport(skipped), createdAt: 2 };
+	}
+
+	it("says the screening interview was evaluated only once a report that was not skipped is saved", async () => {
+		const applied = await applyToFreshJob();
+		const applicationId = applied.applicationId;
+		const interviewId = await inviteTo(applicationId, "screening");
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			screeningEvaluated: false,
+		});
+
+		await interviews.saveEvaluation(
+			buildEvaluation({ applicationId, interviewId, skipped: "no-transcript" }),
+		);
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			screeningEvaluated: false,
+		});
+
+		await interviews.saveEvaluation(buildEvaluation({ applicationId, interviewId, skipped: null }));
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			screeningEvaluated: true,
+		});
+	});
+
+	it("takes no report of the technical interview, or another application's, for the screening interview's", async () => {
+		const applied = await applyToFreshJob();
+		const applicationId = applied.applicationId;
+		await inviteTo(applicationId, "screening");
+		const technical = await inviteTo(applicationId, "technical");
+		const other = await applyToFreshJob();
+		const screenedOther = await inviteTo(other.applicationId, "screening");
+
+		await interviews.saveEvaluation(
+			buildEvaluation({ applicationId, interviewId: technical, skipped: null }),
+		);
+		await interviews.saveEvaluation(
+			buildEvaluation({
+				applicationId: other.applicationId,
+				interviewId: screenedOther,
+				skipped: null,
+			}),
+		);
+
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			screeningEvaluated: false,
+		});
+		expect(await applications.getFullState(other.applicationId)).toMatchObject({
+			screeningEvaluated: true,
 		});
 	});
 });

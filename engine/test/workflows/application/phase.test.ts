@@ -11,7 +11,8 @@ import {
 	type ApplicationStageState,
 	ApplicationState,
 	type AssessmentRunState,
-	type InterviewRunState,
+	type ScreeningRunState,
+	type TechnicalRunState,
 } from "@/workflows/application/state";
 
 const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
@@ -36,16 +37,29 @@ const LIVE = {
 	unknownSince: null,
 };
 
-/** Every status an interview can be in, its sub-phase the same word, and whether it waits. */
-const INTERVIEW_STATUSES: [InterviewRunState, boolean][] = [
+/** Every status either interview can be in, its sub-phase the same word, and whether it waits. */
+const SHARED_STATUSES: [ScreeningRunState & TechnicalRunState, boolean][] = [
 	[{ status: "inviting" }, false],
 	[{ status: "uninvited" }, true],
 	[{ status: "invited", ...LIVE }, true],
 	[{ status: "started", ...LIVE }, true],
-	[{ status: "settling", id, chargeId, reason: "covered" }, false],
 	[{ status: "cancelling", id, chargeId }, false],
 	[{ status: "completed", id, reason: "covered" }, true],
 	[{ status: "dormant", id }, true],
+];
+
+/** Every status the screening interview can be in, as it is evaluated once it ends. */
+const SCREENING_STATUSES: [ScreeningRunState, boolean][] = [
+	...SHARED_STATUSES,
+	[{ status: "evaluating", id, chargeId, reason: "covered" }, false],
+	[{ status: "evaluated", id, reason: "covered" }, true],
+	[{ status: "abandoned", id, reason: "candidate-left" }, true],
+];
+
+/** Every status the technical interview can be in, as it has no evaluation yet. */
+const TECHNICAL_STATUSES: [TechnicalRunState, boolean][] = [
+	...SHARED_STATUSES,
+	[{ status: "settling", id, chargeId, reason: "covered" }, false],
 ];
 
 describe("ApplicationState.determinePhase", () => {
@@ -63,7 +77,7 @@ describe("ApplicationState.determinePhase", () => {
 		expect(isIdle(phase)).toBe(false);
 	});
 
-	it.each(INTERVIEW_STATUSES)(
+	it.each(SCREENING_STATUSES)(
 		"reads a screening interview that is %j, idle: %s",
 		(interview, idle) => {
 			const phase = determinePhaseAt({ name: "screening", interview });
@@ -73,7 +87,7 @@ describe("ApplicationState.determinePhase", () => {
 		},
 	);
 
-	it.each(INTERVIEW_STATUSES)(
+	it.each(TECHNICAL_STATUSES)(
 		"reads a technical interview that is %j, idle: %s",
 		(interview, idle) => {
 			const phase = determinePhaseAt({ name: "technical", interview });
@@ -86,13 +100,21 @@ describe("ApplicationState.determinePhase", () => {
 	it.each(["invited", "started"] as const)(
 		"reads a %s interview with a look due as probing, with work to do",
 		(status) => {
-			const interview: InterviewRunState = { status, ...LIVE, due: true };
+			const interview: TechnicalRunState = { status, ...LIVE, due: true };
 			const phase = determinePhaseAt({ name: "technical", interview });
 
 			expect(phase).toEqual({ name: "technical", sub: "probing" });
 			expect(isIdle(phase)).toBe(false);
 		},
 	);
+
+	it("reads a screening interview with a look due as probing, too", () => {
+		const interview: ScreeningRunState = { status: "started", ...LIVE, due: true };
+		const phase = determinePhaseAt({ name: "screening", interview });
+
+		expect(phase).toEqual({ name: "screening", sub: "probing" });
+		expect(isIdle(phase)).toBe(false);
+	});
 
 	it.each<[AssessmentRunState, string, boolean]>([
 		[{ status: "inviting" }, "inviting", false],

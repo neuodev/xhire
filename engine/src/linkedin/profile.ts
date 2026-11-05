@@ -20,7 +20,7 @@ export function toMonth(year: number, month: number): Month {
 	return year * MONTHS_PER_YEAR + month - 1;
 }
 
-/** "2024-04" for April 2024: how a month reads in a finding's facts. */
+/** "2024-04" for April 2024: how a month reads in a finding's details. */
 export function monthLabel(month: Month): string {
 	const year = Math.floor(month / MONTHS_PER_YEAR);
 	const number = String((month % MONTHS_PER_YEAR) + 1).padStart(MONTH_DIGITS, "0");

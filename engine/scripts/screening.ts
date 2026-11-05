@@ -17,7 +17,7 @@ import { judgeScreening, readScreeningEvidence } from "@/activities/interview/sc
 import { connectDb } from "@/database";
 import { renderScreeningQuestions } from "@/interview/screening/questions";
 import { buildReport } from "@/interview/screening/report";
-import { findSilence, renderScreeningState } from "@/interview/screening/state";
+import { findSkipReason, renderScreeningState } from "@/interview/screening/state";
 
 /** The indent the JSON files are written with, for a person to read them. */
 const JSON_INDENT = 2;
@@ -31,9 +31,9 @@ async function evaluate(given: string): Promise<void> {
 	const json = (value: unknown) => JSON.stringify(value, null, JSON_INDENT);
 
 	const read = await readScreeningEvidence(applicationId);
-	const silence = findSilence(read.evidence);
-	if (silence !== null) {
-		console.info(`${applicationId}: ${silence}, so Clef is asked nothing`);
+	const skipped = findSkipReason(read.evidence);
+	if (skipped !== null) {
+		console.info(`${applicationId}: ${skipped}, so Clef is asked nothing`);
 		return;
 	}
 

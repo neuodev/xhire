@@ -5,14 +5,16 @@ import type {
 	StoredCharge,
 	StoredInterview,
 } from "@xhire/db/node";
+import { determineScreeningRest } from "@xhire/db/schemas";
 
 import { countFollowUpsDue, countRemindersDue } from "@/interview/decide";
 import {
 	type ApplicationRunState,
 	type ApplicationStageState,
 	type AssessmentRunState,
-	type InterviewRunState,
 	MAX_REMINDERS,
+	type ScreeningRunState,
+	type TechnicalRunState,
 } from "@/workflows/application/state";
 
 /**
@@ -57,58 +59,102 @@ function hasOnlyCancelledCharges(charges: readonly StoredCharge[], stage: Stage)
 }
 
 /**
- * The interview from its row and its stage's charge still pending. The row is written before the
- * charge is resolved, so a row that is over with the charge still pending is one interrupted on its
- * way out. A row not over is looked at straight away, and the look works out the rest:
+ * The interview from a row that is not completed, and its stage's charge still pending. A row not over is
+ * looked at straight away, and the look works out the rest:
  *
- *   invited,   pending  → invited or started, a look due, the sends the clock says have gone
- *   completed, pending  → settling: its charge is still to settle
- *   completed, none     → completed
- *   dormant,   pending  → cancelling: its charge is still to cancel
- *   dormant,   none     → dormant
+ *   invited, pending  → invited or started, a look due, the sends the clock says have gone
+ *   dormant, pending  → cancelling: its charge is still to cancel
+ *   dormant, none     → dormant
  *
  * An invited row with no charge is one no run follows, as development's
  * rewindPostTechnicalInterviewInvitation writes: null, so the run leaves it alone.
  */
-function rebuildInterviewFromRow({
+function rebuildOpenInterview({
 	interview,
 	pending,
 	now,
 }: {
 	/** The row. */
-	interview: StoredInterview;
+	interview: Exclude<StoredInterview, { status: "completed" }>;
 	/** The stage's charge still pending; null when none is. */
 	pending: StoredCharge | null;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): InterviewRunState | null {
-	if (interview.status === "invited") {
-		if (pending === null) return null;
-		return {
-			status: interview.startedAt === null ? "invited" : "started",
-			id: interview.id,
-			chargeId: pending.id,
-			reminders: countRemindersDue({ since: interview.invitedAt, now }),
-			followUps:
-				interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
-			lookAt: now,
-			due: true,
-			again: false,
-			unknownSince: null,
-		};
-	}
+}) {
 	if (interview.status === "dormant") {
-		if (pending === null) return { status: "dormant", id: interview.id };
-		return { status: "cancelling", id: interview.id, chargeId: pending.id };
+		if (pending === null) return { status: "dormant" as const, id: interview.id };
+		return { status: "cancelling" as const, id: interview.id, chargeId: pending.id };
 	}
-	if (pending === null)
-		return { status: "completed", id: interview.id, reason: interview.endReason };
+	if (pending === null) return null;
 	return {
-		status: "settling",
+		status: interview.startedAt === null ? ("invited" as const) : ("started" as const),
 		id: interview.id,
 		chargeId: pending.id,
-		reason: interview.endReason,
+		reminders: countRemindersDue({ since: interview.invitedAt, now }),
+		followUps: interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
+		lookAt: now,
+		due: true,
+		again: false,
+		unknownSince: null,
 	};
+}
+
+/**
+ * The screening interview from its row and its charge still pending. The row is written before the
+ * evaluation and the charge, so a row over with the charge still pending is one interrupted on its way
+ * out, or one Clef failed for good on, which is asked again here. With none, the report says where it rests:
+ *
+ *   completed, pending                         → evaluating: asking Clef again
+ *   completed, none, evaluated, covered        → evaluated
+ *   completed, none, evaluated, candidate-left → abandoned
+ *   completed, none, not evaluated             → completed
+ */
+function rebuildScreeningFromRow({
+	dbState,
+	interview,
+	now,
+}: {
+	/** What D1 holds. */
+	dbState: ApplicationFullState;
+	/** The row. */
+	interview: StoredInterview;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): ScreeningRunState | null {
+	const pending = findPendingCharge(dbState.charges, "screening");
+	if (interview.status !== "completed") return rebuildOpenInterview({ interview, pending, now });
+	const ended = { id: interview.id, reason: interview.endReason };
+	if (pending !== null) return { status: "evaluating", chargeId: pending.id, ...ended };
+	const rest = determineScreeningRest({
+		evaluated: dbState.screeningEvaluated,
+		reason: interview.endReason,
+	});
+	return { status: rest, ...ended };
+}
+
+/**
+ * The technical interview from its row and its charge still pending. It has no evaluation yet:
+ *
+ *   completed, pending  → settling: its charge is still to settle
+ *   completed, none     → completed
+ */
+function rebuildTechnicalFromRow({
+	dbState,
+	interview,
+	now,
+}: {
+	/** What D1 holds. */
+	dbState: ApplicationFullState;
+	/** The row. */
+	interview: StoredInterview;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): TechnicalRunState | null {
+	const pending = findPendingCharge(dbState.charges, "technical");
+	if (interview.status !== "completed") return rebuildOpenInterview({ interview, pending, now });
+	const ended = { id: interview.id, reason: interview.endReason };
+	if (pending === null) return { status: "completed", ...ended };
+	return { status: "settling", chargeId: pending.id, ...ended };
 }
 
 /**
@@ -138,11 +184,10 @@ function rebuildScreeningInterview({
 	dbState: ApplicationFullState;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): InterviewRunState {
+}): ScreeningRunState {
 	const stage = "screening";
 	if (dbState.screening !== null) {
-		const pending = findPendingCharge(dbState.charges, stage);
-		const interview = rebuildInterviewFromRow({ interview: dbState.screening, pending, now });
+		const interview = rebuildScreeningFromRow({ dbState, interview: dbState.screening, now });
 		if (interview !== null) return interview;
 	}
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
@@ -165,14 +210,10 @@ function rebuildTechnicalInterview({
 	dbState: ApplicationFullState;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): InterviewRunState | null {
+}): TechnicalRunState | null {
 	const stage = "technical";
 	if (dbState.technical !== null)
-		return rebuildInterviewFromRow({
-			interview: dbState.technical,
-			pending: findPendingCharge(dbState.charges, stage),
-			now,
-		});
+		return rebuildTechnicalFromRow({ dbState, interview: dbState.technical, now });
 	if (findLiveCharge(dbState.charges, stage) !== null) return { status: "inviting" };
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
 	return null;
@@ -209,7 +250,7 @@ function rebuildAssessment({
 		};
 	}
 	const pending = findPendingCharge(dbState.charges, "assessment");
-	if (dbState.evaluated) {
+	if (dbState.assessmentEvaluated) {
 		if (pending === null) return { status: "evaluated" };
 		return { status: "evaluating", chargeId: pending.id };
 	}

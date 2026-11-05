@@ -11,16 +11,16 @@ import { judgeCv } from "@/workflows/application/activities";
  * job. Nothing is scored: the report holds Clef's answers, and the request Clef took goes
  * beside it, to record what it cost.
  *
- *   a CV that cannot be read     → silence: unreadable
- *   a CV with no text (a scan)   → silence: empty
+ *   a CV that cannot be read     → skipped: unreadable
+ *   a CV with no text (a scan)   → skipped: empty
  *   otherwise                    → Clef's answers, and the key of the text it read
  */
 export async function analyzeCv(
 	{ applicationId, brief }: Applicant,
 	document: CvDocument | null,
 ): Promise<Analyzed<CvReport>> {
-	if (document === null) return silenced("unreadable");
-	if (document.text.length === 0) return silenced("empty");
+	if (document === null) return buildSkipped("unreadable");
+	if (document.text.length === 0) return buildSkipped("empty");
 	// The workflow's clock, which replays the same: the gap question counts up to today.
 	const judgement = await judgeCv({
 		brief,
@@ -29,10 +29,10 @@ export async function analyzeCv(
 		prompt: promptKey(applicationId, "cv"),
 	});
 	const { answers, prompt } = judgement;
-	return { report: { silence: null, answers, prompt }, spent: spentOn("cv", judgement) };
+	return { report: { skipped: null, answers, prompt }, spent: spentOn("cv", judgement) };
 }
 
 /** A CV with nothing to report, and nothing spent: one that does not open, or has no text. */
-function silenced(silence: NonNullable<CvReport["silence"]>): Analyzed<CvReport> {
-	return { report: { silence, answers: {}, prompt: null }, spent: [] };
+function buildSkipped(skipped: NonNullable<CvReport["skipped"]>): Analyzed<CvReport> {
+	return { report: { skipped, answers: {}, prompt: null }, spent: [] };
 }

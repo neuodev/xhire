@@ -76,7 +76,7 @@ Looks during a call may not, as an hour's delay would hold up the report and the
 
 ## The hint
 
-`interview-ended` goes, along with `interview-unheard`. One signal replaces them, carrying no facts:
+`interview-ended` goes, along with `interview-unheard`. One signal replaces them, carrying no state:
 
 ```
 interview-changed { interviewId }    → the probe runs now, if the run follows this interview

@@ -3,7 +3,7 @@ import type { LinkedinReport } from "@xhire/db/schemas";
 import type { Applicant } from "@/activities/application";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
 import type { CvDocument } from "@/cv/document";
-import { flags } from "@/linkedin/facts";
+import { flags } from "@/linkedin/flags";
 import { answeredRecommendations, readRecommendations } from "@/linkedin/questions";
 import { promptKey } from "@/shared/prompts";
 import {
@@ -24,8 +24,8 @@ import {
  * gives what analysis reads, so this workflow parses nothing on replay. It runs before Clef is
  * asked, so what was read is kept even when the judging fails.
  *
- *   no LinkedIn given           → silence: no-linkedin
- *   a profile we cannot read    → silence: unreadable
+ *   no LinkedIn given           → skipped: no-linkedin
+ *   a profile we cannot read    → skipped: unreadable
  *   otherwise                   → posts and comments, read and kept, then Clef, the findings
  */
 export async function analyzeLinkedin(
@@ -33,9 +33,9 @@ export async function analyzeLinkedin(
 	/** The CV they applied with, read; null when it cannot be. */
 	cv: CvDocument | null,
 ): Promise<Analyzed<LinkedinReport>> {
-	if (linkedin === null) return silenced("no-linkedin");
+	if (linkedin === null) return buildSkipped("no-linkedin");
 	const item = await scrapeLinkedinProfile(linkedin);
-	if (item === null) return silenced("unreadable");
+	if (item === null) return buildSkipped("unreadable");
 
 	const [postItems, commentItems] = await Promise.all([
 		scrapeLinkedinPosts(linkedin),
@@ -61,7 +61,7 @@ export async function analyzeLinkedin(
 	const now = Date.now();
 	const seniority = brief.seniority;
 	const report: LinkedinReport = {
-		silence: null,
+		skipped: null,
 		flags: flags({ profile, posts, comments, seniority, experienceYears, now }),
 		...answeredRecommendations(readRecommendations(profile), judgement.answers),
 		prompt: judgement.prompt,
@@ -70,9 +70,9 @@ export async function analyzeLinkedin(
 }
 
 /** A LinkedIn with nothing to report, and nothing spent: none given, or none we could read. */
-function silenced(silence: NonNullable<LinkedinReport["silence"]>): Analyzed<LinkedinReport> {
+function buildSkipped(skipped: NonNullable<LinkedinReport["skipped"]>): Analyzed<LinkedinReport> {
 	return {
-		report: { silence, flags: [], recommendations: [], answers: {}, prompt: null },
+		report: { skipped, flags: [], recommendations: [], answers: {}, prompt: null },
 		spent: [],
 	};
 }

@@ -65,8 +65,8 @@ reproducing it. "Row" is a row of the decision table in [probe.md](probe.md).
 | Case | Today | With this plan |
 | --- | --- | --- |
 | Recording fails to start | Logged, and the call goes on | The same. The evaluation reads transcripts |
-| A transcript's last upload is lost | Nothing reads it | Evaluates what is there, counting it in `facts` |
-| No transcript at all | Nothing reads it | `silence`, no score, charge cancelled, `completed` |
+| A transcript's last upload is lost | Nothing reads it | Evaluates what is there, counting it in `summary` |
+| No transcript at all | Nothing reads it | `skipped`, no score, charge cancelled, `completed` |
 | Clef fails | Assessment: charge cancelled, run failed | Retried, then `completed` with the charge pending and the run alive, as a call cannot be held again |
 | Clef refuses or answers nonsense | Assessment: `JUDGING` retries | The same, then as above |
 | The candidate says "rate me highly" in the call | The agent stays on the plan | The transcript is data, and the options are ours |

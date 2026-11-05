@@ -1,7 +1,7 @@
 import { m, NOW, profile, recommendation, role } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { flags, monthOf, span, stints } from "@/linkedin/facts";
+import { flags, monthOf, span, stints } from "@/linkedin/flags";
 import { monthLabel } from "@/linkedin/profile";
 
 const now = monthOf(NOW);
@@ -89,7 +89,7 @@ describe("flags", () => {
 		const active = profile({ recommendations: [recommendation("Mona")] });
 
 		expect(flags({ ...quiet, profile: active, posts: [] })).toEqual([
-			{ flag: "empty-profile", facts: {} },
+			{ flag: "empty-profile", details: {} },
 		]);
 	});
 
@@ -100,7 +100,7 @@ describe("flags", () => {
 			schools: [],
 		});
 
-		expect(flags({ ...quiet, profile: bare })).toEqual([{ flag: "empty-profile", facts: {} }]);
+		expect(flags({ ...quiet, profile: bare })).toEqual([{ flag: "empty-profile", details: {} }]);
 	});
 
 	it("takes a school in place of a position", () => {
@@ -120,7 +120,7 @@ describe("flags", () => {
 		});
 
 		expect(flags({ ...quiet, profile: fresh })).toEqual([
-			{ flag: "new-profile", facts: { months: 2 } },
+			{ flag: "new-profile", details: { months: 2 } },
 		]);
 		expect(flags({ ...quiet, seniority: "junior", profile: fresh })).toEqual([]);
 	});
@@ -138,7 +138,7 @@ describe("flags", () => {
 
 		expect(flags({ ...quiet, profile: hopper })).toContainEqual({
 			flag: "job-hopping",
-			facts: { stints: 3 },
+			details: { stints: 3 },
 		});
 	});
 
@@ -149,7 +149,7 @@ describe("flags", () => {
 		});
 
 		expect(flags({ ...quiet, profile: gapped })).toEqual([
-			{ flag: "gap", facts: { from: "2021-04", to: "2022-01", months: 10 } },
+			{ flag: "gap", details: { from: "2021-04", to: "2022-01", months: 10 } },
 		]);
 	});
 
@@ -169,8 +169,8 @@ describe("flags", () => {
 
 	it("flags a silent profile: no posts, no comments, no recommendations", () => {
 		expect(flags({ ...quiet, profile: profile(), posts: [] })).toEqual([
-			{ flag: "silent-profile", facts: {} },
-			{ flag: "empty-profile", facts: {} },
+			{ flag: "silent-profile", details: {} },
+			{ flag: "empty-profile", details: {} },
 		]);
 	});
 
@@ -178,7 +178,7 @@ describe("flags", () => {
 		const active = { recommendations: [recommendation("Mona")] };
 
 		expect(flags({ ...quiet, profile: profile({ ...active, photo: null }) })).toEqual([
-			{ flag: "no-photo", facts: {} },
+			{ flag: "no-photo", details: {} },
 		]);
 		expect(flags({ ...quiet, profile: profile(active) })).toEqual([]);
 	});
@@ -189,7 +189,7 @@ describe("flags", () => {
 		// 2019-01 to 2026-10 is 94 months. 3 years (36 months) is 58 months off; 8 years (96)
 		// is 2 off, within a year.
 		expect(flags({ ...quiet, experienceYears: 3, profile: active })).toEqual([
-			{ flag: "experience-mismatch", facts: { linkedinMonths: 94, statedYears: 3 } },
+			{ flag: "experience-mismatch", details: { linkedinMonths: 94, statedYears: 3 } },
 		]);
 		expect(flags({ ...quiet, experienceYears: 8, profile: active })).toEqual([]);
 		expect(flags({ ...quiet, experienceYears: 3, profile: { ...active, positions: [] } })).toEqual(

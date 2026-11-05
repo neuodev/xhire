@@ -3,6 +3,7 @@ import {
 	CODE_LANGUAGES,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
+	type InterviewEndReason,
 	InterviewIdSchema,
 	InterviewQuestionIdSchema,
 	NoteIdSchema,
@@ -322,6 +323,90 @@ export const InterviewSnapshotSchema = CodeSchema.extend({
 
 /** See InterviewSnapshotSchema. */
 export type InterviewSnapshot = z.infer<typeof InterviewSnapshotSchema>;
+
+/**
+ * Why a screening interview's evaluation was skipped, so its charge is cancelled: no question was done, or
+ * nothing said can be read.
+ */
+export const INTERVIEW_SKIP_REASONS = ["no-question-done", "no-transcript"] as const;
+
+/** See INTERVIEW_SKIP_REASONS. */
+export type InterviewSkipReason = (typeof INTERVIEW_SKIP_REASONS)[number];
+
+/** How an interview went, as our code measured it, never a model. */
+export const InterviewSummarySchema = z.strictObject({
+	/** Why it ended. */
+	reason: z.enum(INTERVIEW_END_REASONS),
+	/** Its must questions: how many were done, of how many. */
+	must: z.strictObject({ done: z.int().nonnegative(), total: z.int().nonnegative() }),
+	/** The time talked across its sessions, in ms. */
+	talkedMs: z.int().nonnegative(),
+	/** Its calls' transcripts: how many were read, and how many were lost. */
+	transcripts: z.strictObject({ read: z.int().nonnegative(), lost: z.int().nonnegative() }),
+});
+
+/** See InterviewSummarySchema. */
+export type InterviewSummary = z.infer<typeof InterviewSummarySchema>;
+
+/**
+ * What evaluating a screening interview found: why it was skipped, or Clef's answers, a probability per
+ * option of each question, and the key of what it read; and how the interview went either way.
+ */
+export const InterviewReportSchema = z.strictObject({
+	/** Why the evaluation was skipped, so Clef was not asked; null when it was. */
+	skipped: z.enum(INTERVIEW_SKIP_REASONS).nullable(),
+	/** How the interview went. */
+	summary: InterviewSummarySchema,
+	/** Clef's answers, by question and option: `{ "technical-depth": { deep: 0.8, working: 0.2 } }`. */
+	answers: z.record(z.string(), z.record(z.string(), z.number())),
+	/** The key of what Clef was sent; null when it was not asked. */
+	prompt: z.string().nullable(),
+});
+
+/** See InterviewReportSchema. */
+export type InterviewReport = z.infer<typeof InterviewReportSchema>;
+
+/** What evaluating an interview found (the interview_evaluations table). */
+export const InterviewEvaluationSchema = z.strictObject({
+	/** The interview. */
+	interviewId: InterviewIdSchema,
+	/** The application it belongs to. */
+	applicationId: ApplicationIdSchema,
+	/** The version of the evaluation that wrote the report. */
+	version: z.int().positive(),
+	/** What it found. */
+	report: InterviewReportSchema,
+	/** When it was evaluated, in ms since the epoch. */
+	createdAt: z.int(),
+});
+
+/** See InterviewEvaluationSchema. */
+export type InterviewEvaluation = z.infer<typeof InterviewEvaluationSchema>;
+
+/** Where a screening interview rests once it is over and evaluated. */
+export type ScreeningRest = "evaluated" | "abandoned" | "completed";
+
+/**
+ * Where a screening interview that ended rests, by whether it was evaluated and why it ended. Only
+ * `evaluated` is a gate the job moves candidates on from:
+ *
+ *   evaluated, covered or out-of-time       → evaluated
+ *   evaluated, candidate-left or -asked     → abandoned: cut short
+ *   not evaluated, whatever the reason      → completed: nothing to judge them by
+ */
+export function determineScreeningRest({
+	evaluated,
+	reason,
+}: {
+	/** Whether it was evaluated: it has a report, and the report was not skipped. */
+	evaluated: boolean;
+	/** Why it ended. */
+	reason: InterviewEndReason;
+}): ScreeningRest {
+	if (!evaluated) return "completed";
+	if (reason === "covered" || reason === "out-of-time") return "evaluated";
+	return "abandoned";
+}
 
 /** A section of an interview, in order, with its questions in order. */
 export const InterviewSectionSchema = z.strictObject({

@@ -45,6 +45,7 @@ function evidence(questions: InterviewQuestion[]): ScreeningEvidence {
 		notes: [],
 		calls: [["Candidate: Hello."]],
 		lost: 0,
+		talkedMs: 0,
 	};
 }
 

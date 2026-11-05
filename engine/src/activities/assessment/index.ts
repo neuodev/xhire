@@ -18,7 +18,7 @@ import { rest } from "@/clients/github";
 import { getObject, putObject } from "@/clients/r2";
 import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
-import { listing, treeFacts } from "@/github/tree";
+import { listing, summarizeTree } from "@/github/tree";
 import { readPlanFiles } from "@/interview/technical/source";
 import { type Judgement, judge } from "@/shared/judge";
 import { promptKey } from "@/shared/prompts";
@@ -275,7 +275,7 @@ export async function readArchive({
 		const fileless: Fileless = {
 			...grading,
 			paths: listing(entries),
-			facts: treeFacts(entries, false),
+			summary: summarizeTree(entries, false),
 			commits,
 			pullRequests: {
 				latest: latest(pullRequests, MAX_PULL_REQUESTS),
