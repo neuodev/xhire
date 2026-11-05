@@ -1,9 +1,14 @@
 import { renderInEnglish } from "@test/intl";
-import { asUserId, newApplicationId, newJobId, newLocationId } from "@xhire/common";
-import type { ApplicantProgress } from "@xhire/db/schemas";
-import { describe, expect, it } from "vitest";
+import { asUserId, newApplicationId, newJobId, newLocationId, type Stage } from "@xhire/common";
+import { type ApplicantProgress, byStage } from "@xhire/db/schemas";
+import { describe, expect, it, vi } from "vitest";
 
 import { ApplicantList, type ApplicantRow, StagesSkeleton } from "@/components/applicants/list";
+import type { ApplicantsView } from "@/server/applicants";
+
+/** The Worker's bindings and Next's server guard, which the list's actions load; none runs here. */
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("server-only", () => ({}));
 
 /** The job they applied to. */
 const JOB_ID = newJobId();
@@ -28,9 +33,20 @@ function row(name: string, progress: ApplicantProgress): ApplicantRow {
 	};
 }
 
-/** The list of these applicants, as markup. */
+/** The list's first reading of these applicants: each stage's on one page, and its count. */
+function viewOf(rows: ApplicantRow[]): ApplicantsView {
+	const at = (stage: Stage) => rows.filter((row) => row.progress.stage === stage);
+	return {
+		counts: byStage((stage) => at(stage).length),
+		stages: byStage((stage) => ({ items: at(stage), next: null })),
+	};
+}
+
+/** The list of these applicants, newest first, as markup. */
 function listOf(rows: ApplicantRow[]): string {
-	return renderInEnglish(<ApplicantList jobId={JOB_ID} rows={rows} sort="newest" link={null} />);
+	return renderInEnglish(
+		<ApplicantList jobId={JOB_ID} initial={viewOf(rows)} sort="newest" link={null} />,
+	);
 }
 
 describe("ApplicantList", () => {
@@ -54,20 +70,36 @@ describe("ApplicantList", () => {
 		expect(html).toContain('aria-label="No reply to the assessment&#x27;s reminders."');
 	});
 
-	it("opens in the order the address asks for, named in its menu", () => {
-		const reading = { stage: "analysis", state: "reading" } as const;
-		const high = { ...row("Ahmed Ali", reading), salaryMin: 40000, salaryMax: 50000 };
+	it("names the order it opened in, in its menu", () => {
 		const html = renderInEnglish(
 			<ApplicantList
 				jobId={JOB_ID}
-				rows={[high, row("Omar Khaled", reading)]}
+				initial={viewOf([row("Omar Khaled", { stage: "analysis", state: "reading" })])}
 				sort="salary"
 				link={null}
 			/>,
 		);
 
-		expect(html.indexOf("Omar Khaled")).toBeLessThan(html.indexOf("Ahmed Ali"));
 		expect(html).toContain("Lowest salary");
+	});
+
+	it("counts a stage in full, its next page waiting at its end", () => {
+		const first = row("Omar Khaled", { stage: "screening", state: "invited" });
+		const view = viewOf([first]);
+		const html = renderInEnglish(
+			<ApplicantList
+				jobId={JOB_ID}
+				initial={{
+					counts: { ...view.counts, screening: 120 },
+					stages: { ...view.stages, screening: { items: [first], next: "eyJhZnRlciI6MX0" } },
+				}}
+				sort="newest"
+				link={null}
+			/>,
+		);
+
+		expect(html).toMatch(/Screening interview<\/span>.*?>120</);
+		expect(html).toContain("Loading more");
 	});
 
 	it("hides a stage no one is at", () => {

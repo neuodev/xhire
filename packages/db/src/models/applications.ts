@@ -9,14 +9,16 @@ import {
 	LocationIdSchema,
 	newApplicationId,
 	type OrgId,
+	type Stage,
 	type UserId,
 	UserIdSchema,
 } from "@xhire/common";
-import { sql } from "kysely";
+import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 
 import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
-import { batch, db } from "@/db";
+import { batch, db, type Tables } from "@/db";
+import { countOf } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
 	type Applicant,
@@ -37,6 +39,7 @@ import {
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
+import { byStage } from "@/schemas/budgets";
 import { type Cv, CvSchema } from "@/schemas/cvs";
 import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
@@ -132,6 +135,65 @@ export function selectFullStateColumns() {
 	] as const;
 }
 
+/** An expression on `applications`, in the query using it. */
+type OnApplication = ExpressionBuilder<Tables, "applications">;
+
+/** The application's charges for the stage, of any status. */
+function chargesFor(eb: OnApplication, stage: Stage) {
+	return eb
+		.selectFrom("transactions")
+		.select("transactions.id")
+		.whereRef("transactions.applicationId", "=", "applications.id")
+		.where("transactions.kind", "=", "charge")
+		.where("transactions.stage", "=", stage);
+}
+
+/** Whether the interview of this kind has begun: it has a row, or a charge for it. */
+function hasBegun(eb: OnApplication, kind: InterviewKind) {
+	return eb.or([
+		eb.exists(
+			eb
+				.selectFrom("interviews")
+				.select("interviews.id")
+				.whereRef("interviews.applicationId", "=", "applications.id")
+				.where("interviews.kind", "=", kind),
+		),
+		eb.exists(chargesFor(eb, kind)),
+	]);
+}
+
+/**
+ * The stage the application is at, the latest D1 has a sign of, as applicantProgress reads the
+ * state in it (schemas/progress.ts):
+ *   analysis's charge not settled  → analysis
+ *   the technical interview begun  → technical
+ *   an assessment assigned         → assessment
+ *   the screening interview begun  → screening
+ *   otherwise                      → analysis
+ */
+function stageOf(eb: OnApplication) {
+	/** The analysis's charge, once settled. */
+	const analyzed = chargesFor(eb, "analysis").where("transactions.status", "=", "settled");
+
+	/** The assessment, once assigned. */
+	const assigned = eb
+		.selectFrom("assessmentSubmissions")
+		.select("assessmentSubmissions.applicationId")
+		.whereRef("assessmentSubmissions.applicationId", "=", "applications.id");
+	return eb
+		.case()
+		.when(eb.not(eb.exists(analyzed)))
+		.then(eb.val<Stage>("analysis"))
+		.when(hasBegun(eb, "technical"))
+		.then(eb.val<Stage>("technical"))
+		.when(eb.exists(assigned))
+		.then(eb.val<Stage>("assessment"))
+		.when(hasBegun(eb, "screening"))
+		.then(eb.val<Stage>("screening"))
+		.else(eb.val<Stage>("analysis"))
+		.end();
+}
+
 /**
  * Applications with their job and the name of the CV sent, as ApplicationViewSchema reads them
  * once toView() has gathered the job's columns.
@@ -205,6 +267,25 @@ function selectApplicants(orgId: OrgId) {
 			"locations.name as locationName",
 			"parent.name as parentName",
 		]);
+}
+
+/** A job's applicants: everyone, or only `people`, the ones a name search found. */
+type JobApplicants = { orgId: OrgId; jobId: JobId; people?: readonly UserId[] };
+
+/**
+ * The job's applicants, narrowed to `people` when given. They are bound as one JSON array, as D1
+ * takes only 100 parameters a query.
+ */
+function selectForJob({ orgId, jobId, people }: JobApplicants) {
+	return selectApplicants(orgId)
+		.where("applications.jobId", "=", jobId)
+		.$call((query) => {
+			if (people === undefined) return query;
+			const found = sql<{ value: string }>`json_each(${JSON.stringify(people)})`.as("found");
+			return query.where("applications.userId", "in", (eb) =>
+				eb.selectFrom(found).select("found.value"),
+			);
+		});
 }
 
 /** An application as a recruiter's URL names it: within an organization's job. */
@@ -328,29 +409,33 @@ function cursorFor(sort: ApplicantSort, after: string): ApplicantCursor {
 /** Reads and writes applications, for recruiters and candidates. */
 export class Applications {
 	/**
-	 * A page of the applicants to one of the organization's jobs, in the sort asked for, up to
-	 * `limit`: the first with `after` null, then each after the cursor the one before it gave
-	 * (schemas/page.ts), read in the same sort. None for another organization's job.
+	 * A page of the applicants to one of the organization's jobs, each with how far they got, in
+	 * the sort asked for, up to `limit`: the first with `after` null, then each after the cursor
+	 * the one before it gave (schemas/page.ts), read in the same sort. Only those at `stage`, and
+	 * of `people`, when given. None for another organization's job.
 	 */
 	async pageForJob({
-		orgId,
-		jobId,
+		stage,
 		sort,
 		limit,
 		after,
-	}: {
-		orgId: OrgId;
-		jobId: JobId;
+		...scope
+	}: JobApplicants & {
+		stage?: Stage;
 		sort: ApplicantSort;
 		limit: number;
 		after: string | null;
-	}): Promise<Page<Applicant>> {
+	}): Promise<Page<ListedApplicant>> {
 		const keys = APPLICANT_KEYS[sort];
 
 		/** Where the page starts: after the place the cursor keeps; at the first without one. */
 		const from = after === null ? null : cursorFor(sort, after);
-		const rows = await selectApplicants(orgId)
-			.where("applications.jobId", "=", jobId)
+		const rows = await selectForJob(scope)
+			.select((eb) => [...selectFullStateColumns(), stageOf(eb).as("stage")])
+			.$call((query) => {
+				if (stage === undefined) return query;
+				return query.where((eb) => eb(stageOf(eb), "=", stage));
+			})
 			.$call((query) => {
 				if (from === null) return query;
 				return query.where(filterAfter(keys, valuesOf(from)));
@@ -358,30 +443,28 @@ export class Applications {
 			.$call(sortBy(keys))
 			.limit(limit + 1)
 			.execute();
+		const now = Date.now();
 		return cutPage({
-			rows: rows.map((row) => ApplicantSchema.parse(withLocation(row))),
+			rows: rows.map((row) => ({
+				...ListedRowSchema.parse(withLocation(row)),
+				progress: applicantProgress(ProgressColumnsSchema.parse(row), now),
+			})),
 			limit,
 			readKeys: (applicant) => cursorOf(sort, applicant),
 		});
 	}
 
 	/**
-	 * The applicants to one of the organization's jobs, the latest first, each with how far they
-	 * got; the list sorts them again as the recruiter picks (sortApplicants). None for another
-	 * organization's job.
+	 * How many of the job's applicants are at each stage, only of `people` when given; 0 for a
+	 * stage no one is at, and for another organization's job.
 	 */
-	async listForJob(orgId: OrgId, jobId: JobId): Promise<ListedApplicant[]> {
-		const rows = await selectApplicants(orgId)
-			.where("applications.jobId", "=", jobId)
-			.orderBy("applications.createdAt", "desc")
-			.orderBy("applications.id")
-			.select([...selectFullStateColumns()])
+	async countByStage(scope: JobApplicants): Promise<Record<Stage, number>> {
+		const rows = await selectForJob(scope)
+			.clearSelect()
+			.select((eb) => [stageOf(eb).as("stage"), eb.fn.countAll<number>().as("count")])
+			.groupBy("stage")
 			.execute();
-		const now = Date.now();
-		return rows.map((row) => ({
-			...ListedRowSchema.parse(withLocation(row)),
-			progress: applicantProgress(ProgressColumnsSchema.parse(row), now),
-		}));
+		return byStage((stage) => countOf(rows, stage));
 	}
 
 	/**

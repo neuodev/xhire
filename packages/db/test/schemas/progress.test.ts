@@ -19,10 +19,10 @@ function charge(stage: Stage, status: "pending" | "settled" | "cancelled") {
 
 /** An application analysis is done with, and nothing else has happened to. */
 const ANALYZED: ProgressColumns = {
+	stage: "analysis",
 	charges: [charge("analysis", "settled")],
 	screening: null,
 	technical: null,
-	submission: null,
 	assessmentEvaluated: false,
 	flagged: false,
 };
@@ -34,16 +34,20 @@ const INVITED: NonNullable<ProgressColumns["screening"]> = {
 	startedAt: null,
 };
 
-/** A submission assigned at EARLIER, with the steps given. */
-function submission(steps: { openedAt?: number; submittedAt?: number; dormantAt?: number }) {
+/** An application at the assessment, assigned at EARLIER, with the steps given. */
+function assessed(steps: { openedAt?: number; submittedAt?: number; dormantAt?: number }) {
 	return {
-		applicationId: newApplicationId(),
-		assignedAt: EARLIER,
-		openedAt: null,
-		submittedAt: null,
-		repositoryUrl: null,
-		dormantAt: null,
-		...steps,
+		...ANALYZED,
+		stage: "assessment" as const,
+		submission: {
+			applicationId: newApplicationId(),
+			assignedAt: EARLIER,
+			openedAt: null,
+			submittedAt: null,
+			repositoryUrl: null,
+			dormantAt: null,
+			...steps,
+		},
 	};
 }
 
@@ -64,99 +68,99 @@ describe("applicantProgress", () => {
 		});
 	});
 
-	it.each<[string, Partial<ProgressColumns>, Stage, string]>([
-		["analyzed", {}, "analysis", "analyzed"],
-		["flagged", { flagged: true }, "analysis", "flagged"],
-		["invited", { screening: INVITED }, "screening", "invited"],
-		["started", { screening: { ...INVITED, startedAt: EARLIER } }, "screening", "started"],
-		["invited to technical", { technical: INVITED }, "technical", "invited"],
+	it.each<[string, ProgressColumns, string]>([
+		["analyzed", ANALYZED, "analyzed"],
+		["flagged", { ...ANALYZED, flagged: true }, "flagged"],
+		["invited", { ...ANALYZED, stage: "screening", screening: INVITED }, "invited"],
+		[
+			"started",
+			{ ...ANALYZED, stage: "screening", screening: { ...INVITED, startedAt: EARLIER } },
+			"started",
+		],
+		["invited to technical", { ...ANALYZED, stage: "technical", technical: INVITED }, "invited"],
 		[
 			"held for screening",
-			{ charges: chargedWith(charge("screening", "pending")) },
-			"screening",
+			{ ...ANALYZED, stage: "screening", charges: chargedWith(charge("screening", "pending")) },
 			"inviting",
 		],
 		[
 			"cancelled for screening",
-			{ charges: chargedWith(charge("screening", "cancelled")) },
-			"screening",
+			{ ...ANALYZED, stage: "screening", charges: chargedWith(charge("screening", "cancelled")) },
 			"uninvited",
 		],
 		[
 			"held again after a cancelled charge",
-			{ charges: chargedWith(charge("screening", "cancelled"), charge("screening", "pending")) },
-			"screening",
+			{
+				...ANALYZED,
+				stage: "screening",
+				charges: chargedWith(charge("screening", "cancelled"), charge("screening", "pending")),
+			},
 			"inviting",
 		],
-		["marked dormant", { screening: { ...INVITED, status: "dormant" } }, "screening", "expired"],
 		[
-			"past its expiry, not marked yet",
-			{ screening: { ...INVITED, expiresAt: EARLIER } },
-			"screening",
+			"marked dormant",
+			{ ...ANALYZED, stage: "screening", screening: { ...INVITED, status: "dormant" } },
 			"expired",
 		],
-		["completed", { screening: { ...INVITED, status: "completed" } }, "screening", "completed"],
-		["assigned", { submission: submission({}) }, "assessment", "assigned"],
-		["opened", { submission: submission({ openedAt: EARLIER }) }, "assessment", "opened"],
-		["submitted", { submission: submission({ submittedAt: EARLIER }) }, "assessment", "submitted"],
+		[
+			"past its expiry, not marked yet",
+			{ ...ANALYZED, stage: "screening", screening: { ...INVITED, expiresAt: EARLIER } },
+			"expired",
+		],
+		[
+			"completed",
+			{ ...ANALYZED, stage: "screening", screening: { ...INVITED, status: "completed" } },
+			"completed",
+		],
+		["assigned", assessed({}), "assigned"],
+		["opened", assessed({ openedAt: EARLIER }), "opened"],
+		["submitted", assessed({ submittedAt: EARLIER }), "submitted"],
 		[
 			"evaluated",
-			{ submission: submission({ submittedAt: EARLIER }), assessmentEvaluated: true },
-			"assessment",
+			{ ...assessed({ submittedAt: EARLIER }), assessmentEvaluated: true },
 			"evaluated",
 		],
-		[
-			"dormant over any other step",
-			{ submission: submission({ openedAt: EARLIER, dormantAt: EARLIER }) },
-			"assessment",
-			"dormant",
-		],
-		[
-			"assessed over a dormant screening",
-			{ screening: { ...INVITED, status: "dormant" }, submission: submission({}) },
-			"assessment",
-			"assigned",
-		],
-		[
-			"held for technical over an evaluated assessment",
-			{
-				charges: chargedWith(charge("technical", "pending")),
-				submission: submission({ submittedAt: EARLIER }),
-				assessmentEvaluated: true,
-			},
-			"technical",
-			"inviting",
-		],
+		["dormant over any other step", assessed({ openedAt: EARLIER, dormantAt: EARLIER }), "dormant"],
 		[
 			"cancelled for technical",
-			{ charges: chargedWith(charge("technical", "cancelled")) },
-			"technical",
+			{ ...ANALYZED, stage: "technical", charges: chargedWith(charge("technical", "cancelled")) },
 			"uninvited",
 		],
-	])("is %s", (_, columns, stage, state) => {
-		expect(applicantProgress({ ...ANALYZED, ...columns }, NOW)).toEqual({ stage, state });
+	])("is %s", (_, columns, state) => {
+		expect(applicantProgress(columns, NOW)).toEqual({ stage: columns.stage, state });
 	});
 });
 
 describe("ProgressColumnsSchema", () => {
-	it("reads the database's columns, dropping the rest of the row", () => {
-		const parsed = ProgressColumnsSchema.parse({
-			id: "dropped",
-			charges: "[]",
-			screening: JSON.stringify({ ...INVITED, endReason: null }),
-			technical: null,
-			submission: null,
-			assessmentEvaluated: 0,
-			flagged: 1,
-		});
+	/** The database's columns for an application at `stage`, as D1 gives them. */
+	const columns = (stage: Stage, submission: string | null) => ({
+		id: "dropped",
+		stage,
+		charges: "[]",
+		screening: JSON.stringify({ ...INVITED, endReason: null }),
+		technical: null,
+		submission,
+		assessmentEvaluated: 0,
+		flagged: 1,
+	});
 
-		expect(parsed).toEqual({
+	it("reads the database's columns, dropping the rest of the row", () => {
+		expect(ProgressColumnsSchema.parse(columns("screening", null))).toEqual({
+			stage: "screening",
 			charges: [],
 			screening: INVITED,
 			technical: null,
-			submission: null,
 			assessmentEvaluated: false,
 			flagged: true,
 		});
+	});
+
+	it("reads the submission at the assessment, and refuses that stage without one", () => {
+		const submission = assessed({}).submission;
+
+		expect(
+			ProgressColumnsSchema.parse(columns("assessment", JSON.stringify(submission))),
+		).toMatchObject({ stage: "assessment", submission });
+		expect(ProgressColumnsSchema.safeParse(columns("assessment", null)).success).toBe(false);
 	});
 });
