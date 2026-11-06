@@ -53,6 +53,7 @@ const INVITED: Evidence = {
 	leftAt: null,
 	endedAt: null,
 	endReason: null,
+	video: null,
 	mustLeft: 3,
 	talkedMs: 0,
 	room: EMPTY,

@@ -79,7 +79,7 @@ function selectInterview(kind: InterviewKind) {
 			'id', id, 'applicationId', application_id, 'kind', kind, 'status', status, 'plan', plan,
 			'invitedAt', invited_at, 'expiresAt', expires_at, 'openedAt', opened_at,
 			'joinedAt', joined_at, 'rejoinedAt', rejoined_at, 'startedAt', started_at,
-			'leftAt', left_at, 'endedAt', ended_at, 'endReason', end_reason
+			'leftAt', left_at, 'endedAt', ended_at, 'endReason', end_reason, 'video', video
 		)
 		from interviews where application_id = applications.id and kind = ${kind}
 	)`;

@@ -288,6 +288,7 @@ describe("Interviews", () => {
 			leftAt: null,
 			endedAt: null,
 			endReason: null,
+			video: null,
 		});
 		expect(await interviews.readSections(interview.id)).toHaveLength(2);
 	});
@@ -701,6 +702,7 @@ describe("Interviews", () => {
 			leftAt: null,
 			endedAt: null,
 			endReason: null,
+			video: null,
 			mustLeft: 2,
 			talkedMs: 0,
 		});

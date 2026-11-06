@@ -33,6 +33,7 @@ function interview(overrides: Partial<Interview> = {}): Interview {
 		leftAt: null,
 		endedAt: null,
 		endReason: null,
+		video: null,
 		...overrides,
 	};
 }

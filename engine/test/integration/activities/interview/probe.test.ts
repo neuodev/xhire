@@ -99,6 +99,7 @@ describe("readInterview", () => {
 			leftAt: null,
 			endedAt: null,
 			endReason: null,
+			video: null,
 			mustLeft: 2,
 			talkedMs: 0,
 		});
