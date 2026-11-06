@@ -156,15 +156,22 @@ describe("readScreeningEvidence", () => {
 		expect(read.evidence.lost).toBe(1);
 	});
 
-	it("adds up the time talked across its sessions, and none before any", async () => {
+	it("adds up the time talked across its sessions from the first question, and none before", async () => {
 		const seeded = await invite();
 		const before = await readScreeningEvidence(seeded.applicationId);
 		expect(before.evidence.talkedMs).toBe(0);
 
 		await holdCall({ ...seeded, room: "RM_first", openedAt: 100, lines: null });
 		await holdCall({ ...seeded, room: "RM_second", openedAt: 200, lines: null });
+		const unstarted = await readScreeningEvidence(seeded.applicationId);
+		expect(unstarted.evidence.talkedMs).toBe(0);
 
-		/** Each session is seen a millisecond after it opens: (101 − 100) + (201 − 200) = 2 ms. */
+		/**
+		 * Started at 100, as the first call opened: each session is seen a millisecond after it opens,
+		 * (101 − 100) + (201 − 200) = 2 ms.
+		 */
+		const asked = { interviewId: seeded.interviewId, questionId: seeded.questionId };
+		await models.interviews.startQuestion({ ...asked, startedAt: 100 });
 		const read = await readScreeningEvidence(seeded.applicationId);
 		expect(read.evidence.talkedMs).toBe(2);
 	});

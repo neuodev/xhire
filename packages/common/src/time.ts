@@ -1,5 +1,6 @@
 /**
- * Lengths of time, written with their unit as Temporal takes them, and waiting one out.
+ * Lengths of time, written with their unit as Temporal takes them, waiting one out, and timers
+ * scheduled together and cleared together.
  */
 import ms, { type StringValue } from "ms";
 
@@ -25,7 +26,53 @@ export function msOf(duration: Duration): number {
  */
 declare function setTimeout(callback: () => void, ms: number): unknown;
 
+/** Cancels a timer setTimeout made, before it runs; declared here for the same reason. */
+declare function clearTimeout(timer: unknown): void;
+
 /** Resolves once `duration` has passed: sleep("2s"), sleep(500). */
 export function sleep(duration: Duration): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, msOf(duration)));
+}
+
+/**
+ * Timers scheduled together and cleared together, as something that ends (a call) clears all it
+ * scheduled. Once cleared it stays so: a timer asked for after is never scheduled.
+ *
+ *   after("6m", ask), after("8m", end), clear() 3 minutes in → neither runs
+ *   clear(), then after("1s", run)                           → run never runs
+ */
+export type Timers = {
+	/** Runs `run` once `duration` has passed, unless cleared first; gives what cancels this one alone. */
+	after(duration: Duration, run: () => void): () => void;
+	/** Cancels every timer still to run, and every one asked for after. */
+	clear(): void;
+};
+
+/** A cancel that has nothing to cancel: a timer asked for once the group was cleared. */
+function cancelNothing(): void {}
+
+/** A new, empty group of timers (Timers). */
+export function buildTimers(): Timers {
+	/** The timers still to run; each leaves as it runs or is cancelled. */
+	const pending = new Set<unknown>();
+	const state = { cleared: false };
+	return {
+		after(duration, run) {
+			if (state.cleared) return cancelNothing;
+			const timer = setTimeout(() => {
+				pending.delete(timer);
+				run();
+			}, msOf(duration));
+			pending.add(timer);
+			return () => {
+				clearTimeout(timer);
+				pending.delete(timer);
+			};
+		},
+		clear() {
+			state.cleared = true;
+			for (const timer of pending) clearTimeout(timer);
+			pending.clear();
+		},
+	};
 }

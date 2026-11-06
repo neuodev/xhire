@@ -6,7 +6,7 @@ import { ApplicationIdSchema, INTERVIEW_TOPIC, InterviewIdSchema } from "@xhire/
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { buildClock } from "@/interview/clock";
+import { buildClock, buildStopwatch } from "@/interview/clock";
 import { announceInterviewEnd, buildInterviewTools } from "@/interview/tools";
 
 /** The database these tests share, as database.ts plugs in one per process. */
@@ -43,8 +43,14 @@ beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
 });
 
+/** A clock of CALL_MINUTES with `talkedMs` used, running from now. */
+function buildCallClock(talkedMs = 0) {
+	const stopwatch = buildStopwatch({ talkedMs, startedAt: Date.now() });
+	return buildClock({ minutes: CALL_MINUTES, stopwatch });
+}
+
 /** A seeded interview's end-interview tool, as the model calls it, and what it reaches. */
-function buildEndTool() {
+function buildEndTool(clock = buildCallClock()) {
 	const seeded = seededInvitation(FILE);
 	const publishData = vi.fn(async () => {});
 	const room = made(Room.prototype, { localParticipant: { publishData } });
@@ -52,7 +58,7 @@ function buildEndTool() {
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		room,
-		clock: buildClock({ minutes: CALL_MINUTES, talkedMs: 0, openedAt: Date.now() }),
+		clock,
 	}).find(({ id }) => id === "end-interview");
 	if (tool === undefined || !("execute" in tool)) throw new Error("the plan should end interviews");
 	const addDoneCallback = vi.fn<(callback: () => void) => void>();
@@ -74,11 +80,15 @@ describe("the start-question tool", () => {
 			throw new Error("the room is gone");
 		});
 		const room = made(Room.prototype, { localParticipant: { publishData } });
+		const clock = buildClock({
+			minutes: CALL_MINUTES,
+			stopwatch: buildStopwatch({ talkedMs: 0, startedAt: null }),
+		});
 		const tool = buildInterviewTools({
 			applicationId: seeded.applicationId,
 			interviewId: seeded.interviewId,
 			room,
-			clock: buildClock({ minutes: CALL_MINUTES, talkedMs: 0, openedAt: Date.now() }),
+			clock,
 		}).find(({ id }) => id === "start-question");
 		if (tool === undefined || !("execute" in tool))
 			throw new Error("the plan should ask questions");
@@ -95,6 +105,36 @@ describe("the start-question tool", () => {
 		expect(await models.interviews.get(seeded.interviewId)).toMatchObject({
 			startedAt: expect.any(Number),
 		});
+	});
+
+	it("starts the clock with the interview, at the moment D1 keeps", async () => {
+		const seeded = seededInvitation(FILE);
+		seedPlan(FILE, seeded.interviewId);
+		const room = made(Room.prototype, { localParticipant: { publishData: vi.fn(async () => {}) } });
+		const clock = buildClock({
+			minutes: CALL_MINUTES,
+			stopwatch: buildStopwatch({ talkedMs: 0, startedAt: null }),
+		});
+		const tool = buildInterviewTools({
+			applicationId: seeded.applicationId,
+			interviewId: seeded.interviewId,
+			room,
+			clock,
+		}).find(({ id }) => id === "start-question");
+		if (tool === undefined || !("execute" in tool))
+			throw new Error("the plan should ask questions");
+		const sections = await models.interviews.readSections(seeded.interviewId);
+		const questionId = sections.at(0)?.questions.at(0)?.id;
+		const startedAt = Date.UTC(2026, 9, 31, 12);
+		vi.useFakeTimers({ now: startedAt, toFake: ["Date"] });
+
+		await tool.execute({ questionId }, toolOptions());
+
+		expect(await models.interviews.get(seeded.interviewId)).toMatchObject({ startedAt });
+		expect(clock.stopwatch.isRunning()).toBe(true);
+		vi.setSystemTime(startedAt + 60_000);
+		expect(clock.stopwatch.readMsUsed()).toBe(60_000);
+		vi.useRealTimers();
 	});
 });
 
@@ -149,6 +189,33 @@ describe("the end-interview tool", () => {
 		expect(fetch).not.toHaveBeenCalled();
 		expect(publishData).not.toHaveBeenCalled();
 		expect(addDoneCallback).not.toHaveBeenCalled();
+	});
+
+	it("refuses out-of-time while the clock has time left, whatever must questions are left", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => accepted()),
+		);
+		/** 9 of 15 minutes used: 6 left, though the seeded plan's must question still waits. */
+		const { end, interviewId } = buildEndTool(buildCallClock(9 * 60_000));
+		seedPlan(FILE, interviewId);
+
+		expect(await end("out-of-time")).toEqual({
+			refused: expect.stringContaining("6 minutes are left"),
+		});
+		expect(await models.interviews.get(interviewId)).toMatchObject({ status: "invited" });
+	});
+
+	it("ends out-of-time once the clock has run out, with questions left", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => accepted()),
+		);
+		const { end, interviewId } = buildEndTool(buildCallClock(CALL_MINUTES * 60_000));
+		seedPlan(FILE, interviewId);
+
+		expect(await end("out-of-time")).toEqual({ ended: true });
+		expect(await models.interviews.get(interviewId)).toMatchObject({ endReason: "out-of-time" });
 	});
 });
 

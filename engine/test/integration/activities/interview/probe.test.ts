@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("readInterview", () => {
-	it("gives the interview, with the must questions left and the time talked", async () => {
+	it("gives the interview, with the must questions left and the time talked from its start", async () => {
 		const id = await invite(["must", "must", "if-time"]);
 		await models.interviews.saveSession({
 			roomSid: "RM_first",
@@ -100,8 +100,22 @@ describe("readInterview", () => {
 			endedAt: null,
 			endReason: null,
 			mustLeft: 2,
-			talkedMs: 540_000,
+			talkedMs: 0,
 		});
+
+		/**
+		 * Started a minute into the first call: (360,000 − 60,000) + (580,000 − 400,000) = 480,000, the
+		 * minute before the first question not counted.
+		 */
+		const sections = await models.interviews.readSections(id);
+		const first = sections.at(0)?.questions.at(0);
+		if (first === undefined) throw new Error("The interview has no question");
+		await models.interviews.startQuestion({
+			interviewId: id,
+			questionId: first.id,
+			startedAt: 60_000,
+		});
+		expect(await readInterview(id)).toMatchObject({ startedAt: 60_000, talkedMs: 480_000 });
 	});
 
 	it("gives null for an interview that is gone", async () => {

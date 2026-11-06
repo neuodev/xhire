@@ -235,10 +235,13 @@ function findFinishRefusal({
 /**
  * Why our code refuses to end the interview for this reason; null when it may:
  *
- *   covered, 2 questions not finished                  → "2 questions are not done or skipped…"
- *   out-of-time, 6 minutes left, 3 of must questions   → "6 minutes are left…"
- *   out-of-time, 2 minutes left, 3 of must questions   → null (they no longer fit)
- *   candidate-asked                                    → null
+ * The interview runs out of time only when its clock does, never because the must questions left no
+ * longer fit: the minutes left go to as many of them as they hold, as the candidate's timer shows them.
+ *
+ *   covered, 2 questions not finished                → "2 questions are not done or skipped…"
+ *   out-of-time, 6 minutes left, 9 of must questions → "6 minutes are left…"
+ *   out-of-time, 0 minutes left                      → null
+ *   candidate-asked                                  → null
  */
 function findEndRefusal({
 	reason,
@@ -254,12 +257,8 @@ function findEndRefusal({
 	);
 	if (reason === "covered" && unfinished.length > 0)
 		return `${unfinished.length} questions are not done or skipped: finish or skip each, then end the interview.`;
-	/** The minutes the must questions still need: must 3 + 2, if-time 4 → 5. */
-	const mustMinutes = unfinished
-		.filter(({ priority }) => priority === "must")
-		.reduce((sum, { minutes }) => sum + minutes, 0);
-	if (reason === "out-of-time" && left > 0 && mustMinutes <= left)
-		return `${left} minutes are left, enough for the must questions still to ask: go on with them, and skip what you will not ask.`;
+	if (reason === "out-of-time" && left > 0)
+		return `${left} minutes are left: go on with the questions, keeping each short, and close only when the clock runs out.`;
 	return null;
 }
 
@@ -351,7 +350,10 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 				const question = findQuestion(sections, questionId);
 				const refused = findStartRefusal(sections, questionId);
 				if (refused !== null) return { refused };
-				await models.interviews.startQuestion({ interviewId, questionId, startedAt: Date.now() });
+				/** The first question starts the interview, in D1 and on the clock, at the same moment. */
+				const now = Date.now();
+				await models.interviews.startQuestion({ interviewId, questionId, startedAt: now });
+				scope.clock.stopwatch.start(now);
 				const started = await confirmMarked(scope, { questionId, wanted: "in-progress" });
 				await scope.onQuestionStart?.(question);
 				return started;

@@ -89,7 +89,10 @@ const InterviewFieldsSchema = z.strictObject({
 export const InterviewWithProgressSchema = InterviewFieldsSchema.extend({
 	/** Must questions neither done nor skipped. */
 	mustLeft: z.number().int().nonnegative(),
-	/** The time talked across all its sessions, in ms: seenAt − openedAt, summed. */
+	/**
+	 * The time talked across all its sessions from its first question on, in ms: seenAt − the later of
+	 * openedAt and the interview's startedAt, summed; 0 before it starts.
+	 */
 	talkedMs: z.number().int().nonnegative(),
 });
 
