@@ -91,9 +91,10 @@ export function EndAssessmentReviewCommand({ end }: { end: () => void }) {
 }
 
 /**
- * "Rewind the application to after the invitation to the technical interview", inviting the candidate
- * to it afresh with no plan (server/technical/rewind.ts), then opening it. On the candidate's
- * application page alone, as that is whose interview it opens.
+ * "Rewind the application to after the invitation to the technical interview", reopening the
+ * interview the candidate was invited to with its plan kept, or inviting them afresh with no plan
+ * when it has none (server/technical/rewind.ts), then opening it. On the candidate's application
+ * page alone, as that is whose interview it opens.
  */
 export function RewindPostTechnicalInterviewInvitationCommand({
 	applicationId,
