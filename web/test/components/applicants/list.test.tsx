@@ -1,6 +1,12 @@
 import { renderInEnglish } from "@test/intl";
 import { asUserId, newApplicationId, newJobId, newLocationId, type Stage } from "@xhire/common";
-import { type ApplicantProgress, byStage } from "@xhire/db/schemas";
+import {
+	type ApplicantFilters,
+	type ApplicantPlace,
+	type ApplicantProgress,
+	byStage,
+	NO_APPLICANT_FILTERS,
+} from "@xhire/db/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { type Display, groupingOf, readDisplay } from "@/components/applicants/display";
@@ -54,11 +60,26 @@ function viewOf(rows: ApplicantRow[], display: Display = DISPLAY): ApplicantsVie
 	};
 }
 
-/** The list of these applicants in `display`, as markup. */
-function listOf(rows: ApplicantRow[], change: Partial<Display> = {}): string {
+/** The one place the job's applicants live in. */
+const CAIRO: ApplicantPlace = { id: newLocationId(), name: { ar: "Cairo", en: "Cairo" } };
+
+/** The list of these applicants, all who applied, in `display` and `filters`, as markup. */
+function listOf(
+	rows: ApplicantRow[],
+	change: Partial<Display> = {},
+	filters: Partial<ApplicantFilters> = {},
+): string {
 	const display = { ...DISPLAY, ...change };
 	return renderInEnglish(
-		<ApplicantList jobId={JOB_ID} initial={viewOf(rows, display)} display={display} link={null} />,
+		<ApplicantList
+			jobId={JOB_ID}
+			count={rows.length}
+			places={[CAIRO]}
+			initial={viewOf(rows, display)}
+			filters={{ ...NO_APPLICANT_FILTERS, ...filters }}
+			display={display}
+			link={null}
+		/>,
 	);
 }
 
@@ -88,6 +109,9 @@ describe("ApplicantList", () => {
 		const html = renderInEnglish(
 			<ApplicantList
 				jobId={JOB_ID}
+				count={120}
+				places={[CAIRO]}
+				filters={NO_APPLICANT_FILTERS}
 				initial={{
 					counts: { ...byStage(() => 0), screening: 120 },
 					grouping: "stage",
@@ -112,6 +136,36 @@ describe("ApplicantList", () => {
 		expect(listOf(rows)).not.toContain("Technical interview");
 		expect(listOf(rows, { empty: true })).toContain("Technical interview");
 		expect(listOf(rows, { empty: true })).toContain("No one has reached this stage yet.");
+		expect(listOf(rows, { empty: true }, { statuses: ["todo"] })).not.toContain(
+			"Technical interview",
+		);
+	});
+
+	it("shows each filter set as a chip naming its values, and none while nothing is", () => {
+		const rows = [row("Ahmed Ali", { stage: "screening", state: "invited" })];
+		const html = listOf(rows, {}, { statuses: ["todo", "in-progress"], places: [CAIRO.id] });
+
+		expect(html).toContain("State is");
+		expect(html).toMatch(/Waiting on candidate<\/bdi><span[^>]*>\+1</);
+		expect(html).toMatch(/Governorate is.*?Cairo<\/bdi>/);
+		expect(html.match(/aria-label="Remove filter"/g)).toHaveLength(2);
+		expect(listOf(rows)).not.toContain("Remove filter");
+	});
+
+	it("says no one matches the filters", () => {
+		const html = renderInEnglish(
+			<ApplicantList
+				jobId={JOB_ID}
+				count={3}
+				places={[CAIRO]}
+				filters={{ ...NO_APPLICANT_FILTERS, statuses: ["stopped"] }}
+				initial={viewOf([])}
+				display={DISPLAY}
+				link={null}
+			/>,
+		);
+
+		expect(html).toContain("No applicants match these filters.");
 	});
 
 	it("lists them all in one list, ungrouped", () => {

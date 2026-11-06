@@ -306,7 +306,9 @@
 		"years": "{count, plural, one {{years} yr} other {{years} yrs}}",
 		"fields": {
 			"label": "Applicant details",
+			"stage": "Stage",
 			"location": "Location",
+			"governorate": "Governorate",
 			"experience": "Experience",
 			"salary": "Salary",
 			"applied": "Applied",
@@ -318,6 +320,38 @@
 			"skills": "Skills"
 		},
 		"noMatch": "No applicants match \"{query}\".",
+		"filters": {
+			"label": "Filter",
+			"add": "Add filter",
+			"remove": "Remove filter",
+			"is": {
+				"stages": "Stage is",
+				"statuses": "State is",
+				"places": "Governorate is",
+				"experience": "Experience is",
+				"salary": "Salary is"
+			},
+			"statuses": {
+				"todo": "Waiting on candidate",
+				"in-progress": "In progress",
+				"done": "Done",
+				"stopped": "Stopped"
+			},
+			"experience": {
+				"0-2": "Up to 2 yrs",
+				"3-5": "3–5 yrs",
+				"6-9": "6–9 yrs",
+				"10-plus": "10+ yrs"
+			},
+			"salary": {
+				"under-10k": "Under 10K EGP",
+				"10k-20k": "10K–20K EGP",
+				"20k-30k": "20K–30K EGP",
+				"30k-50k": "30K–50K EGP",
+				"50k-plus": "50K+ EGP"
+			},
+			"noMatch": "No applicants match these filters."
+		},
 		"emptyStage": "No one has reached this stage yet.",
 		"hidden": "Hidden columns",
 		"applied": "Applied {date}",

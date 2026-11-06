@@ -6,7 +6,7 @@
  */
 
 import type { Stage } from "@xhire/common";
-import { type ApplicantState, locationLabel } from "@xhire/db/schemas";
+import { type ApplicantState, locationLabel, STATE_STATUSES } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useLocale, useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
@@ -36,23 +36,14 @@ const STAGE_PARTS: Record<Stage, ComponentProps<typeof ProgressIcon>["part"]> = 
 	technical: "whole",
 };
 
-/** How each state is marked: waiting on the candidate, under way, done, or stopped. */
-const STATE_STATUS: Record<ApplicantState, Status> = {
-	reading: "in-progress",
-	analyzed: "done",
-	flagged: "stopped",
-	inviting: "in-progress",
-	uninvited: "stopped",
-	invited: "todo",
-	started: "in-progress",
-	completed: "done",
-	expired: "stopped",
-	assigned: "todo",
-	opened: "in-progress",
-	submitted: "in-review",
-	evaluated: "done",
-	dormant: "stopped",
-};
+/**
+ * How a state is marked: by its status (STATE_STATUSES), a submitted assessment as under review,
+ * as it waits on our evaluation.
+ */
+function statusOf(state: ApplicantState): Status {
+	if (state === "submitted") return "in-review";
+	return STATE_STATUSES[state];
+}
 
 /** A stage's mark: its ring filled as far as the stage is along. */
 export function StageMark({ stage }: { stage: Stage }) {
@@ -65,7 +56,7 @@ export function StageMark({ stage }: { stage: Stage }) {
  */
 export function StateMark({ state }: { state: ApplicantState }) {
 	const t = useTranslations("applicants.why");
-	const status = STATE_STATUS[state];
+	const status = statusOf(state);
 	if (status !== "stopped") return <StatusIcon status={status} />;
 	return (
 		<Tooltip content={t(state)}>

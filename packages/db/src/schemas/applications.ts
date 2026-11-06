@@ -4,6 +4,8 @@ import {
 	INTERVIEW_END_REASONS,
 	InterviewIdSchema,
 	JobIdSchema,
+	LocationIdSchema,
+	STAGES,
 	UserIdSchema,
 } from "@xhire/common";
 import { z } from "zod";
@@ -14,6 +16,8 @@ import { CandidateProfileSchema } from "@/schemas/candidates";
 import { InterviewSchema } from "@/schemas/interviews";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
+import { json, NameSchema } from "@/schemas/names";
+import { APPLICANT_STATUSES } from "@/schemas/progress";
 import { ChosenSkillSchema } from "@/schemas/skills";
 import { TransactionFieldsSchema } from "@/schemas/transactions";
 
@@ -179,6 +183,77 @@ export type ListedApplication = z.infer<typeof ListedApplicationSchema>;
 export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;
 
 export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
+
+/** Ranges of experience a filter keeps, the fewest years first (EXPERIENCE_BOUNDS). */
+export const EXPERIENCE_RANGES = ["0-2", "3-5", "6-9", "10-plus"] as const;
+
+export type ExperienceRange = (typeof EXPERIENCE_RANGES)[number];
+
+/** Ranges of the lowest monthly salary asked for a filter keeps, the lowest first (SALARY_BOUNDS). */
+export const SALARY_RANGES = ["under-10k", "10k-20k", "20k-30k", "30k-50k", "50k-plus"] as const;
+
+export type SalaryRange = (typeof SALARY_RANGES)[number];
+
+/** What a range keeps: from `min` up to `below`, not included; null for no upper end. */
+export type Bounds = { min: number; below: number | null };
+
+/** Each experience range's years: "3-5" keeps 3, 4 or 5. */
+export const EXPERIENCE_BOUNDS: Record<ExperienceRange, Bounds> = {
+	"0-2": { min: 0, below: 3 },
+	"3-5": { min: 3, below: 6 },
+	"6-9": { min: 6, below: 10 },
+	"10-plus": { min: 10, below: null },
+};
+
+/**
+ * Each salary range's lowest monthly salary asked for, in EGP: "10k-20k" keeps 10,000 to 19,999,
+ * so asking 20K–30K is in "20k-30k".
+ */
+export const SALARY_BOUNDS: Record<SalaryRange, Bounds> = {
+	"under-10k": { min: 0, below: 10_000 },
+	"10k-20k": { min: 10_000, below: 20_000 },
+	"20k-30k": { min: 20_000, below: 30_000 },
+	"30k-50k": { min: 30_000, below: 50_000 },
+	"50k-plus": { min: 50_000, below: null },
+};
+
+/**
+ * What a recruiter narrows a job's applicants to. Within a filter any value chosen will do;
+ * across filters every one set must hold; an empty filter leaves that side open. So
+ * { stages: ["assessment"], statuses: ["done"], experience: ["3-5", "6-9"] } keeps those whose
+ * assessment was evaluated, with 3 to 9 years. A status keeps the states it holds
+ * (STATE_STATUSES). A place keeps those living there and, for a governorate, in its districts:
+ * Cairo keeps Nasr City. Who gave no experience is in no experience range.
+ */
+export const ApplicantFiltersSchema = z.strictObject({
+	stages: z.array(z.enum(STAGES)),
+	statuses: z.array(z.enum(APPLICANT_STATUSES)),
+	places: z.array(LocationIdSchema),
+	experience: z.array(z.enum(EXPERIENCE_RANGES)),
+	salary: z.array(z.enum(SALARY_RANGES)),
+});
+
+export type ApplicantFilters = z.infer<typeof ApplicantFiltersSchema>;
+
+/** Every applicant. */
+export const NO_APPLICANT_FILTERS: ApplicantFilters = {
+	stages: [],
+	statuses: [],
+	places: [],
+	experience: [],
+	salary: [],
+};
+
+/**
+ * A place a job's applicants live in, as their place filter lists it: a governorate, or a place
+ * of the organization's own.
+ */
+export const ApplicantPlaceSchema = z.strictObject({
+	id: LocationIdSchema,
+	name: json(NameSchema),
+});
+
+export type ApplicantPlace = z.infer<typeof ApplicantPlaceSchema>;
 
 /** A row of a job's applicants list. Name, email and photo come from Clerk. */
 export const ApplicantSchema = z.strictObject({

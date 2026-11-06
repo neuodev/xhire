@@ -3,12 +3,15 @@ import { application, candidate, job, type Profile } from "@test/seed";
 import {
 	type ApplicationId,
 	egp,
+	fraction,
 	type InterviewId,
 	type JobId,
 	newApplicationId,
 	newInterviewId,
+	newLocationId,
 	newTransactionId,
 	type OrgId,
+	points,
 	STAGES,
 	type Stage,
 	type UserId,
@@ -22,12 +25,16 @@ import { Submissions } from "@/models/assessments/submissions";
 import { Cvs } from "@/models/cvs";
 import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
+import { Locations } from "@/models/locations";
+import { Scores } from "@/models/scores";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
 import {
 	type Applicant,
+	type ApplicantFilters,
 	type ApplicantSort,
 	MAX_MONTHLY_SALARY,
+	NO_APPLICANT_FILTERS,
 	type Salary,
 } from "@/schemas/applications";
 import { byStage } from "@/schemas/budgets";
@@ -63,6 +70,10 @@ const skills = new Skills();
 const interviews = new Interviews();
 /** See submissions. */
 const transactions = new Transactions();
+/** See submissions. */
+const scores = new Scores();
+/** See submissions. */
+const locations = new Locations();
 
 describe("Applications.apply", () => {
 	it("applies the candidate to an open job with one of their CVs", async () => {
@@ -203,9 +214,9 @@ describe("Applications.list and view", () => {
 		const early = await applications.apply({ userId, jobId: first.id, cvId: cv.id, salary });
 		await new Promise((resolve) => setTimeout(resolve, 5));
 		const far = await applications.apply({ userId, jobId: second.id, cvId: cv.id, salary });
-		const screening = await inviteTo(far.id, "screening");
+		const screening = await inviteTo({ applicationId: far.id, kind: "screening" });
 		await submissions.assign({ applicationId: far.id, assignedAt: 1 });
-		const technical = await inviteTo(far.id, "technical");
+		const technical = await inviteTo({ applicationId: far.id, kind: "technical" });
 
 		const [farListed, earlyListed] = await applications.list(userId);
 
@@ -251,7 +262,10 @@ async function applicant(
 	return { ...applied, cv };
 }
 
-/** The first page of a job's applicants, newest first, at `stage` and of `people` when given. */
+/**
+ * The first page of a job's applicants, newest first, at `stage`, of `people` and of those
+ * `filters` keep when given.
+ */
 function firstPage({
 	stage = null,
 	...scope
@@ -260,11 +274,12 @@ function firstPage({
 	jobId: JobId;
 	stage?: Stage | null;
 	people?: UserId[];
+	filters?: ApplicantFilters;
 }) {
 	return applications.pageForJob({ ...scope, stage, sort: "newest", limit: 10, after: null });
 }
 
-/** Holds the application's charge for the stage, and settles it when `settled`. */
+/** Holds the application's charge for the stage, and settles it when `settled`; the charge. */
 async function charge({
 	applicationId,
 	stage,
@@ -277,6 +292,7 @@ async function charge({
 	const held = await transactions.hold({ id: newTransactionId(), applicationId, stage });
 	if (held === null) throw new Error("the stage should be held");
 	if (settled) await transactions.settle(held.id);
+	return held;
 }
 
 describe("Applications.pageForJob, countByStage and countForJob", () => {
@@ -315,40 +331,170 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 	const analyzed: Step = (applicationId) =>
 		charge({ applicationId, stage: "analysis", settled: true });
 
-	it.each<[string, Step[], Omit<ApplicantProgress, "since">]>([
-		["analysis's charge still pending", [], { stage: "analysis", state: "reading" }],
-		["the analysis settled", [analyzed], { stage: "analysis", state: "analyzed" }],
+	/** Flagged by the analysis's score: the candidate's GitHub is empty. */
+	const flagged: Step = (applicationId) =>
+		scores.save({
+			applicationId,
+			stage: "analysis",
+			version: 1,
+			score: points(40).units,
+			confidence: fraction(1).units,
+			parts: [],
+			flags: ["empty-github"],
+			createdAt: 1,
+		});
+
+	/** A charge for the interview held, not settled. */
+	const held =
+		(stage: "screening" | "technical"): Step =>
+		(applicationId) =>
+			charge({ applicationId, stage, settled: false });
+
+	/** A charge for the interview held, then cancelled: no plan could be written. */
+	const cancelled =
+		(stage: "screening" | "technical"): Step =>
+		async (applicationId) =>
+			transactions.cancel((await charge({ applicationId, stage, settled: false })).id);
+
+	/** Invited to the interview, open until OPEN_UNTIL; its id. */
+	const invited = (kind: "screening" | "technical") => (applicationId: ApplicationId) =>
+		inviteTo({ applicationId, kind, expiresAt: OPEN_UNTIL });
+
+	/** Invited to the screening interview, then its first question began at 2. */
+	const started: Step = async (applicationId) =>
+		db
+			.updateTable("interviews")
+			.set({ startedAt: 2 })
+			.where("id", "=", await invited("screening")(applicationId))
+			.execute();
+
+	/** Assigned the assessment at 1. */
+	const assigned: Step = (applicationId) => submissions.assign({ applicationId, assignedAt: 1 });
+
+	/** Opened the assessment at 2. */
+	const opened: Step = (applicationId) => submissions.open({ applicationId, openedAt: 2 });
+
+	/** Submitted the assessment at 3. */
+	const submitted: Step = (applicationId) =>
+		submissions.submit({
+			applicationId,
+			repositoryUrl: "https://github.com/galal/limiter",
+			submittedAt: 3,
+		});
+
+	/** An evaluation of the assessment saved. */
+	const evaluated: Step = (applicationId) =>
+		db
+			.insertInto("assessmentEvaluations")
+			.values({ applicationId, version: 1, report: "{}", createdAt: 4 })
+			.execute();
+
+	/** At the analysis since they applied, whenever that was. */
+	const APPLIED = expect.any(Number);
+
+	it.each<[string, Step[], ApplicantProgress]>([
+		[
+			"analysis's charge still pending",
+			[],
+			{ stage: "analysis", state: "reading", since: APPLIED },
+		],
+		["the analysis settled", [analyzed], { stage: "analysis", state: "analyzed", since: APPLIED }],
+		[
+			"flagged by the analysis",
+			[analyzed, flagged],
+			{ stage: "analysis", state: "flagged", since: APPLIED },
+		],
 		[
 			"held for screening",
-			[analyzed, (id) => charge({ applicationId: id, stage: "screening", settled: false })],
-			{ stage: "screening", state: "inviting" },
+			[analyzed, held("screening")],
+			{ stage: "screening", state: "inviting", since: null },
 		],
+		[
+			"held again after a cancelled charge",
+			[analyzed, cancelled("screening"), held("screening")],
+			{ stage: "screening", state: "inviting", since: null },
+		],
+		[
+			"with no plan for screening",
+			[analyzed, cancelled("screening")],
+			{ stage: "screening", state: "uninvited", since: null },
+		],
+		[
+			"invited to screening",
+			[analyzed, invited("screening")],
+			{ stage: "screening", state: "invited", since: 1 },
+		],
+		["started screening", [analyzed, started], { stage: "screening", state: "started", since: 1 }],
 		[
 			"screened",
 			[
 				analyzed,
 				async (id) =>
-					interviews.end({ id: await inviteTo(id, "screening"), reason: "covered", endedAt: 2 }),
+					interviews.end({
+						id: await inviteTo({ applicationId: id, kind: "screening" }),
+						reason: "covered",
+						endedAt: 2,
+					}),
 			],
-			{ stage: "screening", state: "completed" },
+			{ stage: "screening", state: "completed", since: 1 },
+		],
+		[
+			"marked dormant",
+			[
+				analyzed,
+				async (id) =>
+					interviews.markDormant({
+						id: await inviteTo({ applicationId: id, kind: "screening" }),
+						endedAt: EXPIRES_AT,
+					}),
+			],
+			{ stage: "screening", state: "expired", since: 1 },
+		],
+		[
+			"past the invitation's expiry, not marked yet",
+			[analyzed, (id) => inviteTo({ applicationId: id, kind: "screening" })],
+			{ stage: "screening", state: "expired", since: 1 },
 		],
 		[
 			"assigned the assessment over an invited screening",
+			[analyzed, invited("screening"), assigned],
+			{ stage: "assessment", state: "assigned", since: 1 },
+		],
+		["opened", [analyzed, assigned, opened], { stage: "assessment", state: "opened", since: 1 }],
+		[
+			"submitted",
+			[analyzed, assigned, opened, submitted],
+			{ stage: "assessment", state: "submitted", since: 1 },
+		],
+		[
+			"evaluated",
+			[analyzed, assigned, opened, submitted, evaluated],
+			{ stage: "assessment", state: "evaluated", since: 1 },
+		],
+		[
+			"dormant over any other step",
 			[
 				analyzed,
-				(id) => inviteTo(id, "screening"),
-				(id) => submissions.assign({ applicationId: id, assignedAt: 1 }),
+				assigned,
+				opened,
+				(id) => submissions.markDormant({ applicationId: id, dormantAt: 3, type: "submit" }),
 			],
-			{ stage: "assessment", state: "assigned" },
+			{ stage: "assessment", state: "dormant", since: 1 },
 		],
 		[
 			"held for technical over an assessment",
-			[
-				analyzed,
-				(id) => submissions.assign({ applicationId: id, assignedAt: 1 }),
-				(id) => charge({ applicationId: id, stage: "technical", settled: false }),
-			],
-			{ stage: "technical", state: "inviting" },
+			[analyzed, assigned, held("technical")],
+			{ stage: "technical", state: "inviting", since: null },
+		],
+		[
+			"with no plan for technical",
+			[analyzed, assigned, cancelled("technical")],
+			{ stage: "technical", state: "uninvited", since: null },
+		],
+		[
+			"invited to technical",
+			[analyzed, assigned, invited("technical")],
+			{ stage: "technical", state: "invited", since: 1 },
 		],
 	])("finds one %s at that stage, counted there", async (_, steps, progress) => {
 		const orgId = newOrgId();
@@ -406,6 +552,80 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		expect(await applications.countForJob(other, open.id)).toBe(0);
 	});
 });
+
+describe("Applications' filters and placesForJob", () => {
+	it("keeps those any value chosen in each filter set matches, and counts only them", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const cairo = await place("Cairo");
+		const maadi = await applicant(open.id, { experienceYears: 5 });
+		const redSea = await applicant(open.id, {
+			experienceYears: 1,
+			place: "Red Sea",
+			range: { salaryMin: 9000, salaryMax: 12000 },
+		});
+		const unsaid = await applicant(open.id, {
+			experienceYears: null,
+			place: "Nasr City",
+			range: { salaryMin: 50000, salaryMax: 60000 },
+		});
+
+		/** The ids of those the filters keep, newest first; a filter not given is empty. */
+		const kept = async (filters: Partial<ApplicantFilters>) =>
+			(
+				await firstPage({ orgId, jobId: open.id, filters: { ...NO_APPLICANT_FILTERS, ...filters } })
+			).items.map((item) => item.id);
+
+		expect(await kept({})).toEqual([unsaid.id, redSea.id, maadi.id]);
+		expect(await kept({ places: [cairo.id] })).toEqual([unsaid.id, maadi.id]);
+		expect(await kept({ places: [...PLACES_NO_ONE_LIVES_IN, cairo.id] })).toEqual([
+			unsaid.id,
+			maadi.id,
+		]);
+		expect(await kept({ experience: ["0-2", "3-5"] })).toEqual([redSea.id, maadi.id]);
+		expect(await kept({ salary: ["under-10k", "50k-plus"] })).toEqual([unsaid.id, redSea.id]);
+		expect(await kept({ salary: ["20k-30k"] })).toEqual([maadi.id]);
+		expect(await kept({ places: [cairo.id], experience: ["0-2"] })).toEqual([]);
+		expect(await kept({ stages: ["analysis"], statuses: ["in-progress"] })).toHaveLength(3);
+		expect(await kept({ stages: ["screening"] })).toEqual([]);
+		expect(await kept({ statuses: ["done", "stopped"] })).toEqual([]);
+		expect(
+			await applications.countByStage({
+				orgId,
+				jobId: open.id,
+				filters: { ...NO_APPLICANT_FILTERS, places: [cairo.id] },
+			}),
+		).toEqual({ ...byStage(() => 0), analysis: 2 });
+	});
+
+	it("lists the places applicants live in, a district as its governorate, the most first", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		await applicant(open.id, { place: "Red Sea" });
+		await applicant(open.id);
+		await applicant(open.id, { place: "Nasr City" });
+		const cairo = await place("Cairo");
+
+		expect(await applications.placesForJob(orgId, open.id)).toEqual([
+			{ id: cairo.id, name: cairo.name },
+			{ id: (await place("Red Sea")).id, name: expect.objectContaining({ en: "Red Sea" }) },
+		]);
+		expect(await applications.placesForJob(newOrgId(), open.id)).toEqual([]);
+	});
+});
+
+/**
+ * More places than D1 takes parameters (100) if each were bound alone, twice over (a place and
+ * its districts): 60 × 2 = 120.
+ */
+const PLACES_NO_ONE_LIVES_IN = Array.from({ length: 60 }, () => newLocationId());
+
+/** A seeded place, by its name. */
+async function place(name: string) {
+	const found = await locations.find(null, name);
+	if (found === null) throw new Error(`${name} should be seeded`);
+	return found;
+}
 
 /** The ids of a job's applicants in a sort, every page of `limit` read in order. */
 async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: number) {
@@ -602,11 +822,22 @@ async function applyToFreshJob() {
 	return { orgId, userId, applicationId: applied.id };
 }
 
-/** Invites the candidate to an interview of this kind, whose plan has no sections. */
-async function inviteTo(
-	applicationId: ApplicationId,
-	kind: "screening" | "technical",
-): Promise<InterviewId> {
+/** Jan 1 2100, in ms: an invitation still open whenever the tests run. */
+const OPEN_UNTIL = Date.UTC(2100, 0, 1);
+
+/**
+ * Invites the candidate at 1 to an interview of this kind, whose plan has no sections, until
+ * `expiresAt`; its id.
+ */
+async function inviteTo({
+	applicationId,
+	kind,
+	expiresAt = EXPIRES_AT,
+}: {
+	applicationId: ApplicationId;
+	kind: "screening" | "technical";
+	expiresAt?: number;
+}): Promise<InterviewId> {
 	const id = newInterviewId();
 	await interviews.invite({
 		id,
@@ -614,7 +845,7 @@ async function inviteTo(
 		kind,
 		plan: `interviews/${applicationId}/${id}/plan.json`,
 		invitedAt: 1,
-		expiresAt: EXPIRES_AT,
+		expiresAt,
 		sections: [],
 	});
 	return id;
@@ -658,8 +889,8 @@ describe("Applications.getFullState", () => {
 		await transactions.cancel(cancelled.id);
 		const pending = await hold();
 		if (pending === null) throw new Error("the stage should be held again");
-		const screening = await inviteTo(applicationId, "screening");
-		const technical = await inviteTo(applicationId, "technical");
+		const screening = await inviteTo({ applicationId, kind: "screening" });
+		const technical = await inviteTo({ applicationId, kind: "technical" });
 		await interviews.end({ id: screening, reason: "covered", endedAt: 2 });
 		await submissions.assign({ applicationId, assignedAt: 3 });
 		await submissions.open({ applicationId, openedAt: 4 });
@@ -694,7 +925,7 @@ describe("Applications.getFullState", () => {
 
 	it("reads an interview gone dormant, with no more than a run needs", async () => {
 		const applied = await applyToFreshJob();
-		const id = await inviteTo(applied.applicationId, "screening");
+		const id = await inviteTo({ applicationId: applied.applicationId, kind: "screening" });
 		await interviews.markDormant({ id, endedAt: EXPIRES_AT });
 
 		expect(await applications.getFullState(applied.applicationId)).toMatchObject({
@@ -733,7 +964,7 @@ describe("Applications.getFullState", () => {
 	it("says the screening interview was evaluated only once a report that was not skipped is saved", async () => {
 		const applied = await applyToFreshJob();
 		const applicationId = applied.applicationId;
-		const interviewId = await inviteTo(applicationId, "screening");
+		const interviewId = await inviteTo({ applicationId, kind: "screening" });
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			screeningEvaluated: false,
 		});
@@ -752,10 +983,13 @@ describe("Applications.getFullState", () => {
 	it("takes no report of the technical interview, or another application's, for the screening interview's", async () => {
 		const applied = await applyToFreshJob();
 		const applicationId = applied.applicationId;
-		await inviteTo(applicationId, "screening");
-		const technical = await inviteTo(applicationId, "technical");
+		await inviteTo({ applicationId, kind: "screening" });
+		const technical = await inviteTo({ applicationId, kind: "technical" });
 		const other = await applyToFreshJob();
-		const screenedOther = await inviteTo(other.applicationId, "screening");
+		const screenedOther = await inviteTo({
+			applicationId: other.applicationId,
+			kind: "screening",
+		});
 
 		await interviews.saveEvaluation(buildEvaluation({ interviewId: technical, skipped: null }));
 		await interviews.saveEvaluation(buildEvaluation({ interviewId: screenedOther, skipped: null }));
@@ -773,7 +1007,7 @@ describe("Applications.getFullState", () => {
 	it("says the technical interview was evaluated only once a report that was not skipped is saved", async () => {
 		const applied = await applyToFreshJob();
 		const applicationId = applied.applicationId;
-		const interviewId = await inviteTo(applicationId, "technical");
+		const interviewId = await inviteTo({ applicationId, kind: "technical" });
 		const summary: TechnicalSummary = {
 			reason: "covered",
 			must: { done: 0, total: 1 },
