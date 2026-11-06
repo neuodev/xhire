@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * The display menu at the end of a job's tabs, as Linear's: a sliders button opening how the
- * applicants are grouped and ordered, whether a stage no one is at still shows (while grouped by
- * stage), and what each line shows. A choice applies at once and is kept for every job
- * (useDisplay).
+ * The display menu at the end of a job's tabs, as Linear's: a sliders button opening whether the
+ * applicants show as a list or a board, how the list groups them and how they are ordered,
+ * whether a stage no one is at still shows (while grouped by stage), and what each line or card
+ * shows. A choice applies at once and is kept for every job (useDisplay).
  *
  *                                        (⇄)
- *   ┌ Grouping              [Stage    ⌄] ┐
+ *   ┌ [☰ List] [⫴ Board]                 ┐
+ *   │ Grouping              [Stage    ⌄] │
  *   │ Ordering              [Newest   ⌄] │
  *   │ Show empty stages            (○ ) │
  *   ├────────────────────────────────────┤
@@ -19,7 +20,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { APPLICANT_SORTS } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
-import { SlidersHorizontal } from "lucide-react";
+import { Kanban, type LucideIcon, Rows3, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 
@@ -28,6 +29,9 @@ import {
 	type Display,
 	DisplaySchema,
 	GROUPINGS,
+	groupingOf,
+	LAYOUTS,
+	type Layout,
 	PROPERTIES,
 	type Property,
 } from "@/components/applicants/display";
@@ -83,6 +87,7 @@ export function DisplayMenu({
 			<Popover.Portal>
 				<Popover.Positioner align="end" sideOffset={6} className="z-50">
 					<Popover.Popup className={cx(menuSurface, "w-76 p-2")}>
+						<Layouts display={display} onUpdate={onUpdate} />
 						<Grouping display={display} onUpdate={onUpdate} />
 						<Ordering display={display} onUpdate={onUpdate} />
 						<EmptyStages display={display} onUpdate={onUpdate} />
@@ -97,7 +102,31 @@ export function DisplayMenu({
 /** What each of the menu's parts is given. */
 type PartProps = { display: Display; onUpdate(change: Partial<Display>): void };
 
-/** How the applicants are grouped: by stage, or not at all. */
+/** Each layout's icon: rows for the list, columns for the board. */
+const LAYOUT_ICONS: Record<Layout, LucideIcon> = { list: Rows3, board: Kanban };
+
+/** The layouts, a chip each, the one shown pressed. */
+function Layouts({ display, onUpdate }: PartProps) {
+	const t = useTranslations("applicants.display");
+	return (
+		<div className="px-1 pt-1 pb-2">
+			<ChipGroup label={t("layout")}>
+				{LAYOUTS.map((layout) => (
+					<ToggleChip
+						key={layout}
+						label={t(`layouts.${layout}`)}
+						icon={LAYOUT_ICONS[layout]}
+						pressed={display.layout === layout}
+						onPress={() => onUpdate({ layout })}
+						track="lay-out-applicants"
+					/>
+				))}
+			</ChipGroup>
+		</div>
+	);
+}
+
+/** How the list groups the applicants: by stage, or not at all. */
 function Grouping({ display, onUpdate }: PartProps) {
 	const t = useTranslations("applicants.display");
 	const id = useId();
@@ -154,7 +183,7 @@ function Ordering({ display, onUpdate }: PartProps) {
 function EmptyStages({ display, onUpdate }: PartProps) {
 	const t = useTranslations("applicants.display");
 	const id = useId();
-	if (display.grouping !== "stage") return null;
+	if (groupingOf(display) !== "stage") return null;
 	return (
 		<Setting id={id} label={t("empty")}>
 			<Switch
@@ -179,7 +208,7 @@ function Setting({ id, label, children }: { id: string; label: string; children:
 	);
 }
 
-/** What each line shows, a chip each, pressed while shown; under a rule. */
+/** What each line or card shows, a chip each, pressed while shown; under a rule. */
 function Properties({ display, onUpdate }: PartProps) {
 	const t = useTranslations("applicants");
 
