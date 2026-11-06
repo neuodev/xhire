@@ -252,8 +252,16 @@ async function applicant(
 }
 
 /** The first page of a job's applicants, newest first, at `stage` and of `people` when given. */
-function firstPage(scope: { orgId: OrgId; jobId: JobId; stage?: Stage; people?: UserId[] }) {
-	return applications.pageForJob({ ...scope, sort: "newest", limit: 10, after: null });
+function firstPage({
+	stage = null,
+	...scope
+}: {
+	orgId: OrgId;
+	jobId: JobId;
+	stage?: Stage | null;
+	people?: UserId[];
+}) {
+	return applications.pageForJob({ ...scope, stage, sort: "newest", limit: 10, after: null });
 }
 
 /** Holds the application's charge for the stage, and settles it when `settled`. */
@@ -295,7 +303,7 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 				name: { ar: expect.any(String), en: "Maadi" },
 				parent: { name: { ar: expect.any(String), en: "Cairo" } },
 			},
-			progress: { stage: "analysis", state: "reading" },
+			progress: { stage: "analysis", state: "reading", since: first.createdAt },
 		});
 		expect(await applications.countForJob(orgId, open.id)).toBe(2);
 	});
@@ -307,7 +315,7 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 	const analyzed: Step = (applicationId) =>
 		charge({ applicationId, stage: "analysis", settled: true });
 
-	it.each<[string, Step[], ApplicantProgress]>([
+	it.each<[string, Step[], Omit<ApplicantProgress, "since">]>([
 		["analysis's charge still pending", [], { stage: "analysis", state: "reading" }],
 		["the analysis settled", [analyzed], { stage: "analysis", state: "analyzed" }],
 		[
@@ -407,6 +415,7 @@ async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: num
 		const page: Page<Applicant> = await applications.pageForJob({
 			orgId,
 			jobId,
+			stage: null,
 			sort,
 			limit,
 			after,
@@ -467,13 +476,21 @@ describe("Applications.pageForJob", () => {
 		const { next } = await applications.pageForJob({
 			orgId,
 			jobId: open.id,
+			stage: null,
 			sort: "newest",
 			limit: 1,
 			after: null,
 		});
 
 		await expect(
-			applications.pageForJob({ orgId, jobId: open.id, sort: "salary", limit: 1, after: next }),
+			applications.pageForJob({
+				orgId,
+				jobId: open.id,
+				stage: null,
+				sort: "salary",
+				limit: 1,
+				after: next,
+			}),
 		).rejects.toThrow(CursorError);
 	});
 });

@@ -322,13 +322,14 @@ export function MenuCheckbox() {
 }
 
 /**
- * A DESIGN.md floating surface for a menu, sized by menuPopup or fittedPopup. It opens as Linear's
+ * A DESIGN.md floating surface for a menu, sized by menuPopup or fittedPopup, or by its own width
+ * (the applicants' display menu, applicants/menu.tsx). It opens as Linear's
  * menus do (DESIGN.md §5): fading in while it grows from 98% to its size over 150ms, decelerating,
  * from the corner nearest its field (Base UI's --transform-origin). It closes instantly: with no
  * transition while ending, Base UI unmounts it at once (on a click outside, Escape, or a pick).
  * Its text is Linear's menus' 13px.
  */
-const menuSurface =
+export const menuSurface =
 	"flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-menu text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:transition-none";
 
 /**

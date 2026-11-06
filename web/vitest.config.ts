@@ -70,6 +70,7 @@ export default defineConfig({
 				"src/hooks/send.ts",
 				"src/components/call/signal.ts",
 				"src/components/call/steps.ts",
+				"src/components/applicants/display.ts",
 			],
 			thresholds: { 100: true },
 		},
