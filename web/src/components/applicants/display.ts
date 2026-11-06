@@ -1,8 +1,8 @@
 /**
- * How the recruiter shows a job's applicants, from the display menu (menu.tsx): how they are
- * grouped and ordered, whether stages no one is at still show, and what each line shows. Kept in
- * a cookie for every job, as Linear keeps a view's display, so the server draws the next page as
- * they left it.
+ * How the recruiter shows a job's applicants, from the display menu (menu.tsx): as a list or a
+ * board, how they are grouped and ordered, whether stages no one is at still show, and what each
+ * applicant shows. Kept in a cookie for every job, as Linear keeps a view's display, so the server
+ * draws the next page as they left it.
  */
 
 import { safe } from "@xhire/common";
@@ -11,6 +11,12 @@ import { z } from "zod";
 
 /** The cookie keeping the display, as JSON. */
 export const DISPLAY_COOKIE = "applicants-display";
+
+/** How the applicants are laid out: a list, or a board of a column per stage. */
+export const LAYOUTS = ["list", "board"] as const;
+
+/** See LAYOUTS. */
+export type Layout = (typeof LAYOUTS)[number];
 
 /** How the applicants are grouped: by stage, or in one list. */
 export const GROUPINGS = ["stage", "none"] as const;
@@ -23,21 +29,27 @@ export type Property = (typeof PROPERTIES)[number];
 
 /** The display's choices. */
 export const DisplaySchema = z.strictObject({
-	/** How they are grouped. */
+	/** How they are laid out. */
+	layout: z.enum(LAYOUTS),
+	/** How the list groups them; the board always groups them by stage (groupingOf). */
 	grouping: z.enum(GROUPINGS),
 	/** The order they are listed in, inside each group. */
 	sort: z.enum(APPLICANT_SORTS),
 	/** Whether a stage no one is at still shows, saying so. */
 	empty: z.boolean(),
-	/** What each line shows, in PROPERTIES' order. */
+	/** What each line or card shows, in PROPERTIES' order. */
 	properties: z.array(z.enum(PROPERTIES)),
 });
 
 /** See DisplaySchema. */
 export type Display = z.infer<typeof DisplaySchema>;
 
-/** The display until the recruiter changes it: by stage, newest first, all but time in stage. */
+/**
+ * The display until the recruiter changes it: a list by stage, newest first, all but time in
+ * stage.
+ */
 const DEFAULT_DISPLAY: Display = {
+	layout: "list",
 	grouping: "stage",
 	sort: "newest",
 	empty: false,
@@ -46,7 +58,8 @@ const DEFAULT_DISPLAY: Display = {
 
 /**
  * The display the cookie keeps; the default for none, or anything that is not one.
- *   '{"grouping":"none","sort":"salary","empty":false,"properties":["state"]}' → that display
+ *   '{"layout":"list","grouping":"none","sort":"salary","empty":false,"properties":["state"]}'
+ *     → that display
  *   undefined, "{", '{"grouping":"board"}' → DEFAULT_DISPLAY
  */
 export function readDisplay(value: string | undefined): Display {
@@ -55,4 +68,14 @@ export function readDisplay(value: string | undefined): Display {
 	if (json.errored()) return DEFAULT_DISPLAY;
 	const display = DisplaySchema.safeParse(json.unwrap());
 	return display.success ? display.data : DEFAULT_DISPLAY;
+}
+
+/**
+ * How the applicants are grouped as laid out: the board's columns are its stages, whatever the
+ * list's grouping.
+ *   { layout: "list", grouping: "none" } → "none";  { layout: "board", grouping: "none" } → "stage"
+ */
+export function groupingOf(display: Pick<Display, "layout" | "grouping">): Display["grouping"] {
+	if (display.layout === "board") return "stage";
+	return display.grouping;
 }

@@ -283,6 +283,11 @@
 		},
 		"display": {
 			"label": "Display",
+			"layout": "Layout",
+			"layouts": {
+				"list": "List",
+				"board": "Board"
+			},
 			"grouping": "Grouping",
 			"groupings": {
 				"stage": "Stage",
@@ -312,6 +317,8 @@
 		},
 		"noMatch": "No applicants match \"{query}\".",
 		"emptyStage": "No one has reached this stage yet.",
+		"hidden": "Hidden columns",
+		"applied": "Applied {date}",
 		"empty": {
 			"title": "No applicants yet",
 			"body": "Share the job's link to get applicants.",
