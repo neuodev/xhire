@@ -191,6 +191,9 @@ workspace needs its own entry in the root `package.json` scripts.
 - A `.map` renders one component per item: `items.map((item) => <Item key={…} item={item} />)`,
   never inline markup.
 - Shared UI (e.g. `Assistant`) takes what varies as props and embeds anywhere.
+- Classes that vary by a prop or state are `cva` variants: `className={gap({ edge })}`, never a
+  record of class strings (`GAPS[edge]`), a ternary or a template string to pick them; a type
+  naming the variants derives from it (`VariantProps<typeof gap>["edge"]`).
 - Loading is a skeleton (`components/common/skeleton.tsx`) in the shape of the content on its
   way, never a spinner or "Loading…" text; keep that text for screen readers only (`sr-only`).
 - No `{/* … */}` comments in JSX. Explain markup in a comment above the component, or move
