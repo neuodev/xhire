@@ -3,12 +3,15 @@
 /**
  * A job's applicants, as a Linear list across the panel (common/list.tsx), or as a board
  * (board.tsx): the job's tabs, the name search at their end once ⌘F asks for it
- * (common/search.tsx) beside the display menu (menu.tsx), then a group per stage that holds anyone,
- * the latest first, or ungrouped one list of them all, with one dense 36px line per applicant,
- * each opening their application. The display picks the layout, how they are grouped and ordered
- * and what each line shows; each group is read a page at a time (server/applicants.ts).
+ * (common/search.tsx) beside the filter button and the display menu (filters.tsx, menu.tsx), the
+ * filters set as chips under them, then a group per stage that holds anyone, the latest first, or
+ * ungrouped one list of them all, with one dense 36px line per applicant, each opening their
+ * application. The display picks the layout, how they are grouped and ordered and what each line
+ * shows; each group is read a page at a time (server/applicants.ts).
  *
- *   (Overview) (Assessment) (Technical question) (Applicants 12)        [⌕ Ahmed     ]  (⇄)
+ *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Ahmed     ]  (≡) (⇄)
+ *   ──────────────────────────────────────────────────────────────────────────────────────
+ *   [Governorate is Cairo ×] (+)
  *   ──────────────────────────────────────────────────────────────────────────────────────
  *   ◕ Assessment  1
  *   ●  ◉  Ahmed Ali     Nasr City, Cairo, 6 yrs    Evaluated   20K–30K EGP/month   14 Oct
@@ -18,7 +21,14 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { type JobId, route, STAGES, type Stage } from "@xhire/common";
-import type { ApplicantSort, ApplicantState, ListedApplicant, Page } from "@xhire/db/schemas";
+import type {
+	ApplicantFilters,
+	ApplicantPlace,
+	ApplicantSort,
+	ApplicantState,
+	ListedApplicant,
+	Page,
+} from "@xhire/db/schemas";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -28,6 +38,7 @@ import { Avatar } from "@/components/applicants/avatar";
 import { Board, BoardSkeleton } from "@/components/applicants/board";
 import { type Display, groupingOf } from "@/components/applicants/display";
 import { EmptyApplicants } from "@/components/applicants/empty";
+import { FilterChips, FilterMenu } from "@/components/applicants/filters";
 import { DisplayMenu, useDisplay } from "@/components/applicants/menu";
 import type { Person } from "@/components/applicants/person";
 import {
@@ -38,6 +49,7 @@ import {
 	StateMark,
 	useDetails,
 } from "@/components/applicants/properties";
+import { toQuery } from "@/components/applicants/query";
 import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Empty } from "@/components/common/empty";
@@ -53,6 +65,7 @@ import {
 	rowVariants,
 } from "@/components/common/list";
 import { MoreRows } from "@/components/common/more";
+import { isFiltered } from "@/components/common/query";
 import { FindField } from "@/components/common/search";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { useDebounced } from "@/hooks/debounce";
@@ -67,24 +80,37 @@ export type ApplicantRow = ListedApplicant & { person: Person | null };
 /** The stages as the list runs them, the latest first. */
 const LATEST_FIRST = [...STAGES].reverse();
 
-/** The list as the recruiter narrows it: its job, its order, and the name searched ("" for none). */
-export type Scope = { jobId: JobId; sort: ApplicantSort; query: string };
+/**
+ * The list as the recruiter narrows it: its job, its order, its filters, and the name searched
+ * ("" for none).
+ */
+export type Scope = { jobId: JobId; sort: ApplicantSort; filters: ApplicantFilters; query: string };
 
 /**
  * A job's applicants under its tabs, or the page saying there are none yet. `initial` is the
- * page's reading of them in `display`, with nothing searched; another grouping or order, or a
- * name searched once the typing pauses, reads them again on the server, where the search runs as
- * the names live in Clerk.
+ * page's reading of them in `display` and `filters`, with nothing searched; another grouping,
+ * order or filter, or a name searched once the typing pauses, reads them again on the server,
+ * where the search runs as the names live in Clerk. The filters are kept in the URL
+ * (applicants/query.ts).
  */
 export function ApplicantList({
 	jobId,
+	count,
+	places,
 	initial,
+	filters: initialFilters,
 	display,
 	link,
 }: {
 	/** The job they applied to. */
 	jobId: JobId;
+	/** How many applied, for the tab. */
+	count: number;
+	/** The places they live in, for the place filter. */
+	places: readonly ApplicantPlace[];
 	initial: ApplicantsView;
+	/** The filters in the URL. */
+	filters: ApplicantFilters;
 	/** How they open, from the cookie (display.ts). */
 	display: Display;
 	/** The job's public link while it is open; null once closed. */
@@ -92,43 +118,54 @@ export function ApplicantList({
 }) {
 	const t = useTranslations("applicants");
 	const [query, setQuery] = useState("");
+	const [filters, setFilters] = useState(initialFilters);
 	const chosen = useDisplay(display);
 
-	/** What the list reads: the order picked, and the name typed once the typing pauses. */
+	/** What the list reads: the order and filters picked, and the name typed once typing pauses. */
 	const scope = {
 		jobId,
 		sort: chosen.display.sort,
+		filters,
 		query: useDebounced(query.trim(), SEARCH_DELAY_MS),
 	};
 
-	/** How many applied, for the tab: each stage's count summed, 3 + 1 + 0 + 2 → 6. */
-	const total = STAGES.reduce((sum, stage) => sum + initial.counts[stage], 0);
-
-	/** Each reading of the list, kept for when its grouping, order and search come back. */
+	/** Each reading of the list, kept for when its grouping, order, filters and search come back. */
 	const grouping = groupingOf(chosen.display);
-	const reading = JSON.stringify([grouping, scope.sort, scope.query]);
+	const reading = JSON.stringify([grouping, scope.sort, filters, scope.query]);
 	const view = useLoaded(reading, () => viewApplicants({ ...scope, grouping }), {
-		[JSON.stringify([groupingOf(display), display.sort, ""])]: initial,
+		[JSON.stringify([groupingOf(display), display.sort, initialFilters, ""])]: initial,
 	});
 
-	if (total === 0)
+	/** Filters the list, and keeps the filters in the URL without reading the page again. */
+	function filter(next: ApplicantFilters) {
+		setFilters(next);
+		window.history.replaceState(
+			null,
+			"",
+			route("rApplicants", { id: jobId }, { query: toQuery(next) }),
+		);
+	}
+
+	if (count === 0)
 		return (
 			<>
-				<JobTabs jobId={jobId} count={total} current="applicants" />
+				<JobTabs jobId={jobId} count={count} current="applicants" />
 				<NoApplicants link={link} />
 			</>
 		);
 	return (
 		<>
-			<JobTabs jobId={jobId} count={total} current="applicants">
+			<JobTabs jobId={jobId} count={count} current="applicants">
 				<FindField
 					label={t("search.label")}
 					placeholder={t("search.placeholder")}
 					value={query}
 					onValue={setQuery}
 				/>
+				<FilterMenu filters={filters} places={places} onChange={filter} />
 				<DisplayMenu display={chosen.display} onUpdate={chosen.update} />
 			</JobTabs>
+			<FilterChips filters={filters} places={places} onChange={filter} />
 			<Applicants scope={scope} view={view} reading={reading} display={chosen.display} />
 		</>
 	);
@@ -153,8 +190,7 @@ function Applicants({
 	if (view.status === "loading") return <ApplicantsSkeleton display={display} />;
 	if (view.status === "failed") return <ListNone text={t("failed")} />;
 	const counts = view.value.counts;
-	if (STAGES.every((stage) => counts[stage] === 0))
-		return <ListNone text={t("noMatch", { query: scope.query })} />;
+	if (STAGES.every((stage) => counts[stage] === 0)) return <NoMatch query={scope.query} />;
 	if (view.value.grouping === "none")
 		return (
 			<Ungrouped
@@ -164,17 +200,27 @@ function Applicants({
 				properties={display.properties}
 			/>
 		);
-	/** What the board and the stages are given alike; a stage no one is at shows only unsearched. */
+	/**
+	 * What the board and the stages are given alike; a stage no one is at shows only while nothing
+	 * is searched or filtered.
+	 */
 	const grouped = {
 		scope,
 		counts,
 		stages: view.value.stages,
 		reading,
-		empty: display.empty && scope.query === "",
+		empty: display.empty && scope.query === "" && !isFiltered(scope.filters),
 		properties: display.properties,
 	};
 	if (display.layout === "board") return <Board {...grouped} />;
 	return <Stages {...grouped} />;
+}
+
+/** No one matches the name searched, or else the filters. */
+function NoMatch({ query }: { query: string }) {
+	const t = useTranslations("applicants");
+	if (query === "") return <ListNone text={t("filters.noMatch")} />;
+	return <ListNone text={t("noMatch", { query })} />;
 }
 
 /** Every applicant in one list, its `first` page then each next one as its end scrolls into view. */

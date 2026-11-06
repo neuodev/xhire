@@ -227,7 +227,7 @@ function Chosen({ option, placeholder }: { option: Option | null; placeholder?: 
 	return (
 		<>
 			<OptionIcon icon={shown.icon} />
-			<span dir="auto" className="truncate">
+			<span dir="auto" className="truncate leading-5">
 				{shown.label}
 			</span>
 		</>
@@ -292,15 +292,17 @@ export const menuSearchInput =
 
 /**
  * A menu row's checkbox (menuItem's checkbox columns), as Linear's (DESIGN.md §7, Checkbox): 14px,
- * 3px corners, a faint edge, filled with a check while its row is chosen. The row's `group`
- * (data-selected) fills it.
+ * 3px corners, a faint edge, filled with a check while its row is chosen. The row's `group` fills
+ * it: a Combobox item's data-selected, or a Menu checkbox item's data-checked.
  */
 export function MenuCheckbox() {
 	return (
-		<span className="flex size-3.5 items-center justify-center rounded-[3px] border border-faint group-data-selected:border-primary group-data-selected:bg-primary">
-			<Combobox.ItemIndicator>
-				<Check className="size-2.5 text-on-primary" strokeWidth={3} aria-hidden />
-			</Combobox.ItemIndicator>
+		<span className="flex size-3.5 items-center justify-center rounded-[3px] border border-faint group-data-checked:border-primary group-data-checked:bg-primary group-data-selected:border-primary group-data-selected:bg-primary">
+			<Check
+				className="hidden size-2.5 text-on-primary group-data-checked:block group-data-selected:block"
+				strokeWidth={3}
+				aria-hidden
+			/>
 		</span>
 	);
 }
@@ -394,7 +396,7 @@ export function OptionItem({ option }: { option: Option }) {
 		<Combobox.Item value={option} className={menuItem({ columns: "check" })}>
 			<span className="col-start-1 flex min-w-0 items-center gap-2.5">
 				<OptionIcon icon={option.icon} />
-				<span dir="auto" className="truncate text-start">
+				<span dir="auto" className="truncate text-start leading-5">
 					{option.label}
 				</span>
 			</span>

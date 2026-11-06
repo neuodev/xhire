@@ -1,7 +1,13 @@
 "use server";
 
 import { JobIdSchema, STAGES, type Stage } from "@xhire/common";
-import { byStage, type ListedApplicant, models, type Page } from "@xhire/db/worker";
+import {
+	ApplicantFiltersSchema,
+	byStage,
+	type ListedApplicant,
+	models,
+	type Page,
+} from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
@@ -11,17 +17,18 @@ import { readPeople, searchPeople } from "@/server/people";
 
 /**
  * The recruiter's server actions for a job's applicants list, which reads each stage, or them all
- * ungrouped, a page at a time. Every export of a "use server" file is a public endpoint the browser can call, so each
- * checks the recruiter again, and reads only their organization's job.
+ * ungrouped, a page at a time. Every export of a "use server" file is a public endpoint the
+ * browser can call, so each checks the recruiter again, and reads only their organization's job.
  */
 
 /** Applicants a page holds: enough 36px lines to fill a tall screen twice. */
 const PAGE_SIZE = 50;
 
-/** The list's scope: its job, its order, and the name typed ("" for none). */
+/** The list's scope: its job, its order, its filters, and the name typed ("" for none). */
 const ScopeSchema = z.strictObject({
 	jobId: JobIdSchema,
 	sort: DisplaySchema.shape.sort,
+	filters: ApplicantFiltersSchema,
 	query: z.string().trim(),
 });
 
@@ -100,13 +107,14 @@ export async function pageApplicants(
 }
 
 /**
- * Whose applications the list reads: the recruiter's organization's, to the job, and only those
- * whose names match the search while one is typed.
+ * Whose applications the list reads: the recruiter's organization's, to the job, those the
+ * filters keep, and only those whose names match the search while one is typed.
  */
 async function scopeOf(view: z.output<typeof ScopeSchema>) {
 	const { orgId } = await requireRecruiter();
-	if (view.query === "") return { orgId, jobId: view.jobId };
-	return { orgId, jobId: view.jobId, people: await searchPeople(view.query) };
+	const scope = { orgId, jobId: view.jobId, filters: view.filters };
+	if (view.query === "") return scope;
+	return { ...scope, people: await searchPeople(view.query) };
 }
 
 /** Who applied on the pages, read at once. */

@@ -104,9 +104,10 @@ function Menu({ label, value, onChange, className, items, loading, onSearch }: M
 
 /**
  * What the closed field shows: its label while nothing is chosen, else the first option chosen
- * and how many more: "Seniority", then "Senior", then "Senior +2".
+ * and how many more: "Seniority", then "Senior", then "Senior +2". Shared with the applicants'
+ * filter chips (applicants/filters.tsx).
  */
-function Summary({ label, value }: { label: string; value: readonly Option[] }) {
+export function Summary({ label, value }: { label: string; value: readonly Option[] }) {
 	const t = useTranslations("select");
 	const first = value.at(0);
 	if (first === undefined) return <span className="min-w-0 flex-1 truncate">{label}</span>;

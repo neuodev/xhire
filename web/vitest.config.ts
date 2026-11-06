@@ -38,6 +38,8 @@ export default defineConfig({
 				"src/components/call/autosave.ts",
 				"src/components/call/signal.ts",
 				"src/components/applicants/display.ts",
+				"src/components/applicants/query.ts",
+				"src/components/common/query.ts",
 			],
 			thresholds: { 100: true },
 		},

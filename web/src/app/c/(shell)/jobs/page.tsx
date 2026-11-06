@@ -3,15 +3,11 @@ import { chosenLocation, locationLabel, models, skillLabel } from "@xhire/db/wor
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { readCandidate } from "@/auth/candidate";
+import type { SearchParams } from "@/components/common/query";
 import type { Option } from "@/components/common/select";
 import { Navbar } from "@/components/navbar";
 import { Openings } from "@/components/openings/list";
-import {
-	type ChosenFilters,
-	parseFilters,
-	type SearchParams,
-	toFilters,
-} from "@/components/openings/query";
+import { type ChosenFilters, parseFilters, toFilters } from "@/components/openings/query";
 import { toLocale } from "@/i18n/config";
 import { listOpenings } from "@/server/openings";
 
