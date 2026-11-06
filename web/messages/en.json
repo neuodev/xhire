@@ -251,6 +251,12 @@
 		"signUp": "Create an account to apply to jobs and follow your applications here.",
 		"browse": "Browse jobs",
 		"loading": "Loading your applications",
+		"views": {
+			"label": "View",
+			"list": "List",
+			"columns": "Columns",
+			"hidden": "Hidden columns"
+		},
 		"status": {
 			"analyzing": "Under analysis",
 			"ready": "Open until {date}",

@@ -1,18 +1,21 @@
-import type { ListedApplication } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
+import { readView, VIEW_COOKIE } from "@/applications/view";
 import { readCandidate } from "@/auth/candidate";
-import { ApplicationList, NoApplications } from "@/components/applications/list";
+import { NoApplications } from "@/components/applications/list";
+import { ApplicationViews } from "@/components/applications/views";
 import { SignUpPrompt } from "@/components/candidates/signup";
 import { Navbar } from "@/components/navbar";
 
 /**
- * The jobs the candidate applied to, as a Linear list under the navbar grouped by the stage each
- * application has reached, the latest stage first, each row saying where it stands and putting
- * the candidate's next step at hand (components/applications/list.tsx). With none yet, the page
- * introduces them instead, in the middle of the space under the navbar, and leads to the jobs open
- * to them. A signed-out visitor is asked to create an account instead.
+ * The jobs the candidate applied to, in the view they last picked (its cookie, applications/view.ts):
+ * a Linear list grouped by the stage each application has reached, the latest stage first, or a
+ * board of a column per stage; each says where it stands and puts the candidate's next step at hand
+ * (components/applications/views.tsx). With none yet, the page introduces them instead, in the
+ * middle of the space under the navbar, and leads to the jobs open to them. A signed-out visitor is
+ * asked to create an account instead.
  */
 export default async function ApplicationsPage() {
 	const candidate = await readCandidate();
@@ -24,21 +27,25 @@ export default async function ApplicationsPage() {
 				<SignUpPrompt title={t("title")} intro={t("signUp")} page="cApplications" />
 			</div>
 		);
-	const applications = await models.applications.list(candidate.userId);
+	const [applications, jar] = await Promise.all([
+		models.applications.list(candidate.userId),
+		cookies(),
+	]);
+	if (applications.length === 0)
+		return (
+			<div className="flex min-h-full flex-col">
+				<Navbar crumbs={[{ label: t("title") }]} />
+				<NoApplications />
+			</div>
+		);
 
 	return (
 		<div className="flex min-h-full flex-col">
-			<Navbar crumbs={[{ label: t("title") }]} />
-			<Applications applications={applications} />
+			<ApplicationViews
+				applications={applications}
+				now={Date.now()}
+				initial={readView(jar.get(VIEW_COOKIE)?.value)}
+			/>
 		</div>
 	);
-}
-
-/**
- * The applications' list, where each stands read as the page is drawn, or their introduction
- * while there are none.
- */
-function Applications({ applications }: { applications: ListedApplication[] }) {
-	if (applications.length === 0) return <NoApplications />;
-	return <ApplicationList applications={applications} now={Date.now()} />;
 }
