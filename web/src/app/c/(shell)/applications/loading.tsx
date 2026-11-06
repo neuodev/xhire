@@ -7,21 +7,15 @@ import { NavbarSkeleton } from "@/components/navbar";
 const ROWS = ["one", "two", "three"];
 
 /**
- * The candidate's applications while they load, in the page's shape: the navbar, then the
- * list's lines as an application's is (the job, its basics, the day they applied; no icon), with
- * no group row, as the list has none.
+ * The candidate's applications while they load, in the page's shape: the navbar, then a stage's
+ * group row and its lines as an application's is (its status, the job, its basics, its end).
  */
 export default function Loading() {
 	const t = useTranslations("applications");
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]} />
-			<ListSkeleton
-				header={false}
-				row={["name", "details", "date"]}
-				rows={ROWS}
-				label={t("loading")}
-			/>
+			<ListSkeleton row={["icon", "name", "details", "date"]} rows={ROWS} label={t("loading")} />
 		</>
 	);
 }

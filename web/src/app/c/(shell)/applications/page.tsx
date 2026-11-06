@@ -1,4 +1,4 @@
-import type { ApplicationView } from "@xhire/db/schemas";
+import type { ListedApplication } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
@@ -8,10 +8,11 @@ import { SignUpPrompt } from "@/components/candidates/signup";
 import { Navbar } from "@/components/navbar";
 
 /**
- * The jobs the candidate applied to, latest first, as a Linear list under the navbar, each
- * leading to where its application stands. With none yet, the page introduces them instead, in
- * the middle of the space under the navbar, and leads to the jobs open to them. A signed-out
- * visitor is asked to create an account instead.
+ * The jobs the candidate applied to, as a Linear list under the navbar grouped by the stage each
+ * application has reached, the latest stage first, each row saying where it stands and putting
+ * the candidate's next step at hand (components/applications/list.tsx). With none yet, the page
+ * introduces them instead, in the middle of the space under the navbar, and leads to the jobs open
+ * to them. A signed-out visitor is asked to create an account instead.
  */
 export default async function ApplicationsPage() {
 	const candidate = await readCandidate();
@@ -33,8 +34,11 @@ export default async function ApplicationsPage() {
 	);
 }
 
-/** The applications' list, or their introduction while there are none. */
-function Applications({ applications }: { applications: ApplicationView[] }) {
+/**
+ * The applications' list, where each stands read as the page is drawn, or their introduction
+ * while there are none.
+ */
+function Applications({ applications }: { applications: ListedApplication[] }) {
 	if (applications.length === 0) return <NoApplications />;
-	return <ApplicationList applications={applications} />;
+	return <ApplicationList applications={applications} now={Date.now()} />;
 }
