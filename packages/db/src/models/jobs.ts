@@ -343,10 +343,10 @@ export class Jobs {
 			.selectFrom("jobs")
 			.leftJoin("applications", "applications.jobId", "jobs.id")
 			.leftJoin("applicationSync", "applicationSync.applicationId", "applications.id")
-			.select([
+			.select((eb) => [
 				"applications.id as applicationId",
 				"applications.jobId",
-				...selectFullStateColumns(),
+				...selectFullStateColumns(eb),
 				sql<number>`coalesce(application_sync.version, 0)`.as("version"),
 				"applicationSync.advance",
 			])
