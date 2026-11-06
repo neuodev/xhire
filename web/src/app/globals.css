@@ -92,6 +92,23 @@
 	--on-accent: light-dark(lch(100% 5 286.91), lch(100% 5 288.421));
 	/* A switch's track while off (DESIGN.md §2, "switch off"): a light grey, a mid grey in dark. */
 	--switch-off: light-dark(lch(82.484% 0.054 281.837), lch(47.551% 0.913 271.998));
+	/* Linear's tertiary text (DESIGN.md §2, Text): meta, dates and icons, lch(39.176 1.25 282) in
+	   light, lch(61.803 1.2 272) in dark; its priority bars and a label chip's words are drawn in it. */
+	--tertiary: light-dark(lch(39.176% 1.25 282), lch(61.803% 1.2 272));
+	/* What floats over the page, as Linear's menus and tooltips (DESIGN.md §2, "popover"): white in
+	   light, lch(12.72 0.85 272) in dark, edged 0.5px in lch(91.9 0 282), lch(25.68 1.93 272) in dark. */
+	--popover: light-dark(lch(100% 0 282), lch(12.72% 0.85 272));
+	--popover-edge: light-dark(lch(91.9% 0 282), lch(25.68% 1.93 272));
+	/* A label chip's 0.5px edge (DESIGN.md §2 "vars tertiary", §7 Label chip): lch(84.44 0 282) in
+	   light, lch(16.32 1.48 272) in dark. */
+	--label-edge: light-dark(lch(84.44% 0 282), lch(16.32% 1.48 272));
+	/* Linear's danger red (DESIGN.md §2, Accent & semantic), the same in both themes: its
+	   destructive button, and the dot of a call being recorded. */
+	--danger: lch(58% 73 29);
+	/* Linear's project health (DESIGN.md §2, "At risk / Off track"), the same in both themes: an
+	   amber for what is slipping, a red for what is gone; the call's signal when weak and lost. */
+	--at-risk: lch(72% 90 85);
+	--off-track: lch(50% 73 29);
 	/* A diff's added and removed lines (DESIGN.md §2, "diff add / remove bg"): a pale green and a
 	   pale red in light, a deep green and a deep red in dark, behind ink text in both. */
 	--diff-add: light-dark(lch(94.733% 9.903 148.136), lch(17.332% 7.346 156.658));
@@ -213,6 +230,13 @@
 	--color-accent: var(--accent);
 	--color-on-accent: var(--on-accent);
 	--color-switch-off: var(--switch-off);
+	--color-tertiary: var(--tertiary);
+	--color-popover: var(--popover);
+	--color-popover-edge: var(--popover-edge);
+	--color-label-edge: var(--label-edge);
+	--color-danger: var(--danger);
+	--color-at-risk: var(--at-risk);
+	--color-off-track: var(--off-track);
 	--color-diff-add: var(--diff-add);
 	--color-diff-remove: var(--diff-remove);
 	--color-diff-add-word: var(--diff-add-word);
@@ -508,6 +532,14 @@
 	font-size: 13px;
 	line-height: 16px;
 	font-weight: 500;
+}
+
+/* Linear's meta text (DESIGN.md §3, §7): 12px at its normal weight, 450, a label chip's words, a
+   date, a tooltip's label. */
+@utility text-meta {
+	font-size: 12px;
+	line-height: 16px;
+	font-weight: 450;
 }
 
 @utility text-label-sm {

@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type { ClockReading } from "@/components/call/clock";
+import { ConnectionSignal } from "@/components/call/connection";
 import { RecordingBadge } from "@/components/call/recording";
 import { Timer } from "@/components/call/timer";
 import { Button } from "@/components/common/button";
@@ -47,8 +48,8 @@ const SIZES = {
 type Size = keyof typeof SIZES;
 
 /**
- * The time left, that the call is being recorded and its title, as a meeting shows them at its
- * corner, and a floating dock of its buttons.
+ * The time left, the user's connection, that the call is being recorded and its title, as a
+ * meeting shows them at its corner, and a floating dock of its buttons.
  */
 export function Controls({
 	title,
@@ -59,6 +60,7 @@ export function Controls({
 		<footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
 			<div className="flex min-w-0 items-center gap-2">
 				<Timer clock={clock} minutes={SCREENING_MINUTES} digits={false} />
+				<ConnectionSignal />
 				<RecordingBadge />
 				<p className="hidden truncate text-label-sm text-body sm:block">{title}</p>
 			</div>
