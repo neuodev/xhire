@@ -5,7 +5,7 @@ import type { BlogToken } from "@xhire/db/schemas";
 import { Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useRef, useState } from "react";
+import { type SubmitEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Modal, ModalNote, ModalTitleInput, noteOf } from "@/components/common/modal";
@@ -205,7 +205,7 @@ export function RevokeBlogToken({ token }: { token: BlogToken }) {
 	const [failed, setFailed] = useState(false);
 	const failure = failed ? t("failed") : null;
 
-	async function revoke(event: FormEvent<HTMLFormElement>) {
+	async function revoke(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
 		const revoked = await safe(revokeBlogToken({ id: token.id }));

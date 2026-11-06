@@ -1,6 +1,6 @@
 "use client";
 
-import { type SubmitEvent, useCallback, useMemo, useRef, useState } from "react";
+import { type SubmitEvent, useCallback, useMemo, useRef, useState, useTransition } from "react";
 import type { z } from "zod";
 
 import { useLatest } from "@/hooks/latest";
@@ -159,10 +159,20 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		return true;
 	}, [state, validate]);
 
+	/**
+	 * Whether a submit from the form is under way: validating and saving, then any page it opens
+	 * on success. It runs as a transition, and React keeps a transition pending through those it
+	 * starts while it runs, a router.push's included, so a form leaving its page stays busy until
+	 * the next one shows rather than coming back to life before it goes.
+	 */
+	const [submitting, startSubmitting] = useTransition();
+
 	const handleSubmit = useCallback(
 		(event: SubmitEvent<HTMLFormElement>) => {
 			event.preventDefault();
-			void submit();
+			startSubmitting(async () => {
+				await submit();
+			});
 		},
 		[submit],
 	);
@@ -187,6 +197,7 @@ export function useForm<Schema extends z.ZodObject>(config: Config<Schema>) {
 		state,
 		errors,
 		submitted,
+		submitting,
 		dirty,
 		conflicts,
 		set,

@@ -1441,18 +1441,17 @@
 		},
 		"assessment": {
 			"submission": {
-				"title": "Submission",
 				"label": "GitHub repository",
-				"about": "Submission rules",
 				"placeholder": "https://github.com/galal/rate-limiter",
 				"hint": "Public, up to {max} MB. It can't be changed once submitted.",
 				"submit": "Submit",
 				"errors": {
+					"required": "Enter your repository's link.",
 					"invalid": "This isn't a GitHub repository link.",
 					"notFound": "The repository is private or doesn't exist.",
 					"tooLarge": "The repository is larger than {max} MB.",
 					"limited": "GitHub isn't answering right now. Try again in a few minutes.",
-					"failed": "We couldn't submit it. Try again."
+					"failed": "We couldn't receive the repository. Try again."
 				}
 			},
 			"submitted": {

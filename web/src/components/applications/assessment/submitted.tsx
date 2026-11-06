@@ -2,40 +2,24 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
 import review from "@/components/applications/drawings/review.svg";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopupNotice } from "@/components/common/dialog";
 import { Picture } from "@/components/common/picture";
 
-/** The query the application's page opens with right after its assessment is submitted. */
-export const SUBMITTED = { assessment: "submitted" };
-
 /**
- * That the assessment is submitted and in review, over the application's page the candidate is
- * led back to (SubmitForm adds SUBMITTED to its address). It closes with its ×, Escape or a click
- * outside, which drops the query, so a reload or a later visit doesn't show it again.
+ * That the assessment is submitted and in review, over the assessment the candidate just submitted
+ * (SubmitDialog opens it once the repository is accepted). It closes with its ×, Escape or a click
+ * outside, which `onClose` answers by leading back to the application.
  */
-export function SubmittedDialog() {
+export function SubmittedDialog({ open, onClose }: { open: boolean; onClose(): void }) {
 	const t = useTranslations("application.assessment.submitted");
 	const modal = useTranslations("modal");
-	const router = useRouter();
-	const pathname = usePathname();
-	const query = useSearchParams();
-	const [closed, setClosed] = useState(false);
-	const open = !closed && query.get("assessment") === SUBMITTED.assessment;
-
-	/** Closes it at once, and drops the query as the page reloads without it. */
-	function close() {
-		setClosed(true);
-		router.replace(pathname, { scroll: false });
-	}
 
 	return (
-		<Dialog.Root open={open} onOpenChange={(next) => next || close()}>
+		<Dialog.Root open={open} onOpenChange={(next) => next || onClose()}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
 				<Dialog.Popup className={dialogPopupNotice}>

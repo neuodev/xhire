@@ -1,8 +1,7 @@
 "use server";
 
-import { ApplicationIdSchema, route } from "@xhire/common";
+import { ApplicationIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
@@ -36,6 +35,11 @@ const SubmitSchema = z.strictObject({
  * The submission is saved before the workflow hears of it. Should Temporal fail, the action
  * throws and the candidate submits again: the submission saved stays, as it is final, and the
  * workflow hears of it this time, or ignores an `assessment-submitted` it already had.
+ *
+ * It revalidates nothing: an action that does sends back the page it was called from rendered
+ * anew, and the assessment's, once submitted, redirects to the application at once, before the
+ * notice that it is in review shows over it (assessment/submission.tsx). Both pages read the
+ * database on every request, so the next one opened shows the submission.
  */
 export async function submitAssessment(input: {
 	applicationId: string;
@@ -58,7 +62,5 @@ export async function submitAssessment(input: {
 		if (!accepted) throw new Error(`The assessment for ${applicationId} is not open`);
 	}
 	await workflows().application.signal(applicationId, "assessment-submitted", {});
-	revalidatePath(route("cAssessment", { id: applicationId }));
-	revalidatePath(route("cApplication", { id: applicationId }));
 	return null;
 }

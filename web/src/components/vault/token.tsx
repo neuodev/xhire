@@ -5,7 +5,7 @@ import { VAULT_ENVS, type VaultEnv, type VaultToken } from "@xhire/db/schemas";
 import { Ban, Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useRef, useState } from "react";
+import { type SubmitEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { ChipGroup, ToggleChip } from "@/components/common/chip";
@@ -285,7 +285,7 @@ export function RevokeToken({ token }: { token: VaultToken }) {
 	const label = t("tokens.revokeName", { name: token.name });
 
 	/** Revokes it, then reads the list again; a failure stays in the dialog. */
-	async function revoke(event: FormEvent<HTMLFormElement>) {
+	async function revoke(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
 		const revoked = await safe(revokeToken({ id: token.id }));
