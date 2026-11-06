@@ -21,7 +21,7 @@ import { Navbar } from "@/components/navbar";
 import { workflows } from "@/server/workflows";
 
 export async function generateMetadata(): Promise<Metadata> {
-	const t = await getTranslations("application.stages.task");
+	const t = await getTranslations("application.stages.assessment");
 	return { title: t("title") };
 }
 
@@ -54,7 +54,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 						label: jobTitle(application.job.role, t("dashboard.untitled")),
 						href: route("cApplication", { id: application.id }),
 					},
-					{ label: t("application.stages.task.title") },
+					{ label: t("application.stages.assessment.title") },
 				]}
 			>
 				<SubmitDialog applicationId={application.id} title={assessment.title} />

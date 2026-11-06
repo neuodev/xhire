@@ -208,6 +208,33 @@ describe("Applications.list and view", () => {
 		expect(await applications.list((await candidate()).userId)).toEqual([]);
 	});
 
+	it("lists each application with what says where it stands, none before its stage", async () => {
+		const { userId, cv } = await candidate();
+		const [first, second] = [await job(newOrgId()), await job(newOrgId())];
+		const early = await applications.apply({ userId, jobId: first.id, cvId: cv.id, salary });
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		const far = await applications.apply({ userId, jobId: second.id, cvId: cv.id, salary });
+		if (early === null || far === null) throw new Error("the candidate should have applied");
+		const screening = await inviteTo(far.id, "screening");
+		await submissions.assign({ applicationId: far.id, assignedAt: 1 });
+		const technical = await inviteTo(far.id, "technical");
+
+		const [farListed, earlyListed] = await applications.list(userId);
+
+		expect(farListed).toMatchObject({
+			id: far.id,
+			screening: { id: screening, kind: "screening" },
+			submission: { applicationId: far.id, assignedAt: 1, submittedAt: null },
+			technical: { id: technical, kind: "technical" },
+		});
+		expect(earlyListed).toMatchObject({
+			id: early.id,
+			screening: null,
+			submission: null,
+			technical: null,
+		});
+	});
+
 	it("views one of the candidate's applications, never someone else's", async () => {
 		const { userId, cv } = await candidate();
 		const open = await job(newOrgId());

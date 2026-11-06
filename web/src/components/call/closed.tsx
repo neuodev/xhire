@@ -1,12 +1,12 @@
 import type { InterviewKind } from "@xhire/common";
 import { useFormatter, useTranslations } from "next-intl";
 
-import type { CallProgress } from "@/components/applications/timeline";
+import type { InterviewReach } from "@/applications/progress";
 import { Centered } from "@/components/call/call";
 import { ButtonLink } from "@/components/common/button";
 
 /** A call that cannot be held now: not invited yet, its invitation over, or already done. */
-type Over = Exclude<CallProgress, { standing: "open" }>;
+type Over = Exclude<InterviewReach, { standing: "open" }>;
 
 /**
  * An interview's page when its call cannot be held: its title, why, in a line, and the way back

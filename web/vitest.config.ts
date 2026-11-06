@@ -18,6 +18,7 @@ export default defineConfig({
 			provider: "v8",
 			/** What is tested here is tested whole; the run fails below 100%. */
 			include: [
+				"src/applications/**/*.ts",
 				"src/blog/**/*.{ts,tsx}",
 				"src/micropub/**/*.ts",
 				"src/editor/code.ts",

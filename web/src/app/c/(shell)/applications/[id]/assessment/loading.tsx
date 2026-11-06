@@ -15,7 +15,7 @@ export default function Loading() {
 				crumbs={[
 					{ label: t("applications.title") },
 					null,
-					{ label: t("application.stages.task.title") },
+					{ label: t("application.stages.assessment.title") },
 				]}
 			/>
 			<DocumentSkeleton properties={[t("assessment.time")]} />

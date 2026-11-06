@@ -12,8 +12,8 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 
+import { readInterviewReach } from "@/applications/progress";
 import { requireApplication } from "@/auth/candidate";
-import { callProgress } from "@/components/applications/timeline";
 import type { Drafts } from "@/components/call/autosave";
 import { Closed } from "@/components/call/closed";
 import { Question } from "@/components/call/question";
@@ -55,7 +55,7 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 		requireApplication(id),
 		models.interviews.readByKind({ applicationId: id, kind: "technical" }),
 	]);
-	const call = callProgress(interview, Date.now(), route("cTechnicalInterview", { id }));
+	const call = readInterviewReach(interview, Date.now(), route("cTechnicalInterview", { id }));
 	const back = route("cApplication", { id });
 	if (call.standing !== "open") return <Closed kind="technical" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.

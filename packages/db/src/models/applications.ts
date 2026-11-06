@@ -31,6 +31,8 @@ import {
 	ApplicationSchema,
 	type ApplicationView,
 	ApplicationViewSchema,
+	type ListedApplication,
+	ListedApplicationSchema,
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
@@ -50,6 +52,36 @@ function selectStoredInterview(kind: InterviewKind) {
 }
 
 /**
+ * The application's interview of this kind, whole, as JSON in InterviewSchema's fields, for the
+ * candidate's list (Applications.list); null before an invitation.
+ */
+function selectInterview(kind: InterviewKind) {
+	return sql<string | null>`(
+		select json_object(
+			'id', id, 'applicationId', application_id, 'kind', kind, 'status', status, 'plan', plan,
+			'invitedAt', invited_at, 'expiresAt', expires_at, 'openedAt', opened_at,
+			'joinedAt', joined_at, 'rejoinedAt', rejoined_at, 'startedAt', started_at,
+			'leftAt', left_at, 'endedAt', ended_at, 'endReason', end_reason
+		)
+		from interviews where application_id = applications.id and kind = ${kind}
+	)`;
+}
+
+/**
+ * The application's assessment submission, as JSON in AssessmentSubmissionSchema's fields, for
+ * getFullState and the candidate's list; null before the assessment is assigned.
+ */
+function selectSubmission() {
+	return sql<string | null>`(
+		select json_object(
+			'applicationId', application_id, 'assignedAt', assigned_at, 'openedAt', opened_at,
+			'submittedAt', submitted_at, 'repositoryUrl', repository_url, 'dormantAt', dormant_at
+		)
+		from assessment_submissions where application_id = applications.id
+	)`;
+}
+
+/**
  * What a workflow rebuilds an application's Temporal state from, as columns of a query on
  * `applications`, shared by Applications.getFullState and Jobs.getFullState.
  */
@@ -65,13 +97,7 @@ export function selectFullStateColumns() {
 		)`.as("charges"),
 		selectStoredInterview("screening").as("screening"),
 		selectStoredInterview("technical").as("technical"),
-		sql<string | null>`(
-			select json_object(
-				'applicationId', application_id, 'assignedAt', assigned_at, 'openedAt', opened_at,
-				'submittedAt', submitted_at, 'repositoryUrl', repository_url, 'dormantAt', dormant_at
-			)
-			from assessment_submissions where application_id = applications.id
-		)`.as("submission"),
+		selectSubmission().as("submission"),
 		sql<number>`exists(
 			select 1 from assessment_evaluations where application_id = applications.id
 		)`.as("assessmentEvaluated"),
@@ -414,14 +440,26 @@ export class Applications {
 		return row === undefined ? null : CvSchema.parse(row);
 	}
 
-	/** The candidate's applications with their jobs, latest first: their applications page. */
-	async list(userId: UserId): Promise<ApplicationView[]> {
+	/**
+	 * The candidate's applications with their jobs, latest first, each with its interviews and its
+	 * assessment's submission, which say where it stands: their applications page. One query, each
+	 * application's interviews and submission read beside it as JSON (selectInterview,
+	 * selectSubmission).
+	 */
+	async list(userId: UserId): Promise<ListedApplication[]> {
 		const rows = await selectViews()
+			.select([
+				selectInterview("screening").as("screening"),
+				selectSubmission().as("submission"),
+				selectInterview("technical").as("technical"),
+			])
 			.where("applications.userId", "=", userId)
 			.orderBy("applications.createdAt", "desc")
 			.orderBy("applications.id")
 			.execute();
-		return rows.map(toView);
+		return rows.map(({ screening, submission, technical, ...view }) =>
+			ListedApplicationSchema.parse({ ...toView(view), screening, submission, technical }),
+		);
 	}
 
 	/**

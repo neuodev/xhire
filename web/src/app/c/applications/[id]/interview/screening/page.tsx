@@ -7,8 +7,8 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 
+import { readInterviewReach } from "@/applications/progress";
 import { requireApplication } from "@/auth/candidate";
-import { callProgress } from "@/components/applications/timeline";
 import { Call } from "@/components/call/call";
 import { Closed } from "@/components/call/closed";
 import { connectScreening } from "@/server/calls";
@@ -46,7 +46,7 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 		models.interviews.readByKind({ applicationId: id, kind: "screening" }),
 	]);
 	const t = await getTranslations("interviews");
-	const call = callProgress(interview, Date.now(), route("cScreeningInterview", { id }));
+	const call = readInterviewReach(interview, Date.now(), route("cScreeningInterview", { id }));
 	const back = route("cApplication", { id });
 	if (call.standing !== "open") return <Closed kind="screening" call={call} back={back} />;
 	// An open call is an invitation, so its interview is there.
