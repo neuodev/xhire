@@ -4,16 +4,11 @@ import { notFound } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import { type Journey, readJourney } from "@/applications/progress";
 import { requireCandidate } from "@/auth/candidate";
 import { CvValue } from "@/components/applicants/cv";
 import { useSalaryText } from "@/components/applications/salary";
-import {
-	type CallProgress,
-	callProgress,
-	type TaskProgress,
-	Timeline,
-	taskProgress,
-} from "@/components/applications/timeline";
+import { Timeline } from "@/components/applications/timeline";
 import { ButtonLink } from "@/components/common/button";
 import {
 	Document,
@@ -55,17 +50,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 		models.assessments.submissions.get(application.id),
 		models.interviews.readByKind({ applicationId: application.id, kind: "technical" }),
 	]);
-	const call = callProgress(
-		screening,
-		Date.now(),
-		route("cScreeningInterview", { id: application.id }),
-	);
-	const task = taskProgress(submission, route("cAssessment", { id: application.id }));
-	const interview = callProgress(
-		technical,
-		Date.now(),
-		route("cTechnicalInterview", { id: application.id }),
-	);
+	const journey = readJourney({
+		application: { id: application.id, screening, submission, technical },
+		now: Date.now(),
+	});
 
 	const t = await getTranslations();
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));
@@ -89,7 +77,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 			<Document properties={<ApplicationProperties application={application} />}>
 				<DocumentTitle value={title} />
 				<Closed show={application.job.status === "closed"} />
-				<Progress application={application} call={call} task={task} interview={interview} />
+				<Progress application={application} journey={journey} />
 			</Document>
 			<SideCommand target={{ side: "candidate", applicationId: application.id }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId: application.id }} />
@@ -117,14 +105,10 @@ async function Closed({ show }: { show: boolean }) {
  */
 async function Progress({
 	application,
-	call,
-	task,
-	interview,
+	journey,
 }: {
 	application: ApplicationView;
-	call: CallProgress;
-	task: TaskProgress;
-	interview: CallProgress;
+	journey: Journey;
 }) {
 	const t = await getTranslations("application");
 	return (
@@ -136,9 +120,7 @@ async function Progress({
 					cvId: application.cvId,
 					cvName: application.cvName,
 				}}
-				call={call}
-				task={task}
-				interview={interview}
+				{...journey}
 			/>
 		</section>
 	);

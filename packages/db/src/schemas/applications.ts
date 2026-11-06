@@ -11,6 +11,7 @@ import { z } from "zod";
 import { jsonColumn } from "@/columns";
 import { AssessmentSubmissionSchema } from "@/schemas/assessments";
 import { CandidateProfileSchema } from "@/schemas/candidates";
+import { InterviewSchema } from "@/schemas/interviews";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
 import { ChosenSkillSchema } from "@/schemas/skills";
@@ -130,6 +131,20 @@ export const ApplicationViewSchema = z.strictObject({
 });
 
 export type ApplicationView = z.infer<typeof ApplicationViewSchema>;
+
+/**
+ * An application as the candidate's list of them shows it: the view, and what says where it
+ * stands, each null before its stage reaches it: the screening interview, the assessment's
+ * submission, and the technical interview.
+ */
+export const ListedApplicationSchema = z.strictObject({
+	...ApplicationViewSchema.shape,
+	screening: jsonColumn(InterviewSchema).nullable(),
+	submission: jsonColumn(AssessmentSubmissionSchema).nullable(),
+	technical: jsonColumn(InterviewSchema).nullable(),
+});
+
+export type ListedApplication = z.infer<typeof ListedApplicationSchema>;
 
 /** Orders for a job's applicants: latest, most experienced or lowest salary first. */
 export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;

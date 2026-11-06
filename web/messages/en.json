@@ -1422,11 +1422,11 @@
 				"title": "Applied",
 				"body": "You applied on {date} with <cv>{name}</cv>."
 			},
-			"screening": {
+			"analysis": {
 				"title": "Candidate analysis",
 				"body": "We read your CV, LinkedIn and GitHub against what the job asks for."
 			},
-			"call": {
+			"screening": {
 				"title": "Screening interview",
 				"body": "A 15-minute live video interview with our assistant about your experience and how you work.",
 				"open": "Your interview is ready. Start it any time before {date}.",
@@ -1436,14 +1436,14 @@
 				"start": "Start the interview",
 				"continue": "Continue the interview"
 			},
-			"task": {
+			"assessment": {
 				"title": "Assessment",
 				"body": "A task from the job's real work, solved in your own time.",
 				"open": "Your assessment is ready.",
 				"review": "You submitted it on {date}. It's in review now.",
 				"start": "Open the assessment"
 			},
-			"interview": {
+			"technical": {
 				"title": "Technical interview",
 				"body": "A one-hour live video interview with our assistant on the job's technical work.",
 				"open": "Your interview is ready. Start it any time before {date}.",
