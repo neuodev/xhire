@@ -141,7 +141,8 @@ In `engine/src/workflows/application/`, following the screening interview's shap
   new template, `email/src/emails/interviews/technical.tsx`, saying they will go through their code and
   then solve a problem.
 - An archive with no repository gives no `head.tar.gz`, so no plan: not invited, charge cancelled.
-- `interview-ended` applies to the interview its id names, settling its charge.
+- `interview-changed` applies to the interview its id names, which the run then looks at
+  ([the probe](../lifecycle/probe.md)), settling its charge once it finds it over.
 - `APPLICATION_RESETS` gains `technical-interview`, and `web/src/server/technical/rewind.ts` its rewind.
 - `connectTechnical` (`web/src/server/calls.ts`) gains the screening's checks: `interviewStanding`
   open, and `models.interviews.start`.
@@ -149,7 +150,7 @@ In `engine/src/workflows/application/`, following the screening interview's shap
 ## The agent
 
 `agents/src/tasks/technical.ts` holds the coding question alone unless the interview has a plan and a
-repository; with both, `agents/src/tasks/review.ts` holds the review, then the question, in one prompt.
+repository; with both, it holds the review, then the question, in one prompt.
 It shares `speech`, `language`, `manner`, `address` and the tools, and its prompt adds the repository's
 paths, and each anchored question's lines and truth. Rules on top of the coding question's:
 
