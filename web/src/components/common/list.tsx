@@ -108,17 +108,26 @@ export function ListHeader({ count, detail }: { count: string; detail: ReactNode
 }
 
 /**
- * A group's header in a list grouped as Linear groups issues by status: the group's name, then how
- * many it holds in grey, in a block with 8px corners inset from the panel's edges as the rows are
- * (ListRows), so its text lines up with theirs: 8px of inset and 16px of its own, 8 + 16 = 24px.
- * Filled as the list's group row is (GROUP), and kept under the navbar as the list scrolls, each
- * group's taking the place of the one before as the list passes it.
- *   <GroupHeader title="Technical interview" count="2" />
+ * A group's header in a list grouped as Linear groups issues by status: the group's icon, its name,
+ * then how many it holds in grey, in a block with 8px corners inset from the panel's edges as the
+ * rows are (ListRows), so its text lines up with theirs: 8px of inset and 16px of its own,
+ * 8 + 16 = 24px. Filled as the list's group row is (GROUP), and kept under the navbar as the list
+ * scrolls, each group's taking the place of the one before as the list passes it.
+ *   <GroupHeader icon={<StageIcon stage="technical" />} title="Technical interview" count="2" />
  */
-export function GroupHeader({ title, count }: { title: string; count: string }) {
+export function GroupHeader({
+	icon,
+	title,
+	count,
+}: {
+	icon: ReactNode;
+	title: string;
+	count: string;
+}) {
 	return (
 		<div className="sticky top-11 z-5 bg-panel px-2 pt-1">
 			<h2 className={cx("flex h-9 items-center gap-2 rounded-[8px] px-4", GROUP)}>
+				{icon}
 				<span className="text-ui-label text-ink">{title}</span>
 				<span className="text-body-sm text-mute tabular-nums">{count}</span>
 			</h2>
