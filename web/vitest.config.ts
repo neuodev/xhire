@@ -1,5 +1,23 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/**
+ * An .svg imported as Next imports one, its StaticImageData: its path, and its size from its own
+ * width and height, so next/image draws it in a test as it does on a page.
+ *   drawings/open.svg, width="77" height="88" → { src: "/src/…/open.svg", width: 77, height: 88 }
+ */
+const svgAsImage: Plugin = {
+	name: "svg-as-image",
+	enforce: "pre",
+	load(id) {
+		if (!id.endsWith(".svg")) return null;
+		const svg = readFileSync(id, "utf8");
+		const size = (name: string) => Number(svg.match(new RegExp(`${name}="(\\d+)"`))?.[1]);
+		const src = `/${path.relative(import.meta.dirname, id)}`;
+		return `export default ${JSON.stringify({ src, width: size("width"), height: size("height") })};`;
+	},
+};
 
 /**
  * web's unit tests, in Node: the code that runs without Cloudflare's bindings (the blog's MDX,
@@ -7,6 +25,7 @@ import { defineConfig } from "vitest/config";
  * repository is checked). Pages, actions and anything needing the bindings are not tested here.
  */
 export default defineConfig({
+	plugins: [svgAsImage],
 	resolve: {
 		alias: {
 			"@test": path.join(import.meta.dirname, "test"),

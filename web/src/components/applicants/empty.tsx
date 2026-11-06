@@ -1,150 +1,58 @@
 /**
- * The picture on a job's applicants page while no one has applied, in the isometric line art of
- * Linear's empty states (DESIGN.md §13): three applicant cards lying in a stack, the top one with
- * a photo, a name and a line of details, and floating over it the job's link, joined to the card
- * by a dashed line, as the way applicants arrive. A closed job shows a lock in the link's place,
- * as no one can apply any more.
+ * The pictures of a job's applicants' empty states, in the isometric line art of Linear's empty
+ * states (DESIGN.md §13), one .svg file each in drawings/: something lying on the floor, and over
+ * it the thing that names the state, lying flat on the same axes as it, joined by a dashed line to
+ * a small ring on the floor. Each is its outline and the one line naming it, its thickness shown
+ * by a shade under it.
  *
- *            (⛓)
- *             ┊
- *       ◇ ○ ═══ ◇
- *      ◇  card   ◇
- *     ◇  card     ◇
+ *   no one applied           applicant cards, the job's link (a chain), or a padlock once closed
+ *   no one matches           applicant cards, a filter's three bars, as the filter button's
+ *   Candidate analysis       a CV, a magnifier
+ *   Screening interview      applicant cards, a scanner's frame
+ *   Assessment               the code handed in, a clipboard of criteria ticked off
+ *   Technical interview      a call beside code, a code tag (</>)
+ *
+ * The files are drawn light, at their size on the page: 1.25 px a unit on an empty page, within
+ * Linear's 80–100px for its art, and 98 / 72 in an empty stage, the tallest at Linear's 98px for a
+ * pane's art. Picture inverts them on a dark page.
  */
 
-import { layDown } from "@/components/common/isometric";
+import type { Stage } from "@xhire/common";
+import type { StaticImageData } from "next/image";
+import { useTranslations } from "next-intl";
 
-/** Where the cards are centred across the picture, in its units. */
-const MIDDLE = 46;
+import analysis from "@/components/applicants/drawings/analysis.svg";
+import assessment from "@/components/applicants/drawings/assessment.svg";
+import closed from "@/components/applicants/drawings/closed.svg";
+import open from "@/components/applicants/drawings/open.svg";
+import screening from "@/components/applicants/drawings/screening.svg";
+import technical from "@/components/applicants/drawings/technical.svg";
+import unmatched from "@/components/applicants/drawings/unmatched.svg";
+import { Picture } from "@/components/common/picture";
 
-/** Where the top card is centred down the picture, in its units. */
-const TOP_CARD = 32;
+/** Each stage's picture while no one has reached it. */
+const STAGES: Record<Stage, StaticImageData> = { analysis, screening, assessment, technical };
 
-/** How far each card lies under the one above it, in the picture's units. */
-const CARD_GAP = 12;
+/** The picture while no one has applied: the job's link, or a padlock once it closed. */
+export function EmptyApplicants({ closed: isClosed }: { closed: boolean }) {
+	return <Picture src={isClosed ? closed : open} />;
+}
 
-/**
- * The cards, back to front: where each is centred down the picture, and how strongly its outline
- * shows, the lower ones fading.
- *   TOP_CARD 32, CARD_GAP 12 → cards at 56, 44, 32
- */
-const CARDS = [
-	{ y: TOP_CARD + 2 * CARD_GAP, opacity: 0.35 },
-	{ y: TOP_CARD + CARD_GAP, opacity: 0.55 },
-	{ y: TOP_CARD, opacity: 1 },
-];
-
-/**
- * A card, drawn flat around the origin for layDown() to lay on the floor: 44 wide and 30 deep, its
- * corners rounded by 6. Laid down, it reaches 29.95 to each side of its middle and 14.98 above
- * and below it: the half-diagonal less what the rounding cuts off, turned by the angle.
- *   (22 + 15 − 6 × (2 − √2)) × 0.8944 ≈ 33.49 × 0.8944 ≈ 29.95 across
- *   33.49 × 0.4472 ≈ 14.98 down
- */
-const CARD = { x: -22, y: -15, width: 44, height: 30, rx: 6 };
-
-/** Where the link floats, upright over the top card's far side, and its radius, in the picture's units. */
-const LINK = { cx: 64, cy: 10, r: 9 };
-
-/**
- * The picture's view, cropped to the drawing, strokes included, so its edge lines up with the
- * text under it: the cards' sides at 46 ± 29.95 and the link's top at 10 − 9, less half a
- * stroke, down to the bottom card's front corner at 56 + 14.98.
- *   x 15.25 → 76.75 (61.5 wide), y 0.25 → 71.75 (71.5 high)
- */
-const VIEW_BOX = "15.25 0.25 61.5 71.5";
-
-/**
- * Its size on the page, in px: the view at 1.25×, within Linear's 80–100 px for empty-state art.
- *   61.5 × 1.25 ≈ 77, 71.5 × 1.25 ≈ 89
- */
-const WIDTH = 77;
-const HEIGHT = 89;
-
-/**
- * The transform laying a shape drawn flat around the origin on the floor at (MIDDLE, y), as
- * layDown() does it.
- *   (10, 0) → (46 + 8.94, y + 4.47); (0, 10) → (46 − 8.94, y + 4.47)
- */
-function isometric(y: number): string {
-	return layDown({ x: MIDDLE, y });
+/** The picture while no one matches the filters or the name searched. */
+export function NoMatches() {
+	return <Picture src={unmatched} />;
 }
 
 /**
- * The picture. Outlines are drawn in the mute grey and the details that matter (the photo, the
- * name, the link) in the body grey; each card is filled with the panel's own colour, so it hides
- * the ones under it. Every stroke stays 1.5px however the view is scaled or laid down.
+ * A stage no one is at, as Linear's empty pane: its picture over a caption in grey, in the middle
+ * of the room it is given.
  */
-export function EmptyApplicants({ closed }: { closed: boolean }) {
+export function EmptyStage({ stage }: { stage: Stage }) {
+	const t = useTranslations("applicants");
 	return (
-		<svg
-			width={WIDTH}
-			height={HEIGHT}
-			viewBox={VIEW_BOX}
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-			className="text-mute [&_*]:[vector-effect:non-scaling-stroke]"
-		>
-			{CARDS.map((card) => (
-				<rect
-					key={card.y}
-					{...CARD}
-					transform={isometric(card.y)}
-					fill="var(--canvas-elevated)"
-					strokeOpacity={card.opacity}
-				/>
-			))}
-			<TopCard />
-			<path d={`M${LINK.cx} 21.5V28.5`} strokeDasharray="1 2" />
-			<circle {...LINK} fill="var(--canvas-elevated)" />
-			<Badge closed={closed} />
-		</svg>
-	);
-}
-
-/**
- * What the top card holds, drawn flat for isometric() to lay down with it: a photo of radius 7
- * at its start, a name and a shorter line of details beside it, and near its far edge the small
- * ring the dashed line from the link lands in, right under the link: (9.5, −10.6) is laid down at
- *   x 46 + (9.5 + 10.6) × 0.8944 ≈ 64, y 32 + (9.5 − 10.6) × 0.4472 ≈ 31.5
- */
-function TopCard() {
-	return (
-		<g transform={isometric(TOP_CARD)}>
-			<circle cx="-11" cy="0" r="7" className="text-body" />
-			<path d="M-1 -3.5H12" className="text-body" />
-			<path d="M-1 3.5H7" />
-			<circle cx="9.5" cy="-10.6" r="2" />
-		</g>
-	);
-}
-
-/** The link's face: a lock once the job is closed, a chain link while it takes applicants. */
-function Badge({ closed }: { closed: boolean }) {
-	if (closed) return <Lock />;
-	return <Chain />;
-}
-
-/** A chain link 10 wide in the link's middle: two half-rounded ends and the bar between them. */
-function Chain() {
-	return (
-		<path
-			d="M62.5 7.5H61.5A2.5 2.5 0 0 0 61.5 12.5H62.5M65.5 7.5H66.5A2.5 2.5 0 0 1 66.5 12.5H65.5M62 10H66"
-			className="text-body"
-		/>
-	);
-}
-
-/** A padlock in the link's middle: a body 6 × 4.75 under a shackle 3.5 wide. */
-function Lock() {
-	return (
-		<g className="text-body">
-			<rect x="61" y="9.25" width="6" height="4.75" rx="1.25" />
-			<path d="M62.25 9.25V8A1.75 1.75 0 0 1 65.75 8V9.25" />
-		</g>
+		<div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+			<Picture src={STAGES[stage]} />
+			<p className="text-ui-label text-mute">{t("emptyStage")}</p>
+		</div>
 	);
 }
