@@ -9,11 +9,12 @@ import { useCallback, useMemo, useOptimistic, useState, useTransition } from "re
 
 import { Empty } from "@/components/common/empty";
 import { ListNone, ListRows, RowDate, rowVariants } from "@/components/common/list";
+import { isFiltered } from "@/components/common/query";
 import { EmptyJobPicture } from "@/components/jobs/list";
 import { NextPage } from "@/components/jobs/paging";
 import { jobDay, RowBasics, RowSkills, RowTitle } from "@/components/jobs/row";
 import { Filters } from "@/components/openings/filters";
-import { type ChosenFilters, isFiltered, toFilters, toQuery } from "@/components/openings/query";
+import { type ChosenFilters, toFilters, toQuery } from "@/components/openings/query";
 import { listOpenings } from "@/server/openings";
 
 /** The openings' props. */

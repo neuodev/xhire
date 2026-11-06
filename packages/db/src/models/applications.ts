@@ -22,9 +22,20 @@ import { batch, db, rowid, type Tables } from "@/db";
 import { countOf } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
+	isEvaluated,
+	isFlagged,
+	type OnApplication,
+	sinceOf,
+	stageOf,
+	stateOf,
+} from "@/models/progress";
+import {
 	type Applicant,
 	type ApplicantDetails,
 	ApplicantDetailsSchema,
+	type ApplicantFilters,
+	type ApplicantPlace,
+	ApplicantPlaceSchema,
 	ApplicantSchema,
 	type ApplicantSort,
 	type Application,
@@ -33,10 +44,13 @@ import {
 	ApplicationSchema,
 	type ApplicationView,
 	ApplicationViewSchema,
+	type Bounds,
+	EXPERIENCE_BOUNDS,
 	type ListedApplication,
 	ListedApplicationSchema,
 	type ReservedAdvance,
 	ReservedAdvanceSchema,
+	SALARY_BOUNDS,
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
@@ -44,15 +58,18 @@ import { byStage } from "@/schemas/budgets";
 import { type Cv, CvSchema } from "@/schemas/cvs";
 import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
-import { applicantProgress, type ListedApplicant, ProgressColumnsSchema } from "@/schemas/progress";
-
-/** An expression on `applications`, in the query using it. */
-type OnApplication = ExpressionBuilder<Tables, "applications">;
+import {
+	APPLICANT_STATES,
+	ApplicantProgressSchema,
+	type ApplicantState,
+	type ApplicantStatus,
+	type ListedApplicant,
+	STATE_STATUSES,
+} from "@/schemas/progress";
 
 /**
- * The application's interview of this kind, as a JSON object, for getFullState and an
- * applicant's progress; null before an invitation. StoredInterviewSchema drops `expiresAt`,
- * keeping it out of the run.
+ * The application's interview of this kind, as a JSON object, for getFullState; null before an
+ * invitation.
  */
 function selectStoredInterview(eb: OnApplication, kind: InterviewKind) {
 	return jsonObjectFrom(
@@ -62,7 +79,6 @@ function selectStoredInterview(eb: OnApplication, kind: InterviewKind) {
 				"interviews.id",
 				"interviews.status",
 				"interviews.invitedAt",
-				"interviews.expiresAt",
 				"interviews.startedAt",
 				"interviews.leftAt",
 				"interviews.endReason",
@@ -148,83 +164,11 @@ export function selectFullStateColumns(eb: OnApplication) {
 		selectStoredInterview(eb, "screening").as("screening"),
 		selectStoredInterview(eb, "technical").as("technical"),
 		selectSubmission().as("submission"),
-		eb
-			.exists(
-				eb
-					.selectFrom("assessmentEvaluations")
-					.select("assessmentEvaluations.applicationId")
-					.whereRef("assessmentEvaluations.applicationId", "=", "applications.id"),
-			)
-			.as("assessmentEvaluated"),
+		isEvaluated(eb).as("assessmentEvaluated"),
 		selectInterviewEvaluated(eb, "screening").as("screeningEvaluated"),
 		selectInterviewEvaluated(eb, "technical").as("technicalEvaluated"),
-		eb
-			.exists(
-				eb
-					.selectFrom("stageScores")
-					.select("stageScores.applicationId")
-					.whereRef("stageScores.applicationId", "=", "applications.id")
-					.where("stageScores.stage", "=", "analysis")
-					.where((score) => score(score.fn("json_array_length", ["stageScores.flags"]), ">", 0)),
-			)
-			.as("flagged"),
+		isFlagged(eb).as("flagged"),
 	] as const;
-}
-
-/** The application's charges for the stage, of any status. */
-function chargesFor(eb: OnApplication, stage: Stage) {
-	return eb
-		.selectFrom("transactions")
-		.select("transactions.id")
-		.whereRef("transactions.applicationId", "=", "applications.id")
-		.where("transactions.kind", "=", "charge")
-		.where("transactions.stage", "=", stage);
-}
-
-/** Whether the interview of this kind has begun: it has a row, or a charge for it. */
-function hasBegun(eb: OnApplication, kind: InterviewKind) {
-	return eb.or([
-		eb.exists(
-			eb
-				.selectFrom("interviews")
-				.select("interviews.id")
-				.whereRef("interviews.applicationId", "=", "applications.id")
-				.where("interviews.kind", "=", kind),
-		),
-		eb.exists(chargesFor(eb, kind)),
-	]);
-}
-
-/**
- * The stage the application is at, the latest D1 has a sign of, as applicantProgress reads the
- * state in it (schemas/progress.ts):
- *   analysis's charge not settled  → analysis
- *   the technical interview begun  → technical
- *   an assessment assigned         → assessment
- *   the screening interview begun  → screening
- *   otherwise                      → analysis
- */
-function stageOf(eb: OnApplication) {
-	/** The analysis's charge, once settled. */
-	const analyzed = chargesFor(eb, "analysis").where("transactions.status", "=", "settled");
-
-	/** The assessment, once assigned. */
-	const assigned = eb
-		.selectFrom("assessmentSubmissions")
-		.select("assessmentSubmissions.applicationId")
-		.whereRef("assessmentSubmissions.applicationId", "=", "applications.id");
-	return eb
-		.case()
-		.when(eb.not(eb.exists(analyzed)))
-		.then(eb.val<Stage>("analysis"))
-		.when(hasBegun(eb, "technical"))
-		.then(eb.val<Stage>("technical"))
-		.when(eb.exists(assigned))
-		.then(eb.val<Stage>("assessment"))
-		.when(hasBegun(eb, "screening"))
-		.then(eb.val<Stage>("screening"))
-		.else(eb.val<Stage>("analysis"))
-		.end();
 }
 
 /**
@@ -302,23 +246,97 @@ function selectApplicants(orgId: OrgId) {
 		]);
 }
 
-/** A job's applicants: everyone, or only `people`, the ones a name search found. */
-type JobApplicants = { orgId: OrgId; jobId: JobId; people?: readonly UserId[] };
+/**
+ * A job's applicants: everyone, or only `people`, the ones a name search found, and only those
+ * `filters` keep.
+ */
+type JobApplicants = {
+	orgId: OrgId;
+	jobId: JobId;
+	people?: readonly UserId[];
+	filters?: ApplicantFilters;
+};
 
 /**
- * The job's applicants, narrowed to `people` when given. They are bound as one JSON array, as D1
- * takes only 100 parameters a query.
+ * `values` as a table of one `value` column, bound as one JSON array, as D1 takes only 100
+ * parameters a query: however many people a search found, or places a filter names.
  */
-function selectForJob({ orgId, jobId, people }: JobApplicants) {
+function listed(values: readonly string[]) {
+	return sql<{ value: string }>`json_each(${JSON.stringify(values)})`.as("listed");
+}
+
+/**
+ * The job's applicants, narrowed to `people` and to `filters` when given, their state read at
+ * `now` in ms.
+ */
+function selectForJob({ orgId, jobId, people, filters }: JobApplicants, now: number) {
 	return selectApplicants(orgId)
 		.where("applications.jobId", "=", jobId)
 		.$call((query) => {
 			if (people === undefined) return query;
-			const found = sql<{ value: string }>`json_each(${JSON.stringify(people)})`.as("found");
 			return query.where("applications.userId", "in", (eb) =>
-				eb.selectFrom(found).select("found.value"),
+				eb.selectFrom(listed(people)).select("listed.value"),
 			);
+		})
+		.$call((query) => {
+			if (filters === undefined) return query;
+			return query.where(matching(filters, now));
 		});
+}
+
+/** An expression on the applicants selectApplicants reads. */
+type OnApplicant = ExpressionBuilder<Tables, "applications" | "candidates" | "locations">;
+
+/**
+ * The applicants the filters keep (ApplicantFiltersSchema), their state read at `now` in ms: one
+ * of the values chosen in each filter set, an empty filter adding no condition, so
+ * NO_APPLICANT_FILTERS keeps everyone.
+ */
+function matching(filters: ApplicantFilters, now: number) {
+	return (eb: OnApplicant) => {
+		const conditions = [
+			ifChosen(filters.stages, (stages) => eb(stageOf(eb), "in", stages)),
+			ifChosen(filters.statuses, (statuses) => eb(stateOf(eb, now), "in", statesIn(statuses))),
+			ifChosen(filters.places, (places) => {
+				const chosen = eb.selectFrom(listed(places)).select("listed.value");
+				return eb.or([eb("locations.id", "in", chosen), eb("locations.parentId", "in", chosen)]);
+			}),
+			ifChosen(filters.experience, (ranges) =>
+				eb.or(
+					ranges.map((range) => within(eb, "candidates.experienceYears", EXPERIENCE_BOUNDS[range])),
+				),
+			),
+			ifChosen(filters.salary, (ranges) =>
+				eb.or(ranges.map((range) => within(eb, "applications.salaryMin", SALARY_BOUNDS[range]))),
+			),
+		];
+		return eb.and(conditions.filter((condition) => condition !== null));
+	};
+}
+
+/** The states these statuses hold: ["todo"] → ["invited", "assigned"]. */
+function statesIn(statuses: readonly ApplicantStatus[]): ApplicantState[] {
+	return APPLICANT_STATES.filter((state) => statuses.includes(STATE_STATUSES[state]));
+}
+
+/** `condition` on the values chosen in a filter; null, no condition, while none is. */
+function ifChosen<T, C>(values: readonly T[], condition: (values: readonly T[]) => C): C | null {
+	if (values.length === 0) return null;
+	return condition(values);
+}
+
+/**
+ * Whether the column is in the bounds: { min: 3, below: 6 } keeps 3 to 5, and with `below` null
+ * any number from `min` up. A null column, as experience not given, is in none.
+ */
+function within(
+	eb: OnApplicant,
+	column: "candidates.experienceYears" | "applications.salaryMin",
+	bounds: Bounds,
+) {
+	const from = eb(column, ">=", bounds.min);
+	if (bounds.below === null) return from;
+	return eb.and([from, eb(column, "<", bounds.below)]);
 }
 
 /** An application as a recruiter's URL names it: within an organization's job. */
@@ -342,9 +360,6 @@ function withLocation<Row extends z.input<typeof PlaceSchema>>(row: Row) {
 	const { locationId, locationName, parentName, ...rest } = row;
 	return { ...rest, location: PlaceSchema.parse({ locationId, locationName, parentName }) };
 }
-
-/** An applicant from a row that also holds their progress columns, which it drops. */
-const ListedRowSchema = z.object(ApplicantSchema.shape);
 
 /**
  * Where a page of a job's applicants ends, as its cursor keeps it: the sort it was read in, and
@@ -445,7 +460,8 @@ export class Applications {
 	 * A page of the applicants to one of the organization's jobs, each with how far they got, in
 	 * the sort asked for, up to `limit`: the first with `after` null, then each after the cursor
 	 * the one before it gave (schemas/page.ts), read in the same sort. Only those at `stage` (every
-	 * stage's for null), and of `people` when given. None for another organization's job.
+	 * stage's for null), of `people` and of those `filters` keep when given. None for another
+	 * organization's job.
 	 */
 	async pageForJob({
 		stage,
@@ -463,8 +479,13 @@ export class Applications {
 
 		/** Where the page starts: after the place the cursor keeps; at the first without one. */
 		const from = after === null ? null : cursorFor(sort, after);
-		const rows = await selectForJob(scope)
-			.select((eb) => [...selectFullStateColumns(eb), stageOf(eb).as("stage")])
+		const now = Date.now();
+		const rows = await selectForJob(scope, now)
+			.select((eb) => [
+				stageOf(eb).as("stage"),
+				stateOf(eb, now).as("state"),
+				sinceOf(eb).as("since"),
+			])
 			.$call((query) => {
 				if (stage === null) return query;
 				return query.where((eb) => eb(stageOf(eb), "=", stage));
@@ -476,11 +497,10 @@ export class Applications {
 			.$call(sortBy(keys))
 			.limit(limit + 1)
 			.execute();
-		const now = Date.now();
 		return cutPage({
-			rows: rows.map((row) => ({
-				...ListedRowSchema.parse(withLocation(row)),
-				progress: applicantProgress(ProgressColumnsSchema.parse(row), now),
+			rows: rows.map(({ stage, state, since, ...row }) => ({
+				...ApplicantSchema.parse(withLocation(row)),
+				progress: ApplicantProgressSchema.parse({ stage, state, since }),
 			})),
 			limit,
 			readKeys: (applicant) => cursorOf(sort, applicant),
@@ -488,11 +508,11 @@ export class Applications {
 	}
 
 	/**
-	 * How many of the job's applicants are at each stage, only of `people` when given; 0 for a
-	 * stage no one is at, and for another organization's job.
+	 * How many of the job's applicants are at each stage, only of `people` and of those `filters`
+	 * keep when given; 0 for a stage no one is at, and for another organization's job.
 	 */
 	async countByStage(scope: JobApplicants): Promise<Record<Stage, number>> {
-		const rows = await selectForJob(scope)
+		const rows = await selectForJob(scope, Date.now())
 			.clearSelect()
 			.select((eb) => [stageOf(eb).as("stage"), eb.fn.countAll<number>().as("count")])
 			.groupBy("stage")
@@ -513,6 +533,26 @@ export class Applications {
 			.where("applications.jobId", "=", jobId)
 			.executeTakeFirstOrThrow();
 		return z.number().int().parse(row.count);
+	}
+
+	/**
+	 * The places the job's applicants live in, as its place filter lists them: a district counts as
+	 * its governorate (Nasr City as Cairo), the place most live in first. None for another
+	 * organization's job.
+	 */
+	async placesForJob(orgId: OrgId, jobId: JobId): Promise<ApplicantPlace[]> {
+		const rows = await selectApplicants(orgId)
+			.where("applications.jobId", "=", jobId)
+			.clearSelect()
+			.select((eb) => [
+				eb.fn.coalesce("parent.id", "locations.id").as("id"),
+				eb.fn.coalesce("parent.name", "locations.name").as("name"),
+			])
+			.groupBy((eb) => eb.fn.coalesce("parent.id", "locations.id"))
+			.orderBy((eb) => eb.fn.countAll(), "desc")
+			.orderBy((eb) => eb.fn.coalesce("parent.id", "locations.id"))
+			.execute();
+		return rows.map((row) => ApplicantPlaceSchema.parse(row));
 	}
 
 	/**

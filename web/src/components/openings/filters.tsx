@@ -13,13 +13,9 @@ import { useCallback } from "react";
 
 import { Button } from "@/components/common/button";
 import { MultiSelect, SearchMultiSelect } from "@/components/common/multiselect";
+import { isFiltered } from "@/components/common/query";
 import type { Option } from "@/components/common/select";
-import {
-	type ChosenFilters,
-	isFiltered,
-	NOTHING_CHOSEN,
-	toFilters,
-} from "@/components/openings/query";
+import { type ChosenFilters, NOTHING_CHOSEN, toFilters } from "@/components/openings/query";
 import { toLocale } from "@/i18n/config";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
