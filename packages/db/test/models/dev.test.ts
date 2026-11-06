@@ -463,6 +463,47 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 	});
 });
 
+/** The cost of a model request made for this application, under `task`, reading `prompt`. */
+async function recordSpending({
+	applied,
+	task,
+	prompt,
+}: {
+	applied: Applied;
+	task: "interview-plan" | "technical-interview";
+	prompt: string;
+}): Promise<void> {
+	await usage.record([
+		{
+			id: newUsageId(),
+			orgId: applied.orgId,
+			jobId: applied.jobId,
+			applicationId: applied.applicationId,
+			sessionId: null,
+			phase: "interview",
+			task,
+			provider: "anthropic",
+			model: "claude-sonnet-5-5",
+			mode: "batch",
+			inputTokens: 1_000,
+			outputTokens: 0,
+			cacheWriteTokens: 0,
+			cacheReadTokens: 0,
+			audioMs: 0,
+			characters: 0,
+			inputPrice: 0.24,
+			outputPrice: 0,
+			cacheWritePrice: 0,
+			cacheReadPrice: 0,
+			audioPrice: 0,
+			characterPrice: 0,
+			costUsd: 0.00024,
+			prompt,
+			createdAt: 1,
+		},
+	]);
+}
+
 /** The technical interview, after the screening one: its charge held, and its invitation. */
 async function technical({ applicationId }: Applied): Promise<void> {
 	await transactions.hold({ id: newTransactionId(), applicationId, stage: "technical" });
@@ -741,6 +782,160 @@ describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
 	});
 });
 
+describe("Dev.reopenTechnicalInterview", () => {
+	/**
+	 * A technical interview held to the end: its plan's cost and its call's, its one question asked
+	 * and answered, a note, a session, the candidate's code and a snapshot of it, an evaluation and
+	 * a score, the interview ended and its charge settled. Gives the interview and its charge.
+	 */
+	async function heldTechnical(applied: Applied) {
+		const { applicationId } = applied;
+		await granted(applied);
+		await worked(applied);
+		await transactions.hold({ id: newTransactionId(), applicationId, stage: "technical" });
+		const id = newInterviewId();
+		await interviews.invite({
+			id,
+			applicationId,
+			kind: "technical",
+			plan: `interviews/${applicationId}/${id}/plan.json`,
+			invitedAt: 2,
+			expiresAt: 2 + WEEK_MS,
+			sections: [
+				{
+					id: newSectionId(),
+					name: "decisions",
+					position: 0,
+					questions: [
+						{
+							id: newInterviewQuestionId(),
+							position: 0,
+							question: "Why a lease rather than a lock?",
+							priority: "must",
+							minutes: 4,
+							followUps: [],
+							listenFor: [],
+							code: null,
+							truth: null,
+						},
+					],
+				},
+			],
+		});
+		const [section] = await interviews.readSections(id);
+		const [question] = section?.questions ?? [];
+		if (question === undefined) throw new Error("the interview should have a question");
+		await recordSpending({
+			applied,
+			task: "interview-plan",
+			prompt: `prompts/${applicationId}/interviews/${id}/plan.txt`,
+		});
+		await recordSpending({ applied, task: "technical-interview", prompt: "calls/1.txt" });
+		await interviews.join({ id, now: 10 });
+		await interviews.saveSession({
+			roomSid: `RM_${id}`,
+			interviewId: id,
+			openedAt: 10,
+			seenAt: 30,
+			closeReason: "user-initiated",
+		});
+		await interviews.startQuestion({ interviewId: id, questionId: question.id, startedAt: 10 });
+		await interviews.finishQuestion({
+			interviewId: id,
+			questionId: question.id,
+			status: "done",
+			endedAt: 20,
+			recap: "Leases survive a dead worker.",
+			heard: [],
+		});
+		await interviews.addNote({
+			id: newNoteId(),
+			interviewId: id,
+			questionId: null,
+			text: "Knew the trade-off.",
+			createdAt: 20,
+		});
+		await interviews.saveCode({ interviewId: id, language: "python", code: "a = 1", savedAt: 25 });
+		await interviews.addSnapshot({
+			interviewId: id,
+			language: "python",
+			code: "a = 1",
+			takenAt: 25,
+		});
+		await interviews.end({ id, reason: "covered", endedAt: 30 });
+		await scores.save({
+			applicationId,
+			stage: "technical",
+			version: 1,
+			score: 80,
+			confidence: 1,
+			parts: [],
+			flags: [],
+			createdAt: 30,
+		});
+		const charges = await transactions.ofApplication(applicationId);
+		const charge = charges.find(({ stage }) => stage === "technical");
+		if (charge === undefined) throw new Error("the technical interview should be charged");
+		await transactions.settle(charge.id);
+		return { id, charge };
+	}
+
+	it("invites the candidate to the same interview again, its plan kept and all its calls wrote wiped", async () => {
+		const applied = await application();
+		const { id, charge } = await heldTechnical(applied);
+		const now = 1_000_000;
+
+		await dev.reopenTechnicalInterview({ applicationId: applied.applicationId, now });
+
+		// As long an invitation as the first: a week, from now.
+		expect(await interviews.get(id)).toMatchObject({
+			status: "invited",
+			invitedAt: now,
+			expiresAt: now + WEEK_MS,
+			openedAt: null,
+			joinedAt: null,
+			startedAt: null,
+			endedAt: null,
+			endReason: null,
+		});
+		const questions = (await interviews.readSections(id)).flatMap(({ questions }) => questions);
+		expect(questions).toEqual([
+			expect.objectContaining({
+				status: "pending",
+				startedAt: null,
+				endedAt: null,
+				recap: null,
+				heard: null,
+			}),
+		]);
+		expect(await interviews.readNotes(id)).toEqual([]);
+		expect(await interviews.readSessions(id)).toEqual([]);
+		expect(await interviews.readCode(id)).toBeNull();
+		expect(await interviews.readSnapshots(id)).toEqual([]);
+		expect(await scores.get(applied.applicationId, "technical")).toBeNull();
+		// The plan's request stays; the call's goes.
+		const kept = await usage.ofApplication(applied.applicationId);
+		expect(kept.map(({ task }) => task)).toContain("interview-plan");
+		expect(kept.map(({ task }) => task)).not.toContain("technical-interview");
+		const charges = await transactions.ofApplication(applied.applicationId);
+		expect(charges.find(({ id: each }) => each === charge.id)).toMatchObject({
+			status: "pending",
+			resolvedAt: null,
+		});
+	});
+
+	it("refuses an application with no technical interview, and an id no uuid", async () => {
+		const { applicationId } = await application();
+
+		await expect(dev.reopenTechnicalInterview({ applicationId, now: 1 })).rejects.toThrow(
+			"No technical interview to reopen",
+		);
+		await expect(
+			dev.reopenTechnicalInterview({ applicationId: MALFORMED_APPLICATION, now: 1 }),
+		).rejects.toThrow();
+	});
+});
+
 describe("Dev.isAnalysisDone", () => {
 	it("is analyzed once candidate analysis's charge is settled, not while it is held", async () => {
 		const applied = await application();
@@ -818,47 +1013,6 @@ describe("Dev.rewindToAssessment", () => {
 });
 
 describe("Dev.rewindPreTechnicalInterview", () => {
-	/** The cost of a model request made for this application, under `task`, reading `prompt`. */
-	async function recordSpending({
-		applied,
-		task,
-		prompt,
-	}: {
-		applied: Applied;
-		task: "interview-plan" | "technical-interview";
-		prompt: string;
-	}): Promise<void> {
-		await usage.record([
-			{
-				id: newUsageId(),
-				orgId: applied.orgId,
-				jobId: applied.jobId,
-				applicationId: applied.applicationId,
-				sessionId: null,
-				phase: "interview",
-				task,
-				provider: "anthropic",
-				model: "claude-sonnet-5-5",
-				mode: "batch",
-				inputTokens: 1_000,
-				outputTokens: 0,
-				cacheWriteTokens: 0,
-				cacheReadTokens: 0,
-				audioMs: 0,
-				characters: 0,
-				inputPrice: 0.24,
-				outputPrice: 0,
-				cacheWritePrice: 0,
-				cacheReadPrice: 0,
-				audioPrice: 0,
-				characterPrice: 0,
-				costUsd: 0.00024,
-				prompt,
-				createdAt: 1,
-			},
-		]);
-	}
-
 	it("deletes what the technical interview wrote, keeping every stage before it", async () => {
 		const applied = await application();
 		const { applicationId } = applied;

@@ -62,14 +62,43 @@ function buildPlanFolders(
 	];
 }
 
+/** Why an application reopened at its technical interview's invitation had its run ended. */
+const REOPEN_TECHNICAL_REASON =
+	"Rewound to just after the technical interview's invitation in development: its calls are wiped, its plan kept";
+
 /**
- * Takes the application back to just after the candidate was invited to the technical interview,
- * inviting them afresh for a week (models.dev.rewindPostTechnicalInterviewInvitation). It writes the
- * invitation itself, with no plan, sections or charge, and ends no run and sends no `reset`, so the
- * editor and the call can be tried without paying Sonnet, and before any invitation too. The workflow
- * knows nothing of this interview: use rewindPreTechnicalInterview to run the stage for real.
+ * Takes the application back to just after the candidate was invited to the technical interview.
+ *
+ * With a plan, the interview is the one the candidate was invited to, reopened, so the call holds
+ * the assessment review again with no Sonnet asked, as rewindPostScreeningInterviewInvitation
+ * (server/inspect.ts) does for the screening interview:
+ *
+ *   1. its open run is ended, so nothing writes while the rest is wiped;
+ *   2. D1 takes the interview back to just invited, its plan kept and all its calls wrote gone, its
+ *      charge held again (models.dev.reopenTechnicalInterview);
+ *   3. its calls are deleted from the bucket; its plan, and the HEAD packed for it, stay;
+ *   4. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
+ *      the call.
+ *
+ * With none (never invited, or invited by this rewind before), it writes a bare invitation open for
+ * a week, with no plan, sections or charge, and ends no run (models.dev.
+ * rewindPostTechnicalInterviewInvitation), so the editor and the call can be tried without paying
+ * Sonnet: the call is then the coding question alone. rewindPreTechnicalInterview writes a plan.
  */
 export async function rewindPostTechnicalInterviewInvitation(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
-	await models.dev.rewindPostTechnicalInterviewInvitation(checked.applicationId);
+	const { applicationId } = await devApplication(target);
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
+	const sections = await readPlannedSections(interview?.id);
+	if (sections === 0) return models.dev.rewindPostTechnicalInterviewInvitation(applicationId);
+	await workflows().application.terminate(applicationId, REOPEN_TECHNICAL_REASON);
+	await models.dev.reopenTechnicalInterview({ applicationId, now: Date.now() });
+	await deleteAll([storage.calls.folder(applicationId, "technical")]);
+	await workflows().application.signal(applicationId, "resume", {});
+}
+
+/** How many sections the interview's plan has; none for no interview. */
+async function readPlannedSections(interviewId: InterviewId | undefined): Promise<number> {
+	if (interviewId === undefined) return 0;
+	const sections = await models.interviews.readSections(interviewId);
+	return sections.length;
 }

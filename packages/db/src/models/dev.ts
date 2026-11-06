@@ -17,7 +17,8 @@ const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
  * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalInterview: once the
- * assessment is evaluated; rewindPostTechnicalInterviewInvitation: once invited to it), deleting what
+ * assessment is evaluated; rewindPostTechnicalInterviewInvitation: once invited to it, with no plan;
+ * reopenTechnicalInterview: once invited to it, its plan kept), deleting what
  * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
  * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
  * not hold itself (the workflow's run, ended before and started again after, and the bucket's files).
@@ -272,6 +273,97 @@ export class Dev {
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.insertInto("interviews").values(interview),
+		]);
+	}
+
+	/**
+	 * Takes an application back to the moment the candidate was invited to the technical interview,
+	 * its plan already written, for as long as the first invitation was, from `now`, in one atomic
+	 * batch: the same interview, so its sections and their questions stay, and nothing is asked of
+	 * Sonnet again. What the calls wrote goes:
+	 *
+	 *   interviews             the technical one, just invited again: never opened, joined or ended
+	 *   interview_questions    its questions, pending again: never started or ended, no recap and
+	 *                          nothing heard
+	 *   interview_notes        deleted
+	 *   interview_sessions     deleted
+	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
+	 *   interview_snapshots    deleted
+	 *   interview_evaluations  deleted
+	 *   stage_scores           the technical interview's, deleted
+	 *   model_usage            its calls' requests, deleted; its plan's stay
+	 *   transactions           its charge held again (pending, unresolved)
+	 *
+	 * The stages before stay. Throws for an application with no technical interview, or none
+	 * charged: there is no plan to keep, so rewindPostTechnicalInterviewInvitation, with no plan, or
+	 * rewindPreTechnicalInterview, writing one, is the one to use.
+	 *   invited 1 → expires 1 + 7 days; reopened at now → expires now + 7 days
+	 */
+	async reopenTechnicalInterview({
+		applicationId,
+		now,
+	}: {
+		applicationId: ApplicationId;
+		now: number;
+	}): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+		const [interview, charge] = await Promise.all([
+			db
+				.selectFrom("interviews")
+				.select(["id", "invitedAt", "expiresAt"])
+				.where("applicationId", "=", id)
+				.where("kind", "=", "technical")
+				.executeTakeFirst(),
+			db
+				.selectFrom("transactions")
+				.select("id")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "technical")
+				.executeTakeFirst(),
+		]);
+		if (interview === undefined || charge === undefined)
+			throw new Error("No technical interview to reopen: rewind to before its plan instead");
+		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
+		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
+		await batch([
+			db.deleteFrom("interviewNotes").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewSessions").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
+			db
+				.updateTable("interviewQuestions")
+				.set({ status: "pending", startedAt: null, endedAt: null, recap: null, heard: null })
+				.where("sectionId", "in", (sections) =>
+					sections
+						.selectFrom("interviewSections")
+						.select("id")
+						.where("interviewId", "=", interview.id),
+				),
+			db
+				.updateTable("interviews")
+				.set({
+					status: "invited",
+					invitedAt: now,
+					expiresAt,
+					openedAt: null,
+					joinedAt: null,
+					rejoinedAt: null,
+					startedAt: null,
+					leftAt: null,
+					endedAt: null,
+					endReason: null,
+				})
+				.where("id", "=", interview.id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("task", "=", "technical-interview"),
+			db
+				.updateTable("transactions")
+				.set({ status: "pending", resolvedAt: null })
+				.where("id", "=", charge.id),
 		]);
 	}
 
