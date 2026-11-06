@@ -108,6 +108,7 @@ export class Interviews {
 			leftAt: null,
 			endedAt: null,
 			endReason: null,
+			video: null,
 		});
 
 		/** Its sections, each under the interview. */

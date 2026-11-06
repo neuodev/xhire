@@ -16,7 +16,7 @@ import { Interviews } from "@/models/interviews";
  * earliest question, `expired` becomes `dormant`, and every table below `interviews` is made again so
  * that dropping it deletes none of their rows. The setup already applied it to an empty database, so
  * each test stores rows as production held them before it, and runs it again, without the one table
- * it creates afresh.
+ * it creates afresh, then the later ones that change `interviews`, so the model reads the table it knows.
  */
 
 /** The model reading the rows back. */
@@ -24,6 +24,16 @@ const interviews = new Interviews();
 
 /** The migration under test, as the setup read it from migrations/. */
 const MIGRATION = "0057_interview_lifecycle.sql";
+
+/** The migrations after it that change `interviews`, in order. */
+const LATER = ["0066_interview_video.sql"] as const;
+
+/** A migration's statements, as the setup read it from migrations/. */
+function readQueries(name: string): string[] {
+	const migration = env.TEST_MIGRATIONS.find((each) => each.name === name);
+	if (migration === undefined) throw new Error(`No migration named ${name}`);
+	return migration.queries;
+}
 
 /** When the rows were written, in ms: invited, first connected, first question, ended, expiring. */
 const INVITED_AT = 1_000;
@@ -45,16 +55,15 @@ const SNAPSHOTS_BEFORE = `CREATE TABLE IF NOT EXISTS interview_snapshots (
 ) STRICT`;
 
 /**
- * Runs the migration's statements against the test database, as it would on production's: without the
- * table it creates afresh, and with the one it copies that a later migration dropped.
+ * Runs the migration's statements, then LATER's, against the test database, as on production's: without
+ * the table it creates afresh, and with the one it copies that a later migration dropped.
  */
 async function migrate() {
-	const migration = env.TEST_MIGRATIONS.find(({ name }) => name === MIGRATION);
-	if (migration === undefined) throw new Error(`No migration named ${MIGRATION}`);
+	const queries = [MIGRATION, ...LATER].flatMap(readQueries);
 	await env.DB.batch([
 		env.DB.prepare("DROP TABLE interview_sessions"),
 		env.DB.prepare(SNAPSHOTS_BEFORE),
-		...migration.queries.map((query) => env.DB.prepare(query)),
+		...queries.map((query) => env.DB.prepare(query)),
 	]);
 }
 

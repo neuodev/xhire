@@ -42,6 +42,7 @@ function interview(changes: Partial<Interview> = {}): Interview {
 		leftAt: null,
 		endedAt: null,
 		endReason: null,
+		video: null,
 		...changes,
 	};
 }

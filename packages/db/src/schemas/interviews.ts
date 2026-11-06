@@ -86,6 +86,8 @@ const InterviewFieldsSchema = z.strictObject({
 	endedAt: z.number().int().nullable(),
 	/** Why it ended; null unless completed. */
 	endReason: z.enum(INTERVIEW_END_REASONS).nullable(),
+	/** The key, in the bucket, of its final video; null until it is built. */
+	video: z.string().min(1).nullable(),
 });
 
 /** An interview, with how far it got, as a probe reads it (docs/interview/lifecycle/probe.md). */

@@ -817,6 +817,7 @@ function buildInterviewRow({
 		leftAt: null,
 		endedAt: null,
 		endReason: null,
+		video: null,
 		mustLeft: 1,
 		talkedMs: 0,
 	};

@@ -487,6 +487,8 @@ export type Tables = {
 		endedAt: number | null;
 		/** Why it ended: "covered", "out-of-time", …; null unless completed. */
 		endReason: Interview["endReason"];
+		/** Its final video's key in the bucket; null until it is built (0066_interview_video.sql). */
+		video: string | null;
 	};
 	/** Each instance of an interview's room (0057_interview_lifecycle.sql). */
 	interviewSessions: {

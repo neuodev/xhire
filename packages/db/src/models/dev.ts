@@ -327,7 +327,8 @@ export class Dev {
 	 * batch: the same interview, so its sections and their questions stay, and nothing is asked of
 	 * Sonnet again. What the calls wrote goes:
 	 *
-	 *   interviews             the technical one, just invited again: never opened, joined or ended
+	 *   interviews             the technical one, just invited again: never opened, joined or ended,
+	 *                          and no video
 	 *   interview_questions    its questions, pending again: never started or ended, no recap and
 	 *                          nothing heard
 	 *   interview_notes        deleted
@@ -398,6 +399,7 @@ export class Dev {
 					leftAt: null,
 					endedAt: null,
 					endReason: null,
+					video: null,
 				})
 				.where("id", "=", interview.id),
 			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
