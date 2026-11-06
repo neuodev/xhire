@@ -3,7 +3,7 @@ import { asUserId, newApplicationId, newJobId, newLocationId, type Stage } from 
 import { type ApplicantProgress, byStage } from "@xhire/db/schemas";
 import { describe, expect, it, vi } from "vitest";
 
-import { type Display, readDisplay } from "@/components/applicants/display";
+import { type Display, groupingOf, readDisplay } from "@/components/applicants/display";
 import { ApplicantList, type ApplicantRow, StagesSkeleton } from "@/components/applicants/list";
 import type { ApplicantsView } from "@/server/applicants";
 
@@ -45,7 +45,7 @@ function row(name: string, progress: Omit<ApplicantProgress, "since">): Applican
 function viewOf(rows: ApplicantRow[], display: Display = DISPLAY): ApplicantsView {
 	const at = (stage: Stage) => rows.filter((row) => row.progress.stage === stage);
 	const counts = byStage((stage) => at(stage).length);
-	if (display.grouping === "none")
+	if (groupingOf(display) === "none")
 		return { counts, grouping: "none", all: { items: rows, next: null } };
 	return {
 		counts,
@@ -155,6 +155,43 @@ describe("ApplicantList", () => {
 		expect(at(Date.now() - DAY_MS / 4)).toContain(">6 hr<");
 		expect(at(Date.now() - DAY_MS / 48)).toContain(">30 min<");
 		expect(at(null)).toContain('<span class="w-16 shrink-0"></span>');
+	});
+
+	it("lays the board out in a column per stage, the earliest first", () => {
+		const html = listOf(
+			[
+				row("Ahmed Ali", { stage: "assessment", state: "evaluated" }),
+				row("Galal Mohamed", { stage: "analysis", state: "analyzed" }),
+			],
+			{ layout: "board", grouping: "none" },
+		);
+
+		expect(html.indexOf("Galal Mohamed")).toBeLessThan(html.indexOf("Ahmed Ali"));
+		expect(html).toContain("Candidate analysis");
+		expect(html).toContain("Applied Oct 24");
+	});
+
+	it("lists the stages no one is at under Hidden columns, or as columns when asked", () => {
+		const rows = [row("Ahmed Ali", { stage: "screening", state: "invited" })];
+		const hidden = listOf(rows, { layout: "board" });
+		const shown = listOf(rows, { layout: "board", empty: true });
+
+		expect(hidden.indexOf("Hidden columns")).toBeLessThan(hidden.indexOf("Technical interview"));
+		expect(shown).not.toContain("Hidden columns");
+		expect(shown).toContain("No one has reached this stage yet.");
+	});
+
+	it("shows on a card its state, place and years, and the day they applied, each while asked", () => {
+		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
+		const all = listOf([applied], { layout: "board", properties: ["salary", "time"] });
+		const none = listOf([applied], { layout: "board", properties: [] });
+
+		expect(listOf([applied], { layout: "board" })).toContain("Maadi, Cairo, 6 yrs");
+		expect(all).not.toContain("EGP/month");
+		expect(all).not.toMatch(/>\d+ (days?|hr|min)</);
+		expect(none).not.toContain("Analysing");
+		expect(none).not.toContain("Maadi");
+		expect(none).not.toContain("Applied");
 	});
 
 	it("says none applied yet with no rows", () => {

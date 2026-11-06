@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * A job's applicants, as a Linear list across the panel (common/list.tsx): the job's tabs, the name
- * search at their end once ⌘F asks for it (common/search.tsx) beside the display menu (menu.tsx),
- * then a group per stage that holds anyone, the latest first, or ungrouped one list of them all,
- * with one dense 36px line per applicant, each opening their application. The display picks how
- * they are grouped and ordered and what each line shows; each group is read a page at a time
- * (server/applicants.ts).
+ * A job's applicants, as a Linear list across the panel (common/list.tsx), or as a board
+ * (board.tsx): the job's tabs, the name search at their end once ⌘F asks for it
+ * (common/search.tsx) beside the display menu (menu.tsx), then a group per stage that holds anyone,
+ * the latest first, or ungrouped one list of them all, with one dense 36px line per applicant,
+ * each opening their application. The display picks the layout, how they are grouped and ordered
+ * and what each line shows; each group is read a page at a time (server/applicants.ts).
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)        [⌕ Ahmed     ]  (⇄)
  *   ──────────────────────────────────────────────────────────────────────────────────────
@@ -18,23 +18,26 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { type JobId, route, STAGES, type Stage } from "@xhire/common";
-import {
-	type ApplicantSort,
-	type ApplicantState,
-	type ListedApplicant,
-	locationLabel,
-	type Page,
-} from "@xhire/db/schemas";
+import type { ApplicantSort, ApplicantState, ListedApplicant, Page } from "@xhire/db/schemas";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { useFormatter, useNow, useTranslations } from "next-intl";
+import { type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
-import type { Display } from "@/components/applicants/display";
+import { Board, BoardSkeleton } from "@/components/applicants/board";
+import { type Display, groupingOf } from "@/components/applicants/display";
 import { EmptyApplicants } from "@/components/applicants/empty";
 import { DisplayMenu, useDisplay } from "@/components/applicants/menu";
-import { displayName, type Person } from "@/components/applicants/person";
+import type { Person } from "@/components/applicants/person";
+import {
+	AVATAR_SIZE,
+	Name,
+	type Shown,
+	StageMark,
+	StateMark,
+	useDetails,
+} from "@/components/applicants/properties";
 import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Empty } from "@/components/common/empty";
@@ -51,59 +54,21 @@ import {
 } from "@/components/common/list";
 import { MoreRows } from "@/components/common/more";
 import { FindField } from "@/components/common/search";
-import { ProgressIcon, type Status, StatusIcon } from "@/components/common/status";
-import { Tooltip } from "@/components/common/tooltip";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { useDebounced } from "@/hooks/debounce";
 import { type Loading, useLoaded } from "@/hooks/loaded";
 import { type Pages, usePages } from "@/hooks/pages";
 import { SEARCH_DELAY_MS } from "@/hooks/search";
-import { toLocale } from "@/i18n/config";
 import { type ApplicantsView, pageApplicants, viewApplicants } from "@/server/applicants";
 
 /** An applicant as the list shows them: their application, and who they are (null if unknown). */
 export type ApplicantRow = ListedApplicant & { person: Person | null };
 
-/**
- * The size of an applicant's photo in their line, in px: Linear's assignee avatar in an issue row
- * (DESIGN.md §7).
- */
-const AVATAR_SIZE = 18;
-
 /** The stages as the list runs them, the latest first. */
 const LATEST_FIRST = [...STAGES].reverse();
 
-/** How much of its ring each stage's mark fills. */
-const STAGE_PARTS: Record<Stage, ComponentProps<typeof ProgressIcon>["part"]> = {
-	analysis: "quarter",
-	screening: "half",
-	assessment: "most",
-	technical: "whole",
-};
-
-/** How each state is marked: waiting on the candidate, under way, done, or stopped. */
-const STATE_STATUS: Record<ApplicantState, Status> = {
-	reading: "in-progress",
-	analyzed: "done",
-	flagged: "stopped",
-	inviting: "in-progress",
-	uninvited: "stopped",
-	invited: "todo",
-	started: "in-progress",
-	completed: "done",
-	expired: "stopped",
-	assigned: "todo",
-	opened: "in-progress",
-	submitted: "in-review",
-	evaluated: "done",
-	dormant: "stopped",
-};
-
 /** The list as the recruiter narrows it: its job, its order, and the name searched ("" for none). */
-type Scope = { jobId: JobId; sort: ApplicantSort; query: string };
-
-/** What each line shows. */
-type Shown = Pick<Display, "properties">;
+export type Scope = { jobId: JobId; sort: ApplicantSort; query: string };
 
 /**
  * A job's applicants under its tabs, or the page saying there are none yet. `initial` is the
@@ -140,12 +105,11 @@ export function ApplicantList({
 	const total = STAGES.reduce((sum, stage) => sum + initial.counts[stage], 0);
 
 	/** Each reading of the list, kept for when its grouping, order and search come back. */
-	const reading = JSON.stringify([chosen.display.grouping, scope.sort, scope.query]);
-	const view = useLoaded(
-		reading,
-		() => viewApplicants({ ...scope, grouping: chosen.display.grouping }),
-		{ [JSON.stringify([display.grouping, display.sort, ""])]: initial },
-	);
+	const grouping = groupingOf(chosen.display);
+	const reading = JSON.stringify([grouping, scope.sort, scope.query]);
+	const view = useLoaded(reading, () => viewApplicants({ ...scope, grouping }), {
+		[JSON.stringify([groupingOf(display), display.sort, ""])]: initial,
+	});
 
 	if (total === 0)
 		return (
@@ -171,8 +135,8 @@ export function ApplicantList({
 }
 
 /**
- * The applicants as the list's reading (`view`) found them, by stage or all in one list: its
- * skeleton while it loads, and a line once it failed or no one matches the search.
+ * The applicants as the list's reading (`view`) found them, on the board, by stage or all in one
+ * list: its skeleton while it loads, and a line once it failed or no one matches the search.
  */
 function Applicants({
 	scope,
@@ -186,7 +150,7 @@ function Applicants({
 	display: Display;
 }) {
 	const t = useTranslations("applicants");
-	if (view.status === "loading") return <ApplicantsSkeleton grouping={display.grouping} />;
+	if (view.status === "loading") return <ApplicantsSkeleton display={display} />;
 	if (view.status === "failed") return <ListNone text={t("failed")} />;
 	const counts = view.value.counts;
 	if (STAGES.every((stage) => counts[stage] === 0))
@@ -200,16 +164,17 @@ function Applicants({
 				properties={display.properties}
 			/>
 		);
-	return (
-		<Stages
-			scope={scope}
-			counts={counts}
-			stages={view.value.stages}
-			reading={reading}
-			empty={display.empty && scope.query === ""}
-			properties={display.properties}
-		/>
-	);
+	/** What the board and the stages are given alike; a stage no one is at shows only unsearched. */
+	const grouped = {
+		scope,
+		counts,
+		stages: view.value.stages,
+		reading,
+		empty: display.empty && scope.query === "",
+		properties: display.properties,
+	};
+	if (display.layout === "board") return <Board {...grouped} />;
+	return <Stages {...grouped} />;
 }
 
 /** Every applicant in one list, its `first` page then each next one as its end scrolls into view. */
@@ -280,10 +245,11 @@ const SKELETON_ROW = ["status", "avatar", "name", "place", "state", "salary", "d
 /** Placeholder lines for the ungrouped list, as many as the stages' skeleton draws. */
 const UNGROUPED_ROWS = ["one", "two", "three", "four", "five"];
 
-/** The applicants while they load, in their grouping's shape. */
-function ApplicantsSkeleton({ grouping }: Pick<Display, "grouping">) {
+/** The applicants while they load, in their layout's and grouping's shape. */
+function ApplicantsSkeleton({ display }: { display: Display }) {
 	const t = useTranslations("applicants");
-	if (grouping === "stage") return <StagesSkeleton />;
+	if (display.layout === "board") return <BoardSkeleton />;
+	if (display.grouping === "stage") return <StagesSkeleton />;
 	return (
 		<ListSkeleton header={false} row={SKELETON_ROW} rows={UNGROUPED_ROWS} label={t("loading")} />
 	);
@@ -339,7 +305,7 @@ function StageGroup({
 				className="group cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
 				render={
 					<ListHeader
-						icon={<ProgressIcon part={STAGE_PARTS[stage]} />}
+						icon={<StageMark stage={stage} />}
 						label={t(stage)}
 						detail={<StageCount count={amount(count)} />}
 						below="toolbar"
@@ -401,8 +367,12 @@ function ApplicantRows({
 	);
 }
 
-/** An applicant's line, showing what the display asks for, opening their application. */
+/**
+ * An applicant's line, showing what the display asks for, opening their application. Their name
+ * takes at most 45% of it.
+ */
 function ApplicantItem({ jobId, row, properties }: Shown & { jobId: JobId; row: ApplicantRow }) {
+	const details = useDetails(row, properties);
 	return (
 		<li>
 			<Link
@@ -412,8 +382,8 @@ function ApplicantItem({ jobId, row, properties }: Shown & { jobId: JobId; row: 
 			>
 				<StateMark state={row.progress.state} />
 				<Avatar person={row.person} size={AVATAR_SIZE} />
-				<RowText name={<Name person={row.person} />}>
-					<Details row={row} properties={properties} />
+				<RowText name={<Name person={row.person} className="max-w-[45%] shrink-0 text-body-md" />}>
+					{details}
 				</RowText>
 				<StateWord state={row.progress.state} show={properties.includes("state")} />
 				<Salary row={row} show={properties.includes("salary")} />
@@ -421,64 +391,6 @@ function ApplicantItem({ jobId, row, properties }: Shown & { jobId: JobId; row: 
 				<Applied at={row.createdAt} show={properties.includes("applied")} />
 			</Link>
 		</li>
-	);
-}
-
-/**
- * The applicant's name (their email until they give one), taking at most 45% of the line; "No
- * name", in grey, for a deleted account.
- */
-function Name({ person }: { person: Person | null }) {
-	const t = useTranslations("applicants");
-	if (person === null)
-		return (
-			<span className="max-w-[45%] shrink-0 truncate text-body-md text-mute">{t("unnamed")}</span>
-		);
-	return (
-		<span className="max-w-[45%] shrink-0 truncate text-body-md text-ink">
-			<bdi>{displayName(person, t("unnamed"))}</bdi>
-		</span>
-	);
-}
-
-/**
- * Where the applicant lives, then their years of experience when they gave them, each while
- * shown:
- *   Nasr City, Cairo, 6 years → "Nasr City, Cairo, 6 yrs";  no years → "Nasr City, Cairo";
- *   location hidden → "6 yrs"
- */
-function Details({ row, properties }: Shown & { row: ApplicantRow }) {
-	const t = useTranslations("applicants");
-	const place = locationLabel(row.location, toLocale(useLocale()));
-	const given = useYears(row.experienceYears);
-	const years = properties.includes("experience") ? given : null;
-	if (!properties.includes("location")) return years;
-	if (years === null) return place;
-	return t("details", { place, years });
-}
-
-/** Years of experience as the line says them: 6 → "6 yrs"; null when they never gave them. */
-function useYears(years: number | null): string | null {
-	const t = useTranslations("applicants");
-	const amount = useAmount();
-	if (years === null) return null;
-	return t("years", { count: years, years: amount(years) });
-}
-
-/**
- * Where the applicant stands, as a mark. One who stopped says why: on hover, and to screen readers
- * as part of their line, which keyboard focus reaches.
- */
-function StateMark({ state }: { state: ApplicantState }) {
-	const t = useTranslations("applicants.why");
-	const status = STATE_STATUS[state];
-	if (status !== "stopped") return <StatusIcon status={status} />;
-	return (
-		<Tooltip content={t(state)}>
-			<span className="flex shrink-0">
-				<StatusIcon status={status} label={t(state)} />
-			</span>
-		</Tooltip>
 	);
 }
 
