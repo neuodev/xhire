@@ -252,6 +252,19 @@ export class Interviews {
 			.execute();
 	}
 
+	/** Keeps the key of the interview's final video: the same, however often it is saved. */
+	async saveVideo({
+		id,
+		video,
+	}: {
+		/** The interview. */
+		id: InterviewId;
+		/** Its final video's key in the bucket: applications/<application id>/interviews/<kind>/final.mp4. */
+		video: string;
+	}): Promise<void> {
+		await db.updateTable("interviews").set({ video }).where("id", "=", asInterviewId(id)).execute();
+	}
+
 	/**
 	 * The candidate opened the interview's page: the first time is kept, and only an invited
 	 * interview counts it. It tells only how far they got, so nothing is woken for it.

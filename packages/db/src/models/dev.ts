@@ -167,6 +167,7 @@ export class Dev {
 					leftAt: null,
 					endedAt: null,
 					endReason: null,
+					video: null,
 				})
 				.where("id", "=", interview.id),
 			db.deleteFrom("interviewSessions").where("interviewId", "=", interview.id),

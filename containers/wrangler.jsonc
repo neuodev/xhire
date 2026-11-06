@@ -29,6 +29,7 @@
 	// secrets EGRESS_TOKEN (the agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
 	// REDIS_PASSWORD, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read
 	// & Write on `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
+	// The engine gets LiveKit's too, to read the interviews' rooms and recordings.
 	"vars": {
 		"TEMPORAL_ADDRESS": "temporal.example.com:443",
 		"TEMPORAL_HTTP_URL": "https://temporal.example.com",

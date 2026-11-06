@@ -8,6 +8,7 @@ import {
 	JobIdSchema,
 	TransactionIdSchema,
 } from "@xhire/common";
+import type { InterviewRest } from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_SIGNAL_NAMES,
@@ -64,6 +65,13 @@ const LiveInterviewFields = {
 	unknownSince: z.number().int().nullable(),
 };
 
+/** Where an interview rests once it is evaluated and its video built (determineInterviewRest). */
+const INTERVIEW_RESTS = [
+	"evaluated",
+	"abandoned",
+	"completed",
+] as const satisfies readonly InterviewRest[];
+
 /**
  * An interview, screening or technical, as the workflow follows it. Its charge is held when the
  * candidate joins, so the workflow keeps no id for it, and finds the charge in D1 when it is time to
@@ -75,6 +83,7 @@ const LiveInterviewFields = {
  *   started     the first question began, as the last look found; looked at as `invited` is
  *   evaluating  it ended (reason) at `since`; the end is to record, it is to evaluate, and the charge to
  *               resolve
+ *   rendering   evaluated, the charge resolved; its final video is to build, then it rests at `rest`
  *   cancelling  they never reached a question in time; any charge the join held is to cancel
  *   evaluated   a report, and it ended as it should: the job moves them on from screening
  *   abandoned   a report, and it was cut short: only a person moves them on
@@ -93,6 +102,12 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 		since: z.number().int(),
 	}),
 	z.strictObject({ status: z.literal("cancelling"), id: InterviewIdSchema }),
+	z.strictObject({
+		status: z.literal("rendering"),
+		id: InterviewIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+		rest: z.enum(INTERVIEW_RESTS),
+	}),
 	z.strictObject({
 		status: z.literal("evaluated"),
 		id: InterviewIdSchema,
@@ -251,7 +266,8 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-changed", { interviewId: id });  // probing
  *   state.record("interview-ended", { reason: "covered", endedAt });  // evaluating
- *   state.record("interview-evaluated", { rest: "evaluated" });  // evaluated
+ *   state.record("interview-evaluated", { rest: "evaluated" });  // rendering
+ *   state.record("interview-rendered", {});  // evaluated
  *   state.apply("advance", { from: { name: "screening", sub: "evaluated" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
  */

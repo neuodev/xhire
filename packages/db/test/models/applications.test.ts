@@ -581,7 +581,7 @@ describe("Applications.getFullState", () => {
 				{ id: cancelled.id, stage: "screening", status: "cancelled" },
 				{ id: pending.id, stage: "screening", status: "pending" },
 			],
-			screening: { status: "completed", id: screening, endReason: "covered" },
+			screening: { status: "completed", id: screening, endReason: "covered", video: null },
 			technical: { status: "invited", id: technical, invitedAt: 1, startedAt: null, leftAt: null },
 			submission: {
 				applicationId,

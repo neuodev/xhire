@@ -375,6 +375,16 @@ describe("Interviews", () => {
 		expect(await interviews.readSections(interview.id)).toEqual([]);
 	});
 
+	it("keeps an interview's video", async () => {
+		const { applicationId } = await application();
+		const { id } = invitation(applicationId);
+		await interviews.invite({ ...invitation(applicationId), id });
+
+		await interviews.saveVideo({ id, video: "final.mp4" });
+
+		expect(await interviews.get(id)).toMatchObject({ video: "final.mp4" });
+	});
+
 	it("ends an invited interview with the agent's reason, once", async () => {
 		const { applicationId } = await application();
 		const { id } = invitation(applicationId);

@@ -46,7 +46,7 @@ function selectStoredInterview(kind: InterviewKind) {
 	return sql<string | null>`(
 		select json_object(
 			'id', id, 'status', status, 'invitedAt', invited_at, 'startedAt', started_at,
-			'leftAt', left_at, 'endReason', end_reason
+			'leftAt', left_at, 'endReason', end_reason, 'video', video
 		)
 		from interviews where application_id = applications.id and kind = ${kind}
 	)`;

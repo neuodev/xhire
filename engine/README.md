@@ -13,6 +13,7 @@ src/activities/        everything that talks to the world (LLMs, D1, R2, WAHA, L
 scripts/bundle.ts      pre-bundles the workflows into dist/bundle.js at build time
 scripts/promote.ts     development only: makes the local build current (see below)
 scripts/plan.ts        development only: writes an assessment review's plan, to check by hand
+scripts/render.ts      development only: builds an interview's final video, to watch
 build.json             the build ID (`latest`) and the history of releases
 Dockerfile             node:24-slim image for Cloudflare Containers, built from the repo root
 ```

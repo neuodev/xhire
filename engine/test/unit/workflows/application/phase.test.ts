@@ -47,6 +47,7 @@ const STATUSES: [InterviewRunState, boolean][] = [
 	[{ status: "invited", ...LIVE }, true],
 	[{ status: "started", ...LIVE }, true],
 	[{ status: "evaluating", id, since: 1, reason: "covered" }, false],
+	[{ status: "rendering", id, reason: "covered", rest: "evaluated" }, false],
 	[{ status: "cancelling", id }, false],
 	[{ status: "evaluated", id, reason: "covered" }, true],
 	[{ status: "abandoned", id, reason: "candidate-left" }, true],

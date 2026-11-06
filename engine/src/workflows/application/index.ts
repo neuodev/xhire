@@ -25,6 +25,7 @@ import {
 	ApplicationState,
 } from "@/workflows/application/state";
 import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
+import { renderInterviewVideo } from "@/workflows/application/video";
 
 /**
  * The application workflow: one run per application, from the moment the candidate applies to
@@ -40,12 +41,14 @@ import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/te
  *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
- *   when it is evaluated and the charge resolved. Moved on, an assigned assessment invites the candidate and reminds them until they submit,
+ *   when it is evaluated and the charge resolved, then its final video built from its recordings
+ *   (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
- *   Work passes in seconds, so resting is where a candidate stands: evaluated, abandoned, or dormant.
+ *   Most work passes in seconds, so resting is where a candidate stands: evaluated, abandoned, or
+ *   dormant. A video takes longer, and the job does not hear of the candidate until it is built.
  * - Any run can be terminated: a fresh one reads where the application stands from D1 before
  *   anything else (rebuild.ts), and picks up from there. Development's rewinds lean on this: they
  *   end the run, change D1 and start a fresh one.
@@ -144,6 +147,7 @@ const WORK: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
 		evaluating: evaluateScreening,
+		rendering: (state) => renderInterviewVideo(state, "screening"),
 		cancelling: cancelInterviewCharge,
 	},
 	assessment: {
@@ -158,6 +162,7 @@ const WORK: {
 		inviting: inviteToTechnical,
 		probing: probeInterview,
 		evaluating: evaluateTechnical,
+		rendering: (state) => renderInterviewVideo(state, "technical"),
 		cancelling: cancelInterviewCharge,
 	},
 };

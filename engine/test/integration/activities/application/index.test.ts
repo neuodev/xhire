@@ -177,7 +177,7 @@ describe("readApplicationDbState", () => {
 			jobId: expect.any(String),
 			charges: [{ id: analysis.id, stage: "analysis", status: "cancelled" }],
 			// Only what a run needs of an interview goes into its history: no plan, no times.
-			screening: { status: "completed", id: screening, endReason: "covered" },
+			screening: { status: "completed", id: screening, endReason: "covered", video: null },
 			technical: { status: "dormant", id: technical },
 			submission: expect.objectContaining({ assignedAt: 3, openedAt: null }),
 			assessmentEvaluated: false,
