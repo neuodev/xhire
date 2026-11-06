@@ -12,6 +12,12 @@ const LATER = Date.UTC(2026, 9, 25);
 /** Oct 15 2026, a moment before NOW. */
 const EARLIER = Date.UTC(2026, 9, 15);
 
+/** Oct 10 2026, when the candidate applied. */
+const APPLIED = Date.UTC(2026, 9, 10);
+
+/** Oct 12 2026, when an interview's invitation was sent. */
+const SENT = Date.UTC(2026, 9, 12);
+
 /** A charge for the stage. */
 function charge(stage: Stage, status: "pending" | "settled" | "cancelled") {
 	return { id: newTransactionId(), stage, status };
@@ -20,6 +26,7 @@ function charge(stage: Stage, status: "pending" | "settled" | "cancelled") {
 /** An application analysis is done with, and nothing else has happened to. */
 const ANALYZED: ProgressColumns = {
 	stage: "analysis",
+	createdAt: APPLIED,
 	charges: [charge("analysis", "settled")],
 	screening: null,
 	technical: null,
@@ -27,10 +34,11 @@ const ANALYZED: ProgressColumns = {
 	flagged: false,
 };
 
-/** An interview invited until LATER, not joined. */
+/** An interview invited at SENT until LATER, not joined. */
 const INVITED: NonNullable<ProgressColumns["screening"]> = {
 	status: "invited",
 	expiresAt: LATER,
+	invitedAt: SENT,
 	startedAt: null,
 };
 
@@ -65,6 +73,7 @@ describe("applicantProgress", () => {
 		expect(applicantProgress({ ...ANALYZED, charges }, NOW)).toEqual({
 			stage: "analysis",
 			state: "reading",
+			since: APPLIED,
 		});
 	});
 
@@ -127,7 +136,21 @@ describe("applicantProgress", () => {
 			"uninvited",
 		],
 	])("is %s", (_, columns, state) => {
-		expect(applicantProgress(columns, NOW)).toEqual({ stage: columns.stage, state });
+		expect(applicantProgress(columns, NOW)).toMatchObject({ stage: columns.stage, state });
+	});
+
+	it.each<[string, ProgressColumns, number | null]>([
+		["at the analysis since they applied", ANALYZED, APPLIED],
+		["at screening since invited", { ...ANALYZED, stage: "screening", screening: INVITED }, SENT],
+		["at technical since invited", { ...ANALYZED, stage: "technical", technical: INVITED }, SENT],
+		["at the assessment since assigned it", assessed({}), EARLIER],
+		[
+			"at screening with no time before the invitation",
+			{ ...ANALYZED, stage: "screening", charges: chargedWith(charge("screening", "pending")) },
+			null,
+		],
+	])("is %s", (_, columns, since) => {
+		expect(applicantProgress(columns, NOW).since).toBe(since);
 	});
 });
 
@@ -136,6 +159,7 @@ describe("ProgressColumnsSchema", () => {
 	const columns = (stage: Stage, submission: string | null) => ({
 		id: "dropped",
 		stage,
+		createdAt: APPLIED,
 		charges: "[]",
 		screening: JSON.stringify({ ...INVITED, endReason: null }),
 		technical: null,
@@ -147,6 +171,7 @@ describe("ProgressColumnsSchema", () => {
 	it("reads the database's columns, dropping the rest of the row", () => {
 		expect(ProgressColumnsSchema.parse(columns("screening", null))).toEqual({
 			stage: "screening",
+			createdAt: APPLIED,
 			charges: [],
 			screening: INVITED,
 			technical: null,

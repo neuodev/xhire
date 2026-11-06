@@ -21,8 +21,9 @@ export type JobTab = PublishedTab | "applicants";
 /**
  * A published job's tabs, as Linear's view tabs in the toolbar under the navbar (DESIGN.md §6):
  * its overview, its assessment, its technical question, and its applicants with their count; then,
- * at the bar's end, the page's own controls (`children`: the applicants' search and order). On the
- * job's own page, which holds every tab but the applicants' (`inPlace`), those show in place (Tab).
+ * at the bar's end, the page's own controls (`children`: the applicants' search and display
+ * menu). On the job's own page, which holds every tab but the applicants' (`inPlace`), those show
+ * in place (Tab).
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Sara    ]  Newest ⌄
  *   ──────────────────────────────────────────────────────────────────────────────────────

@@ -281,6 +281,16 @@
 			"experience": "Most experienced",
 			"salary": "Lowest salary"
 		},
+		"display": {
+			"label": "Display",
+			"grouping": "Grouping",
+			"groupings": {
+				"stage": "Stage",
+				"none": "No grouping"
+			},
+			"empty": "Show empty stages",
+			"properties": "Display properties"
+		},
 		"search": {
 			"label": "Search by name",
 			"placeholder": "Ahmed Ali"
@@ -293,12 +303,15 @@
 			"experience": "Experience",
 			"salary": "Salary",
 			"applied": "Applied",
+			"state": "State",
+			"time": "Time in stage",
 			"email": "Email",
 			"phone": "Phone",
 			"portfolio": "Portfolio",
 			"skills": "Skills"
 		},
 		"noMatch": "No applicants match \"{query}\".",
+		"emptyStage": "No one has reached this stage yet.",
 		"empty": {
 			"title": "No applicants yet",
 			"body": "Share the job's link to get applicants.",

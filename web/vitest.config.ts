@@ -37,6 +37,7 @@ export default defineConfig({
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",
 				"src/components/call/signal.ts",
+				"src/components/applicants/display.ts",
 			],
 			thresholds: { 100: true },
 		},

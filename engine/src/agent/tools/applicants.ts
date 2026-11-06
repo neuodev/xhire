@@ -77,6 +77,7 @@ export const listApplicants = tool({
 			models.applications.pageForJob({
 				orgId,
 				jobId,
+				stage: null,
 				sort,
 				limit: LIST_LIMIT,
 				after: after ?? null,

@@ -1,57 +1,55 @@
 "use server";
 
 import { JobIdSchema, STAGES, type Stage } from "@xhire/common";
-import {
-	APPLICANT_SORTS,
-	byStage,
-	type ListedApplicant,
-	models,
-	type Page,
-} from "@xhire/db/worker";
+import { byStage, type ListedApplicant, models, type Page } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { DisplaySchema } from "@/components/applicants/display";
 import type { ApplicantRow } from "@/components/applicants/list";
 import { readPeople, searchPeople } from "@/server/people";
 
 /**
- * The recruiter's server actions for a job's applicants list, which reads each stage a page at a
- * time. Every export of a "use server" file is a public endpoint the browser can call, so each
+ * The recruiter's server actions for a job's applicants list, which reads each stage, or them all
+ * ungrouped, a page at a time. Every export of a "use server" file is a public endpoint the browser can call, so each
  * checks the recruiter again, and reads only their organization's job.
  */
 
 /** Applicants a page holds: enough 36px lines to fill a tall screen twice. */
 const PAGE_SIZE = 50;
 
-/** The list as the recruiter narrows it: its job, its order, and the name typed ("" for none). */
-const ViewSchema = z.strictObject({
+/** The list's scope: its job, its order, and the name typed ("" for none). */
+const ScopeSchema = z.strictObject({
 	jobId: JobIdSchema,
-	sort: z.enum(APPLICANT_SORTS),
+	sort: DisplaySchema.shape.sort,
 	query: z.string().trim(),
 });
 
-/** See ViewSchema. */
-type View = z.input<typeof ViewSchema>;
+/** The list as the recruiter reads it: its scope, grouped by stage or not. */
+const ViewSchema = ScopeSchema.extend({ grouping: DisplaySchema.shape.grouping });
 
-/** A page of one stage's applicants, after the cursor the one before it gave. */
-const StagePageSchema = ViewSchema.extend({
-	stage: z.enum(STAGES),
+/** A page of one stage's applicants (every stage's for null), after the cursor the one before gave. */
+const PageSchema = ScopeSchema.extend({
+	stage: z.enum(STAGES).nullable(),
 	after: z.string().nullable(),
 });
 
-/** The list's first reading: how many are at each stage, and each stage's first page. */
-export type ApplicantsView = {
-	counts: Record<Stage, number>;
-	stages: Record<Stage, Page<ApplicantRow>>;
-};
+/**
+ * The list's first reading: how many are at each stage, and by stage each one's first page, or
+ * ungrouped the first page of them all.
+ */
+export type ApplicantsView = { counts: Record<Stage, number> } & (
+	| { grouping: "stage"; stages: Record<Stage, Page<ApplicantRow>> }
+	| { grouping: "none"; all: Page<ApplicantRow> }
+);
 
-/** Each stage's first page of the list, and how many are at each. */
-export async function viewApplicants(asked: View): Promise<ApplicantsView> {
+/** The list's first page, each stage's when grouped by stage, and how many are at each. */
+export async function viewApplicants(asked: z.input<typeof ViewSchema>): Promise<ApplicantsView> {
 	const view = ViewSchema.parse(asked);
 	const scope = await scopeOf(view);
 
-	/** A stage's first page. */
-	const first = (stage: Stage) =>
+	/** The first page at `stage`, or of every stage for null. */
+	const first = (stage: Stage | null) =>
 		models.applications.pageForJob({
 			...scope,
 			stage,
@@ -60,6 +58,10 @@ export async function viewApplicants(asked: View): Promise<ApplicantsView> {
 			after: null,
 		});
 
+	if (view.grouping === "none") {
+		const [counts, all] = await Promise.all([models.applications.countByStage(scope), first(null)]);
+		return { counts, grouping: "none", all: withPeople(all, await peopleOn([all])) };
+	}
 	const [counts, analysis, screening, assessment, technical] = await Promise.all([
 		models.applications.countByStage(scope),
 		first("analysis"),
@@ -73,17 +75,19 @@ export async function viewApplicants(asked: View): Promise<ApplicantsView> {
 		assessment,
 		technical,
 	};
-	const people = await readPeople(
-		STAGES.flatMap((stage) => pages[stage].items.map(({ userId }) => userId)),
-	);
-	return { counts, stages: byStage((stage) => withPeople(pages[stage], people)) };
+	const people = await peopleOn(STAGES.map((stage) => pages[stage]));
+	return {
+		counts,
+		grouping: "stage",
+		stages: byStage((stage) => withPeople(pages[stage], people)),
+	};
 }
 
-/** The next page of one stage's applicants, as the recruiter scrolls to it. */
+/** The next page of one stage's applicants, or of them all, as the recruiter scrolls to it. */
 export async function pageApplicants(
-	asked: z.input<typeof StagePageSchema>,
+	asked: z.input<typeof PageSchema>,
 ): Promise<Page<ApplicantRow>> {
-	const page = StagePageSchema.parse(asked);
+	const page = PageSchema.parse(asked);
 	const scope = await scopeOf(page);
 	const applicants = await models.applications.pageForJob({
 		...scope,
@@ -92,17 +96,22 @@ export async function pageApplicants(
 		limit: PAGE_SIZE,
 		after: page.after,
 	});
-	return withPeople(applicants, await readPeople(applicants.items.map(({ userId }) => userId)));
+	return withPeople(applicants, await peopleOn([applicants]));
 }
 
 /**
  * Whose applications the list reads: the recruiter's organization's, to the job, and only those
  * whose names match the search while one is typed.
  */
-async function scopeOf(view: z.output<typeof ViewSchema>) {
+async function scopeOf(view: z.output<typeof ScopeSchema>) {
 	const { orgId } = await requireRecruiter();
 	if (view.query === "") return { orgId, jobId: view.jobId };
 	return { orgId, jobId: view.jobId, people: await searchPeople(view.query) };
+}
+
+/** Who applied on the pages, read at once. */
+function peopleOn(pages: readonly Page<ListedApplicant>[]) {
+	return readPeople(pages.flatMap((page) => page.items.map(({ userId }) => userId)));
 }
 
 /** The page's applicants, each beside who they are; null for a deleted account. */
