@@ -137,6 +137,22 @@ describe("storage", () => {
 		);
 	});
 
+	it("keeps what writing each summary sent Sonnet in a folder per subject", () => {
+		const summaries = application.summaries;
+		const subject = summaries.prompts.subject;
+		const folder = `${FOLDER}/summaries/prompts/cv`;
+
+		expect(summaries.folder(APPLICATION)).toBe(`${FOLDER}/summaries`);
+		expect(summaries.prompts.folder(APPLICATION)).toBe(`${FOLDER}/summaries/prompts`);
+		expect(subject.folder(APPLICATION, "cv")).toBe(folder);
+		expect(subject.prompt(APPLICATION, "cv")).toBe(`${folder}/prompt.txt`);
+		expect(subject.schema(APPLICATION, "cv")).toBe(`${folder}/schema.json`);
+		expect(subject.attempt({ applicationId: APPLICATION, subject: "cv", attempt: 2 })).toBe(
+			`${folder}/attempt-2.json`,
+		);
+		expect(subject.answer(APPLICATION, "cv")).toBe(`${folder}/answer.json`);
+	});
+
 	it("keeps each turn an agent session sent Claude in its own folder, which belongs to no application", () => {
 		expect(storage.agent.folder(SESSION)).toBe(`agent/${SESSION}`);
 		expect(storage.agent.prompts.folder(SESSION)).toBe(`agent/${SESSION}/prompts`);

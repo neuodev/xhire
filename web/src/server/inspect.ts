@@ -8,7 +8,7 @@ import {
 	safe,
 	storage,
 } from "@xhire/common";
-import type { Summary } from "@xhire/db/schemas";
+import { SUMMARY_SUBJECTS, type Summary } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -527,7 +527,8 @@ function groupByEntry(files: readonly Entry[]): Map<string, EntryGroup> {
  *   …/interviews/screening/plan.json                      → interviews/screening/plan   screening
  *   …/interviews/screening/prompts/plan/attempt-2.json    → interviews/screening/plan   screening
  *   …/interviews/technical/calls/audio-2026….ogg          → calls/technical             technical
- *   anything else                                         → its path in the folder      application
+ *   …/summaries/prompts/cv/attempt-2.json                 → summaries/cv                analysis
+ *   anything else                                        → its path in the folder      application
  */
 function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	const key = object.key;
@@ -546,6 +547,11 @@ function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
 			name: `assessment/${nameOf(key, application.assessment.folder(applicationId))}`,
 			section: ASSESSMENT,
 		};
+	const subject = SUMMARY_SUBJECTS.find((each) =>
+		isInside(key, application.summaries.prompts.subject.folder(applicationId, each)),
+	);
+	if (subject !== undefined)
+		return { object, name: `summaries/${subject}`, section: SUMMARY_SECTIONS[subject] };
 	const kind = INTERVIEW_KINDS.find((each) =>
 		isInside(key, application.interviews[each].folder(applicationId)),
 	);

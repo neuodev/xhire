@@ -39,6 +39,7 @@ const ENTRIES: readonly (readonly [pattern: RegExp, key: string])[] = [
 	[/^github\/pull-requests$/u, "pullRequestsRequest"],
 	[/^github\/repositories\/(?<repo>.+)$/u, "repositoryRequest"],
 	[/^interviews\/[^/]+\/plan$/u, "plan"],
+	[/^summaries\/(?<subject>linkedin|cv|github|screening|technical)$/u, "summaryRequest"],
 	[/^calls\/(screening|technical)$/u, "calls"],
 	[/^assessment$/u, "evaluationRequest"],
 	[/^assessment\/(?<file>.+)$/u, "archive"],

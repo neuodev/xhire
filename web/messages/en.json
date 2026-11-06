@@ -935,6 +935,7 @@
 			"pullRequestsRequest": "GitHub analysis: reading the pull requests",
 			"repositoryRequest": "GitHub analysis: reading {repo}",
 			"plan": "Plan",
+			"summaryRequest": "{subject, select, linkedin {LinkedIn} cv {CV} github {GitHub} screening {Screening interview} other {Technical interview}} summary: model request",
 			"calls": "Calls: transcripts and recordings",
 			"evaluationRequest": "Evaluation: model request",
 			"archive": "Archived {file}",

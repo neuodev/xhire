@@ -1,5 +1,6 @@
 import { cvReport, githubReport, linkedinReport } from "@test/interview";
 import { brief } from "@test/linkedin";
+import type { ClefQuestions } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
@@ -112,5 +113,16 @@ describe("answerLines", () => {
 
 	it("skips a question with no options", () => {
 		expect(answerLines({ seniority: {} })).toEqual([]);
+	});
+
+	it("says what each option means, given the questions Clef was asked", () => {
+		const questions: ClefQuestions = {
+			seniority: { type: "choice", instructions: "", criteria: { senior: "Owns large work." } },
+		};
+
+		expect(answerLines({ seniority: { senior: 0.8 }, gap: { none: 1 } }, questions)).toEqual([
+			"seniority: senior (80%). Owns large work.",
+			"gap: none (100%)",
+		]);
 	});
 });

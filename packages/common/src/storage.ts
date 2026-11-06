@@ -25,6 +25,8 @@ import type { InterviewKind } from "@/interview";
  *   │       └── repositories/ledger  prompt.txt, questions.json, answer.json
  *   ├── assessment                   repo.bundle, issues.json, pulls.json, head.tar.gz
  *   │   └── prompts/evaluation       prompt.txt, questions.json, answer.json
+ *   ├── summaries/prompts
+ *   │   └── cv                       prompt.txt, schema.json, attempt-1.json, answer.json
  *   └── interviews
  *       ├── screening                plan.json
  *       │   ├── calls                transcript-RM_9kFi.json, request-RM_9kFi.json, audio-…, camera-…
@@ -186,6 +188,11 @@ function evaluationFolder(kind: InterviewKind) {
 		join(storage.applications.interviews[kind].prompts.folder(applicationId), "evaluation");
 }
 
+/** What writing a stage's summary sent Sonnet: ("0b6f…", "cv") → …/summaries/prompts/cv */
+function summaryFolder(applicationId: ApplicationId, subject: string): string {
+	return join(storage.applications.summaries.prompts.folder(applicationId), subject);
+}
+
 /** The screening interview's folder, its call judged in one request. */
 const screening = buildInterview("screening");
 
@@ -324,6 +331,46 @@ export const storage = {
 							join(evaluationFolder("technical")(applicationId), "coding"),
 						),
 					},
+				},
+			},
+		},
+
+		/** What writing each stage's summary for the recruiter sent Sonnet. */
+		summaries: {
+			/** applications/0b6f…/summaries */
+			folder: (applicationId: ApplicationId): string =>
+				join(storage.applications.folder(applicationId), "summaries"),
+			/** A request per subject. */
+			prompts: {
+				/** applications/0b6f…/summaries/prompts */
+				folder: (applicationId: ApplicationId): string =>
+					join(storage.applications.summaries.folder(applicationId), PROMPTS),
+				/** One subject's request, asked again while its summary breaks a check. */
+				subject: {
+					/** …/summaries/prompts/cv */
+					folder: summaryFolder,
+					/** What Sonnet read: …/summaries/prompts/cv/prompt.txt */
+					prompt: (applicationId: ApplicationId, subject: string): string =>
+						join(summaryFolder(applicationId, subject), "prompt.txt"),
+					/** The JSON schema it answered in: …/summaries/prompts/cv/schema.json */
+					schema: (applicationId: ApplicationId, subject: string): string =>
+						join(summaryFolder(applicationId, subject), "schema.json"),
+					/** One attempt's whole request, as sent: …/summaries/prompts/cv/attempt-2.json */
+					attempt: ({
+						applicationId,
+						subject,
+						attempt,
+					}: {
+						/** The application summarised. */
+						applicationId: ApplicationId;
+						/** What of it is summarised. */
+						subject: string;
+						/** Which attempt, from 1. */
+						attempt: number;
+					}): string => join(summaryFolder(applicationId, subject), `attempt-${attempt}.json`),
+					/** What it answered, the summary kept: …/summaries/prompts/cv/answer.json */
+					answer: (applicationId: ApplicationId, subject: string): string =>
+						join(summaryFolder(applicationId, subject), "answer.json"),
 				},
 			},
 		},

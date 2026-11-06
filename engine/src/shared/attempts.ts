@@ -106,6 +106,11 @@ export function chooseNextStep<A>({
 	return { kind: "ask-again", feedback: { answer: reviewed.answer, failed: reviewed.failed } };
 }
 
+/** A broken rule, as a bullet of the message that asks again: "- grounded: The AI question is generic." */
+export function formatBrokenRule({ key, rationale }: FailedCheck): string {
+	return `- ${key}: ${rationale}`;
+}
+
 /**
  * The conversation so far: the sources, and when asked again, Claude's last answer as its own turn,
  * then the rules it broke, as `revision` words them.

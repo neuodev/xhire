@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { ApplicationFailure, Context } from "@temporalio/activity";
+import { WorkflowNotFoundError } from "@temporalio/client";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import {
 	bundleWorkflowCode,
@@ -82,7 +83,9 @@ import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
+import { MAX_ATTEMPTS, type Reviewed } from "@/shared/attempts";
 import type { Judgement, ModelRequest } from "@/shared/judge";
+import type { SummaryAnswer } from "@/summary/shared";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
@@ -258,6 +261,15 @@ function buildEvidence(fields: Partial<ScreeningEvidence> = {}): ScreeningEviden
 
 /** The activities that analyze the CV, which run side by side with LinkedIn's. */
 const CV_ACTIVITIES = new Set(["readCv", "judgeCv"]);
+
+/** The activities of a stage's summary, which runs on its own, beside the application's run. */
+const SUMMARY_ACTIVITIES = new Set([
+	"readSummarySources",
+	"storeSummaryPrompt",
+	"askForSummary",
+	"collectSummary",
+	"saveSummary",
+]);
 
 /** The activities that analyze GitHub, which run side by side with LinkedIn's and the CV's. */
 const GITHUB_ACTIVITIES = new Set([
@@ -452,6 +464,33 @@ const TECHNICAL_REJECTED: Technical.ReviewedPlan = {
 	tokens: PLAN_TOKENS,
 };
 
+/** What Sonnet's summary took, as the summary's activities report it. */
+const SUMMARY_TOKENS = {
+	inputTokens: 6_000,
+	outputTokens: 1_200,
+	cacheWriteTokens: 900,
+	cacheReadTokens: 0,
+};
+
+/** Sonnet's summary of the CV, keeping every rule. */
+const SUMMARY_KEPT: Reviewed<SummaryAnswer> = {
+	answer: {
+		summary: "Sara has been a senior backend engineer at Paymob since 2022.",
+		checks: { agrees: { rationale: "It says senior, as the analysis does.", isSatisfied: true } },
+	},
+	failed: [],
+	tokens: SUMMARY_TOKENS,
+};
+
+/** Sonnet's summary of the CV, contradicting the analysis. */
+const SUMMARY_REJECTED: Reviewed<SummaryAnswer> = {
+	...SUMMARY_KEPT,
+	failed: [{ key: "agrees", rationale: "It calls her mid; the analysis, senior." }],
+};
+
+/** The text the stubbed readSummarySources gives Sonnet to read about the CV. */
+const SUMMARY_SOURCES = "# What the analysis read\n\n<sources>\n# Job\n</sources>";
+
 /** The item the stubbed profile actor returned, whole: kept as it is. */
 const PROFILE_ITEM = { publicIdentifier: "sara-ahmed", followerCount: 812 };
 
@@ -527,7 +566,7 @@ async function answerAboutTechnical({
  * calls each got, the analyses saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
  * expired and their evaluations, and the scores saved, and the assessment's assignments, emails, dormant
- * marks and evaluations are kept. `allSaved` settles once analysis is done, every report saved and what it
+ * marks and evaluations, and the summaries' prompts and summaries saved are kept. `allSaved` settles once analysis is done, every report saved and what it
  * cost recorded, which is when a test may look; `paid` once the first charge is settled or cancelled;
  * `invited` once the interview is saved; `closed` once it is ended or expired. Clef answers about a
  * screening interview unless overridden, so a typical interview comes to rest at `evaluated`.
@@ -582,6 +621,10 @@ function stub(overrides: Partial<Activities> = {}) {
 		plans: Parameters<Activities["storeTechnicalPlan"]>[0][];
 		emailed: string[];
 	} = { prompts: [], plans: [], emailed: [] };
+	const summaries: {
+		prompts: Parameters<Activities["storeSummaryPrompt"]>[0][];
+		saved: Parameters<Activities["saveSummary"]>[0][];
+	} = { prompts: [], saved: [] };
 	const activities: Activities = {
 		...real,
 		readApplicationDbState: async (applicationId) => ({ ...NOTHING_DONE, applicationId }),
@@ -761,14 +804,25 @@ function stub(overrides: Partial<Activities> = {}) {
 			return { interviewId, evidence: buildTechnicalEvidence() };
 		},
 		judgeTechnical: answerAboutTechnical,
+		// Nothing to summarise, unless a test says otherwise, so a summary costs no other test anything.
+		readSummarySources: async () => null,
+		storeSummaryPrompt: async (prompt) => {
+			summaries.prompts.push(prompt);
+		},
+		askForSummary: async () => ({ kind: "answered", reviewed: SUMMARY_KEPT }),
+		collectSummary: async () => SUMMARY_KEPT,
+		saveSummary: async (saved) => {
+			summaries.saved.push(saved);
+		},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
 		Object.entries(activities).map(([name, activity]) => [
 			name,
 			(...args: unknown[]) => {
-				// Neither is the stage's own work, so `calls` lists only what the run does for the candidate.
-				if (!UNRECORDED.has(name)) calls.push(name);
+				// None is the stage's own work, so `calls` lists only what the run does for the candidate.
+				const own = !UNRECORDED.has(name) && !SUMMARY_ACTIVITIES.has(name);
+				if (own) calls.push(name);
 				return Reflect.apply(activity, undefined, args);
 			},
 		]),
@@ -787,6 +841,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		livekit,
 		assessment,
 		technical,
+		summaries,
 		allSaved,
 		paid,
 		invited,
@@ -1536,6 +1591,108 @@ describe("the application workflow's billing", () => {
 
 		expect(heldFor(charges, "analysis")).toHaveLength(1);
 		expect(charges.settled).toHaveLength(1);
+	});
+});
+
+/** The run of the CV's summary, which the application run `handle` runs starts. */
+function summaryRun(handle: Awaited<ReturnType<typeof start>>) {
+	const applicationId = handle.workflowId.slice(`${APPLICATION_WORKFLOW}-`.length);
+	return env.client.workflow.getHandle(`summary-${applicationId}-cv`);
+}
+
+/**
+ * Waits until the CV summary's run has ended, looking again while it has not started: the
+ * application starts it once analysis is paid for, and never waits for it.
+ */
+async function summaryEnded(handle: Awaited<ReturnType<typeof start>>): Promise<void> {
+	for (let poll = 0; poll < POLLS; poll++) {
+		const ended = await safe(summaryRun(handle).result());
+		if (ended.succeeded()) return;
+		if (!(ended.error() instanceof WorkflowNotFoundError)) throw ended.error();
+		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+	}
+	throw new Error("The summary never started");
+}
+
+describe("the CV's summary", () => {
+	it("is written in a run of its own once analysis is paid for, recording what Sonnet took", async () => {
+		const { activities, summaries, usage } = stub({
+			readSummarySources: async () => SUMMARY_SOURCES,
+		});
+
+		await run(activities, APPLIED, summaryEnded);
+
+		const prompt = promptAt("summaries/prompts/cv");
+		expect(summaries.prompts).toEqual([
+			{
+				prompt,
+				schema: expect.stringMatching(/\/summaries\/prompts\/cv\/schema\.json$/),
+				subject: "cv",
+				text: SUMMARY_SOURCES,
+			},
+		]);
+		expect(summaries.saved).toEqual([
+			{
+				applicationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+				subject: "cv",
+				answer: SUMMARY_KEPT.answer,
+				createdAt: expect.any(Number),
+			},
+		]);
+		expect(usage.filter(({ task }) => task === "summary")).toEqual([
+			expect.objectContaining({
+				phase: "analysis",
+				model: "claude-sonnet-5-5",
+				mode: "direct",
+				prompt,
+				...SUMMARY_TOKENS,
+			}),
+		]);
+	});
+
+	it("asks Sonnet again, told its last summary and the rules it broke, and saves the second", async () => {
+		const asked: Parameters<Activities["askForSummary"]>[0][] = [];
+		const { activities, summaries } = stub({
+			readSummarySources: async () => SUMMARY_SOURCES,
+			askForSummary: async (args) => {
+				asked.push(args);
+				return { kind: "answered", reviewed: asked.length === 1 ? SUMMARY_REJECTED : SUMMARY_KEPT };
+			},
+		});
+
+		await run(activities, APPLIED, summaryEnded);
+
+		expect(asked.map(({ feedback }) => feedback)).toEqual([
+			null,
+			{ answer: SUMMARY_REJECTED.answer, failed: SUMMARY_REJECTED.failed },
+		]);
+		expect(summaries.saved).toHaveLength(1);
+	});
+
+	it("saves nothing once no summary keeps the rules", async () => {
+		const asked: Parameters<Activities["askForSummary"]>[0][] = [];
+		const { activities, summaries } = stub({
+			readSummarySources: async () => SUMMARY_SOURCES,
+			askForSummary: async (args) => {
+				asked.push(args);
+				return { kind: "answered", reviewed: SUMMARY_REJECTED };
+			},
+		});
+
+		await run(activities, APPLIED, summaryEnded);
+
+		expect(asked).toHaveLength(MAX_ATTEMPTS);
+		expect(summaries.saved).toEqual([]);
+	});
+
+	it("writes nothing, and spends nothing, with nothing to summarise, as of a CV not read", async () => {
+		const { activities, summaries, usage } = stub();
+
+		await run(activities, APPLIED, summaryEnded);
+
+		expect(summaries.prompts).toEqual([]);
+		expect(summaries.saved).toEqual([]);
+		expect(usage.filter(({ task }) => task === "summary")).toEqual([]);
 	});
 });
 

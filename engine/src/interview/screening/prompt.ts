@@ -1,4 +1,4 @@
-import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
+import { type ClefQuestions, prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
@@ -187,28 +187,41 @@ const PERCENT = 100;
 
 /**
  * Clef's answers, one line each: the option it gave the highest probability, and that
- * probability.
+ * probability. Given the questions Clef was asked, each line ends with what its option means.
  *   { seniority: { senior: 0.8, mid: 0.2 } } → ["seniority: senior (80%)"]
+ *   and cvQuestions.render() → ["seniority: senior (80%). Owns large pieces of work end to end, …"]
  */
-export function answerLines(answers: Record<string, Record<string, number>>): string[] {
+export function answerLines(
+	answers: Record<string, Record<string, number>>,
+	questions?: ClefQuestions,
+): string[] {
 	return Object.entries(answers).flatMap(([question, probabilities]) => {
 		const best = bestOption(probabilities);
 		if (best === null) return [];
-		return [`${question}: ${best}`];
+		const line = `${question}: ${formatOption(best)}`;
+		const meaning = questions?.[question]?.criteria[best.option];
+		if (meaning === undefined) return [line];
+		return [`${line}. ${meaning}`];
 	});
 }
 
+/** An option, and the probability Clef gave it. */
+type Option = { option: string; probability: number };
+
 /**
  * The option Clef gave the highest probability, and that probability; null for no options.
- *   { senior: 0.8, mid: 0.2 } → "senior (80%)"
+ *   { senior: 0.8, mid: 0.2 } → { option: "senior", probability: 0.8 }
  */
-function bestOption(probabilities: Record<string, number>): string | null {
+function bestOption(probabilities: Record<string, number>): Option | null {
 	/** The options, likeliest first: 0.8 before 0.2. */
 	const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
 	if (best === undefined) return null;
-
-	/** As a whole percent: 0.8 × 100 = 80%. */
 	const [option, probability] = best;
+	return { option, probability };
+}
+
+/** An option with its probability as a whole percent: 0.8 × 100 = 80% → "senior (80%)". */
+function formatOption({ option, probability }: Option): string {
 	return `${option} (${Math.round(probability * PERCENT)}%)`;
 }
 
@@ -234,7 +247,7 @@ function answered(answer: Record<string, number> | null): string {
 	if (answer === null) return "not answered";
 	const best = bestOption(answer);
 	if (best === null) return "not answered";
-	return best;
+	return formatOption(best);
 }
 
 /** A flag and the details behind it: "gap: from 2021-04, to 2022-01, months 9". */
