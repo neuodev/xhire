@@ -29,6 +29,7 @@ export default defineConfig({
 				"src/server/range.ts",
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",
+				"src/components/call/signal.ts",
 			],
 			thresholds: { 100: true },
 		},

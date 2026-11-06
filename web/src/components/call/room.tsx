@@ -15,6 +15,7 @@ import { Agent } from "@/components/call/agent";
 import type { Ending } from "@/components/call/call";
 import { Camera, CameraTile } from "@/components/call/camera";
 import type { ClockReading } from "@/components/call/clock";
+import { ConnectionSignal } from "@/components/call/connection";
 import { CallButtons, type CallButtonsProps, Controls } from "@/components/call/controls";
 import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/microphone";
 import { Pane } from "@/components/call/pane";
@@ -117,7 +118,7 @@ function Stage({
 
 /**
  * The call as a pane, the time left of the whole interview (both halves count down as one), the
- * recording's badge and its buttons in its header: the agent and its latest question at the start,
+ * user's connection, the recording's badge and its buttons in its header: the agent and its latest question at the start,
  * the user's answer and camera at the end (Caption), as tall as they drag it (--call-height,
  * panes/config.ts). It stays over the pause (z-30 over its z-20), so the buttons are there while the
  * pause covers the rest.
@@ -131,6 +132,7 @@ function CallPane({ clock, buttons }: { clock: ClockReading | null; buttons: Cal
 			actions={
 				<>
 					<Timer clock={clock} minutes={TECHNICAL_MINUTES} digits />
+					<ConnectionSignal />
 					<RecordingBadge />
 					<CallButtons size="icon" {...buttons} />
 				</>

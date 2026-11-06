@@ -46,6 +46,8 @@ type Events = {
 		task: CallTask;
 		reason: "unreachable" | "dropped" | "unavailable" | "paused";
 	};
+	/** The user's connection turned weak or dropped mid-call, as LiveKit's server rated it. */
+	"call-connection-weak": { quality: "poor" | "lost" };
 	/** The first time in a call the user moves their camera tile. */
 	"call-camera-moved": Record<string, never>;
 	/** The candidate picked another language for their code in the technical interview. */

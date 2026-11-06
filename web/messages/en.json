@@ -1189,6 +1189,12 @@
 			"title": "Leave the call?",
 			"description": "The interview stops here, and you go back to your application."
 		},
+		"connection": {
+			"excellent": "Connection is excellent",
+			"good": "Connection is good",
+			"poor": "Connection is weak, so your voice may cut out",
+			"lost": "Connection lost"
+		},
 		"rejoin": "Rejoin",
 		"failed": "The call dropped. Try again.",
 		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",
