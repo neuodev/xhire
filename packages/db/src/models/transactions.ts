@@ -12,7 +12,7 @@ import {
 import { sql } from "kysely";
 import { z } from "zod";
 
-import { decodeCursor, pageOf } from "@/cursor";
+import { cutPage, decodeCursor } from "@/cursor";
 import { db, rowid } from "@/db";
 import { takesCandidates } from "@/models/budgets";
 import { CursorSchema, type Page } from "@/schemas/page";
@@ -261,10 +261,10 @@ export class Transactions {
 			.orderBy("id")
 			.limit(limit + 1)
 			.execute();
-		return pageOf({
+		return cutPage({
 			rows: rows.map((row) => TransactionSchema.parse(row)),
 			limit,
-			keysOf: ({ createdAt, id }) => ({ createdAt, id }),
+			readKeys: ({ createdAt, id }) => ({ createdAt, id }),
 		});
 	}
 

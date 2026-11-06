@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { decodeCursor, pageOf } from "@/cursor";
+import { cutPage, decodeCursor } from "@/cursor";
 import { batch, db } from "@/db";
 import {
 	AGENT_BLOCK_KINDS,
@@ -98,10 +98,10 @@ export class Agents {
 			.orderBy("id")
 			.limit(limit + 1)
 			.execute();
-		return pageOf({
+		return cutPage({
 			rows: z.array(AgentSessionSchema).parse(rows),
 			limit,
-			keysOf: ({ updatedAt, id }) => ({ updatedAt, id }),
+			readKeys: ({ updatedAt, id }) => ({ updatedAt, id }),
 		});
 	}
 

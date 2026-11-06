@@ -23,13 +23,7 @@ import {
 } from "kysely";
 import { z } from "zod";
 
-import {
-	decodeCursor,
-	type OrderKeys,
-	orderedBy,
-	pageOf as pageOfRows,
-	placedAfter,
-} from "@/cursor";
+import { cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
 import { batch, db, expr, hasWords, type Tables } from "@/db";
 import { editDraft, type JobScope } from "@/models/drafts";
 import { CuratedQuestions } from "@/models/questions/curated";
@@ -124,7 +118,7 @@ const PLACE_KEYS: OrderKeys = [
 ];
 
 /**
- * The questions after a place in search()'s order (placedAfter, on PLACE_KEYS):
+ * The questions after a place in search()'s order (filterAfter, on PLACE_KEYS):
  *   place (1, 0, 12, "Integer to Roman", "3f…"):
  *   (1, 0, 13, "Roman to Integer", "07…")  → after: 13 > 12 decides
  *   (1, 0, 12, "Integer to Roman", "40…")  → after: only the id differs, and "40…" > "3f…"
@@ -132,7 +126,7 @@ const PLACE_KEYS: OrderKeys = [
  */
 function questionsAfter(place: QuestionCursor) {
 	const { ours, unnumbered, number, title, id } = place;
-	return placedAfter(PLACE_KEYS, [ours, unnumbered, number, title, id]);
+	return filterAfter(PLACE_KEYS, [ours, unnumbered, number, title, id]);
 }
 
 /**
@@ -360,11 +354,11 @@ export class Questions {
 				if (from === null) return query;
 				return query.where(questionsAfter(from));
 			})
-			.$call(orderedBy(PLACE_KEYS))
+			.$call(sortBy(PLACE_KEYS))
 			.limit(limit + 1)
 			.execute();
 		const questions = z.array(QuestionSummarySchema).parse(rows);
-		return pageOfRows({ rows: questions, limit, keysOf: placeOf });
+		return cutPage({ rows: questions, limit, readKeys: placeOf });
 	}
 
 	/** Every topic of our published questions (see topicsOf). A copy keeps its original's. */

@@ -15,14 +15,7 @@ import {
 import { sql } from "kysely";
 import { z } from "zod";
 
-import {
-	CursorError,
-	decodeCursor,
-	type OrderKeys,
-	orderedBy,
-	pageOf,
-	placedAfter,
-} from "@/cursor";
+import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
 import { db } from "@/db";
 import { takesApplications } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
@@ -333,15 +326,15 @@ export class Applications {
 			.where("applications.jobId", "=", jobId)
 			.$call((query) => {
 				if (from === null) return query;
-				return query.where(placedAfter(keys, valuesOf(from)));
+				return query.where(filterAfter(keys, valuesOf(from)));
 			})
-			.$call(orderedBy(keys))
+			.$call(sortBy(keys))
 			.limit(limit + 1)
 			.execute();
-		return pageOf({
+		return cutPage({
 			rows: rows.map((row) => ApplicantSchema.parse(withLocation(row))),
 			limit,
-			keysOf: (applicant) => cursorOf(sort, applicant),
+			readKeys: (applicant) => cursorOf(sort, applicant),
 		});
 	}
 

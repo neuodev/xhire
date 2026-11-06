@@ -43,43 +43,51 @@ export function decodeCursor<Schema extends z.ZodType>(
 export type OrderKeys = readonly RawBuilder<unknown>[];
 
 /**
- * The rows that come after a place in an order (OrderKeys): those whose keys, taken together as
- * one row value, are greater than the place's values, given in the keys' order. SQLite compares
- * row values key by key, as a dictionary orders words: the first key that differs decides, and
- * the keys after it are not read.
+ * Filters a query to the rows that come after a place in an order (OrderKeys), as a condition for
+ * `.where(filterAfter(keys, values))`: those whose keys, taken together as one row value, are
+ * greater than the place's values, given in the keys' order. SQLite compares row values key by key,
+ * as a dictionary orders words: the first key that differs decides, and the keys after it are not
+ * read.
  *   keys (kind = 'curated', -created_at, id), place (0, -900, "b"):
  *   (0, -800, "a") → after: -800 > -900, an older one
  *   (0, -900, "c") → after: only the id differs, and "c" > "b"
  *   (1, -950, "a") → after: 1 > 0, the first key decides
  */
-export function placedAfter(keys: OrderKeys, values: readonly (string | number)[]) {
+export function filterAfter(
+	keys: OrderKeys,
+	values: readonly (string | number)[],
+): RawBuilder<SqlBool> {
 	return sql<SqlBool>`(${sql.join([...keys])}) > (${sql.join([...values])})`;
 }
 
-/** Sorts a query by an order's keys (OrderKeys), key by key: `.$call(orderedBy(keys))`. */
-export function orderedBy(keys: OrderKeys) {
+/** Sorts a query by an order's keys (OrderKeys), key by key: `.$call(sortBy(keys))`. */
+export function sortBy(keys: OrderKeys) {
 	return <Query extends { orderBy(key: RawBuilder<unknown>): Query }>(query: Query): Query =>
 		keys.reduce((ordered, key) => ordered.orderBy(key), query);
 }
 
 /**
- * A page from the rows a query read: it reads one row past the page (`limit` + 1), so whether
- * there is a next page is known without counting. With that row, the page ends at `limit` and
- * its last row's keys (`keysOf`) are the next page's cursor; without it, the list ends here.
+ * Cuts a page from the rows a query read: the query reads one row past the page (`limit` + 1), so
+ * whether there is a next page is known without counting. With that row, the page ends at `limit`
+ * and its last row's keys (`readKeys`) are the next page's cursor; without it, the list ends here.
  *   limit 2, rows [a, b, c] → { items: [a, b], next: cursor of b }
  *   limit 2, rows [a, b]    → { items: [a, b], next: null }
  */
-export function pageOf<Row>({
+export function cutPage<Row>({
 	rows,
 	limit,
-	keysOf,
+	readKeys,
 }: {
+	/** The rows the query read, up to `limit` + 1. */
 	rows: Row[];
+	/** The rows a page holds. */
 	limit: number;
-	keysOf(row: Row): Record<string, string | number>;
+	/** A row's sort keys, which its cursor holds. */
+	readKeys(row: Row): Record<string, string | number>;
 }): Page<Row> {
 	const items = rows.slice(0, limit);
 	const last = items.at(-1);
+	/** No row past the page (or none at all): the list ends here. */
 	if (rows.length <= limit || last === undefined) return { items, next: null };
-	return { items, next: encodeCursor(keysOf(last)) };
+	return { items, next: encodeCursor(readKeys(last)) };
 }
