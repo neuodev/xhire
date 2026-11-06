@@ -55,6 +55,7 @@ import { wrapContextNote } from "@/context";
 import { trackSession } from "@/interview/session";
 import { meterClaude } from "@/meter";
 import { record } from "@/recording";
+import { endSilentCall } from "@/silence";
 import { buildGeminiSpeech } from "@/speech";
 import { type Plan, prepareTask } from "@/tasks";
 import { GeminiSTT } from "@/transcribe";
@@ -103,6 +104,19 @@ const LANGUAGES: Record<Locale, { languageCode: string; secondaryLanguages?: str
 	ar: { languageCode: "ar", secondaryLanguages: ["en"] },
 	en: { languageCode: "en" },
 };
+
+/**
+ * Model errors a call lives through after LiveKit has given up retrying them: none. LiveKit's
+ * default, 3 in a row, keeps a broken call going in silence: a sentence its text-to-speech could
+ * not speak is skipped, the candidate reads it in the captions but never hears it, and the count
+ * starts again whenever the next sentence plays. Seen on Gemini 3.8 Flash TTS over its quota of 10
+ * requests a minute: each reply lost a sentence or two to a 429 and the session never closed. At 0
+ * the first such error closes the session (an error close, kept in D1), the agent leaves, and the
+ * candidate's page shows the call failed.
+ *   a 429 retried 3 times, still a 429 → the call ends
+ *   a 429 that passes on its 2nd retry → nothing: LiveKit's own retries absorb it
+ */
+const MAX_UNRECOVERABLE_ERRORS = 0;
 
 /** Retries of a Claude request that fails before its reply starts, e.g. a connection timeout. */
 const CLAUDE_RETRIES = 2;
@@ -408,7 +422,13 @@ async function buildVoiceSession({
 	const session = new AgentSession({
 		...buildTalkingOptions({ setup, instructions, backend, locale, archive, usage }),
 		vad,
+		connOptions: { maxUnrecoverableErrors: MAX_UNRECOVERABLE_ERRORS },
 	});
+	/**
+	 * A pipeline's voice can fail with no error at all, its replies only text (silence.ts); the call
+	 * ends at the first one. A speech-to-speech model's audio is its reply, so only a pipeline is watched.
+	 */
+	if (setup.kind === "pipeline") endSilentCall(session);
 	session.on(AgentSessionEventTypes.MetricsCollected, ({ metrics: metric }) => {
 		if (LOGGED_METRICS.has(metric.type)) metrics.logMetrics(metric);
 		usage(metric);
@@ -482,10 +502,13 @@ export default defineAgent({
 			onClose: (closing) => ctx.addShutdownCallback(() => closing),
 		});
 
-		// The session closes itself after repeated model errors; end the job with it, so the agent
-		// leaves the room and the user's page shows the failure.
+		/**
+		 * The session closes itself on a model error LiveKit gave up retrying (MAX_UNRECOVERABLE_ERRORS),
+		 * logging it as "AgentSession is closing due to an unrecoverable error". The job ends with it, so
+		 * the agent leaves the room and the user's page shows the failure.
+		 */
 		session.on(AgentSessionEventTypes.Close, ({ reason }) => ctx.shutdown(reason));
-		// LiveKit drops a model's error silently until it repeats; the reply just never comes.
+		/** Every model error, a recoverable one too (a fallback taking over), with the model that failed. */
 		session.on(AgentSessionEventTypes.Error, ({ error }) => log().error(error, "model error"));
 		await session.start({ agent: new TaskAgent(plan), room: ctx.room });
 		// Every call is recorded, into its folder beside its request and transcript.
