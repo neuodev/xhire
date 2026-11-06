@@ -1,38 +1,30 @@
 import { JobIdSchema, route } from "@xhire/common";
-import { APPLICANT_SORTS } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { DISPLAY_COOKIE, readDisplay } from "@/components/applicants/display";
 import { ApplicantList } from "@/components/applicants/list";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { viewApplicants } from "@/server/applicants";
 import { jobLink } from "@/server/links";
 
-/** ?sort= as one of APPLICANT_SORTS; anything else is the default, newest first. */
-const SortSchema = z.enum(APPLICANT_SORTS).catch("newest");
-
 /**
- * The people who applied to a published job, by stage, under the job's tabs (ApplicantList):
- * each stage's first page, the rest read as the list scrolls. A draft has none, so it is not found.
+ * The people who applied to a published job, under the job's tabs (ApplicantList), in the display
+ * the recruiter left (its cookie): the first page of each stage, or of them all ungrouped, the rest
+ * read as the list scrolls. A draft has none, so it is not found.
  */
-export default async function ApplicantsPage({
-	params,
-	searchParams,
-}: {
-	params: Promise<{ id: string }>;
-	searchParams: Promise<{ sort?: string }>;
-}) {
+export default async function ApplicantsPage({ params }: { params: Promise<{ id: string }> }) {
 	const { orgId } = await requireRecruiter();
 	const id = JobIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
-	const sort = SortSchema.parse((await searchParams).sort);
+	const display = readDisplay((await cookies()).get(DISPLAY_COOKIE)?.value);
 	const [job, view] = await Promise.all([
 		models.jobs.readOrgJob(orgId, id.data),
-		viewApplicants({ jobId: id.data, sort, query: "" }),
+		viewApplicants({ jobId: id.data, grouping: display.grouping, sort: display.sort, query: "" }),
 	]);
 	if (job === null || job.status === "draft") notFound();
 	const t = await getTranslations();
@@ -49,7 +41,7 @@ export default async function ApplicantsPage({
 					},
 				]}
 			/>
-			<ApplicantList jobId={job.id} initial={view} sort={sort} link={link} />
+			<ApplicantList jobId={job.id} initial={view} display={display} link={link} />
 		</div>
 	);
 }

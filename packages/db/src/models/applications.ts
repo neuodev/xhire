@@ -444,8 +444,8 @@ export class Applications {
 	/**
 	 * A page of the applicants to one of the organization's jobs, each with how far they got, in
 	 * the sort asked for, up to `limit`: the first with `after` null, then each after the cursor
-	 * the one before it gave (schemas/page.ts), read in the same sort. Only those at `stage`, and
-	 * of `people`, when given. None for another organization's job.
+	 * the one before it gave (schemas/page.ts), read in the same sort. Only those at `stage` (every
+	 * stage's for null), and of `people` when given. None for another organization's job.
 	 */
 	async pageForJob({
 		stage,
@@ -454,7 +454,7 @@ export class Applications {
 		after,
 		...scope
 	}: JobApplicants & {
-		stage?: Stage;
+		stage: Stage | null;
 		sort: ApplicantSort;
 		limit: number;
 		after: string | null;
@@ -466,7 +466,7 @@ export class Applications {
 		const rows = await selectForJob(scope)
 			.select((eb) => [...selectFullStateColumns(eb), stageOf(eb).as("stage")])
 			.$call((query) => {
-				if (stage === undefined) return query;
+				if (stage === null) return query;
 				return query.where((eb) => eb(stageOf(eb), "=", stage));
 			})
 			.$call((query) => {

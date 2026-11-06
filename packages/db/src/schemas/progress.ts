@@ -12,6 +12,7 @@ import { jsonColumn } from "@/columns";
 import {
 	type Applicant,
 	ApplicationFullStateSchema,
+	ApplicationSchema,
 	type StoredCharge,
 } from "@/schemas/applications";
 import type { AssessmentSubmission } from "@/schemas/assessments";
@@ -34,8 +35,11 @@ export type ApplicantState =
 	| "evaluated"
 	| "dormant";
 
-/** An applicant's stage, and their state in it. */
-export type ApplicantProgress = { stage: Stage; state: ApplicantState };
+/**
+ * An applicant's stage, their state in it, and since when they are at it, in ms; null while
+ * they wait for an interview's invitation, which has no time yet.
+ */
+export type ApplicantProgress = { stage: Stage; state: ApplicantState; since: number | null };
 
 /** A row of a job's applicants list. */
 export type ListedApplicant = Applicant & { progress: ApplicantProgress };
@@ -45,11 +49,17 @@ export type ListedApplicant = Applicant & { progress: ApplicantProgress };
  * InterviewWithProgressSchema, as InterviewSchema's rules rule out a pick.
  */
 const ProgressInterviewSchema = z.object(
-	InterviewWithProgressSchema.pick({ status: true, expiresAt: true, startedAt: true }).shape,
+	InterviewWithProgressSchema.pick({
+		status: true,
+		expiresAt: true,
+		invitedAt: true,
+		startedAt: true,
+	}).shape,
 );
 
 /** The columns every stage's state is read from; the rest of the row is dropped. */
 const ProgressBaseSchema = z.object({
+	...ApplicationSchema.pick({ createdAt: true }).shape,
 	...ApplicationFullStateSchema.pick({ charges: true, assessmentEvaluated: true, flagged: true })
 		.shape,
 	screening: jsonColumn(ProgressInterviewSchema).nullable(),
@@ -115,7 +125,26 @@ function assessmentState(submission: AssessmentSubmission, evaluated: boolean): 
  *   technical   the technical interview's state
  */
 export function applicantProgress(columns: ProgressColumns, now: number): ApplicantProgress {
-	return { stage: columns.stage, state: stateIn(columns, now) };
+	return { stage: columns.stage, state: stateIn(columns, now), since: sinceIn(columns) };
+}
+
+/**
+ * When the applicant reached their stage, in ms: they applied, were assigned the assessment, or
+ * were invited to the interview; null before the interview's invitation (inviting, uninvited).
+ */
+function sinceIn(columns: ProgressColumns): number | null {
+	switch (columns.stage) {
+		case "analysis":
+			return columns.createdAt;
+		case "assessment":
+			return columns.submission.assignedAt;
+		case "screening":
+		case "technical": {
+			const interview = columns[columns.stage];
+			if (interview === null) return null;
+			return interview.invitedAt;
+		}
+	}
 }
 
 /** See applicantProgress. */

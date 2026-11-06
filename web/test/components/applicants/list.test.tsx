@@ -3,6 +3,7 @@ import { asUserId, newApplicationId, newJobId, newLocationId, type Stage } from 
 import { type ApplicantProgress, byStage } from "@xhire/db/schemas";
 import { describe, expect, it, vi } from "vitest";
 
+import { type Display, readDisplay } from "@/components/applicants/display";
 import { ApplicantList, type ApplicantRow, StagesSkeleton } from "@/components/applicants/list";
 import type { ApplicantsView } from "@/server/applicants";
 
@@ -13,39 +14,51 @@ vi.mock("server-only", () => ({}));
 /** The job they applied to. */
 const JOB_ID = newJobId();
 
-/** An applicant with this name and progress. */
-function row(name: string, progress: ApplicantProgress): ApplicantRow {
+/** The display a recruiter starts with. */
+const DISPLAY = readDisplay(undefined);
+
+/** A day, in ms. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** An applicant with this name and stage and state, at it since they applied. */
+function row(name: string, progress: Omit<ApplicantProgress, "since">): ApplicantRow {
+	const createdAt = Date.UTC(2026, 9, 24);
 	return {
 		id: newApplicationId(),
 		jobId: JOB_ID,
 		userId: asUserId("user_2Zgalal"),
 		salaryMin: 20000,
 		salaryMax: 30000,
-		createdAt: Date.UTC(2026, 9, 24),
+		createdAt,
 		experienceYears: 6,
 		location: {
 			id: newLocationId(),
 			name: { ar: "Maadi", en: "Maadi" },
 			parent: { name: { ar: "Cairo", en: "Cairo" } },
 		},
-		progress,
+		progress: { ...progress, since: createdAt },
 		person: { name, email: "galal@xhire.net", imageUrl: "https://xhire.net/galal.png" },
 	};
 }
 
-/** The list's first reading of these applicants: each stage's on one page, and its count. */
-function viewOf(rows: ApplicantRow[]): ApplicantsView {
+/** The list's first reading of these applicants, in `display`: on one page each, and counted. */
+function viewOf(rows: ApplicantRow[], display: Display = DISPLAY): ApplicantsView {
 	const at = (stage: Stage) => rows.filter((row) => row.progress.stage === stage);
+	const counts = byStage((stage) => at(stage).length);
+	if (display.grouping === "none")
+		return { counts, grouping: "none", all: { items: rows, next: null } };
 	return {
-		counts: byStage((stage) => at(stage).length),
+		counts,
+		grouping: "stage",
 		stages: byStage((stage) => ({ items: at(stage), next: null })),
 	};
 }
 
-/** The list of these applicants, newest first, as markup. */
-function listOf(rows: ApplicantRow[]): string {
+/** The list of these applicants in `display`, as markup. */
+function listOf(rows: ApplicantRow[], change: Partial<Display> = {}): string {
+	const display = { ...DISPLAY, ...change };
 	return renderInEnglish(
-		<ApplicantList jobId={JOB_ID} initial={viewOf(rows)} sort="newest" link={null} />,
+		<ApplicantList jobId={JOB_ID} initial={viewOf(rows, display)} display={display} link={null} />,
 	);
 }
 
@@ -70,30 +83,20 @@ describe("ApplicantList", () => {
 		expect(html).toContain('aria-label="No reply to the assessment&#x27;s reminders."');
 	});
 
-	it("names the order it opened in, in its menu", () => {
-		const html = renderInEnglish(
-			<ApplicantList
-				jobId={JOB_ID}
-				initial={viewOf([row("Omar Khaled", { stage: "analysis", state: "reading" })])}
-				sort="salary"
-				link={null}
-			/>,
-		);
-
-		expect(html).toContain("Lowest salary");
-	});
-
 	it("counts a stage in full, its next page waiting at its end", () => {
 		const first = row("Omar Khaled", { stage: "screening", state: "invited" });
-		const view = viewOf([first]);
 		const html = renderInEnglish(
 			<ApplicantList
 				jobId={JOB_ID}
 				initial={{
-					counts: { ...view.counts, screening: 120 },
-					stages: { ...view.stages, screening: { items: [first], next: "eyJhZnRlciI6MX0" } },
+					counts: { ...byStage(() => 0), screening: 120 },
+					grouping: "stage",
+					stages: {
+						...byStage(() => ({ items: [], next: null })),
+						screening: { items: [first], next: "eyJhZnRlciI6MX0" },
+					},
 				}}
-				sort="newest"
+				display={DISPLAY}
 				link={null}
 			/>,
 		);
@@ -102,18 +105,56 @@ describe("ApplicantList", () => {
 		expect(html).toContain("Loading more");
 	});
 
-	it("hides a stage no one is at", () => {
-		const html = listOf([row("Ahmed Ali", { stage: "screening", state: "invited" })]);
+	it("hides a stage no one is at, or shows it saying so when asked", () => {
+		const rows = [row("Ahmed Ali", { stage: "screening", state: "invited" })];
 
-		expect(html).toContain("Screening interview");
-		expect(html).not.toContain("Technical interview");
+		expect(listOf(rows)).toContain("Screening interview");
+		expect(listOf(rows)).not.toContain("Technical interview");
+		expect(listOf(rows, { empty: true })).toContain("Technical interview");
+		expect(listOf(rows, { empty: true })).toContain("No one has reached this stage yet.");
 	});
 
-	it("gives where they live and their years, or the place alone", () => {
+	it("lists them all in one list, ungrouped", () => {
+		const html = listOf(
+			[
+				row("Ahmed Ali", { stage: "assessment", state: "evaluated" }),
+				row("Galal Mohamed", { stage: "analysis", state: "analyzed" }),
+			],
+			{ grouping: "none" },
+		);
+
+		expect(html).toContain("Ahmed Ali");
+		expect(html).toContain("Galal Mohamed");
+		expect(html).not.toContain("Candidate analysis");
+	});
+
+	it("gives where they live and their years, each while shown", () => {
 		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
 
 		expect(listOf([applied])).toContain("Maadi, Cairo, 6 yrs");
 		expect(listOf([{ ...applied, experienceYears: null }])).not.toContain("yrs");
+		expect(listOf([applied], { properties: ["experience"] })).not.toContain("Maadi");
+		expect(listOf([applied], { properties: ["location"] })).not.toContain("yrs");
+	});
+
+	it("shows only the properties asked for", () => {
+		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
+		const html = listOf([applied], { properties: [] });
+
+		expect(html).not.toContain("Analysing");
+		expect(html).not.toContain("EGP/month");
+		expect(html).not.toContain("<time");
+	});
+
+	it("gives time in stage in its largest whole unit, empty before an invitation", () => {
+		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
+		const at = (since: number | null) =>
+			listOf([{ ...applied, progress: { ...applied.progress, since } }], { properties: ["time"] });
+
+		expect(at(Date.now() - 3.5 * DAY_MS)).toContain(">3 days<");
+		expect(at(Date.now() - DAY_MS / 4)).toContain(">6 hr<");
+		expect(at(Date.now() - DAY_MS / 48)).toContain(">30 min<");
+		expect(at(null)).toContain('<span class="w-16 shrink-0"></span>');
 	});
 
 	it("says none applied yet with no rows", () => {
