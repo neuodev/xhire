@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -6,11 +7,24 @@ import { defineConfig } from "vitest/config";
 const IMAGE_FILE = /\.(svg|png|jpe?g|webp)$/;
 
 /**
- * An image import as Next makes it, StaticImageData's `{ src }`, rather than the URL string Vite
- * makes it, so a component reads `image.src` in tests as it does in the app; `src` is the file's
- * path from web's root:
+ * An .svg's size, from its own `width` and `height`, which next/image needs to draw it; other
+ * images carry no size here, as no test draws one through next/image.
+ *   drawings/open.svg, width="77" height="88" → { width: 77, height: 88 }
+ *   bars/easy.png → {}
+ */
+function sizeOf(id: string): { width?: number; height?: number } {
+	if (!id.endsWith(".svg")) return {};
+	const svg = readFileSync(id, "utf8");
+	const size = (name: string) => Number(svg.match(new RegExp(`${name}="(\\d+)"`))?.at(1));
+	return { width: size("width"), height: size("height") };
+}
+
+/**
+ * An image import as Next makes it, StaticImageData's `{ src }` with an .svg's size, rather than
+ * the URL string Vite makes it, so a component reads `image.src` and next/image draws it in tests
+ * as in the app; `src` is the file's path from web's root:
  *   import easy from "@/components/common/bars/easy.svg"
- *   → { src: "/src/components/common/bars/easy.svg" }
+ *   → { src: "/src/components/common/bars/easy.svg", width: 24, height: 16 }
  */
 function importImagesAsNext(): Plugin {
 	return {
@@ -19,7 +33,7 @@ function importImagesAsNext(): Plugin {
 		load(id) {
 			if (!IMAGE_FILE.test(id)) return null;
 			const src = `/${path.relative(import.meta.dirname, id)}`;
-			return `export default ${JSON.stringify({ src })};`;
+			return `export default ${JSON.stringify({ src, ...sizeOf(id) })};`;
 		},
 	};
 }

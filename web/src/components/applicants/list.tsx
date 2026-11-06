@@ -21,13 +21,14 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { type JobId, route, STAGES, type Stage } from "@xhire/common";
-import type {
-	ApplicantFilters,
-	ApplicantPlace,
-	ApplicantSort,
-	ApplicantState,
-	ListedApplicant,
-	Page,
+import {
+	type ApplicantFilters,
+	type ApplicantPlace,
+	type ApplicantSort,
+	type ApplicantState,
+	type ListedApplicant,
+	NO_APPLICANT_FILTERS,
+	type Page,
 } from "@xhire/db/schemas";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ import { type ReactNode, useState } from "react";
 import { Avatar } from "@/components/applicants/avatar";
 import { Board, BoardSkeleton } from "@/components/applicants/board";
 import { type Display, groupingOf } from "@/components/applicants/display";
-import { EmptyApplicants } from "@/components/applicants/empty";
+import { EmptyApplicants, EmptyStage, NoMatches } from "@/components/applicants/empty";
 import { FilterChips, FilterMenu } from "@/components/applicants/filters";
 import { DisplayMenu, useDisplay } from "@/components/applicants/menu";
 import type { Person } from "@/components/applicants/person";
@@ -52,6 +53,7 @@ import {
 import { toQuery } from "@/components/applicants/query";
 import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
+import { Button } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
 import {
 	ListGroupSkeleton,
@@ -166,31 +168,41 @@ export function ApplicantList({
 				<DisplayMenu display={chosen.display} onUpdate={chosen.update} />
 			</JobTabs>
 			<FilterChips filters={filters} places={places} onChange={filter} />
-			<Applicants scope={scope} view={view} reading={reading} display={chosen.display} />
+			<Applicants
+				scope={scope}
+				view={view}
+				reading={reading}
+				display={chosen.display}
+				onClear={() => filter(NO_APPLICANT_FILTERS)}
+			/>
 		</>
 	);
 }
 
 /**
  * The applicants as the list's reading (`view`) found them, on the board, by stage or all in one
- * list: its skeleton while it loads, and a line once it failed or no one matches the search.
+ * list: its skeleton while it loads, a line once it failed, and a page saying so once no one
+ * matches the search or the filters, which `onClear` clears.
  */
 function Applicants({
 	scope,
 	view,
 	reading,
 	display,
+	onClear,
 }: {
 	scope: Scope;
 	view: Loading<ApplicantsView>;
 	reading: string;
 	display: Display;
+	onClear(): void;
 }) {
 	const t = useTranslations("applicants");
 	if (view.status === "loading") return <ApplicantsSkeleton display={display} />;
 	if (view.status === "failed") return <ListNone text={t("failed")} />;
 	const counts = view.value.counts;
-	if (STAGES.every((stage) => counts[stage] === 0)) return <NoMatch query={scope.query} />;
+	if (STAGES.every((stage) => counts[stage] === 0))
+		return <NoMatch query={scope.query} onClear={onClear} />;
 	if (view.value.grouping === "none")
 		return (
 			<Ungrouped
@@ -216,11 +228,24 @@ function Applicants({
 	return <Stages {...grouped} />;
 }
 
-/** No one matches the name searched, or else the filters. */
-function NoMatch({ query }: { query: string }) {
+/**
+ * No one matches, as an empty page: the name searched, saying so with nothing to do; or else the
+ * filters, with the button clearing them.
+ */
+function NoMatch({ query, onClear }: { query: string; onClear(): void }) {
 	const t = useTranslations("applicants");
-	if (query === "") return <ListNone text={t("filters.noMatch")} />;
-	return <ListNone text={t("noMatch", { query })} />;
+	if (query !== "") return <Empty picture={<NoMatches />} title={t("noMatch", { query })} />;
+	return (
+		<Empty
+			picture={<NoMatches />}
+			title={t("filters.noMatch")}
+			action={
+				<Button track="clear-applicant-filters" onClick={onClear}>
+					{t("filters.clear")}
+				</Button>
+			}
+		/>
+	);
 }
 
 /** Every applicant in one list, its `first` page then each next one as its end scrolls into view. */
@@ -359,7 +384,13 @@ function StageGroup({
 				}
 			/>
 			<Collapsible.Panel>
-				<StageBody count={count} jobId={scope.jobId} pages={pages} properties={properties} />
+				<StageBody
+					stage={stage}
+					count={count}
+					jobId={scope.jobId}
+					pages={pages}
+					properties={properties}
+				/>
 			</Collapsible.Panel>
 		</Collapsible.Root>
 	);
@@ -378,15 +409,15 @@ function StageCount({ count }: { count: string }) {
 	);
 }
 
-/** A stage's applicants, or a line saying no one reached it yet. */
+/** A stage's applicants, or its picture saying no one reached it yet. */
 function StageBody({
+	stage,
 	count,
 	jobId,
 	pages,
 	properties,
-}: Shown & { count: number; jobId: JobId; pages: Pages<ApplicantRow> }) {
-	const t = useTranslations("applicants");
-	if (count === 0) return <ListNone text={t("emptyStage")} />;
+}: Shown & { stage: Stage; count: number; jobId: JobId; pages: Pages<ApplicantRow> }) {
+	if (count === 0) return <EmptyStage stage={stage} />;
 	return <ApplicantRows jobId={jobId} pages={pages} properties={properties} />;
 }
 

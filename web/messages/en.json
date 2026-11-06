@@ -319,7 +319,7 @@
 			"portfolio": "Portfolio",
 			"skills": "Skills"
 		},
-		"noMatch": "No applicants match \"{query}\".",
+		"noMatch": "No applicants match \"{query}\"",
 		"filters": {
 			"label": "Filter",
 			"add": "Add filter",
@@ -350,7 +350,8 @@
 				"30k-50k": "30K–50K EGP",
 				"50k-plus": "50K+ EGP"
 			},
-			"noMatch": "No applicants match these filters."
+			"noMatch": "No applicants match these filters",
+			"clear": "Clear filters"
 		},
 		"emptyStage": "No one has reached this stage yet.",
 		"hidden": "Hidden columns",

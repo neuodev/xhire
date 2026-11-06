@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 /**
  * A page while it has nothing to list, as Linear introduces an empty page: in the middle of the
  * space under the navbar, a narrow block of its picture, its name, what it is for, and the way
- * to make the first, aligned to the block's start. A page with nothing to do about it (a closed
- * job's applicants) has no action, and so nothing under its words.
+ * to make the first, aligned to the block's start. A page whose name says it all (no applicant
+ * matches a search) has no intro; one with nothing to do about it (a closed job's applicants) has
+ * no action, and so nothing under its words.
  *   <Empty picture={<EmptyPosts />} title="Blog" intro="Posts are written here…" action={<NewPost />} />
  */
 export function Empty({
@@ -15,7 +16,7 @@ export function Empty({
 }: {
 	picture: ReactNode;
 	title: string;
-	intro: string;
+	intro?: string;
 	action?: ReactNode;
 }) {
 	return (
@@ -23,11 +24,17 @@ export function Empty({
 			<div className="flex w-full max-w-sm flex-col items-start">
 				{picture}
 				<h1 className="mt-5 font-semibold text-body-lg text-ink">{title}</h1>
-				<p className="mt-2 text-body text-body-md">{intro}</p>
+				<Intro text={intro} />
 				<Action>{action}</Action>
 			</div>
 		</section>
 	);
+}
+
+/** What the empty page is for, 8px under its name; nothing for a page without it. */
+function Intro({ text }: { text?: string }) {
+	if (text === undefined) return null;
+	return <p className="mt-2 text-body text-body-md">{text}</p>;
 }
 
 /** The empty page's action, 20px under its words; nothing for a page without one. */

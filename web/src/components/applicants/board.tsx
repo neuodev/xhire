@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Avatar } from "@/components/applicants/avatar";
+import { EmptyStage } from "@/components/applicants/empty";
 import type { ApplicantRow, Scope } from "@/components/applicants/list";
 import {
 	AVATAR_SIZE,
@@ -34,7 +35,6 @@ import {
 	useDetails,
 } from "@/components/applicants/properties";
 import { useAmount } from "@/components/applications/salary";
-import { ListNone } from "@/components/common/list";
 import { MoreRows } from "@/components/common/more";
 import { Skeleton, varied } from "@/components/common/skeleton";
 import { type Pages, usePages } from "@/hooks/pages";
@@ -107,7 +107,13 @@ function Column({
 				<span className="truncate text-ui-label leading-5 text-ink">{t(stage)}</span>
 				<span className="text-body-sm text-mute tabular-nums">{amount(count)}</span>
 			</h3>
-			<ColumnBody count={count} jobId={scope.jobId} pages={pages} properties={properties} />
+			<ColumnBody
+				stage={stage}
+				count={count}
+				jobId={scope.jobId}
+				pages={pages}
+				properties={properties}
+			/>
 		</section>
 	);
 }
@@ -116,19 +122,19 @@ function Column({
 const MORE_CARDS = ["one", "two"];
 
 /**
- * A column's cards, scrolling on their own, inset a pixel so their edges stay whole; or a line
- * saying no one reached the stage yet. It is positioned (relative) so that the next page's sr-only
- * text is placed and clipped in it: otherwise that text is placed on the panel, as deep as the
- * column's cards run, and stretches the page's scroll.
+ * A column's cards, scrolling on their own, inset a pixel so their edges stay whole; or its
+ * picture saying no one reached the stage yet, in the middle of the column. It is positioned
+ * (relative) so that the next page's sr-only text is placed and clipped in it: otherwise that text
+ * is placed on the panel, as deep as the column's cards run, and stretches the page's scroll.
  */
 function ColumnBody({
+	stage,
 	count,
 	jobId,
 	pages,
 	properties,
-}: Shown & { count: number; jobId: JobId; pages: Pages<ApplicantRow> }) {
-	const t = useTranslations("applicants");
-	if (count === 0) return <ListNone text={t("emptyStage")} />;
+}: Shown & { stage: Stage; count: number; jobId: JobId; pages: Pages<ApplicantRow> }) {
+	if (count === 0) return <EmptyStage stage={stage} />;
 	return (
 		<div className="relative flex min-h-0 flex-col gap-1.5 overflow-y-auto p-px">
 			<ul className="flex flex-col gap-1.5">
