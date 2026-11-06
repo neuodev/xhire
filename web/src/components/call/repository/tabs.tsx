@@ -9,7 +9,10 @@ function readName(path: string): string {
 	return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** The open files, as VS Code's tabs: each opens with a click, and closes with its own button. */
+/**
+ * The open files, as Zed's tabs, filling the height of the pane's header they sit in (pane.tsx):
+ * each opens with a click, and closes with its own button.
+ */
 export function RepositoryTabs({
 	tabs,
 	active,
@@ -22,7 +25,7 @@ export function RepositoryTabs({
 	close: (path: string) => void;
 }) {
 	return (
-		<ul dir="ltr" className="flex shrink-0 overflow-x-auto border-b border-hairline">
+		<ul dir="ltr" className="flex min-w-0 self-stretch overflow-x-auto">
 			{tabs.map((path) => (
 				<Tab key={path} path={path} active={path === active} open={open} close={close} />
 			))}
@@ -46,7 +49,7 @@ function Tab({
 	return (
 		<li
 			className={cx(
-				"flex shrink-0 items-center border-e border-hairline text-body-sm",
+				"flex h-full shrink-0 items-center border-e border-hairline text-body-sm",
 				active ? "bg-canvas text-ink" : "text-mute",
 			)}
 		>
@@ -56,7 +59,7 @@ function Tab({
 				data-track="repository-tab"
 				aria-current={active ? "true" : undefined}
 				onClick={() => open(path)}
-				className="py-1.5 ps-3 pe-1"
+				className="h-full ps-3 pe-1"
 			>
 				{readName(path)}
 			</button>

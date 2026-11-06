@@ -15,6 +15,7 @@ import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
 import { LANGUAGES } from "@/editor/code";
 import { buildCodeExtensions } from "@/editor/mirror";
+import { languageMode, loadModes } from "@/editor/modes";
 import { buildHighlightSpec, PRESENCE, snapshotted } from "@/editor/presence";
 import { useData } from "@/hooks/data";
 
@@ -61,11 +62,15 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 		return () => opened.destroy();
 	}, [autosave, language, label]);
 
-	/** Opens the language picked. */
-	function pick(value: string | null) {
+	/**
+	 * Opens the language picked, once its colouring is fetched (modes.ts), so the editor is made
+	 * coloured; one that fails to come opens all the same, as plain text.
+	 */
+	async function pick(value: string | null) {
 		const picked = CodeSchema.shape.language.safeParse(value);
 		if (!picked.success || picked.data === language) return;
 		track("code-language-changed", { language: picked.data });
+		await safe(loadModes([languageMode(picked.data)]));
 		const opened = autosave.codeIn(picked.data);
 		autosave.change(opened);
 		setCode(opened);
@@ -80,7 +85,7 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 					<Select
 						value={language}
 						options={OPTIONS}
-						onChange={pick}
+						onChange={(value) => void pick(value)}
 						searchable
 						look="property"
 						aria-label={editor("language")}

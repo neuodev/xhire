@@ -1,5 +1,6 @@
 "use client";
 
+import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { useSessionContext } from "@livekit/components-react";
 import { EDITOR_TOPIC, type RepositoryFile, type RepositoryHighlight, safe } from "@xhire/common";
@@ -7,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
+import { FindBar, useFindBar } from "@/components/call/repository/find";
 import { fileSize } from "@/components/candidates/cv";
 import { buildViewerExtensions } from "@/editor/mirror";
 import { buildHighlightSpec, PRESENCE } from "@/editor/presence";
@@ -16,16 +18,21 @@ import { readRepositoryView } from "@/repository/view";
 /** How long the candidate must stop moving before the agent is told where they are, in ms. */
 const REPORT_PAUSE_MS = 500;
 
-/** The file on screen, as its kind shows it; nothing with no file open. */
+/**
+ * The file on screen, as its kind shows it; nothing with no file open. `finds` counts the times
+ * the candidate asked to find in it from the pane's header: each one more opens the find bar.
+ */
 export function RepositoryViewer({
 	file,
 	highlight,
+	finds,
 }: {
 	file: RepositoryFile | null;
 	highlight: RepositoryHighlight | null;
+	finds: number;
 }) {
 	if (file === null) return <Empty />;
-	return <Preview key={file.path} file={file} highlight={highlight} />;
+	return <Preview key={file.path} file={file} highlight={highlight} finds={finds} />;
 }
 
 /** What the pane says with no file open. */
@@ -43,9 +50,11 @@ function Message({ text }: { text: string }) {
 function Preview({
 	file,
 	highlight,
+	finds,
 }: {
 	file: RepositoryFile;
 	highlight: RepositoryHighlight | null;
+	finds: number;
 }) {
 	const t = useTranslations("call.repository");
 	const locale = useLocale();
@@ -56,7 +65,7 @@ function Preview({
 		size: new Intl.NumberFormat(locale, size.options).format(size.value),
 	};
 	if (preview.kind === "text")
-		return <TextFile path={file.path} text={preview.text} highlight={highlight} />;
+		return <TextFile path={file.path} text={preview.text} highlight={highlight} finds={finds} />;
 	if (preview.kind === "image") return <ImageFile file={file} type={preview.type} />;
 	if (preview.kind === "too-large") return <Message text={t("tooLarge", about)} />;
 	return <Message text={t("binary", about)} />;
@@ -87,16 +96,18 @@ function BlobImage({ source, path }: { source: string; path: string }) {
 /**
  * A text file, read-only, its lines left to right in Arabic too. The lines the agent highlights are
  * selected with its name beside them and centred (presence.ts), each time it highlights them, and a
- * selection the candidate makes is counted, never its text.
+ * selection the candidate makes is counted, never its text. ⌘F finds in it (find.tsx).
  */
 function TextFile({
 	path,
 	text,
 	highlight,
+	finds,
 }: {
 	path: string;
 	text: string;
 	highlight: RepositoryHighlight | null;
+	finds: number;
 }) {
 	const t = useTranslations("call");
 	const label = t("repository.label", { path });
@@ -104,6 +115,7 @@ function TextFile({
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView>(null);
 	const { room } = useSessionContext();
+	const find = useFindBar();
 
 	/** The editor, made once for the file, which `key` on Preview remakes for another. */
 	useEffect(() => {
@@ -127,6 +139,7 @@ function TextFile({
 			doc: text,
 			extensions: [
 				buildViewerExtensions(path, label),
+				find.extension,
 				PRESENCE,
 				EditorView.domEventHandlers({
 					mouseup: (_event, editor) => {
@@ -145,7 +158,7 @@ function TextFile({
 			clearTimeout(waiting);
 			opened.destroy();
 		};
-	}, [path, text, label, room]);
+	}, [path, text, label, room, find.extension]);
 
 	/** The agent's highlight, when it is in this file, drawn and centred anew each time it makes it. */
 	useEffect(() => {
@@ -157,5 +170,21 @@ function TextFile({
 		editor.dispatch({ effects: EditorView.scrollIntoView(position, { y: "center" }) });
 	}, [highlight, path, interviewer]);
 
-	return <div ref={host} dir="ltr" className="min-h-0 min-w-0 flex-1 overflow-hidden" />;
+	/**
+	 * Opens the find bar each time the header asks once more: 2 → 3 opens it. The count it opened
+	 * with is no ask, so opening another file, which remakes this one, leaves the bar closed.
+	 */
+	const seen = useRef(finds);
+	useEffect(() => {
+		if (finds === seen.current || view.current === null) return;
+		seen.current = finds;
+		openSearchPanel(view.current);
+	}, [finds]);
+
+	return (
+		<>
+			<div ref={host} dir="ltr" className="min-h-0 min-w-0 flex-1 overflow-hidden" />
+			<FindBar bar={find.bar} />
+		</>
+	);
 }

@@ -10,17 +10,8 @@ import { Button } from "@/components/common/button";
 /**
  * The lobby's checks: the camera passes once it plays, the mic gates joining, and the speaker is
  * a test the candidate hears. `voice` is null while the devices open, so neither passes yet.
- * `children` are the checks this call adds (CheckItem).
  */
-export function Checklist({
-	voice,
-	play,
-	children,
-}: {
-	voice: Voice | null;
-	play: () => void;
-	children?: ReactNode;
-}) {
+export function Checklist({ voice, play }: { voice: Voice | null; play: () => void }) {
 	const t = useTranslations("call.lobby");
 	const heard = voice?.heard === true;
 	return (
@@ -47,7 +38,6 @@ export function Checklist({
 					{t("play")}
 				</Button>
 			</CheckItem>
-			{children}
 		</ul>
 	);
 }
@@ -64,7 +54,7 @@ function Wake({ voice }: { voice: Voice | null }) {
 }
 
 /** One check: its status, its device, what to do or what passed, and any control it needs. */
-export function CheckItem({
+function CheckItem({
 	icon,
 	label,
 	hint,

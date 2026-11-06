@@ -8,6 +8,7 @@ import {
 	InterviewProgressSchema,
 	InterviewUpdateSchema,
 	interviewProgress,
+	isReviewPending,
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
 	type QuestionStatus,
@@ -58,6 +59,20 @@ describe("sectionStatus", () => {
 		expect(sectionStatus(questions("done", "skipped"))).toBe("done");
 		expect(sectionStatus(questions("skipped"))).toBe("done");
 		expect(sectionStatus([])).toBe("done");
+	});
+});
+
+describe("isReviewPending", () => {
+	it("is pending while the plan has a question not done or skipped", () => {
+		expect(isReviewPending([{ questions: questions("done", "pending") }])).toBe(true);
+		expect(isReviewPending([{ questions: questions("in-progress") }])).toBe(true);
+	});
+
+	it("is over once every question is done or skipped, and never pending with no plan", () => {
+		const finished = [{ questions: questions("done") }, { questions: questions("skipped") }];
+
+		expect(isReviewPending(finished)).toBe(false);
+		expect(isReviewPending([])).toBe(false);
 	});
 });
 

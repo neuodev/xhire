@@ -1259,10 +1259,24 @@
 			"empty": "Choose a file to open it.",
 			"tooLarge": "{path} is {size}, too large to show here.",
 			"binary": "{path} is a binary file of {size}, which can't be shown here.",
-			"check": "Your repository",
-			"downloading": "Downloading it for the interview…",
-			"ready": "Ready",
-			"failed": "We couldn't download it."
+			"failed": "We couldn't download your repository.",
+			"find": {
+				"label": "Find in file",
+				"case": "Match case",
+				"word": "Match whole words",
+				"regexp": "Use a regular expression",
+				"previous": "Previous match",
+				"next": "Next match",
+				"close": "Close find",
+				"none": "No results"
+			}
+		},
+		"preparing": {
+			"assessment": "Loading the assessment…",
+			"repository": "Loading your repository…",
+			"question": "Loading the question…",
+			"editor": "Loading the editor…",
+			"failed": "We couldn't load the editor."
 		}
 	},
 	"interviews": {
@@ -1328,6 +1342,7 @@
 		"sidebar": "Resize the sidebar",
 		"agent": "Resize the agent's panel",
 		"question": "Resize the question",
+		"files": "Resize the files",
 		"call": "Resize the call"
 	},
 	"modal": {

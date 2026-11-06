@@ -12,14 +12,23 @@ export type RepositoryDownload =
 	| { kind: "failed" };
 
 /**
- * Downloads the application's repository as the page opens, in the lobby, once; `retry` starts again
- * after a failure. A download that a newer one replaced, or a page left, is ignored.
+ * Downloads the application's repository as the page opens, before its lobby shows, once; `retry`
+ * starts again after a failure. A download that a newer one replaced, or a page left, is ignored.
+ * With no review to hold (`review` false: no plan, or one finished), nothing is downloaded, and
+ * it is ready at once with no repository.
  */
-export function useRepositoryDownload(applicationId: ApplicationId): {
+export function useRepositoryDownload({
+	applicationId,
+	review,
+}: {
+	applicationId: ApplicationId;
+	/** Whether the assessment review is still to hold (isReviewPending). */
+	review: boolean;
+}): {
 	download: RepositoryDownload;
 	retry: () => void;
 } {
-	const [download, setDownload] = useState<RepositoryDownload>({ kind: "downloading" });
+	const [download, setDownload] = useState<RepositoryDownload>(() => startDownload(review));
 	const [attempt, setAttempt] = useState(0);
 	const retry = useCallback(() => {
 		setDownload({ kind: "downloading" });
@@ -28,6 +37,7 @@ export function useRepositoryDownload(applicationId: ApplicationId): {
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is what starts it again.
 	useEffect(() => {
+		if (!review) return;
 		let current = true;
 		const url = route("cTechnicalHead", { id: applicationId });
 		void safe(downloadRepository(url)).then((result) => {
@@ -38,7 +48,13 @@ export function useRepositoryDownload(applicationId: ApplicationId): {
 		return () => {
 			current = false;
 		};
-	}, [applicationId, attempt]);
+	}, [applicationId, review, attempt]);
 
 	return { download, retry };
+}
+
+/** How the download starts: under way for a review, ready with no repository otherwise. */
+function startDownload(review: boolean): RepositoryDownload {
+	if (review) return { kind: "downloading" };
+	return { kind: "ready", files: null };
 }

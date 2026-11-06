@@ -13,23 +13,33 @@ import {
 	RepositoryHighlightSchema,
 	safe,
 } from "@xhire/common";
-import { CodeXml, FileText, FolderTree, type LucideIcon } from "lucide-react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { CodeXml, FileText, FolderTree, LocateFixed, type LucideIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { Autosave, type Drafts } from "@/components/call/autosave";
 import { Call } from "@/components/call/call";
-import { CodeEditor } from "@/components/call/code";
 import { Pane } from "@/components/call/pane";
-import { RepositoryCheck } from "@/components/call/repository/check";
-import { useRepositoryDownload } from "@/components/call/repository/download";
+import {
+	type Editors,
+	type EditorsLoad,
+	useEditors,
+	useImages,
+} from "@/components/call/preparation";
+import { PreparationFailed, Preparing } from "@/components/call/preparing";
+import {
+	type RepositoryDownload,
+	useRepositoryDownload,
+} from "@/components/call/repository/download";
 import { RepositoryTabs } from "@/components/call/repository/tabs";
 import { RepositoryTree } from "@/components/call/repository/tree";
-import { RepositoryViewer } from "@/components/call/repository/viewer";
 import { Button } from "@/components/common/button";
 import { ResizeHandle } from "@/components/common/resize";
+import { Tooltip } from "@/components/common/tooltip";
 import { EndAssessmentReviewCommand, HighlightNextLinesCommand } from "@/components/dev/technical";
 import { useData } from "@/hooks/data";
+import { useDirection } from "@/hooks/direction";
 import type { Pane as Resizable } from "@/panes/config";
 import { buildTree } from "@/repository/tree";
 import {
@@ -52,14 +62,21 @@ import { saveCode, snapshotCode } from "@/server/code";
  * repository, whether the review ended and their code are kept from here, above the call, so they
  * outlive a dropped call and a rejoin; `saved` is each language's code the server has, else its
  * template. `userAgent` is the request's.
+ *
+ * Nothing of the call shows until it has all it needs, fetched as the page opens: the repository,
+ * the question's `images`, then the editors with the colourings the repository's files and the
+ * candidate's language use (preparation.ts). Until then the screen says which is still under way
+ * (preparing.tsx), or which failed, with the way to try it again.
  */
 export function TechnicalCall({
 	applicationId,
 	interviewId,
 	saved,
 	question,
+	images,
 	title,
 	progress,
+	review,
 	back,
 	userAgent,
 }: {
@@ -67,33 +84,50 @@ export function TechnicalCall({
 	interviewId: InterviewId;
 	saved: Drafts;
 	question: ReactNode;
+	/** The question's images' links, fetched before it shows. */
+	images: readonly string[];
 	title: string;
 	progress: InterviewProgress | null;
+	/** Whether the assessment review is still to hold, as the agent decides it (isReviewPending). */
+	review: boolean;
 	back: string;
 	userAgent: string | null;
 }) {
 	const autosave = useAutosave({ applicationId, interviewId, saved });
-	const { download, retry } = useRepositoryDownload(applicationId);
+	const { download, retry } = useRepositoryDownload({ applicationId, review });
+	const { load, reload } = useEditors({ download, language: saved.language });
+	const pictured = useImages(images);
 	const [reviewEnded, setReviewEnded] = useState(false);
-	const files = download.kind === "ready" ? download.files : null;
+	if (download.kind !== "ready" || !pictured || load.kind !== "ready")
+		return (
+			<Preparation
+				download={download}
+				pictured={pictured}
+				load={load}
+				retry={retry}
+				reload={reload}
+			/>
+		);
+
+	const files = download.files;
+	const editors = load.editors;
+	/** Whether the review is on screen: its topics are the review's, so they show only with it. */
+	const reviewing = files !== null && !reviewEnded;
 	return (
 		<Call
 			task="technical-interview"
 			connect={(voice) => connectTechnical(applicationId, voice)}
 			title={title}
 			progress={progress}
+			topics={reviewing}
 			back={back}
 			userAgent={userAgent}
-			preparation={{
-				ready: download.kind === "ready",
-				check: <RepositoryCheck download={download} retry={retry} />,
-			}}
 			panel={(call) => {
-				if (files === null || reviewEnded)
+				if (files === null || !reviewing)
 					return (
 						<Panes
-							side={{ label: "question", icon: FileText, content: question }}
-							main={<CodeEditor autosave={autosave} />}
+							side={{ pane: "question", icon: FileText, content: question }}
+							main={<editors.CodeEditor autosave={autosave} />}
 							call={call}
 						/>
 					);
@@ -101,6 +135,7 @@ export function TechnicalCall({
 					<AssessmentReview
 						applicationId={applicationId}
 						files={files}
+						viewer={editors.RepositoryViewer}
 						endReview={() => setReviewEnded(true)}
 						call={call}
 					/>
@@ -111,6 +146,44 @@ export function TechnicalCall({
 }
 
 /**
+ * The screen while the call gets ready: the first step that failed, with the way to try it again;
+ * otherwise the first still under way, in the order they come (the editors wait on the repository,
+ * whose files say which colourings to fetch).
+ *
+ *   repository downloading                       → "Loading your repository…"
+ *   repository here, images on their way          → "Loading the question…"
+ *   repository and images here, editors loading   → "Loading the editor…"
+ *   repository failed                             → "We couldn't download your repository." (Try again)
+ */
+function Preparation({
+	download,
+	pictured,
+	load,
+	retry,
+	reload,
+}: {
+	download: RepositoryDownload;
+	/** Whether the question's images are here. */
+	pictured: boolean;
+	load: EditorsLoad;
+	retry: () => void;
+	reload: () => void;
+}) {
+	const t = useTranslations("call");
+	if (download.kind === "failed")
+		return (
+			<PreparationFailed message={t("repository.failed")} retry={retry} track="repository-retry" />
+		);
+	if (load.kind === "failed")
+		return (
+			<PreparationFailed message={t("preparing.failed")} retry={reload} track="editor-retry" />
+		);
+	if (download.kind === "downloading") return <Preparing step="repository" />;
+	if (!pictured) return <Preparing step="question" />;
+	return <Preparing step="editor" />;
+}
+
+/**
  * The assessment review's panes: the repository's files at the start, the file on screen beside
  * them, with the lines the agent highlights (HIGHLIGHT_TOPIC, as in the coding question's code). They
  * browse freely, and the way back to the agent's highlight stays in the header once it made one.
@@ -118,11 +191,14 @@ export function TechnicalCall({
 function AssessmentReview({
 	applicationId,
 	files,
+	viewer: Viewer,
 	endReview,
 	call,
 }: {
 	applicationId: ApplicationId;
 	files: RepositoryFile[];
+	/** The file viewer, from the editors' chunk. */
+	viewer: Editors["RepositoryViewer"];
 	endReview: () => void;
 	call: ReactNode;
 }) {
@@ -156,13 +232,16 @@ function AssessmentReview({
 
 	const open = (path: string) => setWorkspace((now) => openFile(now, path));
 	const active = workspace.active === null ? null : (byPath.get(workspace.active) ?? null);
+
+	/** How many times the candidate asked to find in the file on screen, which the viewer follows. */
+	const [finds, setFinds] = useState(0);
 	return (
 		<>
 			<HighlightNextLinesCommand applicationId={applicationId} highlight={highlight} />
 			<EndAssessmentReviewCommand end={endReview} />
 			<Panes
 				side={{
-					label: "repository.files",
+					pane: "files",
 					icon: FolderTree,
 					content: (
 						<RepositoryTree
@@ -177,21 +256,26 @@ function AssessmentReview({
 					<Pane
 						label={t("title")}
 						icon={CodeXml}
-						actions={
-							<BackToHighlight
-								show={workspace.highlight !== null}
-								back={() => setWorkspace(returnToHighlight)}
+						tabs={
+							<RepositoryTabs
+								tabs={workspace.tabs}
+								active={workspace.active}
+								open={open}
+								close={(path) => setWorkspace((now) => closeTab(now, path))}
 							/>
+						}
+						actions={
+							<>
+								<BackToHighlight
+									show={workspace.highlight !== null}
+									back={() => setWorkspace(returnToHighlight)}
+								/>
+								<FindInFile show={active !== null} find={() => setFinds((asked) => asked + 1)} />
+							</>
 						}
 						className="min-h-0 flex-1"
 					>
-						<RepositoryTabs
-							tabs={workspace.tabs}
-							active={workspace.active}
-							open={open}
-							close={(path) => setWorkspace((now) => closeTab(now, path))}
-						/>
-						<RepositoryViewer file={active} highlight={workspace.highlight} />
+						<Viewer file={active} highlight={workspace.highlight} finds={finds} />
 					</Pane>
 				}
 				call={call}
@@ -200,37 +284,89 @@ function AssessmentReview({
 	);
 }
 
-/** The way back to the agent's last highlight; nothing until it has made one. */
+/** The way back to the agent's last highlight, an icon named by its tooltip; nothing until it has made one. */
 function BackToHighlight({ show, back }: { show: boolean; back: () => void }) {
 	const t = useTranslations("call.repository");
 	if (!show) return null;
 	return (
-		<Button variant="secondary" track="repository-back-to-highlight" onClick={back}>
-			{t("back")}
-		</Button>
+		<HeaderAction
+			icon={LocateFixed}
+			label={t("back")}
+			track="repository-back-to-highlight"
+			run={back}
+		/>
 	);
 }
 
+/** The way to find in the file on screen, as ⌘F does (find.tsx); nothing with no file open. */
+function FindInFile({ show, find }: { show: boolean; find: () => void }) {
+	const t = useTranslations("call.repository.find");
+	if (!show) return null;
+	return <HeaderAction icon={Search} label={t("label")} track="repository-find" run={find} />;
+}
+
+/** A pane header's button, an icon alone, named by its tooltip. */
+function HeaderAction({
+	icon: Icon,
+	label,
+	track,
+	run,
+}: {
+	icon: LucideIcon;
+	label: string;
+	track: string;
+	run: () => void;
+}) {
+	return (
+		<Tooltip content={label}>
+			<Button variant="ghost" size="icon-sm" track={track} aria-label={label} onClick={run}>
+				<Icon className="size-4" aria-hidden />
+			</Button>
+		</Tooltip>
+	);
+}
+
+/** A side pane, each as wide as its own variable (panes/config.ts). */
+const sidePane = cva("shrink-0", {
+	variants: { pane: { question: "w-(--question-width)", files: "w-(--files-width)" } },
+});
+
+/** A side pane's name. */
+type Side = NonNullable<VariantProps<typeof sidePane>["pane"]>;
+
+/** The label each side pane shows. */
+const SIDE_LABELS: Record<Side, "question" | "repository.files"> = {
+	question: "question",
+	files: "repository.files",
+};
+
 /**
- * A half's panes: the side's, as wide as the candidate drags its edge (--question-width,
- * panes/config.ts), then the main one over the call's, which takes the height they drag it to.
+ * A half's panes: the side's, as wide as the candidate drags its edge (its own size, sidePane), then
+ * the main one over the call's, which takes the height they drag it to. The side's is on the left
+ * in Arabic too, as in every code editor, the code itself reading left to right; only each pane's
+ * own content follows the page's direction.
  */
 function Panes({
 	side,
 	main,
 	call,
 }: {
-	side: { label: "question" | "repository.files"; icon: LucideIcon; content: ReactNode };
+	side: { pane: Side; icon: LucideIcon; content: ReactNode };
 	main: ReactNode;
 	call: ReactNode;
 }) {
 	const t = useTranslations("call");
+	const edge = useSideEdge();
 	return (
-		<div className="flex min-w-0 flex-1">
-			<Pane label={t(side.label)} icon={side.icon} className="w-(--question-width) shrink-0">
+		<div className="flex min-w-0 flex-1 rtl:flex-row-reverse">
+			<Pane
+				label={t(SIDE_LABELS[side.pane])}
+				icon={side.icon}
+				className={sidePane({ pane: side.pane })}
+			>
 				{side.content}
 			</Pane>
-			<Gap pane="question" edge="end" />
+			<Gap pane={side.pane} edge={edge} />
 			<div className="flex min-w-0 flex-1 flex-col">
 				{main}
 				<Gap pane="call" edge="top" />
@@ -240,16 +376,29 @@ function Panes({
 	);
 }
 
-/** Each gap's margins: across between columns, down between rows. */
-const GAPS = { end: "mx-1", top: "my-1" };
+/**
+ * The side pane's edge its handle sits on, in the page's direction (resize.tsx): its right, the
+ * side pane being on the left in both languages (Panes):
+ *   English (right = end)   → end
+ *   Arabic  (right = start) → start
+ */
+function useSideEdge(): "start" | "end" {
+	if (useDirection() === "rtl") return "start";
+	return "end";
+}
+
+/** A gap's margins by the edge its handle resizes: across between columns, down between rows. */
+const gap = cva("relative shrink-0", {
+	variants: { edge: { start: "mx-1", end: "mx-1", top: "my-1" } },
+});
 
 /**
  * The 8px gap between two panes, the handle resizing `pane` in its middle: a line of no size, 4px
  * from either side (8 / 2 = 4px), whose edge the handle straddles.
  */
-function Gap({ pane, edge }: { pane: Resizable; edge: keyof typeof GAPS }) {
+function Gap({ pane, edge }: { pane: Resizable; edge: "start" | "end" | "top" }) {
 	return (
-		<div className={`relative shrink-0 ${GAPS[edge]}`}>
+		<div className={gap({ edge })}>
 			<ResizeHandle pane={pane} edge={edge} />
 		</div>
 	);

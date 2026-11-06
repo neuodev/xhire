@@ -1,4 +1,4 @@
-import { ApplicationIdSchema, interviewProgress, route } from "@xhire/common";
+import { ApplicationIdSchema, interviewProgress, isReviewPending, route } from "@xhire/common";
 import {
 	type Interview,
 	type InterviewCode,
@@ -19,6 +19,7 @@ import { Closed } from "@/components/call/closed";
 import { Question } from "@/components/call/question";
 import { TechnicalCall } from "@/components/call/technical";
 import { startingLanguage } from "@/editor/code";
+import { candidateImages } from "@/server/questions/statement";
 
 /** The page's title, as the tab shows it. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,7 +40,9 @@ async function markOpened(interview: Interview): Promise<void> {
 /**
  * The technical interview: a live video interview with our agent, the candidate's repository first,
  * then the job's question beside their code, held while its invitation is open (server/calls.ts
- * checks again). Its topics show when it has a plan's sections. Each language's code comes back as
+ * checks again). The repository and its topics show only while the review is still to hold, as the
+ * agent decides it (isReviewPending): with no plan (development's rewind invites without one), or
+ * after a reload once the review is over, it opens on the question. Each language's code comes back as
  * it was saved, or starts from the question's template (draftsOf). Otherwise, why it cannot be held,
  * and the way back to the application.
  */
@@ -79,8 +82,10 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 			interviewId={interview.id}
 			saved={saved}
 			question={<Question question={question} applicationId={id} />}
+			images={candidateImages(question.statement, id)}
 			title={t("technical")}
 			progress={sections.length === 0 ? null : interviewProgress(sections)}
+			review={isReviewPending(sections)}
 			back={back}
 			userAgent={(await headers()).get("user-agent")}
 		/>

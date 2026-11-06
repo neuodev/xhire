@@ -1,6 +1,6 @@
-import { CallSkeleton } from "@/components/call/skeleton";
+import { Preparing } from "@/components/call/preparing";
 
-/** The technical interview while it loads, in the shape of its lobby. */
+/** The technical interview while its page loads: the first of its preparing steps. */
 export default function Loading() {
-	return <CallSkeleton />;
+	return <Preparing step="assessment" />;
 }

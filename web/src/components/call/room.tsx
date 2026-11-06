@@ -7,6 +7,7 @@ import {
 	useSessionContext,
 } from "@livekit/components-react";
 import { type InterviewEndReason, type InterviewProgress, TECHNICAL_MINUTES } from "@xhire/common";
+import { cva, type VariantProps } from "class-variance-authority";
 import { Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -21,7 +22,7 @@ import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/micropho
 import { Pane } from "@/components/call/pane";
 import { Pause } from "@/components/call/pause";
 import { diagnose, type Problem } from "@/components/call/problems";
-import { Topics, useInterview } from "@/components/call/progress";
+import { type TopicSize, Topics, useInterview } from "@/components/call/progress";
 import { Recorder } from "@/components/call/recorder";
 import { RecordingBadge } from "@/components/call/recording";
 import { Timer } from "@/components/call/timer";
@@ -42,12 +43,15 @@ export function Room({
 	end,
 	leave,
 	progress,
+	topics,
 	panel,
 }: {
 	title: string;
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
 	progress: InterviewProgress | null;
+	/** Whether the topics still apply (Call). */
+	topics: boolean;
 	panel: Panel | null;
 }) {
 	const [captions, setCaptions] = useState(true);
@@ -62,15 +66,37 @@ export function Room({
 		toggleCaptions: () => setCaptions((shown) => !shown),
 		onMicError: (error) => void diagnose({ error, elapsed: 0 }).then(setProblem),
 	};
+	const layout = readLayout(panel);
 	return (
-		<main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-			<Topics progress={interview.progress} />
+		<main className={roomLayout({ layout })}>
+			<Topics progress={interview.progress} shown={topics} size={TOPIC_SIZES[layout]} />
 			<Stage title={title} clock={interview.clock} panel={panel} end={end} buttons={buttons} />
 			<MicrophoneHelp problem={problem} close={close} />
 			<RoomAudioRenderer />
 			<PublishedRecorder />
 		</main>
 	);
+}
+
+/**
+ * How the room is spaced, by what it holds: the screening's stage, roomy (16px around and between
+ * the topics and the stage); the technical interview's panes, compact (8px), so the code gets every
+ * pixel the chrome can give up.
+ */
+const roomLayout = cva("flex min-h-0 flex-1 flex-col", {
+	variants: { layout: { stage: "gap-4 p-4", panes: "gap-2 p-2" } },
+});
+
+/** What the room holds (roomLayout). */
+type Layout = NonNullable<VariantProps<typeof roomLayout>["layout"]>;
+
+/** The topics' size by what the room holds: full over the stage, small over the panes. */
+const TOPIC_SIZES: Record<Layout, TopicSize> = { stage: "md", panes: "sm" };
+
+/** What the room holds: the technical interview's panes when it has a panel, the stage otherwise. */
+function readLayout(panel: Panel | null): Layout {
+	if (panel === null) return "stage";
+	return "panes";
 }
 
 /** The palette's mic recording, of the mic the call publishes once it does. */

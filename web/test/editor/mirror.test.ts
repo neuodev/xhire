@@ -4,9 +4,13 @@ import { language } from "@codemirror/language";
 import { EditorState, type StateCommand } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildCodeExtensions, buildViewerExtensions } from "@/editor/mirror";
+import { languageMode, loadModes } from "@/editor/modes";
+
+/** Every language's colouring and Markdown files', fetched as the page fetches them (modes.ts). */
+beforeAll(() => loadModes([...CODE_LANGUAGES.map(languageMode), "markdown"]));
 
 /** `doc` in the language's editor, its caret at the end. */
 function editing(doc: string, language: CodeLanguage = "python"): EditorState {
@@ -62,10 +66,16 @@ describe("buildViewerExtensions", () => {
 
 	it("colours a file by its extension, and shows any other as plain text", () => {
 		const coloured = buildViewer("src/a.ts");
+		const prose = buildViewer("README.md");
 		const plain = buildViewer("Makefile");
 
 		expect(coloured.facet(language)).not.toBeNull();
+		expect(prose.facet(language)?.name).toBe("markdown");
 		expect(plain.facet(language)).toBeNull();
+	});
+
+	it("shows a file as plain text while its colouring is not fetched yet", () => {
+		expect(buildViewer("config.toml").facet(language)).toBeNull();
 	});
 });
 

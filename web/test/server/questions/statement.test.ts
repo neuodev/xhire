@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { candidateStatement, statementImage } from "@/server/questions/statement";
+import { candidateImages, candidateStatement, statementImage } from "@/server/questions/statement";
 
 const ID = "6f1c2a90-3b8e-4d2a-9c41-0e5f7a2b8c13";
 
@@ -19,6 +19,21 @@ describe("candidateStatement", () => {
 		const statement = "Return `nums` sorted. See [/r/jobs](/r/jobs).";
 
 		expect(candidateStatement(statement, ID)).toBe(statement);
+	});
+});
+
+describe("candidateImages", () => {
+	it("gives each image's link at the candidate's own route, once", () => {
+		const twice = `${STATEMENT}\n![a again](/r/questions/leetcode/merge-two-sorted-lists/1a2b.png)`;
+
+		expect(candidateImages(twice, ID)).toEqual([
+			`/c/applications/${ID}/question/1a2b.png`,
+			`/c/applications/${ID}/question/3c.svg`,
+		]);
+	});
+
+	it("gives none for a statement with no image", () => {
+		expect(candidateImages("Return `nums` sorted.", ID)).toEqual([]);
 	});
 });
 
