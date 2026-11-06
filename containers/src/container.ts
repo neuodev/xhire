@@ -43,7 +43,7 @@ export class EngineContainer extends Container<Env> {
 				CLERK_SECRET_KEY: this.env.CLERK_SECRET_KEY,
 				STREAM_URL: this.env.STREAM_URL,
 				STREAM_SECRET: this.env.STREAM_SECRET,
-				// What the engine reads the interviews' rooms from.
+				// What the engine reads the interviews' rooms and recordings from.
 				LIVEKIT_URL: this.env.LIVEKIT_URL,
 				LIVEKIT_API_KEY: this.env.LIVEKIT_API_KEY,
 				LIVEKIT_API_SECRET: this.env.LIVEKIT_API_SECRET,

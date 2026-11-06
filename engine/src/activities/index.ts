@@ -38,10 +38,12 @@ export {
 } from "@/activities/github";
 export {
 	askForPlan,
+	awaitRecordings,
 	collectPlan,
 	endInterview,
 	readPlanSources,
 	saveInterview,
+	saveVideo,
 	sendInterviewInvitation,
 	sendInterviewReminder,
 	storePlan,

@@ -1,6 +1,6 @@
 import { ParticipantInfo_Kind } from "@livekit/protocol";
 import { type InterviewId, once } from "@xhire/common";
-import { RoomServiceClient } from "livekit-server-sdk";
+import { EgressClient, RoomServiceClient } from "livekit-server-sdk";
 
 import { config } from "@/config";
 
@@ -21,6 +21,12 @@ const getRoomClient = once(() => {
 	return new RoomServiceClient(livekit.url, livekit.apiKey, livekit.apiSecret);
 });
 
+/** The Egress API's client, made at the first read and shared by every one after it. */
+const getEgressClient = once(() => {
+	const livekit = config.livekit();
+	return new EgressClient(livekit.url, livekit.apiKey, livekit.apiSecret);
+});
+
 /**
  * Whether anyone is on the interview's call. A room LiveKit no longer holds is an empty one, and one
  * holding only its recording is too. Throws when LiveKit cannot be read, for the activity's retries,
@@ -38,4 +44,10 @@ export async function isRoomOccupied(interviewId: InterviewId): Promise<boolean>
 	/** Who is in it, by kind. */
 	const participants = await getRoomClient().listParticipants(interviewId);
 	return participants.some((participant) => CALL_KINDS.includes(participant.kind));
+}
+
+/** How many of the interview's recordings have not ended: starting, running or uploading. */
+export async function countActiveRecordings(interviewId: InterviewId): Promise<number> {
+	const active = await getEgressClient().listEgress({ roomName: interviewId, active: true });
+	return active.length;
 }

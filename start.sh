@@ -235,6 +235,13 @@ fi
 if [[ -z "$(get_env engine/.env REDIS_URL)" ]]; then
 	set_env engine/.env REDIS_URL redis://localhost:6379
 fi
+# The engine reads the interviews' rooms and recordings from the compose LiveKit. Filled in for an
+# engine/.env made before it did (see .env.example).
+if [[ -z "$(get_env engine/.env LIVEKIT_URL)" ]]; then
+	set_env engine/.env LIVEKIT_URL ws://localhost:7880
+	set_env engine/.env LIVEKIT_API_KEY devkey
+	set_env engine/.env LIVEKIT_API_SECRET secret
+fi
 
 echo "Starting Docker services..."
 docker compose up -d

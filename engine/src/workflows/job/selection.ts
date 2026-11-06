@@ -121,6 +121,7 @@ const ATTENDANCE_BY_INTERVIEW_SUB: Record<
 	probing: "open",
 	started: "inside",
 	evaluating: "inside",
+	rendering: "inside",
 	cancelling: "no-show",
 	evaluated: "finished",
 	abandoned: "finished",

@@ -99,9 +99,10 @@ function rebuildOpenInterview({
  * An interview from its row and its stage's charge still pending, screening or technical. The row is
  * written before the evaluation and the charge, so a row over with the charge still pending is one
  * interrupted on its way out, or one Clef failed for good on, which is asked again here. With none, the
- * report says where it rests:
+ * report says where it rests, once its video is built, which one with none yet is first:
  *
  *   completed, pending                         → evaluating: asking Clef again
+ *   completed, none, no video, evaluated, covered → rendering, then evaluated
  *   completed, none, evaluated, covered        → evaluated
  *   completed, none, evaluated, candidate-left → abandoned
  *   completed, none, not evaluated             → completed
@@ -131,6 +132,9 @@ function rebuildFromRow({
 	if (pending !== null) return { status: "evaluating", since: now, ...ended };
 	const evaluated = stage === "screening" ? dbState.screeningEvaluated : dbState.technicalEvaluated;
 	const rest = determineInterviewRest({ evaluated, reason: interview.endReason });
+
+	/** A call with no video yet builds it before resting. */
+	if (interview.video === null) return { status: "rendering", rest, ...ended };
 	return { status: rest, ...ended };
 }
 

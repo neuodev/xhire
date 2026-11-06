@@ -1,8 +1,8 @@
 /**
  * The interview activities against D1 in memory and a local bucket, with Clerk's, Cloudflare's and
- * Anthropic's APIs stood in for at `fetch`: inviting and reminding the candidate, gathering what
- * the screening plan is written from, asking Sonnet for it, keeping it, and saving and ending the
- * interview.
+ * Anthropic's APIs stood in for at `fetch`, and LiveKit's Egress API at its SDK: inviting and reminding
+ * the candidate, gathering what the screening plan is written from, asking Sonnet for it, keeping it,
+ * saving and ending the interview, and waiting for its recordings and keeping its video.
  */
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
@@ -16,6 +16,7 @@ import {
 	newInterviewId,
 	newInterviewQuestionId,
 	newSectionId,
+	safe,
 	storage,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
@@ -27,10 +28,12 @@ import { z } from "zod";
 import { type Applicant, loadApplication } from "@/activities/application";
 import {
 	askForPlan,
+	awaitRecordings,
 	collectPlan,
 	endInterview,
 	readPlanSources,
 	saveInterview,
+	saveVideo,
 	sendInterviewInvitation,
 	sendInterviewReminder,
 	storePlan,
@@ -60,6 +63,20 @@ const REQUEST = PLAN.attempt(PLANNED, 1);
 
 /** Where the plan's second request is kept. */
 const REQUEST_AGAIN = PLAN.attempt(PLANNED, 2);
+
+/** What LiveKit answers: the recordings still running. */
+const listEgress = vi.hoisted(() => vi.fn());
+
+vi.mock("livekit-server-sdk", async (original) => ({
+	...(await original<typeof import("livekit-server-sdk")>()),
+	// The Egress API, with the one read the tests answer: a function, as the SDK's is called with new.
+	EgressClient: function EgressClient() {
+		return { listEgress };
+	},
+}));
+
+/** When the invitation runs out, in ms. */
+const EXPIRES_AT = 1;
 
 /** Cloudflare's endpoint for sending from the test account. */
 const SEND_URL = "https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send";
@@ -212,11 +229,15 @@ beforeAll(() => {
 	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	vi.stubEnv("APP_URL", "https://xhire.net");
+	vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
+	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
+	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 });
 
 /** A database of its own for each test. */
 beforeEach(() => {
 	memoryDb();
+	listEgress.mockReset();
 });
 
 /** Undoes each test's stand-ins for `fetch`. */
@@ -498,5 +519,45 @@ describe("saveInterview, endInterview, expireInterview", () => {
 			status: "completed",
 			endReason: "covered",
 		});
+	});
+});
+
+describe("awaitRecordings", () => {
+	it("returns once none of the room's recordings runs", async () => {
+		listEgress.mockResolvedValue([]);
+
+		await expect(awaitRecordings(INTERVIEW)).resolves.toBeUndefined();
+		expect(listEgress).toHaveBeenCalledWith({ roomName: INTERVIEW, active: true });
+	});
+
+	it("fails so it is tried again while one runs", async () => {
+		listEgress.mockResolvedValue([{ egressId: "EG_1" }]);
+
+		const awaited = await safe(awaitRecordings(INTERVIEW));
+
+		expect(awaited.error()).toMatchObject({ type: "RecordingsPending", nonRetryable: false });
+	});
+});
+
+describe("saveVideo", () => {
+	it("keeps the key of the interview's video, however often it is saved", async () => {
+		const applicationId = await application({ linkedin: null });
+		await models.interviews.invite({
+			id: INTERVIEW,
+			applicationId,
+			kind: "screening",
+			plan: storage.applications.interviews.screening.plan(applicationId),
+			invitedAt: 0,
+			expiresAt: EXPIRES_AT,
+			sections: [],
+		});
+		const video = storage.applications.interviews.video.final(
+			storage.applications.interviews.screening.calls.folder(applicationId),
+		);
+
+		await saveVideo({ id: INTERVIEW, video });
+		await saveVideo({ id: INTERVIEW, video });
+
+		expect(await models.interviews.get(INTERVIEW)).toMatchObject({ video });
 	});
 });

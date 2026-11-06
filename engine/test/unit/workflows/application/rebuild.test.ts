@@ -29,6 +29,9 @@ const DAY_MS = 86_400_000;
 /** An hour, in ms. */
 const HOUR_MS = 3_600_000;
 
+/** The key of an interview's final video, once built. */
+const VIDEO = "applications/0b6f/interviews/screening/final.mp4";
+
 /** An interview's row as invited at ASSIGNED_AT, nobody having started. */
 const INVITED = {
 	status: "invited",
@@ -166,7 +169,7 @@ describe("rebuildState", () => {
 		"evaluates a screening interview ended %s with its charge pending, whatever is on file",
 		(endReason) => {
 			const charges = [ANALYZED, makeCharge("screening", "pending")];
-			const screening = { status: "completed", id: interviewId, endReason } as const;
+			const screening = { status: "completed", id: interviewId, endReason, video: VIDEO } as const;
 			const interview = {
 				status: "evaluating",
 				id: interviewId,
@@ -195,11 +198,28 @@ describe("rebuildState", () => {
 		"rests a screening interview with Clef's answer %s, ended %s, its charge %s, at %s",
 		(screeningEvaluated, endReason, charge, status) => {
 			const charges = [ANALYZED, makeCharge("screening", charge)];
-			const screening = { status: "completed", id: interviewId, endReason } as const;
+			const screening = { status: "completed", id: interviewId, endReason, video: VIDEO } as const;
 
 			expect(rebuildStage({ charges, screening, screeningEvaluated })).toEqual({
 				name: "screening",
 				interview: { status, id: interviewId, reason: endReason },
+			});
+		},
+	);
+
+	it.each([
+		[true, "covered", "evaluated"],
+		[true, "candidate-left", "abandoned"],
+		[false, "covered", "completed"],
+	] as const)(
+		"renders a screening interview with no video first, Clef's answer %s, ended %s, to rest at %s",
+		(screeningEvaluated, endReason, rest) => {
+			const charges = [ANALYZED, makeCharge("screening", "settled")];
+			const screening = { status: "completed", id: interviewId, endReason, video: null } as const;
+
+			expect(rebuildStage({ charges, screening, screeningEvaluated })).toEqual({
+				name: "screening",
+				interview: { status: "rendering", id: interviewId, reason: endReason, rest },
 			});
 		},
 	);
@@ -209,6 +229,7 @@ describe("rebuildState", () => {
 			status: "completed",
 			id: interviewId,
 			endReason: "candidate-left",
+			video: VIDEO,
 		} as const;
 		const reason = "candidate-left";
 		const pending = [ANALYZED, makeCharge("technical", "pending")];
@@ -221,6 +242,16 @@ describe("rebuildState", () => {
 		expect(rebuildStage({ charges: settled, technical, technicalEvaluated: true })).toEqual({
 			name: "technical",
 			interview: { status: "abandoned", id: interviewId, reason },
+		});
+		expect(
+			rebuildStage({
+				charges: settled,
+				technical: { ...technical, video: null },
+				technicalEvaluated: true,
+			}),
+		).toEqual({
+			name: "technical",
+			interview: { status: "rendering", id: interviewId, reason, rest: "abandoned" },
 		});
 		// Settled with no report, as an older build left it: it rests where it did.
 		expect(rebuildStage({ charges: settled, technical })).toEqual({
@@ -290,7 +321,12 @@ describe("rebuildState", () => {
 	});
 
 	it("takes the latest stage D1 has any sign of, and only that one", () => {
-		const screening = { status: "completed", id: interviewId, endReason: "covered" } as const;
+		const screening = {
+			status: "completed",
+			id: interviewId,
+			endReason: "covered",
+			video: VIDEO,
+		} as const;
 
 		expect(rebuildStage({ charges: [ANALYZED], screening, submission: SUBMITTED })).toEqual({
 			name: "assessment",

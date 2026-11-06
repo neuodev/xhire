@@ -1,5 +1,5 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import { heartbeat } from "@temporalio/activity";
+import { ApplicationFailure, heartbeat } from "@temporalio/activity";
 import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
@@ -9,6 +9,7 @@ import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
+import { countActiveRecordings } from "@/clients/livekit";
 import { getObject, putObject } from "@/clients/r2";
 import {
 	type Feedback,
@@ -336,4 +337,27 @@ export async function endInterview(ended: {
 	endedAt: number;
 }): Promise<void> {
 	await models.interviews.end(ended);
+}
+
+/**
+ * Waits for every recording of the interview's call to end, each in its own file by then. Throws the
+ * retryable RecordingsPending while any runs: the activity's retry policy is the poll.
+ *
+ *   2 still uploading → RecordingsPending, tried again
+ *   none              → returns
+ */
+export async function awaitRecordings(id: InterviewId): Promise<void> {
+	const active = await countActiveRecordings(id);
+	if (active > 0)
+		throw ApplicationFailure.retryable(`${active} recordings of ${id} run`, "RecordingsPending");
+}
+
+/** Keeps the key of the interview's final video: the same, however often retried. */
+export async function saveVideo(saved: {
+	/** The interview. */
+	id: InterviewId;
+	/** Its final video's key in the bucket. */
+	video: string;
+}): Promise<void> {
+	await models.interviews.saveVideo(saved);
 }

@@ -56,12 +56,14 @@ import {
 	type ApplicationIdlePhase,
 	type ApplicationSignal,
 	applicationWorkflowId,
+	MEDIA_TASK_QUEUE,
 } from "@xhire/workflows";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
 import type { TechnicalJudgement } from "@/activities/interview/technical";
+import type * as video from "@/activities/video";
 import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
@@ -94,7 +96,7 @@ const WORKFLOWS = fileURLToPath(new URL("../../../../src/workflows/index.ts", im
 const TASK_QUEUE = "test";
 
 /** Every activity the engine has, by name: what `stub` stands in for. */
-type Activities = typeof real;
+type Activities = typeof real & typeof video;
 
 /**
  * An in-process Temporal test server with a skippable clock, and the workflows bundled once
@@ -316,6 +318,21 @@ function judged(answered: Answers, prompt: string, inputTokens: number): Judgeme
 	return { answers: answered, prompt, request };
 }
 
+/** How many segments the stubbed plan cuts a call's video into. */
+const SEGMENTS = 2;
+
+/** The activities that build a call's video of SEGMENTS segments, in order. */
+const VIDEO_CALLS = [
+	"awaitRecordings",
+	"planVideo",
+	"storeSlate",
+	"renderSegment",
+	"renderSegment",
+	"renderAudio",
+	"composeVideo",
+	"saveVideo",
+];
+
 /** What D1 holds of an application the candidate has only just applied with. */
 const NOTHING_DONE: ApplicationFullState = {
 	applicationId: newApplicationId(),
@@ -342,11 +359,14 @@ const ANALYZED: ApplicationFullState = {
 	charges: [{ id: newTransactionId(), stage: "analysis", status: "settled" }],
 };
 
-/** What D1 holds once the screening interview is over and Clef answered, its charge settled. */
+/** The key of an interview's final video, once built. */
+const VIDEO = "applications/0b6f/interviews/screening/final.mp4";
+
+/** What D1 holds once the screening interview is over, Clef answered and its video built, its charge settled. */
 const INTERVIEWED: ApplicationFullState = {
 	...ANALYZED,
 	charges: [...ANALYZED.charges, { id: newTransactionId(), stage: "screening", status: "settled" }],
-	screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+	screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: VIDEO },
 	screeningEvaluated: true,
 };
 
@@ -358,7 +378,7 @@ function buildEndedPending(endReason: InterviewEndReason): ApplicationFullState 
 	return {
 		...ANALYZED,
 		charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "pending" }],
-		screening: { status: "completed", id: INTERVIEW_ID, endReason },
+		screening: { status: "completed", id: INTERVIEW_ID, endReason, video: null },
 	};
 }
 
@@ -549,6 +569,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		dormant: Parameters<Activities["markInterviewDormant"]>[0][];
 		reminded: Parameters<Activities["sendInterviewReminder"]>[0][];
 		evaluations: InterviewEvaluation[];
+		videos: Parameters<Activities["saveVideo"]>[0][];
 	} = {
 		prompts: [],
 		plans: [],
@@ -558,6 +579,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		dormant: [],
 		reminded: [],
 		evaluations: [],
+		videos: [],
 	};
 	/** What D1 holds of each interview, as the activities below read and write it. */
 	const rows = new Map<string, InterviewWithProgress>();
@@ -718,6 +740,15 @@ function stub(overrides: Partial<Activities> = {}) {
 		judgeScreening: answerAboutCall,
 		saveInterviewEvaluation: async (evaluation) => {
 			interviews.evaluations.push(evaluation);
+		},
+		awaitRecordings: async () => {},
+		planVideo: async () => SEGMENTS,
+		storeSlate: async () => {},
+		renderSegment: async () => {},
+		renderAudio: async () => {},
+		composeVideo: async () => {},
+		saveVideo: async (saved) => {
+			interviews.videos.push(saved);
 		},
 		assignAssessment: async (assignment) => {
 			assessment.assigned.push(assignment);
@@ -889,13 +920,7 @@ async function run(
 	first: Signalled,
 	check: (handle: Awaited<ReturnType<typeof start>>) => Promise<void>,
 ) {
-	const worker = await Worker.create({
-		connection: env.nativeConnection,
-		taskQueue: TASK_QUEUE,
-		workflowBundle: { code: bundle },
-		activities,
-	});
-	await worker.runUntil(async () => {
+	await runWorkers(activities, async () => {
 		const handle = await start(first);
 		await check(handle);
 		const { status } = await handle.describe();
@@ -905,6 +930,22 @@ async function run(
 		await idle(handle);
 		await handle.terminate("the test is done");
 	});
+}
+
+/** Runs `check` with a worker on the workflows' queue and one on the media queue. */
+async function runWorkers(activities: object, check: () => Promise<void>): Promise<void> {
+	const worker = await Worker.create({
+		connection: env.nativeConnection,
+		taskQueue: TASK_QUEUE,
+		workflowBundle: { code: bundle },
+		activities,
+	});
+	const media = await Worker.create({
+		connection: env.nativeConnection,
+		taskQueue: MEDIA_TASK_QUEUE,
+		activities,
+	});
+	await worker.runUntil(() => media.runUntil(check));
 }
 
 /**
@@ -2241,13 +2282,7 @@ describe("a run handed a state at continue-as-new", () => {
 
 	/** Runs a worker with these activities until `check` is done, then ends the run. */
 	async function runHanded(state: unknown, activities: object, check: () => Promise<void>) {
-		const worker = await Worker.create({
-			connection: env.nativeConnection,
-			taskQueue: TASK_QUEUE,
-			workflowBundle: { code: bundle },
-			activities,
-		});
-		await worker.runUntil(async () => {
+		await runWorkers(activities, async () => {
 			const handle = await startHanded(state);
 			expect(await idle(handle)).toBe(true);
 			await check();
@@ -2342,7 +2377,7 @@ describe("a run handed a state at continue-as-new", () => {
 					...EVALUATED,
 					applicationId,
 					charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
-					technical: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+					technical: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: null },
 				};
 			},
 		});
@@ -2501,6 +2536,99 @@ describe("reporting where the application came to rest to the job", () => {
 		]);
 	});
 
+	it("builds the video once the charge is settled, and only then tells the job", async () => {
+		const { activities, calls, interviews, reports } = stub();
+		const dbState: ApplicationFullState = {
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "settled" }],
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: null },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual(VIDEO_CALLS);
+		expect(interviews.videos).toEqual([
+			{
+				id: INTERVIEW_ID,
+				video: expect.stringMatching(/interviews\/screening\/calls\/final\.mp4$/),
+			},
+		]);
+		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "screening", sub: "completed" }]);
+	});
+
+	it("builds the video from what is there when a recording never ends", async () => {
+		const { activities, calls } = stub({
+			awaitRecordings: async () => {
+				throw ApplicationFailure.nonRetryable("A recording runs", "RecordingsPending");
+			},
+		});
+		const dbState: ApplicationFullState = {
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "settled" }],
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: null },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual(VIDEO_CALLS);
+	});
+
+	it("tells the job again when a running run is signalled, as a restarted job asks", async () => {
+		const { activities, reports } = stub();
+
+		await runFrom(INTERVIEWED, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			await handle.signal("applied", {});
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(reports.map(({ phase }) => phase)).toEqual([
+			{ name: "screening", sub: "evaluated" },
+			{ name: "screening", sub: "evaluated" },
+		]);
+	});
+
+	it("builds nothing for a call with no segments, and moves on", async () => {
+		const { activities, calls, reports } = stub({ planVideo: async () => 0 });
+		const dbState: ApplicationFullState = {
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "settled" }],
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: null },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).toEqual(["awaitRecordings", "planVideo"]);
+		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "screening", sub: "completed" }]);
+	});
+
+	it("moves on with no video when it cannot be built", async () => {
+		const { activities, calls, interviews, reports } = stub({
+			composeVideo: async () => {
+				throw ApplicationFailure.nonRetryable("No audio", "VideoFileMissing");
+			},
+		});
+		const dbState: ApplicationFullState = {
+			...ANALYZED,
+			charges: [...ANALYZED.charges, { id: CHARGE_ID, stage: "screening", status: "settled" }],
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: null },
+		};
+
+		await runFrom(dbState, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).not.toContain("saveVideo");
+		expect(interviews.videos).toEqual([]);
+		expect(reports.map(({ phase }) => phase)).toEqual([{ name: "screening", sub: "completed" }]);
+	});
+
 	it("tells the job again after a restart, as it may never have heard", async () => {
 		const { activities, reports, calls } = stub();
 
@@ -2562,7 +2690,7 @@ describe("a run terminated, then started again", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(calls)).toEqual(EVALUATION_CALLS);
+		expect(sortSideBySide(calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "out-of-time" }]);
 		expect(charges.settled).toEqual([CHARGE_ID]);
 	});
@@ -2621,7 +2749,7 @@ describe("a run terminated, then started again", () => {
 		});
 
 		expect(stubbed.calls.at(0)).toBe("readInterview");
-		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual(EVALUATION_CALLS);
+		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 		expect(stubbed.interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.charges.cancelled).toEqual([]);
@@ -3282,7 +3410,12 @@ describe("the technical interview", () => {
 		const dbState: ApplicationFullState = {
 			...EVALUATED,
 			charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
-			technical: { status: "completed", id: INTERVIEW_ID, endReason: "candidate-left" },
+			technical: {
+				status: "completed",
+				id: INTERVIEW_ID,
+				endReason: "candidate-left",
+				video: null,
+			},
 		};
 
 		await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
@@ -3298,6 +3431,7 @@ describe("the technical interview", () => {
 			"recordUsage",
 			"saveScore",
 			"settleCharge",
+			...VIDEO_CALLS,
 		]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
@@ -3460,21 +3594,26 @@ const SCREENING_RESTS: [ApplicationIdlePhase["sub"], ApplicationFullState][] = [
 	[
 		"evaluated",
 		buildRested("settled", {
-			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time" },
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "out-of-time", video: VIDEO },
 			screeningEvaluated: true,
 		}),
 	],
 	[
 		"abandoned",
 		buildRested("settled", {
-			screening: { status: "completed", id: INTERVIEW_ID, endReason: "candidate-asked" },
+			screening: {
+				status: "completed",
+				id: INTERVIEW_ID,
+				endReason: "candidate-asked",
+				video: VIDEO,
+			},
 			screeningEvaluated: true,
 		}),
 	],
 	[
 		"completed",
 		buildRested("cancelled", {
-			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+			screening: { status: "completed", id: INTERVIEW_ID, endReason: "covered", video: VIDEO },
 			screeningEvaluated: false,
 		}),
 	],
@@ -3759,14 +3898,14 @@ describe("the screening interview's evaluation", () => {
 		},
 	);
 
-	it("settles last, after the report, the score and the cost", async () => {
+	it("settles last, after the report, the score and the cost, then builds the video", async () => {
 		const stubbed = stub();
 
 		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(stubbed.calls)).toEqual(EVALUATION_CALLS);
+		expect(sortSideBySide(stubbed.calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 	});
 
 	it("cancels last, after the report", async () => {
@@ -3786,6 +3925,7 @@ describe("the screening interview's evaluation", () => {
 			"readScreeningEvidence",
 			"saveInterviewEvaluation",
 			"cancelCharge",
+			...VIDEO_CALLS,
 		]);
 	});
 

@@ -33,6 +33,7 @@ const StoredInterviewSchema = z.discriminatedUnion("status", [
 		status: z.literal("completed"),
 		id: InterviewIdSchema,
 		endReason: z.enum(INTERVIEW_END_REASONS),
+		video: z.string().min(1).nullable(),
 	}),
 	z.object({ status: z.literal("dormant"), id: InterviewIdSchema }),
 ]);

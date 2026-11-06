@@ -74,6 +74,8 @@ export type StepPayloads = {
 	"interview-lapsed": Nothing;
 	/** The charge of an interview they never reached a question in is cancelled. */
 	"interview-closed": Nothing;
+	/** The interview's final video is built, or given up on. */
+	"interview-rendered": Nothing;
 	/** The state's deadline passed: a look at the interview, or a reminder, is due. */
 	"deadline-passed": Nothing;
 	/** The assessment is assigned: the candidate is reminded to start it from then. */
@@ -355,9 +357,11 @@ export const ON_SIGNAL: SignalTransitions = {
  *   started, covered  → evaluating, covered
  * Closing one they never reached a question in leaves it dormant:
  *   cancelling        → dormant
- * The evaluation says where it rests (determineInterviewRest in @xhire/db):
- *   evaluating, covered, rest evaluated → evaluated, covered
+ * The evaluation says where it rests (determineInterviewRest in @xhire/db), once its video is built:
+ *   evaluating, covered, rest evaluated → rendering, covered, rest evaluated
  *   invited, rest evaluated             → does not fit
+ * Its video comes after, as only a call that was held has one:
+ *   rendering, covered, rest evaluated  → evaluated, covered
  * A look found the interview not over, so the next is set; the one after, at once, if something said to
  * look while this one was under way:
  *   invited, not started, lookAt day 2  → invited, not due
@@ -438,7 +442,12 @@ export const ON_STEP: StepTransitions = {
 	"interview-evaluated": buildInterviewRow({
 		from: "evaluating",
 		change: ({ stage, interview, payload }) => {
-			stage.interview = { status: payload.rest, id: interview.id, reason: interview.reason };
+			stage.interview = {
+				status: "rendering",
+				id: interview.id,
+				reason: interview.reason,
+				rest: payload.rest,
+			};
 		},
 	}),
 	"interview-lapsed": buildLiveInterviewRow({
@@ -450,6 +459,12 @@ export const ON_STEP: StepTransitions = {
 		from: "cancelling",
 		change: ({ stage, interview }) => {
 			stage.interview = { status: "dormant", id: interview.id };
+		},
+	}),
+	"interview-rendered": buildInterviewRow({
+		from: "rendering",
+		change: ({ stage, interview }) => {
+			stage.interview = { status: interview.rest, id: interview.id, reason: interview.reason };
 		},
 	}),
 	"deadline-passed": applyFirstFit(
