@@ -10,7 +10,7 @@ import { type AssessmentId, AssessmentIdSchema, newAssessmentId, type OrgId } fr
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
-import { decodeCursor, type OrderKeys, orderedBy, pageOf, placedAfter } from "@/cursor";
+import { cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
 import { db, expr, hasWords, rowid, type Tables } from "@/db";
 import { Curated } from "@/models/assessments/curated";
 import { type Edit, editBatch } from "@/models/assessments/edits";
@@ -207,15 +207,19 @@ export class Assessments {
 			.where(hasWords(SEARCHED, query))
 			.$call((search) => {
 				if (from === null) return search;
-				return search.where(placedAfter(LIBRARY_KEYS, [from.curated, -from.createdAt, from.id]));
+				return search.where(filterAfter(LIBRARY_KEYS, [from.curated, -from.createdAt, from.id]));
 			})
-			.$call(orderedBy(LIBRARY_KEYS))
+			.$call(sortBy(LIBRARY_KEYS))
 			.limit(limit + 1)
 			.execute();
-		const page = pageOf({
+		const page = cutPage({
 			rows,
 			limit,
-			keysOf: ({ kind, createdAt, id }) => ({ curated: kind === "curated" ? 1 : 0, createdAt, id }),
+			readKeys: ({ kind, createdAt, id }) => ({
+				curated: kind === "curated" ? 1 : 0,
+				createdAt,
+				id,
+			}),
 		});
 		return { items: page.items.map(summaryOf), next: page.next };
 	}
@@ -258,15 +262,15 @@ export class Assessments {
 			.$call((query) => {
 				if (from === null) return query;
 				const { own, matches, fits, worth, createdAt, id } = from;
-				return query.where(placedAfter(keys, [-own, -matches, -fits, -worth, -createdAt, id]));
+				return query.where(filterAfter(keys, [-own, -matches, -fits, -worth, -createdAt, id]));
 			})
-			.$call(orderedBy(keys))
+			.$call(sortBy(keys))
 			.limit(limit + 1)
 			.execute();
-		const page = pageOf({
+		const page = cutPage({
 			rows,
 			limit,
-			keysOf: ({ own, matches, fits, worth, createdAt, id }) => ({
+			readKeys: ({ own, matches, fits, worth, createdAt, id }) => ({
 				own,
 				matches,
 				fits,
