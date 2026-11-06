@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
 import { requireCandidate } from "@/auth/candidate";
-import { SubmitForm } from "@/components/applications/assessment/submission";
+import { SubmitDialog } from "@/components/applications/assessment/submission";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import {
 	Document,
@@ -27,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The assessment of one of the candidate's applications, as its document: its title, its
- * instructions and the time it asks for, never what we grade; then the form to submit it. Its
- * first view is recorded (see open). Once submitted, it leads back to the application, where it
+ * instructions and the time it asks for, never what we grade. "Submit", at the navbar's end as a
+ * job's "Apply" is, opens the dialog that submits it. Its first view is recorded (see open). Once submitted, it leads back to the application, where it
  * is in review. Someone else's application, or one not invited to its assessment, is not found.
  */
 export default async function AssessmentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -56,14 +56,12 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 					},
 					{ label: t("application.stages.task.title") },
 				]}
-			/>
+			>
+				<SubmitDialog applicationId={application.id} title={assessment.title} />
+			</Navbar>
 			<Document properties={<Time minutes={assessment.durationMinutes} />}>
 				<DocumentTitle value={assessment.title} />
 				<Instructions instructions={assessment.instructions} />
-				<section className="flex flex-col gap-4">
-					<h2 className="text-section text-ink">{t("application.assessment.submission.title")}</h2>
-					<SubmitForm applicationId={application.id} />
-				</section>
 			</Document>
 		</>
 	);

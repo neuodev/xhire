@@ -1,13 +1,14 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-	type FormEvent,
 	type KeyboardEvent,
 	type ReactNode,
 	type RefObject,
+	type SubmitEvent,
 	useLayoutEffect,
 } from "react";
 
@@ -38,6 +39,7 @@ export function Modal({
 	onSubmit,
 	busy,
 	initialFocus,
+	size,
 }: {
 	open: boolean;
 	onOpenChange(open: boolean): void;
@@ -47,18 +49,18 @@ export function Modal({
 	/** Its actions, at the footer's end. */
 	footer: ReactNode;
 	/** Given, it is a form: what it holds and its actions, the footer's submit button sending it. */
-	onSubmit?(event: FormEvent<HTMLFormElement>): void;
+	onSubmit?(event: SubmitEvent<HTMLFormElement>): void;
 	/** While the form sends, which disables it (Form). */
 	busy?: boolean;
 	/** What it focuses as it opens (its title field); its first button otherwise. */
 	initialFocus?: RefObject<HTMLElement | null>;
-}) {
+} & VariantProps<typeof popup>) {
 	const t = useTranslations("modal");
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
-				<Dialog.Popup initialFocus={initialFocus} className={POPUP}>
+				<Dialog.Popup initialFocus={initialFocus} className={popup({ size })}>
 					<header className="flex items-center justify-between gap-3 ps-3 pe-2 pt-3">
 						<Crumbs crumbs={crumbs} />
 						<Dialog.Close
@@ -81,12 +83,19 @@ export function Modal({
 }
 
 /**
- * The dialog's surface as Linear's modal: 126px down the page, 750px wide with 21px corners, never
- * past the page's edges less 1rem each side. Its header's chips and its footer's buttons sit 12px
- * in from its edges, its text 18px in, as Linear's. What it holds scrolls past 60% of the page's
- * height.
+ * The dialog's surface as Linear's modal: 126px down the page, with 21px corners, never past the
+ * page's edges less 1rem each side. Its header's chips and its footer's buttons sit 12px in from
+ * its edges, its text 18px in, as Linear's. What it holds scrolls past 60% of the page's height.
+ * The size picks its width (DESIGN.md §7):
+ *   wide   — Linear's modal, 750px: a form of several parts (a CV and a salary).
+ *   narrow — Linear's confirm, 480px: a short form of a field or two (a repository's link).
  */
-const POPUP = `${dialogSurface} top-[126px] max-w-[750px] rounded-[21px]`;
+const popup = cva(`${dialogSurface} top-[126px] rounded-[21px]`, {
+	variants: {
+		size: { wide: "max-w-[750px]", narrow: "max-w-[480px]" },
+	},
+	defaultVariants: { size: "wide" },
+});
 
 /** What the dialog holds and its footer: a form when it sends one, else as they are. */
 function Content({
@@ -94,7 +103,7 @@ function Content({
 	busy,
 	children,
 }: {
-	onSubmit: ((event: FormEvent<HTMLFormElement>) => void) | undefined;
+	onSubmit: ((event: SubmitEvent<HTMLFormElement>) => void) | undefined;
 	busy: boolean;
 	children: ReactNode;
 }) {

@@ -5,7 +5,7 @@ import type { VaultEntry, VaultEnv, VaultKind, VaultWorkspace } from "@xhire/db/
 import { FileUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useMemo, useState } from "react";
+import { type SubmitEvent, useMemo, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Modal, ModalActions, ModalNote, ModalProperties } from "@/components/common/modal";
@@ -97,7 +97,7 @@ function ImportForm({
 	const place = t(`envs.${env}`);
 
 	/** Imports the paste once it is ready; a refusal or failure stays in the dialog. */
-	async function submit(event: FormEvent<HTMLFormElement>) {
+	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!ready(bulk)) return;
 		setBusy(true);

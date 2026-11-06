@@ -4,82 +4,140 @@ import { type ApplicationId, route, safe } from "@xhire/common";
 import { MAX_REPOSITORY_MB } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type SubmitEvent, useState } from "react";
+import { useRef, useState } from "react";
 
-import { SUBMITTED } from "@/components/applications/assessment/submitted";
+import {
+	SUBMISSION_ERRORS,
+	type SubmissionError,
+	SubmissionSchema,
+} from "@/components/applications/assessment/schema";
+import { SubmittedDialog } from "@/components/applications/assessment/submitted";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
-import { Form } from "@/components/common/form";
-import { Hint } from "@/components/common/hint";
 import { Input } from "@/components/common/input";
+import { Modal, ModalActions } from "@/components/common/modal";
+import { useForm } from "@/hooks/form";
 import { submitAssessment } from "@/server/assessments/submissions";
 import type { RepositoryProblem } from "@/server/repository";
 
-/** Each refusal's message, in errors, by why the repository was refused or that it failed. */
-const ERRORS = {
+/** Each refusal's error, by why the server refused the repository or that it failed. */
+const REFUSALS = {
 	invalid: "invalid",
 	"not-found": "notFound",
 	"too-large": "tooLarge",
 	limited: "limited",
 	failed: "failed",
-} as const satisfies Record<RepositoryProblem | "failed", string>;
+} as const satisfies Record<RepositoryProblem | "failed", SubmissionError>;
+
+/** The form as it opens: no repository typed yet. */
+const EMPTY = { repository: "" };
 
 /**
- * The repository the candidate submits for their assessment, then "Submit". It is checked as it
- * is submitted (see submitAssessment), showing why it was refused, or that it failed, to submit
- * again; once accepted, it leads back to the application, which says it is in review
- * (assessment/submitted.tsx).
+ * "Submit", at the navbar's end as a job's "Apply" is (applications/form.tsx), and the dialog it
+ * opens: the repository, what it must be under it, then "Submit" in its footer. It is checked
+ * here first (SubmissionSchema: typed, and a GitHub repository's address), so only a link that
+ * reads right reaches the server, which then asks GitHub (see submitAssessment); whichever refuses
+ * it, its error takes the note's place, and once shown it is checked again as it is retyped. What
+ * was typed stays while the dialog is closed and opened again. Once accepted, it gives way to the
+ * notice that the assessment is in review (assessment/submitted.tsx), over the assessment still,
+ * and closing that leads back to the application. The notice stays up while the application's
+ * page opens, so the assessment behind it, now submitted, never shows its Submit again.
+ *
+ *   Task queue › Submit                                   ×
+ *   GitHub repository
+ *   [https://github.com/galal/rate-limiter               ]
+ *   Public, up to 200 MB. It can't be changed once submitted.
+ *                                                   (Submit)
  */
-export function SubmitForm({ applicationId }: { applicationId: ApplicationId }) {
+export function SubmitDialog({
+	applicationId,
+	title,
+}: {
+	/** The application the assessment is of. */
+	applicationId: ApplicationId;
+	/** The assessment's title, the dialog's first crumb. */
+	title: string;
+}) {
 	const t = useTranslations("application.assessment.submission");
 	const router = useRouter();
-	const [repositoryUrl, setRepositoryUrl] = useState("");
-	const [problem, setProblem] = useState<RepositoryProblem | "failed" | null>(null);
-	const [submitting, setSubmitting] = useState(false);
+	const field = useRef<HTMLInputElement>(null);
+	const [open, setOpen] = useState(false);
+	/** Whether the repository was accepted, which swaps this dialog for the notice saying so. */
+	const [accepted, setAccepted] = useState(false);
 
-	/** Submits the repository, staying busy once accepted while the application's page opens. */
-	async function submit(event: SubmitEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setSubmitting(true);
-		const submitted = await safe(submitAssessment({ applicationId, repositoryUrl }));
-		const refused = submitted.errored() ? "failed" : submitted.unwrap();
-		if (refused === null)
-			return router.push(route("cApplication", { id: applicationId }, { query: SUBMITTED }));
-		setProblem(refused);
-		setSubmitting(false);
-	}
+	/**
+	 * The form, sending the repository once it reads right, as the schema reads it (an https
+	 * address); a refusal shows as its error, and an acceptance swaps the dialog for the notice.
+	 */
+	const form = useForm({
+		schema: SubmissionSchema,
+		defaults: EMPTY,
+		onSubmit: async (values) => {
+			const repositoryUrl = SubmissionSchema.parse(values).repository;
+			const submitted = await safe(submitAssessment({ applicationId, repositoryUrl }));
+			const refused = submitted.errored() ? "failed" : submitted.unwrap();
+			if (refused === null) {
+				setOpen(false);
+				setAccepted(true);
+				return;
+			}
+			form.fail({ repository: REFUSALS[refused] });
+		},
+	});
+	const error = useErrorMessage(form.errors.repository);
 
-	const error =
-		problem === null ? undefined : t(`errors.${ERRORS[problem]}`, { max: MAX_REPOSITORY_MB });
 	return (
-		<Form onSubmit={submit} noValidate busy={submitting} className="flex flex-col">
-			<Field id="repository" label={t("label")} hint={<Rules />} error={error}>
-				<div className="flex items-center gap-2">
+		<>
+			<Button track="open-submit-assessment" onClick={() => setOpen(true)}>
+				{t("submit")}
+			</Button>
+			<Modal
+				open={open}
+				onOpenChange={setOpen}
+				crumbs={[title, t("submit")]}
+				onSubmit={form.handleSubmit}
+				busy={form.submitting}
+				initialFocus={field}
+				size="narrow"
+				footer={
+					<ModalActions
+						label={t("submit")}
+						track="submit-assessment"
+						busy={form.submitting}
+						onCancel={() => setOpen(false)}
+					/>
+				}
+			>
+				<Field
+					id="repository"
+					label={t("label")}
+					note={t("hint", { max: MAX_REPOSITORY_MB })}
+					error={error}
+				>
 					<Input
+						ref={field}
 						id="repository"
 						type="url"
 						autoComplete="url"
-						value={repositoryUrl}
-						onChange={(event) => setRepositoryUrl(event.target.value)}
+						value={form.state.repository}
+						onChange={(event) => form.set("repository", event.target.value)}
 						placeholder={t("placeholder")}
-						aria-invalid={problem !== null}
-						className="flex-1"
+						aria-invalid={form.errors.repository !== undefined}
 					/>
-					<Button type="submit" track="submit-assessment" busy={submitting}>
-						{t("submit")}
-					</Button>
-				</div>
-			</Field>
-		</Form>
+				</Field>
+			</Modal>
+			<SubmittedDialog
+				open={accepted}
+				onClose={() => router.push(route("cApplication", { id: applicationId }))}
+			/>
+		</>
 	);
 }
 
-/** What a submission must be, on request: public, up to the size limit, and final. */
-function Rules() {
-	const t = useTranslations("application.assessment.submission");
-	return (
-		<Hint label={t("about")} track="about-assessment-submission">
-			{t("hint", { max: MAX_REPOSITORY_MB })}
-		</Hint>
-	);
+/** The message of the repository's error, its key one of SUBMISSION_ERRORS; none without one. */
+function useErrorMessage(key: string | undefined): string | undefined {
+	const t = useTranslations("application.assessment.submission.errors");
+	const error = SUBMISSION_ERRORS.find((known) => known === key);
+	if (error === undefined) return undefined;
+	return t(error, { max: MAX_REPOSITORY_MB });
 }

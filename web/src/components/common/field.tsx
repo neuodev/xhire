@@ -10,23 +10,39 @@ type Props = {
 	hideLabel?: boolean;
 	/** What the label leaves out, shown on request beside it (a `Hint`). */
 	hint?: ReactNode;
+	/** What the value must be, under the control, muted; its error takes its place while it has one. */
+	note?: string;
 	/** Why its value is wrong, under it; none while it is fine. */
 	error?: string;
 	/** The control, and anything about it (notices). */
 	children: ReactNode;
 };
 
-/** One form field: its label, its control, then anything about it (notices, its error). */
-export function Field({ id, label, hideLabel, hint, error, children }: Props) {
+/**
+ * One form field: its label, its control, then anything about it (notices), then its note, or
+ * its error in the note's place:
+ *
+ *   GitHub repository                    GitHub repository
+ *   [https://github.com/…     ]          [github.com/nope          ]
+ *   Public, up to 200 MB.                This isn't a GitHub repository link.
+ */
+export function Field({ id, label, hideLabel, hint, note, error, children }: Props) {
 	return (
 		<div className="flex min-w-0 flex-col gap-1.5">
 			<Label htmlFor={id} hidden={hideLabel === true} hint={hint}>
 				{label}
 			</Label>
 			{children}
-			<FieldError message={error} />
+			<Under note={note} error={error} />
 		</div>
 	);
+}
+
+/** What shows under the control: its error while it has one, its note otherwise, or nothing. */
+function Under({ note, error }: { note: string | undefined; error: string | undefined }) {
+	if (error !== undefined) return <FieldError message={error} />;
+	if (note === undefined) return null;
+	return <p className="text-body-sm text-mute">{note}</p>;
 }
 
 /** The field's label with its hint beside it, unless the control labels itself. */

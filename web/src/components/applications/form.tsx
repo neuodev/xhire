@@ -20,7 +20,7 @@
 import { type Cv, MAX_MONTHLY_SALARY } from "@xhire/db/schemas";
 import { FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 
 import { useAmount } from "@/components/applications/salary";
 import {
@@ -91,7 +91,7 @@ export function ApplyDialog({ code, title, cvs: initial }: Props) {
 	}
 
 	/** Sends the application, once a CV is picked and the salary reads as a range. */
-	async function submit(event: FormEvent<HTMLFormElement>) {
+	async function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (chosen === null) return;
 		const read = readSalary(salary);

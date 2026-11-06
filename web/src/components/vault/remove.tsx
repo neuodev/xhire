@@ -5,7 +5,7 @@ import type { VaultEntry } from "@xhire/db/schemas";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Modal, ModalActions, ModalNote } from "@/components/common/modal";
@@ -30,7 +30,7 @@ export function RemoveEntry({ entry }: { entry: VaultEntry }) {
 	const env = t(`envs.${entry.env}`);
 
 	/** Removes it, then reads the page again; a failure stays in the dialog. */
-	async function remove(event: FormEvent<HTMLFormElement>) {
+	async function remove(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);
 		const removed = await safe(removeEntry({ id: entry.id }));
