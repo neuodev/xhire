@@ -4,6 +4,7 @@ import {
 	ASSESSMENT_REVIEW_MINUTES,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
+	isReviewPending,
 	prompt,
 	render,
 	section,
@@ -386,7 +387,7 @@ export async function prepareBothHalves({
 	const room = ctx.room;
 	const reviewClock = buildClock({ minutes: ASSESSMENT_REVIEW_MINUTES, stopwatch });
 	const callClock = buildClock({ minutes: TECHNICAL_MINUTES, stopwatch });
-	const review: ReviewState = { over: !listQuestions(sections).some(isUnfinished) };
+	const review: ReviewState = { over: !isReviewPending(sections) };
 
 	/** Where the candidate looks in their repository, kept with the call's other files. */
 	const archive = buildCallArchive({

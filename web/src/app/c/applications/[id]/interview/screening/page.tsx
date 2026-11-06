@@ -62,7 +62,6 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 			back={back}
 			userAgent={(await headers()).get("user-agent")}
 			panel={null}
-			preparation={null}
 		/>
 	);
 }

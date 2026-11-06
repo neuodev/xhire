@@ -28,7 +28,7 @@ export function isAgentOpen(value: string | undefined): boolean {
 }
 
 /** A pane that resizes. */
-export type Pane = "sidebar" | "agent" | "question" | "call";
+export type Pane = "sidebar" | "agent" | "question" | "files" | "call";
 
 /** What a pane's size is kept and drawn by, and the sizes it may take, in pixels. */
 type PaneSize = {
@@ -52,8 +52,10 @@ type PaneSize = {
  * panel 448px (28rem), from 360 (a message still reads on a line) to 720 (half a 1440px screen,
  * so the page keeps the rest); the question 480px beside the candidate's code, from 320 (its
  * examples still read on a line) to 720 (half a 1440px screen, so the code keeps the rest); the
- * call 224px tall under the code, from 160 (its camera still 160 − 36 header − 24 padding = 100px
- * tall) to 480 (half a 960px screen, so the code keeps the rest).
+ * repository's files as the question's bounds, starting at the smallest, as a tree of names needs
+ * little room and the file beside it the most; the call 224px tall under the code, from 160 (its
+ * camera still 160 − 32 header − 24 padding = 104px tall) to 480 (half a 960px screen, so the
+ * code keeps the rest).
  */
 export const PANES: Record<Pane, PaneSize> = {
 	sidebar: {
@@ -80,6 +82,14 @@ export const PANES: Record<Pane, PaneSize> = {
 		max: 720,
 		initial: 480,
 	},
+	files: {
+		axis: "x",
+		cookie: "files-width",
+		variable: "--files-width",
+		min: 320,
+		max: 720,
+		initial: 320,
+	},
 	call: {
 		axis: "y",
 		cookie: "call-height",
@@ -103,10 +113,10 @@ export function clampSize(pane: Pane, size: number): number {
  * Every pane's size as the CSS variable it is drawn by, from the cookies `read` gives, for
  * <html>'s style.
  *   no cookies → { "--sidebar-width": "192px", "--agent-width": "448px",
- *                  "--question-width": "480px", "--call-height": "224px" }
+ *                  "--question-width": "480px", "--files-width": "320px", "--call-height": "224px" }
  */
 export function paneSizes(read: (cookie: string) => string | undefined): Record<string, string> {
-	const panes: Pane[] = ["sidebar", "agent", "question", "call"];
+	const panes: Pane[] = ["sidebar", "agent", "question", "files", "call"];
 	return Object.fromEntries(
 		panes.map((pane) => [PANES[pane].variable, `${toSize(pane, read(PANES[pane].cookie))}px`]),
 	);

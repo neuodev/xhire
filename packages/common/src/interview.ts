@@ -179,6 +179,20 @@ export function sectionStatus(questions: readonly { status: QuestionStatus }[]):
 }
 
 /**
+ * Whether the technical interview's assessment review is still to hold: its plan has a question
+ * not done or skipped. The agent holds it then (agents/src/tasks/technical.ts), and the candidate's
+ * page shows the repository for it; otherwise both go to the coding question.
+ *   [[done, pending]]     → true
+ *   [[done], [skipped]]   → false (the review is over)
+ *   []                    → false (no plan: development's rewind invites without one)
+ */
+export function isReviewPending(
+	sections: readonly { questions: readonly { status: QuestionStatus }[] }[],
+): boolean {
+	return sections.some(({ questions }) => sectionStatus(questions) !== "done");
+}
+
+/**
  * How far the interview is, as the candidate sees it: each section's name and where it stands,
  * never its questions.
  */

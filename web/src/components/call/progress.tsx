@@ -9,7 +9,7 @@ import {
 	InterviewUpdateSchema,
 	type SectionStatus,
 } from "@xhire/common";
-import { cx } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -84,45 +84,66 @@ function apply({
  * questions. Nothing for a call with no progress, or a topic with no name for the candidate.
  *
  *   ✓ Your career so far   ● Technical skills   ○ AI at work   ○ How you like to work   …
+ *
+ * `size` is md over the screening's stage, and sm over the technical interview's panes, which
+ * want every pixel for code: 24px chips of 12px text instead of 30px ones of 13px. Nothing once
+ * they are not `shown`: the technical interview's coding question, after its assessment review,
+ * whose topics they are.
  */
-export function Topics({ progress }: { progress: InterviewProgress | null }) {
+export function Topics({
+	progress,
+	shown,
+	size,
+}: {
+	progress: InterviewProgress | null;
+	shown: boolean;
+	size: TopicSize;
+}) {
 	const t = useTranslations("interviews");
-	if (progress === null) return null;
+	if (progress === null || !shown) return null;
 	return (
 		<nav aria-label={t("topicsLabel")} className="flex justify-center">
 			<ol className="flex flex-wrap items-center justify-center gap-2">
 				{progress.sections.map((topic) => (
-					<TopicItem key={topic.name} topic={topic} />
+					<TopicItem key={topic.name} topic={topic} size={size} />
 				))}
 			</ol>
 		</nav>
 	);
 }
 
-/** Each topic's look, by where it stands: done and current in ink, what is to come muted. */
-const TOPIC_STYLES: Record<SectionStatus, string> = {
-	done: "border-hairline text-body",
-	"in-progress": "border-ink text-ink",
-	pending: "border-hairline text-mute",
-};
+/** How large the topics are drawn (Topics). */
+export type TopicSize = "sm" | "md";
+
+/**
+ * A topic's pill: by its size, and by where it stands, done and current in ink, what is to come
+ * muted.
+ */
+const topicPill = cva("flex items-center rounded-pill border bg-canvas-elevated", {
+	variants: {
+		size: {
+			sm: "h-6 gap-1.5 px-2.5 text-meta",
+			md: "gap-2 px-3 py-1 text-label-sm",
+		},
+		status: {
+			done: "border-hairline text-body",
+			"in-progress": "border-ink text-ink",
+			pending: "border-hairline text-mute",
+		},
+	},
+});
 
 /**
  * A topic: its marker and its name. Where it stands is shown, not said: the marker and the
  * pill's look; the current one is also `aria-current`, which screen readers announce.
  */
-function TopicItem({ topic }: { topic: Topic }) {
+function TopicItem({ topic, size }: { topic: Topic; size: TopicSize }) {
 	const t = useTranslations("interviews");
 	const key = `topics.${topic.name}`;
 	const current = topic.status === "in-progress" ? "step" : undefined;
 	if (!t.has(key)) return null;
 	return (
-		<li
-			aria-current={current}
-			className={cx(
-				"flex items-center gap-2 rounded-pill border bg-canvas-elevated px-3 py-1 text-label-sm",
-				TOPIC_STYLES[topic.status],
-			)}
-		>
+		<li aria-current={current} className={topicPill({ size, status: topic.status })}>
 			<Marker status={topic.status} />
 			<span>{t(key)}</span>
 		</li>

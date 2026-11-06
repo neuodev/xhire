@@ -39,6 +39,7 @@ describe("toSize", () => {
 		expect(toSize("sidebar", "wide")).toBe(192);
 		expect(toSize("agent", undefined)).toBe(448);
 		expect(toSize("call", undefined)).toBe(224);
+		expect(toSize("files", undefined)).toBe(320);
 	});
 });
 
@@ -50,6 +51,7 @@ describe("paneSizes", () => {
 			"--sidebar-width": "280px",
 			"--agent-width": "448px",
 			"--question-width": "480px",
+			"--files-width": "320px",
 			"--call-height": "300px",
 		});
 	});
