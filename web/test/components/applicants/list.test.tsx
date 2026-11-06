@@ -136,6 +136,7 @@ describe("ApplicantList", () => {
 		expect(listOf(rows)).not.toContain("Technical interview");
 		expect(listOf(rows, { empty: true })).toContain("Technical interview");
 		expect(listOf(rows, { empty: true })).toContain("No one has reached this stage yet.");
+		expect(listOf(rows, { empty: true })).toContain("drawings/technical.svg");
 		expect(listOf(rows, { empty: true }, { statuses: ["todo"] })).not.toContain(
 			"Technical interview",
 		);
@@ -152,7 +153,7 @@ describe("ApplicantList", () => {
 		expect(listOf(rows)).not.toContain("Remove filter");
 	});
 
-	it("says no one matches the filters", () => {
+	it("says no one matches the filters, with a picture and the button clearing them", () => {
 		const html = renderInEnglish(
 			<ApplicantList
 				jobId={JOB_ID}
@@ -165,7 +166,10 @@ describe("ApplicantList", () => {
 			/>,
 		);
 
-		expect(html).toContain("No applicants match these filters.");
+		expect(html).toContain("No applicants match these filters</h1>");
+		expect(html).toContain('data-track="clear-applicant-filters"');
+		expect(html).toContain("Clear filters");
+		expect(html).toContain("drawings/unmatched.svg");
 	});
 
 	it("lists them all in one list, ungrouped", () => {
@@ -248,8 +252,22 @@ describe("ApplicantList", () => {
 		expect(none).not.toContain("Applied");
 	});
 
-	it("says none applied yet with no rows", () => {
+	it("says none applied yet with no rows, drawing the job's link, or a padlock once it closed", () => {
+		const open = renderInEnglish(
+			<ApplicantList
+				jobId={JOB_ID}
+				count={0}
+				places={[]}
+				filters={NO_APPLICANT_FILTERS}
+				initial={viewOf([])}
+				display={DISPLAY}
+				link="https://xhire.net/jobs/backend"
+			/>,
+		);
+
 		expect(listOf([])).toContain("No applicants yet");
+		expect(listOf([])).toContain("drawings/closed.svg");
+		expect(open).toContain("drawings/open.svg");
 	});
 });
 
