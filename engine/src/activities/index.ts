@@ -80,6 +80,13 @@ export {
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
 export { saveScore } from "@/activities/scoring";
+export {
+	askForSummary,
+	collectSummary,
+	readSummarySources,
+	saveSummary,
+	storeSummaryPrompt,
+} from "@/activities/summary";
 export { recordUsage } from "@/activities/usage";
 
 /**

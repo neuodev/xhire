@@ -120,13 +120,13 @@ const EMAIL: ActivityOptions = {
 };
 
 /**
- * Asking Sonnet for the interview's plan: in development it answers in the same call, streamed, in
- * two to six minutes; in production the request only goes into a batch, in seconds. Each event
- * streamed is a heartbeat, so an answer as slow as 15 minutes finishes, and one that stalls stops
- * within the minute instead of holding the attempt. A rate limit or an overloaded API passes, so a
- * few more tries, well spaced.
+ * Asking Sonnet to write an interview's plan or a stage's summary: in development it answers in the
+ * same call, streamed, in two to six minutes; in production the request only goes into a batch, in
+ * seconds. Each event streamed is a heartbeat, so an answer as slow as 15 minutes finishes, and one
+ * that stalls stops within the minute instead of holding the attempt. A rate limit or an overloaded
+ * API passes, so a few more tries, well spaced.
  */
-const PLANNING: ActivityOptions = {
+const WRITING: ActivityOptions = {
 	startToCloseTimeout: "15 minutes",
 	heartbeatTimeout: "1 minute",
 	retry: {
@@ -210,6 +210,8 @@ export const {
 	storePlan,
 	storeTechnicalPlanPrompt,
 	storeTechnicalPlan,
+	storeSummaryPrompt,
+	saveSummary,
 	keepLinkedin,
 	assignAssessment,
 	markAssessmentDormant,
@@ -224,11 +226,13 @@ export const { sendAssessmentEmail, sendInterviewInvitation, sendInterviewRemind
 export const { archiveRepository, readSubmission, archiveHead, readTechnicalPlanSources } =
 	proxyActivities<typeof activities>(ARCHIVING);
 
-/** Asking Sonnet for an interview's plan. */
-export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activities>(PLANNING);
+/** Asking Sonnet for an interview's plan or a stage's summary. */
+export const { askForPlan, askForTechnicalPlan, askForSummary } =
+	proxyActivities<typeof activities>(WRITING);
 
-/** Collecting a batched plan: the retries are the poll. */
-export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
+/** Collecting a batched plan or summary: the retries are the poll. */
+export const { collectPlan, collectTechnicalPlan, collectSummary } =
+	proxyActivities<typeof activities>(BATCH);
 
 /** Holding a stage's price, waiting for as long as the credit or the budget falls short. */
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
@@ -237,8 +241,8 @@ export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 export const { readGithubProfile, readGithubRepository, archiveIssues } =
 	proxyActivities<typeof activities>(GITHUB);
 
-/** Reading the CV, what a plan is written from, and what an interview left to evaluate. */
-export const { readCv, readPlanSources, readScreeningEvidence } =
+/** Reading the CV, what a plan or a summary is written from, and what an interview left to evaluate. */
+export const { readCv, readPlanSources, readSummarySources, readScreeningEvidence } =
 	proxyActivities<typeof activities>(READING);
 
 /** Running a scraper on Apify. */

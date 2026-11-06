@@ -933,6 +933,7 @@
 			"pullRequestsRequest": "تحليل GitHub: قراءة ال pull requests",
 			"repositoryRequest": "تحليل GitHub: قراءة {repo}",
 			"plan": "الخطة",
+			"summaryRequest": "ملخص {subject, select, linkedin {LinkedIn} cv {ال CV} github {GitHub} screening {المقابلة المبدئية} other {المقابلة التقنية}}: طلب ال model",
 			"calls": "المكالمات: transcripts وتسجيلات",
 			"evaluationRequest": "التقييم: طلب ال model",
 			"archive": "أرشيف {file}",

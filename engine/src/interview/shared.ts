@@ -1,5 +1,4 @@
 import {
-	type FailedCheck,
 	type InterviewQuestionId,
 	type Model,
 	prompt,
@@ -9,6 +8,7 @@ import {
 } from "@xhire/common";
 
 import type { Usage } from "@/analysis/analyzed";
+import { formatBrokenRule } from "@/shared/attempts";
 
 /**
  * What both interviews' plans share (screening/plan.ts, technical/plan.ts): the model that writes
@@ -32,11 +32,6 @@ export type CallIds = {
 	/** A new question's id. */
 	question: () => InterviewQuestionId;
 };
-
-/** A broken rule, as a bullet: "- grounded: The AI question is generic." */
-function formatBrokenRule({ key, rationale }: FailedCheck): string {
-	return `- ${key}: ${rationale}`;
-}
 
 /**
  * The message that asks Sonnet again, after its last plan: the rules that plan broke, and why. Its

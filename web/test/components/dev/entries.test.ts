@@ -22,6 +22,7 @@ const CASES: [name: string, key: string, values: EntryLabel["values"]][] = [
 	["github/pull-requests", "pullRequestsRequest", {}],
 	["github/repositories/distributed-lock", "repositoryRequest", { repo: "distributed-lock" }],
 	["interviews/075f537d-b0aa-4061-ad89-af2cabdcaa26/plan", "plan", {}],
+	["summaries/cv", "summaryRequest", { subject: "cv" }],
 	["calls/technical", "calls", {}],
 	["assessment", "evaluationRequest", {}],
 	["assessment/repo.bundle", "archive", { file: "repo.bundle" }],

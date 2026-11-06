@@ -130,7 +130,7 @@ export async function readCvText(key: string): Promise<string | null> {
  * A text kept in the bucket; null for no key (a source not analyzed, or analyzed with nothing
  * to read), or a key the bucket does not hold.
  */
-async function readText(key: string | null | undefined): Promise<string | null> {
+export async function readText(key: string | null | undefined): Promise<string | null> {
 	if (key === null || key === undefined) return null;
 	const bytes = await getObject(key);
 	if (bytes === null) return null;

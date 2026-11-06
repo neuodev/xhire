@@ -21,6 +21,7 @@ import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
 import { Scores } from "@/models/scores";
+import { Summaries } from "@/models/summaries";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
 
@@ -35,6 +36,7 @@ const linkedin = new Linkedin();
 const scores = new Scores();
 const analyses = new Analyses();
 const submissions = new Submissions();
+const summaries = new Summaries();
 const transactions = new Transactions();
 const usage = new Usage();
 
@@ -51,7 +53,7 @@ async function granted({ orgId }: Applied): Promise<void> {
 
 /**
  * What the application workflow writes for an application up to the end of the interview: what
- * analysis scraped and found, its charges (analysis settled, the interview's pending), what its
+ * analysis scraped and found, the CV's summary, its charges (analysis settled, the interview's pending), what its
  * request cost, and the interview it invited the candidate to, with one question.
  */
 async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<void> {
@@ -79,6 +81,13 @@ async function interviewed({ orgId, jobId, applicationId }: Applied): Promise<vo
 		version: 1,
 		createdAt: 1,
 		report: { skipped: null, answers: {}, prompt: null },
+	});
+	await summaries.save({
+		applicationId,
+		subject: "cv",
+		version: 1,
+		text: "Five years building payment services in Go.",
+		createdAt: 1,
 	});
 	const analysis = await transactions.hold({
 		id: newTransactionId(),
@@ -300,6 +309,7 @@ async function rowsOf(applicationId: ApplicationId) {
 		table:
 			| "linkedinProfiles"
 			| "analyses"
+			| "summaries"
 			| "interviews"
 			| "assessmentSubmissions"
 			| "assessmentEvaluations"
@@ -323,6 +333,7 @@ async function rowsOf(applicationId: ApplicationId) {
 	return {
 		linkedin: await count("linkedinProfiles"),
 		analyses: await count("analyses"),
+		summaries: await count("summaries"),
 		interviews: await count("interviews"),
 		questions: questions.length,
 		submissions: await count("assessmentSubmissions"),
@@ -413,6 +424,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 0,
 			analyses: 0,
+			summaries: 0,
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
@@ -444,6 +456,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		expect(before).toEqual({
 			linkedin: 1,
 			analyses: 1,
+			summaries: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 1,
@@ -545,6 +558,7 @@ describe("Dev.rewindPreScreeningPlan", () => {
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
 			analyses: 1,
+			summaries: 1,
 			interviews: 0,
 			questions: 0,
 			submissions: 0,
@@ -695,6 +709,7 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
 			analyses: 1,
+			summaries: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 0,
@@ -1084,6 +1099,7 @@ describe("Dev.rewindToAssessment", () => {
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
 			analyses: 1,
+			summaries: 1,
 			interviews: 1,
 			questions: 1,
 			submissions: 0,
