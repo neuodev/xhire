@@ -14,10 +14,11 @@ import {
 	UserIdSchema,
 } from "@xhire/common";
 import { type ExpressionBuilder, sql } from "kysely";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/sqlite";
 import { z } from "zod";
 
 import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
-import { db, type Tables } from "@/db";
+import { db, rowid, type Tables } from "@/db";
 import { countOf, takesApplications } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
@@ -43,18 +44,30 @@ import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
 import { applicantProgress, type ListedApplicant, ProgressColumnsSchema } from "@/schemas/progress";
 
+/** An expression on `applications`, in the query using it. */
+type OnApplication = ExpressionBuilder<Tables, "applications">;
+
 /**
- * The application's interview of this kind, as JSON, for getFullState and an applicant's progress;
- * null before an invitation. StoredInterviewSchema drops `expiresAt`, keeping it out of the run.
+ * The application's interview of this kind, as a JSON object, for getFullState and an
+ * applicant's progress; null before an invitation. StoredInterviewSchema drops `expiresAt`,
+ * keeping it out of the run.
  */
-function selectStoredInterview(kind: InterviewKind) {
-	return sql<string | null>`(
-		select json_object(
-			'id', id, 'status', status, 'invitedAt', invited_at, 'expiresAt', expires_at,
-			'startedAt', started_at, 'leftAt', left_at, 'endReason', end_reason
-		)
-		from interviews where application_id = applications.id and kind = ${kind}
-	)`;
+function selectStoredInterview(eb: OnApplication, kind: InterviewKind) {
+	return jsonObjectFrom(
+		eb
+			.selectFrom("interviews")
+			.select([
+				"interviews.id",
+				"interviews.status",
+				"interviews.invitedAt",
+				"interviews.expiresAt",
+				"interviews.startedAt",
+				"interviews.leftAt",
+				"interviews.endReason",
+			])
+			.whereRef("interviews.applicationId", "=", "applications.id")
+			.where("interviews.kind", "=", kind),
+	);
 }
 
 /**
@@ -89,40 +102,61 @@ function selectSubmission() {
 
 /**
  * What a workflow rebuilds an application's Temporal state from, as columns of a query on
- * `applications`, shared by Applications.getFullState and Jobs.getFullState.
+ * `applications`, shared by Applications.getFullState and Jobs.getFullState: its charges in the
+ * order they were held, its interviews and assessment submission as JSON, whether its assessment
+ * and its screening interview were evaluated (a skipped report not counting), and whether it was
+ * flagged at the analysis.
  */
-export function selectFullStateColumns() {
+export function selectFullStateColumns(eb: OnApplication) {
 	return [
-		sql<string>`(
-			select json_group_array(json_object('id', id, 'status', status, 'stage', stage))
-			from (
-				select id, status, stage from transactions
-				where application_id = applications.id and kind = 'charge'
-				order by created_at, rowid
-			)
-		)`.as("charges"),
-		selectStoredInterview("screening").as("screening"),
-		selectStoredInterview("technical").as("technical"),
+		jsonArrayFrom(
+			eb
+				.selectFrom("transactions")
+				.select(["transactions.id", "transactions.status", "transactions.stage"])
+				.whereRef("transactions.applicationId", "=", "applications.id")
+				.where("transactions.kind", "=", "charge")
+				.orderBy("transactions.createdAt")
+				.orderBy(rowid),
+		).as("charges"),
+		selectStoredInterview(eb, "screening").as("screening"),
+		selectStoredInterview(eb, "technical").as("technical"),
 		selectSubmission().as("submission"),
-		sql<number>`exists(
-			select 1 from assessment_evaluations where application_id = applications.id
-		)`.as("assessmentEvaluated"),
-		sql<number>`exists(
-			select 1 from interview_evaluations
-			join interviews on interviews.id = interview_evaluations.interview_id
-			where interviews.application_id = applications.id
-				and interviews.kind = 'screening'
-				and json_extract(interview_evaluations.report, '$.skipped') is null
-		)`.as("screeningEvaluated"),
-		sql<number>`exists(
-			select 1 from stage_scores
-			where application_id = applications.id and stage = 'analysis' and json_array_length(flags) > 0
-		)`.as("flagged"),
+		eb
+			.exists(
+				eb
+					.selectFrom("assessmentEvaluations")
+					.select("assessmentEvaluations.applicationId")
+					.whereRef("assessmentEvaluations.applicationId", "=", "applications.id"),
+			)
+			.as("assessmentEvaluated"),
+		eb
+			.exists(
+				eb
+					.selectFrom("interviewEvaluations")
+					.innerJoin("interviews", "interviews.id", "interviewEvaluations.interviewId")
+					.select("interviews.id")
+					.whereRef("interviews.applicationId", "=", "applications.id")
+					.where("interviews.kind", "=", "screening")
+					.where(
+						(evaluation) =>
+							evaluation.fn("json_extract", ["interviewEvaluations.report", sql.lit("$.skipped")]),
+						"is",
+						null,
+					),
+			)
+			.as("screeningEvaluated"),
+		eb
+			.exists(
+				eb
+					.selectFrom("stageScores")
+					.select("stageScores.applicationId")
+					.whereRef("stageScores.applicationId", "=", "applications.id")
+					.where("stageScores.stage", "=", "analysis")
+					.where((score) => score(score.fn("json_array_length", ["stageScores.flags"]), ">", 0)),
+			)
+			.as("flagged"),
 	] as const;
 }
-
-/** An expression on `applications`, in the query using it. */
-type OnApplication = ExpressionBuilder<Tables, "applications">;
 
 /** The application's charges for the stage, of any status. */
 function chargesFor(eb: OnApplication, stage: Stage) {
@@ -417,7 +451,7 @@ export class Applications {
 		/** Where the page starts: after the place the cursor keeps; at the first without one. */
 		const from = after === null ? null : cursorFor(sort, after);
 		const rows = await selectForJob(scope)
-			.select((eb) => [...selectFullStateColumns(), stageOf(eb).as("stage")])
+			.select((eb) => [...selectFullStateColumns(eb), stageOf(eb).as("stage")])
 			.$call((query) => {
 				if (stage === undefined) return query;
 				return query.where((eb) => eb(stageOf(eb), "=", stage));
@@ -564,7 +598,7 @@ export class Applications {
 	async getFullState(id: ApplicationId): Promise<ApplicationFullState | null> {
 		const row = await db
 			.selectFrom("applications")
-			.select(["id as applicationId", "jobId", ...selectFullStateColumns()])
+			.select((eb) => ["id as applicationId", "jobId", ...selectFullStateColumns(eb)])
 			.where("id", "=", ApplicationIdSchema.parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : ApplicationFullStateSchema.parse(row);

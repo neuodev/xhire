@@ -277,10 +277,10 @@ export class Jobs {
 		const rows = await db
 			.selectFrom("jobs")
 			.leftJoin("applications", "applications.jobId", "jobs.id")
-			.select([
+			.select((eb) => [
 				"applications.id as applicationId",
 				"applications.jobId",
-				...selectFullStateColumns(),
+				...selectFullStateColumns(eb),
 			])
 			.where("jobs.id", "=", JobIdSchema.parse(id))
 			.execute();
