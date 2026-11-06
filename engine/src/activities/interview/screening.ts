@@ -57,12 +57,13 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 		);
 
 	const sessions = await models.interviews.readSessions(interview.id);
-	const [sections, notes, calls, cv, analyzed] = await Promise.all([
+	const [sections, notes, calls, cv, analyzed, talkedMs] = await Promise.all([
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
 		readCalls(applicationId, sessions),
 		readCvText(applicant.cv),
 		readAnalyzed(applicationId),
+		models.interviews.readTalkedMs(interview.id),
 	]);
 	const kept = calls.filter((lines) => lines !== null);
 	return {
@@ -75,8 +76,11 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 			notes: notes.map((note) => note.text),
 			calls: kept,
 			lost: calls.length - kept.length,
-			/** Talked 6 minutes, then 3: 360,000 + 180,000 = 540,000. */
-			talkedMs: sessions.reduce((sum, session) => sum + session.seenAt - session.openedAt, 0),
+			/**
+			 * From the first question on, as the agent's clock counts it: a call of 9 minutes whose first
+			 * question came 3 minutes in, then one of 3 → 6 + 3 = 9 minutes, 540,000.
+			 */
+			talkedMs,
 		},
 	};
 }

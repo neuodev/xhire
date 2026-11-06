@@ -67,6 +67,20 @@ const MINUTE_MS = 60_000;
 const TIME_LIMIT_MS = sql<number>`case kind when 'screening' then ${INTERVIEW_MINUTES.screening * MINUTE_MS} when 'technical' then ${INTERVIEW_MINUTES.technical * MINUTE_MS} end`;
 
 /**
+ * The time an interview has used, in ms, as SQL reads it for the row: what its sessions talked from
+ * its first question on (started_at), summed. A session's time before the first question (the agent
+ * greeting, the candidate getting ready, a voice that failed to speak) is the interview's, not the
+ * candidate's, so none of it counts; nothing counts before the interview starts. The agent's clock,
+ * the engine's out-of-time and the join guard all read this, so they agree:
+ *
+ *   started 10:03, one session 10:00 → 10:12                → 10:12 − 10:03 = 9 minutes
+ *   started 10:03, sessions 10:00 → 10:05 and 10:20 → 10:27 → 2 + 7 = 9 minutes
+ *   started 10:03, a session 10:00 → 10:02 then 10:03 on    → the first counts 0, never less
+ *   not started, a session 10:00 → 10:04                   → 0
+ */
+const TALKED_MS = sql<number>`(select coalesce(sum(max(seen_at - max(opened_at, interviews.started_at), 0)), 0) from interview_sessions where interview_id = interviews.id and interviews.started_at is not null)`;
+
+/**
  * The statuses a question may be finished from: done only once it was asked (InterviewQuestionSchema
  * wants a startedAt for it), skipped whether it was asked or not.
  */
@@ -264,13 +278,14 @@ export class Interviews {
 	 * the engine closing the interview: either this finds it closed and says so, or the engine finds
 	 * expiresAt moved. It holds the invitation open for the call (CALL_HOLD_MS), and clears leftAt, as
 	 * they are back. Whether it joined; false once it is over, past its expiresAt, or its time is used up
-	 * across its sessions, which the engine ends at its next look:
+	 * across its sessions (TALKED_MS, from its first question on), which the engine ends at its next look:
 	 *
-	 *   first connect at 10:00, ends in 5 days  → joinedAt 10:00, expiresAt unchanged, true
-	 *   again at 11:00, ends at 11:30           → rejoinedAt 11:00, expiresAt 13:00, true
-	 *   completed, or past expiresAt            → unchanged, false
-	 *   screening, talked 6 minutes, then 3     → 9 of 15 used, true
-	 *   screening, talked 15 minutes in all     → unchanged, false
+	 *   first connect at 10:00, ends in 5 days        → joinedAt 10:00, expiresAt unchanged, true
+	 *   again at 11:00, ends at 11:30                 → rejoinedAt 11:00, expiresAt 13:00, true
+	 *   completed, or past expiresAt                  → unchanged, false
+	 *   screening, talked 6 minutes, then 3           → 9 of 15 used, true
+	 *   screening, talked 15 minutes in all           → unchanged, false
+	 *   screening, 16 minutes in calls, 3 before its first question → 13 of 15 used, true
 	 */
 	async join({
 		id,
@@ -292,9 +307,7 @@ export class Interviews {
 			.where("id", "=", asInterviewId(id))
 			.where("status", "=", "invited")
 			.where("expiresAt", ">", now)
-			.where(
-				sql<SqlBool>`(select coalesce(sum(seen_at - opened_at), 0) from interview_sessions where interview_id = interviews.id) < ${TIME_LIMIT_MS}`,
-			)
+			.where(sql<SqlBool>`${TALKED_MS} < ${TIME_LIMIT_MS}`)
 			.returning("id")
 			.executeTakeFirst();
 		return joined !== undefined;
@@ -363,11 +376,12 @@ export class Interviews {
 
 	/**
 	 * The interview, with how far it got, in one query: its must questions not finished, and the time
-	 * talked across its sessions. Null when there is none with this id. Done or skipped count as
-	 * finished, and an if-time question never counts:
+	 * talked across its sessions from its first question on (TALKED_MS). Null when there is none with
+	 * this id. Done or skipped count as finished, and an if-time question never counts:
 	 *
 	 *   two must questions, one done, one in progress; talked 6 minutes, then 3
 	 *   → { status: "invited", mustLeft: 1, talkedMs: 360,000 + 180,000 = 540,000, … }
+	 *   a session of 9 minutes, the first question 3 minutes in → { talkedMs: 360,000, … }
 	 *   no question, no session → { mustLeft: 0, talkedMs: 0, … }
 	 */
 	async readWithProgress(id: InterviewId): Promise<InterviewWithProgress | null> {
@@ -383,16 +397,28 @@ export class Interviews {
 					.where("interviewQuestions.priority", "=", "must")
 					.where("interviewQuestions.status", "not in", FINISHED_STATUSES)
 					.as("mustLeft"),
-				eb
-					.selectFrom("interviewSessions")
-					.select(sql<number>`coalesce(sum(seen_at - opened_at), 0)`.as("talked"))
-					.whereRef("interviewSessions.interviewId", "=", "interviews.id")
-					.as("talkedMs"),
+				TALKED_MS.as("talkedMs"),
 			])
 			.where("id", "=", asInterviewId(id))
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return InterviewWithProgressSchema.parse(row);
+	}
+
+	/**
+	 * The time the interview's sessions talked from its first question on, in ms (TALKED_MS), for a
+	 * reader that holds the interview already. Throws for an interview it does not hold:
+	 *
+	 *   started 10:03, sessions 10:00 → 10:05 and 10:20 → 10:27 → 2 + 7 = 9 minutes, 540,000
+	 *   not started, a session 10:00 → 10:04                   → 0
+	 */
+	async readTalkedMs(id: InterviewId): Promise<number> {
+		const row = await db
+			.selectFrom("interviews")
+			.select(TALKED_MS.as("talkedMs"))
+			.where("id", "=", asInterviewId(id))
+			.executeTakeFirstOrThrow();
+		return row.talkedMs;
 	}
 
 	/**

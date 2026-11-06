@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { msOf, sleep } from "@/time";
+import { buildTimers, msOf, sleep } from "@/time";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -29,5 +29,56 @@ describe("sleep", () => {
 		await vi.advanceTimersByTimeAsync(1);
 
 		expect(done).toHaveBeenCalledOnce();
+	});
+});
+
+describe("buildTimers", () => {
+	it("runs each timer once its duration has passed, and not before", async () => {
+		vi.useFakeTimers();
+		const timers = buildTimers();
+		const ask = vi.fn();
+		const end = vi.fn();
+
+		timers.after("6m", ask);
+		timers.after(480_000, end);
+		await vi.advanceTimersByTimeAsync(360_000 - 1);
+		expect(ask).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(ask).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(120_000);
+
+		expect(end).toHaveBeenCalledOnce();
+	});
+
+	it("cancels one timer alone, leaving the others", async () => {
+		vi.useFakeTimers();
+		const timers = buildTimers();
+		const opening = vi.fn();
+		const limit = vi.fn();
+
+		const cancel = timers.after("17m", opening);
+		timers.after("15m", limit);
+		cancel();
+		await vi.advanceTimersByTimeAsync(17 * 60_000);
+
+		expect(opening).not.toHaveBeenCalled();
+		expect(limit).toHaveBeenCalledOnce();
+	});
+
+	it("cancels every timer still to run as it is cleared, and schedules none after", async () => {
+		vi.useFakeTimers();
+		const timers = buildTimers();
+		const ask = vi.fn();
+		const late = vi.fn();
+
+		timers.after("6m", ask);
+		await vi.advanceTimersByTimeAsync(3 * 60_000);
+		timers.clear();
+		const cancel = timers.after("1s", late);
+		cancel();
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+		expect(ask).not.toHaveBeenCalled();
+		expect(late).not.toHaveBeenCalled();
 	});
 });

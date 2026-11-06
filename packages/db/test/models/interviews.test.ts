@@ -25,6 +25,9 @@ const interviews = new Interviews();
 
 /** An hour, in ms. */
 const HOUR_MS = 3_600_000;
+
+/** A minute, in ms. */
+const MINUTE_MS = 60_000;
 /** A week, in ms: 7 × 24 × 3,600,000 = 604,800,000. */
 const WEEK_MS = 7 * 24 * HOUR_MS;
 
@@ -515,6 +518,11 @@ describe("Interviews", () => {
 			const applied = await application();
 			const interview = { ...invitation(applied.applicationId), kind };
 			await interviews.invite(interview);
+			await interviews.startQuestion({
+				interviewId: interview.id,
+				questionId: questionAt(interview, 0, 0),
+				startedAt: 0,
+			});
 			const talk = (seen: number, part: string) =>
 				interviews.saveSession({
 					roomSid: `RM_${part}_${interview.id}`,
@@ -535,6 +543,27 @@ describe("Interviews", () => {
 			expect(await interviews.get(interview.id)).toMatchObject({ rejoinedAt: null });
 		},
 	);
+
+	it("lets the candidate join again whatever was talked before the first question", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		/** 16 minutes in the call, the first question 3 minutes in: 13 of the 15 used. */
+		await interviews.saveSession({
+			roomSid: `RM_${interview.id}`,
+			interviewId: interview.id,
+			openedAt: 0,
+			seenAt: 16 * MINUTE_MS,
+			closeReason: null,
+		});
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			startedAt: 3 * MINUTE_MS,
+		});
+
+		expect(await interviews.join({ id: interview.id, now: HOUR_MS })).toBe(true);
+	});
 
 	it("starts the interview at its first question only, leaving a day to finish it", async () => {
 		const applied = await application();
@@ -667,6 +696,12 @@ describe("Interviews", () => {
 		const theirs = invitation(other.applicationId);
 		await interviews.invite(theirs);
 		const talk = { closeReason: null };
+		for (const interview of [mine, theirs])
+			await interviews.startQuestion({
+				interviewId: interview.id,
+				questionId: questionAt(interview, 0, 0),
+				startedAt: 0,
+			});
 
 		await interviews.saveSession({
 			...talk,
@@ -692,6 +727,45 @@ describe("Interviews", () => {
 
 		expect(await interviews.readWithProgress(mine.id)).toMatchObject({ talkedMs: 540_000 });
 		expect(await interviews.readWithProgress(theirs.id)).toMatchObject({ talkedMs: 60_000 });
+	});
+
+	it("counts the time talked from the first question on, and none before it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		await interviews.invite(interview);
+		const session = (part: string, openedAt: number, seenAt: number) =>
+			interviews.saveSession({
+				roomSid: `RM_${part}_${interview.id}`,
+				interviewId: interview.id,
+				openedAt,
+				seenAt,
+				closeReason: null,
+			});
+
+		/** Not started: a 4-minute call counts nothing. */
+		await session("dropped", 0, 4 * MINUTE_MS);
+		expect(await interviews.readWithProgress(interview.id)).toMatchObject({ talkedMs: 0 });
+		expect(await interviews.readTalkedMs(interview.id)).toBe(0);
+
+		/**
+		 * Started at minute 7, in a call from minute 5 to 12, then a call from 20 to 27: the dropped
+		 * call counts 0, never less, the second 12 − 7 = 5, the third 7, so 12 minutes.
+		 */
+		await session("started", 5 * MINUTE_MS, 12 * MINUTE_MS);
+		await session("again", 20 * MINUTE_MS, 27 * MINUTE_MS);
+		await interviews.startQuestion({
+			interviewId: interview.id,
+			questionId: questionAt(interview, 0, 0),
+			startedAt: 7 * MINUTE_MS,
+		});
+		expect(await interviews.readWithProgress(interview.id)).toMatchObject({
+			talkedMs: 12 * MINUTE_MS,
+		});
+		expect(await interviews.readTalkedMs(interview.id)).toBe(12 * MINUTE_MS);
+	});
+
+	it("throws reading the time talked of an interview it does not hold", async () => {
+		await expect(interviews.readTalkedMs(newInterviewId())).rejects.toThrow();
 	});
 
 	it("reads nothing of an interview it does not hold", async () => {

@@ -15,7 +15,7 @@ import type { InterviewQuestion, InterviewSection } from "@xhire/db/node";
 import { buildCallArchive, buildCallFolder } from "@/archive";
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
-import { buildClock } from "@/interview/clock";
+import { buildClock, type Stopwatch } from "@/interview/clock";
 import {
 	buildHighlightCodeTool,
 	buildReadSolutionTool,
@@ -28,7 +28,7 @@ import {
 	buildReadFileTool,
 	buildSearchCodeTool,
 } from "@/interview/explore";
-import { CLOCK_SYNC_MS, readTimeTalked, scheduleCallClose, syncClock } from "@/interview/pacing";
+import { CLOCK_SYNC_MS, loadStopwatch, scheduleCallClose, syncClock } from "@/interview/pacing";
 import {
 	buildEndReviewTool,
 	buildHighlightInEitherHalfTool,
@@ -350,11 +350,12 @@ function repeatReviewEnd(ctx: JobContext, review: ReviewState): void {
 
 /**
  * Prepares a call that holds both halves. The review's clock counts ASSESSMENT_REVIEW_MINUTES and the
- * call's TECHNICAL_MINUTES, both from the time talked across the interview's sessions, so a review done
- * early leaves the coding question its minutes:
+ * call's TECHNICAL_MINUTES, both off one stopwatch, which runs from the interview's first question
+ * (the review's), so a review done early leaves the coding question its minutes:
  *
  *   review over at minute 26         → the coding question has 60 − 26 = 34
  *   talked 20, then joined again     → both clocks open at 20: 10 of the review's left, 40 of the call's
+ *   first question 2 minutes in      → both clocks read 0 until then
  */
 export async function prepareBothHalves({
 	ctx,
@@ -363,7 +364,7 @@ export async function prepareBothHalves({
 	code,
 	sections,
 	repository,
-	talkedMs,
+	stopwatch,
 }: {
 	/** The job the call runs in. */
 	ctx: JobContext;
@@ -377,15 +378,14 @@ export async function prepareBothHalves({
 	sections: readonly InterviewSection[];
 	/** The candidate's repository. */
 	repository: Repository;
-	/** The time talked in the interview's earlier sessions, in ms. */
-	talkedMs: number;
+	/** The interview's stopwatch, as the call opens (pacing.ts, loadStopwatch). */
+	stopwatch: Stopwatch;
 }): Promise<Plan> {
 	const applicationId = metadata.applicationId;
 	const interviewId = metadata.interviewId;
 	const room = ctx.room;
-	const openedAt = Date.now();
-	const reviewClock = buildClock({ minutes: ASSESSMENT_REVIEW_MINUTES, talkedMs, openedAt });
-	const callClock = buildClock({ minutes: TECHNICAL_MINUTES, talkedMs, openedAt });
+	const reviewClock = buildClock({ minutes: ASSESSMENT_REVIEW_MINUTES, stopwatch });
+	const callClock = buildClock({ minutes: TECHNICAL_MINUTES, stopwatch });
 	const review: ReviewState = { over: !listQuestions(sections).some(isUnfinished) };
 
 	/** Where the candidate looks in their repository, kept with the call's other files. */
@@ -472,17 +472,19 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 	async prepare(ctx, metadata) {
 		const applicationId = metadata.applicationId;
 		const interviewId = metadata.interviewId;
-		const [asked, code, sections, talkedMs] = await Promise.all([
+		const [asked, code, sections, stopwatch] = await Promise.all([
 			models.questions.ofApplication(applicationId),
 			loadLiveCode(ctx.room, interviewId),
 			models.interviews.readSections(interviewId),
-			readTimeTalked(interviewId),
+			loadStopwatch(interviewId),
 		]);
 		if (asked === null) throw new Error(`The job of application ${applicationId} asks no question`);
 		const repository = await loadReviewedRepository(applicationId, sections);
 		if (repository !== null)
-			return prepareBothHalves({ ctx, metadata, asked, code, sections, repository, talkedMs });
-		const clock = buildClock({ minutes: TECHNICAL_MINUTES, talkedMs, openedAt: Date.now() });
+			return prepareBothHalves({ ctx, metadata, asked, code, sections, repository, stopwatch });
+		/** The coding question alone has no question to start the clock, so it runs from the call. */
+		stopwatch.start(Date.now());
+		const clock = buildClock({ minutes: TECHNICAL_MINUTES, stopwatch });
 		return {
 			instructions: codingInstructions.render({
 				tags: usesAudioTags(metadata.voice),

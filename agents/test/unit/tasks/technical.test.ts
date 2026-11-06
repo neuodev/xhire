@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { NoSuchKey } from "@aws-sdk/client-s3";
 import { AgentSession, JobContext } from "@livekit/agents";
@@ -26,7 +27,7 @@ import type { NewInterviewSection } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { MINUTE_MS } from "@/interview/clock";
+import { buildStopwatch, MINUTE_MS } from "@/interview/clock";
 import { loadLiveCode } from "@/interview/code";
 import { Repository } from "@/interview/repository";
 import { prepareBothHalves, technical } from "@/tasks/technical";
@@ -183,6 +184,10 @@ it("goes on from the time talked when joined again, with no review to hold", asy
 		seenAt: 10 * MINUTE_MS,
 		closeReason: null,
 	});
+	/** Started as the call opened, as its first question would have started it. */
+	const sqlite = new DatabaseSync(FILE);
+	sqlite.prepare("UPDATE interviews SET started_at = 0 WHERE id = ?").run(seeded.interviewId);
+	sqlite.close();
 	const { ctx, later } = job({ name: "room", people: [] });
 	const publishData = vi.fn<(bytes: Uint8Array) => Promise<void>>(async () => {});
 	Object.defineProperty(ctx.room, "localParticipant", { value: { publishData } });
@@ -317,7 +322,8 @@ describe("both halves", () => {
 			code: await loadLiveCode(room, seeded.interviewId),
 			sections: stored,
 			repository: buildRepository(),
-			talkedMs: talkedMinutes * MINUTE_MS,
+			/** Started before, as a call joined again: both clocks run from now. */
+			stopwatch: buildStopwatch({ talkedMs: talkedMinutes * MINUTE_MS, startedAt: Date.now() }),
 		});
 		return { plan, sent, streams, seeded, shutdown, stored: sections };
 	}

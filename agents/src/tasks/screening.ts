@@ -18,7 +18,7 @@ import {
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { buildClock } from "@/interview/clock";
-import { readTimeTalked, scheduleCallClose, syncClock } from "@/interview/pacing";
+import { loadStopwatch, scheduleCallClose, syncClock } from "@/interview/pacing";
 import { buildInterviewTools, listQuestions } from "@/interview/tools";
 import type { Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
@@ -77,10 +77,11 @@ const time = section({
 		- Keep each question near its minutes. When one runs well over, close it kindly and move on.
 		- Ask every must question. Ask an if-time question only when the minutes left cover it and
 		  the must questions after it; otherwise finish it as skipped without asking it.
-		- The time is up when the clock reaches ${SCREENING_MINUTES} minutes, or the minutes left no
-		  longer cover the must questions still to ask. Then close the interview even with questions
-		  left: finish the question you are on, then call end-interview with out-of-time. The
-		  questions you did not reach stay as they are.
+		- When the minutes left cannot hold every must question still to ask, go on with them in
+		  order and keep each short. Never close the interview early for it.
+		- The time is up only when the clock reaches ${SCREENING_MINUTES} minutes, and you are told
+		  then. Close the interview even with questions left: finish the question you are on, then
+		  call end-interview with out-of-time. The questions you did not reach stay as they are.
 	`,
 });
 
@@ -267,14 +268,17 @@ function buildOpening(sections: readonly InterviewSection[], language: string): 
 
 /** The screening interview's task: its prompts, tools and clock, from the plan and the job. */
 export const screening: Task<TaskMetadata<"screening-interview">> = {
-	/** Reads the plan and the job, and sets the clock from the time already talked. */
+	/**
+	 * Reads the plan and the job, and sets the clock from the time already talked, still until the
+	 * first question unless the interview started in an earlier call.
+	 */
 	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
-		const [sections, details, talkedMs] = await Promise.all([
+		const [sections, details, stopwatch] = await Promise.all([
 			models.interviews.readSections(interviewId),
 			readAppliedJob(applicationId),
-			readTimeTalked(interviewId),
+			loadStopwatch(interviewId),
 		]);
-		const clock = buildClock({ minutes: SCREENING_MINUTES, talkedMs, openedAt: Date.now() });
+		const clock = buildClock({ minutes: SCREENING_MINUTES, stopwatch });
 		return {
 			instructions: instructions.render({
 				tags: usesAudioTags(voice),
