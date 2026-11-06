@@ -250,7 +250,16 @@
 		"empty": "You haven't applied to any jobs yet. Once you apply, your application shows up here, so you can follow the stage it has reached.",
 		"signUp": "Create an account to apply to jobs and follow your applications here.",
 		"browse": "Browse jobs",
-		"loading": "Loading your applications"
+		"loading": "Loading your applications",
+		"status": {
+			"analyzing": "Under analysis",
+			"ready": "Open until {date}",
+			"stopped": "Unfinished, open until {date}",
+			"expired": "Invitation ended {date}",
+			"finished": "Finished {date}",
+			"assigned": "Ready to solve",
+			"review": "In review since {date}"
+		}
 	},
 	"applicants": {
 		"tabs": {
