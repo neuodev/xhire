@@ -39,8 +39,6 @@ export const SectionIdSchema = z.uuid().brand("SectionId");
 export const InterviewQuestionIdSchema = z.uuid().brand("InterviewQuestionId");
 /** A note the interviewer took. */
 export const NoteIdSchema = z.uuid().brand("NoteId");
-/** A snapshot of a candidate's code in an interview. */
-export const SnapshotIdSchema = z.uuid().brand("SnapshotId");
 /** A row of the credit ledger; a charge's id is one. */
 export const TransactionIdSchema = z.uuid().brand("TransactionId");
 /** A conversation with the job-creation agent. */
@@ -73,7 +71,6 @@ export type InterviewId = z.infer<typeof InterviewIdSchema>;
 export type SectionId = z.infer<typeof SectionIdSchema>;
 export type InterviewQuestionId = z.infer<typeof InterviewQuestionIdSchema>;
 export type NoteId = z.infer<typeof NoteIdSchema>;
-export type SnapshotId = z.infer<typeof SnapshotIdSchema>;
 export type TransactionId = z.infer<typeof TransactionIdSchema>;
 export type SessionId = z.infer<typeof SessionIdSchema>;
 export type EventId = z.infer<typeof EventIdSchema>;
@@ -156,10 +153,6 @@ export function newSessionId(): SessionId {
 
 export function newEventId(): EventId {
 	return asEventId(crypto.randomUUID());
-}
-
-export function newSnapshotId(): SnapshotId {
-	return asSnapshotId(crypto.randomUUID());
 }
 
 export function newTransactionId(): TransactionId {
@@ -251,14 +244,6 @@ export function asNoteId(value: string): NoteId {
 
 export function isNoteId(value: string): value is NoteId {
 	return NoteIdSchema.safeParse(value).success;
-}
-
-export function asSnapshotId(value: string): SnapshotId {
-	return SnapshotIdSchema.parse(value);
-}
-
-export function isSnapshotId(value: string): value is SnapshotId {
-	return SnapshotIdSchema.safeParse(value).success;
 }
 
 export function asTransactionId(value: string): TransactionId {

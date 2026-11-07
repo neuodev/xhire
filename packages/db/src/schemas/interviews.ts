@@ -12,7 +12,6 @@ import {
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
 	SectionIdSchema,
-	SnapshotIdSchema,
 	SOLUTION_APPROACHES,
 	SOLUTION_STATUSES,
 } from "@xhire/common";
@@ -24,8 +23,7 @@ import { z } from "zod";
  * it, its sections (interview_sections) and their questions (interview_questions); the notes
  * the agent takes during the call (interview_notes); each instance of its room
  * (interview_sessions); and the code the candidate writes in the technical interview
- * (interview_code), its snapshots (interview_snapshots), and the solutions the interviewer saved
- * from it (interview_solutions).
+ * (interview_code), and the solutions the interviewer saved from it (interview_solutions).
  */
 
 /** An hour, in ms: 60 × 60 × 1,000. */
@@ -371,19 +369,6 @@ export const InterviewSolutionSchema = CodeSchema.extend({
 
 /** See InterviewSolutionSchema. */
 export type InterviewSolution = z.infer<typeof InterviewSolutionSchema>;
-
-/** The interview's code when the candidate paused typing, for judging the call later. */
-export const InterviewSnapshotSchema = CodeSchema.extend({
-	/** Its id. */
-	id: SnapshotIdSchema,
-	/** The interview it was taken in. */
-	interviewId: InterviewIdSchema,
-	/** When the candidate paused on it. */
-	takenAt: z.number().int(),
-});
-
-/** See InterviewSnapshotSchema. */
-export type InterviewSnapshot = z.infer<typeof InterviewSnapshotSchema>;
 
 /**
  * Why a screening interview's evaluation was skipped, so its charge is cancelled: no question was done, or

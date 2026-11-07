@@ -654,19 +654,6 @@ export type Tables = {
 		/** When it was saved, in milliseconds. */
 		savedAt: number;
 	};
-	/** The code each time the candidate paused typing (0050_interview_code.sql). */
-	interviewSnapshots: {
-		/** A UUID. */
-		id: string;
-		/** The interview (interviews). */
-		interviewId: string;
-		/** "python", "typescript", …. */
-		language: CodeLanguage;
-		/** At most MAX_CODE_LENGTH characters. */
-		code: string;
-		/** When the candidate paused on it, in milliseconds. */
-		takenAt: number;
-	};
 	/** How many candidates a job may take through each stage it caps (0017_job_budgets.sql). */
 	jobBudgets: {
 		/** The job (jobs). */

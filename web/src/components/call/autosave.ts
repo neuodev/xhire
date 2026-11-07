@@ -7,20 +7,18 @@ import type { Kept } from "@/server/code";
 /**
  * The technical interview's code, kept per language as the candidate types it, so nothing typed
  * is lost and switching back to a language restores its code:
- * - a snapshot once they pause typing for PAUSE_MS or leave the language, the moments the call is
- *   judged by;
- * - saved every SAVE_MS while it changes, and when they leave the page;
- * - in the browser's storage until the server has it, so a reload or a lost connection keeps it.
+ * - in the browser's storage at every change, until the server has it, so a reload or a lost
+ *   connection keeps it;
+ * - saved on the server every SAVE_MS while it changes, as the call starts with any left unsaved,
+ *   and when they leave the page.
  *
- * Requests go one at a time, so they land in the order sent, and the language saved last is the
- * one open when the candidate comes back. A failed one is retried by the next save. Once the
- * server says the interview is closed, nothing more is sent.
+ * Each save sends every language that changed since the server last kept it, the open one last, so
+ * requests land in the order sent and the language saved last is the one open when the candidate
+ * comes back. A failed one is retried by the next save. Once the server says the interview is
+ * closed, nothing more is sent.
  */
 
-/** How long typing must stop before a snapshot, in ms. */
-export const PAUSE_MS = 5_000;
-
-/** How often code that changed is saved while typing goes on, in ms. */
+/** How often code that changed is saved, in ms. */
 export const SAVE_MS = 30_000;
 
 /** The code the editor opens with: the language open, and the code each language holds. */
@@ -38,8 +36,6 @@ export class Autosave {
 	private readonly unsaved: Map<CodeLanguage, Code>;
 	/** Whether the interview is closed, keeping no more. */
 	private closed = false;
-	/** The snapshot waiting for typing to stop; null while none is. */
-	private pause: ReturnType<typeof setTimeout> | null = null;
 	/** The requests sent, each after the one before. */
 	private queue = Promise.resolve();
 
@@ -50,7 +46,6 @@ export class Autosave {
 	constructor(
 		private readonly options: {
 			save: Send;
-			snapshot: Send;
 			stored: Slot<Code[]>;
 			saved: Drafts;
 		},
@@ -69,11 +64,11 @@ export class Autosave {
 	}
 
 	/**
-	 * Starts keeping the code: a snapshot of any code left unsaved, then a save every SAVE_MS.
-	 * Returns how to stop, which keeps what is left (leave).
+	 * Starts keeping the code: a save of any code left unsaved, then one every SAVE_MS. Returns how
+	 * to stop, which keeps what is left (leave).
 	 */
 	start(): () => void {
-		if (this.unsaved.size > 0) this.snapshot();
+		this.flush();
 		const timer = setInterval(() => this.flush(), SAVE_MS);
 		return () => {
 			clearInterval(timer);
@@ -82,52 +77,38 @@ export class Autosave {
 	}
 
 	/**
-	 * The candidate changed the code: in the store at once, snapshotted once they pause. Moving to
-	 * another language, the snapshot waiting on the one they leave goes first.
+	 * The candidate changed the code: in the store at once, on the server with the next save. The
+	 * language changed last moves to the end, so it is the one saved last.
 	 */
 	change(code: Code): void {
-		const moved = code.language !== this.code.language;
-		if (this.pause !== null && moved) this.snapshot();
 		this.code = code;
 		this.drafts[code.language] = code.code;
 		this.unsaved.delete(code.language);
 		this.unsaved.set(code.language, code);
 		this.store();
-		if (this.pause !== null) clearTimeout(this.pause);
-		this.pause = setTimeout(() => this.snapshot(), PAUSE_MS);
 	}
 
-	/** The candidate leaves the page: the snapshot they paused on, if one is waiting, else a save. */
+	/** The candidate leaves the page: everything not yet saved is, now. */
 	leave(): void {
-		if (this.pause === null) this.flush();
-		else this.snapshot();
-	}
-
-	/** Saves each language's code that changed since the server last kept it. */
-	private flush(): void {
-		for (const code of this.unsaved.values()) this.send(this.options.save, code);
+		this.flush();
 	}
 
 	/**
-	 * Keeps the open code as a snapshot, now, after any other language's left unsaved: no snapshot
-	 * waits for a pause any more.
+	 * Saves each language's code that changed since the server last kept it, the open one last:
+	 *   python changed, then typescript, open → saves python, then typescript
 	 */
-	private snapshot(): void {
-		if (this.pause !== null) clearTimeout(this.pause);
-		this.pause = null;
-		for (const code of this.unsaved.values())
-			if (code.language !== this.code.language) this.send(this.options.save, code);
-		this.send(this.options.snapshot, this.code);
+	private flush(): void {
+		for (const code of this.unsaved.values()) this.send(code);
 	}
 
 	/**
 	 * Sends the code once the requests before it are done. Once kept, and unchanged since, it
 	 * leaves the unsaved; closed, nothing more is sent or stored.
 	 */
-	private send(send: Send, code: Code): void {
+	private send(code: Code): void {
 		this.queue = this.queue.then(async () => {
 			if (this.closed) return this.forget(code);
-			const sent = await safe(() => send(code));
+			const sent = await safe(() => this.options.save(code));
 			if (sent.errored()) return;
 			this.closed = sent.unwrap() === "closed";
 			this.forget(code);
