@@ -1,4 +1,9 @@
-import { CLOSING_MINUTES, INTERVIEW_MINUTES, type InterviewEndReason } from "@xhire/common";
+import {
+	CLOSING_MINUTES,
+	INTERVIEW_MINUTES,
+	type InterviewEndReason,
+	type InterviewKind,
+} from "@xhire/common";
 import type { InterviewWithProgress } from "@xhire/db/schemas";
 
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
@@ -11,7 +16,8 @@ import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/sta
  *   1  over in D1, whatever the room says                 → already-ended, or already-dormant
  *   2  room occupied, or a connect moments ago            → wait (or flag-stuck-call, long past its time)
  *   3  room unknown, for under 6 hours                    → wait
- *   4  started, must questions finished, room empty       → end-interview, covered
+ *   4  started, a screening's must questions finished,
+ *      room empty                                          → end-interview, covered
  *   5  started, time used up, room empty                  → end-interview, out-of-time
  *   6  started, past expiresAt, room empty                → end-interview, candidate-left
  *   7  not started, past expiresAt, room empty            → mark-dormant
@@ -35,6 +41,15 @@ const FIRST_LOOK_MINUTES = 3;
 
 /** The minutes past the closing a room may stay occupied before a person is asked to look. */
 const STUCK_MINUTES = 5;
+
+/**
+ * Whether an interview is over once its must questions are finished, so a look ends it covered once
+ * the candidate is gone: the screening interview is its plan's questions alone; the technical
+ * interview holds its coding question after its review's questions, with none of its own, so only
+ * the agent's end-interview, its time running out, or its invitation's does.
+ *   screening, every must question done → covered;  technical, the review done → not yet
+ */
+const COVERED_BY_QUESTIONS: Record<InterviewKind, boolean> = { screening: true, technical: false };
 
 /** How long until the next look while a call may be going on, or after a step failed, in ms: 5 minutes. */
 export const LOOK_AGAIN_MS = 5 * MINUTE_MS;
@@ -261,7 +276,8 @@ export function decideInterview({ evidence, now }: ProbeResult): Decision {
 	const started = evidence.startedAt !== null;
 
 	/** Rows 4 to 6: started, with nobody in the room, and over by one of three measures. */
-	if (started && evidence.mustLeft === 0) return { action: "end-interview", reason: "covered" };
+	const covered = COVERED_BY_QUESTIONS[evidence.kind] && evidence.mustLeft === 0;
+	if (started && covered) return { action: "end-interview", reason: "covered" };
 	if (started && evidence.talkedMs >= INTERVIEW_MINUTES[evidence.kind] * MINUTE_MS)
 		return { action: "end-interview", reason: "out-of-time" };
 	if (started && now >= evidence.expiresAt)

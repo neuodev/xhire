@@ -72,6 +72,7 @@ const ASSESSMENTS = {
 	none: { standing: "not-invited" },
 	open: { standing: "open", href: "/c/applications/a/assessment" },
 	review: { standing: "in-review", submittedAt: 1_200 },
+	passed: { standing: "passed", submittedAt: 1_200 },
 } as const;
 
 /** A journey: the screening interview, the assessment and the technical interview each as named. */
@@ -107,10 +108,25 @@ describe("readInterviewReach", () => {
 describe("readAssessmentReach", () => {
 	it("reads the assessment before it is assigned, open, and in review", () => {
 		const href = ASSESSMENTS.open.href;
+		const before = { technical: null, href };
 
-		expect(readAssessmentReach(null, href)).toEqual(ASSESSMENTS.none);
-		expect(readAssessmentReach(submission(null), href)).toEqual(ASSESSMENTS.open);
-		expect(readAssessmentReach(submission(1_200), href)).toEqual(ASSESSMENTS.review);
+		expect(readAssessmentReach({ ...before, submission: null })).toEqual(ASSESSMENTS.none);
+		expect(readAssessmentReach({ ...before, submission: submission(null) })).toEqual(
+			ASSESSMENTS.open,
+		);
+		expect(readAssessmentReach({ ...before, submission: submission(1_200) })).toEqual(
+			ASSESSMENTS.review,
+		);
+	});
+
+	it("reads a submitted assessment as passed once the candidate is invited to the technical", () => {
+		const reach = readAssessmentReach({
+			submission: submission(1_200),
+			technical: interview(),
+			href: ASSESSMENTS.open.href,
+		});
+
+		expect(reach).toEqual(ASSESSMENTS.passed);
 	});
 });
 

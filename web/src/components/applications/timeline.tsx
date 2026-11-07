@@ -96,7 +96,7 @@ function Step({ stage, standing, stages }: { stage: Stage; standing: Standing; s
 			<Marker standing={standing} />
 			<div className="flex min-w-0 flex-col gap-1">
 				<h3 className="text-label-sm text-ink">{t(`stages.${stage}.title`)}</h3>
-				<Body stage={stage} stages={stages} />
+				<Body stage={stage} standing={standing} stages={stages} />
 				<StartInterview stage={stage} stages={stages} />
 				<OpenAssessment stage={stage} assessment={stages.assessment} />
 			</div>
@@ -108,13 +108,16 @@ function Step({ stage, standing, stages }: { stage: Stage; standing: Standing; s
  * What happens in a stage. The first tells when it was sent: "You applied on Oct 8, 2026 with
  * cv.pdf.", the CV's name (its <cv> tag) opening the PDF. The interviews' and the assessment's
  * tell their invitations once there are any: "Your interview is ready. Start it any time before
- * Oct 25, 2026, 3:00 PM."
+ * Oct 25, 2026, 3:00 PM." Candidate analysis tells what it does while it runs, and what it did once
+ * done.
  */
 function Body({
 	stage,
+	standing,
 	stages: { sent, screening, assessment, technical },
 }: {
 	stage: Stage;
+	standing: Standing;
 	stages: Stages;
 }) {
 	const t = useTranslations("application");
@@ -122,12 +125,24 @@ function Body({
 	if (stage === "screening") return <InterviewBody stage={stage} interview={screening} />;
 	if (stage === "technical") return <InterviewBody stage={stage} interview={technical} />;
 	if (stage === "assessment") return <AssessmentBody assessment={assessment} />;
+	if (stage === "analysis") return <AnalysisBody standing={standing} />;
 	const body = t.rich(`stages.${stage}.body`, {
 		date: format.dateTime(sent.appliedAt, { dateStyle: "medium" }),
 		name: sent.cvName,
 		cv: () => <CvLink id={sent.cvId} name={sent.cvName} className="text-ink underline" />,
 	});
 	return <p className="text-body-sm text-body">{body}</p>;
+}
+
+/**
+ * What candidate analysis tells: what it does, until it is done, then what it did:
+ *   under way → "We read your CV, LinkedIn and GitHub against what the job asks for."
+ *   done      → "We compared your CV, LinkedIn and GitHub with what the job asks for."
+ */
+function AnalysisBody({ standing }: { standing: Standing }) {
+	const t = useTranslations("application.stages.analysis");
+	const said = standing === "done" ? t("done") : t("body");
+	return <p className="text-body-sm text-body">{said}</p>;
 }
 
 /**
@@ -186,14 +201,20 @@ function StartInterview({ stage, stages }: { stage: Stage; stages: Stages }) {
 	);
 }
 
-/** What the assessment's stage tells, as it stands; before the invitation, what it is. */
+/**
+ * What the assessment's stage tells, as it stands; before the invitation, what it is:
+ *   submitted Nov 6, in review → "You submitted it on Nov 6. It's in review now."
+ *   submitted Nov 6, passed    → "You submitted it on Nov 6."
+ */
 function AssessmentBody({ assessment }: { assessment: AssessmentReach }) {
 	const t = useTranslations("application.stages.assessment");
 	const format = useFormatter();
 	function describe(reach: AssessmentReach): string {
 		if (reach.standing === "not-invited") return t("body");
 		if (reach.standing === "open") return t("open");
-		return t("review", { date: format.dateTime(reach.submittedAt, { dateStyle: "medium" }) });
+		const date = format.dateTime(reach.submittedAt, { dateStyle: "medium" });
+		if (reach.standing === "passed") return t("submitted", { date });
+		return t("review", { date });
 	}
 	return <p className="text-body-sm text-body">{describe(assessment)}</p>;
 }

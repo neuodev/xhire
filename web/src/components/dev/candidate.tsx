@@ -5,6 +5,7 @@ import { SideCommand } from "@/components/dev/side";
 import {
 	MoveToTechnicalInterviewCommand,
 	RewindPostTechnicalInterviewInvitationCommand,
+	RewindPreCodingQuestionCommand,
 	RewindPreTechnicalPlanCommand,
 } from "@/components/dev/technical";
 
@@ -13,7 +14,8 @@ import {
  * (dev/inspector.tsx): its application page, its assessment, and its interviews' calls, as both
  * its layouts mount them. Switches to the recruiter's account on it (dev/side.tsx), rewinds it to
  * its assessment (dev/assessment.tsx), and moves it on to, or rewinds it to, its technical
- * interview (dev/technical.tsx). Each command registers nothing in production.
+ * interview or just before its coding question (dev/technical.tsx). Each command registers nothing
+ * in production.
  */
 export function CandidateCommands({ applicationId }: { applicationId: ApplicationId }) {
 	return (
@@ -23,6 +25,7 @@ export function CandidateCommands({ applicationId }: { applicationId: Applicatio
 			<MoveToTechnicalInterviewCommand target={{ side: "candidate", applicationId }} />
 			<RewindPreTechnicalPlanCommand target={{ side: "candidate", applicationId }} />
 			<RewindPostTechnicalInterviewInvitationCommand applicationId={applicationId} />
+			<RewindPreCodingQuestionCommand applicationId={applicationId} />
 		</>
 	);
 }

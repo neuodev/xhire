@@ -1,14 +1,15 @@
-import { safe } from "@xhire/common";
-import { z } from "zod";
-
+/**
+ * The landing page's section-viewed events: each <section id> reported the first time it is seen
+ * in a browser session, which keeps what it has seen (browserStorage.sections).
+ */
 import { track } from "@/analytics/client";
+import { browserStorage } from "@/browser/storage";
 
-/** The sections seen this session, as page#id: ["/#hero", "/#video"]. */
-const SEEN_KEY = "seen-sections";
-const SeenSchema = z.array(z.string());
+/** How many steps a section is measured in as it scrolls in, from 0 to 1: 20, so every 5%. */
+const STEPS = 20;
 
-/** Ratios from 0 to 1 in steps of 5%, so a section is measured often enough as it scrolls in. */
-const THRESHOLDS = Array.from({ length: 21 }, (_, step) => step / 20);
+/** The ratios a section is measured at: 0, 0.05, 0.1, … 1, the 21 ends of STEPS steps. */
+const THRESHOLDS = Array.from({ length: STEPS + 1 }, (_, step) => step / STEPS);
 
 /**
  * Reports section-viewed the first time each <section id> on `page` is seen in this browser
@@ -37,17 +38,20 @@ export function watchSections(page: string): () => void {
 }
 
 /**
- * Marks a section seen in this session, and whether it was new. Storage can be off (a private
- * window, blocked site data); then every page load counts afresh.
+ * Marks a section seen in this session, and whether it was new. With the storage off (a private
+ * window, blocked site data), nothing is kept, so every page load counts afresh:
+ *   "/#hero", seen ["/#video"] → true, now ["/#video", "/#hero"];  "/#video" → false
  */
 function markSeen(key: string): boolean {
-	const result = safe(() => {
-		const stored = sessionStorage.getItem(SEEN_KEY);
-		const seen = stored === null ? [] : SeenSchema.parse(JSON.parse(stored));
-		if (seen.includes(key)) return false;
-		sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen, key]));
-		return true;
-	});
-	if (result.errored()) return true;
-	return result.unwrap();
+	const seen = readSeen();
+	if (seen.includes(key)) return false;
+	browserStorage.sections.write([...seen, key]);
+	return true;
+}
+
+/** The sections seen this session; none before the first, or with the storage off. */
+function readSeen(): string[] {
+	const seen = browserStorage.sections.read();
+	if (seen === null) return [];
+	return seen;
 }

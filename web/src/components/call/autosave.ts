@@ -1,7 +1,7 @@
 import { type CodeLanguage, safe } from "@xhire/common";
-import { type Code, CodeSchema } from "@xhire/db/schemas";
-import { z } from "zod";
+import type { Code } from "@xhire/db/schemas";
 
+import type { Slot } from "@/browser/storage";
 import type { Kept } from "@/server/code";
 
 /**
@@ -29,9 +29,6 @@ export type Drafts = { language: CodeLanguage; code: Partial<Record<CodeLanguage
 /** Sends the code to the server (server/code.ts). */
 type Send = (code: Code) => Promise<Kept>;
 
-/** Where the browser keeps what the server doesn't have yet: localStorage. */
-type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
 export class Autosave {
 	/** The code open, which the editor starts from each time it mounts. */
 	code: Code;
@@ -49,19 +46,18 @@ export class Autosave {
 	private listener: ((code: Code) => void) | null = null;
 
 	/**
-	 * Starts from code left unsaved in `store` under `key` (a reload before it reached the
-	 * server), over what the server has (`saved`). `store` is null on the server.
+	 * Starts from code left unsaved in the browser (`stored`, a reload before it reached the
+	 * server), over what the server has (`saved`). On the server, `stored` reads as nothing.
 	 */
 	constructor(
 		private readonly options: {
 			save: Send;
 			snapshot: Send;
-			store: Store | null;
-			key: string;
+			stored: Slot<Code[]>;
 			saved: Drafts;
 		},
 	) {
-		const unsaved = read(options.store, options.key);
+		const unsaved = readUnsaved(options.stored);
 		this.unsaved = new Map(unsaved.map((code) => [code.language, code]));
 		this.drafts = { ...options.saved.code };
 		for (const code of unsaved) this.drafts[code.language] = code.code;
@@ -158,22 +154,16 @@ export class Autosave {
 		this.store();
 	}
 
-	/** Keeps what is unsaved in the store, which holds nothing once all of it is saved. */
+	/** Keeps what is unsaved in the browser, which holds nothing once all of it is saved. */
 	private store(): void {
-		if (this.unsaved.size === 0) safe(() => this.options.store?.removeItem(this.options.key));
-		else
-			safe(() =>
-				this.options.store?.setItem(this.options.key, JSON.stringify([...this.unsaved.values()])),
-			);
+		if (this.unsaved.size === 0) this.options.stored.remove();
+		else this.options.stored.write([...this.unsaved.values()]);
 	}
 }
 
-/** The code `store` keeps under `key`; none for none, or for what it can't read. */
-function read(store: Store | null, key: string): Code[] {
-	if (store === null) return [];
-	const kept = safe(() => {
-		const text = store.getItem(key);
-		return text === null ? [] : z.array(CodeSchema).parse(JSON.parse(text));
-	});
-	return kept.succeeded() ? kept.unwrap() : [];
+/** The code the browser kept unsaved; none for none, or for what it can't read. */
+function readUnsaved(stored: Slot<Code[]>): Code[] {
+	const unsaved = stored.read();
+	if (unsaved === null) return [];
+	return unsaved;
 }

@@ -350,10 +350,10 @@ describe("what a rewind does to the scores", () => {
 		return applied;
 	}
 
-	it("deletes the assessment's and keeps analysis's, going back to before the screening interview", async () => {
+	it("deletes the assessment's and keeps analysis's, going back to before the screening interview's plan", async () => {
 		const { applicationId } = await scored();
 
-		await dev.rewindPreScreeningInterview(applicationId);
+		await dev.rewindPreScreeningPlan(applicationId);
 
 		expect(await scores.get(applicationId, "analysis")).not.toBeNull();
 		expect(await scores.get(applicationId, "assessment")).toBeNull();
@@ -518,7 +518,7 @@ async function technical({ applicationId }: Applied): Promise<void> {
 	});
 }
 
-describe("Dev.rewindPreScreeningInterview", () => {
+describe("Dev.rewindPreScreeningPlan", () => {
 	it("deletes both interviews, the assessment, their plans' and calls' cost and their charges, keeping what analysis wrote", async () => {
 		const applied = await application();
 		await transactions.grant({
@@ -540,7 +540,7 @@ describe("Dev.rewindPreScreeningInterview", () => {
 			transactions: 4,
 		});
 
-		await dev.rewindPreScreeningInterview(applied.applicationId);
+		await dev.rewindPreScreeningPlan(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual({
 			linkedin: 1,
@@ -563,7 +563,7 @@ describe("Dev.rewindPreScreeningInterview", () => {
 	});
 
 	it("refuses an id no uuid", async () => {
-		await expect(dev.rewindPreScreeningInterview(MALFORMED_APPLICATION)).rejects.toThrow();
+		await expect(dev.rewindPreScreeningPlan(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 });
 
@@ -731,6 +731,99 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 	});
 });
 
+describe("Dev.rewindPreScreeningEvaluation", () => {
+	/**
+	 * A screening interview held to the end and evaluated, as heldToTheEnd leaves it, with what its
+	 * evaluation wrote: the report, the screening score, and Clef's cost.
+	 */
+	async function evaluated(applied: Applied) {
+		const held = await heldToTheEnd(applied);
+		const { applicationId } = applied;
+		await interviews.saveEvaluation({
+			interviewId: held.screening.id,
+			version: 1,
+			report: {
+				skipped: null,
+				summary: {
+					reason: "covered",
+					must: { done: 1, total: 1 },
+					talkedMs: 20,
+					transcripts: { read: 1, lost: 0 },
+				},
+				answers: { experience: { concrete: 1 } },
+				prompt: `prompts/${applicationId}/interviews/${held.screening.id}/evaluation.txt`,
+			},
+			createdAt: 31,
+		});
+		await scores.save({
+			applicationId,
+			stage: "screening",
+			version: 1,
+			score: 70,
+			confidence: 1,
+			parts: [],
+			flags: [],
+			createdAt: 31,
+		});
+		const [plan] = (await usage.ofApplication(applicationId)).filter(
+			({ task }) => task === "interview-plan",
+		);
+		if (plan === undefined) throw new Error("the interview's plan should have its cost");
+		await usage.record([
+			{ ...plan, id: newUsageId(), task: "screening-evaluation", createdAt: 31 },
+		]);
+		return held;
+	}
+
+	it("keeps the ended interview and its call, and deletes its evaluation and every stage after", async () => {
+		const applied = await application();
+		const { applicationId } = applied;
+		const { screening, charge } = await evaluated(applied);
+
+		await dev.rewindPreScreeningEvaluation(applicationId);
+
+		expect(await interviews.get(screening.id)).toMatchObject({
+			status: "completed",
+			endReason: "covered",
+			endedAt: 30,
+		});
+		expect(await interviews.readSessions(screening.id)).toHaveLength(1);
+		expect(await interviews.readNotes(screening.id)).toHaveLength(1);
+		expect(await interviews.readEvaluation(screening.id)).toBeNull();
+		expect(await interviews.readByKind({ applicationId, kind: "technical" })).toBeNull();
+		expect(await scores.get(applicationId, "screening")).toBeNull();
+		expect(await scores.get(applicationId, "assessment")).toBeNull();
+		expect(await rowsOf(applicationId)).toMatchObject({ submissions: 0, evaluations: 0 });
+
+		/** Analysis's, the plan's and the call's costs stay; the evaluation's and the later stages' go. */
+		const tasks = new Set((await usage.ofApplication(applicationId)).map(({ task }) => task));
+		expect(tasks).toEqual(new Set(["cv", "interview-plan", "screening-interview"]));
+
+		/** The interview's charge is held again, so a fresh run evaluates it. */
+		const charges = await transactions.ofApplication(applicationId);
+		expect(charges.find(({ id }) => id === charge.id)).toMatchObject({
+			status: "pending",
+			resolvedAt: null,
+		});
+		expect(charges.map(({ stage }) => stage).sort()).toEqual(["analysis", "screening"]);
+	});
+
+	it("refuses a screening interview that has not ended, none at all, and an id no uuid", async () => {
+		const invited = await application();
+		await granted(invited);
+		await worked(invited);
+		const { applicationId } = await application();
+
+		await expect(dev.rewindPreScreeningEvaluation(invited.applicationId)).rejects.toThrow(
+			"No screening interview has ended",
+		);
+		await expect(dev.rewindPreScreeningEvaluation(applicationId)).rejects.toThrow(
+			"No screening interview has ended",
+		);
+		await expect(dev.rewindPreScreeningEvaluation(MALFORMED_APPLICATION)).rejects.toThrow();
+	});
+});
+
 describe("Dev.reopenTechnicalInterview", () => {
 	/**
 	 * A technical interview held to the end: its plan's cost and its call's, its one question asked
@@ -882,6 +975,61 @@ describe("Dev.reopenTechnicalInterview", () => {
 		await expect(
 			dev.reopenTechnicalInterview({ applicationId: MALFORMED_APPLICATION, now: 1 }),
 		).rejects.toThrow();
+	});
+
+	describe("Dev.rewindPreCodingQuestion", () => {
+		it("keeps the review as held, wipes the coding question, and reopens the interview", async () => {
+			const applied = await application();
+			const { applicationId } = applied;
+			const { id, charge } = await heldTechnical(applied);
+			const now = 1_000_000;
+
+			await dev.rewindPreCodingQuestion({ applicationId, now });
+
+			/** Open again, for a week from now, started as it was. */
+			expect(await interviews.get(id)).toMatchObject({
+				status: "invited",
+				expiresAt: now + WEEK_MS,
+				startedAt: 10,
+				leftAt: null,
+				endedAt: null,
+				endReason: null,
+			});
+			/** The review's question finished at 20: the session is cut there, its note kept. */
+			const questions = (await interviews.readSections(id)).flatMap(({ questions }) => questions);
+			expect(questions).toEqual([expect.objectContaining({ status: "done", endedAt: 20 })]);
+			expect(await interviews.readSessions(id)).toEqual([
+				expect.objectContaining({ openedAt: 10, seenAt: 20 }),
+			]);
+			expect(await interviews.readNotes(id)).toHaveLength(1);
+			/** What the coding question wrote, at 25 and after, is gone. */
+			expect(await interviews.readCode(id)).toBeNull();
+			expect(await interviews.readEvaluation(id)).toBeNull();
+			expect(await scores.get(applicationId, "technical")).toBeNull();
+			const charges = await transactions.ofApplication(applicationId);
+			expect(charges.find(({ id: chargeId }) => chargeId === charge.id)).toMatchObject({
+				status: "pending",
+				resolvedAt: null,
+			});
+		});
+
+		it("refuses a review not ended, no technical interview, and an id no uuid", async () => {
+			const applied = await application();
+			await heldTechnical(applied);
+			const reopened = { applicationId: applied.applicationId, now: 1 };
+			await dev.reopenTechnicalInterview(reopened);
+			const { applicationId } = await application();
+
+			await expect(dev.rewindPreCodingQuestion(reopened)).rejects.toThrow(
+				"The assessment review has not ended",
+			);
+			await expect(dev.rewindPreCodingQuestion({ applicationId, now: 1 })).rejects.toThrow(
+				"No technical interview to go back to",
+			);
+			await expect(
+				dev.rewindPreCodingQuestion({ applicationId: MALFORMED_APPLICATION, now: 1 }),
+			).rejects.toThrow();
+		});
 	});
 });
 

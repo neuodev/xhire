@@ -853,6 +853,7 @@
 	"commands": {
 		"title": "الأوامر",
 		"sections": {
+			"starred": "المفضّلة",
 			"interview": "المقابلة",
 			"inspect": "الفحص",
 			"move": "نقل الطلب",
@@ -889,6 +890,7 @@
 		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
 		"rewindPreTechnicalPlan": "أرجِع الطلب إلى ما قبل خطة المقابلة التقنية",
 		"rewindPostTechnicalInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة التقنية",
+		"rewindPreCodingQuestion": "أرجِع الطلب إلى ما قبل سؤال الكود",
 		"highlightNextLines": "حدّد سطور السؤال التالي",
 		"endAssessmentReview": "أنهِ مراجعة الاختبار العملي",
 		"confirm": {
@@ -903,8 +905,9 @@
 		"command": "افحص الطلب",
 		"refresh": "تحديث",
 		"rewindToCandidateAnalysis": "أرجِع الطلب إلى تحليل المرشح",
-		"rewindPreScreeningInterview": "أرجِع الطلب إلى ما قبل المقابلة المبدئية",
+		"rewindPreScreeningPlan": "أرجِع الطلب إلى ما قبل خطة المقابلة المبدئية",
 		"rewindPostScreeningInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة المبدئية",
+		"rewindPreScreeningEvaluation": "أرجِع الطلب إلى ما قبل تقييم المقابلة المبدئية",
 		"sections": {
 			"application": "الطلب",
 			"analysis": "تحليل المرشح",
@@ -1440,7 +1443,8 @@
 			},
 			"analysis": {
 				"title": "تحليل المرشح",
-				"body": "نقرأ السيرة الذاتية وLinkedIn وGitHub ونقارنها بما تطلبه الوظيفة."
+				"body": "نقرأ السيرة الذاتية وLinkedIn وGitHub ونقارنها بما تطلبه الوظيفة.",
+				"done": "قرأنا سيرتك الذاتية وLinkedIn وGitHub وقارنّاها بما تطلبه الوظيفة."
 			},
 			"screening": {
 				"title": "المقابلة المبدئية",
@@ -1457,6 +1461,7 @@
 				"body": "اختبار من شغل الوظيفة الفعلي، يُحل في أي وقت.",
 				"open": "الاختبار العملي جاهز.",
 				"review": "سلّمت الاختبار في {date}، وهو قيد المراجعة الآن.",
+				"submitted": "سلّمت الاختبار في {date}.",
 				"start": "فتح الاختبار العملي"
 			},
 			"technical": {

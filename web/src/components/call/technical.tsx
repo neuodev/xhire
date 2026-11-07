@@ -11,13 +11,13 @@ import {
 	type RepositoryFile,
 	type RepositoryHighlight,
 	RepositoryHighlightSchema,
-	safe,
 } from "@xhire/common";
 import { cva, type VariantProps } from "class-variance-authority";
 import { CodeXml, FileText, FolderTree, LocateFixed, type LucideIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { browserStorage } from "@/browser/storage";
 import { Autosave, type Drafts } from "@/components/call/autosave";
 import { Call } from "@/components/call/call";
 import { Pane } from "@/components/call/pane";
@@ -422,8 +422,7 @@ function useAutosave({
 			new Autosave({
 				save: (code) => saveCode(applicationId, code),
 				snapshot: (code) => snapshotCode(applicationId, code),
-				store: browserStore(),
-				key: `interview-code:${interviewId}`,
+				stored: browserStorage.code(interviewId),
 				saved,
 			}),
 	);
@@ -437,10 +436,4 @@ function useAutosave({
 		};
 	}, [autosave]);
 	return autosave;
-}
-
-/** The browser's localStorage; null on the server, or where the browser blocks it (it throws). */
-function browserStore(): Storage | null {
-	const store = safe(() => localStorage);
-	return store.succeeded() ? store.unwrap() : null;
 }

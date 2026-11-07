@@ -10,9 +10,10 @@ import { batch, db } from "@/db";
 /**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
- * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
+ * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningPlan:
  * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalPlan: once the
- * assessment is evaluated; reopenTechnicalInterview: once invited to it, its plan kept), deleting what
+ * assessment is evaluated; reopenTechnicalInterview: once invited to it, its plan kept;
+ * rewindPreScreeningEvaluation: once the screening interview ended, before its evaluation), deleting what
  * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
  * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
  * not hold itself (the workflow's run, ended before and started again after, and the bucket's files).
@@ -68,7 +69,7 @@ export class Dev {
 	 *   transactions            every charge but analysis's: screening, assessment, technical; the
 	 *                           credit they took is free again
 	 */
-	async rewindPreScreeningInterview(applicationId: ApplicationId): Promise<void> {
+	async rewindPreScreeningPlan(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id),
@@ -105,7 +106,7 @@ export class Dev {
 	 *                           credit free again
 	 *
 	 * What analysis wrote stays. Throws for an application with no screening interview, or none
-	 * charged: there is no plan to keep, so the rewind before the plan (rewindPreScreeningInterview)
+	 * charged: there is no plan to keep, so the rewind before the plan (rewindPreScreeningPlan)
 	 * is the one to use.
 	 *   invited 1 → expires 1 + 7 days; reopened at now → expires now + 7 days
 	 */
@@ -177,6 +178,79 @@ export class Dev {
 							usage("prompt", "like", `%/${interview.id}/%`),
 						]),
 					),
+				),
+			db
+				.deleteFrom("transactions")
+				.where("applicationId", "=", id)
+				.where("stage", "in", ["assessment", "technical"]),
+			db
+				.updateTable("transactions")
+				.set({ status: "pending", resolvedAt: null })
+				.where("id", "=", charge.id),
+		]);
+	}
+
+	/**
+	 * Takes an application back to the moment its screening interview ended, before it was
+	 * evaluated: the interview, its call and what it heard stay, and what evaluating it found, and
+	 * every stage after it, go, in one atomic batch. A fresh run, reading the interview ended with
+	 * its charge held, evaluates it again, so a change to the evaluation can be tried on the same
+	 * call, with no call held again:
+	 *
+	 *   interviews              the screening one stays ended; the technical one deleted
+	 *   interview_evaluations   the screening interview's, deleted
+	 *   assessment_submissions  deleted, as the assessment followed the evaluation
+	 *   assessment_evaluations  deleted
+	 *   stage_scores            every score but analysis's, deleted
+	 *   model_usage             the screening interview's evaluation, the assessment's and the
+	 *                           technical interview's, deleted; analysis's, the screening
+	 *                           interview's plan's and its call's stay
+	 *   transactions            the screening interview's charge held again (pending, unresolved);
+	 *                           the assessment's and the technical interview's deleted, their
+	 *                           credit free again
+	 *
+	 * Throws for an application whose screening interview has not ended, or was never charged:
+	 * there is nothing to evaluate again.
+	 */
+	async rewindPreScreeningEvaluation(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+
+		/** The interview to evaluate again, and its charge: both there, or nothing to rewind. */
+		const [interview, charge] = await Promise.all([
+			db
+				.selectFrom("interviews")
+				.select(["id", "status"])
+				.where("applicationId", "=", id)
+				.where("kind", "=", "screening")
+				.executeTakeFirst(),
+			db
+				.selectFrom("transactions")
+				.select("id")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "screening")
+				.executeTakeFirst(),
+		]);
+		if (interview?.status !== "completed" || charge === undefined)
+			throw new Error("No screening interview has ended to evaluate again");
+
+		/** Everything its evaluation and the stages after it wrote, gone at once. */
+		await batch([
+			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
+			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
+			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
+			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "!=", "analysis"),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where((usage) =>
+					usage.or([
+						usage("task", "in", ["screening-evaluation", "assessment", "technical-interview"]),
+						usage.and([
+							usage("task", "=", "interview-plan"),
+							usage("prompt", "not like", `%/${interview.id}/%`),
+						]),
+					]),
 				),
 			db
 				.deleteFrom("transactions")
@@ -327,6 +401,103 @@ export class Dev {
 	}
 
 	/**
+	 * Takes an application back to the moment the technical interview's assessment review ended, just
+	 * before its coding question, in one atomic batch: the review stays as it was held, and what the
+	 * coding question wrote goes, so a call joined next opens on the coding question, with the minutes
+	 * it had then. The review ended when its last question finished (findReviewEnd):
+	 *
+	 *   interview_questions    kept: every one done or skipped, with what was heard
+	 *   interview_sessions     cut at the review's end: one opened after it deleted, one running past
+	 *                          it seen last then, so the clock reads the time talked by then
+	 *   interview_notes        those taken after the review's end, deleted
+	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
+	 *   interview_snapshots    deleted
+	 *   interview_evaluations  deleted
+	 *   interviews             the technical one open again: invited, never left or ended, for as
+	 *                          long as its first invitation was, from `now`; started as it was
+	 *   stage_scores           the technical interview's, deleted
+	 *   model_usage            its calls' requests after the review's end, deleted
+	 *   transactions           its charge held again (pending, unresolved)
+	 *
+	 * Throws for an application with no technical interview, none charged, or one whose review has
+	 * not ended: there is no coding question to go back to.
+	 *   review's last question finished at 900, a session 0 to 1,500 → that session 0 to 900
+	 */
+	async rewindPreCodingQuestion({
+		applicationId,
+		now,
+	}: {
+		applicationId: ApplicationId;
+		now: number;
+	}): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+
+		/** The interview, its charge, and its questions, which say when the review ended. */
+		const [interview, charge] = await Promise.all([
+			db
+				.selectFrom("interviews")
+				.select(["id", "invitedAt", "expiresAt"])
+				.where("applicationId", "=", id)
+				.where("kind", "=", "technical")
+				.executeTakeFirst(),
+			db
+				.selectFrom("transactions")
+				.select("id")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "technical")
+				.executeTakeFirst(),
+		]);
+		if (interview === undefined || charge === undefined)
+			throw new Error("No technical interview to go back to: rewind to before its plan instead");
+		const questions = await db
+			.selectFrom("interviewQuestions")
+			.innerJoin("interviewSections", "interviewSections.id", "interviewQuestions.sectionId")
+			.select(["interviewQuestions.status", "interviewQuestions.endedAt"])
+			.where("interviewSections.interviewId", "=", interview.id)
+			.execute();
+		const reviewEnd = findReviewEnd(questions);
+		if (reviewEnd === null)
+			throw new Error(
+				"The assessment review has not ended: there is no coding question to go back to",
+			);
+
+		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
+		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
+		await batch([
+			db
+				.deleteFrom("interviewSessions")
+				.where("interviewId", "=", interview.id)
+				.where("openedAt", ">", reviewEnd),
+			db
+				.updateTable("interviewSessions")
+				.set({ seenAt: reviewEnd })
+				.where("interviewId", "=", interview.id)
+				.where("seenAt", ">", reviewEnd),
+			db
+				.deleteFrom("interviewNotes")
+				.where("interviewId", "=", interview.id)
+				.where("createdAt", ">", reviewEnd),
+			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
+			db
+				.updateTable("interviews")
+				.set({ status: "invited", expiresAt, leftAt: null, endedAt: null, endReason: null })
+				.where("id", "=", interview.id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("task", "=", "technical-interview")
+				.where("createdAt", ">", reviewEnd),
+			db
+				.updateTable("transactions")
+				.set({ status: "pending", resolvedAt: null })
+				.where("id", "=", charge.id),
+		]);
+	}
+
+	/**
 	 * Takes an application back to before the technical interview's plan: before its charge is held, its plan
 	 * written and the candidate invited, so a fresh run does all three again, paying Sonnet for a new
 	 * plan. Deleted in one atomic batch; the assessment and what evaluating it found stay. With no
@@ -357,6 +528,23 @@ export class Dev {
 				.where("stage", "=", "technical"),
 		]);
 	}
+}
+
+/**
+ * When the assessment review ended: the latest a question of its plan finished at, once every
+ * question is done or skipped; null while one is not, or for an interview with no plan, which has no
+ * review:
+ *   done at 300, skipped at 900  → 900
+ *   done at 300, one pending     → null
+ *   no questions                 → null
+ */
+function findReviewEnd(
+	questions: readonly { status: string; endedAt: number | null }[],
+): number | null {
+	const finished = questions.every(({ status }) => status === "done" || status === "skipped");
+	const ends = questions.flatMap(({ endedAt }) => (endedAt === null ? [] : [endedAt]));
+	if (!finished || ends.length === 0) return null;
+	return Math.max(...ends);
 }
 
 /** The id of a row read from the interviews table; undefined for no row. */

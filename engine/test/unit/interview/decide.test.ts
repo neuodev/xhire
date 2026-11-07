@@ -180,6 +180,12 @@ describe("decideInterview", () => {
 		it("does not end one never started, though it has no must question left", () => {
 			expect(decideNow({ ...INVITED, mustLeft: 0 }).action).toBe("wait");
 		});
+
+		it("does not end a technical interview, as its coding question follows the review's questions", () => {
+			const reviewed: Evidence = { ...STARTED, kind: "technical", mustLeft: 0, leftAt: null };
+
+			expect(decideNow(reviewed)).toMatchObject({ action: "mark-left" });
+		});
 	});
 
 	describe("row 5: time used up", () => {
