@@ -21,11 +21,11 @@ export type JobTab = PublishedTab | "applicants";
 /**
  * A published job's tabs, as Linear's view tabs in the toolbar under the navbar (DESIGN.md §6):
  * its overview, its assessment, its technical question, and its applicants with their count; then,
- * at the bar's end, the page's own controls (`children`: the applicants' search and display
- * menu). On the job's own page, which holds every tab but the applicants' (`inPlace`), those show
+ * at the bar's end, the page's own controls (`children`: the applicants' search, menus and view
+ * switch). On the job's own page, which holds every tab but the applicants' (`inPlace`), those show
  * in place (Tab).
  *
- *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Sara    ]  Newest ⌄
+ *   (Overview) (Assessment) (Technical question) (Applicants 12)  [⌕ Ahmed   ]  (≡) (⇄) │ (☰) (▥)
  *   ──────────────────────────────────────────────────────────────────────────────────────
  */
 export function JobTabs({
@@ -65,6 +65,11 @@ export function JobTabs({
 function Count({ count }: { count: number }) {
 	const amount = useAmount();
 	return <span className="text-mute tabular-nums">{amount(count)}</span>;
+}
+
+/** A hairline between groups of the bar's controls: the applicants' menus and their view switch. */
+export function Divider() {
+	return <span aria-hidden className="h-4 border-s-[0.5px] border-panel-edge" />;
 }
 
 /** The page's controls at the bar's end; nothing for a page without any. */

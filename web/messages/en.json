@@ -251,12 +251,6 @@
 		"signUp": "Create an account to apply to jobs and follow your applications here.",
 		"browse": "Browse jobs",
 		"loading": "Loading your applications",
-		"views": {
-			"label": "View",
-			"list": "List",
-			"columns": "Columns",
-			"hidden": "Hidden columns"
-		},
 		"status": {
 			"analyzing": "Under analysis",
 			"ready": "Open until {date}",
@@ -283,11 +277,6 @@
 		},
 		"display": {
 			"label": "Display",
-			"layout": "Layout",
-			"layouts": {
-				"list": "List",
-				"board": "Board"
-			},
 			"grouping": "Grouping",
 			"groupings": {
 				"stage": "Stage",
@@ -352,7 +341,6 @@
 			"clear": "Clear filters"
 		},
 		"emptyStage": "No one has reached this stage yet.",
-		"hidden": "Hidden columns",
 		"applied": "Applied {date}",
 		"empty": {
 			"title": "No applicants yet",
@@ -1402,6 +1390,12 @@
 		"page": "Page {page} of {pages}",
 		"previous": "Previous",
 		"next": "Next"
+	},
+	"views": {
+		"label": "View",
+		"list": "List",
+		"columns": "Columns",
+		"hidden": "Hidden columns"
 	},
 	"pages": {
 		"loading": "Loading more",
