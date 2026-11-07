@@ -50,6 +50,7 @@ import {
 	type InterviewRunState,
 	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
+import { startSummary } from "@/workflows/application/summary";
 import { usageRows } from "@/workflows/application/usage";
 import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
@@ -392,7 +393,8 @@ function scoreScreeningJudgement(judgement: Judgement | null): Scored | null {
 
 /**
  * Saves the screening interview's report, then resolves its charge (`resolveEvaluatedCharge`), so a
- * charge settled always has a report behind it.
+ * charge settled always has a report behind it, and, once Clef judged it, starts its summary without
+ * waiting for it (summary.ts).
  */
 async function saveScreeningEvaluation({
 	applicationId,
@@ -413,13 +415,15 @@ async function saveScreeningEvaluation({
 		},
 		createdAt: now,
 	});
-	return await resolveEvaluatedCharge({
+	const rest = await resolveEvaluatedCharge({
 		applicationId,
 		stage: "screening",
 		interview,
 		scored: scoreScreeningJudgement(judgement),
 		now,
 	});
+	if (rest !== "completed") await startSummary({ applicationId, subject: "screening" });
+	return rest;
 }
 
 /** The evaluating sub-phase, of the screening interview (`evaluateInterview`). */

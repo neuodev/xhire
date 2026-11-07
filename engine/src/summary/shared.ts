@@ -13,7 +13,7 @@ import type { Usage } from "@/analysis/analyzed";
 import { formatBrokenRule } from "@/shared/attempts";
 
 /**
- * What every stage's summary shares (cv.ts, linkedin.ts, github.ts): the model that writes it, the system prompt's rules,
+ * What every stage's summary shares (cv.ts, linkedin.ts, github.ts, screening.ts): the model that writes it, the system prompt's rules,
  * the message it reads, the ARQ schema it answers in, and what Sonnet reads when asked again. A
  * summary says in words what a stage's Clef report found, for the recruiter, with the evidence
  * behind it, and never contradicts that report.

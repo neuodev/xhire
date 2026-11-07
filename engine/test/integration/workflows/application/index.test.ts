@@ -3769,6 +3769,25 @@ describe("the screening interview's evaluation", () => {
 		},
 	);
 
+	it("writes the interview's summary in a run of its own once evaluated, counted under the interview", async () => {
+		const stubbed = stub({
+			readSummarySources: async ({ subject }) => (subject === "screening" ? SUMMARY_SOURCES : null),
+		});
+
+		await run(stubbed.activities, APPLIED, async (handle) => {
+			await endCall({ handle, stubbed, reason: "covered" });
+			await summaryEnded(handle, "screening");
+		});
+
+		const prompt = promptAt("summaries/prompts/screening");
+		expect(stubbed.summaries.saved).toEqual([
+			expect.objectContaining({ subject: "screening", answer: SUMMARY_KEPT.answer }),
+		]);
+		expect(stubbed.usage.filter(({ task }) => task === "summary")).toEqual([
+			expect.objectContaining({ phase: "interview", prompt }),
+		]);
+	});
+
 	it.each<[string, () => Partial<ScreeningEvidence>, InterviewEndReason, ScreeningSkipReason]>([
 		[
 			"no question done",

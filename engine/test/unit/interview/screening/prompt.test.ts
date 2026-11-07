@@ -1,6 +1,7 @@
 import { cvReport, githubReport, linkedinReport } from "@test/interview";
 import { brief } from "@test/linkedin";
 import type { ClefQuestions } from "@xhire/common";
+import type { ScreeningReport } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
@@ -10,7 +11,9 @@ import {
 	githubFindings,
 	instructions,
 	linkedinFindings,
+	type QuestionsByPrompt,
 	renderSourcesMessage,
+	screeningFindings,
 } from "@/interview/screening/prompt";
 
 /** 2026-10-18, as the workflow's clock gives it. */
@@ -143,6 +146,46 @@ describe("findings", () => {
 		const asked = { "applications/0b6f/analysis/prompts/cv/prompt.txt": questions };
 
 		expect(cvFindings({ ...cvReport, prompt: null }, asked)).toEqual(["seniority: senior (80%)"]);
+	});
+});
+
+describe("screeningFindings", () => {
+	/** A call evaluated: 1 of 2 required questions done, 9 minutes talked, one transcript lost. */
+	const report: ScreeningReport = {
+		skipped: null,
+		summary: {
+			reason: "candidate-left",
+			must: { done: 1, total: 2 },
+			talkedMs: 540_000,
+			transcripts: { read: 1, lost: 1 },
+		},
+		answers: { "question-1": { answered: 0.9, dodged: 0.1 } },
+		prompt: "prompts/0b6f/interviews/7c1d/evaluation.txt",
+	};
+
+	it("gives how the call went, each question asked, then Clef's answers with what they mean", () => {
+		const asked: QuestionsByPrompt = {
+			"prompts/0b6f/interviews/7c1d/evaluation.txt": {
+				"question-1": {
+					type: "choice",
+					instructions: "",
+					criteria: { answered: "Answered what was asked." },
+				},
+			},
+		};
+
+		expect(screeningFindings(report, ["Why Kafka?"], asked)).toEqual([
+			"call ended: candidate-left",
+			"required questions done: 1 of 2",
+			"time talked: 9.0 minutes",
+			"transcripts: 1 read, 1 lost",
+			'question-1 asked: "Why Kafka?"',
+			"question-1: answered (90%). Answered what was asked.",
+		]);
+	});
+
+	it("gives no meanings for a text whose questions are not kept", () => {
+		expect(screeningFindings(report, ["Why Kafka?"], {}).at(-1)).toBe("question-1: answered (90%)");
 	});
 });
 

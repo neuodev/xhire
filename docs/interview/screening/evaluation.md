@@ -68,7 +68,8 @@ plan exists for this: a script like `engine/scripts/evaluate.ts` over real trans
 before anything is wired. If it cannot do this well, Sonnet with a structured answer takes the same questions
 and the same arithmetic.
 
-Clef writes no text, so a recruiter gets answers and a score, with no summary (open question 1).
+Clef writes no text: Sonnet writes the recruiter's summary from what Clef read and answered
+(`engine/src/summary/screening.ts`).
 
 ## The rubric
 
@@ -126,9 +127,9 @@ steps in `engine/src/workflows/application/interview.ts`, and keeps the report i
 
 ## Open questions
 
-1. **Should recruiters see it now, and with a summary?** No page shows any stage's score yet, the analysis's and
-   the assessment's included. I recommend the report and score first, with the score page as its own piece of
-   work once the numbers are trusted. A written summary would need Sonnet on top of Clef, at a real cost.
+1. **Should recruiters see it now?** No page shows any stage's score yet, the analysis's and the assessment's
+   included. I recommend the report and score first, with the score page as its own piece of work once the
+   numbers are trusted.
 2. **Do these six things and weights match what you look for?** They come from
    [the screening plan](plan.md)'s sections, weighted by my judgement.
 3. **Should a contradicted CV stop a candidate?** It costs them `stands-behind-cv`'s 20 points and no more, and
