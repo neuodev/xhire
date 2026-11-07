@@ -42,7 +42,10 @@ export const MUST_MINUTES = ASSESSMENT_REVIEW_MINUTES - GREETING_MINUTES - HANDO
 
 /**
  * One question: grounded in this repository, the lines it shows and what they really do, then what
- * the interviewer says and listens for.
+ * the interviewer says and listens for. The first line it shows comes before its anchor, so Sonnet
+ * copies that line from the repository, then reads its number off the same printed line, rather than
+ * writing a number and recalling the line after it, which once quoted the line above the one numbered:
+ *   "  56 | export const jsHandler…" → firstLine "export const jsHandler…", anchor "src/handlers/js.ts:56-64"
  */
 const QuestionSchema = z.strictObject({
 	groundedIn: z
@@ -50,17 +53,17 @@ const QuestionSchema = z.strictObject({
 		.describe(
 			"What in this repository the question builds on: a file, a decision, a weakness. Write this first.",
 		),
-	anchor: z
-		.string()
-		.nullable()
-		.describe(
-			`The lines the editor highlights for this question, only those it is about, as path:from-to with the numbers the repository's text gives them, such as src/limiter.ts:42-67. Keep to about ${SUGGESTED_HIGHLIGHT_LINES} lines, so they fit the editor without scrolling. Null when it shows none.`,
-		),
 	firstLine: z
 		.string()
 		.nullable()
 		.describe(
-			"The anchor's first line, copied from the repository without its number. Null without an anchor.",
+			'The line the highlight starts on, copied exactly as the repository prints it after its number: from "  42 | export function refill(bucket, now) {", write "export function refill(bucket, now) {". Null when the question shows no code.',
+		),
+	anchor: z
+		.string()
+		.nullable()
+		.describe(
+			`The lines the editor highlights, only those the question is about, as path:from-to: from is the number printed before firstLine, to the number of the last line, such as src/limiter.ts:42-67. Keep to about ${SUGGESTED_HIGHLIGHT_LINES} lines, so they fit the editor without scrolling. Null when it shows none.`,
 		),
 	truth: z
 		.string()

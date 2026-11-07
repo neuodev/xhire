@@ -71,8 +71,8 @@ code reference is a string our code parses, not a `{ path, from, to }` object. I
 - `weakSpots`: each weakness, its evidence, where it is.
 - `mustMinutes`: the 27 shared out first, as text.
 - `sections`: each question holds the screening's fields, and three more before `question`:
-  - `anchor`: the lines it shows, `src/limiter.ts:42-67`, or null for none;
-  - `firstLine`: line 42's text, copied;
+  - `firstLine`: the line it starts on, copied first, as the anchor's number is read off it;
+  - `anchor`: the lines it shows, `src/limiter.ts:42-67`, from that line's number, or null for none;
   - `truth`: what these lines really do on the question's input. Never said aloud; the agent weighs
     the answer against it.
 - `checks`: `open`; `discreet` (nothing reveals the truth or leads to the answer); `blameless` (nothing asks or assumes who wrote the code); `core` (anchors are the
