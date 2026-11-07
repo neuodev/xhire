@@ -75,26 +75,35 @@ export function readInterviewReach(
 
 /**
  * Where the assessment stands for the candidate, with what its stage tells: while open, the page
- * it is on; once submitted, when, as it is in review from then.
+ * it is on; once submitted, when, as it is in review from then, until the candidate is invited to
+ * the technical interview, which only an assessment that passed its review leads to.
  */
 export type AssessmentReach =
 	| { standing: "not-invited" }
 	| { standing: "open"; href: string }
-	| { standing: "in-review"; submittedAt: number };
+	| { standing: "in-review"; submittedAt: number }
+	| { standing: "passed"; submittedAt: number };
 
 /**
  * How far the candidate reached in the assessment, from its submission (null before it is
- * assigned): `href` is its page.
+ * assigned) and the technical interview (null before they are invited to it): `href` is its page.
  *
- *   assigned, not submitted  → { standing: "open", href }
- *   submitted on Oct 27      → { standing: "in-review", submittedAt: Oct 27 }
+ *   assigned, not submitted                      → { standing: "open", href }
+ *   submitted on Oct 27                          → { standing: "in-review", submittedAt: Oct 27 }
+ *   submitted on Oct 27, invited to the technical → { standing: "passed", submittedAt: Oct 27 }
  */
-export function readAssessmentReach(
-	submission: AssessmentSubmission | null,
-	href: string,
-): AssessmentReach {
+export function readAssessmentReach({
+	submission,
+	technical,
+	href,
+}: {
+	submission: AssessmentSubmission | null;
+	technical: Interview | null;
+	href: string;
+}): AssessmentReach {
 	if (submission === null) return { standing: "not-invited" };
 	if (submission.submittedAt === null) return { standing: "open", href };
+	if (technical !== null) return { standing: "passed", submittedAt: submission.submittedAt };
 	return { standing: "in-review", submittedAt: submission.submittedAt };
 }
 
@@ -124,7 +133,11 @@ export function readJourney({
 	const id = application.id;
 	return {
 		screening: readInterviewReach(application.screening, now, route("cScreeningInterview", { id })),
-		assessment: readAssessmentReach(application.submission, route("cAssessment", { id })),
+		assessment: readAssessmentReach({
+			submission: application.submission,
+			technical: application.technical,
+			href: route("cAssessment", { id }),
+		}),
 		technical: readInterviewReach(application.technical, now, route("cTechnicalInterview", { id })),
 	};
 }
