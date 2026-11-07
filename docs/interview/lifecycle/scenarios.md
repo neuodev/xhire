@@ -1,6 +1,6 @@
 # What can go wrong
 
-Draft for review. Every case the lifecycle ([plan.md](plan.md)) must survive, and how. Each is an e2e test
+Approved. Every case the lifecycle ([plan.md](plan.md)) must survive, and how. Each is an e2e test
 once built, then run again with every hint dropped. "Today" comes from reading the code, not from
 reproducing it. "Row" is a row of the decision table in [probe.md](probe.md).
 

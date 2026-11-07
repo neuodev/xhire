@@ -1,6 +1,6 @@
 # The probe
 
-Draft for review. How the engine finds out where an interview stands, instead of trusting the agent to
+Approved. How the engine finds out where an interview stands, instead of trusting the agent to
 say so: part of [the lifecycle](plan.md), whose rules it keeps. Numbers marked "default" are starting
 points to tune.
 

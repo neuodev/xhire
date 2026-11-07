@@ -1,6 +1,6 @@
 # Evaluating the screening interview
 
-Draft for review. What happens once a screening interview is over ([the lifecycle](../lifecycle/plan.md)):
+Approved. What happens once a screening interview is over ([the lifecycle](../lifecycle/plan.md)):
 judging the call, scoring it, and resolving its charge. Nothing judges a call today. It follows the
 assessment's evaluation, and what [selection.md](../../job/selection.md) asks of a score. Weights and options
 are defaults for real transcripts to tune.
