@@ -10,6 +10,7 @@ import { tags } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 
 import { type BulkProblem, readBulk } from "@/components/vault/bulk";
+import { buildCodeAttributes } from "@/editor/mirror";
 
 /**
  * An env file, edited in CodeMirror: numbered lines, undo, and its `properties` mode, which reads
@@ -58,12 +59,7 @@ export function EnvEditor({
 					syntaxHighlighting(TONES),
 					EditorView.lineWrapping,
 					hint(placeholder),
-					EditorView.contentAttributes.of({
-						"aria-label": label,
-						spellcheck: "false",
-						autocapitalize: "off",
-						autocorrect: "off",
-					}),
+					EditorView.contentAttributes.of(buildCodeAttributes(label)),
 					linter((editor) => diagnosticsOf(editor, latest.current.describe), {
 						delay: LINT_DELAY_MS,
 					}),
