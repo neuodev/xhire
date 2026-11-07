@@ -15,6 +15,7 @@ scripts/promote.ts     development only: makes the local build current (see belo
 scripts/plan.ts        development only: writes an assessment review's plan, to check by hand
 scripts/render.ts      development only: builds an interview's final video, to watch
 build.json             the build ID (`latest`) and the history of releases
+assets/video/          the logo, muted mic and camera-off slate drawn on a final video, as SVG
 Dockerfile             node:24-slim images for Cloudflare Containers, built from the repo root
 ```
 

@@ -1,0 +1,22 @@
+<!--
+  What the final video shows while the candidate's camera is off, at its size, 1280 × 720: their
+  photo in a white circle on the dark canvas, and their name under it. buildSlate
+  (src/video/marks.ts) fills in the photo's href and the name; an empty href draws no photo, leaving
+  the circle plain, and an empty name no text.
+
+  The photo is 240 px across, 32 px above the 36 px name, the block centred:
+    top: (720 − (240 + 32 + 36)) ÷ 2 = 206, so the photo's centre is 206 + 240 ÷ 2 = 326
+    the name's baseline: 206 + 240 + 32 + 36 = 514
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">
+  <title>Camera off</title>
+  <defs>
+    <clipPath id="circle">
+      <circle cx="640" cy="326" r="120"/>
+    </clipPath>
+  </defs>
+  <rect width="1280" height="720" fill="#0a0a0a"/>
+  <circle cx="640" cy="326" r="120" fill="#ffffff"/>
+  <image href="{photo}" x="520" y="206" width="240" height="240" clip-path="url(#circle)" preserveAspectRatio="xMidYMid slice"/>
+  <text x="640" y="514" text-anchor="middle" font-family="Rubik, sans-serif" font-size="36" fill="#ffffff">{name}</text>
+</svg>

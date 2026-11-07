@@ -115,7 +115,7 @@ beforeAll(async () => {
 
 	put(
 		storage.applications.interviews.video.slate(folder),
-		new TextEncoder().encode(buildSlate({ name: "Galal", photo: null })),
+		new TextEncoder().encode(await buildSlate({ name: "Galal", photo: null })),
 	);
 
 	/** What the folder also holds: a recording of a died Egress, and the agent's files. */
@@ -282,7 +282,7 @@ describe("storeSlate", () => {
 		await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
 
 		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
-		expect(slate).not.toContain("<image");
+		expect(slate).toContain('href=""');
 		expect(slate).toContain(">Galal</text>");
 	});
 });
