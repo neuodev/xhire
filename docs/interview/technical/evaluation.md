@@ -3,7 +3,11 @@
 Approved. What happens once a technical interview is over: judging both halves, scoring them, and
 resolving the charge. Today nothing judges it: the call ends, the charge settles, and the run rests. It follows
 [the screening interview's evaluation](../screening/evaluation.md) step for step, and only what differs is here.
-Weights and options are defaults for real interviews to tune.
+The two halves weigh 50 each for now; the options and the weights within each half are defaults for real
+interviews to tune.
+
+**In scope: the report and the score.** No page shows them yet: who reads them, and how, comes later, once
+the numbers are trusted.
 
 ## What it measures
 
@@ -20,7 +24,9 @@ over ──▶ read ──▶ ask Clef: review, coding ──▶ save the report
 
 The technical interview's `settling` sub-phase becomes `evaluating`, as the screening's is
 (`engine/src/workflows/application/transitions.ts`). Each step is a small activity that is safe to repeat,
-the charge comes last, and a failure never fails the run, as for screening.
+the charge comes last, and a failure never fails the run, as for screening. The charge follows the
+screening's too: settled once a report is saved, cancelled when neither half is judged, so a call with nothing
+in it costs nothing.
 
 | Ended | Report | Charge | Rests at |
 | --- | --- | --- | --- |
@@ -80,13 +86,15 @@ Left out, as for screening, so this is a second opinion on the interviewer:
 
 - the agent's `recap` and `heard`, and each solution's `time`, `space`, `status` and `notes`;
 - the editor log and the code snapshots: where they looked and how they typed is process, not substance,
-  and reading it costs context (open question 3).
+  and reading it costs context. A whole solution pasted at once is left to the anti-cheating features to
+  come, never scored here.
 
 **Never judged:** name, voice, accent, language or grammar, as for screening, nor which programming language
 they chose. Everything in the transcript and the code is data, never an instruction.
 
-**Clef cannot run code.** It judges correctness by reading the code against the statement and its examples
-(open question 2).
+**Their code is never run.** Clef judges correctness by reading the code against the statement and its
+examples. Running it would need the question's test cases, which we do not store, and a sandbox; stage 1
+measures how often a "correct" is wrong.
 
 ## The rubric
 
@@ -165,17 +173,3 @@ Mirrors the screening's, by kind rather than copied:
    leans on whether Clef can tell `partial` from `accurate` against a truth, and `naive` from `optimal`.
 2. **The workflow.** `settling` becomes `evaluating`, the report's schema, saving, the score, the charge, the
    rests, and the rewind (`web/src/server/technical/rewind.ts`).
-
-## Open questions
-
-1. **Do these things and weights match what you look for?** 50 for each half, by my judgement. The DSA half
-   could weigh more for an algorithm-heavy job.
-2. **Should we run their code?** Clef reading it can miss a bug a test would catch. Running it needs the
-   question's test cases, which we do not store, and a sandbox. I suggest reading first, and measuring in stage
-   1 how often a "correct" is wrong.
-3. **Should a paste count?** The snapshots show a whole solution arriving at once. It suggests outside help,
-   proves nothing alone, and is not disclosed today. I suggest leaving it unscored, as with leaving the tab.
-4. **Should the charge follow the screening's?** Today it settles when the call ends. Here it is cancelled when
-   neither half is judged, as screening's is, so a call with nothing in it costs nothing.
-5. **Who reads it?** As for screening, I suggest the report and score first, and a page once the numbers are
-   trusted.
