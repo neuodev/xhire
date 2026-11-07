@@ -9,7 +9,6 @@ import {
 	ApplicationLink,
 	type GroupStage,
 	type Placed,
-	StageIcon,
 	StandingIcon,
 	StandingText,
 	StepButton,
@@ -18,6 +17,7 @@ import { ButtonLink } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
 import { GroupHeader, ListRows, rowVariants } from "@/components/common/list";
 import { Picture } from "@/components/common/picture";
+import { StageIcon } from "@/components/common/stage";
 import { RowBasics, RowTitle } from "@/components/jobs/row";
 
 /** The stages the list groups by, the latest first, as what is furthest along matters most. */

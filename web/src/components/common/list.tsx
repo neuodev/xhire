@@ -1,8 +1,9 @@
-import { cva, cx } from "class-variance-authority";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { cva, cx, type VariantProps } from "class-variance-authority";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/common/button";
 import { Skeleton, varied } from "@/components/common/skeleton";
@@ -82,40 +83,15 @@ function ChipCount({ count }: { count: string | undefined }) {
 }
 
 /**
- * Where a group row sticks as the list scrolls: under the 44px navbar (top-11), or under it and a
- * 48px toolbar pinned beneath it, as a job's tabs are: 44 + 48 = 92px (top-23).
+ * The list's group row, which stays under the navbar as the list scrolls: how many it holds, then
+ * what they are or in what order, in grey. Drawn as Linear's group header (DESIGN.md §2, §7): 36px,
+ * filled with "group", a shade lighter at its start fading in (GROUP), its count 13px in weight 500.
+ *   <ListHeader count="12 posts" detail="The last changed first." />
  */
-const STICKS = { navbar: "top-11", toolbar: "top-23" };
-
-/**
- * The list's group row, which stays under the navbar (or the toolbar under it, `below`) as the
- * list scrolls: what it holds (how many, or the group's name), then more on them, in grey. Drawn
- * as Linear's group header (DESIGN.md §2, §7): 36px, filled with "group", a shade lighter at its
- * start fading in (GROUP), its label 13px in weight 500.
- *   <ListHeader label="12 posts" detail="The last changed first." />
- *   <ListHeader icon={<ProgressIcon part="half" />} label="Screening" detail="3" below="toolbar" />
- * `icon` marks it, and the rest goes on the row, to make it a trigger (applicants/list.tsx).
- */
-export function ListHeader({
-	icon,
-	label,
-	detail,
-	below = "navbar",
-	className,
-	...props
-}: {
-	icon?: ReactNode;
-	label: string;
-	detail: ReactNode;
-	below?: keyof typeof STICKS;
-} & ComponentProps<"div">) {
+export function ListHeader({ count, detail }: { count: string; detail: ReactNode }) {
 	return (
-		<div
-			{...props}
-			className={cx("sticky z-5 flex h-9 items-center gap-3 px-6", STICKS[below], GROUP, className)}
-		>
-			{icon}
-			<span className="shrink-0 text-ui-label text-ink">{label}</span>
+		<div className={cx("sticky top-11 z-5 flex h-9 items-center gap-3 px-6", GROUP)}>
+			<span className="shrink-0 text-ui-label text-ink">{count}</span>
 			<span className="truncate text-body-sm text-mute">{detail}</span>
 		</div>
 	);
@@ -137,30 +113,78 @@ export function ListSummary({ count, detail }: { count: string; detail: string }
 }
 
 /**
- * A group's header in a list grouped as Linear groups issues by status: the group's icon, its name,
- * then how many it holds in grey, in a block with 8px corners inset from the panel's edges as the
+ * A group header's block (DESIGN.md §7: 36px, 8px corners), inset 8px from the panel's edges as the
  * rows are (ListRows), so its text lines up with theirs: 8px of inset and 16px of its own,
- * 8 + 16 = 24px. Filled as the list's group row is (GROUP), and kept under the navbar as the list
- * scrolls, each group's taking the place of the one before as the list passes it.
+ * 8 + 16 = 24px. Filled as the list's group row is (GROUP).
+ */
+const GROUP_BLOCK = cx("flex h-9 items-center gap-2 rounded-[8px] px-4", GROUP);
+
+/**
+ * Where a group's header sticks as the list scrolls, on the panel's fill so the rows pass under it:
+ * under the 44px navbar (top-11), or under it and a 48px toolbar pinned beneath it, as a job's tabs
+ * are: 44 + 48 = 92px (top-23).
+ */
+const groupSticks = cva("sticky z-5 bg-panel px-2 pt-1", {
+	variants: { below: { navbar: "top-11", toolbar: "top-23" } },
+	defaultVariants: { below: "navbar" },
+});
+
+/**
+ * A group's header in a list grouped as Linear groups issues by status: the group's icon, its name,
+ * then how many it holds in grey, in its block (GROUP_BLOCK), kept under the navbar, or the toolbar
+ * under it (`below`), as the list scrolls, each group's taking the place of the one before as the
+ * list passes it. With `fold`, inside a Collapsible, its block is the button folding the group.
  *   <GroupHeader icon={<StageIcon stage="technical" />} title="Technical interview" count="2" />
+ *   <GroupHeader icon={…} title="Screening interview" count="3" below="toolbar" fold={{ track: "…" }} />
  */
 export function GroupHeader({
 	icon,
 	title,
 	count,
+	below,
+	fold,
 }: {
 	icon: ReactNode;
 	title: string;
 	count: string;
-}) {
+	fold?: Fold;
+} & VariantProps<typeof groupSticks>) {
 	return (
-		<div className="sticky top-11 z-5 bg-panel px-2 pt-1">
-			<h2 className={cx("flex h-9 items-center gap-2 rounded-[8px] px-4", GROUP)}>
-				{icon}
-				<span className="text-ui-label text-ink">{title}</span>
-				<span className="text-body-sm text-mute tabular-nums">{count}</span>
+		<div className={groupSticks({ below })}>
+			<h2>
+				<GroupBlock fold={fold}>
+					{icon}
+					<span className="text-ui-label text-ink">{title}</span>
+					<span className="text-body-sm text-mute tabular-nums">{count}</span>
+				</GroupBlock>
 			</h2>
 		</div>
+	);
+}
+
+/** How a group's header folds it: its button's analytics id. */
+type Fold = { track: string };
+
+/**
+ * A group header's block: the button folding its group, its caret after the count turned while
+ * folded (from the right in Arabic), or else just the block.
+ */
+function GroupBlock({ fold, children }: { fold: Fold | undefined; children: ReactNode }) {
+	if (fold === undefined) return <div className={GROUP_BLOCK}>{children}</div>;
+	return (
+		<Collapsible.Trigger
+			data-track={fold.track}
+			className={cx(
+				GROUP_BLOCK,
+				"group w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link",
+			)}
+		>
+			{children}
+			<ChevronDown
+				aria-hidden
+				className="size-3 text-mute transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
+			/>
+		</Collapsible.Trigger>
 	);
 }
 
@@ -405,7 +429,10 @@ export function ListSkeleton({
 	);
 }
 
-/** A group of a list while it loads: its mark, its name and how many it holds, then its rows. */
+/**
+ * A group of a list while it loads, in its header's block (GroupHeader): its icon, its name and how
+ * many it holds, then its rows.
+ */
 export function ListGroupSkeleton({
 	row,
 	rows,
@@ -415,10 +442,12 @@ export function ListGroupSkeleton({
 }) {
 	return (
 		<section className="flex flex-col">
-			<div className={cx("flex h-9 items-center gap-3 px-6", GROUP)}>
-				<Skeleton className="size-3.5 shrink-0 rounded-full" />
-				<Skeleton className="h-3.5 w-32" />
-				<Skeleton className="h-3 w-4" />
+			<div className="px-2 pt-1">
+				<div className={GROUP_BLOCK}>
+					<Skeleton className="size-3.5 shrink-0 rounded-full" />
+					<Skeleton className="h-3.5 w-32" />
+					<Skeleton className="h-3 w-4" />
+				</div>
 			</div>
 			<RowsSkeleton row={row} rows={rows} />
 		</section>

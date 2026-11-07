@@ -2,20 +2,19 @@
 
 /**
  * What a job's applicants list (list.tsx) and board (board.tsx) show of an applicant, each in its
- * own place: their stage's and state's marks, their name, and where they live and their years.
+ * own place: their state's mark, their name, and where they live and their years. Their stage is
+ * marked by its icon, as the candidate's applications mark it (applications/standing.tsx).
  */
 
-import type { Stage } from "@xhire/common";
 import { type ApplicantState, locationLabel, STATE_STATUSES } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useLocale, useTranslations } from "next-intl";
-import type { ComponentProps } from "react";
 
 import type { Display } from "@/components/applicants/display";
 import type { ApplicantRow } from "@/components/applicants/list";
 import { displayName, type Person } from "@/components/applicants/person";
 import { useAmount } from "@/components/applications/salary";
-import { ProgressIcon, type Status, StatusIcon } from "@/components/common/status";
+import { type Status, StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 import { toLocale } from "@/i18n/config";
 
@@ -28,14 +27,6 @@ export type Shown = Pick<Display, "properties">;
  */
 export const AVATAR_SIZE = 18;
 
-/** How much of its ring each stage's mark fills. */
-const STAGE_PARTS: Record<Stage, ComponentProps<typeof ProgressIcon>["part"]> = {
-	analysis: "quarter",
-	screening: "half",
-	assessment: "most",
-	technical: "whole",
-};
-
 /**
  * How a state is marked: by its status (STATE_STATUSES), a submitted assessment as under review,
  * as it waits on our evaluation.
@@ -43,11 +34,6 @@ const STAGE_PARTS: Record<Stage, ComponentProps<typeof ProgressIcon>["part"]> = 
 function statusOf(state: ApplicantState): Status {
 	if (state === "submitted") return "in-review";
 	return STATE_STATUSES[state];
-}
-
-/** A stage's mark: its ring filled as far as the stage is along. */
-export function StageMark({ stage }: { stage: Stage }) {
-	return <ProgressIcon part={STAGE_PARTS[stage]} />;
 }
 
 /**

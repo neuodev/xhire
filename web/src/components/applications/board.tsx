@@ -8,11 +8,11 @@ import {
 	ApplicationLink,
 	type GroupStage,
 	type Placed,
-	StageIcon,
 	StandingIcon,
 	StandingText,
 	StepButton,
 } from "@/components/applications/standing";
+import { StageIcon } from "@/components/common/stage";
 import { Basics, Title } from "@/components/jobs/row";
 
 /** The board's columns, in the order an application goes through them: from the right in Arabic. */

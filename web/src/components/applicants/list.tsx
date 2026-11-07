@@ -6,16 +6,18 @@
  * (common/search.tsx) beside the filter button and the display menu (filters.tsx, menu.tsx), the
  * filters set as chips under them, then a group per stage that holds anyone, the latest first, or
  * ungrouped one list of them all, with one dense 36px line per applicant, each opening their
- * application. The display picks the layout, how they are grouped and ordered and what each line
- * shows; each group is read a page at a time (server/applicants.ts).
+ * application. Drawn as the candidate's own applications are (applications/list.tsx): the same
+ * group headers and stage icons, the same lines. The display picks the layout, how they are
+ * grouped and ordered and what each line shows; each group is read a page at a time
+ * (server/applicants.ts).
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Ahmed     ]  (≡) (⇄)
  *   ──────────────────────────────────────────────────────────────────────────────────────
  *   [Governorate is Cairo ×] (+)
  *   ──────────────────────────────────────────────────────────────────────────────────────
- *   ◕ Assessment  1
+ *   ╭ ✓ Assessment  1 ⌄ ─────────────────────────────────────────────────────────────╮
  *   ●  ◉  Ahmed Ali     Nasr City, Cairo, 6 yrs    Evaluated   20K–30K EGP/month   14 Oct
- *   ◑ Screening interview  1
+ *   ╭ ▶ Screening interview  1 ⌄ ─────────────────────────────────────────────────────╮
  *   ○  ◉  Omar Khaled   Maadi, Cairo, 2 yrs        Invited     12K EGP/month       26 Oct
  */
 
@@ -30,7 +32,6 @@ import {
 	NO_APPLICANT_FILTERS,
 	type Page,
 } from "@xhire/db/schemas";
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
@@ -46,7 +47,6 @@ import {
 	AVATAR_SIZE,
 	Name,
 	type Shown,
-	StageMark,
 	StateMark,
 	useDetails,
 } from "@/components/applicants/properties";
@@ -56,8 +56,8 @@ import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Button } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
 import {
+	GroupHeader,
 	ListGroupSkeleton,
-	ListHeader,
 	ListNone,
 	ListRows,
 	ListSkeleton,
@@ -69,6 +69,7 @@ import {
 import { MoreRows } from "@/components/common/more";
 import { isFiltered } from "@/components/common/query";
 import { FindField } from "@/components/common/search";
+import { StageIcon } from "@/components/common/stage";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { useDebounced } from "@/hooks/debounce";
 import { type Loading, useLoaded } from "@/hooks/loaded";
@@ -370,18 +371,12 @@ function StageGroup({
 	if (count === 0 && !empty) return null;
 	return (
 		<Collapsible.Root open={open} onOpenChange={onOpen} render={<section />}>
-			<Collapsible.Trigger
-				nativeButton={false}
-				data-track="fold-applicant-stage"
-				className="group cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
-				render={
-					<ListHeader
-						icon={<StageMark stage={stage} />}
-						label={t(stage)}
-						detail={<StageCount count={amount(count)} />}
-						below="toolbar"
-					/>
-				}
+			<GroupHeader
+				icon={<StageIcon stage={stage} />}
+				title={t(stage)}
+				count={amount(count)}
+				below="toolbar"
+				fold={{ track: "fold-applicant-stage" }}
 			/>
 			<Collapsible.Panel>
 				<StageBody
@@ -393,19 +388,6 @@ function StageGroup({
 				/>
 			</Collapsible.Panel>
 		</Collapsible.Root>
-	);
-}
-
-/** How many a stage holds, and its caret, turned once folded. */
-function StageCount({ count }: { count: string }) {
-	return (
-		<span className="flex items-center gap-1.5 tabular-nums">
-			{count}
-			<ChevronDown
-				aria-hidden
-				className="size-3 transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
-			/>
-		</span>
 	);
 }
 
@@ -471,11 +453,14 @@ function ApplicantItem({ jobId, row, properties }: Shown & { jobId: JobId; row: 
 	);
 }
 
-/** Where the applicant stands, while shown, in a column of its own so the words line up. */
+/**
+ * Where the applicant stands while shown, in grey as the candidate's list says where an
+ * application stands (applications/standing.tsx), in a column of its own so the words line up.
+ */
 function StateWord({ state, show }: { state: ApplicantState; show: boolean }) {
 	const t = useTranslations("applicants.states");
 	if (!show) return null;
-	return <span className="w-24 shrink-0 truncate text-body-sm text-body">{t(state)}</span>;
+	return <span className="w-24 shrink-0 truncate text-body-sm text-mute">{t(state)}</span>;
 }
 
 /**
