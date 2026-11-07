@@ -7,7 +7,7 @@ import { log } from "@livekit/agents";
 import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
 import { joined, toolOptions } from "@test/livekit";
-import { CODE_TOPIC, HIGHLIGHT_TOPIC } from "@xhire/common";
+import { CODE_TOPIC, HIGHLIGHT_TOPIC, READ_CODE_METHOD } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,6 +52,8 @@ beforeAll(async () => {
 	const name = `integration-${randomUUID()}`;
 	agent = await joined(name, "agent");
 	candidate = await joined(name, "candidate");
+	/** The candidate in the agent's room, so the agent has someone to ask for the editor. */
+	await vi.waitFor(() => expect(agent.remoteParticipants.size).toBe(1), { timeout: ARRIVAL_MS });
 });
 
 afterAll(async () => {
@@ -64,9 +66,23 @@ beforeEach(() => {
 });
 
 describe("over a real room", () => {
-	it("reads the code the candidate sends: whole, then unchanged, then whole again", async () => {
+	it("reads the editor as the candidate's page shows it, the lines selected with it", async () => {
 		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
-		const tool = buildReadSolutionTool(live);
+		const onScreen = { ...EDITED, selection: { start: 4, end: 9 } };
+		candidate.localParticipant?.registerRpcMethod(READ_CODE_METHOD, async () =>
+			JSON.stringify(onScreen),
+		);
+
+		const read = await buildReadSolutionTool(live, agent).execute({}, toolOptions());
+		candidate.localParticipant?.unregisterRpcMethod(READ_CODE_METHOD);
+
+		expect(read).toEqual({ ...numberCode(EDITED), selected: { start: 4, end: 9 } });
+		expect(live.readChangeNote()).toBeNull();
+	});
+
+	it("reads the code the candidate sends when their page does not answer", async () => {
+		const live = await loadLiveCode(agent, seededInterview(FILE).interviewId);
+		const tool = buildReadSolutionTool(live, agent);
 
 		expect(live.readChangeNote()).toBeNull();
 		expect(await tool.execute({}, toolOptions())).toBe(

@@ -1,8 +1,14 @@
 import { log } from "@livekit/agents";
 import { Room } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
-import { job, made, textReader, toolOptions } from "@test/livekit";
-import { CODE_TOPIC, HIGHLIGHT_TOPIC, type InterviewId, InterviewIdSchema } from "@xhire/common";
+import { job, made, participant, textReader, toolOptions } from "@test/livekit";
+import {
+	CODE_TOPIC,
+	HIGHLIGHT_TOPIC,
+	type InterviewId,
+	InterviewIdSchema,
+	READ_CODE_METHOD,
+} from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -241,12 +247,80 @@ describe("loadLiveCode", () => {
 });
 
 describe("buildReadSolutionTool", () => {
-	it("reads the code and marks it as read, with no arguments", async () => {
+	/** The editor as the candidate's page answers a read: EDITED, lines 4 to 9 selected. */
+	const ON_SCREEN = { ...EDITED, selection: { start: 4, end: 9 } };
+
+	/** A room with the candidate in it, whose page answers the agent's read with `performRpc`. */
+	function answering(performRpc: () => Promise<string>): Room {
+		return made(Room.prototype, {
+			remoteParticipants: new Map([["candidate", participant([])]]),
+			localParticipant: { performRpc },
+		});
+	}
+
+	it("reads the last snapshot in a room with no candidate, and marks it as read", async () => {
 		const live = holding(LONG);
-		const tool = buildReadSolutionTool(live);
+		const tool = buildReadSolutionTool(
+			live,
+			made(Room.prototype, { remoteParticipants: new Map() }),
+		);
 		expect(tool.name).toBe("read-solution");
 		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(LONG));
 		expect(live.readChangeNote()).toBeNull();
+	});
+
+	it("reads the last snapshot in a room the agent has left", async () => {
+		const room = made(Room.prototype, {
+			remoteParticipants: new Map([["candidate", participant([])]]),
+		});
+		expect(await buildReadSolutionTool(holding(LONG), room).execute({}, toolOptions())).toEqual(
+			numberCode(LONG),
+		);
+	});
+
+	it("reads the editor as the page shows it, over the last snapshot, with the lines selected", async () => {
+		const live = holding(LONG);
+		const performRpc = vi.fn(async () => JSON.stringify(ON_SCREEN));
+		const tool = buildReadSolutionTool(live, answering(performRpc));
+
+		expect(await tool.execute({}, toolOptions())).toEqual({
+			...numberCode(EDITED),
+			selected: { start: 4, end: 9 },
+		});
+		expect(performRpc).toHaveBeenCalledWith(
+			expect.objectContaining({ method: READ_CODE_METHOD, payload: "" }),
+		);
+		expect(live.readChangeNote()).toBeNull();
+		expect(await tool.execute({}, toolOptions())).toBe(
+			"unchanged since your last read; lines 4-9 selected",
+		);
+	});
+
+	it("gives no lines selected when the page has none", async () => {
+		const performRpc = async () => JSON.stringify({ ...EDITED, selection: null });
+		const tool = buildReadSolutionTool(new LiveCode(), answering(performRpc));
+
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(EDITED));
+	});
+
+	it("logs a page that does not answer, and reads the last snapshot", async () => {
+		const warn = vi.spyOn(log(), "warn");
+		const performRpc = async () => Promise.reject(new Error("Response timeout"));
+		const tool = buildReadSolutionTool(holding(LONG), answering(performRpc));
+
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(LONG));
+		expect(warn).toHaveBeenCalledOnce();
+	});
+
+	it("logs an answer that is not an editor's code, and reads the last snapshot", async () => {
+		const warn = vi.spyOn(log(), "warn");
+		const tool = buildReadSolutionTool(
+			holding(LONG),
+			answering(async () => "{"),
+		);
+
+		expect(await tool.execute({}, toolOptions())).toEqual(numberCode(LONG));
+		expect(warn).toHaveBeenCalledOnce();
 	});
 });
 

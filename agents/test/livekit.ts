@@ -7,6 +7,9 @@
  */
 import { JobContext, type llm, voice } from "@livekit/agents";
 import {
+	AudioSource,
+	LocalAudioTrack,
+	LocalVideoTrack,
 	ParticipantKind,
 	RemoteParticipant,
 	RemoteTrackPublication,
@@ -14,11 +17,61 @@ import {
 	RoomEvent,
 	type TextStreamHandler,
 	TextStreamReader,
+	TrackPublishOptions,
 	TrackSource,
+	VideoSource,
 } from "@livekit/rtc-node";
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
 
 import { config } from "@/config";
+
+/** A published microphone's audio: 48 kHz mono. */
+const SAMPLE_RATE = 48_000;
+const CHANNELS = 1;
+
+/** A published camera's size, in pixels: 160 × 120. */
+const WIDTH = 160;
+const HEIGHT = 120;
+
+/**
+ * Publishes a microphone or a camera from a real room, with no frames, as a test needs it only to be
+ * there; returns its track's id.
+ *   (room, SOURCE_MICROPHONE) → "TR_AMx…"
+ */
+export async function publishDevice(room: Room, source: TrackSource): Promise<string> {
+	const track = createTrack(source);
+	const published = await room.localParticipant?.publishTrack(
+		track,
+		new TrackPublishOptions({ source }),
+	);
+	if (published?.sid === undefined) throw new Error(`${source} was not published`);
+	return published.sid;
+}
+
+/** A track for the source: a microphone's audio, or else a camera's video. */
+function createTrack(source: TrackSource): LocalAudioTrack | LocalVideoTrack {
+	if (source === TrackSource.SOURCE_MICROPHONE)
+		return LocalAudioTrack.createAudioTrack("microphone", new AudioSource(SAMPLE_RATE, CHANNELS));
+	return LocalVideoTrack.createVideoTrack("camera", new VideoSource(WIDTH, HEIGHT));
+}
+
+/**
+ * Mutes someone's track in room `name` from LiveKit's server, as their page muting it shows to the
+ * others: rtc-node cannot mute a track it publishes.
+ */
+export async function muteTrack({
+	name,
+	identity,
+	sid,
+}: {
+	name: string;
+	identity: string;
+	sid: string;
+}): Promise<void> {
+	const livekit = config.livekit();
+	const rooms = new RoomServiceClient(livekit.url, livekit.apiKey, livekit.apiSecret);
+	await rooms.mutePublishedTrack(name, identity, sid, true);
+}
 
 /** An object of the class `prototype` belongs to, with `fields` as its own properties. */
 export function made<T extends object>(prototype: T, fields: Record<string, unknown>): T {
@@ -36,13 +89,13 @@ export function publication(
 	return made(RemoteTrackPublication.prototype, { sid, source });
 }
 
-/** Someone in the room with these tracks: a person unless said otherwise. */
+/** Someone in the room with these tracks, "candidate" by identity: a person unless said otherwise. */
 export function participant(
 	tracks: RemoteTrackPublication[],
 	kind = ParticipantKind.STANDARD,
 ): RemoteParticipant {
 	const trackPublications = new Map(tracks.map((track) => [`${track.sid}`, track]));
-	return made(RemoteParticipant.prototype, { kind, trackPublications });
+	return made(RemoteParticipant.prototype, { kind, trackPublications, identity: "candidate" });
 }
 
 /** A room's listener for a track published: the track, and who published it. */

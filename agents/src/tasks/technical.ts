@@ -6,6 +6,7 @@ import {
 	INTERVIEW_TOPIC,
 	isReviewPending,
 	prompt,
+	type RepositoryView,
 	render,
 	section,
 	type TaskMetadata,
@@ -16,7 +17,7 @@ import type { InterviewQuestion, InterviewSection } from "@xhire/db/node";
 import { buildCallArchive, buildCallFolder } from "@/archive";
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
-import { buildClock, type Stopwatch } from "@/interview/clock";
+import { buildClock, type Clock, type Stopwatch } from "@/interview/clock";
 import {
 	buildHighlightCodeTool,
 	buildReadSolutionTool,
@@ -39,10 +40,16 @@ import {
 	type ReviewState,
 	watchEditor,
 } from "@/interview/repository";
-import { buildInterviewTools, listQuestions, safeTell } from "@/interview/tools";
+import {
+	buildEndInterviewTool,
+	buildInterviewTools,
+	listQuestions,
+	safeTell,
+} from "@/interview/tools";
 import type { Plan, Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
 import { CODE_UNCHANGED, codingQuestion, codingRules } from "@/tasks/coding";
+import { describeDevices } from "@/tasks/devices";
 import { pauseWithoutCamera } from "@/tasks/pause";
 
 /**
@@ -54,9 +61,8 @@ import { pauseWithoutCamera } from "@/tasks/pause";
  * (interview/code.ts) and asks about it, given its title, difficulty and statement, never its solution.
  * A rejoined call reads where it stands from the questions in D1.
  *
- * An interview with no plan or no repository holds the coding question alone. Production only reaches
- * this if the repository has gone from the bucket since the invitation, as it does not invite without
- * one; development's rewind invites to it directly, to try the call without paying Sonnet.
+ * An interview with no plan or no repository holds the coding question alone. It is only reached if
+ * the repository has gone from the bucket since the invitation, as nothing invites without a plan.
  */
 
 /** Who the agent is on the call. */
@@ -254,8 +260,10 @@ const codingFlow = section({
 		   they solve it.
 		2. As they work, ask about their approach, its trade-offs, its complexity and the cases it
 		   misses, following up one level deeper on what they say and write.
-		3. Close once they are done: thank them, say the team will review the interview and get back
-		   to them, and say they can leave the call.
+		3. Close once they are done, or the time is up: thank them, say the team will review the
+		   interview and get back to them, and say goodbye. Then call end-interview, with covered once
+		   they are done or out-of-time when the time is up, and say nothing more. When the candidate
+		   asks to stop, accept it at once, say goodbye, and call end-interview with candidate-asked.
 	`,
 });
 
@@ -350,6 +358,33 @@ function repeatReviewEnd(ctx: JobContext, review: ReviewState): void {
 }
 
 /**
+ * The note's words on the half the call is in, ahead of the candidate's devices: in the review, its
+ * clock and what they look at in their repository once they moved; after it, the call's clock and
+ * whether the code changed.
+ *   review, not moved yet  → "Clock: 6 of 30 minutes used, 24 left."
+ *   review, moved          → "Clock: 6 of 30 minutes used, 24 left. Editor: src/limiter.ts, lines 1-3 in view."
+ *   coding question        → "Clock: 40 of 60 minutes used, 20 left. The code changed since your last read."
+ */
+function describeHalf({
+	review,
+	reviewClock,
+	callClock,
+	code,
+	editor,
+}: {
+	review: ReviewState;
+	reviewClock: Clock;
+	callClock: Clock;
+	code: LiveCode;
+	editor: { readLatest: () => RepositoryView | null };
+}): string {
+	if (review.over) return `${callClock.describeTime()} ${code.readChangeNote() ?? CODE_UNCHANGED}`;
+	const view = describeView(editor.readLatest());
+	if (view === null) return reviewClock.describeTime();
+	return `${reviewClock.describeTime()} ${view}`;
+}
+
+/**
  * Prepares a call that holds both halves. The review's clock counts ASSESSMENT_REVIEW_MINUTES and the
  * call's TECHNICAL_MINUTES, both off one stopwatch, which runs from the interview's first question
  * (the review's), so a review done early leaves the coding question its minutes:
@@ -437,16 +472,11 @@ export async function prepareBothHalves({
 			buildListDirectoryTool(repository),
 			buildFindFilesTool(repository),
 			buildSearchCodeTool(repository),
-			buildReadSolutionTool(code),
+			buildReadSolutionTool(code, room),
 			buildHighlightInEitherHalfTool({ repository, code, room, review }),
 		],
-		readContext: () => {
-			if (review.over)
-				return `${callClock.describeTime()} ${code.readChangeNote() ?? CODE_UNCHANGED}`;
-			const view = describeView(editor.readLatest());
-			if (view === null) return reviewClock.describeTime();
-			return `${reviewClock.describeTime()} ${view}`;
-		},
+		readContext: () =>
+			`${describeHalf({ review, reviewClock, callClock, code, editor })} ${describeDevices(room)}`,
 		onStart(session) {
 			pauseWithoutCamera(room, session);
 			scheduleCallClose({ ctx, session, clock: callClock, applicationId, interviewId });
@@ -494,8 +524,12 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 				...asked,
 			}),
 			opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[metadata.locale]}, open the interview as step 1 of "How the interview goes" says.`,
-			tools: [buildReadSolutionTool(code), buildHighlightCodeTool(code, ctx.room)],
-			readContext: () => code.readChangeNote() ?? CODE_UNCHANGED,
+			tools: [
+				buildReadSolutionTool(code, ctx.room),
+				buildHighlightCodeTool(code, ctx.room),
+				buildEndInterviewTool({ applicationId, interviewId, room: ctx.room, clock }),
+			],
+			readContext: () => `${code.readChangeNote() ?? CODE_UNCHANGED} ${describeDevices(ctx.room)}`,
 			onStart(session) {
 				pauseWithoutCamera(ctx.room, session);
 				scheduleCallClose({ ctx, session, clock, applicationId, interviewId });

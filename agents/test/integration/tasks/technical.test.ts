@@ -22,6 +22,9 @@ import { technical } from "@/tasks/technical";
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
 
+/** The note's words on the devices of a room no candidate has joined: nothing published. */
+const NO_DEVICES = "Microphone: off. Camera: off.";
+
 /** The agent's room. */
 let room: Room;
 
@@ -57,8 +60,12 @@ it("prepares the call from the job's question, without its solution", async () =
 	const plan = await technical.prepare(jobOf(room).ctx, dispatch(seededInterview(FILE)));
 	expect(plan.instructions).toContain(QUESTION.statement);
 	expect(plan.instructions).not.toContain(QUESTION.solution);
-	expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
-	expect(plan.readContext?.()).toBe("The code has not changed since your last read.");
+	expect(plan.tools.map((tool) => tool.id)).toEqual([
+		"read-solution",
+		"highlight-code",
+		"end-interview",
+	]);
+	expect(plan.readContext?.()).toBe(`The code has not changed since your last read. ${NO_DEVICES}`);
 	plan.onStart?.(made(AgentSession.prototype, {}));
 });
 
@@ -71,7 +78,7 @@ it("adds the note once D1 holds code", async () => {
 		savedAt: Date.now(),
 	});
 	const plan = await technical.prepare(jobOf(room).ctx, dispatch(seeded));
-	expect(plan.readContext?.()).toBe("The code changed since your last read.");
+	expect(plan.readContext?.()).toBe(`The code changed since your last read. ${NO_DEVICES}`);
 });
 
 it("throws when the job asks no question", async () => {

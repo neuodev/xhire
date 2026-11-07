@@ -404,34 +404,46 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
 				return { saved: true };
 			},
 		}),
-		llm.tool({
-			name: "end-interview",
-			description:
-				"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it, unless it returns why it refused.",
-			parameters: EndInput,
-			execute: async ({ reason }, { ctx }) => {
-				const sections = await models.interviews.readSections(interviewId);
-				const refused = findEndRefusal({ reason, sections, left: scope.clock.readMinutesLeft() });
-				if (refused !== null) return { refused };
-				/**
-				 * Written before the workflow is told to look, so the look finds it, as does any later one
-				 * if the telling fails. The run ending it again changes nothing.
-				 */
-				await models.interviews.end({ id: interviewId, reason, endedAt: Date.now() });
-				await announceInterviewEnd({
-					applicationId: scope.applicationId,
-					interviewId,
-					room: scope.room,
-					reason,
-				});
-				/**
-				 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
-				 * turn to play out, and the turn waits for this tool, so LiveKit throws
-				 * SpeechHandleCircularWaitError.
-				 */
-				ctx.speechHandle.addDoneCallback(() => ctx.session.shutdown({ drain: true }));
-				return { ended: true };
-			},
-		}),
+		buildEndInterviewTool(scope),
 	];
+}
+
+/**
+ * The tool the model ends the interview with, once it said goodbye, which closes the call: with the
+ * plan's other tools, and alone in a call of the coding question alone, which has no plan, so
+ * nothing is left unfinished to refuse it.
+ */
+export function buildEndInterviewTool(
+	scope: Pick<InterviewScope, "applicationId" | "interviewId" | "room" | "clock">,
+) {
+	const interviewId = scope.interviewId;
+	return llm.tool({
+		name: "end-interview",
+		description:
+			"End the interview, once you have said goodbye to the candidate, saying why it ended. Call it once; the call closes after it, unless it returns why it refused.",
+		parameters: EndInput,
+		execute: async ({ reason }, { ctx }) => {
+			const sections = await models.interviews.readSections(interviewId);
+			const refused = findEndRefusal({ reason, sections, left: scope.clock.readMinutesLeft() });
+			if (refused !== null) return { refused };
+			/**
+			 * Written before the workflow is told to look, so the look finds it, as does any later one
+			 * if the telling fails. The run ending it again changes nothing.
+			 */
+			await models.interviews.end({ id: interviewId, reason, endedAt: Date.now() });
+			await announceInterviewEnd({
+				applicationId: scope.applicationId,
+				interviewId,
+				room: scope.room,
+				reason,
+			});
+			/**
+			 * Closes once this turn is over, its goodbye said. Not from here: the close waits for the
+			 * turn to play out, and the turn waits for this tool, so LiveKit throws
+			 * SpeechHandleCircularWaitError.
+			 */
+			ctx.speechHandle.addDoneCallback(() => ctx.session.shutdown({ drain: true }));
+			return { ended: true };
+		},
+	});
 }

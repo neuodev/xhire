@@ -16,6 +16,7 @@ import {
 	HIGHLIGHT_TOPIC,
 	type Highlight,
 	type InterviewId,
+	READ_CODE_METHOD,
 } from "@xhire/common";
 import type { Code } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -28,8 +29,11 @@ import { technical } from "@/tasks/technical";
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
 
-/** The note before a reply while the code has not changed. */
-const UNCHANGED = "The code has not changed since your last read.";
+/**
+ * The note before a reply while the code has not changed, with the candidate's devices: they joined
+ * the room, but publish neither.
+ */
+const UNCHANGED = "The code has not changed since your last read. Microphone: off. Camera: off.";
 
 /** How long a message may take to arrive, in ms. */
 const ARRIVAL_MS = 10_000;
@@ -46,12 +50,15 @@ const ROOM = `e2e-${randomUUID()}`;
 let candidate: Room;
 const agents: Room[] = [];
 
-/** An agent joining the room with the plan of this interview, as main.ts prepares it. */
-async function joining(seeded: {
-	applicationId: ApplicationId;
-	interviewId: InterviewId;
-}): Promise<Plan> {
-	const room = await joined(ROOM, `agent-${agents.length}`);
+/**
+ * An agent joining room `name` (ROOM unless said) with the plan of this interview, as main.ts
+ * prepares it.
+ */
+async function joining(
+	seeded: { applicationId: ApplicationId; interviewId: InterviewId },
+	name = ROOM,
+): Promise<Plan> {
+	const room = await joined(name, `agent-${agents.length}`);
 	agents.push(room);
 	return technical.prepare(jobOf(room).ctx, {
 		task: "technical-interview",
@@ -177,7 +184,25 @@ it("keeps code the page sent over code saved before the call", async () => {
 	const live = new LiveCode();
 	live.receive(EDITED);
 	live.seed(await models.interviews.readCode(interviewId));
-	expect(await buildReadSolutionTool(live).execute({}, toolOptions())).toEqual(numberCode(EDITED));
+	/** A room of the agent's own, with no candidate's page to ask. */
+	const alone = await joined(`e2e-${randomUUID()}`, "agent");
+	agents.push(alone);
+	expect(await buildReadSolutionTool(live, alone).execute({}, toolOptions())).toEqual(
+		numberCode(EDITED),
+	);
+});
+
+it("reads the editor as the candidate's page shows it, before any snapshot", async () => {
+	const name = `e2e-${randomUUID()}`;
+	const page = await joined(name, "candidate");
+	agents.push(page);
+	page.localParticipant?.registerRpcMethod(READ_CODE_METHOD, async () =>
+		JSON.stringify({ ...LONG, selection: { start: 2, end: 3 } }),
+	);
+	const plan = await joining(seededInterview(FILE), name);
+
+	expect(await reading(plan)()).toEqual({ ...numberCode(LONG), selected: { start: 2, end: 3 } });
+	expect(plan.readContext?.()).toBe(UNCHANGED);
 });
 
 it("refuses a job with no question", async () => {
