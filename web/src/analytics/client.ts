@@ -52,6 +52,8 @@ type Events = {
 	"call-camera-moved": Record<string, never>;
 	/** The candidate picked another language for their code in the technical interview. */
 	"code-language-changed": { language: CodeLanguage };
+	/** An edit took their code past MAX_CODE_LENGTH, and the editor refused it, once until it fits. */
+	"code-limit-reached": { language: CodeLanguage };
 	/** A file of their repository came on screen in the assessment review, by its extension. */
 	"code-opened": { extension: string };
 	/** They selected lines of a file of their repository, by its extension; never the text. */

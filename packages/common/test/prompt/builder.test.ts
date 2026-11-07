@@ -170,6 +170,60 @@ describe("prompt", () => {
 		expect(prompt().render()).toBe("");
 	});
 
+	describe("references", () => {
+		const coding = section({ id: "coding", title: "Coding", body: "Brief the question." });
+
+		it("reads each @id in a section's text as its section's heading", () => {
+			const flow = section({ title: "Flow", body: "Hold it as @coding says (@coding)." });
+
+			expect(prompt(flow, coding).render()).toBe(
+				"# Flow\n\nHold it as # Coding says (# Coding).\n\n# Coding\n\nBrief the question.",
+			);
+		});
+
+		it("never reads values, nor an address, for references", () => {
+			const note = section({
+				body: "Write to team@xhire.com about {code}",
+				variables: { code: render.string() },
+			});
+
+			expect(prompt(note, coding).render({ code: "@coding" })).toContain(
+				"Write to team@xhire.com about @coding",
+			);
+		});
+
+		it("refuses a reference to an id none of its sections has", () => {
+			const flow = section({ body: "As @review says." });
+
+			expect(() => prompt(flow, coding)).toThrow(
+				"Prompt refers to @review, the id of none of its sections",
+			);
+		});
+
+		it("reads references in a section left in or out, and in each case of a variant", () => {
+			const optional = section.when(
+				({ live }: { live: boolean }) => live,
+				section({ body: "See @coding." }),
+			);
+			const chosen = variant({
+				variable: "policy",
+				discriminator: "mode",
+				cases: {
+					brief: section({ title: "Policy", body: "Brief as @coding says." }),
+					skip: section({ title: "Policy", body: "Skip it." }),
+				},
+			});
+			const compiled = prompt(optional, chosen, coding);
+
+			expect(compiled.render({ live: true, policy: { mode: "brief" } })).toContain(
+				"See # Coding.\n\n# Policy\n\nBrief as # Coding says.",
+			);
+			expect(compiled.render({ live: false, policy: { mode: "skip" } })).toBe(
+				"# Policy\n\nSkip it.\n\n# Coding\n\nBrief the question.",
+			);
+		});
+	});
+
 	it("rejects conflicting declarations", () => {
 		const first = section({ body: "{value}", variables: { value: render.string() } });
 		const second = section({

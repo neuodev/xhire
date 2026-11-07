@@ -1,6 +1,7 @@
 import {
 	ApplicationIdSchema,
 	CODE_LANGUAGES,
+	CodeVersionSchema,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
 	type InterviewEndReason,
@@ -12,6 +13,8 @@ import {
 	QUESTION_STATUSES,
 	SectionIdSchema,
 	SnapshotIdSchema,
+	SOLUTION_APPROACHES,
+	SOLUTION_STATUSES,
 } from "@xhire/common";
 import { z } from "zod";
 
@@ -21,7 +24,8 @@ import { z } from "zod";
  * it, its sections (interview_sections) and their questions (interview_questions); the notes
  * the agent takes during the call (interview_notes); each instance of its room
  * (interview_sessions); and the code the candidate writes in the technical interview
- * (interview_code) and its snapshots (interview_snapshots).
+ * (interview_code), its snapshots (interview_snapshots), and the solutions the interviewer saved
+ * from it (interview_solutions).
  */
 
 /** An hour, in ms: 60 × 60 × 1,000. */
@@ -290,8 +294,12 @@ export const InterviewNoteSchema = z.strictObject({
 /** See InterviewNoteSchema. */
 export type InterviewNote = z.infer<typeof InterviewNoteSchema>;
 
-/** The most characters of code an interview keeps: far past any solution, far under a D1 row. */
-export const MAX_CODE_LENGTH = 50_000;
+/**
+ * The most characters of code an interview keeps, and the editor holds: a long solution is 3,000 to
+ * 5,000, and the whole code goes to the model before each reply, so at about 4 characters a token
+ * this caps it at 20,000 / 4 = 5,000 tokens a reply.
+ */
+export const MAX_CODE_LENGTH = 20_000;
 
 /** Code a candidate wrote in their technical interview, and its language. */
 export const CodeSchema = z.strictObject({
@@ -305,13 +313,17 @@ export const CodeSchema = z.strictObject({
 export type Code = z.infer<typeof CodeSchema>;
 
 /**
- * The candidate's editor as their page answers the agent's READ_CODE_METHOD: the code on screen, its
- * language, and the lines selected, null when none are:
- *   { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 } }
+ * The candidate's editor as their page streams it to the agent on CODE_TOPIC: the code on screen,
+ * its language, the lines selected, null when none are, and its version, which the agent's
+ * highlights name (CodeHighlightSchema):
+ *   { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 },
+ *     version: 1_762_500_000_000 }
  */
 export const EditorCodeSchema = CodeSchema.extend({
 	/** The lines selected, counted from 1; null when nothing is. */
 	selection: LineRangeSchema.nullable(),
+	/** Which state of the editor this is. */
+	version: CodeVersionSchema,
 });
 
 /** See EditorCodeSchema. */
@@ -327,6 +339,38 @@ export const InterviewCodeSchema = CodeSchema.extend({
 
 /** See InterviewCodeSchema. */
 export type InterviewCode = z.infer<typeof InterviewCodeSchema>;
+
+/** The most characters of a complexity the interviewer gives: "O(n log n)" is 10, so 100 is ample. */
+export const MAX_COMPLEXITY_LENGTH = 100;
+
+/** The most characters of the interviewer's notes on a solution: a few sentences, never an essay. */
+export const MAX_SOLUTION_NOTES_LENGTH = 2_000;
+
+/**
+ * A solution the interviewer saved from the candidate's code (interview_solutions): the code as the
+ * interviewer last saw it, and what it judged of it, each part optional:
+ *   { approach: "naive", language: "python", code: "def two_sum…", time: "O(n^2)", space: "O(1)",
+ *     status: "working", notes: null, … }
+ */
+export const InterviewSolutionSchema = CodeSchema.extend({
+	/** The interview it was written in. */
+	interviewId: InterviewIdSchema,
+	/** Which of the solutions asked for it is. */
+	approach: z.enum(SOLUTION_APPROACHES),
+	/** Its time complexity, "O(n log n)"; null when not given. */
+	time: z.string().min(1).max(MAX_COMPLEXITY_LENGTH).nullable(),
+	/** Its space complexity, "O(n)"; null when not given. */
+	space: z.string().min(1).max(MAX_COMPLEXITY_LENGTH).nullable(),
+	/** Whether it works, or is unfinished or wrong; null when not given. */
+	status: z.enum(SOLUTION_STATUSES).nullable(),
+	/** The interviewer's notes for whoever reviews it, never told the candidate; null when none. */
+	notes: z.string().min(1).max(MAX_SOLUTION_NOTES_LENGTH).nullable(),
+	/** When it was saved, in ms since the epoch. */
+	savedAt: z.number().int(),
+});
+
+/** See InterviewSolutionSchema. */
+export type InterviewSolution = z.infer<typeof InterviewSolutionSchema>;
 
 /** The interview's code when the candidate paused typing, for judging the call later. */
 export const InterviewSnapshotSchema = CodeSchema.extend({

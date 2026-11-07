@@ -283,7 +283,7 @@ export class Dev {
 	 * every row the assessment wrote in one atomic batch. The technical interview goes too, as it
 	 * followed from it. Analysis and the screening interview stay.
 	 *
-	 *   interviews              the technical one (its code and snapshots go with it)
+	 *   interviews              the technical one (its code, snapshots and solutions go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   stage_scores            its score
@@ -322,6 +322,7 @@ export class Dev {
 	 *   interview_sessions     deleted
 	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
 	 *   interview_snapshots    deleted
+	 *   interview_solutions    deleted
 	 *   interview_evaluations  deleted
 	 *   stage_scores           the technical interview's, deleted
 	 *   model_usage            its calls' requests, deleted; its plan's stay
@@ -363,6 +364,7 @@ export class Dev {
 			db.deleteFrom("interviewSessions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewSolutions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db
 				.updateTable("interviewQuestions")
@@ -412,6 +414,7 @@ export class Dev {
 	 *   interview_notes        those taken after the review's end, deleted
 	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
 	 *   interview_snapshots    deleted
+	 *   interview_solutions    deleted
 	 *   interview_evaluations  deleted
 	 *   interviews             the technical one open again: invited, never left or ended, for as
 	 *                          long as its first invitation was, from `now`; started as it was
@@ -479,6 +482,7 @@ export class Dev {
 				.where("createdAt", ">", reviewEnd),
 			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
+			db.deleteFrom("interviewSolutions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db
 				.updateTable("interviews")

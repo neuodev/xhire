@@ -1268,6 +1268,7 @@
 		},
 		"question": "السؤال",
 		"code": "الكود",
+		"codeLimit": "المحرر يتسع لـ {max} حرف على الأكثر.",
 		"room": "المكالمة",
 		"repository": {
 			"title": "ال Repository",

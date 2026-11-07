@@ -50,13 +50,17 @@ it("notes the microphone and the camera as the candidate mutes each, never reply
 		candidate: { name: "Galal" },
 	});
 
-	/** Waits until the note before the next reply ends with `devices`. */
+	/** Waits until the note before the next reply is `devices`, then the code, none written yet. */
 	const noted = (devices: string) =>
-		vi.waitFor(() => expect(plan.readContext?.()).toMatch(new RegExp(`${devices}$`)), {
-			timeout: ARRIVAL_MS,
-		});
+		vi.waitFor(
+			() =>
+				expect(plan.readContext?.()).toBe(
+					`${devices}\n\nThe candidate has not written any code yet.`,
+				),
+			{ timeout: ARRIVAL_MS },
+		);
 
-	await noted("Microphone: on\\. Camera: on\\.");
+	await noted("Microphone: on. Camera: on.");
 
 	/** The session, as the camera's pause uses it; a reply asked for would show in generateReply. */
 	const generateReply = vi.fn();
@@ -67,10 +71,10 @@ it("notes the microphone and the camera as the candidate mutes each, never reply
 	);
 
 	await muteTrack({ name: ROOM, identity: "candidate", sid: microphone });
-	await noted("Microphone: off\\. Camera: on\\.");
+	await noted("Microphone: off. Camera: on.");
 	expect(generateReply).not.toHaveBeenCalled();
 
 	await muteTrack({ name: ROOM, identity: "candidate", sid: camera });
-	await noted("Microphone: off\\. Camera: off\\.");
+	await noted("Microphone: off. Camera: off.");
 	expect(setAudioEnabled).toHaveBeenCalledWith(false);
 });

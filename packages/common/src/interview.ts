@@ -73,18 +73,64 @@ export const CODE_LANGUAGES = [
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 /**
- * The lines of the candidate's code the interviewer highlights, counted from 1: the tool's input,
- * and its message to the page as JSON on HIGHLIGHT_TOPIC.
+ * The solutions the interviewer asks for in the coding question, in order: the simplest one that
+ * works, however slow, then a better one when there is one.
+ */
+export const SOLUTION_APPROACHES = ["naive", "optimized"] as const;
+
+/** One of SOLUTION_APPROACHES. */
+export type SolutionApproach = (typeof SOLUTION_APPROACHES)[number];
+
+/**
+ * Where a saved solution stands, as the interviewer judged it: working, complete and correct;
+ * incomplete, unfinished or not working.
+ */
+export const SOLUTION_STATUSES = ["working", "incomplete"] as const;
+
+/** One of SOLUTION_STATUSES. */
+export type SolutionStatus = (typeof SOLUTION_STATUSES)[number];
+
+/**
+ * The lines of the candidate's code the interviewer highlights, counted from 1, as the tool takes
+ * them:
  *
  *   { start: 7, end: 8 }
  */
 export const HighlightSchema = z.strictObject({
-	start: z.number().int().min(1).describe("First line, as numbered by read-solution."),
+	start: z
+		.number()
+		.int()
+		.min(1)
+		.describe("First line, as numbered in the candidate's code you were given."),
 	end: z.number().int().min(1).describe("Last line. Same as start for one line."),
 });
 
 /** See HighlightSchema. */
 export type Highlight = z.infer<typeof HighlightSchema>;
+
+/**
+ * Which of the candidate's editor's states a line number counts in: the version their page streamed
+ * it with (EditorCodeSchema), a time in ms since the epoch, each greater than the one before, so a
+ * reloaded page never repeats one:
+ *
+ *   sent at 1_762_500_000_000, then again in the same ms → 1_762_500_000_000, 1_762_500_000_001
+ */
+export const CodeVersionSchema = z.number().int().min(0);
+
+/** See CodeVersionSchema. */
+export type CodeVersion = z.infer<typeof CodeVersionSchema>;
+
+/**
+ * A highlight of the candidate's code as the agent sends it to their page, as JSON on
+ * HIGHLIGHT_TOPIC: its lines, and the version of the code they count in, which the page moves them
+ * from to the code on screen now.
+ *
+ *   lines 7 to 8 of version 1_762_500_000_000 → { start: 7, end: 8, version: 1_762_500_000_000 }
+ */
+export const CodeHighlightSchema = HighlightSchema.extend({ version: CodeVersionSchema });
+
+/** See CodeHighlightSchema. */
+export type CodeHighlight = z.infer<typeof CodeHighlightSchema>;
 
 /**
  * The same highlight in the assessment review, on the same HIGHLIGHT_TOPIC, in the candidate's

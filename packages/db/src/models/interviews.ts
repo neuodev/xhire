@@ -10,6 +10,7 @@ import {
 	InterviewQuestionIdSchema,
 	newSnapshotId,
 	type QuestionStatus,
+	SOLUTION_APPROACHES,
 } from "@xhire/common";
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
@@ -38,6 +39,8 @@ import {
 	InterviewSessionSchema,
 	type InterviewSnapshot,
 	InterviewSnapshotSchema,
+	type InterviewSolution,
+	InterviewSolutionSchema,
 	type InterviewWithProgress,
 	InterviewWithProgressSchema,
 	type NewInterview,
@@ -52,7 +55,7 @@ import {
  * and as they connect. The agent marks the questions, takes notes and keeps each session during
  * the call, may mark a question again after a dropped call, and ends the interview before telling
  * the workflow, so the end outlives a terminated run. In the technical interview, the
- * candidate's page saves their code and its snapshots.
+ * candidate's page saves their code and its snapshots, and the agent saves their solutions.
  */
 
 /** A minute, in ms. */
@@ -619,6 +622,44 @@ export class Interviews {
 	async readCode(interviewId: InterviewId): Promise<InterviewCode | null> {
 		const codes = await this.readCodes(interviewId);
 		return codes.at(0) ?? null;
+	}
+
+	/**
+	 * Saves a solution the interviewer judged, replacing the one saved before for its approach, so
+	 * each approach holds the latest:
+	 *   naive saved at 10, then naive at 20 → the one of 20;  then optimized → both
+	 */
+	async saveSolution(solution: InterviewSolution): Promise<void> {
+		const row = InterviewSolutionSchema.parse(solution);
+		await db
+			.insertInto("interviewSolutions")
+			.values(row)
+			.onConflict((conflict) =>
+				conflict.columns(["interviewId", "approach"]).doUpdateSet((eb) => ({
+					language: eb.ref("excluded.language"),
+					code: eb.ref("excluded.code"),
+					time: eb.ref("excluded.time"),
+					space: eb.ref("excluded.space"),
+					status: eb.ref("excluded.status"),
+					notes: eb.ref("excluded.notes"),
+					savedAt: eb.ref("excluded.savedAt"),
+				})),
+			)
+			.execute();
+	}
+
+	/** The interview's solutions, in the order they were asked for: naive, then optimized. */
+	async readSolutions(interviewId: InterviewId): Promise<InterviewSolution[]> {
+		const rows = await db
+			.selectFrom("interviewSolutions")
+			.selectAll()
+			.where("interviewId", "=", asInterviewId(interviewId))
+			.execute();
+		return rows
+			.map((row) => InterviewSolutionSchema.parse(row))
+			.sort(
+				(a, b) => SOLUTION_APPROACHES.indexOf(a.approach) - SOLUTION_APPROACHES.indexOf(b.approach),
+			);
 	}
 
 	/** The interview's code in each language, the one saved last first. */

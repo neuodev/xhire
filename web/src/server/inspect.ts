@@ -450,15 +450,19 @@ const ANALYSIS: Section = "analysis";
 /** The stage the assessment's submission, evaluation and files belong to. */
 const ASSESSMENT: Section = "assessment";
 
-/** An interview of the kind, with its sections and notes; null before it was invited to. */
+/**
+ * An interview of the kind, with its sections, notes, and the solutions the interviewer saved from
+ * the coding question, none for a screening interview; null before it was invited to.
+ */
 async function readInterview(applicationId: ApplicationId, kind: (typeof INTERVIEW_KINDS)[number]) {
 	const interview = await models.interviews.readByKind({ applicationId, kind });
 	if (interview === null) return null;
-	const [sections, notes] = await Promise.all([
+	const [sections, notes, solutions] = await Promise.all([
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
+		models.interviews.readSolutions(interview.id),
 	]);
-	return { kind, value: { interview, sections, notes } };
+	return { kind, value: { interview, sections, notes, solutions } };
 }
 
 /**
