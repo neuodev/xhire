@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
 
 /**
@@ -11,8 +11,17 @@ import { Toaster as Sonner } from "sonner";
 const CORNERS = { ltr: "bottom-right", rtl: "bottom-left" } as const;
 
 /**
+ * A toast's text read in its own direction, whatever the page's, and aligned to where it starts:
+ * an English error in the Arabic page reads left to right from the left, an Arabic title from the
+ * right.
+ *   "This application has no…" in Arabic → left-aligned;  "تعذّر تنفيذ…" → right-aligned
+ */
+const OWN_DIRECTION = "[unicode-bidi:plaintext] text-start";
+
+/**
  * Where every page's toasts appear (`toast` from sonner), in DESIGN.md's toast: a raised card
- * with a hairline border and a 12px radius, a 16px status icon, then the title. Sonner keeps
+ * with a hairline border and a 12px radius, a 16px status icon (a check, or an alert in the error's
+ * colour), then the title, and the body under it in the meta colour. Sonner keeps
  * its own stacking and motion; `unstyled` drops only its look for ours. Its list sets the
  * system's font (ui-sans-serif, so SF Arabic on a Mac), which `unstyled` keeps: each toast sets
  * ours back (font-sans, Rubik), as every other text on the page is.
@@ -22,13 +31,17 @@ export function Toaster({ dir }: { dir: "ltr" | "rtl" }) {
 		<Sonner
 			dir={dir}
 			position={CORNERS[dir]}
-			icons={{ success: <CircleCheck className="size-4 text-ink" aria-hidden /> }}
+			icons={{
+				success: <CircleCheck className="size-4 text-ink" aria-hidden />,
+				error: <CircleAlert className="size-4 text-error" aria-hidden />,
+			}}
 			toastOptions={{
 				unstyled: true,
 				classNames: {
 					toast:
 						"flex w-full items-center gap-2 rounded-md font-sans border border-hairline bg-canvas-elevated px-4 py-3 shadow-float",
-					title: "text-label-sm text-ink",
+					title: `text-label-sm text-ink ${OWN_DIRECTION}`,
+					description: `text-body-sm text-mute ${OWN_DIRECTION}`,
 				},
 			}}
 		/>

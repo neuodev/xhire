@@ -23,6 +23,14 @@ export const INTERVIEW_TOPIC = "xhire-interview";
 export const CODE_TOPIC = "xhire-code";
 
 /**
+ * The RPC method the agent reads the candidate's editor with, as it is on their screen when the model
+ * calls read-solution: the candidate's page answers with JSON (EditorCodeSchema), the code, its
+ * language and the lines selected. CODE_TOPIC's snapshots come only once typing stops, so they are
+ * what the agent falls back on when the page does not answer.
+ */
+export const READ_CODE_METHOD = "xhire-read-code";
+
+/**
  * The topic the interviewer highlights lines on, of the candidate's code (HighlightSchema) or of
  * their repository (RepositoryHighlightSchema).
  */

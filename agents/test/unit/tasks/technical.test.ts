@@ -46,6 +46,12 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
 
+/** The tools of a call of the coding question alone, in the order the model gets them. */
+const CODING_TOOLS = ["read-solution", "highlight-code", "end-interview"];
+
+/** The note's words on the devices of a room no candidate has joined: nothing published. */
+const NO_DEVICES = "Microphone: off. Camera: off.";
+
 /** A technical call's dispatch for a seeded interview. */
 function metadata(seeded: {
 	applicationId: ApplicationId;
@@ -133,7 +139,7 @@ describe("an interview with a plan", () => {
 		});
 
 		expect(plan.instructions).not.toContain("What would you own?");
-		expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
+		expect(plan.tools.map((tool) => tool.id)).toEqual(CODING_TOOLS);
 	});
 });
 
@@ -144,15 +150,18 @@ it("opens in the call's language, by the interview's first step", async () => {
 	);
 });
 
-it("gives the model read-solution and highlight-code", async () => {
+it("gives the model read-solution, highlight-code, and end-interview to close the call", async () => {
 	const { plan } = await prepared();
-	expect(plan.tools.map((tool) => tool.id)).toEqual(["read-solution", "highlight-code"]);
+	expect(plan.tools.map((tool) => tool.id)).toEqual(CODING_TOOLS);
+	expect(plan.instructions).toContain("Then call end-interview");
 });
 
 describe("context", () => {
 	it("says so while the code has not changed", async () => {
 		const { plan } = await prepared();
-		expect(plan.readContext?.()).toBe("The code has not changed since your last read.");
+		expect(plan.readContext?.()).toBe(
+			`The code has not changed since your last read. ${NO_DEVICES}`,
+		);
 	});
 
 	it("adds the note once the code changes", async () => {
@@ -390,7 +399,7 @@ describe("both halves", () => {
 		it("counts the review's minutes while it goes on", async () => {
 			const { plan } = await prepare();
 
-			expect(plan.readContext?.()).toBe("Clock: 0 of 30 minutes used, 30 left.");
+			expect(plan.readContext?.()).toBe(`Clock: 0 of 30 minutes used, 30 left. ${NO_DEVICES}`);
 		});
 
 		it("adds what the candidate is looking at, once they moved", async () => {
@@ -401,7 +410,7 @@ describe("both halves", () => {
 
 			await vi.waitFor(() =>
 				expect(plan.readContext?.()).toBe(
-					"Clock: 0 of 30 minutes used, 30 left. Editor: src/limiter.ts, lines 1-3 in view.",
+					`Clock: 0 of 30 minutes used, 30 left. Editor: src/limiter.ts, lines 1-3 in view. ${NO_DEVICES}`,
 				),
 			);
 		});
@@ -455,7 +464,7 @@ describe("both halves", () => {
 
 			expect(plan.opening).toContain("continue from the first question");
 			/** The 7 minutes talked, whatever the plan gives the question finished. */
-			expect(plan.readContext?.()).toBe("Clock: 7 of 30 minutes used, 23 left.");
+			expect(plan.readContext?.()).toBe(`Clock: 7 of 30 minutes used, 23 left. ${NO_DEVICES}`);
 		});
 
 		it("after the review, goes on with the coding question, on the call's whole clock", async () => {
@@ -463,7 +472,7 @@ describe("both halves", () => {
 
 			expect(plan.opening).toContain("go on with the coding question");
 			expect(plan.readContext?.()).toBe(
-				"Clock: 20 of 60 minutes used, 40 left. The code has not changed since your last read.",
+				`Clock: 20 of 60 minutes used, 40 left. The code has not changed since your last read. ${NO_DEVICES}`,
 			);
 		});
 

@@ -64,11 +64,23 @@ export function outputFormat(schema: z.ZodType): JSONOutputFormat {
 
 /**
  * Sends the request the way config.anthropic's mode says. `id` names it in its batch (letters,
- * digits, `-` and `_`, at most 64: a uuid fits), so the answer can be told apart.
+ * digits, `-` and `_`, at most 64: a uuid fits), so the answer can be told apart. Asked directly,
+ * the answer is streamed, and `see` is told of each event as Claude writes it, so a caller that
+ * waits minutes on a long answer can show it is alive (an activity heartbeats on it); a batch is
+ * submitted in seconds, so it tells `see` nothing.
+ *   direct → { kind: "answered", message }, `see` called per event;  batch → { kind: "batched", batchId }
  */
-export async function send({ id, request }: { id: string; request: ClaudeRequest }): Promise<Sent> {
+export async function send({
+	id,
+	request,
+	see,
+}: {
+	id: string;
+	request: ClaudeRequest;
+	see: (event: MessageStreamEvent) => void;
+}): Promise<Sent> {
 	if (config.anthropic().mode === "direct")
-		return { kind: "answered", message: await ask(request) };
+		return { kind: "answered", message: await streamed(request, see) };
 	return { kind: "batched", batchId: await submit({ id, request }) };
 }
 

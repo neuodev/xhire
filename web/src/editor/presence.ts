@@ -12,8 +12,8 @@ import type { Highlight } from "@xhire/common";
 
 /**
  * The interviewer's cursor in the technical interview's code: the lines it highlights selected, and
- * its name just after the first. All of it moves with the code as the candidate types, and the
- * selection clears once they edit it.
+ * its name just after the first. All of it moves with the code as the candidate types, and all of
+ * it, name included, clears once they edit the lines it selects.
  */
 
 /** The page sent the agent the code as it is now, so the agent's line numbers count from here. */
@@ -119,16 +119,21 @@ function isSelectionEdited(cursor: DecorationSet, changes: ChangeSet): boolean {
 	return edited;
 }
 
-/** The cursor drawn, wrapped around code's colours so they never split its selection. */
+/**
+ * The cursor drawn, wrapped around code's colours so they never split its selection. It moves with
+ * the code, and goes whole, its name too, once the candidate edits the code it selects: a name with
+ * nothing selected beside it would point at nothing.
+ *   typed above the lines         → moved down with them
+ *   typed inside the lines        → gone: no selection, no name
+ */
 const cursor = StateField.define<DecorationSet>({
 	create: () => Decoration.none,
 	update(drawn, transaction) {
 		const next = transaction.effects.find((effect) => effect.is(highlighted));
 		if (next !== undefined) return next.value;
 		if (!transaction.docChanged) return drawn;
-		const mapped = drawn.map(transaction.changes);
-		if (!isSelectionEdited(drawn, transaction.changes)) return mapped;
-		return mapped.update({ filter: (from, to) => from === to });
+		if (isSelectionEdited(drawn, transaction.changes)) return Decoration.none;
+		return drawn.map(transaction.changes);
 	},
 	provide: (field) => EditorView.outerDecorations.from(field),
 });

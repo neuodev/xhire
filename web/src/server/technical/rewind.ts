@@ -16,16 +16,16 @@ import { workflows } from "@/server/workflows";
 
 /** Why an application rewound to before its technical interview had its run ended, as Temporal's history shows it. */
 const REWIND_PRE_TECHNICAL_REASON =
-	"Rewound to before the technical interview in development: its charge, plan and invitation are deleted, to do them again";
+	"Rewound to before the technical interview's plan in development: its charge, plan and invitation are deleted, to do them again";
 
 /**
- * Takes the application back to before the technical interview, before its charge is held, its plan
+ * Takes the application back to before the technical interview's plan, before its charge is held, its plan
  * written and the candidate invited, and runs its workflow again from there, paying Sonnet for a new
  * plan, as server/assessments/rewind.ts does for the assessment:
  *
  *   1. one whose assessment was never evaluated is refused, before anything changes;
  *   2. its open run is ended, so nothing writes while the rest is deleted;
- *   3. the interview's rows are deleted from D1 (models.dev.rewindPreTechnicalInterview);
+ *   3. the interview's rows are deleted from D1 (models.dev.rewindPreTechnicalPlan);
  *   4. its calls, its plan and the prompts it was written from, and the HEAD packed for it, are
  *      deleted from the bucket;
  *   5. `advance` is sent, which starts a fresh run, finding the assessment evaluated.
@@ -33,13 +33,13 @@ const REWIND_PRE_TECHNICAL_REASON =
  * Screening, the screening interview and the assessment stay, and so do the application, the
  * candidate and their CV.
  */
-export async function rewindPreTechnicalInterview(target: DevTarget): Promise<void> {
+export async function rewindPreTechnicalPlan(target: DevTarget): Promise<void> {
 	const { applicationId } = await devApplication(target);
 	const evaluation = await models.assessments.evaluations.get(applicationId);
 	if (evaluation === null) throw new Error("This candidate's assessment was never evaluated");
 	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_REASON);
-	await models.dev.rewindPreTechnicalInterview(applicationId);
+	await models.dev.rewindPreTechnicalPlan(applicationId);
 	await deleteAll([
 		storage.calls.folder(applicationId, "technical"),
 		storage.assessment.head(applicationId),
@@ -67,29 +67,28 @@ const REOPEN_TECHNICAL_REASON =
 	"Rewound to just after the technical interview's invitation in development: its calls are wiped, its plan kept";
 
 /**
- * Takes the application back to just after the candidate was invited to the technical interview.
+ * Undoes everything done after the candidate was invited to the technical interview: the interview
+ * they were invited to is reopened, its plan kept, so the call holds the assessment review again
+ * with no Sonnet asked, as rewindPostScreeningInterviewInvitation (server/inspect.ts) does for the
+ * screening interview:
  *
- * With a plan, the interview is the one the candidate was invited to, reopened, so the call holds
- * the assessment review again with no Sonnet asked, as rewindPostScreeningInterviewInvitation
- * (server/inspect.ts) does for the screening interview:
- *
- *   1. its open run is ended, so nothing writes while the rest is wiped;
- *   2. D1 takes the interview back to just invited, its plan kept and all its calls wrote gone, its
+ *   1. one with no planned invitation to go back to is refused, before anything changes: never
+ *      invited, or invited with no plan (rewindPreTechnicalPlan writes one, invited after);
+ *   2. its open run is ended, so nothing writes while the rest is wiped;
+ *   3. D1 takes the interview back to just invited, its plan kept and all its calls wrote gone, its
  *      charge held again (models.dev.reopenTechnicalInterview);
- *   3. its calls are deleted from the bucket; its plan, and the HEAD packed for it, stay;
- *   4. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
+ *   4. its calls are deleted from the bucket; its plan, and the HEAD packed for it, stay;
+ *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
- *
- * With none (never invited, or invited by this rewind before), it writes a bare invitation open for
- * a week, with no plan, sections or charge, and ends no run (models.dev.
- * rewindPostTechnicalInterviewInvitation), so the editor and the call can be tried without paying
- * Sonnet: the call is then the coding question alone. rewindPreTechnicalInterview writes a plan.
  */
 export async function rewindPostTechnicalInterviewInvitation(target: DevTarget): Promise<void> {
 	const { applicationId } = await devApplication(target);
 	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	const sections = await readPlannedSections(interview?.id);
-	if (sections === 0) return models.dev.rewindPostTechnicalInterviewInvitation(applicationId);
+	if (sections === 0)
+		throw new Error(
+			"This application has no planned technical interview to go back to: rewind to before the technical interview's plan instead",
+		);
 	await workflows().application.terminate(applicationId, REOPEN_TECHNICAL_REASON);
 	await models.dev.reopenTechnicalInterview({ applicationId, now: Date.now() });
 	await deleteAll([storage.calls.folder(applicationId, "technical")]);

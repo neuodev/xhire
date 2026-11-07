@@ -99,11 +99,14 @@ export const RepositoryHighlightSchema = HighlightSchema.extend({
 /** See RepositoryHighlightSchema. */
 export type RepositoryHighlight = z.infer<typeof RepositoryHighlightSchema>;
 
-/** Lines of a file, counted from 1, both ends included. */
-const LineRangeSchema = z.strictObject({
+/** Lines of a file, counted from 1, both ends included: lines 42 to 44 → { start: 42, end: 44 }. */
+export const LineRangeSchema = z.strictObject({
 	start: z.number().int().min(1),
 	end: z.number().int().min(1),
 });
+
+/** See LineRangeSchema. */
+export type LineRange = z.infer<typeof LineRangeSchema>;
 
 /**
  * What the candidate is looking at in their repository: the file on screen, the lines in view, and
@@ -122,10 +125,11 @@ export const RepositoryViewSchema = z.strictObject({
 export type RepositoryView = z.infer<typeof RepositoryViewSchema>;
 
 /**
- * The most lines the interviewer highlights at once, so they fit the editor's pane without scrolling:
- * 30 × 20 px = 600 px, on a laptop's screen. It keeps a highlight cheap to draw during the call too.
+ * How many lines a highlight is asked to keep within, so it mostly fits the editor's pane: 40 × 20 px
+ * = 800 px. Guidance for the model, never enforced: a plan's question or the interviewer may show
+ * more, and the editor scrolls. 30 turned plans down for a 31-line function.
  */
-export const MAX_HIGHLIGHT_LINES = 30;
+export const SUGGESTED_HIGHLIGHT_LINES = 40;
 
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;

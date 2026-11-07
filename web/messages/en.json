@@ -863,6 +863,7 @@
 		"search": "Search commands",
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
+		"failed": "“{label}” failed",
 		"choices": {
 			"search": "Search the options",
 			"empty": "No matching options.",
@@ -886,7 +887,7 @@
 		"moveToAssessment": "Move to assessment",
 		"rewindToAssessment": "Rewind the application to the assessment",
 		"moveToTechnicalInterview": "Move to the technical interview",
-		"rewindPreTechnicalInterview": "Rewind the application to before the technical interview",
+		"rewindPreTechnicalPlan": "Rewind the application to before the technical interview's plan",
 		"rewindPostTechnicalInterviewInvitation": "Rewind the application to after the invitation to the technical interview",
 		"highlightNextLines": "Highlight the next question's lines",
 		"endAssessmentReview": "End the assessment review",

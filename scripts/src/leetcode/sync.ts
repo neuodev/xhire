@@ -14,10 +14,10 @@
 import { ARCHIVE } from "@/leetcode/buckets";
 import { FETCHED } from "@/leetcode/copy";
 import { downloadArchive } from "@/lib/archive";
-import { remoteFlag } from "@/lib/args";
+import { parseRemote } from "@/lib/args";
 
 /** Whether to sync from production's bucket rather than the local one. */
-const remote = remoteFlag("pnpm scripts leetcode:sync [-- --remote]");
+const remote = parseRemote("pnpm scripts leetcode:sync [-- --remote]");
 
 /**
  * The archive's files tmp/leetcode/raw lacks, added, and what that was:

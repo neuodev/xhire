@@ -71,8 +71,8 @@ code reference is a string our code parses, not a `{ path, from, to }` object. I
 - `weakSpots`: each weakness, its evidence, where it is.
 - `mustMinutes`: the 27 shared out first, as text.
 - `sections`: each question holds the screening's fields, and three more before `question`:
-  - `anchor`: the lines it shows, `src/limiter.ts:42-67`, or null for none;
-  - `firstLine`: line 42's text, copied;
+  - `firstLine`: the line it starts on, copied first, as the anchor's number is read off it;
+  - `anchor`: the lines it shows, `src/limiter.ts:42-67`, from that line's number, or null for none;
   - `truth`: what these lines really do on the question's input. Never said aloud; the agent weighs
     the answer against it.
 - `checks`: `open`; `discreet` (nothing reveals the truth or leads to the answer); `blameless` (nothing asks or assumes who wrote the code); `core` (anchors are the
@@ -82,8 +82,8 @@ code reference is a string our code parses, not a `{ path, from, to }` object. I
 
 - `must-minutes`, `question-minutes`: must questions take at most 27; each, 1 to `MAX_QUESTION_MINUTES`.
 - `anchors`: each resolves against what Sonnet read: the file exists, the lines are in range, and
-  line `from` matches `firstLine` once trimmed, which catches a miscounted line.
-- `anchor-lines`: at most `MAX_ANCHOR_LINES` = 30, as 30 × 20 px = 600 px fits a laptop's pane.
+  line `from` matches `firstLine` once trimmed, which catches a miscounted line. Its length is only
+  asked of Sonnet, about `SUGGESTED_HIGHLIGHT_LINES` = 40 (40 × 20 px = 800 px), never enforced.
 - `code-sections`: every question of `code-reading` and `decisions` has an anchor.
 - `driven-sections`, `change-truth`: the walkthrough and `change` show none, as a highlight would give
   the place away, and a change has its truth: where it belongs and what breaks.
@@ -165,7 +165,8 @@ paths, and each anchored question's lines and truth. Rules on top of the coding 
 - `start-question` highlights the question's anchor itself, as part of marking it: nothing for the
   model to decide, and a rejoined call gets it back when the question starts again.
 - `highlight-code({ path, start, end })` is the one tool for both halves: `path` in the review, null for
-  their own code after it, at most `MAX_HIGHLIGHT_LINES` = 30. It goes on `HIGHLIGHT_TOPIC`.
+  their own code after it, about `SUGGESTED_HIGHLIGHT_LINES` = 40 as guidance, never refused. It goes
+  on `HIGHLIGHT_TOPIC`.
 - To explore outside the anchors, as an agent in an IDE does, silently and showing nothing: `read-file`
   (120 lines at once), `list-directory` (200 entries), `find-files` (a glob, 100 paths) and `search-code`
   (50 matches). Search is plain text: the pattern can be steered by the candidate, and Node cannot time

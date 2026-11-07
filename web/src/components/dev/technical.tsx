@@ -11,7 +11,7 @@ import { readQuestionLines } from "@/server/technical/lines";
 import { moveToTechnicalInterview } from "@/server/technical/move";
 import {
 	rewindPostTechnicalInterviewInvitation,
-	rewindPreTechnicalInterview,
+	rewindPreTechnicalPlan,
 } from "@/server/technical/rewind";
 
 /**
@@ -35,17 +35,17 @@ export function MoveToTechnicalInterviewCommand({ target }: { target: DevTarget 
 }
 
 /**
- * "Rewind the application to before the technical interview", taking it back to before its charge,
+ * "Rewind the application to before the technical interview's plan", taking it back to before its charge,
  * plan and invitation, all three done again (server/technical/rewind.ts).
  */
-export function RewindPreTechnicalInterviewCommand({ target }: { target: DevTarget }) {
+export function RewindPreTechnicalPlanCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
 	useCommand({
-		id: "rewind-pre-technical-interview",
+		id: "rewind-pre-technical-plan",
 		section: "move",
-		label: t("rewindPreTechnicalInterview"),
+		label: t("rewindPreTechnicalPlan"),
 		dangerous: true,
-		run: () => rewindPreTechnicalInterview(target),
+		run: () => rewindPreTechnicalPlan(target),
 	});
 	return null;
 }
@@ -93,8 +93,8 @@ export function EndAssessmentReviewCommand({ end }: { end: () => void }) {
 /**
  * "Rewind the application to after the invitation to the technical interview", reopening the
  * interview the candidate was invited to with its plan kept, or inviting them afresh with no plan
- * when it has none (server/technical/rewind.ts), then opening it. On the candidate's application
- * page alone, as that is whose interview it opens.
+ * when it has none (server/technical/rewind.ts), then opening it. On the candidate's pages of the
+ * application alone (dev/candidate.tsx), as that is whose interview it opens.
  */
 export function RewindPostTechnicalInterviewInvitationCommand({
 	applicationId,

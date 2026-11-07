@@ -120,12 +120,15 @@ const EMAIL: ActivityOptions = {
 };
 
 /**
- * Asking Sonnet for the interview's plan: in development it answers in the same call, in a
- * minute or two; in production the request only goes into a batch, in seconds. A rate limit or
- * an overloaded API passes, so a few more tries, well spaced.
+ * Asking Sonnet for the interview's plan: in development it answers in the same call, streamed, in
+ * two to six minutes; in production the request only goes into a batch, in seconds. Each event
+ * streamed is a heartbeat, so an answer as slow as 15 minutes finishes, and one that stalls stops
+ * within the minute instead of holding the attempt. A rate limit or an overloaded API passes, so a
+ * few more tries, well spaced.
  */
 const PLANNING: ActivityOptions = {
-	startToCloseTimeout: "5 minutes",
+	startToCloseTimeout: "15 minutes",
+	heartbeatTimeout: "1 minute",
 	retry: {
 		maximumAttempts: 3,
 		initialInterval: "30 seconds",

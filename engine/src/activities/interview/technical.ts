@@ -1,4 +1,4 @@
-import { ApplicationFailure } from "@temporalio/activity";
+import { ApplicationFailure, heartbeat } from "@temporalio/activity";
 import type { InterviewId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
@@ -108,7 +108,8 @@ export async function askForTechnicalPlan({
 	const request = buildPlanRequest(message, feedback);
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
-	const sent = await send({ id: interviewId, request });
+	/** Each event Sonnet streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
+	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: readPlanAnswer(sent.message, files) };
 }

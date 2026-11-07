@@ -66,8 +66,9 @@ export const instructions = prompt(
 		body: `
 			- Ground every question in this repository, naming its own functions and decisions. A generic
 			  question is a wasted minute.
-			- Point anchors at the lines that carry the task's logic. Copy their numbers from the repository
-			  as you read them, and work out each truth from those lines by tracing the input through them.
+			- Point anchors at the lines that carry the task's logic. Copy an anchor's first line from the
+			  repository first, then take its number from the same printed line, and work out each truth
+			  from those lines by tracing the input through them.
 			- Pick inputs and changes that are new to them, not ones the README or the tests walk through,
 			  as those can be rehearsed.
 			- Ask as a curious, warm colleague would. Never accuse, and never hint at the answer.

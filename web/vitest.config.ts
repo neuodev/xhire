@@ -27,6 +27,7 @@ export default defineConfig({
 				"src/editor/mirror.ts",
 				"src/editor/modes.ts",
 				"src/editor/presence.ts",
+				"src/editor/selection.ts",
 				"src/editor/shifted.ts",
 				"src/repository/**/*.ts",
 				"src/server/range.ts",

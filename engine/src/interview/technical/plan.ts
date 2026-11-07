@@ -4,8 +4,8 @@ import {
 	check,
 	type FailedCheck,
 	failedChecks,
-	MAX_HIGHLIGHT_LINES,
 	QUESTION_PRIORITIES,
+	SUGGESTED_HIGHLIGHT_LINES,
 	splitLines,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
@@ -41,14 +41,11 @@ const HANDOVER_MINUTES = 1;
 export const MUST_MINUTES = ASSESSMENT_REVIEW_MINUTES - GREETING_MINUTES - HANDOVER_MINUTES;
 
 /**
- * The most lines a question may show, so they fit the editor's pane without scrolling: 30 × 20 px
- * = 600 px, on a laptop's screen.
- */
-export const MAX_ANCHOR_LINES = MAX_HIGHLIGHT_LINES;
-
-/**
  * One question: grounded in this repository, the lines it shows and what they really do, then what
- * the interviewer says and listens for.
+ * the interviewer says and listens for. The first line it shows comes before its anchor, so Sonnet
+ * copies that line from the repository, then reads its number off the same printed line, rather than
+ * writing a number and recalling the line after it, which once quoted the line above the one numbered:
+ *   "  56 | export const jsHandler…" → firstLine "export const jsHandler…", anchor "src/handlers/js.ts:56-64"
  */
 const QuestionSchema = z.strictObject({
 	groundedIn: z
@@ -56,17 +53,17 @@ const QuestionSchema = z.strictObject({
 		.describe(
 			"What in this repository the question builds on: a file, a decision, a weakness. Write this first.",
 		),
-	anchor: z
-		.string()
-		.nullable()
-		.describe(
-			`The lines the editor highlights for this question, only those it is about, as path:from-to with the numbers the repository's text gives them, such as src/limiter.ts:42-67, at most ${MAX_ANCHOR_LINES} lines. Null when it shows none.`,
-		),
 	firstLine: z
 		.string()
 		.nullable()
 		.describe(
-			"The anchor's first line, copied from the repository without its number. Null without an anchor.",
+			'The line the highlight starts on, copied exactly as the repository prints it after its number: from "  42 | export function refill(bucket, now) {", write "export function refill(bucket, now) {". Null when the question shows no code.',
+		),
+	anchor: z
+		.string()
+		.nullable()
+		.describe(
+			`The lines the editor highlights, only those the question is about, as path:from-to: from is the number printed before firstLine, to the number of the last line, such as src/limiter.ts:42-67. Keep to about ${SUGGESTED_HIGHLIGHT_LINES} lines, so they fit the editor without scrolling. Null when it shows none.`,
 		),
 	truth: z
 		.string()
@@ -346,14 +343,6 @@ function readQuestionCode(question: PlanQuestion): Anchor | null {
 	return parseAnchor(question.anchor);
 }
 
-/** How many lines an anchor shows, both ends included: 42-67 → 67 − 42 + 1 = 26; 0 for no anchor. */
-function countAnchorLines(anchor: string | null): number {
-	if (anchor === null) return 0;
-	const parsed = parseAnchor(anchor);
-	if (parsed === null) return 0;
-	return parsed.to - parsed.from + 1;
-}
-
 /**
  * Every rule the plan breaks: those the model said it breaks (its checks), then those our code
  * measures. None means the plan is kept.
@@ -387,12 +376,6 @@ function measureRules(plan: Plan, files: readonly FileText[]): Record<string, Ch
 		return [problem];
 	});
 
-	/** The anchors showing more lines than the editor's pane holds. */
-	const tooLong = questions.flatMap(({ anchor }) => {
-		if (anchor === null || countAnchorLines(anchor) <= MAX_ANCHOR_LINES) return [];
-		return [anchor];
-	});
-
 	/** The sections that must show code, and hold a question that shows none. */
 	const unanchored = CODE_SECTIONS.filter((name) =>
 		plan.sections[name].questions.some(({ anchor }) => anchor === null),
@@ -418,10 +401,6 @@ function measureRules(plan: Plan, files: readonly FileText[]): Record<string, Ch
 		anchors: {
 			rationale: `Copy each anchor from the repository's numbered text: ${problems.join("; ")}.`,
 			isSatisfied: problems.length === 0,
-		},
-		"anchor-lines": {
-			rationale: `These show more than ${MAX_ANCHOR_LINES} lines: ${tooLong.join(", ")}.`,
-			isSatisfied: tooLong.length === 0,
 		},
 		"code-sections": {
 			rationale: `Every question of these sections needs an anchor: ${unanchored.join(", ")}.`,

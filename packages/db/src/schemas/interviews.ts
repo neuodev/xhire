@@ -6,6 +6,7 @@ import {
 	type InterviewEndReason,
 	InterviewIdSchema,
 	InterviewQuestionIdSchema,
+	LineRangeSchema,
 	NoteIdSchema,
 	QUESTION_PRIORITIES,
 	QUESTION_STATUSES,
@@ -302,6 +303,19 @@ export const CodeSchema = z.strictObject({
 
 /** See CodeSchema. */
 export type Code = z.infer<typeof CodeSchema>;
+
+/**
+ * The candidate's editor as their page answers the agent's READ_CODE_METHOD: the code on screen, its
+ * language, and the lines selected, null when none are:
+ *   { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 } }
+ */
+export const EditorCodeSchema = CodeSchema.extend({
+	/** The lines selected, counted from 1; null when nothing is. */
+	selection: LineRangeSchema.nullable(),
+});
+
+/** See EditorCodeSchema. */
+export type EditorCode = z.infer<typeof EditorCodeSchema>;
 
 /** The interview's code in one language, which brings the editor back when the candidate rejoins. */
 export const InterviewCodeSchema = CodeSchema.extend({

@@ -1,12 +1,11 @@
 import { buildCallIds } from "@test/ids";
 import { buildAnchoredQuestion, buildPlan, buildSpokenQuestion, FILES } from "@test/technical";
-import { ASSESSMENT_REVIEW_MINUTES } from "@xhire/common";
+import { ASSESSMENT_REVIEW_MINUTES, SUGGESTED_HIGHLIGHT_LINES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import {
 	buildCallSections,
 	findBrokenRules,
-	MAX_ANCHOR_LINES,
 	MUST_MINUTES,
 	PLANNED_SECTIONS,
 	parseAnchor,
@@ -217,24 +216,10 @@ describe("findBrokenRules", () => {
 		);
 	});
 
-	it(`refuses an anchor of more than ${MAX_ANCHOR_LINES} lines`, () => {
-		const text = "line\n".repeat(MAX_ANCHOR_LINES + 1);
+	it("takes an anchor longer than suggested, as the suggestion is only guidance", () => {
+		const text = "line\n".repeat(SUGGESTED_HIGHLIGHT_LINES + 1);
 		const files = [{ path: "src/long.ts", text, bytes: text.length }];
-		const anchor = `src/long.ts:1-${MAX_ANCHOR_LINES + 1}`;
-		const question = buildAnchoredQuestion(4, { anchor, firstLine: "line" });
-		const plan = buildPlan({ "weak-spots": { questions: [question] } });
-
-		const failed = findBrokenRules(plan, [...FILES, ...files]);
-
-		expect(failed).toEqual([
-			{ key: "anchor-lines", rationale: `These show more than 30 lines: ${anchor}.` },
-		]);
-	});
-
-	it("takes an anchor of exactly the most lines", () => {
-		const text = "line\n".repeat(MAX_ANCHOR_LINES);
-		const files = [{ path: "src/long.ts", text, bytes: text.length }];
-		const anchor = `src/long.ts:1-${MAX_ANCHOR_LINES}`;
+		const anchor = `src/long.ts:1-${SUGGESTED_HIGHLIGHT_LINES + 1}`;
 		const question = buildAnchoredQuestion(4, { anchor, firstLine: "line" });
 
 		expect(

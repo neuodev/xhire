@@ -1,0 +1,28 @@
+import type { ApplicationId } from "@xhire/common";
+
+import { RewindAssessmentCommand } from "@/components/dev/assessment";
+import { SideCommand } from "@/components/dev/side";
+import {
+	MoveToTechnicalInterviewCommand,
+	RewindPostTechnicalInterviewInvitationCommand,
+	RewindPreTechnicalPlanCommand,
+} from "@/components/dev/technical";
+
+/**
+ * The palette's commands (⌘K) on every candidate's page of one application, beside the inspector's
+ * (dev/inspector.tsx): its application page, its assessment, and its interviews' calls, as both
+ * its layouts mount them. Switches to the recruiter's account on it (dev/side.tsx), rewinds it to
+ * its assessment (dev/assessment.tsx), and moves it on to, or rewinds it to, its technical
+ * interview (dev/technical.tsx). Each command registers nothing in production.
+ */
+export function CandidateCommands({ applicationId }: { applicationId: ApplicationId }) {
+	return (
+		<>
+			<SideCommand target={{ side: "candidate", applicationId }} />
+			<RewindAssessmentCommand target={{ side: "candidate", applicationId }} />
+			<MoveToTechnicalInterviewCommand target={{ side: "candidate", applicationId }} />
+			<RewindPreTechnicalPlanCommand target={{ side: "candidate", applicationId }} />
+			<RewindPostTechnicalInterviewInvitationCommand applicationId={applicationId} />
+		</>
+	);
+}

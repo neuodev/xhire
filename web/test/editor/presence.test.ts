@@ -152,11 +152,11 @@ describe("the cursor as the code changes", () => {
 		expect(state.doc.lineAt(pieces(state).at(0)?.from ?? 0).number).toBe(8);
 	});
 
-	it("clears all of the selection, and keeps the name, when the candidate edits part of it", () => {
+	it("clears all of the selection, and the name with it, when the candidate edits part of it", () => {
 		const state = highlight(editing(), 7, 8);
 		const edited = state.update({ changes: { from: state.doc.line(8).to, insert: "x" } }).state;
 		expect(selected(edited)).toEqual([]);
-		expect(names(edited).map((name) => name.textContent)).toEqual(["Xhire"]);
+		expect(names(edited)).toEqual([]);
 	});
 
 	it("keeps the selection when the candidate edits only the indent before it", () => {

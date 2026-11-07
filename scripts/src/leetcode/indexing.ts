@@ -16,7 +16,10 @@
  */
 
 import { indexQuestions } from "@/leetcode/database";
-import { remoteFlag } from "@/lib/args";
+import { parseRemote } from "@/lib/args";
 
-const production = remoteFlag("pnpm scripts leetcode:indexing [-- --remote]");
+/** Whether to index into production's database rather than the local one. */
+const production = parseRemote("pnpm scripts leetcode:indexing [-- --remote]");
+
+/** The questions written, counted: 2,914 packaged → "indexed 2914 questions". */
 console.log(`indexed ${await indexQuestions({ production })} questions`);
