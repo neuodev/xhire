@@ -5,7 +5,7 @@ import { SideCommand } from "@/components/dev/side";
 import {
 	MoveToTechnicalInterviewCommand,
 	RewindPostTechnicalInterviewInvitationCommand,
-	RewindPreTechnicalInterviewCommand,
+	RewindPreTechnicalPlanCommand,
 } from "@/components/dev/technical";
 
 /**
@@ -21,7 +21,7 @@ export function CandidateCommands({ applicationId }: { applicationId: Applicatio
 			<SideCommand target={{ side: "candidate", applicationId }} />
 			<RewindAssessmentCommand target={{ side: "candidate", applicationId }} />
 			<MoveToTechnicalInterviewCommand target={{ side: "candidate", applicationId }} />
-			<RewindPreTechnicalInterviewCommand target={{ side: "candidate", applicationId }} />
+			<RewindPreTechnicalPlanCommand target={{ side: "candidate", applicationId }} />
 			<RewindPostTechnicalInterviewInvitationCommand applicationId={applicationId} />
 		</>
 	);

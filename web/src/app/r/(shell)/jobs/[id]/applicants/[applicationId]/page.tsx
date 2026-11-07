@@ -13,7 +13,7 @@ import { Inspector } from "@/components/dev/inspector";
 import { SideCommand } from "@/components/dev/side";
 import {
 	MoveToTechnicalInterviewCommand,
-	RewindPreTechnicalInterviewCommand,
+	RewindPreTechnicalPlanCommand,
 } from "@/components/dev/technical";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
@@ -84,9 +84,7 @@ export default async function ApplicantPage({
 			<MoveToTechnicalInterviewCommand
 				target={{ side: "recruiter", jobId: job.id, applicationId }}
 			/>
-			<RewindPreTechnicalInterviewCommand
-				target={{ side: "recruiter", jobId: job.id, applicationId }}
-			/>
+			<RewindPreTechnicalPlanCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 		</>
 	);
 }

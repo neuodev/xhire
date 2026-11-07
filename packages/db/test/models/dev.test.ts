@@ -731,57 +731,6 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 	});
 });
 
-describe("Dev.rewindPostTechnicalInterviewInvitation", () => {
-	it("invites to a technical interview open for a week, keeping the screening one", async () => {
-		const applied = await application();
-		await transactions.grant({
-			orgId: applied.orgId,
-			actorId: newUserId(),
-			amount: 50_000,
-			note: "Test",
-		});
-		await worked(applied);
-
-		await dev.rewindPostTechnicalInterviewInvitation(applied.applicationId);
-
-		const technical = await interviews.readByKind({
-			applicationId: applied.applicationId,
-			kind: "technical",
-		});
-		if (technical === null) throw new Error("the technical interview should be invited");
-		expect(technical).toMatchObject({ status: "invited", startedAt: null, endedAt: null });
-		expect(technical.expiresAt - technical.invitedAt).toBe(WEEK_MS);
-		expect(
-			await interviews.readByKind({ applicationId: applied.applicationId, kind: "screening" }),
-		).not.toBeNull();
-	});
-
-	it("replaces the technical interview the candidate had, with its code", async () => {
-		const { applicationId } = await application();
-		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
-		const first = await interviews.readByKind({ applicationId, kind: "technical" });
-		if (first === null) throw new Error("the technical interview should be invited");
-		await interviews.saveCode({
-			interviewId: first.id,
-			language: "python",
-			code: "a = 1",
-			savedAt: 1,
-		});
-
-		await dev.rewindPostTechnicalInterviewInvitation(applicationId);
-
-		const second = await interviews.readByKind({ applicationId, kind: "technical" });
-		expect(second?.id).not.toBe(first.id);
-		expect(await interviews.readCode(first.id)).toBeNull();
-	});
-
-	it("refuses an id no uuid", async () => {
-		await expect(
-			dev.rewindPostTechnicalInterviewInvitation(MALFORMED_APPLICATION),
-		).rejects.toThrow();
-	});
-});
-
 describe("Dev.reopenTechnicalInterview", () => {
 	/**
 	 * A technical interview held to the end: its plan's cost and its call's, its one question asked
@@ -1012,7 +961,7 @@ describe("Dev.rewindToAssessment", () => {
 	});
 });
 
-describe("Dev.rewindPreTechnicalInterview", () => {
+describe("Dev.rewindPreTechnicalPlan", () => {
 	it("deletes what the technical interview wrote, keeping every stage before it", async () => {
 		const applied = await application();
 		const { applicationId } = applied;
@@ -1030,7 +979,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 		});
 		await recordSpending({ applied, task: "technical-interview", prompt: "calls/1.txt" });
 
-		await dev.rewindPreTechnicalInterview(applicationId);
+		await dev.rewindPreTechnicalPlan(applicationId);
 
 		expect(await interviews.readByKind({ applicationId, kind: "technical" })).toBeNull();
 		expect(await rowsOf(applicationId)).toEqual(before);
@@ -1043,10 +992,10 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 		await worked(applied);
 		const before = await rowsOf(applied.applicationId);
 
-		await dev.rewindPreTechnicalInterview(applied.applicationId);
+		await dev.rewindPreTechnicalPlan(applied.applicationId);
 
 		expect(await rowsOf(applied.applicationId)).toEqual(before);
-		await expect(dev.rewindPreTechnicalInterview(MALFORMED_APPLICATION)).rejects.toThrow();
+		await expect(dev.rewindPreTechnicalPlan(MALFORMED_APPLICATION)).rejects.toThrow();
 	});
 
 	it("leaves another application's technical interview as it was", async () => {
@@ -1057,7 +1006,7 @@ describe("Dev.rewindPreTechnicalInterview", () => {
 		await technical(other);
 		const before = await rowsOf(other.applicationId);
 
-		await dev.rewindPreTechnicalInterview(applied.applicationId);
+		await dev.rewindPreTechnicalPlan(applied.applicationId);
 
 		expect(await rowsOf(other.applicationId)).toEqual(before);
 	});

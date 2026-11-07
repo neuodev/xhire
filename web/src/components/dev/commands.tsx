@@ -17,6 +17,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
@@ -158,6 +159,7 @@ function shownChoice(choice: Choice | null): string[] {
 
 /** The page with the palette over it, opened and closed by ⌘K, and the commands it lists. */
 function Palette({ children }: { children: ReactNode }) {
+	const t = useTranslations("commands");
 	const sections = useTranslations("commands.sections");
 	const sectionTitle = (section: CommandSection) => sections(section);
 	const [open, setOpen] = useState(false);
@@ -213,13 +215,19 @@ function Palette({ children }: { children: ReactNode }) {
 		run({ ...command, run: () => command.choices?.apply(marked) });
 	}
 
-	/** Runs the command, showing it as running until it is done, and logging it if it fails. */
+	/**
+	 * Runs the command, showing it as running until it is done. One that fails is logged, and told in
+	 * a toast: the command it was as its title, and why as its body, as the error says it.
+	 *   "Rewind the application…" throws "No planned interview…"
+	 *   → toast "“Rewind the application…” failed", body "No planned interview…"
+	 */
 	function run(command: Action) {
 		setConfirming(null);
 		const done = track(command);
 		Promise.resolve(command.run())
 			.catch((error: unknown) => {
 				console.error(`the command "${command.id}" failed`, error);
+				toast.error(t("failed", { label: command.label }), { description: readReason(error) });
 			})
 			.finally(done);
 	}
@@ -255,6 +263,15 @@ function Palette({ children }: { children: ReactNode }) {
 			</Dialog.Root>
 		</CommandsContext>
 	);
+}
+
+/**
+ * Why a command failed, as its error says it; null for a throw that is no Error, which says nothing:
+ *   new Error("No planned interview") → "No planned interview";  "oops" → null
+ */
+function readReason(error: unknown): string | null {
+	if (error instanceof Error) return error.message;
+	return null;
 }
 
 /**

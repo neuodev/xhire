@@ -863,6 +863,7 @@
 		"search": "ابحث في الأوامر",
 		"placeholder": "املأ الوظيفة",
 		"empty": "لا توجد أوامر مطابقة.",
+		"failed": "تعذّر تنفيذ “{label}”",
 		"choices": {
 			"search": "ابحث في الاختيارات",
 			"empty": "لا توجد اختيارات مطابقة.",
@@ -886,7 +887,7 @@
 		"moveToAssessment": "انقل إلى الاختبار العملي",
 		"rewindToAssessment": "أرجِع الطلب إلى الاختبار العملي",
 		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
-		"rewindPreTechnicalInterview": "أرجِع الطلب إلى ما قبل المقابلة التقنية",
+		"rewindPreTechnicalPlan": "أرجِع الطلب إلى ما قبل خطة المقابلة التقنية",
 		"rewindPostTechnicalInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة التقنية",
 		"highlightNextLines": "حدّد سطور السؤال التالي",
 		"endAssessmentReview": "أنهِ مراجعة الاختبار العملي",

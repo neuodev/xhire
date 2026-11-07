@@ -11,7 +11,7 @@ import { readQuestionLines } from "@/server/technical/lines";
 import { moveToTechnicalInterview } from "@/server/technical/move";
 import {
 	rewindPostTechnicalInterviewInvitation,
-	rewindPreTechnicalInterview,
+	rewindPreTechnicalPlan,
 } from "@/server/technical/rewind";
 
 /**
@@ -35,17 +35,17 @@ export function MoveToTechnicalInterviewCommand({ target }: { target: DevTarget 
 }
 
 /**
- * "Rewind the application to before the technical interview", taking it back to before its charge,
+ * "Rewind the application to before the technical interview's plan", taking it back to before its charge,
  * plan and invitation, all three done again (server/technical/rewind.ts).
  */
-export function RewindPreTechnicalInterviewCommand({ target }: { target: DevTarget }) {
+export function RewindPreTechnicalPlanCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
 	useCommand({
-		id: "rewind-pre-technical-interview",
+		id: "rewind-pre-technical-plan",
 		section: "move",
-		label: t("rewindPreTechnicalInterview"),
+		label: t("rewindPreTechnicalPlan"),
 		dangerous: true,
-		run: () => rewindPreTechnicalInterview(target),
+		run: () => rewindPreTechnicalPlan(target),
 	});
 	return null;
 }

@@ -66,8 +66,8 @@ function hasOnlyCancelledCharges(charges: readonly StoredCharge[], stage: Stage)
  *   dormant, pending  → cancelling: its charge is still to cancel
  *   dormant, none     → dormant
  *
- * An invited row with no charge is one no run follows, as development's
- * rewindPostTechnicalInterviewInvitation writes: null, so the run leaves it alone.
+ * An invited row with no charge is one no run follows, as development's old bare invitations left
+ * in a local D1: null, so the run leaves it alone.
  */
 function rebuildOpenInterview({
 	interview,

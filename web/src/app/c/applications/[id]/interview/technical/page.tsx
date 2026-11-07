@@ -41,8 +41,8 @@ async function markOpened(interview: Interview): Promise<void> {
  * The technical interview: a live video interview with our agent, the candidate's repository first,
  * then the job's question beside their code, held while its invitation is open (server/calls.ts
  * checks again). The repository and its topics show only while the review is still to hold, as the
- * agent decides it (isReviewPending): with no plan (development's rewind invites without one), or
- * after a reload once the review is over, it opens on the question. Each language's code comes back as
+ * agent decides it (isReviewPending): with no plan, or after a reload once the review is over, it
+ * opens on the question. Each language's code comes back as
  * it was saved, or starts from the question's template (draftsOf). Otherwise, why it cannot be held,
  * and the way back to the application.
  */

@@ -3,22 +3,16 @@ import {
 	ApplicationIdSchema,
 	type InterviewId,
 	InterviewIdSchema,
-	newInterviewId,
 } from "@xhire/common";
 
 import { batch, db } from "@/db";
-import { InterviewSchema } from "@/schemas/interviews";
-
-/** How long an invitation stays open, in ms, as the engine's (INVITATION_MS): 7 × 86,400,000. */
-const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
  * else reaches them by mistake. Each takes an application back to the start of one of its stages,
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningInterview:
- * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalInterview: once the
- * assessment is evaluated; rewindPostTechnicalInterviewInvitation: once invited to it, with no plan;
- * reopenTechnicalInterview: once invited to it, its plan kept), deleting what
+ * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalPlan: once the
+ * assessment is evaluated; reopenTechnicalInterview: once invited to it, its plan kept), deleting what
  * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
  * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
  * not hold itself (the workflow's run, ended before and started again after, and the bucket's files).
@@ -242,41 +236,6 @@ export class Dev {
 	}
 
 	/**
-	 * Takes an application back to just after the candidate was invited to the technical interview,
-	 * inviting them afresh, open for a week from now, in one atomic batch. It writes the invitation
-	 * itself, with no plan, sections or charge, so the editor and the call can be tried without paying
-	 * Sonnet, and works before any invitation too. The stages before stay. No workflow run knows of
-	 * this interview: rewindPreTechnicalInterview is the one that runs the stage for real.
-	 *
-	 *   interviews  the technical one (its code and snapshots go with it), then a new invitation
-	 */
-	async rewindPostTechnicalInterviewInvitation(applicationId: ApplicationId): Promise<void> {
-		const id = ApplicationIdSchema.parse(applicationId);
-		const interviewId = newInterviewId();
-		const invitedAt = Date.now();
-		const interview = InterviewSchema.parse({
-			id: interviewId,
-			applicationId: id,
-			kind: "technical",
-			status: "invited",
-			plan: `interviews/${id}/${interviewId}/plan.json`,
-			invitedAt,
-			expiresAt: invitedAt + INVITATION_MS,
-			openedAt: null,
-			joinedAt: null,
-			rejoinedAt: null,
-			startedAt: null,
-			leftAt: null,
-			endedAt: null,
-			endReason: null,
-		});
-		await batch([
-			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
-			db.insertInto("interviews").values(interview),
-		]);
-	}
-
-	/**
 	 * Takes an application back to the moment the candidate was invited to the technical interview,
 	 * its plan already written, for as long as the first invitation was, from `now`, in one atomic
 	 * batch: the same interview, so its sections and their questions stay, and nothing is asked of
@@ -295,8 +254,8 @@ export class Dev {
 	 *   transactions           its charge held again (pending, unresolved)
 	 *
 	 * The stages before stay. Throws for an application with no technical interview, or none
-	 * charged: there is no plan to keep, so rewindPostTechnicalInterviewInvitation, with no plan, or
-	 * rewindPreTechnicalInterview, writing one, is the one to use.
+	 * charged: there is no plan to keep, so rewindPreTechnicalPlan, writing one, is the one to
+	 * use.
 	 *   invited 1 → expires 1 + 7 days; reopened at now → expires now + 7 days
 	 */
 	async reopenTechnicalInterview({
@@ -368,7 +327,7 @@ export class Dev {
 	}
 
 	/**
-	 * Takes an application back to before the technical interview: before its charge is held, its plan
+	 * Takes an application back to before the technical interview's plan: before its charge is held, its plan
 	 * written and the candidate invited, so a fresh run does all three again, paying Sonnet for a new
 	 * plan. Deleted in one atomic batch; the assessment and what evaluating it found stay. With no
 	 * invitation yet, there is nothing but its charge to delete.
@@ -377,7 +336,7 @@ export class Dev {
 	 *   model_usage   its plan's requests, by the interview's id in their prompts, and its calls'
 	 *   transactions  its charge; the credit it took is free again
 	 */
-	async rewindPreTechnicalInterview(applicationId: ApplicationId): Promise<void> {
+	async rewindPreTechnicalPlan(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
 		const interview = await db
 			.selectFrom("interviews")
