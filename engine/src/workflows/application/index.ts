@@ -67,6 +67,13 @@ const continueOnNewestBuild = makeContinueAsNewFunc<typeof application>({
 	initialVersioningBehavior: "AUTO_UPGRADE",
 });
 
+/**
+ * The workflow itself: picks up where the application stands, then forever works out its phase and
+ * does what that phase asks. It only ever ends by continuing as new, or by being terminated:
+ *   screening, inviting → its work, then round again
+ *   screening, invited, not yet told to the job → tells the job, then round again
+ *   screening, invited, told to the job → sleeps until something moves it
+ */
 export async function application({
 	applicationId,
 	state: carried,
@@ -96,8 +103,9 @@ async function readStartingState({
 }: ApplicationRun): Promise<ApplicationRunState> {
 	const carried = ApplicationRunStateSchema.safeParse(state);
 	if (carried.success) return carried.data;
+
+	/** Rebuilt from D1, as of the workflow's clock, which replays the same. */
 	const dbState = await readApplicationDbState(applicationId);
-	// The workflow's clock, which replays the same.
 	return rebuildState({ dbState, now: Date.now() });
 }
 
@@ -111,16 +119,24 @@ async function sleep(state: ApplicationState, phase: ApplicationIdlePhase): Prom
 	const info = workflowInfo();
 	if (info.continueAsNewSuggested || info.targetWorkerDeploymentVersionChanged)
 		await continueOnNewestBuild({ applicationId: state.applicationId, state: state.toObject() });
-	// Read once, so the null check narrows it for the arithmetic below.
+
+	/** Read once, so the null check narrows it for the arithmetic below. */
 	const deadline = state.deadline;
-	// An event may move the deadline without changing the phase: opening the assessment. And a job's
-	// fresh run may ask to be told again where this application stands.
+
+	/**
+	 * What ends the sleep. An event may move the deadline without changing the phase: opening the
+	 * assessment. And a job's fresh run may ask to be told again where this application stands.
+	 */
 	const moved = () =>
 		!isSamePhase(state.determinePhase(), phase) ||
 		state.deadline !== deadline ||
 		!state.hasReported(phase);
 	if (deadline === null) return await condition(moved);
-	// The workflow's clock, which replays the same. A deadline already past needs no timer.
+
+	/**
+	 * What is left of the deadline, on the workflow's clock, which replays the same. One already past
+	 * needs no timer: deadline 1000 at 1500 → −500, recorded at once; at 400 → 600 ms to wait.
+	 */
 	const left = deadline - Date.now();
 	if (left > 0) {
 		const movedInTime = await condition(moved, left);
@@ -147,7 +163,7 @@ const WORK: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
 		evaluating: evaluateScreening,
-		rendering: (state) => renderInterviewVideo(state, "screening"),
+		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},
 	assessment: {
@@ -162,7 +178,7 @@ const WORK: {
 		inviting: inviteToTechnical,
 		probing: probeInterview,
 		evaluating: evaluateTechnical,
-		rendering: (state) => renderInterviewVideo(state, "technical"),
+		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},
 };

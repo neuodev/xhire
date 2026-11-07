@@ -55,11 +55,13 @@ USER node
 CMD ["node", "dist/worker.js"]
 
 # The engine-media worker: the engine's image with ffmpeg, to build interviews' final videos
-# (engine/src/video/ffmpeg.ts), and a font for the name it draws, Latin or Arabic.
+# (engine/src/video/ffmpeg.ts), a font for the name it draws, Latin or Arabic, and the marks it
+# draws (engine/assets/video/).
 FROM engine AS engine-media
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=build /app/engine/assets assets
 USER node
 CMD ["node", "dist/media.js"]

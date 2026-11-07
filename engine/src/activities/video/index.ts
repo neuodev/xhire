@@ -190,9 +190,10 @@ export async function storeSlate({
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
 	const profile = await readProfile(application.userId);
 	const photo = profile.imageUrl === null ? null : await readPhoto(profile.imageUrl);
+	const slate = await buildSlate({ name: profile.name, photo });
 	await putObject({
 		key: storage.applications.interviews.video.slate(folder),
-		bytes: encoder.encode(buildSlate({ name: profile.name, photo })),
+		bytes: encoder.encode(slate),
 		contentType: SVG_TYPE,
 	});
 }
@@ -234,7 +235,6 @@ export async function renderSegment({
 				from: segment.camera?.from ?? null,
 			},
 			muted: segment.muted,
-			folder: workspace.folder,
 			frames: segment.frames,
 			output,
 			signal: workspace.signal,

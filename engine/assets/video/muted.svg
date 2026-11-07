@@ -1,0 +1,29 @@
+<!--
+  The muted mic, drawn beside the logo while the candidate's mic is off: a white disc with lucide's
+  mic-off cut through it, so the picture shows inside the mic.
+
+  The image is as tall as the logo's, 26 px, so both sit on one line; the disc is 22 px, as a solid
+  circle reads taller than letters of the same height, centred in it: (26 − 22) ÷ 2 = 2 px from the top.
+  The mic is 12 px in the disc, (22 − 12) ÷ 2 = 5 px from its edge. lucide draws it over 22 units of
+  its 24-unit grid (1 to 23, the stroke included), so a unit is 12 ÷ 22 = 0.54545 px, and unit 1, the
+  drawn area's corner, lands at x: 5 − 0.54545 = 4.45455, y: 2 + 5 − 0.54545 = 6.45455.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="26" viewBox="0 0 22 26">
+  <title>Muted</title>
+  <!-- What is cut from the disc: black cuts, white keeps. -->
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="22" height="26">
+    <rect width="22" height="26" fill="#ffffff"/>
+    <g transform="translate(4.45455 6.45455) scale(0.54545)">
+      <!-- The capsule, stand and stem, cut. -->
+      <rect x="8.5" y="2" width="7" height="13" rx="3.5" fill="#000000"/>
+      <g fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round">
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <path d="M12 19v3"/>
+      </g>
+      <!-- The disc put back around the slash, then the slash itself, cut. -->
+      <path d="m2 2 20 20" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+      <path d="m2 2 20 20" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </mask>
+  <circle cx="11" cy="13" r="11" fill="#ffffff" mask="url(#cut)"/>
+</svg>

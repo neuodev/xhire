@@ -7,13 +7,7 @@
  *   → composeVideo → saveVideo
  */
 import { log } from "@temporalio/workflow";
-import {
-	type ApplicationId,
-	type InterviewId,
-	type InterviewKind,
-	safe,
-	storage,
-} from "@xhire/common";
+import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
 
 import {
 	awaitRecordings,
@@ -36,14 +30,19 @@ async function buildVideo({
 	applicationId,
 	folder,
 }: {
+	/** The interview it is the video of. */
 	id: InterviewId;
+	/** The application the interview belongs to. */
 	applicationId: ApplicationId;
+	/** The R2 folder of the interview's call, which holds its recordings and takes the video's files. */
 	folder: string;
 }): Promise<void> {
+	/** Waited for first, but a recording that never ends only costs the video its own part. */
 	const finished = await safe(awaitRecordings(id));
 	if (finished.errored())
 		log.warn("Building a final video with recordings running", { id, error: finished.error() });
 
+	/** How many segments the timeline cuts into: 0, for a call with no sound, ends it here. */
 	const segments = await planVideo(folder);
 	if (segments === 0) return;
 	await storeSlate({ applicationId, folder });
@@ -52,26 +51,31 @@ async function buildVideo({
 	await Promise.all(
 		Array.from({ length: segments }, (_, index) => renderSegment({ folder, index })),
 	);
+
+	/** The picture is done: the sound, then the two joined, and the row told where the video is. */
 	await renderAudio(folder);
 	await composeVideo(folder);
 	await saveVideo({ id, video: storage.applications.interviews.video.final(folder) });
 }
 
 /**
- * The rendering sub-phase: moves the candidate on whatever becomes of the video, as one that fails
- * must not stop their application. The failure is logged, and a run rebuilt from D1 tries again
- * (rebuild.ts).
+ * The rendering sub-phase, of whichever interview the application is at: moves the candidate on
+ * whatever becomes of the video, as one that fails must not stop their application. The failure is
+ * logged, and a run rebuilt from D1 tries again (rebuild.ts).
  */
-export async function renderInterviewVideo(
-	state: ApplicationState,
-	kind: InterviewKind,
-): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "rendering") throw new Error("No interview is rendering");
-	const id = interview.id;
-	const applicationId = state.applicationId;
-	const folder = storage.applications.interviews[kind].calls.folder(applicationId);
-	const built = await safe(buildVideo({ id, applicationId, folder }));
+export async function renderInterviewVideo(state: ApplicationState): Promise<void> {
+	const stage = state.stage;
+	if (
+		(stage.name !== "screening" && stage.name !== "technical") ||
+		stage.interview.status !== "rendering"
+	)
+		throw new Error("No interview is rendering");
+
+	/** The interview's stage names its folder: technical → the technical interview's calls. */
+	const folder = storage.applications.interviews[stage.name].calls.folder(state.applicationId);
+	const id = stage.interview.id;
+
+	const built = await safe(buildVideo({ id, applicationId: state.applicationId, folder }));
 	if (built.errored()) log.error("Could not build a final video", { id, error: built.error() });
 	state.record("interview-rendered", {});
 }
