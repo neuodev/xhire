@@ -11,26 +11,34 @@ import {
 	S3Client,
 	S3ServiceException,
 } from "@aws-sdk/client-s3";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import { downloadArchive, uploadArchive } from "@/lib/archive";
 import type { Bucket } from "@/lib/buckets";
 
 /**
- * The bucket's objects by key, whether wrangler's download fails, and the arguments wrangler was
- * last run with: what the stand-ins for R2 and for wrangler below read and write.
+ * The bucket's objects by key, whether wrangler's download fails, the arguments wrangler was
+ * last run with, and how long it runs on after writing the object, in milliseconds: what the
+ * stand-ins for R2 and for wrangler below read and write.
  */
 const state = vi.hoisted(
-	(): { objects: Map<string, Uint8Array>; wranglerFails: boolean; wranglerArgs: string[] } => ({
+	(): {
+		objects: Map<string, Uint8Array>;
+		wranglerFails: boolean;
+		wranglerArgs: string[];
+		wranglerMs: number;
+	} => ({
 		objects: new Map(),
 		wranglerFails: false,
 		wranglerArgs: [],
+		wranglerMs: 0,
 	}),
 );
 
 /**
  * execFile as the archive runs it: tar for real, and wrangler's `r2 object get <bucket>/<key>
- * --file <path>` writing the bucket's object to the path, or failing as it does signed out.
+ * --file <path>` writing the bucket's object to the path and exiting state.wranglerMs later, or
+ * failing as it does signed out.
  */
 vi.mock("node:child_process", async (original) => {
 	const real = await original<typeof import("node:child_process")>();
@@ -52,7 +60,7 @@ vi.mock("node:child_process", async (original) => {
 				return callback(new Error("You are not authenticated"), "");
 			import("node:fs").then(({ writeFileSync }) => {
 				writeFileSync(out, object);
-				callback(null, "");
+				setTimeout(() => callback(null, ""), state.wranglerMs);
 			});
 		},
 	};
@@ -126,6 +134,7 @@ beforeEach(async () => {
 	state.objects.clear();
 	state.wranglerFails = false;
 	state.wranglerArgs = [];
+	state.wranglerMs = 0;
 });
 
 afterEach(async () => {
@@ -204,6 +213,22 @@ describe("uploadArchive", () => {
 });
 
 describe("downloadArchive", () => {
+	/** What the download writes to stderr, its progress line, captured rather than printed. */
+	let stderr: MockInstance<typeof process.stderr.write>;
+
+	beforeEach(() => {
+		stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+	});
+
+	/** A progress line, whole: the megabytes so far and their speed, ended. */
+	const PROGRESS = /^downloading questions\/leetcode\.tar\.gz: \d+\.\d MB, \d+\.\d MB\/s\n$/;
+
+	/** How long the stand-in wrangler runs for one line while it does, 1 s apart, in ms. */
+	const ONE_LINE_MS = 1100;
+
+	/** The size of an archive an interrupted run left behind, in bytes: 2 MB. */
+	const LEFTOVER_BYTES = 2_000_000;
+
 	/** The bucket's archive, holding two questions, as a backup from another machine leaves it. */
 	async function backedUp() {
 		const elsewhere = path.join(root, "elsewhere");
@@ -262,6 +287,31 @@ describe("downloadArchive", () => {
 		const persistTo = state.wranglerArgs.at(state.wranglerArgs.indexOf("--persist-to") + 1);
 		expect(state.wranglerArgs).toContain("--local");
 		expect(persistTo?.endsWith("web/.wrangler/state")).toBe(true);
+	});
+
+	it("prints the megabytes downloaded as a whole line every second, as turbo shows only those", async () => {
+		await backedUp();
+		state.wranglerMs = ONE_LINE_MS;
+
+		await downloadArchive({ dir, key: KEY, remote: true });
+
+		/** One line while wrangler runs, and the last one when it is done. */
+		const writes = stderr.mock.calls.map(([chunk]) => String(chunk));
+		expect(writes.length).toBeGreaterThanOrEqual(2);
+		expect(writes.every((chunk) => PROGRESS.test(chunk))).toBe(true);
+	});
+
+	it("counts none of an archive an interrupted run left behind", async () => {
+		await backedUp();
+		await writeFile(`${dir}.tar.gz`, new Uint8Array(LEFTOVER_BYTES));
+		state.wranglerFails = true;
+
+		const sync = downloadArchive({ dir, key: KEY, remote: true });
+
+		await expect(sync).rejects.toThrow(`could not download ${KEY}`);
+		expect(stderr.mock.calls.map(([chunk]) => chunk)).toEqual([
+			"downloading questions/leetcode.tar.gz: 0.0 MB, 0.0 MB/s\n",
+		]);
 	});
 
 	it("says to sign in to wrangler when it cannot download from production", async () => {
