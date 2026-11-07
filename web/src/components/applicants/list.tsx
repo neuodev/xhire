@@ -3,15 +3,15 @@
 /**
  * A job's applicants, as a Linear list across the panel (common/list.tsx), or as a board
  * (board.tsx): the job's tabs, the name search at their end once ⌘F asks for it
- * (common/search.tsx) beside the filter button and the display menu (filters.tsx, menu.tsx), the
- * filters set as chips under them, then a group per stage that holds anyone, the latest first, or
- * ungrouped one list of them all, with one dense 36px line per applicant, each opening their
- * application. Drawn as the candidate's own applications are (applications/list.tsx): the same
- * group headers and stage icons, the same lines. The display picks the layout, how they are
- * grouped and ordered and what each line shows; each group is read a page at a time
- * (server/applicants.ts).
+ * (common/search.tsx) beside the filter button and the display menu (filters.tsx, menu.tsx), then
+ * the list or board switch, the candidate's own (common/views.tsx); the filters set as chips under
+ * them, then a group per stage that holds anyone, the latest first, or ungrouped one list of them
+ * all, with one dense 36px line per applicant, each opening their application. Drawn as the
+ * candidate's own applications are (applications/list.tsx): the same group headers and stage
+ * icons, the same lines. The display picks how they are grouped and ordered and what each line
+ * shows; each group is read a page at a time (server/applicants.ts).
  *
- *   (Overview) (Assessment) (Technical question) (Applicants 12)   [⌕ Ahmed     ]  (≡) (⇄)
+ *   (Overview) (Assessment) (Technical question) (Applicants 12)  [⌕ Ahmed   ]  (≡) (⇄) │ (☰) (▥)
  *   ──────────────────────────────────────────────────────────────────────────────────────
  *   [Governorate is Cairo ×] (+)
  *   ──────────────────────────────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ import {
 	useDetails,
 } from "@/components/applicants/properties";
 import { toQuery } from "@/components/applicants/query";
-import { JobTabs } from "@/components/applicants/tabs";
+import { Divider, JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
 import { Button } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
@@ -70,6 +70,7 @@ import { MoreRows } from "@/components/common/more";
 import { isFiltered } from "@/components/common/query";
 import { FindField } from "@/components/common/search";
 import { StageIcon } from "@/components/common/stage";
+import { ViewSwitch } from "@/components/common/views";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { useDebounced } from "@/hooks/debounce";
 import { type Loading, useLoaded } from "@/hooks/loaded";
@@ -167,6 +168,12 @@ export function ApplicantList({
 				/>
 				<FilterMenu filters={filters} places={places} onChange={filter} />
 				<DisplayMenu display={chosen.display} onUpdate={chosen.update} />
+				<Divider />
+				<ViewSwitch
+					view={chosen.display.layout}
+					onPick={(layout) => chosen.update({ layout })}
+					track="applicants-view"
+				/>
 			</JobTabs>
 			<FilterChips filters={filters} places={places} onChange={filter} />
 			<Applicants
@@ -225,7 +232,7 @@ function Applicants({
 		empty: display.empty && scope.query === "" && !isFiltered(scope.filters),
 		properties: display.properties,
 	};
-	if (display.layout === "board") return <Board {...grouped} />;
+	if (display.layout === "columns") return <Board {...grouped} />;
 	return <Stages {...grouped} />;
 }
 
@@ -320,7 +327,7 @@ const UNGROUPED_ROWS = ["one", "two", "three", "four", "five"];
 /** The applicants while they load, in their layout's and grouping's shape. */
 function ApplicantsSkeleton({ display }: { display: Display }) {
 	const t = useTranslations("applicants");
-	if (display.layout === "board") return <BoardSkeleton />;
+	if (display.layout === "columns") return <BoardSkeleton />;
 	if (display.grouping === "stage") return <StagesSkeleton />;
 	return (
 		<ListSkeleton header={false} row={SKELETON_ROW} rows={UNGROUPED_ROWS} label={t("loading")} />

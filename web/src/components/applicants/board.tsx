@@ -213,7 +213,7 @@ function Applied({ at, show }: { at: number; show: boolean }) {
 
 /** The stages no one is at, under their heading, each with its 0; nothing when there are none. */
 function HiddenColumns({ stages }: { stages: Stage[] }) {
-	const t = useTranslations("applicants");
+	const t = useTranslations("views");
 	if (stages.length === 0) return null;
 	return (
 		<section className="w-48 shrink-0">
