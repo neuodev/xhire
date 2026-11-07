@@ -1268,6 +1268,7 @@
 		},
 		"question": "Question",
 		"code": "Code",
+		"codeLimit": "The editor holds up to {max} characters.",
 		"room": "Call",
 		"repository": {
 			"title": "Repository",

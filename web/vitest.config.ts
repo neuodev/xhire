@@ -25,6 +25,7 @@ export default defineConfig({
 				"src/editor/code.ts",
 				"src/editor/find.ts",
 				"src/editor/guides.ts",
+				"src/editor/limit.ts",
 				"src/editor/mirror.ts",
 				"src/editor/modes.ts",
 				"src/editor/presence.ts",

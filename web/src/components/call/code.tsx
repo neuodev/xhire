@@ -3,9 +3,9 @@
 import { EditorView } from "@codemirror/view";
 import { useAgent, useSessionContext } from "@livekit/components-react";
 import { CODE_TOPIC, CodeHighlightSchema, HIGHLIGHT_TOPIC, safe } from "@xhire/common";
-import { type Code, CodeSchema } from "@xhire/db/schemas";
+import { type Code, CodeSchema, MAX_CODE_LENGTH } from "@xhire/db/schemas";
 import { CodeXml } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
@@ -14,6 +14,7 @@ import { Pane } from "@/components/call/pane";
 import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
 import { LANGUAGES } from "@/editor/code";
+import { limitLength } from "@/editor/limit";
 import { buildCodeExtensions } from "@/editor/mirror";
 import { languageMode, loadModes } from "@/editor/modes";
 import { buildCodeHighlightSpec, PRESENCE, streamed } from "@/editor/presence";
@@ -31,22 +32,27 @@ const OPTIONS = LANGUAGES.filter(({ id }) => CodeSchema.shape.language.safeParse
  * The candidate's code in the technical interview, filling its pane, in the language picked from
  * the pane's header. Every change goes to `autosave`, whose code it starts from each time it
  * mounts, so a rejoined call shows the code as it was. The editor also streams to the agent as it
- * changes (useCodeStream), which can highlight its lines (useHighlights).
+ * changes (useCodeStream), which can highlight its lines (useHighlights). It holds at most
+ * MAX_CODE_LENGTH characters, and says so under the code once an edit would pass them (LimitNotice).
  */
 export function CodeEditor({ autosave }: { autosave: Autosave }) {
 	const t = useTranslations("call");
 	const editor = useTranslations("editor");
 	const view = useRef<EditorView>(null);
 	const [code, setCode] = useState(autosave.code);
+	const [full, setFull] = useState(false);
 	const stream = useCodeStream(view, code.language);
 	useHighlights(view);
 	const host = useRef<HTMLDivElement>(null);
 	const language = code.language;
 	const label = t("code");
+	const wasFull = useLatest(full);
 
 	/**
 	 * The editor, made again for each language so undo stays within it. Each change of its code or
 	 * selection is streamed, and so is the editor once made, so the agent hears of a language picked.
+	 * An edit past MAX_CODE_LENGTH is refused and shows the notice, tracked once until the code
+	 * fits again; the next change that goes through hides it.
 	 */
 	useEffect(() => {
 		if (host.current === null) return;
@@ -56,12 +62,17 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 			extensions: [
 				buildCodeExtensions(language, label),
 				PRESENCE,
+				limitLength(MAX_CODE_LENGTH, () => {
+					if (!wasFull.current) track("code-limit-reached", { language });
+					setFull(true);
+				}),
 				EditorView.updateListener.of((update) => {
 					if (update.docChanged || update.selectionSet) stream.change();
 					if (!update.docChanged) return;
 					const changed = { language, code: update.state.doc.toString() };
 					autosave.change(changed);
 					setCode(changed);
+					setFull(false);
 				}),
 			],
 		});
@@ -105,7 +116,23 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 			className="min-h-0 flex-1"
 		>
 			<div ref={host} dir="ltr" className="min-h-0 min-w-0 flex-1" />
+			<LimitNotice full={full} />
 		</Pane>
+	);
+}
+
+/** The line under the code once an edit would take it past MAX_CODE_LENGTH: nothing until then. */
+function LimitNotice({ full }: { full: boolean }) {
+	const t = useTranslations("call");
+	const format = useFormatter();
+	if (!full) return null;
+	return (
+		<p
+			role="status"
+			className="shrink-0 border-t border-hairline px-3 py-1.5 text-body-sm text-mute"
+		>
+			{t("codeLimit", { max: format.number(MAX_CODE_LENGTH, { numberingSystem: "latn" }) })}
+		</p>
 	);
 }
 

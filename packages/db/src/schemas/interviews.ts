@@ -291,8 +291,12 @@ export const InterviewNoteSchema = z.strictObject({
 /** See InterviewNoteSchema. */
 export type InterviewNote = z.infer<typeof InterviewNoteSchema>;
 
-/** The most characters of code an interview keeps: far past any solution, far under a D1 row. */
-export const MAX_CODE_LENGTH = 50_000;
+/**
+ * The most characters of code an interview keeps, and the editor holds: a long solution is 3,000 to
+ * 5,000, and the whole code goes to the model before each reply, so at about 4 characters a token
+ * this caps it at 20,000 / 4 = 5,000 tokens a reply.
+ */
+export const MAX_CODE_LENGTH = 20_000;
 
 /** Code a candidate wrote in their technical interview, and its language. */
 export const CodeSchema = z.strictObject({
