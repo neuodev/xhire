@@ -4,7 +4,9 @@ import { defineConfig } from "vitest/config";
 /**
  * web's unit tests, in Node: the code that runs without Cloudflare's bindings (the blog's MDX,
  * how Micropub requests are read and answered, how code is highlighted, and how a submitted
- * repository is checked). Pages, actions and anything needing the bindings are not tested here.
+ * repository is checked), and hooks, rendered with Testing Library in jsdom, which such a file
+ * asks for in its first line (`// @vitest-environment jsdom`). Pages, actions and anything
+ * needing the bindings are not tested here.
  */
 export default defineConfig({
 	resolve: {
@@ -36,6 +38,7 @@ export default defineConfig({
 				"src/server/range.ts",
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",
+				"src/hooks/send.ts",
 				"src/components/call/signal.ts",
 			],
 			thresholds: { 100: true },

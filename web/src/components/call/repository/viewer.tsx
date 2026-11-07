@@ -2,8 +2,7 @@
 
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { useSessionContext } from "@livekit/components-react";
-import { EDITOR_TOPIC, type RepositoryFile, type RepositoryHighlight, safe } from "@xhire/common";
+import { EDITOR_TOPIC, type RepositoryFile, type RepositoryHighlight } from "@xhire/common";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,6 +11,8 @@ import { FindBar, useFindBar } from "@/components/call/repository/find";
 import { fileSize } from "@/components/candidates/cv";
 import { buildViewerExtensions } from "@/editor/mirror";
 import { buildHighlightSpec, PRESENCE } from "@/editor/presence";
+import { useLatest } from "@/hooks/latest";
+import { useSendToAgent } from "@/hooks/send";
 import { readExtension, readPreview } from "@/repository/preview";
 import { readRepositoryView } from "@/repository/view";
 
@@ -114,7 +115,7 @@ function TextFile({
 	const interviewer = t("interviewer");
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView>(null);
-	const { room } = useSessionContext();
+	const latestSend = useLatest(useSendToAgent(EDITOR_TOPIC));
 	const find = useFindBar();
 
 	/** The editor, made once for the file, which `key` on Preview remakes for another. */
@@ -123,14 +124,15 @@ function TextFile({
 		const extension = readExtension(path);
 		let waiting: ReturnType<typeof setTimeout> | undefined;
 
-		/** Tells the agent what they are looking at, once they pause; a failed send needs no retry. */
+		/**
+		 * Tells the agent what they are looking at, once they pause, when it can hear it (hooks/send.ts): one
+		 * missed, or failed, needs no retry, as the next look says where they are.
+		 */
 		function reportView(editor: EditorView) {
 			clearTimeout(waiting);
 			waiting = setTimeout(() => {
 				const seen = readRepositoryView({ path, state: editor.state, viewport: editor.viewport });
-				void safe(() =>
-					room.localParticipant.sendText(JSON.stringify(seen), { topic: EDITOR_TOPIC }),
-				);
+				void latestSend.current(JSON.stringify(seen));
 			}, REPORT_PAUSE_MS);
 		}
 
@@ -158,7 +160,7 @@ function TextFile({
 			clearTimeout(waiting);
 			opened.destroy();
 		};
-	}, [path, text, label, room, find.extension]);
+	}, [path, text, label, find.extension]);
 
 	/** The agent's highlight, when it is in this file, drawn and centred anew each time it makes it. */
 	useEffect(() => {

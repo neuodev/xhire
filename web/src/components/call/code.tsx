@@ -1,10 +1,10 @@
 "use client";
 
 import { EditorView } from "@codemirror/view";
-import { useAgent, useSessionContext } from "@livekit/components-react";
+import { useAgent, useConnectionState, useSessionContext } from "@livekit/components-react";
 import { CODE_TOPIC, CodeHighlightSchema, HIGHLIGHT_TOPIC, safe } from "@xhire/common";
-import { type Code, CodeSchema, type EditorCode, MAX_CODE_LENGTH } from "@xhire/db/schemas";
-import type { Room as LiveKitRoom } from "livekit-client";
+import { type Code, CodeSchema, MAX_CODE_LENGTH } from "@xhire/db/schemas";
+import { ConnectionState } from "livekit-client";
 import { CodeXml } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -23,6 +23,7 @@ import { readSelectedLines } from "@/editor/selection";
 import { CodeStream } from "@/editor/stream";
 import { useData } from "@/hooks/data";
 import { useLatest } from "@/hooks/latest";
+import { useSendToAgent } from "@/hooks/send";
 
 /** The languages candidates code in, as the language menu offers them. */
 const OPTIONS = LANGUAGES.filter(({ id }) => CodeSchema.shape.language.safeParse(id).success).map(
@@ -140,13 +141,9 @@ function LimitNotice({ full }: { full: boolean }) {
 /**
  * Streams the editor to the agent as it changes (CODE_TOPIC, editor/stream.ts): its code, the
  * language picked and the lines selected, and marks each version sent in the editor, as the agent's
- * highlights name one. It sends nothing until an agent is ready, and the whole editor once one is,
- * as one that just joined, or joined again, has none of it.
- *
- * Never before: the editor opens as the candidate joins, before the room connects, and a send then
- * fails in a way that fails every send after it. livekit-client keeps the first wait for its
- * publisher connection (ensurePublisherConnected), "PC manager is closed" when it came too early,
- * and clears it only when that connection closes or fails, which a healthy call never does.
+ * highlights name one. It sends nothing while no agent can hear it, and the whole editor each time one
+ * can again, as one that just joined, or a room that just reconnected, missed what changed meanwhile
+ * (hooks/send.ts says why a send at any other moment would deafen the agent for the whole call).
  *   "function findSum…" in TypeScript, lines 4 to 9 selected
  *   → { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 },
  *       version: 1_762_500_000_000 }
@@ -154,10 +151,11 @@ function LimitNotice({ full }: { full: boolean }) {
 function useCodeStream(view: RefObject<EditorView | null>, language: Code["language"]): CodeStream {
 	const session = useSessionContext();
 	const agent = useAgent();
-	const room = useLatest(session.room);
+	const state = useConnectionState(session.room);
+	const latestSend = useLatest(useSendToAgent(CODE_TOPIC));
 	const picked = useLatest(language);
-	/** An agent ready to hear the code: it listens once its session starts, the room connected. */
-	const ready = agent.isConnected;
+	/** An agent ready to hear the code: in the room, while the room is connected. */
+	const ready = agent.isConnected && state === ConnectionState.Connected;
 	const listening = useLatest(ready);
 	const [stream] = useState(
 		() =>
@@ -173,7 +171,7 @@ function useCodeStream(view: RefObject<EditorView | null>, language: Code["langu
 				},
 				send: (editor) => {
 					view.current?.dispatch({ effects: streamed.of(editor.version) });
-					return sendCode(room.current, editor);
+					return latestSend.current(JSON.stringify(editor));
 				},
 			}),
 	);
@@ -184,18 +182,6 @@ function useCodeStream(view: RefObject<EditorView | null>, language: Code["langu
 
 	useEffect(() => () => stream.stop(), [stream]);
 	return stream;
-}
-
-/**
- * Sends the editor to the agent on CODE_TOPIC, and says whether it went. A failed send is logged;
- * the stream sends it again with the next change (editor/stream.ts).
- */
-async function sendCode(room: LiveKitRoom, editor: EditorCode): Promise<boolean> {
-	const sent = await safe(
-		room.localParticipant.sendText(JSON.stringify(editor), { topic: CODE_TOPIC }),
-	);
-	if (sent.errored()) console.error("could not stream the code to the agent", sent.error());
-	return sent.succeeded();
 }
 
 /** Draws the lines the agent highlights (HIGHLIGHT_TOPIC) in the editor. */
