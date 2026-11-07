@@ -16,7 +16,9 @@ import {
 	githubFindings,
 	linkedinFindings,
 	type QuestionsByPrompt,
+	screeningFindings,
 } from "@/interview/screening/prompt";
+import { listAsked } from "@/interview/screening/questions";
 import { type Asked, buildConversation, type Feedback, type Reviewed } from "@/shared/attempts";
 import { answerKey, schemaKey } from "@/shared/prompts";
 import { revision, type SummaryAnswer, summaryMessage } from "@/summary/shared";
@@ -55,6 +57,7 @@ const SOURCES: Record<SummarySubject, (applicationId: ApplicationId) => Promise<
 	linkedin: readLinkedinSources,
 	cv: readCvSources,
 	github: readGithubSources,
+	screening: readScreeningSources,
 };
 
 /** What the summary is written from. Reads only, so a retry reads again. */
@@ -109,6 +112,29 @@ async function readGithubSources(applicationId: ApplicationId): Promise<string |
 		text: report.pick?.prompt,
 		prompts: report.repositories.map((repository) => repository.prompt),
 		findings: (asked) => githubFindings(report, asked),
+	});
+}
+
+/**
+ * The screening interview's message: the text Clef read (the job, the CV, what the analysis found, the plan,
+ * the interviewer's notes, then every call's transcript, in order) and what it and our code found, each
+ * question asked named by its words. Null for an interview not evaluated, or one with nothing to evaluate
+ * (no question done, or no transcript).
+ */
+async function readScreeningSources(applicationId: ApplicationId): Promise<string | null> {
+	const interview = await models.interviews.readByKind({ applicationId, kind: "screening" });
+	if (interview === null) return null;
+	const [evaluation, sections] = await Promise.all([
+		models.interviews.readEvaluation(interview.id),
+		models.interviews.readSections(interview.id),
+	]);
+	if (evaluation === null || evaluation.report.skipped !== null) return null;
+	const report = evaluation.report;
+	const questions = listAsked(sections).map((question) => question.question);
+	return await buildMessage({
+		text: report.prompt,
+		prompts: [report.prompt],
+		findings: (asked) => screeningFindings(report, questions, asked),
 	});
 }
 

@@ -3,6 +3,7 @@ import {
 	INTERVIEW_MINUTES,
 	type InterviewEndReason,
 	type InterviewKind,
+	MINUTE_MS,
 } from "@xhire/common";
 import type { InterviewWithProgress } from "@xhire/db/schemas";
 
@@ -26,9 +27,6 @@ import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/sta
  *  10  not started, room empty, reminder due              → send-reminder
  *  11  otherwise                                          → wait
  */
-
-/** A minute, in ms. */
-const MINUTE_MS = 60_000;
 
 /** An hour, in ms: 60 × 60,000. */
 const HOUR_MS = 60 * MINUTE_MS;

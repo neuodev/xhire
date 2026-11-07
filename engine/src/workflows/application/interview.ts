@@ -51,6 +51,7 @@ import {
 	type InterviewRunState,
 	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
+import { startSummary } from "@/workflows/application/summary";
 import { usageRows } from "@/workflows/application/usage";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
@@ -307,7 +308,8 @@ async function saveScreeningEvaluation({
 
 /**
  * The evaluating sub-phase, of the screening interview: records its end, judges it, saves what that found,
- * and resolves its charge (docs/interview/screening/evaluation.md). A call cannot be held again, so no
+ * resolves its charge (docs/interview/screening/evaluation.md), and, once Clef judged it, starts its summary
+ * without waiting for it (summary.ts). A call cannot be held again, so no
  * failure fails the run or cancels the charge:
  *
  *   the end or the save fails  → logged, and this phase tried again in 5 minutes
@@ -336,7 +338,9 @@ export async function evaluateScreening(state: ApplicationState): Promise<void> 
 		saveScreeningEvaluation({ applicationId, interview, judged: judged.unwrap() }),
 	);
 	if (saved.errored()) return await waitToTryAgain(saved.error());
-	state.record("interview-evaluated", { rest: saved.unwrap() });
+	const rest = saved.unwrap();
+	if (rest !== "completed") await startSummary({ applicationId, subject: "screening" });
+	state.record("interview-evaluated", { rest });
 }
 
 /** Logs what failed and waits, so the run comes back to the same phase to try again. */

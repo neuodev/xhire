@@ -177,6 +177,9 @@ export type RepositoryView = z.infer<typeof RepositoryViewSchema>;
  */
 export const SUGGESTED_HIGHLIGHT_LINES = 40;
 
+/** A minute, in ms: what the interviews' lengths in minutes are counted in. */
+export const MINUTE_MS = 60_000;
+
 /** The screening interview's length, in minutes: the plan is timed to it, the agent keeps to it. */
 export const SCREENING_MINUTES = 15;
 

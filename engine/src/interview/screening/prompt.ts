@@ -1,5 +1,12 @@
-import { type ClefQuestions, prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
-import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
+import {
+	type ClefQuestions,
+	MINUTE_MS,
+	prompt,
+	render,
+	SCREENING_MINUTES,
+	section,
+} from "@xhire/common";
+import type { CvReport, GithubReport, InterviewReport, LinkedinReport } from "@xhire/db/schemas";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
@@ -16,6 +23,9 @@ import { truncateText } from "@/shared/text";
  *   their LinkedIn and GitHub (kept in the bucket by analysis), and what the analysis found,
  *   rendered from its reports. The full repository texts stay out; the agent can
  *   read them during the call.
+ *
+ * It also renders what each stage found, a line per finding (cvFindings, linkedinFindings,
+ * githubFindings, screeningFindings), which the plan, the evaluation and the summaries read.
  */
 
 /** The system prompt: the same for every candidate. */
@@ -336,5 +346,30 @@ function openSourceLines(openSource: GithubReport["openSource"]): string[] {
 		...openSource.pullRequests.map(
 			({ title, repository, state }) => `pull request "${title}" on ${repository}: ${state}`,
 		),
+	];
+}
+
+/**
+ * What evaluating the screening interview found: how the call went, as our code measured it, each
+ * question the candidate was asked, numbered as Clef's question-{n} is, then Clef's answers.
+ *   ended covered, 1 of 2 required questions done, 540,000 ms talked, 1 transcript read and 1 lost,
+ *   asked ["Why Kafka?"]
+ *   → ["call ended: covered", "required questions done: 1 of 2", "time talked: 9.0 minutes",
+ *      "transcripts: 1 read, 1 lost", 'question-1 asked: "Why Kafka?"', "question-1: answered (90%)", …]
+ */
+export function screeningFindings(
+	report: InterviewReport,
+	questions: readonly string[],
+	asked: QuestionsByPrompt,
+): string[] {
+	const summary = report.summary;
+	return [
+		`call ended: ${summary.reason}`,
+		`required questions done: ${summary.must.done} of ${summary.must.total}`,
+		/** To a tenth of a minute, so a short call is never 0: 540,000 / 60,000 = 9.0; 25,000 → 0.4. */
+		`time talked: ${(summary.talkedMs / MINUTE_MS).toFixed(1)} minutes`,
+		`transcripts: ${summary.transcripts.read} read, ${summary.transcripts.lost} lost`,
+		...questions.map((question, index) => `question-${index + 1} asked: "${question}"`),
+		...answerLines(report.answers, questionsOver(asked, report.prompt)),
 	];
 }
