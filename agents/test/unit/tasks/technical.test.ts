@@ -162,7 +162,13 @@ it("opens in the call's language, by the interview's first step", async () => {
 it("gives the model highlight-code, and end-interview to close the call", async () => {
 	const { plan } = await prepared();
 	expect(plan.tools.map((tool) => tool.id)).toEqual(CODING_TOOLS);
-	expect(plan.instructions).toContain("Then call end-interview");
+	expect(plan.instructions).toContain(
+		"Close once they are done, or the time is up, as # Closing says",
+	);
+	expect(plan.instructions).toContain("Never close while a question of yours is unanswered.");
+	expect(plan.instructions).toContain(
+		"only after those words call end-interview. Call no other tool",
+	);
 });
 
 describe("context", () => {

@@ -61,7 +61,26 @@ export const codingSteps = section({
 		   simplest one, optimized for the better one. Save it once it works, and once they move on
 		   from it unfinished; save it again whenever they change it after. Give its time and space
 		   complexity as the code has them, which may not be what they said, whether it works, and
-		   notes for whoever reviews the interview. Before you close, save the solution they are on.
+		   notes for whoever reviews the interview. Saving is part of the interview, never of its
+		   close: go on with your next question in the same reply.
+	`,
+});
+
+/**
+ * How the agent closes the technical interview: never in the middle of an answer, never without a
+ * goodbye, as end-interview ends the call the moment it runs.
+ */
+export const closing = section({
+	id: "closing",
+	title: "Closing",
+	body: `
+		end-interview ends the call at once, so close only like this:
+		1. They are done once every solution asked for is written and discussed, and they answered
+		   your last question. Never close while a question of yours is unanswered.
+		2. Ask whether they have anything to add, and wait for their answer.
+		3. Then, in one reply: thank them, say the team will review the interview and get back to
+		   them, say goodbye, and only after those words call end-interview. Call no other tool in
+		   that reply, and say nothing more after it.
 	`,
 });
 

@@ -49,7 +49,7 @@ import {
 } from "@/interview/tools";
 import type { Plan, Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
-import { codingQuestion, codingRules, codingSteps } from "@/tasks/coding";
+import { closing, codingQuestion, codingRules, codingSteps } from "@/tasks/coding";
 import { describeDevices } from "@/tasks/devices";
 import { pauseWithoutCamera } from "@/tasks/pause";
 
@@ -98,8 +98,7 @@ const flow = section({
 		   call end-assessment-review, which moves their screen to the coding question. Say the review
 		   is done and the question is on their screen with the editor beside it.
 		5. Take them through the coding question as @coding says.
-		6. Close once they are done, or the time is up: thank them, say the team will review the
-		   interview and get back to them, and say goodbye. Then call end-interview, and say nothing more.
+		6. Close once they are done, or the time is up, as @closing says.
 	`,
 });
 
@@ -235,6 +234,7 @@ const instructions = prompt(
 	time,
 	reviewRules,
 	codingSteps,
+	closing,
 	codingRules,
 	files,
 	plan,
@@ -259,10 +259,9 @@ const codingFlow = section({
 		1. Open: greet the candidate, introduce yourself as Xhire's technical interviewer, and say the
 		   question is on their screen with the editor beside it.
 		2. Take them through the coding question as @coding says.
-		3. Close once they are done, or the time is up: thank them, say the team will review the
-		   interview and get back to them, and say goodbye. Then call end-interview, with covered once
-		   they are done or out-of-time when the time is up, and say nothing more. When the candidate
-		   asks to stop, accept it at once, say goodbye, and call end-interview with candidate-asked.
+		3. Close once they are done, or the time is up, as @closing says: end-interview with covered
+		   once they are done, or out-of-time when the time is up. When the candidate asks to stop,
+		   accept it at once, say goodbye, and call end-interview with candidate-asked.
 	`,
 });
 
@@ -275,6 +274,7 @@ const codingInstructions = prompt(
 	address,
 	codingFlow,
 	codingSteps,
+	closing,
 	codingRules,
 	codingQuestion,
 );
