@@ -4,7 +4,8 @@
  * version. The agent keeps the latest in memory, and gives it to the model in the context of each
  * call (describeForModel), so the model never asks for it. Before the page sends any, the code D1
  * holds from before a dropped call stands in. Code arriving never calls the model: the model sees
- * it in the note before its next reply, and selects its lines with highlight-code.
+ * it in the note before its next reply, selects its lines with highlight-code, and saves it as a
+ * solution with save-solution, for whoever reviews the interview.
  */
 import { llm, log } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
@@ -17,9 +18,19 @@ import {
 	HighlightSchema,
 	type InterviewId,
 	type LineRange,
+	SOLUTION_APPROACHES,
+	SOLUTION_STATUSES,
 	safe,
 } from "@xhire/common";
-import { type EditorCode, EditorCodeSchema, type InterviewCode } from "@xhire/db/node";
+import {
+	type Code,
+	type EditorCode,
+	EditorCodeSchema,
+	type InterviewCode,
+	MAX_COMPLEXITY_LENGTH,
+	MAX_SOLUTION_NOTES_LENGTH,
+} from "@xhire/db/node";
+import { z } from "zod";
 
 import { CODE_TAG, CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
@@ -31,8 +42,11 @@ import { safeTell } from "@/interview/tools";
  */
 type Editor = Omit<EditorCode, "version"> & { version: CodeVersion | null };
 
-/** The code as the model was last given it, which highlight-code's lines count in. */
-type Shown = { code: string; version: CodeVersion | null };
+/**
+ * The code as the model was last given it, which highlight-code's lines count in, and save-solution
+ * saves.
+ */
+type Shown = Code & { version: CodeVersion | null };
 
 /**
  * Finds our tags' opening and closing marks inside the candidate's code, whatever their case:
@@ -112,11 +126,23 @@ export class LiveCode {
 	describeForModel(): string {
 		const editor = this.latest;
 		if (editor === null) return "The candidate has not written any code yet.";
-		this.shown = { code: editor.code, version: editor.version };
+		this.shown = { language: editor.language, code: editor.code, version: editor.version };
 		if (editor.code.trim() === "") return `The candidate's ${editor.language} code is empty.`;
 		const heading = `The candidate's ${editor.language} code${describeSelected(editor.selection)}:`;
 		const body = neutralizeTags(numberCode(editor.code));
 		return `${heading}\n<${CODE_TAG}>\n${body}\n</${CODE_TAG}>`;
+	}
+
+	/**
+	 * The code the model was last given, to save as a solution, or an error the model reads:
+	 *   python "def two_sum…" given → { language: "python", code: "def two_sum…" }
+	 *   none given yet, or empty    → nothing to save yet
+	 */
+	readSaved(): Code {
+		const shown = this.shown;
+		if (shown === null || shown.code.trim() === "")
+			throw new llm.ToolError("The candidate has no code to save yet.");
+		return { language: shown.language, code: shown.code };
 	}
 
 	/**
@@ -181,5 +207,65 @@ export function buildHighlightCodeTool(code: LiveCode, room: Room) {
 		description: "Select lines of the candidate's code on their screen, with your cursor.",
 		parameters: HighlightSchema,
 		execute: async (lines) => showHighlight(room, code.highlight(lines)),
+	});
+}
+
+/** What the model says of a solution as it saves it; each judgement is optional, as null. */
+const SolutionInput = z.strictObject({
+	approach: z
+		.enum(SOLUTION_APPROACHES)
+		.describe("naive for the simplest solution that works, optimized for a better one."),
+	time: z
+		.string()
+		.min(1)
+		.max(MAX_COMPLEXITY_LENGTH)
+		.nullable()
+		.describe("Its time complexity as the code has it, such as O(n log n); null if unsure."),
+	space: z
+		.string()
+		.min(1)
+		.max(MAX_COMPLEXITY_LENGTH)
+		.nullable()
+		.describe("Its space complexity as the code has it, such as O(n); null if unsure."),
+	status: z
+		.enum(SOLUTION_STATUSES)
+		.nullable()
+		.describe(
+			"working when complete and correct, incomplete when unfinished or wrong; null if unsure.",
+		),
+	notes: z
+		.string()
+		.min(1)
+		.max(MAX_SOLUTION_NOTES_LENGTH)
+		.nullable()
+		.describe(
+			"For whoever reviews the interview, never said aloud: a bug, a case it misses, a hint you gave; null for none.",
+		),
+});
+
+/**
+ * The tool the model saves a solution of the candidate's with: the code as the model was last given
+ * it, so the model never copies code, with what it judged of it. Saving an approach again replaces
+ * it (models.interviews.saveSolution).
+ *
+ *   naive, O(n^2), working, given python "def two_sum…" → saved, { saved: true }
+ *   before any code, or with the code empty              → an error to read: nothing to save
+ */
+export function buildSaveSolutionTool(code: LiveCode, interviewId: InterviewId) {
+	return llm.tool({
+		name: "save-solution",
+		description:
+			"Save the candidate's code, as it is in the latest note, as one of their solutions, with your judgement of it, for whoever reviews the interview. Never tell the candidate.",
+		parameters: SolutionInput,
+		execute: async (judged) => {
+			const saved = code.readSaved();
+			await models.interviews.saveSolution({
+				...judged,
+				...saved,
+				interviewId,
+				savedAt: Date.now(),
+			});
+			return { saved: true };
+		},
 	});
 }

@@ -16,6 +16,7 @@ import {
 	CALL_HOLD_MS,
 	type InterviewEvaluation,
 	MAX_CODE_LENGTH,
+	MAX_SOLUTION_NOTES_LENGTH,
 	type NewInterview,
 	START_GRACE_MS,
 } from "@/schemas/interviews";
@@ -219,6 +220,88 @@ describe("Interviews' code", () => {
 		await expect(interviews.addSnapshot({ interviewId, ...TWO_SUM, takenAt: 1 })).rejects.toThrow();
 		expect(await interviews.readSnapshots(interviewId)).toEqual([]);
 		expect(await interviews.readCode(interviewId)).toBeNull();
+	});
+});
+
+describe("solutions", () => {
+	/** A naive solution, judged in full. */
+	const NAIVE = {
+		...TWO_SUM,
+		approach: "naive",
+		time: "O(n^2)",
+		space: "O(1)",
+		status: "working",
+		notes: "Checked every pair; named the cost unprompted.",
+	} as const;
+
+	/** An optimized solution, with nothing judged. */
+	const OPTIMIZED = {
+		...TARGET,
+		approach: "optimized",
+		time: null,
+		space: null,
+		status: null,
+		notes: null,
+	} as const;
+
+	it("keeps each approach's solution, naive first, whatever order they came in", async () => {
+		const interviewId = await technical();
+
+		await interviews.saveSolution({ interviewId, ...OPTIMIZED, savedAt: 2 });
+		await interviews.saveSolution({ interviewId, ...NAIVE, savedAt: 1 });
+
+		expect(await interviews.readSolutions(interviewId)).toEqual([
+			{ interviewId, ...NAIVE, savedAt: 1 },
+			{ interviewId, ...OPTIMIZED, savedAt: 2 },
+		]);
+	});
+
+	it("replaces an approach's solution with the one saved again", async () => {
+		const interviewId = await technical();
+		const fixed = {
+			...NAIVE,
+			language: "go",
+			code: "func twoSum() {}",
+			status: "incomplete",
+		} as const;
+
+		await interviews.saveSolution({ interviewId, ...NAIVE, savedAt: 1 });
+		await interviews.saveSolution({ interviewId, ...fixed, savedAt: 2 });
+
+		expect(await interviews.readSolutions(interviewId)).toEqual([
+			{ interviewId, ...fixed, savedAt: 2 },
+		]);
+	});
+
+	it("keeps each interview's solutions apart", async () => {
+		const [mine, theirs] = await Promise.all([technical(), technical()]);
+
+		await interviews.saveSolution({ interviewId: mine, ...NAIVE, savedAt: 1 });
+
+		expect(await interviews.readSolutions(theirs)).toEqual([]);
+	});
+
+	it.each([
+		["an unknown approach", { approach: "brute-force" }],
+		["an unknown status", { status: "partial" }],
+		["an empty complexity", { time: "" }],
+		["notes past their limit", { notes: "x".repeat(MAX_SOLUTION_NOTES_LENGTH + 1) }],
+		["code past MAX_CODE_LENGTH", { code: "x".repeat(MAX_CODE_LENGTH + 1) }],
+	])("keeps no solution with %s", async (_, wrong) => {
+		const interviewId = await technical();
+
+		await expect(
+			Reflect.apply(interviews.saveSolution, interviews, [
+				{ interviewId, ...NAIVE, ...wrong, savedAt: 1 },
+			]),
+		).rejects.toThrow();
+		expect(await interviews.readSolutions(interviewId)).toEqual([]);
+	});
+
+	it("keeps no solution for an interview it does not hold", async () => {
+		const interviewId = newInterviewId();
+
+		await expect(interviews.saveSolution({ interviewId, ...NAIVE, savedAt: 1 })).rejects.toThrow();
 	});
 });
 

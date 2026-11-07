@@ -19,7 +19,12 @@ import { buildCallArchive, buildCallFolder } from "@/archive";
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { buildClock, type Clock, type Stopwatch } from "@/interview/clock";
-import { buildHighlightCodeTool, type LiveCode, loadLiveCode } from "@/interview/code";
+import {
+	buildHighlightCodeTool,
+	buildSaveSolutionTool,
+	type LiveCode,
+	loadLiveCode,
+} from "@/interview/code";
 import {
 	buildFindFilesTool,
 	buildListDirectoryTool,
@@ -485,6 +490,7 @@ export async function prepareBothHalves({
 			buildFindFilesTool(repository),
 			buildSearchCodeTool(repository),
 			buildHighlightInEitherHalfTool({ repository, code, room, review }),
+			buildSaveSolutionTool(code, interviewId),
 		],
 		readContext: () => describeBothHalves({ review, reviewClock, callClock, code, editor, room }),
 		onStart(session) {
@@ -507,8 +513,8 @@ async function loadReviewedRepository(
 
 /**
  * The technical interview's task. With a plan and a repository, it holds both halves. With neither, it
- * holds the coding question alone: its prompt, its opening, highlight-code, and the candidate's
- * code in the note before each reply.
+ * holds the coding question alone: its prompt, its opening, highlight-code, save-solution, and the
+ * candidate's code in the note before each reply.
  */
 export const technical: Task<TaskMetadata<"technical-interview">> = {
 	async prepare(ctx, metadata) {
@@ -537,6 +543,7 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 			opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[metadata.locale]}, open the interview as step 1 of "How the interview goes" says.`,
 			tools: [
 				buildHighlightCodeTool(code, ctx.room),
+				buildSaveSolutionTool(code, interviewId),
 				buildEndInterviewTool({ applicationId, interviewId, room: ctx.room, clock }),
 			],
 			readContext: () => describeCodingAlone(code, ctx.room),

@@ -73,6 +73,24 @@ export const CODE_LANGUAGES = [
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 /**
+ * The solutions the interviewer asks for in the coding question, in order: the simplest one that
+ * works, however slow, then a better one when there is one.
+ */
+export const SOLUTION_APPROACHES = ["naive", "optimized"] as const;
+
+/** One of SOLUTION_APPROACHES. */
+export type SolutionApproach = (typeof SOLUTION_APPROACHES)[number];
+
+/**
+ * Where a saved solution stands, as the interviewer judged it: working, complete and correct;
+ * incomplete, unfinished or not working.
+ */
+export const SOLUTION_STATUSES = ["working", "incomplete"] as const;
+
+/** One of SOLUTION_STATUSES. */
+export type SolutionStatus = (typeof SOLUTION_STATUSES)[number];
+
+/**
  * The lines of the candidate's code the interviewer highlights, counted from 1, as the tool takes
  * them:
  *

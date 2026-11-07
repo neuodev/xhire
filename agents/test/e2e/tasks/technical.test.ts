@@ -158,6 +158,29 @@ it("points the candidate's page at the lines the model was given, in their versi
 	});
 });
 
+it("saves the candidate's solutions, naive then optimized, as the model was given them", async () => {
+	const seeded = seededInterview(FILE);
+	const plan = await joining(seeded);
+	const tool = plan.tools.at(1);
+	if (tool === undefined || !("execute" in tool)) throw new Error("the plan should save solutions");
+	const judged = { time: "O(n^2)", space: "O(1)", status: "working", notes: null } as const;
+
+	await send(JSON.stringify(LONG));
+	await noted(plan, noting("python", LONG.code));
+	expect(await tool.execute({ approach: "naive", ...judged }, toolOptions())).toEqual({
+		saved: true,
+	});
+
+	await send(JSON.stringify(EDITED));
+	await noted(plan, noting("python", EDITED.code));
+	await tool.execute({ approach: "optimized", ...judged, time: "O(n)" }, toolOptions());
+
+	expect(await models.interviews.readSolutions(seeded.interviewId)).toEqual([
+		expect.objectContaining({ approach: "naive", code: LONG.code }),
+		expect.objectContaining({ approach: "optimized", code: EDITED.code, time: "O(n)" }),
+	]);
+});
+
 it("refuses a job with no question", async () => {
 	await expect(joining(seededInvitation(FILE))).rejects.toThrow("asks no question");
 });

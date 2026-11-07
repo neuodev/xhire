@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { models } from "@/database";
 import {
 	buildHighlightCodeTool,
+	buildSaveSolutionTool,
 	LiveCode,
 	loadLiveCode,
 	neutralizeTags,
@@ -295,4 +296,54 @@ describe("buildHighlightCodeTool", () => {
 		const tool = buildHighlightCodeTool(shown(), made(Room.prototype, {}));
 		expect(await tool.execute({ start: 1, end: 1 }, toolOptions())).toEqual({ shown: true });
 	});
+});
+
+describe("buildSaveSolutionTool", () => {
+	/** What the model judged of a naive solution, in full. */
+	const JUDGED = {
+		approach: "naive",
+		time: "O(n^2)",
+		space: "O(1)",
+		status: "working",
+		notes: "Named the cost unprompted.",
+	} as const;
+
+	it("saves the code as the model was given it, with what it judged, not newer code", async () => {
+		const { interviewId } = seededInterview(FILE);
+		const live = shown();
+		live.receive(EDITED);
+		const tool = buildSaveSolutionTool(live, interviewId);
+
+		expect(tool.name).toBe("save-solution");
+		expect(await tool.execute(JUDGED, toolOptions())).toEqual({ saved: true });
+		expect(await models.interviews.readSolutions(interviewId)).toEqual([
+			{
+				interviewId,
+				...JUDGED,
+				language: LONG.language,
+				code: LONG.code,
+				savedAt: expect.any(Number),
+			},
+		]);
+	});
+
+	it.each([
+		["before the model was given any code", () => holding(LONG)],
+		["once the code was cleared", () => cleared()],
+	])("refuses %s, saving nothing", async (_, live) => {
+		const { interviewId } = seededInterview(FILE);
+		const tool = buildSaveSolutionTool(live(), interviewId);
+
+		await expect(tool.execute(JUDGED, toolOptions())).rejects.toThrow(
+			"The candidate has no code to save yet.",
+		);
+		expect(await models.interviews.readSolutions(interviewId)).toEqual([]);
+	});
+
+	/** LiveCode whose code the model was given empty. */
+	function cleared(): LiveCode {
+		const live = holding({ ...LONG, code: "\n " });
+		live.describeForModel();
+		return live;
+	}
 });

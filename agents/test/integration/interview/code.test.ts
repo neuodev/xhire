@@ -12,7 +12,13 @@ import type { EditorCode } from "@xhire/db/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { buildHighlightCodeTool, LiveCode, loadLiveCode, numberCode } from "@/interview/code";
+import {
+	buildHighlightCodeTool,
+	buildSaveSolutionTool,
+	LiveCode,
+	loadLiveCode,
+	numberCode,
+} from "@/interview/code";
 
 /** The database every test here shares, as database.ts plugs in one per process. */
 const FILE = migratedFile();
@@ -112,6 +118,27 @@ describe("over a real room", () => {
 		await expect(tool.execute({ start: 12, end: 13 }, toolOptions())).rejects.toThrow(
 			"Invalid lines: use 1 to 12",
 		);
+	});
+
+	it("saves the code the page streamed as a solution, once the model was given it", async () => {
+		const { interviewId } = seededInterview(FILE);
+		const live = await loadLiveCode(agent, interviewId);
+		const tool = buildSaveSolutionTool(live, interviewId);
+		const judged = {
+			approach: "optimized",
+			time: "O(n)",
+			space: "O(n)",
+			status: "incomplete",
+			notes: null,
+		} as const;
+		await expect(tool.execute(judged, toolOptions())).rejects.toThrow("no code to save yet");
+
+		await delivered(live, LONG, "1: value_0 = 0");
+		expect(await tool.execute(judged, toolOptions())).toEqual({ saved: true });
+
+		expect(await models.interviews.readSolutions(interviewId)).toEqual([
+			expect.objectContaining({ ...judged, language: "python", code: LONG.code }),
+		]);
 	});
 
 	it("says the code is empty once cleared, then gives the code written after it", async () => {

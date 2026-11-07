@@ -60,7 +60,11 @@ it("prepares the call from the job's question, without its solution", async () =
 	const plan = await technical.prepare(jobOf(room).ctx, dispatch(seededInterview(FILE)));
 	expect(plan.instructions).toContain(QUESTION.statement);
 	expect(plan.instructions).not.toContain(QUESTION.solution);
-	expect(plan.tools.map((tool) => tool.id)).toEqual(["highlight-code", "end-interview"]);
+	expect(plan.tools.map((tool) => tool.id)).toEqual([
+		"highlight-code",
+		"save-solution",
+		"end-interview",
+	]);
 	expect(plan.readContext?.()).toBe(`${NO_DEVICES}\n\nThe candidate has not written any code yet.`);
 	plan.onStart?.(made(AgentSession.prototype, {}));
 });

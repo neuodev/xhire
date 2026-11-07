@@ -47,7 +47,7 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 const FILE = migratedFile();
 
 /** The tools of a call of the coding question alone, in the order the model gets them. */
-const CODING_TOOLS = ["highlight-code", "end-interview"];
+const CODING_TOOLS = ["highlight-code", "save-solution", "end-interview"];
 
 /** The note's words on the devices of a room no candidate has joined: nothing published. */
 const NO_DEVICES = "Microphone: off. Camera: off.";
@@ -92,6 +92,7 @@ describe("instructions", () => {
 		expect(plan.instructions).toContain("call highlight-code silently just before");
 		expect(plan.instructions).toContain("Take them through the coding question as # Coding says.");
 		expect(plan.instructions).toContain("Brief them on the question before they start");
+		expect(plan.instructions).toContain("Save each solution with save-solution, silently");
 		expect(plan.instructions).toContain("The simplest solution first");
 		expect(plan.instructions).toContain("Then a better one");
 		expect(plan.instructions).toContain("never at a mistake");
@@ -392,6 +393,7 @@ describe("both halves", () => {
 			"find-files",
 			"search-code",
 			"highlight-code",
+			"save-solution",
 		]);
 	});
 

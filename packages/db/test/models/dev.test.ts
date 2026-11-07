@@ -904,6 +904,17 @@ describe("Dev.reopenTechnicalInterview", () => {
 			code: "a = 1",
 			takenAt: 25,
 		});
+		await interviews.saveSolution({
+			interviewId: id,
+			approach: "naive",
+			language: "python",
+			code: "a = 1",
+			time: "O(1)",
+			space: "O(1)",
+			status: "working",
+			notes: null,
+			savedAt: 25,
+		});
 		await interviews.end({ id, reason: "covered", endedAt: 30 });
 		await scores.save({
 			applicationId,
@@ -954,6 +965,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 		expect(await interviews.readSessions(id)).toEqual([]);
 		expect(await interviews.readCode(id)).toBeNull();
 		expect(await interviews.readSnapshots(id)).toEqual([]);
+		expect(await interviews.readSolutions(id)).toEqual([]);
 		expect(await scores.get(applied.applicationId, "technical")).toBeNull();
 		// The plan's request stays; the call's goes.
 		const kept = await usage.ofApplication(applied.applicationId);
@@ -1004,6 +1016,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 			expect(await interviews.readNotes(id)).toHaveLength(1);
 			/** What the coding question wrote, at 25 and after, is gone. */
 			expect(await interviews.readCode(id)).toBeNull();
+			expect(await interviews.readSolutions(id)).toEqual([]);
 			expect(await interviews.readEvaluation(id)).toBeNull();
 			expect(await scores.get(applicationId, "technical")).toBeNull();
 			const charges = await transactions.ofApplication(applicationId);

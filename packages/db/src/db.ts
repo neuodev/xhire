@@ -3,7 +3,14 @@
  * models query through (`db`), and `batch()`, which runs several writes atomically on D1.
  * Plus `rowid` and `matchRank()`, the two pieces of SQL the models order by.
  */
-import { type CodeLanguage, type Locale, type Stage, searchable } from "@xhire/common";
+import {
+	type CodeLanguage,
+	type Locale,
+	type SolutionApproach,
+	type SolutionStatus,
+	type Stage,
+	searchable,
+} from "@xhire/common";
 import {
 	CamelCasePlugin,
 	type Compilable,
@@ -624,6 +631,27 @@ export type Tables = {
 		/** At most MAX_CODE_LENGTH characters. */
 		code: string;
 		/** When it was last saved, in milliseconds. */
+		savedAt: number;
+	};
+	/** The solutions the interviewer saved, one per approach (0061_interview_solutions.sql). */
+	interviewSolutions: {
+		/** The interview (interviews). */
+		interviewId: string;
+		/** "naive" or "optimized". */
+		approach: SolutionApproach;
+		/** "python", "typescript", …. */
+		language: CodeLanguage;
+		/** At most MAX_CODE_LENGTH characters. */
+		code: string;
+		/** Its time complexity, "O(n log n)"; null when not given. */
+		time: string | null;
+		/** Its space complexity, "O(n)"; null when not given. */
+		space: string | null;
+		/** "working" or "incomplete"; null when not given. */
+		status: SolutionStatus | null;
+		/** The interviewer's notes for whoever reviews it; null when none. */
+		notes: string | null;
+		/** When it was saved, in milliseconds. */
 		savedAt: number;
 	};
 	/** The code each time the candidate paused typing (0050_interview_code.sql). */

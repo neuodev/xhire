@@ -38,7 +38,8 @@ export const codingRules = section({
 
 /**
  * How the agent takes the candidate through the coding question, wherever it comes: a brief of the
- * question, then the simplest solution that works, then a better one when there is one.
+ * question, then the simplest solution that works, then a better one when there is one, each saved
+ * with save-solution for whoever reviews the interview.
  */
 export const codingSteps = section({
 	id: "coding",
@@ -56,6 +57,11 @@ export const codingSteps = section({
 		   the simplest one is already the best, ask them why nothing beats it.
 		4. Throughout, ask about trade-offs and the cases a solution misses, following up one level
 		   deeper on what they say and write.
+		5. Save each solution with save-solution, silently, as the latest note has it: naive for the
+		   simplest one, optimized for the better one. Save it once it works, and once they move on
+		   from it unfinished; save it again whenever they change it after. Give its time and space
+		   complexity as the code has them, which may not be what they said, whether it works, and
+		   notes for whoever reviews the interview. Before you close, save the solution they are on.
 	`,
 });
 
